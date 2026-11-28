@@ -295,7 +295,9 @@ class ConversionInputs:
             )
         relative = self._output_target(source, output_mask_id, BINARY_TO_INSTANCES)
         pixels = self._read_source(source)
-        labels = _per_plane(pixels, lambda plane: label_binary(plane, name=source.mask.path))
+        labels = _per_plane(
+            pixels, source.mask.axes, lambda plane: label_binary(plane, name=source.mask.path)
+        )
         record = self._record(source, pixels, output_mask_id, relative, labels, None)
         outputs = self._publish(BINARY_TO_INSTANCES, [(relative, labels, record)])
         return MaskConversionResult(
@@ -443,7 +445,16 @@ class ConversionInputs:
                     mask, source.folder, self.experiment_root, z=where.get("Z"), t=where.get("T")
                 )
             )
-        pixels = np.stack(planes).reshape(mask.shape) if others else planes[0]
+        if others:
+            # Stacked as (other axes in stored order, Y, X), then transposed to the stored order:
+            # a reshape would move pixels whenever Y and X are not the last two axes (YTX, #384).
+            stacked = np.stack(planes).reshape(*sizes, *planes[0].shape)
+            order = "".join(others) + "YX"
+            pixels = np.ascontiguousarray(
+                np.transpose(stacked, [order.index(axis) for axis in mask.axes])
+            )
+        else:
+            pixels = planes[0]
         try:
             after = Fingerprint.of(self.masks_root / mask.path)
         except FileNotFoundError:
@@ -549,14 +560,21 @@ def _remove_empty(folder: Path) -> None:
         logger.info("The empty folder %s was kept: %s", folder, exc)
 
 
-def _per_plane(pixels: np.ndarray, label: Callable[[np.ndarray], np.ndarray]) -> np.ndarray:
-    """Apply ``label`` to every 2-D plane (the last two axes) of a stored array."""
+def _per_plane(
+    pixels: np.ndarray, axes: str, label: Callable[[np.ndarray], np.ndarray]
+) -> np.ndarray:
+    """Apply ``label`` to every Y-X plane of an array stored in ``axes`` order; same order out.
+
+    The planes are the Y and X axes wherever ``axes`` puts them (``YTX`` too), never simply the
+    last two axes (#384).
+    """
     if pixels.ndim == 2:
         return label(pixels)
-    found = np.empty(pixels.shape, dtype=np.int32)
-    for index in np.ndindex(*pixels.shape[:-2]):
-        found[index] = label(pixels[index])
-    return found
+    planes = np.moveaxis(pixels, (axes.index("Y"), axes.index("X")), (-2, -1))
+    found = np.empty(planes.shape, dtype=np.int32)
+    for index in np.ndindex(*planes.shape[:-2]):
+        found[index] = label(planes[index])
+    return np.ascontiguousarray(np.moveaxis(found, (-2, -1), (axes.index("Y"), axes.index("X"))))
 
 
 def _same_conversion(existing: Mapping, wanted: Mapping) -> bool:
