@@ -6,6 +6,20 @@ The design is `docs/restart/preprocessing-design-v0.4.md` in MorphoFeature, on b
 are in [docs/plan.md](docs/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## Unreleased
+
+### Fixed
+
+- **`binary_to_instances` on a mask whose Y and X are not its last two axes (#384).** A `YTX` (or
+  `YXT`) mask was read plane by plane, stacked as (T, Y, X) and then *reshaped* to its stored shape,
+  which moves pixels instead of transposing them, and the labelling took the last two axes as its
+  planes: the objects written were wrong, and the lineage's source digest hashed the moved pixels
+  under the stated axes. The planes are now stacked and *transposed* to the stored order
+  (`ConversionInputs._read_source`), each Y-X plane is labelled wherever the axes put Y and X
+  (`_per_plane`), and the output keeps the source's axis order. `TYX` masks give the same bytes as
+  before. `tests/test_mask_conversion_axis_order.py` compares `TYX`, `YTX` and `YXT` with an
+  independent 8-connected labelling of each Y-X plane and checks both lineage digests.
+
 ## v0.9.1 (27 November 2026)
 
 **Cellpose and Register fixes from the owner's Colab test of v0.9.0 (#574, #579, #580), with the fixes of the external review of the v0.9.1 batch (#584).** A patch release (semantic versioning before 1.0, `docs/development.md`). It holds the v0.9.1 batch #582 (#577: the weights on first use; #578: cell 5's question and wait; #581: #580; and #576, the Preview fix that was already in the v0.9.0 tag through its release branch but never merged into `main`, listed under v0.9.0), the review fixes of #584, and the tifffile 2026.11.26 test fix (#585). No format changes: the manifest, the CSV schema and the description are unchanged; normalization stays at v0.8.0. The block below is the one description of v0.9.1's behaviour: where an entry after it says otherwise (written for #582 before the review), the block is current and the entry is marked *superseded* or *completed*.
