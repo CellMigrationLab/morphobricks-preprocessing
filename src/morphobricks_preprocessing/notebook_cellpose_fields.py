@@ -19,10 +19,11 @@ import ipywidgets as widgets
 
 from . import notebook_style as ui
 from . import segmentation_cellpose as cp
+from .notebook_options import CELLPOSE_DEFAULTS
 from .segmentation_cellpose_model import BUILTIN_MODELS
 
 DEVICE_OPTIONS = ("cuda", "mps", "cpu")
-"""The devices offered, in the former form's order; the default is the first (never chosen)."""
+"""The devices offered, in the former form's order; the default is ``defaults.toml``'s."""
 ADVANCED = "Cellpose settings"
 """The card of cell 5 with the diameter, the thresholds and the batch size, each with its help."""
 SETTING_HELP = {
@@ -220,15 +221,24 @@ def _settings_fields(prefix: str = "") -> dict[str, widgets.Widget]:
     """Return a model, a model file and the settings, each named ``<prefix><setting>``."""
     fields = {
         "model": widgets.Dropdown(
-            options=list(BUILTIN_MODELS), value=BUILTIN_MODELS[0], description="Model", style=STYLE
+            options=list(BUILTIN_MODELS),
+            value=CELLPOSE_DEFAULTS["model"],
+            description="Model",
+            style=STYLE,
         ),
         "custom_model_file": text_field(placeholder="blank = the model above"),
         "diameter": text_field(placeholder="blank = native scale", description="Diameter (pixels)"),
-        "flow_threshold": widgets.FloatText(value=0.4, description="Flow threshold", style=STYLE),
-        "cellprob_threshold": widgets.FloatText(
-            value=0.0, description="Cell probability threshold", style=STYLE
+        "flow_threshold": widgets.FloatText(
+            value=CELLPOSE_DEFAULTS["flow_threshold"], description="Flow threshold", style=STYLE
         ),
-        "batch_size": widgets.IntText(value=8, description="Batch size", style=STYLE),
+        "cellprob_threshold": widgets.FloatText(
+            value=CELLPOSE_DEFAULTS["cellprob_threshold"],
+            description="Cell probability threshold",
+            style=STYLE,
+        ),
+        "batch_size": widgets.IntText(
+            value=CELLPOSE_DEFAULTS["batch_size"], description="Batch size", style=STYLE
+        ),
     }
     return {f"{prefix}{name}": field for name, field in fields.items()}
 
@@ -245,7 +255,7 @@ def model_fields() -> dict[str, widgets.Widget]:
         "custom_model_file": main["custom_model_file"],
         "device": widgets.Dropdown(
             options=list(DEVICE_OPTIONS),
-            value=DEVICE_OPTIONS[0],
+            value=CELLPOSE_DEFAULTS["device"],
             description="Device",
             style=STYLE,
         ),

@@ -17,11 +17,11 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from morphobricks_normalization.checks import IntensityCheckSettings
 from morphobricks_normalization.ranges import HistogramSettings
 
 from . import notebook_style as ui
 from .discovery import default_output_folder
+from .notebook_options import HISTOGRAM_DEFAULTS, INTENSITY_DEFAULTS
 from .run.planned import recorded_inputs
 from .run.recorded import ResolvedInputs
 
@@ -37,7 +37,7 @@ class _Prefill:
         # The inputs filled at each check that the user changed: a check keeps them.
         self._edited: set[str] = set()
         # The recorded histogram settings without a widget (``min_central_bins``) are kept.
-        self._histogram_base = HistogramSettings()
+        self._histogram_base = HISTOGRAM_DEFAULTS
 
     def _prefill_from_output(self) -> None:
         """Fill the inputs from the earlier run, when the output folder changed."""
@@ -79,19 +79,19 @@ class _Prefill:
             self.exclude_box.selected_index = 0  # an exclusion is never hidden
         histogram = recorded.histogram_settings
         # Ticking the recommended settings sets them back, so it goes first.
-        self.recommended.value = histogram == HistogramSettings() and self._recorded_bins() in (
+        self.recommended.value = histogram == HISTOGRAM_DEFAULTS and self._recorded_bins() in (
             None,
             getattr(self, "_default_bins", None),
         )
         self._histogram_base = histogram
         self.histogram_range.value = histogram.histogram_range
         self.robust_low.value, self.robust_high.value = histogram.robust_quantiles
-        self.run_checks.use(recorded.intensity_settings or IntensityCheckSettings())
+        self.run_checks.use(recorded.intensity_settings or INTENSITY_DEFAULTS)
         self.verify_content.value = recorded.verify_content
 
     def _unfill(self) -> None:
         """Set back the values filled from another output folder that were not edited."""
-        self._histogram_base = HistogramSettings()
+        self._histogram_base = HISTOGRAM_DEFAULTS
         if not self._prefilled:
             return
         now = self._prefill_values()

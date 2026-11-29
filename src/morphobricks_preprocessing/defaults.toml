@@ -1,0 +1,99 @@
+# The preprocessing brick's settings and their defaults (MorphoBricks-Spec ADR 0011).
+# The one source of the defaults of the run (common) and of the Cellpose segmentation
+# (cellpose). tests/test_settings.py keeps every value equal to the configuration classes:
+# run_experiment, RunMode, HistogramSettings, IntensityCheckSettings and the Cellpose Settings.
+# The notebook's widgets start from these values. Load, modify and save settings with
+# morphobricks_preprocessing.settings (load_settings, update_settings, save_settings).
+# Not settings: the experiment description (morphobricks.toml), the run manifest and records.
+settings_version = 1
+
+[common.mode]
+default = "restart"
+unit = ""
+help = "Run mode: restart (reuse the rows of unchanged images, read new or changed ones) or full (read every image again)."
+
+[common.verify_content]
+unit = ""
+help = "Verify each image's content (SHA-256) before its earlier rows are reused: true or false. Unset: as the earlier run recorded, true without one."
+
+[common.workers]
+default = 1
+unit = "1"
+help = "Images read at once, each whole in its own thread: a whole number of at least 1, or auto. The outputs are the same for any number."
+
+[common.max_ram]
+unit = "bytes"
+help = "With workers = auto, the memory the run may use, in bytes. Unset: no cap."
+
+[common.memory_limit]
+default = 1073741824
+unit = "bytes"
+help = "The most working memory one plane may use; a larger plane is read in blocks, with the same results."
+
+[common.bin_count]
+unit = "1"
+help = "Bins per plane, the same for every plane. Unset: one bin per value for 8- and 16-bit images, 65,536 for wider integers, 10,000 for floats (or the earlier run's)."
+
+[common.histogram_range]
+default = "minmax"
+unit = ""
+help = "Histogram range of planes whose histogram is not exact: minmax (each plane's minimum to maximum) or robust (between robust_quantiles, the pixels outside counted separately)."
+
+[common.robust_quantiles]
+default = [0.01, 99.99]
+unit = "%"
+help = "Low and high quantiles of the robust histogram range and of the narrow-range check, 0 <= low < high <= 100."
+
+[common.min_central_bins]
+default = 100
+unit = "1"
+help = "The narrow-range check reports a channel whose central range (1st to 99.8th percentile) covers fewer bins than this."
+
+[common.outlier_limit]
+default = 3.0
+unit = "1"
+help = "Intensity checks: robust deviations beyond which an image or biological repeat is reported."
+
+[common.saturation_limit]
+default = 0.01
+unit = "1"
+help = "Intensity checks: fraction of saturated pixels above which an image is reported, at least 0 and below 1 (0.01 is 1 %)."
+
+[common.min_images]
+default = 5
+unit = "1"
+help = "Intensity checks: fewest values a comparison needs (images of a condition and biological repeat, or of the other repeats)."
+
+[cellpose.model]
+default = "cpsam_v2"
+unit = ""
+help = "Built-in Cellpose 4.2.1.1 model: cpsam_v2, cpsam, cpdino or cpdino-vitb. Its weights are downloaded from a pinned revision and checked the first time it is loaded."
+
+[cellpose.device]
+default = "cuda"
+unit = ""
+help = "Device: cuda, mps or cpu. A GPU that is not available is refused, never replaced by the CPU."
+
+[cellpose.diameter]
+unit = "pixels"
+help = "Typical object diameter in pixels, never 0. Unset: the model's native scale. Increase if objects are split, decrease if they are merged."
+
+[cellpose.flow_threshold]
+default = 0.4
+unit = "1"
+help = "Flow error threshold, 0 or more: increase to keep more objects, decrease if you get badly shaped ones."
+
+[cellpose.cellprob_threshold]
+default = 0.0
+unit = "1"
+help = "Cell probability threshold: decrease to find more and larger objects, increase to find fewer and smaller; usually between -6 and 6."
+
+[cellpose.normalize]
+default = true
+unit = ""
+help = "Always true: Cellpose's own per-image normalisation (each channel to its 1st to 99th percentile). Anything else is refused."
+
+[cellpose.batch_size]
+default = 8
+unit = "1"
+help = "Tiles run at once on the device, 1 or more: lower it if the GPU runs out of memory."

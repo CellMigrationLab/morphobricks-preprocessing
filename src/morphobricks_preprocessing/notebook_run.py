@@ -14,7 +14,7 @@ from morphobricks_normalization.dtypes import (
     default_bin_count,
     is_integer,
 )
-from morphobricks_normalization.ranges import DEFAULT_ROBUST_QUANTILES, HistogramSettings
+from morphobricks_normalization.ranges import HistogramSettings
 
 from . import notebook_style as ui
 from .axes import AxisReview
@@ -25,6 +25,7 @@ from .notebook_options import (
     MAX_RAM_HELP,
     MODE_HELP,
     MODE_OPTIONS,
+    RUN_DEFAULTS,
     VERIFY_CONTENT_HELP,
     WORKER_OPTIONS,
     WORKERS_HELP,
@@ -36,9 +37,8 @@ from .notebook_plots import IntensityPanel
 from .notebook_progress import BUSY_NOTE, COUNTED_PHASES, PREPARING
 from .notebook_render import _bins_help, _label, blocked_line, change_lines, issues_html
 from .notebook_run_attempt import _RunAttempt
-from .planes import DEFAULT_MEMORY_LIMIT
 from .report import issue_counts, rebuild_line
-from .run import RESTART, Preflight, RunMode, RunResult, run_experiment
+from .run import Preflight, RunMode, RunResult, run_experiment
 from .run.modes import AUTO
 from .run.workers import available_memory, max_ram_needed, memory_is_physical
 from .run_labels import recorded_labels
@@ -114,7 +114,7 @@ class _RunStep(_RunAttempt):
         )
         self.bins_hint = ui.help_text("")
         self.memory_gib = widgets.BoundedFloatText(
-            value=DEFAULT_MEMORY_LIMIT / 2**30,
+            value=RUN_DEFAULTS["memory_limit"] / 2**30,
             min=0.01,
             max=4096,
             step=0.5,
@@ -137,7 +137,7 @@ class _RunStep(_RunAttempt):
         )
         ui.set_visible(self.advanced, False)
         self.mode = widgets.RadioButtons(
-            options=MODE_OPTIONS, value=RESTART, layout=widgets.Layout(**_WIDE)
+            options=MODE_OPTIONS, value=RUN_DEFAULTS["mode"], layout=widgets.Layout(**_WIDE)
         )
         self.verify_content = widgets.Checkbox(
             value=True,
@@ -258,14 +258,16 @@ class _RunStep(_RunAttempt):
     def _build_histogram_range(self) -> list[widgets.Widget]:
         """Build the histogram range choice and its robust quantiles; return the widgets."""
         self.histogram_range = widgets.RadioButtons(
-            options=HISTOGRAM_RANGE_OPTIONS, value="minmax", layout=widgets.Layout(**_WIDE)
+            options=HISTOGRAM_RANGE_OPTIONS,
+            value=RUN_DEFAULTS["histogram_range"],
+            layout=widgets.Layout(**_WIDE),
         )
         self.robust_low, self.robust_high = (
             widgets.BoundedFloatText(
                 value=value, min=0, max=100, step=0.01, description=text, style=_label()
             )
             for value, text in zip(
-                DEFAULT_ROBUST_QUANTILES,
+                RUN_DEFAULTS["robust_quantiles"],
                 ("Lower quantile (%)", "Upper quantile (%)"),
                 strict=True,
             )
@@ -310,14 +312,15 @@ class _RunStep(_RunAttempt):
         if recommended:
             if getattr(self, "_default_bins", None):
                 self.bins.value = self._default_bins
-            self.histogram_range.value = "minmax"
-            self.robust_low.value, self.robust_high.value = DEFAULT_ROBUST_QUANTILES
-            self.memory_gib.value = DEFAULT_MEMORY_LIMIT / 2**30
+            self.histogram_range.value = RUN_DEFAULTS["histogram_range"]
+            self.robust_low.value, self.robust_high.value = RUN_DEFAULTS["robust_quantiles"]
+            self.memory_gib.value = RUN_DEFAULTS["memory_limit"] / 2**30
         bins = getattr(self, "_default_bins", None)
         bins_text = f"{bins:,} bins per plane" if bins else "the default bin count"
         self.recommended_hint.value = (
             f"<div class='mb-help'>Recommended: {bins_text}, each plane's minimum to maximum as "
-            "the histogram range and a memory limit of 1 GiB per plane. Untick to change "
+            f"the histogram range and a memory limit of {RUN_DEFAULTS['memory_limit'] / 2**30:g} "
+            "GiB per plane. Untick to change "
             "them.</div>"
         )
         self._refresh_run_step()

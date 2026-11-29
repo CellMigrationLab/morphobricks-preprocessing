@@ -169,6 +169,12 @@ it (an output only). They also ask for the image type, `fluorescence` or `rgb`
 `image_type=`. After writing, the run checks the images' intensities from the table
 (`result.intensity`); `check_table(path)` checks any table.
 
+Settings (the run's and Cellpose's) are loaded, modified and saved with
+`morphobricks_preprocessing.settings` (`load_settings`, `update_settings`, `save_settings`,
+`request_parameters`; MorphoBricks-Spec ADR 0011), from the defaults declared in the package's
+`defaults.toml`; `run_experiment(..., **run_arguments(settings))` runs with them. Details in
+the [user guide](docs/user_guide.md) §9, "Settings".
+
 ## Command line
 
 ```bash

@@ -1750,3 +1750,19 @@ Raised during review; to be decided before the milestones that need them:
     scan ends the check on screen (#520). **Register the masks** keeps cell 3's confirmed axes
     and pairs the masks alone when the folders and image headers are unchanged since cell 3's
     check (v0.9.1), else checks the folders again and says what changed.
+89. How are settings loaded, modified, saved and passed (MorphoBricks-Spec ADR 0011, accepted
+    29 November 2026)? *Decided (owner, 29 November 2026, ADR 0011 migration row 6):* the Cellpose
+    `Settings` and the notebook's widget defaults become settings, declared once in the package
+    data `defaults.toml`, loaded, modified and saved with the five functions every brick shares
+    (`morphobricks_preprocessing.settings`), built on the Spec module vendored byte for byte
+    (`_brick_settings.py`, pinned to Spec `ce7c0c7`); no Cellpose command-line option.
+    *Encoding choices of this brick:* two sections, `common` (the run: `run_experiment`'s mode,
+    workers, memory limit, bins, histogram range and intensity-check limits) and `cellpose` (the
+    `Settings` fields, the model and the device; the nuclei of the output Both start from the same
+    section); `run_arguments` and `cellpose_settings` turn them into the run's arguments and the
+    Cellpose `Settings`; the classes, the command line's defaults and the widgets are copies held
+    equal by `tests/test_settings.py`. The notebook's Auto workers under half the available
+    memory, and its ticked content verification, stay notebook choices (dataset- and
+    computer-dependent), not defaults. Not settings: the experiment description, the run manifest
+    and records, and every Spec-defined rule. normalization is pinned at v0.9.0 (its default scope
+    `biological_repeat`; preprocessing never relied on the default).

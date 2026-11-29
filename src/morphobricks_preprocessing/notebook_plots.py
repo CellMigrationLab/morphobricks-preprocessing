@@ -37,7 +37,7 @@ from .intensity import (
     repeat_distributions,
 )
 from .notebook_channel_identity import ChannelIdentityView
-from .notebook_options import _CHECK_LABELS, _MAX_PLOTTED_GROUPS
+from .notebook_options import _CHECK_LABELS, _MAX_PLOTTED_GROUPS, INTENSITY_DEFAULTS
 from .notebook_render import _label
 from .notebook_values import display_range
 from .planes import Plane
@@ -130,7 +130,7 @@ class IntensityPanel:
 
     def _build_limits(self) -> None:
         """Build the three limits of the checks, at their default values."""
-        defaults = IntensityCheckSettings()
+        defaults = INTENSITY_DEFAULTS
         self.outlier_limit = widgets.BoundedFloatText(
             value=defaults.outlier_limit,
             min=0.5,
@@ -210,7 +210,7 @@ class IntensityPanel:
 
     def restore_defaults(self) -> None:
         """Set the default limits again."""
-        self.use(IntensityCheckSettings())
+        self.use(INTENSITY_DEFAULTS)
 
     def show(self, records: Sequence[PlaneRecord], labels: RunLabels = NO_LABELS) -> None:
         """Check the intensities of ``records`` and show the warnings and plots.
