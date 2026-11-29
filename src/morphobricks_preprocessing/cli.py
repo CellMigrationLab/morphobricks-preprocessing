@@ -25,6 +25,8 @@ axes are wrong or not named as named-axis OME-TIFF copies in a new folder (desig
 a binary mask's objects, or one binary mask per class of a class image (Spec ADR 0005 BM12).
 ``tissue-mask`` (:mod:`.cli_tissue_mask`) writes the opt-in H&E tissue mask of each RGB image as
 a new binary region mask (Spec ADR 0005 BM15; the ``he-mask`` extra).
+``declare-masks`` (:mod:`.cli_declare_masks`) declares mask types added after preprocessing in
+the published description, so that ``run --masks`` accepts them (#587).
 All exit with status 1 when they report an error (an error blocks processing) and 0
 otherwise; argparse exits with 2 on options it cannot read.
 """
@@ -40,6 +42,7 @@ from pathlib import Path
 from .cli_calibrate import add_calibrate_parser, calibrate_command, calibration_summary
 from .cli_convert import add_convert_parser, convert_command
 from .cli_convert_mask import add_convert_mask_parser, convert_mask_command
+from .cli_declare_masks import add_declare_masks_parser, declare_masks_command
 from .cli_describe import add_describe_parser, describe_command
 from .cli_masks import add_masks_arguments, masks_command
 from .cli_run import (
@@ -108,6 +111,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_convert_parser(commands)
     add_convert_mask_parser(commands)
     add_tissue_mask_parser(commands)
+    add_declare_masks_parser(commands)
     return parser
 
 
@@ -115,6 +119,7 @@ _STANDALONE = {
     "describe": describe_command,
     "convert-mask": convert_mask_command,
     "tissue-mask": tissue_mask_command,
+    "declare-masks": declare_masks_command,
 }
 """The commands that open what they need themselves (no log, lock or recorded experiment)."""
 

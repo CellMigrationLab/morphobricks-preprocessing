@@ -8,6 +8,21 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ## Unreleased
 
+### Added
+
+- **`declare-masks`: declare masks added after preprocessing without the notebook (#587).** Masks
+  segmented after a run (Cellpose on the output, for example) could be declared only in the
+  notebook; a headless user, a LabConstrictor tool or an agent had to edit `morphobricks.toml` by
+  hand before `run --masks` accepted them. `morphobricks-preprocessing declare-masks --output OUT
+  --type Cells=instances [--type Nuclei=instances] [--masks MASKS]` and the public function
+  `mask_declare.declare_masks` add the `[masks.*]` tables. The representation is stated, never
+  defaulted. The ID is the folder name or the one given (`TYPE=REPRESENTATION:ID`); an invalid
+  one is refused, not repaired. The file is published by `publish_description` (lock, base
+  SHA-256, the reader's checks). A retry with the same answers writes nothing, and a mask type
+  declared otherwise is refused. The `R_MASK_TYPE_NOT_DECLARED` refusal now names the command.
+  `tests/test_declare_masks.py` runs `run --masks` (refused), `declare-masks`, `run --masks` and
+  `masks` from the command line.
+
 ### Fixed
 
 - **`binary_to_instances` on a mask whose Y and X are not its last two axes (#384).** A `YTX` (or
