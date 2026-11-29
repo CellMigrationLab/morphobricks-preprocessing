@@ -1312,6 +1312,33 @@ copies (optional)** card appears under it, calling the same functions as the com
 The card is not shown when another brick embeds step 1 without the output folder
 (`folder_step(show_output=False)`).
 
+### Declaring masks added after preprocessing (`declare-masks`)
+
+Masks you make after preprocessing (a segmentation of the output, for example) must be declared
+in the published description before `run --masks` accepts them; otherwise the run refuses them
+(`R_MASK_TYPE_NOT_DECLARED`). The notebook declares them on its *Masks* question or in its
+Register step. On the command line, say what each mask type is:
+
+```bash
+morphobricks-preprocessing declare-masks --output /data/exp1_MorphoBricks_Preprocessing \
+    --masks /data/exp1_masks --type Cells=instances --type Nuclei=instances
+morphobricks-preprocessing run --output /data/exp1_MorphoBricks_Preprocessing --masks /data/exp1_masks
+morphobricks-preprocessing masks --output /data/exp1_MorphoBricks_Preprocessing --masks /data/exp1_masks
+```
+
+- `TYPE` is the mask type's folder name. `REPRESENTATION` is `instances` (each object has its
+  own number: Cellpose output), `binary` (foreground / background) or `parent_labels` (each
+  non-zero value one group). There is no default; nothing is guessed from the files.
+- The mask ID is the folder name. When that is not a valid mask ID (`nuclei-mask`), give one:
+  `--type nuclei-mask=binary:nuclei`.
+- The description is published as the notebook publishes it: under the output folder's lock and
+  against the version it was read from. Running the command again with the same answers changes
+  nothing. A mask type already declared otherwise is refused: change it in the notebook's
+  describe steps.
+- `--masks` also checks each mask type against the masks folder (no folder there that differs
+  only in upper/lower case).
+- In Python: `morphobricks_preprocessing.mask_declare.declare_masks(output, {"Cells": "instances"})`.
+
 ### Converting a mask (`convert-mask`)
 
 Some bricks need objects where your segmentation gave a binary mask, or one mask per tissue class

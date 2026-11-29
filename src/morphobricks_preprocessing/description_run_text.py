@@ -43,7 +43,11 @@ FIX = (
 _ACTIONS = {
     UNIT_NOT_FOUND: "Remove that acquisition from the description or restore its folder.",
     UNIT_NOT_DECLARED: "Add the acquisition to the description, or exclude its images.",
-    MASK_TYPE_NOT_DECLARED: "Declare the mask type in the description, or remove its files.",
+    MASK_TYPE_NOT_DECLARED: (
+        "Declare the mask type in the description (the notebook's describe steps, or "
+        "morphobricks-preprocessing declare-masks --output FOLDER --type TYPE=instances), or "
+        "remove its files."
+    ),
 }
 
 

@@ -352,6 +352,11 @@ src/morphobricks_preprocessing/
                     the verified code identity (RECORD digest, PEP 610); lineage_schema.py the
                     reader's dispatch by operation and the duplicate-key refusal;
                     cli_tissue_mask.py the command tissue-mask
+  mask_declare.py   declare_masks/with_declared_masks: declare mask types added after preprocessing in
+                    the published description (#587), the representation stated (no default) and the
+                    ID the folder name or given; published by publish_description (lock, base
+                    SHA-256); a same retry is a no-op, a mask declared otherwise is refused;
+                    cli_declare_masks.py the command declare-masks
   he_tissue_array.py he_tissue_mask_array: the same rule on a uint8 (Y, X, 3) array with no
                     run (K3; input refused before any computation, no lineage written; the
                     record carries the rule, its SHA-256 and the code identities); light,

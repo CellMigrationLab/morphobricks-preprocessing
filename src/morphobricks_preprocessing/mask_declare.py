@@ -1,0 +1,232 @@
+"""Declare masks in a published experiment description without the notebook (#587).
+
+Masks added after preprocessing (a segmentation run on the output, for example) must be declared
+in ``morphobricks.toml`` before ``run --masks`` accepts them (``R_MASK_TYPE_NOT_DECLARED``). The
+notebook declares them through its *Masks* question; :func:`declare_masks` is the same
+declaration for the command line (``declare-masks``), a LabConstrictor tool or a script.
+
+Each mask type is declared with the representation the caller states: ``instances``, ``binary``
+or ``parent_labels`` (experiment-v1 section 4.5). There is no default and nothing is inferred
+from the files, the dtype or the name, as in the notebook. The mask ID is the one given, or the
+mask type's folder name when that is a valid mask ID (:func:`.draft_ids.propose_id`, the
+notebook's proposal); otherwise the caller must give one (nothing is repaired).
+
+The declaration is published by :func:`.run.description_file.publish_description`: under the
+output folder's lock, against the SHA-256 of the description it was derived from, with the
+reader's checks of the whole file, so a description changed meanwhile is refused and nothing is
+written. A mask type already declared with the same ID and representation is kept as it is (a
+retry changes nothing); one declared otherwise is refused: changing a declared mask is a change
+of the description, made in the notebook's describe steps.
+
+Declaring is one step. The run (``run --masks``) and the mask step (``masks``) follow, as after
+the notebook's *Masks* answer.
+"""
+
+from __future__ import annotations
+
+import os
+import unicodedata
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from .description import Description, DescriptionError, Mask
+from .description_rules import REPRESENTATIONS
+from .draft_ids import id_problems, propose_id
+from .run.description_file import Publication, PublicationRefused, publish_description
+from .run.description_run import load_description
+from .run.lock import OutputLockedError
+from .segmentation_record import SegmentationError, check_mask_type_folder
+
+
+@dataclass(frozen=True)
+class MaskDeclaration:
+    """One mask type to declare: its folder name, what it is and, optionally, its ID."""
+
+    source_type: str
+    representation: str
+    mask_id: str | None = None
+
+
+class MaskDeclarationRefused(ValueError):
+    """Raised when the masks are not declared; ``codes`` are the reasons, nothing was written."""
+
+    def __init__(self, message: str, codes: tuple[str, ...] = ()) -> None:
+        self.codes = codes
+        super().__init__(message)
+
+
+def _fold(text: str) -> str:
+    """Return ``text`` as the ID rules compare it ignoring case (NFC, casefold)."""
+    return unicodedata.normalize("NFC", text).casefold()
+
+
+def _mask_id(item: MaskDeclaration) -> str:
+    """Return the ID of ``item``: the one given, else the folder name when it is a valid ID."""
+    if item.mask_id is not None:
+        codes = id_problems("masks", item.mask_id)
+        if codes:
+            raise MaskDeclarationRefused(
+                f"{item.mask_id!r} cannot be a mask ID: {', '.join(codes)}", tuple(codes)
+            )
+        return item.mask_id
+    proposal = propose_id("masks", item.source_type)
+    if proposal is None:
+        codes = id_problems("masks", item.source_type)
+        raise MaskDeclarationRefused(
+            f"The mask type {item.source_type!r} is not a valid mask ID ({', '.join(codes)}): "
+            f"give its ID (for example --type {item.source_type}=<representation>:<ID>).",
+            ("mask_id_needed",),
+        )
+    return proposal
+
+
+def with_declared_masks(
+    description: Description, declarations: Iterable[MaskDeclaration]
+) -> tuple[Description, tuple[str, ...]]:
+    """Return ``description`` with the masks declared, and the mask IDs it added (pure).
+
+    Raises
+    ------
+    MaskDeclarationRefused
+        ``E_ENUM`` for another representation; ``mask_declared_twice`` for a mask type given
+        twice; the ID's codes (``E_ID_SYNTAX``, ``E_ID_RESERVED``, ...) or ``mask_id_needed``;
+        ``mask_already_declared`` for a mask type the description declares otherwise;
+        ``E_ID_CASE_COLLISION`` or ``id_in_use`` for an ID another mask type has.
+    """
+    items = tuple(declarations)
+    if not items:
+        raise MaskDeclarationRefused("No mask type to declare was given.", ("no_mask_type",))
+    seen: set[str] = set()
+    for item in items:
+        if item.representation not in REPRESENTATIONS:
+            raise MaskDeclarationRefused(
+                f"{item.source_type}: a mask is {', '.join(REPRESENTATIONS)}, not "
+                f"{item.representation!r} (there is no default: say what the mask is).",
+                ("E_ENUM",),
+            )
+        if item.source_type in seen:
+            raise MaskDeclarationRefused(
+                f"The mask type {item.source_type!r} is given twice.", ("mask_declared_twice",)
+            )
+        seen.add(item.source_type)
+    masks = dict(description.masks)
+    added: list[str] = []
+    for item in items:
+        mask_id = _mask_id(item)
+        earlier = next(
+            ((k, m) for k, m in masks.items() if m.source_type == item.source_type), None
+        )
+        if earlier is not None:
+            key, mask = earlier
+            if key == mask_id and mask.representation == item.representation:
+                continue  # declared as asked already: kept as it is
+            raise MaskDeclarationRefused(
+                f"The mask type {item.source_type!r} is already declared as {key!r} "
+                f"({mask.representation}). Changing a declared mask is a change of the "
+                "description: make it in the notebook's describe steps (Masks).",
+                ("mask_already_declared",),
+            )
+        for key, mask in masks.items():
+            if key == mask_id:
+                raise MaskDeclarationRefused(
+                    f"The mask ID {mask_id!r} is already the ID of the mask type "
+                    f"{mask.source_type!r}: give another ID.",
+                    ("id_in_use",),
+                )
+            if _fold(key) == _fold(mask_id):
+                raise MaskDeclarationRefused(
+                    f"The mask ID {mask_id!r} differs from the mask ID {key!r} only in "
+                    "upper/lower case: give another ID.",
+                    ("E_ID_CASE_COLLISION",),
+                )
+        masks[mask_id] = Mask(item.source_type, item.representation)
+        added.append(mask_id)
+    return replace(description, masks=dict(sorted(masks.items()))), tuple(added)
+
+
+@dataclass(frozen=True)
+class DeclaredMasks:
+    """What :func:`declare_masks` did: the IDs it added, and the publication (None: no change)."""
+
+    added: tuple[str, ...]
+    publication: Publication | None
+
+
+def declare_masks(
+    output_folder: str | os.PathLike,
+    declarations: Iterable[MaskDeclaration] | Mapping[str, str],
+    *,
+    masks_folder: str | os.PathLike | None = None,
+) -> DeclaredMasks:
+    """Declare mask types in the output folder's published description (module docstring).
+
+    Parameters
+    ----------
+    output_folder
+        The output folder holding the published ``morphobricks.toml``.
+    declarations
+        The mask types to declare, or a mapping ``{mask type: representation}`` (each ID is
+        then the mask type's folder name, which must be a valid mask ID).
+    masks_folder
+        The masks folder, optional: each mask type must then be a folder name it may hold
+        (no other folder there differs from it only in case, #459).
+
+    Returns
+    -------
+    DeclaredMasks
+        The IDs added; ``publication`` is None when every mask type was declared as asked
+        already (nothing is written).
+
+    Raises
+    ------
+    MaskDeclarationRefused
+        No published description (``A_DESCRIPTION_REQUIRED``), one that cannot be read, a
+        refused declaration (:func:`with_declared_masks`), a mask type the masks folder cannot
+        hold, or a publication refused (its codes; the description changed meanwhile, a run
+        holding the lock, a saved notebook draft). Nothing is written then.
+    """
+    folder = Path(output_folder)
+    if isinstance(declarations, Mapping):
+        declarations = [MaskDeclaration(t, r) for t, r in declarations.items()]
+    declarations = tuple(declarations)
+    found, problems = load_description(folder)
+    if problems:
+        raise MaskDeclarationRefused(
+            "The published description cannot be used: "
+            + " ".join(issue.message for issue in problems),
+            tuple(issue.code for issue in problems),
+        )
+    if found is None:
+        raise MaskDeclarationRefused(
+            f"The output folder {folder} has no published experiment description "
+            "(morphobricks.toml): describe the experiment first (describe --publish, or the "
+            "notebook), then declare its masks.",
+            ("A_DESCRIPTION_REQUIRED",),
+        )
+    if masks_folder is not None:
+        for item in declarations:
+            try:
+                check_mask_type_folder(masks_folder, item.source_type)
+            except SegmentationError as exc:
+                raise MaskDeclarationRefused(str(exc), ("mask_type_folder",)) from exc
+    candidate, added = with_declared_masks(found.description, declarations)
+    if not added:
+        return DeclaredMasks((), None)
+    try:
+        publication = publish_description(folder, candidate, base_sha256=found.sha256)
+    # The publication's refusals (PublicationRefused, DraftExists, a held lock, ...) and a
+    # failed write: nothing published changes (publish_description).
+    except (PublicationRefused, DescriptionError, OutputLockedError, ValueError, OSError) as exc:
+        codes = tuple(str(issue.code) for issue in getattr(exc, "issues", ()))
+        raise MaskDeclarationRefused(f"The masks were not declared: {exc}", codes) from exc
+    return DeclaredMasks(added, publication)
+
+
+__all__ = [
+    "DeclaredMasks",
+    "MaskDeclaration",
+    "MaskDeclarationRefused",
+    "declare_masks",
+    "with_declared_masks",
+]
