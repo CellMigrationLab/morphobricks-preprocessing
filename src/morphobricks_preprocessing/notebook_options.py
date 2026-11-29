@@ -3,11 +3,22 @@
 from __future__ import annotations
 
 import math
+from types import MappingProxyType
 
 import ipywidgets as widgets
 
 from .image_type import FLUORESCENCE, RGB
 from .run.modes import AUTO, FULL, RESTART
+from .settings import CELLPOSE, COMMON, default_settings, run_arguments
+
+RUN_DEFAULTS = MappingProxyType(default_settings()[COMMON])
+"""The run step's starting values: the ``common`` section of ``defaults.toml`` (ADR 0011)."""
+CELLPOSE_DEFAULTS = MappingProxyType(default_settings(CELLPOSE)[CELLPOSE])
+"""The Cellpose forms' starting values: the ``cellpose`` section of ``defaults.toml``."""
+HISTOGRAM_DEFAULTS = run_arguments(default_settings())["histogram_settings"]
+"""The run step's recommended histogram settings, from the same ``common`` section."""
+INTENSITY_DEFAULTS = run_arguments(default_settings())["intensity_settings"]
+"""The intensity checks' starting limits, from the same ``common`` section."""
 
 ROLE_OPTIONS = [
     ("Z - depth (focal planes)", "Z"),

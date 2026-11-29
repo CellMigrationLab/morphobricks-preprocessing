@@ -1871,6 +1871,55 @@ is that check alone);
 `pair_counts` and `piece_counts` give the counts behind the report for one pair of masks or
 one mask.
 
+### Settings: load, modify, save, run
+
+The run's settings and the Cellpose settings are declared once, with their defaults, units and
+help, in the package's `defaults.toml` (MorphoBricks-Spec ADR 0011, the same in every brick).
+The notebook's widgets start from these values. `morphobricks_preprocessing.settings` loads,
+modifies and saves them with the five functions every brick exposes under the same names:
+
+```python
+from morphobricks_preprocessing import run_experiment
+from morphobricks_preprocessing.settings import (
+    cellpose_settings,
+    load_settings,
+    run_arguments,
+    save_settings,
+    update_settings,
+)
+
+settings = load_settings()  # the defaults; or load_settings("preprocessing.toml")
+settings = update_settings(settings, {"common": {"workers": "auto", "max_ram": 8 * 2**30}})
+settings = update_settings(settings, {"cellpose": {"diameter": 30.0, "device": "cpu"}})
+save_settings(settings, "preprocessing.toml")  # every setting written out, to edit or share
+result = run_experiment("/data/exp1", mapping, **run_arguments(settings))
+cellpose = cellpose_settings(settings)  # Settings(diameter=30.0, ...) for a segmentation
+```
+
+A settings file is TOML (JSON by its `.json` suffix), `settings_version = 1`, then `[common]`
+(the run: `mode`, `verify_content`, `workers`, `max_ram`, `memory_limit`, `bin_count`,
+`histogram_range`, `robust_quantiles`, `min_central_bins` and the intensity checks'
+`outlier_limit`, `saturation_limit`, `min_images`) and `[cellpose]` (`model`, `device`,
+`diameter`, `flow_threshold`, `cellprob_threshold`, `normalize`, `batch_size`). It may keep
+only what it changes:
+
+```toml
+settings_version = 1
+
+[cellpose]
+diameter = 30.0
+batch_size = 4
+```
+
+`verify_content`, `max_ram`, `bin_count` and `diameter` have no default: unset, they keep
+their meaning (as the earlier run recorded; no cap; the pixel type's bin count; the model's
+native scale). An unknown section or key, another `settings_version`, or a value the run or
+Cellpose would refuse is refused when the settings are loaded, updated or saved, naming it.
+`request_parameters(settings, "cellpose")` gives the flat parameters of one request
+(`common` overlaid with the section), as MorphoFeature passes them. The experiment
+description (`morphobricks.toml`), the run manifest and the records are not settings. The
+command line has no `--settings` option; its run options keep the same defaults.
+
 Reading the table, group statistics and normalisation parameters come from the
 normalization brick (`morphobricks_normalization`, installed with this package):
 `read_plane_histograms`, `PooledHistogram`, `group_records`, `min_max`,

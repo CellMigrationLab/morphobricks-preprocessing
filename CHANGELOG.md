@@ -10,6 +10,26 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **Settings: load, modify, save, run (MorphoBricks-Spec ADR 0011).** The run's settings and the
+  Cellpose settings are declared once, with their default, unit and help, in the package data
+  `defaults.toml`: section `common` (the run: `mode`, `verify_content`, `workers`, `max_ram`,
+  `memory_limit`, `bin_count`, `histogram_range`, `robust_quantiles`, `min_central_bins`,
+  `outlier_limit`, `saturation_limit`, `min_images`) and section `cellpose` (`model`, `device`,
+  `diameter`, `flow_threshold`, `cellprob_threshold`, `normalize`, `batch_size`).
+  `morphobricks_preprocessing.settings` exposes the five functions every brick shares,
+  `default_settings(section=None)`, `load_settings(path_or_mapping=None)`,
+  `update_settings(settings, changes)`, `save_settings(settings, path)` and
+  `request_parameters(settings, section=None)`, plus `run_arguments(settings)` (the keyword
+  arguments of `run_experiment`) and `cellpose_settings(settings)` (the Cellpose `Settings`).
+  A settings file is TOML (JSON by suffix) and may keep only what it changes; every value is
+  checked by the classes the run and Cellpose use when settings are loaded, updated or saved.
+  `_brick_settings.py` and `_brick_settings.PIN` are the Spec's module vendored byte for byte
+  from MorphoBricks-Spec `ce7c0c7` (`tests/test_brick_settings_pin.py`); `tests/test_settings.py`
+  holds the defaults file equal to `run_experiment`, `RunMode`, `HistogramSettings`,
+  `IntensityCheckSettings`, the Cellpose `Settings`, the command line's defaults and the
+  notebook's widgets. No command-line option is added. Not settings: the experiment
+  description, the run manifest and the records.
+
 - **`declare-masks`: declare masks added after preprocessing without the notebook (#587).** Masks
   segmented after a run (Cellpose on the output, for example) could be declared only in the
   notebook; a headless user, a LabConstrictor tool or an agent had to edit `morphobricks.toml` by
@@ -22,6 +42,26 @@ v0.5.1: no run before v0.5.1 is read.)
   declared otherwise is refused. The `R_MASK_TYPE_NOT_DECLARED` refusal now names the command.
   `tests/test_declare_masks.py` runs `run --masks` (refused), `declare-masks`, `run --masks` and
   `masks` from the command line.
+
+### Changed
+
+- **Requires morphobricks-normalization v0.9.0** (ADR 0011 settings, the shared scope words
+  `biological_repeat | fov | plane | patch`). The core dependency and the `he-mask` extra use the
+  identical URL at `@v0.9.0` (normalization `a58ced4`). Preprocessing's outputs are unchanged:
+  it never relied on normalization's default scope and never passes `image` (its tests name the
+  scope `biological_repeat` explicitly).
+- **The notebooks' starting values are read from `defaults.toml`:** the Cellpose forms' model,
+  device, thresholds and batch size; the run step's mode, memory limit, histogram range and robust
+  quantiles; the intensity checks' limits. The values are those of v0.9.1.
+
+### Breaking
+
+- **Through the dependency: normalization's default scope is now `biological_repeat`** (it was
+  `image`, now named `fov`). Code that builds `NormalizationSettings()` from the normalization
+  installed with this package and relied on the default gets parameters pooled over the
+  biological repeat. Migration: pass `NormalizationSettings(scope="fov")` for the former
+  behaviour, and replace `scope="image"` with `scope="fov"` (`image` is still read as `fov`, with
+  a `DeprecationWarning`). Nothing in preprocessing changes.
 
 ### Fixed
 
