@@ -78,6 +78,25 @@ _LABEL_KEYS = ("folder", "condition", "biological_repeat", "technical_repeat")
 class ManifestFormatError(ValueError):
     """Raised when a file is not a run manifest this version can read."""
 
+
+class ManifestVersionError(ManifestFormatError):
+    """Raised for a manifest of a ``manifest_version`` this package does not read.
+
+    Attributes
+    ----------
+    found
+        The version the manifest records (``RunInputs.open`` refuses it as
+        ``RUN_FOLDER_VERSION``, Spec ADR 0007).
+    """
+
+    def __init__(self, message: str, found: object) -> None:
+        super().__init__(message)
+        self.found = found
+
+    def __reduce__(self) -> tuple:
+        """Pickle with the version found."""
+        return (type(self), (str(self), self.found))
+
     code: str | None = None
     """The refusal's code when it has one, else None."""
 
@@ -364,7 +383,7 @@ class RunManifest:
         except ManifestFormatError:
             raise
         except UnsupportedVersionError as exc:  # a later version's manifest: plainly refused
-            raise ManifestFormatError(str(exc)) from exc
+            raise ManifestVersionError(str(exc), data.get("manifest_version")) from exc
         except KeyError as exc:  # a key every current manifest writes: never defaulted (PP-05)
             raise ManifestFormatError(
                 f"The manifest is incomplete: it has no {exc.args[0]!r}, which every version "

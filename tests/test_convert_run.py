@@ -300,10 +300,11 @@ def test_run_inputs_refuses_a_conversion_record_changed_or_gone_since_the_run(tm
     RunInputs.open(out, experiment_root=moved)  # the copies moved, with their record
     data = (moved / CONVERSION_RECORD_FILENAME).read_bytes()
     (moved / CONVERSION_RECORD_FILENAME).write_bytes(data.replace(b'"converted"', b'"copied"', 1))
-    with pytest.raises(RunInputsError, match="conversion record .* changed since"):
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE: .*conversion.json") as raised:
         RunInputs.open(out, experiment_root=moved)
+    assert raised.value.reason == "content"
     (moved / CONVERSION_RECORD_FILENAME).unlink()
-    with pytest.raises(RunInputsError, match="missing"):
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE"):
         RunInputs.open(out, experiment_root=moved)
     moved.rename(copies)
     record.write_bytes(data)  # bytes: write_text would add CR on Windows

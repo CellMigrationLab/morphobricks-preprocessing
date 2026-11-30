@@ -45,13 +45,13 @@ from pathlib import Path
 import numpy as np
 from morphobricks_normalization.csv_io import (
     OUTPUT_FILENAME,
+    SCHEMA_VERSION,
     CsvFormatError,
     read_plane_histogram_table,
 )
 from morphobricks_normalization.records import PlaneRecord
 
 from .calibration import CALIBRATION_FILENAME
-from .conversion_check import conversion_problem
 from .description import Description
 from .design import DESIGN_FILENAME
 from .fingerprint import Fingerprint
@@ -59,9 +59,10 @@ from .folder_rules import masks_folder_issues
 from .links import LinkRefusedError
 from .manifest import (
     MANIFEST_FILENAME,
+    MANIFEST_VERSION,
     FileEntry,
+    ManifestVersionError,
     RunManifest,
-    file_sha256,
     parse_manifest,
 )
 from .mask_conversion import ConversionInputs
@@ -73,8 +74,19 @@ from .planes import DEFAULT_MEMORY_LIMIT
 from .recorded_sizes import RecordedSize
 from .required_description import FIX, is_published, required_message
 from .run.generation import published_path, read_stable
+from .run_folder_errors import (
+    RunFolderError,
+    run_folder_busy,
+    run_folder_layout,
+    run_folder_not_a_run,
+    run_folder_stale,
+    run_folder_version,
+    unrecorded_message,
+)
+from .run_inputs_checks import check_calibration, check_conversion, check_sha, refuse_moved
 from .run_inputs_error import (
     DescriptionRequiredError,
+    ZarrNotInstalledError,
 )
 from .run_inputs_error import RunInputsError as RunInputsError  # re-exported (moved)
 from .run_inputs_image import LazyImage as LazyImage  # re-exported (moved)
@@ -91,9 +103,7 @@ from .run_inputs_semantic import (
 from .run_inputs_stopped import stopped_run_refusal
 from .run_inputs_text import (
     _ZARR_MISSING,
-    _changed_text,
     _labels_unreadable_text,
-    _unrecorded_text,
     _without_axes_text,
 )
 from .run_inputs_tissue import TissueMaskInputs
@@ -103,20 +113,24 @@ from .unrecorded import UnrecordedFiles, unrecorded_files
 from .zarr_input import NgffError, ZarrUnavailableError
 
 
-class UnrecordedFilesError(RunInputsError):
-    """The experiment holds images or masks the run neither recorded nor excluded.
+class UnrecordedFilesError(RunFolderError):
+    """``RUN_FOLDER_UNRECORDED``: images or masks the run neither recorded nor excluded.
 
     A brick never discovers files itself and never leaves them out without a word: run
-    preprocessing again on the experiment as it is, or exclude the images.
+    preprocessing again on the experiment as it is, or exclude the images. The text is
+    :func:`.run_folder_errors.run_folder_unrecorded`'s (Spec ADR 0007).
 
     Attributes
     ----------
     files
         The unrecorded images and masks (:class:`.unrecorded.UnrecordedFiles`).
+    paths
+        The images, then the masks, each sorted.
     """
 
     def __init__(self, files: UnrecordedFiles) -> None:
-        super().__init__(_unrecorded_text(files))
+        paths = (*sorted(files.images), *sorted(files.masks))
+        super().__init__("RUN_FOLDER_UNRECORDED", unrecorded_message(paths), paths)
         self.files = files
 
     def __reduce__(self) -> tuple:
@@ -275,16 +289,16 @@ class RunInputs(
         """Read the manifest and the files it names, checking their SHA-256."""
         manifest, digest = _manifest(output)
         table = published_path(output, OUTPUT_FILENAME, manifest.csv_sha256)
-        _check_sha(table, manifest.csv_sha256, "histogram table")
+        check_sha(table, manifest.csv_sha256)
         if manifest.experiment_design_sha256 is not None:
             design = published_path(output, DESIGN_FILENAME, manifest.experiment_design_sha256)
-            _check_sha(design, manifest.experiment_design_sha256, "design")
-        _check_calibration(output / CALIBRATION_FILENAME, manifest.calibration_sha256)
+            check_sha(design, manifest.experiment_design_sha256)
+        check_calibration(output / CALIBRATION_FILENAME, manifest.calibration_sha256)
         description = check_description(output, manifest)  # A_DRAFT_REFUSED, or changed
         check_section_digests(manifest, description)  # the digests a consumer keys on (#490)
         check_channel_coverage(manifest, description)  # recorded as the description's (#490)
         root = Path(experiment_root or manifest.experiment_root).resolve()
-        _check_conversion(root, manifest)
+        check_conversion(root, manifest)
         # A masks folder given is used as given, never replaced by the recorded one (#487).
         masks = (
             (manifest.masks or {}).get("folder")
@@ -294,7 +308,7 @@ class RunInputs(
         refused = [] if masks is None else masks_folder_issues(masks, root, output)
         if refused:
             # A run recorded before these folder rules (audit B1) is refused as a new one is.
-            raise RunInputsError(f"The run cannot be used: {refused[0].message}")
+            raise run_folder_layout(refused[0].message, refused[0].paths)
         return cls(
             output_folder=output,
             experiment_root=root,
@@ -383,16 +397,22 @@ class RunInputs(
         """Refuse changed or gone files, masks without axes or shared, unrecorded files."""
         images = counted(checking, "images", self.manifest.files, RELATIVE)
         changed = [e.relative_path for e in images if not self._unchanged(e)]
-        if not changed and self.manifest.settings.verify_content:
+        if changed:
+            refuse_moved(self.experiment_root, [e.relative_path for e in self.files], "images")
+            raise run_folder_stale(sorted(changed), "fingerprint")
+        if self.manifest.settings.verify_content:
             entries = counted(checking, "contents", self.manifest.files, RELATIVE)
             changed = content_changed(entries, self.experiment_root, memo)
-        if changed:
-            raise RunInputsError(_changed_text(changed))
+            if changed:
+                raise run_folder_stale(sorted(changed), "content")
         recorded = (self.manifest.masks or {}).get("files", ())
         masks = counted(checking, "masks", recorded, lambda m: m["path"])
         changed = [m["path"] for m in masks if not self._mask_unchanged(m)]
         if changed:
-            raise RunInputsError(_changed_text(changed, "mask"))
+            in_folder = [m["path"] for m in recorded if m["source"] == FOLDER]
+            if self.masks_root is not None and len(in_folder) == len(recorded):
+                refuse_moved(self.masks_root, in_folder, "masks")
+            raise run_folder_stale(sorted(changed), "fingerprint")
         without_axes = [m["path"] for m in recorded if not m.get("axes") or not m.get("roles")]
         if without_axes:
             raise RunInputsError(_without_axes_text(without_axes))
@@ -405,11 +425,11 @@ class RunInputs(
                 self.manifest, self.experiment_root, self.masks_root, self.output_folder
             )
         except ZarrUnavailableError as exc:
-            raise RunInputsError(_ZARR_MISSING) from exc
+            raise ZarrNotInstalledError(_ZARR_MISSING) from exc
         except NgffError as exc:
             raise RunInputsError(_labels_unreadable_text(exc)) from exc
-        except LinkRefusedError as exc:
-            raise RunInputsError(f"The run cannot be checked:\n{exc}") from exc
+        except LinkRefusedError as exc:  # the link rules of the folders walked (#81)
+            raise run_folder_layout(f"The run cannot be checked:\n{exc}") from exc
         if unrecorded:
             raise UnrecordedFilesError(unrecorded)
 
@@ -430,7 +450,7 @@ class RunInputs(
         """Return a position's entry after checking its image is unchanged since the run."""
         entry = self._entry(fov)
         if not self._unchanged(entry):
-            raise RunInputsError(_changed_text([entry.relative_path]))
+            raise run_folder_stale([entry.relative_path], "fingerprint")
         return entry
 
     def _unchanged(self, entry: FileEntry) -> bool:
@@ -465,14 +485,13 @@ def open_checked(
 ) -> RunInputs:
     """Open a run as :meth:`RunInputs.open` does, with ``checking`` and ``memo`` (one press)."""
     output = Path(output_folder).resolve()
+    if not output.is_dir():  # nothing to read: not a run folder (Spec ADR 0007)
+        raise run_folder_not_a_run(output)
     checking("run", 0, 0, "")
     # One generation of the outputs (contract §9): read again if a run published meanwhile.
     inputs = read_stable(output, lambda: RunInputs._read(output, experiment_root, masks_root))
     if inputs is None:
-        raise RunInputsError(
-            f"Another run kept publishing new results in {output} while they were being "
-            "opened. Open the run again once it has finished."
-        )
+        raise run_folder_busy(output)
     inputs._check_files(checking, memo)
     return inputs
 
@@ -492,55 +511,27 @@ def _manifest(output: Path) -> tuple[RunManifest, str]:
         (issue #322); it carries that run's error issues.
     RunReportUnreadableError
         ``RUN_FOLDER_REPORT_UNREADABLE``: there is no manifest, and the report cannot be read.
-    RunInputsError
-        When there is no manifest, and no report of a stopped run.
+    RunFolderError
+        ``RUN_FOLDER_NOT_A_RUN`` when there is no folder, or no manifest and no report of a
+        stopped run; ``RUN_FOLDER_VERSION`` for a manifest of another version.
     ManifestFormatError
-        When the manifest cannot be read, or is of an older version (run preprocessing again).
+        When the manifest cannot be read.
     """
     path = output / MANIFEST_FILENAME
+    if not output.is_dir():
+        raise run_folder_not_a_run(output)
     if not path.exists():
         stopped = stopped_run_refusal(output)  # the one reader of the report (issue #322)
         if stopped is not None:
             raise stopped
-        raise RunInputsError(f"{output} holds no {MANIFEST_FILENAME}: run preprocessing first.")
+        raise run_folder_not_a_run(output)
     if not is_published(output):
         raise DescriptionRequiredError(f"{required_message(output)} {FIX}")
     raw = path.read_bytes()
-    return parse_manifest(raw, path), hashlib.sha256(raw).hexdigest()
-
-
-def _check_sha(path: Path, expected: str, what: str) -> None:
-    """Refuse a file whose SHA-256 is not the one the manifest recorded."""
-    if not path.exists() or file_sha256(path) != expected:
-        raise RunInputsError(
-            f"The {what} {path.name} is not the one the run wrote (missing, or changed since). "
-            "Run preprocessing again."
-        )
-
-
-def _check_calibration(path: Path, expected: str | None) -> None:
-    """Refuse a ``calibration.csv`` changed, removed or added since the run."""
-    if expected is not None:
-        _check_sha(path, expected, "calibration")
-    elif path.exists():
-        raise RunInputsError(
-            f"{path.name} was added since the run, so the pixel sizes it records may not be "
-            "the ones stated now. Run preprocessing again."
-        )
-
-
-def _check_conversion(root: Path, manifest: RunManifest) -> None:
-    """Refuse a changed or gone conversion record, or a copy changed since it was written."""
-    paths = [e.relative_path for e in manifest.files]
-    problem = conversion_problem(
-        root,
-        manifest.conversion_record_sha256,
-        paths,
-        manifest.projection,
-        [(m["image"], m["path"]) for m in (manifest.masks or {}).get("files", [])],
-    )
-    if problem is not None:
-        raise RunInputsError(problem)
+    try:
+        return parse_manifest(raw, path), hashlib.sha256(raw).hexdigest()
+    except ManifestVersionError as exc:
+        raise run_folder_version(path, "run manifest", exc.found, MANIFEST_VERSION) from exc
 
 
 def _records(table: Path, manifest: RunManifest) -> tuple[PlaneRecord, ...]:
@@ -550,6 +541,8 @@ def _records(table: Path, manifest: RunManifest) -> tuple[PlaneRecord, ...]:
     or rows whose channel IDs are not the ones the manifest recorded for their image are
     refused: nothing is converted or relabelled.
     """
+    if manifest.schema_version != SCHEMA_VERSION:
+        raise run_folder_version(table, "histogram table", manifest.schema_version, SCHEMA_VERSION)
     try:
         records = read_plane_histogram_table(table).records
     except CsvFormatError as exc:

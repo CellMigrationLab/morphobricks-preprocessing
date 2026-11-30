@@ -10,6 +10,68 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The shared pieces of every brick's entry on a run folder (MorphoBricks-Spec ADR 0007, step
+  J2-0, accepted with its revision of 30 November 2026).** Nothing here runs a brick; each brick's
+  own `run_folder` and `run`/`check` commands build on these, so the wave's bricks pin one
+  implementation:
+  - `ENTRY_*` constructors (`entry_errors`, ADR 0007 question 11: they live here):
+    `entry_setting_missing`, `entry_setting_invalid` (the renamed choice codes, question 13),
+    `entry_output_place`, `entry_output_exists`, `entry_output_incomplete`,
+    `entry_identity_uncertain`, each returning an `EntryError` with `code`, `message`, `fix` and
+    `subjects` (`as_json()` is the one JSON object a command line writes on stderr).
+  - The entry settings reader (`entry_settings`, `entry_declaration`; question 10: one file, ADR
+    0011's settings file): `read_declaration(brick, defaults.toml, entry_settings.json)`,
+    `resolve_settings(...)` (values from the file through ADR 0011's `set_values`, an earlier
+    output, the Spec's closed list `SPEC_DEFAULTS` with `keep_border_objects = false`
+    (question 12), the notebook's device, or one allowed value; every missing required setting in
+    one `ENTRY_SETTING_MISSING`, `defaults.toml` notwithstanding; declared keys only),
+    `folder_values` (`channel_ids`, `mask_ids`, `time_points`, `rgb_units`, `fov_keys`, no pixel)
+    and `settings_template` (the file to fill, `"<CHOOSE: ...>"` placeholders).
+  - The run record `morphobricks_entry.json` (`entry_record`, `entry_identity`, `entry_publish`):
+    `brick_identity` (every installed file of the brick hashed against its `RECORD`; libraries by
+    name, version, commit and `RECORD` SHA-256; Python, machine, threads), `build_record`,
+    `write_entry_record`, `check_entry_record`, `EntryResult`, the reuse-or-refuse rule
+    `reuse_or_refuse` (RE10), `default_output` (`<run folder>__<brick_id>`),
+    `check_output_place`, `staging_folder` and the exclusive `publish` (`renameat2` with
+    `RENAME_NOREPLACE` on Linux, an exclusive `mkdir` elsewhere).
+  - The notebook card "Run on a validated folder" (`notebook_entry_card.EntryCard`), built from a
+    brick's declaration only.
+  - Test helpers for the bricks' conformance suites: `testing_spy.decoder_spy` (every call that
+    decodes pixels, by route) and `testing_folder_states` (the folder states of row E2).
+
+- **`declare-masks`: declare masks added after preprocessing without the notebook (#587).** Masks
+  segmented after a run (Cellpose on the output, for example) could be declared only in the
+  notebook; a headless user, a LabConstrictor tool or an agent had to edit `morphobricks.toml` by
+  hand before `run --masks` accepted them. `morphobricks-preprocessing declare-masks --output OUT
+  --type Cells=instances [--type Nuclei=instances] [--masks MASKS]` and the public function
+  `mask_declare.declare_masks` add the `[masks.*]` tables. The representation is stated, never
+  defaulted. The ID is the folder name or the one given (`TYPE=REPRESENTATION:ID`); an invalid
+  one is refused, not repaired. The file is published by `publish_description` (lock, base
+  SHA-256, the reader's checks). A retry with the same answers writes nothing, and a mask type
+  declared otherwise is refused. The `R_MASK_TYPE_NOT_DECLARED` refusal now names the command.
+  `tests/test_declare_masks.py` runs `run --masks` (refused), `declare-masks`, `run --masks` and
+  `masks` from the command line.
+
+### Changed
+
+- **Every run-folder refusal of `RunInputs.open` has its Spec ADR 0007 code (#598, in part).**
+  One constructor per code in the new `run_folder_errors` module, each returning a
+  `RunFolderError` (a `RunInputsError`) with the ADR's text, `paths` and, for a stale folder,
+  `reason` (`fingerprint`, `content` or `added`): `RUN_FOLDER_NOT_A_RUN` (no folder, or no
+  manifest and no stopped run's report), `RUN_FOLDER_VERSION` (a run manifest, histogram table,
+  conversion record or, by the owner's answer to ADR 0007 question 8, **a run report** of
+  another version: no longer `RUN_FOLDER_REPORT_UNREADABLE`), `RUN_FOLDER_STALE` (a recorded image,
+  mask, table, design, calibration, description or conversion record changed or gone, a
+  `calibration.csv` added), `RUN_FOLDER_MOVED` (every recorded image, or mask, missing where the
+  run read it), `RUN_FOLDER_UNRECORDED` (`UnrecordedFilesError` is now a `RunFolderError`),
+  `RUN_FOLDER_BUSY` and `RUN_FOLDER_LAYOUT` (the folder rules, and a link refused by the link
+  rules). **Breaking for a caller that matched the old texts** (MorphoFeature's match of the
+  "N images changed" text, its `run_verification.py`): match the code instead. OME-Zarr images
+  without the `zarr` extra are `ZarrNotInstalledError` (`zarr_not_installed`, the run's own code),
+  their message unchanged. The other refusals of `RunInputs` (a manifest that contradicts its
+  description, a mask recorded without axes, a caller's path that is no image of the run, ...)
+  keep their own text and code, as ADR 0007 keeps them.
+
 - **Settings: load, modify, save, run (MorphoBricks-Spec ADR 0011).** The run's settings and the
   Cellpose settings are declared once, with their default, unit and help, in the package data
   `defaults.toml`: section `common` (the run: `mode`, `verify_content`, `workers`, `max_ram`,
@@ -30,21 +92,6 @@ v0.5.1: no run before v0.5.1 is read.)
   notebook's widgets. No command-line option is added. Not settings: the experiment
   description, the run manifest and the records.
 
-- **`declare-masks`: declare masks added after preprocessing without the notebook (#587).** Masks
-  segmented after a run (Cellpose on the output, for example) could be declared only in the
-  notebook; a headless user, a LabConstrictor tool or an agent had to edit `morphobricks.toml` by
-  hand before `run --masks` accepted them. `morphobricks-preprocessing declare-masks --output OUT
-  --type Cells=instances [--type Nuclei=instances] [--masks MASKS]` and the public function
-  `mask_declare.declare_masks` add the `[masks.*]` tables. The representation is stated, never
-  defaulted. The ID is the folder name or the one given (`TYPE=REPRESENTATION:ID`); an invalid
-  one is refused, not repaired. The file is published by `publish_description` (lock, base
-  SHA-256, the reader's checks). A retry with the same answers writes nothing, and a mask type
-  declared otherwise is refused. The `R_MASK_TYPE_NOT_DECLARED` refusal now names the command.
-  `tests/test_declare_masks.py` runs `run --masks` (refused), `declare-masks`, `run --masks` and
-  `masks` from the command line.
-
-### Changed
-
 - **Requires morphobricks-normalization v0.9.0** (ADR 0011 settings, the shared scope words
   `biological_repeat | fov | plane | patch`). The core dependency and the `he-mask` extra use the
   identical URL at `@v0.9.0` (normalization `a58ced4`). Preprocessing's outputs are unchanged:
@@ -62,6 +109,12 @@ v0.5.1: no run before v0.5.1 is read.)
   biological repeat. Migration: pass `NormalizationSettings(scope="fov")` for the former
   behaviour, and replace `scope="image"` with `scope="fov"` (`image` is still read as `fov`, with
   a `DeprecationWarning`). Nothing in preprocessing changes.
+- **`RunInputs.open`'s run-folder refusals have new texts and codes** (Spec ADR 0007; see
+  Changed): a caller that matched a message ("changed or missing since the run", "holds no
+  run_manifest.json", "histogram table", ...) matches the `RUN_FOLDER_*` code instead. A run
+  report of another version is `RUN_FOLDER_VERSION` (a `RunFolderError`), no longer a
+  `RunReportUnreadableError`. MorphoFeature and CellPatcher add `RUN_FOLDER_VERSION` in the same
+  wave (ADR 0007 R3).
 
 ### Fixed
 

@@ -29,10 +29,10 @@ from .masks.objects import ObjectsReadPlan, objects_read_plan
 from .masks.read import read_mask_plane
 from .masks.window import mask_window_plan, read_mask_window
 from .planes import DEFAULT_MEMORY_LIMIT
+from .run_folder_errors import run_folder_stale
 from .run_inputs_error import (
     MasksFolderNotFoundError,
     MasksFolderUnreadableError,
-    RunInputsError,
 )
 from .run_inputs_request import (
     BINARY,
@@ -42,7 +42,6 @@ from .run_inputs_request import (
     FovSelection,
     MaskSelection,
 )
-from .run_inputs_text import _changed_text
 from .run_inputs_window import _check_planes, _coordinate
 from .windows import LEVEL, WindowPlan, check_level
 
@@ -273,13 +272,13 @@ class MaskInputs:
         recorded = self._mask_entry(entry.relative_path, mask_type)
         self.require_checked(recorded, mask_type)  # A_MASK_UNCHECKED (a described run)
         if not self._mask_unchanged(recorded):
-            raise RunInputsError(_changed_text([recorded["path"]], "mask"))
+            raise run_folder_stale([recorded["path"]], "fingerprint")
         mask = MaskFile(recorded["image"], recorded["type"], recorded["path"], recorded["source"])
         folder = self.masks_root if mask.source == FOLDER else None
         stored, shape, dtype = _mask_header(mask, folder, self.experiment_root)
         # The mask is read through the axes it is stored with, as the run recorded them.
         if stored != recorded["axes"] or list(shape) != list(recorded["shape"]):
-            raise RunInputsError(_changed_text([mask.path], "mask"))
+            raise run_folder_stale([mask.path], "fingerprint")
         mask = MaskFile(
             mask.image,
             mask.mask_type,

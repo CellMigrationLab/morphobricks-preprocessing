@@ -23,6 +23,7 @@ from described_tree import run_described
 from description_tree import MAPPING, build_experiment
 from morphobricks_preprocessing.description import description_from_bytes
 from morphobricks_preprocessing.discovery_report import _issue_dict
+from morphobricks_preprocessing.run_folder_errors import run_folder_version
 from morphobricks_preprocessing.run_inputs import RunInputs, RunInputsError
 from morphobricks_preprocessing.run_inputs_error import (
     DraftRefusedError,
@@ -34,7 +35,7 @@ from spec_pin import fixtures
 
 VALID = {item.name.split("_")[0]: item for item in fixtures("valid")}
 REPORT = "discovery_report.json"
-NO_RUN = "holds no run_manifest.json: run preprocessing first."
+NO_RUN = "RUN_FOLDER_NOT_A_RUN: .* is not a preprocessing run folder"
 
 
 def _tree(tmp_path, name):
@@ -171,12 +172,12 @@ def test_a_folder_with_no_run_keeps_its_refusal(tmp_path):
     out.mkdir()
     with pytest.raises(RunInputsError, match=NO_RUN) as raised:
         RunInputs.open(out)
-    assert type(raised.value) is RunInputsError and raised.value.code is None
+    assert raised.value.code == "RUN_FOLDER_NOT_A_RUN"  # Spec ADR 0007, a code at last
     # A draft alone (a description not yet published, no run) is still "no run".
     (out / "morphobricks.draft.json").write_text('{"repeats": "garbage"}', encoding="utf-8")
     with pytest.raises(RunInputsError, match=NO_RUN) as raised:
         RunInputs.open(out)
-    assert type(raised.value) is RunInputsError
+    assert raised.value.code == "RUN_FOLDER_NOT_A_RUN"
 
 
 @pytest.mark.parametrize(
@@ -194,7 +195,7 @@ def test_a_report_that_says_no_run_stopped_keeps_the_no_run_refusal(tmp_path, ch
     (out / REPORT).write_text(json.dumps(report, indent=2), encoding="utf-8")
     with pytest.raises(RunInputsError, match=NO_RUN) as raised:
         RunInputs.open(out)
-    assert type(raised.value) is RunInputsError
+    assert raised.value.code == "RUN_FOLDER_NOT_A_RUN"
 
 
 def test_a_draft_refusal_is_unchanged(tmp_path):
@@ -216,13 +217,13 @@ def test_stale_files_keep_their_refusals_also_after_a_later_run_stopped(tmp_path
     image.write_bytes(b"not a TIFF")
     assert not run_described(root, MAPPING, output_folder=out).written
     assert _report(out)["status"] == "stopped" and (out / "run_manifest.json").exists()
-    with pytest.raises(RunInputsError, match="changed or missing") as raised:
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE") as raised:
         RunInputs.open(out)
     assert not isinstance(raised.value, RunStoppedError)
     # A changed table is still refused as stale (it is checked before the images).
     table = out / "plane_histograms.csv"
     table.write_bytes(table.read_bytes() + b"\n")
-    with pytest.raises(RunInputsError, match="histogram table") as raised:
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE: .*plane_histograms.csv") as raised:
         RunInputs.open(out)
     assert not isinstance(raised.value, RunStoppedError)
 
@@ -232,9 +233,19 @@ def test_an_unknown_report_version_is_refused_naming_the_file(tmp_path, version)
     _, out = _stopped_v29(tmp_path)
     report = _report(out) | {"report_version": version}
     (out / REPORT).write_text(json.dumps(report), encoding="utf-8")
-    with pytest.raises(RunReportUnreadableError) as raised:
+    with pytest.raises(RunInputsError) as raised:
         RunInputs.open(out)
     refusal = raised.value
+    if isinstance(version, str):  # another version: RUN_FOLDER_VERSION (ADR 0007 Q8)
+        assert refusal.code == "RUN_FOLDER_VERSION"
+        assert str(refusal) == str(
+            run_folder_version(out.resolve() / REPORT, "run report", version, "1")
+        )
+        assert refusal.paths == (str(out.resolve() / REPORT),)
+        again = pickle.loads(pickle.dumps(refusal))
+        assert (type(again), str(again), again.code) == (type(refusal), str(refusal), refusal.code)
+        return
+    assert isinstance(refusal, RunReportUnreadableError)  # no version text: malformed
     assert refusal.code == "RUN_FOLDER_REPORT_UNREADABLE"
     assert refusal.path == out.resolve() / REPORT
     assert str(out.resolve() / REPORT) in str(refusal)

@@ -395,12 +395,12 @@ def test_full_and_failed_runs_keep_the_calibration(calibrated):
 
 def test_run_inputs_refuse_a_calibration_changed_or_added_since_the_run(calibrated):
     path = state(calibrated.output, ".,X,1,um\n")
-    with pytest.raises(RunInputsError, match="calibration.csv was added since the run"):
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE: .*calibration.csv"):
         RunInputs.open(calibrated.output)
     assert again(calibrated).written
     RunInputs.open(calibrated.output)
     state(calibrated.output, ".,X,2,um\n")
-    with pytest.raises(RunInputsError, match="calibration calibration.csv is not the one"):
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE: .*calibration.csv"):
         RunInputs.open(calibrated.output)
     path.unlink()
     with pytest.raises(RunInputsError, match="calibration"):

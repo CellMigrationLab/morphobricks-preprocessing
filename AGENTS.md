@@ -213,6 +213,27 @@ src/morphobricks_preprocessing/
   run_inputs_text.py the texts RunInputs refuses a run with (moved from run_inputs.py in PP-12)
   open_checks.py    OPEN_PHASES, counted: the phases of opening a run told to a progress callback
                     (run_inputs.open_checked: RunInputs.open with checking=; #574) (pure)
+  run_folder_errors.py the RUN_FOLDER_* family of Spec ADR 0007: one constructor per code
+                    (run_folder_not_a_run, _version, _stale, _moved, _unrecorded, _busy, _layout),
+                    each a RunFolderError (a RunInputsError with code, paths, reason) raised by
+                    RunInputs.open; run_inputs_checks.py open's file checks (stale, moved,
+                    conversion record version); a run report of another version is
+                    RUN_FOLDER_VERSION (ADR 0007 Q8)
+  entry_errors.py   the ENTRY_* constructors of Spec ADR 0007 (Q11: here): EntryError (code,
+                    message, fix, subjects; as_json), ENTRY_SETTING_MISSING/INVALID (Q13),
+                    ENTRY_OUTPUT_PLACE/EXISTS/INCOMPLETE, ENTRY_IDENTITY_UNCERTAIN
+  entry_declaration.py a brick's entry declaration (defaults.toml + entry_settings.json) and
+                    SPEC_DEFAULTS, the Spec's closed list (keep_border_objects = false, Q12);
+                    entry_settings.py resolve_settings (values and their sources from one ADR
+                    0011 settings file, Q10), folder_values (no pixel), settings_template
+  entry_record.py   morphobricks_entry.json: build_record, write_entry_record, check_entry_record,
+                    EntryResult, reuse_or_refuse (RE10); entry_identity.py brick_identity (every
+                    file of the brick hashed against RECORD, libraries by RECORD digest);
+                    entry_publish.py default_output, check_output_place, staging_folder, publish
+                    (renameat2 RENAME_NOREPLACE, or an exclusive mkdir)
+  notebook_entry_card.py the card "Run on a validated folder" of every brick (ADR 0007 Q6)
+  testing_spy.py    decoder_spy: every pixel-decoding route counted (ADR 0007 "0 reads");
+                    testing_folder_states.py the folder states of row E2
   run_inputs_stopped.py stopped_run_refusal: the one reader of discovery_report.json for the
                     bricks; RunInputs.open raises RunStoppedError (RUN_FOLDER_STOPPED, the
                     stopped run's error issues as the report records them) or

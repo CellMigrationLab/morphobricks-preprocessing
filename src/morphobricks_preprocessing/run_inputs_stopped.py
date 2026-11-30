@@ -10,10 +10,12 @@ before any pixel), and returns:
   ``run`` step whose status is ``stopped``: its error issues, in the report's order, with their
   code, message, paths and action exactly as the report records them;
 - :class:`.run_inputs_error.RunReportUnreadableError` (``RUN_FOLDER_REPORT_UNREADABLE``) naming
-  the file for a report that cannot be read, is not of the shape report version 1 writes, is of
-  another report version, or says the run stopped without recording an error;
+  the file for a report that cannot be read, is not of the shape report version 1 writes, or
+  says the run stopped without recording an error;
+- :func:`.run_folder_errors.run_folder_version` (``RUN_FOLDER_VERSION``) for a report of another
+  report version (Spec ADR 0007 question 8, decided 30 November 2026);
 - None otherwise (no report, the report of ``check``, a provisional report, a ``written``
-  report): ``open`` then refuses the folder as before, "holds no run_manifest.json".
+  report): ``open`` then refuses the folder as ``RUN_FOLDER_NOT_A_RUN``.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from pathlib import Path
 
 from .discovery_report import REPORT_FILENAME, REPORT_VERSION, STOPPED, WRITTEN
 from .manifest import MANIFEST_FILENAME
+from .run_folder_errors import run_folder_version
 from .run_inputs_error import RunInputsError, RunReportUnreadableError, RunStoppedError
 from .validation import Severity, ValidationIssue, plural
 
@@ -77,13 +80,9 @@ def _refusal(output: Path, path: Path, data: bytes) -> RunInputsError | None:
     if version != REPORT_VERSION:
         if not isinstance(version, str):
             raise _Malformed("it has no report version")
-        return RunReportUnreadableError(
-            f"{RunReportUnreadableError.code}: {path} is report version {version!r}; this "
-            f"preprocessing reads report version {REPORT_VERSION}, so it cannot say why the run "
-            f"in {output} published nothing. Run preprocessing again into that folder with this "
-            "version. No image or mask was read.",
-            path,
-        )
+        # Another report version is RUN_FOLDER_VERSION, like any other file of the run (owner
+        # answer to Spec ADR 0007 question 8, 30 November 2026).
+        return run_folder_version(path, "run report", version, REPORT_VERSION)
     step = _one_of(report, "step", _STEPS)
     status = _one_of(report, "status", (STOPPED, WRITTEN))
     provisional = report.get("provisional")

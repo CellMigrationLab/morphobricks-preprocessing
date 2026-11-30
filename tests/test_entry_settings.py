@@ -1,0 +1,238 @@
+"""The ENTRY_* constructors and the entry settings reader (Spec ADR 0007 RE5, RE6, R2; E4, E5)."""
+
+from __future__ import annotations
+
+import pickle
+import tomllib
+
+import pytest
+
+from morphobricks_preprocessing import RunInputs
+from morphobricks_preprocessing import entry_errors as errors
+from morphobricks_preprocessing.entry_settings import (
+    SPEC_DEFAULTS,
+    DeclarationError,
+    folder_values,
+    read_declaration,
+    resolve_settings,
+    settings_template,
+)
+from morphobricks_preprocessing.testing import make_described_run
+from spec_pin import fixtures
+
+VALID = {item.name.split("_")[0]: item for item in fixtures("valid")}
+CITED = SPEC_DEFAULTS["keep_border_objects"].citation
+
+DEFAULTS = {
+    "settings_version": 1,
+    "common": {
+        "patch_size": {"default": 128, "unit": "px", "help": "Patch side."},
+        "channels": {"unit": "", "help": "The channels to read."},
+        "keep_border_objects": {"default": False, "unit": "", "help": "Keep border objects."},
+        "workers": {"default": 1, "unit": "1", "help": "Threads."},
+        "channel_index": {"unit": "", "help": "Never a setting."},
+        "time_point": {"unit": "", "help": "The time point."},
+    },
+    "grid": {"overlap": {"default": 0.0, "unit": "1", "help": "Overlap."}},
+}
+DECLARED = {
+    "common.patch_size": {"type": "integer"},
+    "common.channels": {"type": "list[string]", "allowed": {"from_folder": "channel_ids"}},
+    "common.keep_border_objects": {"type": "boolean", "default": False, "spec": CITED},
+    "common.workers": {"type": "integer", "affects_values": False},
+    "common.channel_index": {"type": "integer", "recorded_fact": "the resolver's C index"},
+    "common.time_point": {"type": "integer", "allowed": {"from_folder": "time_points"}},
+    "grid.overlap": {"type": "number", "required": "never"},
+}
+
+
+def _declaration(**changes):
+    return read_declaration("demo", DEFAULTS, {**DECLARED, **changes})
+
+
+@pytest.fixture(scope="module")
+def inputs(tmp_path_factory):
+    run = make_described_run(tmp_path_factory.mktemp("v01"), VALID["v01"].data)
+    return RunInputs.open(run.output)
+
+
+def test_a_run_given_nothing_is_missing_every_required_setting_defaults_notwithstanding():
+    with pytest.raises(errors.EntryError) as raised:
+        resolve_settings(_declaration())
+    refusal = raised.value
+    assert refusal.code == "ENTRY_SETTING_MISSING"
+    # patch_size has a defaults.toml default and is still asked (ADR 0007 R2).
+    assert refusal.subjects == ("common.channels", "common.patch_size", "common.time_point")
+    assert str(refusal).startswith("ENTRY_SETTING_MISSING: demo needs 3 setting(s)")
+    assert "demo settings -o FILE --run-folder RUN" in refusal.fix
+
+
+def test_given_values_spec_defaults_and_fixed_values_have_their_sources(inputs):
+    given = {"common": {"patch_size": 128, "channels": ["DNA"], "workers": 2}}
+    found = resolve_settings(_declaration(), given, inputs=inputs)
+    assert found.sources == {
+        "common.patch_size": "given",
+        "common.channels": "given",
+        "common.workers": "given",
+        "common.keep_border_objects": "spec_default",
+        "common.time_point": "fixed",  # one time point on this folder
+    }
+    unset = resolve_settings(
+        _declaration(), {"common": {"patch_size": 1, "channels": ["DNA"]}}, inputs=inputs
+    )
+    assert unset.sources["common.workers"] == "execution_default"  # RE7, never in the identity
+    record = found.record()
+    assert record["common.patch_size"]["equals_default"] is True
+    assert record["common.keep_border_objects"] == {
+        "value": False,
+        "source": "spec_default",
+        "spec": CITED,
+        "affects_values": True,
+    }
+    assert "common.workers" not in found.identity()  # an execution setting (RE7)
+    assert found.as_settings()["common"]["patch_size"] == 128
+
+
+def test_every_problem_is_listed_in_one_invalid_refusal(inputs):
+    given = {
+        "common": {"patch_size": "big", "channels": ["GFP"], "channel_index": 0},
+        "grid": {"overlap": 0.5},
+    }
+    with pytest.raises(errors.EntryError) as raised:
+        resolve_settings(_declaration(), given, inputs=inputs)
+    refusal = raised.value
+    assert refusal.code == "ENTRY_SETTING_INVALID"
+    assert refusal.subjects == ("common.channel_index", "common.channels", "common.patch_size")
+    lines = str(refusal).splitlines()
+    assert all(line.startswith("ENTRY_SETTING_INVALID: common.") for line in lines)
+    assert "is read from the run folder (the resolver's C index); it is not a setting" in lines[0]
+
+
+def test_an_unknown_key_and_a_structure_refusal_are_invalid(tmp_path):
+    with pytest.raises(errors.EntryError, match="common.patch_sise: not a setting"):
+        resolve_settings(_declaration(), {"common": {"patch_sise": 1}})
+    with pytest.raises(errors.EntryError, match="no section|unknown|section"):
+        resolve_settings(_declaration(), {"nowhere": {"x": 1}})
+    bad = tmp_path / "s.toml"
+    bad.write_text("[common\n", encoding="utf-8")
+    with pytest.raises(
+        errors.EntryError, match="ENTRY_SETTING_INVALID: settings: .*cannot be read"
+    ):
+        resolve_settings(_declaration(), bad)
+
+
+def test_all_is_a_channel_list_value_and_a_placeholder_is_missing(inputs):
+    given = {"common": {"patch_size": 64, "channels": "<CHOOSE: DNA | ACTIN | all>"}}
+    with pytest.raises(errors.EntryError) as raised:
+        resolve_settings(_declaration(), given, inputs=inputs)
+    assert raised.value.subjects == ("common.channels",)
+    assert "common.channels (DNA | ACTIN | all)" in str(raised.value)
+    given["common"]["channels"] = "all"
+    with pytest.raises(errors.EntryError, match="not of type list"):
+        resolve_settings(_declaration(), given, inputs=inputs)
+
+
+def test_an_earlier_record_fills_a_setting_with_source_record(inputs):
+    found = resolve_settings(
+        _declaration(),
+        {"common": {"channels": ["ACTIN"]}},
+        inputs=inputs,
+        recorded={"common.patch_size": 32},
+    )
+    assert (found.values["common.patch_size"], found.sources["common.patch_size"]) == (
+        32,
+        "record",
+    )
+
+
+def test_the_template_lists_the_folders_values_and_reads_back(inputs, tmp_path):
+    text = settings_template(_declaration(), inputs)
+    data = tomllib.loads(text)
+    assert data["common"]["channels"] == "<CHOOSE: DNA | ACTIN | all>"
+    assert data["common"]["patch_size"] == 128  # defaults written out, seen by the person
+    assert f"keep_border_objects = false  # Spec default: {CITED}" in text
+    assert "channel_index" not in data["common"]  # a recorded fact is never asked
+    path = tmp_path / "settings.toml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(errors.EntryError, match="ENTRY_SETTING_MISSING"):
+        resolve_settings(_declaration(), path, inputs=inputs)
+    path.write_text(text.replace('"<CHOOSE: DNA | ACTIN | all>"', '["DNA"]'), encoding="utf-8")
+    found = resolve_settings(_declaration(), path, inputs=inputs)
+    assert found.sources["common.patch_size"] == "given"
+
+
+def test_folder_values_read_no_pixel(inputs):
+    assert folder_values(inputs, "channel_ids") == ("DNA", "ACTIN")
+    assert folder_values(inputs, "time_points") == (0,)
+    assert folder_values(inputs, "rgb_units") == ()
+    assert folder_values(inputs, "mask_ids") == ()
+    assert folder_values(inputs, "fov_keys")[0] == list(inputs.fovs()[0].key)
+
+
+def test_a_default_off_the_closed_list_is_a_declaration_error():
+    with pytest.raises(DeclarationError, match="closed list"):
+        _declaration(**{"common.patch_size": {"type": "integer", "default": 128, "spec": "x"}})
+    with pytest.raises(DeclarationError, match="closed list"):
+        _declaration(
+            **{"common.keep_border_objects": {"type": "boolean", "default": True, "spec": CITED}}
+        )
+    with pytest.raises(DeclarationError, match="different settings"):
+        read_declaration("demo", DEFAULTS, {k: v for k, v in DECLARED.items() if "grid" not in k})
+    closed = {
+        "common.fov_subset": {"type": "fov_subset", "default": "all", "spec": "ADR 0002 AR12"}
+    }
+    assert "common.fov_subset" in _declaration(**closed).settings  # closed-list keys alone
+
+
+def test_the_closed_list_is_the_adrs():
+    assert {name: (row.type, row.value) for name, row in SPEC_DEFAULTS.items()} == {
+        "execution_route": ("string", "whole_plane"),
+        "scoring_unit": ("string", "repeat_group"),
+        "device": ("string", None),
+        "fov_subset": ("fov_subset", "all"),
+        "keep_border_objects": ("boolean", False),
+    }
+
+
+def test_the_device_is_the_notebooks_only_in_the_notebook():
+    defaults = {"settings_version": 1, "common": {"device": {"unit": "", "help": "Device."}}}
+    declared = {
+        "common.device": {
+            "type": "string",
+            "allowed": ["cpu", "cuda"],
+            "spec": SPEC_DEFAULTS["device"].citation,
+            "default": None,
+        }
+    }
+    declaration = read_declaration("demo", defaults, declared)
+    with pytest.raises(errors.EntryError, match=r"common.device \(cpu \| cuda\)"):
+        resolve_settings(declaration)
+    found = resolve_settings(declaration, notebook_device="cuda")
+    assert found.sources["common.device"] == "notebook_default"
+
+
+def test_the_output_and_identity_refusals_have_their_texts_and_pickle():
+    built = [
+        errors.entry_output_place("/o", "the run folder", "/run"),
+        errors.entry_output_exists("/o", "demo", ["settings.common.patch_size"]),
+        errors.entry_output_incomplete("/o", "demo", "no record"),
+        errors.entry_identity_uncertain("/o", "editable install", errors.UNCERTAIN_CODE, "demo"),
+        errors.entry_identity_uncertain("/o", "record version 9", errors.UNCERTAIN_RECORD),
+        errors.entry_identity_uncertain("/o", "moved", errors.UNCERTAIN_MOVED),
+    ]
+    for error in built:
+        assert str(error).startswith(f"{error.code}: ") and str(error).endswith(error.fix)
+        again = pickle.loads(pickle.dumps(error))
+        assert again.as_json() == error.as_json()
+    assert str(built[1]) == (
+        "ENTRY_OUTPUT_EXISTS: /o already holds a demo output computed with other inputs: "
+        "settings.common.patch_size. Give another --output, or remove that folder yourself; an "
+        "output is never overwritten."
+    )
+    assert "Install a released demo" in str(built[3])
+    tagged = built[1].with_subjects("cellpatcher")
+    assert (str(tagged), tagged.subjects[-1]) == (str(built[1]), "cellpatcher")
+    with pytest.raises(ValueError):
+        errors.entry_identity_uncertain("/o", "x", "other")
+    with pytest.raises(ValueError):
+        errors.entry_setting_missing("demo", [])

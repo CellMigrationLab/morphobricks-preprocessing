@@ -333,7 +333,7 @@ def test_files_the_run_did_not_record_besides_cell_4s_masks_are_still_refused(tm
     segmentation = segmented(tmp_path, nb, tmp_path / "masks")
     image = tmp_path / "exp" / FOLDERS[0] / "a.tif"
     shutil.copyfile(image, image.with_name("b.tif"))  # an image added since the run
-    assert "did not record" in refused(register_step(nb, segmentation))
+    assert "RUN_FOLDER_UNRECORDED" in refused(register_step(nb, segmentation))
 
 
 def test_cell_5_refuses_masks_of_a_run_cell_3_published_again_after_cell_4(tmp_path, stub):

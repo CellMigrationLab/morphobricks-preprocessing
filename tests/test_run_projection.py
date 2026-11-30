@@ -153,10 +153,10 @@ def test_a_missing_or_changed_record_is_refused(tmp_path):
     record = copies / RECORD_FILENAME
     original = record.read_bytes()  # bytes: write_text would turn LF into CRLF on Windows
     edit(record, lambda d: d["projection"].__setitem__("method", "sum"))
-    with pytest.raises(RunInputsError, match="not the one the run read"):
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE: .*.morphobricks-conversion.json"):
         RunInputs.open(out)
     record.unlink()
-    with pytest.raises(RunInputsError, match="not the one the run read"):
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE: .*.morphobricks-conversion.json"):
         RunInputs.open(out)
     record.write_bytes(original)
     assert RunInputs.open(out).projection is not None
