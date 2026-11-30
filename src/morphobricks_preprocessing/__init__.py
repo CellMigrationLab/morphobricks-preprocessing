@@ -29,6 +29,7 @@ from .axis_check import (
 )
 from .axis_names import OPEN_AXIS, PLACEHOLDER_AXES
 from .axis_review import check_mapping, review_axes
+from .border_rule import border_labels, checked_labels
 from .calibration import (
     CALIBRATION_FILENAME,
     Calibration,
@@ -117,6 +118,7 @@ from .entry_settings import (
     resolve_settings,
     settings_template,
 )
+from .fit_errors import FIT_CODES, FitError
 from .he_tissue_array import TissueMaskArray, TissueMaskArrayRecord, he_tissue_mask_array
 from .image_names import position_id
 from .image_type import (
@@ -254,6 +256,7 @@ from .run_inputs_error import (
     RunReportUnreadableError,
     RunStoppedError,
 )
+from .run_inputs_groups import RepeatGroups
 from .run_inputs_request import (
     PARENT_LABELS_AS_AREA,
     RESOLVER_VERSION,
@@ -270,6 +273,7 @@ from .run_inputs_request import (
     ResolvedRequest,
     VolumeNotSupportedError,
 )
+from .scaling_fit import GroupFit, ScalingFit, fit_scaling
 from .segmentation_handoff import (
     SegmentationPlan,
     images_to_segment,
@@ -323,6 +327,7 @@ __all__ = [
     "DESIGN_SCHEMA_VERSION",
     "ENTRY_CODES",
     "ENTRY_FILENAME",
+    "FIT_CODES",
     "FLUORESCENCE",
     "FOV_KEY",
     "IMAGE_TYPES",
@@ -370,6 +375,8 @@ __all__ = [
     "EntryResult",
     "EntrySettings",
     "FileEntry",
+    "FitError",
+    "GroupFit",
     "GroupSummary",
     "IdentityError",
     "ImageMetadata",
@@ -398,6 +405,7 @@ __all__ = [
     "ProjectionRefused",
     "RecordedSize",
     "RepeatBox",
+    "RepeatGroups",
     "RunFolderError",
     "RunManifest",
     "RunMode",
@@ -411,6 +419,7 @@ __all__ = [
     "MaskContradictsRepresentationError",
     "MaskUncheckedError",
     "RgbNotSupportedError",
+    "ScalingFit",
     "SegmentationBatch",
     "SegmentationError",
     "SegmentationPlan",
@@ -434,11 +443,14 @@ __all__ = [
     "ResolvedRequest",
     "UnrecordedFiles",
     "UnrecordedFilesError",
+    "border_labels",
     "brick_identity",
     "build_record",
     "check_entry_record",
     "check_output_place",
+    "checked_labels",
     "default_output",
+    "fit_scaling",
     "publish",
     "read_declaration",
     "resolve_settings",

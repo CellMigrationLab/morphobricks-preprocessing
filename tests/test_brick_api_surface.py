@@ -98,6 +98,7 @@ RUN_INPUTS_METHODS = {
     "mask_check_status": "(self, mask_id: 'str', fov: 'object') -> 'str'",
     "require_checked": "(self, recorded: 'Mapping', mask_type: 'str') -> 'None'",
     "resolve_request": "(self, request: 'Request') -> 'ResolvedRequest'",
+    "repeat_groups": "(self) -> 'RepeatGroups'",
     "read_objects": (
         "(self, selection: 'FovSelection', mask_id: 'str', t: 'int', z: 'int') -> 'np.ndarray'"
     ),

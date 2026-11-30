@@ -232,6 +232,13 @@ src/morphobricks_preprocessing/
                     entry_publish.py default_output, check_output_place, staging_folder, publish
                     (renameat2 RENAME_NOREPLACE, or an exclusive mkdir)
   notebook_entry_card.py the card "Run on a validated folder" of every brick (ADR 0007 Q6)
+  run_inputs_groups.py RunInputs.repeat_groups -> RepeatGroups (Spec ADR 0012 FP1): the one source
+                    of a run's repeat groups (missing_repeat_group, repeat_group_conflict)
+  scaling_fit.py    fit_scaling -> ScalingFit (ADR 0012 FP2): normalization's scope_groups and fit
+                    per group, from the plane histograms or the images; by_repeat_name, by_fov,
+                    record; bit-identical to MorphoFeature 863f62e (tests/test_scaling_fit.py)
+  border_rule.py    border_labels and checked_labels (ADR 0012 FP9, moved from CellPatcher)
+  fit_errors.py     FitError and the FIT_* constructors (ADR 0012 FP7)
   testing_spy.py    decoder_spy: every pixel-decoding route counted (ADR 0007 "0 reads");
                     testing_folder_states.py the folder states of row E2
   run_inputs_stopped.py stopped_run_refusal: the one reader of discovery_report.json for the
