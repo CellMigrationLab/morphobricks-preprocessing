@@ -1920,6 +1920,24 @@ Cellpose would refuse is refused when the settings are loaded, updated or saved,
 description (`morphobricks.toml`), the run manifest and the records are not settings. The
 command line has no `--settings` option; its run options keep the same defaults.
 
+From the command line, `settings` writes the effective settings, to start a file to edit, keep
+beside the results or share. It reads no experiment and writes nothing else:
+
+```bash
+morphobricks-preprocessing settings -o preprocessing.toml
+morphobricks-preprocessing settings --from mine.toml --section cellpose -o used.json
+morphobricks-preprocessing settings
+```
+
+The first writes every setting at its default (load); edit the file (modify); then pass it to
+`load_settings("preprocessing.toml")` and `run_arguments` or `cellpose_settings` (run), or give
+it to MorphoFeature. `--from FILE` merges a settings file (it may set only what it changes) onto
+the defaults, as `load_settings` does. `--section NAME` (repeatable) writes only `common` and
+the sections named. `-o FILE` writes TOML, or JSON for a `.json` name; without `-o` the TOML is
+printed. An existing file is never replaced unless `--overwrite` is given. An unknown section or
+key, a value the run or Cellpose would refuse, or a file that cannot be read is refused, naming
+it (`Settings not written: ...`, exit status 1), and nothing is written.
+
 Reading the table, group statistics and normalisation parameters come from the
 normalization brick (`morphobricks_normalization`, installed with this package):
 `read_plane_histograms`, `PooledHistogram`, `group_records`, `min_max`,
