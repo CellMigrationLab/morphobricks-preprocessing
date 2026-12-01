@@ -3,20 +3,36 @@
 Moved from :mod:`.run_inputs` (Spec ADR 0007, J2-0): a file the manifest records, changed or gone
 since the run, is ``RUN_FOLDER_STALE``; every recorded image missing where the run read it is
 ``RUN_FOLDER_MOVED``; a conversion record of another version is ``RUN_FOLDER_VERSION``. Only
-headers, fingerprints and SHA-256s are read here.
+headers, fingerprints and SHA-256s are read here, and the histogram table (:func:`read_records`,
+moved from :mod:`.run_inputs`).
+
+Whether an open verifies content is :func:`verifying` (``RunInputs.open(..., verify_content=)``);
+an image whose fingerprint differs is refused by :func:`refuse_stale_images`, which, when the
+open verifies content, hashes those images alone to tell a touched one from a changed one
+(owner, 1 December 2026).
 """
 
 from __future__ import annotations
 
 import json
 import os
+from collections.abc import Sequence
 from pathlib import Path
 
+from morphobricks_normalization.csv_io import (
+    SCHEMA_VERSION,
+    CsvFormatError,
+    read_plane_histogram_table,
+)
+from morphobricks_normalization.records import PlaneRecord
+
+from .content_memo import ContentMemo
 from .conversion_check import conversion_problem
 from .conversion_record import RECORD_FILENAME, RECORD_VERSION
-from .manifest import RunManifest, file_sha256
+from .manifest import FileEntry, RunManifest, file_sha256
 from .run_folder_errors import run_folder_moved, run_folder_stale, run_folder_version
 from .run_inputs_error import RunInputsError
+from .source_content import stale_reasons
 
 
 def check_sha(path: Path, expected: str) -> None:
@@ -78,3 +94,62 @@ def conversion_record_version(path: str | os.PathLike) -> object | None:
     except (OSError, UnicodeDecodeError, ValueError):
         return None
     return data.get("record_version") if isinstance(data, dict) else None
+
+
+def verifying(manifest: RunManifest, output: Path, verify_content: object) -> bool:
+    """Return whether an open verifies the images' content (``RunInputs.open``'s argument).
+
+    None follows the run (``settings.verify_content``); True is refused (``RunInputsError``)
+    for a run that recorded no content SHA-256; anything but a bool or None is a ``TypeError``.
+    """
+    if verify_content is None:
+        return manifest.settings.verify_content
+    if not isinstance(verify_content, bool):
+        raise TypeError(f"verify_content must be True, False or None, not {verify_content!r}")
+    if verify_content and not manifest.settings.verify_content:
+        raise RunInputsError(
+            f"verify_content=True: the run {output} recorded no content SHA-256 (it ran with "
+            "verify_content off), so there is nothing to compare the images with. Open it "
+            "without verify_content, or run preprocessing again with verify_content on. Nothing "
+            "was read or written."
+        )
+    return verify_content
+
+
+def refuse_stale_images(
+    changed: Sequence[FileEntry], root: Path, memo: ContentMemo | None, verify: bool
+) -> None:
+    """Refuse images whose fingerprint differs: ``RUN_FOLDER_STALE`` with each one's reason.
+
+    With ``verify`` (the open verifies content) these images, and only these, are hashed
+    (:func:`.source_content.stale_reasons`): ``touched``, ``content`` or ``fingerprint``;
+    otherwise every one is ``fingerprint`` and nothing is read whole.
+    """
+    paths = sorted(entry.relative_path for entry in changed)
+    reasons = stale_reasons(changed, root, memo) if verify else "fingerprint"
+    raise run_folder_stale(paths, reasons)
+
+
+def read_records(table: Path, manifest: RunManifest) -> tuple[PlaneRecord, ...]:
+    """Read the histogram table (schema version 5); each row's channels are its entry's.
+
+    A table of another version (version 4 is refused by the version 5 reader, ADR 0003 HV4)
+    or rows whose channel IDs are not the ones the manifest recorded for their image are
+    refused: nothing is converted or relabelled.
+    """
+    if manifest.schema_version != SCHEMA_VERSION:
+        raise run_folder_version(table, "histogram table", manifest.schema_version, SCHEMA_VERSION)
+    try:
+        records = read_plane_histogram_table(table).records
+    except CsvFormatError as exc:
+        raise RunInputsError(f"The histogram table cannot be used: {exc}") from exc
+    recorded = {entry.relative_path: tuple(entry.channel_ids) for entry in manifest.files}
+    for record in records:
+        if record.channels != recorded.get(record.source_relative_path):
+            raise RunInputsError(
+                f"The histogram table's row {record.plane_id} has the channels "
+                f"{', '.join(record.channels)}, but the run manifest records "
+                f"{', '.join(recorded.get(record.source_relative_path, ())) or 'none'} for its "
+                "image. Run preprocessing again."
+            )
+    return tuple(records)

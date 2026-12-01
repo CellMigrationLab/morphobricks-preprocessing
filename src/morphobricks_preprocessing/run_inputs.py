@@ -20,7 +20,8 @@ transposed, and no file is read once it changed:
 - every read checks the file's fingerprint again (:class:`.fingerprint.Fingerprint`); for a
   run that verified content (``verify_content``), :meth:`RunInputs.open` also checks every
   image's content SHA-256 once (:func:`.source_content.content_changed`), and refuses one
-  whose content changed even with its fingerprint kept;
+  whose content changed even with its fingerprint kept (``open(..., verify_content=)`` turns
+  this on or off); an image only touched is refused with reason ``touched`` (1 Dec 2026);
 - masks are read by the recorded pairing only, with preprocessing's reader and its label
   check (:func:`.masks.check_labels`); a run that recorded a 2-D mask shared by every
   plane (``shared: true``, v0.4.0 release candidates) is refused.
@@ -43,12 +44,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-from morphobricks_normalization.csv_io import (
-    OUTPUT_FILENAME,
-    SCHEMA_VERSION,
-    CsvFormatError,
-    read_plane_histogram_table,
-)
+from morphobricks_normalization.csv_io import OUTPUT_FILENAME
 from morphobricks_normalization.records import PlaneRecord
 
 from .calibration import CALIBRATION_FILENAME
@@ -83,7 +79,15 @@ from .run_folder_errors import (
     run_folder_version,
     unrecorded_message,
 )
-from .run_inputs_checks import check_calibration, check_conversion, check_sha, refuse_moved
+from .run_inputs_checks import (
+    check_calibration,
+    check_conversion,
+    check_sha,
+    read_records,
+    refuse_moved,
+    refuse_stale_images,
+    verifying,
+)
 from .run_inputs_error import (
     DescriptionRequiredError,
     ZarrNotInstalledError,
@@ -243,6 +247,8 @@ class RunInputs(
         output_folder: str | os.PathLike,
         experiment_root: str | os.PathLike | None = None,
         masks_root: str | os.PathLike | None = None,
+        *,
+        verify_content: bool | None = None,
     ) -> RunInputs:
         """Open a clean run, checking its table, design and images against its manifest.
 
@@ -256,6 +262,10 @@ class RunInputs(
             Where the masks folder is now; by default where the run read it. A folder given
             must exist and be listable, else ``MasksFolderNotFoundError`` or
             ``MasksFolderUnreadableError`` (#487), before any image or mask is checked.
+        verify_content
+            Compare each image's content SHA-256 with the run's: None (default) as the run
+            recorded, False never, True always (:func:`.run_inputs_checks.verifying`); the
+            stale reasons: :func:`.run_inputs_checks.refuse_stale_images`.
 
         Raises
         ------
@@ -279,7 +289,9 @@ class RunInputs(
             ``RUN_FOLDER_REPORT_UNREADABLE``: the folder holds no manifest and its report
             cannot be read, or is of another report version; it names the file.
         """
-        return open_checked(output_folder, experiment_root, masks_root)
+        return open_checked(
+            output_folder, experiment_root, masks_root, verify_content=verify_content
+        )
 
     @classmethod
     def _read(
@@ -316,7 +328,7 @@ class RunInputs(
             experiment_root=root,
             masks_root=None if masks is None else Path(masks).resolve(),
             manifest=manifest,
-            records=_records(table, manifest),
+            records=read_records(table, manifest),
             manifest_sha256=digest,
         )
 
@@ -395,14 +407,17 @@ class RunInputs(
         """Return the table's rows, as read when the run was opened."""
         return self.records
 
-    def _check_files(self, checking: Checking = quiet, memo: ContentMemo | None = None) -> None:
+    def _check_files(
+        self, checking: Checking = quiet, memo: ContentMemo | None = None, verify: object = None
+    ) -> None:
         """Refuse changed or gone files, masks without axes or shared, unrecorded files."""
+        verify = verifying(self.manifest, self.output_folder, verify)
         images = counted(checking, "images", self.manifest.files, RELATIVE)
-        changed = [e.relative_path for e in images if not self._unchanged(e)]
+        changed = [e for e in images if not self._unchanged(e)]
         if changed:
             refuse_moved(self.experiment_root, [e.relative_path for e in self.files], "images")
-            raise run_folder_stale(sorted(changed), "fingerprint")
-        if self.manifest.settings.verify_content:
+            refuse_stale_images(changed, self.experiment_root, memo, verify)
+        if verify:
             entries = counted(checking, "contents", self.manifest.files, RELATIVE)
             changed = content_changed(entries, self.experiment_root, memo)
             if changed:
@@ -484,6 +499,7 @@ def open_checked(
     *,
     checking: Checking = quiet,
     memo: ContentMemo | None = None,
+    verify_content: bool | None = None,
 ) -> RunInputs:
     """Open a run as :meth:`RunInputs.open` does, with ``checking`` and ``memo`` (one press)."""
     output = Path(output_folder).resolve()
@@ -494,7 +510,7 @@ def open_checked(
     inputs = read_stable(output, lambda: RunInputs._read(output, experiment_root, masks_root))
     if inputs is None:
         raise run_folder_busy(output)
-    inputs._check_files(checking, memo)
+    inputs._check_files(checking, memo, verify_content)
     return inputs
 
 
@@ -534,31 +550,6 @@ def _manifest(output: Path) -> tuple[RunManifest, str]:
         return parse_manifest(raw, path), hashlib.sha256(raw).hexdigest()
     except ManifestVersionError as exc:
         raise run_folder_version(path, "run manifest", exc.found, MANIFEST_VERSION) from exc
-
-
-def _records(table: Path, manifest: RunManifest) -> tuple[PlaneRecord, ...]:
-    """Read the histogram table (schema version 5); each row's channels are its entry's.
-
-    A table of another version (version 4 is refused by the version 5 reader, ADR 0003 HV4)
-    or rows whose channel IDs are not the ones the manifest recorded for their image are
-    refused: nothing is converted or relabelled.
-    """
-    if manifest.schema_version != SCHEMA_VERSION:
-        raise run_folder_version(table, "histogram table", manifest.schema_version, SCHEMA_VERSION)
-    try:
-        records = read_plane_histogram_table(table).records
-    except CsvFormatError as exc:
-        raise RunInputsError(f"The histogram table cannot be used: {exc}") from exc
-    recorded = {entry.relative_path: tuple(entry.channel_ids) for entry in manifest.files}
-    for record in records:
-        if record.channels != recorded.get(record.source_relative_path):
-            raise RunInputsError(
-                f"The histogram table's row {record.plane_id} has the channels "
-                f"{', '.join(record.channels)}, but the run manifest records "
-                f"{', '.join(recorded.get(record.source_relative_path, ())) or 'none'} for its "
-                "image. Run preprocessing again."
-            )
-    return tuple(records)
 
 
 def _fov(

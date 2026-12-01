@@ -1685,11 +1685,28 @@ with one `RunFolderError` (a `RunInputsError`) per code, built by the code's one
 | `RUN_FOLDER_STOPPED` | the run stopped (§9.1, unchanged) | `RunStoppedError` |
 | `RUN_FOLDER_REPORT_UNREADABLE` | the stopped run's report cannot be read or is malformed (§9.1) | `RunReportUnreadableError` |
 | `RUN_FOLDER_VERSION` | the run manifest, histogram table (the manifest's `schema_version`), conversion record or run report of another version; `reason` names the file kind and version | `run_folder_version` |
-| `RUN_FOLDER_STALE` | a file the run recorded changed or is gone (image, mask, table, design, calibration, description, conversion record), or `calibration.csv` added; `reason` is `fingerprint`, `content` or `added` | `run_folder_stale` |
+| `RUN_FOLDER_STALE` | a file the run recorded changed or is gone (image, mask, table, design, calibration, description, conversion record), or `calibration.csv` added; `reason` is `fingerprint`, `content`, `added` or `touched` (below), and `reasons` maps each file to its own | `run_folder_stale` |
 | `RUN_FOLDER_MOVED` | every recorded image missing at the experiment root (or every mask at the masks root) | `run_folder_moved` |
 | `RUN_FOLDER_UNRECORDED` | images or masks added since the run (`UnrecordedFilesError`, with `files`) | `run_folder_unrecorded` |
 | `RUN_FOLDER_BUSY` | another run kept publishing while the folder was opened | `run_folder_busy` |
 | `RUN_FOLDER_LAYOUT` | the folder rules (`masks_folder_issues`) or the link rules refuse the layout | `run_folder_layout` |
+
+**A stale image's reason (owner, 1 December 2026).** An image whose fingerprint (size, modification
+time) is not the recorded one is `RUN_FOLDER_STALE`, always refused. When the open verifies content
+(below), the images whose fingerprint differs, and only those, are hashed: `touched` when the
+content SHA-256 is the recorded one, `content` when it differs, `fingerprint` when the image is gone
+or its entry records no SHA-256. Otherwise, and for a mask (the run records no mask SHA-256), the
+reason is `fingerprint`: whether the content changed is not known. With several files, `reason` is
+the strongest (`content`, then `fingerprint`, then `touched`: `touched` means every file named was
+only touched) and `reasons` is `{path: reason}`. The text is the ADR's either way. A file of the
+output folder (table, design, calibration, description, conversion record) keeps its reason.
+
+**`RunInputs.open(..., verify_content=None)`.** None (default): as the run recorded
+(`settings.verify_content`): a run that recorded content SHA-256s has every image hashed once at
+open, as before. `False`: fingerprints only, nothing read whole (a rewrite keeping size and time is
+not seen; a mismatch is `fingerprint`). `True`: the content check; a run that recorded no
+SHA-256 is refused with an uncoded `RunInputsError` before any image is checked. Any other value
+is a `TypeError`. Reads after the open check fingerprints only, whatever the mode.
 
 `A_DESCRIPTION_REQUIRED` and `A_DRAFT_REFUSED` keep their classes (a draft stays
 `A_DRAFT_REFUSED` before a stale description). OME-Zarr images without the `zarr` extra are

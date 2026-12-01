@@ -10,6 +10,20 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **`RUN_FOLDER_STALE` tells a touched image from a changed one; `RunInputs.open(...,
+  verify_content=...)` (owner, 1 December 2026; CellMigrationLab/MorphoFeature#315,
+  CellMigrationLab/MorphoBricks-Spec#84).** When the open verifies content, an image whose
+  fingerprint differs is hashed (it alone, never the whole run) and its `reason` is `touched`
+  (the content is the recorded one: still refused), `content` (it changed) or `fingerprint`
+  (gone, or no SHA-256 recorded). Without content verification, and for masks, the reason stays
+  `fingerprint`. New `RunFolderError.reasons` (`{path: reason}`); with several reasons,
+  `reason` is the strongest (`content`, `fingerprint`, `touched`). The text is the ADR's,
+  unchanged. `RunInputs.open(..., verify_content=None)`: None (default, unchanged) follows the
+  run; `False` checks fingerprints only and reads nothing whole; `True` asks for the content
+  check and is refused for a run that recorded no SHA-256. A brick no longer needs to wrap
+  `run_inputs.content_changed`. **Changed for a caller that matched `reason == "fingerprint"`**
+  on an image of a content-verified run: it is now `touched` or `content`.
+
 - **The run-level fits and the border rule move to preprocessing (MorphoBricks-Spec ADR 0012,
   accepted 30 November 2026; folds in CellMigrationLab/MorphoFeature#299).** One source for each
   piece every brick computed on its own:

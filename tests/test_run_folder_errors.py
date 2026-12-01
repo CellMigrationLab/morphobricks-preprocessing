@@ -51,7 +51,8 @@ def test_the_texts_are_the_constructors(tmp_path):
     found = derive_state(run, "image_changed")
     refusal = _refused(found.output)
     assert str(refusal) == str(family.run_folder_stale(list(found.paths), "fingerprint"))
-    assert (refusal.paths, refusal.reason) == (found.paths, "fingerprint")
+    # A content-verified run hashes the mismatched image: it grew, so its content changed.
+    assert (refusal.paths, refusal.reason) == (found.paths, "content")
 
 
 def test_a_moved_experiment_names_the_root_and_opens_where_it_is(tmp_path):

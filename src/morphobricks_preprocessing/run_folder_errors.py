@@ -17,7 +17,9 @@ The family:
   the conversion record or, since the owner's answer to ADR 0007 question 8, the run report of a
   version this preprocessing does not read;
 - ``RUN_FOLDER_STALE`` (:func:`run_folder_stale`): a file the run recorded changed, was added
-  (``calibration.csv``) or is gone; ``paths`` and ``reason`` say which and how (issue #598);
+  (``calibration.csv``) or is gone; ``paths`` and ``reason`` say which and how (issue #598), and
+  ``reasons`` how for each file: a file only touched (its content SHA-256 the recorded one) is
+  ``touched``, still refused (owner, 1 December 2026);
 - ``RUN_FOLDER_MOVED`` (:func:`run_folder_moved`): every recorded image (or mask) is missing
   where the run read it;
 - ``RUN_FOLDER_UNRECORDED`` (:func:`run_folder_unrecorded`): images or masks added since the run;
@@ -30,7 +32,7 @@ mask is decoded and before a brick writes anything (ADR 0007, "Order of the chec
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 from .run_inputs_error import RunInputsError
@@ -57,10 +59,22 @@ RUN_FOLDER_CODES = (
 )
 """Every code of the family, in the order of ADR 0007's table."""
 
-STALE_REASONS = ("fingerprint", "content", "added")
-"""How a recorded file is stale: its size or modification time differ or it is gone
-(``fingerprint``), its SHA-256 differs (``content``), or it was added since the run
-(``added``, ``calibration.csv`` only)."""
+STALE_REASONS = ("fingerprint", "content", "added", "touched")
+"""How a recorded file is stale:
+
+- ``fingerprint``: its size or modification time differ, or it is gone, and whether its content
+  changed is not known (the run recorded no content SHA-256 for it, or the open did not verify
+  content);
+- ``content``: its SHA-256 differs from the recorded one;
+- ``added``: it was added since the run (``calibration.csv`` only);
+- ``touched``: its size or modification time differ but its SHA-256 is the recorded one (an
+  image of a run that recorded content hashes, opened with content verification; owner,
+  1 December 2026). Still refused.
+"""
+
+_STRENGTH = ("touched", "fingerprint", "content", "added")
+"""The reasons from weakest to strongest: a refusal naming files of several reasons has the
+strongest as its ``reason``, so ``touched`` means every file named was only touched."""
 
 _NOTHING = "Nothing was read or written."
 _LISTED = 10
@@ -79,12 +93,21 @@ class RunFolderError(RunInputsError):
     paths
         The files or folders the refusal names, in full (the message names at most ten).
     reason
-        ``RUN_FOLDER_STALE``: one of :data:`STALE_REASONS`; ``RUN_FOLDER_VERSION``: the file
+        ``RUN_FOLDER_STALE``: one of :data:`STALE_REASONS`, the strongest of ``reasons``
+        (``content``, then ``fingerprint``, then ``touched``); ``RUN_FOLDER_VERSION``: the file
         kind and its version (``"run manifest version 4"``); None for the other codes.
+    reasons
+        ``RUN_FOLDER_STALE``: each file of ``paths`` and its own reason, ``{path: reason}``;
+        None for the other codes.
     """
 
     def __init__(
-        self, code: str, message: str, paths: Sequence[str] = (), reason: str | None = None
+        self,
+        code: str,
+        message: str,
+        paths: Sequence[str] = (),
+        reason: str | None = None,
+        reasons: Mapping[str, str] | None = None,
     ) -> None:
         if code not in RUN_FOLDER_CODES:
             raise ValueError(f"{code!r} is not a RUN_FOLDER_* code")
@@ -92,10 +115,11 @@ class RunFolderError(RunInputsError):
         self.code = code
         self.paths = tuple(paths)
         self.reason = reason
+        self.reasons = None if reasons is None else dict(reasons)
 
     def __reduce__(self) -> tuple:
-        """Pickle with the code, paths and reason, so a worker can raise it to its parent."""
-        return (type(self), (self.code, str(self), self.paths, self.reason))
+        """Pickle with the code, paths and reasons, so a worker can raise it to its parent."""
+        return (type(self), (self.code, str(self), self.paths, self.reason, self.reasons))
 
 
 def _listed(paths: Sequence[str]) -> str:
@@ -153,7 +177,23 @@ def run_folder_version(
     )
 
 
-def run_folder_stale(paths: Sequence[str], reason: str) -> RunFolderError:
+def strongest_reason(reasons: Iterable[str]) -> str:
+    """Return the strongest stale reason: ``added``, ``content``, ``fingerprint``, ``touched``.
+
+    Raises
+    ------
+    ValueError
+        For no reason, or one not in :data:`STALE_REASONS`.
+    """
+    found = set(reasons)
+    for reason in sorted(found - set(STALE_REASONS)):
+        raise ValueError(f"{reason!r} is not one of {STALE_REASONS}")
+    if not found:
+        raise ValueError("a stale folder names at least one file")
+    return max(found, key=_STRENGTH.index)
+
+
+def run_folder_stale(paths: Sequence[str], reason: str | Mapping[str, str]) -> RunFolderError:
     """Return ``RUN_FOLDER_STALE``: files the run recorded changed, were added or are gone.
 
     Parameters
@@ -162,12 +202,19 @@ def run_folder_stale(paths: Sequence[str], reason: str) -> RunFolderError:
         The files, as the run recorded them (images and masks relative to their root, the
         output folder's own files by name), in the order given.
     reason
-        One of :data:`STALE_REASONS`.
+        One of :data:`STALE_REASONS` for every file, or each file's own, ``{path: reason}``
+        (every file of ``paths``, nothing else). The refusal's ``reason`` is then the strongest
+        (:func:`strongest_reason`) and its ``reasons`` the mapping; the text is the same.
     """
-    if reason not in STALE_REASONS:
-        raise ValueError(f"{reason!r} is not one of {STALE_REASONS}")
     if not paths:
         raise ValueError("a stale folder names at least one file")
+    if isinstance(reason, str):
+        reasons = dict.fromkeys(paths, reason)
+    else:
+        reasons = dict(reason)
+        if set(reasons) != set(paths):
+            raise ValueError("the reasons must name exactly the files of paths")
+    reason = strongest_reason(reasons.values())
     return RunFolderError(
         STALE,
         f"{STALE}: {len(paths)} file(s) the run recorded changed or are gone since the run: "
@@ -175,6 +222,7 @@ def run_folder_stale(paths: Sequence[str], reason: str) -> RunFolderError:
         f"changed). {_NOTHING}",
         paths,
         reason,
+        reasons,
     )
 
 
