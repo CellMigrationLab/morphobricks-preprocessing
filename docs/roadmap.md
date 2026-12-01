@@ -2,8 +2,7 @@
 
 Planned work after v0.4.0. The v0.4.0 work itself (PP-0 to PP-13) is in
 [the archived milestones](archive/plan-milestones-v0.1-v0.4.md) and in the frozen design
-([`preprocessing-design-v0.4.md`](https://github.com/CellMigrationLab/MorphoFeature/blob/ff19de8938d5ed8c4143cff563715551ee874a05/docs/restart/preprocessing-design-v0.4.md)
-on `CellMigrationLab/MorphoFeature`, branch `claude/restart-doc`, commit ff19de8).
+([`design-v0.4.md`](design-v0.4.md), imported unchanged from `CellMigrationLab/MorphoFeature`, branch `claude/restart-doc`, commit 574073e).
 
 ## Quick quality checks before analysis (owner, 2026-11-02)
 
