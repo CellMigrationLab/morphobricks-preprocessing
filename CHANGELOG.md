@@ -2,7 +2,7 @@
 
 All notable changes to `morphobricks-preprocessing`. Numbers are pull requests (PR) and
 issues of [CellMigrationLab/morphobricks-preprocessing](https://github.com/CellMigrationLab/morphobricks-preprocessing).
-The design is `docs/restart/preprocessing-design-v0.4.md` in MorphoFeature, on branch `claude/restart-doc` ([commit ff19de8](https://github.com/CellMigrationLab/MorphoFeature/blob/ff19de8938d5ed8c4143cff563715551ee874a05/docs/restart/preprocessing-design-v0.4.md); not on `main`). The decisions
+The design is [`docs/design-v0.4.md`](docs/design-v0.4.md), imported unchanged from MorphoFeature's archive branch `claude/restart-doc` (MorphoBricks-Spec#73). The decisions
 are in [docs/plan.md](docs/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
