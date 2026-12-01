@@ -18,7 +18,12 @@ import pytest
 from described_tree import run_described
 from morphobricks_preprocessing import RunInputs, RunInputsError, RunMode, source_content
 from morphobricks_preprocessing import run_folder_errors as family
-from morphobricks_preprocessing.run_folder_errors import STALE_REASONS, strongest_reason
+from morphobricks_preprocessing.run_folder_errors import (
+    STALE_REASONS,
+    RunFolderError,
+    strongest_reason,
+)
+from morphobricks_preprocessing.testing_spy import decoder_spy
 from strict_tree import IMAGES, STRICT, TYX, rewrite_keeping_metadata, write_experiment
 
 
@@ -173,10 +178,22 @@ def test_verify_content_on_and_by_default_hash_every_image_of_a_strict_run(tmp_p
 def test_verify_content_on_for_a_run_without_hashes_is_refused(tmp_path, hashed):
     root, out = _run(tmp_path, strict=False)
     hashed.clear()
-    with pytest.raises(RunInputsError, match="recorded no content SHA-256") as raised:
+    with decoder_spy() as calls, pytest.raises(RunInputsError) as raised:
         RunInputs.open(out, verify_content=True)
-    assert raised.value.code is None
-    assert hashed == []
+    refusal = raised.value
+    assert isinstance(refusal, RunFolderError)
+    assert refusal.code == "RUN_FOLDER_CONTENT_NOT_RECORDED" in family.RUN_FOLDER_CODES
+    assert refusal.paths == (str(out.resolve()),)
+    assert str(refusal) == str(family.run_folder_content_not_recorded(out.resolve()))
+    assert str(refusal) == (
+        f"RUN_FOLDER_CONTENT_NOT_RECORDED: {out.resolve()} recorded no content hashes (the run "
+        "had verify_content off), so its images' content cannot be checked. Run preprocessing "
+        "again with verify_content on, or open it without content verification "
+        "(verify_content=False or None). Nothing was read or written."
+    )
+    again = pickle.loads(pickle.dumps(refusal))
+    assert (again.code, again.paths, str(again)) == (refusal.code, refusal.paths, str(refusal))
+    assert calls.total == 0 and hashed == []  # refused before any image is checked
     RunInputs.open(out)  # the default follows the run: fingerprints only
     RunInputs.open(out, verify_content=False)
     assert hashed == []

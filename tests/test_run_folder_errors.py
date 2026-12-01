@@ -122,6 +122,7 @@ def test_every_constructor_gives_its_code_prefix_and_pickles():
         family.run_folder_unrecorded(["a.tif", "b.tif"]),
         family.run_folder_busy("/out"),
         family.run_folder_layout("The output folder is inside the masks folder."),
+        family.run_folder_content_not_recorded("/out"),
     ]
     for error in built:
         assert isinstance(error, RunInputsError)

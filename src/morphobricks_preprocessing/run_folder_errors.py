@@ -24,7 +24,11 @@ The family:
   where the run read it;
 - ``RUN_FOLDER_UNRECORDED`` (:func:`run_folder_unrecorded`): images or masks added since the run;
 - ``RUN_FOLDER_BUSY`` (:func:`run_folder_busy`): another run kept publishing meanwhile;
-- ``RUN_FOLDER_LAYOUT`` (:func:`run_folder_layout`): the folder rules refuse the layout.
+- ``RUN_FOLDER_LAYOUT`` (:func:`run_folder_layout`): the folder rules refuse the layout;
+- ``RUN_FOLDER_CONTENT_NOT_RECORDED`` (:func:`run_folder_content_not_recorded`): content
+  verification was asked for (``RunInputs.open(..., verify_content=True)``) of a run that recorded
+  no content SHA-256 (owner, 1 December 2026). Ahead of ADR 0007, which does not name it yet
+  (CellMigrationLab/MorphoBricks-Spec#84).
 
 Every message ends with "Nothing was read or written.": the refusal comes before any pixel or
 mask is decoded and before a brick writes anything (ADR 0007, "Order of the checks").
@@ -46,6 +50,7 @@ MOVED = "RUN_FOLDER_MOVED"
 UNRECORDED = "RUN_FOLDER_UNRECORDED"
 BUSY = "RUN_FOLDER_BUSY"
 LAYOUT = "RUN_FOLDER_LAYOUT"
+CONTENT_NOT_RECORDED = "RUN_FOLDER_CONTENT_NOT_RECORDED"
 RUN_FOLDER_CODES = (
     NOT_A_RUN,
     STOPPED,
@@ -56,8 +61,10 @@ RUN_FOLDER_CODES = (
     UNRECORDED,
     BUSY,
     LAYOUT,
+    CONTENT_NOT_RECORDED,
 )
-"""Every code of the family, in the order of ADR 0007's table."""
+"""Every code of the family, in the order of ADR 0007's table; ``RUN_FOLDER_CONTENT_NOT_RECORDED``
+last, ahead of the ADR (owner, 1 December 2026; pending MorphoBricks-Spec issue 84)."""
 
 STALE_REASONS = ("fingerprint", "content", "added", "touched")
 """How a recorded file is stale:
@@ -274,3 +281,20 @@ def run_folder_busy(path: str | Path) -> RunFolderError:
 def run_folder_layout(message: str, paths: Sequence[str] = ()) -> RunFolderError:
     """Return ``RUN_FOLDER_LAYOUT``: the folder rules refuse the layout (their message as is)."""
     return RunFolderError(LAYOUT, f"{LAYOUT}: {message}", paths)
+
+
+def run_folder_content_not_recorded(root: str | Path) -> RunFolderError:
+    """Return ``RUN_FOLDER_CONTENT_NOT_RECORDED``: content verification of a run without hashes.
+
+    ``RunInputs.open(..., verify_content=True)`` of a run whose manifest records no content
+    SHA-256 (``settings.verify_content`` false): there is nothing to compare the images with.
+    Raised before any image is checked. ``paths`` is the run folder.
+    """
+    return RunFolderError(
+        CONTENT_NOT_RECORDED,
+        f"{CONTENT_NOT_RECORDED}: {root} recorded no content hashes (the run had verify_content "
+        "off), so its images' content cannot be checked. Run preprocessing again with "
+        "verify_content on, or open it without content verification (verify_content=False or "
+        f"None). {_NOTHING}",
+        (str(root),),
+    )

@@ -1690,6 +1690,17 @@ with one `RunFolderError` (a `RunInputsError`) per code, built by the code's one
 | `RUN_FOLDER_UNRECORDED` | images or masks added since the run (`UnrecordedFilesError`, with `files`) | `run_folder_unrecorded` |
 | `RUN_FOLDER_BUSY` | another run kept publishing while the folder was opened | `run_folder_busy` |
 | `RUN_FOLDER_LAYOUT` | the folder rules (`masks_folder_issues`) or the link rules refuse the layout | `run_folder_layout` |
+| `RUN_FOLDER_CONTENT_NOT_RECORDED` | content verification asked for (`RunInputs.open(..., verify_content=True)`) of a run that recorded no content SHA-256 (`settings.verify_content` false); `paths` is the run folder. **Ahead of ADR 0007** (owner, 1 December 2026; to be named in the ADR by MorphoBricks-Spec issue 84). Text: `RUN_FOLDER_CONTENT_NOT_RECORDED: {run folder} recorded no content hashes (the run had verify_content off), so its images' content cannot be checked. Run preprocessing again with verify_content on, or open it without content verification (verify_content=False or None). Nothing was read or written.` | `run_folder_content_not_recorded` |
+
+**The `RUN_FOLDER_STALE` reasons** (`STALE_REASONS`; owner, 1 December 2026; MorphoBricks-Spec
+issue 84 asks the ADR to list them):
+
+| `reason` | Meaning |
+|---|---|
+| `fingerprint` | the file's size or modification time differ, or it is gone, and whether its content changed is not known (no content SHA-256 recorded for it, the open did not verify content, or a mask) |
+| `content` | its SHA-256 differs from the recorded one |
+| `touched` | its size or modification time differ but its content SHA-256 is the recorded one (an image, when the open verifies content); still refused |
+| `added` | `calibration.csv` added since the run |
 
 **A stale image's reason (owner, 1 December 2026).** An image whose fingerprint (size, modification
 time) is not the recorded one is `RUN_FOLDER_STALE`, always refused. When the open verifies content
@@ -1705,7 +1716,7 @@ output folder (table, design, calibration, description, conversion record) keeps
 (`settings.verify_content`): a run that recorded content SHA-256s has every image hashed once at
 open, as before. `False`: fingerprints only, nothing read whole (a rewrite keeping size and time is
 not seen; a mismatch is `fingerprint`). `True`: the content check; a run that recorded no
-SHA-256 is refused with an uncoded `RunInputsError` before any image is checked. Any other value
+SHA-256 is refused with `RUN_FOLDER_CONTENT_NOT_RECORDED` before any image is checked. Any other value
 is a `TypeError`. Reads after the open check fingerprints only, whatever the mode.
 
 `A_DESCRIPTION_REQUIRED` and `A_DRAFT_REFUSED` keep their classes (a draft stays

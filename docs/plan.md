@@ -1810,11 +1810,12 @@ Raised during review; to be decided before the milestones that need them:
     CellMigrationLab/MorphoFeature#315; MorphoBricks-Spec issue 84):* preprocessing says it,
     through the refusal's `reason`; the text stays the ADR's; a touched image is still refused;
     only the mismatched images are hashed for it; and `RunInputs.open(..., verify_content=...)`
-    is public, its default unchanged. *Encoding choices of this brick (questions for the owner in
-    the pull request):* the reason `touched`; the diagnosis only when the open verifies content
-    (`verify_content` None on a run that recorded hashes, or True), otherwise `fingerprint`, and
-    `fingerprint` for a gone image or an entry without a hash; masks stay `fingerprint` (the run
-    records no mask hash); several files: `reason` is the strongest (`content`, then
-    `fingerprint`, then `touched`) and `reasons` maps each file to its own;
-    `verify_content=True` on a run without hashes is an uncoded `RunInputsError`.
+    is public, its default unchanged. *Answered by the owner on 1 December 2026 (pull request
+    608):* the reason is `touched` (the ADR is to list the reasons, Spec issue 84); the diagnosis
+    only when the open verifies content (`verify_content` None on a run that recorded hashes, or
+    True), otherwise `fingerprint`, and `fingerprint` for a gone image or an entry without a
+    hash; several files: `reason` is the strongest (`content`, then `fingerprint`, then
+    `touched`) and `reasons` maps each file to its own; `verify_content=True` on a run without
+    hashes is `RUN_FOLDER_CONTENT_NOT_RECORDED` (ahead of the ADR, Spec issue 84); masks stay
+    `fingerprint` for now (the run records no mask hash; a separate issue).
 

@@ -20,7 +20,9 @@ v0.5.1: no run before v0.5.1 is read.)
   `reason` is the strongest (`content`, `fingerprint`, `touched`). The text is the ADR's,
   unchanged. `RunInputs.open(..., verify_content=None)`: None (default, unchanged) follows the
   run; `False` checks fingerprints only and reads nothing whole; `True` asks for the content
-  check and is refused for a run that recorded no SHA-256. A brick no longer needs to wrap
+  check and is refused for a run that recorded no SHA-256 with the new code
+  `RUN_FOLDER_CONTENT_NOT_RECORDED` (`run_folder_content_not_recorded`, in `RUN_FOLDER_CODES`;
+  `paths` is the run folder; ahead of Spec ADR 0007, pending MorphoBricks-Spec issue 84). A brick no longer needs to wrap
   `run_inputs.content_changed`. **Changed for a caller that matched `reason == "fingerprint"`**
   on an image of a content-verified run: it is now `touched` or `content`.
 

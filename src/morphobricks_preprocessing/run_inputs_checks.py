@@ -30,7 +30,12 @@ from .content_memo import ContentMemo
 from .conversion_check import conversion_problem
 from .conversion_record import RECORD_FILENAME, RECORD_VERSION
 from .manifest import FileEntry, RunManifest, file_sha256
-from .run_folder_errors import run_folder_moved, run_folder_stale, run_folder_version
+from .run_folder_errors import (
+    run_folder_content_not_recorded,
+    run_folder_moved,
+    run_folder_stale,
+    run_folder_version,
+)
 from .run_inputs_error import RunInputsError
 from .source_content import stale_reasons
 
@@ -99,20 +104,16 @@ def conversion_record_version(path: str | os.PathLike) -> object | None:
 def verifying(manifest: RunManifest, output: Path, verify_content: object) -> bool:
     """Return whether an open verifies the images' content (``RunInputs.open``'s argument).
 
-    None follows the run (``settings.verify_content``); True is refused (``RunInputsError``)
-    for a run that recorded no content SHA-256; anything but a bool or None is a ``TypeError``.
+    None follows the run (``settings.verify_content``); True is refused
+    (``RUN_FOLDER_CONTENT_NOT_RECORDED``, paths the run folder) for a run that recorded no
+    content SHA-256; anything but a bool or None is a ``TypeError``.
     """
     if verify_content is None:
         return manifest.settings.verify_content
     if not isinstance(verify_content, bool):
         raise TypeError(f"verify_content must be True, False or None, not {verify_content!r}")
     if verify_content and not manifest.settings.verify_content:
-        raise RunInputsError(
-            f"verify_content=True: the run {output} recorded no content SHA-256 (it ran with "
-            "verify_content off), so there is nothing to compare the images with. Open it "
-            "without verify_content, or run preprocessing again with verify_content on. Nothing "
-            "was read or written."
-        )
+        raise run_folder_content_not_recorded(output)
     return verify_content
 
 
