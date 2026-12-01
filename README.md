@@ -36,6 +36,9 @@ Pre-alpha; the current release is v0.9.1 (what is planned next is in
   reader (one ADR 0011 settings file, the Spec's closed list of defaults), the run record
   `morphobricks_entry.json` with its reuse-or-refuse rule, and the notebook card "Run on a
   validated folder" ([contract §21](docs/contract.md))
+- The run-level fits every brick shares (Spec ADR 0012): the repeat groups
+  (`RunInputs.repeat_groups`), the scaling fit (`fit_scaling`) and the border rule
+  (`border_labels`) ([contract §22](docs/contract.md))
 - A Cellpose notebook ([notebooks/MorphoBricks_Cellpose.ipynb](notebooks/MorphoBricks_Cellpose.ipynb))
   that makes masks for a described run, channels chosen by channel ID (Cellpose 4.2.1.1; not a
   dependency of the brick)

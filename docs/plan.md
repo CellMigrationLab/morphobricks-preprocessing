@@ -1791,4 +1791,17 @@ Raised during review; to be decided before the milestones that need them:
     setting's value or a folder source; a stale folder's `reason` (`fingerprint`, `content`,
     `added`); a draft refused before a stale description; the link rules' refusal as
     `RUN_FOLDER_LAYOUT`; refusals outside the ADR's table unchanged (contract §21.1).
+91. Which run-level computations move to preprocessing (Spec ADR 0012, accepted 30 November
+    2026)? *Decided (owner, 30 November 2026, D2 and answers 1-6):* the repeat groups from one
+    source, `RunInputs.repeat_groups()`; the run-level scaling fit `fit_scaling` on
+    normalization's `scope_groups` and `fit` (normalization stays pure), with the image route kept
+    (`source="images"`, answer 2); the border rule `border_labels` (FP9); the `FIT_*` refusals,
+    the provider named in `subjects` (answer 6). A fit that differs from MorphoFeature's in bits
+    stops the move (answer 1): on the Spec fixtures every value is bit-identical. *Encoding
+    choices of this brick (questions for the owner in the pull request):* the repeat-group texts
+    are CellPatcher's with the brick no longer named; `ScalingFit.record()`'s `settings` is
+    normalization's `to_settings()["common"]` (its `to_dict()` is deprecated in v0.9.0), so
+    MorphoFeature keeps its own D67 settings in its record to stay byte-identical (T2); the
+    record's `scope_digest` waits for the resolver contract version 4 (ADR 0002 AR12), not yet in
+    preprocessing; a FOV key the run does not have is a `ValueError`.
 

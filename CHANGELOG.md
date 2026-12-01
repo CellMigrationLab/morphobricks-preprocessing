@@ -10,6 +10,28 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The run-level fits and the border rule move to preprocessing (MorphoBricks-Spec ADR 0012,
+  accepted 30 November 2026; folds in CellMigrationLab/MorphoFeature#299).** One source for each
+  piece every brick computed on its own:
+  - `RunInputs.repeat_groups() -> RepeatGroups` (FP1): the repeat group of every condition and
+    biological-repeat folder from the published description, `record()` with MorphoFeature's
+    keys, refused with `missing_repeat_group` or `repeat_group_conflict` (codes unchanged).
+  - `fit_scaling(inputs, settings, channels, *, fovs=None, source="plane_histograms") ->
+    ScalingFit` (FP2): normalization's `scope_groups` and `fit` per group, from the run's plane
+    histograms (fingerprints and content checked again, binning checked when used) or from the
+    images (`source="images"`); `ScalingFit.record()`, `by_repeat_name(clip)` and
+    `by_fov(clip)` (the `scaling` parameter providers read).
+  - `border_labels(labels, name)` and its label check `checked_labels` (FP9), moved from
+    CellPatcher, unchanged.
+  - The `FIT_*` refusals (FP7, `fit_errors`): `FitError` with `code`, `message`, `fix`, `subjects`
+    and `paths`; `FIT_HISTOGRAM_BINNING`, `FIT_HISTOGRAM_MISSING`, `FIT_GROUP_UNDEFINED`,
+    `FIT_REPEAT_NAME_AMBIGUOUS`, `FIT_NO_OBJECT` (for CellPatcher) and the two repeat-group codes.
+  - Byte identity (ADR 0012 T1-T3, T8; `tests/test_scaling_fit.py`): on runs built from the Spec
+    fixtures `v01`, `v03`, `v13` and `v30`, the repeat groups, every fitted scaling (4 methods x 2
+    scopes, from the table and from the images) and the border labels equal MorphoFeature
+    `863f62e`'s on preprocessing v0.9.1, CellPatcher v0.9.1 and normalization v0.8.0, bit for bit
+    (`tests/data/fit_references.json`, written once by `tests/data/make_fit_references.py`).
+
 - **The shared pieces of every brick's entry on a run folder (MorphoBricks-Spec ADR 0007, step
   J2-0, accepted with its revision of 30 November 2026).** Nothing here runs a brick; each brick's
   own `run_folder` and `run`/`check` commands build on these, so the wave's bricks pin one

@@ -1,0 +1,747 @@
+{
+ "border_labels": {
+  "above_int32": {
+   "mask": {
+    "dtype": "uint32",
+    "shape": [
+     1,
+     2
+    ],
+    "values": [
+     0,
+     2147483648
+    ]
+   },
+   "result": {
+    "code": null,
+    "error": "ValueError",
+    "message": "the mask holds labels above 2147483647 (largest 2147483648); MorphoBricks stores labels as 32-bit signed numbers (int32), so relabel the objects from 1."
+   }
+  },
+  "bool": {
+   "mask": {
+    "dtype": "bool",
+    "shape": [
+     3,
+     4
+    ],
+    "values": [
+     0,
+     1,
+     1,
+     0,
+     0,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "result": {
+    "value": [
+     1
+    ]
+   }
+  },
+  "corners": {
+   "mask": {
+    "dtype": "int32",
+    "shape": [
+     6,
+     7
+    ],
+    "values": [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     2,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     3,
+     0,
+     0,
+     0,
+     0,
+     0,
+     4
+    ]
+   },
+   "result": {
+    "value": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  "edges_and_interior": {
+   "mask": {
+    "dtype": "int32",
+    "shape": [
+     6,
+     7
+    ],
+    "values": [
+     0,
+     0,
+     0,
+     5,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     7,
+     0,
+     9,
+     9,
+     0,
+     0,
+     0,
+     0,
+     0,
+     9,
+     9,
+     0,
+     0,
+     8,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     6,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "result": {
+    "value": [
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  "empty_labels": {
+   "mask": {
+    "dtype": "int32",
+    "shape": [
+     4,
+     5
+    ],
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "result": {
+    "value": []
+   }
+  },
+  "float": {
+   "mask": {
+    "dtype": "float32",
+    "shape": [
+     1,
+     2
+    ],
+    "values": [
+     0,
+     1
+    ]
+   },
+   "result": {
+    "code": null,
+    "error": "ValueError",
+    "message": "the mask does not hold whole-number labels (pixel type float32); save the mask as integers (labels) or true/false."
+   }
+  },
+  "negative": {
+   "mask": {
+    "dtype": "int32",
+    "shape": [
+     1,
+     2
+    ],
+    "values": [
+     0,
+     -1
+    ]
+   },
+   "result": {
+    "code": null,
+    "error": "ValueError",
+    "message": "the mask holds negative labels (smallest -1); label 0 is the background and objects must have positive labels."
+   }
+  },
+  "no_pixels": {
+   "mask": {
+    "dtype": "int32",
+    "shape": [
+     0,
+     3
+    ],
+    "values": []
+   },
+   "result": {
+    "code": null,
+    "error": "ValueError",
+    "message": "the mask is empty (shape (0, 3))."
+   }
+  },
+  "one_row": {
+   "mask": {
+    "dtype": "uint16",
+    "shape": [
+     1,
+     4
+    ],
+    "values": [
+     0,
+     3,
+     3,
+     0
+    ]
+   },
+   "result": {
+    "value": [
+     3
+    ]
+   }
+  },
+  "three_d": {
+   "mask": {
+    "dtype": "int32",
+    "shape": [
+     2,
+     2,
+     2
+    ],
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "result": {
+    "code": null,
+    "error": "ValueError",
+    "message": "the mask must be a 2D instance mask (Y, X); got 3 dimensions, shape (2, 2, 2)."
+   }
+  },
+  "uint8": {
+   "mask": {
+    "dtype": "uint8",
+    "shape": [
+     4,
+     4
+    ],
+    "values": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     2,
+     0,
+     0,
+     2,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "result": {
+    "value": []
+   }
+  }
+ },
+ "made_with": {
+  "cellpatcher": "0.9.1",
+  "morphobricks-normalization": "0.8.0",
+  "morphobricks-preprocessing": "0.9.1",
+  "morphofeature": "0.7.0",
+  "numpy": "2.5.5"
+ },
+ "morphofeature_commit": "863f62e2c8af146afb181f51b883b7f9e40cd172",
+ "repeat_group_refusals": {
+  "conflict": {
+   "action": "Correct the experiment description in the preprocessing notebook, publish it and run preprocessing again.",
+   "code": "repeat_group_conflict",
+   "message": "The run's description gives several repeat groups to the images of one condition and biological-repeat folder (CTRL/rep1: R1, R2; DrugA/rep2: R1, R3), so the biological_repeat scope cannot pool them.",
+   "paths": [
+    "<run>/run_manifest.json"
+   ]
+  },
+  "missing": {
+   "action": "Run preprocessing again on the experiment with its published description, and give CellPatcher that run.",
+   "code": "missing_repeat_group",
+   "message": "normalization.scope='biological_repeat' pools the biological repeats as the run's experiment description pairs them, but these images of the run have no repeat group.",
+   "paths": [
+    "CTRL/rep1/single/img_002.tif",
+    "DrugA/rep1/single/img_001.tif"
+   ]
+  }
+ },
+ "runs": {
+  "v01": {
+   "cellpatcher_repeat_groups": {
+    "CTRL/rep1": "rep1",
+    "CTRL/rep2": "rep2",
+    "DrugA/rep1": "rep1",
+    "DrugA/rep2": "rep2"
+   },
+   "channels": [
+    "DNA",
+    "ACTIN"
+   ],
+   "csv_sha256": "a20b966459fd07857af15a6d3ac34b884102ed9a9b0996831e10661ef24d793a",
+   "fits": {
+    "biological_repeat/minmax": {
+     "images": {
+      "canonical_sha256": "b25be7f732d7c3183881feb27d3791a31c70fad01c16c5748031193182e31cb5"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "b25be7f732d7c3183881feb27d3791a31c70fad01c16c5748031193182e31cb5"
+     }
+    },
+    "biological_repeat/percentile": {
+     "images": {
+      "canonical_sha256": "ab09e412d679666b0785626ef4e40128201f81b262cfe34ef70fcc0124b48f3e"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "ab09e412d679666b0785626ef4e40128201f81b262cfe34ef70fcc0124b48f3e"
+     }
+    },
+    "biological_repeat/robust_zscore": {
+     "images": {
+      "canonical_sha256": "42b2a2a583a87376ff7d1fca2a557f9221642ec9946922caaa8c06e856126ef4"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "42b2a2a583a87376ff7d1fca2a557f9221642ec9946922caaa8c06e856126ef4"
+     }
+    },
+    "biological_repeat/zscore": {
+     "images": {
+      "canonical_sha256": "16c623f2196afb45106727e927f11b54e195125bee0f431658f87464a8298b17"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "16c623f2196afb45106727e927f11b54e195125bee0f431658f87464a8298b17"
+     }
+    },
+    "fov/minmax": {
+     "images": {
+      "canonical_sha256": "6aee0c7cdef342094c13567eb0d8b4d9582cfab8f4ddb4c56a8c23fa995fa009"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "6aee0c7cdef342094c13567eb0d8b4d9582cfab8f4ddb4c56a8c23fa995fa009"
+     }
+    },
+    "fov/percentile": {
+     "images": {
+      "canonical_sha256": "6d2c280ebc81ee5e2877fe05df0e1e885d67a6ac0089df78080e1ed610c68bb3"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "6d2c280ebc81ee5e2877fe05df0e1e885d67a6ac0089df78080e1ed610c68bb3"
+     }
+    },
+    "fov/robust_zscore": {
+     "images": {
+      "canonical_sha256": "cf3212bbfc239a2b097f46cf4a30679907e9c9e62121187b0d09a7e74aec4c58"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "cf3212bbfc239a2b097f46cf4a30679907e9c9e62121187b0d09a7e74aec4c58"
+     }
+    },
+    "fov/zscore": {
+     "images": {
+      "canonical_sha256": "10467cfa8e61256e28573fe67f4fe2bd22ca548904c4d0f48642f00aac06cdff"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "10467cfa8e61256e28573fe67f4fe2bd22ca548904c4d0f48642f00aac06cdff"
+     }
+    }
+   },
+   "fixture": "v01_single_control.toml",
+   "repeat_groups_record": {
+    "groups": {
+     "CTRL/rep1": "rep1",
+     "CTRL/rep2": "rep2",
+     "DrugA/rep1": "rep1",
+     "DrugA/rep2": "rep2"
+    },
+    "repeats_digest": "790a0055a97b6d018a2786e308aa1759d7464b2b5767fa2e00c206385b658cbc",
+    "source": "experiment_description"
+   }
+  },
+  "v03": {
+   "cellpatcher_repeat_groups": {
+    "CTRL/rep1": "Day1",
+    "CTRL/rep2": "Day2",
+    "DrugA/experiment_23": "Day1",
+    "DrugA/rep2_drug": "Day2"
+   },
+   "channels": [
+    "DNA",
+    "ACTIN"
+   ],
+   "csv_sha256": "f52282977edc39e874e172a34099729d1c97670b8c0769e05dfb738b24fd43e5",
+   "fits": {
+    "biological_repeat/minmax": {
+     "images": {
+      "canonical_sha256": "19e04f94b4c611b0512a1fa2bc7a17971b2e02c3e694f554b4cae6e72940a939"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "19e04f94b4c611b0512a1fa2bc7a17971b2e02c3e694f554b4cae6e72940a939"
+     }
+    },
+    "biological_repeat/percentile": {
+     "images": {
+      "canonical_sha256": "9da1f18db6f1720e5e621a001a147aacee4582ab41931fda1c6f347984e47e6c"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "9da1f18db6f1720e5e621a001a147aacee4582ab41931fda1c6f347984e47e6c"
+     }
+    },
+    "biological_repeat/robust_zscore": {
+     "images": {
+      "canonical_sha256": "e914ec23f907cd9760ae383dfd5c6e3adf596921f4e8196d77c64fa188d21b98"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "e914ec23f907cd9760ae383dfd5c6e3adf596921f4e8196d77c64fa188d21b98"
+     }
+    },
+    "biological_repeat/zscore": {
+     "images": {
+      "canonical_sha256": "ec57d5dbab6e54fed49525108094da79baffc6ca25769345e7013a03eaefe5ec"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "ec57d5dbab6e54fed49525108094da79baffc6ca25769345e7013a03eaefe5ec"
+     }
+    },
+    "fov/minmax": {
+     "images": {
+      "canonical_sha256": "1d034bae4579b30e184b70d9446cb2d7037528e48a67371133d7dee525b8b7f8"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "1d034bae4579b30e184b70d9446cb2d7037528e48a67371133d7dee525b8b7f8"
+     }
+    },
+    "fov/percentile": {
+     "images": {
+      "canonical_sha256": "88f6d4c111d11c4db9558ac7ca86861457a2ae40ca231f12e360b6a26c3f1b99"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "88f6d4c111d11c4db9558ac7ca86861457a2ae40ca231f12e360b6a26c3f1b99"
+     }
+    },
+    "fov/robust_zscore": {
+     "images": {
+      "canonical_sha256": "8c7c1b56372691693d6553e62e1125f7a988190e8e3d23ffab77df4d2d09f009"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "8c7c1b56372691693d6553e62e1125f7a988190e8e3d23ffab77df4d2d09f009"
+     }
+    },
+    "fov/zscore": {
+     "images": {
+      "canonical_sha256": "7bff1e83ce9ae46ba14901d45c050eeb702408ba12924cdc104925dd24aa1876"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "7bff1e83ce9ae46ba14901d45c050eeb702408ba12924cdc104925dd24aa1876"
+     }
+    }
+   },
+   "fixture": "v03_paired_different_folder_names.toml",
+   "repeat_groups_record": {
+    "groups": {
+     "CTRL/rep1": "Day1",
+     "CTRL/rep2": "Day2",
+     "DrugA/experiment_23": "Day1",
+     "DrugA/rep2_drug": "Day2"
+    },
+    "repeats_digest": "ab15dcbebbf36fd046d602acd3cc7c98f0bb64190978aa8d46612ce626b4fe7a",
+    "source": "experiment_description"
+   }
+  },
+  "v13": {
+   "cellpatcher_repeat_groups": {
+    "CTRL/rep1": "rep1",
+    "CTRL/rep2": "rep2",
+    "CTRL/rep3": "rep3",
+    "DrugA/rep1": "rep1",
+    "DrugA/rep2": "rep2",
+    "DrugA/rep3": "rep3",
+    "DrugB/rep1": "rep1",
+    "DrugB/rep2": "rep2",
+    "DrugB/rep3": "rep3"
+   },
+   "channels": [
+    "DNA",
+    "ACTIN"
+   ],
+   "csv_sha256": "3ff0b109fe6fffe2bffe5488a2796652d4f48d56a6360360cd3427a803f7c081",
+   "fits": {
+    "biological_repeat/minmax": {
+     "images": {
+      "canonical_sha256": "78087d03c627cc57eb9fd90ee68a4acdf9e150581c885bb02a561d19fa324293"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "78087d03c627cc57eb9fd90ee68a4acdf9e150581c885bb02a561d19fa324293"
+     }
+    },
+    "biological_repeat/percentile": {
+     "images": {
+      "canonical_sha256": "6cbd81db1c480d582534372d6a9abfccbe31cde7ee95d6501446a2501c776b3e"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "6cbd81db1c480d582534372d6a9abfccbe31cde7ee95d6501446a2501c776b3e"
+     }
+    },
+    "biological_repeat/robust_zscore": {
+     "images": {
+      "canonical_sha256": "8a0ff370e60b4c9bcc07ab357d373bd24291610bd98b8ae789799ec985ad4a3d"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "8a0ff370e60b4c9bcc07ab357d373bd24291610bd98b8ae789799ec985ad4a3d"
+     }
+    },
+    "biological_repeat/zscore": {
+     "images": {
+      "canonical_sha256": "5ffa254531ed04ad98ed46145813cd835d5d7f492085e15246d029f0627d2371"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "5ffa254531ed04ad98ed46145813cd835d5d7f492085e15246d029f0627d2371"
+     }
+    },
+    "fov/minmax": {
+     "images": {
+      "canonical_sha256": "3ba8ba2bd92f7835efd9bb47f0728311aee6adb95c1a626141cc4dd206707f75"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "3ba8ba2bd92f7835efd9bb47f0728311aee6adb95c1a626141cc4dd206707f75"
+     }
+    },
+    "fov/percentile": {
+     "images": {
+      "canonical_sha256": "0877867549034c5c000be379d78ff76b098a540398220da1a456d7c9a4e97d26"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "0877867549034c5c000be379d78ff76b098a540398220da1a456d7c9a4e97d26"
+     }
+    },
+    "fov/robust_zscore": {
+     "images": {
+      "canonical_sha256": "2019b4da93d2fc24c79591e1223c8866580992cc40b60aaeb5e5e489f9d2b82c"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "2019b4da93d2fc24c79591e1223c8866580992cc40b60aaeb5e5e489f9d2b82c"
+     }
+    },
+    "fov/zscore": {
+     "images": {
+      "canonical_sha256": "6f9e729f020bc64322aaef8af7713a40d5d88a5bb61a013bc085148f0b24056f"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "6f9e729f020bc64322aaef8af7713a40d5d88a5bb61a013bc085148f0b24056f"
+     }
+    }
+   },
+   "fixture": "v13_homogeneous_legacy.toml",
+   "repeat_groups_record": {
+    "groups": {
+     "CTRL/rep1": "rep1",
+     "CTRL/rep2": "rep2",
+     "CTRL/rep3": "rep3",
+     "DrugA/rep1": "rep1",
+     "DrugA/rep2": "rep2",
+     "DrugA/rep3": "rep3",
+     "DrugB/rep1": "rep1",
+     "DrugB/rep2": "rep2",
+     "DrugB/rep3": "rep3"
+    },
+    "repeats_digest": "ba6876e7b83181762ee44b07617b29e4ee63aa771a0426e160439ef180c657cb",
+    "source": "experiment_description"
+   }
+  },
+  "v30": {
+   "cellpatcher_repeat_groups": {
+    "CTRL/rep1": "Day1",
+    "CTRL/rep2": "Day2",
+    "DrugA/rep1": "Day2",
+    "DrugA/rep2": "Day1"
+   },
+   "channels": [
+    "DNA",
+    "ACTIN"
+   ],
+   "csv_sha256": "612d84ff26ada4de195692e0f329c83574dfc8e16f60d0d3959256c85863cc0b",
+   "fits": {
+    "biological_repeat/minmax": {
+     "images": {
+      "code": null,
+      "error": "RequestError",
+      "message": "the repeat groups put biological repeat folders named 'rep1' in two repeat groups ('Day1', 'Day2'); providers look the fitted scaling up by repeat folder name, so they could not tell them apart, and this scaling cannot be fitted yet (it is keyed by condition and repeat in a later MorphoFeature version): use the normalization scope 'fov', 'plane' or 'patch' (never rename a folder)"
+     },
+     "plane_histograms": {
+      "code": null,
+      "error": "RequestError",
+      "message": "the repeat groups put biological repeat folders named 'rep1' in two repeat groups ('Day1', 'Day2'); providers look the fitted scaling up by repeat folder name, so they could not tell them apart, and this scaling cannot be fitted yet (it is keyed by condition and repeat in a later MorphoFeature version): use the normalization scope 'fov', 'plane' or 'patch' (never rename a folder)"
+     }
+    },
+    "biological_repeat/percentile": {
+     "images": {
+      "code": null,
+      "error": "RequestError",
+      "message": "the repeat groups put biological repeat folders named 'rep1' in two repeat groups ('Day1', 'Day2'); providers look the fitted scaling up by repeat folder name, so they could not tell them apart, and this scaling cannot be fitted yet (it is keyed by condition and repeat in a later MorphoFeature version): use the normalization scope 'fov', 'plane' or 'patch' (never rename a folder)"
+     },
+     "plane_histograms": {
+      "code": null,
+      "error": "RequestError",
+      "message": "the repeat groups put biological repeat folders named 'rep1' in two repeat groups ('Day1', 'Day2'); providers look the fitted scaling up by repeat folder name, so they could not tell them apart, and this scaling cannot be fitted yet (it is keyed by condition and repeat in a later MorphoFeature version): use the normalization scope 'fov', 'plane' or 'patch' (never rename a folder)"
+     }
+    },
+    "biological_repeat/robust_zscore": {
+     "images": {
+      "code": null,
+      "error": "RequestError",
+      "message": "the repeat groups put biological repeat folders named 'rep1' in two repeat groups ('Day1', 'Day2'); providers look the fitted scaling up by repeat folder name, so they could not tell them apart, and this scaling cannot be fitted yet (it is keyed by condition and repeat in a later MorphoFeature version): use the normalization scope 'fov', 'plane' or 'patch' (never rename a folder)"
+     },
+     "plane_histograms": {
+      "code": null,
+      "error": "RequestError",
+      "message": "the repeat groups put biological repeat folders named 'rep1' in two repeat groups ('Day1', 'Day2'); providers look the fitted scaling up by repeat folder name, so they could not tell them apart, and this scaling cannot be fitted yet (it is keyed by condition and repeat in a later MorphoFeature version): use the normalization scope 'fov', 'plane' or 'patch' (never rename a folder)"
+     }
+    },
+    "biological_repeat/zscore": {
+     "images": {
+      "code": null,
+      "error": "RequestError",
+      "message": "the repeat groups put biological repeat folders named 'rep1' in two repeat groups ('Day1', 'Day2'); providers look the fitted scaling up by repeat folder name, so they could not tell them apart, and this scaling cannot be fitted yet (it is keyed by condition and repeat in a later MorphoFeature version): use the normalization scope 'fov', 'plane' or 'patch' (never rename a folder)"
+     },
+     "plane_histograms": {
+      "code": null,
+      "error": "RequestError",
+      "message": "the repeat groups put biological repeat folders named 'rep1' in two repeat groups ('Day1', 'Day2'); providers look the fitted scaling up by repeat folder name, so they could not tell them apart, and this scaling cannot be fitted yet (it is keyed by condition and repeat in a later MorphoFeature version): use the normalization scope 'fov', 'plane' or 'patch' (never rename a folder)"
+     }
+    },
+    "fov/minmax": {
+     "images": {
+      "canonical_sha256": "e95eecc2a0bf65ca2c6cedd6c7e5a42ded5e4faaa77a25587ca869065b617386"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "e95eecc2a0bf65ca2c6cedd6c7e5a42ded5e4faaa77a25587ca869065b617386"
+     }
+    },
+    "fov/percentile": {
+     "images": {
+      "canonical_sha256": "83caa514c07af225fc6604be36be126d250a7afb6859a4e0f78b0e860c3fbdc1"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "83caa514c07af225fc6604be36be126d250a7afb6859a4e0f78b0e860c3fbdc1"
+     }
+    },
+    "fov/robust_zscore": {
+     "images": {
+      "canonical_sha256": "93f1d93fe766d08ff2582ac98e679ddcda1706fba55a3e8e061879474ea3fe7b"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "93f1d93fe766d08ff2582ac98e679ddcda1706fba55a3e8e061879474ea3fe7b"
+     }
+    },
+    "fov/zscore": {
+     "images": {
+      "canonical_sha256": "225e886acc061d8f358cadc225ec1dd0531ffac86ba9ae04f46203e30da8513a"
+     },
+     "plane_histograms": {
+      "canonical_sha256": "225e886acc061d8f358cadc225ec1dd0531ffac86ba9ae04f46203e30da8513a"
+     }
+    }
+   },
+   "fixture": "v30_same_source_label_different_repeats.toml",
+   "repeat_groups_record": {
+    "groups": {
+     "CTRL/rep1": "Day1",
+     "CTRL/rep2": "Day2",
+     "DrugA/rep1": "Day2",
+     "DrugA/rep2": "Day1"
+    },
+    "repeats_digest": "c62914f682840b958e16f38ff3898d41fff98ed735be21dfc14b717a43360978",
+    "source": "experiment_description"
+   }
+  }
+ }
+}

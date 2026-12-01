@@ -753,7 +753,7 @@ what the consuming bricks use: `RunInputs`'s public methods and their signatures
 `read_objects`, `objects_read_plan`,
 `histograms`, `design`, `description`, `section_digests`, `images_without_header_channel_names`,
 `channel_index`, `references`, `mask_semantics`, `mask_check_status`, `require_checked`,
-`resolve_request`), the fields and types of `Fov`, `RunInputs`, the resolver's records (`Request`,
+`resolve_request`, `repeat_groups` (v0.10.0, Spec ADR 0012)), the fields and types of `Fov`, `RunInputs`, the resolver's records (`Request`,
 `MaskRequest`, `Capabilities`, `ResolvedRequest`, `FovSelection`, `MaskSelection`,
 `PlaneSelection`, `Provenance`, `MaskConversion`, `Refusal`, `RepeatCoverage`), `ObjectsReadPlan` and `CleanRun`,
 `RESOLVER_VERSION`, the signatures of `make_described_run`, `make_clean_run` and
@@ -1723,4 +1723,37 @@ SHA-256, `resolver`, and the settings with `affects_values`) and `written_at`. R
 
 **21.5 Test helpers.** `testing_spy.decoder_spy` counts every pixel-decoding route;
 `testing_folder_states.derive_state` and `report_state` make the folder states of ADR 0007 row E2.
+
+## 22. Run-level fits and the border rule (Spec ADR 0012)
+
+**Repeat groups** (`RunInputs.repeat_groups()`, `run_inputs_groups`). The one source of a run's
+biological-repeat groups: `RepeatGroups.groups` maps each `(condition, biological_repeat)`
+folder pair to the repeat group the published description gives its FOVs (`Fov.repeat_group`),
+sorted; `repeats_digest` is the description's `repeats` section digest; `record()` is
+`{"source": "experiment_description", "repeats_digest", "groups": {"<condition>/<repeat>":
+group}}`. A FOV without a group is `missing_repeat_group` (its images as `paths`); the images of
+one folder pair in several groups `repeat_group_conflict` (the run manifest as `paths`). No pixel
+is read.
+
+**Scaling fit** (`fit_scaling`, `scaling_fit`). On an opened run, with normalization's
+`NormalizationSettings` (scope `biological_repeat` or `fov`), the channel IDs and optionally the
+FOV keys to fit: normalization's `scope_groups`, then `fit` per group, nothing else computes a
+value. From the run's plane histograms (default; each image fingerprinted again and content-hashed
+when the run verified content, `RUN_FOLDER_STALE` otherwise; exactly one row per plane with each
+fitted channel at the run's C index, `FIT_HISTOGRAM_MISSING`; normalization's default bin count
+and, unless exact, the min-max range, `FIT_HISTOGRAM_BINNING`) or from the images
+(`source="images"`, each plane read once with `read_plane` and histogrammed by normalization).
+A group with no finite pixel or no spread is `FIT_GROUP_UNDEFINED`; a channel only some planes
+have is normalization's `A_SCOPE_INCOMPLETE`, passed on. `ScalingFit.by_repeat_name(clip)` and
+`by_fov(clip)` give the plain-data `scaling` providers read (per channel `method`, `offset`,
+`scale`, `clip`, `n_fovs` for a repeat, `n_planes`); one repeat folder name in two groups is
+`FIT_REPEAT_NAME_AMBIGUOUS`.
+
+**Border rule** (`border_labels`, `border_rule`). The non-zero labels with a pixel on the image
+border, after the label check `checked_labels` (2-D, at least one pixel, preprocessing's
+`masks.check_labels`). Every brick that removes border objects calls it, under the setting
+`keep_border_objects` (default `false`, a Spec default, §21.3).
+
+**Refusals** (`fit_errors`). `FitError` (`code`, `message`, `fix`, `subjects`, `paths`), one
+constructor per code; a caller adds its provider with `with_subjects`, never by rewording.
 

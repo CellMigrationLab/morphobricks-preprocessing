@@ -89,6 +89,7 @@ from .run_inputs_error import (
     ZarrNotInstalledError,
 )
 from .run_inputs_error import RunInputsError as RunInputsError  # re-exported (moved)
+from .run_inputs_groups import GroupInputs
 from .run_inputs_image import LazyImage as LazyImage  # re-exported (moved)
 from .run_inputs_mask import MaskInputs, given_masks_root
 from .run_inputs_projection import ProjectionInputs
@@ -199,6 +200,7 @@ class Fov:
 @dataclass(frozen=True)
 class RunInputs(
     SemanticInputs,
+    GroupInputs,
     ProjectionInputs,
     ResolvingInputs,
     WindowInputs,
