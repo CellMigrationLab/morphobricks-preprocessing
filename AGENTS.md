@@ -214,10 +214,13 @@ src/morphobricks_preprocessing/
   open_checks.py    OPEN_PHASES, counted: the phases of opening a run told to a progress callback
                     (run_inputs.open_checked: RunInputs.open with checking=; #574) (pure)
   run_folder_errors.py the RUN_FOLDER_* family of Spec ADR 0007: one constructor per code
-                    (run_folder_not_a_run, _version, _stale, _moved, _unrecorded, _busy, _layout),
-                    each a RunFolderError (a RunInputsError with code, paths, reason) raised by
+                    (run_folder_not_a_run, _version, _stale, _moved, _unrecorded, _busy, _layout,
+                    _content_not_recorded: ahead of the ADR, owner 1 Dec 2026),
+                    each a RunFolderError (a RunInputsError with code, paths, reason, reasons:
+                    a stale image only touched is "touched", owner 1 Dec 2026) raised by
                     RunInputs.open; run_inputs_checks.py open's file checks (stale, moved,
-                    conversion record version); a run report of another version is
+                    conversion record version, the table: read_records; open's
+                    verify_content: verifying); a run report of another version is
                     RUN_FOLDER_VERSION (ADR 0007 Q8)
   entry_errors.py   the ENTRY_* constructors of Spec ADR 0007 (Q11: here): EntryError (code,
                     message, fix, subjects; as_json), ENTRY_SETTING_MISSING/INVALID (Q13),

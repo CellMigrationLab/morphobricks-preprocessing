@@ -146,3 +146,42 @@ def content_changed(
         )
         != entry.content_sha256
     )
+
+
+def stale_reasons(
+    entries: Iterable[FileEntry], root: Path, memo: ContentMemo | None = None
+) -> dict[str, str]:
+    """Tell, for images whose fingerprint differs, a touched one from one whose content changed.
+
+    Only the images given are hashed (owner, 1 December 2026): :meth:`.run_inputs.RunInputs.open`
+    passes the ones whose fingerprint is not the recorded one, never the whole run.
+
+    Parameters
+    ----------
+    entries
+        The entries of the mismatched images.
+    root
+        The experiment folder.
+    memo
+        As :func:`with_content`.
+
+    Returns
+    -------
+    dict
+        ``{relative path: reason}`` (:data:`.run_folder_errors.STALE_REASONS`): ``touched`` when
+        the content SHA-256 now is the recorded one, ``content`` when it differs, and
+        ``fingerprint`` when the entry records none or the image is gone or cannot be read
+        (whether its content changed is not known).
+    """
+    reasons = {}
+    for entry in entries:
+        path = root / entry.relative_path
+        if entry.content_sha256 is None or not path.exists():
+            reasons[entry.relative_path] = "fingerprint"
+            continue
+        now = current_content(path) if memo is None else current_content(path, memo)
+        if now is None:
+            reasons[entry.relative_path] = "fingerprint"
+        else:
+            reasons[entry.relative_path] = "touched" if now == entry.content_sha256 else "content"
+    return reasons

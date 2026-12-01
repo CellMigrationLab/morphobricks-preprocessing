@@ -42,7 +42,8 @@ PATH = "str | os.PathLike"
 RUN_INPUTS_METHODS = {
     "open": (
         f"(output_folder: '{PATH}', experiment_root: '{PATH} | None' = None, "
-        f"masks_root: '{PATH} | None' = None) -> 'RunInputs'"
+        f"masks_root: '{PATH} | None' = None, *, verify_content: 'bool | None' = None) "
+        "-> 'RunInputs'"
     ),
     "fovs": "(self) -> 'tuple[Fov, ...]'",
     "pixel_sizes": "(self, fov: 'Fov | str') -> 'dict[str, RecordedSize]'",
