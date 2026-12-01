@@ -1,6 +1,6 @@
 """The experiments of the reference histograms (science goldens) in ``tests/data``.
 
-``tests/data/make_histogram_goldens.py`` wrote their ``plane_histograms.csv`` with an earlier,
+``tests/data/make_histogram_goldens.py`` wrote their ``plane_histograms.parquet`` with an earlier,
 independent implementation (one row per plane and channel, before follow-up P3b);
 ``test_histogram_goldens.py`` writes the same images again and compares the current table with
 those values.

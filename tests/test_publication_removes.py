@@ -28,7 +28,7 @@ def committed(out, removes):
     "removes",
     [
         ["../outside.txt"],
-        ["plane_histograms.csv"],
+        ["plane_histograms.parquet"],
         [MANIFEST_FILENAME],
         [MASK_REPORT, "../outside.txt"],  # one allowed entry does not excuse another
         ["sub/mask_relationships.json"],

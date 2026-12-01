@@ -1,4 +1,4 @@
-"""Stage 3 S3.3: per-unit channel lists and ``plane_histograms.csv`` schema version 5.
+"""Stage 3 S3.3: per-unit channel lists and ``plane_histograms.parquet`` schema version 5.
 
 Owner decision of 11 November 2026: different channel counts across repeats are enabled now.
 Each imaging unit lists its channels by canonical ID (experiment-v1 section 4.4); the same ID is
@@ -20,17 +20,18 @@ absent channel is blank, never zero.
 - units of different image types (``v29``) stay refused (``R_HETEROGENEOUS_LAYOUT_NOT_ENABLED``).
 """
 
-import csv
 import json
 import zlib
 from pathlib import Path
 
 import numpy as np
+import pyarrow.parquet as pq
 import pytest
 import tifffile
-from morphobricks_normalization.csv_io import channel_columns, read_plane_histogram_table
 from morphobricks_normalization.fitting import ChannelScopeIncompleteError, fit
+from morphobricks_normalization.parquet_io import read_plane_histogram_table
 from morphobricks_normalization.settings import NormalizationSettings
+from morphobricks_normalization.table_format import channel_columns
 
 from described_tree import run_described
 from description_tree import MAPPING
@@ -90,8 +91,11 @@ def described_run(tmp_path, data, images=2):
 
 
 def table_rows(path):
-    with open(path, encoding="utf-8", newline="") as fh:
-        return list(csv.DictReader(fh))
+    """The table's rows: scalars as text, lists as lists, null as "" (schema version 6)."""
+    return [
+        {k: v if isinstance(v, list) else "" if v is None else str(v) for k, v in row.items()}
+        for row in pq.read_table(path).to_pylist()
+    ]
 
 
 def extra_stain(extra_everywhere=False):
@@ -144,8 +148,8 @@ def test_the_extra_stain_is_blank_never_zero_where_it_was_not_acquired(extra_run
     ids = [c.removeprefix("Histogram_ValidPixelCount_") for c in header if "ValidPixelCount" in c]
     assert ids == ["ACTIN", "DNA", "EXTRA", "TUB"]  # every declared ID, sorted
     for row in rows:
-        assert row["schema_version"] == "5"
-        extra = {c: row[c] for c in channel_columns("EXTRA", int(row["bin_count"]))}
+        assert row["schema_version"] == "6"
+        extra = {c: row[c] for c in channel_columns("EXTRA")}
         if row["biological_repeat"] == "Biological_repeat_2":
             assert row["channels"] == "DNA;ACTIN;TUB;EXTRA" and row["channel_count"] == "4"
             assert all(v != "" for v in extra.values())
@@ -160,7 +164,7 @@ def test_the_extra_stain_is_blank_never_zero_where_it_was_not_acquired(extra_run
 def test_the_manifest_records_each_image_s_channels_and_the_coverage(extra_run):
     result, _, _ = extra_run
     manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
-    assert manifest["manifest_version"] == "5" and manifest["schema_version"] == "5"
+    assert manifest["manifest_version"] == "6" and manifest["schema_version"] == "6"
     by_image = {entry["relative_path"]: entry["channel_ids"] for entry in manifest["files"]}
     assert by_image["Control/Biological_repeat_2/img0.tif"] == ["DNA", "ACTIN", "TUB", "EXTRA"]
     assert by_image["Treated/Biological_repeat_3/img1.tif"] == ["DNA", "ACTIN", "TUB"]
@@ -258,7 +262,7 @@ def test_one_discrepant_image_in_a_unit_is_refused(tmp_path):
     rel = "Control/Biological_repeat_2/img1.tif"  # one FOV without the extra stain
     write_image(root / rel, rel, ("DNA", "ACTIN", "TUB"))
     result = run_described(root, MAPPING, output_folder=out)
-    assert not result.written and not (out / "plane_histograms.csv").exists()
+    assert not result.written and not (out / "plane_histograms.parquet").exists()
     refused = [i for i in result.issues if i.code == "R_UNIT_NOT_HOMOGENEOUS"]
     assert refused and rel in refused[0].paths
     assert "R_CHANNEL_COUNT_MISMATCH" not in {i.code for i in result.issues}  # §8 order
@@ -336,7 +340,7 @@ def _renamed(data, old=b"ACTIN", new=b"PAX_488"):
     ],
     ids=lambda value: value if isinstance(value, str) else "",
 )
-def test_histogram_table_v5_on_the_fixture_trees(tmp_path, name, data):
+def test_histogram_table_v6_on_the_fixture_trees(tmp_path, name, data):
     description = description_from_bytes(data)
     result, _, paths = described_run(tmp_path, data, images=1 if name == "v13" else 2)
     assert result.written, [(i.code, i.message) for i in result.issues]
@@ -354,9 +358,9 @@ def test_histogram_table_v5_on_the_fixture_trees(tmp_path, name, data):
                 units[unit_folder(description, repeat_id, condition_id, unit).as_posix()] = unit
     for row in rows:
         listed = units[row["source_relative_path"].rsplit("/", 1)[0]].channels
-        assert row["schema_version"] == "5" and row["channels"] == ";".join(listed)
+        assert row["schema_version"] == "6" and row["channels"] == ";".join(listed)
         for channel in declared:
-            cells = [row[column] for column in channel_columns(channel, int(row["bin_count"]))]
+            cells = [row[column] for column in channel_columns(channel)]
             if channel in listed:
                 assert all(cell != "" for cell in cells)
                 low = int(row[f"Intensity_MinIntensity_{channel}"])

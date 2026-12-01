@@ -5,11 +5,10 @@ its minimum-to-maximum range; the normalization brick's range check finds it, an
 the robust range (bins between the 0.01 % and 99.99 % quantiles) avoids it.
 """
 
-import csv
-
 import numpy as np
+import pyarrow.parquet as pq
 import pytest
-from morphobricks_normalization.csv_io import read_plane_histograms
+from morphobricks_normalization.parquet_io import read_plane_histograms
 from morphobricks_normalization.ranges import HistogramSettings
 
 from described_tree import main_described, run_described
@@ -100,12 +99,11 @@ def test_the_robust_range_avoids_the_warning(hot_experiment, tmp_path):
     assert hot.histograms[0].overflow.count >= 1  # the hot pixel, counted outside the bins
 
 
-def test_the_table_is_schema_version_5(hot_experiment):
+def test_the_table_is_schema_version_6(hot_experiment):
     result = run_described(hot_experiment, YX)
-    with result.csv_path.open(newline="", encoding="utf-8") as fh:
-        header = next(csv.reader(fh))
+    header = pq.read_schema(result.csv_path).names
     assert "Histogram_OverflowCount_ch1" in header
-    assert read_manifest(result.manifest_path).schema_version == "5"
+    assert read_manifest(result.manifest_path).schema_version == "6"
 
 
 def test_the_robust_range_changes_no_8_or_16_bit_table(tmp_path):

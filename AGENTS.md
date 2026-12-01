@@ -14,7 +14,7 @@ do not say: how we work, why things are the way they are, and the traps we alrea
 | `docs/contract.md` | Rules other bricks rely on: folders, axes, dtypes, binning, CSV schema, statistics, normalization, validation severities, manifest format. Changing it may need a new `schema_version` |
 | `docs/development.md` | Coding conventions |
 | `docs/user_guide.md` | Biologist-facing guide: notebook, CLI, outputs, every message code |
-| [morphobricks-normalization](https://github.com/CellMigrationLab/morphobricks-normalization) `docs/contract.md` | Pixel types, binning, group statistics and normalization parameters (§1.2) and the `plane_histograms.csv` columns (§6.2); this repo's contract §3–§7 only point there |
+| [morphobricks-normalization](https://github.com/CellMigrationLab/morphobricks-normalization) `docs/contract.md` | Pixel types, binning, group statistics and normalization parameters (§1.2) and the `plane_histograms.parquet` table (§6.2, schema version 6); this repo's contract §3–§7 only point there |
 
 ---
 
@@ -25,15 +25,17 @@ brick**.
 
 - **Input:** one experiment folder of TIFF images and/or OME-Zarr images (OME-NGFF 0.4/0.5,
   `zarr` extra).
-- **Output:** `plane_histograms.csv` (schema version 5, Spec ADR 0003): one row per XYC plane
-  (an image at one Z and T), with one intensity histogram per channel in its own columns named
-  by canonical channel ID (an absent channel is blank, never zero), plus
+- **Output:** `plane_histograms.parquet` (schema version 6, Spec ADR 0008; written and read by
+  the normalization brick): one row per XYC plane (an image at one Z and T), with one exact
+  intensity histogram per channel (its non-zero bins and their counts in two list columns)
+  named by canonical channel ID (an absent channel is null, never zero), plus
   `experiment_design.csv` (repeat groups, confirmation, controls) and `run_manifest.json`,
   all in an output folder outside the experiment.
 - **Statistics code (from the normalization brick):** the per-plane histogram, the CSV
   reader and writer, pooling (`PooledHistogram`) and normalization parameters (`min_max`,
   `percentile_range`, `z_score`, `robust_z_score`) live in the required dependency
-  `morphobricks_normalization` (pinned to its release v0.9.0; first pinned at v0.2.0, plan §12 questions 27 and
+  `morphobricks_normalization` (pinned to its schema 6 branch commit while the v0.10.0 wave is
+  built, then to its release v0.10.0; first pinned at v0.2.0, plan §12 questions 27 and
   28). This brick runs them over
   the experiment. Later bricks such as patch extraction use them to normalise any group of
   planes without rereading pixels. Import them from `morphobricks_normalization`; the
@@ -666,7 +668,7 @@ Moved to [morphobricks-normalization](https://github.com/CellMigrationLab/morpho
                     compute_block_histogram: two passes over blocks, identical result), memory estimate
   records.py        PlaneRecord (one CSV row: an XYC plane, one histogram per channel),
                     make_plane_id, group_records
-  csv_io.py         write/read plane_histograms.csv (atomic write, labels always text)
+  parquet_io.py     write/read plane_histograms.parquet (atomic write, content digest)
   pooling.py        PooledHistogram: pooled counts, never mean-of-means
   normalization.py  NormalizationParameters (offset, scale) and the four methods
 ```
@@ -924,10 +926,14 @@ functions the tests use.
 - **Full rebuild** happens in `mode="full"` (PP-7; `force_rebuild` was removed), when there
   is no readable manifest, when
   the dtype, bin count, histogram settings (`RunSettings.histogram`), `verify_content` or
-  axis mapping changed, or when the CSV's hash no longer matches.
+  axis mapping changed, or when the table's file SHA-256 (`histogram_table_sha256`) no longer
+  matches. The manifest (version 6) also records the table's content digest
+  (`histogram_table_content_sha256`, its identity, Spec ADR 0008 PQ6); version 5 manifests are
+  read, their table refused.
   Changing only the memory limit or the exclusions recomputes nothing.
 - **Writes (PP-12, contract §9.4):** each image's rows are staged in `.staging` as soon
-  as it is read (an interrupted run resumes from the staged rows whose key still matches;
+  as it is read (one small `<id>.parquet` per image, with normalization's writer and reader;
+  staging version 3) (an interrupted run resumes from the staged rows whose key still matches;
   anything else is discarded and reported). The outputs are one generation, written into
   `.publish` and committed by the manifest's `os.replace` (the one atomic step), then moved
   into place (the output folder is fsynced right after the commit); the next holder of the
@@ -1069,7 +1075,7 @@ Technical details go to `logging` (shown in the notebook's "Technical details" p
 | Topic | Decision |
 |---|---|
 | Binning | Per-plane min–max, same bin count per experiment, pooled counts for groups (binning study) |
-| Core dependencies | `numpy` (2.0 or later: the image QC sums use `numpy.vecdot`), `tifffile`, `scipy` (the mask step's piece counts, Q32) and `morphobricks-normalization` (git dependency pinned to its release tag v0.9.0 (the ADR 0011 settings and the shared scope words `biological_repeat | fov | plane | patch`, default `biological_repeat`, `image` read as `fov`: breaking for a caller relying on the default scope, none here; v0.9.0; adds the `time_series` module, contract §3.7, and an equalisation underflow fix, additive; v0.8.0; signed zero written as 0.0, NumPy per-bin work; v0.7.1), whose `regions` and `contracts` (Spec ADR 0005; v0.7.0) are not used here but pinned so that every consumer resolves one normalization, whose `stain` module (v0.6.0; `check_options` since v0.6.1), optical-density helpers and optional `histology` extra are used only by the opt-in H&E tissue mask helper (`he-mask` extra), whose reader takes the schema version 5 table (channels by canonical ID, ADR 0003; since v0.5.0), and whose CSV reader checks each row's stored `plane_id`, `image_file` and `bit_depth` (since v0.3.2), refuses a blank `position_id` and tables of schema versions 1 to 3 (v0.4.0), and whose `PlaneRecord` requires a keyword-only `position_id` and which refuses corrupt or ambiguous statistics and parameters (v0.3.3); `[tool.hatch.metadata] allow-direct-references`). `ipywidgets` and `matplotlib` in the `notebook` extra; `zarr` in the `zarr` extra; `pytest` and `ruff` in `dev` |
+| Core dependencies | `numpy` (2.0 or later: the image QC sums use `numpy.vecdot`), `tifffile`, `scipy` (the mask step's piece counts, Q32) and `morphobricks-normalization` (git dependency pinned to its schema 6 branch commit during the v0.10.0 wave, then to its release tag v0.10.0: `plane_histograms.parquet` schema version 6, the content digest, `pyarrow>=18`, Spec ADR 0008; before that v0.9.0 (the ADR 0011 settings and the shared scope words `biological_repeat | fov | plane | patch`, default `biological_repeat`, `image` read as `fov`: breaking for a caller relying on the default scope, none here; v0.9.0; adds the `time_series` module, contract §3.7, and an equalisation underflow fix, additive; v0.8.0; signed zero written as 0.0, NumPy per-bin work; v0.7.1), whose `regions` and `contracts` (Spec ADR 0005; v0.7.0) are not used here but pinned so that every consumer resolves one normalization, whose `stain` module (v0.6.0; `check_options` since v0.6.1), optical-density helpers and optional `histology` extra are used only by the opt-in H&E tissue mask helper (`he-mask` extra), whose reader takes the schema version 5 table (channels by canonical ID, ADR 0003; since v0.5.0), and whose CSV reader checks each row's stored `plane_id`, `image_file` and `bit_depth` (since v0.3.2), refuses a blank `position_id` and tables of schema versions 1 to 3 (v0.4.0), and whose `PlaneRecord` requires a keyword-only `position_id` and which refuses corrupt or ambiguous statistics and parameters (v0.3.3); `[tool.hatch.metadata] allow-direct-references`). `pyarrow>=18` (the table's Parquet, ADR 0008 PQ8). `ipywidgets` and `matplotlib` in the `notebook` extra; `zarr` in the `zarr` extra; `pytest` and `ruff` in `dev` |
 | OME-Zarr (Q12) | Input may be TIFF and/or OME-Zarr (folders ending in `.zarr`), mixed. OME-Zarr axes come from their metadata and are matched by role; level 0 of a single image only, several images per store is `multiple_series`. *Removed in v0.4.0 (plan Q46): TIFF images are always read directly; the following describes v0.3.* TIFF choice once per experiment (`convert_tiffs`): read directly (default) or convert to `<output>/ome_zarr` (OME-NGFF 0.4) and compute rows from the copies; switching recomputes TIFF rows and removes unused copies. Reads OME-NGFF 0.4 and 0.5 (0.5 needs zarr 3). In the notebook: its own step-3 card "(Optional) Image conversion" after Settings (Q13): radio buttons (read directly = recommended), a disk-space warning (amber, red when the estimate exceeds free space, never blocking), and conversion settings (chunk size, compression + level, pyramid levels) shown only when converting. CLI `--convert-tiff` with `--chunk-size`, `--compression`, `--compression-level`, `--pyramid-levels`. No overlap setting: chunks never overlap |
 | System files (Q5) | Ignored silently; `single` check and sibling uniqueness are case-insensitive |
 | Too-deep folders (Q7) | Error |

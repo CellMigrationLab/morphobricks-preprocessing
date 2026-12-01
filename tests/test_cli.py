@@ -4,7 +4,7 @@ import sys
 
 import numpy as np
 import pytest
-from morphobricks_normalization.csv_io import read_plane_histograms
+from morphobricks_normalization.parquet_io import read_plane_histograms
 
 from described_tree import describe_tree, main_described
 from morphobricks_preprocessing import (
@@ -64,7 +64,7 @@ def test_run_writes_the_table(experiment, capsys):
     assert "[1/3] ctrl/rep1/a.tif" in out
     assert "Wrote 6 planes" in out
     output = experiment.parent / "exp_MorphoBricks_Preprocessing"
-    records = read_plane_histograms(output / "plane_histograms.csv")
+    records = read_plane_histograms(output / "plane_histograms.parquet")
     assert {(r.t, r.channel_count) for r in records} == {(0, 3), (1, 3)}
 
 

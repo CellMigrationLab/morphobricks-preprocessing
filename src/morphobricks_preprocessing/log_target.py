@@ -28,7 +28,7 @@ import os
 from collections.abc import Mapping
 from pathlib import Path
 
-from morphobricks_normalization.csv_io import OUTPUT_FILENAME
+from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
 from .calibration import CALIBRATION_FILENAME
 from .check_record import CHECK_RECORD_FILENAME

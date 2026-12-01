@@ -12,7 +12,7 @@ from __future__ import annotations
 import html
 from pathlib import Path
 
-from morphobricks_normalization.csv_io import OUTPUT_FILENAME
+from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
 from . import notebook_style as ui
 from .axes import AxisReview

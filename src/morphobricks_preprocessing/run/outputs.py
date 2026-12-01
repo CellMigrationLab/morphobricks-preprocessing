@@ -12,7 +12,8 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from morphobricks_normalization.csv_io import OUTPUT_FILENAME, write_plane_histograms
+from morphobricks_normalization.parquet_io import content_sha256, write_plane_histograms
+from morphobricks_normalization.table_format import EARLIER_FILENAME, OUTPUT_FILENAME
 
 from ..channel_identity import ChannelIdentityReport
 from ..design import DESIGN_FILENAME, write_experiment_design
@@ -55,7 +56,7 @@ def write_generation(
     masks, intensity, identity = checks
     described = run.description
     per_file = Counter(record.source_relative_path for record in records)
-    csv_path = write_plane_histograms(records, staged / OUTPUT_FILENAME, channel_ids=ids)
+    table = write_plane_histograms(records, staged / OUTPUT_FILENAME, channel_ids=ids)
     qc_sha256 = file_sha256(write_image_qc(rows.qc, staged / IMAGE_QC_FILENAME))
     design_sha256 = None
     if design is not None:
@@ -68,7 +69,10 @@ def write_generation(
         files=tuple(
             replace(entry, plane_count=per_file[rel]) for rel, entry in sorted(rows.entries.items())
         ),
-        csv_sha256=file_sha256(csv_path),
+        # Both digests (Spec ADR 0008 PQ6): the file's bytes (integrity, compared by RunInputs
+        # and reuse) and the content digest of the table as read back and checked (identity).
+        histogram_table_sha256=file_sha256(table),
+        histogram_table_content_sha256=content_sha256(table),
         versions=package_versions(),
         written_at=datetime.now(UTC).isoformat(timespec="seconds"),
         experiment_design_sha256=design_sha256,
@@ -103,8 +107,8 @@ def _kept_time(manifest: RunManifest, earlier: RunManifest | None) -> RunManifes
     changes nothing must leave its bytes as they were (cross-brick test F10). The report
     still records the rerun.
     """
-    if earlier is None:
-        return manifest
+    if earlier is None or earlier.manifest_version != MANIFEST_VERSION:
+        return manifest  # a version 5 manifest is read, never written again (owner decision 10)
     same = replace(manifest, written_at=earlier.written_at)
     return same if same.to_dict() == earlier.to_dict() else manifest
 
@@ -125,6 +129,10 @@ def replaced_files(run: RunState, masks: dict | None) -> dict[str, str]:
     if run.checked.design is not None:
         names.append(DESIGN_FILENAME)
     replaced = {name: "replaced" for name in names if name in run.found}
+    if EARLIER_FILENAME in run.found:
+        replaced[EARLIER_FILENAME] = (
+            f"removed: a schema version 5 table, replaced by {OUTPUT_FILENAME} (schema version 6)"
+        )
     if MASK_REPORT_FILENAME in run.found:
         before = usable(run.previous[0])
         if run.mode == FULL:

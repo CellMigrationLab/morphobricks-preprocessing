@@ -382,7 +382,7 @@ def unreadable_issue(
         "unreadable_planes",
         f"The pixel data of {plural(len(failed), 'image')} could not be read, although "
         "the file headers could. The files may be damaged or incomplete. A channel that "
-        "cannot be measured fails the whole table, so no plane_histograms.csv is written."
+        "cannot be measured fails the whole table, so no plane_histograms.parquet is written."
         f"{detail}",
         failed,
         "Export the images again, or exclude them from the run to continue without them.",

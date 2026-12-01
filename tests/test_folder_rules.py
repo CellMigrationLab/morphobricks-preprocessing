@@ -224,7 +224,7 @@ def assert_alias_is_the_experiment(root, alias):
 
 def test_output_folder_in_the_experiment_spelled_in_another_case(tmp_path):
     # On a file system that ignores case (macOS, Windows) "EXP/results" is inside "exp".
-    make_tree(tmp_path, ["exp/cond/a.tif", "exp/results/plane_histograms.csv"])
+    make_tree(tmp_path, ["exp/cond/a.tif", "exp/results/plane_histograms.parquet"])
     alias = tmp_path / "EXP"
     if not alias.is_dir():
         pytest.skip("this file system tells names apart by case")
@@ -235,7 +235,7 @@ def test_output_folder_in_the_experiment_spelled_in_another_case(tmp_path):
 def test_output_folder_in_the_experiment_through_a_bind_mount(tmp_path):
     # A bind mount is another path to the same folder that no link resolves: only the
     # device and inode tell it is the experiment.
-    make_tree(tmp_path, ["exp/cond/a.tif", "exp/results/plane_histograms.csv"])
+    make_tree(tmp_path, ["exp/cond/a.tif", "exp/results/plane_histograms.parquet"])
     alias = tmp_path / "alias"
     alias.mkdir()
     mount = shutil.which("mount")

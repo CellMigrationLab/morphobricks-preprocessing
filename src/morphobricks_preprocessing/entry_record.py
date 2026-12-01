@@ -129,8 +129,9 @@ def run_folder_part(inputs: object) -> dict[str, object]:
     """Return the ``run_folder`` part from an opened ``RunInputs`` (no pixel is read).
 
     ``path`` and ``plane_histograms.file_sha256`` are information only; the histogram table's
-    identity digest is its ``content_sha256`` (ADR 0008 PQ6), which for a schema version 5 table
-    (before the normalization release that implements version 6) is its file SHA-256.
+    identity digest is its ``content_sha256`` (ADR 0008 PQ6), the one the run manifest records
+    (``histogram_table_content_sha256``). ``RunInputs.open`` refuses a schema version 5 run
+    before this is built.
     """
     manifest = inputs.manifest
     description = manifest.experiment_description or {}
@@ -141,8 +142,8 @@ def run_folder_part(inputs: object) -> dict[str, object]:
         "section_digests": dict(sorted(inputs.section_digests().items())),
         "plane_histograms": {
             "schema_version": manifest.schema_version,
-            "content_sha256": manifest.csv_sha256,
-            "file_sha256": manifest.csv_sha256,
+            "content_sha256": manifest.histogram_table_content_sha256,
+            "file_sha256": manifest.histogram_table_sha256,
         },
     }
 

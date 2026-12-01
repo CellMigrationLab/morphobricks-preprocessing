@@ -369,6 +369,7 @@
     "ACTIN"
    ],
    "csv_sha256": "a20b966459fd07857af15a6d3ac34b884102ed9a9b0996831e10661ef24d793a",
+   "histogram_table_content_sha256": "a678a244825c9ded35564d5dbc45c56a878cc4de454dc08f310bcc88c45df1fa",
    "fits": {
     "biological_repeat/minmax": {
      "images": {
@@ -459,6 +460,7 @@
     "ACTIN"
    ],
    "csv_sha256": "f52282977edc39e874e172a34099729d1c97670b8c0769e05dfb738b24fd43e5",
+   "histogram_table_content_sha256": "5bc1d381d0d5581f94312163b6a8605668b6ce4618f459b7acad04ae535d9740",
    "fits": {
     "biological_repeat/minmax": {
      "images": {
@@ -554,6 +556,7 @@
     "ACTIN"
    ],
    "csv_sha256": "3ff0b109fe6fffe2bffe5488a2796652d4f48d56a6360360cd3427a803f7c081",
+   "histogram_table_content_sha256": "1dfdc5ab3e7a8a873271375dfe54a789a51c1aa83e07f7145b63af344982cdfa",
    "fits": {
     "biological_repeat/minmax": {
      "images": {
@@ -649,6 +652,7 @@
     "ACTIN"
    ],
    "csv_sha256": "612d84ff26ada4de195692e0f329c83574dfc8e16f60d0d3959256c85863cc0b",
+   "histogram_table_content_sha256": "1b31d11bda9dba9f3820fe54a3d55d4791a73ca7ef1016ea06932d659d83cf6b",
    "fits": {
     "biological_repeat/minmax": {
      "images": {

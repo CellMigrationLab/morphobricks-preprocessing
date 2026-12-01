@@ -221,9 +221,11 @@ def test_stale_files_keep_their_refusals_also_after_a_later_run_stopped(tmp_path
         RunInputs.open(out)
     assert not isinstance(raised.value, RunStoppedError)
     # A changed table is still refused as stale (it is checked before the images).
-    table = out / "plane_histograms.csv"
+    table = out / "plane_histograms.parquet"
     table.write_bytes(table.read_bytes() + b"\n")
-    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE: .*plane_histograms.csv") as raised:
+    with pytest.raises(
+        RunInputsError, match="RUN_FOLDER_STALE: .*plane_histograms.parquet"
+    ) as raised:
         RunInputs.open(out)
     assert not isinstance(raised.value, RunStoppedError)
 

@@ -79,7 +79,7 @@ def _run(wall, peak_mib, digest="a", workers=1):
         "wall_seconds": wall,
         "peak_rss_bytes": peak_mib * bench.MIB,
         "load_before": [1.0, 1.0, 1.0],
-        "digests": {"plane_histograms.csv": digest},
+        "digests": {"plane_histograms.parquet": digest},
     }
 
 

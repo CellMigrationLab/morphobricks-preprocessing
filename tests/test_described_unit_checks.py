@@ -71,7 +71,7 @@ def test_a_described_run_of_a_mixed_experiment_stops_with_the_spec_refusal(tmp_p
     assert not result.written
     assert LAYOUT in codes(result.issues)
     assert not FOLDER_CODES & codes(result.issues)
-    assert not (out / "plane_histograms.csv").exists()
+    assert not (out / "plane_histograms.parquet").exists()
 
 
 def test_the_described_folder_check_of_a_mixed_experiment_passes(tmp_path):

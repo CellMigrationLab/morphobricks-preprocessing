@@ -6,7 +6,49 @@ The design is [`docs/design-v0.4.md`](docs/design-v0.4.md), imported unchanged f
 are in [docs/plan.md](docs/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
-## Unreleased
+## v0.10.0 (unreleased)
+
+Minor release with a **breaking change of file format**: the histogram table is
+`plane_histograms.parquet`, schema version 6 (MorphoBricks-Spec ADR 0008), with run manifest
+version 6. Pins normalization v0.10.0 (while the wave is built: its branch commit, CellMigrationLab/morphobricks-normalization#125).
+Histograms and every number computed from them are unchanged; only the storage and the
+manifest's table digests change.
+
+### Changed (Spec ADR 0008)
+
+- **`plane_histograms.parquet` replaces `plane_histograms.csv`**, written and read with
+  normalization's writer and reader (`pyarrow>=18`, now a stated dependency). Every
+  `OUTPUT_FILENAME` user follows: publication (`MOVED_IN_ORDER`), the result's table path, reuse,
+  the log-target guard and the notebook pages. A run over an earlier version 5 folder recomputes
+  every row, publishes `plane_histograms.parquet` and **removes the old `plane_histograms.csv`**
+  (reported as removed; the publication may remove that one file besides
+  `mask_relationships.json`).
+- **Run manifest version 6.** It records **`histogram_table_sha256`** (the file's bytes:
+  integrity, compared by `RunInputs`, reuse and publication) and
+  **`histogram_table_content_sha256`** (the content digest, PQ6: identity, the same across
+  `pyarrow` versions and platforms), both mandatory, with **no `csv_sha256` alias**: a version 6
+  manifest missing either, or holding `csv_sha256`, is refused as a manifest of another version.
+  `versions` also records `pyarrow`. `RunManifest.csv_sha256` is now
+  `RunManifest.histogram_table_sha256`, with `RunManifest.histogram_table_content_sha256`.
+- **Version 5 manifests stay readable** (owner decision 10 of 1 December 2026): such a run
+  folder's manifest reads, but `RunInputs.open` refuses its version 5 table with
+  `RUN_FOLDER_VERSION` ("histogram table version 5; this one reads 6. Run preprocessing ...
+  again into the same output folder; nothing is converted."), and the next run recomputes it.
+  Only version 6 is written.
+- **`RunInputs`** reads the table through every check of normalization's reader and refuses one
+  whose content digest is not the recorded one.
+- **Provenance records the content digest:** the ADR 0007 entry's
+  `run_folder.plane_histograms.content_sha256` is the table's content digest (its `file_sha256`
+  the file's), and the scaling fit's `record()["plane_histograms"]` holds `content_sha256` and
+  `file_sha256` instead of `sha256`.
+- **Staging keeps one small Parquet table per source file** (owner decision of
+  1 December 2026, after measuring on JUMP Target2, 216 fields, and a 2,000-file tree; draft
+  PR #612): `.staging/<id>.parquet`, written and read with normalization's own writer and
+  reader, **staging version 3**. A staging version 2 record (CSV rows) is discarded and its image
+  read again.
+- Serial, 2, 4 and `auto` workers and resumed runs write the same bytes and the same content
+  digest in one environment (tests compare both; across environments only the content digest is
+  compared).
 
 ### Added
 

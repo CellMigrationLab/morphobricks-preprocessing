@@ -602,7 +602,7 @@ def test_images_with_the_same_position_id_in_one_folder_are_an_error(tmp_path, n
 
 
 def test_output_folder_inside_experiment_is_an_error(tmp_path):
-    make_tree(tmp_path, ["exp/cond/a.tif", "exp/results/plane_histograms.csv"])
+    make_tree(tmp_path, ["exp/cond/a.tif", "exp/results/plane_histograms.parquet"])
     result = discover_experiment(tmp_path / "exp", output_folder=tmp_path / "exp" / "results")
     assert not result.ok
     found = issue(result, "output_inside_experiment")

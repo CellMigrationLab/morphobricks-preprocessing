@@ -55,7 +55,8 @@ def manifest(**kwargs):
             entry("cond/rep/b.tif", channel_names=("DAPI", None), significant_bits=12),
             entry("other/c.tif", labels=("other", "single", "single"), singleton_roles=("C",)),
         ),
-        "csv_sha256": "0" * 64,
+        "histogram_table_sha256": "0" * 64,
+        "histogram_table_content_sha256": "1" * 64,
         "versions": {"numpy": "2.0"},
         "written_at": "2026-10-17T12:00:00+00:00",
         "experiment_description": description_entry(),
@@ -78,7 +79,8 @@ def test_written_json_is_readable_and_stable(tmp_path):
     raw = path.read_bytes()
     assert b"\r\n" not in raw and raw.endswith(b"\n")
     data = json.loads(raw)
-    assert data["manifest_version"] == "5" and data["schema_version"] == "5"
+    assert data["manifest_version"] == "6" and data["schema_version"] == "6"
+    assert "csv_sha256" not in data and data["histogram_table_content_sha256"] == "1" * 64
     assert data["axis_mapping"] == {"axes": "ZYX", "roles": ["Z", "Y", "X"]}
     assert data["settings"]["exclude"] == ["a.tif", "b.tif"]
     assert data["labels"] == [
@@ -163,7 +165,7 @@ def test_image_type_round_trips_and_is_none_when_absent(tmp_path):
     assert read_manifest(path) == original
     data = json.loads(path.read_bytes())
     assert (data["image_type"], data["channels_from_rgb_samples"]) == ("rgb", True)
-    assert data["manifest_version"] == "5"
+    assert data["manifest_version"] == "6"
     del data["image_type"], data["channels_from_rgb_samples"]  # written before P4
     path.write_text(json.dumps(data), encoding="utf-8")
     read = read_manifest(path)
@@ -235,6 +237,7 @@ def test_package_versions():
     assert set(versions) == {
         "morphobricks-preprocessing",
         "morphobricks-normalization",
+        "pyarrow",  # writes the Parquet table: recorded (Spec ADR 0008), never compared
         "numpy",
         "tifffile",
         "python",

@@ -505,7 +505,7 @@ def test_a_stopped_run_says_it_wrote_its_report(experiment):
     assert "The run stopped: no table or manifest was written." in nb.run_status.value
     assert "Its report was written" in nb.run_status.value
     assert "The run wrote its report" in nb.run_report.where.value
-    assert not (output_of(experiment) / "plane_histograms.csv").exists()
+    assert not (output_of(experiment) / "plane_histograms.parquet").exists()
 
 
 # 5. The stale-lock button ---------------------------------------------------------------

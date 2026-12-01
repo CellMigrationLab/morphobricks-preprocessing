@@ -116,14 +116,14 @@ def test_a_name_that_is_only_an_extension_is_refused():
 def test_a_run_after_a_manifest_without_positions_reads_every_image_again(run):
     # A v2 manifest without them is not trusted: no row of it is reused.
     output, path = run
-    table = (output / "plane_histograms.csv").read_bytes()
+    table = (output / "plane_histograms.parquet").read_bytes()
     data = json.loads(path.read_text(encoding="utf-8"))
     for entry in data["files"]:
         del entry["position_id"]
     path.write_text(json.dumps(data), encoding="utf-8")
     result = run_described(output.parent / "exp", prefill_mapping("YX"), output_folder=output)
     assert result.written and "manifest could not be read" in result.rebuild_reason
-    assert result.unchanged == () and (output / "plane_histograms.csv").read_bytes() == table
+    assert result.unchanged == () and (output / "plane_histograms.parquet").read_bytes() == table
 
 
 def test_run_inputs_never_keys_a_position_by_an_empty_name(run):

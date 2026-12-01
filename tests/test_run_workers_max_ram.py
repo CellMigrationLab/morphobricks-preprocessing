@@ -110,7 +110,7 @@ def test_auto_just_below_one_image_is_refused_before_any_pixel_read(
     assert pixel_reads == []
     (found,) = [issue for issue in result.issues if issue.is_error]
     assert found.code == OVER_MAX_RAM and found.paths == tuple(IMAGES)
-    assert not (tmp_path / "out" / "plane_histograms.csv").exists()
+    assert not (tmp_path / "out" / "plane_histograms.parquet").exists()
 
 
 def test_auto_at_or_above_the_estimate_reads(tmp_path, experiment, pixel_reads):

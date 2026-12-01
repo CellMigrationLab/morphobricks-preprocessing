@@ -26,7 +26,7 @@ def check_sources(
 ) -> list[ValidationIssue]:
     """Check that images are still the ones a preprocessing run read, before using its table.
 
-    The per-image checks every brick that uses ``plane_histograms.csv`` makes (MorphoBricks
+    The per-image checks every brick that uses ``plane_histograms.parquet`` makes (MorphoBricks
     D86; formerly CellPatcher ``statistics.check_images`` and MorphoFeature
     ``histogram_fit``): each image is in the manifest; it is unchanged, by the size and
     modification time :func:`.inventory.source_signature` gives (an OME-Zarr folder: its

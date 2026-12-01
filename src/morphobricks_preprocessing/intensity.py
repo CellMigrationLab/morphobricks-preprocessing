@@ -32,7 +32,6 @@ from morphobricks_normalization.checks import (
     intensity_checks,
     unchecked_channels,
 )
-from morphobricks_normalization.csv_io import read_plane_histograms
 from morphobricks_normalization.issues import (
     CHANNEL_WITHOUT_FINITE_PIXELS,
     IMAGE_INTENSITY_OUTLIER,
@@ -41,6 +40,7 @@ from morphobricks_normalization.issues import (
     SATURATED_IMAGE,
     Issue,
 )
+from morphobricks_normalization.parquet_io import read_plane_histograms
 from morphobricks_normalization.pooling import NoValidPixelsError, PooledHistogram
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.summaries import ImageSummary, image_summaries
@@ -166,7 +166,7 @@ def check_intensities(
     Parameters
     ----------
     records
-        Rows of ``plane_histograms.csv``.
+        Rows of ``plane_histograms.parquet``.
     settings
         The limits; None uses the defaults (``outlier_limit`` 3.0,
         ``saturation_limit`` 0.01, ``min_images`` 5).
@@ -185,11 +185,11 @@ def check_intensities(
 def check_table(
     path: str | os.PathLike, settings: IntensityCheckSettings | None = None
 ) -> tuple[list[PlaneRecord], IntensityReport]:
-    """Read a ``plane_histograms.csv`` and check its intensities.
+    """Read a ``plane_histograms.parquet`` and check its intensities.
 
     Raises
     ------
-    morphobricks_normalization.csv_io.CsvFormatError
+    morphobricks_normalization.table_format.PlaneHistogramsError
         If the file is not a histogram table this version can read.
     """
     records = read_plane_histograms(path)

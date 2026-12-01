@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import ipywidgets as widgets
-from morphobricks_normalization.csv_io import OUTPUT_FILENAME
+from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
 from . import notebook_style as ui
 from .dataset import CONSISTENCY_CODES

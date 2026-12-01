@@ -1,6 +1,6 @@
 """Publish a run's outputs as one generation, made current in one atomic step (contract §9).
 
-A run's published outputs (``plane_histograms.csv``, ``image_qc.csv``,
+A run's published outputs (``plane_histograms.parquet``, ``image_qc.csv``,
 ``experiment_design.csv``, ``run_manifest.json`` and the report files) are one
 **generation**. Publication is crash-consistent (owner decision of 2 November 2026, PP-12):
 
@@ -28,7 +28,7 @@ The next run, ``check``, ``masks`` or ``calibrate`` (whatever takes the output
 folder's lock) finishes the moves first (:func:`finish_publication`). Readers that go
 through the manifest (``RunInputs``) never see a mix: they read each file the manifest
 names by its SHA-256, from the output folder or, while a publication is unfinished, from
-``.publish`` (:func:`published_path`). A plain reader of ``plane_histograms.csv`` alone
+``.publish`` (:func:`published_path`). A plain reader of ``plane_histograms.parquet`` alone
 always reads one whole table of one generation (each move is one rename), the old one
 until its move; one that reads several files without the manifest can pair files of two
 generations during step 3 or after a kill in it, until the next run finishes it.
@@ -45,7 +45,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TypeVar
 
-from morphobricks_normalization.csv_io import OUTPUT_FILENAME
+from morphobricks_normalization.table_format import EARLIER_FILENAME, OUTPUT_FILENAME
 
 from .._io import give_output_mode, write_text_atomic
 from ..design import DESIGN_FILENAME
@@ -71,9 +71,11 @@ MOVED_IN_ORDER = (
     REPORT_FILENAME,
 )
 """The files moved into place after the commit, in this order (the manifest is the commit)."""
-REMOVABLE = (MASK_REPORT_FILENAME,)
+REMOVABLE = (MASK_REPORT_FILENAME, EARLIER_FILENAME)
 """The only output files a publication may remove (#398): a record naming any other entry is
-refused, never followed, so a damaged or edited record cannot remove another file."""
+refused, never followed, so a damaged or edited record cannot remove another file. The
+schema version 5 ``plane_histograms.csv`` of an earlier run is removed when a run publishes
+``plane_histograms.parquet`` (Spec ADR 0008), so no table of another generation is left."""
 
 
 class PublicationIncompleteError(RuntimeError):
@@ -270,7 +272,7 @@ def published_path(output: Path, name: str, sha256: str) -> Path:
     output
         The output folder.
     name
-        The output file, for example ``plane_histograms.csv``.
+        The output file, for example ``plane_histograms.parquet``.
     sha256
         Its SHA-256 as the current manifest records it.
 

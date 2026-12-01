@@ -83,7 +83,7 @@ def run_with(root, out, workers, **kwargs):
 def test_any_number_of_workers_publishes_the_serial_outputs(tmp_path, experiment):
     out = tmp_path / "out"
     serial, expected = fresh_run(experiment, out, 1, TYX, keep=())
-    assert expected["plane_histograms.csv"] and serial.workers == 1
+    assert expected["plane_histograms.parquet"] and serial.workers == 1
     assert json.loads(expected["run_manifest.json"])["written_at"] == WRITTEN_AT
     for workers in (2, 4, 8, "auto"):
         result, found = fresh_run(experiment, out, workers, TYX, keep=())
@@ -237,7 +237,7 @@ def test_an_unreadable_image_stops_the_run_as_without_workers(
     assert not result.written
     assert errors(result) == [("unreadable_planes", (IMAGES[1],))]
     assert result.read == tuple(rel for rel in IMAGES if rel != IMAGES[1])
-    assert "plane_histograms.csv" not in outputs(out)
+    assert "plane_histograms.parquet" not in outputs(out)
     assert len(list((out / STAGING_FOLDER).glob("*.json"))) == len(IMAGES) - 1
 
 
@@ -260,7 +260,7 @@ def test_an_image_changed_while_a_worker_reads_it_is_never_staged(
     result = run_described(experiment, TYX, output_folder=out, mode=mode(3))
     assert not result.written
     assert errors(result) == [("source_changed_during_run", (IMAGES[2],))]
-    assert "plane_histograms.csv" not in outputs(out)
+    assert "plane_histograms.parquet" not in outputs(out)
     staged = {
         json.loads(p.read_text())["relative_path"] for p in (out / STAGING_FOLDER).glob("*.json")
     }
@@ -291,7 +291,7 @@ def test_a_worker_exception_publishes_nothing_and_the_next_run_resumes(
             run_described(experiment, TYX, output_folder=out, mode=mode(4))
     # The image is named: the exception reaches the calling thread from another one.
     assert raised.value.__notes__ == [f"While reading the image {IMAGES[0]}"]
-    assert "plane_histograms.csv" not in outputs(out)
+    assert "plane_histograms.parquet" not in outputs(out)
     assert len(list((out / STAGING_FOLDER).glob("*.json"))) == len(IMAGES) - 1
     assert not (out / run_module.LOCK_FILENAME).exists()  # the lock is released
     again = run_with(experiment, out, 4)
@@ -397,7 +397,7 @@ def test_an_image_over_max_ram_stops_the_run_before_any_pixel_is_read(
     assert not result.written and read_now == [] and result.read == ()
     (found,) = [issue for issue in result.issues if issue.is_error]
     assert found.code == "image_over_max_ram" and found.paths == tuple(IMAGES)
-    assert "max_ram" in found.message and "plane_histograms.csv" not in outputs(out)
+    assert "max_ram" in found.message and "plane_histograms.parquet" not in outputs(out)
 
 
 def test_the_estimate_is_the_header_working_memory_not_the_file_size(experiment):
@@ -472,7 +472,7 @@ def test_the_command_line_refuses_max_ram_without_auto(tmp_path, experiment, cap
     argv = ["run", experiment, "--axes", "TYX", "--output", tmp_path / "out", "--max-ram", "1GiB"]
     assert main_described(argv) == 1
     assert "--max-ram is used only with --workers auto" in capsys.readouterr().out
-    assert not (tmp_path / "out" / "plane_histograms.csv").exists()
+    assert not (tmp_path / "out" / "plane_histograms.parquet").exists()
 
 
 @pytest.mark.parametrize("text", ["0", "-2", "1.5", "two", ""])

@@ -19,12 +19,13 @@ import os
 from collections.abc import Sequence
 from pathlib import Path
 
-from morphobricks_normalization.csv_io import (
-    SCHEMA_VERSION,
-    CsvFormatError,
-    read_plane_histogram_table,
-)
+from morphobricks_normalization.parquet_io import read_with_content_sha256
 from morphobricks_normalization.records import PlaneRecord
+from morphobricks_normalization.table_format import (
+    EARLIER_FILENAME,
+    SCHEMA_VERSION,
+    PlaneHistogramsError,
+)
 
 from .content_memo import ContentMemo
 from .conversion_check import conversion_problem
@@ -131,19 +132,44 @@ def refuse_stale_images(
     raise run_folder_stale(paths, reasons)
 
 
-def read_records(table: Path, manifest: RunManifest) -> tuple[PlaneRecord, ...]:
-    """Read the histogram table (schema version 5); each row's channels are its entry's.
+def check_table_version(output: Path, manifest: RunManifest) -> None:
+    """Refuse a run whose histogram table is not schema version 6, before looking for it.
 
-    A table of another version (version 4 is refused by the version 5 reader, ADR 0003 HV4)
-    or rows whose channel IDs are not the ones the manifest recorded for their image are
-    refused: nothing is converted or relabelled.
+    A version 5 manifest (still readable, owner decision 10) names ``plane_histograms.csv``,
+    which no reader of this release reads (Spec ADR 0008 PQ7): ``RUN_FOLDER_VERSION`` with the
+    fix, run preprocessing again into the same folder (it recomputes the table). Nothing is
+    converted.
     """
-    if manifest.schema_version != SCHEMA_VERSION:
-        raise run_folder_version(table, "histogram table", manifest.schema_version, SCHEMA_VERSION)
+    if manifest.schema_version != str(SCHEMA_VERSION):
+        name = EARLIER_FILENAME if manifest.histogram_table_content_sha256 is None else ""
+        raise run_folder_version(
+            output / (name or "plane_histograms.parquet"),
+            "histogram table",
+            manifest.schema_version,
+            str(SCHEMA_VERSION),
+        )
+
+
+def read_records(table: Path, manifest: RunManifest) -> tuple[PlaneRecord, ...]:
+    """Read the histogram table (schema version 6); each row's channels are its entry's.
+
+    The table must pass every check of normalization's reader (Spec ADR 0008 PQ4) and have the
+    content digest the manifest records (PQ6; its file SHA-256 was checked before). A table of
+    another version, another content, or rows whose channel IDs are not the ones the manifest
+    recorded for their image are refused: nothing is converted or relabelled.
+    """
+    check_table_version(table.parent, manifest)
     try:
-        records = read_plane_histogram_table(table).records
-    except CsvFormatError as exc:
+        read, content = read_with_content_sha256(table)
+    except PlaneHistogramsError as exc:
         raise RunInputsError(f"The histogram table cannot be used: {exc}") from exc
+    if content != manifest.histogram_table_content_sha256:
+        raise RunInputsError(
+            f"The histogram table {table} has the file the run manifest records but another "
+            f"content digest ({content}; the manifest records "
+            f"{manifest.histogram_table_content_sha256}). Run preprocessing again."
+        )
+    records = read.records
     recorded = {entry.relative_path: tuple(entry.channel_ids) for entry in manifest.files}
     for record in records:
         if record.channels != recorded.get(record.source_relative_path):

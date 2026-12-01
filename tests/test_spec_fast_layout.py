@@ -297,7 +297,7 @@ def test_p37c_a_run_stops_before_any_pixel_is_read_and_publishes_nothing(tmp_pat
     assert not result.written
     codes = [i.code for i in result.issues if i.is_error]
     assert codes.count(FAST) == 1 and not set(codes) & STRICT_CODES
-    assert not (out / "plane_histograms.csv").exists()
+    assert not (out / "plane_histograms.parquet").exists()
 
 
 def test_p37d_a_unit_tagged_on_its_own_keeps_the_strict_codes(tmp_path):

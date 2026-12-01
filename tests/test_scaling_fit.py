@@ -3,9 +3,12 @@
 ``tests/data/fit_references.json`` was written once by ``tests/data/make_fit_references.py`` with
 MorphoFeature ``863f62e`` on preprocessing v0.9.1, CellPatcher v0.9.1 and normalization v0.8.0
 (the "before" commits of ADR 0012). The runs are rebuilt here from the same Spec fixtures with
-``make_described_run``; their histogram tables are the same bytes (``csv_sha256``), so the fits
-read the same histograms. Every fitted value must be bit-identical (canonical JSON SHA-256): the
-fits admit no tolerance (ADR 0012 answer 1).
+``make_described_run``; their histogram tables held the same bytes (``csv_sha256``, schema
+version 5), so the fits read the same histograms. Since schema version 6 (Spec ADR 0008) the
+table is ``plane_histograms.parquet``: its content digest
+(``histogram_table_content_sha256``), recorded beside ``csv_sha256`` when the runs moved to
+version 6 with every fit below still bit-identical, is the guard. Every fitted value must be
+bit-identical (canonical JSON SHA-256): the fits admit no tolerance (ADR 0012 answer 1).
 """
 
 from __future__ import annotations
@@ -49,7 +52,8 @@ def run(request, tmp_path_factory):
     folder = tmp_path_factory.mktemp(name)
     made = make_described_run(folder, VALID[name].data)
     inputs = RunInputs.open(made.output)
-    assert inputs.manifest.csv_sha256 == reference["csv_sha256"]  # the same histograms
+    recorded = reference["histogram_table_content_sha256"]  # the same histograms (schema 6)
+    assert inputs.manifest.histogram_table_content_sha256 == recorded
     return name, inputs, reference
 
 
@@ -94,7 +98,9 @@ def test_the_record_names_the_table_and_the_groups(run):
     found = fit_scaling(inputs, NormalizationSettings(scope="fov"), reference["channels"])
     record = found.record()
     assert record["fit"] == "repeat_scaling" and record["histogram_source"] == "plane_histograms"
-    assert record["plane_histograms"]["sha256"] == inputs.manifest.csv_sha256
+    table = record["plane_histograms"]
+    assert table["content_sha256"] == inputs.manifest.histogram_table_content_sha256
+    assert table["file_sha256"] == inputs.manifest.histogram_table_sha256
     assert record["n_fovs"] == len(inputs.fovs()) and "repeat_groups" not in record
     assert record["settings"]["scope"] == "fov"
     grouped = fit_scaling(inputs, NormalizationSettings(), reference["channels"], source="images")

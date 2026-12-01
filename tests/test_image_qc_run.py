@@ -10,8 +10,8 @@ import json
 
 import pytest
 import tifffile
-from morphobricks_normalization.csv_io import read_plane_histograms
 from morphobricks_normalization.histogram import compute_plane_histogram
+from morphobricks_normalization.parquet_io import read_plane_histograms
 
 from described_tree import run_described
 from morphobricks_preprocessing import read_manifest
@@ -59,7 +59,7 @@ def test_the_table_and_its_manifest_entry_match_the_histogram_table(tmp_path, ex
     assert manifest.image_qc == image_qc_entry(sha256(out / IMAGE_QC_FILENAME))
     raw = json.loads((out / "run_manifest.json").read_text(encoding="utf-8"))
     assert raw["image_qc"]["settings"]["correlation_lags"] == [1, 4, 16]
-    records = read_plane_histograms(out / "plane_histograms.csv")
+    records = read_plane_histograms(out / "plane_histograms.parquet")
     expected = [
         QcRow.of(r, channel, False, None).identity for r in records for channel in r.channels
     ]
@@ -88,8 +88,8 @@ def test_planes_read_in_blocks_are_marked_and_keep_their_histograms(tmp_path, ex
     run(experiment, whole)
     limit = plane_layout(experiment / IMAGES[0], CTYX, memory_limit=1).block_memory_estimate
     run(experiment, blocks, memory_limit=limit)
-    assert (whole / "plane_histograms.csv").read_bytes() == (
-        blocks / "plane_histograms.csv"
+    assert (whole / "plane_histograms.parquet").read_bytes() == (
+        blocks / "plane_histograms.parquet"
     ).read_bytes()
     found = {row.key: row for row in read_image_qc(blocks / IMAGE_QC_FILENAME)}
     for row in read_image_qc(whole / IMAGE_QC_FILENAME):

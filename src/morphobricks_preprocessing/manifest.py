@@ -1,6 +1,6 @@
 """The run manifest: what a run read, with which settings, and what it wrote.
 
-``run_manifest.json`` sits next to ``plane_histograms.csv``. It records the confirmed folder
+``run_manifest.json`` sits next to ``plane_histograms.parquet``. It records the confirmed folder
 labels and axis mapping, the settings, the package versions, and each source file's
 fingerprint (size and modification time, and for an OME-Zarr folder its inventory). The next
 run compares these with the experiment folder to find new, changed and deleted files, and
@@ -25,8 +25,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from morphobricks_normalization.checks import IntensityCheckSettings
-from morphobricks_normalization.csv_io import SCHEMA_VERSION
 from morphobricks_normalization.ranges import HistogramSettings
+from morphobricks_normalization.table_format import SCHEMA_VERSION
 
 from ._io import file_sha256 as file_sha256  # re-exported (moved)
 from ._io import write_text_atomic
@@ -62,6 +62,7 @@ from .manifest_files import (
 from .manifest_versions import MANIFEST_VERSION as MANIFEST_VERSION
 from .manifest_versions import (
     RERUN,
+    TABLE_DIGESTS,
     UnsupportedVersionError,
     check_version,
     recorded_version,
@@ -172,9 +173,15 @@ class RunManifest:
         The confirmed experiment axis mapping.
     files
         One entry per analysed file, sorted by path.
-    csv_sha256
-        SHA-256 of the histogram table written with this manifest, so a table
-        changed or replaced afterwards is detected.
+    histogram_table_sha256
+        SHA-256 of the bytes of the histogram table written with this manifest
+        (``plane_histograms.parquet``): its integrity, so a table changed or replaced
+        afterwards is detected. In a version 5 manifest, its ``csv_sha256`` (of
+        ``plane_histograms.csv``).
+    histogram_table_content_sha256
+        The table's content digest (Spec ADR 0008 PQ6): its identity, the same whatever
+        ``pyarrow`` version or platform wrote the bytes; what consumers record as provenance.
+        None only in a version 5 manifest, which has none.
     versions
         Versions of this package, NumPy, tifffile and Python.
     written_at
@@ -220,10 +227,11 @@ class RunManifest:
         The image QC table written with the run (:mod:`.image_qc_record`: file, SHA-256,
         metric version and settings); None (key left out) in manifests written before it.
     schema_version
-        Version of the CSV format.
+        Version of the histogram table format, as text: ``"6"`` (``"5"`` in a version 5
+        manifest).
     manifest_version
-        Version of the manifest format (:mod:`.manifest_versions`): ``"4"``, the only one
-        written and read; an older manifest is refused (run preprocessing again).
+        Version of the manifest format (:mod:`.manifest_versions`): ``"6"``, the only one
+        written; ``"5"`` is read too (owner decision 10), any other is refused.
     """
 
     experiment_root: str
@@ -231,7 +239,8 @@ class RunManifest:
     settings: RunSettings
     mapping: AxisMapping
     files: tuple[FileEntry, ...]
-    csv_sha256: str
+    histogram_table_sha256: str
+    histogram_table_content_sha256: str | None = None
     versions: dict[str, str] = field(default_factory=dict)
     written_at: str = ""
     experiment_design_sha256: str | None = None
@@ -247,7 +256,7 @@ class RunManifest:
     projection: dict | None = None
     lab_links: dict | None = None
     image_qc: dict | None = None
-    schema_version: str = SCHEMA_VERSION
+    schema_version: str = str(SCHEMA_VERSION)
     manifest_version: str = MANIFEST_VERSION
 
     @property
@@ -268,9 +277,15 @@ class RunManifest:
         Raises
         ------
         ValueError
-            If its version does not match its content verification
+            If it is not a version 6 manifest with both table digests (only version 6 is
+            written), or its version does not match its content verification
             (:func:`.manifest_versions.check_version`): the reader would refuse it.
         """
+        if self.manifest_version != MANIFEST_VERSION or not self.histogram_table_content_sha256:
+            raise ValueError(
+                f"only a version {MANIFEST_VERSION} manifest with both histogram table digests "
+                f"is written; this one is version {self.manifest_version!r}"
+            )
         check_version(
             self.manifest_version,
             recorded_flag(self.settings.verify_content, "verify_content"),
@@ -300,7 +315,8 @@ class RunManifest:
                 for folder, labels in self.leaves.items()
             ],
             "files": [file_dict(f) for f in self.files],
-            "csv_sha256": self.csv_sha256,
+            "histogram_table_sha256": self.histogram_table_sha256,
+            "histogram_table_content_sha256": self.histogram_table_content_sha256,
             "experiment_design_sha256": self.experiment_design_sha256,
             "image_type": self.image_type,
             "channels_from_rgb_samples": (
@@ -350,7 +366,7 @@ class RunManifest:
                 ),
                 mapping=AxisMapping(str(mapping["axes"]), tuple(mapping["roles"])),
                 files=tuple(file_from_data(f) for f in data["files"]),
-                csv_sha256=str(data["csv_sha256"]),
+                **_table_digests(data, version),
                 versions={str(k): str(v) for k, v in data.get("versions", {}).items()},
                 written_at=str(data.get("written_at", "")),
                 experiment_design_sha256=optional_text(data.get("experiment_design_sha256")),
@@ -387,10 +403,42 @@ class RunManifest:
         except KeyError as exc:  # a key every current manifest writes: never defaulted (PP-05)
             raise ManifestFormatError(
                 f"The manifest is incomplete: it has no {exc.args[0]!r}, which every version "
-                f"{MANIFEST_VERSION} manifest records. {RERUN}"
+                f"{recorded_or_current(data)} manifest records. {RERUN}"
             ) from exc
         except (TypeError, ValueError, AttributeError) as exc:
             raise ManifestFormatError(f"The manifest is incomplete or malformed: {exc}") from exc
+
+
+def recorded_or_current(data: dict) -> str:
+    """Return the manifest data's version when it is one this package reads, else the current."""
+    version = data.get("manifest_version")
+    return version if version in TABLE_DIGESTS else MANIFEST_VERSION
+
+
+def _table_digests(data: dict, version: str) -> dict[str, str | None]:
+    """Return the histogram table's digests a manifest of ``version`` records.
+
+    Version 6: ``histogram_table_sha256`` and ``histogram_table_content_sha256``, both
+    required, and no ``csv_sha256`` (ADR 0008: a manifest holding it, or missing either digest,
+    is a manifest of another version). Version 5: its ``csv_sha256`` (no content digest).
+    """
+    keys = TABLE_DIGESTS[version]
+    others = [key for v, held in TABLE_DIGESTS.items() if v != version for key in held]
+    stray = [key for key in others if key in data]
+    if stray:
+        raise ManifestFormatError(
+            f"The manifest says version {version} but holds {', '.join(stray)}, which a version "
+            f"{version} manifest never records: it is a manifest of another version. {RERUN}"
+        )
+    values = [data[key] for key in keys]  # a missing digest: KeyError, refused as incomplete
+    if any(not isinstance(value, str) or len(value) != 64 for value in values):
+        raise ManifestFormatError(
+            f"The manifest's {', '.join(keys)} must be SHA-256 digests (64 hexadecimal "
+            f"characters). {RERUN}"
+        )
+    if version == MANIFEST_VERSION:
+        return {"histogram_table_sha256": values[0], "histogram_table_content_sha256": values[1]}
+    return {"histogram_table_sha256": values[0], "histogram_table_content_sha256": None}
 
 
 def _recorded_description(value: object) -> dict | None:

@@ -1,20 +1,30 @@
-"""The run manifest version: one version is written and read (contract §9, ADR 0002 AR11).
+"""The run manifest version: version 6 is written; versions 6 and 5 are read (contract §9).
 
 A manifest's ``manifest_version`` says what its rows were checked against, so that a reader
-that does not know a rule refuses the manifest rather than read it under a weaker one. Before
-the first pipeline release there is no backward compatibility (Spec ADR 0002 AR10; owner ruling
-16 of 10 November 2026): this package writes and reads version ``"5"`` only, a described run's
-manifest (``experiment_description`` present) whose table is ``plane_histograms.csv`` schema
-version 5 (Stage 3, S3.3, ADR 0003): every file entry records its canonical ``channel_ids``,
-the narrow-range entries name a channel by ID, and the description entry records the
-channel coverage of every biological repeat. Content verification is
-``settings.verify_content``, with every file's ``content_sha256`` exactly when it is true.
+that does not know a rule refuses the manifest rather than read it under a weaker one.
+
+- **Version 6** (Spec ADR 0008, v0.10.0) is the one written: a described run's manifest whose
+  table is ``plane_histograms.parquet`` schema version 6. It records the table's two digests,
+  ``histogram_table_sha256`` (the file's bytes: integrity) and
+  ``histogram_table_content_sha256`` (its content digest: identity, PQ6), both mandatory, and
+  no ``csv_sha256``: a version 6 manifest without either digest, or holding ``csv_sha256``, is
+  refused as a manifest of another version (ADR 0002 AR11 (7)).
+- **Version 5** (Stage 3, S3.3, ADR 0003) stays **readable** (owner decision 10 of
+  1 December 2026): a described run whose table is ``plane_histograms.csv`` schema version 5,
+  recorded by ``csv_sha256``. Reading it is not using it: the version 5 table is refused where
+  it would be read (``RunInputs.open``: ``RUN_FOLDER_VERSION``, run preprocessing again; a new
+  run recomputes every row), because no reader of version 5 exists (ADR 0008 PQ7).
+
+In both, every file entry records its canonical ``channel_ids``, the narrow-range entries name
+a channel by ID, the description entry records the channel coverage of every biological
+repeat, and content verification is ``settings.verify_content``, with every file's
+``content_sha256`` exactly when it is true.
 
 A manifest of any other version (``"1"`` before v0.4.0, ``"2"`` and ``"3"`` of v0.4.0 and the
 undescribed runs of v0.5.0, ``"4"`` of v0.5.1 with its schema version 4 table, or a later
 one) is refused with :class:`UnsupportedVersionError`, which names the fix: run preprocessing
-again. Nothing is converted. The writer and the reader apply the same rule
-(:func:`check_version`), so a written manifest always reads back.
+again. Nothing is converted. The writer writes version 6 only (:meth:`.manifest.RunManifest.to_dict`
+refuses any other), so a written manifest always reads back.
 """
 
 from __future__ import annotations
@@ -24,12 +34,19 @@ from collections.abc import Iterable
 from .description_record import KEY as DESCRIPTION_KEY
 from .manifest_fields import recorded_flag
 
-MANIFEST_VERSION = "5"
-"""The version of every run manifest this package writes and reads (a described run)."""
+MANIFEST_VERSION = "6"
+"""The version of every run manifest this package writes (a described run, schema 6 table)."""
+EARLIER_VERSION = "5"
+"""The earlier version this package still reads (owner decision 10): its table is version 5."""
 CONTENT_KEY = "content_sha256"
 """The key of a source's content SHA-256 in a manifest entry (``verify_content`` runs)."""
-READ_VERSIONS = (MANIFEST_VERSION,)
-"""The versions this package reads: the current one only (owner ruling 16)."""
+READ_VERSIONS = (MANIFEST_VERSION, EARLIER_VERSION)
+"""The versions this package reads: the current one and version 5 (owner decision 10)."""
+TABLE_DIGESTS = {
+    MANIFEST_VERSION: ("histogram_table_sha256", "histogram_table_content_sha256"),
+    EARLIER_VERSION: ("csv_sha256",),
+}
+"""The keys of the histogram table's digests in a manifest of each version read."""
 RERUN = "Run preprocessing again on the experiment (after describing it) to write a current one."
 """The fix an old manifest's refusal names."""
 
@@ -69,7 +86,8 @@ def check_version(
     if version not in READ_VERSIONS:
         raise UnsupportedVersionError(
             f"Manifest version {version!r} is not supported: this version of preprocessing "
-            f"reads version {MANIFEST_VERSION!r} only (older runs are not converted). {RERUN}"
+            f"reads versions {MANIFEST_VERSION!r} and {EARLIER_VERSION!r} only (older runs are "
+            f"not converted). {RERUN}"
         )
     if not described:
         raise ValueError(

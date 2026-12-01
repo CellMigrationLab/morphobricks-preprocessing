@@ -101,7 +101,7 @@ def test_p26_a_name_that_matches_no_declared_name_is_refused_naming_unit_image_a
         "['DAPI', 'Hoechst 33342']",  # the declared names
     ):
         assert text in found.message
-    assert not (out / "plane_histograms.csv").exists()
+    assert not (out / "plane_histograms.parquet").exists()
 
 
 @pytest.mark.parametrize("name", ["dapi", "DAPI ", " DAPI", "Hoechst  33342", "DAPI "])
@@ -148,7 +148,7 @@ def test_p01_a_fov_with_another_channel_order_is_named_with_its_path_and_c_index
         assert "img2" in message
         assert "acquisition folder 'acquisition_1'" in message
         assert c_text in message
-    assert not (out / "plane_histograms.csv").exists()
+    assert not (out / "plane_histograms.parquet").exists()
 
 
 def test_p26_the_check_is_by_c_index_a_name_of_another_channel_is_refused(tmp_path):

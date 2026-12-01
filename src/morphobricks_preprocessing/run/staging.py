@@ -1,22 +1,25 @@
 """Per-file staging of a run's rows, so an interrupted run resumes (design v0.4 §1).
 
 As soon as a run has read one file, its rows are staged in the output folder's staging
-folder ``.staging``: the rows as a small ``plane_histograms.csv`` written with the
-normalization brick's writer (the same writer and reader as the table, so a resumed row is
-the row the run would compute) and its image QC rows as a small ``image_qc.csv`` (contract
-§19), then a JSON record naming the file, its row key
+folder ``.staging``: the rows as a small ``<stem>.parquet``, a ``plane_histograms.parquet``
+table of that file's rows written with the normalization brick's writer (the same writer and
+reader as the published table, Spec ADR 0008, so a resumed row is the row the run would
+compute and passes every check of the table; owner decision of 1 December 2026, after the
+staging measurement on JUMP Target2 and a 2,000-file tree), and its image QC rows as a small
+``image_qc.csv`` (contract §19); then a JSON record naming the file, its row key
 (:class:`.fingerprint.RowKey`: fingerprint, labels, axes, roles, ``axes_from``, read path,
 bins and histogram settings, and in a ``verify_content`` run the content SHA-256), the
 pixel type, the table's schema version, the versions of the two packages that compute
 rows and the version of the QC metrics, the planes whose range check failed, and the SHA-256
-of the two rows files. The record is
-written last, so a staged entry without one is incomplete and never used.
+of the two rows files (integrity of the staged files). The record is written last, so a
+staged entry without one is incomplete and never used.
 
 The next run (after a crash, a kill or a lost Colab session) reuses a staged file's rows
 only when everything its record names is what that run would read now; anything else is
-discarded and reported, never reused. The staging folder is removed once a run publishes;
-a run that stops keeps it, so the next one resumes. Publication itself stays atomic
-(:mod:`.generation`), and a ``full`` run reuses no staged row.
+discarded and reported, never reused (a staging version 2 record, with CSV rows, included).
+The staging folder is removed once a run publishes; a run that stops keeps it, so the next
+one resumes. Publication itself stays atomic (:mod:`.generation`), and a ``full`` run reuses
+no staged row. The published table is written once, at publication, from every file's rows.
 """
 
 from __future__ import annotations
@@ -30,13 +33,9 @@ from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from morphobricks_normalization.csv_io import (
-    SCHEMA_VERSION,
-    CsvFormatError,
-    read_plane_histograms,
-    write_plane_histograms,
-)
+from morphobricks_normalization.parquet_io import read_plane_histograms, write_plane_histograms
 from morphobricks_normalization.records import PlaneRecord
+from morphobricks_normalization.table_format import SCHEMA_VERSION, PlaneHistogramsError
 
 from .._io import write_text_atomic
 from ..fingerprint import RowKey
@@ -48,8 +47,15 @@ logger = logging.getLogger(__name__)
 
 STAGING_FOLDER = ".staging"
 """The staging folder in the output folder (removed once a run publishes)."""
-STAGING_VERSION = "2"
-"""Version 2 adds the image QC rows; a version 1 record is discarded (rows read again)."""
+STAGING_VERSION = "3"
+"""Version 3 stages the rows as Parquet (``<stem>.parquet``, schema version 6); version 2 added
+the image QC rows. A record of another version is discarded (rows read again)."""
+ROWS_SUFFIX = ".parquet"
+"""The suffix of a staged rows file."""
+QC_SUFFIX = ".qc.csv"
+"""The suffix of a staged image QC rows file."""
+_EARLIER_ROWS_SUFFIX = ".csv"
+"""The rows files of staging version 1 and 2 (``plane_histograms.csv`` rows), removed."""
 _ROW_PACKAGES = ("morphobricks-preprocessing", "morphobricks-normalization")
 """The packages whose versions a staged file's rows depend on."""
 
@@ -103,7 +109,7 @@ def staging_key(key: RowKey, dtype: str) -> dict:
     data = {
         "row_key": row,
         "dtype": dtype,
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": str(SCHEMA_VERSION),
         "qc_version": QC_VERSION,
         "versions": dict(_row_versions()),
     }
@@ -134,8 +140,8 @@ def stage_file(
     stem = _stem(relative)
     # The file's own channel IDs: a staged file is read back on its own, never merged as bytes.
     ids = sorted({channel for record in records for channel in record.channels})
-    rows = write_plane_histograms(list(records), folder / f"{stem}.csv", channel_ids=ids)
-    qc_rows = write_image_qc(qc, folder / f"{stem}.qc.csv")
+    rows = write_plane_histograms(list(records), folder / f"{stem}{ROWS_SUFFIX}", channel_ids=ids)
+    qc_rows = write_image_qc(qc, folder / f"{stem}{QC_SUFFIX}")
     record = {
         "staging_version": STAGING_VERSION,
         "relative_path": relative,
@@ -172,15 +178,15 @@ def load_staged(output: Path) -> tuple[dict[str, StagedFile], dict[str, str]]:
     for path in sorted(folder.glob("*.json")):
         try:
             found = _read_staged(path)
-        except (OSError, ValueError, KeyError, TypeError, CsvFormatError) as exc:
+        except (OSError, ValueError, KeyError, TypeError, PlaneHistogramsError) as exc:
             logger.warning("Cannot read the staged rows %s", path, exc_info=True)
             discarded[_staged_name(path)] = f"its staged rows could not be read ({exc})"
             _remove(path)
             continue
         staged[found.relative_path] = found
     named = {_stem(rel) for rel in staged}
-    for rows in folder.glob("*.csv"):
-        stem = rows.name.split(".", 1)[0]  # <stem>.csv and <stem>.qc.csv
+    for rows in [*folder.glob(f"*{ROWS_SUFFIX}"), *folder.glob("*.csv")]:
+        stem = rows.name.split(".", 1)[0]  # <stem>.parquet, <stem>.qc.csv (and a v2 <stem>.csv)
         if stem not in named:
             _remove(folder / f"{stem}.json")
     return staged, discarded
@@ -196,10 +202,7 @@ def discard_staged(output: Path, relative_path: str) -> None:
     relative_path
         The image.
     """
-    stem = output / STAGING_FOLDER / _stem(relative_path)
-    stem.with_suffix(".json").unlink(missing_ok=True)
-    stem.with_suffix(".csv").unlink(missing_ok=True)
-    stem.with_suffix(".qc.csv").unlink(missing_ok=True)
+    _remove(output / STAGING_FOLDER / f"{_stem(relative_path)}.json")
 
 
 def clear_staging(output: Path) -> None:
@@ -233,13 +236,13 @@ def _read_staged(path: Path) -> StagedFile:
     if data["staging_version"] != STAGING_VERSION:
         raise ValueError(f"staging version {data['staging_version']!r}")
     relative = str(data["relative_path"])
-    rows = path.with_suffix(".csv")
+    rows = path.with_suffix(ROWS_SUFFIX)
     if path.stem != _stem(relative) or file_sha256(rows) != data["rows_sha256"]:
         raise ValueError("its rows file is not the one it names")
     records = tuple(read_plane_histograms(rows))
     if not records or any(r.source_relative_path != relative for r in records):
         raise ValueError("its rows are not the file's")
-    qc_rows = path.with_suffix(".qc.csv")
+    qc_rows = path.with_suffix(QC_SUFFIX)
     if file_sha256(qc_rows) != data["qc_sha256"]:
         raise ValueError("its image QC rows file is not the one it names")
     qc = tuple(read_image_qc(qc_rows))
@@ -262,10 +265,10 @@ def _staged_name(record: Path) -> str:
 
 
 def _remove(record: Path) -> None:
-    """Remove a staged record and its rows file."""
+    """Remove a staged record (first) and its rows files, of this staging version or earlier."""
     record.unlink(missing_ok=True)
-    record.with_suffix(".csv").unlink(missing_ok=True)
-    record.with_suffix(".qc.csv").unlink(missing_ok=True)
+    for suffix in (ROWS_SUFFIX, QC_SUFFIX, _EARLIER_ROWS_SUFFIX):
+        record.with_suffix(suffix).unlink(missing_ok=True)
 
 
 def _stem(relative_path: str) -> str:

@@ -24,7 +24,7 @@ from morphobricks_preprocessing.run.generation import (
 from strict_tree import IMAGES, STRICT, TYX, rewrite_keeping_metadata, stack, write_experiment
 from tiff_tree import write_data
 
-OUTPUTS = ("run_manifest.json", "plane_histograms.csv")
+OUTPUTS = ("run_manifest.json", "plane_histograms.parquet")
 MASK_REPORT = "mask_relationships.json"
 
 

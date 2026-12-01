@@ -1,6 +1,6 @@
 """The image QC table ``image_qc.csv``: one row per plane and channel (contract §19).
 
-One row for each channel of each row of ``plane_histograms.csv``: the plane's identity (the
+One row for each channel of each row of ``plane_histograms.parquet``: the plane's identity (the
 same columns and values as the histogram table), the canonical channel ID, whether the plane
 was read in blocks, ``qc_status``, the metrics of :mod:`.image_qc` (blank where undefined,
 never zero), ``blank_reasons`` (why each blank metric is blank) and ``qc_version``. Rows are

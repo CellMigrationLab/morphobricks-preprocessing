@@ -97,18 +97,20 @@ def test_an_older_manifest_version_is_refused(clean):
     for entry in data["files"]:
         del entry["content_sha256"]
     path.write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(RunInputsError, match="run manifest version 1; this one reads 5") as raised:
+    with pytest.raises(RunInputsError, match="run manifest version 1; this one reads 6") as raised:
         RunInputs.open(clean.output)
     assert raised.value.code == "RUN_FOLDER_VERSION"  # Spec ADR 0007
     assert isinstance(raised.value.__cause__, ManifestFormatError)
 
 
 def test_a_changed_table_is_refused(clean):
-    table = clean.output / "plane_histograms.csv"
-    table.write_text(table.read_text(encoding="utf-8") + "\n", encoding="utf-8")
-    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE: .*plane_histograms.csv") as raised:
+    table = clean.output / "plane_histograms.parquet"
+    table.write_bytes(table.read_bytes() + b"\n")
+    with pytest.raises(
+        RunInputsError, match="RUN_FOLDER_STALE: .*plane_histograms.parquet"
+    ) as raised:
         RunInputs.open(clean.output)
-    assert (raised.value.paths, raised.value.reason) == (("plane_histograms.csv",), "content")
+    assert (raised.value.paths, raised.value.reason) == (("plane_histograms.parquet",), "content")
 
 
 def test_an_image_changed_before_opening_is_refused(clean):
