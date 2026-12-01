@@ -84,6 +84,9 @@ _STRENGTH = ("touched", "fingerprint", "content", "added")
 strongest as its ``reason``, so ``touched`` means every file named was only touched."""
 
 _NOTHING = "Nothing was read or written."
+_NOT_READ = "The file(s) named were not read."
+"""The closing sentence of a refusal raised after ``RunInputs.open`` returned, while a brick reads
+the run (Spec ADR 0007, "A refusal at read time"): other files may have been read by then."""
 _LISTED = 10
 """How many paths a message names before ", and k more"."""
 
@@ -200,7 +203,9 @@ def strongest_reason(reasons: Iterable[str]) -> str:
     return max(found, key=_STRENGTH.index)
 
 
-def run_folder_stale(paths: Sequence[str], reason: str | Mapping[str, str]) -> RunFolderError:
+def run_folder_stale(
+    paths: Sequence[str], reason: str | Mapping[str, str], *, at_read: bool = False
+) -> RunFolderError:
     """Return ``RUN_FOLDER_STALE``: files the run recorded changed, were added or are gone.
 
     Parameters
@@ -212,6 +217,10 @@ def run_folder_stale(paths: Sequence[str], reason: str | Mapping[str, str]) -> R
         One of :data:`STALE_REASONS` for every file, or each file's own, ``{path: reason}``
         (every file of ``paths``, nothing else). The refusal's ``reason`` is then the strongest
         (:func:`strongest_reason`) and its ``reasons`` the mapping; the text is the same.
+    at_read
+        True when raised after ``RunInputs.open`` returned, as a file is read: the text then ends
+        "The file(s) named were not read." instead of "Nothing was read or written." (Spec ADR
+        0007, "A refusal at read time"); the code, paths and reasons are the same.
     """
     if not paths:
         raise ValueError("a stale folder names at least one file")
@@ -226,7 +235,7 @@ def run_folder_stale(paths: Sequence[str], reason: str | Mapping[str, str]) -> R
         STALE,
         f"{STALE}: {len(paths)} file(s) the run recorded changed or are gone since the run: "
         f"{_listed(list(paths))}. Run preprocessing again (and the mask step when a mask "
-        f"changed). {_NOTHING}",
+        f"changed). {_NOT_READ if at_read else _NOTHING}",
         paths,
         reason,
         reasons,

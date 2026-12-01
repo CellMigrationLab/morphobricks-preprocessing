@@ -272,13 +272,13 @@ class MaskInputs:
         recorded = self._mask_entry(entry.relative_path, mask_type)
         self.require_checked(recorded, mask_type)  # A_MASK_UNCHECKED (a described run)
         if not self._mask_unchanged(recorded):
-            raise run_folder_stale([recorded["path"]], "fingerprint")
+            raise run_folder_stale([recorded["path"]], "fingerprint", at_read=True)
         mask = MaskFile(recorded["image"], recorded["type"], recorded["path"], recorded["source"])
         folder = self.masks_root if mask.source == FOLDER else None
         stored, shape, dtype = _mask_header(mask, folder, self.experiment_root)
         # The mask is read through the axes it is stored with, as the run recorded them.
         if stored != recorded["axes"] or list(shape) != list(recorded["shape"]):
-            raise run_folder_stale([mask.path], "fingerprint")
+            raise run_folder_stale([mask.path], "fingerprint", at_read=True)
         mask = MaskFile(
             mask.image,
             mask.mask_type,

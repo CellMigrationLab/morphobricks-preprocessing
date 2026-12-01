@@ -62,8 +62,11 @@ class MaskSemantics:
     source_channels: tuple[str, ...] | None = None
 
 
-def check_description(output: Path, manifest: RunManifest) -> Description:
+def check_description(output: Path, manifest: RunManifest, *, at_read: bool = False) -> Description:
     """Return the published description a run recorded, checked against its SHA-256.
+
+    ``at_read`` is True when the description is read again after ``RunInputs.open`` returned: a
+    stale file then gets the read-time ending (:func:`.run_folder_errors.run_folder_stale`).
 
     Raises
     ------
@@ -86,17 +89,17 @@ def check_description(output: Path, manifest: RunManifest) -> Description:
     # A file changed or gone since the run is RUN_FOLDER_STALE (Spec ADR 0007); a draft is still
     # A_DRAFT_REFUSED, the more specific refusal, as before.
     if not path.is_file():
-        raise run_folder_stale([DESCRIPTION_FILENAME], "fingerprint")
+        raise run_folder_stale([DESCRIPTION_FILENAME], "fingerprint", at_read=at_read)
     try:
         description, sha256 = read_published_description(path)
     except DraftRefusedError:
         raise
     except RunInputsError as error:  # not valid, or unreadable: stale when it changed
         if file_sha256(path) != recorded["sha256"]:
-            raise run_folder_stale([DESCRIPTION_FILENAME], "content") from error
+            raise run_folder_stale([DESCRIPTION_FILENAME], "content", at_read=at_read) from error
         raise
     if sha256 != recorded["sha256"]:
-        raise run_folder_stale([DESCRIPTION_FILENAME], "content")
+        raise run_folder_stale([DESCRIPTION_FILENAME], "content", at_read=at_read)
     try:
         check_declared_overrides(recorded, description)
     except UnitRecordMismatch as error:
@@ -227,7 +230,7 @@ class SemanticInputs:
         RunInputsError
             When the file is gone, invalid, or changed since the run.
         """
-        return check_description(self.output_folder, self.manifest)
+        return check_description(self.output_folder, self.manifest, at_read=True)
 
     def section_digests(self) -> dict[str, str]:
         """Return the description's section digests as the run's manifest recorded them.

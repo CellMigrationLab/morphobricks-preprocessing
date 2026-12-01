@@ -1678,6 +1678,11 @@ no entry of its own (it writes the run folder).
 with one `RunFolderError` (a `RunInputsError`) per code, built by the code's one constructor; its
 `str()` is the ADR's text, which ends "Nothing was read or written.", and `paths` names the files
 (the message lists at most ten, then ", and k more"). Refused before any pixel or mask is decoded.
+**At read time** (Spec ADR 0007, "A refusal at read time"; MorphoBricks-Spec PR 85): a file found
+changed after the open returned, when a brick reads it (`read_image`, `read_plane`, the window and
+mask readers, `description()`, the run-level scaling fit), is `RUN_FOLDER_STALE` built with
+`run_folder_stale(..., at_read=True)`: the same code, paths, reasons and text, ending "The file(s)
+named were not read." instead, since other files may have been read by then.
 
 | Code | When | Constructor |
 |---|---|---|
@@ -1708,7 +1713,7 @@ time) is not the recorded one is `RUN_FOLDER_STALE`, always refused. When the op
 content SHA-256 is the recorded one, `content` when it differs, `fingerprint` when the image is gone
 or its entry records no SHA-256. Otherwise, and for a mask (the run records no mask SHA-256), the
 reason is `fingerprint`: whether the content changed is not known. With several files, `reason` is
-the strongest (`content`, then `fingerprint`, then `touched`: `touched` means every file named was
+the strongest (`added`, then `content`, then `fingerprint`, then `touched`: `touched` means every file named was
 only touched) and `reasons` is `{path: reason}`. The text is the ADR's either way. A file of the
 output folder (table, design, calibration, description, conversion record) keeps its reason.
 
