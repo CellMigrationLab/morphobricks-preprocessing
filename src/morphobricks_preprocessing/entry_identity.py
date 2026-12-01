@@ -8,9 +8,11 @@ and the machine; every library the brick may compute with (each requirement of i
 distribution, directly or through another, whatever its extra or marker; the names a caller
 adds, such as MorphoFeature's ``RESULT_LIBRARIES``; every installed ``nvidia-*``), each by name,
 version, Git commit and the SHA-256 of its ``RECORD``, with **no per-file hashing of
-libraries**; the thread setting; a provider manifest's and the model weights' SHA-256. An
-editable install of the brick or of a library, a brick or library without ``RECORD``, or a
-brick file that differs from its ``RECORD`` makes the identity ``uncertain`` (never reused).
+libraries**; the thread setting (recorded in the ``brick`` part but left out of the record's
+identity digest: ADR 0007 RE7, owner decision 3 of 1 December 2026); a provider manifest's
+and the model weights' SHA-256. An editable install of the brick or of a library, a brick or
+library without ``RECORD``, or a brick file that differs from its ``RECORD`` makes the identity
+``uncertain`` (never reused).
 """
 
 from __future__ import annotations

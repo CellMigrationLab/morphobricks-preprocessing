@@ -107,6 +107,19 @@ def test_a_changed_setting_is_output_exists_naming_it(run):
         entry.reuse_or_refuse(output, _record(run, brick=library), supported_resolver_versions=(3,))
 
 
+def test_another_thread_setting_is_recorded_but_reused(run):
+    # ADR 0007 RE7 and E6, amended by owner decision 3 (1 December 2026): not identity.
+    output = entry.default_output(run.output, "demo")
+    _, record = _compute(run, output)
+    threads = copy.deepcopy(BRICK)
+    threads["threads"] = {"environment": {"OMP_NUM_THREADS": "3"}}
+    again = _record(run, brick=threads)
+    assert again["brick"]["threads"] == threads["threads"]  # recorded
+    assert again["identity"] == record["identity"]
+    result = entry.reuse_or_refuse(output, again, supported_resolver_versions=(3,))
+    assert result.reused
+
+
 @pytest.mark.parametrize("damage", ["changed", "extra", "link", "no_record", "bad_record"])
 def test_a_damaged_output_is_incomplete_and_kept(run, damage):
     output = entry.default_output(run.output, "demo")

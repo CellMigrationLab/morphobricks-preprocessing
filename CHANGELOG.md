@@ -217,6 +217,11 @@ manifest's table digests change.
 
 ### Fixed
 
+- **The thread setting is recorded, not identity (Spec ADR 0007 RE7 and E6, as amended by
+  owner decision 3 of 1 December 2026; ADR 0004 EW9).** An entry record keeps `brick.threads`,
+  but the record's `identity` digest no longer includes it, so two runs that differ only in
+  `OMP_NUM_THREADS` (or another thread variable) reuse instead of refusing with
+  `ENTRY_OUTPUT_EXISTS`. Found by CellMigrationLab/fiberfeatures#241.
 - **`"all"` for a channel list setting is accepted (Spec ADR 0007 R2).** `resolve_settings`
   checked a value's type before the `channel_ids` `"all"` rule, so `"all"` for a `list[string]`
   channel setting was refused as "not of type list[string]", although `settings_template` offers
