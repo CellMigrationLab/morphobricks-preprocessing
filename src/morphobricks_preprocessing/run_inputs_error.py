@@ -201,3 +201,13 @@ class RunReportUnreadableError(RunInputsError):
     def __reduce__(self) -> tuple:
         """Pickle with the path, so a worker process can raise it to its parent."""
         return (type(self), (str(self), self.path))
+
+
+class ZarrNotInstalledError(RunInputsError):
+    """The run holds OME-Zarr images and the ``zarr`` extra is not installed.
+
+    An install problem, not a folder state (Spec ADR 0007 keeps its own message); its code is
+    the one the run itself uses for it (``zarr_not_installed``, issue #598).
+    """
+
+    code = "zarr_not_installed"

@@ -149,7 +149,7 @@ def test_swapped_sections_are_refused_naming_both(run):
 def test_a_changed_description_is_still_refused_by_its_sha256(run):
     path = run.output / DESCRIPTION_FILENAME
     path.write_bytes(path.read_bytes() + b"\n")
-    with pytest.raises(RunInputsError, match="not the one the run read"):
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE: .*morphobricks.toml"):
         RunInputs.open(run.output)
 
 

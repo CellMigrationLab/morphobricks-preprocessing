@@ -94,8 +94,9 @@ def test_an_image_added_after_the_run_is_named(clean):
     assert raised.value.files.images == ("drug/rep1/c.tif",)
     assert raised.value.files.masks == ()
     message = str(raised.value)
-    assert "1 image (drug/rep1/c.tif)" in message
-    assert "Run preprocessing again" in message and "--exclude" in message
+    assert "1 image(s) or mask(s) were added since the run: drug/rep1/c.tif." in message
+    assert raised.value.code == "RUN_FOLDER_UNRECORDED"  # Spec ADR 0007
+    assert "Run preprocessing again to record them, or exclude them there." in message
     assert isinstance(raised.value, RunInputsError)
     again = pickle.loads(pickle.dumps(raised.value))
     assert again.files == raised.value.files and str(again) == message
@@ -142,7 +143,7 @@ def test_a_mask_added_after_the_run_is_named(clean):
     with pytest.raises(UnrecordedFilesError) as raised:
         RunInputs.open(clean.output)
     assert raised.value.files == type(raised.value.files)((), ("Nuclei/drug/rep1/b.tif",))
-    assert "1 mask (Nuclei/drug/rep1/b.tif)" in str(raised.value)
+    assert "were added since the run: Nuclei/drug/rep1/b.tif." in str(raised.value)
 
 
 def test_a_label_image_added_after_the_run_is_named(tmp_path):
@@ -209,9 +210,7 @@ def test_masks_given_to_a_run_without_masks_ask_for_a_run_with_them(tmp_path):
     with pytest.raises(UnrecordedFilesError) as raised:
         RunInputs.open(clean.output, masks_root=tmp_path / "masks")
     assert raised.value.files.masks == ("Cells/ctrl/rep1/a.tif",)
-    message = str(raised.value)
-    assert "with its masks folder (--masks <masks folder>" in message
-    assert "--exclude" not in message
+    assert str(raised.value).startswith("RUN_FOLDER_UNRECORDED: 1 image(s) or mask(s)")
 
 
 # 4. A masks folder given explicitly must be one (#487) ----------------------------------

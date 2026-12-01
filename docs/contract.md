@@ -718,8 +718,8 @@ before any image or mask is opened:
 
 - the final report of a `run` step (`report_version` `"1"`, `step` `"run"`, `status`
   `"stopped"`, `provisional` false) raises `RunStoppedError`, a `RunInputsError` with
-  `code = "RUN_FOLDER_STOPPED"` (the `RUN_FOLDER_*` family that Spec ADR 0007, proposed in
-  MorphoBricks-Spec PR #48, gives the folder states `open` refuses; a runtime code outside
+  `code = "RUN_FOLDER_STOPPED"` (the `RUN_FOLDER_*` family that Spec ADR 0007, accepted on
+  30 November 2026, gives the folder states `open` refuses, §21; a runtime code outside
   experiment-v1 §8). Its public attribute `issues` is the stopped run's **error** issues
   (`ValidationIssue`), in the report's order, each with its `code`, `message`, `paths` (in the
   report's order) and `action` (the suggested action) exactly as the report records them:
@@ -731,13 +731,15 @@ before any image or mask is opened:
 - a report that cannot be read (not UTF-8, not JSON, a key given twice, `NaN`), that is not of
   the shape report version 1 writes (`step`, `status`, `provisional`, and `issues` as objects with
   exactly `code`, `severity`, `message`, `paths`, `action`, all text but `paths`, a list of text,
-  and `severity` `error` or `warning`), that is of another `report_version`, or that says the run
-  stopped without recording an error raises `RunReportUnreadableError`, a `RunInputsError` with
+  and `severity` `error` or `warning`), or that says the run stopped without recording an error
+  raises `RunReportUnreadableError`, a `RunInputsError` with
   `code = "RUN_FOLDER_REPORT_UNREADABLE"` and the public attribute `path` (the report file, also
   named in the message). Nothing is guessed from such a file;
+- a report of another `report_version` (text) is `RUN_FOLDER_VERSION` (§21; the owner's answer to
+  Spec ADR 0007 question 8, 30 November 2026), naming the report file;
 - no report, the report of `check` (always `stopped`), a provisional report (a run killed, or
-  still reading, after its header checks) and a `written` report leave the refusal as it was:
-  `RunInputsError` (`code` None), "holds no run_manifest.json: run preprocessing first".
+  still reading, after its header checks) and a `written` report are `RUN_FOLDER_NOT_A_RUN`
+  (§21).
 
 A folder that holds a manifest is opened as before, whatever its report says: a stopped run keeps
 the last good generation (§9.2), so `open` reads that generation and refuses it, if at all, with
@@ -1665,3 +1667,60 @@ Z gate out of the header checks is issue #438.
 
 The base install depends on `morphobricks-normalization` through a git URL (a release tag, not on
 PyPI), so a tool that installs this package needs git access to that repository.
+
+## 21. Run-folder entry: refusals, settings, record (Spec ADR 0007, J2-0)
+
+Spec ADR 0007 (accepted with its revision of 30 November 2026) gives every analysis brick one
+entry on a validated run folder. Preprocessing holds the pieces every brick shares (J2-0); it has
+no entry of its own (it writes the run folder).
+
+**21.1 The run-folder refusals** (`run_folder_errors`). `RunInputs.open` refuses a folder state
+with one `RunFolderError` (a `RunInputsError`) per code, built by the code's one constructor; its
+`str()` is the ADR's text, which ends "Nothing was read or written.", and `paths` names the files
+(the message lists at most ten, then ", and k more"). Refused before any pixel or mask is decoded.
+
+| Code | When | Constructor |
+|---|---|---|
+| `RUN_FOLDER_NOT_A_RUN` | no folder, not a folder, or no manifest and no stopped run's report | `run_folder_not_a_run` |
+| `RUN_FOLDER_STOPPED` | the run stopped (§9.1, unchanged) | `RunStoppedError` |
+| `RUN_FOLDER_REPORT_UNREADABLE` | the stopped run's report cannot be read or is malformed (§9.1) | `RunReportUnreadableError` |
+| `RUN_FOLDER_VERSION` | the run manifest, histogram table (the manifest's `schema_version`), conversion record or run report of another version; `reason` names the file kind and version | `run_folder_version` |
+| `RUN_FOLDER_STALE` | a file the run recorded changed or is gone (image, mask, table, design, calibration, description, conversion record), or `calibration.csv` added; `reason` is `fingerprint`, `content` or `added` | `run_folder_stale` |
+| `RUN_FOLDER_MOVED` | every recorded image missing at the experiment root (or every mask at the masks root) | `run_folder_moved` |
+| `RUN_FOLDER_UNRECORDED` | images or masks added since the run (`UnrecordedFilesError`, with `files`) | `run_folder_unrecorded` |
+| `RUN_FOLDER_BUSY` | another run kept publishing while the folder was opened | `run_folder_busy` |
+| `RUN_FOLDER_LAYOUT` | the folder rules (`masks_folder_issues`) or the link rules refuse the layout | `run_folder_layout` |
+
+`A_DESCRIPTION_REQUIRED` and `A_DRAFT_REFUSED` keep their classes (a draft stays
+`A_DRAFT_REFUSED` before a stale description). OME-Zarr images without the `zarr` extra are
+`ZarrNotInstalledError` (`zarr_not_installed`). Refusals outside the ADR's table keep their text
+and code (`manifest_section_digest_mismatch`, ...) or stay uncoded: a mask recorded without axes
+or as shared, an OME-Zarr labels group that cannot be read, a table row whose channels are not
+the manifest's, a manifest that cannot be parsed (`ManifestFormatError`), a caller's path that is
+no image of the run.
+
+**21.2 Entry refusals** (`entry_errors`). `EntryError` (`code`, `message`, `fix`, `subjects`;
+`as_json()` for the command line's stderr): `ENTRY_SETTING_MISSING`, `ENTRY_SETTING_INVALID`,
+`ENTRY_OUTPUT_PLACE`, `ENTRY_OUTPUT_EXISTS`, `ENTRY_OUTPUT_INCOMPLETE`, `ENTRY_IDENTITY_UNCERTAIN`,
+one constructor each, with the ADR's texts under its revision R2 (choices are settings).
+
+**21.3 Settings** (`entry_settings`, `entry_declaration`). A brick declares its settings in its
+ADR 0011 `defaults.toml` plus a static `entry_settings.json` keyed `<section>.<key>` (`type`,
+`allowed` as a list or `{"from_folder": ...}`, `required`, `affects_values`, `recorded_fact`); the
+key sets are equal, closed-list keys excepted. A value reaches an entry run only from the settings
+file (`given`), an earlier output (`record`), the Spec's closed list (`spec_default`:
+`execution_route`, `scoring_unit`, `fov_subset`, `keep_border_objects = false`), the notebook's
+device (`notebook_default`), one allowed value (`fixed`) or, for an execution setting
+(`affects_values` false) only, its brick default (`execution_default`). `defaults.toml`'s default
+is never applied to a value-changing setting.
+
+**21.4 The record** (`entry_record`, `entry_identity`, `entry_publish`). `morphobricks_entry.json`,
+canonical JSON (sorted keys, UTF-8, LF), written last: `entry_version` (1), `brick`, `run_folder`,
+`source`, `resolver`, `settings`, `execution`, `locations`, `outputs`, `identity` (the SHA-256 of
+the canonical JSON of `entry_version`, `brick`, `run_folder` without its path and the table's file
+SHA-256, `resolver`, and the settings with `affects_values`) and `written_at`. Reuse or refuse
+(`reuse_or_refuse`) follows ADR 0007 RE10; publication is exclusive (`publish`).
+
+**21.5 Test helpers.** `testing_spy.decoder_spy` counts every pixel-decoding route;
+`testing_folder_states.derive_state` and `report_state` make the folder states of ADR 0007 row E2.
+

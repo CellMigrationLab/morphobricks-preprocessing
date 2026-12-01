@@ -422,7 +422,7 @@ def test_a_description_changed_since_the_run_is_refused_not_resolved(tmp_path):
     inputs, run = _open(tmp_path, "v01")
     published = run.output / PUBLISHED_NAME
     published.write_bytes(published.read_bytes() + b"# edited after the run\n")
-    with pytest.raises(RunInputsError, match="not the one the run read"):
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE: .*morphobricks.toml"):
         inputs.resolve_request(Request(("DNA",)))
 
 

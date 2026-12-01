@@ -1773,3 +1773,22 @@ Raised during review; to be decided before the milestones that need them:
     without `-o`; `--section` keeps `common` and the sections named; an existing file is replaced
     only with `--overwrite`; an unknown section or key is refused (exit 1); no experiment is read.
     Still no `--settings` option on `run`.
+
+90. What does preprocessing build of Spec ADR 0007 (one entry per brick on a run folder, accepted
+    with its revision of 30 November 2026)? *Decided (owner, 30 November 2026, ADR 0007 R4 step 1
+    and answers Q8-Q13):* the shared pieces (J2-0), with no entry of its own: the `RUN_FOLDER_*`
+    constructors raised by `RunInputs.open`, a run report of another version among them as
+    `RUN_FOLDER_VERSION` (Q8); the `ENTRY_*` constructors (Q11), named `ENTRY_SETTING_*` (Q13);
+    the entry settings reader on ADR 0011's one settings file (Q10) with the Spec's closed list
+    of defaults, `keep_border_objects = false` included (Q12); the run record
+    `morphobricks_entry.json` with its writer, checker, reuse-or-refuse rule and exclusive
+    publication; the notebook card renderer; the decoder spy and the folder-state helper.
+    *Encoding choices of this brick (questions for the owner in the pull request):* the ADR's
+    message texts with R2's mapping (choice -> setting, `--choices` -> `--settings`/`--set`,
+    `--write-choices` -> `settings -o FILE --run-folder RUN`); `ENTRY_SETTING_INVALID` before
+    `ENTRY_SETTING_MISSING` when both apply; an execution setting (`affects_values` false) may
+    keep its brick default, source `execution_default` (RE7); `required: {"when": ...}` on a
+    setting's value or a folder source; a stale folder's `reason` (`fingerprint`, `content`,
+    `added`); a draft refused before a stale description; the link rules' refusal as
+    `RUN_FOLDER_LAYOUT`; refusals outside the ADR's table unchanged (contract §21.1).
+

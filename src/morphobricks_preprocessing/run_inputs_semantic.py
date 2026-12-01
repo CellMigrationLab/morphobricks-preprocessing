@@ -34,13 +34,15 @@ from .description_unnamed import FIELD as UNNAMED_FIELD
 from .description_write import SECTIONS
 from .description_write import section_digests as published_digests
 from .fov_identity import FovIdentity, fov_identity
-from .manifest import FileEntry, RunManifest
+from .manifest import FileEntry, RunManifest, file_sha256
 from .mask_representation import CHECKED, file_status, predates_value_rule, read_checked
 from .mask_rules import stale_check_message
+from .run_folder_errors import run_folder_stale
 from .run_inputs_error import (
     ChannelCoverageMismatchError,
     ChannelNotFoundError,
     DescriptionRequiredError,
+    DraftRefusedError,
     MaskUncheckedError,
     RunInputsError,
     SectionDigestMismatchError,
@@ -80,12 +82,21 @@ def check_description(output: Path, manifest: RunManifest) -> Description:
             "The run records no experiment description (A_DESCRIPTION_REQUIRED). Describe the "
             "experiment and run preprocessing again."
         )
-    description, sha256 = read_published_description(output / DESCRIPTION_FILENAME)
+    path = output / DESCRIPTION_FILENAME
+    # A file changed or gone since the run is RUN_FOLDER_STALE (Spec ADR 0007); a draft is still
+    # A_DRAFT_REFUSED, the more specific refusal, as before.
+    if not path.is_file():
+        raise run_folder_stale([DESCRIPTION_FILENAME], "fingerprint")
+    try:
+        description, sha256 = read_published_description(path)
+    except DraftRefusedError:
+        raise
+    except RunInputsError as error:  # not valid, or unreadable: stale when it changed
+        if file_sha256(path) != recorded["sha256"]:
+            raise run_folder_stale([DESCRIPTION_FILENAME], "content") from error
+        raise
     if sha256 != recorded["sha256"]:
-        raise RunInputsError(
-            f"The experiment description {DESCRIPTION_FILENAME} is not the one the run read "
-            "(changed or republished since). Run preprocessing again."
-        )
+        raise run_folder_stale([DESCRIPTION_FILENAME], "content")
     try:
         check_declared_overrides(recorded, description)
     except UnitRecordMismatch as error:

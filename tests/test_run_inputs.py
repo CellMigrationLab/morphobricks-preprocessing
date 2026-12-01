@@ -97,15 +97,18 @@ def test_an_older_manifest_version_is_refused(clean):
     for entry in data["files"]:
         del entry["content_sha256"]
     path.write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(ManifestFormatError, match="Run preprocessing again"):
+    with pytest.raises(RunInputsError, match="run manifest version 1; this one reads 5") as raised:
         RunInputs.open(clean.output)
+    assert raised.value.code == "RUN_FOLDER_VERSION"  # Spec ADR 0007
+    assert isinstance(raised.value.__cause__, ManifestFormatError)
 
 
 def test_a_changed_table_is_refused(clean):
     table = clean.output / "plane_histograms.csv"
     table.write_text(table.read_text(encoding="utf-8") + "\n", encoding="utf-8")
-    with pytest.raises(RunInputsError, match="histogram table"):
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE: .*plane_histograms.csv") as raised:
         RunInputs.open(clean.output)
+    assert (raised.value.paths, raised.value.reason) == (("plane_histograms.csv",), "content")
 
 
 def test_an_image_changed_before_opening_is_refused(clean):
@@ -120,7 +123,7 @@ def test_an_image_changed_after_opening_is_not_read(clean):
     image = clean.experiment / "ctrl/rep1/b.ome.tif"
     stat = image.stat()
     os.utime(image, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))
-    with pytest.raises(RunInputsError, match="changed or missing"):
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE: .*ctrl/rep1/b.ome.tif"):
         inputs.read_plane("ctrl/rep1/b.ome.tif")
     inputs.read_plane("ctrl/rep1/a.ome.tif")  # the others are still read
 
@@ -294,7 +297,7 @@ def test_a_mask_changed_or_moved_before_opening_is_refused(stated, tmp_path):
     moved = tmp_path / "moved_masks"
     shutil.copytree(masks, moved, copy_function=shutil.copy2)
     shutil.rmtree(masks)
-    with pytest.raises(RunInputsError, match="1 mask changed or missing.*masks_root="):
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_MOVED: none of the 1 masks.*masks_root"):
         RunInputs.open(output)
     inputs = RunInputs.open(output, masks_root=moved)
     np.testing.assert_array_equal(inputs.read_mask("ctrl/a.tif", "Cells", t=2), labels[2])

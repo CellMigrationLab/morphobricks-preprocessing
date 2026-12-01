@@ -194,7 +194,7 @@ def test_a_version_1_record_is_refused_with_a_reason(tmp_path):
     manifest = json.loads((out / "run_manifest.json").read_text())
     manifest["conversion_record_sha256"] = sha256
     (out / "run_manifest.json").write_bytes(json.dumps(manifest, indent=2).encode())
-    with pytest.raises(RunInputsError, match="version 1.*Convert the originals again"):
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_VERSION: .*conversion record version 1;"):
         RunInputs.open(out)
 
 
@@ -206,7 +206,7 @@ def test_runinputs_refuses_a_version_3_record_naming_the_fix(tmp_path):
     manifest = json.loads((out / "run_manifest.json").read_text())
     manifest["conversion_record_sha256"] = sha256
     (out / "run_manifest.json").write_bytes(json.dumps(manifest, indent=2).encode())
-    with pytest.raises(RunInputsError, match="version 3,.*reads version 4 only.*convert the"):
+    with pytest.raises(RunInputsError, match="conversion record version 3; this one reads 4"):
         RunInputs.open(out)
 
 

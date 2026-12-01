@@ -14,7 +14,13 @@ from dataclasses import replace
 import pytest
 
 from described_tree import run_described
-from morphobricks_preprocessing import RunInputs, RunMode, read_manifest, write_manifest
+from morphobricks_preprocessing import (
+    RunInputs,
+    RunInputsError,
+    RunMode,
+    read_manifest,
+    write_manifest,
+)
 from morphobricks_preprocessing.manifest import ManifestFormatError
 from morphobricks_preprocessing.manifest_versions import MANIFEST_VERSION, check_version
 from strict_tree import IMAGES, STRICT, TYX, write_experiment
@@ -67,8 +73,9 @@ def test_any_other_version_is_refused_naming_the_fix(experiment, version):
     with pytest.raises(ManifestFormatError, match=f"'{version}' is not supported") as refused:
         read_manifest(out / "run_manifest.json")
     assert "Run preprocessing again" in str(refused.value)
-    with pytest.raises(ManifestFormatError, match="Run preprocessing again"):
+    with pytest.raises(RunInputsError, match=f"run manifest version {version};") as raised:
         RunInputs.open(out)
+    assert raised.value.code == "RUN_FOLDER_VERSION"  # Spec ADR 0007
 
 
 def test_a_refused_older_manifest_is_replaced_by_the_next_run(experiment):

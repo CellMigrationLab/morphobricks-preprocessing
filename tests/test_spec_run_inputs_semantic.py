@@ -89,7 +89,7 @@ def test_p14_a_description_changed_since_the_run_is_refused(tmp_path):
     root, out, _ = _described_run(tmp_path, "v01")
     _run(root, out)
     (out / "morphobricks.toml").write_bytes(b"# edited\n" + VALID["v01"].data)
-    with pytest.raises(RunInputsError, match="not the one the run read") as raised:
+    with pytest.raises(RunInputsError, match="RUN_FOLDER_STALE: .*morphobricks.toml") as raised:
         RunInputs.open(out)
     assert not isinstance(raised.value, DraftRefusedError)
 

@@ -1,0 +1,228 @@
+"""The run-folder refusals of Spec ADR 0007: one constructor per ``RUN_FOLDER_*`` code.
+
+A brick opens a run folder only through :meth:`.run_inputs.RunInputs.open`, which raises these
+(ADR 0007 RE4, "The run-folder family"). Each constructor below returns a
+:class:`RunFolderError`: a :class:`.run_inputs_error.RunInputsError` whose ``code`` is set and
+whose ``str()`` is the ADR's message, fixed at its acceptance (30 November 2026). A brick passes
+it on with the same code and the same ``str()``, never reworded (ADR 0005 propagation rule).
+
+The family:
+
+- ``RUN_FOLDER_NOT_A_RUN`` (:func:`run_folder_not_a_run`): no folder, or no
+  ``run_manifest.json`` and no report of a stopped run;
+- ``RUN_FOLDER_STOPPED`` and ``RUN_FOLDER_REPORT_UNREADABLE``: shipped before this module
+  (:class:`.run_inputs_error.RunStoppedError`, :class:`.run_inputs_error.RunReportUnreadableError`,
+  built by :mod:`.run_inputs_stopped`), their texts unchanged;
+- ``RUN_FOLDER_VERSION`` (:func:`run_folder_version`): the run manifest, the histogram table,
+  the conversion record or, since the owner's answer to ADR 0007 question 8, the run report of a
+  version this preprocessing does not read;
+- ``RUN_FOLDER_STALE`` (:func:`run_folder_stale`): a file the run recorded changed, was added
+  (``calibration.csv``) or is gone; ``paths`` and ``reason`` say which and how (issue #598);
+- ``RUN_FOLDER_MOVED`` (:func:`run_folder_moved`): every recorded image (or mask) is missing
+  where the run read it;
+- ``RUN_FOLDER_UNRECORDED`` (:func:`run_folder_unrecorded`): images or masks added since the run;
+- ``RUN_FOLDER_BUSY`` (:func:`run_folder_busy`): another run kept publishing meanwhile;
+- ``RUN_FOLDER_LAYOUT`` (:func:`run_folder_layout`): the folder rules refuse the layout.
+
+Every message ends with "Nothing was read or written.": the refusal comes before any pixel or
+mask is decoded and before a brick writes anything (ADR 0007, "Order of the checks").
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+
+from .run_inputs_error import RunInputsError
+
+NOT_A_RUN = "RUN_FOLDER_NOT_A_RUN"
+STOPPED = "RUN_FOLDER_STOPPED"
+REPORT_UNREADABLE = "RUN_FOLDER_REPORT_UNREADABLE"
+VERSION = "RUN_FOLDER_VERSION"
+STALE = "RUN_FOLDER_STALE"
+MOVED = "RUN_FOLDER_MOVED"
+UNRECORDED = "RUN_FOLDER_UNRECORDED"
+BUSY = "RUN_FOLDER_BUSY"
+LAYOUT = "RUN_FOLDER_LAYOUT"
+RUN_FOLDER_CODES = (
+    NOT_A_RUN,
+    STOPPED,
+    REPORT_UNREADABLE,
+    VERSION,
+    STALE,
+    MOVED,
+    UNRECORDED,
+    BUSY,
+    LAYOUT,
+)
+"""Every code of the family, in the order of ADR 0007's table."""
+
+STALE_REASONS = ("fingerprint", "content", "added")
+"""How a recorded file is stale: its size or modification time differ or it is gone
+(``fingerprint``), its SHA-256 differs (``content``), or it was added since the run
+(``added``, ``calibration.csv`` only)."""
+
+_NOTHING = "Nothing was read or written."
+_LISTED = 10
+"""How many paths a message names before ", and k more"."""
+
+
+class RunFolderError(RunInputsError):
+    """A run folder refused by :meth:`.run_inputs.RunInputs.open`, with its ``RUN_FOLDER_*`` code.
+
+    Build one with the constructor of its code, never directly, so its text is the ADR's.
+
+    Attributes
+    ----------
+    code
+        One of :data:`RUN_FOLDER_CODES`.
+    paths
+        The files or folders the refusal names, in full (the message names at most ten).
+    reason
+        ``RUN_FOLDER_STALE``: one of :data:`STALE_REASONS`; ``RUN_FOLDER_VERSION``: the file
+        kind and its version (``"run manifest version 4"``); None for the other codes.
+    """
+
+    def __init__(
+        self, code: str, message: str, paths: Sequence[str] = (), reason: str | None = None
+    ) -> None:
+        if code not in RUN_FOLDER_CODES:
+            raise ValueError(f"{code!r} is not a RUN_FOLDER_* code")
+        super().__init__(message)
+        self.code = code
+        self.paths = tuple(paths)
+        self.reason = reason
+
+    def __reduce__(self) -> tuple:
+        """Pickle with the code, paths and reason, so a worker can raise it to its parent."""
+        return (type(self), (self.code, str(self), self.paths, self.reason))
+
+
+def _listed(paths: Sequence[str]) -> str:
+    """Name the first ten paths in the order given, then ", and k more"."""
+    shown = ", ".join(paths[:_LISTED])
+    rest = len(paths) - _LISTED
+    return shown + (f", and {rest} more" if rest > 0 else "")
+
+
+def run_folder_not_a_run(path: str | Path) -> RunFolderError:
+    """Return ``RUN_FOLDER_NOT_A_RUN``: ``path`` is not a preprocessing run folder.
+
+    The path is missing, not a folder, or holds no ``run_manifest.json`` and no report of a
+    stopped run (no report, the report of ``check``, a provisional or a ``written`` report).
+    """
+    return RunFolderError(
+        NOT_A_RUN,
+        f"{NOT_A_RUN}: {path} is not a preprocessing run folder (no run_manifest.json). Give the "
+        "output folder of a preprocessing run (by default <experiment>_MorphoBricks_Preprocessing "
+        f"next to the experiment), or run preprocessing first. {_NOTHING}",
+        (str(path),),
+    )
+
+
+def run_folder_version(
+    path: str | Path, what: str, found: object, expected: str, release: str | None = None
+) -> RunFolderError:
+    """Return ``RUN_FOLDER_VERSION``: a file of a version this preprocessing does not read.
+
+    Parameters
+    ----------
+    path
+        The file (the run manifest, the histogram table, the conversion record or the run
+        report).
+    what
+        Its kind, as the message names it: ``"run manifest"``, ``"histogram table"``,
+        ``"conversion record"`` or ``"run report"``.
+    found
+        The version the file records (shown with ``repr`` when it is not text).
+    expected
+        The version this preprocessing reads.
+    release
+        The preprocessing release to run again; this package's version by default.
+    """
+    if release is None:
+        from . import __version__ as release
+    shown = found if isinstance(found, str) else repr(found)
+    return RunFolderError(
+        VERSION,
+        f"{VERSION}: {path} was written by another preprocessing ({what} version {shown}; this "
+        f"one reads {expected}). Run preprocessing {release} again into the same output folder; "
+        f"nothing is converted. {_NOTHING}",
+        (str(path),),
+        f"{what} version {shown}",
+    )
+
+
+def run_folder_stale(paths: Sequence[str], reason: str) -> RunFolderError:
+    """Return ``RUN_FOLDER_STALE``: files the run recorded changed, were added or are gone.
+
+    Parameters
+    ----------
+    paths
+        The files, as the run recorded them (images and masks relative to their root, the
+        output folder's own files by name), in the order given.
+    reason
+        One of :data:`STALE_REASONS`.
+    """
+    if reason not in STALE_REASONS:
+        raise ValueError(f"{reason!r} is not one of {STALE_REASONS}")
+    if not paths:
+        raise ValueError("a stale folder names at least one file")
+    return RunFolderError(
+        STALE,
+        f"{STALE}: {len(paths)} file(s) the run recorded changed or are gone since the run: "
+        f"{_listed(list(paths))}. Run preprocessing again (and the mask step when a mask "
+        f"changed). {_NOTHING}",
+        paths,
+        reason,
+    )
+
+
+def run_folder_moved(count: int, root: str | Path, what: str = "images") -> RunFolderError:
+    """Return ``RUN_FOLDER_MOVED``: none of the ``count`` recorded files is in ``root``.
+
+    ``what`` is ``"images"`` (the experiment root) or ``"masks"`` (the masks root).
+    """
+    if what not in ("images", "masks"):
+        raise ValueError(f"{what!r} is not 'images' or 'masks'")
+    return RunFolderError(
+        MOVED,
+        f"{MOVED}: none of the {count} {what} the run recorded is in {root}. If the experiment "
+        "folder was moved, give where it is now (experiment_root / --experiment-root; "
+        f"masks_root / --masks-root for the masks folder). {_NOTHING}",
+        (str(root),),
+    )
+
+
+def unrecorded_message(paths: Sequence[str]) -> str:
+    """Return ``RUN_FOLDER_UNRECORDED``'s text for the added images and masks ``paths``."""
+    return (
+        f"{UNRECORDED}: {len(paths)} image(s) or mask(s) were added since the run: "
+        f"{_listed(list(paths))}. Run preprocessing again to record them, or exclude them there. "
+        f"{_NOTHING}"
+    )
+
+
+def run_folder_unrecorded(paths: Sequence[str]) -> RunFolderError:
+    """Return ``RUN_FOLDER_UNRECORDED`` for images or masks added since the run.
+
+    :meth:`.run_inputs.RunInputs.open` raises its subclass
+    :class:`.run_inputs.UnrecordedFilesError` (which also carries the files by kind), built
+    with the same text.
+    """
+    return RunFolderError(UNRECORDED, unrecorded_message(paths), paths)
+
+
+def run_folder_busy(path: str | Path) -> RunFolderError:
+    """Return ``RUN_FOLDER_BUSY``: another run kept publishing in ``path`` while it was opened."""
+    return RunFolderError(
+        BUSY,
+        f"{BUSY}: another preprocessing run kept publishing in {path} while it was opened. Run "
+        f"again once it has finished. {_NOTHING}",
+        (str(path),),
+    )
+
+
+def run_folder_layout(message: str, paths: Sequence[str] = ()) -> RunFolderError:
+    """Return ``RUN_FOLDER_LAYOUT``: the folder rules refuse the layout (their message as is)."""
+    return RunFolderError(LAYOUT, f"{LAYOUT}: {message}", paths)

@@ -1,0 +1,256 @@
+"""The entry record, the reuse-or-refuse rule and exclusive publication (Spec ADR 0007 RE8-RE10).
+
+Row E6 on a run from Spec fixture v01, with a stand-in brick: a second identical call reuses
+(no write), one changed setting is ENTRY_OUTPUT_EXISTS naming it, a changed or extra file is
+ENTRY_OUTPUT_INCOMPLETE, an uncertain identity or a moved source not content-verified is
+ENTRY_IDENTITY_UNCERTAIN, and of two publications of one output exactly one wins.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import sys
+
+import pytest
+from morphobricks_normalization.contracts import ResolverVersionError
+
+from code_identity_tree import install
+from morphobricks_preprocessing import RunInputs
+from morphobricks_preprocessing import entry_record as entry
+from morphobricks_preprocessing.entry_errors import EntryError
+from morphobricks_preprocessing.entry_settings import read_declaration, resolve_settings
+from morphobricks_preprocessing.run_inputs_request import Request
+from morphobricks_preprocessing.testing import make_described_run
+from spec_pin import fixtures
+
+VALID = {item.name.split("_")[0]: item for item in fixtures("valid")}
+DEFAULTS = {
+    "settings_version": 1,
+    "common": {"patch_size": {"default": 128, "unit": "px", "help": "Patch side."}},
+}
+DECLARED = {"common.patch_size": {"type": "integer"}}
+BRICK = {
+    "brick_id": "demo",
+    "distribution": "demo",
+    "version": "1.0",
+    "code": {"record_sha256": "0" * 64, "vcs_commit": None, "verified": True, "reason": None},
+    "python": "3.13",
+    "machine": "x86_64",
+    "libraries": {"numpy": {"version": "2.0", "vcs_commit": None, "record_sha256": "1" * 64}},
+    "provider_manifest_sha256": None,
+    "weights": {},
+    "threads": {"environment": {}},
+    "uncertain": None,
+}
+
+
+@pytest.fixture
+def run(tmp_path):
+    return make_described_run(tmp_path / "run", VALID["v01"].data)
+
+
+def _record(run, patch_size=128, brick=BRICK, outputs=None, experiment=None):
+    inputs = RunInputs.open(run.output, experiment_root=experiment)
+    declaration = read_declaration("demo", DEFAULTS, DECLARED)
+    settings = resolve_settings(declaration, {"common": {"patch_size": patch_size}}, inputs=inputs)
+    channels = tuple(inputs.fovs()[0].channel_ids)
+    resolved = inputs.resolve_request(Request(channels))
+    images = [selection.relative_path for selection in resolved.require()]
+    return entry.build_record(
+        brick=brick,
+        run_folder=entry.run_folder_part(inputs),
+        source=entry.source_part(inputs, images),
+        resolver=entry.resolver_part(resolved.provenance),
+        settings=settings,
+        outputs=outputs or {},
+        locations={"experiment_root": str(inputs.experiment_root), "masks_root": None},
+    )
+
+
+def _compute(run, output, **changes):
+    """Compute into a staging folder (one table), write the record last, publish."""
+    staging = entry.staging_folder(output)
+    (staging / "table.csv").write_text("a,b\n1,2\n", encoding="utf-8", newline="\n")
+    record = _record(run, outputs=entry.output_files(staging), **changes)
+    entry.write_entry_record(staging, record)
+    return entry.publish(staging, output), record
+
+
+def test_a_first_run_publishes_then_an_identical_one_reuses(run):
+    output = entry.check_output_place(entry.default_output(run.output, "demo"), run.output)
+    assert output.name == "output__demo"
+    assert entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(3,)) is None
+    published, record = _compute(run, output)
+    assert published and not list(output.parent.glob(".output__demo.staging-*"))
+    before = {p: p.stat().st_mtime_ns for p in output.iterdir()}
+    result = entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(3,))
+    assert result.reused and result.output == output
+    assert result.record["identity"] == record["identity"]
+    assert {p: p.stat().st_mtime_ns for p in output.iterdir()} == before  # nothing written
+    assert entry.check_entry_record(output / entry.ENTRY_FILENAME) == record
+    text = (output / entry.ENTRY_FILENAME).read_text(encoding="utf-8")
+    assert json.loads(text) == record and text.endswith("}\n")
+
+
+def test_a_changed_setting_is_output_exists_naming_it(run):
+    output = entry.default_output(run.output, "demo")
+    _compute(run, output)
+    with pytest.raises(EntryError) as raised:
+        entry.reuse_or_refuse(output, _record(run, 64), supported_resolver_versions=(3,))
+    assert raised.value.code == "ENTRY_OUTPUT_EXISTS"
+    assert "settings.common.patch_size" in raised.value.subjects
+    library = copy.deepcopy(BRICK)
+    library["libraries"]["numpy"]["record_sha256"] = "2" * 64  # same version, another RECORD
+    with pytest.raises(EntryError, match="brick.libraries.numpy.record_sha256"):
+        entry.reuse_or_refuse(output, _record(run, brick=library), supported_resolver_versions=(3,))
+
+
+@pytest.mark.parametrize("damage", ["changed", "extra", "link", "no_record", "bad_record"])
+def test_a_damaged_output_is_incomplete_and_kept(run, damage):
+    output = entry.default_output(run.output, "demo")
+    _compute(run, output)
+    table, record = output / "table.csv", output / entry.ENTRY_FILENAME
+    if damage == "changed":
+        table.write_text("a,b\n1,3\n", encoding="utf-8")
+    elif damage == "extra":
+        (output / "notes.txt").write_text("x", encoding="utf-8")
+    elif damage == "link":
+        if sys.platform == "win32":
+            pytest.skip("symbolic links need privileges on Windows")
+        os.symlink(table, output / "again.csv")
+    elif damage == "no_record":
+        record.unlink()
+    else:
+        record.write_text(record.read_text(encoding="utf-8").replace("128", "64"), "utf-8")
+    with pytest.raises(EntryError) as raised:
+        entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(3,))
+    assert raised.value.code == "ENTRY_OUTPUT_INCOMPLETE"
+    assert output.exists()  # never deleted
+
+
+def test_uncertain_identities_are_refused(run):
+    output = entry.default_output(run.output, "demo")
+    _compute(run, output)
+    editable = dict(BRICK, uncertain="demo: editable install")
+    with pytest.raises(EntryError, match="Install a released demo") as raised:
+        entry.reuse_or_refuse(
+            output, _record(run, brick=editable), supported_resolver_versions=(3,)
+        )
+    assert raised.value.code == "ENTRY_IDENTITY_UNCERTAIN"
+    data = json.loads((output / entry.ENTRY_FILENAME).read_text(encoding="utf-8"))
+    data["entry_version"] = 9
+    (output / entry.ENTRY_FILENAME).write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(EntryError, match="entry version 9") as raised:
+        entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(3,))
+    assert raised.value.code == "ENTRY_IDENTITY_UNCERTAIN"
+
+
+def test_a_first_run_under_an_uncertain_identity_is_published_and_never_reused(run):
+    output = entry.default_output(run.output, "demo")
+    editable = dict(BRICK, uncertain="demo: editable install")
+    published, record = _compute(run, output, brick=editable)
+    assert published and record["brick"]["uncertain"] == "demo: editable install"
+    with pytest.raises(EntryError, match="computed under an uncertain identity"):
+        entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(3,))
+
+
+def test_an_unsupported_resolver_version_is_refused(run):
+    output = entry.default_output(run.output, "demo")
+    _compute(run, output)
+    with pytest.raises(ResolverVersionError):
+        entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(4,))
+
+
+def test_a_moved_experiment_is_reused_only_when_content_verified(run, tmp_path, monkeypatch):
+    output = entry.default_output(run.output, "demo")
+    _compute(run, output)
+    moved = run.experiment.rename(tmp_path / "elsewhere")
+    # The run verified content: a moved folder with equal content is reused (E6).
+    reused = entry.reuse_or_refuse(
+        output, _record(run, experiment=moved), supported_resolver_versions=(3,)
+    )
+    assert reused.reused
+    # Known by fingerprint only: never reused from another location.
+    plain = entry.source_part
+
+    def fingerprints(inputs, images, masks=()):
+        found = plain(inputs, images, masks)
+        return {**found, "images": dict.fromkeys(found["images"], entry.FINGERPRINT_ONLY)}
+
+    monkeypatch.setattr(entry, "source_part", fingerprints)
+    with pytest.raises(EntryError, match="was not content-verified") as raised:
+        entry.reuse_or_refuse(
+            output, _record(run, experiment=moved), supported_resolver_versions=(3,)
+        )
+    assert raised.value.code == "ENTRY_IDENTITY_UNCERTAIN"
+
+
+def test_of_two_publications_exactly_one_wins(run):
+    output = entry.default_output(run.output, "demo")
+    first, _ = _compute(run, output)
+    second, _ = _compute(run, output)
+    assert (first, second) == (True, False)
+    assert not list(output.parent.glob(".output__demo.staging-*"))  # the loser's removed
+    assert entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(3,)).reused
+
+
+def test_the_output_place_is_checked(run, tmp_path):
+    with pytest.raises(EntryError, match="inside the run folder"):
+        entry.check_output_place(run.output / "x", run.output)
+    with pytest.raises(EntryError, match="inside the experiment folder"):
+        entry.check_output_place(run.experiment / "x", run.output, run.experiment)
+    output = entry.default_output(run.output, "demo")
+    _compute(run, output)
+    with pytest.raises(EntryError, match="inside another entry output"):
+        entry.check_output_place(output / "nested", run.output)
+    a_file = tmp_path / "file"
+    a_file.write_text("x", encoding="utf-8")
+    with pytest.raises(EntryError, match="ENTRY_OUTPUT_PLACE: .* is inside a file"):
+        entry.check_output_place(a_file, run.output)
+
+
+def test_a_record_is_checked_strictly(run, tmp_path):
+    record = _record(run)
+    path = tmp_path / entry.ENTRY_FILENAME
+    path.write_text('{"entry_version": 1, "entry_version": 1}', encoding="utf-8")
+    with pytest.raises(entry.EntryRecordError, match="twice"):
+        entry.check_entry_record(path)
+    path.write_text(json.dumps(dict(record, identity="0" * 64)), encoding="utf-8")
+    with pytest.raises(entry.EntryRecordError, match="not the digest"):
+        entry.check_entry_record(path)
+    path.write_text(json.dumps(dict(record, extra=1)), encoding="utf-8")
+    with pytest.raises(entry.EntryRecordError, match="keys"):
+        entry.check_entry_record(path)
+    with pytest.raises(FileExistsError):
+        entry.write_entry_record(tmp_path, record)  # never replaces a record
+
+
+def test_the_brick_identity_hashes_the_brick_and_names_an_editable_install(tmp_path, monkeypatch):
+    install(tmp_path / "site")
+    monkeypatch.syspath_prepend(str(tmp_path / "site"))
+    identity = entry.brick_identity("fakepkg", "fake", libraries=["numpy", "not-installed-lib"])
+    assert identity["uncertain"] is None and identity["code"]["verified"] is True
+    assert identity["libraries"]["not-installed-lib"] == {"absent": True}
+    assert len(identity["libraries"]["numpy"]["record_sha256"]) == 64
+    (tmp_path / "site" / "fakepkg" / "mod.py").write_bytes(b"Y = 3\n")  # RECORD unchanged
+    changed = entry.brick_identity("fakepkg", "fake")
+    assert changed["uncertain"] == "fakepkg: hash differs: fakepkg/mod.py"
+
+
+def test_this_checkouts_editable_install_is_uncertain():
+    found = entry.brick_identity("morphobricks-preprocessing", "preprocessing")
+    if found["code"]["verified"]:
+        pytest.skip("installed as a released wheel here")
+    assert found["uncertain"].startswith("morphobricks-preprocessing: ")
+
+
+def test_a_refusal_is_one_json_object():
+    error = EntryError("ENTRY_OUTPUT_INCOMPLETE", "ENTRY_OUTPUT_INCOMPLETE: x", "fix", ["/o"])
+    assert json.loads(entry.entry_error_json(error)) == {
+        "code": "ENTRY_OUTPUT_INCOMPLETE",
+        "message": "ENTRY_OUTPUT_INCOMPLETE: x",
+        "fix": "fix",
+        "subjects": ["/o"],
+    }
