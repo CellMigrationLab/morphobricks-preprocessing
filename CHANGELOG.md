@@ -10,6 +10,13 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **A run-folder refusal raised while reading ends "The file(s) named were not read."
+  (Spec ADR 0007, "A refusal at read time"; CellMigrationLab/MorphoBricks-Spec#84, PR 85).** A file
+  found changed after `RunInputs.open` returned, when it is read (`read_image`, `read_plane`, the
+  window and mask readers, `description()`, the run-level scaling fit), is still `RUN_FOLDER_STALE`
+  with the same code, paths and reasons, but its text no longer claims "Nothing was read or
+  written.": other files may have been read by then. New keyword `run_folder_stale(...,
+  at_read=False)`; `check_description(..., at_read=False)`. Refusals of the open are unchanged.
 - **`RUN_FOLDER_STALE` tells a touched image from a changed one; `RunInputs.open(...,
   verify_content=...)` (owner, 1 December 2026; CellMigrationLab/MorphoFeature#315,
   CellMigrationLab/MorphoBricks-Spec#84).** When the open verifies content, an image whose

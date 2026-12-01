@@ -467,7 +467,7 @@ class RunInputs(
         """Return a position's entry after checking its image is unchanged since the run."""
         entry = self._entry(fov)
         if not self._unchanged(entry):
-            raise run_folder_stale([entry.relative_path], "fingerprint")
+            raise run_folder_stale([entry.relative_path], "fingerprint", at_read=True)
         return entry
 
     def _unchanged(self, entry: FileEntry) -> bool:

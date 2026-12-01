@@ -221,7 +221,7 @@ def _table_records(inputs: object, fovs: list, channels: Sequence[str]) -> list:
         if changed:
             from .run_folder_errors import run_folder_stale
 
-            raise run_folder_stale(sorted(changed), "content")
+            raise run_folder_stale(sorted(changed), "content", at_read=True)
     rows: dict[tuple[str, int, int], list] = {}
     for record in inputs.histograms():
         rows.setdefault((record.source_relative_path, record.z, record.t), []).append(record)
