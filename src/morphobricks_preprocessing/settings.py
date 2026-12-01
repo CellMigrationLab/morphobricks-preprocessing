@@ -26,8 +26,10 @@ from __future__ import annotations
 
 import copy
 import functools
+import json
 import os
-from collections.abc import Mapping
+import tomllib
+from collections.abc import Iterable, Mapping
 from dataclasses import fields
 from importlib import resources
 from pathlib import Path
@@ -178,6 +180,75 @@ def cellpose_settings(settings: Mapping) -> Settings:
     return Settings(**{f.name: params[f.name] for f in fields(Settings) if f.name in params})
 
 
+def limit_sections(settings: Mapping, sections: Iterable[str]) -> dict[str, Any]:
+    """Return ``settings`` holding only ``common`` and ``sections`` (the command's ``--section``).
+
+    A section ``settings`` does not hold is taken at its defaults.
+
+    Raises
+    ------
+    ValueError
+        A ``SettingsError`` naming an unknown section.
+    """
+    sections = list(sections)
+    wanted = default_settings()
+    for section in sections:
+        wanted |= default_settings(section)  # refuses an unknown section, naming it
+    return {
+        key: copy.deepcopy(settings.get(key, value))
+        for key, value in wanted.items()
+        if key == "settings_version" or key == COMMON or key in sections
+    }
+
+
+def settings_text(settings: Mapping) -> str:
+    """Return the TOML text of a settings file of exactly the sections ``settings`` holds.
+
+    Each section is completed with its defaults and checked as :func:`save_settings` checks
+    it; ``common`` is always written.
+
+    Raises
+    ------
+    ValueError
+        As :func:`save_settings`; also when the text would not read back as the settings.
+    """
+    whole = _complete(settings)
+    text = _brick_settings.dumps(whole)
+    if tomllib.loads(text) != json.loads(json.dumps(whole)):
+        raise _brick_settings.SettingsError(
+            "the settings do not read back as written; nothing was written"
+        )
+    return text
+
+
+def write_settings(settings: Mapping, path: str | os.PathLike, *, overwrite: bool = False) -> Path:
+    """Write exactly the sections ``settings`` holds to ``path`` (TOML, or JSON by suffix).
+
+    Like :func:`save_settings` (checked, atomic, read back), but a section ``settings`` lacks
+    stays out, and an existing ``path`` is refused unless ``overwrite`` (checked just before
+    the write, so a file created in between is replaced).
+
+    Raises
+    ------
+    FileExistsError
+        When ``path`` exists (also a broken link) and ``overwrite`` is False.
+    ValueError
+        As :func:`save_settings`.
+    """
+    path = Path(path)
+    whole = _complete(settings)
+    if not overwrite and (path.exists() or path.is_symlink()):
+        raise FileExistsError(f"{path} exists already; it is kept (overwrite it to replace it)")
+    return _brick_settings.save_settings(whole, path)
+
+
+def _complete(settings: Mapping) -> dict[str, Any]:
+    """Return ``settings`` with ``common`` and each section it holds completed, checked."""
+    held = [key for key in settings if key not in ("settings_version", COMMON)]
+    base = _brick_settings.default_settings(_defaults(), held)
+    return _checked(_brick_settings.update_settings(base, settings, _defaults()))
+
+
 @functools.cache
 def _defaults() -> dict[str, dict[str, _brick_settings.Entry]]:
     """Return the declared settings of the package's ``defaults.toml`` (read once)."""
@@ -202,9 +273,12 @@ __all__ = [
     "DEFAULTS_FILE",
     "cellpose_settings",
     "default_settings",
+    "limit_sections",
     "load_settings",
     "request_parameters",
     "run_arguments",
     "save_settings",
+    "settings_text",
     "update_settings",
+    "write_settings",
 ]

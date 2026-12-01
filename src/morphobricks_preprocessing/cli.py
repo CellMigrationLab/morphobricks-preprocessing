@@ -27,6 +27,8 @@ a binary mask's objects, or one binary mask per class of a class image (Spec ADR
 a new binary region mask (Spec ADR 0005 BM15; the ``he-mask`` extra).
 ``declare-masks`` (:mod:`.cli_declare_masks`) declares mask types added after preprocessing in
 the published description, so that ``run --masks`` accepts them (#587).
+``settings`` (:mod:`.cli_settings`) writes the effective settings (the defaults, or a settings
+file merged onto them) to a file or the standard output (Spec ADR 0011); it reads no experiment.
 All exit with status 1 when they report an error (an error blocks processing) and 0
 otherwise; argparse exits with 2 on options it cannot read.
 """
@@ -57,6 +59,7 @@ from .cli_run import (
     run_command,
     use_recorded_experiment,
 )
+from .cli_settings import add_settings_parser, settings_command
 from .cli_tissue_mask import add_tissue_mask_parser, tissue_mask_command
 from .discovery import default_output_folder
 from .image_type import review_image_type
@@ -112,6 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_convert_mask_parser(commands)
     add_tissue_mask_parser(commands)
     add_declare_masks_parser(commands)
+    add_settings_parser(commands)
     return parser
 
 
@@ -120,6 +124,7 @@ _STANDALONE = {
     "convert-mask": convert_mask_command,
     "tissue-mask": tissue_mask_command,
     "declare-masks": declare_masks_command,
+    "settings": settings_command,
 }
 """The commands that open what they need themselves (no log, lock or recorded experiment)."""
 
