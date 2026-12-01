@@ -31,9 +31,13 @@ dependencies = [
     # decision of 18 November 2026): deflate, LZMA, LZW and JPEG (libjpeg-turbo 3), checked at
     # run time by codec_bounds.decoder_unmeasured.
     "imagecodecs>=2024.12.30",
-    # Per-plane histograms, the CSV table, pooling and normalization, pinned to a release tag;
-    # what each pin brought is in CHANGELOG.md.
-    "morphobricks-normalization @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@v0.9.0",
+    # Per-plane histograms, the plane-histogram table, pooling and normalization, pinned to a
+    # release tag; what each pin brought is in CHANGELOG.md. While the v0.10.0 wave is built,
+    # pinned to the commit of normalization's schema 6 branch (re-pinned to v0.10.0 at release).
+    "morphobricks-normalization @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@d7097d5ff672b52e06f106a90149810b566e6ee2",
+    # plane_histograms.parquet (Spec ADR 0008 PQ8): the floor normalization requires, stated
+    # here too; no upper bound (the release gate runs the floor and the latest pyarrow).
+    "pyarrow>=18",
 ]
 
 [project.optional-dependencies]
@@ -48,7 +52,7 @@ zarr = [
 # BM15): scikit-image through normalization's histology extra, spelled with exactly the core
 # requirement's URL (pip refuses two direct URLs for one package).
 he-mask = [
-    "morphobricks-normalization[histology] @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@v0.9.0",
+    "morphobricks-normalization[histology] @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@d7097d5ff672b52e06f106a90149810b566e6ee2",
     # Normalization's histology extra allows scikit-image 0.22, which does not import with
     # NumPy 2 (checked); 0.24 is the first release that does.
     "scikit-image>=0.24",
