@@ -5,8 +5,9 @@ on described ``v08`` runs (``TumorRegion`` declared ``binary``, ``Nuclei`` ``ins
 
 - F01, F02: 8-connected labelling by ``RunInputs.read_objects`` and the resolver's record
   ``Provenance.mask_conversions`` (resolver contract version 3);
-- F07: the in-memory object-set refusal ``A_MASK_NOT_INSTANCES`` (``masks.check_object_set``),
-  array and non-array branches;
+- F07, F07b: the in-memory object-set refusal ``A_MASK_NOT_INSTANCES``
+  (``masks.check_object_set``), array and non-array branches, and the refused ``ndarray``
+  subclasses (``numpy.memmap``, ``numpy.matrix``);
 - F08c (the resolver's part): one entry per use, repeated entries collapsed, the two-conversions
   ``ValueError``; coverage and refusals once per mask ID;
 - F09: a conversion on a Z-stack is ``A_VOLUME_NOT_SUPPORTED``;
@@ -18,6 +19,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -249,6 +251,43 @@ def test_f07_an_integer_instance_array_is_an_object_set(dtype):
     labels = APART.astype(dtype)
     assert check_object_set(labels, name="cells") is None
     np.testing.assert_array_equal(labels, APART)  # nothing changed
+
+
+def _memmap(tmp_path):
+    mapped = np.memmap(tmp_path / "cells.dat", dtype=np.int32, mode="w+", shape=APART.shape)
+    mapped[:] = APART
+    mapped.flush()
+    return mapped
+
+
+def _matrix(tmp_path):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", PendingDeprecationWarning)
+        return np.matrix(APART.astype(np.int32))
+
+
+@pytest.mark.parametrize(("make", "type_name"), [(_memmap, "memmap"), (_matrix, "matrix")])
+def test_f07b_an_ndarray_subclass_is_not_an_object_set_though_it_is_integer(
+    tmp_path, make, type_name
+):
+    """BM4 is stricter than the region rule: ``type(value) is numpy.ndarray``, no subclass."""
+    value = make(tmp_path)
+    assert isinstance(value, np.ndarray) and value.dtype == np.int32
+    assert type(value) is not np.ndarray
+    with pytest.raises(MaskNotInstancesError) as raised:
+        check_object_set(value, name="cells")
+    assert raised.value.code == "A_MASK_NOT_INSTANCES"
+    assert str(raised.value) == NOT_ARRAY.format(type_name)
+    assert str(raised.value).startswith(f"A_MASK_NOT_INSTANCES: 'cells' is a {type_name} (not a")
+    assert str(raised.value) == str(refuse_not_instances("cells", value=value))
+
+
+def test_f07b_the_same_pixels_as_a_plain_int32_array_are_an_object_set(tmp_path):
+    """The control: only the subclass differs from the refused memmap and matrix."""
+    plain = APART.astype(np.int32)
+    assert type(plain) is np.ndarray
+    assert check_object_set(plain, name="cells") is None
+    np.testing.assert_array_equal(_memmap(tmp_path), plain)
 
 
 def test_the_constructors_take_exactly_one_subject_kind():
