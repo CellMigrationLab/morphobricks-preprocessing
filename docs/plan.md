@@ -1766,6 +1766,14 @@ Raised during review; to be decided before the milestones that need them:
     computer-dependent), not defaults. Not settings: the experiment description, the run manifest
     and records, and every Spec-defined rule. normalization is pinned at v0.9.0 (its default scope
     `biological_repeat`; preprocessing never relied on the default).
+    *Decided (owner, 30 November 2026):* v0.10.0 also has the command every brick with a command
+    line offers, `morphobricks-preprocessing settings [-o FILE] [--from FILE] [--section NAME ...]
+    [--overwrite]` (`cli_settings.py`): the effective settings (the defaults, or `--from` merged
+    onto them by `load_settings`) as TOML, JSON for a `.json` name, or TOML on the standard output
+    without `-o`; `--section` keeps `common` and the sections named; an existing file is replaced
+    only with `--overwrite`; an unknown section or key is refused (exit 1); no experiment is read.
+    Still no `--settings` option on `run`.
+
 90. What does preprocessing build of Spec ADR 0007 (one entry per brick on a run folder, accepted
     with its revision of 30 November 2026)? *Decided (owner, 30 November 2026, ADR 0007 R4 step 1
     and answers Q8-Q13):* the shared pieces (J2-0), with no entry of its own: the `RUN_FOLDER_*`

@@ -111,8 +111,20 @@ v0.5.1: no run before v0.5.1 is read.)
   from MorphoBricks-Spec `ce7c0c7` (`tests/test_brick_settings_pin.py`); `tests/test_settings.py`
   holds the defaults file equal to `run_experiment`, `RunMode`, `HistogramSettings`,
   `IntensityCheckSettings`, the Cellpose `Settings`, the command line's defaults and the
-  notebook's widgets. No command-line option is added. Not settings: the experiment
-  description, the run manifest and the records.
+  notebook's widgets. No run option is added (the `settings` command below writes a settings
+  file). Not settings: the experiment description, the run manifest and the records.
+
+- **`settings`: write the effective settings from the command line (MorphoBricks-Spec ADR 0011;
+  owner, 30 November 2026).** `morphobricks-preprocessing settings [-o FILE] [--from FILE]
+  [--section NAME ...] [--overwrite]` writes the defaults, or `--from FILE` merged onto them by
+  `load_settings`, every value checked: TOML, or JSON for a `.json` name, to `-o FILE`, or TOML to
+  the standard output without `-o`. `--section` keeps `common` and the sections named. An
+  existing file is replaced only with `--overwrite`. An unknown section or key, or a value the
+  run or Cellpose would refuse, is refused with the settings module's message (exit status 1),
+  and nothing is written. The command reads no experiment and writes nothing else. New helpers
+  in `morphobricks_preprocessing.settings`: `limit_sections`, `settings_text` and
+  `write_settings` (exactly the sections held; an existing file refused unless `overwrite`).
+  `tests/test_cli_settings.py`.
 
 - **Requires morphobricks-normalization v0.9.0** (ADR 0011 settings, the shared scope words
   `biological_repeat | fov | plane | patch`). The core dependency and the `he-mask` extra use the

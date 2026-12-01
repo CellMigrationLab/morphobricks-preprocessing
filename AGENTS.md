@@ -401,7 +401,10 @@ src/morphobricks_preprocessing/
                     and cellpose_settings (the Cellpose Settings); every value checked by those
                     classes. defaults.toml (package data) is the one source of the defaults,
                     sections common (the run) and cellpose; tests/test_settings.py holds the
-                    classes, the CLI defaults and the notebook widgets equal to it
+                    classes, the CLI defaults and the notebook widgets equal to it;
+                    limit_sections, settings_text and write_settings (exactly the sections
+                    held, an existing file refused unless overwrite) behind cli_settings.py,
+                    the command settings (-o FILE, --from FILE, --section NAME, --overwrite)
   _brick_settings.py the Spec's settings module, vendored byte for byte (never edit: re-vendor with
                     the Spec's tools/vendor_settings.py); _brick_settings.PIN its commit and blob
                     (tests/test_brick_settings_pin.py)
@@ -437,7 +440,7 @@ src/morphobricks_preprocessing/
                     moved from report.py in PP-10d
   discovery_report.py the run report (discovery_report.json and .txt, design v0.4 §4): status,
                     manifest SHA-256, what was found, reused, recomputed and replaced
-  cli.py, __main__  `morphobricks-preprocessing check|run|masks|calibrate|describe|convert` (also `python -m morphobricks_preprocessing`);
+  cli.py, __main__  `morphobricks-preprocessing check|run|masks|calibrate|describe|convert|settings` (also `python -m morphobricks_preprocessing`);
                     cli_run.py holds `run`'s options and output; cli_calibrate.py `calibrate`;
                     cli_convert.py `convert`; log_target.py where `--log` may write (#99),
                     by write_target.py's write_target_refusal (the shared rule other bricks
@@ -1469,7 +1472,8 @@ jupyter lab notebooks/MorphoBricks_Preprocessing.ipynb
   (`convert`, notebook card; conversion record version 4, v0.5.2); calibration; resumable,
   crash-consistent runs.
 - **Command line:** `check`, `run`, `masks`, `calibrate`, `describe`, `convert` (`check`,
-  `run` and `masks` need a published description, v0.5.1).
+  `run` and `masks` need a published description, v0.5.1); `settings` (unreleased, for v0.10.0)
+  writes the effective settings.
 - **Next:** [docs/roadmap.md](docs/roadmap.md).
 - **Not yet verified:**
   - the exact look of the notebook in a real JupyterLab;
