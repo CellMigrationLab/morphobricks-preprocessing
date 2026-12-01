@@ -127,7 +127,14 @@ def test_all_is_a_channel_list_value_and_a_placeholder_is_missing(inputs):
         resolve_settings(_declaration(), given, inputs=inputs)
     assert raised.value.subjects == ("common.channels",)
     assert "common.channels (DNA | ACTIN | all)" in str(raised.value)
-    given["common"]["channels"] = "all"
+    given["common"]["channels"] = "all"  # a list[string] setting, still "all" (ADR 0007)
+    found = resolve_settings(_declaration(), given, inputs=inputs)
+    assert (found.values["common.channels"], found.sources["common.channels"]) == ("all", "given")
+    unopened = resolve_settings(
+        _declaration(), {**given, "common": {**given["common"], "time_point": 0}}
+    )
+    assert unopened.values["common.channels"] == "all"  # the type check does not refuse it either
+    given["common"]["channels"] = "ALL"
     with pytest.raises(errors.EntryError, match="not of type list"):
         resolve_settings(_declaration(), given, inputs=inputs)
 

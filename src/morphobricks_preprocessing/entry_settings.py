@@ -148,6 +148,8 @@ def _value_problem(
     declared: SettingDeclaration, value: object, allowed: tuple | None
 ) -> str | None:
     """Return why a given value is refused (type, then allowed values), or None."""
+    if declared.from_folder == "channel_ids" and value == "all":
+        return None  # every channel ID the description gives the units (ADR 0007), any type
     problem = _type_problem(declared, value)
     if problem is not None or allowed is None:
         return problem
@@ -157,8 +159,6 @@ def _value_problem(
         unknown = [key for key in value if key not in allowed]
         return None if not unknown else f"{unknown[0]!r} is not a FOV key of this run"
     items = value if isinstance(value, list) else [value]
-    if declared.from_folder == "channel_ids" and value == "all":
-        return None  # every channel ID the description gives the units (ADR 0007)
     outside = [item for item in items if item not in allowed]
     if outside:
         return f"{outside[0]!r} is not one of {_shown_values(allowed)}"

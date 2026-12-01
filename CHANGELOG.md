@@ -217,6 +217,12 @@ manifest's table digests change.
 
 ### Fixed
 
+- **`"all"` for a channel list setting is accepted (Spec ADR 0007 R2).** `resolve_settings`
+  checked a value's type before the `channel_ids` `"all"` rule, so `"all"` for a `list[string]`
+  channel setting was refused as "not of type list[string]", although `settings_template` offers
+  it and the ADR makes it an allowed value. `"all"` is now accepted for a setting whose allowed
+  values come from the folder's channel IDs, with or without the opened run. Found by
+  CellMigrationLab/MorphoRelate#277.
 - **`binary_to_instances` on a mask whose Y and X are not its last two axes (#384).** A `YTX` (or
   `YXT`) mask was read plane by plane, stacked as (T, Y, X) and then *reshaped* to its stored shape,
   which moves pixels instead of transposing them, and the labelling took the last two axes as its
