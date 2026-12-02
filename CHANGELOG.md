@@ -217,6 +217,8 @@ manifest's table digests change.
 
 ### Fixed
 
+- **An entry on a feature output records an empty histogram part.** `check_entry_record` accepts `run_folder.plane_histograms` as `{}` (ADR 0007 E8: MorphoCoverage reads no histogram table). The key stays required. A test now pins this.
+
 - **The thread setting is recorded, not identity (Spec ADR 0007 RE7 and E6, as amended by
   owner decision 3 of 1 December 2026; ADR 0004 EW9).** An entry record keeps `brick.threads`,
   but the record's `identity` digest no longer includes it, so two runs that differ only in

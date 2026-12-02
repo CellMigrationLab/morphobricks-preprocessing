@@ -240,6 +240,31 @@ def test_a_record_is_checked_strictly(run, tmp_path):
         entry.write_entry_record(tmp_path, record)  # never replaces a record
 
 
+def test_a_record_on_a_feature_output_has_an_empty_histogram_part(run, tmp_path):
+    """An entry on a feature output (ADR 0007 E8, MorphoCoverage) reads no histogram table: it
+    records ``run_folder.plane_histograms`` as ``{}``, and the checker accepts that (owner
+    decision of 2 December 2026). The key itself stays required."""
+    record = _record(run)
+    run_folder = dict(record["run_folder"], plane_histograms={})
+    empty = entry.build_record(
+        **{k: record[k] for k in ("brick", "source", "resolver", "outputs", "locations")},
+        run_folder=run_folder,
+        settings=record["settings"],
+    )
+    entry.write_entry_record(tmp_path, empty)
+    assert (
+        entry.check_entry_record(tmp_path / entry.ENTRY_FILENAME)["run_folder"]["plane_histograms"]
+        == {}
+    )
+    missing = dict(
+        empty, run_folder={k: v for k, v in run_folder.items() if k != "plane_histograms"}
+    )
+    path = tmp_path / "missing.json"
+    path.write_text(json.dumps(missing), encoding="utf-8")
+    with pytest.raises(entry.EntryRecordError, match="incomplete"):
+        entry.check_entry_record(path)
+
+
 def test_the_brick_identity_hashes_the_brick_and_names_an_editable_install(tmp_path, monkeypatch):
     install(tmp_path / "site")
     monkeypatch.syspath_prepend(str(tmp_path / "site"))
