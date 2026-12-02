@@ -1,4 +1,4 @@
-"""Spec ADR 0010: rows testable in preprocessing alone (P65 b, P76, P77, P83-P85, P90, P95, P98).
+"""Spec ADR 0010: rows tested in preprocessing alone (P65, P76, P77, P83-P85, P90, P95, P98).
 
 The rows that need a consumer's own code (P92-P94, P96) or ADR 0009's early checks (P69, P70)
 are not here; P95 uses a minimal test consumer whose guard is :meth:`RunInputs.check_consumer`.
@@ -340,3 +340,54 @@ def test_p85_an_anisotropic_rgb_volume_keeps_its_steps_and_channels(tmp_path):
     assert fov.channel_ids == ("R", "G", "B")
     plane = inputs.read_plane(fov, z=2, t=0)
     np.testing.assert_array_equal(np.moveaxis(np.asarray(plane), 0, -1), rgb[2])
+
+
+# P65 (d), (e): one value in two FOVs; a per-plane read of one object on two planes -----------
+
+
+@pytest.fixture
+def nuclei_run(tmp_path):
+    """P59's stacks (ZYX, Z = 5) with Nuclei masks: value 7 in both FOVs, 9 on one plane."""
+    root, out, masks = tmp_path / "exp", tmp_path / "out", tmp_path / "masks"
+    labels = {"a": np.zeros((5, 6, 8), np.uint16), "b": np.zeros((5, 6, 8), np.uint16)}
+    labels["a"][1:3, 1:3, 1:3] = 7  # one object on z = 1 and 2
+    labels["a"][1, 4:6, 5:7] = 9  # an object on z = 1 only
+    labels["b"][3, 2:4, 2:4] = 7  # the same value, another FOV
+    for name, label in labels.items():
+        write_ome(root / f"ctrl/rep1/{name}.ome.tif", stack(z=5), "ZYX")
+        write_ome(masks / f"Nuclei/ctrl/rep1/{name}.ome.tif", label, "ZYX")
+    published(root, out, masks_folder=masks)
+    return RunInputs.open(check_masks(out)), labels
+
+
+def test_p65d_one_value_in_two_fovs_is_two_objects(nuclei_run):
+    inputs, labels = nuclei_run
+    found = {}
+    for fov in inputs.fovs():
+        volume = inputs.read_mask_volume(fov, "Nuclei", t=0)
+        np.testing.assert_array_equal(volume, labels[fov.key[-1]])
+        found[(fov.key, "Nuclei", 0, 7)] = tuple(np.flatnonzero((volume == 7).any(axis=(1, 2))))
+    # Each read is one FOV's volume: value 7 is two objects, keyed apart, never joined.
+    assert sorted(found.values()) == [(1, 2), (3,)] and len(found) == 2
+
+
+def test_p65e_per_plane_reads_of_one_object_are_keyed_by_plane(nuclei_run):
+    inputs, labels = nuclei_run
+    request = Request(masks=(MaskRequest("Nuclei"),), z_indices=(1, 2))
+    rows = {}
+    for selection in inputs.resolve_request(request).require():
+        key = selection.key
+        for plane in selection.planes:
+            (z,) = plane.z
+            read = inputs.read_objects(selection, "Nuclei", t=plane.t, z=z)
+            np.testing.assert_array_equal(read, labels[key[-1]][z])
+            for value in np.unique(read[read > 0]).tolist():
+                row = (key, "Nuclei", plane.t, z, value)
+                assert row not in rows  # no duplicate key
+                rows[row] = int((read == value).sum())
+    a = next(k for k, *_ in rows if k[-1] == "a")
+    b = next((k for k, *_ in rows if k[-1] == "b"), None)
+    # Object 7 of FOV a: one row per plane; object 9: a row on z = 1 only, none on z = 2.
+    assert (a, "Nuclei", 0, 1, 7) in rows and (a, "Nuclei", 0, 2, 7) in rows
+    assert (a, "Nuclei", 0, 1, 9) in rows and (a, "Nuclei", 0, 2, 9) not in rows
+    assert b is None  # FOV b's 7 is on z = 3, outside the selection: no row, never a zero
