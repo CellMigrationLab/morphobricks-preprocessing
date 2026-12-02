@@ -217,6 +217,14 @@ manifest's table digests change.
 
 ### Fixed
 
+- **One allowed value fixes only a setting that would be asked (Spec ADR 0007, "is not asked: it is
+  recorded with source `fixed`").** `resolve_settings` gave the source `fixed` to every string or
+  integer setting the folder allows one value for, optional ones included: on a run with one
+  mask (Spec fixture v28), an optional mask setting was switched on unasked. Now a `required =
+  "always"` setting is fixed as before; one required `when` another value holds is fixed only once
+  it is required; an optional (`never`) one is never fixed. `settings_template` writes the one
+  value only for an `always` setting. Found by fiberfeatures (CellMigrationLab/fiberfeatures#241).
+
 - **An entry on a feature output records an empty histogram part.** `check_entry_record` accepts `run_folder.plane_histograms` as `{}` (ADR 0007 E8: MorphoCoverage reads no histogram table). The key stays required. A test now pins this.
 
 - **The thread setting is recorded, not identity (Spec ADR 0007 RE7 and E6, as amended by
