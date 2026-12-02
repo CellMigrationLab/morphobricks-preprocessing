@@ -1832,4 +1832,8 @@ Raised during review; to be decided before the milestones that need them:
     `VOLUME_STATISTICS_NOT_COMPUTED` message names what in words (VZ33); `R_UNIT_NOT_HOMOGENEOUS`
     compares the confirmed roles other than Z and T (VZ34); modelling choices 17-20, AR12 in the
     same wave (resolver contract 3 to 5), `convert` without `--project` keeping volumes and the
-    public `RunInputs.check_consumer` are accepted (VZ35).
+    public `RunInputs.check_consumer` are accepted (VZ35). *Decided (owner, 2 December 2026, on
+    #617):* the conformance rows that test a consumer's own behaviour (P92-P94, P96) are tested in
+    each consumer, not here; ADR 0009's consumer-manifest part lands, once accepted, in two pull
+    requests: first the file, its validator, the choice, the early checks and the
+    `consumer_check` record, then the discovery hardening.

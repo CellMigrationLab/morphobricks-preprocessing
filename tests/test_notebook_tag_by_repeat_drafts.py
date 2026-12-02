@@ -18,7 +18,10 @@ pytest.importorskip("matplotlib")
 from dataclasses import replace  # noqa: E402
 
 from morphobricks_preprocessing.description_file import DRAFT_FILENAME  # noqa: E402
-from morphobricks_preprocessing.draft_format import answers_from_bytes, answers_to_bytes  # noqa: E402
+from morphobricks_preprocessing.draft_format import (  # noqa: E402
+    answers_from_bytes,
+    answers_to_bytes,
+)
 from test_notebook_channels import set_labels  # noqa: E402
 from test_notebook_check_save import opened  # noqa: E402
 from test_notebook_tag_by_repeat import EXTRA  # noqa: E402

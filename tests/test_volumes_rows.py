@@ -1,4 +1,4 @@
-"""Spec ADR 0010: conformance rows testable in preprocessing alone (P65 b, P76, P84, P90, P95, P98).
+"""Spec ADR 0010: rows testable in preprocessing alone (P65 b, P76, P77, P83-P85, P90, P95, P98).
 
 The rows that need a consumer's own code (P92-P94, P96) or ADR 0009's early checks (P69, P70)
 are not here; P95 uses a minimal test consumer whose guard is :meth:`RunInputs.check_consumer`.
@@ -222,3 +222,121 @@ def test_p98_a_calibration_added_after_publication_refuses_the_old_run_and_is_re
     assert (z["source"], z["value"], z["reason"]) == ("stated", 1.5, None)
     assert after["checks"] == []
     RunInputs.open(out)  # the re-run is current
+
+
+# P77: an OME-Zarr multiscale volume is described and read at level 0 only (VC14) -------------
+
+
+def _two_level_store(path, level0, level1, scale0, scale1):
+    from zarr_tree import _array, write_ngff, zarr_major
+
+    write_ngff(path, level0, "zyx", scale=scale0, units=dict.fromkeys("zyx", "micrometer"))
+    import zarr
+
+    group = (
+        zarr.open_group(str(path), mode="a", zarr_format=2)
+        if zarr_major() >= 3
+        else zarr.open_group(str(path), mode="a")
+    )
+    _array(group, "1", level1, (1, *level1.shape[1:]))
+    attrs = dict(group.attrs)
+    multiscale = attrs["multiscales"][0]
+    multiscale["datasets"].append(
+        {"path": "1", "coordinateTransformations": [{"type": "scale", "scale": scale1}]}
+    )
+    group.attrs.update(attrs)
+
+
+def test_p77_a_multiscale_volume_is_described_and_read_at_level_0_only(tmp_path):
+    pytest.importorskip("zarr")
+    root, out = tmp_path / "exp", tmp_path / "out"
+    level0 = stack(z=20, y=8, x=8)
+    level1 = (level0[::4, ::2, ::2] + 1000).astype(np.uint16)  # other values: never seen
+    _two_level_store(root / "ctrl/rep1/a.zarr", level0, level1, [0.7, 0.15, 0.1], [2.8, 0.3, 0.2])
+    published(root, out)
+    data = manifest_data(out)
+    image = entry(data, "ctrl/rep1/a.zarr")
+    assert (image["z_count"], image["image_kind"]) == (20, "volume")
+    steps = {r: (size(image, r)["value"], size(image, r)["source"]) for r in "XYZ"}
+    assert steps == {"X": (0.1, "header"), "Y": (0.15, "header"), "Z": (0.7, "header")}
+    inputs = RunInputs.open(out)
+    fov = inputs.fovs()[0]
+    assert fov.z_count == 20
+    resolved = inputs.resolve_request(Request(z_indices=(0, 19)))
+    assert [p.z for p in resolved.selections[0].planes] == [(0,), (19,)]
+    for z in (0, 19):
+        np.testing.assert_array_equal(inputs.read_plane(fov, z=z, t=0)[0], level0[z])
+
+
+# P83: one label value across Z planes, masks, FOVs and time points ---------------------------
+
+
+@pytest.fixture
+def labelled_run(tmp_path):
+    """Two FOVs, T = 2, Z = 4, two mask types; value 7 on z = 1-3 everywhere."""
+    root, out, masks = tmp_path / "exp", tmp_path / "out", tmp_path / "masks"
+    label = np.zeros((2, 4, 6, 8), np.uint16)
+    label[:, 1:4, 2:4, 2:5] = 7
+    for name in ("a", "b"):
+        write_ome(root / f"ctrl/rep1/{name}.ome.tif", stack(z=4, t=2), "TZYX")
+        for mask in ("Cells", "Nuclei"):
+            write_ome(masks / f"{mask}/ctrl/rep1/{name}.ome.tif", label, "TZYX")
+    from volume_tree import TZYX
+
+    published(root, out, TZYX, masks_folder=masks)
+    return RunInputs.open(check_masks(out)), label
+
+
+def test_p83_a_3d_object_is_keyed_by_fov_mask_and_time_point(labelled_run):
+    inputs, label = labelled_run
+    fovs = inputs.fovs()
+    assert len(fovs) == 2
+    keys = set()
+    for fov in fovs:
+        for mask in ("Cells", "Nuclei"):
+            for t in (0, 1):
+                volume = inputs.read_mask_volume(fov, mask, t=t)
+                assert volume.shape == (4, 6, 8)  # one 3-D array per (FOV, mask, t)
+                np.testing.assert_array_equal(volume, label[t])
+                assert [z for z in range(4) if (volume[z] == 7).any()] == [1, 2, 3]
+                keys.add((fov.key, mask, t, 7))
+    assert len(keys) == 8  # value 7 is eight distinct objects: never merged across the keys
+
+
+def test_p83_per_plane_reads_are_keyed_with_z(labelled_run):
+    inputs, label = labelled_run
+    request = Request(masks=(MaskRequest("Nuclei"),), z_indices=(1, 2))
+    for selection in inputs.resolve_request(request).require():
+        keys = [(p.t, p.z) for p in selection.planes]
+        assert keys == [(0, (1,)), (0, (2,)), (1, (1,)), (1, (2,))]
+        for t, (z,) in keys:
+            plane = inputs.read_objects(selection, "Nuclei", t=t, z=z)
+            np.testing.assert_array_equal(plane, label[t, z])
+
+
+# P85 (RGB half): an anisotropic RGB volume keeps its steps and channels as declared ----------
+
+
+def test_p85_an_anisotropic_rgb_volume_keeps_its_steps_and_channels(tmp_path):
+    from volume_tree import CALIBRATED
+
+    root, out = tmp_path / "exp", tmp_path / "out"
+    rgb = (np.arange(4 * 6 * 8 * 3).reshape(4, 6, 8, 3) % 251).astype(np.uint8)
+    path = root / "ctrl/rep1/a.ome.tif"
+    path.parent.mkdir(parents=True)
+    import tifffile
+
+    tifffile.imwrite(
+        path, rgb, ome=True, photometric="rgb", metadata={"axes": "ZYXS", **CALIBRATED}
+    )
+    result = published(root, out, AxisMapping("ZYXS", "ZYXC"), image_type="rgb")
+    assert result.written
+    image = entry(manifest_data(out), "ctrl/rep1/a.ome.tif")
+    assert (image["image_kind"], image["z_count"], image["c_count"]) == ("volume", 4, 3)
+    steps = {r: size(image, r)["value"] for r in "XYZ"}
+    assert steps == {"X": 0.1, "Y": 0.15, "Z": 0.7}  # as recorded: no single scalar size
+    inputs = RunInputs.open(out)
+    fov = inputs.fovs()[0]
+    assert fov.channel_ids == ("R", "G", "B")
+    plane = inputs.read_plane(fov, z=2, t=0)
+    np.testing.assert_array_equal(np.moveaxis(np.asarray(plane), 0, -1), rgb[2])
