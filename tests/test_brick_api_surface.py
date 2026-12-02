@@ -149,6 +149,8 @@ FIELDS = {
         ("planes", "str"),
         ("capabilities", "Capabilities"),
         ("device", "str"),
+        ("fov_subset", "tuple[tuple[str, str, str, str], ...] | None"),
+        ("z_indices", "tuple[int, ...] | None"),
     ],
     MaskRequest: [("mask_id", "str"), ("role", "str"), ("binary_mask_policy", "str | None")],
     Capabilities: [
@@ -199,6 +201,7 @@ FIELDS = {
         ("section_digests", "tuple[tuple[str, str], ...]"),
         ("request", "Request"),
         ("mask_conversions", "tuple[MaskConversion, ...]"),
+        ("fov_scope", "dict | None"),
     ],
     MaskConversion: [
         ("mask_id", "str"),
@@ -276,7 +279,8 @@ def test_test_run_helper_signatures_are_pinned(helper):
 
 
 def test_the_resolver_names_are_exported_and_versioned():
-    assert package.RESOLVER_VERSION == 3  # 3: the conversion record (Spec ADR 0005)
+    # 5: volumes (Spec ADR 0010), with AR12's FOV subset in one wave (version 4 never released)
+    assert package.RESOLVER_VERSION == 5
     assert package.PARENT_LABELS_AS_AREA == "parent_labels_as_area"
     assert COVERAGE == ("full", "partial", "unavailable")
     for cls in [*FIELDS, Fov]:

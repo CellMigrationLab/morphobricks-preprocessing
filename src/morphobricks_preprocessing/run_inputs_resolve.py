@@ -14,15 +14,20 @@ asks for and gives back an immutable :class:`.run_inputs_request.ResolvedRequest
   (experiment-v1 sections 4.5a, 4.5b, 4.5c, 8); a ``parent_labels`` region for a consumer
   without ``parent_labels_support`` is selected with ``conversion = "parent_labels_as_area"``;
   one selection per ``(mask_id, role)``, entries of one use collapsed (contract version 3);
+- the covered images: every image of the run, or the request's ``fov_subset`` (Spec ADR 0002
+  AR12); a key the run does not have is ``A_FOV_NOT_IN_RUN`` alone, with no ``fov_scope``;
 - ``rgb`` units refused as ``A_RGB_NOT_SUPPORTED`` unless the consumer declares ``rgb_support``
-  (section 4.4b), a Z-volume refused as ``A_VOLUME_NOT_SUPPORTED`` unless it declares
-  ``volume_support``, and a ``binary_mask_policy`` on a position with more than one Z plane
-  refused as ``A_VOLUME_NOT_SUPPORTED`` always (Spec ADR 0005 BM5);
+  (section 4.4b); then ``A_VOLUME_NOT_SUPPORTED`` (Spec ADR 0010): (a) a Z-volume unless the
+  consumer declares ``volume_support``, (b) a ``plane`` request without ``z_indices`` on a
+  volume, always, and (c) a ``binary_mask_policy`` on a position with more than one Z plane,
+  always (Spec ADR 0005 BM5); then ``A_Z_INDEX_NOT_IN_IMAGE`` for a requested Z index a
+  covered image lacks;
 - the coverage of every biological repeat (``repeat_group``) per channel and mask: full,
   partial or unavailable, reported whether or not the request is refused;
 - the provenance: the resolver contract version, the description's SHA-256 and section
-  digests as the manifest recorded them, the request itself (its device included), and the
-  conversion records (``mask_conversions``, one per converted mask ID).
+  digests as the manifest recorded them, the request itself (its device included), the
+  conversion records (``mask_conversions``, one per converted mask ID) and the scope record
+  ``fov_scope`` with its ``z_indices`` and ``scope_digest``.
 
 It reads only the manifest, the published description (checked against the run's SHA-256) and
 the mask step's status file: no pixel, no brick, no CellPatcher module. Every run is described:
@@ -63,14 +68,16 @@ from .run_inputs_request import (
     scope_refusal,
     unchecked_refusal,
     volume_refusals,
+    z_index_refusals,
 )
+from .run_inputs_scope import FOV_NOT_IN_RUN, fov_not_in_run, fov_scope, unknown_keys
 
 if TYPE_CHECKING:
     from .run_inputs import Fov
 
 
 class ResolvingInputs:
-    """The ``resolve_request`` method of ``RunInputs`` (resolver contract version 3)."""
+    """The ``resolve_request`` method of ``RunInputs`` (resolver contract version 5)."""
 
     output_folder: Path
     manifest: RunManifest
@@ -107,7 +114,16 @@ class ResolvingInputs:
         """
         description = self.description()
         check_request(request, {k: m.representation for k, m in description.masks.items()})
-        fovs = self.fovs()
+        every = self.fovs()
+        unknown = unknown_keys(request.fov_subset, (f.key for f in every))
+        if unknown:  # AR12: the request's only refusal, and no scope is recorded
+            refusal = Refusal(FOV_NOT_IN_RUN, "fov_subset", fov_not_in_run(unknown, len(every)))
+            return ResolvedRequest((), (refusal,), (), self._provenance(request, (), None))
+        scope = fov_scope(
+            [(f.key, f.repeat_group) for f in every], request.fov_subset, request.z_indices
+        )
+        chosen = set(request.fov_subset or ())
+        fovs = every if request.fov_subset is None else tuple(f for f in every if f.key in chosen)
         repeats = _repeats(fovs)
         refusals: list[Refusal] = []
         covered: list[RepeatCoverage] = []
@@ -129,17 +145,19 @@ class ResolvingInputs:
         asked = set(request.channel_ids)
         rgb = [f.relative_path for f in fovs if f.image_type == RGB and asked & set(f.channel_ids)]
         refusals.extend(_some(rgb_refusal(request.capabilities, rgb)))
-        refusals.extend(volume_refusals(request, {f.relative_path: f.z_count for f in fovs}))
+        z_counts = {f.relative_path: f.z_count for f in fovs}
+        refusals.extend(volume_refusals(request, z_counts))  # (a), (b), (c): ADR 0010
+        refusals.extend(z_index_refusals(request.z_indices, z_counts))
         if refusals:
             return ResolvedRequest(
-                (), tuple(refusals), tuple(covered), self._provenance(request, ())
+                (), tuple(refusals), tuple(covered), self._provenance(request, (), scope)
             )
         masks = self._mask_selections(uses, description, request)
         return ResolvedRequest(
             self._selections(request, masks, fovs),
             (),
             tuple(covered),
-            self._provenance(request, _records(masks)),
+            self._provenance(request, _records(masks), scope),
         )
 
     def _mask(
@@ -209,16 +227,22 @@ class ResolvingInputs:
                 channel_ids=request.channel_ids,
                 channel_indices=tuple(fov.channel_ids.index(c) for c in request.channel_ids),
                 masks=masks,
-                planes=plane_selections(fov.t_count, fov.z_count, request.planes),
+                planes=plane_selections(
+                    fov.t_count, fov.z_count, request.planes, request.z_indices
+                ),
             )
             for fov in fovs
         )
 
-    def _provenance(self, request: Request, conversions: tuple[MaskConversion, ...]) -> Provenance:
+    def _provenance(
+        self, request: Request, conversions: tuple[MaskConversion, ...], scope: dict | None
+    ) -> Provenance:
         """Return the provenance from the manifest's description record (always present)."""
         recorded = self.manifest.experiment_description
         digests = tuple(sorted(recorded["section_digests"].items()))
-        return Provenance(RESOLVER_VERSION, recorded["sha256"], digests, request, conversions)
+        return Provenance(
+            RESOLVER_VERSION, recorded["sha256"], digests, request, conversions, scope
+        )
 
 
 def _records(masks: tuple[MaskSelection, ...]) -> tuple[MaskConversion, ...]:
