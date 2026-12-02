@@ -62,6 +62,8 @@ METHOD_OPTIONS = [
 ]
 WRITE_LABEL = " Write the projected copies and continue with them"
 KEEP_3D = "Keep the 3-D stacks: describe them as volumes, without projection"
+MIXED_TITLE = "Some images are Z-stacks and some are not: this run will mix both kinds"
+"""The card's title when plane images and volumes are mixed (W_MIXED_PLANES_AND_VOLUMES)."""
 NOT_COMPUTED = (
     "Kept stacks are volumes: plane histograms, normalization and QC metrics are not computed "
     "for them (not computed: volume), and only tools that declare volume support take them; "
@@ -245,7 +247,7 @@ class _ProjectionCard:
         self._volumes = volume_slices(files, mappings)
         mixed = early_mixed_warning(files, mappings)  # checked and said where the user decides
         self.projection_mixed.value = (
-            ui.status("warn", mixed[0].message, [mixed[0].action]) if mixed else ""
+            ui.status("warn", MIXED_TITLE, [mixed[0].message, mixed[0].action]) if mixed else ""
         )
         offered = bool(self._volumes) and self.confirmed_mapping is None
         ui.set_visible(self.projection_card, offered)
