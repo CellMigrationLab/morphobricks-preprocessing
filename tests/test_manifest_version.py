@@ -1,4 +1,4 @@
-"""Run manifest version "6" is written; "6" and "5" are read (Spec ADR 0008, owner decision 10).
+"""Run manifest version "7" is written (Spec ADR 0010); "7", "6" and "5" are read (decision 10).
 
 Version 6 records the histogram table's two digests, ``histogram_table_sha256`` (file bytes) and
 ``histogram_table_content_sha256`` (content, PQ6), both mandatory, and never ``csv_sha256``.
@@ -29,6 +29,7 @@ from morphobricks_preprocessing import (
 )
 from morphobricks_preprocessing.manifest import ManifestFormatError, file_sha256
 from morphobricks_preprocessing.manifest_versions import MANIFEST_VERSION, check_version
+from older_manifests import as_version_6
 from strict_tree import IMAGES, STRICT, TYX, write_experiment
 
 
@@ -46,12 +47,12 @@ def _write(out, data):
 
 
 @pytest.mark.parametrize("verify_content", [True, False])
-def test_every_run_writes_version_6_with_its_description(experiment, verify_content):
+def test_every_run_writes_version_7_with_its_description(experiment, verify_content):
     root, out = experiment
     mode = RunMode("restart", verify_content=verify_content)
     assert run_described(root, TYX, output_folder=out, mode=mode).written
     data = _data(out)
-    assert data["manifest_version"] == MANIFEST_VERSION == "6"
+    assert data["manifest_version"] == MANIFEST_VERSION == "7"
     assert data["schema_version"] == "6" and "csv_sha256" not in data
     table = out / "plane_histograms.parquet"
     assert data["histogram_table_sha256"] == file_sha256(table)
@@ -60,7 +61,7 @@ def test_every_run_writes_version_6_with_its_description(experiment, verify_cont
     assert data["experiment_description"]["sha256"]
     assert data["settings"]["verify_content"] is verify_content
     assert all(bool(e.get("content_sha256")) is verify_content for e in data["files"])
-    assert RunInputs.open(out).manifest.manifest_version == "6"
+    assert RunInputs.open(out).manifest.manifest_version == "7"
 
 
 def test_turning_content_verification_off_recomputes_every_row(experiment):
@@ -71,10 +72,10 @@ def test_turning_content_verification_off_recomputes_every_row(experiment):
     off = run_described(root, output_folder=out, mode=RunMode("restart", verify_content=False))
     assert off.written and off.read == tuple(IMAGES)
     assert off.rebuild_reason == "content verification (verify_content) was turned off"
-    assert _data(out)["manifest_version"] == "6"
+    assert _data(out)["manifest_version"] == "7"
 
 
-@pytest.mark.parametrize("version", ["1", "2", "3", "4", "7"])
+@pytest.mark.parametrize("version", ["1", "2", "3", "4", "8"])
 def test_any_other_version_is_refused_naming_the_fix(experiment, version):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
@@ -89,6 +90,20 @@ def test_any_other_version_is_refused_naming_the_fix(experiment, version):
     assert raised.value.code == "RUN_FOLDER_VERSION"  # Spec ADR 0007
 
 
+def test_a_version_6_run_is_read_for_its_inputs_and_refused_by_run_inputs(experiment):
+    # Spec ADR 0010: no reader takes a Z extent from rows again; a new run reuses the rows.
+    root, out = experiment
+    assert run_described(root, TYX, output_folder=out).written
+    _write(out, as_version_6(_data(out)))
+    assert read_manifest(out / "run_manifest.json").manifest_version == "6"
+    with pytest.raises(RunInputsError, match="run manifest version 6; this one reads 7") as raised:
+        RunInputs.open(out)
+    assert raised.value.code == "RUN_FOLDER_VERSION"
+    again = run_described(root, TYX, output_folder=out)
+    assert again.written and again.read == ()  # the rows of the version 6 run are reused
+    assert RunInputs.open(out).manifest.manifest_version == "7"
+
+
 def test_a_refused_older_manifest_is_replaced_by_the_next_run(experiment):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
@@ -98,7 +113,7 @@ def test_a_refused_older_manifest_is_replaced_by_the_next_run(experiment):
     _write(out, data)
     again = run_described(root, TYX, output_folder=out)
     assert again.written and again.read == tuple(IMAGES)  # nothing reused from it
-    assert _data(out)["manifest_version"] == "6"
+    assert _data(out)["manifest_version"] == "7"
 
 
 @pytest.mark.parametrize(
@@ -126,7 +141,7 @@ def test_a_version_6_manifest_needs_both_digests_and_no_csv_sha256(experiment, c
 
 def as_version_5(out):
     """Rewrite a run folder as a version 5 run: its manifest and a plane_histograms.csv."""
-    data = _data(out)
+    data = as_version_6(_data(out))
     table = out / "plane_histograms.parquet"
     old = out / "plane_histograms.csv"
     old.write_bytes((DATA / "golden_float32.csv").read_bytes())
@@ -158,7 +173,7 @@ def test_a_version_5_run_is_read_and_refused_with_the_fix_then_recomputed(experi
     assert again.rebuild_reason == "the earlier table uses a different format version"
     assert not old.exists() and (out / "plane_histograms.parquet").exists()
     assert any(r.startswith("plane_histograms.csv") for r in again.replaced), again.replaced
-    assert RunInputs.open(out).manifest.manifest_version == "6"
+    assert RunInputs.open(out).manifest.manifest_version == "7"
 
 
 def test_a_version_5_manifest_is_never_written(experiment, tmp_path):
@@ -166,7 +181,7 @@ def test_a_version_5_manifest_is_never_written(experiment, tmp_path):
     assert run_described(root, TYX, output_folder=out).written
     as_version_5(out)
     manifest = read_manifest(out / "run_manifest.json")
-    with pytest.raises(ValueError, match="only a version 6 manifest"):
+    with pytest.raises(ValueError, match="only a version 7 manifest"):
         write_manifest(manifest, tmp_path / "m.json")
 
 

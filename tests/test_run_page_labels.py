@@ -132,8 +132,16 @@ def test_replicates_within_a_condition_are_ordered_by_replicate_id(tmp_path, fig
 # --- 3. the no-problems icon -------------------------------------------------------------------
 
 
+def _calibrated(out):
+    """State X and Y, so no step is unknown (W_AXIS_UNCALIBRATED, Spec ADR 0010) and none warns."""
+    (out / "calibration.csv").write_text(
+        "target,axis,size,unit\n.,X,0.5,um\n.,Y,0.5,um\n", encoding="utf-8"
+    )
+
+
 def test_no_problems_found_has_no_warning_icon(tmp_path):
-    nb, _ = described(tmp_path)
+    nb, out = described(tmp_path)
+    _calibrated(out)
     result = nb.run()
     assert result.written and not result.issues
     assert "no problems found" in nb.run_tiles.value
@@ -141,7 +149,8 @@ def test_no_problems_found_has_no_warning_icon(tmp_path):
 
 
 def test_problems_keep_the_warning_icon(tmp_path):
-    nb, _ = described(tmp_path)
+    nb, out = described(tmp_path)
+    _calibrated(out)
     result = nb.run()
     assert not result.issues and "\u2705 no problems found" in nb.run_tiles.value
     nb._show_run_tiles(replace(result, issues=(warning("odd", "Something to read."),)))

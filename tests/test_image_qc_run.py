@@ -34,6 +34,7 @@ from morphobricks_preprocessing.log_target import PROTECTED_OUTPUTS
 from morphobricks_preprocessing.planes import plane_layout
 from morphobricks_preprocessing.run import RunMode
 from morphobricks_preprocessing.run.staging import STAGING_FOLDER
+from older_manifests import as_version_6
 from qc_tree import (
     CTYX,
     IMAGES,
@@ -144,8 +145,8 @@ def test_rows_are_recomputed_when_the_earlier_table_cannot_be_reused(
         table.write_bytes(good.replace(b"measured", b"measured", 1) + b"\n")
     elif damage == "delete":
         table.unlink()
-    elif damage == "unrecorded":
-        del data["image_qc"]
+    elif damage == "unrecorded":  # an older manifest (version 7 always records image_qc)
+        del as_version_6(data)["image_qc"]
     else:
         data["image_qc"]["qc_version"] = "0"
     manifest_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

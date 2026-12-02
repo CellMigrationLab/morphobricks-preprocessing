@@ -93,7 +93,7 @@ BALANCE_CODES = ("unbalanced_images", "repeat_missing_conditions")
 
 
 def other_codes(issues):
-    return [code for code in codes(issues) if code not in BALANCE_CODES]
+    return [c for c in codes(issues) if c not in {*BALANCE_CODES, "W_AXIS_UNCALIBRATED"}]
 
 
 def issue(issues, code):
@@ -319,7 +319,7 @@ def test_every_row_has_its_position_id(experiment):
         rel: rel.rsplit("/", 1)[-1].removesuffix(".tif") for rel in IMAGES
     }
     data = json.loads(result.manifest_path.read_text(encoding="utf-8"))
-    assert data["manifest_version"] == "6" and data["schema_version"] == "6"
+    assert data["manifest_version"] == "7" and data["schema_version"] == "6"
     assert all("position_id" in f for f in data["files"])
 
 
@@ -527,14 +527,14 @@ def test_unreadable_manifest_is_rebuilt(experiment):
 def test_table_with_missing_rows_rereads_the_file(experiment, reads):
     first = run_described(experiment, TYX)
     manifest = read_manifest(first.manifest_path)
-    # Make the manifest claim more planes than the table holds for one file.
+    # More rows claimed than the table holds: refused in version 7 (ADR 0010 VC3), so no reuse.
     data = manifest.to_dict()
-    data["files"][0]["plane_count"] = 3
+    data["files"][0]["statistics_rows"] = 3
     first.manifest_path.write_text(json.dumps(data), encoding="utf-8")
     reads.clear()
     result = run_described(experiment, TYX)
-    assert result.changed == (sorted(IMAGES)[0],)
-    assert reads.relative(experiment) == [sorted(IMAGES)[0]]
+    assert result.written and result.reused == ()
+    assert reads.relative(experiment) == sorted(IMAGES)
 
 
 # Blocking errors ----------------------------------------------------------------------

@@ -43,7 +43,7 @@ EXTRA_FIRST = (
 )
 MASKS_SECTION = b'\n[masks.Cells]\nsource_type = "Cells"\nrepresentation = "instances"\n'
 REPEAT_2 = "Biological_repeat_2"
-EXPECTED_ROUND_TRIP_ISSUES = []
+EXPECTED_ROUND_TRIP_ISSUES = ["W_AXIS_UNCALIBRATED"] * 2  # no X, Y size (Spec ADR 0010)
 
 
 @pytest.fixture

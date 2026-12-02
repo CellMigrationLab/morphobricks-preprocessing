@@ -184,7 +184,8 @@ def test_p06_two_unnamed_units_with_swapped_fluorophores_run_unrefused_on_the_co
 ):
     """P06: a documented limit, not a refusal; the record shows the units stand on confirmation."""
     result, entry = _p06_run(tmp_path, swapped=True)
-    assert result.written and result.issues == ()
+    # The images state no pixel size: W_AXIS_UNCALIBRATED x and y (Spec ADR 0010), nothing else.
+    assert result.written and {i.code for i in result.issues} <= {"W_AXIS_UNCALIBRATED"}
     _, unswapped = _p06_run(tmp_path, swapped=False)
     assert entry == unswapped  # the described-run record cannot tell the two folders apart
     listed = {

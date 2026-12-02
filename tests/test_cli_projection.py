@@ -25,12 +25,7 @@ def test_convert_project_makes_copies_the_run_accepts(tmp_path, capsys):
     """The regression: ``--project`` did not exist, and a Z-stack could only be refused."""
     exp, copies = tmp_path / "exp", tmp_path / "copies"
     data = stack_experiment(exp)
-    assert convert(exp, copies) == 1  # without --project a Z-stack is still refused
-    refused = capsys.readouterr().out
-    assert "are Z-stacks" in refused or "is a Z-stack" in refused
-    assert "--project max|mean|sum" in refused
-    assert "Fiji" not in refused and not copies.exists()
-
+    # Without --project a Z-stack is a volume (Spec ADR 0010): projection is a choice.
     assert convert(exp, copies, "--project", "max", "--z-range", "1:4") == 0
     text = capsys.readouterr().out
     assert "max projections of slices 1:4, written as 2-D OME-TIFF: 2 images" in text
@@ -51,13 +46,12 @@ def test_convert_project_makes_copies_the_run_accepts(tmp_path, capsys):
     assert (out / "plane_histograms.parquet").is_file()
 
 
-def test_the_check_of_a_z_stack_names_the_command(tmp_path, capsys):
+def test_the_check_of_a_z_stack_refuses_nothing(tmp_path, capsys):
+    # Spec ADR 0010 VZ1: a Z-stack is a volume; projection stays an explicit, recorded choice.
     exp = tmp_path / "exp"
     stack_experiment(exp, names=("a.tif",))
-    main_described(["check", str(exp), "--output", str(tmp_path / "o")])
-    text = capsys.readouterr().out
-    assert "Z-stack" in text
-    assert "convert EXPERIMENT --to FOLDER --axes ROLES --project max|mean|sum" in text
+    assert main_described(["check", str(exp), "--output", str(tmp_path / "o")]) == 0
+    assert "z_stack_not_supported" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("args", [["--project"], ["--project", "median"], ["--project", "MAX"]])

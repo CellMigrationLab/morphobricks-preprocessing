@@ -88,6 +88,10 @@ def test_the_run_lists_the_unnamed_and_the_partly_named_image_exactly(tmp_path):
 
 def test_the_report_text_and_json_show_them(tmp_path):
     root, out, by_unit = _run(tmp_path)
+    # X and Y stated, so W_AXIS_UNCALIBRATED (Spec ADR 0010) names no image in the report.
+    (out / "calibration.csv").write_text(
+        "target,axis,size,unit\n.,X,0.5,um\n.,Y,0.5,um\n", encoding="utf-8"
+    )
     run_described(root, MAPPING, output_folder=out)
     text = (out / "discovery_report.txt").read_text(encoding="utf-8")
     assert "Images without header channel names: 2 images in 2 units" in text

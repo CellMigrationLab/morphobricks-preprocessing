@@ -19,6 +19,7 @@ from morphobricks_preprocessing import (
     prefill_mapping,
     read_manifest,
 )
+from older_manifests import as_version_6
 
 HEADER = {"PhysicalSizeX": 0.5, "PhysicalSizeY": 0.5, "PhysicalSizeZ": 0.43, "TimeIncrement": 2.0}
 
@@ -60,7 +61,7 @@ def test_a_projection_records_no_z_or_t_size_from_its_header(tmp_path):
     assert found["T"] == none("T")
     assert set(report(output)["images"]["ctrl/a.ome.tif"]["pixel_sizes"]) == {"X", "Y"}
     inputs = RunInputs.open(output)
-    assert inputs.pixel_sizes("ctrl/a.ome.tif")["Z"].source is None
+    assert inputs.pixel_sizes("ctrl/a.ome.tif")["Z"].source == "unknown"  # ADR 0010 VC4
     assert "calibration_axis_absent" not in {issue.code for issue in result.issues}
 
 
@@ -119,7 +120,7 @@ def test_rows_recorded_with_a_z_size_from_an_earlier_version_are_reused(tmp_path
     table = (output / "plane_histograms.parquet").read_bytes()
     # The manifest as an earlier version wrote it: the unused z-step recorded.
     path = output / "run_manifest.json"
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = as_version_6(json.loads(path.read_text(encoding="utf-8")))
     z_step = {"role": "Z", "value": 0.43, "unit": "micrometer", "source": "header"}
     data["files"][0]["pixel_sizes"][2] = z_step
     path.write_text(json.dumps(data), encoding="utf-8")
