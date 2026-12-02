@@ -810,8 +810,13 @@ a 2-D copy of every image, with the conversion record, into the output folder
 --project` does (§5), and opens the copies as the experiment: they are scanned and checked
 again, a line says what they are copies of, and you confirm their axes and go on. Masks are
 never projected. The original stacks are only read, never changed or deleted, and the record
-lists each one (folder, path, fingerprint, SHA-256, slices used). **Keep the 3-D stacks for
-3-D-capable tools (fiberfeatures)** is shown greyed out: 3-D analysis is not enabled yet.
+lists each one (folder, path, fingerprint, SHA-256, slices used). Keeping the stacks is recorded
+in the run manifest (`z_handling = "kept"`; a run on projected copies records the method), and
+only tools that declare volume support take volumes: MorphoFeature refuses them. When some images
+are Z-stacks and others are not, the card and the axis check say so as soon as the roles are
+confirmed (`W_MIXED_PLANES_AND_VOLUMES`, with the counts and the folders holding both), and the run
+summary says it again: nothing is refused here, but tools that need one kind per run refuse such a
+run, so split it into two experiments or project the stacks.
 When you open the stacks again with the same output folder, the copies written earlier are
 offered (**Continue with the copies written earlier**). Copies whose conversion record cannot
 be used (one written before v0.5.2, of version 3) are not offered, and a line says so and why:
@@ -929,6 +934,7 @@ the same bytes in every file except that time (and the manifest SHA-256 the repo
 | `--workers N\|auto` | How many images are read at once, each in its own thread (default 1: one after another). `auto`: at most the number of CPUs, and with `--max-ram` as many as the largest image's estimated working memory fits. The results are exactly the same with any value; it is not recorded and changes nothing on the next run |
 | `--max-ram SIZE` | With `--workers auto`: the memory the run may use, e.g. `8GiB` (256 MiB of it kept for the run itself). An image that alone needs more stops the run before any pixel is read (`image_over_max_ram`) |
 | `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that images lacking some dimensions have one plane along them (`check` and `run`; default: the earlier run's answer, else no). `check` then reports what `run` will: an experiment of 2D images and Z-stacks passes `check` once confirmed, and the suggested option says `--axes ZCYX --missing-as-singleton` |
+| `--keep-z-stacks`, `--no-keep-z-stacks` | Run Z-stacks as volumes, without projection: histograms, normalization and QC metrics are not computed for them, and the choice is recorded (`z_handling`). Required when the confirmed roles give Z-stacks (no default; left out: as in the earlier run), else `z_stacks_not_chosen`. To project them instead, use `convert --project` and run on the copies |
 | `--image-type fluorescence\|rgb` | The image type (default: the earlier run's, else the suggested one, printed) |
 | `--mode restart\|full` | `restart` (default) reuses the rows of unchanged images; `full` recomputes every row and check. Both keep your confirmations and replace the results only when the run succeeds |
 | `--verify-content`, `--no-verify-content` | Reuse rows (earlier or staged) only when each image's content SHA-256 is the one recorded with them, not only its size and modification time; every image is read once more. Default: the earlier run's choice, else on; `--no-verify-content` opts out and the manifest records it. Turning it on or off recomputes every row. With `masks`: also compare each mask's content SHA-256 before and after it is read (same default) |
