@@ -6,12 +6,31 @@ import pytest
 # Lets tests import the shared simulation helpers.
 sys.path.insert(0, str(Path(__file__).parent))
 
+import no_pip  # noqa: E402
 from spec_gate import EXPECTED_MODULES, SkipIsFailure  # noqa: E402
 
 
 def pytest_configure(config):
     # A skipped Spec conformance test is a failure (conformance plan section 1).
     config.pluginmanager.register(SkipIsFailure(EXPECTED_MODULES), "spec-skip-is-failure")
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _environment_unchanged():
+    """Refuse pip install in the tests' process and check no test changed the environment.
+
+    Issue #614: the notebook tests ran cell 1, which pip-installed the released package into the
+    environment running the suite. The notebooks' kernels refuse pip too (``no_pip``); this
+    compares the installed distributions at the start and the end of the session, so a change
+    by any process (a kernel, a subprocess) fails the run, naming each distribution.
+    """
+    no_pip.install()
+    before = no_pip.snapshot()
+    yield
+    changed = no_pip.differences(before, no_pip.snapshot())
+    assert not changed, "The tests changed the environment running them (issue #614):\n" + (
+        "\n".join(changed)
+    )
 
 
 def _widget_registry():

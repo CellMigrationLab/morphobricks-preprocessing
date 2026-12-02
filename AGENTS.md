@@ -1190,6 +1190,13 @@ Technical details go to `logging` (shown in the notebook's "Technical details" p
   - the buttons it names exist;
   - its cells execute, by `exec` and in a real kernel (`nbclient`, `tests/test_notebook_file.py`;
     cell 1's alternatives and the cells out of order in `tests/test_notebook_setup.py`).
+- **No test changes the environment running it (#614).** Cell 1 pip-installs the release when
+  it does not find the code it pins, which once replaced the package under test mid-suite. In a
+  kernel, cell 1 runs through `test_notebook_file.for_this_checkout` (this checkout's version
+  and, unless a test checks the refusal, the override), so it loads this checkout and never
+  installs; `_execute` runs `no_pip.KERNEL_GUARD` first, and the session (`conftest.py`) refuses
+  pip install/uninstall in pytest's process and fails when the installed distributions changed.
+  In-process tests of cell 1 replace `subprocess.run` with a ledger (`installed_record`).
 
 ---
 
