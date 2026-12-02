@@ -35,13 +35,21 @@ every run folder is run again.
   and a run of volumes only writes **neither table** (both digests and `image_qc` null,
   `statistics_artifacts = {"state": "not_computed", "reason": "all_volumes"}`, VZ29) and removes the
   tables of an earlier run in the same output folder. Plane images in the same run are unaffected.
-- **Unknown steps are recorded, never guessed** (VZ9, VZ12, VZ18): an `X` or `Y` without a length,
-  and the `Z` of a volume without one, carry `W_AXIS_UNCALIBRATED` (also for `pixels`, VZ24), listed
-  in `checks` and the run report with the fix; nothing is blocked. The Axes step's calibration card
-  lists them as soon as the roles are confirmed.
-- **Mixed runs are warned, never refused** (VZ4, VZ8, VZ19): `W_MIXED_PLANES_AND_VOLUMES` names the
-  counts, every image and every condition, biological repeat and imaging unit holding both kinds.
-  `R_UNIT_NOT_HOMOGENEOUS` no longer compares the `Z` axis (VC11).
+- **Keeping Z-stacks is an explicit, recorded choice** (VZ32): a run with volumes needs it (the
+  notebook's *Keep the 3-D stacks*, `run --keep-z-stacks`, `RunMode(keep_z_stacks=True)`), given or
+  recorded by the earlier run; without it the run stops before any read (`z_stacks_not_chosen`). The
+  manifest records `z_handling`: `null`, `"kept"` or `{"projected": method}`.
+- **Unknown steps are recorded, never guessed** (VZ9, VZ12, VZ18, VZ30): an `X` or `Y` without a
+  length, and the `Z` of a volume without one, carry `W_AXIS_UNCALIBRATED` in their `pixel_sizes`
+  (also for `pixels`, VZ24); `checks` and the run report give it **once per run** with the axes and
+  how many images lack each, and the fix; nothing is blocked. The Axes step's calibration card lists
+  them as soon as the roles are confirmed.
+- **Mixed runs are checked early and warned, never refused** (VZ4, VZ8, VZ19, VZ31):
+  `W_MIXED_PLANES_AND_VOLUMES` gives the counts, every place holding both kinds, what it means
+  downstream (MorphoFeature refuses such a run) and the fix, at the axis review (the notebook's Axes
+  step and keep-or-project card, `check`), in the run's `checks` and report, and in the run summary.
+- **`R_UNIT_NOT_HOMOGENEOUS` compares the confirmed roles other than `Z` and `T`** (VC11, VZ34), so a
+  plain stack confirmed `ZYX` joins a unit of `YX` images.
 - **Resolver contract version 5** (with ADR 0002 AR12 in the same wave, so version 4 is never
   released, VZ27): `Request.fov_subset` (`A_FOV_NOT_IN_RUN`) and `Request.z_indices` (VC13); a
   `plane` request without `z_indices` on a volume is `A_VOLUME_NOT_SUPPORTED` (rule (b)); an index
@@ -50,7 +58,8 @@ every run folder is run again.
 - **`RunInputs`**: `Fov.z_count`, `t_count` and `c_count` come from the manifest, never from rows;
   `histograms(fovs=None)`, the new `image_qc(fovs=None)` and `require_plane_statistics(fovs)` refuse
   volumes with `VOLUME_STATISTICS_NOT_COMPUTED` (`run_inputs_statistics.refuse_volume_statistics`,
-  VC6) and check the rows against the manifest; `records` is internal (`_records`);
+  VC6; "Plane histograms are / Normalization is / QC metrics are not computed for volumes",
+  VZ33) and check the rows against the manifest; `records` is internal (`_records`);
   `read_plane(fov, z=None, ...)` refuses an omitted `z` on a volume and `read_image(fov, *,
   volume=False)` a volume without `volume=True` (B2); the new `read_mask_volume` (VC9, VZ28);
   `read_objects` refuses a plane outside its selection (VC8); `pixel_sizes` gives `unknown` and

@@ -1819,3 +1819,17 @@ Raised during review; to be decided before the milestones that need them:
     hashes is `RUN_FOLDER_CONTENT_NOT_RECORDED` (ahead of the ADR, Spec issue 84); masks stay
     `fingerprint` for now (the run records no mask hash; a separate issue).
 
+93. How are Z-stacks described and handed off (issue #438; MorphoBricks-Spec ADR 0010, Proposed,
+    with the part of ADR 0009 it needs)? *Built as a draft ahead of acceptance (owner, 2 December
+    2026; CellMigrationLab/morphobricks-preprocessing#617):* a Z-stack is a volume, described and
+    run without statistics; question 76's `z_stack_not_supported` is removed. *Decided (owner,
+    2 December 2026, ADR 0010 VZ30-VZ35):* `W_AXIS_UNCALIBRATED` is one run-level warning with
+    the axes and how many images lack each (VZ30); a run mixing plane images and volumes is
+    checked at the axis review (notebook Axes step and keep-or-project card, `check`) and at the
+    run, and reported, never refused here (VZ31); keeping the stacks is an explicit choice with no
+    default (`run --keep-z-stacks`, *Keep the 3-D stacks*, `RunMode(keep_z_stacks=True)`, else
+    `z_stacks_not_chosen`), recorded as the manifest's `z_handling` (VZ32); the
+    `VOLUME_STATISTICS_NOT_COMPUTED` message names what in words (VZ33); `R_UNIT_NOT_HOMOGENEOUS`
+    compares the confirmed roles other than Z and T (VZ34); modelling choices 17-20, AR12 in the
+    same wave (resolver contract 3 to 5), `convert` without `--project` keeping volumes and the
+    public `RunInputs.check_consumer` are accepted (VZ35).
