@@ -33,11 +33,10 @@ def stack(z=5, t=None, c=None, y=6, x=8, start=0):
 
 def write_ome(path: Path, data: np.ndarray, axes: str, **metadata) -> Path:
     """Write an OME-TIFF with its axes (and any physical sizes) in the header."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tifffile.imwrite(
-        path, data, ome=True, photometric="minisblack", metadata={"axes": axes, **metadata}
-    )
-    return path
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    header = {"axes": axes, **metadata}
+    tifffile.imwrite(path, data, ome=True, photometric="minisblack", metadata=header)
+    return Path(path)
 
 
 def state(output: Path, text: str) -> Path:

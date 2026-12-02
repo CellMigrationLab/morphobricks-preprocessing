@@ -33,6 +33,7 @@ from .calibration import (
     calibration_entry,
 )
 from .calibration_io import CalibrationFormatError, read_calibration
+from .manifest_volume import uncalibrated_axes
 from .notebook_options import _WIDE
 from .notebook_render import issues_html
 from .notebook_values import size_rows
@@ -392,7 +393,40 @@ class _CalibrationCard:
         )
         self.calibration_table.value = ui.help_text(note).value + ui.table(rows)
         issues = [i for i in shown.metadata.issues if i.code in CALIBRATION_ISSUE_CODES]
-        self.calibration_issues.value = issues_html(issues) if issues else ""
+        unknown = self._unknown_steps(shown, roles)
+        self.calibration_issues.value = unknown + (issues_html(issues) if issues else "")
+
+    def _unknown_steps(self, shown: Preflight, roles: dict | None) -> str:
+        """Say, once the roles are confirmed, which steps are unknown (Spec ADR 0010 VZ12).
+
+        Every space axis without a length (unknown, or stated as pixels) is listed with its
+        images: ``x`` and ``y`` of any image, ``z`` of a volume only. It is recorded with
+        ``W_AXIS_UNCALIBRATED`` and blocks nothing; the step is never guessed.
+        """
+        if roles is None:
+            return ""
+        shapes = {f.relative_path: f.shape for f in shown.metadata.files if f.readable}
+        volumes = [
+            path
+            for path, given in roles.items()
+            if len(shapes.get(path, ())) == len(given)
+            and dict(zip(given, shapes[path], strict=True)).get("Z", 1) > 1
+        ]
+        found = uncalibrated_axes(shown.calibration.sizes, volumes)
+        lines = [
+            f"{axis}: {len(images)} image(s) ({', '.join(sorted({s for _, s in images}))}), "
+            f"e.g. {images[0][0]}"
+            for axis, images in found.items()
+        ]
+        if not lines:
+            return ""
+        return ui.status(
+            "warn",
+            "Some steps are not known; they are recorded as unknown with W_AXIS_UNCALIBRATED "
+            "and block nothing. A tool that needs a step refuses these images; state it here "
+            "(per experiment, folder or image) to record it.",
+            lines,
+        )
 
     _one_line_sizes = False
     """True in the shipped notebook: sizes that differ are one line, a folded table and the

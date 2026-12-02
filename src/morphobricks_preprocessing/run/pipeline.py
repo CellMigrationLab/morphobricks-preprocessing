@@ -473,6 +473,7 @@ def _publish(run: RunState, base: RunOutcome, rows: Rows, settings: RunSettings)
         replaced=tuple(sorted(outcome.replaced)),
         input_changes=run.inputs.changes,
         report_written=True,
+        volumes=tuple(sorted(rel for rel, entry in rows.entries.items() if entry.volume)),
         **counts(rows),
     )
 

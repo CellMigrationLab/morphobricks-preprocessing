@@ -1,4 +1,4 @@
-"""check_metadata(..., allow_z=True): header checks of Z-stacks for other tools (issue #438)."""
+"""Header checks of Z-stacks: a Z-stack is a volume, never refused there (Spec ADR 0010, #438)."""
 
 import numpy as np
 import pytest
@@ -51,41 +51,32 @@ def codes(issues):
     return [i.code for i in issues]
 
 
-def test_default_still_refuses_a_z_stack(tmp_path):
+def test_a_z_stack_is_not_refused_by_the_header_checks(tmp_path):
     path = write_imagej(tmp_path / "a.tif")
-    found = [i for i in check_metadata([inspect_image(path, "a.tif")]) if i.is_error]
-    assert codes(found) == ["z_stack_not_supported"]
-    assert found[0].paths == ("a.tif",)
-    assert codes(inspect_images(tmp_path, ["a.tif"]).issues) == ["z_stack_not_supported"]
+    assert check_metadata([inspect_image(path, "a.tif")]) == []
+    assert inspect_images(tmp_path, ["a.tif"]).issues == ()
 
 
-def test_allow_z_reports_no_z_error_for_a_clean_stack(tmp_path):
+def test_allow_z_is_gone(tmp_path):
     path = write_imagej(tmp_path / "a.tif")
-    files = [inspect_image(path, "a.tif")]
-    assert codes(check_metadata(files)) == ["z_stack_not_supported"]
-    assert check_metadata(files, allow_z=True) == []
-    assert inspect_images(tmp_path, ["a.tif"], allow_z=True).issues == ()
+    with pytest.raises(TypeError):
+        check_metadata([inspect_image(path, "a.tif")], allow_z=True)
+    with pytest.raises(TypeError):
+        inspect_images(tmp_path, ["a.tif"], allow_z=True)
 
 
-def test_allow_z_keeps_every_other_check(tmp_path):
+def test_every_other_header_check_runs_on_z_stacks(tmp_path):
     write_imagej(tmp_path / "a.tif")
     write_imagej(tmp_path / "b.tif", dtype=np.uint8)  # another pixel type
     # Two channels where the others have none.
     write_imagej(tmp_path / "c.tif", shape=(4, 5, 2, 32, 32), axes="TZCYX")
     (tmp_path / "d.tif").write_bytes(b"garbage")  # unreadable
     names = ["a.tif", "b.tif", "c.tif", "d.tif"]
-    files = [inspect_image(tmp_path / n, n) for n in names]
-    default = codes(check_metadata(files))
-    allowed = codes(check_metadata(files, allow_z=True))
-    # The Z error would be reported without the flag ...
-    assert "z_stack_not_supported" in default
-    # ... and is the only difference with it.
-    assert "z_stack_not_supported" not in allowed
-    assert [c for c in default if c != "z_stack_not_supported"] == allowed
+    found = codes(check_metadata([inspect_image(tmp_path / n, n) for n in names]))
+    assert "z_stack_not_supported" not in found
     for code in ("unreadable_tiff", "mixed_dtypes", "different_channel_counts"):
-        assert code in allowed
-    report = inspect_images(tmp_path, names, allow_z=True)
-    assert codes(report.issues) == allowed
+        assert code in found
+    assert codes(inspect_images(tmp_path, names).issues) == found
 
 
 @pytest.mark.parametrize("writer", [write_imagej, write_ome], ids=["imagej", "ome"])

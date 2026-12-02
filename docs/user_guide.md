@@ -442,10 +442,13 @@ run the experiment in the app of cell 3. Then:
   separately or exclude it.
 - **Pixel types:** 8-, 16-, 32- and 64-bit signed or unsigned integers, 32- and 64-bit
   floats. All images of an experiment must have the same pixel type.
-- **2-D planes only:** MorphoBricks v1 analyses 2-D planes. An image with more than one
-  depth slice (a Z-stack) is refused (`z_stack_not_supported`), every such image named:
-  make recorded 2-D projected copies first with `convert --project max|mean|sum` (below),
-  and use the copies. A Z axis of one slice is fine. Time-lapses are supported.
+- **Planes and volumes (Spec ADR 0010):** an image whose confirmed Z role has more than one
+  depth slice (a Z-stack) is a **volume**: it is described, tagged and calibrated as it is.
+  Histograms, normalization and QC metrics are not computed for volumes (the run records
+  "not computed: volume"); only tools that declare volume support take them, and MorphoFeature
+  refuses them. To analyse 2-D planes instead, make recorded projected copies with
+  `convert --project max|mean|sum` (below). A Z axis of one slice is a plane image.
+  Time-lapses are supported.
 - **Dimensions:** every image is split into planes along T (time); a plane holds every
   channel (C) of the image at that time point, one row of the table. All TIFF
   images must have their dimensions in the same order; the number of slices, time points
@@ -795,9 +798,10 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    plain text of `discovery_report.txt` folded last).
 
 **Time-lapses and Z-stacks.** A time-lapse goes through the steps as it is: each time point
-is a plane of its own, and the viewer's **t** slider shows any of them. A Z-stack is refused
-(`z_stack_not_supported`: MorphoBricks analyses 2-D planes), and the Axes step then shows
-**Z-stacks: save the dataset as projections**. Look at the stack with the viewer's **z**
+is a plane of its own, and the viewer's **t** slider shows any of them. For Z-stacks the Axes
+step shows **Z-stacks: save the dataset as projections**, and the roles are confirmed only once
+you choose: tick **Keep the 3-D stacks** (they are described as volumes; histograms,
+normalization and QC are not computed for them), or project them. Look at the stack with the viewer's **z**
 slider, choose the **Projection** (maximum, mean or sum; there is no default) and, if not all,
 the slices used; **Show this projection of the image above** draws it for looking. After
 **Yes, the example looks right**, **Write the projected copies and continue with them** writes
@@ -1255,8 +1259,8 @@ those files (or convert into a new folder), then convert again. A file or folder
 it is not the conversion's. Images of 64-bit integers cannot be saved as OME-TIFF (`cannot_convert_pixel_type`).
 
 **Z-stacks: recorded 2-D projections.**
-A Z-stack is still refused by `check` and `run` (`z_stack_not_supported`). To analyse one,
-make a projected copy first:
+A Z-stack is described and run as a volume (Spec ADR 0010). To analyse its 2-D projection
+instead, make a projected copy first:
 `convert EXPERIMENT --to FOLDER --axes ZCYX --project max` (or `mean` or `sum`; there is no
 default method; `--z-range 2:10` uses only those slices of every image, zero-based with the
 end excluded, `4:5` is the single slice 4, and every image must have them), or in Python
@@ -1655,7 +1659,8 @@ continues.
 | `missing_xy_axis`, `duplicate_axis_role` | Error | X/Y missing or a role used twice. Correct the axis roles. |
 | `unassigned_axis` | Error | A dimension with several planes has no role. Choose Z, C or T. |
 | `unsupported_axis` | Error | A position or tile dimension. Export each position separately. |
-| `z_stack_not_supported` | Error | Images have more than one depth slice (Z-stacks); every such image is named with its number of slices. MorphoBricks v1 analyses 2-D planes. Make 2-D projected copies first (`convert EXPERIMENT --to FOLDER --axes ROLES --project max|mean|sum`; the originals are only read) and run on the copies; or exclude the images. A Z axis of one slice is accepted. Found from the header's Z axis, and again from the axis roles you confirm (a plain stack given a Z role). |
+| `W_AXIS_UNCALIBRATED` | Warning | An X or Y step (any image) or a Z step (a volume) has no length: nothing gives it (`unknown`) or it is stated as `pixels`. Recorded per image (the `reason` of its pixel size) and once per axis in the run manifest's `checks`, naming every such image; it blocks nothing and is never guessed. A tool that needs the step refuses these images. State the step in `calibration.csv` and run again. |
+| `W_MIXED_PLANES_AND_VOLUMES` | Warning | The run holds plane images and volumes (Z-stacks): the counts, every image and every condition, biological repeat and imaging unit holding both are named and recorded in the run manifest's `checks`. It is published; MorphoFeature refuses this run as it stands: split it into two experiments, or project the stacks. |
 | `plane_over_memory_limit` | Error | A plane cannot be read within the memory limit, not even in blocks (for example, it is stored compressed in one piece). Raise the limit, or save the images again as tiled or uncompressed TIFF files or as OME-Zarr with smaller chunks. |
 | `compression_not_bounded` | Error | Planes too large to read whole within the memory limit are stored with a TIFF compression whose decoding memory has not been measured (old-style JPEG, PackBits, Zstandard, WebP, JPEG 2000, ..., or JPEG in another form than 8-bit greyscale, RGB or YCbCr), so they are not read in blocks: only uncompressed, deflate (zlib), LZW, LZMA and 8-bit greyscale, RGB or YCbCr JPEG TIFF images are (decoded by imagecodecs, a required dependency: an image is also refused when the installed imagecodecs is missing, older than 2024.12.30 or, for JPEG, not built on libjpeg-turbo 3, and the message says so). The message names the compression. Save the images again as uncompressed, deflate, LZW or LZMA TIFF files (tiled, for large images) or as OME-Zarr, or raise the memory limit so that their planes are read whole. The same refusal, from the header and before any pixel is read, stops window reads and `RunInputs.read_plane` of such an image whatever its size. |
 | `unsupported_layout` | Error | The image cannot be read one plane at a time. Check the axis roles or export again. |

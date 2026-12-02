@@ -6,6 +6,58 @@ The design is [`docs/design-v0.4.md`](docs/design-v0.4.md), imported unchanged f
 are in [docs/plan.md](docs/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## Unreleased (after v0.10.0)
+
+**Volumes (Z-stacks), the first step of #438** (MorphoBricks-Spec ADR 0010, proposed; built ahead
+of its acceptance as a draft). A **breaking change** of the run manifest (version 7) and of the
+resolver contract (version 5): every consumer re-pins `SUPPORTED_RESOLVER_VERSIONS` to `{5}` and
+every run folder is run again.
+
+### Changed
+
+- **A Z-stack is described, tagged and calibrated as a volume** (VZ1). The description-step error
+  `z_stack_not_supported` is removed (header check, axis review, `convert`), and with it
+  `check_metadata(allow_z=)` and `inspect_images(allow_z=)`. A volume is an image whose
+  **confirmed** `Z` role has more than one slice; a one-slice `Z` is a plane image. Projection stays
+  an explicit, recorded choice with no default: the notebook's Axes step asks to either *Keep the
+  3-D stacks* (now enabled) or write projected copies before the roles can be confirmed.
+- **Run manifest version 7** (written; versions 6 and 5 are read only for a new run's inputs and
+  refused by `RunInputs.open` with `RUN_FOLDER_VERSION`). Every file entry records `shape`,
+  `z_count`, `t_count`, `c_count`, `image_kind` (`plane` or `volume`), `plane_statistics`
+  (`computed` or `not_computed_volume`), `plane_count` (now the physical planes, `t_count ×
+  z_count`) and `statistics_rows` (VC2, VC3), each checked against the others by the writer and the
+  reader. `pixel_sizes` entries gain `reason` and write `source = "unknown"` where nothing gives a
+  size (VC4; the conversion and projection records keep their codec). New required top-level keys
+  `checks` (`W_AXIS_UNCALIBRATED` per axis, `W_MIXED_PLANES_AND_VOLUMES`; derived from the entries
+  and recomputed by `RunInputs.open`, VC5) and `statistics_artifacts` (VC1).
+- **Histograms, normalization and QC metrics are not computed for volumes** (VZ2): a volume's
+  pixels are not read by the run, it has no row in `plane_histograms.parquet` or `image_qc.csv`,
+  and a run of volumes only writes **neither table** (both digests and `image_qc` null,
+  `statistics_artifacts = {"state": "not_computed", "reason": "all_volumes"}`, VZ29) and removes the
+  tables of an earlier run in the same output folder. Plane images in the same run are unaffected.
+- **Unknown steps are recorded, never guessed** (VZ9, VZ12, VZ18): an `X` or `Y` without a length,
+  and the `Z` of a volume without one, carry `W_AXIS_UNCALIBRATED` (also for `pixels`, VZ24), listed
+  in `checks` and the run report with the fix; nothing is blocked. The Axes step's calibration card
+  lists them as soon as the roles are confirmed.
+- **Mixed runs are warned, never refused** (VZ4, VZ8, VZ19): `W_MIXED_PLANES_AND_VOLUMES` names the
+  counts, every image and every condition, biological repeat and imaging unit holding both kinds.
+  `R_UNIT_NOT_HOMOGENEOUS` no longer compares the `Z` axis (VC11).
+- **Resolver contract version 5** (with ADR 0002 AR12 in the same wave, so version 4 is never
+  released, VZ27): `Request.fov_subset` (`A_FOV_NOT_IN_RUN`) and `Request.z_indices` (VC13); a
+  `plane` request without `z_indices` on a volume is `A_VOLUME_NOT_SUPPORTED` (rule (b)); an index
+  an image lacks is `A_Z_INDEX_NOT_IN_IMAGE` (`run_inputs_request.z_index_refusals`); BM5 is kept for
+  explicit planes; `Provenance.fov_scope` records `z_indices`, and its `scope_digest` covers it.
+- **`RunInputs`**: `Fov.z_count`, `t_count` and `c_count` come from the manifest, never from rows;
+  `histograms(fovs=None)`, the new `image_qc(fovs=None)` and `require_plane_statistics(fovs)` refuse
+  volumes with `VOLUME_STATISTICS_NOT_COMPUTED` (`run_inputs_statistics.refuse_volume_statistics`,
+  VC6) and check the rows against the manifest; `records` is internal (`_records`);
+  `read_plane(fov, z=None, ...)` refuses an omitted `z` on a volume and `read_image(fov, *,
+  volume=False)` a volume without `volume=True` (B2); the new `read_mask_volume` (VC9, VZ28);
+  `read_objects` refuses a plane outside its selection (VC8); `pixel_sizes` gives `unknown` and
+  `reason`; the new `check_consumer(...)` applies a consumer's `volume_support`,
+  `mixed_volume_support` and `requires_calibration` (ADR 0009 O9, O10;
+  `R_CONSUMER_DIMENSIONS_NOT_ALLOWED`). `fit_scaling` calls `require_plane_statistics` first.
+
 ## v0.10.0 (3 December 2026)
 
 Minor release with a **breaking change of file format**: the histogram table is

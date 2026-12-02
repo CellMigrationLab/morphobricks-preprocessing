@@ -422,3 +422,21 @@ def check_texts(check: Mapping) -> tuple[str, str]:
         f"needs the {axis} step refuses these images (W_AXIS_UNCALIBRATED, axis {axis})."
     )
     return message, STATE_THE_STEP
+
+
+def uncalibrated_axes(
+    sizes: Mapping[str, Iterable[RecordedSize]], volumes: Iterable[str]
+) -> dict[str, list[tuple[str, str]]]:
+    """Return, per axis ``x``, ``y``, ``z``, every image whose step carries the reason, with source.
+
+    For the Axes step's calibration card, as soon as the roles are confirmed (Spec ADR 0010:
+    the user meets an unknown step early; it blocks nothing). ``volumes`` are the images whose
+    confirmed ``Z`` has more than one slice: a plane image's ``Z`` is never listed (I3).
+    """
+    volume = set(volumes)
+    found: dict[str, list[tuple[str, str]]] = {}
+    for path, recorded in sorted(sizes.items()):
+        for s in recorded:
+            if s.role in ("X", "Y", "Z") and size_reason(s.role, s.source, path in volume):
+                found.setdefault(s.role.lower(), []).append((path, s.source or UNKNOWN))
+    return {axis: found[axis] for axis in ("x", "y", "z") if axis in found}

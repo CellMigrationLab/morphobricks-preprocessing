@@ -37,6 +37,7 @@ from .notebook_plots import IntensityPanel
 from .notebook_progress import BUSY_NOTE, COUNTED_PHASES, PREPARING
 from .notebook_render import _bins_help, _label, blocked_line, change_lines, issues_html
 from .notebook_run_attempt import _RunAttempt
+from .notebook_run_plan import not_computed_lines
 from .report import issue_counts, rebuild_line
 from .run import Preflight, RunMode, RunResult, run_experiment
 from .run.modes import AUTO
@@ -479,9 +480,10 @@ class _RunStep(_RunAttempt):
         if result.written:
             self._recorded_after_run()
             self._refresh_mask_step(open_run=True)  # the press opens the run it wrote (bc B4)
-            self._show_run_checks(result.csv_path)
+            if result.csv_path.exists():  # a run of volumes only writes no table (ADR 0010)
+                self._show_run_checks(result.csv_path)
         self._show_log()
-        if result.written:
+        if result.written and result.csv_path.exists():
             # A new table, even at the same path: its earlier statistics and answers go (#524).
             self._forget_comparison()
             self.csv_file.value = str(result.csv_path)
@@ -502,8 +504,11 @@ class _RunStep(_RunAttempt):
             self._show_stopped(result)
             return
         lines = [
-            html.escape(f"Table: {result.csv_path}"),
+            html.escape(f"Table: {result.csv_path}")
+            if result.csv_path.exists()
+            else "Table: none (every image is a volume)",
             html.escape(f"Manifest: {result.manifest_path}"),
+            *not_computed_lines(result.volumes),
         ]
         if result.design_path is not None:
             lines.append(html.escape(f"Experiment design: {result.design_path}"))
