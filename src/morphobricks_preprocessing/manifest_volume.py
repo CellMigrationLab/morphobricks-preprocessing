@@ -296,31 +296,37 @@ class CheckedImage:
 def compute_checks(images: Iterable[CheckedImage]) -> list[dict]:
     """Return the run's ``checks``: derived from the entries, sorted by code then axis (VC5).
 
-    One ``W_AXIS_UNCALIBRATED`` per axis with at least one entry carrying the reason (every
-    such image, with its source), and one ``W_MIXED_PLANES_AND_VOLUMES`` when the run holds
-    both kinds (every image, the counts, and every condition, biological repeat and imaging
-    unit holding both, then the run). Images sorted by FOV key then path.
+    One run-level ``W_AXIS_UNCALIBRATED`` when any entry carries the reason (owner answer of
+    2 December 2026, VZ30): ``counts`` gives, per axis that has any, how many images lack it,
+    ``images`` every such image once (its per-axis sources are its ``pixel_sizes``, which say
+    ``unknown`` or ``pixels``). One ``W_MIXED_PLANES_AND_VOLUMES`` when the run holds both
+    kinds (every image, the counts, and every condition, biological repeat and imaging unit
+    holding both, then the run; VZ4, VZ8, VZ19: warned, never refused). Images sorted by FOV
+    key then path.
     """
     ordered = sorted(images, key=lambda i: (i.fov_key, i.path))
     found = []
-    for axis in ("x", "y", "z"):
-        hit = [
-            (image, size.source)
-            for image in ordered
-            for size in image.sizes
-            if size.role == axis.upper()
-            and size_reason(size.role, size.source, image.volume) is not None
-        ]
-        if hit:
-            found.append(
-                {
-                    "code": AXIS_UNCALIBRATED,
-                    "axis": axis,
-                    "counts": None,
-                    "images": [_image(i, UNKNOWN if s is None else s) for i, s in hit],
-                    "places": [],
-                }
-            )
+    lacking = {
+        image.path: {
+            s.role.lower() for s in image.sizes if size_reason(s.role, s.source, image.volume)
+        }
+        for image in ordered
+    }
+    counts = {
+        axis: sum(1 for axes in lacking.values() if axis in axes)
+        for axis in ("x", "y", "z")
+        if any(axis in axes for axes in lacking.values())
+    }
+    if counts:
+        found.append(
+            {
+                "code": AXIS_UNCALIBRATED,
+                "axis": None,
+                "counts": counts,
+                "images": [_image(i, None) for i in ordered if lacking[i.path]],
+                "places": [],
+            }
+        )
     volumes = sum(1 for i in ordered if i.volume)
     if 0 < volumes < len(ordered):
         found.append(
@@ -394,32 +400,64 @@ MORPHOFEATURE_REFUSES = (
     "stacks"
 )
 """The mixed-run warning's text (Spec ADR 0010 VZ4); the report's, not the manifest's."""
+
+
+def mixed_texts(
+    paths: Sequence[str], volumes: Mapping[str, int], places: Sequence[str] | None = None
+) -> tuple[str, str]:
+    """Return the mixed-run warning's message and fix (VZ4, VZ19; checking and informing).
+
+    The counts of plane images and volumes, the volumes, every place holding both (the run's
+    canonical places when given, else the image folders: condition, biological repeat, imaging
+    unit, then the run), what it means downstream, and the fix. It never blocks.
+    """
+    if places is None:
+        places = _folder_places(paths, volumes)
+    shown = "; ".join(f"{p} ({n} Z planes)" for p, n in list(volumes.items())[:5])
+    more = f"; and {len(volumes) - 5} more" if len(volumes) > 5 else ""
+    message = (
+        f"This run mixes {len(paths) - len(volumes)} plane image(s) and {len(volumes)} "
+        f"volume(s) (Z-stacks): {shown}{more}. Places holding both: {', '.join(places)}. "
+        "Preprocessing describes and publishes it (nothing is refused here), but tools that "
+        "need one kind per run refuse it: "
+        + MORPHOFEATURE_REFUSES
+        + " (W_MIXED_PLANES_AND_VOLUMES)."
+    )
+    return message, "Split it into two experiments (planes, volumes), or project the stacks."
+
+
+def _folder_places(paths: Sequence[str], volumes: Mapping[str, int]) -> list[str]:
+    """Return the folders holding both kinds, by level, then the run (before the description)."""
+    levels = {
+        "condition": lambda p: p.split("/")[:1],
+        "biological_repeat": lambda p: p.split("/")[:2],
+        "imaging_unit": lambda p: p.split("/")[:-1],
+    }
+    places = []
+    for level, key in levels.items():
+        kinds: dict[str, set[bool]] = {}
+        for path in paths:
+            kinds.setdefault("/".join(key(path)), set()).add(path in volumes)
+        places.extend(f"{level} {k}" for k in sorted(kinds) if len(kinds[k]) == 2)
+    return [*places, "run"]
+
+
 STATE_THE_STEP = "State the step in calibration.csv and run again."
 """The calibration warning's fix (Spec ADR 0010 VZ12)."""
 
 
 def check_texts(check: Mapping) -> tuple[str, str]:
     """Return the run report's message and fix of one ``checks`` object."""
-    images = check["images"]
     if check["code"] == MIXED:
-        counts = check["counts"]
-        volumes = [i for i in images if i["z_count"] > 1]
-        places = [f"{p['level']} {'/'.join(p['key']) or 'run'}" for p in check["places"]]
-        message = (
-            f"This run mixes {counts['planes']} plane image(s) and {counts['volumes']} "
-            f"volume(s) (Z-stacks): "
-            + "; ".join(f"{i['path']} ({i['z_count']} Z planes)" for i in volumes)
-            + f". Places holding both: {', '.join(places)}. It is published; "
-            + MORPHOFEATURE_REFUSES
-            + " (W_MIXED_PLANES_AND_VOLUMES)."
-        )
-        return message, "Split the experiment, or project the stacks, if MorphoFeature is used."
-    axis = check["axis"]
-    listed = "; ".join(f"{i['path']} ({i['source']})" for i in images)
+        images = check["images"]
+        volumes = {i["path"]: i["z_count"] for i in images if i["z_count"] > 1}
+        places = [f"{p['level']} {'/'.join(p['key'])}".rstrip() for p in check["places"]]
+        return mixed_texts([i["path"] for i in images], volumes, places)
+    lacking = ", ".join(f"{axis} in {n} image(s)" for axis, n in check["counts"].items())
     message = (
-        f"{len(images)} image(s) have no {axis.upper()} step in a length unit (unknown, or "
-        f"stated as pixels): {listed}. Nothing is guessed and nothing is blocked; a tool that "
-        f"needs the {axis} step refuses these images (W_AXIS_UNCALIBRATED, axis {axis})."
+        f"Some steps have no length in a unit (unknown, or stated as pixels): {lacking}. Each "
+        "image's pixel sizes record which, with W_AXIS_UNCALIBRATED. Nothing is guessed and "
+        "nothing is blocked; a tool that needs a step refuses these images (W_AXIS_UNCALIBRATED)."
     )
     return message, STATE_THE_STEP
 
@@ -440,3 +478,92 @@ def uncalibrated_axes(
             if s.role in ("X", "Y", "Z") and size_reason(s.role, s.source, path in volume):
                 found.setdefault(s.role.lower(), []).append((path, s.source or UNKNOWN))
     return {axis: found[axis] for axis in ("x", "y", "z") if axis in found}
+
+
+# The keep/project choice (owner answer of 2 December 2026, VZ32) -----------------------------
+
+KEPT = "kept"
+PROJECTED = "projected"
+
+
+def z_handling(kinds: Iterable[str], projection_method: str | None) -> str | dict | None:
+    """Return the run's ``z_handling``: ``{"projected": method}``, ``"kept"`` or None.
+
+    ``{"projected": method}`` for a run on projected copies; ``"kept"`` for a run holding
+    volumes (which the run accepts only on the user's explicit choice); None when there was no
+    Z-stack to choose for.
+    """
+    if projection_method is not None:
+        return {PROJECTED: projection_method}
+    return KEPT if any(kind == VOLUME for kind in kinds) else None
+
+
+def check_z_handling(value: object, kinds: Iterable[str], projection_method: str | None) -> None:
+    """Refuse a ``z_handling`` that is not the one the entries and the projection give."""
+    expected = z_handling(kinds, projection_method)
+    if value != expected or type(value) is not type(expected):
+        raise ValueError(
+            f"z_handling is {value!r}, but the entries and projection give {expected!r}"
+        )
+
+
+# The version 7 record of a manifest (VC1, VC5, VZ32) -----------------------------------------
+
+V7_KEYS = ("checks", "statistics_artifacts", "z_handling")
+
+
+def volume_record(data: Mapping, version: str, *, current: bool) -> dict:
+    """Return ``checks``, ``statistics_artifacts`` and ``z_handling`` as read.
+
+    Required in the current version, absent (None) before it; held by an older one: refused.
+    """
+    if not current:
+        stray = [key for key in V7_KEYS if key in data]
+        if stray:
+            raise ValueError(
+                f"the manifest says version {version} but holds {', '.join(stray)}, which only "
+                "a version 7 manifest records"
+            )
+        return dict.fromkeys(V7_KEYS)
+    found = {key: data[key] for key in V7_KEYS}
+    found["checks"] = tuple(check_checks_shape(found["checks"]))
+    return found
+
+
+def volume_record_data(manifest: object) -> dict:
+    """Return the version 7 keys a manifest writes.
+
+    ``image_qc`` (null without a QC table, VC1), ``checks``, ``statistics_artifacts`` and
+    ``z_handling``.
+    """
+    from .image_qc_record import KEY, recorded_image_qc
+
+    return {
+        KEY: recorded_image_qc(manifest.image_qc),
+        "checks": [dict(check) for check in check_checks_shape(list(manifest.checks or ()))],
+        "statistics_artifacts": dict(manifest.statistics_artifacts or {}),
+        "z_handling": manifest.z_handling,
+    }
+
+
+def check_volume_record(manifest: object) -> None:
+    """Refuse a version 7 record that disagrees with the entries, digests, QC or projection.
+
+    ``statistics_artifacts`` must be the state the entries give: in ``computed`` both table
+    digests and ``image_qc`` are recorded, in ``not_computed`` all three are null (VC1);
+    ``z_handling`` must be the one the entries and the projection give (VZ32).
+    """
+    kinds = [f.image_kind for f in manifest.files]
+    check_z_handling(manifest.z_handling, kinds, (manifest.projection or {}).get("method"))
+    state = check_artifacts(manifest.statistics_artifacts, kinds)
+    digests = (manifest.histogram_table_sha256, manifest.histogram_table_content_sha256)
+    if state == ARTIFACTS_COMPUTED:
+        wrong = None in digests or manifest.image_qc is None
+    else:
+        wrong = digests != (None, None) or manifest.image_qc is not None
+    if wrong:
+        raise ValueError(
+            f"statistics_artifacts is {state!r}, but the histogram table digests or image_qc "
+            "say otherwise: with every image a volume, no table is written and both digests "
+            "and image_qc are null; otherwise all three are recorded"
+        )

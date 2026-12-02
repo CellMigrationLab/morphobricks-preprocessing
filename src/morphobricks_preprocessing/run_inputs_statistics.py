@@ -49,6 +49,12 @@ NORMALIZATION = "normalization"
 QC = "qc"
 WHAT = (HISTOGRAMS, NORMALIZATION, QC)
 """What a refusal is about (``VolumeStatisticsNotComputedError.what``)."""
+SUBJECTS = {
+    HISTOGRAMS: ("Plane histograms are", "plane histograms"),
+    NORMALIZATION: ("Normalization is", "normalization"),
+    QC: ("QC metrics are", "QC metrics"),
+}
+"""How the refusal names what is not computed (owner answer of 2 December 2026, VZ33)."""
 LISTED = 10
 """Volumes named one per line in the refusal before ``... and m more``."""
 
@@ -95,10 +101,11 @@ def refuse_volume_statistics(
         f"  - {key!r}: {Path(path).name}, {count} Z planes" for key, path, count in found[:LISTED]
     )
     more = f"\n  ... and {len(found) - LISTED} more" if len(found) > LISTED else ""
+    subject, noun = SUBJECTS[what]
     message = (
-        f"{what} are not computed for {len(found)} volume(s) of this run:\n{shown}{more}\n"
-        "Per-volume statistics are not implemented yet (not computed: volume). Name plane "
-        f"images only, or analyse these volumes without {what} ({CODE})."
+        f"{subject} not computed for volumes; this request names {len(found)} volume(s):\n"
+        f"{shown}{more}\nPer-volume statistics are not implemented yet (not computed: "
+        f"volume). Name plane images only, or analyse these volumes without {noun} ({CODE})."
     )
     return VolumeStatisticsNotComputedError(message, what, found)
 

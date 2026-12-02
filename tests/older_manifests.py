@@ -21,7 +21,7 @@ def as_version_6(data: dict) -> dict:
     ``statistics_artifacts`` are removed.
     """
     data["manifest_version"] = "6"
-    for key in ("checks", "statistics_artifacts"):
+    for key in ("checks", "statistics_artifacts", "z_handling"):
         data.pop(key, None)
     for entry in data["files"]:
         entry["plane_count"] = entry.get("statistics_rows", entry["plane_count"])

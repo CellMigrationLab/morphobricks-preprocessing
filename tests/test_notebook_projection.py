@@ -142,6 +142,32 @@ def test_keeping_the_stacks_describes_them_as_volumes(tmp_path):
     assert not (out / "plane_histograms.parquet").exists()
 
 
+def test_a_mixed_experiment_is_said_at_the_choice_and_in_the_run_summary(tmp_path):
+    # VZ4, VZ19 (owner, 2 December 2026): checked and said where the user decides, never refused.
+    root, out = tmp_path / "exp", tmp_path / "out"
+    write_stacks(root, "ZCYX", (5, 3, 16, 16))
+    plane = np.ones((3, 16, 16), np.uint16)
+    meta = {"axes": "CYX", "Channel": {"Name": NAMES}, "PhysicalSizeX": 0.3, "PhysicalSizeY": 0.3}
+    tifffile.imwrite(root / FOLDERS[0] / "a.tif", plane, ome=True, metadata=meta)
+    nb = PreprocessingNotebook(str(root), output_folder=str(out))
+    nb.steps()
+    nb.scan_button.click()
+    nb.check_button.click()
+    nb.missing_as_singleton.button.click()
+    said = _text(nb.projection_mixed.value)
+    assert "mixes 1 plane image(s) and 3 volume(s)" in said and "condition ctrl" in said
+    assert "Split it into two experiments" in said and "mixes" in _text(nb.axis_status.value)
+    nb.preview_checked.button.click()
+    nb.projection_keep.value = True
+    nb.confirm_button.click()
+    answer_all(nb)
+    assert nb.save_experiment()
+    result = nb.run()
+    assert result.written  # warned, never refused
+    assert "W_MIXED_PLANES_AND_VOLUMES" in {i.code for i in result.issues}
+    assert "mixes 1 plane image(s) and 3 volume(s)" in _text(nb.run_issues.value)
+
+
 def _all(widget):
     yield widget
     for child in getattr(widget, "children", ()):

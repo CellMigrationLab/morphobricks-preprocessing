@@ -26,6 +26,7 @@ from .axis_check import (
     check_header_axes,
     confirmation_of,
 )
+from .manifest_volume import MIXED, mixed_texts
 from .metadata import (
     MetadataReport,
     TiffMetadata,
@@ -35,7 +36,7 @@ from .size_checks import (
     channel_count_issues,
     role_plane_counts,
 )
-from .validation import ValidationIssue, error, plural
+from .validation import ValidationIssue, error, plural, warning
 
 
 def _one_dimensional(mapping: AxisMapping, paths: list[str]) -> ValidationIssue:
@@ -251,6 +252,7 @@ def review_axes(
             )
         )
     issues.extend(_count_issues(readable, file_mappings))
+    issues.extend(early_mixed_warning(readable, file_mappings))  # VZ4, VZ19: inform early
     # Each file's confirmed roles against the axes its own header names. Files the mapping
     # does not fit already have their error; OME-Zarr images take their roles from their
     # metadata, checked against the confirmed roles above (ome_zarr_mapping, issue #72).
@@ -420,3 +422,23 @@ def _paths_with_long(files: list[TiffMetadata], mapping: AxisMapping, dims: list
         if any(sizes.get(d, 1) > 1 for d in dims):
             paths.append(f.relative_path)
     return paths
+
+
+def early_mixed_warning(
+    files: Iterable[TiffMetadata], file_mappings: Mapping[str, AxisMapping]
+) -> list[ValidationIssue]:
+    """Return ``W_MIXED_PLANES_AND_VOLUMES`` as soon as the roles say the images mix kinds.
+
+    Preprocessing checks and informs, never refuses (Spec ADR 0010 VZ4, VZ8, VZ19; owner
+    clarification of 2 December 2026): at the axis review, so the notebook's Axes step and the
+    command line's ``check``, ``describe`` and ``run`` say it before the run. Places are the
+    folders (condition, biological repeat, imaging unit, then the run); the run's published
+    record names the canonical IDs.
+    """
+    files = list(files)
+    paths = sorted(f.relative_path for f in files if f.relative_path in file_mappings)
+    volumes = volume_slices(files, file_mappings)
+    if not volumes or len(volumes) == len(paths):
+        return []
+    message, fix = mixed_texts(paths, volumes)
+    return [warning(MIXED, message, paths, fix)]

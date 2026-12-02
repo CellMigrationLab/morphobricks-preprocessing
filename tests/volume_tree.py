@@ -9,7 +9,7 @@ import numpy as np
 import tifffile
 
 from described_tree import run_described
-from morphobricks_preprocessing import AxisMapping
+from morphobricks_preprocessing import AxisMapping, RunMode
 
 CALIBRATED = {
     "PhysicalSizeX": 0.1,
@@ -55,8 +55,13 @@ def volumes(root: Path, count=2, z=5, **metadata) -> list[str]:
     return paths
 
 
+KEEP = RunMode(keep_z_stacks=True)
+"""The explicit choice to keep Z-stacks as volumes (owner answer of 2 December 2026)."""
+
+
 def published(root: Path, output: Path, mapping=ZYX, **kwargs):
-    """Describe and run; return the run result, which must be written."""
+    """Describe and run, keeping the Z-stacks as volumes; return the result, which is written."""
+    kwargs.setdefault("mode", KEEP)
     result = run_described(root, mapping, output_folder=output, **kwargs)
     assert result.written, [(i.code, i.message) for i in result.issues if i.is_error]
     return result

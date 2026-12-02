@@ -31,6 +31,7 @@ from morphobricks_normalization.ranges import (
 from .axes import AxisMapping, reference_axes
 from .axis_review import review_axes
 from .channel_identity import channel_identity_text
+from .cli_volumes import add_keep_option, run_mode_of
 from .discovery import default_output_folder
 from .image_type import IMAGE_TYPES, RGB, ImageTypeReview, review_image_type
 from .intensity import intensity_text
@@ -46,7 +47,7 @@ from .report import (
     run_summary,
 )
 from .required_description import description_required_issue, is_published
-from .run import MODES, RESTART, Preflight, RunMode, preflight, run_experiment
+from .run import MODES, RESTART, Preflight, preflight, run_experiment
 from .run.recorded import usable
 from .run.reuse import read_previous, recorded_experiment_root
 from .validation import ValidationIssue, error
@@ -297,6 +298,7 @@ def _run_inputs(run: argparse.ArgumentParser) -> None:
         "recomputes every row; on by default: as in the earlier run, else yes; "
         "--no-verify-content opts out and the manifest records that)",
     )
+    add_keep_option(run)
 
 
 def _run_settings(run: argparse.ArgumentParser) -> None:
@@ -399,7 +401,7 @@ def run_command(args: argparse.Namespace) -> int:
         memory_limit=args.memory_limit,
         missing_as_singleton=args.missing_as_singleton,
         exclude=[] if args.no_exclude else args.exclude or None,
-        mode=RunMode(args.mode, args.verify_content, links, args.workers, args.max_ram),
+        mode=run_mode_of(args, links),
         progress=print_progress,
         masks_folder=False if args.no_masks else args.masks,
         mask_axes=args.mask_axes or None,

@@ -12,13 +12,16 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from described_tree import main_described, run_described
 from morphobricks_preprocessing import AxisMapping, preflight, read_manifest, review_axes
 from morphobricks_preprocessing.manifest import ManifestFormatError
 from morphobricks_preprocessing.run_inputs import RunInputs, RunInputsError
 from tiff_tree import write_data, write_plain
 from volume_tree import (
     CALIBRATED,
+    KEEP,
     TZYX,
+    ZYX,
     entry,
     manifest_data,
     published,
@@ -83,15 +86,15 @@ def test_p60_an_unknown_z_step_is_recorded_never_guessed(tmp_path, statement, so
     z = size(entry(data, "ctrl/rep1/s0.ome.tif"), "Z")
     assert (z["source"], z["reason"]) == (source, reason)
     assert z["value"] == (0.5 if source == "stated" else None)
-    z_checks = [c for c in data["checks"] if c["axis"] == "z"]
     if reason is None:
-        assert z_checks == []
+        assert data["checks"] == []  # X and Y in the header
         return
-    (check,) = z_checks
-    assert check["code"] == "W_AXIS_UNCALIBRATED" and check["places"] == []
+    (check,) = data["checks"]  # one run-level warning (owner answer, VZ30)
+    assert check["code"] == "W_AXIS_UNCALIBRATED" and check["axis"] is None
+    assert check["counts"] == {"z": 2} and check["places"] == []
     assert [(i["path"], i["z_count"], i["source"]) for i in check["images"]] == [
-        ("ctrl/rep1/s0.ome.tif", 5, source),
-        ("ctrl/rep1/s1.ome.tif", 5, source),
+        ("ctrl/rep1/s0.ome.tif", 5, None),
+        ("ctrl/rep1/s1.ome.tif", 5, None),
     ]
     report = (out / "discovery_report.txt").read_text(encoding="utf-8")
     assert "W_AXIS_UNCALIBRATED" in report and "calibration.csv" in report
@@ -106,7 +109,8 @@ def test_p60e_no_x_or_y_step_is_the_same_code_on_planes_and_volumes(tmp_path):
     found = entry(data, "ctrl/rep1/a.ome.tif")
     assert found["image_kind"] == "plane"
     assert [size(found, r)["reason"] for r in "XYZT"] == ["W_AXIS_UNCALIBRATED"] * 2 + [None] * 2
-    assert [c["axis"] for c in data["checks"]] == ["x", "y"]  # never z on a plane image (I3)
+    # One run-level warning; never z on a plane image (I3).
+    assert [c["counts"] for c in data["checks"]] == [{"x": 1, "y": 1}]
 
 
 def _mixed(root, same_unit=False):
@@ -116,9 +120,15 @@ def _mixed(root, same_unit=False):
 
 
 @pytest.mark.parametrize("same_unit", [False, True], ids=["by_condition", "in_one_unit"])
-def test_p61_a_mixed_run_is_warned_recorded_and_published(tmp_path, same_unit):
+def test_p61_a_mixed_run_is_checked_early_warned_recorded_and_published(tmp_path, same_unit):
+    # VZ4, VZ8, VZ19, as clarified by the owner on 2 December 2026: check and inform, never refuse.
     root, out = tmp_path / "exp", tmp_path / "out"
     _mixed(root, same_unit)
+    pre = preflight(root)
+    early = review_axes(pre.metadata, ZYX, missing_as_singleton=True).issues
+    (warned,) = [i for i in early if i.code == "W_MIXED_PLANES_AND_VOLUMES"]
+    assert not warned.is_error and "1 plane image(s) and 1 volume(s)" in warned.message
+    assert "Split it into two experiments" in warned.action
     result = published(root, out, missing_as_singleton=True)
     data = manifest_data(out)
     (mixed,) = [c for c in data["checks"] if c["code"] == "W_MIXED_PLANES_AND_VOLUMES"]
@@ -134,7 +144,8 @@ def test_p61_a_mixed_run_is_warned_recorded_and_published(tmp_path, same_unit):
         else ["biological_repeat", "run"]
     )
     assert data["statistics_artifacts"] == {"state": "computed"}
-    assert "W_MIXED_PLANES_AND_VOLUMES" in {i.code for i in result.issues if not i.is_error}
+    mixed_issues = [i for i in result.issues if i.code == "W_MIXED_PLANES_AND_VOLUMES"]
+    assert len(mixed_issues) == 1 and not mixed_issues[0].is_error  # the canonical one only
     assert "R_UNIT_NOT_HOMOGENEOUS" not in {i.code for i in result.issues}
     rows = read_manifest(out / "run_manifest.json")
     assert {f.relative_path: f.statistics_rows for f in rows.files} == {
@@ -143,6 +154,38 @@ def test_p61_a_mixed_run_is_warned_recorded_and_published(tmp_path, same_unit):
     }
     report = (out / "discovery_report.txt").read_text(encoding="utf-8")
     assert "MorphoFeature refuses this run as it stands" in report
+
+
+def test_the_command_line_check_prints_the_mixed_warning(tmp_path, capsys):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    _mixed(root)
+    args = ["check", str(root), "--output", str(out), "--missing-as-singleton"]
+    assert main_described(args) == 0
+    printed = capsys.readouterr().out
+    assert "W_MIXED_PLANES_AND_VOLUMES" in printed or "mixes 1 plane image(s)" in printed
+
+
+def test_vz32_volumes_need_the_explicit_choice_and_it_is_recorded(tmp_path):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    volumes(root)
+    refused = run_described(root, ZYX, output_folder=out)
+    assert not refused.written
+    assert "z_stacks_not_chosen" in {i.code for i in refused.issues if i.is_error}
+    published(root, out)
+    assert manifest_data(out)["z_handling"] == "kept"
+    again = run_described(root, ZYX, output_folder=out)  # the recorded choice is kept
+    assert again.written and manifest_data(out)["z_handling"] == "kept"
+
+
+def test_vc11_a_plain_stack_confirmed_zyx_joins_a_unit_of_plane_images(tmp_path):
+    # VC11 compares the confirmed roles without Z and T: no R_UNIT_NOT_HOMOGENEOUS for layout.
+    root, out = tmp_path / "exp", tmp_path / "out"
+    write_plain(root / "ctrl/rep1/a.tif", stack(z=3))
+    write_plain(root / "ctrl/rep1/b.tif", stack(z=1)[0])
+    mapping = AxisMapping("IYX", "ZYX")
+    result = run_described(root, mapping, output_folder=out, missing_as_singleton=True, mode=KEEP)
+    assert result.written, [(i.code, i.message) for i in result.issues if i.is_error]
+    assert "W_MIXED_PLANES_AND_VOLUMES" in {i.code for i in result.issues}
 
 
 def _plane_path(same_unit):
@@ -218,9 +261,9 @@ def volume_run(tmp_path):
 
 
 @pytest.fixture
-def mixed_run(tmp_path):
+def plane_run(tmp_path):
     root, out = tmp_path / "exp", tmp_path / "out"
-    _mixed(root)
+    write_ome(root / "drug/rep1/p0.ome.tif", stack(z=1, start=7)[0], "YX")
     published(root, out, missing_as_singleton=True)
     return out
 
@@ -241,6 +284,9 @@ def _refused(out, edit, match=None):
         lambda d: d["checks"].append({"code": "W_AXIS_UNCALIBRATED", "axis": "x"}),
         lambda d: d["checks"][0].update(extra=1),
         lambda d: d.pop("statistics_artifacts"),
+        lambda d: d.pop("z_handling"),
+        lambda d: d.update(z_handling=None),
+        lambda d: d.update(z_handling={"projected": "max"}),
         lambda d: d.update(statistics_artifacts={"state": "computed"}),
         lambda d: d["files"][0]["pixel_sizes"][0].pop("reason"),
         lambda d: d["files"][0]["pixel_sizes"][0].update(source=None),
@@ -260,23 +306,50 @@ def test_p68_p86_p88_a_manifest_breaking_a_rule_is_refused(volume_run, edit):
     _refused(volume_run, edit)
 
 
-def test_p68_a_z_reason_on_a_plane_image_is_refused(mixed_run):
+def test_p68_a_z_reason_on_a_plane_image_is_refused(plane_run):
     def edit(data):
         size(entry(data, "drug/rep1/p0.ome.tif"), "Z").update(reason="W_AXIS_UNCALIBRATED")
 
-    _refused(mixed_run, edit, "reason")
+    _refused(plane_run, edit, "reason")
 
 
 @pytest.mark.parametrize(
     "edit",
     [
-        lambda d: d.update(checks=[c for c in d["checks"] if c["axis"] is not None]),
+        lambda d: d.update(checks=[c for c in d["checks"] if c["code"] != "W_AXIS_UNCALIBRATED"]),
         lambda d: d["checks"].append(d["checks"][-1]),
-        lambda d: d["checks"][-1]["counts"].update(planes=2),
-        lambda d: d["checks"][-1]["places"].pop(0),
+        lambda d: d["checks"][-1]["counts"].update(x=2),
+        lambda d: d["checks"][-1]["images"].pop(0),
     ],
 )
-def test_p91_checks_that_differ_from_the_entries_are_refused(mixed_run, edit):
+def test_p91_checks_that_differ_from_the_entries_are_refused(plane_run, edit):
+    _refused(plane_run, edit, "checks")
+
+
+@pytest.fixture
+def mixed_run(tmp_path):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    _mixed(root)
+    published(root, out, missing_as_singleton=True)
+    return out
+
+
+def _mixed_check(data):
+    (check,) = [c for c in data["checks"] if c["code"] == "W_MIXED_PLANES_AND_VOLUMES"]
+    return check
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda d: d.update(checks=[c for c in d["checks"] if c is not _mixed_check(d)]),
+        lambda d: _mixed_check(d)["counts"].update(planes=2),
+        lambda d: _mixed_check(d)["places"].pop(0),
+        lambda d: _mixed_check(d)["images"].pop(0),
+        lambda d: _mixed_check(d).update(axis="z"),
+    ],
+)
+def test_p91_a_mixed_check_that_differs_from_the_entries_is_refused(mixed_run, edit):
     _refused(mixed_run, edit, "checks")
 
 
@@ -284,7 +357,7 @@ def test_p68_a_version_6_manifest_is_refused_with_the_fix(volume_run):
     _refused(volume_run, lambda d: d.update(manifest_version="6"))
 
 
-def test_p89_rows_that_do_not_cover_the_plane_images_are_refused(mixed_run, monkeypatch):
+def test_p89_rows_that_do_not_cover_the_plane_images_are_refused(plane_run, monkeypatch):
     from morphobricks_preprocessing import run_inputs_checks
 
     real = run_inputs_checks.read_records
@@ -295,7 +368,7 @@ def test_p89_rows_that_do_not_cover_the_plane_images_are_refused(mixed_run, monk
 
     monkeypatch.setattr("morphobricks_preprocessing.run_inputs.read_records", doubled)
     with pytest.raises(RunInputsError, match="one per time point"):
-        RunInputs.open(mixed_run)
+        RunInputs.open(plane_run)
 
 
 def test_p87_a_measured_step_of_exactly_one_micrometre_is_kept(tmp_path):

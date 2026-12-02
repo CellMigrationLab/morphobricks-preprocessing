@@ -33,7 +33,7 @@ from ..manifest import (
     write_manifest,
 )
 from ..manifest_versions import MANIFEST_VERSION
-from ..manifest_volume import ARTIFACTS_COMPUTED, artifacts_state, compute_checks
+from ..manifest_volume import ARTIFACTS_COMPUTED, artifacts_state, compute_checks, z_handling
 from ..mask_scan import MASK_REPORT_FILENAME
 from .description_run import manifest_entry
 from .modes import FULL
@@ -109,6 +109,9 @@ def write_generation(
         image_qc=qc_entry,
         checks=tuple(compute_checks(checked_images(described.description, entries))),
         statistics_artifacts=state,
+        z_handling=z_handling(
+            (entry.image_kind for entry in entries), (_projection(pre) or {}).get("method")
+        ),
         manifest_version=MANIFEST_VERSION,
     )
     manifest = _kept_time(manifest, run.previous[0])

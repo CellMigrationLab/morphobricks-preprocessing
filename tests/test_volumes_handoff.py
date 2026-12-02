@@ -172,13 +172,19 @@ def test_p64_statistics_of_a_mixed_run(mixed_run):
     assert refused.value.volumes == ((volume.key, volume.relative_path, 5),)
     assert [r.source_relative_path for r in mixed_run.histograms([plane])] == [plane.relative_path]
     assert len(mixed_run.histograms([plane.relative_path])) == 1
-    with pytest.raises(VolumeStatisticsNotComputedError, match="histograms are not computed"):
+    with pytest.raises(
+        VolumeStatisticsNotComputedError, match="Plane histograms are not computed for volumes"
+    ):
         mixed_run.histograms([volume])
     assert {row.relative_path for row in mixed_run.image_qc([plane])} == {plane.relative_path}
-    with pytest.raises(VolumeStatisticsNotComputedError, match="qc are not computed"):
+    with pytest.raises(
+        VolumeStatisticsNotComputedError, match="QC metrics are not computed for volumes"
+    ):
         mixed_run.image_qc()
     mixed_run.require_plane_statistics([plane])
-    with pytest.raises(VolumeStatisticsNotComputedError, match="normalization"):
+    with pytest.raises(
+        VolumeStatisticsNotComputedError, match="Normalization is not computed for volumes"
+    ):
         mixed_run.require_plane_statistics([plane, volume])
     with pytest.raises(ValueError, match="empty"):
         mixed_run.histograms([])

@@ -380,6 +380,7 @@ def test_the_run_workers_are_a_run_mode_option():
         ("checking", "Callable[[str, int, int, str], None] | None", None),
         ("memo", "ContentMemo | None", None),  # one notebook press's SHA-256s (v0.9.1)
         ("expected", "ExpectedSources | None", None),  # Register's segmented images (bc B2)
+        ("keep_z_stacks", "bool | None", None),  # Spec ADR 0010 VZ32: the recorded choice
     ]
     assert package.RunMode is RunMode
     parameters = inspect.signature(run_experiment).parameters

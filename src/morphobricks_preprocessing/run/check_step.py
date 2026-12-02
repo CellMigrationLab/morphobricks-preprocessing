@@ -16,6 +16,7 @@ from ..axes import AxisReview
 from ..axis_review import review_axes
 from ..discovery import check_output_folder, default_output_folder
 from ..discovery_report import RunOutcome, build_report
+from ..manifest_volume import MIXED
 from ..validation import ValidationIssue
 from .lock import OutputLockedError, lock_issue, output_lock
 from .output_guard import output_masks_issues
@@ -35,7 +36,8 @@ def suggested_review(
     ``missing_axes`` error is replaced by the review's ``missing_axes`` or
     ``ambiguous_missing_axes``, which ``missing_as_singleton`` answers as it does for
     ``run`` (F10, matrix run of 3 November 2026). The review's other issues are about
-    roles not confirmed yet, so ``check`` leaves them to ``run``.
+    roles not confirmed yet, so ``check`` leaves them to ``run``, except the warning
+    ``W_MIXED_PLANES_AND_VOLUMES`` (Spec ADR 0010 VZ4, VZ19: checked and said early).
 
     Parameters
     ----------
@@ -59,11 +61,15 @@ def suggested_review(
     )
     fitted = fit_calibration(pre, review)[0]
     found = fitted.metadata.issues
-    if not any(issue.code == MISSING_AXES for issue in found):
+    # A run mixing planes and volumes under the suggested roles is said here too (VZ4, VZ19).
+    mixed = [issue for issue in review.issues if issue.code == MIXED]
+    if not any(issue.code == MISSING_AXES for issue in found) and not mixed:
         return fitted, review
     kept = [issue for issue in found if issue.code != MISSING_AXES]
     missing = [issue for issue in review.issues if issue.code in _MISSING_CODES]
-    issues = sorted([*kept, *missing], key=lambda issue: not issue.is_error)
+    if not any(issue.code == MISSING_AXES for issue in found):
+        missing = []
+    issues = sorted([*kept, *missing, *mixed], key=lambda issue: not issue.is_error)
     return replace(fitted, metadata=replace(fitted.metadata, issues=tuple(issues))), review
 
 

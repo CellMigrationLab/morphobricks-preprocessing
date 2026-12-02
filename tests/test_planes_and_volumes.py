@@ -28,6 +28,7 @@ from morphobricks_preprocessing.masks.stated import mask_roles
 from morphobricks_preprocessing.run.recorded import recorded_mask_axes
 from morphobricks_preprocessing.run_inputs import RunInputs
 from tiff_tree import write_data, write_plain
+from volume_tree import KEEP
 
 Z_STACK = "z_stack_not_supported"
 SHARED = "shared_mask_not_supported"
@@ -85,7 +86,7 @@ def test_a_named_z_stack_is_described_and_run_as_a_volume(tmp_path, route):
     write_named(route, root / "ctrl/r1/a.tif", 3)
     write_named(route, root / "ctrl/r1/b.tif", 4)
     assert Z_STACK not in {i.code for i in preflight(root).issues}
-    result = run_described(root, AxisMapping("ZCYX", "ZCYX"), output_folder=out)
+    result = run_described(root, AxisMapping("ZCYX", "ZCYX"), output_folder=out, mode=KEEP)
     assert result.written, result.issues
     assert result.volumes == ("ctrl/r1/a.tif", "ctrl/r1/b.tif")
     assert volume_kinds(out) == {"ctrl/r1/a.tif": ("volume", 3), "ctrl/r1/b.tif": ("volume", 4)}
@@ -105,7 +106,7 @@ def test_a_plain_stack_confirmed_with_a_z_role_is_a_volume(tmp_path):
     write_plain(root / "ctrl/a.tif", np.zeros((3, 6, 8), np.uint8))
     review = review_axes(preflight(root).metadata, AxisMapping("IYX", "ZYX"))
     assert review.ok
-    result = run_described(root, AxisMapping("IYX", "ZYX"))
+    result = run_described(root, AxisMapping("IYX", "ZYX"), mode=KEEP)
     assert result.written and result.volumes == ("ctrl/a.tif",)
     # The same stack confirmed as time points is a time-lapse of plane images.
     assert run_described(root, AxisMapping("IYX", "TYX")).volumes == ()
@@ -134,7 +135,7 @@ def test_an_ome_zarr_z_stack_is_a_volume(tmp_path):
     root = tmp_path / "exp"
     write_ngff(root / "ctrl/a.ome.zarr", np.zeros((2, 3, 6, 8), np.uint16), "czyx")
     assert Z_STACK not in {i.code for i in preflight(root).metadata.issues}
-    result = run_described(root, AxisMapping("CZYX", "CZYX"))
+    result = run_described(root, AxisMapping("CZYX", "CZYX"), mode=KEEP)
     assert result.written and result.volumes == ("ctrl/a.ome.zarr",)
     (fov,) = RunInputs.open(result.output_folder).fovs()
     assert (fov.z_count, fov.c_count) == (3, 2)

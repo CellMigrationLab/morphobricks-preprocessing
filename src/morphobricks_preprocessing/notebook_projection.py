@@ -37,7 +37,7 @@ from pathlib import Path
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .axis_review import volume_slices
+from .axis_review import early_mixed_warning, volume_slices
 from .conversion import ConversionResult, convert_experiment
 from .conversion_record import (
     RECORD_FILENAME,
@@ -172,6 +172,7 @@ class _ProjectionCard:
             layout=widgets.Layout(width="auto"),
         )
         self.projection_where = widgets.HTML()
+        self.projection_mixed = widgets.HTML()  # plane images and volumes together (VZ4, VZ19)
         self.projection_button = ui.button(WRITE_LABEL, style="success", icon="clone", main=True)
         self.projection_blocker = widgets.HTML()
         self.projection_status = widgets.HTML()
@@ -213,6 +214,7 @@ class _ProjectionCard:
                 self.projection_caption,
                 self.projection_keep,
                 widgets.HTML(f"<div class='mb-help'>{NOT_COMPUTED}</div>"),
+                self.projection_mixed,
                 widgets.HTML(f"<div>{KEPT}</div>"),
                 self.projection_where,
                 self.projection_button,
@@ -241,6 +243,10 @@ class _ProjectionCard:
         files = () if self.preflight is None else self.preflight.metadata.files
         mappings = getattr(review, "file_mappings", None) or {}
         self._volumes = volume_slices(files, mappings)
+        mixed = early_mixed_warning(files, mappings)  # checked and said where the user decides
+        self.projection_mixed.value = (
+            ui.status("warn", mixed[0].message, [mixed[0].action]) if mixed else ""
+        )
         offered = bool(self._volumes) and self.confirmed_mapping is None
         ui.set_visible(self.projection_card, offered)
         # With Z-stacks the tick leads to the projection, not to Confirm axis roles.
@@ -280,6 +286,11 @@ class _ProjectionCard:
             if f.readable and len(f.shape) == len(self.mapping.axes)
         ]
         return min(sizes, default=1)
+
+    def _kept(self) -> bool:
+        """Return True while *Keep the 3-D stacks* is ticked."""
+        keep = getattr(self, "projection_keep", None)
+        return keep is not None and bool(keep.value)
 
     def _stacks_undecided(self) -> bool:
         """Return True while the roles give volumes and neither choice is made (no default)."""

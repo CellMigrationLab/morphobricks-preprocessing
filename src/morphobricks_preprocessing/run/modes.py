@@ -109,6 +109,12 @@ class RunMode:
         the one masks were segmented from, for the notebook's **Register the masks** (v0.9.1,
         review bc B2). A run whose images are not it is refused (``source_not_segmented``) and
         publishes nothing. Not recorded; None (the default): no such constraint.
+    keep_z_stacks
+        True: the user's explicit choice to describe and run Z-stacks as volumes, without
+        projection (owner answer of 2 December 2026, Spec ADR 0010 VZ32). Recorded in the run
+        manifest as ``z_handling = "kept"``; a run with volumes and no such choice is refused
+        (``z_stacks_not_chosen``), never kept by default. None (the default): as the earlier
+        run recorded, False without one.
     """
 
     name: str = RESTART
@@ -119,6 +125,7 @@ class RunMode:
     checking: Callable[[str, int, int, str], None] | None = field(default=None, compare=False)
     memo: ContentMemo | None = field(default=None, compare=False)
     expected: ExpectedSources | None = field(default=None, compare=False)
+    keep_z_stacks: bool | None = None
 
 
 def run_mode(mode: object) -> RunMode:
@@ -156,6 +163,8 @@ def run_mode(mode: object) -> RunMode:
         raise ValueError(f"memo must be a ContentMemo or None; found {mode.memo!r}")
     if mode.expected is not None and not isinstance(mode.expected, ExpectedSources):
         raise ValueError(f"expected must be ExpectedSources or None; found {mode.expected!r}")
+    if mode.keep_z_stacks is not None and not isinstance(mode.keep_z_stacks, bool):
+        raise ValueError(f"keep_z_stacks must be True, False or None; found {mode.keep_z_stacks!r}")
     return RunMode(
         check_mode(mode.name),
         mode.verify_content,
@@ -165,6 +174,7 @@ def run_mode(mode: object) -> RunMode:
         mode.checking,
         mode.memo,
         mode.expected,
+        mode.keep_z_stacks,
     )
 
 

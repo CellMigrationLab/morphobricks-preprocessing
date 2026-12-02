@@ -68,7 +68,12 @@ from .manifest_versions import (
     recorded_version,
 )
 from .manifest_versions import MANIFEST_VERSION as MANIFEST_VERSION
-from .manifest_volume import ARTIFACTS_COMPUTED, check_artifacts, check_checks_shape
+from .manifest_volume import (
+    ARTIFACTS_COMPUTED,
+    check_volume_record,
+    volume_record,
+    volume_record_data,
+)
 from .narrow_ranges import NarrowRange
 from .projection_run import KEY as PROJECTION_KEY
 from .projection_run import recorded_projection
@@ -230,8 +235,8 @@ class RunManifest:
         The image QC table written with the run (:mod:`.image_qc_record`: file, SHA-256,
         metric version and settings); None (key left out) in manifests written before it.
     checks
-        The run's recorded warnings (Spec ADR 0010 VC5): ``W_AXIS_UNCALIBRATED`` per axis and
-        ``W_MIXED_PLANES_AND_VOLUMES``, derived from the entries
+        The run's recorded warnings (Spec ADR 0010 VC5): one run-level ``W_AXIS_UNCALIBRATED``
+        with its counts per axis, and ``W_MIXED_PLANES_AND_VOLUMES``, derived from the entries
         (:func:`.manifest_volume.compute_checks`); required in version 7, None before it.
     statistics_artifacts
         ``{"state": "computed"}``, or ``{"state": "not_computed", "reason": "all_volumes"}``
@@ -269,6 +274,7 @@ class RunManifest:
     image_qc: dict | None = None
     checks: tuple[dict, ...] | None = None
     statistics_artifacts: dict | None = None
+    z_handling: str | dict | None = None
     schema_version: str = str(SCHEMA_VERSION)
     manifest_version: str = MANIFEST_VERSION
 
@@ -305,7 +311,7 @@ class RunManifest:
                 f"only a version {MANIFEST_VERSION} manifest is written; this one is version "
                 f"{self.manifest_version!r}"
             )
-        _check_artifacts(self)
+        check_volume_record(self)
         check_version(
             self.manifest_version,
             recorded_flag(self.settings.verify_content, "verify_content"),
@@ -357,10 +363,7 @@ class RunManifest:
         optional[PROJECTION_KEY] = self.projection
         optional[LAB_LINKS_KEY] = recorded_lab_links(self.lab_links)
         data.update({key: value for key, value in optional.items() if value is not None})
-        # Present and null when no QC table is written (VC1); written whatever its value.
-        data[IMAGE_QC_KEY] = recorded_image_qc(self.image_qc)
-        data["checks"] = [dict(check) for check in check_checks_shape(list(self.checks or ()))]
-        data["statistics_artifacts"] = dict(self.statistics_artifacts or {})
+        data.update(volume_record_data(self))  # image_qc (null without a table), checks...
         return data
 
     @classmethod
@@ -482,45 +485,15 @@ def _image_qc_value(data: dict, version: str) -> object:
 
 
 def _volume_record(data: dict, version: str) -> dict:
-    """Return the version 7 ``checks`` and ``statistics_artifacts`` (required; None before)."""
-    if version != MANIFEST_VERSION:
-        stray = [key for key in ("checks", "statistics_artifacts") if key in data]
-        if stray:
-            raise ManifestFormatError(
-                f"The manifest says version {version} but holds {', '.join(stray)}, which only "
-                f"a version {MANIFEST_VERSION} manifest records. {RERUN}"
-            )
-        return {"checks": None, "statistics_artifacts": None}
-    checks = tuple(check_checks_shape(data["checks"]))
-    return {"checks": checks, "statistics_artifacts": data["statistics_artifacts"]}
+    """Return the version 7 ``checks``, ``statistics_artifacts`` and ``z_handling``."""
+    return volume_record(data, version, current=version == MANIFEST_VERSION)
 
 
 def _checked(manifest: RunManifest) -> RunManifest:
-    """Return a manifest read, its version 7 artifacts checked against its entries (VC1)."""
+    """Return a manifest read, its version 7 record checked against its entries (VC1, VZ32)."""
     if manifest.manifest_version == MANIFEST_VERSION:
-        _check_artifacts(manifest)
+        check_volume_record(manifest)
     return manifest
-
-
-def _check_artifacts(manifest: RunManifest) -> None:
-    """Refuse version 7 artifacts that disagree with the entries, the digests or ``image_qc``."""
-    try:
-        state = check_artifacts(
-            manifest.statistics_artifacts, [f.image_kind for f in manifest.files]
-        )
-    except ValueError as exc:
-        raise ManifestFormatError(f"{exc}. {RERUN}") from exc
-    digests = (manifest.histogram_table_sha256, manifest.histogram_table_content_sha256)
-    if state == ARTIFACTS_COMPUTED:
-        wrong = None in digests or manifest.image_qc is None
-    else:
-        wrong = digests != (None, None) or manifest.image_qc is not None
-    if wrong:
-        raise ManifestFormatError(
-            f"The manifest's statistics_artifacts is {state!r}, but its histogram table digests "
-            f"or image_qc say otherwise: with every image a volume, no table is written and "
-            f"both digests and image_qc are null; otherwise all three are recorded. {RERUN}"
-        )
 
 
 def _recorded_description(value: object) -> dict | None:

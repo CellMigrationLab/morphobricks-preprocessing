@@ -254,6 +254,8 @@ class _RunStep(_RunAttempt):
             checking=self._checking,
             memo=getattr(self, "_press_memo", None),  # cell 5's press (content_memo)
             expected=getattr(self, "_press_expected", None),  # its segmented images (bc B2)
+            # Keep the 3-D stacks ticked: the explicit, recorded choice (ADR 0010 VZ32).
+            keep_z_stacks=True if getattr(self, "_volumes", None) and self._kept() else None,
         )
 
     def _build_histogram_range(self) -> list[widgets.Widget]:

@@ -84,9 +84,14 @@ def layout_of(
     header override (:func:`.rgb_override.effectively_rgb`), so that images differing only in
     colour interpretation are homogeneous (experiment-v1 4.4b).
     """
-    # Neither the T nor the Z role is compared, size or presence (experiment-v1 section 8;
-    # Spec ADR 0010 VC11): a unit mixing plane images and volumes is warned, never refused.
-    axes = named_axes(meta).replace("T", "").replace("Z", "")
+    # Spec ADR 0010 VC11: with confirmed roles, the compared axes are those roles other than Z
+    # and T (size and presence), in the image's order; header letters are evidence only, so a
+    # plain stack confirmed ZYX joins a unit of YX images. Before the roles are confirmed, the
+    # axes the header names, without T and Z. A unit mixing planes and volumes is warned.
+    if roles is not None and len(roles) == len(meta.shape):
+        axes = "".join(r for r in roles if r is not None and r not in ("Z", "T"))
+    else:
+        axes = named_axes(meta).replace("T", "").replace("Z", "")
     if meta.rgb_samples or rgb:
         count: int | None = header_channel_count(meta)
     elif roles is not None:

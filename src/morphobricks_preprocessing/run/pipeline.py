@@ -36,7 +36,7 @@ from ..intensity import IntensityReport, check_intensities
 from ..manifest import (
     RunSettings,
 )
-from ..manifest_volume import check_texts, compute_checks
+from ..manifest_volume import MIXED, check_texts, compute_checks
 from ..mask_binding import (
     changed_masks,
     content_changed_masks,
@@ -216,6 +216,7 @@ def run_experiment(  # noqa: PLR0913
         intensity_settings=intensity_settings,
         histogram_settings=histogram_settings,
         verify_content=chosen.verify_content,
+        keep_z_stacks=chosen.keep_z_stacks,
     )
     output.mkdir(parents=True, exist_ok=True)
     try:
@@ -308,6 +309,8 @@ def volume_warnings(run: RunState, rows: Rows) -> list[ValidationIssue]:
     The same records as the manifest's ``checks`` (Spec ADR 0010 VC5), as warnings: they never
     block anything in preprocessing (VZ4, VZ8, VZ20).
     """
+    # The axis review's early warning names folders; the published one, canonical places.
+    run.checked.issues[:] = [i for i in run.checked.issues if i.code != MIXED]
     images = checked_images(run.description.description, rows.entries.values())
     found = []
     for check in compute_checks(images):
