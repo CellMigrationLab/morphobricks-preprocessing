@@ -84,7 +84,9 @@ def layout_of(
     header override (:func:`.rgb_override.effectively_rgb`), so that images differing only in
     colour interpretation are homogeneous (experiment-v1 4.4b).
     """
-    axes = named_axes(meta).replace("T", "")
+    # Neither the T nor the Z role is compared, size or presence (experiment-v1 section 8;
+    # Spec ADR 0010 VC11): a unit mixing plane images and volumes is warned, never refused.
+    axes = named_axes(meta).replace("T", "").replace("Z", "")
     if meta.rgb_samples or rgb:
         count: int | None = header_channel_count(meta)
     elif roles is not None:

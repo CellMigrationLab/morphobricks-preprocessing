@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 from .axes import (
@@ -29,13 +29,11 @@ from .axis_check import (
 from .metadata import (
     MetadataReport,
     TiffMetadata,
-    header_depth_slices,
 )
 from .size_checks import (
     CONVERT_KEEPS_ORDER,
     channel_count_issues,
     role_plane_counts,
-    z_stack_issues,
 )
 from .validation import ValidationIssue, error, plural
 
@@ -195,9 +193,7 @@ def review_axes(
         the experiment's roles or that the confirmed roles contradict, whatever
         their arrangement (``ome_zarr_axes_mismatch``, issue #72), files with
         different numbers of channels
-        along the C axis (``different_channel_counts``; 1 without one), images with more
-        than one depth slice (``z_stack_not_supported``; MorphoBricks v1 analyses 2-D
-        planes), and the
+        along the C axis (``different_channel_counts``; 1 without one), and the
         axis check of every TIFF against its header (:func:`header_axis_issue`),
         each naming its files with their header axes and confirmed roles: the
         errors ``axes_yx_swapped`` and ``axes_contradict_header`` (with the likely
@@ -363,23 +359,37 @@ def _ome_zarr_issues(
 def _count_issues(
     readable: list[TiffMetadata], file_mappings: dict[str, AxisMapping]
 ) -> list[ValidationIssue]:
-    """Report different channel counts and Z-stacks under each file's confirmed roles.
+    """Report different channel counts under each file's confirmed roles.
 
-    An image is a Z-stack when its confirmed Z role has more than one slice (a plain stack
-    confirmed ``ZYX`` too; owner decision of 5 November 2026); a file the mapping does not
-    fit is measured by the Z its header names. An ImageJ time-lapse whose header names Z
-    and whose roles are confirmed ``T`` is the axis error ``axes_contradict_header``, never
-    read, whose fix (named-axis copies, ``convert``) this error would otherwise block.
+    A Z-stack is not refused here (Spec ADR 0010 VZ1): an image whose confirmed Z role has
+    more than one slice is a volume (:func:`volume_slices`), described and recorded as one.
     """
-    channels, slices = {}, {}
+    channels = {}
     for f in readable:
         mapping = file_mappings.get(f.relative_path)
-        if mapping is None:
-            slices[f.relative_path] = header_depth_slices(f)
+        if mapping is not None:
+            channels[f.relative_path] = channel_count(f, mapping)
+    return channel_count_issues(channels)
+
+
+def volume_slices(
+    files: Iterable[TiffMetadata], file_mappings: Mapping[str, AxisMapping]
+) -> dict[str, int]:
+    """Return the depth slices of every volume, by path, under its confirmed roles.
+
+    A volume is an image whose **confirmed** Z role has more than one slice (Spec ADR 0010,
+    "What a described volume is"): header letters are evidence only, so a file the mapping
+    does not fit (or does not cover) is left out. A one-slice Z, or none, is a plane image.
+    """
+    found = {}
+    for f in files:
+        mapping = file_mappings.get(f.relative_path)
+        if mapping is None or not f.readable or len(f.shape) != len(mapping.roles):
             continue
-        slices[f.relative_path] = role_plane_counts(f.shape, mapping.roles)["Z"]
-        channels[f.relative_path] = channel_count(f, mapping)
-    return [*channel_count_issues(channels), *z_stack_issues(slices)]
+        slices = role_plane_counts(f.shape, mapping.roles)["Z"]
+        if slices > 1:
+            found[f.relative_path] = slices
+    return dict(sorted(found.items()))
 
 
 def channel_count(f: TiffMetadata, mapping: AxisMapping) -> int:

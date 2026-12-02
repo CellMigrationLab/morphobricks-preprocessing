@@ -1,9 +1,19 @@
-"""The run manifest version: version 6 is written; versions 6 and 5 are read (contract §9).
+"""The run manifest version: version 7 is written; versions 7, 6 and 5 are read (contract §9).
 
 A manifest's ``manifest_version`` says what its rows were checked against, so that a reader
 that does not know a rule refuses the manifest rather than read it under a weaker one.
 
-- **Version 6** (Spec ADR 0008, v0.10.0) is the one written: a described run's manifest whose
+- **Version 7** (Spec ADR 0010, after v0.10.0) is the one written: version 6 with volumes. Every
+  file entry records ``shape``, ``z_count``, ``t_count``, ``c_count``, ``image_kind``,
+  ``plane_statistics``, ``plane_count`` (physical planes) and ``statistics_rows``, and its
+  ``pixel_sizes`` with an ``unknown`` source and the derived ``reason``; the manifest records
+  ``checks`` and ``statistics_artifacts`` (:mod:`.manifest_volume`). A run whose images are all
+  volumes writes no histogram or QC table: both digests and ``image_qc`` are present and null
+  (VC1). Only version 7 is used by ``RunInputs``: an older run is refused with
+  ``RUN_FOLDER_VERSION`` (run preprocessing again), so no reader infers a Z extent from
+  histogram rows again. Versions 6 and 5 are still **read** for the inputs a new run takes from
+  the earlier one (its axis roles, settings and rows), never handed to a brick.
+- **Version 6** (Spec ADR 0008, v0.10.0): a described run's manifest whose
   table is ``plane_histograms.parquet`` schema version 6. It records the table's two digests,
   ``histogram_table_sha256`` (the file's bytes: integrity) and
   ``histogram_table_content_sha256`` (its content digest: identity, PQ6), both mandatory, and
@@ -34,16 +44,20 @@ from collections.abc import Iterable
 from .description_record import KEY as DESCRIPTION_KEY
 from .manifest_fields import recorded_flag
 
-MANIFEST_VERSION = "6"
-"""The version of every run manifest this package writes (a described run, schema 6 table)."""
+MANIFEST_VERSION = "7"
+"""The version of every run manifest this package writes (Spec ADR 0010: volumes)."""
+PARQUET_VERSION = "6"
+"""The version written by v0.10.0 (Spec ADR 0008): read for a new run's inputs, refused by
+``RunInputs`` (it records no acquisition sizes, so a volume would read as one plane)."""
 EARLIER_VERSION = "5"
 """The earlier version this package still reads (owner decision 10): its table is version 5."""
 CONTENT_KEY = "content_sha256"
 """The key of a source's content SHA-256 in a manifest entry (``verify_content`` runs)."""
-READ_VERSIONS = (MANIFEST_VERSION, EARLIER_VERSION)
-"""The versions this package reads: the current one and version 5 (owner decision 10)."""
+READ_VERSIONS = (MANIFEST_VERSION, PARQUET_VERSION, EARLIER_VERSION)
+"""The versions this package reads: the current one, 6 and 5 (owner decision 10)."""
 TABLE_DIGESTS = {
     MANIFEST_VERSION: ("histogram_table_sha256", "histogram_table_content_sha256"),
+    PARQUET_VERSION: ("histogram_table_sha256", "histogram_table_content_sha256"),
     EARLIER_VERSION: ("csv_sha256",),
 }
 """The keys of the histogram table's digests in a manifest of each version read."""
@@ -86,8 +100,8 @@ def check_version(
     if version not in READ_VERSIONS:
         raise UnsupportedVersionError(
             f"Manifest version {version!r} is not supported: this version of preprocessing "
-            f"reads versions {MANIFEST_VERSION!r} and {EARLIER_VERSION!r} only (older runs are "
-            f"not converted). {RERUN}"
+            f"reads versions {MANIFEST_VERSION!r}, {PARQUET_VERSION!r} and {EARLIER_VERSION!r} "
+            f"only (older runs are not converted). {RERUN}"
         )
     if not described:
         raise ValueError(

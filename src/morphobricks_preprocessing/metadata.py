@@ -39,7 +39,6 @@ from .size_checks import (
     plane_count_issues,
     role_plane_counts,
     role_size,
-    z_stack_issues,
 )
 from .tiff_axes import series_axes_from_metadata
 from .tiff_colour import colour_header
@@ -359,7 +358,7 @@ def inspect_image(path: str | os.PathLike, relative_path: str | None = None) -> 
 
 
 def inspect_images(
-    experiment_root: str | os.PathLike, relative_paths: Iterable[str], *, allow_z: bool = False
+    experiment_root: str | os.PathLike, relative_paths: Iterable[str]
 ) -> MetadataReport:
     """Inspect the headers of the given images and check them together.
 
@@ -369,8 +368,6 @@ def inspect_images(
         The experiment folder.
     relative_paths
         Image paths relative to the root, with ``/`` separators.
-    allow_z
-        Passed to :func:`check_metadata`: True for a tool that reads Z-stacks.
 
     Returns
     -------
@@ -380,7 +377,7 @@ def inspect_images(
     """
     root = Path(experiment_root)
     files = tuple(inspect_image(root / rel, rel) for rel in sorted(relative_paths))
-    return MetadataReport(files=files, issues=tuple(check_metadata(files, allow_z=allow_z)))
+    return MetadataReport(files=files, issues=tuple(check_metadata(files)))
 
 
 def inspect_experiment(discovery: DiscoveryResult) -> MetadataReport:
@@ -388,9 +385,7 @@ def inspect_experiment(discovery: DiscoveryResult) -> MetadataReport:
     return inspect_images(discovery.root, discovery.images)
 
 
-def check_metadata(
-    files: Iterable[TiffMetadata], *, allow_z: bool = False
-) -> list[ValidationIssue]:
+def check_metadata(files: Iterable[TiffMetadata]) -> list[ValidationIssue]:
     """Check image headers against the experiment-wide rules.
 
     Reports, as errors: images that do not open (``unreadable_tiff``,
@@ -400,10 +395,10 @@ def check_metadata(
     dimensions are arranged differently, and images with different numbers of
     channels (``different_channel_counts``; the C axis, or the RGB samples
     without one, until the axis roles are confirmed), and channel names that differ at the
-    same channel (``channel_names_differ``), and images whose header names a Z axis of
-    more than one depth slice (``z_stack_not_supported``: MorphoBricks v1 analyses 2-D
-    planes; a plain stack is checked once its roles are confirmed). OME-Zarr images declare
-    their axes, so their arrangement is checked by role during the axis review instead.
+    same channel (``channel_names_differ``). OME-Zarr images declare their axes, so their
+    arrangement is checked by role during the axis review instead. A Z-stack is not refused
+    (Spec ADR 0010 VZ1: the Z gate moved to the hand-off; ``z_stack_not_supported`` and the
+    ``allow_z`` option are gone): it is described as a volume.
 
     Reports, as warnings: images of different widths or heights
     (``different_sizes``), different numbers of depth slices, time points
@@ -418,11 +413,8 @@ def check_metadata(
     Parameters
     ----------
     files
-        Headers from :func:`inspect_image`.
-    allow_z
-        True for a tool that reads Z-stacks: ``z_stack_not_supported`` is not reported and
-        every other check runs unchanged (default False). ``case_conflict`` is not checked
-        here: it comes from folder discovery (:func:`discover_experiment`).
+        Headers from :func:`inspect_image`. ``case_conflict`` is not checked here: it comes
+        from folder discovery (:func:`discover_experiment`).
 
     Returns
     -------
@@ -513,7 +505,7 @@ def check_metadata(
     issues.extend(dtype_issues(readable))
     issues.extend(arrangement_issues([f for f in readable if not f.is_ome_zarr]))
     issues.extend(_check_channel_names(readable))
-    issues.extend(_check_counts(readable, allow_z=allow_z))
+    issues.extend(channel_count_issues(_header_channel_counts(readable)))
     issues.extend(dimension_issues(readable))
     issues.extend(pixel_size_issues(readable))
     return issues
@@ -558,24 +550,14 @@ def _check_channel_names(files: list[TiffMetadata]) -> list[ValidationIssue]:
     ]
 
 
+def _header_channel_counts(files: list[TiffMetadata]) -> dict[str, int]:
+    """Return each image's channel count by the axes its header names."""
+    return {f.relative_path: header_channel_count(f) for f in files}
+
+
 def header_channel_count(f: TiffMetadata) -> int:
     """Return the channel count the header suggests: the C axis, else the RGB samples."""
     return f.length("C") if "C" in f.axes else f.length("S")
-
-
-def header_depth_slices(f: TiffMetadata) -> int:
-    """Return the depth slices of the Z axis the header names; 1 when it names none."""
-    named = named_axes(f)
-    return f.shape[named.index("Z")] if "Z" in named else 1
-
-
-def _check_counts(files: list[TiffMetadata], *, allow_z: bool = False) -> list[ValidationIssue]:
-    """Report different channel counts and, unless ``allow_z``, Z-stacks, by the header axes."""
-    depths = {} if allow_z else {f.relative_path: header_depth_slices(f) for f in files}
-    return [
-        *channel_count_issues({f.relative_path: header_channel_count(f) for f in files}),
-        *z_stack_issues(depths),
-    ]
 
 
 def dimension_issues(

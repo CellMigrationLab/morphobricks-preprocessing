@@ -310,10 +310,12 @@ def compute_rows(
         narrow.extend(entry for entry in previous[0].narrow_ranges if entry.relative_path == rel)
     job = FileJob(pre, review, settings, entries, output, mode == FULL)
     changed = changed_during_check(job)
+    # A volume has no histogram or QC row (Spec ADR 0010 VZ2): its pixels are not read here.
+    volumes = {rel for rel, entry in entries.items() if entry.volume}
     to_read = [
         rel
         for rel in sorted([*found.new, *found.changed, *(found.unchanged if reason else ())])
-        if rel not in changed and rel not in unhashed
+        if rel not in changed and rel not in unhashed and rel not in volumes
     ]
     kept = set(found.unchanged) if not reason else set()
     new = new_rows(job, to_read, kept, reporting.reading, workers)

@@ -43,7 +43,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import numpy as np
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
@@ -65,9 +64,6 @@ from .mask_conversion import ConversionInputs
 from .mask_record import shared_mask_text
 from .masks import FOLDER
 from .open_checks import RELATIVE, Checking, counted, quiet
-from .plane_channels import read_xyc_plane
-from .planes import DEFAULT_MEMORY_LIMIT
-from .recorded_sizes import RecordedSize
 from .required_description import FIX, is_published, required_message
 from .run.generation import published_path, read_stable
 from .run_folder_errors import (
@@ -87,8 +83,10 @@ from .run_inputs_checks import (
     read_records,
     refuse_moved,
     refuse_stale_images,
+    refuse_stale_statistics,
     verifying,
 )
+from .run_inputs_consumer import ConsumerInputs
 from .run_inputs_error import (
     DescriptionRequiredError,
     ZarrNotInstalledError,
@@ -97,15 +95,18 @@ from .run_inputs_error import RunInputsError as RunInputsError  # re-exported (m
 from .run_inputs_groups import GroupInputs
 from .run_inputs_image import LazyImage as LazyImage  # re-exported (moved)
 from .run_inputs_mask import MaskInputs, given_masks_root
+from .run_inputs_planes import PlaneInputs
 from .run_inputs_projection import ProjectionInputs
 from .run_inputs_resolve import ResolvingInputs
 from .run_inputs_semantic import (
     SemanticInputs,
     check_channel_coverage,
     check_description,
+    check_recorded_checks,
     check_section_digests,
     with_identity,
 )
+from .run_inputs_statistics import StatisticsInputs, check_rows
 from .run_inputs_stopped import stopped_run_refusal
 from .run_inputs_text import (
     _ZARR_MISSING,
@@ -113,7 +114,7 @@ from .run_inputs_text import (
     _without_axes_text,
 )
 from .run_inputs_tissue import TissueMaskInputs
-from .run_inputs_window import WindowInputs, _check_planes, _coordinate, _mapping
+from .run_inputs_window import WindowInputs
 from .source_content import ContentMemo, content_changed
 from .unrecorded import UnrecordedFiles, unrecorded_files
 from .zarr_input import NgffError, ZarrUnavailableError
@@ -156,7 +157,8 @@ class Fov:
     relative_path
         The image, relative to the experiment root.
     plane_ids
-        The ``plane_id`` of each of its rows in the table, in table order.
+        The ``plane_id`` of each of its rows in the table, in table order: its statistics rows
+        only, empty for a volume (Spec ADR 0010 VC2). Never an acquisition size.
     axes, roles
         The image's axes and the role of each (``None`` for a length-1 axis without one).
     axes_from
@@ -168,7 +170,9 @@ class Fov:
     significant_bits
         Significant bits from the metadata, or None.
     z_count, t_count, c_count
-        Depth slices, time points and channels.
+        Depth slices, time points and channels: the sizes of the confirmed ``Z``, ``T`` and
+        ``C`` roles (1 when absent), as the manifest records them, never read from statistics
+        rows (Spec ADR 0010 VC2). The image is a volume when ``z_count`` > 1.
     repeat_group, condition_id, technical_repeat_id
         The canonical repeat, condition and technical repeat IDs of the position, added
         beside the unchanged ``key`` (experiment-v1 §3.4), from the run's published
@@ -201,9 +205,17 @@ class Fov:
     channel_ids: tuple[str, ...] | None = None
     image_type: str | None = None
 
+    @property
+    def volume(self) -> bool:
+        """True for a volume: the confirmed ``Z`` role has more than one slice (ADR 0010)."""
+        return self.z_count > 1
+
 
 @dataclass(frozen=True)
 class RunInputs(
+    PlaneInputs,
+    StatisticsInputs,
+    ConsumerInputs,
     SemanticInputs,
     GroupInputs,
     ProjectionInputs,
@@ -227,8 +239,9 @@ class RunInputs(
         Where the masks folder's masks are read from, or None.
     manifest
         The run manifest.
-    records
-        The table's rows, as read when opened.
+    _records
+        The table's rows, as read when opened; internal (Spec ADR 0010 VC6): a consumer reads
+        them through :meth:`histograms` only, which refuses volumes.
     manifest_sha256
         The SHA-256 of the exact ``run_manifest.json`` bytes ``manifest`` was parsed from, taken
         when opened (never the file's later): a brick names the run it read by it and refuses a
@@ -239,7 +252,7 @@ class RunInputs(
     experiment_root: Path
     masks_root: Path | None
     manifest: RunManifest
-    records: tuple[PlaneRecord, ...]
+    _records: tuple[PlaneRecord, ...]
     manifest_sha256: str | None = field(default=None, compare=False)
 
     @classmethod
@@ -304,8 +317,21 @@ class RunInputs(
         """Read the manifest and the files it names, checking their SHA-256."""
         manifest, digest = _manifest(output)
         check_table_version(output, manifest)  # a version 5 run: refused with the fix
-        table = published_path(output, OUTPUT_FILENAME, manifest.histogram_table_sha256)
-        check_sha(table, manifest.histogram_table_sha256)
+        if manifest.manifest_version != MANIFEST_VERSION:  # version 6: no acquisition sizes
+            raise run_folder_version(
+                output / MANIFEST_FILENAME,
+                "run manifest",
+                manifest.manifest_version,
+                MANIFEST_VERSION,
+            )
+        records: tuple[PlaneRecord, ...] = ()
+        if manifest.statistics_computed:  # a run of volumes only has no table (ADR 0010 VC1)
+            table = published_path(output, OUTPUT_FILENAME, manifest.histogram_table_sha256)
+            check_sha(table, manifest.histogram_table_sha256)
+            records = read_records(table, manifest)
+            check_rows(records, manifest)
+        else:
+            refuse_stale_statistics(output)
         if manifest.experiment_design_sha256 is not None:
             design = published_path(output, DESIGN_FILENAME, manifest.experiment_design_sha256)
             check_sha(design, manifest.experiment_design_sha256)
@@ -313,6 +339,7 @@ class RunInputs(
         description = check_description(output, manifest)  # A_DRAFT_REFUSED, or changed
         check_section_digests(manifest, description)  # the digests a consumer keys on (#490)
         check_channel_coverage(manifest, description)  # recorded as the description's (#490)
+        check_recorded_checks(manifest, description)  # derived from the entries (ADR 0010 VC5)
         root = Path(experiment_root or manifest.experiment_root).resolve()
         check_conversion(root, manifest)
         # A masks folder given is used as given, never replaced by the recorded one (#487).
@@ -330,14 +357,14 @@ class RunInputs(
             experiment_root=root,
             masks_root=None if masks is None else Path(masks).resolve(),
             manifest=manifest,
-            records=read_records(table, manifest),
+            _records=records,
             manifest_sha256=digest,
         )
 
     def fovs(self) -> tuple[Fov, ...]:
         """Return every position of the run, sorted by image path."""
         rows: dict[str, list[PlaneRecord]] = {}
-        for record in self.records:
+        for record in self._records:
             rows.setdefault(record.source_relative_path, []).append(record)
         described = self.description()
         return tuple(
@@ -348,66 +375,6 @@ class RunInputs(
     def files(self) -> tuple[FileEntry, ...]:
         """The manifest entry of every image, sorted by path."""
         return tuple(sorted(self.manifest.files, key=lambda e: e.relative_path))
-
-    def pixel_sizes(self, fov: Fov | str) -> dict[str, RecordedSize]:
-        """Return the recorded size of one step along X, Y, Z and T, by role.
-
-        Each has its value, unit and source: ``"header"`` (the image's metadata),
-        ``"stated"`` (``calibration.csv``) or ``"pixels"`` (stated as deliberately
-        uncalibrated, no value). A size nothing gives has no value and no source
-        (uncalibrated). Nothing is guessed.
-        """
-        return {size.role: size for size in self._entry(fov).pixel_sizes}
-
-    def read_plane(
-        self, fov: Fov | str, z: int = 0, t: int = 0, *, memory_limit: int = DEFAULT_MEMORY_LIMIT
-    ) -> np.ndarray:
-        """Read one plane, every channel, as a ``(C, Y, X)`` array of the stored values.
-
-        Raises
-        ------
-        TypeError
-            If ``z`` or ``t`` is not a whole number (a ``plane_id`` is not a coordinate).
-        RunInputsError
-            If the image changed since the run.
-        IndexError
-            If ``z`` or ``t`` is outside the image.
-        PlaneMemoryError
-            If reading the plane whole, every channel, needs more working memory than
-            ``memory_limit``: the decoded page, its encoded bytes and the ``(C, Y, X)``
-            result (for OME-Zarr, also the plane zarr returns). Nothing is decoded then.
-        """
-        z, t = (_coordinate(v, k, "read_plane(fov, z, t)") for k, v in (("z", z), ("t", t)))
-        entry = self._checked(fov)
-        _check_planes(entry.relative_path, self._fov(entry), z, t)
-        mapping = _mapping(entry)
-        path = self.experiment_root / entry.relative_path
-        coordinates = {}
-        for role, index in (("Z", z), ("T", t)):
-            if mapping.index_of(role) is None:
-                if index != 0:
-                    raise IndexError(f"{entry.relative_path} has no {role} {index}")
-                continue
-            coordinates[role.lower()] = index
-        has_c = mapping.index_of("C") is not None
-        channels = self._fov(entry).c_count if has_c else 1
-        # One (C, Y, X) array filled from each page decoded once, its whole memory checked
-        # before any pixel is read (issue #344).
-        return read_xyc_plane(
-            path, mapping, channel_count=channels, memory_limit=memory_limit, **coordinates
-        )
-
-    def read_image(self, fov: Fov | str) -> LazyImage:
-        """Return the image as a lazy ``(T, Z, C, Y, X)`` array: planes are read when indexed."""
-        entry = self._checked(fov)
-        first = self.read_plane(fov)
-        found = self._fov(entry)
-        shape = (found.t_count, found.z_count, *first.shape)
-        return LazyImage(self, entry.relative_path, shape, first.dtype)
-
-    def histograms(self) -> tuple[PlaneRecord, ...]:
-        """Return the table's rows, as read when the run was opened."""
-        return self.records
 
     def _check_files(
         self, checking: Checking = quiet, memo: ContentMemo | None = None, verify: object = None
@@ -454,7 +421,7 @@ class RunInputs(
 
     def _fov(self, entry: FileEntry) -> Fov:
         """Describe one position from its entry and its rows of the snapshot."""
-        rows = [r for r in self.records if r.source_relative_path == entry.relative_path]
+        rows = [r for r in self._records if r.source_relative_path == entry.relative_path]
         return _fov(entry, rows, self.manifest)
 
     def _entry(self, fov: Fov | str) -> FileEntry:
@@ -562,12 +529,13 @@ def _fov(
 ) -> Fov:
     """Describe one position from its manifest entry and its table rows.
 
+    The sizes are the entry's (``z_count``, ``t_count``, ``c_count``, from its shape and
+    confirmed roles), never the rows' (Spec ADR 0010 VC2); the rows give ``plane_ids`` only.
     With the published ``description`` the canonical identity is added beside the key; the
     unit's channels must be the image's channels (nothing is guessed when they are not).
     """
-    zs = {r.z for r in rows} or {0}
-    ts = {r.t for r in rows} or {0}
-    channels = rows[0].channel_count if rows else len(entry.channel_names) or 1
+    if None in (entry.z_count, entry.t_count, entry.c_count):  # only a version 7 entry is used
+        raise RunInputsError(f"The run records no acquisition sizes for {entry.relative_path}.")
     if entry.position_id is None:  # never an empty name in the key (round-2 audit A-m5)
         raise RunInputsError(f"The run records no position_id for {entry.relative_path}.")
     fov = Fov(
@@ -580,9 +548,9 @@ def _fov(
         channel_names=entry.channel_names,
         dtype=manifest.dtype,
         significant_bits=entry.significant_bits,
-        z_count=max(zs) + 1,
-        t_count=max(ts) + 1,
-        c_count=channels,
+        z_count=entry.z_count,
+        t_count=entry.t_count,
+        c_count=entry.c_count,
     )
     # Without one, only the shape (internal reads); fovs() always gives the identity.
     return fov if description is None else with_identity(fov, entry, description)

@@ -28,11 +28,13 @@ from .masks.layout import _yx
 from .masks.objects import ObjectsReadPlan, objects_read_plan
 from .masks.read import read_mask_plane
 from .masks.window import mask_window_plan, read_mask_window
-from .planes import DEFAULT_MEMORY_LIMIT
+from .plane_errors import PlaneMemoryError
+from .planes import DEFAULT_MEMORY_LIMIT, format_bytes
 from .run_folder_errors import run_folder_stale
 from .run_inputs_error import (
     MasksFolderNotFoundError,
     MasksFolderUnreadableError,
+    RunInputsError,
 )
 from .run_inputs_request import (
     BINARY,
@@ -126,17 +128,98 @@ class MaskInputs:
         MaskContradictsRepresentationError
             ``R_MASK_CONTRADICTS_REPRESENTATION`` from ``label_binary``.
         TypeError, IndexError, RunInputsError, MaskUncheckedError
-            As :meth:`read_mask`.
+            As :meth:`read_mask`. ``RunInputsError`` also when the selection is not of an image
+            of this run, or ``(t, z)`` is not one of ``selection.planes`` (Spec ADR 0010 VC8).
         """
         call = "read_objects(selection, mask_id, t, z)"
         z, t = (_coordinate(v, k, call) for k, v in (("z", z), ("t", t)))
         use = _objects_use(selection, mask_id)
+        self._in_selection(selection, t, z)  # Spec ADR 0010 VC8: before any pixel is read
         mask, folder = self._recorded_mask(selection.relative_path, use.source_type, z, t)
         pixels = read_mask_plane(mask, folder, self.experiment_root, z=z, t=t)
         if use.conversion == CONNECTED_COMPONENTS:
             return label_binary(pixels, name=mask.path)
         check_labels(pixels, f"the mask {mask.path}")
         return pixels.astype(np.int32)
+
+    def read_mask_volume(
+        self,
+        fov: Fov | str,
+        mask_type: str,
+        *,
+        t: int | None = None,
+        memory_limit: int = DEFAULT_MEMORY_LIMIT,
+    ) -> np.ndarray:
+        """Read a mask's whole Z at one time point as a ``(Z, Y, X)`` array (Spec ADR 0010 VC9).
+
+        ``Z`` is the image's ``z_count`` (1 for a plane image). The mask is found by the
+        recorded pairing and checked as :meth:`read_mask` checks it; its labels are checked
+        over the whole volume (:func:`.masks.check_labels`) and kept as stored, in the stored
+        pixel type: never relabelled, and a ``binary`` mask is never labelled here (BM5).
+        :meth:`read_mask` keeps refusing an omitted ``z`` on a mask with several Z planes; this
+        is the one whole-volume mask read, for a consumer whose ``volume_support`` is
+        ``volumes``.
+
+        Parameters
+        ----------
+        fov
+            The position, as a :class:`.run_inputs.Fov` or its image path.
+        mask_type
+            The recorded mask type.
+        t
+            The time point: required when the mask has more than one, else 0 or None.
+        memory_limit
+            Largest working memory allowed, in bytes, checked before any pixel is read.
+
+        Raises
+        ------
+        TypeError
+            If ``t`` is neither None nor a whole number.
+        IndexError
+            If ``t`` is outside the image.
+        RunInputsError
+            As :meth:`read_mask`; also an omitted ``t`` on a mask with several time points.
+        PlaneMemoryError
+            If the volume and one stored plane need more than ``memory_limit``.
+        ValueError
+            For a label outside 0 to the int32 limit.
+        """
+        t = None if t is None else _coordinate(t, "t", "read_mask_volume(fov, mask_type, t=)")
+        mask, folder = self._recorded_mask(fov, mask_type, None, t)
+        depth, times = mask.planes["Z"], mask.planes["T"]
+        if t is None and times > 1:
+            raise RunInputsError(
+                f"The mask {mask.path} has {times} time points; say which one to read (t=)."
+            )
+        height, width = _yx(mask.axes, mask.shape)
+        need = (depth + 1) * height * width * np.dtype(mask.dtype).itemsize
+        if need > memory_limit:
+            raise PlaneMemoryError(
+                f"Reading the mask {mask.path} whole ({depth} Z planes) needs "
+                f"{format_bytes(need)}, more than the limit of {format_bytes(memory_limit)}. "
+                "Raise memory_limit, or read it plane by plane with read_mask(fov, type, z=, t=)."
+            )
+        planes = [
+            read_mask_plane(mask, folder, self.experiment_root, z=z if depth > 1 else None, t=t)
+            for z in range(depth)
+        ]
+        volume = np.stack(planes)
+        check_labels(volume, f"the mask {mask.path}")
+        return volume
+
+    def _in_selection(self, selection: FovSelection, t: int, z: int) -> None:
+        """Refuse a coordinate outside a resolved selection, or a selection of another run."""
+        if self.manifest.file(selection.relative_path) is None:
+            raise RunInputsError(f"{selection.relative_path} is not an image of this run.")
+        allowed = [(p.t, plane) for p in selection.planes for plane in p.z]
+        if (t, z) not in allowed:
+            shown = ", ".join(f"(t={a}, z={b})" for a, b in allowed[:10])
+            more = f" and {len(allowed) - 10} more" if len(allowed) > 10 else ""
+            raise RunInputsError(
+                f"(t={t}, z={z}) is not a plane of the selection of {selection.relative_path}; "
+                f"its planes are {shown}{more}. A read made for a resolved request stays inside "
+                "it (Spec ADR 0010 VC8)."
+            )
 
     def objects_read_plan(self, selection: FovSelection, mask_id: str) -> ObjectsReadPlan:
         """Return what one :meth:`read_objects` plane costs, from the mask's header only.

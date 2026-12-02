@@ -71,11 +71,13 @@ MOVED_IN_ORDER = (
     REPORT_FILENAME,
 )
 """The files moved into place after the commit, in this order (the manifest is the commit)."""
-REMOVABLE = (MASK_REPORT_FILENAME, EARLIER_FILENAME)
+REMOVABLE = (MASK_REPORT_FILENAME, EARLIER_FILENAME, OUTPUT_FILENAME, IMAGE_QC_FILENAME)
 """The only output files a publication may remove (#398): a record naming any other entry is
 refused, never followed, so a damaged or edited record cannot remove another file. The
 schema version 5 ``plane_histograms.csv`` of an earlier run is removed when a run publishes
-``plane_histograms.parquet`` (Spec ADR 0008), so no table of another generation is left."""
+``plane_histograms.parquet`` (Spec ADR 0008), so no table of another generation is left; the
+histogram and QC tables of an earlier run are removed by a run whose images are all volumes,
+which writes neither (Spec ADR 0010 VC1, P99)."""
 
 
 class PublicationIncompleteError(RuntimeError):

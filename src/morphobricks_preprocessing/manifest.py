@@ -59,14 +59,16 @@ from .manifest_files import (
 from .manifest_files import (
     file_entry_with as file_entry_with,  # re-exported (moved)
 )
-from .manifest_versions import MANIFEST_VERSION as MANIFEST_VERSION
 from .manifest_versions import (
+    EARLIER_VERSION,
     RERUN,
     TABLE_DIGESTS,
     UnsupportedVersionError,
     check_version,
     recorded_version,
 )
+from .manifest_versions import MANIFEST_VERSION as MANIFEST_VERSION
+from .manifest_volume import ARTIFACTS_COMPUTED, check_artifacts, check_checks_shape
 from .narrow_ranges import NarrowRange
 from .projection_run import KEY as PROJECTION_KEY
 from .projection_run import recorded_projection
@@ -177,11 +179,12 @@ class RunManifest:
         SHA-256 of the bytes of the histogram table written with this manifest
         (``plane_histograms.parquet``): its integrity, so a table changed or replaced
         afterwards is detected. In a version 5 manifest, its ``csv_sha256`` (of
-        ``plane_histograms.csv``).
+        ``plane_histograms.csv``). None (written as null) when the run's images are all
+        volumes: no table is written (Spec ADR 0010 VC1).
     histogram_table_content_sha256
         The table's content digest (Spec ADR 0008 PQ6): its identity, the same whatever
         ``pyarrow`` version or platform wrote the bytes; what consumers record as provenance.
-        None only in a version 5 manifest, which has none.
+        None in a version 5 manifest, which has none, and with no table (VC1).
     versions
         Versions of this package, NumPy, tifffile and Python.
     written_at
@@ -226,12 +229,20 @@ class RunManifest:
     image_qc
         The image QC table written with the run (:mod:`.image_qc_record`: file, SHA-256,
         metric version and settings); None (key left out) in manifests written before it.
+    checks
+        The run's recorded warnings (Spec ADR 0010 VC5): ``W_AXIS_UNCALIBRATED`` per axis and
+        ``W_MIXED_PLANES_AND_VOLUMES``, derived from the entries
+        (:func:`.manifest_volume.compute_checks`); required in version 7, None before it.
+    statistics_artifacts
+        ``{"state": "computed"}``, or ``{"state": "not_computed", "reason": "all_volumes"}``
+        when every image is a volume and no histogram or QC table is written (VC1); required
+        in version 7, None before it.
     schema_version
         Version of the histogram table format, as text: ``"6"`` (``"5"`` in a version 5
         manifest).
     manifest_version
-        Version of the manifest format (:mod:`.manifest_versions`): ``"6"``, the only one
-        written; ``"5"`` is read too (owner decision 10), any other is refused.
+        Version of the manifest format (:mod:`.manifest_versions`): ``"7"``, the only one
+        written; ``"6"`` and ``"5"`` are read too, any other is refused.
     """
 
     experiment_root: str
@@ -239,7 +250,7 @@ class RunManifest:
     settings: RunSettings
     mapping: AxisMapping
     files: tuple[FileEntry, ...]
-    histogram_table_sha256: str
+    histogram_table_sha256: str | None
     histogram_table_content_sha256: str | None = None
     versions: dict[str, str] = field(default_factory=dict)
     written_at: str = ""
@@ -256,8 +267,15 @@ class RunManifest:
     projection: dict | None = None
     lab_links: dict | None = None
     image_qc: dict | None = None
+    checks: tuple[dict, ...] | None = None
+    statistics_artifacts: dict | None = None
     schema_version: str = str(SCHEMA_VERSION)
     manifest_version: str = MANIFEST_VERSION
+
+    @property
+    def statistics_computed(self) -> bool:
+        """False when every image is a volume: no histogram or QC table exists (VC1)."""
+        return (self.statistics_artifacts or ARTIFACTS_COMPUTED) == ARTIFACTS_COMPUTED
 
     @property
     def leaves(self) -> dict[str, tuple[str, str, str]]:
@@ -277,15 +295,17 @@ class RunManifest:
         Raises
         ------
         ValueError
-            If it is not a version 6 manifest with both table digests (only version 6 is
-            written), or its version does not match its content verification
+            If it is not a version 7 manifest (only version 7 is written) whose table digests,
+            ``image_qc``, ``statistics_artifacts`` and ``checks`` agree with its entries
+            (Spec ADR 0010 VC1, VC5), or its version does not match its content verification
             (:func:`.manifest_versions.check_version`): the reader would refuse it.
         """
-        if self.manifest_version != MANIFEST_VERSION or not self.histogram_table_content_sha256:
+        if self.manifest_version != MANIFEST_VERSION:
             raise ValueError(
-                f"only a version {MANIFEST_VERSION} manifest with both histogram table digests "
-                f"is written; this one is version {self.manifest_version!r}"
+                f"only a version {MANIFEST_VERSION} manifest is written; this one is version "
+                f"{self.manifest_version!r}"
             )
+        _check_artifacts(self)
         check_version(
             self.manifest_version,
             recorded_flag(self.settings.verify_content, "verify_content"),
@@ -336,8 +356,11 @@ class RunManifest:
         optional = {"masks": self.masks, DESCRIPTION_KEY: self.experiment_description}
         optional[PROJECTION_KEY] = self.projection
         optional[LAB_LINKS_KEY] = recorded_lab_links(self.lab_links)
-        optional[IMAGE_QC_KEY] = recorded_image_qc(self.image_qc)
         data.update({key: value for key, value in optional.items() if value is not None})
+        # Present and null when no QC table is written (VC1); written whatever its value.
+        data[IMAGE_QC_KEY] = recorded_image_qc(self.image_qc)
+        data["checks"] = [dict(check) for check in check_checks_shape(list(self.checks or ()))]
+        data["statistics_artifacts"] = dict(self.statistics_artifacts or {})
         return data
 
     @classmethod
@@ -353,48 +376,49 @@ class RunManifest:
             version = recorded_version(data)
             settings = data["settings"]
             mapping = data["axis_mapping"]
-            return cls(
-                experiment_root=str(data["experiment_root"]),
-                dtype=str(data["dtype"]),
-                settings=RunSettings(
-                    bin_count=int(settings["bin_count"]),
-                    memory_limit=int(settings["memory_limit"]),
-                    missing_as_singleton=recorded_flag(settings["missing_as_singleton"]),
-                    exclude=tuple(str(p) for p in settings["exclude"]),
-                    histogram=HistogramSettings.from_dict(settings["histogram"]),
-                    verify_content=recorded_flag(settings["verify_content"], "verify_content"),
-                ),
-                mapping=AxisMapping(str(mapping["axes"]), tuple(mapping["roles"])),
-                files=tuple(file_from_data(f) for f in data["files"]),
-                **_table_digests(data, version),
-                versions={str(k): str(v) for k, v in data.get("versions", {}).items()},
-                written_at=str(data.get("written_at", "")),
-                experiment_design_sha256=optional_text(data.get("experiment_design_sha256")),
-                masks=recorded_masks(data.get("masks")),
-                image_type=None if data.get("image_type") is None else str(data["image_type"]),
-                channels_from_rgb_samples=(
-                    None
-                    if data.get("channels_from_rgb_samples") is None
-                    else recorded_flag(data["channels_from_rgb_samples"])
-                ),
-                intensity_checks=(
-                    None
-                    if data.get("intensity_checks") is None
-                    else IntensityCheckSettings.from_dict(data["intensity_checks"])
-                ),
-                channel_identity=recorded_settings(data.get("channel_identity")),
-                narrow_ranges=tuple(
-                    NarrowRange.from_dict(entry)
-                    for entry in data.get("narrow_histogram_ranges") or ()
-                ),
-                conversion_record_sha256=optional_text(data.get("conversion_record_sha256")),
-                calibration_sha256=optional_text(data.get("calibration_sha256")),
-                experiment_description=_recorded_description(data.get(DESCRIPTION_KEY)),
-                projection=recorded_projection(data.get(PROJECTION_KEY)),
-                lab_links=recorded_lab_links(data.get(LAB_LINKS_KEY)),
-                image_qc=recorded_image_qc(data.get(IMAGE_QC_KEY)),
-                schema_version=str(data["schema_version"]),
-                manifest_version=str(version),
+            return _checked(
+                cls(
+                    experiment_root=str(data["experiment_root"]),
+                    dtype=str(data["dtype"]),
+                    settings=RunSettings(
+                        bin_count=int(settings["bin_count"]),
+                        memory_limit=int(settings["memory_limit"]),
+                        missing_as_singleton=recorded_flag(settings["missing_as_singleton"]),
+                        exclude=tuple(str(p) for p in settings["exclude"]),
+                        histogram=HistogramSettings.from_dict(settings["histogram"]),
+                        verify_content=recorded_flag(settings["verify_content"], "verify_content"),
+                    ),
+                    mapping=AxisMapping(str(mapping["axes"]), tuple(mapping["roles"])),
+                    files=tuple(file_from_data(f, version) for f in data["files"]),
+                    versions={str(k): str(v) for k, v in data.get("versions", {}).items()},
+                    written_at=str(data.get("written_at", "")),
+                    experiment_design_sha256=optional_text(data.get("experiment_design_sha256")),
+                    masks=recorded_masks(data.get("masks")),
+                    image_type=None if data.get("image_type") is None else str(data["image_type"]),
+                    channels_from_rgb_samples=(
+                        None
+                        if data.get("channels_from_rgb_samples") is None
+                        else recorded_flag(data["channels_from_rgb_samples"])
+                    ),
+                    intensity_checks=(
+                        None
+                        if data.get("intensity_checks") is None
+                        else IntensityCheckSettings.from_dict(data["intensity_checks"])
+                    ),
+                    channel_identity=recorded_settings(data.get("channel_identity")),
+                    narrow_ranges=tuple(
+                        NarrowRange.from_dict(entry)
+                        for entry in data.get("narrow_histogram_ranges") or ()
+                    ),
+                    conversion_record_sha256=optional_text(data.get("conversion_record_sha256")),
+                    calibration_sha256=optional_text(data.get("calibration_sha256")),
+                    experiment_description=_recorded_description(data.get(DESCRIPTION_KEY)),
+                    projection=recorded_projection(data.get(PROJECTION_KEY)),
+                    lab_links=recorded_lab_links(data.get(LAB_LINKS_KEY)),
+                    **_version_fields(data, version),
+                    schema_version=str(data["schema_version"]),
+                    manifest_version=str(version),
+                )
             )
         except ManifestFormatError:
             raise
@@ -423,7 +447,7 @@ def _table_digests(data: dict, version: str) -> dict[str, str | None]:
     is a manifest of another version). Version 5: its ``csv_sha256`` (no content digest).
     """
     keys = TABLE_DIGESTS[version]
-    others = [key for v, held in TABLE_DIGESTS.items() if v != version for key in held]
+    others = {key for held in TABLE_DIGESTS.values() for key in held if key not in keys}
     stray = [key for key in others if key in data]
     if stray:
         raise ManifestFormatError(
@@ -431,14 +455,72 @@ def _table_digests(data: dict, version: str) -> dict[str, str | None]:
             f"{version} manifest never records: it is a manifest of another version. {RERUN}"
         )
     values = [data[key] for key in keys]  # a missing digest: KeyError, refused as incomplete
+    if version == MANIFEST_VERSION and values == [None, None]:  # no table (VC1), checked after
+        return {"histogram_table_sha256": None, "histogram_table_content_sha256": None}
     if any(not isinstance(value, str) or len(value) != 64 for value in values):
         raise ManifestFormatError(
             f"The manifest's {', '.join(keys)} must be SHA-256 digests (64 hexadecimal "
             f"characters). {RERUN}"
         )
-    if version == MANIFEST_VERSION:
+    if version != EARLIER_VERSION:
         return {"histogram_table_sha256": values[0], "histogram_table_content_sha256": values[1]}
     return {"histogram_table_sha256": values[0], "histogram_table_content_sha256": None}
+
+
+def _version_fields(data: dict, version: str) -> dict:
+    """Return the fields whose rules depend on the version: digests, QC, checks, artifacts."""
+    return {
+        **_table_digests(data, version),
+        "image_qc": recorded_image_qc(_image_qc_value(data, version)),
+        **_volume_record(data, version),
+    }
+
+
+def _image_qc_value(data: dict, version: str) -> object:
+    """Return the manifest's ``image_qc``: required in version 7 (null without a QC table)."""
+    return data[IMAGE_QC_KEY] if version == MANIFEST_VERSION else data.get(IMAGE_QC_KEY)
+
+
+def _volume_record(data: dict, version: str) -> dict:
+    """Return the version 7 ``checks`` and ``statistics_artifacts`` (required; None before)."""
+    if version != MANIFEST_VERSION:
+        stray = [key for key in ("checks", "statistics_artifacts") if key in data]
+        if stray:
+            raise ManifestFormatError(
+                f"The manifest says version {version} but holds {', '.join(stray)}, which only "
+                f"a version {MANIFEST_VERSION} manifest records. {RERUN}"
+            )
+        return {"checks": None, "statistics_artifacts": None}
+    checks = tuple(check_checks_shape(data["checks"]))
+    return {"checks": checks, "statistics_artifacts": data["statistics_artifacts"]}
+
+
+def _checked(manifest: RunManifest) -> RunManifest:
+    """Return a manifest read, its version 7 artifacts checked against its entries (VC1)."""
+    if manifest.manifest_version == MANIFEST_VERSION:
+        _check_artifacts(manifest)
+    return manifest
+
+
+def _check_artifacts(manifest: RunManifest) -> None:
+    """Refuse version 7 artifacts that disagree with the entries, the digests or ``image_qc``."""
+    try:
+        state = check_artifacts(
+            manifest.statistics_artifacts, [f.image_kind for f in manifest.files]
+        )
+    except ValueError as exc:
+        raise ManifestFormatError(f"{exc}. {RERUN}") from exc
+    digests = (manifest.histogram_table_sha256, manifest.histogram_table_content_sha256)
+    if state == ARTIFACTS_COMPUTED:
+        wrong = None in digests or manifest.image_qc is None
+    else:
+        wrong = digests != (None, None) or manifest.image_qc is not None
+    if wrong:
+        raise ManifestFormatError(
+            f"The manifest's statistics_artifacts is {state!r}, but its histogram table digests "
+            f"or image_qc say otherwise: with every image a volume, no table is written and "
+            f"both digests and image_qc are null; otherwise all three are recorded. {RERUN}"
+        )
 
 
 def _recorded_description(value: object) -> dict | None:
