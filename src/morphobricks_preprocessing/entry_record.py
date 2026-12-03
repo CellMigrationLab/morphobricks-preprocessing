@@ -43,6 +43,7 @@ import hashlib
 import json
 import os
 import re
+import warnings
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -56,10 +57,12 @@ from .entry_errors import (
     entry_identity_uncertain,
     entry_output_exists,
     entry_output_incomplete,
+    uncertain_code_fix,
 )
 from .entry_identity import brick_identity as brick_identity
 from .entry_identity import library_identity as library_identity
 from .entry_identity import plain as _plain
+from .entry_identity import uncertain_library as uncertain_library
 from .entry_publish import ENTRY_FILENAME as ENTRY_FILENAME
 from .entry_publish import check_output_place as check_output_place
 from .entry_publish import default_output as default_output
@@ -88,6 +91,29 @@ RECORD_KEYS = (
 
 class EntryRecordError(ValueError):
     """A ``morphobricks_entry.json`` that is not a record this package reads (the reason)."""
+
+
+class EntryIdentityWarning(UserWarning):
+    """An output written under an uncertain code identity: it will never be reused (RE10)."""
+
+
+def identity_warning(record: Mapping, output: str | os.PathLike | None = None) -> str | None:
+    """Return what a first run under an uncertain identity tells its user, or None if certain.
+
+    ADR 0007 RE10 publishes such an output and never reuses it; saying so when it is written
+    spares the user a refusal they cannot explain on the next run. ``output`` is the published
+    output's path, when known (:func:`write_entry_record` writes into the staging folder).
+    """
+    brick = record["brick"]
+    if not brick.get("uncertain"):
+        return None
+    fix = uncertain_code_fix(str(brick.get("distribution")), uncertain_library(brick))
+    subject = "This output" if output is None else f"The output {output}"
+    return (
+        f"{subject} is written, but its code identity is uncertain ({brick['uncertain']}), so "
+        "it will never be reused: a later run or check with this output is refused with "
+        f"ENTRY_IDENTITY_UNCERTAIN. {fix}"
+    )
 
 
 @dataclass(frozen=True)
@@ -254,7 +280,9 @@ def write_entry_record(folder: str | os.PathLike, record: Mapping) -> Path:
     """Write ``record`` as ``morphobricks_entry.json`` in ``folder`` (canonical, UTF-8, LF).
 
     Call it last: the record marks a complete output. It is checked by :func:`check_entry_record`
-    before it is written, and never replaces an existing record.
+    before it is written, and never replaces an existing record. A record whose ``brick`` is
+    uncertain is written and an :class:`EntryIdentityWarning` (:func:`identity_warning`) says that
+    the output will never be reused.
     """
     data = _plain(record)
     _checked(data, Path(folder) / ENTRY_FILENAME)
@@ -264,6 +292,9 @@ def write_entry_record(folder: str | os.PathLike, record: Mapping) -> Path:
         handle.write(text)
         handle.flush()
         os.fsync(handle.fileno())
+    # Only once the record is on disk: the warning says the output is written.
+    if (message := identity_warning(data)) is not None:
+        warnings.warn(message, EntryIdentityWarning, stacklevel=2)
     return path
 
 
@@ -475,7 +506,11 @@ def reuse_or_refuse(
         return None
     if record["brick"].get("uncertain"):
         raise entry_identity_uncertain(
-            folder, record["brick"]["uncertain"], UNCERTAIN_CODE, record["brick"]["distribution"]
+            folder,
+            record["brick"]["uncertain"],
+            UNCERTAIN_CODE,
+            record["brick"]["distribution"],
+            library=uncertain_library(record["brick"]),
         )
     path = folder / ENTRY_FILENAME
     if not path.is_file() or path.is_symlink():

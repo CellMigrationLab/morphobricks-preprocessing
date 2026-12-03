@@ -229,8 +229,53 @@ def entry_output_incomplete(output: str | Path, brick: str, reason: str) -> Entr
     )
 
 
+def uncertain_code_fix(
+    brick: str = "the brick", library: tuple[str, str | None, str] | None = None
+) -> str:
+    """Return the fix of ``ENTRY_IDENTITY_UNCERTAIN`` cases (a)-(c): the installed code.
+
+    Parameters
+    ----------
+    brick
+        The brick's distribution name.
+    library
+        When a library, not the brick, is what is uncertain: its name, installed version and
+        why (``"editable install"`` or ``"RECORD missing"``, from
+        :func:`.entry_identity.library_identity`).
+        The ADR's text names the brick; telling the user to reinstall a brick that is already a
+        released install would not help, so the fix names the library instead. Both library
+        fixes force the reinstall: pip leaves an installed version that already satisfies the
+        pin (an editable one included) as it is.
+    """
+    if library is None:
+        return (
+            f"Install a released {brick} (not editable, its files as its RECORD lists them), "
+            "or give another --output."
+        )
+    name, version, why = library
+    pinned = f"{name}=={version}" if version else name
+    if why == "RECORD missing":
+        return (
+            f"The library {name} {version or ''}".rstrip()
+            + " is installed without a RECORD file (conda and setup.py installs write none), "
+            f"so its files cannot be identified; {brick} itself needs no change. Reinstall "
+            f'{name} with pip (pip install --force-reinstall --no-deps "{pinned}"), or give '
+            "another --output."
+        )
+    return (
+        f"The library {name} is an editable install; {brick} itself needs no change. Install a "
+        f'released {name} (pip install --force-reinstall --no-deps "{pinned}"), or give '
+        "another --output."
+    )
+
+
 def entry_identity_uncertain(
-    output: str | Path, reason: str, case: str, brick: str = "the brick"
+    output: str | Path,
+    reason: str,
+    case: str,
+    brick: str = "the brick",
+    *,
+    library: tuple[str, str | None, str] | None = None,
 ) -> EntryError:
     """Return ``ENTRY_IDENTITY_UNCERTAIN``: the output cannot be compared with this run.
 
@@ -245,14 +290,15 @@ def entry_identity_uncertain(
         :data:`UNCERTAIN_MOVED` ((e)); it chooses the fix.
     brick
         The brick's distribution name, for case (a)-(c)'s fix.
+    library
+        For case (a)-(c), the library that is uncertain when the brick itself is not
+        (:func:`.entry_identity.uncertain_library`); the fix then names it
+        (:func:`uncertain_code_fix`).
     """
     if case not in _UNCERTAIN_CASES:
         raise ValueError(f"{case!r} is not one of {_UNCERTAIN_CASES}")
     fix = {
-        UNCERTAIN_CODE: (
-            f"Install a released {brick} (not editable, its files as its RECORD lists them), "
-            "or give another --output."
-        ),
+        UNCERTAIN_CODE: uncertain_code_fix(brick, library),
         UNCERTAIN_RECORD: "Give another --output.",
         UNCERTAIN_MOVED: (
             "Open the run folder with the experiment and masks folders at the location the "

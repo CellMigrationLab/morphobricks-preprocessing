@@ -19,14 +19,19 @@ def _hash(data):
     return "sha256=" + base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
-def install(site, files=FILES, *, editable=False, unhashed=(), commit=COMMIT):
-    """Install ``files`` as the distribution ``fakepkg`` 1.0 under ``site``; return it."""
+def install(site, files=FILES, *, editable=False, unhashed=(), commit=COMMIT, requires=()):
+    """Install ``files`` as the distribution ``fakepkg`` 1.0 under ``site``; return it.
+
+    ``requires`` are its ``Requires-Dist`` lines.
+    """
     info = site / "fakepkg-1.0.dist-info"
     info.mkdir(parents=True)
     for name, data in files.items():
         (site / name).parent.mkdir(parents=True, exist_ok=True)
         (site / name).write_bytes(data)
-    (info / "METADATA").write_bytes(b"Metadata-Version: 2.1\nName: fakepkg\nVersion: 1.0\n")
+    lines = ["Metadata-Version: 2.1", "Name: fakepkg", "Version: 1.0"]
+    lines += [f"Requires-Dist: {requirement}" for requirement in requires]
+    (info / "METADATA").write_text("\n".join(lines) + "\n", encoding="utf-8")
     url = {"url": "file:///src/fakepkg"}
     url |= {"dir_info": {"editable": True}} if editable else {"vcs_info": {"commit_id": commit}}
     (info / "direct_url.json").write_text(json.dumps(url), encoding="utf-8")
@@ -38,6 +43,17 @@ def install(site, files=FILES, *, editable=False, unhashed=(), commit=COMMIT):
         rows.append(f"fakepkg-1.0.dist-info/{name},{_hash((info / name).read_bytes())},1")
     rows.append("fakepkg-1.0.dist-info/RECORD,,")
     (info / "RECORD").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return metadata.PathDistribution(info)
+
+
+def install_egg_info(site, name, version, requires=()):
+    """Install ``name`` as conda installs ``setuptools``: an ``.egg-info`` with no ``RECORD``."""
+    info = site / f"{name}-{version}-py3.egg-info"
+    info.mkdir(parents=True)
+    (info / "PKG-INFO").write_text(
+        f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n", encoding="utf-8"
+    )
+    (info / "requires.txt").write_text("".join(f"{r}\n" for r in requires), encoding="utf-8")
     return metadata.PathDistribution(info)
 
 
