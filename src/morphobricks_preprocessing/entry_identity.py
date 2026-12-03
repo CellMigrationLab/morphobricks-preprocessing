@@ -5,14 +5,21 @@ At least as strong as MorphoFeature's ``brick_cache`` key (its ``implementation_
 commit, with **every installed file of the brick hashed** against ``RECORD`` on each run
 (:func:`.code_identity.code_identity`, owner decision of 19 November 2026); the Python version
 and the machine; every library the brick may compute with (each requirement of its
-distribution, directly or through another, whatever its extra or marker; the names a caller
-adds, such as MorphoFeature's ``RESULT_LIBRARIES``; every installed ``nvidia-*``), each by name,
+distribution, directly or through another, whatever its extra or marker, except the installers
+:data:`INSTALL_TOOLS`; the names a caller adds, such as MorphoFeature's ``RESULT_LIBRARIES``;
+every installed ``nvidia-*``), each by name,
 version, Git commit and the SHA-256 of its ``RECORD``, with **no per-file hashing of
 libraries**; the thread setting (recorded in the ``brick`` part but left out of the record's
 identity digest: ADR 0007 RE7, owner decision 3 of 1 December 2026); a provider manifest's
 and the model weights' SHA-256. An editable install of the brick or of a library, a brick or
 library without ``RECORD``, or a brick file that differs from its ``RECORD`` makes the identity
 ``uncertain`` (never reused).
+
+The installers ``pip``, ``setuptools`` and ``wheel`` are not followed as requirements (v0.10.1):
+they install and build distributions, no brick computes a value with them, and conda installs
+``setuptools`` as an ``.egg-info`` without ``RECORD``, which made every entry output written in a
+conda environment uncertain (never reused). A caller that names one in ``libraries`` still has
+it identified.
 """
 
 from __future__ import annotations
@@ -37,6 +44,8 @@ THREAD_VARIABLES = (
     "NUMBA_NUM_THREADS",
 )
 """The thread variables MorphoFeature's ``brick_cache`` keys on (its ``threads.py``)."""
+INSTALL_TOOLS = frozenset({"pip", "setuptools", "wheel"})
+"""Installers left out of the requirement closure: no brick computes with them (v0.10.1)."""
 _REQUIREMENT_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")
 
 
@@ -57,7 +66,8 @@ def _normalized(name: str) -> str:
 def _requirements(name: str) -> set[str]:
     """Return every distribution ``name`` requires, directly or through an installed one.
 
-    Every requirement counts, whatever its extra or marker (MorphoFeature's ``brick_cache``).
+    Every requirement counts, whatever its extra or marker (MorphoFeature's ``brick_cache``),
+    except the installers :data:`INSTALL_TOOLS`, which are neither listed nor followed.
     """
     found: set[str] = set()
     pending = [_normalized(name)]
@@ -68,7 +78,9 @@ def _requirements(name: str) -> set[str]:
             continue  # recorded as absent
         for requirement in requires:
             match = _REQUIREMENT_NAME.match(requirement.strip())
-            if match and _normalized(match.group()) not in found:
+            if not match or _normalized(match.group()) in INSTALL_TOOLS:
+                continue
+            if _normalized(match.group()) not in found:
                 found.add(_normalized(match.group()))
                 pending.append(_normalized(match.group()))
     return found
@@ -111,6 +123,23 @@ def library_identity(name: str) -> dict[str, object]:
     return found
 
 
+def uncertain_library(brick: Mapping[str, object]) -> tuple[str, str | None, str] | None:
+    """Return the library that makes a ``brick`` part uncertain: name, version and why.
+
+    None when the brick is certain or when its own code is what is uncertain (the brick's
+    reason comes first, as in :func:`brick_identity`).
+    """
+    code = brick.get("code")
+    if not brick.get("uncertain") or not isinstance(code, Mapping) or not code.get("verified"):
+        return None
+    libraries = brick.get("libraries")
+    for name, found in (libraries if isinstance(libraries, Mapping) else {}).items():
+        if isinstance(found, Mapping) and found.get("uncertain"):
+            version = found.get("version")
+            return str(name), version if isinstance(version, str) else None, str(found["uncertain"])
+    return None
+
+
 def thread_setting(threads: Mapping[str, object] | None = None) -> dict[str, object]:
     """Return the thread setting of the identity (RE7, MorphoFeature's ``thread_identity``).
 
@@ -141,7 +170,8 @@ def brick_identity(
         The brick's ID, as the output name uses it.
     libraries
         Libraries the brick computes with besides its requirements (MorphoFeature's
-        ``RESULT_LIBRARIES``); every installed ``nvidia-*`` is always added.
+        ``RESULT_LIBRARIES``), identified even when one is in :data:`INSTALL_TOOLS`; every
+        installed ``nvidia-*`` is always added.
     provider_manifest_sha256
         For a MorphoFeature provider, its manifest's SHA-256.
     weights

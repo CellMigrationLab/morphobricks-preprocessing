@@ -1819,3 +1819,18 @@ Raised during review; to be decided before the milestones that need them:
     hashes is `RUN_FOLDER_CONTENT_NOT_RECORDED` (ahead of the ADR, Spec issue 84); masks stay
     `fingerprint` for now (the run records no mask hash; a separate issue).
 
+93. Why was an entry output never reused in a conda environment, and what is left out of the
+    code identity? *Decided (3 December 2026, in the session fixing the v0.10.0 wave's
+    entry-identity gap; for the owner's review):* conda installs `setuptools` as an `.egg-info`
+    with no `RECORD`, and the identity's closure, every extra included, reached it, so every
+    record was `uncertain` (ADR 0007 (b)) and every rerun refused. The installers `pip`,
+    `setuptools` and `wheel` leave the closure (`entry_identity.INSTALL_TOOLS`): they install and
+    build distributions and no brick computes a value with them, so they are not libraries "the
+    brick may compute with". The smallest change the ADR allows: dropping extras would make the
+    identity weaker than MorphoFeature's `brick_cache` key (which takes every extra) and would not
+    remove `setuptools`, which some libraries require with no extra (torch on Python 3.12);
+    identifying an `.egg-info` by name and version would contradict ADR 0007 (b), which keeps
+    every other library without a `RECORD` uncertain. A first run under an uncertain identity now
+    warns that its output will never be reused (`EntryIdentityWarning`), and the refusal's fix
+    names an uncertain library rather than the brick. The ADR's record paragraph is to say that
+    the installers are not followed (a Spec note for the owner).

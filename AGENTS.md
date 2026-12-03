@@ -232,7 +232,8 @@ src/morphobricks_preprocessing/
                     0011 settings file, Q10), folder_values (no pixel), settings_template
   entry_record.py   morphobricks_entry.json: build_record, write_entry_record, check_entry_record,
                     EntryResult, reuse_or_refuse (RE10); entry_identity.py brick_identity (every
-                    file of the brick hashed against RECORD, libraries by RECORD digest);
+                    file of the brick hashed against RECORD, libraries by RECORD digest;
+                    pip, setuptools and wheel left out: INSTALL_TOOLS, v0.10.1);
                     entry_publish.py default_output, check_output_place, staging_folder, publish
                     (renameat2 RENAME_NOREPLACE, or an exclusive mkdir)
   notebook_entry_card.py the card "Run on a validated folder" of every brick (ADR 0007 Q6)

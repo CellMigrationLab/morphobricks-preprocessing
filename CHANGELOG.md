@@ -6,6 +6,32 @@ The design is [`docs/design-v0.4.md`](docs/design-v0.4.md), imported unchanged f
 are in [docs/plan.md](docs/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## Unreleased (v0.10.1)
+
+### Fixed
+
+- **An entry output is reusable in a conda environment** (Spec ADR 0007 RE10). Conda installs
+  `setuptools` as an `.egg-info` with no `RECORD`, and `brick_identity` followed every
+  requirement of the brick, every extra included, down to it: every record written there was
+  `uncertain`, so every rerun and `check` of the output was refused with
+  `ENTRY_IDENTITY_UNCERTAIN: ... (setuptools: RECORD missing)`. The installers `pip`,
+  `setuptools` and `wheel` are now neither listed nor followed in the identity's closure
+  (`entry_identity.INSTALL_TOOLS`): no brick computes a value with them. Any other library
+  without a `RECORD`, or editable, still makes the identity uncertain (ADR 0007 (b)); a name a
+  brick passes in `libraries` is identified whatever it is. An output whose v0.10.0 record lists
+  one of them is another identity for v0.10.1 (`ENTRY_OUTPUT_EXISTS` naming it); upgrading
+  preprocessing changes every brick's identity anyway, preprocessing being one of its libraries
+  (plan §12 question 93).
+- **A first run under an uncertain identity says so.** `write_entry_record` writes the record and
+  warns with `EntryIdentityWarning` (text from the new `identity_warning`, both re-exported) that
+  the output will never be reused, naming the reason and the fix, instead of only the next run
+  failing.
+- **The refusal's fix names the actual cause.** When the brick is a released install and a
+  library is what is uncertain, the fix of `ENTRY_IDENTITY_UNCERTAIN` names that library (no
+  `RECORD`: reinstall it with `pip install --force-reinstall --no-deps "<name>==<version>"`; or
+  an editable install) and says the brick needs no change, instead of "Install a released
+  `<brick>`" (`entry_errors.uncertain_code_fix`, `entry_identity.uncertain_library`).
+
 ## v0.10.0 (3 December 2026)
 
 Minor release with a **breaking change of file format**: the histogram table is
