@@ -72,7 +72,8 @@ def test_the_fix_for_the_brick_itself_is_the_adrs():
     )
     editable = uncertain_code_fix("fakepkg", ("lib", "1.0", "editable install"))
     assert editable.startswith("The library lib is an editable install; fakepkg itself")
-    assert 'pip install "lib==1.0"' in editable
+    # A plain install of the same version would be "already satisfied": pip must reinstall.
+    assert 'pip install --force-reinstall --no-deps "lib==1.0"' in editable
 
 
 def test_an_uncertain_brick_comes_before_its_libraries():

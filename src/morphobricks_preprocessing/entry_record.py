@@ -286,14 +286,15 @@ def write_entry_record(folder: str | os.PathLike, record: Mapping) -> Path:
     """
     data = _plain(record)
     _checked(data, Path(folder) / ENTRY_FILENAME)
-    if (message := identity_warning(data)) is not None:
-        warnings.warn(message, EntryIdentityWarning, stacklevel=2)
     text = json.dumps(data, sort_keys=True, ensure_ascii=False, indent=1) + "\n"
     path = Path(folder) / ENTRY_FILENAME
     with open(path, "x", encoding="utf-8", newline="\n") as handle:
         handle.write(text)
         handle.flush()
         os.fsync(handle.fileno())
+    # Only once the record is on disk: the warning says the output is written.
+    if (message := identity_warning(data)) is not None:
+        warnings.warn(message, EntryIdentityWarning, stacklevel=2)
     return path
 
 

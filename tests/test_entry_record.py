@@ -173,6 +173,18 @@ def test_a_first_run_under_an_uncertain_identity_is_published_and_never_reused(r
         entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(3,))
 
 
+def test_no_warning_when_the_record_is_not_written(run, tmp_path):
+    editable = dict(BRICK, uncertain="demo: editable install")
+    record = _record(run, brick=editable)
+    folder = tmp_path / "out"
+    folder.mkdir()
+    (folder / entry.ENTRY_FILENAME).write_text("{}", encoding="utf-8")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", entry.EntryIdentityWarning)
+        with pytest.raises(FileExistsError):
+            entry.write_entry_record(folder, record)
+
+
 def test_a_certain_first_run_warns_nothing(run):
     with warnings.catch_warnings():
         warnings.simplefilter("error", entry.EntryIdentityWarning)

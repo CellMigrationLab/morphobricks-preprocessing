@@ -243,7 +243,9 @@ def uncertain_code_fix(
         why (``"editable install"`` or ``"RECORD missing"``, from
         :func:`.entry_identity.library_identity`).
         The ADR's text names the brick; telling the user to reinstall a brick that is already a
-        released install would not help, so the fix names the library instead.
+        released install would not help, so the fix names the library instead. Both library
+        fixes force the reinstall: pip leaves an installed version that already satisfies the
+        pin (an editable one included) as it is.
     """
     if library is None:
         return (
@@ -262,7 +264,8 @@ def uncertain_code_fix(
         )
     return (
         f"The library {name} is an editable install; {brick} itself needs no change. Install a "
-        f'released {name} (pip install "{pinned}"), or give another --output.'
+        f'released {name} (pip install --force-reinstall --no-deps "{pinned}"), or give '
+        "another --output."
     )
 
 
