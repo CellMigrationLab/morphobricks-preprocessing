@@ -47,6 +47,7 @@ from .report import (
 )
 from .required_description import description_required_issue, is_published
 from .run import MODES, RESTART, Preflight, RunMode, preflight, run_experiment
+from .run.description_run import published_image_type
 from .run.recorded import usable
 from .run.reuse import read_previous, recorded_experiment_root
 from .validation import ValidationIssue, error
@@ -571,13 +572,18 @@ def _print_inputs(
     if reused:
         print(reused)
     print()
-    type_review = review_image_type(pre.metadata, review)
+    type_review = review_image_type(pre.metadata, review, declared=declared_type(args, pre))
     given = args.image_type or (recorded.image_type if recorded else None)
     image_type = given or type_review.suggested
     print(f"Image type: {image_type}")
     print(_image_type_note(type_review, given))
     print()
     return image_type
+
+
+def declared_type(args: argparse.Namespace, pre: Preflight) -> str | None:
+    """Return ``"rgb"`` when the published description declares every acquisition ``rgb``."""
+    return published_image_type(Path(args.output or default_output_folder(pre.discovery.root)))
 
 
 def _image_type_note(review: ImageTypeReview, given: str | None) -> str:

@@ -7,7 +7,10 @@ that ``run --masks`` accepts the masks folder: ``instances`` (each object has it
 is no default: the command never guesses what a mask is. The ID is the mask type's folder name
 unless ``:ID`` is given (needed when the folder name is not a valid mask ID). ``--masks`` also
 checks each mask type against the masks folder. The command prints what it declared and the two
-commands that follow (``run --masks``, then ``masks``). Exit status 1 for a refusal, with
+commands that follow (``run``, then ``masks``): with ``--masks`` they name that folder; without
+it they name none, because OME-Zarr label images and ``<image>_<type>.tif`` masks beside the
+images are found without a masks folder, and say when to add one. The experiment folder is
+named only when no run of the output folder records it. Exit status 1 for a refusal, with
 nothing written, else 0 (also when every mask type was declared as asked already).
 """
 
@@ -15,9 +18,17 @@ from __future__ import annotations
 
 import argparse
 import shlex
+from pathlib import Path
 
 from .description_rules import REPRESENTATIONS
 from .mask_declare import MaskDeclaration, MaskDeclarationRefused, declare_masks
+from .run.reuse import recorded_experiment_root
+
+NO_MASKS_FOLDER = (
+    "Add --masks FOLDER to both only when the masks are in a masks folder of their own: "
+    "OME-Zarr label images, and masks named <image>_<type>.tif beside their images, are found "
+    "without it."
+)
 
 
 def add_declare_masks_parser(commands: argparse._SubParsersAction) -> argparse.ArgumentParser:
@@ -90,9 +101,29 @@ def declare_masks_command(args: argparse.Namespace) -> int:
         print("Every mask type is declared as asked already; nothing was written.")
     else:
         print(f"Declared in {done.publication.path}: {', '.join(done.added)}.")
-    output = shlex.quote(str(args.output))
-    masks = shlex.quote(str(args.masks)) if args.masks else "MASKS"
-    print("Next, run preprocessing with the masks folder, then describe the masks:")
-    print(f"  morphobricks-preprocessing run --output {output} --masks {masks}")
-    print(f"  morphobricks-preprocessing masks --output {output} --masks {masks}")
+    for line in next_commands(args.output, args.masks):
+        print(line)
     return 0
+
+
+def next_commands(output: str, masks: str | None) -> list[str]:
+    """Return the lines naming the commands that follow a declaration.
+
+    ``masks`` is the masks folder given, or None: the masks may then be OME-Zarr label images
+    or masks beside the images, which ``run`` finds without ``--masks``, so no placeholder
+    folder is named. The experiment folder is named (``EXPERIMENT``) unless a run of the
+    output folder records it.
+    """
+    recorded, _ = recorded_experiment_root(Path(output).resolve())
+    target = ("" if recorded is not None else "EXPERIMENT ") + f"--output {shlex.quote(output)}"
+    if masks is not None:
+        option = f" --masks {shlex.quote(masks)}"
+        lines = ["Next, run preprocessing with the masks folder, then describe the masks:"]
+    else:
+        option = ""
+        lines = ["Next, run preprocessing again, then describe the masks:"]
+    lines += [
+        f"  morphobricks-preprocessing run {target}{option}",
+        f"  morphobricks-preprocessing masks {target}{option}",
+    ]
+    return lines if masks is not None else [*lines, NO_MASKS_FOLDER]

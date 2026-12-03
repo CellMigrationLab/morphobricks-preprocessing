@@ -1107,6 +1107,31 @@ notebook. A published description is never switched between modes by `describe`.
 output folder holds answers saved in the notebook (`morphobricks.draft.json`), the command
 publishes nothing (`R_DRAFT_EXISTS`): they are finished and published in the notebook.
 
+Images need not be three folder levels deep: images directly in condition folders
+(`exp1/condition_x/img.tif`) or in the experiment folder itself (one OME-Zarr mosaic, say) have
+the repeat and acquisition `single`, as everywhere. The draft lists the open questions only
+while some remain: `--accept-ids`, `--comparable` and `--confirmed-on` answer them, and the
+output says so.
+
+**Colour scanner files whose header does not say colour.** Some scanners (and some public H&E
+datasets) store red, green and blue as three interleaved samples per pixel under the TIFF
+photometric interpretation *minisblack*. Fast mode then refuses them
+(`R_FAST_LAYOUT_CONTRADICTION`, `image_type`), and the message names the fix. If the three
+samples are red, green and blue in this order, say so with `--rgb-header-override`:
+
+```bash
+morphobricks-preprocessing describe /data/he_cores --channels R,G,B --image-type rgb \
+    --accept-ids --comparable --confirmed-on 2026-12-03 --rgb-header-override --publish
+```
+
+Without a folder the statement covers every acquisition; `--rgb-header-override tumour/rep1`
+(repeatable, an acquisition folder relative to the experiment) covers only that one. It records
+`rgb_header_override = true` on those acquisitions, exactly as the notebook's Image type card
+does (see `R_IMAGE_TYPE_CONTRADICTS_HEADER` in §8); an image that is not three interleaved
+samples is still refused (`R_RGB_OVERRIDE_NOT_THREE_SAMPLES`). The option needs `--image-type
+rgb`, and it is a statement of a new fast-mode description only: a published description, or
+the strict mode, records it in the notebook.
+
 ### Stating pixel sizes (`calibrate`)
 
 Each image's pixel size (X and Y) and z-step (Z) come from its metadata. When the
@@ -1192,6 +1217,24 @@ rescaled. Large planes are read and written in blocks within `--memory-limit`. M
 never converted: keep using your masks folder, and keep the copies out of it
 (`copy_folder_overlaps_masks`; give `--masks` if your runs' masks folder is not the one
 recorded in the default output folder).
+
+**OME-Zarr copies (`--store ome-zarr`).** `convert EXPERIMENT --to FOLDER --axes ROLES --store
+ome-zarr` writes every image that is read as an OME-Zarr image (OME-NGFF 0.4, named
+`<image>.ome.zarr`, so its position ID is unchanged), with the same plan, lock, conversion
+record and refusals as the OME-TIFF copies; the notebook's **Also save a copy as OME-Zarr** and
+Python's `convert_experiment(..., store="ome-zarr")` write the same copies. RGB colour TIFFs are
+converted too (`--axes YXC`: their three samples become the copy's channel axis). OME-NGFF has
+no field for colour, so the copies cannot say RGB themselves: describe them with
+`--image-type rgb --channels R,G,B`, and `check` and `run` then suggest the image type `rgb`
+from the published description (no `--image-type rgb` needed). Reading OME-Zarr copies needs the
+`zarr` extra; writing them does not. `--project` writes OME-Zarr projections the same way.
+
+```bash
+morphobricks-preprocessing convert /data/he --to /data/he_zarr --axes YXC --store ome-zarr
+morphobricks-preprocessing describe /data/he_zarr --channels R,G,B --image-type rgb \
+    --accept-ids --comparable --confirmed-on 2026-12-03 --publish
+morphobricks-preprocessing run /data/he_zarr
+```
 
 Pixel sizes follow the roles. An axis you give another role than its metadata gets no size
 in the copy: after a Y/X swap the copy has no X or Y pixel size (the metadata's X size
@@ -1337,6 +1380,12 @@ morphobricks-preprocessing masks --output /data/exp1_MorphoBricks_Preprocessing 
   describe steps.
 - `--masks` also checks each mask type against the masks folder (no folder there that differs
   only in upper/lower case).
+- Masks that are not in a masks folder of their own, OME-Zarr label images (`<image>.zarr/labels/<type>`)
+  or `<image>_<type>.tif` beside the images, need no `--masks`: the command then prints the next
+  commands without it (`run EXPERIMENT --output FOLDER`, the experiment folder left out when a
+  run of the output folder records it).
+- `check` reports a mask type the description does not declare exactly as `run` refuses it
+  (`R_MASK_TYPE_NOT_DECLARED`, naming the type), so you see it before the run.
 - In Python: `morphobricks_preprocessing.mask_declare.declare_masks(output, {"Cells": "instances"})`.
 
 ### Converting a mask (`convert-mask`)
@@ -1614,8 +1663,8 @@ continues.
 | `partial_channel_coverage` | Warning | A biological repeat has a stain in only some of its imaging units (for example one technical repeat imaged an extra stain); the message counts imaging units (`rep1: PHASE in 1 of 2 imaging units`). The images are measured as acquired (the stain is blank where it was not acquired) and the coverage is in the manifest. Later analyses that pool the stain over the whole repeat refuse it (`A_SCOPE_INCOMPLETE`) unless you choose the imaging units that have it; that refusal counts images ("present in 2 of 4 images"). |
 | `R_MASK_CONTRADICTS_REPRESENTATION` | Error | The masks step found a file of a mask declared `binary` that is stored as floats, or holds, over all its planes together, a negative value or two or more different positive values (the message names the file and the values found, or its pixel type). A binary mask holds 0 and at most one positive value (an all-zero or all-foreground file is accepted), stored as integers or true/false. Declare the mask as `instances` in the description if every value is an object, or as `parent_labels` (grouped labels) if every value is one group, such as the mitochondria of one cell; or fix the file (save a float mask as integers). The file stays `not yet checked`, so an analysis that names the mask refuses it (`A_MASK_UNCHECKED`) without reading it. |
 | `R_UNIT_NOT_FOUND`, `R_UNIT_NOT_DECLARED`, `R_UNIT_NOT_HOMOGENEOUS`, `R_CHANNEL_COUNT_MISMATCH`, `R_HEADER_CONTRADICTION`, `R_IMAGE_TYPE_CONTRADICTS_HEADER`, `R_MASK_TYPE_NOT_DECLARED` | Error | The published description and the folder or the image headers disagree (the message says where). Correct the description, publish it again and run again. |
-| `R_IMAGE_TYPE_CONTRADICTS_HEADER` for colour scanner files, `R_RGB_OVERRIDE_NOT_THREE_SAMPLES`, `E_RGB_OVERRIDE_WITHOUT_RGB` | Error | Some scanners store colour (RGB) images with a header that does not say RGB (for example TIFF photometric *minisblack* with three samples per pixel). The acquisition declared `image_type = "rgb"` is then refused, and the message says so and names `rgb_header_override`. If the three samples are red, green and blue in this order, add `rgb_header_override = true` to that acquisition in `morphobricks.toml` (beside `image_type = "rgb"`; in the notebook, tick **Read these folders as colour (RGB) although their header does not say colour** on the Image type card of the Channels step) and publish again: the run then accepts the header and records the acquisition in the manifest as declared RGB with the header overridden (`image_type_header_overridden`, `header_photometric`). Every image whose header does not say RGB must have exactly three interleaved samples per pixel, else `R_RGB_OVERRIDE_NOT_THREE_SAMPLES` names the image (reported before `R_UNIT_NOT_HOMOGENEOUS`); the key on an acquisition that is not declared `rgb` is `E_RGB_OVERRIDE_WITHOUT_RGB`. Images of the acquisition that differ only in colour interpretation (some *minisblack*, some RGB) are then one layout. Images whose header already says RGB, or whose format states no colour interpretation (OME-Zarr), do not use the key; the manifest records, per image, whether it was used (`rgb_header_override_images`). Adding, removing or changing the key reopens the "same way" confirmation of that replicate. Only headers are read, never pixels. |
-| `R_FAST_LAYOUT_CONTRADICTION` | Error | The published description is in **fast mode** (it has a `channel_layout` table: "every imaging unit has the same channels in the same order", Spec ADR 0006) and some images of the acquisitions that follow it (`channels_from = "experiment"`) contradict that list. One message lists **every** contradicting image, with its FOV key (condition, repeat and acquisition folders, then the image name) and path, and every contradiction found in it: `image_type` (the header says colour where the list is not, or the reverse), `channel_count` (another number of channels), `header_order` (header names of the list in another order) or `header_names` (a header name that is no confirmed name of any channel of the list), each with its C index and what was expected and found. It is decided from the image headers only, before any pixel is read; nothing is reordered, dropped or guessed, and nothing was processed. Tag the acquisitions of these images on their own (`channels_from = "unit"`, confirmed per acquisition), publish again and run again. An image whose header gives no channel names (or an empty name) needs no evidence and follows the list; the manifest records each image of a fast acquisition in `fast_layout_images` (`header_verified` true only when every channel was confirmed by its header name). In such acquisitions this one code replaces `R_CHANNEL_COUNT_MISMATCH`, `R_HEADER_CONTRADICTION`, `R_IMAGE_TYPE_CONTRADICTS_HEADER` and `R_UNIT_NOT_HOMOGENEOUS` (which stays for the other axes); `R_RGB_OVERRIDE_NOT_THREE_SAMPLES` keeps its priority. An acquisition tagged on its own is checked as in a description without fast mode. Experiments with extra channels in some acquisitions are refused here: tag those acquisitions on their own. |
+| `R_IMAGE_TYPE_CONTRADICTS_HEADER` for colour scanner files, `R_RGB_OVERRIDE_NOT_THREE_SAMPLES`, `E_RGB_OVERRIDE_WITHOUT_RGB` | Error | Some scanners store colour (RGB) images with a header that does not say RGB (for example TIFF photometric *minisblack* with three samples per pixel). The acquisition declared `image_type = "rgb"` is then refused, and the message says so and names `rgb_header_override`. If the three samples are red, green and blue in this order, add `rgb_header_override = true` to that acquisition in `morphobricks.toml` (beside `image_type = "rgb"`; in the notebook, tick **Read these folders as colour (RGB) although their header does not say colour** on the Image type card of the Channels step; on the command line, for a new fast-mode description, `describe ... --image-type rgb --channels R,G,B --rgb-header-override`, §5) and publish again: the run then accepts the header and records the acquisition in the manifest as declared RGB with the header overridden (`image_type_header_overridden`, `header_photometric`). Every image whose header does not say RGB must have exactly three interleaved samples per pixel, else `R_RGB_OVERRIDE_NOT_THREE_SAMPLES` names the image (reported before `R_UNIT_NOT_HOMOGENEOUS`); the key on an acquisition that is not declared `rgb` is `E_RGB_OVERRIDE_WITHOUT_RGB`. Images of the acquisition that differ only in colour interpretation (some *minisblack*, some RGB) are then one layout. Images whose header already says RGB, or whose format states no colour interpretation (OME-Zarr), do not use the key; the manifest records, per image, whether it was used (`rgb_header_override_images`). Adding, removing or changing the key reopens the "same way" confirmation of that replicate. Only headers are read, never pixels. |
+| `R_FAST_LAYOUT_CONTRADICTION` | Error | The published description is in **fast mode** (it has a `channel_layout` table: "every imaging unit has the same channels in the same order", Spec ADR 0006) and some images of the acquisitions that follow it (`channels_from = "experiment"`) contradict that list. One message lists **every** contradicting image, with its FOV key (condition, repeat and acquisition folders, then the image name) and path, and every contradiction found in it: `image_type` (the header says colour where the list is not, or the reverse), `channel_count` (another number of channels), `header_order` (header names of the list in another order) or `header_names` (a header name that is no confirmed name of any channel of the list), each with its C index and what was expected and found. It is decided from the image headers only, before any pixel is read; nothing is reordered, dropped or guessed, and nothing was processed. Tag the acquisitions of these images on their own (`channels_from = "unit"`, confirmed per acquisition), publish again and run again. When the contradiction is an `image_type` of colour scanner files whose header does not say colour (three interleaved samples), the message names the RGB header override instead: `describe ... --image-type rgb --channels R,G,B --rgb-header-override [FOLDER]` (§5), or the notebook's Image type card. An image whose header gives no channel names (or an empty name) needs no evidence and follows the list; the manifest records each image of a fast acquisition in `fast_layout_images` (`header_verified` true only when every channel was confirmed by its header name). In such acquisitions this one code replaces `R_CHANNEL_COUNT_MISMATCH`, `R_HEADER_CONTRADICTION`, `R_IMAGE_TYPE_CONTRADICTS_HEADER` and `R_UNIT_NOT_HOMOGENEOUS` (which stays for the other axes); `R_RGB_OVERRIDE_NOT_THREE_SAMPLES` keeps its priority. An acquisition tagged on its own is checked as in a description without fast mode. Experiments with extra channels in some acquisitions are refused here: tag those acquisitions on their own. |
 | `folder_and_id_changed` | Error | *Check and save* (and publication) found an ID changed in the same save as a folder change of the same entity: for example a repeat ID `Day1 -> DayX` while one of its folders was renamed or removed, a condition ID changed while its folder was renamed, or a removed folder's ID typed for the new folder. Neither change is guessed from the other, so the message names the entity, its saved ID and its folders. Undo the ID edit: put the saved ID back (the folder change then saves on its own). A removed folder's ID stays used and is not given to another folder (experiment-v1 4.9). Nothing was published. |
 | `R_DRAFT_CHANGED` | Error | Notebook: `morphobricks.draft.json` was changed since this notebook read or saved it (another notebook, or a program, saved its own answers in the same output folder). Nothing was saved or published, and the answers saved there are kept. Press **Check folder** in step 1 to read them, then give your change again. |
 | `R_DRAFT_EXISTS` | Error | Command line (`describe --publish`): the output folder holds `morphobricks.draft.json`, answers saved in the notebook that the command does not read. Nothing was published or written. Finish those answers and publish them in the notebook (step 1, **Check folder**, then **Check and save**), or, if they are not wanted, remove or archive that file yourself and run the command again. |

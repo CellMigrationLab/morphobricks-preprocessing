@@ -96,6 +96,13 @@ def layout_of(
     return Layout(count, tuple(meta.raw_channel_names), meta.rgb_samples or rgb, axes)
 
 
+OVERRIDE_HOW = (
+    "describe EXPERIMENT ... --image-type rgb --channels R,G,B --rgb-header-override FOLDER, "
+    "or Image type in the notebook"
+)
+"""How the user declares the RGB header override (the command line's option, the notebook)."""
+
+
 def type_issue(declared: Unit, layout: Layout, meta: TiffMetadata) -> tuple[str, str] | None:
     """Return the code and text of one image whose header contradicts its unit, else None.
 
@@ -123,7 +130,8 @@ def type_issue(declared: Unit, layout: Layout, meta: TiffMetadata) -> tuple[str,
         what += (
             f" (photometric {meta.photometric or 'not stated'}) but stores "
             f"{OVERRIDE_SAMPLES} interleaved samples per pixel: if they are R, G and B in this "
-            "order, declare rgb_header_override = true on this unit (experiment-v1 4.4b)"
+            "order, declare rgb_header_override = true on this unit (experiment-v1 4.4b: "
+            f"{OVERRIDE_HOW})"
         )
     return IMAGE_TYPE_CONTRADICTS_HEADER, what
 

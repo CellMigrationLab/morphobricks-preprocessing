@@ -6,6 +6,52 @@ The design is [`docs/design-v0.4.md`](docs/design-v0.4.md), imported unchanged f
 are in [docs/plan.md](docs/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## Unreleased (v0.10.1)
+
+Patch release: command-line gaps a new user met before reaching the next brick (the clean
+environment test of the v0.10.0 wave, 3 December 2026). No format change.
+
+### Fixed
+
+- **Fast `describe` with images fewer than three folder levels deep** no longer crashes
+  (`IndexError` in `cli_describe._unit_of`): images directly in condition folders
+  (`exp/condition_x/img.tif`, a documented layout) and an image in the experiment folder itself
+  (one OME-Zarr mosaic) take their unit from the discovered leaf folder (`single` for the missing
+  levels), as the draft does.
+- **`check` reports an undeclared mask type** (an OME-Zarr label image, for example) as `run`
+  refuses it, `R_MASK_TYPE_NOT_DECLARED` with the same message and fix
+  (`physical_check.undeclared_mask_types`, shared); it exits with status 1. The message no
+  longer says "the masks folder" for label images, and its fix names the type found
+  (`--type cells=REPRESENTATION`), never a guessed representation.
+- **`declare-masks` names the right next commands:** without `--masks` it no longer prints
+  `run --masks MASKS`; OME-Zarr label images and masks beside the images need no masks folder,
+  and the experiment folder is named (`EXPERIMENT`) only when no run of the output folder
+  records it.
+- **Fast `describe` prints "N open questions (answered by you, in the notebook)" only when
+  questions remain:** with `--accept-ids`, `--comparable` and `--confirmed-on` it says the
+  options answer them; otherwise it lists only the questions left, naming the options.
+- **The image-type suggestion of `check` and `run` follows the published description** when it
+  declares every acquisition `rgb` and RGB is possible (`image_type.declared_image_type`,
+  `review_image_type(..., declared=)`). An OME-Zarr copy written by
+  `convert_experiment(..., store="ome-zarr")` from RGB TIFFs cannot itself say it is RGB:
+  OME-NGFF 0.4 has no colour field (its `omero` colours are display only) and the conversion
+  record does not record it, so the suggestion cannot follow the converter; before, `run`
+  recorded such a run as `fluorescence` unless given `--image-type rgb`.
+
+### Added
+
+- **`describe --rgb-header-override [FOLDER]`** (fast mode, with `--image-type rgb`): records
+  `rgb_header_override = true` on every acquisition, or on the acquisition folders named
+  (repeatable), exactly as the notebook's Image type card does, for colour scanner TIFFs whose
+  header says *minisblack* (for example the Zenodo 4550300 cores). Refused with a channel list,
+  an unknown folder, a published description or `--strict`. The refusal of such images
+  (`R_FAST_LAYOUT_CONTRADICTION` and `R_IMAGE_TYPE_CONTRADICTS_HEADER`) now names the option
+  beside the notebook card.
+- **`convert --store ome-zarr`** writes every image that is read as an OME-Zarr copy (OME-NGFF
+  0.4, `<image>.ome.zarr`), as `convert_experiment(..., store="ome-zarr")` and the notebook do;
+  RGB TIFFs included. Default `ome-tiff`, as before. The user guide (§5) shows the H&E route:
+  `convert --store ome-zarr`, `describe --image-type rgb`, `run`.
+
 ## v0.10.0 (3 December 2026)
 
 Minor release with a **breaking change of file format**: the histogram table is
