@@ -1834,3 +1834,13 @@ Raised during review; to be decided before the milestones that need them:
     warns that its output will never be reused (`EntryIdentityWarning`), and the refusal's fix
     names an uncertain library rather than the brick. The ADR's record paragraph is to say that
     the installers are not followed (a Spec note for the owner).
+
+94. How should the command line close the gaps a new user met before the next brick (v0.10.1,
+    pull request 620)? *Decided (owner, 3 December 2026):* the image-type suggestion of `check`
+    and `run` follows the published description when it declares every acquisition `rgb` (no
+    marker is written into OME-Zarr copies: OME-NGFF 0.4 has no colour field); an image type
+    recorded by an earlier run still comes before the suggestion (`--image-type`, then the
+    recorded type, then the suggestion); `describe --rgb-header-override [FOLDER]` stays one
+    option, without a folder for every acquisition, with a folder (repeatable, relative to the
+    experiment) for that one; `check` reports an undeclared mask type as an error, as `run`
+    refuses it, and exits with status 1.

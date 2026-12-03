@@ -282,6 +282,22 @@ def _check_unit(
     return issues, None if issues else reference, verified, unchecked, unnamed
 
 
+def undeclared_mask_types(
+    description: Description, mask_types: Iterable[str]
+) -> list[PhysicalIssue]:
+    """Return ``R_MASK_TYPE_NOT_DECLARED`` for each mask type found that is not declared.
+
+    The one rule of ``run`` (through :func:`check_physical`) and ``check``: a mask type found
+    (a masks folder's subfolder, ``<image>_<type>.tif`` beside the images, or an OME-Zarr
+    label image) must be the ``source_type`` of a declared mask. Only names are compared.
+    """
+    known = {mask.source_type for mask in description.masks.values()}
+    return [
+        PhysicalIssue(MASK_TYPE_NOT_DECLARED, None, detail=name)
+        for name in sorted(set(mask_types) - known)
+    ]
+
+
 def check_physical(
     description: Description,
     discovery: DiscoveryResult,
@@ -359,11 +375,7 @@ def check_physical(
         if layout is not None:
             layouts[key] = layout
     if mask_types is not None:
-        known = {mask.source_type for mask in description.masks.values()}
-        issues += [
-            PhysicalIssue(MASK_TYPE_NOT_DECLARED, None, detail=name)
-            for name in sorted(set(mask_types) - known)
-        ]
+        issues += undeclared_mask_types(description, mask_types)
     return PhysicalReport(
         tuple(issues),
         MappingProxyType(layouts),

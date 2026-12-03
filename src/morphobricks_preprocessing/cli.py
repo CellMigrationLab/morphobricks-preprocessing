@@ -51,6 +51,7 @@ from .cli_run import (
     add_missing_as_singleton,
     add_run_arguments,
     command_preflight,
+    declared_type,
     description_refusal,
     missing_as_singleton,
     parse_size,
@@ -61,11 +62,13 @@ from .cli_run import (
 )
 from .cli_settings import add_settings_parser, settings_command
 from .cli_tissue_mask import add_tissue_mask_parser, tissue_mask_command
+from .description_run_text import physical_issues
 from .discovery import default_output_folder
 from .image_type import review_image_type
 from .log_target import log_refusal, run_log_refusal
 from .mask_text import mask_summary
 from .masks import mask_axes_option
+from .physical_check import undeclared_mask_types
 from .report import (
     axis_check_summary,
     balance_summary,
@@ -79,6 +82,9 @@ from .run import (
     write_check_report,
 )
 from .run.check_step import suggested_review
+from .run.description_run import load_description
+from .run.preflight import Preflight
+from .validation import ValidationIssue
 
 __all__ = ["build_parser", "main", "parse_size"]
 
@@ -285,6 +291,10 @@ def _check(args: argparse.Namespace) -> int:
     if pre.issues:
         print()
         print(format_issues(pre.issues))
+    undeclared = undeclared_mask_issues(args, pre)
+    if undeclared:  # as 'run' refuses them, with its words
+        print()
+        print(format_issues(undeclared))
     axis_errors = ()
     if review is not None:
         # The suggested roles are the header's own, so they never contradict it; 'run'
@@ -306,16 +316,32 @@ def _check(args: argparse.Namespace) -> int:
             f"Suggested option for 'run': --axes {pre.suggested_mapping.roles_string}"
             f"{singleton} (axes in the files: {pre.suggested_mapping.axes})"
         )
-        type_review = review_image_type(pre.metadata, review)
+        type_review = review_image_type(pre.metadata, review, declared=declared_type(args, pre))
         print(
             f"Suggested image type: {type_review.suggested}, because {type_review.reason}. "
             "'run' uses it unless you give --image-type."
         )
-    path, refusal = write_check_report(pre, args.output, review)
+    path, refusal = write_check_report(pre, args.output, review, extra=undeclared)
     print()
     print(format_issues([refusal]) if refusal else f"Report written to {path}" if path else "")
-    blocked = not pre.ok or axis_errors or refusal is not None
+    blocked = not pre.ok or axis_errors or undeclared or refusal is not None
     return 1 if blocked else 0  # every error printed exits with 1, as 'run' does
+
+
+def undeclared_mask_issues(args: argparse.Namespace, pre: Preflight) -> list[ValidationIssue]:
+    """Return ``run``'s refusal of every mask type found that the description does not declare.
+
+    ``check`` reads no pixel and confirms no axis role, so it does not run the description's
+    physical checks; the mask types are names only, so it reports them exactly as ``run``
+    would refuse them (``R_MASK_TYPE_NOT_DECLARED``), OME-Zarr label images included.
+    """
+    if pre.masks is None or not pre.masks.types:
+        return []
+    output = Path(args.output) if args.output else default_output_folder(pre.discovery.root)
+    found, _ = load_description(output.resolve())
+    if found is None:  # an unreadable description is refused by 'run' with its own words
+        return []
+    return physical_issues(undeclared_mask_types(found.description, pre.masks.types))
 
 
 def _log_refusal(args: argparse.Namespace) -> str | None:

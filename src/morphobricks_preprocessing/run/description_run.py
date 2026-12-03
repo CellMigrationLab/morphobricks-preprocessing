@@ -37,6 +37,7 @@ from ..description_run_text import (
 )
 from ..design import DesignTable
 from ..design_derive import derive_design
+from ..image_type import declared_image_type
 from ..lab_links import LabLinks, repeat_code_issues
 from ..mask_representation import NOT_CHECKED, file_status, read_checked
 from ..physical_check import PhysicalReport, check_physical
@@ -170,6 +171,17 @@ def check_description(
         mask_types=None if masks is None else masks.types,
     )
     return replace(found, physical=report), [*units, *physical_issues(report.issues)]
+
+
+def published_image_type(output: Path) -> str | None:
+    """Return ``"rgb"`` when the output folder's description declares every acquisition ``rgb``.
+
+    The suggestion of ``check`` and ``run`` then follows the user's declaration where the
+    headers cannot say colour (OME-Zarr images, :func:`..image_type.declared_image_type`).
+    None without a readable published description.
+    """
+    found, _ = load_description(output.resolve())
+    return declared_image_type(None if found is None else found.description)
 
 
 GLOBAL_UNIT_CODES = frozenset({"mixed_dtypes", "inconsistent_dimensions"})
