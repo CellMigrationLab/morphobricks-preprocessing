@@ -184,6 +184,65 @@ changes v1. The complete rule record (below) and its SHA-256 are written to the 
 tuned per image, and nothing is tuned silently. The preview and the "% kept" figure are how the
 user judges whether the rule suits their slides.
 
+### `he_tissue_v2`: the white estimated from the plane (v0.10.1)
+
+**Why (3 December 2026).** On the Zenodo 4550300 H&E TMA cores (set B of criterion 3; 2048 x 2048
+`uint8` RGB, photometric tag wrongly MINISBLACK, read with `rgb_header_override = true`),
+`tissue-mask` kept **0.0 %** of every core, so fiberfeatures measured `roi_area_px = 0`. The
+channels are R, G, B in order (the override is applied before the rule) and the mask is not
+inverted: the scanner's glass is near **(127, 135, 145)**, not 255, and the brightest pixel of
+1B_D9 is (138, 154, 154). Against v1's fixed white of 255 every pixel has `OD >= 0.22`, so the
+background (`max(OD) < 0.08`) never fires and `H >= 0.05` holds everywhere: the whole plane was
+"nuclei" (`fractions` `nuclei` 1.0).
+
+**The rule.** `he_tissue_v2` is v1 on the plane rescaled to its own white:
+
+1. the white, per channel: the median of the pixels whose `R + G + B` is at or above the 99.9th
+   percentile of `R + G + B` (NumPy `percentile`, method `linear`), raised to at least 1
+   (`he_tissue_rule.estimate_white`; counting only, no colour maths);
+2. the plane rescaled with normalization's `rescale_to_white` (N69:
+   `clip(rint(I * 255 / white), 0, 255)` as `uint8`, `rint` half to even);
+3. v1's components, thresholds and clean-up, unchanged, on the rescaled plane (`E` and `H` from
+   `he_eosin`, `OD` against 255).
+
+No threshold or size of v1 changed (the record's `components` are v1's). The record is version 2,
+`input.white` `"estimated"`, with a `white` entry stating steps 1 and 2; v1 is unchanged and
+still offered (`rule="he_tissue_v1"`). v2 is the default of `RunInputs.he_tissue_mask`,
+`preview_he_tissue_mask`, `he_tissue_mask_array`, `tissue-mask` and the notebook card. Both are
+provisional; the acceptance criteria above apply to v2 as they did to v1. The estimated white is
+in the preview (`TissueMaskPreview.white`), not in the lineage line, whose source digest and rule
+record determine it (the BM15 line keys are unchanged).
+
+**Measured (3 December 2026, scikit-image 0.26.0, normalization v0.10.0).** Kept share:
+
+| Image | v1 kept | v2 white | v2 kept | v2 background | v2 nuclei |
+| --- | --- | --- | --- | --- | --- |
+| Zenodo `1B_D9_WB.tif` (SHA-256 `8c74cadd…`) | 0.00 % | (130, 138, 149) | 46.8 % | 41.9 % | 11.3 % |
+| Zenodo `2B_A6_WB.tif` (SHA-256 `6e49f686…`) | 0.00 % | (127, 134, 142) | 44.4 % | 52.6 % | 2.9 % |
+| Zenodo `1B_F3_WB.tif` | 0.00 % | (136, 147, 168) | 52.6 % | 28.4 % | 19.1 % |
+| Zenodo `2B_G5_WB.tif` | 0.00 % | (141, 143, 153) | 40.6 % | 44.7 % | 14.8 % |
+| Zenodo `2B_H2_WB.tif` | 0.00 % | (141, 142, 152) | 38.3 % | 44.7 % | 17.0 % |
+| Zenodo `2B_G3_WB.tif` | 0.00 % | (141, 143, 152) | 29.8 % | 66.4 % | 3.8 % |
+| Zenodo `2B_E9_WB.tif` (a thin strip of tissue) | 0.00 % | (127, 134, 143) | 7.2 % | 85.8 % | 7.0 % |
+
+(the seven cores of the record's `validation2.zip`, SHA-256 `f7eb874b…`). On CMU-1 (set A, white
+glass), 33 tiles of 1024 x 1024 at level 1 with at least 5 % tissue: the estimated white is
+251 to 255 in every channel and v2's kept share is within 0.4 points of v1's on every tile; the 12
+level-1 tiles of 512 x 512 with the least near-white (2 to 7 %): Dice of v1 and v2 masks 0.978 to
+0.998. Blank slides (uniform 255, glass at 242 or at (127, 135, 145) with noise): 0 % kept under
+both rules. The PI-1 to PI-4 images (owner's, not public) were not rerun; their v1 numbers above
+stand, and v2 equals v1 on any plane whose brightest 0.1 % are white.
+
+**Limitation.** The white is read from the plane: a plane with no glass, lumen or fat (tissue
+from edge to edge) takes its brightest tissue as white, and pale tissue then moves towards
+background. The preview and the printed kept share show it; `rule="he_tissue_v1"` is the choice
+for such planes on a white-balanced scanner.
+
+**Regression fixture.** `tests/data/he_core_1B_D9_crop.npz`: rows 500-819, columns 80-399 of
+`1B_D9_WB.tif` (CC-BY-4.0, Eliceiri, Li, Keikhosravi 2021, doi 10.5281/zenodo.4550300), written by
+`tests/data/make_he_core_crop.py` from the checked zip. v1 keeps 0 % of it, v2 35.0 %
+(`tests/test_he_tissue_v2.py`, also through a run with the header override).
+
 ### The canonical rule record
 
 The rule is defined once, as an immutable record in the helper's module, and written whole into

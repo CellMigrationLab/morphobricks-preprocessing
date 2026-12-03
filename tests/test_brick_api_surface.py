@@ -84,11 +84,11 @@ RUN_INPUTS_METHODS = {
     "histograms": "(self) -> 'tuple[PlaneRecord, ...]'",
     # Spec ADR 0005 BM15: the opt-in H&E tissue mask helper (imported lazily, he-mask extra).
     "he_tissue_mask": (
-        "(self, fov: 'Fov | str', *, output_mask_id: 'str', rule: 'str' = 'he_tissue_v1') "
+        "(self, fov: 'Fov | str', *, output_mask_id: 'str', rule: 'str' = 'he_tissue_v2') "
         "-> 'TissueMaskResult'"
     ),
     "preview_he_tissue_mask": (
-        "(self, fov: 'Fov | str', *, rule: 'str' = 'he_tissue_v1') -> 'TissueMaskPreview'"
+        "(self, fov: 'Fov | str', *, rule: 'str' = 'he_tissue_v2') -> 'TissueMaskPreview'"
     ),
     "description": "(self) -> 'Description'",
     "section_digests": "(self) -> 'dict[str, str]'",

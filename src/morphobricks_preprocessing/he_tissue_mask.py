@@ -1,8 +1,9 @@
 """The opt-in H&E tissue mask helper (Spec ADR 0005 BM15; design ``docs/design/he-tissue-mask.md``).
 
 ``RunInputs.he_tissue_mask(fov, output_mask_id=...)`` writes one ``uint8`` region mask of one RGB
-position: ``1`` where the fixed rule (:mod:`.he_tissue_rule`, ``he_tissue_v1``, **provisional**)
-keeps the pixel, ``0`` where it leaves out nuclei, red blood cells or empty space.
+position: ``1`` where the fixed rule (:mod:`.he_tissue_rule`, ``he_tissue_v2`` by default,
+``he_tissue_v1`` on request, both **provisional**) keeps the pixel, ``0`` where it leaves out
+nuclei, red blood cells or empty space.
 ``RunInputs.preview_he_tissue_mask(fov)`` computes the same in memory and writes nothing. Both
 are reached through :class:`.run_inputs_tissue.TissueMaskInputs`, which imports this module only
 when called: scikit-image, normalization's ``stain`` module and this module stay out of a core
@@ -24,8 +25,11 @@ lineage line is not this same computation as far as it can be told without pixel
 **Colour maths: normalization's, never reimplemented.** ``E`` and ``H`` are
 ``stain.to_scalar(rgb, axes="CYX", preset="he_eosin")``'s ``image`` and ``exclusion``; the
 per-channel optical density is ``optical_density(rgb_yxc(rgb, "CYX"), check_white((255, 255,
-255)))``, unpacked as ``(od, od_floored)``. The HED matrix is only looked up by the preset's own
-name for it, to hash it into the rule record.
+255)))``, unpacked as ``(od, od_floored)``. Under ``he_tissue_v2`` both are computed on the
+plane rescaled to its estimated white by normalization's ``rescale_to_white``
+(:func:`.he_tissue_rule.estimate_white`); the white is in the preview, not in the lineage
+line, whose ``source.content_sha256`` and rule record determine it. The HED matrix is only
+looked up by the preset's own name for it, to hash it into the rule record.
 
 **Output and publication.** The file goes to ``<masks folder>/<output mask ID>/<the image's
 folders>/<position ID>.tif`` with its line of ``mask_lineage.jsonl`` (the BM15 schema,
@@ -55,16 +59,22 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import scipy
 from morphobricks_normalization import stain
-from morphobricks_normalization.optical_density import check_white, optical_density
+from morphobricks_normalization.optical_density import (
+    check_white,
+    optical_density,
+    rescale_to_white,
+)
 from morphobricks_normalization.scalar_inputs import rgb_yxc
 
 from .code_identity import code_identity
 from .he_tissue_rule import (
-    HE_TISSUE_V1,
+    DEFAULT_RULE,
     OPERATION,
     PROVISIONAL,
     RULES,
     TissueComponents,
+    estimate_white,
+    estimates_white,
     rule_record,
     tissue_components,
 )
@@ -158,9 +168,12 @@ class TissueMaskPreview:
     fractions
         As :attr:`TissueMaskResult.fractions`, from the full-resolution mask.
     rule
-        The rule's canonical record (``status`` ``"provisional"`` for ``he_tissue_v1``).
+        The rule's canonical record (``status`` ``"provisional"``).
     code
         The two code identities; ``reusable`` is True only when both are verified.
+    white
+        The white the plane was rescaled to before ``E``, ``H`` and ``od`` (``he_tissue_v2``),
+        R, G, B; ``None`` for a rule with the fixed white 255 (``he_tissue_v1``).
     """
 
     image: str
@@ -173,6 +186,7 @@ class TissueMaskPreview:
     fractions: Mapping[str, float]
     rule: Mapping[str, Any]
     code: Mapping[str, Mapping[str, object]]
+    white: tuple[float, float, float] | None = None
 
     @property
     def reusable(self) -> bool:
@@ -305,7 +319,7 @@ def resolved_fov(run: RunInputs, fov: object) -> Fov:
     return found
 
 
-def preview(run: RunInputs, fov: object, *, rule: str = HE_TISSUE_V1) -> TissueMaskPreview:
+def preview(run: RunInputs, fov: object, *, rule: str = DEFAULT_RULE) -> TissueMaskPreview:
     """Compute one position's tissue mask in memory (``RunInputs.preview_he_tissue_mask``)."""
     found = resolved_fov(run, fov)
     record = current_rule(rule)
@@ -313,7 +327,7 @@ def preview(run: RunInputs, fov: object, *, rule: str = HE_TISSUE_V1) -> TissueM
 
 
 def he_tissue_mask(
-    run: RunInputs, fov: object, *, output_mask_id: str, rule: str = HE_TISSUE_V1
+    run: RunInputs, fov: object, *, output_mask_id: str, rule: str = DEFAULT_RULE
 ) -> TissueMaskResult:
     """Write one position's tissue mask with its lineage line (``RunInputs.he_tissue_mask``).
 
@@ -467,10 +481,19 @@ def rule_on_plane(
     Every route calls it (the run route through :func:`_compute`, after its read, and
     ``he_tissue_mask_array`` on its array moved to ``(3, Y, X)``), so their masks are one
     computation, never a copy. The caller has checked the plane and the rule
-    (:func:`current_rule`). ``image`` labels the plane in the result.
+    (:func:`current_rule`). ``image`` labels the plane in the result. A rule that estimates
+    the white (``he_tissue_v2``) rescales the plane to it with normalization's
+    ``rescale_to_white`` first; ``E``, ``H`` and ``od`` are then of the rescaled plane.
     """
-    scalar = stain.to_scalar(pixels, axes=SOURCE_AXES, preset=PRESET)
-    od, od_floored = _optical_density(pixels)
+    white = None
+    measured = pixels
+    if estimates_white(record):
+        rgb = rgb_yxc(pixels, SOURCE_AXES)
+        white = estimate_white(rgb)
+        rescaled, _clipped = rescale_to_white(rgb, check_white(white))
+        measured = np.ascontiguousarray(np.moveaxis(rescaled, -1, 0))
+    scalar = stain.to_scalar(measured, axes=SOURCE_AXES, preset=PRESET)
+    od, od_floored = _optical_density(measured)
     components = tissue_components(scalar.image, scalar.exclusion, od, record)
     fractions = {**components.fractions(), "od_floored": od_floored}
     return TissueMaskPreview(
@@ -484,6 +507,7 @@ def rule_on_plane(
         fractions=MappingProxyType(fractions),
         rule=MappingProxyType(record),
         code=code_identities(),
+        white=white,
     )
 
 

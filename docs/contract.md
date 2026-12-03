@@ -1220,11 +1220,11 @@ time.
 An opt-in helper, never run by default, computes a `binary` **region** mask from one declared
 RGB image with a named, versioned, fixed rule whose colour maths is normalization's
 (`docs/design/he-tissue-mask.md`). `RunInputs.he_tissue_mask(fov, *, output_mask_id,
-rule="he_tissue_v1")` writes it and returns `TissueMaskResult` (`image`, `mask_id`, `path`,
+rule="he_tissue_v2")` writes it and returns `TissueMaskResult` (`image`, `mask_id`, `path`,
 `line`, `published`, `reusable`, `fractions`); `RunInputs.preview_he_tissue_mask(fov, *,
-rule="he_tissue_v1")` computes it in memory and returns `TissueMaskPreview` (`E`, `H`, `od`,
-`od_floored` exactly as normalization returns them, the components, `fractions`, the rule record
-and the code identities); it writes nothing. The command `tissue-mask` and the notebook card
+rule="he_tissue_v2")` computes it in memory and returns `TissueMaskPreview` (`E`, `H`, `od`,
+`od_floored` exactly as normalization returns them, the components, `fractions`, the rule record,
+the code identities and `white`, the white the plane was rescaled to, `None` under v1); it writes nothing. The command `tissue-mask` and the notebook card
 **Make an H&E tissue mask** call them. scikit-image (the `he-mask` extra:
 `pip install "morphobricks-preprocessing[he-mask]"`, which installs
 `morphobricks-normalization[histology]`), normalization's `stain` module and the helper's module
@@ -1244,6 +1244,20 @@ removed). `keep = not (nuclei or red_cells or background)`. Pieces are 8-connect
 means fewer than N pixels, a disk is `x*x + y*y <= r*r`, the structuring element is clipped by
 the image border (never padded or wrapped; the opening's erosion counts only pixels inside the
 image), and every size is in pixels: no pixel size is read or used.
+
+**The rule `he_tissue_v2` (v0.10.1, the default; also provisional)** is `he_tissue_v1` on the plane
+rescaled to its own white. v1's white is fixed at 255, so on a scan whose glass is grey (the
+Zenodo 4550300 TMA cores, glass near (127, 135, 145)) every pixel reads as stained and v1 keeps
+0 %. v2 estimates the white per channel as the median of the pixels whose `R + G + B` is at or
+above the 99.9th percentile of `R + G + B` (NumPy, method `linear`), at least 1; rescales the plane
+with normalization's `rescale_to_white` (`clip(rint(I * 255 / white), 0, 255)` as `uint8`); and
+applies v1's components, thresholds and clean-up unchanged to the rescaled plane (`E`, `H` and
+`od` are then the rescaled plane's). When the plane's brightest pixels are white (255) the
+rescaling is the identity and v2 equals v1. The white is read from the plane, so a plane with no
+glass or empty space takes its brightest tissue as white. The rule record (version 2,
+`input.white` `"estimated"`, a `white` entry stating the estimate and the rescaling) is written in
+the lineage like v1's; the white itself is not a lineage key (it follows from the source content
+digest and the rule record). `he_tissue_v1` stays offered unchanged with `rule="he_tissue_v1"`.
 
 **Inputs, refused before any pixel is read** (a `ValueError` naming the position): the position
 is resolved by its image path from `RunInputs.fovs()`, and a caller's `image_type`, axes, counts
@@ -1295,10 +1309,10 @@ object at any depth is refused in both schemas (it was kept silently before).
 
 ### 15.4 The H&E tissue mask of an array, with no run (roadmap K3)
 
-`he_tissue_mask_array(rgb, *, rule="he_tissue_v1") -> TissueMaskArray` (owner decision of
+`he_tissue_mask_array(rgb, *, rule="he_tissue_v2") -> TissueMaskArray` (owner decision of
 17 November 2026: in preprocessing) computes §15.3's rule on one image array in memory, for
 users who have pixels but no MorphoBricks run (a script, another brick's folder command). **The
-rule is the same provisional `he_tissue_v1`**, and the computation is the run route's own: the
+rules are the same provisional `he_tissue_v2` (the default) and `he_tissue_v1`**, and the computation is the run route's own: the
 array is moved to `(3, Y, X)` and given to the one function `RunInputs.he_tissue_mask` and
 `preview_he_tissue_mask` call after their read (`he_tissue_mask.rule_on_plane`), never a copy,
 so the mask is bitwise equal to the file the run route writes for the same pixels (tested on the
@@ -1319,11 +1333,12 @@ a pixel type other than `uint8`, or a shape other than `(Y, X, 3)` (R, G, B last
 (`ImportError` naming `pip install "morphobricks-preprocessing[he-mask]"`). The input checks
 import nothing of the extra; scikit-image, normalization's `stain` module and the helper's
 module are imported only past them, never by `import morphobricks_preprocessing`. Like the run
-route it takes no pixel size (sizes are pixels), no white (fixed at 255) and no thresholds.
+route it takes no pixel size (sizes are pixels), no white (fixed at 255 under v1, estimated from
+the plane under v2) and no thresholds.
 
 **Result.** `TissueMaskArray` (frozen): `mask`, boolean `(Y, X)`, `True` kept (a region, BM3;
 being boolean, an in-memory consumer refuses it as an object set, BM4); and `record`, a frozen
-`TissueMaskArrayRecord`: `rule_id` (`"he_tissue_v1"`), `operation` (`"he_tissue_mask"`),
+`TissueMaskArrayRecord`: `rule_id` (`"he_tissue_v2"` by default), `operation` (`"he_tissue_mask"`),
 `rule_text` (the complete rule record in its canonical JSON, keys sorted and no spaces: exactly
 the text `rule_sha256` is the SHA-256 of, as UTF-8; `rule` returns it as a new dict, with
 `rule_version`, `status` `"provisional"` and `provisional`), `rule_sha256`, `code` (BM15's code

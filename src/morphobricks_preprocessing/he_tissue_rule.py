@@ -14,7 +14,20 @@ record**, so the record written to the lineage is exactly what ran.
 - background: ``max(OD_R, OD_G, OD_B) < 0.08``; opened by a disk of radius 2, then pieces under
   1000 px removed (only lumens, fat and tears; not the gaps between fibres).
 
-``keep = not (nuclei or red_cells or background)``. ``E`` and ``H`` are normalization's
+``keep = not (nuclei or red_cells or background)``.
+
+``he_tissue_v2`` (status ``"provisional"``; the default since v0.10.1) is ``he_tissue_v1`` on the
+plane rescaled to its own white: v1 fixes the white at 255, so a scan whose glass is grey (the
+Zenodo 4550300 cores, glass near (127, 135, 145)) read as stained everywhere and v1 kept 0 %.
+v2 estimates the white per channel as the **median of the pixels whose R + G + B is at or above
+the 99.9th percentile of R + G + B** (NumPy ``percentile``, method ``linear``), raised to at
+least 1 (:func:`estimate_white`), rescales the plane with normalization's
+``rescale_to_white`` (``clip(rint(I * 255 / white), 0, 255)`` as uint8, N69) and then applies
+v1's components unchanged to the rescaled plane. On a plane whose brightest pixels are white
+(255) the rescaling is the identity and v2 equals v1. The white is read from the plane, so a
+plane with no glass or empty space takes its brightest tissue as white (recorded in the design).
+
+``E`` and ``H`` are normalization's
 ``to_scalar(..., preset="he_eosin")`` ``image`` and ``exclusion`` (float32), ``OD`` its
 ``optical_density`` (float64, ``(Y, X, 3)``). Every comparison is made in float64 on the values
 as normalization returns them, as written (``>=`` or ``<``), with no rounding and no tolerance;
@@ -43,6 +56,11 @@ STATUSES = (PROVISIONAL, FROZEN)
 OPERATION = "he_tissue_mask"
 """The lineage ``operation`` of every ``he_tissue`` rule (Spec ADR 0005 BM15)."""
 HE_TISSUE_V1 = "he_tissue_v1"
+HE_TISSUE_V2 = "he_tissue_v2"
+DEFAULT_RULE = HE_TISSUE_V2
+"""The rule used when none is named (since v0.10.1; ``he_tissue_v1`` stays offered unchanged)."""
+WHITE_PERCENTILE = 99.9
+"""v2's white: the median of the pixels at or above this percentile of R + G + B."""
 CONNECTIVITY = 8
 DISK = "x*x + y*y <= r*r"
 COMPONENT_NAMES = ("nuclei", "red_cells", "background")
@@ -94,8 +112,22 @@ _V1 = {
     "combine": "keep = not (nuclei or red_cells or background)",
 }
 
-RULES: Mapping[str, str] = {HE_TISSUE_V1: PROVISIONAL}
-"""The known rule IDs and the ``status`` each is offered with (v1 is provisional)."""
+_V2 = copy.deepcopy(_V1)
+_V2["version"] = 2
+_V2["input"]["white"] = "estimated"
+_V2["white"] = {
+    "estimate": "per channel: median of the pixels whose R+G+B >= percentile(R+G+B, 99.9, "
+    "method='linear'), at least 1",
+    "rescale": {
+        "function": "morphobricks_normalization.optical_density.rescale_to_white",
+        "definition": "clip(rint(I * 255 / white), 0, 255) as uint8, rint half to even",
+    },
+    "then": "the components of he_tissue v1 on the rescaled plane, white [255, 255, 255]",
+}
+_RECORDS = {HE_TISSUE_V1: _V1, HE_TISSUE_V2: _V2}
+
+RULES: Mapping[str, str] = {HE_TISSUE_V1: PROVISIONAL, HE_TISSUE_V2: PROVISIONAL}
+"""The known rule IDs and the ``status`` each is offered with (both provisional)."""
 
 
 def rule_record(rule_id: str, *, hed_source: str, hed_sha256: str) -> dict:
@@ -121,7 +153,7 @@ def rule_record(rule_id: str, *, hed_source: str, hed_sha256: str) -> dict:
         raise ValueError(f"The rule {rule_id!r} is not known; the known rules are {known}")
     if RULES[rule_id] not in STATUSES:
         raise ValueError(f"The rule {rule_id!r} has the unknown status {RULES[rule_id]!r}")
-    record = copy.deepcopy(_V1)
+    record = copy.deepcopy(_RECORDS[rule_id])
     record["status"] = RULES[rule_id]
     record["colour"]["hed_matrix"] = {"source": hed_source, "sha256": hed_sha256}
     return record
@@ -148,6 +180,24 @@ class TissueComponents:
             "red_cells": float(np.mean(self.red_cells)),
             "background": float(np.mean(self.background)),
         }
+
+
+def estimates_white(rule: Mapping[str, object]) -> bool:
+    """Return True when a rule record rescales the plane to its own white first (v2)."""
+    return "white" in rule
+
+
+def estimate_white(rgb: np.ndarray) -> tuple[float, float, float]:
+    """Return a plane's white as v2 estimates it, from its ``uint8`` ``(Y, X, 3)`` pixels.
+
+    Per channel, the median of the pixels whose ``R + G + B`` is at or above the 99.9th
+    percentile of ``R + G + B`` (NumPy ``percentile``, method ``linear``), raised to at least 1
+    so that normalization accepts it as a white. Pure counting: no colour maths.
+    """
+    total = rgb.astype(np.int32).sum(axis=-1)
+    bright = total >= np.percentile(total, WHITE_PERCENTILE, method="linear")
+    white = np.maximum(np.median(rgb[bright], axis=0), 1.0)
+    return tuple(float(value) for value in white)
 
 
 def disk(radius: int) -> np.ndarray:
