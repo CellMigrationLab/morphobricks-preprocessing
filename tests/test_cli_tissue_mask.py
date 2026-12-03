@@ -44,7 +44,7 @@ def test_it_writes_every_rgb_image_and_names_the_next_steps(tmp_path, capsys, mo
     args = ["tissue-mask", "--output", str(run.output_folder), "--to", "HETissue"]
     assert main(args) == 0
     printed = capsys.readouterr().out
-    assert "Fixed rule he_tissue_v1 (provisional)" in printed
+    assert "Fixed rule he_tissue_v2 (provisional)" in printed
     assert f"{IMAGE}: HETissue/{IMAGE} (written), kept 80.4 %" in printed
     assert "declare the mask HETissue (source type HETissue) as binary" in printed
     assert "run preprocessing and the masks step again" in printed

@@ -1,8 +1,9 @@
 """The opt-in H&E tissue mask helper (Spec ADR 0005 BM15; design ``docs/design/he-tissue-mask.md``).
 
 ``RunInputs.he_tissue_mask(fov, output_mask_id=...)`` writes one ``uint8`` region mask of one RGB
-position: ``1`` where the fixed rule (:mod:`.he_tissue_rule`, ``he_tissue_v1``, **provisional**)
-keeps the pixel, ``0`` where it leaves out nuclei, red blood cells or empty space.
+position: ``1`` where the fixed rule (:mod:`.he_tissue_rule`, ``he_tissue_v2`` by default,
+``he_tissue_v1`` on request, both **provisional**) keeps the pixel, ``0`` where it leaves out
+nuclei, red blood cells or empty space.
 ``RunInputs.preview_he_tissue_mask(fov)`` computes the same in memory and writes nothing. Both
 are reached through :class:`.run_inputs_tissue.TissueMaskInputs`, which imports this module only
 when called: scikit-image, normalization's ``stain`` module and this module stay out of a core
@@ -24,8 +25,9 @@ lineage line is not this same computation as far as it can be told without pixel
 **Colour maths: normalization's, never reimplemented.** ``E`` and ``H`` are
 ``stain.to_scalar(rgb, axes="CYX", preset="he_eosin")``'s ``image`` and ``exclusion``; the
 per-channel optical density is ``optical_density(rgb_yxc(rgb, "CYX"), check_white((255, 255,
-255)))``, unpacked as ``(od, od_floored)``. The HED matrix is only looked up by the preset's own
-name for it, to hash it into the rule record.
+255)))``, unpacked as ``(od, od_floored)``; under ``he_tissue_v2``, of the plane rescaled to its
+white (:func:`.he_tissue_rule.white_rescaled`). The HED matrix is only looked up by the
+preset's own name for it, to hash it into the rule record.
 
 **Output and publication.** The file goes to ``<masks folder>/<output mask ID>/<the image's
 folders>/<position ID>.tif`` with its line of ``mask_lineage.jsonl`` (the BM15 schema,
@@ -60,14 +62,16 @@ from morphobricks_normalization.scalar_inputs import rgb_yxc
 
 from .code_identity import code_identity
 from .he_tissue_rule import (
-    HE_TISSUE_V1,
+    DEFAULT_RULE,
     OPERATION,
     PROVISIONAL,
     RULES,
     TissueComponents,
     rule_record,
     tissue_components,
+    white_rescaled,
 )
+from .he_tissue_run_facts import override_record, pixel_size_record
 from .image_names import position_id
 from .lineage_schema import BM15_LINE_KEYS, CODE_KEYS, EXPERIMENT_ROOT, rule_sha256
 from .mask_conversion import _check_case_collision, _check_output_id, _digest_of
@@ -158,9 +162,11 @@ class TissueMaskPreview:
     fractions
         As :attr:`TissueMaskResult.fractions`, from the full-resolution mask.
     rule
-        The rule's canonical record (``status`` ``"provisional"`` for ``he_tissue_v1``).
+        The rule's canonical record (``status`` ``"provisional"``).
     code
         The two code identities; ``reusable`` is True only when both are verified.
+    white
+        The white ``E``, ``H`` and ``od`` were measured against (v2), or ``None`` (v1: 255).
     """
 
     image: str
@@ -173,6 +179,7 @@ class TissueMaskPreview:
     fractions: Mapping[str, float]
     rule: Mapping[str, Any]
     code: Mapping[str, Mapping[str, object]]
+    white: tuple[float, float, float] | None = None
 
     @property
     def reusable(self) -> bool:
@@ -305,7 +312,7 @@ def resolved_fov(run: RunInputs, fov: object) -> Fov:
     return found
 
 
-def preview(run: RunInputs, fov: object, *, rule: str = HE_TISSUE_V1) -> TissueMaskPreview:
+def preview(run: RunInputs, fov: object, *, rule: str = DEFAULT_RULE) -> TissueMaskPreview:
     """Compute one position's tissue mask in memory (``RunInputs.preview_he_tissue_mask``)."""
     found = resolved_fov(run, fov)
     record = current_rule(rule)
@@ -313,7 +320,7 @@ def preview(run: RunInputs, fov: object, *, rule: str = HE_TISSUE_V1) -> TissueM
 
 
 def he_tissue_mask(
-    run: RunInputs, fov: object, *, output_mask_id: str, rule: str = HE_TISSUE_V1
+    run: RunInputs, fov: object, *, output_mask_id: str, rule: str = DEFAULT_RULE
 ) -> TissueMaskResult:
     """Write one position's tissue mask with its lineage line (``RunInputs.he_tissue_mask``).
 
@@ -469,8 +476,9 @@ def rule_on_plane(
     computation, never a copy. The caller has checked the plane and the rule
     (:func:`current_rule`). ``image`` labels the plane in the result.
     """
-    scalar = stain.to_scalar(pixels, axes=SOURCE_AXES, preset=PRESET)
-    od, od_floored = _optical_density(pixels)
+    measured, white = white_rescaled(pixels, record)
+    scalar = stain.to_scalar(measured, axes=SOURCE_AXES, preset=PRESET)
+    od, od_floored = _optical_density(measured)
     components = tissue_components(scalar.image, scalar.exclusion, od, record)
     fractions = {**components.fractions(), "od_floored": od_floored}
     return TissueMaskPreview(
@@ -484,6 +492,7 @@ def rule_on_plane(
         fractions=MappingProxyType(fractions),
         rule=MappingProxyType(record),
         code=code_identities(),
+        white=white,
     )
 
 
@@ -510,30 +519,6 @@ def _optical_density(pixels: np.ndarray) -> tuple[np.ndarray, float]:
     return od, floored
 
 
-def _override(run: RunInputs, found: Fov) -> dict[str, object]:
-    """Return the unit's declared RGB header override and this image's recorded item."""
-    recorded = run.manifest.experiment_description or {}
-    for unit in recorded.get("units", ()):
-        key = (unit.get("repeat"), unit.get("condition"), unit.get("technical_repeat"))
-        if key == (found.repeat_group, found.condition_id, found.technical_repeat_id):
-            items = unit.get("rgb_header_override_images", ())
-            image = next((i for i in items if i.get("image") == found.relative_path), None)
-            return {"declared": unit.get("rgb_header_override") is True, "image": image}
-    raise RunInputsError(f"The run records no unit for {found.relative_path}. Run it again.")
-
-
-def _pixel_size(run: RunInputs, image: str) -> dict | None:
-    """Return the recorded X and Y sizes (information only), or None when neither has one."""
-    sizes = run.pixel_sizes(image)
-    found = {role: sizes.get(role) for role in ("X", "Y")}
-    if all(size is None or size.value is None for size in found.values()):
-        return None
-    return {
-        role: None if size is None else {k: v for k, v in size.to_dict().items() if k != "role"}
-        for role, size in found.items()
-    }
-
-
 def _planned(
     run: RunInputs, found: Fov, relative: str, output_id: str, record: Mapping[str, Any]
 ) -> dict:
@@ -553,8 +538,8 @@ def _planned(
         "scikit_image_version": skimage_module().__version__,
         "scipy_version": scipy.__version__,
         "image_type": found.image_type,
-        "rgb_header_override": _override(run, found),
-        "pixel_size": _pixel_size(run, found.relative_path),
+        "rgb_header_override": override_record(run, found),
+        "pixel_size": pixel_size_record(run, found.relative_path),
         "fractions": None,
         "helper": HELPER,
         "helper_version": __version__,

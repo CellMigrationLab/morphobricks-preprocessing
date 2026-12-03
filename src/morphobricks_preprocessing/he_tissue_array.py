@@ -1,11 +1,11 @@
 """The H&E tissue mask of an image array in memory, with no run (contract §15.4; roadmap K3).
 
-``he_tissue_mask_array(rgb)`` computes the fixed rule ``he_tissue_v1`` (**provisional**) on one
-``uint8`` ``(Y, X, 3)`` R, G, B array and returns the boolean mask (``True`` kept) with a small
-immutable record of what computed it. It is for standalone users (a script, another brick's
+``he_tissue_mask_array(rgb)`` computes a fixed rule (``he_tissue_v2`` by default, **provisional**)
+on one ``uint8`` ``(Y, X, 3)`` R, G, B array and returns the boolean mask (``True`` kept) with a
+small immutable record of what computed it. It is for standalone users (a script, another brick's
 folder command) who have pixels but no MorphoBricks run. The computation is the run route's own
-(:func:`.he_tissue_mask.rule_on_plane`, called with the array moved to ``(3, Y, X)``), never a
-copy, so the two masks are bitwise equal for the same pixels.
+(:func:`.he_tissue_mask.rule_on_plane`, called with the array moved to ``(3, Y, X)``), never a copy,
+so the two masks are bitwise equal for the same pixels.
 
 **Not a run artifact (Spec ADR 0005 BM15).** BM15 governs a derived region mask *written in a
 run*: a file in the masks folder with its ``mask_lineage.jsonl`` line, declared by the user and
@@ -38,7 +38,7 @@ from typing import Any
 
 import numpy as np
 
-HE_TISSUE_V1 = "he_tissue_v1"
+HE_TISSUE_V2 = "he_tissue_v2"
 """The default rule, as in ``RunInputs.he_tissue_mask`` (provisional; :mod:`.he_tissue_rule`)."""
 IN_MEMORY = "<in-memory array>"
 """The label of the plane in the shared computation: an array, not an image of a run."""
@@ -68,7 +68,7 @@ class TissueMaskArrayRecord:
     Attributes
     ----------
     rule_id
-        The rule asked for (``"he_tissue_v1"``).
+        The rule asked for (``"he_tissue_v2"`` by default).
     operation
         The rule's operation (``"he_tissue_mask"``), as in the run route's lineage.
     rule_text
@@ -113,12 +113,12 @@ class TissueMaskArrayRecord:
 
     @property
     def rule_version(self) -> int:
-        """The rule record's ``version`` (``1`` for ``he_tissue_v1``)."""
+        """The rule record's ``version`` (``2`` for ``he_tissue_v2``)."""
         return self.rule["version"]
 
     @property
     def status(self) -> str:
-        """The rule record's ``status``: ``"provisional"`` for ``he_tissue_v1``."""
+        """The rule record's ``status``: ``"provisional"`` for both rules."""
         return self.rule["status"]
 
     @property
@@ -154,14 +154,14 @@ class TissueMaskArray:
     record: TissueMaskArrayRecord
 
 
-def he_tissue_mask_array(rgb: np.ndarray, *, rule: str = HE_TISSUE_V1) -> TissueMaskArray:
+def he_tissue_mask_array(rgb: np.ndarray, *, rule: str = HE_TISSUE_V2) -> TissueMaskArray:
     """Compute the H&E tissue mask of one ``uint8`` ``(Y, X, 3)`` R, G, B array in memory.
 
-    The rule ``he_tissue_v1`` is **provisional** and fixed: it leaves out nuclei, red blood
-    cells and empty space, sizes in pixels, colour maths from normalization. The computation is
-    ``RunInputs.he_tissue_mask``'s own, so the mask is bitwise equal to the run route's for the
-    same pixels. Nothing is written and no run is read; for MorphoBricks runs use the run route,
-    which writes the mask with its lineage.
+    The rule (``he_tissue_v2`` by default) is **provisional** and fixed: it leaves out nuclei,
+    red blood cells and empty space, sizes in pixels, colour maths from normalization. The
+    computation is ``RunInputs.he_tissue_mask``'s own, so the mask is bitwise equal to the run
+    route's for the same pixels. Nothing is written and no run is read; for MorphoBricks runs use
+    the run route, which writes the mask with its lineage.
 
     Parameters
     ----------
@@ -169,7 +169,8 @@ def he_tissue_mask_array(rgb: np.ndarray, *, rule: str = HE_TISSUE_V1) -> Tissue
         A plain ``numpy.ndarray`` of pixel type ``uint8`` and shape ``(Y, X, 3)``, the last axis
         R, G, B. Nothing is converted and no axis is guessed.
     rule
-        The rule ID; ``"he_tissue_v1"`` is the only one.
+        The rule ID: ``"he_tissue_v2"`` (the default: the white estimated from the plane) or
+        ``"he_tissue_v1"`` (the white fixed at 255).
 
     Returns
     -------

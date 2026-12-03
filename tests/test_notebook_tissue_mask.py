@@ -91,7 +91,7 @@ def test_the_preview_writes_nothing_and_shows_the_shares_and_notes(tmp_path, mon
     )
     text = card.numbers.value
     assert "kept 80.4 % · nuclei 1.6 % · red cells 0.8 % · empty 17.2 %" in text
-    assert "Sizes are in pixels. Fixed rule he_tissue_v1 (provisional)" in text
+    assert "Sizes are in pixels. Fixed rule he_tissue_v2 (provisional)" in text
     assert "this mask will not be reused on retry" in text  # an unverified identity
 
 

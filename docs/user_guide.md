@@ -1385,8 +1385,12 @@ pip install "morphobricks-preprocessing[he-mask]"
 morphobricks-preprocessing tissue-mask --output /data/exp1_MorphoBricks_Preprocessing --to HETissue
 ```
 
-- It is a **fixed rule**, `he_tissue_v1`, and it is **provisional**: its numbers are not frozen
-  until an acceptance report is accepted. It is not a trained segmentation. Its colour maths is
+- It is a **fixed rule**, `he_tissue_v2` by default, and it is **provisional**: its numbers are
+  not frozen until an acceptance report is accepted. `he_tissue_v2` first measures each image's
+  white from its brightest pixels (the glass), so scans whose glass is grey rather than white
+  work; `--rule he_tissue_v1` keeps the white fixed at 255 (it keeps nothing on such scans). An
+  image with no glass or empty space at all takes its brightest tissue as white: check the
+  "kept" share. It is not a trained segmentation. Its colour maths is
   the normalization brick's (the eosin and hematoxylin maps of the `he_eosin` preset and the
   optical density per channel), and all its sizes are **in pixels**: the same rule on images of
   another magnification leaves out pieces of another physical size. Look at the preview (in the
@@ -1409,7 +1413,7 @@ morphobricks-preprocessing tissue-mask --output /data/exp1_MorphoBricks_Preproce
   source_type = "HETissue"
   representation = "binary"
   source_channels = ["R", "G", "B"]
-  display_name = "H&E tissue (he_tissue_v1)"
+  display_name = "H&E tissue (he_tissue_v2)"
   ```
 
   For example fiberfeatures `MaskRequest("HETissue", "region")`. It is never a set of cells: do
