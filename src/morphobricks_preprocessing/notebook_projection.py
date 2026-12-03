@@ -196,7 +196,7 @@ class _ProjectionCard:
         """Put the card's widgets in one column: the choice, the look, what is kept, the click."""
         row = widgets.Layout(align_items="center", flex_flow="row wrap")
         self.projection_card = ui.card(
-            "Z-stacks: save the dataset as projections",
+            "Z-stacks: keep them as volumes or project them",
             [
                 widgets.HTML(f"<div>{INTRO}</div>"),
                 self.projection_earlier,

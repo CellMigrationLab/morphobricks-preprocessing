@@ -28,7 +28,7 @@ every run folder is run again.
   z_count`) and `statistics_rows` (VC2, VC3), each checked against the others by the writer and the
   reader. `pixel_sizes` entries gain `reason` and write `source = "unknown"` where nothing gives a
   size (VC4; the conversion and projection records keep their codec). New required top-level keys
-  `checks` (`W_AXIS_UNCALIBRATED` per axis, `W_MIXED_PLANES_AND_VOLUMES`; derived from the entries
+  `checks` (one run-level `W_AXIS_UNCALIBRATED`, `W_MIXED_PLANES_AND_VOLUMES`; derived from the entries
   and recomputed by `RunInputs.open`, VC5) and `statistics_artifacts` (VC1).
 - **Histograms, normalization and QC metrics are not computed for volumes** (VZ2): a volume's
   pixels are not read by the run, it has no row in `plane_histograms.parquet` or `image_qc.csv`,

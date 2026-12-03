@@ -799,7 +799,7 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
 
 **Time-lapses and Z-stacks.** A time-lapse goes through the steps as it is: each time point
 is a plane of its own, and the viewer's **t** slider shows any of them. For Z-stacks the Axes
-step shows **Z-stacks: save the dataset as projections**, and the roles are confirmed only once
+step shows **Z-stacks: keep them as volumes or project them**, and the roles are confirmed only once
 you choose: tick **Keep the 3-D stacks** (they are described as volumes; histograms,
 normalization and QC are not computed for them), or project them. Look at the stack with the viewer's **z**
 slider, choose the **Projection** (maximum, mean or sum; there is no default) and, if not all,
