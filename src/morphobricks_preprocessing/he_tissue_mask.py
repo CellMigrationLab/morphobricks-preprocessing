@@ -25,11 +25,9 @@ lineage line is not this same computation as far as it can be told without pixel
 **Colour maths: normalization's, never reimplemented.** ``E`` and ``H`` are
 ``stain.to_scalar(rgb, axes="CYX", preset="he_eosin")``'s ``image`` and ``exclusion``; the
 per-channel optical density is ``optical_density(rgb_yxc(rgb, "CYX"), check_white((255, 255,
-255)))``, unpacked as ``(od, od_floored)``. Under ``he_tissue_v2`` both are computed on the
-plane rescaled to its estimated white by normalization's ``rescale_to_white``
-(:func:`.he_tissue_rule.estimate_white`); the white is in the preview, not in the lineage
-line, whose ``source.content_sha256`` and rule record determine it. The HED matrix is only
-looked up by the preset's own name for it, to hash it into the rule record.
+255)))``, unpacked as ``(od, od_floored)``; under ``he_tissue_v2``, of the plane rescaled to its
+white (:func:`.he_tissue_rule.white_rescaled`). The HED matrix is only looked up by the
+preset's own name for it, to hash it into the rule record.
 
 **Output and publication.** The file goes to ``<masks folder>/<output mask ID>/<the image's
 folders>/<position ID>.tif`` with its line of ``mask_lineage.jsonl`` (the BM15 schema,
@@ -59,11 +57,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import scipy
 from morphobricks_normalization import stain
-from morphobricks_normalization.optical_density import (
-    check_white,
-    optical_density,
-    rescale_to_white,
-)
+from morphobricks_normalization.optical_density import check_white, optical_density
 from morphobricks_normalization.scalar_inputs import rgb_yxc
 
 from .code_identity import code_identity
@@ -73,11 +67,11 @@ from .he_tissue_rule import (
     PROVISIONAL,
     RULES,
     TissueComponents,
-    estimate_white,
-    estimates_white,
     rule_record,
     tissue_components,
+    white_rescaled,
 )
+from .he_tissue_run_facts import override_record, pixel_size_record
 from .image_names import position_id
 from .lineage_schema import BM15_LINE_KEYS, CODE_KEYS, EXPERIMENT_ROOT, rule_sha256
 from .mask_conversion import _check_case_collision, _check_output_id, _digest_of
@@ -172,8 +166,7 @@ class TissueMaskPreview:
     code
         The two code identities; ``reusable`` is True only when both are verified.
     white
-        The white the plane was rescaled to before ``E``, ``H`` and ``od`` (``he_tissue_v2``),
-        R, G, B; ``None`` for a rule with the fixed white 255 (``he_tissue_v1``).
+        The white ``E``, ``H`` and ``od`` were measured against (v2), or ``None`` (v1: 255).
     """
 
     image: str
@@ -481,17 +474,9 @@ def rule_on_plane(
     Every route calls it (the run route through :func:`_compute`, after its read, and
     ``he_tissue_mask_array`` on its array moved to ``(3, Y, X)``), so their masks are one
     computation, never a copy. The caller has checked the plane and the rule
-    (:func:`current_rule`). ``image`` labels the plane in the result. A rule that estimates
-    the white (``he_tissue_v2``) rescales the plane to it with normalization's
-    ``rescale_to_white`` first; ``E``, ``H`` and ``od`` are then of the rescaled plane.
+    (:func:`current_rule`). ``image`` labels the plane in the result.
     """
-    white = None
-    measured = pixels
-    if estimates_white(record):
-        rgb = rgb_yxc(pixels, SOURCE_AXES)
-        white = estimate_white(rgb)
-        rescaled, _clipped = rescale_to_white(rgb, check_white(white))
-        measured = np.ascontiguousarray(np.moveaxis(rescaled, -1, 0))
+    measured, white = white_rescaled(pixels, record)
     scalar = stain.to_scalar(measured, axes=SOURCE_AXES, preset=PRESET)
     od, od_floored = _optical_density(measured)
     components = tissue_components(scalar.image, scalar.exclusion, od, record)
@@ -534,30 +519,6 @@ def _optical_density(pixels: np.ndarray) -> tuple[np.ndarray, float]:
     return od, floored
 
 
-def _override(run: RunInputs, found: Fov) -> dict[str, object]:
-    """Return the unit's declared RGB header override and this image's recorded item."""
-    recorded = run.manifest.experiment_description or {}
-    for unit in recorded.get("units", ()):
-        key = (unit.get("repeat"), unit.get("condition"), unit.get("technical_repeat"))
-        if key == (found.repeat_group, found.condition_id, found.technical_repeat_id):
-            items = unit.get("rgb_header_override_images", ())
-            image = next((i for i in items if i.get("image") == found.relative_path), None)
-            return {"declared": unit.get("rgb_header_override") is True, "image": image}
-    raise RunInputsError(f"The run records no unit for {found.relative_path}. Run it again.")
-
-
-def _pixel_size(run: RunInputs, image: str) -> dict | None:
-    """Return the recorded X and Y sizes (information only), or None when neither has one."""
-    sizes = run.pixel_sizes(image)
-    found = {role: sizes.get(role) for role in ("X", "Y")}
-    if all(size is None or size.value is None for size in found.values()):
-        return None
-    return {
-        role: None if size is None else {k: v for k, v in size.to_dict().items() if k != "role"}
-        for role, size in found.items()
-    }
-
-
 def _planned(
     run: RunInputs, found: Fov, relative: str, output_id: str, record: Mapping[str, Any]
 ) -> dict:
@@ -577,8 +538,8 @@ def _planned(
         "scikit_image_version": skimage_module().__version__,
         "scipy_version": scipy.__version__,
         "image_type": found.image_type,
-        "rgb_header_override": _override(run, found),
-        "pixel_size": _pixel_size(run, found.relative_path),
+        "rgb_header_override": override_record(run, found),
+        "pixel_size": pixel_size_record(run, found.relative_path),
         "fractions": None,
         "helper": HELPER,
         "helper_version": __version__,

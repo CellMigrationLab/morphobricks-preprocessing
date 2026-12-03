@@ -48,6 +48,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 import numpy as np
+from morphobricks_normalization.optical_density import check_white, rescale_to_white
 from scipy import ndimage
 
 PROVISIONAL = "provisional"
@@ -198,6 +199,22 @@ def estimate_white(rgb: np.ndarray) -> tuple[float, float, float]:
     bright = total >= np.percentile(total, WHITE_PERCENTILE, method="linear")
     white = np.maximum(np.median(rgb[bright], axis=0), 1.0)
     return tuple(float(value) for value in white)
+
+
+def white_rescaled(
+    pixels: np.ndarray, rule: Mapping[str, object]
+) -> tuple[np.ndarray, tuple[float, float, float] | None]:
+    """Return the ``uint8`` ``(3, Y, X)`` plane a rule measures, and the white it rescaled to.
+
+    A rule that estimates the white (v2) rescales the plane to :func:`estimate_white` with
+    normalization's ``rescale_to_white``; any other returns ``pixels`` itself and ``None``.
+    """
+    if not estimates_white(rule):
+        return pixels, None
+    rgb = np.moveaxis(pixels, 0, -1)
+    white = estimate_white(rgb)
+    rescaled, _clipped = rescale_to_white(rgb, check_white(white))
+    return np.ascontiguousarray(np.moveaxis(rescaled, -1, 0)), white
 
 
 def disk(radius: int) -> np.ndarray:

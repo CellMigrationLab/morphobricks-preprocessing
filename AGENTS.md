@@ -381,7 +381,8 @@ src/morphobricks_preprocessing/
                     lineage line and own retry comparator; he_tissue_rule.py the fixed rules
                     he_tissue_v1 and he_tissue_v2 (the default: v1 on the plane rescaled to its
                     white, estimate_white; both provisional) as canonical records, computed from
-                    their record
+                    their record; he_tissue_run_facts.py the run facts of its lineage line
+                    (the RGB header override item, the recorded pixel size)
                     (SciPy clean-up, 8-connected, disks clipped by the border); code_identity.py
                     the verified code identity (RECORD digest, PEP 610); lineage_schema.py the
                     reader's dispatch by operation and the duplicate-key refusal;
