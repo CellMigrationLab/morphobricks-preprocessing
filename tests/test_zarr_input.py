@@ -3,8 +3,8 @@ import os
 import numpy as np
 import pytest
 import tifffile
-from morphobricks_normalization.csv_io import read_plane_histograms
 from morphobricks_normalization.histogram import compute_plane_histogram
+from morphobricks_normalization.parquet_io import read_plane_histograms
 
 from described_tree import main_described, run_described
 from morphobricks_preprocessing import (

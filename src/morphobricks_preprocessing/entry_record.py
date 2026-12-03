@@ -13,7 +13,8 @@ key is to use the same code identity):
   brick may compute with (its requirements, directly or through another, the names a caller
   adds, every installed ``nvidia-*``), each by name, version, Git commit and the SHA-256 of its
   ``RECORD`` (no per-file hashing of libraries; an absent one recorded absent); the thread
-  setting; and the caller's provider-manifest and model-weight SHA-256. An editable install of
+  setting (recorded, not in the identity: RE7, owner decision 3); and the caller's
+  provider-manifest and model-weight SHA-256. An editable install of
   the brick or of such a library, a brick or library without ``RECORD`` or a brick file that
   differs from its ``RECORD`` makes the identity ``uncertain`` with the reason.
 - :func:`build_record`: the record of one output: ``entry_version`` (1), ``brick``,
@@ -129,8 +130,9 @@ def run_folder_part(inputs: object) -> dict[str, object]:
     """Return the ``run_folder`` part from an opened ``RunInputs`` (no pixel is read).
 
     ``path`` and ``plane_histograms.file_sha256`` are information only; the histogram table's
-    identity digest is its ``content_sha256`` (ADR 0008 PQ6), which for a schema version 5 table
-    (before the normalization release that implements version 6) is its file SHA-256.
+    identity digest is its ``content_sha256`` (ADR 0008 PQ6), the one the run manifest records
+    (``histogram_table_content_sha256``). ``RunInputs.open`` refuses a schema version 5 run
+    before this is built.
     """
     manifest = inputs.manifest
     description = manifest.experiment_description or {}
@@ -141,8 +143,8 @@ def run_folder_part(inputs: object) -> dict[str, object]:
         "section_digests": dict(sorted(inputs.section_digests().items())),
         "plane_histograms": {
             "schema_version": manifest.schema_version,
-            "content_sha256": manifest.csv_sha256,
-            "file_sha256": manifest.csv_sha256,
+            "content_sha256": manifest.histogram_table_content_sha256,
+            "file_sha256": manifest.histogram_table_sha256,
         },
     }
 
@@ -191,7 +193,9 @@ def _identity_data(record: Mapping) -> dict[str, object]:
     run_folder["plane_histograms"] = {
         k: v for k, v in record["run_folder"]["plane_histograms"].items() if k != "file_sha256"
     }
-    brick = {k: v for k, v in record["brick"].items() if k != "uncertain"}
+    # The thread setting is recorded, not identity (ADR 0007 RE7, E6; owner decision 3 of
+    # 1 December 2026; ADR 0004 EW9).
+    brick = {k: v for k, v in record["brick"].items() if k not in ("uncertain", "threads")}
     settings = {
         key: entry["value"] for key, entry in record["settings"].items() if entry["affects_values"]
     }

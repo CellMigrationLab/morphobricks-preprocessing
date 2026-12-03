@@ -237,7 +237,7 @@ def test_a_finished_run_shows_its_results_and_the_next_steps(exp):
     assert "the finished run of" in _text(nb.restore_status.value)
     assert _text(nb.run_status.value).startswith("The earlier run is complete")
     assert "Segment with Cellpose" in _text(nb.run_next.value)
-    assert nb.csv_file.value == str(out.resolve() / "plane_histograms.csv")
+    assert nb.csv_file.value == str(out.resolve() / "plane_histograms.parquet")
     assert nb._stepper.current == RUN and nb._run_state().done
     # The combined notebook's cell 4 takes the restored run (it opens it through RunInputs).
     assert app_folders(nb) == (str(out.resolve()), "")

@@ -2,9 +2,11 @@
 
 The reference in ``tests/data`` was computed by an earlier, independent implementation (commit
 ``55f1074`` with morphobricks-normalization v0.1.0, ``make_histogram_goldens.py``): simulated
-pixels and the ``plane_histograms.csv`` it wrote for them, one row per plane and channel. Here
-the same images go through the current code, read whole and in blocks; every value of every
-channel must be the same text as in the reference row of that channel (owner ruling 6 of
+pixels and the ``plane_histograms.parquet`` it wrote for them, one row per plane and channel. Here
+the same images go through the current code, read whole and in blocks, and the current
+``plane_histograms.parquet`` (schema version 6, Spec ADR 0008) is read back as text cells with
+its dense per-bin counts (:mod:`plane_table_rows`); every value of every channel must be the
+same text as in the reference row of that channel (owner ruling 6 of
 10 November 2026: kept as science goldens, not as a version-parity check). The current table
 also has underflow and overflow columns (follow-up P6), which the default minimum-to-maximum
 range leaves at zero. The reference's uint16 Z-stacks are written as time-lapses of the same pixels
@@ -19,8 +21,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from morphobricks_normalization.csv_io import read_plane_histograms
 from morphobricks_normalization.histogram import PlaneHistogram
+from morphobricks_normalization.parquet_io import read_plane_histograms
 from morphobricks_normalization.records import PlaneRecord
 
 from described_tree import run_described
@@ -33,8 +35,9 @@ from morphobricks_preprocessing import (
 )
 from morphobricks_preprocessing.manifest import file_sha256
 from morphobricks_preprocessing.report import group_summaries, group_table
+from plane_table_rows import text_rows
 
-# Reference column -> current column of the channel with ID c (schema version 5).
+# Reference column -> current column of the channel with ID c (schema version 6).
 CHANNEL_COLUMNS = {
     "pixel_min": "Intensity_MinIntensity_{c}",
     "pixel_max": "Intensity_MaxIntensity_{c}",
@@ -107,10 +110,10 @@ def test_histograms_equal_the_reference_values(tmp_path, pixels, dtype, blocks):
         assert not as_time or row["t"] == "0"
         plane_id = f"{row['source_relative_path']}::z={z},t={t}"
         old[(plane_id, int(row["c"]))] = {**row, "z": z, "t": t, "plane_id": plane_id}
-    new = read_rows(result.csv_path)
+    new = text_rows(result.csv_path)
     matched = 0
     for row in new:
-        assert row["schema_version"] == "5"
+        assert row["schema_version"] == "6"
         ids = row["channels"].split(";")  # the plane's channel IDs, in source order
         for c in range(int(row["channel_count"])):
             channel = ids[c]
@@ -216,7 +219,7 @@ def test_a_table_of_an_older_format_is_recomputed(tmp_path, pixels):
     table = first.csv_path.read_bytes()
     shutil.copyfile(DATA / "golden_float32.csv", first.csv_path)
     manifest = json.loads(first.manifest_path.read_text(encoding="utf-8"))
-    manifest["csv_sha256"] = file_sha256(first.csv_path)
+    manifest["histogram_table_sha256"] = file_sha256(first.csv_path)
     first.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     second = run_described(root, mapping, bin_count=bins)
     assert second.rebuild_reason == "the earlier histogram table could not be read"

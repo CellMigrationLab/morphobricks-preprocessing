@@ -151,7 +151,7 @@ def test_an_image_whose_content_changes_while_it_is_read_is_never_published(
 ):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out, mode=STRICT).written
-    before = (out / "plane_histograms.csv").read_bytes()
+    before = (out / "plane_histograms.parquet").read_bytes()
     write_data(root / "drug/r2/a.tif", stack(7), "TYX")
     hashed = run_module.resume.current_content
 
@@ -164,7 +164,7 @@ def test_an_image_whose_content_changes_while_it_is_read_is_never_published(
     (issue,) = [i for i in result.issues if i.code == "source_changed_during_run"]
     # A strict run compared the content too, and says so (review of #147).
     assert "(their size, time, files or content (SHA-256) are no longer" in issue.message
-    assert (out / "plane_histograms.csv").read_bytes() == before
+    assert (out / "plane_histograms.parquet").read_bytes() == before
 
 
 def test_an_image_that_cannot_be_hashed_is_unreadable_and_never_read(experiment, monkeypatch):

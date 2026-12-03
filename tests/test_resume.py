@@ -15,7 +15,7 @@ import sys
 
 import numpy as np
 import pytest
-from morphobricks_normalization.csv_io import OUTPUT_FILENAME
+from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
 from described_tree import describe_tree, main_described, run_described
 from morphobricks_preprocessing import (
@@ -171,8 +171,8 @@ def test_staged_rows_are_not_reused_with_other_settings_or_in_full_mode(
 def test_damaged_staged_rows_are_discarded_and_reported(tmp_path, experiment):
     root, out = experiment
     killed_run(tmp_path, root, out, kill_at=3)
-    (rows,) = sorted((out / STAGING_FOLDER).glob("*.csv"))[:1]
-    rows.write_text(rows.read_text(encoding="utf-8").replace("ctrl", "drug"), encoding="utf-8")
+    (rows,) = sorted((out / STAGING_FOLDER).glob("*.parquet"))[:1]
+    rows.write_bytes(rows.read_bytes()[:-20])  # a torn rows file
     (half,) = sorted((out / STAGING_FOLDER).glob("*.json"))[1:2]
     half.unlink()  # a run killed between the rows file and its record: never staged
     result = run_described(root, TYX, output_folder=out)
@@ -343,8 +343,8 @@ def test_a_discarded_record_is_reported_by_its_image_and_its_true_reason(tmp_pat
     record = json.loads(first.read_text(encoding="utf-8"))
     record["key"]["dtype"] = "uint16"
     first.write_text(json.dumps(record), encoding="utf-8")
-    rows = second.with_suffix(".csv")
-    rows.write_text(rows.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    rows = second.with_suffix(".parquet")
+    rows.write_bytes(rows.read_bytes() + b"\n")
     named = json.loads(second.read_text(encoding="utf-8"))["relative_path"]
     result = run_described(root, TYX, output_folder=out)
     assert result.written and result.resumed == ()

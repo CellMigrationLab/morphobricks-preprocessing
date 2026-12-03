@@ -331,14 +331,14 @@ def test_every_row_is_recomputed_and_equals_the_originals_rows(tmp_path):
     exp, out = plain_experiment(tmp_path / "exp"), tmp_path / "out"
     first = run_described(exp, PLAIN, output_folder=out)
     assert first.written and "axes_not_named" in codes(first.issues)
-    rows = (out / "plane_histograms.csv").read_text()
+    rows = (out / "plane_histograms.parquet").read_bytes()
     assert convert_experiment(exp, PLAIN, tmp_path / "copies").written
     run = run_described(tmp_path / "copies", AxisMapping("TYX", tuple("TYX")), output_folder=out)
     assert run.written and "axes_not_named" not in codes(run.issues)
     assert len(run.read) == 2 and run.unchanged == ()
     assert "experiment_root" in [c.name for c in run.input_changes]
     # Same plane identities and the same histograms: the copies hold the same pixels.
-    assert (out / "plane_histograms.csv").read_text() == rows
+    assert (out / "plane_histograms.parquet").read_bytes() == rows
     report = json.loads((out / "discovery_report.json").read_text())
     assert report["experiment_root_changed"] and report["design"] is not None
 

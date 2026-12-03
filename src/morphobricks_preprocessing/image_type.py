@@ -11,7 +11,7 @@ integer pixel type; the rule is the normalization brick's
 :func:`~morphobricks_normalization.rgb.check_rgb`.
 
 The histograms are the same for both types, so the type changes no row of
-``plane_histograms.csv``; it is recorded in the run manifest (contract §9).
+``plane_histograms.parquet``; it is recorded in the run manifest (contract §9).
 """
 
 from __future__ import annotations

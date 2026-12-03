@@ -5,9 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from morphobricks_normalization.csv_io import (
-    OUTPUT_FILENAME,
-)
+from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
 from ..channel_identity import ChannelIdentityReport
 from ..design import (
@@ -117,7 +115,7 @@ class RunResult:
 
     @property
     def csv_path(self) -> Path:
-        """Location of ``plane_histograms.csv``."""
+        """Location of ``plane_histograms.parquet``."""
         return self.output_folder / OUTPUT_FILENAME
 
     @property

@@ -7,13 +7,13 @@ import traceback
 from pathlib import Path
 
 import ipywidgets as widgets
-from morphobricks_normalization.csv_io import read_plane_histograms
 from morphobricks_normalization.dtypes import (
     MAX_BIN_COUNT,
     MIN_FLOAT_BIN_COUNT,
     default_bin_count,
     is_integer,
 )
+from morphobricks_normalization.parquet_io import read_plane_histograms
 from morphobricks_normalization.ranges import HistogramSettings
 
 from . import notebook_style as ui

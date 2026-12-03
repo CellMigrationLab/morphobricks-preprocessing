@@ -197,7 +197,7 @@ def test_p21_a_run_with_published_v01_refuses_a_decomposed_folder(tmp_path):
     # Nothing renamed or normalized: the folder is as written, no composed twin appears.
     assert (root / "CTRL" / DECOMPOSED).is_dir()
     assert sorted(p.name for p in (root / "CTRL").iterdir()) == sorted([DECOMPOSED, "rep1", "rep2"])
-    assert not (out / "plane_histograms.csv").exists()
+    assert not (out / "plane_histograms.parquet").exists()
 
 
 def test_p29_a_run_with_published_v07_refuses_the_mask_type_names(tmp_path):
@@ -251,7 +251,7 @@ def test_p21_the_command_line_check_and_run_refuse_a_decomposed_folder(tmp_path,
     assert main_described(["run", str(root), "--output", str(out), "--axes", "CYX"]) == 1
     assert NFC_TEXT in capsys.readouterr().out
     assert reported(out) == {"R_FOLDER_NOT_NFC"}
-    assert not (out / "plane_histograms.csv").exists()
+    assert not (out / "plane_histograms.parquet").exists()
 
 
 def test_p29_the_command_line_check_and_masks_refuse_the_mask_type_names(tmp_path, capsys):

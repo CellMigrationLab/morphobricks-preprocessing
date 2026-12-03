@@ -2,9 +2,9 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
-from morphobricks_normalization.csv_io import read_plane_histograms
 from morphobricks_normalization.fitting import ChannelScopeIncompleteError
 from morphobricks_normalization.histogram import compute_plane_histogram
+from morphobricks_normalization.parquet_io import read_plane_histograms
 from morphobricks_normalization.pooling import PooledHistogram
 from morphobricks_normalization.records import PlaneRecord, group_records
 

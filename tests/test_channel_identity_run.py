@@ -5,7 +5,7 @@ import json
 
 import numpy as np
 import pytest
-from morphobricks_normalization.csv_io import read_plane_histograms
+from morphobricks_normalization.parquet_io import read_plane_histograms
 
 from described_tree import tree_description
 from morphobricks_preprocessing import prefill_mapping, read_manifest, run_experiment

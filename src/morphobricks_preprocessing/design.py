@@ -65,7 +65,7 @@ class DesignRow:
     Attributes
     ----------
     condition, biological_repeat
-        Folder labels, as in ``plane_histograms.csv`` (``single`` when absent).
+        Folder labels, as in ``plane_histograms.parquet`` (``single`` when absent).
     repeat_group
         Label of the repeat group the folder belongs to.
     control

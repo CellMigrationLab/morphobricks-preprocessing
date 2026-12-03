@@ -8,14 +8,14 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from morphobricks_normalization.csv_io import (
-    OUTPUT_FILENAME,
-    SCHEMA_VERSION,
-    CsvFormatError,
-    read_plane_histograms,
-)
+from morphobricks_normalization.parquet_io import read_plane_histograms
 from morphobricks_normalization.ranges import HistogramSettings
 from morphobricks_normalization.records import PlaneRecord
+from morphobricks_normalization.table_format import (
+    OUTPUT_FILENAME,
+    SCHEMA_VERSION,
+    PlaneHistogramsError,
+)
 
 from ..axes import (
     AxisMapping,
@@ -111,12 +111,13 @@ def _load_previous(
     ``blocks_now``: whether this run reads any plane in blocks (see :func:`_settings_changed`).
     """
     manifest, missing = previous
-    csv_path = output / OUTPUT_FILENAME
+    table_path = output / OUTPUT_FILENAME
     if manifest is None:
         return {}, missing
     if mode == FULL:
         return {}, "a full run was asked for (mode full)"
-    if manifest.schema_version != SCHEMA_VERSION:
+    if manifest.schema_version != str(SCHEMA_VERSION):
+        # A version 5 run (plane_histograms.csv): every row is recomputed (ADR 0008 PQ7).
         return {}, "the earlier table uses a different format version"
     if manifest.dtype != dtype:
         return {}, f"the pixel type changed from {manifest.dtype} to {dtype}"
@@ -126,12 +127,12 @@ def _load_previous(
         return {}, changed
     if (manifest.mapping.axes, manifest.mapping.roles) != (mapping.axes, mapping.roles):
         return {}, "the axis mapping changed"
-    if not csv_path.exists() or file_sha256(csv_path) != manifest.csv_sha256:
+    if not table_path.exists() or file_sha256(table_path) != manifest.histogram_table_sha256:
         return {}, "the histogram table was changed or replaced after the earlier run"
     try:
-        rows = read_plane_histograms(csv_path)
-    except CsvFormatError:
-        logger.warning("Cannot read %s", csv_path, exc_info=True)
+        rows = read_plane_histograms(table_path)
+    except PlaneHistogramsError:
+        logger.warning("Cannot read %s", table_path, exc_info=True)
         return {}, "the earlier histogram table could not be read"
     by_file: dict[str, list[PlaneRecord]] = {}
     for record in rows:

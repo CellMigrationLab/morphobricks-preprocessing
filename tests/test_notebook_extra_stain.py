@@ -2,13 +2,13 @@
 
 Three stains in every folder and a fourth only in the ``rep2`` folders: the axes step accepts
 the different channel counts (each acquisition is checked inside itself), the Channels step
-tags four labels, the run writes ``plane_histograms.csv`` version 5 with the fourth stain blank
+tags four labels, the run writes ``plane_histograms.parquet`` version 5 with the fourth stain blank
 elsewhere, and *Compare groups* refuses to pool the fourth stain over a condition whose
 acquisitions have it only partly until the user explicitly says yes (shown and logged).
 """
 
 import pytest
-from morphobricks_normalization.csv_io import read_plane_histogram_table
+from morphobricks_normalization.parquet_io import read_plane_histogram_table
 
 from channel_images import write_channels, write_masks
 from test_notebook_check_save import FOLDERS, KINDS, answer_all, opened
@@ -49,7 +49,7 @@ def test_the_extra_stain_case_runs_through_the_notebook(tmp_path):
     nb, out = extra_stain_notebook(tmp_path)
     result = nb.run()
     assert result.written, [(i.code, i.message) for i in result.issues]
-    table = read_plane_histogram_table(out / "plane_histograms.csv")
+    table = read_plane_histogram_table(out / "plane_histograms.parquet")
     assert table.channel_ids == ("ACTIN", "DNA", "EXTRA", "PHASE")
     present = {r.source_relative_path: r.channels for r in table.records}
     assert present["ctrl/rep2/a.tif"] == ("DNA", "ACTIN", "PHASE", "EXTRA")
@@ -103,7 +103,7 @@ def test_a_rerun_to_the_same_table_forgets_the_statistics_and_the_answer(tmp_pat
     assert ui.is_visible(nb.statistics_card) and "Your choice" in nb.stats_status.value
     before = nb.csv_file.value
     assert nb.run().written
-    assert nb.csv_file.value == before == str(out / "plane_histograms.csv")
+    assert nb.csv_file.value == before == str(out / "plane_histograms.parquet")
     assert nb.partial_choice.value == REFUSE and not ui.is_visible(nb.partial_box)
     assert not ui.is_visible(nb.statistics_card) and not ui.is_visible(nb.distribution_card)
     assert nb.statistics.value == nb.stats_tiles.value == ""

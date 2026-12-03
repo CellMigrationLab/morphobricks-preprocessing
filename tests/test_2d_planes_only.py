@@ -87,7 +87,7 @@ def test_a_named_z_stack_is_refused_from_its_header(tmp_path, route):
     result = run_described(root, AxisMapping("ZCYX", "ZCYX"), output_folder=out)
     assert not result.written and Z_STACK in errors(result.issues)
     # Nothing but the report: no table, no manifest.
-    assert "plane_histograms.csv" not in written_outputs(out)
+    assert "plane_histograms.parquet" not in written_outputs(out)
     assert "run_manifest.json" not in written_outputs(out)
 
 
@@ -109,7 +109,7 @@ def test_check_refuses_a_z_stack_and_writes_only_the_report(tmp_path, capsys):
     assert "1 image is a Z-stack" in printed and "--project max|mean|sum" in printed
     report = json.loads((out / "discovery_report.json").read_text(encoding="utf-8"))
     assert Z_STACK in {i["code"] for i in report["issues"] if i["severity"] == "error"}
-    assert "plane_histograms.csv" not in written_outputs(out)
+    assert "plane_histograms.parquet" not in written_outputs(out)
 
 
 def test_a_plain_stack_confirmed_with_a_z_role_is_refused(tmp_path):
@@ -246,7 +246,7 @@ def test_a_2d_mask_of_a_time_lapse_is_refused(timelapse, named):
     assert issue.paths == ("Cells/ctrl/r1/a.tif",)
     assert "same T as their image" in issue.message
     assert "--mask-axes" not in issue.action or "Cells=YX" not in issue.action
-    assert "plane_histograms.csv" not in written_outputs(result.output_folder)
+    assert "plane_histograms.parquet" not in written_outputs(result.output_folder)
 
 
 def test_masks_of_one_image_with_other_planes_name_no_statement(timelapse):
@@ -288,7 +288,7 @@ def test_the_shared_statement_is_refused_by_the_command_line(timelapse, tmp_path
     assert "That option was removed" in capsys.readouterr().out
     assert main_described(["run", *common, "--axes", "TCYX"]) == 1
     assert "That option was removed" in capsys.readouterr().out
-    assert not (out / "plane_histograms.csv").exists()
+    assert not (out / "plane_histograms.parquet").exists()
 
 
 def test_mask_roles_refuse_a_yx_statement():

@@ -106,7 +106,7 @@ def test_check_and_run_refuse_a_mounted_folder_and_write_no_table(tree, mounted,
     result = run_described(root, prefill_mapping("YX"), output_folder=out)
     assert not result.written
     assert "mounted_folder" in _errors(result.issues)
-    assert not (out / "plane_histograms.csv").exists()
+    assert not (out / "plane_histograms.parquet").exists()
 
 
 def test_a_mounted_folder_in_the_masks_folder_is_refused(tmp_path, mounted):

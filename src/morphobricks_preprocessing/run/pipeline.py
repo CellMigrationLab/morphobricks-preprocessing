@@ -42,7 +42,6 @@ from ..mask_binding import (
     mask_contents,
 )
 from ..mask_record import mask_manifest
-from ..mask_scan import MASK_REPORT_FILENAME
 from ..planes import DEFAULT_MEMORY_LIMIT
 from ..required_description import is_published, undescribed_issues
 from ..source_content import content_changed
@@ -55,7 +54,7 @@ from .description_run import (
     unit_entries,
 )
 from .expected import expected_issues
-from .generation import staged_generation
+from .generation import REMOVABLE, staged_generation
 from .lock import OutputLockedError, lock_issue, output_lock
 from .modes import RESTART, RunMode, run_mode
 from .output_guard import output_masks_issues
@@ -411,7 +410,7 @@ def _publish(run: RunState, base: RunOutcome, rows: Rows, settings: RunSettings)
     identity = check_channel_identity(intensity.summaries)  # its default limits, recorded
     masks = None if pre.masks is None else mask_manifest(pre.masks, pre.discovery.root)
     outcome = replace(outcome_of(rows, base), replaced=replaced_files(run, masks))
-    removes = [name for name in (MASK_REPORT_FILENAME,) if name in outcome.replaced]
+    removes = [name for name in REMOVABLE if name in outcome.replaced]
     final_check = _final_content_check(run, rows, settings)
     try:
         with staged_generation(output, removes, final_check) as staged:

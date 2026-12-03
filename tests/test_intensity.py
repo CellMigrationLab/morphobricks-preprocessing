@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 from morphobricks_normalization.checks import IntensityCheckSettings, intensity_checks
-from morphobricks_normalization.csv_io import write_plane_histograms
 from morphobricks_normalization.histogram import compute_plane_histogram
+from morphobricks_normalization.parquet_io import write_plane_histograms
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.summaries import image_summaries
 
@@ -188,7 +188,7 @@ def test_images_with_different_channels_are_checked_by_id():
 
 def test_check_table_reads_the_csv(table, tmp_path):
     path = write_plane_histograms(
-        table, tmp_path / "plane_histograms.csv", channel_ids=("C0", "C1")
+        table, tmp_path / "plane_histograms.parquet", channel_ids=("C0", "C1")
     )
     records, report = check_table(path)
     assert len(records) == len(table)

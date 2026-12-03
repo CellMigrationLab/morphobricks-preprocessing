@@ -107,7 +107,7 @@ def test_the_outputs_are_the_same_with_and_without_the_check_reported(tmp_path, 
         output_folder=tmp_path / "told",
         mode=RunMode(checking=lambda *_: None),
     )
-    for name in ("plane_histograms.csv", "experiment_design.csv"):
+    for name in ("plane_histograms.parquet", "experiment_design.csv"):
         assert (tmp_path / "plain" / name).read_bytes() == (tmp_path / "told" / name).read_bytes()
 
 

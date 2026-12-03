@@ -63,7 +63,12 @@ def test_a_log_in_the_masks_folder_is_refused(clean, capsys, command):
 @pytest.mark.parametrize("command", [_run, _masks])
 @pytest.mark.parametrize(
     "name",
-    ["plane_histograms.csv", "run_manifest.json", "discovery_report.txt", "experiment_design.csv"],
+    [
+        "plane_histograms.parquet",
+        "run_manifest.json",
+        "discovery_report.txt",
+        "experiment_design.csv",
+    ],
 )
 def test_a_log_over_an_output_file_leaves_it_unchanged(clean, capsys, command, name):
     target = clean.output / name

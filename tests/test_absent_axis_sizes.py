@@ -116,7 +116,7 @@ def test_rows_recorded_with_a_z_size_from_an_earlier_version_are_reused(tmp_path
     root, output = tmp_path / "exp", tmp_path / "out"
     write(root / "ctrl" / "a.ome.tif", "CYX", (2, 8, 8), **HEADER)
     assert run_described(root, prefill_mapping("CYX"), output_folder=output).written
-    table = (output / "plane_histograms.csv").read_bytes()
+    table = (output / "plane_histograms.parquet").read_bytes()
     # The manifest as an earlier version wrote it: the unused z-step recorded.
     path = output / "run_manifest.json"
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -125,7 +125,7 @@ def test_rows_recorded_with_a_z_size_from_an_earlier_version_are_reused(tmp_path
     path.write_text(json.dumps(data), encoding="utf-8")
     again = run_described(output_folder=output)
     assert again.written and again.reused == ("ctrl/a.ome.tif",) and again.read == ()
-    assert (output / "plane_histograms.csv").read_bytes() == table
+    assert (output / "plane_histograms.parquet").read_bytes() == table
     assert sizes(output, "ctrl/a.ome.tif")["Z"] == none("Z")
 
 

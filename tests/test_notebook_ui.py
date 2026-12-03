@@ -8,7 +8,7 @@ import tifffile
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
-from morphobricks_normalization.csv_io import read_plane_histograms
+from morphobricks_normalization.parquet_io import read_plane_histograms
 
 from described_tree import describe_tree  # noqa: E402
 from memory_limits import block_limit  # noqa: E402
@@ -461,7 +461,7 @@ def test_intensity_checks_follow_a_successful_run(tmp_path):
     nb.run()
     assert sorted(p.name for p in out.iterdir() if "report" not in p.name) == [
         *("check_headers.json", "experiment_design.csv", "image_qc.csv", "morphobricks.toml"),
-        "plane_histograms.csv",
+        "plane_histograms.parquet",
         "run_manifest.json",
     ]
     panel = nb.run_checks
@@ -847,13 +847,13 @@ def test_full_run_and_statistics(experiment, tmp_path):
     assert "Wrote 9 planes" in nb.details.value  # the log reaches "Technical details"
     assert read_manifest(tmp_path / "out" / "run_manifest.json").settings.bin_count == 64
     # Step 4 is optional: the new table is selected but nothing is calculated yet.
-    assert nb.csv_file.value == str(tmp_path / "out" / "plane_histograms.csv")
+    assert nb.csv_file.value == str(tmp_path / "out" / "plane_histograms.parquet")
     assert "The table the run just wrote is selected" in nb.stats_status.value
     assert not ui.is_visible(nb.statistics_card)
     nb.statistics_button.click()
     assert ui.is_visible(nb.statistics_card) and nb.statistics.value.count("<td>ctrl</td>") == 2
     assert "Statistics of 2 conditions calculated" in nb.stats_status.value  # 2 channels: #104
-    assert "plane_histograms.csv" in nb.stats_status.value
+    assert "plane_histograms.parquet" in nb.stats_status.value
     assert ui.is_visible(nb.distribution_card)
     assert bytes(nb.distribution.value).startswith(b"\x89PNG")
     assert "What next?" in nb.stats_next.value

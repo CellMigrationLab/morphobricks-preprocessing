@@ -28,7 +28,7 @@ from morphobricks_preprocessing.testing import make_clean_run
 STRICT = RunMode("restart", verify_content=True)
 YX = prefill_mapping("YX")
 MASK = "Cells/ctrl/rep1/a.tif"
-OUTPUTS = ("run_manifest.json", "plane_histograms.csv")
+OUTPUTS = ("run_manifest.json", "plane_histograms.parquet")
 
 
 @pytest.fixture

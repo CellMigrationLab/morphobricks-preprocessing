@@ -90,7 +90,7 @@ def channel_count_issues(counts: Mapping[str, int]) -> list[ValidationIssue]:
 
     From Stage 3 (Spec roadmap S3.3, owner decision of 11 November 2026) the units of one
     experiment may have different channels: each unit lists its own by canonical ID and the
-    table names every channel by ID (``plane_histograms.csv`` schema version 5). Inside one
+    table names every channel by ID (``plane_histograms.parquet`` schema version 6). Inside one
     unit (a leaf folder: condition, biological repeat and technical repeat) every image has the
     same channels, so a different count there is still refused; the run names it with the
     Spec's ``R_UNIT_NOT_HOMOGENEOUS``. Images of different folders are never compared here.

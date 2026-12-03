@@ -94,7 +94,8 @@ class ScalingFit:
         The run's repeat groups (``biological_repeat`` scope), else None.
     plane_histograms
         The table read (``source="plane_histograms"``): ``path`` (the run folder), ``file``,
-        ``sha256`` and ``schema_version``; None for the images.
+        ``content_sha256`` (its identity, ADR 0008 PQ6), ``file_sha256`` and ``schema_version``;
+        None for the images.
     issues
         normalization's warnings (``repeat_missing_conditions``, ...), passed on, never dropped.
     """
@@ -360,12 +361,14 @@ def fit_scaling(
         fitted[name] = GroupFit(parameters, len(member_keys), len(members), member_keys)
     table = None
     if source == "plane_histograms":
-        from morphobricks_normalization.csv_io import OUTPUT_FILENAME
+        from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
         table = {
             "path": str(inputs.output_folder),
             "file": OUTPUT_FILENAME,
-            "sha256": inputs.manifest.csv_sha256,
+            # Identity, as provenance (Spec ADR 0008 PQ6), and the file's bytes (integrity).
+            "content_sha256": inputs.manifest.histogram_table_content_sha256,
+            "file_sha256": inputs.manifest.histogram_table_sha256,
             "schema_version": inputs.manifest.schema_version,
         }
     return ScalingFit(

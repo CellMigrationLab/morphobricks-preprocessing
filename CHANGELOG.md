@@ -6,7 +6,49 @@ The design is [`docs/design-v0.4.md`](docs/design-v0.4.md), imported unchanged f
 are in [docs/plan.md](docs/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
-## Unreleased
+## v0.10.0 (3 December 2026)
+
+Minor release with a **breaking change of file format**: the histogram table is
+`plane_histograms.parquet`, schema version 6 (MorphoBricks-Spec ADR 0008), with run manifest
+version 6. Pins normalization at its v0.10.0 tag (`1bdeb81`, the merge of CellMigrationLab/morphobricks-normalization#125; while the wave was built, its branch commit `62eb84e`).
+Histograms and every number computed from them are unchanged; only the storage and the
+manifest's table digests change.
+
+### Changed (Spec ADR 0008)
+
+- **`plane_histograms.parquet` replaces `plane_histograms.csv`**, written and read with
+  normalization's writer and reader (`pyarrow>=18`, now a stated dependency). Every
+  `OUTPUT_FILENAME` user follows: publication (`MOVED_IN_ORDER`), the result's table path, reuse,
+  the log-target guard and the notebook pages. A run over an earlier version 5 folder recomputes
+  every row, publishes `plane_histograms.parquet` and **removes the old `plane_histograms.csv`**
+  (reported as removed; the publication may remove that one file besides
+  `mask_relationships.json`).
+- **Run manifest version 6.** It records **`histogram_table_sha256`** (the file's bytes:
+  integrity, compared by `RunInputs`, reuse and publication) and
+  **`histogram_table_content_sha256`** (the content digest, PQ6: identity, the same across
+  `pyarrow` versions and platforms), both mandatory, with **no `csv_sha256` alias**: a version 6
+  manifest missing either, or holding `csv_sha256`, is refused as a manifest of another version.
+  `versions` also records `pyarrow`. `RunManifest.csv_sha256` is now
+  `RunManifest.histogram_table_sha256`, with `RunManifest.histogram_table_content_sha256`.
+- **Version 5 manifests stay readable** (owner decision 10 of 1 December 2026): such a run
+  folder's manifest reads, but `RunInputs.open` refuses its version 5 table with
+  `RUN_FOLDER_VERSION` ("histogram table version 5; this one reads 6. Run preprocessing ...
+  again into the same output folder; nothing is converted."), and the next run recomputes it.
+  Only version 6 is written.
+- **`RunInputs`** reads the table through every check of normalization's reader and refuses one
+  whose content digest is not the recorded one.
+- **Provenance records the content digest:** the ADR 0007 entry's
+  `run_folder.plane_histograms.content_sha256` is the table's content digest (its `file_sha256`
+  the file's), and the scaling fit's `record()["plane_histograms"]` holds `content_sha256` and
+  `file_sha256` instead of `sha256`.
+- **Staging keeps one small Parquet table per source file** (owner decision of
+  1 December 2026, after measuring on JUMP Target2, 216 fields, and a 2,000-file tree; draft
+  PR #612): `.staging/<id>.parquet`, written and read with normalization's own writer and
+  reader, **staging version 3**. A staging version 2 record (CSV rows) is discarded and its image
+  read again.
+- Serial, 2, 4 and `auto` workers and resumed runs write the same bytes and the same content
+  digest in one environment (tests compare both; across environments only the content digest is
+  compared).
 
 ### Added
 
@@ -149,7 +191,7 @@ v0.5.1: no run before v0.5.1 is read.)
   `write_settings` (exactly the sections held; an existing file refused unless `overwrite`).
   `tests/test_cli_settings.py`.
 
-- **Requires morphobricks-normalization v0.9.0** (ADR 0011 settings, the shared scope words
+- **Requires morphobricks-normalization v0.9.0** *(superseded: this release pins normalization v0.10.0, see above)* (ADR 0011 settings, the shared scope words
   `biological_repeat | fov | plane | patch`). The core dependency and the `he-mask` extra use the
   identical URL at `@v0.9.0` (normalization `a58ced4`). Preprocessing's outputs are unchanged:
   it never relied on normalization's default scope and never passes `image` (its tests name the
@@ -175,6 +217,27 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **One allowed value fixes only a setting that would be asked (Spec ADR 0007, "is not asked: it is
+  recorded with source `fixed`").** `resolve_settings` gave the source `fixed` to every string or
+  integer setting the folder allows one value for, optional ones included: on a run with one
+  mask (Spec fixture v28), an optional mask setting was switched on unasked. Now a `required =
+  "always"` setting is fixed as before; one required `when` another value holds is fixed only once
+  it is required; an optional (`never`) one is never fixed. `settings_template` writes the one
+  value only for an `always` setting. Found by fiberfeatures (CellMigrationLab/fiberfeatures#241).
+
+- **An entry on a feature output records an empty histogram part.** `check_entry_record` accepts `run_folder.plane_histograms` as `{}` (ADR 0007 E8: MorphoCoverage reads no histogram table). The key stays required. A test now pins this.
+
+- **The thread setting is recorded, not identity (Spec ADR 0007 RE7 and E6, as amended by
+  owner decision 3 of 1 December 2026; ADR 0004 EW9).** An entry record keeps `brick.threads`,
+  but the record's `identity` digest no longer includes it, so two runs that differ only in
+  `OMP_NUM_THREADS` (or another thread variable) reuse instead of refusing with
+  `ENTRY_OUTPUT_EXISTS`. Found by CellMigrationLab/fiberfeatures#241.
+- **`"all"` for a channel list setting is accepted (Spec ADR 0007 R2).** `resolve_settings`
+  checked a value's type before the `channel_ids` `"all"` rule, so `"all"` for a `list[string]`
+  channel setting was refused as "not of type list[string]", although `settings_template` offers
+  it and the ADR makes it an allowed value. `"all"` is now accepted for a setting whose allowed
+  values come from the folder's channel IDs, with or without the opened run. Found by
+  CellMigrationLab/MorphoRelate#277.
 - **`binary_to_instances` on a mask whose Y and X are not its last two axes (#384).** A `YTX` (or
   `YXT`) mask was read plane by plane, stacked as (T, Y, X) and then *reshaped* to its stored shape,
   which moves pixels instead of transposing them, and the labelling took the last two axes as its
@@ -184,6 +247,16 @@ v0.5.1: no run before v0.5.1 is read.)
   (`_per_plane`), and the output keeps the source's axis order. `TYX` masks give the same bytes as
   before. `tests/test_mask_conversion_axis_order.py` compares `TYX`, `YTX` and `YXT` with an
   independent 8-connected labelling of each Y-X plane and checks both lineage digests.
+- **The notebook tests no longer pip-install into the environment that runs them (#619, #614).**
+  Cell 1 of the Preprocessing notebooks pip-installs the pinned release when it does not find the
+  code it pins. The kernel tests ran it, and whenever the checkout was not found (the notebook's
+  `current_version` behind the checkout's, with no editable install) it replaced the package
+  under test with preprocessing 0.9.1 and normalization 0.8.0 mid-suite. The copy of cell 1 run in
+  a kernel now names this checkout's version (`test_notebook_file.for_this_checkout`, used by
+  both notebook files), so it loads this checkout or refuses it as shipped and never reaches pip;
+  `tests/no_pip.py` refuses pip install and uninstall as the kernel's first cell and, through
+  `conftest.py`, in pytest's process, and the session fails when the installed distributions
+  changed (`tests/test_no_pip.py`). Tests only; `src` is unchanged.
 
 ## v0.9.1 (27 November 2026)
 

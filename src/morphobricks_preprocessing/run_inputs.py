@@ -44,8 +44,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-from morphobricks_normalization.csv_io import OUTPUT_FILENAME
 from morphobricks_normalization.records import PlaneRecord
+from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
 from .calibration import CALIBRATION_FILENAME
 from .description import Description
@@ -83,6 +83,7 @@ from .run_inputs_checks import (
     check_calibration,
     check_conversion,
     check_sha,
+    check_table_version,
     read_records,
     refuse_moved,
     refuse_stale_images,
@@ -255,7 +256,7 @@ class RunInputs(
         Parameters
         ----------
         output_folder
-            The run's output folder (``run_manifest.json``, ``plane_histograms.csv``).
+            The run's output folder (``run_manifest.json``, ``plane_histograms.parquet``).
         experiment_root
             Where the experiment is now; by default where the run read it.
         masks_root
@@ -302,8 +303,9 @@ class RunInputs(
     ) -> RunInputs:
         """Read the manifest and the files it names, checking their SHA-256."""
         manifest, digest = _manifest(output)
-        table = published_path(output, OUTPUT_FILENAME, manifest.csv_sha256)
-        check_sha(table, manifest.csv_sha256)
+        check_table_version(output, manifest)  # a version 5 run: refused with the fix
+        table = published_path(output, OUTPUT_FILENAME, manifest.histogram_table_sha256)
+        check_sha(table, manifest.histogram_table_sha256)
         if manifest.experiment_design_sha256 is not None:
             design = published_path(output, DESIGN_FILENAME, manifest.experiment_design_sha256)
             check_sha(design, manifest.experiment_design_sha256)

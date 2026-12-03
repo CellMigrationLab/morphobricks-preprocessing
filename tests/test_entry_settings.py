@@ -93,6 +93,48 @@ def test_given_values_spec_defaults_and_fixed_values_have_their_sources(inputs):
     assert found.as_settings()["common"]["patch_size"] == 128
 
 
+def test_only_a_required_setting_with_one_allowed_value_is_fixed(inputs):
+    """One allowed value on this folder fixes a setting that would be asked, never an optional
+    one: an optional mask or time point must not be switched on because the folder has only one
+    (owner, 2 December 2026; found by fiberfeatures on Spec fixture v28). A setting required
+    `when` another value holds is fixed only once it is required."""
+    defaults = {
+        **DEFAULTS,
+        "common": {
+            **DEFAULTS["common"],
+            "mode": {"unit": "", "help": "The mode."},
+            "region_time": {"unit": "", "help": "An optional time point."},
+            "mode_time": {"unit": "", "help": "A time point the patch mode needs."},
+        },
+    }
+    declared = {
+        **DECLARED,
+        "common.mode": {"type": "string", "allowed": ["plain", "patch"]},
+        "common.region_time": {
+            "type": "integer",
+            "allowed": {"from_folder": "time_points"},
+            "required": "never",
+        },
+        "common.mode_time": {
+            "type": "integer",
+            "allowed": {"from_folder": "time_points"},
+            "required": {"when": {"setting": "common.mode", "equals": "patch"}},
+        },
+    }
+    declaration = read_declaration("demo", defaults, declared)
+    base = {"patch_size": 128, "channels": ["DNA"]}
+    plain = resolve_settings(declaration, {"common": {**base, "mode": "plain"}}, inputs=inputs)
+    assert plain.sources["common.time_point"] == "fixed"  # required: still fixed
+    assert "common.region_time" not in plain.sources  # optional: never switched on
+    assert "common.mode_time" not in plain.sources  # not required in this mode
+    patch = resolve_settings(declaration, {"common": {**base, "mode": "patch"}}, inputs=inputs)
+    assert patch.sources["common.mode_time"] == "fixed"
+    assert "common.region_time" not in patch.sources
+    template = tomllib.loads(settings_template(declaration, inputs).replace("<CHOOSE", "CHOOSE"))
+    assert "region_time" not in template["common"]
+    assert template["common"]["time_point"] == 0
+
+
 def test_every_problem_is_listed_in_one_invalid_refusal(inputs):
     given = {
         "common": {"patch_size": "big", "channels": ["GFP"], "channel_index": 0},
@@ -127,7 +169,14 @@ def test_all_is_a_channel_list_value_and_a_placeholder_is_missing(inputs):
         resolve_settings(_declaration(), given, inputs=inputs)
     assert raised.value.subjects == ("common.channels",)
     assert "common.channels (DNA | ACTIN | all)" in str(raised.value)
-    given["common"]["channels"] = "all"
+    given["common"]["channels"] = "all"  # a list[string] setting, still "all" (ADR 0007)
+    found = resolve_settings(_declaration(), given, inputs=inputs)
+    assert (found.values["common.channels"], found.sources["common.channels"]) == ("all", "given")
+    unopened = resolve_settings(
+        _declaration(), {**given, "common": {**given["common"], "time_point": 0}}
+    )
+    assert unopened.values["common.channels"] == "all"  # the type check does not refuse it either
+    given["common"]["channels"] = "ALL"
     with pytest.raises(errors.EntryError, match="not of type list"):
         resolve_settings(_declaration(), given, inputs=inputs)
 

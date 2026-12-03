@@ -6,13 +6,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 import tifffile
-from morphobricks_normalization.csv_io import (
-    OUTPUT_FILENAME,
-    CsvFormatError,
-    read_plane_histograms,
-)
+from morphobricks_normalization.parquet_io import read_plane_histograms
 from morphobricks_normalization.pooling import PooledHistogram
 from morphobricks_normalization.records import SINGLE, group_records
+from morphobricks_normalization.table_format import OUTPUT_FILENAME, PlaneHistogramsError
 
 from described_tree import run_described
 from morphobricks_preprocessing import (
@@ -27,6 +24,7 @@ from morphobricks_preprocessing import (
 )
 from morphobricks_preprocessing import planes as planes_module
 from morphobricks_preprocessing import run as run_module
+from plane_table_rows import edit_table
 from run_files import only_the_report
 from simulation import simulate_plane
 from tiff_tree import write_data, write_file
@@ -208,6 +206,7 @@ def test_manifest_records_labels_mapping_settings_and_files(experiment):
     assert set(manifest.versions) == {
         "morphobricks-preprocessing",
         "morphobricks-normalization",
+        "pyarrow",
         "numpy",
         "tifffile",
         "python",
@@ -287,7 +286,7 @@ def test_differing_channel_names_stop_the_run(tmp_path):
     assert found.is_error and "channel 0: Actin (1 image), DAPI (1 image)" in found.message
     result = run_described(root, prefill_mapping("CYX"), output_folder=tmp_path / "out")
     assert not result.written and "R_UNIT_NOT_HOMOGENEOUS" in codes(result.issues)
-    assert not (tmp_path / "out" / "plane_histograms.csv").exists()
+    assert not (tmp_path / "out" / "plane_histograms.parquet").exists()
 
 
 # Positions (cross-brick decision D02) -------------------------------------------------
@@ -320,7 +319,7 @@ def test_every_row_has_its_position_id(experiment):
         rel: rel.rsplit("/", 1)[-1].removesuffix(".tif") for rel in IMAGES
     }
     data = json.loads(result.manifest_path.read_text(encoding="utf-8"))
-    assert data["manifest_version"] == "5" and data["schema_version"] == "5"
+    assert data["manifest_version"] == "6" and data["schema_version"] == "6"
     assert all("position_id" in f for f in data["files"])
 
 
@@ -370,14 +369,9 @@ def test_table_without_position_ids_is_refused_and_rebuilt(experiment):
     first = run_described(experiment, TYX)
     table = csv_bytes(first)
     # A table from before position identifiers: the reader refuses it, the run rebuilds it.
-    lines = first.csv_path.read_text(encoding="utf-8").splitlines()
-    column = lines[0].split(",").index("position_id")
-    cells = [line.split(",") for line in lines]
-    for row in cells[1:]:
-        row[column] = ""
-    first.csv_path.write_text("\n".join(",".join(r) for r in cells) + "\n", encoding="utf-8")
+    edit_table(first.csv_path, lambda c: c.update(position_id=[""] * len(c["position_id"])))
     data = json.loads(first.manifest_path.read_text(encoding="utf-8"))
-    data["csv_sha256"] = hashlib.sha256(first.csv_path.read_bytes()).hexdigest()
+    data["histogram_table_sha256"] = hashlib.sha256(first.csv_path.read_bytes()).hexdigest()
     first.manifest_path.write_text(json.dumps(data), encoding="utf-8")
     result = run_described(experiment, TYX)
     assert result.written and result.rebuild_reason.endswith("histogram table could not be read")
@@ -822,13 +816,7 @@ def test_run_refuses_flags_that_are_not_booleans_before_reading(experiment, tmp_
 
 def _tamper_plane_id(csv_path):
     """Change the stored plane_id of the first row, leaving its other columns as they are."""
-    lines = csv_path.read_text(encoding="utf-8").splitlines(keepends=True)
-    header = lines[0].rstrip("\r\n").split(",")
-    column = header.index("plane_id")
-    values = lines[1].rstrip("\r\n").split(",")
-    values[column] = values[column] + "_x"
-    lines[1] = ",".join(values) + "\n"
-    csv_path.write_text("".join(lines), encoding="utf-8")
+    edit_table(csv_path, lambda c: c["plane_id"].__setitem__(0, c["plane_id"][0] + "_x"))
 
 
 def test_a_row_whose_plane_id_disagrees_with_its_columns_is_refused(experiment):
@@ -837,12 +825,12 @@ def test_a_row_whose_plane_id_disagrees_with_its_columns_is_refused(experiment):
 
     result = run_described(experiment, TYX)
     _tamper_plane_id(result.csv_path)
-    with pytest.raises(CsvFormatError, match="plane_id"):
+    with pytest.raises(PlaneHistogramsError, match="plane_id"):
         read_plane_histograms(result.csv_path)
     # A rerun that finds such a table (its checksum updated, so it is read) recomputes it.
     manifest_path = result.output_folder / "run_manifest.json"
     data = json.loads(manifest_path.read_text(encoding="utf-8"))
-    data["csv_sha256"] = hashlib.sha256(result.csv_path.read_bytes()).hexdigest()
+    data["histogram_table_sha256"] = hashlib.sha256(result.csv_path.read_bytes()).hexdigest()
     manifest_path.write_text(json.dumps(data), encoding="utf-8")
     rerun = run_described(experiment, TYX)
     assert rerun.rebuild_reason == "the earlier histogram table could not be read"

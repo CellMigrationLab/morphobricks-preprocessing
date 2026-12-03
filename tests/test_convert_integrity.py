@@ -324,13 +324,13 @@ def test_an_added_copy_stops_the_run_and_the_earlier_run_is_kept(tmp_path):
     exp, copies, out = swapped_experiment(tmp_path / "exp"), tmp_path / "copies", tmp_path / "o"
     assert convert_experiment(exp, SWAPPED, copies).written
     assert run_described(copies, NAMED, output_folder=out).written
-    table = (out / "plane_histograms.csv").read_bytes()
+    table = (out / "plane_histograms.parquet").read_bytes()
     (copies / "ctrl" / "r1" / "n.tif").write_bytes((copies / "ctrl" / "r1" / "a.tif").read_bytes())
     run = run_experiment(copies, NAMED, output_folder=out)  # the description as published
     found = {issue.code: issue for issue in run.issues}["copy_changed_after_conversion"]
     assert not run.written and found.is_error
     assert found.paths == ("ctrl/r1/n.tif",) and "refuse" in found.message
     assert "Convert the originals again into a new folder" in found.action
-    assert (out / "plane_histograms.csv").read_bytes() == table
+    assert (out / "plane_histograms.parquet").read_bytes() == table
     with pytest.raises(RunInputsError, match="ctrl/r1/n.tif"):
         RunInputs.open(out)

@@ -4,7 +4,7 @@ From Stage 3 the imaging units of one experiment may list different channels (ex
 section 4.4: per-unit ordered lists of canonical channel IDs; ADR 0003). An image's channels
 are its unit's confirmed list, entry ``i`` naming source channel ``C<i>``; the same ID is the
 same stain in every unit, and an ID a unit does not list is **absent** from its images (blank
-in ``plane_histograms.csv`` version 5, never zero). Nothing here reads a header or a pixel or
+in ``plane_histograms.parquet`` version 6, never zero). Nothing here reads a header or a pixel or
 guesses a channel: an image whose folders name no declared unit has no channels here, and the
 run refuses it (``R_UNIT_NOT_DECLARED``, :mod:`.physical_check`).
 
@@ -30,7 +30,7 @@ def declared_channel_ids(description: Description) -> tuple[str, ...]:
     """Return every channel ID the description declares, sorted (the table's header IDs).
 
     These are the ``[channels]`` entries, also one no unit lists (``W_UNUSED_CHANNEL``): the
-    header of ``plane_histograms.csv`` lists every channel of the description (ADR 0003 HV1).
+    header of ``plane_histograms.parquet`` lists every channel of the description (ADR 0003 HV1).
     """
     return tuple(sorted(description.channels))
 

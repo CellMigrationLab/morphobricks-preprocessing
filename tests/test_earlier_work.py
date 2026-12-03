@@ -71,9 +71,9 @@ def test_a_description_saved_again_after_the_run(run):
 
 def test_a_changed_table_is_refused_with_run_inputs_words(run):
     root, out, _ = run
-    with (out / "plane_histograms.csv").open("ab") as table:
+    with (out / "plane_histograms.parquet").open("ab") as table:
         table.write(b"\n")
-    assert "plane_histograms.csv" in mismatch(root, out)
+    assert "plane_histograms.parquet" in mismatch(root, out)
 
 
 def test_another_experiment_root(run, tmp_path):

@@ -1,19 +1,25 @@
-"""One run manifest version is written and read: "5" (owner ruling 16, Spec ADR 0002 AR11).
+"""Run manifest version "6" is written; "6" and "5" are read (Spec ADR 0008, owner decision 10).
 
-Every run is described, so its manifest carries ``experiment_description``; content verification
-is ``settings.verify_content`` with a ``content_sha256`` in every entry exactly when it is true.
-An older manifest ("1" before v0.4.0, "2" and "3" of the undescribed runs, "4" of v0.5.1 with
-its schema version 4 table) is refused with "run preprocessing again", never converted; a later
-one too. A refused manifest is replaced by the
-next run, which reads every image again.
+Version 6 records the histogram table's two digests, ``histogram_table_sha256`` (file bytes) and
+``histogram_table_content_sha256`` (content, PQ6), both mandatory, and never ``csv_sha256``.
+Version 5 (a ``plane_histograms.csv`` schema version 5 run) stays readable; its table is refused
+where it would be read (``RunInputs.open``: ``RUN_FOLDER_VERSION`` with the fix), and the next run
+recomputes every row and removes the old table. Every run is described, so its manifest carries
+``experiment_description``; content verification is ``settings.verify_content`` with a
+``content_sha256`` in every entry exactly when it is true. An older manifest ("1" before
+v0.4.0, "2" and "3" of the undescribed runs, "4" of v0.5.1 with its schema version 4 table) is
+refused with "run preprocessing again", never converted; a later one too. A refused manifest is
+replaced by the next run, which reads every image again.
 """
 
 import json
 from dataclasses import replace
 
 import pytest
+from morphobricks_normalization import content_sha256
 
 from described_tree import run_described
+from histogram_goldens import DATA
 from morphobricks_preprocessing import (
     RunInputs,
     RunInputsError,
@@ -21,7 +27,7 @@ from morphobricks_preprocessing import (
     read_manifest,
     write_manifest,
 )
-from morphobricks_preprocessing.manifest import ManifestFormatError
+from morphobricks_preprocessing.manifest import ManifestFormatError, file_sha256
 from morphobricks_preprocessing.manifest_versions import MANIFEST_VERSION, check_version
 from strict_tree import IMAGES, STRICT, TYX, write_experiment
 
@@ -40,16 +46,21 @@ def _write(out, data):
 
 
 @pytest.mark.parametrize("verify_content", [True, False])
-def test_every_run_writes_version_4_with_its_description(experiment, verify_content):
+def test_every_run_writes_version_6_with_its_description(experiment, verify_content):
     root, out = experiment
     mode = RunMode("restart", verify_content=verify_content)
     assert run_described(root, TYX, output_folder=out, mode=mode).written
     data = _data(out)
-    assert data["manifest_version"] == MANIFEST_VERSION == "5"
+    assert data["manifest_version"] == MANIFEST_VERSION == "6"
+    assert data["schema_version"] == "6" and "csv_sha256" not in data
+    table = out / "plane_histograms.parquet"
+    assert data["histogram_table_sha256"] == file_sha256(table)
+    assert data["histogram_table_content_sha256"] == content_sha256(table)
+    assert "pyarrow" in data["versions"]
     assert data["experiment_description"]["sha256"]
     assert data["settings"]["verify_content"] is verify_content
     assert all(bool(e.get("content_sha256")) is verify_content for e in data["files"])
-    assert RunInputs.open(out).manifest.manifest_version == "5"
+    assert RunInputs.open(out).manifest.manifest_version == "6"
 
 
 def test_turning_content_verification_off_recomputes_every_row(experiment):
@@ -60,10 +71,10 @@ def test_turning_content_verification_off_recomputes_every_row(experiment):
     off = run_described(root, output_folder=out, mode=RunMode("restart", verify_content=False))
     assert off.written and off.read == tuple(IMAGES)
     assert off.rebuild_reason == "content verification (verify_content) was turned off"
-    assert _data(out)["manifest_version"] == "5"
+    assert _data(out)["manifest_version"] == "6"
 
 
-@pytest.mark.parametrize("version", ["1", "2", "3", "4", "6"])
+@pytest.mark.parametrize("version", ["1", "2", "3", "4", "7"])
 def test_any_other_version_is_refused_naming_the_fix(experiment, version):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
@@ -87,7 +98,76 @@ def test_a_refused_older_manifest_is_replaced_by_the_next_run(experiment):
     _write(out, data)
     again = run_described(root, TYX, output_folder=out)
     assert again.written and again.read == tuple(IMAGES)  # nothing reused from it
-    assert _data(out)["manifest_version"] == "5"
+    assert _data(out)["manifest_version"] == "6"
+
+
+@pytest.mark.parametrize(
+    "change, match",
+    [
+        ({"csv_sha256": "0" * 64}, "holds csv_sha256"),  # no alias in version 6
+        ({"histogram_table_content_sha256": None}, "must be SHA-256 digests"),
+        ({"histogram_table_content_sha256": ...}, "has no 'histogram_table_content_sha256'"),
+        ({"histogram_table_sha256": ...}, "has no 'histogram_table_sha256'"),
+    ],
+)
+def test_a_version_6_manifest_needs_both_digests_and_no_csv_sha256(experiment, change, match):
+    root, out = experiment
+    assert run_described(root, TYX, output_folder=out).written
+    data = _data(out)
+    for key, value in change.items():
+        if value is ...:
+            del data[key]
+        else:
+            data[key] = value
+    _write(out, data)
+    with pytest.raises(ManifestFormatError, match=match):
+        read_manifest(out / "run_manifest.json")
+
+
+def as_version_5(out):
+    """Rewrite a run folder as a version 5 run: its manifest and a plane_histograms.csv."""
+    data = _data(out)
+    table = out / "plane_histograms.parquet"
+    old = out / "plane_histograms.csv"
+    old.write_bytes((DATA / "golden_float32.csv").read_bytes())
+    table.unlink()
+    data["manifest_version"] = data["schema_version"] = "5"
+    del data["histogram_table_sha256"], data["histogram_table_content_sha256"]
+    data["csv_sha256"] = file_sha256(old)
+    _write(out, data)
+    return old
+
+
+def test_a_version_5_run_is_read_and_refused_with_the_fix_then_recomputed(experiment):
+    # Owner decision 10: older manifests stay readable; the version 5 table is not (PQ7).
+    root, out = experiment
+    assert run_described(root, TYX, output_folder=out).written
+    old = as_version_5(out)
+    manifest = read_manifest(out / "run_manifest.json")
+    assert (manifest.manifest_version, manifest.schema_version) == ("5", "5")
+    assert manifest.histogram_table_sha256 == file_sha256(old)
+    assert manifest.histogram_table_content_sha256 is None
+    with pytest.raises(RunInputsError) as refused:
+        RunInputs.open(out)
+    assert refused.value.code == "RUN_FOLDER_VERSION"
+    message = str(refused.value)
+    assert str(old) in message and "histogram table version 5; this one reads 6" in message
+    assert "again into the same output folder; nothing is converted" in message
+    again = run_described(root, TYX, output_folder=out)
+    assert again.written and again.read == tuple(IMAGES)  # every row recomputed
+    assert again.rebuild_reason == "the earlier table uses a different format version"
+    assert not old.exists() and (out / "plane_histograms.parquet").exists()
+    assert any(r.startswith("plane_histograms.csv") for r in again.replaced), again.replaced
+    assert RunInputs.open(out).manifest.manifest_version == "6"
+
+
+def test_a_version_5_manifest_is_never_written(experiment, tmp_path):
+    root, out = experiment
+    assert run_described(root, TYX, output_folder=out).written
+    as_version_5(out)
+    manifest = read_manifest(out / "run_manifest.json")
+    with pytest.raises(ValueError, match="only a version 6 manifest"):
+        write_manifest(manifest, tmp_path / "m.json")
 
 
 def test_a_manifest_without_its_description_is_refused(experiment):
@@ -117,12 +197,13 @@ def test_the_content_hashes_must_match_verify_content(experiment, tmp_path):
 
 
 def test_check_version():
-    check_version("5", True, [("a.tif", "0" * 64)])
-    check_version("5", False, [("a.tif", None)])
-    with pytest.raises(ValueError, match="'a.tif'"):
-        check_version("5", False, [("a.tif", "0" * 64)])
-    with pytest.raises(ValueError, match="lacks it"):
-        check_version("5", False, [], described=False)
+    for version in ("6", "5"):
+        check_version(version, True, [("a.tif", "0" * 64)])
+        check_version(version, False, [("a.tif", None)])
+        with pytest.raises(ValueError, match="'a.tif'"):
+            check_version(version, False, [("a.tif", "0" * 64)])
+        with pytest.raises(ValueError, match="lacks it"):
+            check_version(version, False, [], described=False)
     with pytest.raises(ValueError, match="'4' is not supported"):  # v0.5.1, table version 4
         check_version("4", True, [("a.tif", "0" * 64)])
     with pytest.raises(ValueError, match="'3' is not supported"):

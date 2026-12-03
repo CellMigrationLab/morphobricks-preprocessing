@@ -18,7 +18,11 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from morphobricks_normalization.csv_io import read_plane_histogram_table, write_plane_histograms
+from morphobricks_normalization.parquet_io import (
+    content_sha256,
+    read_plane_histogram_table,
+    write_plane_histograms,
+)
 
 from described_tree import run_described
 from description_tree import MAPPING, build_experiment, write_mask
@@ -62,7 +66,9 @@ def test_workers_1_2_4_and_auto_write_the_same_bytes_on_the_spec_fixtures(tmp_pa
     manifest = json.loads(expected["run_manifest.json"])
     assert manifest["written_at"] == WRITTEN_AT
     assert bool(manifest.get("masks")) == (name == "v09")
-    assert {"plane_histograms.csv", "run_manifest.json", "discovery_report.json"} <= set(expected)
+    assert {"plane_histograms.parquet", "run_manifest.json", "discovery_report.json"} <= set(
+        expected
+    )
     for workers in (2, 4, "auto"):
         result, files = fresh_run(root, out, workers, MAPPING, masks_folder=masks)
         assert files == expected, sorted(k for k in expected if files.get(k) != expected[k])
@@ -94,7 +100,7 @@ def _whole_tree(tmp_path, data):
 def _writers_bytes(table):
     """The normalization brick's writer's bytes on the rows of ``table``."""
     found = read_plane_histogram_table(table)
-    again = table.parent / "writer.csv"
+    again = table.parent / "writer.parquet"
     write_plane_histograms(found.records, again, channel_ids=found.channel_ids)
     data = again.read_bytes()
     again.unlink()
@@ -127,13 +133,18 @@ def test_every_spec_fixture_writes_the_same_bytes_with_workers_1_2_4_and_auto(tm
         read = len(result.read)
         assert result.workers == (expected_workers(workers, read) if read else 1)
     if not serial.written:  # v29: units of different image types, refused alike
-        assert item.name.startswith("v29_") and "plane_histograms.csv" not in expected
+        assert item.name.startswith("v29_") and "plane_histograms.parquet" not in expected
         codes = {issue.code for issue in serial.issues if issue.is_error}
         assert codes == {"R_HETEROGENEOUS_LAYOUT_NOT_ENABLED"}, codes
         return
     assert serial.read == described_images(description)
     assert json.loads(expected["run_manifest.json"])["written_at"] == WRITTEN_AT
-    assert _writers_bytes(out / "plane_histograms.csv") == expected["plane_histograms.csv"]
+    table = out / "plane_histograms.parquet"
+    assert _writers_bytes(table) == expected["plane_histograms.parquet"]
+    # Identity (Spec ADR 0008 PQ6): the content digest the manifest records, the same for
+    # every number of workers since the bytes are (one environment).
+    recorded = json.loads(expected["run_manifest.json"])["histogram_table_content_sha256"]
+    assert content_sha256(table) == recorded
 
 
 def test_written_at_is_the_only_field_outside_byte_identity(tmp_path, fixed_clock):

@@ -48,7 +48,7 @@ def test_convert_project_makes_copies_the_run_accepts(tmp_path, capsys):
     main_described(check)
     capsys.readouterr()
     assert main_described(run) == 0, capsys.readouterr().out
-    assert (out / "plane_histograms.csv").is_file()
+    assert (out / "plane_histograms.parquet").is_file()
 
 
 def test_the_check_of_a_z_stack_names_the_command(tmp_path, capsys):

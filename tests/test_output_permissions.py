@@ -67,7 +67,7 @@ def test_every_output_of_a_run_is_readable_by_others(tmp_path, umask_022):
     files = sorted(path for path in clean.output.iterdir() if path.is_file())
     names = {path.name for path in files}
     assert {
-        "plane_histograms.csv",
+        "plane_histograms.parquet",
         "run_manifest.json",
         "discovery_report.json",
         "discovery_report.txt",
@@ -80,7 +80,7 @@ def test_every_output_of_a_run_is_readable_by_others(tmp_path, umask_022):
 
 def test_a_rerun_keeps_the_modes_the_user_set(tmp_path, umask_022):
     clean = make_clean_run(tmp_path, axes="YX", shape=(8, 8))
-    table = clean.output / "plane_histograms.csv"
+    table = clean.output / "plane_histograms.parquet"
     table.chmod(0o600)
     assert run_described(output_folder=clean.output, mode="full").written
     assert mode(table) == 0o600

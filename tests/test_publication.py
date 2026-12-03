@@ -2,7 +2,7 @@
 
 A run's outputs are one generation, made current by one atomic step (the manifest's
 replacement): any reader through the manifest sees the old or the new generation, a plain
-reader of plane_histograms.csv one whole table, never a mix; a kill at any step is
+reader of plane_histograms.parquet one whole table, never a mix; a kill at any step is
 finished or discarded by the next holder of the lock.
 """
 
@@ -16,7 +16,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from morphobricks_normalization.csv_io import OUTPUT_FILENAME, read_plane_histograms
+from morphobricks_normalization.parquet_io import read_plane_histograms
+from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
 from described_tree import run_described
 from morphobricks_preprocessing import (
@@ -77,7 +78,7 @@ def consistent(out):
     inputs = RunInputs.open(out)
     manifest = inputs.manifest
     assert manifest.experiment_design_sha256 is not None
-    return manifest.csv_sha256, inputs.histograms()
+    return manifest.histogram_table_sha256, inputs.histograms()
 
 
 # Failures inside the process -------------------------------------------------------------
@@ -118,7 +119,9 @@ def test_a_failure_before_the_commit_keeps_the_earlier_generation(tmp_path, monk
     assert not (out / PUBLISH_FOLDER).exists()
     retried = run_described(root, output_folder=out, **NEXT)
     assert retried.written
-    assert read_manifest(retried.manifest_path).csv_sha256 == file_sha256(retried.csv_path)
+    assert read_manifest(retried.manifest_path).histogram_table_sha256 == file_sha256(
+        retried.csv_path
+    )
 
 
 def test_an_interruption_at_the_commit_keeps_the_earlier_generation(tmp_path, monkeypatch):
@@ -156,15 +159,15 @@ def test_a_failure_after_the_commit_is_finished_by_the_next_run(tmp_path, monkey
     # a plain reader still reads the earlier, whole table.
     manifest = read_manifest(out / MANIFEST_FILENAME)
     assert (out / OUTPUT_FILENAME).read_bytes() == old_table
-    assert file_sha256(out / PUBLISH_FOLDER / OUTPUT_FILENAME) == manifest.csv_sha256
+    assert file_sha256(out / PUBLISH_FOLDER / OUTPUT_FILENAME) == manifest.histogram_table_sha256
     sha, rows = consistent(out)
-    assert sha == manifest.csv_sha256
+    assert sha == manifest.histogram_table_sha256
     assert same(rows, read_plane_histograms(out / PUBLISH_FOLDER / OUTPUT_FILENAME))
     # Whatever takes the lock next finishes the publication first.
     with output_lock(out):
         pass
     assert not (out / PUBLISH_FOLDER).exists() and not (out / MASK_REPORT).exists()
-    assert file_sha256(out / OUTPUT_FILENAME) == manifest.csv_sha256
+    assert file_sha256(out / OUTPUT_FILENAME) == manifest.histogram_table_sha256
     again = run_described(root, output_folder=out)
     assert again.written and again.read == ()
 
@@ -252,7 +255,9 @@ def test_a_cleanup_failure_does_not_fail_a_published_run(tmp_path, monkeypatch, 
     monkeypatch.setattr(shutil, "rmtree", broken)
     result = run_described(root, output_folder=out, **NEXT)
     assert result.written
-    assert read_manifest(result.manifest_path).csv_sha256 == file_sha256(result.csv_path)
+    assert read_manifest(result.manifest_path).histogram_table_sha256 == file_sha256(
+        result.csv_path
+    )
     assert "Cannot remove the publication folder" in caplog.text
 
 
@@ -378,7 +383,7 @@ def test_a_kill_between_any_two_publication_steps_leaves_one_generation(tmp_path
             pass
         assert not (out / PUBLISH_FOLDER).exists(), kill_at
         manifest = read_manifest(out / MANIFEST_FILENAME)
-        assert manifest.csv_sha256 == file_sha256(out / OUTPUT_FILENAME) == sha, kill_at
+        assert manifest.histogram_table_sha256 == file_sha256(out / OUTPUT_FILENAME) == sha, kill_at
         assert (out / MASK_REPORT).exists() == (sha == old_sha), kill_at
         again = run_described(base / "exp", output_folder=out)
         assert again.written, (kill_at, again.issues)
@@ -388,4 +393,4 @@ def test_a_kill_between_any_two_publication_steps_leaves_one_generation(tmp_path
 def consistent_at(out, root):
     inputs = RunInputs.open(out, experiment_root=root)
     assert inputs.manifest.experiment_design_sha256 is not None
-    return inputs.manifest.csv_sha256, inputs.histograms()
+    return inputs.manifest.histogram_table_sha256, inputs.histograms()

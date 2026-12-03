@@ -61,7 +61,7 @@ def test_p04_lifted_at_stage_3_different_channel_lists_are_processed(tmp_path, n
     assert CODE not in {i.code for i in result.issues}
     assert result.plane_count == len(images)
     manifest = json.loads((out / "run_manifest.json").read_text(encoding="utf-8"))
-    assert manifest["schema_version"] == "5"
+    assert manifest["schema_version"] == "6"
 
 
 def test_p04_units_of_different_image_types_are_still_refused_naming_the_units(tmp_path):
@@ -73,7 +73,7 @@ def test_p04_units_of_different_image_types_are_still_refused_naming_the_units(t
     assert "2 channel layouts of different image types" in issue.message
     assert "Nothing was processed" in issue.message
     assert "rep1/CTRL/" in issue.action
-    assert not (out / "plane_histograms.csv").exists()
+    assert not (out / "plane_histograms.parquet").exists()
 
 
 def test_p05_binary_mask_with_values_0_to_5_is_refused_by_the_mask_step_not_the_run(tmp_path):

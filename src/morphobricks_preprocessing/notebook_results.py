@@ -7,9 +7,10 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import ipywidgets as widgets
-from morphobricks_normalization.csv_io import CsvFormatError, read_plane_histograms
 from morphobricks_normalization.fitting import ChannelScopeIncompleteError
+from morphobricks_normalization.parquet_io import read_plane_histograms
 from morphobricks_normalization.records import group_records
+from morphobricks_normalization.table_format import PlaneHistogramsError
 
 from . import notebook_style as ui
 from .notebook_options import _WIDE, LEVEL_OPTIONS
@@ -55,11 +56,11 @@ class _ResultsStep:
     def _build_csv_card(self) -> None:
         """Build the card that chooses the histogram table."""
         self.csv_file = widgets.Text(
-            placeholder="filled in after the run, or choose a plane_histograms.csv",
+            placeholder="filled in after the run, or choose a plane_histograms.parquet",
             layout=widgets.Layout(flex="1 1 auto", width="auto"),
         )
         self.csv_browse = ui.button(
-            "Browse…", icon="folder-open", tooltip="Choose a plane_histograms.csv file"
+            "Browse…", icon="folder-open", tooltip="Choose a plane_histograms.parquet file"
         )
         self.csv_card = ui.card(
             "Histogram table",
@@ -68,7 +69,7 @@ class _ResultsStep:
                 ui.help_text(
                     "The table to calculate the statistics from. After a successful run "
                     "this is the table just written. To look at another experiment, "
-                    "paste the path of its <b>plane_histograms.csv</b> or use "
+                    "paste the path of its <b>plane_histograms.parquet</b> or use "
                     "<b>Browse…</b>."
                 ),
             ],
@@ -166,9 +167,11 @@ class _ResultsStep:
     def _browse_csv(self) -> None:
         current = ui.clean_path(self.csv_file.value)
         start = str(Path(current).parent) if current else ui.clean_path(self.folder.value)
-        chosen = ui.ask_open_file(start, (("Histogram tables", "*.csv"), ("All files", "*.*")))
+        chosen = ui.ask_open_file(start, (("Histogram tables", "*.parquet"), ("All files", "*.*")))
         if chosen is None:
-            self.stats_status.value = ui.no_dialog_status("file", "the plane_histograms.csv file")
+            self.stats_status.value = ui.no_dialog_status(
+                "file", "the plane_histograms.parquet file"
+            )
         elif chosen:
             self.csv_file.value = chosen
 
@@ -218,7 +221,7 @@ class _ResultsStep:
                     "Choose a histogram table first.",
                     [
                         "Run the images first (Run), or click Browse… above to pick a "
-                        "plane_histograms.csv."
+                        "plane_histograms.parquet."
                     ],
                 )
             else:
@@ -289,7 +292,7 @@ class _ResultsStep:
         """Read, summarise and plot the table while reporting the current stage."""
         try:
             records = read_plane_histograms(path)
-        except (CsvFormatError, OSError) as exc:
+        except (PlaneHistogramsError, OSError) as exc:
             self.stats_status.value = ui.status("error", "The table cannot be read.", [str(exc)])
             return
         wait = self._stats_wait

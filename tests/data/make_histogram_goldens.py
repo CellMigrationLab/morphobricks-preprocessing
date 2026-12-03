@@ -13,7 +13,7 @@ It writes, next to this script:
 
 - ``golden_pixels.npz``: the pixels of every image of the experiments in
   ``tests/histogram_goldens.py``;
-- ``golden_<dtype>.csv``: the ``plane_histograms.csv`` that version's
+- ``golden_<dtype>.csv``: the ``plane_histograms.parquet`` that version's
   ``run_experiment`` wrote for them (schema version 2, one row per plane and
   channel).
 

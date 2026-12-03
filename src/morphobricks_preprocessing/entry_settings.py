@@ -148,6 +148,8 @@ def _value_problem(
     declared: SettingDeclaration, value: object, allowed: tuple | None
 ) -> str | None:
     """Return why a given value is refused (type, then allowed values), or None."""
+    if declared.from_folder == "channel_ids" and value == "all":
+        return None  # every channel ID the description gives the units (ADR 0007), any type
     problem = _type_problem(declared, value)
     if problem is not None or allowed is None:
         return problem
@@ -157,8 +159,6 @@ def _value_problem(
         unknown = [key for key in value if key not in allowed]
         return None if not unknown else f"{unknown[0]!r} is not a FOV key of this run"
     items = value if isinstance(value, list) else [value]
-    if declared.from_folder == "channel_ids" and value == "all":
-        return None  # every channel ID the description gives the units (ADR 0007)
     outside = [item for item in items if item not in allowed]
     if outside:
         return f"{outside[0]!r} is not one of {_shown_values(allowed)}"
@@ -168,6 +168,11 @@ def _value_problem(
 def _shown_values(allowed: Sequence) -> str:
     """Return allowed values as ``a | b | c``."""
     return " | ".join(json.dumps(v) if not isinstance(v, str) else v for v in allowed)
+
+
+def _single(allowed: Sequence | None, declared: SettingDeclaration) -> bool:
+    """Return True when the folder allows exactly one value of a string or integer setting."""
+    return allowed is not None and len(allowed) == 1 and declared.type in ("string", "integer")
 
 
 def _required(declared: SettingDeclaration, values: Mapping, inputs: object | None) -> bool:
@@ -280,6 +285,36 @@ def given_values(
     return values, problems
 
 
+def _fix_conditional(
+    pending: list[SettingDeclaration],
+    given: Mapping[str, object],
+    values: dict[str, object],
+    sources: dict[str, str],
+    inputs: object | None,
+) -> None:
+    """Fix each pending setting that is required only `when` a value holds, once it holds.
+
+    An optional setting (`never`) is never fixed: it is not asked, so one allowed value on this
+    folder must not switch it on (ADR 0007: a choice with one allowed value "is not asked: it is
+    recorded with source `fixed`"). Repeats until nothing changes, as a fixed value can make
+    another setting required.
+    """
+    changed = True
+    while changed:
+        changed = False
+        for declared in list(pending):
+            allowed = _allowed(declared, inputs)
+            if (
+                declared.key not in given
+                and declared.required != "never"
+                and _single(allowed, declared)
+                and _required(declared, values, inputs)
+            ):
+                values[declared.key], sources[declared.key] = allowed[0], FIXED
+                pending.remove(declared)
+                changed = True
+
+
 def resolve_settings(
     declaration: EntryDeclaration,
     settings: str | os.PathLike | Mapping | None = None,
@@ -336,7 +371,7 @@ def resolve_settings(
             values[key], sources[key] = declared.spec_default.value, SPEC_DEFAULT
         elif declared.name == "device" and notebook_device is not None:
             values[key], sources[key] = notebook_device, NOTEBOOK_DEFAULT
-        elif allowed is not None and len(allowed) == 1 and declared.type in ("string", "integer"):
+        elif _single(allowed, declared) and declared.required == "always":
             values[key], sources[key] = allowed[0], FIXED
         elif not declared.affects_values and declared.has_brick_default:
             values[key], sources[key] = declared.brick_default, EXECUTION_DEFAULT
@@ -344,6 +379,7 @@ def resolve_settings(
             pending.append(declared)
     if problems:
         raise entry_setting_invalid(problems)
+    _fix_conditional(pending, given, values, sources, inputs)
     missing = [
         MissingSetting(d.key, _allowed_text(d, inputs), d.help)
         for d in pending
@@ -390,7 +426,7 @@ def settings_template(
             cited[key] = declared.spec_default.citation
         elif declared.has_brick_default:
             value = declared.brick_default
-        elif allowed is not None and len(allowed) == 1 and declared.type in ("string", "integer"):
+        elif _single(allowed, declared) and declared.required == "always":
             value = allowed[0]
         elif declared.required != "never":
             choices = _allowed_text(declared, inputs)

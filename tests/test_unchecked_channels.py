@@ -12,8 +12,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 from morphobricks_normalization.checks import intensity_checks, unchecked_channels
-from morphobricks_normalization.csv_io import write_plane_histograms
 from morphobricks_normalization.histogram import compute_plane_histogram
+from morphobricks_normalization.parquet_io import write_plane_histograms
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.summaries import image_summaries
 
@@ -91,7 +91,7 @@ def test_check_intensities_adds_the_unchecked_channels_after_the_checks():
 
 def test_check_table_reports_it_from_the_csv(tmp_path):
     path = write_plane_histograms(
-        table_rows(), tmp_path / "plane_histograms.csv", channel_ids=("C0", "C1")
+        table_rows(), tmp_path / "plane_histograms.parquet", channel_ids=("C0", "C1")
     )
     _, report = check_table(path)
     assert [i.code for i in report.issues].count(CODE) == 2
@@ -118,7 +118,7 @@ def test_the_command_line_run_prints_it(tmp_path, capsys):
     out = capsys.readouterr().out.split("Intensity checks:")[1]
     assert f"Image channels without finite pixels, not checked ({CODE}, 1):" in out
     assert "  - Image ctrl/rep1/img_1.tif, channel ch2: it has no finite pixels" in out
-    assert (output / "plane_histograms.csv").is_file()
+    assert (output / "plane_histograms.parquet").is_file()
 
 
 def test_the_notebook_shows_it_with_the_other_intensity_warnings(tmp_path):

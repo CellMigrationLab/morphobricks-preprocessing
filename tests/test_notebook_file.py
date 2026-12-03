@@ -3,10 +3,12 @@
 import ast
 import json
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
 
+from no_pip import KERNEL_GUARD
 from notebook_pin import code_sources, install_setting
 
 ROOT = Path(__file__).parents[1]
@@ -142,6 +144,8 @@ RELEASE_CALLS = {
     "338629cff2116952224ec60a98ac78b672f88ff6": "PreprocessingNotebook()",
     # v0.9.1: the same call.
     "29d5d0ffb473e5971fc98fa9481554b07bc5ef27": "PreprocessingNotebook()",
+    # v0.10.0: the same call.
+    "ad1bb81a24c582ce5eef3039dcbd0c2055331f39": "PreprocessingNotebook()",
 }
 CHECKOUT_CALL = "PreprocessingNotebook()"
 """The call of this checkout's code (every run described, no ``describe`` argument)."""
@@ -234,18 +238,15 @@ def _kernel_notebook(nbformat, *, roles=(INSTALL, DRIVE, RUN), colab_drive=None,
     notebook = nbformat.read(NOTEBOOK, as_version=4)
     code = [cell for cell in notebook.cells if cell.cell_type == "code"]
     install, run = code[INSTALL], code[RUN]
-    # The kernel runs in this checkout, whose commit is not RELEASE_REF (#103): the one edit a
-    # developer makes to use a checkout is the explicit override.
-    assert install.source.count("DEVELOPMENT_OVERRIDE = False") == 1
-    if override:
-        install.source = install.source.replace(
-            "DEVELOPMENT_OVERRIDE = False", "DEVELOPMENT_OVERRIDE = True"
-        )
+    install.source = for_this_checkout(install.source, override=override)
     # While RELEASE_REF is behind this checkout, the cell calls the released API: the kernel,
     # running this checkout, is given this checkout's call (the release PR makes them one).
     assert run.source.count(release_call()) == 1
     run.source = run.source.replace(release_call(), CHECKOUT_CALL)
     cells = [code[role] for role in roles]
+    if colab_drive is not None and INSTALL in roles:
+        # On Colab cell 1 also needs zarr; without it the cell would install it (refused, #614).
+        pytest.importorskip("zarr", reason="cell 1 on Colab needs the zarr extra")
     if colab_drive is not None:
         for cell in cells:  # the path goes into a Python string: no backslashes (Windows)
             cell.source = cell.source.replace("/content/drive", colab_drive.as_posix())
@@ -263,8 +264,32 @@ def _kernel_notebook(nbformat, *, roles=(INSTALL, DRIVE, RUN), colab_drive=None,
     return notebook, cells[-len(roles) :]
 
 
+def for_this_checkout(source, *, override=True):
+    """Return cell 1's ``source`` made to load this checkout in a kernel, never to install.
+
+    As shipped, cell 1 takes the checkout around the kernel's folder only when its version is
+    the notebook's ``current_version``; otherwise (between releases, or with a package installed
+    without ``-e``) it pip-installed the release into the environment running the tests (#614).
+    The copy run here names this checkout's version, so the cell always finds this checkout:
+    with ``override`` (the one edit a developer makes, since its commit is not ``RELEASE_REF``,
+    #103) it loads it as it is; without, it refuses it, as shipped. Nothing else changes.
+    """
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    checkout = pyproject["project"]["version"]
+    released = f'current_version = "{install_setting(source, "current_version")}"'
+    assert source.count(released) == 1
+    assert source.count("DEVELOPMENT_OVERRIDE = False") == 1
+    source = source.replace(released, f'current_version = "{checkout}"')
+    if override:
+        source = source.replace("DEVELOPMENT_OVERRIDE = False", "DEVELOPMENT_OVERRIDE = True")
+    return source
+
+
 def _execute(notebook, **options):
-    """Run the notebook in a fresh kernel; run it again when the kernel's output was lost.
+    """Run the notebook in a fresh kernel that refuses pip; run it again when output was lost.
+
+    A first cell, taken out again afterwards, makes the kernel refuse pip install and uninstall
+    (``no_pip``, #614): a notebook cell must never change the environment running the tests.
 
     The app sends a message per widget: more than two thousand at once. ZeroMQ keeps 1,000
     messages for a subscriber on each side and drops the rest, so a client that reads slowly
@@ -275,6 +300,18 @@ def _execute(notebook, **options):
     """
     nbclient = pytest.importorskip("nbclient", reason="the dev extra installs nbclient")
     zmq = pytest.importorskip("zmq", reason="the kernel's transport")
+    nbformat = pytest.importorskip("nbformat")
+    guard = nbformat.v4.new_code_cell(KERNEL_GUARD)
+    notebook.cells.insert(0, guard)
+    try:
+        _execute_cells(nbclient, zmq, notebook, options)
+    finally:
+        notebook.cells.remove(guard)
+    assert not _errors(guard), "the kernel's pip guard failed"
+
+
+def _execute_cells(nbclient, zmq, notebook, options):
+    """Run the notebook with nbclient, up to three times while the kernel's output is lost."""
     for attempt in range(3):
         client = nbclient.NotebookClient(
             notebook,
@@ -375,7 +412,7 @@ def test_the_run_cell_alone_in_a_fresh_kernel_names_cell_1():
 
 def test_a_refusal_of_cell_1_in_a_kernel_is_one_line_without_a_traceback():
     nbformat = _kernel_modules()
-    # As shipped, cell 1 refuses this checkout: its commit is not RELEASE_REF (#103).
+    # Without the override, cell 1 refuses this checkout: its commit is not RELEASE_REF (#103).
     notebook, (install,) = _kernel_notebook(nbformat, roles=(INSTALL,), override=False)
     _execute(notebook, allow_errors=True)
 
