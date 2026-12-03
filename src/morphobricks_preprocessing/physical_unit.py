@@ -50,6 +50,11 @@ class PhysicalIssue:
     contradictions: tuple[Contradiction, ...] = ()
     """For ``R_FAST_LAYOUT_CONTRADICTION``: every contradiction of the image with the experiment
     list, in the order of the kinds (:mod:`.fast_layout`); empty for every other code."""
+    override_fits: bool = False
+    """True when the image type contradiction is one the RGB header override would accept: a
+    unit declared ``rgb`` without the override, a TIFF header that does not say colour, and
+    three interleaved samples per pixel (:func:`override_fits`). Set when the issue is built,
+    so the texts never search a message for it."""
 
 
 @dataclass(frozen=True)
@@ -96,11 +101,19 @@ def layout_of(
     return Layout(count, tuple(meta.raw_channel_names), meta.rgb_samples or rgb, axes)
 
 
-OVERRIDE_HOW = (
-    "describe EXPERIMENT ... --image-type rgb --channels R,G,B --rgb-header-override FOLDER, "
-    "or Image type in the notebook"
-)
-"""How the user declares the RGB header override (the command line's option, the notebook)."""
+def override_fits(declared: Unit, layout: Layout, meta: TiffMetadata) -> bool:
+    """Return whether the RGB header override would accept this image's type contradiction.
+
+    The unit is declared ``rgb`` without ``rgb_header_override``, the image is a TIFF whose
+    header does not say colour, and it stores three interleaved samples per pixel (RH1).
+    """
+    return (
+        meta.kind != OME_ZARR
+        and declared.image_type == RGB
+        and not declares_override(declared)
+        and not layout.rgb
+        and meta.interleaved_samples == OVERRIDE_SAMPLES
+    )
 
 
 def type_issue(declared: Unit, layout: Layout, meta: TiffMetadata) -> tuple[str, str] | None:
@@ -130,8 +143,7 @@ def type_issue(declared: Unit, layout: Layout, meta: TiffMetadata) -> tuple[str,
         what += (
             f" (photometric {meta.photometric or 'not stated'}) but stores "
             f"{OVERRIDE_SAMPLES} interleaved samples per pixel: if they are R, G and B in this "
-            "order, declare rgb_header_override = true on this unit (experiment-v1 4.4b: "
-            f"{OVERRIDE_HOW})"
+            "order, declare rgb_header_override = true on this unit (experiment-v1 4.4b)"
         )
     return IMAGE_TYPE_CONTRADICTS_HEADER, what
 
@@ -142,7 +154,15 @@ def type_issues(
     """Compare the declared image type with each header that states a colour interpretation."""
     found = ((path, type_issue(declared, layout, metas[path])) for path, layout in layouts.items())
     return [
-        PhysicalIssue(issue[0], key, path, position_id(path), None, issue[1])
+        PhysicalIssue(
+            issue[0],
+            key,
+            path,
+            position_id(path),
+            None,
+            issue[1],
+            override_fits=override_fits(declared, layouts[path], metas[path]),
+        )
         for path, issue in found
         if issue is not None
     ]

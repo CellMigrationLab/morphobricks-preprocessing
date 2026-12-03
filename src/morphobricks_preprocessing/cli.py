@@ -321,7 +321,7 @@ def _check(args: argparse.Namespace) -> int:
             f"Suggested image type: {type_review.suggested}, because {type_review.reason}. "
             "'run' uses it unless you give --image-type."
         )
-    path, refusal = write_check_report(pre, args.output, review)
+    path, refusal = write_check_report(pre, args.output, review, extra=undeclared)
     print()
     print(format_issues([refusal]) if refusal else f"Report written to {path}" if path else "")
     blocked = not pre.ok or axis_errors or undeclared or refusal is not None

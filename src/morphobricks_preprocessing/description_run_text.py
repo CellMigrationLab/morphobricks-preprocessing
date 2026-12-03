@@ -8,6 +8,7 @@ the reader, the physical checks and the layouts, never here.
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Iterable
 
 from .channel_plan import channel_coverage, partial_repeats
@@ -34,7 +35,6 @@ from .physical_check import (
     PhysicalIssue,
     UnitKey,
 )
-from .physical_unit import OVERRIDE_HOW
 from .type_names import type_name
 from .validation import ValidationIssue, error, warning
 
@@ -51,6 +51,14 @@ _ACTIONS = {
         "parent_labels), or remove its files."
     ),
 }
+
+
+OVERRIDE_FIX = (
+    "Images that store R, G and B as three interleaved samples under a header that does not "
+    "say colour need no own tags: declare the RGB header override on their acquisitions "
+    "instead (rgb_header_override = true; the notebook's Image type card)."
+)
+"""The fix of a type contradiction the RGB header override would accept (RH1), said once."""
 
 
 def unit_text(key: UnitKey | None) -> str:
@@ -94,7 +102,8 @@ def physical_issue(issue: PhysicalIssue) -> ValidationIssue:
     paths = () if issue.path is None else (issue.path,)
     action = _ACTIONS.get(issue.code, FIX)
     if issue.code == MASK_TYPE_NOT_DECLARED:  # the type found, never a guessed representation
-        action = action.replace("TYPE=REPRESENTATION", f"{issue.detail}=REPRESENTATION")
+        typed = shlex.quote(f"{issue.detail}=REPRESENTATION")
+        action = action.replace("TYPE=REPRESENTATION", typed)
     return error(issue.code, _what(issue), paths, action)
 
 
@@ -112,17 +121,8 @@ def fast_layout_issue(issues: Iterable[PhysicalIssue]) -> ValidationIssue:
     }
     units = sorted({unit_text(i.unit) for i in issues if i.code == FAST_LAYOUT_CONTRADICTION})
     action = f"{FAST_FIX} Units: " + "; ".join(units) + "."
-    if any(
-        "rgb_header_override" in item.found
-        for issue in issues
-        if issue.code == FAST_LAYOUT_CONTRADICTION
-        for item in issue.contradictions
-    ):
-        action += (
-            " Images that store R, G and B as three interleaved samples under a header that "
-            "does not say colour need no own tags: declare the RGB header override instead "
-            f"({OVERRIDE_HOW})."
-        )
+    if any(i.override_fits for i in issues if i.code == FAST_LAYOUT_CONTRADICTION):
+        action += f" {OVERRIDE_FIX}"
     paths = [path for _, path in listed]
     return error(FAST_LAYOUT_CONTRADICTION, contradiction_message(listed), paths, action)
 

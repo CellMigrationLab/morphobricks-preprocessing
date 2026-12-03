@@ -100,9 +100,41 @@ def test_a_minisblack_rgb_contradiction_names_the_describe_option(tmp_path, caps
     assert main(["describe", str(root), "--output", str(out), *COLOUR, "--publish"]) == 1
     text = capsys.readouterr().out
     assert "R_FAST_LAYOUT_CONTRADICTION" in text or "contradict the experiment" in text
-    assert "--rgb-header-override FOLDER" in text
-    assert "declare the RGB header override instead" in text  # in the suggested action
+    assert "--rgb-header-override FOLDER" in text  # describe's own line
+    assert text.count("declare the RGB header override") == 1  # the action, once
+    assert text.count("On the command line: describe again with --rgb-header-override") == 1
     assert not (out / DESCRIPTION_FILENAME).exists()
+
+
+def test_an_image_the_override_cannot_lift_gets_no_override_hint(tmp_path, capsys):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    _scanner(root / "a" / "x.tif")
+    path = root / "b" / "y.tif"  # four interleaved samples: never R, G and B
+    path.parent.mkdir(parents=True)
+    tifffile.imwrite(
+        path,
+        np.zeros((8, 8, 4), np.uint8),
+        photometric="minisblack",
+        planarconfig="contig",
+        metadata={"axes": "YXS"},
+    )
+    command = ["describe", str(root), "--output", str(out), *COLOUR, "--publish"]
+    assert main([*command, "--rgb-header-override"]) == 1
+    text = capsys.readouterr().out
+    assert "R_RGB_OVERRIDE_NOT_THREE_SAMPLES" in text or "not three interleaved" in text
+    assert "declare the RGB header override" not in text and "On the command line" not in text
+
+
+def test_the_texts_run_shares_never_name_the_describe_option(tmp_path):
+    from morphobricks_preprocessing.description_run_text import physical_issue
+    from morphobricks_preprocessing.physical_unit import (
+        IMAGE_TYPE_CONTRADICTS_HEADER,
+        PhysicalIssue,
+    )
+
+    issue = PhysicalIssue(IMAGE_TYPE_CONTRADICTS_HEADER, None, "a.tif", "a", None, "x")
+    text = physical_issue(issue).message + physical_issue(issue).action
+    assert "--rgb-header-override" not in text
 
 
 def test_rgb_header_override_for_every_unit_is_recorded_as_the_notebook_records_it(tmp_path):
@@ -141,10 +173,29 @@ def test_rgb_header_override_refuses_an_unknown_folder_and_a_channel_list(tmp_pa
     assert not out.exists()
 
 
-def test_rgb_header_override_outside_a_new_fast_description_is_refused(tmp_path, capsys):
+def test_rgb_header_override_without_channels_says_what_is_missing(tmp_path, capsys):
     root, out = _scanner_tree(tmp_path / "exp"), tmp_path / "out"
     assert main(["describe", str(root), "--output", str(out), "--rgb-header-override"]) == 1
+    assert "add --channels R,G,B --image-type rgb" in capsys.readouterr().out
+    assert not out.exists()
+
+
+def test_rgb_header_override_in_strict_mode_or_on_a_published_file_is_refused(tmp_path, capsys):
+    root, out = _scanner_tree(tmp_path / "exp"), tmp_path / "out"
+    command = ["describe", str(root), "--output", str(out)]
+    assert main([*command, "--strict", "--rgb-header-override"]) == 1
     assert "statement of a new fast-mode description" in capsys.readouterr().out
+    assert main([*command, *COLOUR, "--rgb-header-override", "--publish"]) == 0
+    capsys.readouterr()
+    assert main([*command, "--rgb-header-override"]) == 1
+    assert "statement of a new fast-mode description" in capsys.readouterr().out
+
+
+def test_rgb_header_override_refuses_every_acquisition_and_folders_together(tmp_path, capsys):
+    root, out = _scanner_tree(tmp_path / "exp"), tmp_path / "out"
+    command = ["describe", str(root), "--output", str(out), *COLOUR, "--publish"]
+    assert main([*command, "--rgb-header-override", "--rgb-header-override", "tumor"]) == 1
+    assert "give one or the other" in capsys.readouterr().out
     assert not out.exists()
 
 
@@ -179,6 +230,19 @@ def test_check_reports_an_undeclared_ome_zarr_label_mask_as_run_refuses_it(tmp_p
     for text in (checked, ran):
         assert message in text and action in text
     assert "--type TYPE=instances" not in checked  # no representation is suggested for you
+    import json
+
+    report = json.loads((out / "discovery_report.json").read_text())
+    assert "R_MASK_TYPE_NOT_DECLARED" in json.dumps(report)  # the check's report records it
+
+
+def test_an_undeclared_mask_type_with_a_space_is_quoted_in_the_fix():
+    from morphobricks_preprocessing.description_run_text import physical_issue
+    from morphobricks_preprocessing.physical_check import MASK_TYPE_NOT_DECLARED
+    from morphobricks_preprocessing.physical_unit import PhysicalIssue
+
+    issue = physical_issue(PhysicalIssue(MASK_TYPE_NOT_DECLARED, None, detail="Cell outlines"))
+    assert "--type 'Cell outlines=REPRESENTATION'" in issue.action
 
 
 def test_declare_masks_without_a_masks_folder_names_no_placeholder_folder(tmp_path, capsys):
@@ -219,9 +283,20 @@ def test_fast_describe_lists_open_questions_only_while_some_remain(tmp_path, cap
     partial = ["--channels", "DNA,ACTIN", "--image-type", "channels", "--accept-ids"]
     assert main(["describe", str(root), "--output", str(tmp_path / "o2"), *partial]) == 0
     text = capsys.readouterr().out
-    assert "1 open questions (answer them with --accept-ids, --comparable" in text
+    assert "1 open question (answer them with --accept-ids, --comparable" in text
     assert "confirm that the folders of repeat rep1" in text
     assert "choose the ID" not in text  # --accept-ids answered those
+
+
+def test_an_id_with_no_proposal_stays_open_under_accept_ids(tmp_path, capsys):
+    root = tmp_path / "exp"
+    for condition in ("files", "DrugB"):  # files is no ID: nothing is proposed
+        _ome(root / condition / "rep1" / "img.ome.tif")
+    command = ["describe", str(root), "--output", str(tmp_path / "out"), *CHANNELS]
+    assert main(command) in (0, 1)
+    text = capsys.readouterr().out
+    assert "are answered by your options" not in text
+    assert "1 open question (answer them" in text and "files" in text
 
 
 # --- 5. and 6. RGB as OME-Zarr: convert --store ome-zarr, then the suggestion ---------------

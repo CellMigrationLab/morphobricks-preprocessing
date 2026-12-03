@@ -59,7 +59,7 @@ from .description_reconcile import (
 )
 from .description_run_text import physical_issues
 from .discovery import DiscoveryResult, default_output_folder, discover_experiment
-from .draft import Draft, DraftError, draft_from_discovery
+from .draft import Draft, DraftError, OpenQuestion, draft_from_discovery
 from .draft_answers import DraftAnswers, description_from_draft, valid_day
 from .draft_ids import IdKind, id_problems
 from .fast_answers import fast_answers, tagged_unit
@@ -71,13 +71,22 @@ from .report import format_issues
 from .run.description_file import PublicationRefused, publish_description
 from .run.description_run import load_description, without_global_channel_checks
 from .run.recorded import normalise_relative_path
-from .validation import has_errors
+from .validation import has_errors, plural
 
 FAST_HINT = (
     "\nFast mode is the default for a new description (one channel list for the experiment, "
     "Spec ADR 0006): publish in one command with --channels, --image-type, --accept-ids, "
     "--comparable, --confirmed-on and --publish; --strict tags each acquisition on its own in "
     "the notebook."
+)
+OVERRIDE_NEEDS_CHANNELS = (
+    "--rgb-header-override needs the colour channel list of a new fast-mode description: "
+    "add --channels R,G,B --image-type rgb. Nothing was written."
+)
+OVERRIDE_CLI = (
+    "On the command line: describe again with --rgb-header-override (every acquisition) or "
+    "--rgb-header-override FOLDER (that acquisition folder, repeatable), if their three "
+    "samples are R, G and B in this order."
 )
 OVERRIDE_ONLY_FAST = (
     "--rgb-header-override is a statement of a new fast-mode description (with --channels "
@@ -198,7 +207,8 @@ def _add_fast_options(describe: argparse.ArgumentParser) -> None:
         const=True,
         default=[],
         metavar="FOLDER",
-        help="fast mode, with --image-type rgb: the images of this acquisition folder (relative "
+        help="fast mode, with --image-type rgb (give the experiment folder before this "
+        "option, or it is taken as FOLDER): the images of this acquisition folder (relative "
         "to the experiment, for example CTRL/rep1; repeatable; without a folder: every "
         "acquisition) store R, G and B as three interleaved samples per pixel although their "
         "TIFF header does not say colour. Records rgb_header_override = true on those units, "
@@ -235,8 +245,9 @@ def describe_command(args: argparse.Namespace) -> int:
         lines, blockers = draft_lines(draft, root), draft_blockers(draft)
         if not args.strict:
             lines.append(FAST_HINT)
-    if args.rgb_header_override:
-        print(OVERRIDE_ONLY_FAST)
+    if args.rgb_header_override:  # never silently ignored
+        new_fast = found is None and not args.strict
+        print(OVERRIDE_NEEDS_CHANNELS if new_fast else OVERRIDE_ONLY_FAST)
         return 1
     print("\n".join(lines))
     if not args.publish:
@@ -334,10 +345,18 @@ def override_units(
     (leaf) folder relative to the experiment, with ``/`` (or Windows) separators.
     """
     leaves = {leaf.relative_path: leaf.labels for leaf in discovery.leaves}
-    if any(value is True for value in given):
-        rows = draft.unit_rows()
-        return sorted({(r.condition, r.biological_repeat, r.technical_repeat) for r in rows}), []
     found, unknown = set(), []
+    every = any(value is True for value in given)
+    if every and len(given) > 1:  # a folder beside "every acquisition" is never dropped
+        unknown.append(
+            "--rgb-header-override is given both without a folder (every acquisition) and with "
+            "folders: give one or the other"
+        )
+    if every:
+        rows = draft.unit_rows()
+        return sorted({(r.condition, r.biological_repeat, r.technical_repeat) for r in rows}), (
+            unknown
+        )
     for value in given:
         folder = str(value).replace("\\", "/").strip("/") or "."
         if folder in leaves:
@@ -376,6 +395,8 @@ def _publish_fast(
     report = check_physical(candidate, discovery, headers)
     if report.issues:
         print(format_issues(physical_issues(report.issues)))
+        if any(issue.override_fits for issue in report.issues):
+            print(OVERRIDE_CLI)
         return 1
     if report.unchecked:  # every image's count and type checked, never a guessed count
         print(
@@ -417,27 +438,42 @@ def _fast_question_lines(draft: Draft, args: argparse.Namespace) -> list[str]:
     says that they are answered in the notebook.
     """
     dated = args.confirmed_on is not None and valid_day(args.confirmed_on)
+    unproposed = _unproposed(draft)
     questions = draft.open_questions()
-    left = [
-        q
-        for q in questions
-        if not (args.accept_ids if q.code == "id_pending" else args.comparable and dated)
-    ]
+    left = [q for q in questions if not _answered(q, args, dated, unproposed)]
     if not questions:
         return ["", "No question is open."]
     if not left:
         return [
             "",
-            f"The draft's {len(questions)} open questions are answered by your options "
-            "(--accept-ids, --comparable, --confirmed-on).",
+            f"The draft's {plural(len(questions), 'open question')} are answered by your "
+            "options (--accept-ids, --comparable, --confirmed-on).",
         ]
     out = [
         "",
-        f"{len(left)} open questions (answer them with --accept-ids, --comparable and "
-        "--confirmed-on YYYY-MM-DD, or in the notebook):",
+        f"{plural(len(left), 'open question')} (answer them with --accept-ids, --comparable "
+        "and --confirmed-on YYYY-MM-DD, or in the notebook):",
     ]
     out += [f"  - {QUESTION_TEXT[q.code].format(subject=q.subject)}" for q in left]
     return out
+
+
+def _unproposed(draft: Draft) -> set[str]:
+    """Return the ID questions with no proposal: --accept-ids cannot answer them."""
+    out = {f"condition {k}" for k, slot in draft.conditions.items() if slot.proposed is None}
+    out |= {
+        f"technical repeat {k}"
+        for k, slot in draft.technical_repeats.items()
+        if slot.proposed is None
+    }
+    return out | {f"repeat {k}" for k, rep in draft.repeats.items() if rep.id.proposed is None}
+
+
+def _answered(q: OpenQuestion, args: argparse.Namespace, dated: bool, unproposed: set) -> bool:
+    """Return whether the fast-mode options answer one open question of the draft."""
+    if q.code == "id_pending":
+        return args.accept_ids and q.subject not in unproposed
+    return args.comparable and dated
 
 
 def draft_lines(draft: Draft, root: Path, *, questions: bool = True) -> list[str]:
@@ -481,7 +517,7 @@ def _question_lines(draft: Draft) -> list[str]:
     questions = draft.open_questions()
     if not questions:
         return ["", "No question is open."]
-    out = ["", f"{len(questions)} open questions (answered by you, in the notebook):"]
+    out = ["", f"{plural(len(questions), 'open question')} (answered by you, in the notebook):"]
     out += [f"  - {QUESTION_TEXT[q.code].format(subject=q.subject)}" for q in questions]
     return out
 
