@@ -12,10 +12,16 @@ two, is refused. The unit's declared image type rides along (``image_type``: ``r
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from .description import Description, Unit
+from .manifest_volume import CheckedImage
 from .run_inputs_request import CHANNELS, RGB
+
+if TYPE_CHECKING:
+    from .manifest_files import FileEntry
 
 
 @dataclass(frozen=True)
@@ -70,3 +76,31 @@ def fov_identity(description: Description, labels: tuple[str, str, str]) -> FovI
             f"{len(found)} units of the description, not one"
         )
     return found[0]
+
+
+def checked_images(
+    description: Description, entries: Iterable[FileEntry]
+) -> tuple[CheckedImage, ...]:
+    """Return what the run's ``checks`` are computed from, per included image (Spec ADR 0010 VC5).
+
+    Each image's FOV key (its source labels and position ID) and its imaging unit's canonical
+    ``(condition ID, repeat group, technical repeat ID)``, from the published description.
+
+    Raises
+    ------
+    LookupError
+        When an entry's folders name no unit of the description, or more than one.
+    """
+    found = []
+    for entry in entries:
+        identity = fov_identity(description, entry.labels)
+        found.append(
+            CheckedImage(
+                (*entry.labels, entry.position_id or ""),
+                entry.relative_path,
+                entry.z_count or 1,
+                entry.pixel_sizes,
+                (identity.condition_id, identity.repeat_group, identity.technical_repeat_id),
+            )
+        )
+    return tuple(found)

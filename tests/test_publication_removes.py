@@ -28,7 +28,7 @@ def committed(out, removes):
     "removes",
     [
         ["../outside.txt"],
-        ["plane_histograms.parquet"],
+        ["design.csv"],  # the tables are removable since Spec ADR 0010 VC1 (volumes only)
         [MANIFEST_FILENAME],
         [MASK_REPORT, "../outside.txt"],  # one allowed entry does not excuse another
         ["sub/mask_relationships.json"],

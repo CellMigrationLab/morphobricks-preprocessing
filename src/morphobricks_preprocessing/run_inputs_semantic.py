@@ -33,8 +33,9 @@ from .description_record import UnitRecordMismatch, check_declared_overrides
 from .description_unnamed import FIELD as UNNAMED_FIELD
 from .description_write import SECTIONS
 from .description_write import section_digests as published_digests
-from .fov_identity import FovIdentity, fov_identity
+from .fov_identity import FovIdentity, checked_images, fov_identity
 from .manifest import FileEntry, RunManifest, file_sha256
+from .manifest_volume import compute_checks
 from .mask_representation import CHECKED, file_status, predates_value_rule, read_checked
 from .mask_rules import stale_check_message
 from .run_folder_errors import run_folder_stale
@@ -368,3 +369,24 @@ class SemanticInputs:
                     f"its declared representation ({mask.representation}). Run the masks "
                     "step on this output folder first (A_MASK_UNCHECKED)."
                 )
+
+
+def check_recorded_checks(manifest: RunManifest, description: Description) -> None:
+    """Refuse a manifest whose ``checks`` are not the ones its entries give (ADR 0010 VC5).
+
+    ``checks`` is derived from the included image entries and the description's canonical
+    identities; any difference (a missing or extra object, other counts, images or places) is
+    refused before anything is served, never repaired.
+    """
+    try:
+        expected = compute_checks(checked_images(description, manifest.files))
+    except LookupError as exc:
+        raise RunInputsError(
+            f"The run's image folders do not match its description: {exc}. Run preprocessing again."
+        ) from exc
+    if list(manifest.checks or ()) != expected:
+        raise RunInputsError(
+            "The run manifest's checks are not the ones its image entries give "
+            "(W_AXIS_UNCALIBRATED, W_MIXED_PLANES_AND_VOLUMES): it was changed after the run. "
+            "Run preprocessing again."
+        )

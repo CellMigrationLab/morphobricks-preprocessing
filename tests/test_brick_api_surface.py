@@ -48,10 +48,10 @@ RUN_INPUTS_METHODS = {
     "fovs": "(self) -> 'tuple[Fov, ...]'",
     "pixel_sizes": "(self, fov: 'Fov | str') -> 'dict[str, RecordedSize]'",
     "read_plane": (
-        "(self, fov: 'Fov | str', z: 'int' = 0, t: 'int' = 0, *, "
+        "(self, fov: 'Fov | str', z: 'int | None' = None, t: 'int' = 0, *, "
         "memory_limit: 'int' = 1073741824) -> 'np.ndarray'"
     ),
-    "read_image": "(self, fov: 'Fov | str') -> 'LazyImage'",
+    "read_image": "(self, fov: 'Fov | str', *, volume: 'bool' = False) -> 'LazyImage'",
     "plane_shape": "(self, fov: 'Fov | str') -> 'tuple[int, int]'",
     "read_window": (
         "(self, fov: 'Fov | str', *, t: 'int', z: 'int', "
@@ -81,7 +81,19 @@ RUN_INPUTS_METHODS = {
         "bounds: 'tuple[int, int, int, int]', level: 'int' = 0, "
         "memory_limit: 'int' = 1073741824) -> 'WindowPlan'"
     ),
-    "histograms": "(self) -> 'tuple[PlaneRecord, ...]'",
+    # Spec ADR 0010 VC6, VC9: statistics refused for volumes, the whole-volume mask read, and
+    # a consumer's declared Z and calibration rules (ADR 0009 O9, O10).
+    "histograms": "(self, fovs: 'Iterable[Fov | str] | None' = None) -> 'tuple[PlaneRecord, ...]'",
+    "image_qc": "(self, fovs: 'Iterable[Fov | str] | None' = None) -> 'tuple[QcRow, ...]'",
+    "require_plane_statistics": "(self, fovs: 'Iterable[Fov | str]') -> 'None'",
+    "read_mask_volume": (
+        "(self, fov: 'Fov | str', mask_type: 'str', *, t: 'int | None' = None, "
+        "memory_limit: 'int' = 1073741824) -> 'np.ndarray'"
+    ),
+    "check_consumer": (
+        "(self, consumer: 'str', *, volume_support: 'str', mixed_volume_support: 'bool', "
+        "requires_calibration: 'Sequence[str]') -> 'None'"
+    ),
     # Spec ADR 0005 BM15: the opt-in H&E tissue mask helper (imported lazily, he-mask extra).
     "he_tissue_mask": (
         "(self, fov: 'Fov | str', *, output_mask_id: 'str', rule: 'str' = 'he_tissue_v1') "
@@ -121,7 +133,7 @@ FIELDS = {
         ("experiment_root", "Path"),
         ("masks_root", "Path | None"),
         ("manifest", "RunManifest"),
-        ("records", "tuple[PlaneRecord, ...]"),
+        ("_records", "tuple[PlaneRecord, ...]"),  # internal (Spec ADR 0010 VC6)
         ("manifest_sha256", "str | None"),  # review ar, B2: additive, last, defaults to None
     ],
     Fov: [
@@ -149,6 +161,8 @@ FIELDS = {
         ("planes", "str"),
         ("capabilities", "Capabilities"),
         ("device", "str"),
+        ("fov_subset", "tuple[tuple[str, str, str, str], ...] | None"),
+        ("z_indices", "tuple[int, ...] | None"),
     ],
     MaskRequest: [("mask_id", "str"), ("role", "str"), ("binary_mask_policy", "str | None")],
     Capabilities: [
@@ -199,6 +213,7 @@ FIELDS = {
         ("section_digests", "tuple[tuple[str, str], ...]"),
         ("request", "Request"),
         ("mask_conversions", "tuple[MaskConversion, ...]"),
+        ("fov_scope", "dict | None"),
     ],
     MaskConversion: [
         ("mask_id", "str"),
@@ -276,7 +291,8 @@ def test_test_run_helper_signatures_are_pinned(helper):
 
 
 def test_the_resolver_names_are_exported_and_versioned():
-    assert package.RESOLVER_VERSION == 3  # 3: the conversion record (Spec ADR 0005)
+    # 5: volumes (Spec ADR 0010), with AR12's FOV subset in one wave (version 4 never released)
+    assert package.RESOLVER_VERSION == 5
     assert package.PARENT_LABELS_AS_AREA == "parent_labels_as_area"
     assert COVERAGE == ("full", "partial", "unavailable")
     for cls in [*FIELDS, Fov]:
@@ -364,6 +380,7 @@ def test_the_run_workers_are_a_run_mode_option():
         ("checking", "Callable[[str, int, int, str], None] | None", None),
         ("memo", "ContentMemo | None", None),  # one notebook press's SHA-256s (v0.9.1)
         ("expected", "ExpectedSources | None", None),  # Register's segmented images (bc B2)
+        ("keep_z_stacks", "bool | None", None),  # Spec ADR 0010 VZ32: the recorded choice
     ]
     assert package.RunMode is RunMode
     parameters = inspect.signature(run_experiment).parameters

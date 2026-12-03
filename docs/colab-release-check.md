@@ -227,10 +227,13 @@ again on the tagged commit.
 ## C. Z-stacks, time-lapse and the OME-Zarr copy (Colab)
 
 17. **Z-stacks** (a new output folder).
-    - [ ] Scan and read the headers; the viewer has a **z** slider. On Axes the stacks are
-      still refused (`z_stack_not_supported`) and the card **Z-stacks: save the dataset as
-      projections** appears: the method list starts on "— choose a method —" (maximum, mean,
-      sum; no default) and the slices are all unless changed.
+    - [ ] Scan and read the headers; the viewer has a **z** slider. On Axes no error is
+      shown for the stacks (they are volumes, Spec ADR 0010) and the card **Z-stacks: save the
+      dataset as projections** appears; *Confirm axis roles* stays closed until **Keep the 3-D
+      stacks** is ticked or a projection is written: the method list starts on "— choose a
+      method —" (maximum, mean, sum; no default) and the slices are all unless changed.
+    - [ ] With **Keep the 3-D stacks** ticked, the run says "not computed: volume" before and
+      after it runs, and with stacks only no `plane_histograms.parquet` is written.
     - [ ] **Show this projection of the image above** shows the projection of the example.
       **Write the projected copies and continue with them** is greyed, with its reason, until
       a method is chosen and the example is checked; then it writes

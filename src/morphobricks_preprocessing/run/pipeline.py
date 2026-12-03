@@ -31,10 +31,12 @@ from ..discovery_report import (
     build_report,
 )
 from ..fingerprint import Fingerprint
+from ..fov_identity import checked_images
 from ..intensity import IntensityReport, check_intensities
 from ..manifest import (
     RunSettings,
 )
+from ..manifest_volume import MIXED, check_texts, compute_checks
 from ..mask_binding import (
     changed_masks,
     content_changed_masks,
@@ -214,6 +216,7 @@ def run_experiment(  # noqa: PLR0913
         intensity_settings=intensity_settings,
         histogram_settings=histogram_settings,
         verify_content=chosen.verify_content,
+        keep_z_stacks=chosen.keep_z_stacks,
     )
     output.mkdir(parents=True, exist_ok=True)
     try:
@@ -298,6 +301,22 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     if has_errors(checked.issues):
         return _stop(run, base, rows)
     return _publish(run, base, rows, settings)
+
+
+def volume_warnings(run: RunState, rows: Rows) -> list[ValidationIssue]:
+    """Return the run report's ``W_AXIS_UNCALIBRATED`` and ``W_MIXED_PLANES_AND_VOLUMES``.
+
+    The same records as the manifest's ``checks`` (Spec ADR 0010 VC5), as warnings: they never
+    block anything in preprocessing (VZ4, VZ8, VZ20).
+    """
+    # The axis review's early warning names folders; the published one, canonical places.
+    run.checked.issues[:] = [i for i in run.checked.issues if i.code != MIXED]
+    images = checked_images(run.description.description, rows.entries.values())
+    found = []
+    for check in compute_checks(images):
+        message, fix = check_texts(check)
+        found.append(warning(check["code"], message, [i["path"] for i in check["images"]], fix))
+    return found
 
 
 def _not_expected(
@@ -404,13 +423,19 @@ def _publish(run: RunState, base: RunOutcome, rows: Rows, settings: RunSettings)
     Every mask likewise (issue #160): ``mask_changed_during_run``.
     """
     output, pre, design = run.output, run.pre, run.checked.design
+    run.checked.issues.extend(volume_warnings(run, rows))  # recorded in checks too (ADR 0010)
     records = sorted(rows.records, key=_row_order)
     # From the rows in memory: no image is read again.
     intensity = check_intensities(records, run.inputs.intensity_settings)
     identity = check_channel_identity(intensity.summaries)  # its default limits, recorded
     masks = None if pre.masks is None else mask_manifest(pre.masks, pre.discovery.root)
-    outcome = replace(outcome_of(rows, base), replaced=replaced_files(run, masks))
-    removes = [name for name in REMOVABLE if name in outcome.replaced]
+    entries = list(rows.entries.values())
+    outcome = replace(outcome_of(rows, base), replaced=replaced_files(run, masks, entries))
+    removes = [
+        name
+        for name, why in outcome.replaced.items()
+        if name in REMOVABLE and why.startswith("removed")
+    ]
     final_check = _final_content_check(run, rows, settings)
     try:
         with staged_generation(output, removes, final_check) as staged:
@@ -451,6 +476,7 @@ def _publish(run: RunState, base: RunOutcome, rows: Rows, settings: RunSettings)
         replaced=tuple(sorted(outcome.replaced)),
         input_changes=run.inputs.changes,
         report_written=True,
+        volumes=tuple(sorted(rel for rel, entry in rows.entries.items() if entry.volume)),
         **counts(rows),
     )
 

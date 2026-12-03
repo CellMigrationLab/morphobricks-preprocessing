@@ -102,6 +102,10 @@ class RunResult:
     input_changes: tuple[InputChange, ...] = ()
     report_written: bool = False
     workers: int = 1
+    volumes: tuple[str, ...] = ()
+    """The images described as volumes (confirmed Z > 1), sorted: histograms, normalization and
+    QC metrics are not computed for them (Spec ADR 0010 VZ2); none of their rows is in the table,
+    and with only volumes no table is written."""
 
     @property
     def ok(self) -> bool:

@@ -46,7 +46,7 @@ from spec_pin import all_fixtures, fixtures, read_pin
 
 VALID = {item.name.split("_")[0]: item for item in fixtures("valid")}
 INVALID = {item.name.split("_")[0]: item for item in fixtures("invalid")}
-PINNED = "232fb38880cc487510532d99dc71d46a27005f23"  # ADR 0006 accepted (Spec #53), after PL1
+PINNED = "5aad8d3ecf0088e9eb443ad79dafedab86977376"  # ADR 0010 accepted (Spec #57), after PL1
 EMPTY = DraftAnswers(ABSENT, SPEC_COMMIT)
 GROUPS = Capabilities(parent_labels_support=True)
 
@@ -136,10 +136,10 @@ def test_a_parent_labels_file_the_mask_step_has_not_read_is_unchecked(tmp_path):
 # --- Resolver contract version 2 (ADR 0002) -------------------------------------------------
 
 
-def test_the_resolver_contract_is_version_3():
+def test_the_resolver_contract_is_version_5():
     # 2 added parent-label masks; 3 (Spec ADR 0005) the conversion record, which records the
-    # marker of a parent_labels region too.
-    assert RESOLVER_VERSION == 3
+    # marker of a parent_labels region too; 5 volumes (Spec ADR 0010, with AR12 in one wave).
+    assert RESOLVER_VERSION == 5
     assert PARENT_LABELS_AS_AREA == "parent_labels_as_area"
     assert Capabilities().parent_labels_support is False
 
@@ -184,7 +184,7 @@ def test_as_a_region_without_the_capability_it_is_an_area_with_the_marker(tmp_pa
         assert (mito.mask_id, mito.source_type, mito.role) == ("Mito", "mito", "region")
         assert mito.representation == "parent_labels"  # the declaration is kept
         assert mito.conversion == PARENT_LABELS_AS_AREA
-    assert resolved.provenance.resolver_version == 3
+    assert resolved.provenance.resolver_version == 5
     # Spec ADR 0005: the marker is recorded once for the run, with null connectivity and
     # labeller; the instances object set has no record.
     assert [c.as_record() for c in resolved.provenance.mask_conversions] == [

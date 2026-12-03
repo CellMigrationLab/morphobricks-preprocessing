@@ -1,6 +1,6 @@
 # MorphoBricks experiment description, schema version 1 (normative)
 
-- **Status:** Normative specification, Stage 0 (6 November 2026). No reader implements it yet.
+- **Status:** Normative specification, Stage 0 (6 November 2026). Implemented by morphobricks-preprocessing, the reference reader (pins in [pins.md](pins.md)).
   The fixed-SHA audit of current consumers (roadmap S0.1) is done
   ([PR #5](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/5), audit
   [`s01-consumer-audit-2026-11-06.md`](audits/s01-consumer-audit-2026-11-06.md)); the owner answered
@@ -46,10 +46,22 @@ fingerprints, calibration, exclusions, per-FOV statements, axes, brick names or 
 requests, normalization, statistics, histogram or model settings. Those stay in
 `calibration.csv`, the run manifest, analysis requests and MorphoCoverage configuration.
 
-v1 analyses 2-D planes only. A Z stack is projected by a recorded preprocessing step
-(preprocessing #176) before it is described; the file has no Z, axes or shared-plane field.
-Time-lapses (T > 1) are allowed: the file has no T field, and the homogeneity of an imaging unit
-(§8, `R_UNIT_NOT_HOMOGENEOUS`) compares what each axis means, never the number of time points.
+v1 describes 2-D images and Z-stacks (volumes). An included image is a **volume** when its confirmed
+`Z` role has size > 1; otherwise it is a plane image. Whether an image is a volume is a fact of the
+image and its confirmed roles, recorded in the run manifest; the file has no Z, axes, shared-plane
+or projection field (§4.7). A volume's Z step, like every pixel size, comes from its header or is
+stated in `calibration.csv`; it is never guessed. Any space axis of any image without a length is
+recorded as unknown (or `pixels`) with the warning `W_AXIS_UNCALIBRATED` naming the axis (§8), which
+blocks nothing in preprocessing; a consumer that declares it needs the axis refuses (consumer
+manifest, ADR 0009). Projecting a Z-stack to 2-D is an explicit, recorded preprocessing choice,
+never a default. Histograms, normalization (under every scope) and QC metrics are not computed for a
+volume or for its planes, which the run records per image
+(`plane_statistics = "not_computed_volume"`, ADR 0010). A whole volume is handed only to a consumer
+that declares `volume_support = "volumes"`; planes of a volume are handed only for Z indices the
+consumer names explicitly in its request, which is recorded, and never by an implicit expansion of Z
+or a projection (ADR 0002 resolver contract). Time-lapses (T > 1) are allowed: the file has no T
+field. The homogeneity of an imaging unit (§8, `R_UNIT_NOT_HOMOGENEOUS`) compares what each axis
+means, never the number of time points or of depth slices.
 
 ## 2. File, encoding and parsing
 
@@ -426,6 +438,13 @@ Repeat rules:
 Mask files, pairing, completeness and fingerprints stay in the run manifest. A declared mask with
 files for none, some or all FOVs is valid (progressive segmentation, 0/1000 → 1000/1000).
 
+A mask of a volume has the volume's depth slices (a 2-D mask is never shared by the slices of an
+image) and is paired with it by recorded identity, as a mask of a plane image is. Its
+`representation` holds over the whole volume: an `instances` value is one 3-D object of that FOV,
+mask and time point, never identified by its value alone; a `parent_labels` value is one group over
+the volume; the `binary` rule is already over all planes. A per-request conversion (§4.5c) of a mask
+with more than one depth slice is refused (`A_VOLUME_NOT_SUPPORTED`, ADR 0005 BM5).
+
 **§4.5a When the representation is checked (AQ10).** `R_MASK_CONTRADICTS_REPRESENTATION` needs
 mask pixels. It is checked **in the preprocessing mask step** (the step that reads mask pixels),
 for every mask file as it is added: for a progressive mask, **for each new batch**, on the new
@@ -663,7 +682,7 @@ folder `files`) cannot be used as the **ID** (the key) but **is** describable: i
 
 | Field | Belongs to |
 |---|---|
-| `axes`, `shared`, `plane_scope`, `z`, `projection` | Image/manifest records; v1 is 2-D only (preprocessing #173, #176) |
+| `axes`, `shared`, `plane_scope`, `z`, `projection` | Image/manifest records: Z, axes and projection are facts of the images and of preprocessing's recorded conversions, never of this file (preprocessing #173, #176; ADR 0010) |
 | `pixel_size`, `calibration` | `calibration.csv` |
 | `fovs`, `files`, `paths`, `overrides`, `exclude`, `fingerprints` | Run manifest / preprocessing inputs; no per-FOV statements |
 | `bricks`, `routes`, `features`, `normalization`, `statistics`, `contrasts` | Analysis requests / brick and MorphoCoverage configuration |
@@ -831,6 +850,11 @@ validation: a reader MUST NOT try to interpret fields of a version it does not s
   description (FC1), never of readers, so no field changes meaning. Under ADR 0002 AR10 nothing is
   converted: a published strict file stays strict until the user adopts fast mode (§10), and strict
   per-unit is a mode the owner kept, not compatibility code.
+- **Amendment of v1 (ADR 0010).** Volumes may be described (§1). No field, type or enumeration
+  changes, so every file valid before stays valid with the same meaning; a preprocessing release
+  pinned to an earlier Spec commit refuses Z-stacks before describing them, and every other reader (a
+  validator of `morphobricks.toml`, a consumer) is kept from a volume run by the run-manifest version,
+  which it does not accept.
 - A migration between versions MUST be an explicit, recorded operation that writes a new file and
   never changes canonical identities silently.
 - **Repeat, condition, technical repeat and channel IDs are immutable** (§4.6) and never reused
@@ -874,7 +898,7 @@ Required preprocessing refusals (`R_*`):
 | `R_UNIT_NOT_FOUND` | A declared imaging unit has no included image |
 | `R_UNIT_NOT_DECLARED` | A discovered imaging unit is not in the file (reconciliation draft required) |
 | `R_CHANNEL_COUNT_MISMATCH` | An image's channel count differs from its unit's list length |
-| `R_UNIT_NOT_HOMOGENEOUS` | FOVs of one unit differ in channel count, image type (the effective type after a valid header override, §4.4b), interpreted axes or header names at one C index; the message names FOV, path and C index |
+| `R_UNIT_NOT_HOMOGENEOUS` | FOVs of one unit differ in channel count, image type (the effective type after a valid header override, §4.4b), interpreted axes or header names at one C index; the message names FOV, path and C index. The number of time points and of depth slices is never compared: an absent `T` or `Z` role reads as one, so a unit mixing plane images and volumes is not refused here (the warning `W_MIXED_PLANES_AND_VOLUMES`, below; ADR 0010) |
 | `R_HEADER_CONTRADICTION` | A header name at C*i* is not, after NFC of both sides and with no trimming (§4.3), in the confirmed `header_names` of the unit's channel at *i* |
 | `R_IMAGE_TYPE_CONTRADICTS_HEADER` | A unit's declared image type (`rgb` or absent, §4.4b) contradicts the image header metadata, in either direction, and is not an accepted `rgb_header_override` (RH1); pixels are never examined; for a unit declared `rgb` the message names `rgb_header_override` when its images have three interleaved samples |
 | `R_RGB_OVERRIDE_NOT_THREE_SAMPLES` | A unit declares `rgb_header_override = true` and one of its images does not have exactly three interleaved samples per pixel (§4.4b, RH1); pixels are never examined |
@@ -914,6 +938,24 @@ those parts of `R_UNIT_NOT_HOMOGENEOUS`, which stays for interpreted axes;
 image with three interleaved samples whose header contradicts `rgb`, the message also names
 `rgb_header_override` for its unit. A unit with `channels_from = "unit"` is checked as in a strict
 file, with the codes and precedence above.
+
+**Volumes: recorded, not refused (ADR 0010).** (1) A run whose included images are not all plane
+images or all volumes, or any condition, biological repeat or imaging unit of which holds both
+kinds, is not refused by preprocessing: it records the warning `W_MIXED_PLANES_AND_VOLUMES` in the
+run manifest's `checks` and in the run report, with the counts of each kind, every image of each
+kind (FOV key, path, and depth slices for a volume) and every condition, repeat and unit that holds
+both, and the description can be published. `R_UNIT_NOT_HOMOGENEOUS` does not compare the number of
+depth slices; an absent `Z` role reads as one slice. A consumer that needs one kind per run refuses
+it itself. (2) A space axis (`x`, `y`, or `z` of a volume) of any included image whose size has no
+source (none in the header or `calibration.csv`, or a unit that is not a supported length) or is
+stated as `pixels` is recorded with the warning `W_AXIS_UNCALIBRATED` and the axis, per image (the
+`reason` of its recorded pixel size) and once per run in the run manifest's `checks` and in the run
+report, with the axes and how many images lack each, every such image (FOV key, path, depth slices)
+and the fix (state the step in `calibration.csv` and run again). It blocks nothing in preprocessing:
+not `describe`, the run or publication; the step is never guessed, and is never written as 0, 1 or
+another axis's size. A chosen consumer whose manifest requires the axis refuses
+(`R_CONSUMER_DIMENSIONS_NOT_ALLOWED`, kind `calibration`). The `z` of a plane image (one depth slice
+or none) is never recorded with this warning.
 
 Undetectable by any layer: identical-shape, unnamed images with physically swapped fluorophores.
 Representative previews and explicit confirmation are the guard; image-based checks are advisory.

@@ -15,7 +15,7 @@ from pathlib import Path
 from morphobricks_normalization.records import PlaneRecord
 
 from ..axes import AxisReview
-from ..axis_review import review_axes
+from ..axis_review import review_axes, volume_slices
 from ..content_memo import ContentMemo
 from ..dataset import check_dataset
 from ..design import DesignTable, design_issues, reconcile_design
@@ -27,7 +27,7 @@ from ..manifest import FileEntry, NarrowRange, RunManifest, RunSettings
 from ..mask_checks import mask_issues
 from ..planes import check_planes
 from ..source_content import with_content
-from ..validation import ValidationIssue, error, has_errors, plural
+from ..validation import ValidationIssue, agree, error, has_errors, plural
 from .entries import Comparison, compare_with_previous, file_entries
 from .modes import FULL
 from .phases import CONTENTS
@@ -128,6 +128,7 @@ def header_checks(
         *dataset.issues,
         *(mask_issues(pre.masks, pre.metadata, review) if pre.masks is not None else ()),
         *(pre.conversion.issues if pre.conversion is not None else ()),
+        *z_choice_issues(volume_slices(pre.metadata.files, review.file_mappings), inputs),
     ]
     if design is not None:
         issues = [issue for issue in issues if issue.code not in GLOBAL_CHANNEL_CODES]
@@ -143,6 +144,32 @@ def header_checks(
             )
         )
     return Checked(review, type_review, design, issues, bins)
+
+
+def z_choice_issues(volumes: Mapping[str, int], inputs: ResolvedInputs) -> list[ValidationIssue]:
+    """Return ``z_stacks_not_chosen`` when volumes are run without the choice to keep them.
+
+    Keeping Z-stacks as volumes or projecting them is the user's explicit, recorded choice with
+    no default (Spec ADR 0010 VZ1; owner answer of 2 December 2026, VZ32): a run with volumes
+    needs ``RunMode(keep_z_stacks=True)`` (CLI ``--keep-z-stacks``; the notebook's *Keep the
+    3-D stacks*), given or recorded by the earlier run. Nothing is read before.
+    """
+    if not volumes or inputs.keep_z_stacks:
+        return []
+    listed = "; ".join(f"{path}: {n} Z planes" for path, n in list(volumes.items())[:5])
+    more = f"; and {len(volumes) - 5} more" if len(volumes) > 5 else ""
+    return [
+        error(
+            "z_stacks_not_chosen",
+            f"{plural(len(volumes), 'image')} {agree(volumes, 'is a Z-stack', 'are Z-stacks')} "
+            f"under the confirmed roles ({listed}{more}), and no choice was made for them: "
+            "keeping them as volumes and projecting them are both explicit choices.",
+            list(volumes),
+            "Keep them as volumes (the notebook's Keep the 3-D stacks; the CLI's "
+            "--keep-z-stacks; RunMode(keep_z_stacks=True)), or make projected copies first "
+            "(convert --project max|mean|sum) and run on the copies.",
+        )
+    ]
 
 
 def _bins(pre: Preflight, inputs: ResolvedInputs, issues: list[ValidationIssue]) -> int | None:
@@ -310,10 +337,12 @@ def compute_rows(
         narrow.extend(entry for entry in previous[0].narrow_ranges if entry.relative_path == rel)
     job = FileJob(pre, review, settings, entries, output, mode == FULL)
     changed = changed_during_check(job)
+    # A volume has no histogram or QC row (Spec ADR 0010 VZ2): its pixels are not read here.
+    volumes = {rel for rel, entry in entries.items() if entry.volume}
     to_read = [
         rel
         for rel in sorted([*found.new, *found.changed, *(found.unchanged if reason else ())])
-        if rel not in changed and rel not in unhashed
+        if rel not in changed and rel not in unhashed and rel not in volumes
     ]
     kept = set(found.unchanged) if not reason else set()
     new = new_rows(job, to_read, kept, reporting.reading, workers)

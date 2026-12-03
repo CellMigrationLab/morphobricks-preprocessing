@@ -28,7 +28,8 @@ def stack(tmp_path_factory):
 @pytest.mark.parametrize("value", ["ctrl/rep1/a.ome.tif::z=0,t=0", "0", 0.0, 1.5, True, None])
 def test_read_plane_refuses_a_z_or_t_that_is_not_an_integer(flat, value):
     fov = flat.fovs()[0]
-    for kwargs in ({"z": value}, {"t": value}):
+    # z=None is no z: z = 0 on a plane image, refused on a volume (Spec ADR 0010 B2).
+    for kwargs in ({"z": value}, {"t": value}) if value is not None else ({"t": value},):
         with pytest.raises(TypeError, match=r"read_plane\(fov, z, t\).*whole numbers"):
             flat.read_plane(fov, **kwargs)
 

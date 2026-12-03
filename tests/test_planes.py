@@ -112,7 +112,7 @@ def test_planes_match_the_source(tmp_path, page_reads, shape, axes, kwargs, role
     if roles is not None:
         mapping = AxisMapping(info.axes, roles)
     review = review_axes([info], mapping)
-    found = [i.code for i in review.issues if i.code != "z_stack_not_supported"]  # run's
+    found = [i.code for i in review.issues]
     # A plain stack is read with the confirmed roles, with the axes_not_named warning.
     assert found == (["axes_not_named"] if axes is None else [])
 
@@ -186,7 +186,7 @@ def test_confirmed_missing_axis_gets_coordinate_zero(tmp_path):
     part = write_data(tmp_path / "b.tif", data, axes="ZYX")
     report = inspect_images(tmp_path, ["a.tif", "b.tif"])
     review = review_axes(report, prefill_mapping("ZTYX"), missing_as_singleton=True)
-    assert {i.code for i in review.issues} == {"z_stack_not_supported"}
+    assert {i.code for i in review.issues} == set()  # a volume (Spec ADR 0010), not an error
 
     planes = list(iter_planes(part, review.file_mappings["b.tif"]))
     assert [p.coordinates for p in planes] == [{"z": z, "c": None, "t": 0} for z in range(2)]

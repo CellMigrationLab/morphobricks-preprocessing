@@ -1,24 +1,27 @@
-"""Z-stacks in the shipped notebook: save the dataset as recorded projections, and go on.
+"""Z-stacks in the shipped notebook: keep them as volumes, or save recorded projections.
 
-MorphoBricks v1 analyses 2-D planes, so an image with more than one depth slice is refused
-(``z_stack_not_supported``). Owner (11 November 2026): when the roles on Axes give a depth
-dimension with several slices, the app offers the path the refusal names, right there: the
-user looks at the stack in the viewer (its z slider), **chooses the projection** (a method,
-with no default, and the slices), and one click writes a projected 2-D copy of every image
-with :func:`.conversion.convert_experiment` (issue #176: the copies, their conversion record
-version 4, every refusal before anything is written). The later steps then use the copies:
-the app opens the copy tree as the experiment (scanned and checked again, nothing confirmed for
-the user), with the same output folder.
+A Z-stack is described, tagged and calibrated as a **volume** (Spec ADR 0010 VZ1: the Z gate
+moved to the hand-off). Projection stays an explicit, recorded choice with **no default**,
+offered beside keeping the stacks: when the roles on Axes give a depth dimension with several
+slices, the card asks the user to choose one of the two before the roles can be confirmed.
+
+- *Keep the 3-D stacks* (:data:`KEEP_3D`): the stacks are described as they are. The run
+  records each as ``image_kind = "volume"``; histograms, normalization and QC are not computed
+  for them (``plane_statistics = "not_computed_volume"``, VZ2), and only a tool that declares
+  ``volume_support`` takes them (the hand-off refuses the others).
+- *Project*: owner (11 November 2026): the user looks at the stack in the viewer (its z
+  slider), **chooses the projection** (a method, with no default, and the slices), and one
+  click writes a projected 2-D copy of every image with :func:`.conversion.convert_experiment`
+  (issue #176: the copies, their conversion record version 4, every refusal before anything is
+  written). The later steps then use the copies: the app opens the copy tree as the experiment
+  (scanned and checked again, nothing confirmed for the user), with the same output folder.
 
 **The original stacks are kept.** They are only read: never changed, moved or deleted. The
 conversion record in the copy tree names the folder they are in (``source_root``) and, per
 image, the same relative path, the stack's fingerprint and content SHA-256, its depth axis
 and size, and the slices used; a run on the copies records that record's SHA-256, and
 ``RunInputs.projection`` hands these to the bricks. A tool that analyses volumes can therefore
-be given the original stack of any analysed image later, without any migration. Until a
-consumer declares it (``Capabilities.volume_support``; today a volume request is refused with
-``A_VOLUME_NOT_SUPPORTED``), the option *Keep the 3-D stacks for 3-D-capable tools* is shown
-greyed out with its reason.
+be given the original stack of any analysed image later, without any migration.
 
 The copies are written into ``<output folder>/projected_<method>[_z<start>-<stop>]``: an
 output folder may hold the experiment it describes (contract §15). Masks are never projected;
@@ -34,6 +37,7 @@ from pathlib import Path
 import ipywidgets as widgets
 
 from . import notebook_style as ui
+from .axis_review import early_mixed_warning, volume_slices
 from .conversion import ConversionResult, convert_experiment
 from .conversion_record import (
     RECORD_FILENAME,
@@ -47,7 +51,6 @@ from .notebook_render import blocked_line, issues_brief_html
 from .notebook_viewer import READ_ERRORS
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, ZARR_COPY_SUFFIX
 from .projection import METHODS, Projection
-from .size_checks import Z_STACK_CODE
 from .validation import plural
 
 CHOOSE = "— choose a method —"
@@ -58,14 +61,27 @@ METHOD_OPTIONS = [
     ("Sum: the total along Z (written in a wider type)", "sum"),
 ]
 WRITE_LABEL = " Write the projected copies and continue with them"
-KEEP_3D = "Keep the 3-D stacks for 3-D-capable tools (fiberfeatures)"
-NOT_ENABLED = "3-D analysis is not enabled yet"
+KEEP_3D = "Keep the 3-D stacks: describe them as volumes, without projection"
+MIXED_TITLE = "Some images are Z-stacks and some are not: this run will mix both kinds"
+"""The card's title when plane images and volumes are mixed (W_MIXED_PLANES_AND_VOLUMES)."""
+NOT_COMPUTED = (
+    "Kept stacks are volumes: plane histograms, normalization and QC metrics are not computed "
+    "for them (not computed: volume), and only tools that declare volume support take them; "
+    "MorphoFeature refuses them."
+)
+"""What keeping the stacks means, said beside the choice (Spec ADR 0010 VZ2)."""
+CHOOSE_STACKS = (
+    "the images are Z-stacks: tick Keep the 3-D stacks, or choose a projection under Z-stacks "
+    "below and continue with the projected copies"
+)
+"""What blocks *Confirm axis roles* while no choice is made for the stacks (no default)."""
 FOLDER_PREFIX = "projected_"
 INTRO = (
-    "MorphoBricks analyses 2-D planes, and these images are Z-stacks. Look at the stack in "
-    "the example above (the <b>z</b> slider), then choose how each stack becomes one plane. "
-    "One click writes a projected copy of every image, with a conversion record, into the "
-    "output folder; the later steps use the copies. Nothing is chosen for you."
+    "These images are Z-stacks. Choose what to do with them: keep them as 3-D stacks "
+    "(volumes), or make a projected 2-D copy of each. To project, look at the stack in the "
+    "example above (the <b>z</b> slider), then choose how each stack becomes one plane; one "
+    "click writes a projected copy of every image, with a conversion record, into the output "
+    "folder, and the later steps use the copies. Nothing is chosen for you."
 )
 TICKED = "Example checked. Now click Confirm axis roles below."
 TICKED_STACKS = "Example checked. Now choose the projection under Z-stacks below."
@@ -153,12 +169,12 @@ class _ProjectionCard:
         self.projection_caption = widgets.HTML()
         self.projection_keep = widgets.Checkbox(
             value=False,
-            disabled=True,
             description=KEEP_3D,
             indent=False,
             layout=widgets.Layout(width="auto"),
         )
         self.projection_where = widgets.HTML()
+        self.projection_mixed = widgets.HTML()  # plane images and volumes together (VZ4, VZ19)
         self.projection_button = ui.button(WRITE_LABEL, style="success", icon="clone", main=True)
         self.projection_blocker = widgets.HTML()
         self.projection_status = widgets.HTML()
@@ -172,6 +188,7 @@ class _ProjectionCard:
         for box in (self.projection_method, self.projection_first, self.projection_last):
             box.observe(lambda _: self._projection_changed(), names="value")
         self.preview_checked.observe(lambda _: self._projection_changed())
+        self.projection_keep.observe(lambda _: self._kept_changed(), names="value")
         self.projection_look.on_click(lambda _: self._show_projection())
         self.projection_button.on_click(lambda _: self._write_projection())
 
@@ -179,7 +196,7 @@ class _ProjectionCard:
         """Put the card's widgets in one column: the choice, the look, what is kept, the click."""
         row = widgets.Layout(align_items="center", flex_flow="row wrap")
         self.projection_card = ui.card(
-            "Z-stacks: save the dataset as projections",
+            "Z-stacks: keep them as volumes or project them",
             [
                 widgets.HTML(f"<div>{INTRO}</div>"),
                 self.projection_earlier,
@@ -197,9 +214,9 @@ class _ProjectionCard:
                 self.projection_look,
                 self.projection_tiles,
                 self.projection_caption,
-                widgets.HBox(
-                    [self.projection_keep, widgets.HTML(blocked_line([NOT_ENABLED]))], layout=row
-                ),
+                self.projection_keep,
+                widgets.HTML(f"<div class='mb-help'>{NOT_COMPUTED}</div>"),
+                self.projection_mixed,
                 widgets.HTML(f"<div>{KEPT}</div>"),
                 self.projection_where,
                 self.projection_button,
@@ -225,8 +242,14 @@ class _ProjectionCard:
         if getattr(self, "projection_card", None) is None:
             return
         self._forget_projection_of_another_check()
-        stacks = [i for i in getattr(review, "issues", ()) if i.code == Z_STACK_CODE]
-        offered = bool(stacks) and self.preflight is not None and self.confirmed_mapping is None
+        files = () if self.preflight is None else self.preflight.metadata.files
+        mappings = getattr(review, "file_mappings", None) or {}
+        self._volumes = volume_slices(files, mappings)
+        mixed = early_mixed_warning(files, mappings)  # checked and said where the user decides
+        self.projection_mixed.value = (
+            ui.status("warn", MIXED_TITLE, [mixed[0].message, mixed[0].action]) if mixed else ""
+        )
+        offered = bool(self._volumes) and self.confirmed_mapping is None
         ui.set_visible(self.projection_card, offered)
         # With Z-stacks the tick leads to the projection, not to Confirm axis roles.
         self.preview_checked.confirmed_text = TICKED_STACKS if offered else TICKED
@@ -253,6 +276,7 @@ class _ProjectionCard:
             return
         self._projection_check = check
         self.projection_method.value = ""
+        self.projection_keep.value = False  # keeping is a choice too: never carried over
         self._z_slices = 0  # the slices are set again to the whole stack below
 
     def _stack_slices(self) -> int:
@@ -264,6 +288,24 @@ class _ProjectionCard:
             if f.readable and len(f.shape) == len(self.mapping.axes)
         ]
         return min(sizes, default=1)
+
+    def _kept(self) -> bool:
+        """Return True while *Keep the 3-D stacks* is ticked."""
+        keep = getattr(self, "projection_keep", None)
+        return keep is not None and bool(keep.value)
+
+    def _stacks_undecided(self) -> bool:
+        """Return True while the roles give volumes and neither choice is made (no default)."""
+        if getattr(self, "projection_card", None) is None or self.confirmed_mapping is not None:
+            return False
+        return bool(getattr(self, "_volumes", None)) and not self.projection_keep.value
+
+    def _kept_changed(self) -> None:
+        """Say what keeping the stacks means, and let *Confirm axis roles* go on."""
+        self._projection_changed()
+        update = getattr(self, "_update_confirm_button", None)
+        if update is not None:
+            update()
 
     def _projection_changed(self) -> None:
         """Say where the copies go and what still stops the click; clear an earlier look."""
@@ -280,6 +322,8 @@ class _ProjectionCard:
             reasons.append("no projection method is chosen")
         if not self.preview_checked.value:
             reasons.append("the example is not ticked: click Yes, the example looks right above")
+        if self.projection_keep.value:
+            reasons = ["the 3-D stacks are kept: untick Keep the 3-D stacks to project instead"]
         self.projection_button.disabled = bool(reasons)
         self.projection_look.disabled = chosen is None
         self.projection_blocker.value = blocked_line(reasons)
@@ -445,7 +489,7 @@ class _ProjectionCard:
             [
                 f"Conversion record: {Path(pre.discovery.root) / conversion.record}",
                 "The originals are kept where they are, unchanged."
-                + (f" They are recorded for 3-D-capable tools; {NOT_ENABLED}." if made else ""),
+                + (" They are recorded for 3-D-capable tools." if made else ""),
             ],
         )
 
@@ -453,8 +497,9 @@ class _ProjectionCard:
 __all__ = [
     "CHOOSE",
     "FOLDER_PREFIX",
+    "CHOOSE_STACKS",
     "KEEP_3D",
-    "NOT_ENABLED",
+    "NOT_COMPUTED",
     "_ProjectionCard",
     "copies_folder",
     "earlier_projections",

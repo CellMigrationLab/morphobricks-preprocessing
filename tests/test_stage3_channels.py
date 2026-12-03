@@ -164,7 +164,7 @@ def test_the_extra_stain_is_blank_never_zero_where_it_was_not_acquired(extra_run
 def test_the_manifest_records_each_image_s_channels_and_the_coverage(extra_run):
     result, _, _ = extra_run
     manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
-    assert manifest["manifest_version"] == "6" and manifest["schema_version"] == "6"
+    assert manifest["manifest_version"] == "7" and manifest["schema_version"] == "6"
     by_image = {entry["relative_path"]: entry["channel_ids"] for entry in manifest["files"]}
     assert by_image["Control/Biological_repeat_2/img0.tif"] == ["DNA", "ACTIN", "TUB", "EXTRA"]
     assert by_image["Treated/Biological_repeat_3/img1.tif"] == ["DNA", "ACTIN", "TUB"]

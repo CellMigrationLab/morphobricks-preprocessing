@@ -495,7 +495,7 @@ def test_one_line_after_the_batch_says_what_comes_next_and_the_masks_pass_a_reru
     (run.out / "morphobricks.toml").write_bytes(run.data + MASKS_SECTION)
     again = run_described(run.experiment, MAPPING, output_folder=run.out, masks_folder=run.masks)
     assert again.written, [(i.code, i.message) for i in again.issues]
-    assert sorted(i.code for i in again.issues) == []
+    assert sorted(i.code for i in again.issues) == ["W_AXIS_UNCALIBRATED"]  # ADR 0010
     reopened = RunInputs.open(check_masks(run.out))
     assert reopened.mask_types() == ("Cells",)
     assert images_to_segment(reopened, "Cells", run.masks) == ()

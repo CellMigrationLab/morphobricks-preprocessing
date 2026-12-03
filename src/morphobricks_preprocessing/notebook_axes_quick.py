@@ -25,7 +25,7 @@ import ipywidgets as widgets
 from . import notebook_style as ui
 from .axes import AxisMapping, axis_name
 from .axis_check import ConfirmedAxes
-from .axis_review import review_axes
+from .axis_review import review_axes, volume_slices
 from .description_reconcile import CHANNELS_CHANGED
 from .fingerprint import unchanged_confirmation
 from .notebook_render import blocked_line
@@ -90,6 +90,7 @@ class _QuickAxes:
             or len(review.file_mappings) != len(readable)
             or any(m.singleton_roles for m in review.file_mappings.values())
             or not set(review.confirmed_files) <= covered
+            or volume_slices(readable, review.file_mappings)  # keep or project first (ADR 0010)
         ):
             return None
         return mapping

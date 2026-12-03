@@ -1,10 +1,11 @@
 """Z and T in the shipped notebook (owner, 11 November 2026).
 
-A time-lapse goes through the steps as it is (one plane per time point). A Z-stack is refused
-as before (``z_stack_not_supported``) and the Axes step offers the recorded way on: the user
-chooses the projection (no default), one click writes the projected copies with their
-conversion record into the output folder, and the later steps use the copies. The original
-stacks are only read and stay recorded; the 3-D option is shown greyed with its reason.
+A time-lapse goes through the steps as it is (one plane per time point). For a Z-stack the Axes
+step asks for an explicit choice with no default (Spec ADR 0010 VZ1): keep the 3-D stacks (they
+are described as volumes; histograms, normalization and QC are not computed for them), or choose
+the projection, and one click writes the projected copies with their conversion record into the
+output folder, and the later steps use the copies. The original stacks are only read and stay
+recorded.
 """
 
 import hashlib
@@ -27,7 +28,7 @@ pytest.importorskip("matplotlib")
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.notebook_projection import (  # noqa: E402
     KEEP_3D,
-    NOT_ENABLED,
+    NOT_COMPUTED,
     copies_folder,
     earlier_projections,
     projection_words,
@@ -94,7 +95,7 @@ def test_a_time_lapse_goes_through_every_step_one_plane_per_time_point(tmp_path)
 
 def test_a_z_stack_offers_the_projection_and_chooses_nothing(tmp_path):
     nb, root, out, _ = started(tmp_path, "ZCYX", (5, 3, 16, 16))
-    assert "z stack not supported" in _text(nb.axis_status.value)  # the refusal is still shown
+    assert "z stack not supported" not in _text(nb.axis_status.value)  # a volume (ADR 0010)
     assert ui.is_visible(nb.projection_card) and not ui.is_visible(nb.quick_card)
     assert nb.projection_method.value == ""  # no default method
     assert (nb.projection_first.value, nb.projection_last.value) == (0, 4)
@@ -102,8 +103,8 @@ def test_a_z_stack_offers_the_projection_and_chooses_nothing(tmp_path):
     said = _text(nb.projection_blocker.value)
     assert "no projection method is chosen" in said and "the example is not ticked" in said
     assert "choose a projection under Z-stacks below" in _text(nb.confirm_blocker.value)
-    keep = nb.projection_keep  # 3-D kept compatible: shown, greyed, with its reason
-    assert keep.description == KEEP_3D and keep.disabled and not keep.value
+    keep = nb.projection_keep  # keeping the stacks is the other choice (ADR 0010): no default
+    assert keep.description == KEEP_3D and not keep.disabled and not keep.value
     card = _text(
         " ".join(
             getattr(w, "value", "") or ""
@@ -111,7 +112,7 @@ def test_a_z_stack_offers_the_projection_and_chooses_nothing(tmp_path):
             if isinstance(getattr(w, "value", None), str)
         )
     )
-    assert NOT_ENABLED in card and "never changed, moved or deleted" in card
+    assert NOT_COMPUTED in card and "never changed, moved or deleted" in card
     assert nb._write_projection() is None and not out.joinpath("projected_max").exists()
     nb.projection_method.value = "max"
     assert nb.projection_button.disabled  # the roles are the user's: the example first
@@ -122,6 +123,49 @@ def test_a_z_stack_offers_the_projection_and_chooses_nothing(tmp_path):
     nb.projection_method.value = ""  # taken back: nothing can be written again
     assert nb.projection_button.disabled
     assert not list(out.glob("projected_*")) and digests(root)  # nothing written so far
+
+
+def test_keeping_the_stacks_describes_them_as_volumes(tmp_path):
+    nb, _root, out, _ = started(tmp_path, "ZCYX", (5, 3, 16, 16))
+    nb.preview_checked.button.click()
+    assert nb.confirm_button.disabled  # neither choice made: no default
+    assert "tick Keep the 3-D stacks" in _text(nb.confirm_blocker.value)
+    nb.projection_keep.value = True
+    assert not nb.confirm_button.disabled and nb.projection_button.disabled
+    nb.confirm_button.click()
+    answer_all(nb)
+    assert nb.save_experiment()
+    assert "not computed: volume" in _text(nb.plan.value)
+    result = nb.run()
+    assert result.written and len(result.volumes) == len(FOLDERS) and result.plane_count == 0
+    assert "not computed: volume" in _text(nb.run_status.value)
+    assert not (out / "plane_histograms.parquet").exists()
+
+
+def test_a_mixed_experiment_is_said_at_the_choice_and_in_the_run_summary(tmp_path):
+    # VZ4, VZ19 (owner, 2 December 2026): checked and said where the user decides, never refused.
+    root, out = tmp_path / "exp", tmp_path / "out"
+    write_stacks(root, "ZCYX", (5, 3, 16, 16))
+    plane = np.ones((3, 16, 16), np.uint16)
+    meta = {"axes": "CYX", "Channel": {"Name": NAMES}, "PhysicalSizeX": 0.3, "PhysicalSizeY": 0.3}
+    tifffile.imwrite(root / FOLDERS[0] / "a.tif", plane, ome=True, metadata=meta)
+    nb = PreprocessingNotebook(str(root), output_folder=str(out))
+    nb.steps()
+    nb.scan_button.click()
+    nb.check_button.click()
+    nb.missing_as_singleton.button.click()
+    said = _text(nb.projection_mixed.value)
+    assert "mixes 1 plane image(s) and 3 volume(s)" in said and "condition ctrl" in said
+    assert "Split it into two experiments" in said and "mixes" in _text(nb.axis_status.value)
+    nb.preview_checked.button.click()
+    nb.projection_keep.value = True
+    nb.confirm_button.click()
+    answer_all(nb)
+    assert nb.save_experiment()
+    result = nb.run()
+    assert result.written  # warned, never refused
+    assert "W_MIXED_PLANES_AND_VOLUMES" in {i.code for i in result.issues}
+    assert "mixes 1 plane image(s) and 3 volume(s)" in _text(nb.run_issues.value)
 
 
 def _all(widget):

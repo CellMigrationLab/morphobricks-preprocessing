@@ -68,6 +68,7 @@ class GivenInputs:
     intensity_settings: IntensityCheckSettings | None = None
     histogram_settings: HistogramSettings | None = None
     verify_content: bool | None = None
+    keep_z_stacks: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -133,6 +134,9 @@ class ResolvedInputs:
     bins_recorded_for: str | None = None
     verify_content: bool = False
     changes: tuple[InputChange, ...] = field(default=())
+    keep_z_stacks: bool = False
+    """The user's choice to keep Z-stacks as volumes: given, else as recorded (``z_handling``
+    ``"kept"``), else False (Spec ADR 0010 VZ32)."""
 
 
 def usable(manifest: RunManifest | None) -> RunManifest | None:
@@ -188,6 +192,7 @@ def resolve_inputs(given: GivenInputs, previous: RunManifest | None) -> Resolved
         histogram_settings=given.histogram_settings or settings.histogram,
         bins_recorded_for=before.dtype if given.bin_count is None else None,
         verify_content=_first(given.verify_content, settings.verify_content),
+        keep_z_stacks=_first(given.keep_z_stacks, before.z_handling == "kept"),
     )
     return _with_changes(resolved, given, before)
 
@@ -325,6 +330,7 @@ def _defaults(given: GivenInputs) -> ResolvedInputs:
         # Content hashing is on unless the caller opted out (#159); an earlier run's choice is
         # kept by _with_changes, so an existing output is not silently recomputed.
         verify_content=True if given.verify_content is None else bool(given.verify_content),
+        keep_z_stacks=bool(given.keep_z_stacks),
     )
 
 

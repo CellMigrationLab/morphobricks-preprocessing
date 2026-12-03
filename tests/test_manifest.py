@@ -17,6 +17,7 @@ from morphobricks_preprocessing import (
     write_manifest,
 )
 from morphobricks_preprocessing.image_names import position_id
+from morphobricks_preprocessing.image_qc_record import image_qc_entry
 from morphobricks_preprocessing.manifest import (
     file_entry_for,
     file_sha256,
@@ -26,6 +27,8 @@ from morphobricks_preprocessing.manifest import (
 from morphobricks_preprocessing.recorded_sizes import SIZE_ROLES, RecordedSize
 from tiff_tree import write_tiff
 
+IMAGE_QC = image_qc_entry("2" * 64)
+
 
 def entry(path="cond/rep/a.tif", **kwargs):
     values = {
@@ -34,14 +37,14 @@ def entry(path="cond/rep/a.tif", **kwargs):
         "mtime_ns": 1_700_000_000_123_456_789,
         "labels": ("cond", "rep", "single"),
         "axes": "ZYX",
-        "plane_count": 3,
+        "shape": (1, 6, 8),  # a plane image with a one-slice Z (Spec ADR 0010)
         "roles": ("Z", "Y", "X"),
         "axes_from": "header",
         "position_id": position_id(path),
         "channel_ids": ("DNA",),
         "pixel_sizes": tuple(RecordedSize(role) for role in SIZE_ROLES),  # one per role (#389)
     }
-    return FileEntry(**{**values, **kwargs})
+    return FileEntry(**{**values, **kwargs}).with_acquisition()
 
 
 def manifest(**kwargs):
@@ -60,6 +63,9 @@ def manifest(**kwargs):
         "versions": {"numpy": "2.0"},
         "written_at": "2026-10-17T12:00:00+00:00",
         "experiment_description": description_entry(),
+        "image_qc": IMAGE_QC,
+        "checks": (),
+        "statistics_artifacts": {"state": "computed"},
     }
     return RunManifest(**{**values, **kwargs})
 
@@ -79,7 +85,7 @@ def test_written_json_is_readable_and_stable(tmp_path):
     raw = path.read_bytes()
     assert b"\r\n" not in raw and raw.endswith(b"\n")
     data = json.loads(raw)
-    assert data["manifest_version"] == "6" and data["schema_version"] == "6"
+    assert data["manifest_version"] == "7" and data["schema_version"] == "6"
     assert "csv_sha256" not in data and data["histogram_table_content_sha256"] == "1" * 64
     assert data["axis_mapping"] == {"axes": "ZYX", "roles": ["Z", "Y", "X"]}
     assert data["settings"]["exclude"] == ["a.tif", "b.tif"]
@@ -165,7 +171,7 @@ def test_image_type_round_trips_and_is_none_when_absent(tmp_path):
     assert read_manifest(path) == original
     data = json.loads(path.read_bytes())
     assert (data["image_type"], data["channels_from_rgb_samples"]) == ("rgb", True)
-    assert data["manifest_version"] == "6"
+    assert data["manifest_version"] == "7"
     del data["image_type"], data["channels_from_rgb_samples"]  # written before P4
     path.write_text(json.dumps(data), encoding="utf-8")
     read = read_manifest(path)

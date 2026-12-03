@@ -16,6 +16,7 @@ from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
 from . import notebook_style as ui
 from .axes import AxisReview
+from .axis_review import volume_slices
 from .discovery import default_output_folder
 from .discovery_report import REPORT_TEXT_FILENAME
 from .manifest import MANIFEST_FILENAME, ManifestFormatError, read_manifest
@@ -26,6 +27,19 @@ from .run import FULL
 from .run.planned import memory_plan, plane_layouts, planned_changes
 from .run.recorded import GivenInputs, InputChange
 from .validation import plural
+
+
+def not_computed_lines(volumes: tuple[str, ...]) -> list[str]:
+    """Return the run step's "not computed: volume" line, or nothing (Spec ADR 0010 VZ2)."""
+    if not volumes:
+        return []
+    shown = ", ".join(html.escape(path) for path in volumes[:3])
+    more = f" and {len(volumes) - 3:,} more" if len(volumes) > 3 else ""
+    return [
+        f"Histograms, normalization and QC metrics: <b>not computed: volume</b> for "
+        f"{plural(len(volumes), 'volume')} ({shown}{more}). Tools that declare volume support "
+        "read them; the others refuse them."
+    ]
 
 
 class _RunPlan:
@@ -43,6 +57,9 @@ class _RunPlan:
         blocks_line, over_card = self._memory_plan(review) if review is not None else ("", "")
         if blocks_line:
             lines.append(blocks_line)
+        if review is not None:  # said where the step would run (Spec ADR 0010 VZ2)
+            volumes = volume_slices(self.preflight.metadata.files, review.file_mappings)
+            lines.extend(not_computed_lines(tuple(volumes)))
         lines.extend(self._plan_mode_lines(output))
         return "<ul>" + "".join(f"<li>{line}</li>" for line in lines) + "</ul>" + over_card
 

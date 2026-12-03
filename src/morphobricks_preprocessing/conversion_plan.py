@@ -55,7 +55,6 @@ from .projection import Projection
 from .projection_masks import projection_mask_issues
 from .projection_plan import plan_projection
 from .run.preflight import Preflight, preflight
-from .size_checks import Z_STACK_CODE
 from .validation import ValidationIssue, has_errors
 
 _NOT_IN_OME = frozenset({"int64", "uint64"})
@@ -95,9 +94,8 @@ def plan_conversion(
     memory_limit
         As :func:`convert_experiment`.
     projection
-        As :func:`convert_experiment`: every image is planned as a projected copy, and
-        ``z_stack_not_supported`` no longer stops the plan (the projection is what it asks
-        for); the refusals of :func:`.projection_plan.plan_projection` and of the masks
+        As :func:`convert_experiment`: every image is planned as a projected copy; the
+        refusals of :func:`.projection_plan.plan_projection` and of the masks
         (``masks_folder``, :func:`.projection_masks.projection_mask_issues`) do.
     masks_folder
         The masks folder, scanned for 3-D masks when ``projection`` is given.
@@ -147,8 +145,6 @@ def _plan(
     review = review_axes(pre.metadata, mapping, missing_as_singleton=missing_as_singleton)
     others = [issue for issue in pre.issues if issue not in pre.metadata.issues]
     issues = [*others, *review.combined_issues(pre.metadata)]
-    if projection is not None:
-        issues = [i for i in issues if not (i.is_error and i.code == Z_STACK_CODE)]
     if any(i.is_error and i.code not in AXIS_ERROR_CODES for i in issues):
         return (), [i for i in issues if not (i.is_error and i.code in AXIS_ERROR_CODES)]
     # The axis errors and unnamed axes are what is corrected (each entry records its code).

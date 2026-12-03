@@ -5,9 +5,11 @@
 The preprocessing brick of MorphoBricks. It reads an experiment folder of
 microscopy TIFFs, computes one intensity histogram per channel of every plane, and writes
 them, with each plane's experimental labels, to `plane_histograms.csv`: one row per plane
-(an image at one time point), each channel in its own columns. MorphoBricks v1 analyses 2-D
-planes: a Z-stack (more than one depth slice) is refused (`z_stack_not_supported`); make
-recorded 2-D projected copies first with `convert --project max|mean|sum`, and use the copies. Later bricks
+(an image at one time point), each channel in its own columns. A Z-stack (more than one depth
+slice) is either kept as a **volume** (`run --keep-z-stacks`, the notebook's *Keep the 3-D
+stacks*: described and handed to tools that declare volume support, with no histograms,
+normalization or QC computed for it) or projected first into recorded 2-D copies with
+`convert --project max|mean|sum`; there is no default (Spec ADR 0010). Later bricks
 (for example patch extraction) use that table to calculate normalization
 parameters for any group of images without rereading the pixels.
 

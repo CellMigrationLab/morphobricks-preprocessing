@@ -1,9 +1,9 @@
-"""MorphoBricks v1 is 2-D per plane (owner decision of 5 November 2026, tracker row 36).
+"""Planes and volumes (Spec ADR 0010; before it, owner decision of 5 November 2026, row 36).
 
-1. An image with more than one depth slice is refused (``z_stack_not_supported``) before
-   anything but the report is written, whatever route names its Z axis: an ImageJ
-   hyperstack, an OME-TIFF, tifffile's shaped metadata, an OME-Zarr image, or a plain
-   stack whose roles the user confirms. Every such image is named. Z = 1 is accepted.
+1. An image with more than one depth slice is a volume: described and run without projection
+   (``z_stack_not_supported`` is removed, VZ1), whatever route names its Z axis: an ImageJ
+   hyperstack, an OME-TIFF, tifffile's shaped metadata, an OME-Zarr image, or a plain stack
+   whose roles the user confirms. Z = 1 is a plane image.
 2. A time-lapse is accepted when its masks have its time points; a 2-D mask of a
    time-lapse is refused, saying the masks need the same T. The stated shared 2-D mask
    (``--mask-axes TYPE=YX``) is removed: refused with ``shared_mask_not_supported``.
@@ -28,6 +28,7 @@ from morphobricks_preprocessing.masks.stated import mask_roles
 from morphobricks_preprocessing.run.recorded import recorded_mask_axes
 from morphobricks_preprocessing.run_inputs import RunInputs
 from tiff_tree import write_data, write_plain
+from volume_tree import KEEP
 
 Z_STACK = "z_stack_not_supported"
 SHARED = "shared_mask_not_supported"
@@ -61,7 +62,7 @@ def written_outputs(out):
     return sorted(p.name for p in out.iterdir()) if out.exists() else []
 
 
-# 1. Z > 1 is refused, by every route that names a Z axis -------------------------------
+# 1. Z > 1 is a volume, by every route that names a Z axis --------------------------------
 
 
 def write_named(route, path, slices):
@@ -74,100 +75,79 @@ def write_named(route, path, slices):
         write_data(path, data, "ZCYX")
 
 
+def volume_kinds(out):
+    data = json.loads((out / "run_manifest.json").read_text(encoding="utf-8"))
+    return {e["relative_path"]: (e["image_kind"], e["z_count"]) for e in data["files"]}
+
+
 @pytest.mark.parametrize("route", ["imagej", "ome", "shaped"])
-def test_a_named_z_stack_is_refused_from_its_header(tmp_path, route):
+def test_a_named_z_stack_is_described_and_run_as_a_volume(tmp_path, route):
     root, out = tmp_path / "exp", tmp_path / "out"
     write_named(route, root / "ctrl/r1/a.tif", 3)
     write_named(route, root / "ctrl/r1/b.tif", 4)
-    pre = preflight(root)
-    issue = one(pre.metadata.issues, Z_STACK)  # before any role is confirmed
-    assert issue.is_error and issue.paths == ("ctrl/r1/a.tif", "ctrl/r1/b.tif")
-    assert "ctrl/r1/a.tif: 3 slices" in issue.message and "b.tif: 4 slices" in issue.message
-    assert "2-D planes" in issue.message and "project" in issue.action.lower()
-    result = run_described(root, AxisMapping("ZCYX", "ZCYX"), output_folder=out)
-    assert not result.written and Z_STACK in errors(result.issues)
-    # Nothing but the report: no table, no manifest.
-    assert "plane_histograms.parquet" not in written_outputs(out)
-    assert "run_manifest.json" not in written_outputs(out)
+    assert Z_STACK not in {i.code for i in preflight(root).issues}
+    result = run_described(root, AxisMapping("ZCYX", "ZCYX"), output_folder=out, mode=KEEP)
+    assert result.written, result.issues
+    assert result.volumes == ("ctrl/r1/a.tif", "ctrl/r1/b.tif")
+    assert volume_kinds(out) == {"ctrl/r1/a.tif": ("volume", 3), "ctrl/r1/b.tif": ("volume", 4)}
+    assert "plane_histograms.parquet" not in written_outputs(out)  # volumes only: no table
 
 
-def test_every_z_stack_is_named_not_only_the_first(tmp_path):
-    root = tmp_path / "exp"
-    paths = [f"ctrl/r{i}/a.tif" for i in range(7)]
-    for path in paths:
-        write_named("shaped", root / path, 2)
-    issue = one(preflight(root).metadata.issues, Z_STACK)
-    assert issue.paths == tuple(paths)
-    assert "7 images are Z-stacks" in issue.message and "and 2 more" in issue.message
-
-
-def test_check_refuses_a_z_stack_and_writes_only_the_report(tmp_path, capsys):
+def test_check_names_no_z_stack_error(tmp_path, capsys):
     root, out = tmp_path / "exp", tmp_path / "out"
     write_named("ome", root / "ctrl/r1/a.ome.tif", 3)
-    assert main_described(["check", str(root), "--output", str(out)]) == 1
-    printed = capsys.readouterr().out
-    assert "1 image is a Z-stack" in printed and "--project max|mean|sum" in printed
+    assert main_described(["check", str(root), "--output", str(out)]) == 0
     report = json.loads((out / "discovery_report.json").read_text(encoding="utf-8"))
-    assert Z_STACK in {i["code"] for i in report["issues"] if i["severity"] == "error"}
-    assert "plane_histograms.parquet" not in written_outputs(out)
+    assert Z_STACK not in {i["code"] for i in report["issues"]}
 
 
-def test_a_plain_stack_confirmed_with_a_z_role_is_refused(tmp_path):
+def test_a_plain_stack_confirmed_with_a_z_role_is_a_volume(tmp_path):
     root = tmp_path / "exp"
     write_plain(root / "ctrl/a.tif", np.zeros((3, 6, 8), np.uint8))
-    assert Z_STACK not in {i.code for i in preflight(root).metadata.issues}  # unnamed yet
     review = review_axes(preflight(root).metadata, AxisMapping("IYX", "ZYX"))
-    assert one(review.issues, Z_STACK).paths == ("ctrl/a.tif",)
-    result = run_described(root, AxisMapping("IYX", "ZYX"))
-    assert not result.written and Z_STACK in errors(result.issues)
-    # The same stack confirmed as time points is a time-lapse, and is analysed.
-    assert run_described(root, AxisMapping("IYX", "TYX")).written
+    assert review.ok
+    result = run_described(root, AxisMapping("IYX", "ZYX"), mode=KEEP)
+    assert result.written and result.volumes == ("ctrl/a.tif",)
+    # The same stack confirmed as time points is a time-lapse of plane images.
+    assert run_described(root, AxisMapping("IYX", "TYX")).volumes == ()
 
 
 def test_a_header_z_confirmed_as_time_is_the_axis_error_that_convert_fixes(tmp_path):
     # An ImageJ stack of time points that tifffile reads as Z slices (likely_axis_cause):
     # confirmed as T it is never read under the contradicted header, and its named-axis
-    # copy (TYX) is a time-lapse the run accepts. A Z-stack error here would block the fix.
+    # copy (TYX) is a time-lapse the run accepts.
     root, out = tmp_path / "exp", tmp_path / "out"
     imagej(root / "ctrl/a.tif", np.zeros((3, 6, 8), np.uint8), "ZYX")
     pre = preflight(root)
-    assert Z_STACK in {i.code for i in pre.metadata.issues}  # the header alone: a Z-stack
     review = review_axes(pre.metadata, AxisMapping("ZYX", "TYX"))
     combined = {i.code for i in review.combined_issues(pre.metadata) if i.is_error}
     assert combined == {"axes_contradict_header"}
     copies = tmp_path / "copies"
     assert main(["convert", str(root), "--to", str(copies), "--axes", "TYX"]) == 0
     assert run_described(copies, AxisMapping("TYX", "TYX"), output_folder=out).written
-    # Confirmed as the depth its header names, it is a Z-stack.
-    refused = review_axes(pre.metadata, AxisMapping("ZYX", "ZYX"))
-    assert one(refused.issues, Z_STACK).paths == ("ctrl/a.tif",)
+    # Confirmed as the depth its header names, it is a volume.
+    assert review_axes(pre.metadata, AxisMapping("ZYX", "ZYX")).ok
 
 
-def test_the_review_supersedes_the_header_error(tmp_path):
-    root = tmp_path / "exp"
-    write_named("shaped", root / "ctrl/a.tif", 3)
-    pre = preflight(root)
-    review = review_axes(pre.metadata, AxisMapping("ZCYX", "ZCYX"))
-    assert [i.code for i in review.combined_issues(pre.metadata)].count(Z_STACK) == 1
-
-
-def test_an_ome_zarr_z_stack_is_refused(tmp_path):
+def test_an_ome_zarr_z_stack_is_a_volume(tmp_path):
     from zarr_tree import write_ngff
 
     root = tmp_path / "exp"
     write_ngff(root / "ctrl/a.ome.zarr", np.zeros((2, 3, 6, 8), np.uint16), "czyx")
-    assert one(preflight(root).metadata.issues, Z_STACK).paths == ("ctrl/a.ome.zarr",)
-    result = run_described(root, AxisMapping("CZYX", "CZYX"))
-    assert not result.written and Z_STACK in errors(result.issues)
+    assert Z_STACK not in {i.code for i in preflight(root).metadata.issues}
+    result = run_described(root, AxisMapping("CZYX", "CZYX"), mode=KEEP)
+    assert result.written and result.volumes == ("ctrl/a.ome.zarr",)
+    (fov,) = RunInputs.open(result.output_folder).fovs()
+    assert (fov.z_count, fov.c_count) == (3, 2)
 
 
-def test_convert_refuses_a_z_stack_too(tmp_path, capsys):
+def test_convert_makes_named_axis_copies_of_a_z_stack(tmp_path):
     root = tmp_path / "exp"
-    write_plain(root / "ctrl/a.tif", np.zeros((3, 6, 8), np.uint8))
+    write_plain(root / "ctrl/a.tif", np.arange(3 * 6 * 8, dtype=np.uint8).reshape(3, 6, 8))
     args = ["convert", str(root), "--to", str(tmp_path / "copies"), "--axes", "ZYX"]
-    assert main_described(args) == 1
-    assert "1 image is a Z-stack" in capsys.readouterr().out
-    assert not (tmp_path / "copies/ctrl/a.tif").exists()
+    assert main_described(args) == 0
+    with tifffile.TiffFile(tmp_path / "copies/ctrl/a.tif") as tif:
+        assert tif.series[0].axes == "ZYX" and tif.series[0].shape == (3, 6, 8)
 
 
 # Z = 1 stays allowed ---------------------------------------------------------------------

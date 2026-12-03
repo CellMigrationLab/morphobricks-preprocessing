@@ -23,6 +23,7 @@ from morphobricks_normalization.parquet_io import read_with_content_sha256
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.table_format import (
     EARLIER_FILENAME,
+    OUTPUT_FILENAME,
     SCHEMA_VERSION,
     PlaneHistogramsError,
 )
@@ -30,6 +31,7 @@ from morphobricks_normalization.table_format import (
 from .content_memo import ContentMemo
 from .conversion_check import conversion_problem
 from .conversion_record import RECORD_FILENAME, RECORD_VERSION
+from .image_qc_record import IMAGE_QC_FILENAME
 from .manifest import FileEntry, RunManifest, file_sha256
 from .run_folder_errors import (
     run_folder_content_not_recorded,
@@ -180,3 +182,14 @@ def read_records(table: Path, manifest: RunManifest) -> tuple[PlaneRecord, ...]:
                 "image. Run preprocessing again."
             )
     return tuple(records)
+
+
+def refuse_stale_statistics(output: Path) -> None:
+    """Refuse a run of volumes only beside a histogram or QC table (Spec ADR 0010 VC1, P99).
+
+    Such a run writes neither: a table there is of another generation, never read as this
+    run's (``RUN_FOLDER_STALE``, reason ``added``).
+    """
+    found = [name for name in (OUTPUT_FILENAME, IMAGE_QC_FILENAME) if (output / name).exists()]
+    if found:
+        raise run_folder_stale(found, "added")

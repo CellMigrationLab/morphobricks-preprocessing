@@ -112,7 +112,7 @@ def test_the_manifest_writer_refuses_what_the_reader_refuses():
         with pytest.raises(ValueError, match="one size per role"):
             file_dict(replace(good, pixel_sizes=sizes))
     nan = (RecordedSize("X", float("nan"), "micrometer", "stated"), *good.pixel_sizes[1:])
-    with pytest.raises(ValueError, match="positive, finite"):
+    with pytest.raises(ValueError, match="positive finite"):  # the version 7 codec (VC4)
         file_dict(replace(good, pixel_sizes=nan))
 
 

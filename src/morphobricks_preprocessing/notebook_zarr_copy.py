@@ -29,7 +29,6 @@ from .notebook_calibration import CALIBRATION_ISSUE_CODES
 from .notebook_progress import Wait
 from .notebook_render import blocked_line, issues_brief_html
 from .ome_zarr_copy import OME_TIFF, OME_ZARR
-from .size_checks import Z_STACK_CODE
 
 OPTION_LABEL = "Also save a copy as OME-Zarr (in the output folder)"
 OPTION_HELP = (
@@ -98,9 +97,8 @@ class _ZarrCopyCard:
             return
         pre = self.preflight
         files = [] if pre is None else [f for f in pre.metadata.files if f.readable]
-        stacks = any(
-            c == Z_STACK_CODE.replace("_", " ") for c in getattr(self, "_review_errors", ())
-        )
+        undecided = getattr(self, "_stacks_undecided", None)
+        stacks = undecided is not None and undecided()  # keep or project first (no default)
         offered = self.zarr_option.value and bool(files) and not stacks
         ui.set_visible(self.zarr_card, offered)
         if not offered:

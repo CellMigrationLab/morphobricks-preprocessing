@@ -75,7 +75,8 @@ def file_entries(
             axes_from=review.axes_from.get(rel),
             pixel_sizes=pre.calibration.sizes[rel],
             channel_ids=tuple(channels.get(rel, ())),
-        )
+            shape=tuple(header.shape),
+        ).with_acquisition()  # z_count, t_count, c_count, image_kind... (Spec ADR 0010 VC2)
         if header.channel_names_trimmed:
             logger.info(
                 "Leading or trailing whitespace was removed from the channel names of %s", rel
@@ -144,7 +145,7 @@ def compare_with_previous(
         same = RowKey.of(before, settings, previous.experiment_root) == RowKey.of(
             entry, settings, root.as_posix()
         )
-        complete = rebuild or len(previous_records.get(rel, ())) == before.plane_count
+        complete = rebuild or len(previous_records.get(rel, ())) == before.rows_expected
         (unchanged if same and complete else changed).append(rel)
     removed = sorted(
         f.relative_path

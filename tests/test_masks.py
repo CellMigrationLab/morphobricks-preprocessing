@@ -370,7 +370,7 @@ def test_a_2d_mask_of_a_time_lapse_or_z_stack_is_refused(tmp_path):
         mismatch = next(i for i in result.issues if i.code == "mask_planes_mismatch")
         assert mismatch.paths == ("Cells/ctrl/a.tif",)
         assert "a 2-D mask fits only an image with one plane" in mismatch.message
-        assert not result.written and ("z_stack" in str(codes(result.issues))) == (roles == "ZYX")
+        assert not result.written and "z_stack_not_supported" not in codes(result.issues)
 
 
 def test_a_mask_with_the_images_time_points_is_accepted_and_recorded(tmp_path, no_pixel_reads):

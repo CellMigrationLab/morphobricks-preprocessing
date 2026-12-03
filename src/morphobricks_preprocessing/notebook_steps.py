@@ -38,7 +38,7 @@ from .notebook_compact import CHIPS, _CompactPages
 from .notebook_design_step import _DesignStep
 from .notebook_image_type_line import ImageTypeLine
 from .notebook_masks_screen import INTRO as MASKS_INTRO
-from .notebook_projection import _ProjectionCard
+from .notebook_projection import CHOOSE_STACKS, _ProjectionCard
 from .notebook_quick_scan import _QuickScan
 from .notebook_scan_axes import _ScanAxes
 from .notebook_step_states import _StepStates
@@ -334,13 +334,14 @@ class _StepsFlow(
         self._refresh_zarr_card()
 
     def _confirm_blockers(self) -> list[str]:
-        """Name the projection card when Z-stacks are all that stops the confirmation."""
+        """Name the projection card while no choice is made for the Z-stacks (no default).
+
+        Keeping the stacks (volumes) or projecting them is the user's explicit choice (Spec
+        ADR 0010 VZ1); until one is made, *Confirm axis roles* stays closed.
+        """
         blockers = super()._confirm_blockers()
-        if getattr(self, "_review_errors", ()) == ("z stack not supported",) and blockers:
-            blockers[0] = (
-                "the images are Z-stacks: choose a projection under Z-stacks below and "
-                "continue with the projected copies"
-            )
+        if self._stacks_undecided():
+            blockers.insert(0, CHOOSE_STACKS)
         return blockers
 
     def _refresh_type_rows(self) -> None:

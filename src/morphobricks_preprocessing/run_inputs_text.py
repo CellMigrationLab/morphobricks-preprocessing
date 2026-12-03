@@ -44,3 +44,22 @@ def _labels_unreadable_text(exc: NgffError) -> str:
         "run; check the image's labels group, then run preprocessing again on the "
         "experiment as it is."
     )
+
+
+def _no_z_text(relative_path: str, z_count: int) -> str:
+    """Return the refusal of ``read_plane`` without ``z`` on a volume (Spec ADR 0010 B2)."""
+    return (
+        f"{relative_path} is a volume ({z_count} Z planes) and read_plane was called without z: "
+        "no plane is chosen for you (never slice 0). Pass z, or request planes through "
+        "RunInputs.resolve_request with Request.z_indices."
+    )
+
+
+def _whole_volume_text(relative_path: str, z_count: int) -> str:
+    """Return the refusal of ``read_image`` on a volume without ``volume=True`` (B2)."""
+    return (
+        f"{relative_path} is a volume ({z_count} Z planes): read_image reads it whole only when "
+        "the caller states it reads volumes (read_image(fov, volume=True)), which only a "
+        "consumer that declares volume_support = 'volumes' does. Read planes with "
+        "read_plane(fov, z=...) or request them with Request.z_indices."
+    )

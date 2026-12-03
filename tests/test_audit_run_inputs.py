@@ -84,7 +84,7 @@ def test_a_header_size_in_an_unsupported_unit_is_not_recorded(tmp_path, unit):
     assert (recorded["X"].value, recorded["X"].unit, recorded["X"].source) == (None, None, None)
     result = run_described(tmp_path / "exp", prefill_mapping("YX"))
     sizes = RunInputs.open(result.output_folder).pixel_sizes("ctrl/a.ome.tif")
-    assert sizes["X"].value is None and sizes["Y"].source is None
+    assert sizes["X"].value is None and sizes["Y"].source == "unknown"  # ADR 0010 VC4
     assert f"X and Y in {unit!r}" in issue(result.issues, "unsupported_pixel_size_unit").message
 
 
@@ -245,7 +245,7 @@ def test_an_ome_zarr_scale_without_a_unit_is_unknown_and_named(tmp_path):
     assert found.paths == ("c/a.ome.zarr",)
     assert "c/a.ome.zarr (X and Y without a unit)" in found.message
     sizes = RunInputs.open(result.output_folder).pixel_sizes("c/a.ome.zarr")
-    assert (sizes["X"].value, sizes["Y"].value, sizes["X"].source) == (None, None, None)
+    assert (sizes["X"].value, sizes["Y"].value, sizes["X"].source) == (None, None, "unknown")
 
 
 def test_a_time_step_without_a_unit_is_not_sent_to_calibration_csv(tmp_path):

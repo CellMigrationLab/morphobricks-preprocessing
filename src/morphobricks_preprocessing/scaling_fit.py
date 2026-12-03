@@ -224,7 +224,7 @@ def _table_records(inputs: object, fovs: list, channels: Sequence[str]) -> list:
 
             raise run_folder_stale(sorted(changed), "content", at_read=True)
     rows: dict[tuple[str, int, int], list] = {}
-    for record in inputs.histograms():
+    for record in inputs.histograms(fovs):
         rows.setdefault((record.source_relative_path, record.z, record.t), []).append(record)
     exact_needed = inputs.manifest.settings.histogram.histogram_range != "minmax"
     found = []
@@ -338,6 +338,8 @@ def fit_scaling(
     if not channels or len(set(channels)) != len(channels):
         raise ValueError("give the channel IDs to fit, each once")
     chosen = _selected(inputs, fovs)
+    # Before any row is read or pixel histogrammed: a volume is never normalized (ADR 0010 VC6).
+    inputs.require_plane_statistics(chosen)
     reader = _table_records if source == "plane_histograms" else _image_records
     records = reader(inputs, chosen, channels)
     groups = None

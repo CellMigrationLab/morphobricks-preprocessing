@@ -41,13 +41,20 @@ class RecordedSize:
         Its unit as an OME-NGFF name (``"micrometer"``, ``"second"``), or None.
     source
         ``"header"`` or ``"stated"`` with a value; ``"pixels"`` (deliberately uncalibrated,
-        no value); None when nothing gives a size.
+        no value); None when nothing gives a size. ``RunInputs.pixel_sizes`` gives the run
+        manifest's view (version 7, Spec ADR 0010 VC4): ``"unknown"`` there instead of None.
+    reason
+        In ``RunInputs.pixel_sizes`` only: ``"W_AXIS_UNCALIBRATED"`` for an ``X`` or ``Y``
+        without a length, or a ``Z`` without one on a volume; else None. Derived, never
+        chosen (:func:`.manifest_volume.size_reason`); not written by :meth:`to_dict`, which
+        is the conversion and projection records' codec, unchanged.
     """
 
     role: str
     value: float | None = None
     unit: str | None = None
     source: str | None = None
+    reason: str | None = None
 
     def to_dict(self) -> dict:
         """Return the size as JSON-compatible data."""
