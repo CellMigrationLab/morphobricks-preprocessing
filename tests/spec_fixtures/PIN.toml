@@ -1,7 +1,7 @@
 # The MorphoBricks-Spec commit these files are copied from (conformance plan section 1).
 # Updating the pin is a reviewed change: see README.md in this folder.
 repository = "https://github.com/CellMigrationLab/MorphoBricks-Spec"
-commit = "232fb38880cc487510532d99dc71d46a27005f23"
+commit = "5aad8d3ecf0088e9eb443ad79dafedab86977376"
 
 # `git rev-parse <commit>:fixtures`, the git tree-object ID of the fixtures/ folder. The
 # vendored folder must hash to it, so one changed, added or missing byte fails a test.
@@ -9,6 +9,6 @@ fixtures_tree = "3951f9d8f2129103953ad2f1c7240c9a43e004ac"
 
 # `git rev-parse <commit>:<path>`, the git blob ID of each other vendored file.
 [files]
-"docs/experiment-v1.md" = "33cd157b1031efd47034abafa79e8ae8cc0f5c2e"
+"docs/experiment-v1.md" = "17e0a99d2df535c571c9befd31af70f2d15f641b"
 "tools/audit/refval.py" = "f27e37cde1429c8c9db2a96610039ef833a54214"
 "tools/audit/refrecords.py" = "ef06a1ea59a93c695dbba21d2ee792667ad8e8eb"

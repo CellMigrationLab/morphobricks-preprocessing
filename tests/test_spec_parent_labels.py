@@ -46,7 +46,7 @@ from spec_pin import all_fixtures, fixtures, read_pin
 
 VALID = {item.name.split("_")[0]: item for item in fixtures("valid")}
 INVALID = {item.name.split("_")[0]: item for item in fixtures("invalid")}
-PINNED = "232fb38880cc487510532d99dc71d46a27005f23"  # ADR 0006 accepted (Spec #53), after PL1
+PINNED = "5aad8d3ecf0088e9eb443ad79dafedab86977376"  # ADR 0010 accepted (Spec #57), after PL1
 EMPTY = DraftAnswers(ABSENT, SPEC_COMMIT)
 GROUPS = Capabilities(parent_labels_support=True)
 

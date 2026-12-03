@@ -15,6 +15,11 @@ every run folder is run again.
 
 ### Changed
 
+- **The Spec pin moves from `232fb38` to `5aad8d3`** (the merge of ADR 0010, accepted 3 December
+  2026, after ADR 0009): only the vendored `experiment-v1.md` changes (volumes, §1, §4.5, §8); the
+  fixtures are the same. Notebook drafts written under the old pin are refused
+  (`spec_commit_mismatch`): start the draft again from the folders; a published
+  `morphobricks.toml` is untouched.
 - **A Z-stack is described, tagged and calibrated as a volume** (VZ1). The description-step error
   `z_stack_not_supported` is removed (header check, axis review, `convert`), and with it
   `check_metadata(allow_z=)` and `inspect_images(allow_z=)`. A volume is an image whose
