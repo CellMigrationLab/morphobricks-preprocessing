@@ -8,6 +8,7 @@ the reader, the physical checks and the layouts, never here.
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Iterable
 
 from .channel_plan import channel_coverage, partial_repeats
@@ -45,10 +46,19 @@ _ACTIONS = {
     UNIT_NOT_DECLARED: "Add the acquisition to the description, or exclude its images.",
     MASK_TYPE_NOT_DECLARED: (
         "Declare the mask type in the description (the notebook's describe steps, or "
-        "morphobricks-preprocessing declare-masks --output FOLDER --type TYPE=instances), or "
-        "remove its files."
+        "morphobricks-preprocessing declare-masks --output FOLDER --type "
+        "TYPE=REPRESENTATION, where REPRESENTATION is what the mask is: instances, binary or "
+        "parent_labels), or remove its files."
     ),
 }
+
+
+OVERRIDE_FIX = (
+    "Images that store R, G and B as three interleaved samples under a header that does not "
+    "say colour need no own tags: declare the RGB header override on their acquisitions "
+    "instead (rgb_header_override = true; the notebook's Image type card)."
+)
+"""The fix of a type contradiction the RGB header override would accept (RH1), said once."""
 
 
 def unit_text(key: UnitKey | None) -> str:
@@ -69,7 +79,10 @@ def _what(issue: PhysicalIssue) -> str:
     if issue.code == UNIT_NOT_DECLARED:
         return f"The experiment has images in {where}, which the description does not list."
     if issue.code == MASK_TYPE_NOT_DECLARED:
-        return f"The masks folder has masks of type {issue.detail!r} that are not declared."
+        return (
+            f"Masks of type {issue.detail!r} were found (in the masks folder, beside the "
+            "images or as OME-Zarr label images), but are not declared in the description."
+        )
     reasons = {
         UNIT_NOT_HOMOGENEOUS: "Images of one acquisition differ in their layout",
         CHANNEL_COUNT_MISMATCH: "An image has another number of channels than described",
@@ -87,7 +100,11 @@ def _what(issue: PhysicalIssue) -> str:
 def physical_issue(issue: PhysicalIssue) -> ValidationIssue:
     """Return one physical check refusal as an error naming its code, unit and image."""
     paths = () if issue.path is None else (issue.path,)
-    return error(issue.code, _what(issue), paths, _ACTIONS.get(issue.code, FIX))
+    action = _ACTIONS.get(issue.code, FIX)
+    if issue.code == MASK_TYPE_NOT_DECLARED:  # the type found, never a guessed representation
+        typed = shlex.quote(f"{issue.detail}=REPRESENTATION")
+        action = action.replace("TYPE=REPRESENTATION", typed)
+    return error(issue.code, _what(issue), paths, action)
 
 
 def fast_layout_issue(issues: Iterable[PhysicalIssue]) -> ValidationIssue:
@@ -104,6 +121,8 @@ def fast_layout_issue(issues: Iterable[PhysicalIssue]) -> ValidationIssue:
     }
     units = sorted({unit_text(i.unit) for i in issues if i.code == FAST_LAYOUT_CONTRADICTION})
     action = f"{FAST_FIX} Units: " + "; ".join(units) + "."
+    if any(i.override_fits for i in issues if i.code == FAST_LAYOUT_CONTRADICTION):
+        action += f" {OVERRIDE_FIX}"
     paths = [path for _, path in listed]
     return error(FAST_LAYOUT_CONTRADICTION, contradiction_message(listed), paths, action)
 

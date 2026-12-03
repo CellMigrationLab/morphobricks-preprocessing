@@ -20,6 +20,7 @@ from .physical_unit import (
     Layout,
     PhysicalIssue,
     UnitKey,
+    override_fits,
     type_issue,
     unit_images,
     unnamed_positions,
@@ -89,8 +90,16 @@ def _fast_issue(
     if not found:
         return None
     detail = "; ".join(item.text() for item in found)
+    fits = typed is not None and override_fits(unit, layout, meta)
     return PhysicalIssue(
-        FAST_LAYOUT_CONTRADICTION, key, path, position_id(path), None, detail, found
+        FAST_LAYOUT_CONTRADICTION,
+        key,
+        path,
+        position_id(path),
+        None,
+        detail,
+        found,
+        override_fits=fits,
     )
 
 

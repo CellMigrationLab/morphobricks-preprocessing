@@ -30,7 +30,10 @@ description that matches the folders it reports that there is nothing to publish
 ``--comparable`` and ``--confirmed-on``, every answer is the user's, stated in the command
 (:mod:`.fast_answers`), and ``--publish`` publishes a fast-mode file in one command after every
 image's header was checked against the list (a contradiction lists every image,
-``R_FAST_LAYOUT_CONTRADICTION``, and nothing is written). ``--strict`` keeps the per-unit
+``R_FAST_LAYOUT_CONTRADICTION``, and nothing is written). ``--rgb-header-override [FOLDER]``
+states that colour scanner TIFFs whose header does not say colour are R, G and B (recorded as
+``rgb_header_override = true`` on those units, as the notebook records it). The open questions
+are listed only while the options leave some open. ``--strict`` keeps the per-unit
 mode, whose per-acquisition answers are given in the notebook. A published description is
 never switched between modes here.
 
@@ -56,8 +59,8 @@ from .description_reconcile import (
 )
 from .description_run_text import physical_issues
 from .discovery import DiscoveryResult, default_output_folder, discover_experiment
-from .draft import Draft, DraftError, draft_from_discovery
-from .draft_answers import DraftAnswers, description_from_draft
+from .draft import Draft, DraftError, OpenQuestion, draft_from_discovery
+from .draft_answers import DraftAnswers, description_from_draft, valid_day
 from .draft_ids import IdKind, id_problems
 from .fast_answers import fast_answers, tagged_unit
 from .metadata import inspect_images
@@ -68,13 +71,27 @@ from .report import format_issues
 from .run.description_file import PublicationRefused, publish_description
 from .run.description_run import load_description, without_global_channel_checks
 from .run.recorded import normalise_relative_path
-from .validation import has_errors
+from .validation import has_errors, plural
 
 FAST_HINT = (
     "\nFast mode is the default for a new description (one channel list for the experiment, "
     "Spec ADR 0006): publish in one command with --channels, --image-type, --accept-ids, "
     "--comparable, --confirmed-on and --publish; --strict tags each acquisition on its own in "
     "the notebook."
+)
+OVERRIDE_NEEDS_CHANNELS = (
+    "--rgb-header-override needs the colour channel list of a new fast-mode description: "
+    "add --channels R,G,B --image-type rgb. Nothing was written."
+)
+OVERRIDE_CLI = (
+    "On the command line: describe again with --rgb-header-override (every acquisition) or "
+    "--rgb-header-override FOLDER (that acquisition folder, repeatable), if their three "
+    "samples are R, G and B in this order."
+)
+OVERRIDE_ONLY_FAST = (
+    "--rgb-header-override is a statement of a new fast-mode description (with --channels "
+    "R,G,B --image-type rgb); a published description, or the strict mode, records it in the "
+    "notebook (Channels, Image type). Nothing was written."
 )
 QUESTION_TEXT = {
     "id_pending": "choose the ID of {subject} (accept the proposal or type another)",
@@ -144,6 +161,19 @@ def add_describe_parser(commands: argparse._SubParsersAction) -> argparse.Argume
         "its own (in the notebook). Default: fast mode, one channel list for the experiment "
         "(Spec ADR 0006)",
     )
+    _add_fast_options(describe)
+    describe.add_argument(
+        "--publish",
+        action="store_true",
+        help="publish the description only when no question is open and every decision is "
+        "confirmed; otherwise exit with status 1 and list what is missing. Nothing is "
+        "confirmed for you",
+    )
+    return describe
+
+
+def _add_fast_options(describe: argparse.ArgumentParser) -> None:
+    """Add the fast-mode statements of ``describe`` (Spec ADR 0006, :mod:`.fast_answers`)."""
     describe.add_argument(
         "--channels",
         metavar="ID,ID,...",
@@ -171,13 +201,20 @@ def add_describe_parser(commands: argparse._SubParsersAction) -> argparse.Argume
         help="fast mode: the day of your statements (never read from the clock)",
     )
     describe.add_argument(
-        "--publish",
-        action="store_true",
-        help="publish the description only when no question is open and every decision is "
-        "confirmed; otherwise exit with status 1 and list what is missing. Nothing is "
-        "confirmed for you",
+        "--rgb-header-override",
+        action="append",
+        nargs="?",
+        const=True,
+        default=[],
+        metavar="FOLDER",
+        help="fast mode, with --image-type rgb (give the experiment folder before this "
+        "option, or it is taken as FOLDER): the images of this acquisition folder (relative "
+        "to the experiment, for example CTRL/rep1; repeatable; without a folder: every "
+        "acquisition) store R, G and B as three interleaved samples per pixel although their "
+        "TIFF header does not say colour. Records rgb_header_override = true on those units, "
+        "as the notebook's Image type card does; an image that is not three interleaved "
+        "samples is still refused",
     )
-    return describe
 
 
 def describe_command(args: argparse.Namespace) -> int:
@@ -202,11 +239,16 @@ def describe_command(args: argparse.Namespace) -> int:
         lines, blockers = _published(found.description, discovery, excluded, output)
     else:
         draft = draft_from_discovery(discovery, excluded)
-        lines, blockers = draft_lines(draft, root), draft_blockers(draft)
         if not args.strict and args.channels is not None:
+            lines = draft_lines(draft, root, questions=False)
             return describe_fast(args, draft, discovery, excluded, output, lines)
+        lines, blockers = draft_lines(draft, root), draft_blockers(draft)
         if not args.strict:
             lines.append(FAST_HINT)
+    if args.rgb_header_override:  # never silently ignored
+        new_fast = found is None and not args.strict
+        print(OVERRIDE_NEEDS_CHANNELS if new_fast else OVERRIDE_ONLY_FAST)
+        return 1
     print("\n".join(lines))
     if not args.publish:
         return 0
@@ -245,12 +287,14 @@ def describe_fast(
     images = [image for image in discovery.images if image not in excluded]
     inspected = inspect_images(discovery.root, images)
     headers = inspected.files
+    units = _image_units(discovery)
     tagged = next(
-        (m for m in headers if key is not None and _unit_of(m.relative_path) == key), None
+        (m for m in headers if key is not None and units.get(m.relative_path) == key), None
     )
     names = () if tagged is None else tuple(tagged.raw_channel_names)
     lines = [
         *lines,
+        *_fast_question_lines(draft, args),
         "",
         "Fast mode (the default; --strict for the per-unit mode): one channel list for the "
         "experiment, the order of the tagged unit "
@@ -261,6 +305,7 @@ def describe_fast(
         return 0
     print()
     channels = [c for c in (args.channels or "").split(",") if c]
+    override, unknown = override_units(args.rgb_header_override, discovery, draft)
     answers, blockers = fast_answers(
         draft,
         channels,
@@ -269,7 +314,9 @@ def describe_fast(
         accept_ids=args.accept_ids,
         comparable=args.comparable,
         confirmed_on=args.confirmed_on,
+        rgb_override=override,
     )
+    blockers += unknown
     if not channels:
         blockers.insert(0, "give the tagged unit's channel IDs in order (--channels)")
     if args.image_type is None:
@@ -288,10 +335,48 @@ def describe_fast(
     return _publish_fast(draft, answers, discovery, headers, output)
 
 
-def _unit_of(path: str) -> tuple[str, str, str]:
-    """Return the unit key of an image path (condition, repeat, technical or ``single``)."""
-    parts = path.split("/")[:-1]
-    return (parts[0], parts[1], parts[2] if len(parts) > 2 else "single")
+def override_units(
+    given: list[str | bool], discovery: DiscoveryResult, draft: Draft
+) -> tuple[list[tuple[str, str, str]], list[str]]:
+    """Return the units ``--rgb-header-override`` names, and every folder it names in vain.
+
+    ``True`` (the option without a folder) names every imaging unit of the draft (an
+    acquisition folder whose images are all excluded is none); a folder is an acquisition
+    (leaf) folder relative to the experiment, with ``/`` (or Windows) separators.
+    """
+    leaves = {leaf.relative_path: leaf.labels for leaf in discovery.leaves}
+    found, unknown = set(), []
+    every = any(value is True for value in given)
+    if every and len(given) > 1:  # a folder beside "every acquisition" is never dropped
+        unknown.append(
+            "--rgb-header-override is given both without a folder (every acquisition) and with "
+            "folders: give one or the other"
+        )
+    if every:
+        rows = draft.unit_rows()
+        return sorted({(r.condition, r.biological_repeat, r.technical_repeat) for r in rows}), (
+            unknown
+        )
+    for value in given:
+        folder = str(value).replace("\\", "/").strip("/") or "."
+        if folder in leaves:
+            found.add(leaves[folder])
+        else:
+            unknown.append(
+                f"--rgb-header-override {value}: not an acquisition folder of this experiment "
+                f"(acquisition folders: {', '.join(sorted(leaves))})"
+            )
+    return sorted(found), unknown
+
+
+def _image_units(discovery: DiscoveryResult) -> dict[str, tuple[str, str, str]]:
+    """Return each image's unit key (condition, repeat, technical) from its leaf folder.
+
+    The labels are discovery's, so a branch that stops early (``condition/image.tif``, or an
+    image in the experiment folder itself) has ``single`` for its missing levels, as in the
+    draft; the path is never split into levels here.
+    """
+    return {image: leaf.labels for leaf in discovery.leaves for image in leaf.images}
 
 
 def _publish_fast(
@@ -310,6 +395,8 @@ def _publish_fast(
     report = check_physical(candidate, discovery, headers)
     if report.issues:
         print(format_issues(physical_issues(report.issues)))
+        if any(issue.override_fits for issue in report.issues):
+            print(OVERRIDE_CLI)
         return 1
     if report.unchecked:  # every image's count and type checked, never a guessed count
         print(
@@ -342,8 +429,59 @@ def _proposal(kind: IdKind, folder: str, slot_proposed: str | None) -> str:
     return f"no ID can be proposed ({why or 'in use'}): you name it"
 
 
-def draft_lines(draft: Draft, root: Path) -> list[str]:
-    """Return the plain-language report of a draft."""
+def _fast_question_lines(draft: Draft, args: argparse.Namespace) -> list[str]:
+    """Return the draft's questions the fast-mode options leave open, or say none is left.
+
+    ``--accept-ids`` answers every ID question (a folder with no proposal is named when
+    publishing), ``--comparable`` with a valid ``--confirmed-on`` every repeat question. The
+    questions are listed only while some remain, so a command that answers them all never
+    says that they are answered in the notebook.
+    """
+    dated = args.confirmed_on is not None and valid_day(args.confirmed_on)
+    unproposed = _unproposed(draft)
+    questions = draft.open_questions()
+    left = [q for q in questions if not _answered(q, args, dated, unproposed)]
+    if not questions:
+        return ["", "No question is open."]
+    if not left:
+        return [
+            "",
+            f"The draft's {plural(len(questions), 'open question')} are answered by your "
+            "options (--accept-ids, --comparable, --confirmed-on).",
+        ]
+    out = [
+        "",
+        f"{plural(len(left), 'open question')} (answer them with --accept-ids, --comparable "
+        "and --confirmed-on YYYY-MM-DD, or in the notebook):",
+    ]
+    out += [f"  - {QUESTION_TEXT[q.code].format(subject=q.subject)}" for q in left]
+    return out
+
+
+def _unproposed(draft: Draft) -> set[str]:
+    """Return the ID questions with no proposal: --accept-ids cannot answer them."""
+    out = {f"condition {k}" for k, slot in draft.conditions.items() if slot.proposed is None}
+    out |= {
+        f"technical repeat {k}"
+        for k, slot in draft.technical_repeats.items()
+        if slot.proposed is None
+    }
+    return out | {f"repeat {k}" for k, rep in draft.repeats.items() if rep.id.proposed is None}
+
+
+def _answered(q: OpenQuestion, args: argparse.Namespace, dated: bool, unproposed: set) -> bool:
+    """Return whether the fast-mode options answer one open question of the draft."""
+    if q.code == "id_pending":
+        return args.accept_ids and q.subject not in unproposed
+    return args.comparable and dated
+
+
+def draft_lines(draft: Draft, root: Path, *, questions: bool = True) -> list[str]:
+    """Return the plain-language report of a draft.
+
+    Its open questions are listed unless ``questions`` is False: fast mode says itself which
+    of them its options leave open.
+    """
     out = [
         f"Draft experiment description of {root}",
         "Drawn from the folders alone. Nothing here is confirmed: IDs below are proposals.",
@@ -369,7 +507,8 @@ def draft_lines(draft: Draft, root: Path) -> list[str]:
     if draft.references:
         out += ["", "References (condition is compared against)"]
         out += [f"  {c} -> {r}" for c, r in sorted(draft.references.items())]
-    out += _question_lines(draft)
+    if questions:
+        out += _question_lines(draft)
     return out
 
 
@@ -378,7 +517,7 @@ def _question_lines(draft: Draft) -> list[str]:
     questions = draft.open_questions()
     if not questions:
         return ["", "No question is open."]
-    out = ["", f"{len(questions)} open questions (answered by you, in the notebook):"]
+    out = ["", f"{plural(len(questions), 'open question')} (answered by you, in the notebook):"]
     out += [f"  - {QUESTION_TEXT[q.code].format(subject=q.subject)}" for q in questions]
     return out
 

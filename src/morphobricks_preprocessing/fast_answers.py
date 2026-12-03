@@ -11,7 +11,13 @@ stated in the command:
 - ``--image-type`` is the list's image type, never inferred;
 - ``--accept-ids`` accepts every proposed ID (a folder with no proposal stops publication);
 - ``--comparable`` is the N35 answer for every biological repeat;
-- ``--confirmed-on`` is the day of those statements, never the clock's.
+- ``--confirmed-on`` is the day of those statements, never the clock's;
+- ``--rgb-header-override`` (with ``--image-type rgb`` only) is the user's statement that the
+  named units' images, whose TIFF header does not say colour, store R, G and B as three
+  interleaved samples per pixel: the unit records ``rgb_header_override = true``
+  (experiment-v1 4.4b, RH1), exactly as the notebook's Image type card records it. The check
+  at publication still refuses an image that is not three interleaved samples
+  (``R_RGB_OVERRIDE_NOT_THREE_SAMPLES``).
 
 Every unit is drafted with ``channels_from = "experiment"`` and the list materialised; a unit
 that contradicts the list is refused at publication with ``R_FAST_LAYOUT_CONTRADICTION``, never
@@ -20,16 +26,18 @@ switched to ``unit`` here. Nothing here reads a file or the clock.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from .draft import Draft
 from .draft_answers import (
     CHANNELS,
+    EXPERIMENT,
     ChannelAnswer,
     ConditionAnswer,
     DraftAnswers,
     LayoutAnswer,
     RepeatAnswer,
+    UnitAnswer,
     UnitKey,
     valid_day,
 )
@@ -79,11 +87,14 @@ def fast_answers(
     accept_ids: bool,
     comparable: bool,
     confirmed_on: str | None,
+    rgb_override: Collection[UnitKey] = (),
 ) -> tuple[DraftAnswers | None, list[str]]:
     """Return the fast-mode answers the command states, or None with everything missing.
 
     ``header_names`` are the tagged unit's header channel names as read (None or ``""`` where
     the header names none); a non-empty one is confirmed for the channel at its index.
+    ``rgb_override`` are the units the user declares ``rgb_header_override = true`` on (a
+    colour list only; every key must be a unit of the draft).
     """
     blockers = []
     if not accept_ids:
@@ -97,6 +108,17 @@ def fast_answers(
         blockers.append("give the day of your statements as YYYY-MM-DD (--confirmed-on)")
     if image_type == "rgb" and tuple(channels) != RGB_LIST:
         blockers.append("a colour (RGB) list is exactly R,G,B (--channels R,G,B)")
+    if rgb_override and image_type != "rgb":
+        blockers.append(
+            "--rgb-header-override is for a colour (RGB) list only (--image-type rgb "
+            "--channels R,G,B)"
+        )
+    known = {(r.condition, r.biological_repeat, r.technical_repeat) for r in draft.unit_rows()}
+    blockers += [
+        f"--rgb-header-override names {' / '.join(key)}, which is not an imaging unit of "
+        "this experiment"
+        for key in sorted(set(rgb_override) - known)
+    ]
     if len(set(channels)) != len(channels) or not channels:
         blockers.append("--channels lists each channel ID once")
     if len(header_names) not in (0, len(channels)):
@@ -121,6 +143,10 @@ def fast_answers(
             conditions=conditions,
             technical_repeats=technical,
             repeats={k: RepeatAnswer(v.id, day) for k, v in repeats.items()},
+            units={
+                key: UnitAnswer((), "rgb", channels_from=EXPERIMENT, rgb_header_override=True)
+                for key in sorted(set(rgb_override))
+            },
             channels=declared,
             channel_layout=LayoutAnswer(
                 tuple(channels), "rgb" if image_type == "rgb" else CHANNELS, day

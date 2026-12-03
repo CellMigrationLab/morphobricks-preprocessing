@@ -1033,7 +1033,9 @@ functions the tests use.
   (the normalization brick's `check_rgb`), else `rgb_not_possible` in a run.
 - **Suggestion:** `rgb` only when every analysed image is a TIFF stored as RGB colour
   (`TiffMetadata.rgb_samples`: photometric RGB, three samples per pixel, axis `S`), the
-  confirmed C role is on `S`, and RGB is possible. Never applied without confirmation.
+  confirmed C role is on `S`, and RGB is possible; in `check` and `run` also when the
+  published description declares every acquisition `rgb` (`declared_image_type`, v0.10.1:
+  OME-Zarr states no colour). Never applied without confirmation.
 - **Notebook:** step 2's "Image type" card appears once the axis roles are confirmed
   (also when embedded); radio buttons with the suggestion preselected, disabled at
   fluorescence when RGB is impossible; `ConfirmToggle` **Yes, this is the right image

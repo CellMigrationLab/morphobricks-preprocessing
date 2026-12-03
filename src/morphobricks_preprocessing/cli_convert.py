@@ -8,6 +8,13 @@ wrote and the next commands: ``check`` and ``run`` on the copy tree, with the ou
 folder of the runs on the originals (``--output``, by default the experiment's default
 one). The command is offered for any experiment.
 
+``--store ome-zarr`` writes every image that is read as an OME-Zarr copy instead (OME-NGFF 0.4,
+``<position>.ome.zarr``, :mod:`.ome_zarr_copy`), exactly as
+``convert_experiment(..., store="ome-zarr")`` and the notebook's *Also save a copy as
+OME-Zarr*; RGB colour TIFFs included (their three samples are the copy's channel axis; OME-NGFF
+states no colour interpretation, so the published description's ``rgb`` is what ``check`` and
+``run`` follow). Reading the copies needs the ``zarr`` extra; writing them does not.
+
 ``--project max|mean|sum`` (issue #176) writes every image as a recorded 2-D projection of
 its Z-stack instead (no default method; ``--z-range START:STOP`` for the whole experiment).
 The projected copies are a different source, so the next commands name a new output folder,
@@ -26,6 +33,7 @@ from .cli_run import mapping_option, parse_size, print_progress
 from .conversion import ConversionResult, convert_experiment
 from .conversion_record import RECORD_FILENAME
 from .discovery import default_output_folder
+from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES
 from .planes import DEFAULT_MEMORY_LIMIT
 from .projection import METHODS, Projection
 from .report import format_issues
@@ -50,7 +58,8 @@ def add_convert_parser(commands: argparse._SubParsersAction) -> argparse.Argumen
     convert = commands.add_parser(
         "convert",
         help="save the images whose axes are wrong or not named as named-axis OME-TIFF copies "
-        "with your roles, in a new folder (the originals are only read)",
+        "with your roles (or every image as OME-Zarr, --store ome-zarr), in a new folder (the "
+        "originals are only read)",
     )
     convert.add_argument("experiment", help="the experiment folder")
     convert.add_argument(
@@ -92,6 +101,15 @@ def add_convert_parser(commands: argparse._SubParsersAction) -> argparse.Argumen
         action="store_true",
         help="remove the lock of an earlier conversion into --to that was stopped; give it "
         "only when you are sure no other conversion writes there",
+    )
+    convert.add_argument(
+        "--store",
+        choices=STORES,
+        default=OME_TIFF,
+        help="how the copies are written: ome-tiff (default; only the images whose axes are "
+        "wrong or not named, the others copied as they are) or ome-zarr (every image that is "
+        "read, as an OME-Zarr image <position>.ome.zarr, OME-NGFF 0.4; RGB colour images "
+        "too). Reading OME-Zarr copies needs the zarr extra",
     )
     _add_folder_options(convert)
     _add_projection_options(convert)
@@ -188,17 +206,20 @@ def convert_command(args: argparse.Namespace) -> int:
         progress=print_progress,
         masks_folder=args.masks or recorded_masks_of(output),
         projection=None if args.project is None else Projection(args.project, args.z_range),
+        store=args.store,
     )
     if result.issues:
         print(format_issues(result.issues))
         print()
     if result.projection is not None:
         output, given = default_output_folder(Path(args.to).resolve()), True
-    print(conversion_text(result, output, given=given))
+    print(conversion_text(result, output, given=given, store=args.store))
     return 0 if result.written else 1
 
 
-def conversion_text(result: ConversionResult, output: Path, *, given: bool = True) -> str:
+def conversion_text(
+    result: ConversionResult, output: Path, *, given: bool = True, store: str = OME_TIFF
+) -> str:
     """Say what a conversion wrote and what to run next, in plain ASCII-safe words.
 
     Parameters
@@ -210,22 +231,25 @@ def conversion_text(result: ConversionResult, output: Path, *, given: bool = Tru
     given
         False when ``output`` is the default one, not given with ``--output``: the text then
         says to give the folder of the runs on the originals if it is another one.
+    store
+        ``"ome-tiff"`` or ``"ome-zarr"``: the format the copies were written in.
 
     Returns
     -------
     str
     """
     dest = result.destination
+    fmt = "OME-Zarr" if store == OME_ZARR else "OME-TIFF"
     if not result.written:
         return f"No copies were written in {dest}: read the messages above."
     if result.projection is not None:
-        return projection_text(result, output)
+        return projection_text(result, output, store=store)
     # Cross-brick test F8: the next commands name the output folder of the user's runs,
     # given with --output; a default one may hold no run (the user then gives theirs).
     where = "" if given else f" (by default {output}; if your runs used another one, give it)"
     lines = [
         f"Named-axis copies in {dest}:",
-        f"  written as OME-TIFF with your roles: {plural(len(result.converted), 'image')}",
+        f"  written as {fmt} with your roles: {plural(len(result.converted), 'image')}",
         f"  copied as they are: {plural(len(result.copied), 'image')}",
         f"  already there and unchanged: {plural(len(result.reused), 'image')}",
         f"Conversion record: {dest / RECORD_FILENAME} (SHA-256 {result.record_sha256})",
@@ -239,7 +263,7 @@ def conversion_text(result: ConversionResult, output: Path, *, given: bool = Tru
     return "\n".join(lines)
 
 
-def projection_text(result: ConversionResult, output: Path) -> str:
+def projection_text(result: ConversionResult, output: Path, *, store: str = OME_TIFF) -> str:
     """Say what a projection wrote and what to run next (a new output folder, a new source).
 
     Parameters
@@ -249,6 +273,8 @@ def projection_text(result: ConversionResult, output: Path) -> str:
     output
         The output folder for the runs on the projected copies: the projected tree is a
         different source, so its description starts a new lineage.
+    store
+        ``"ome-tiff"`` or ``"ome-zarr"``: the format the copies were written in.
 
     Returns
     -------
@@ -261,7 +287,8 @@ def projection_text(result: ConversionResult, output: Path) -> str:
     return "\n".join(
         [
             f"Projected copies in {dest}:",
-            f"  {projection.method} projections of {slices}, written as 2-D OME-TIFF: "
+            f"  {projection.method} projections of {slices}, written as 2-D "
+            f"{'OME-Zarr' if store == OME_ZARR else 'OME-TIFF'}: "
             f"{plural(len(result.projected), 'image')}",
             f"  copied as they are (excluded): {plural(len(result.copied), 'image')}",
             f"  already there and unchanged: {plural(len(result.reused), 'image')}",

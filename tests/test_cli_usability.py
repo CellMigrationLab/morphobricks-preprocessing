@@ -1,0 +1,352 @@
+"""Command-line gaps a new user met before the next brick (v0.10.1).
+
+1. Fast ``describe`` with images fewer than three folder levels deep (``condition/img.tif``,
+   an image in the experiment folder itself).
+2. ``describe --rgb-header-override``: RGB TIFFs whose header says ``minisblack``.
+3. ``check`` reports an undeclared mask type as ``run`` refuses it; ``declare-masks`` names
+   the right next commands.
+4. Fast ``describe`` lists open questions only while some remain.
+5. ``check`` and ``run`` suggest ``rgb`` for RGB OME-Zarr copies the description declares rgb.
+6. ``convert --store ome-zarr``.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+import tifffile
+
+from morphobricks_preprocessing.cli import main
+from morphobricks_preprocessing.description import description_from_bytes
+from morphobricks_preprocessing.description_file import DESCRIPTION_FILENAME
+
+DAY = "2026-12-03"
+YES = ["--accept-ids", "--comparable", "--confirmed-on", DAY]
+CHANNELS = ["--channels", "DNA,ACTIN", "--image-type", "channels", *YES]
+COLOUR = ["--channels", "R,G,B", "--image-type", "rgb", *YES]
+
+
+def _ome(path, names=("DAPI", "Phalloidin")):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tifffile.imwrite(
+        path,
+        np.zeros((len(names), 8, 8), np.uint8),
+        ome=True,
+        photometric="minisblack",
+        metadata={"axes": "CYX", "Channel": {"Name": list(names)}},
+    )
+
+
+def _scanner(path, colour="minisblack"):
+    """Write an H&E-like TIFF: R, G and B interleaved, the header saying ``colour``."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pixels = np.random.default_rng(0).integers(0, 255, (8, 8, 3), dtype=np.uint8)
+    tifffile.imwrite(
+        path, pixels, photometric=colour, planarconfig="contig", metadata={"axes": "YXS"}
+    )
+
+
+def _units(out):
+    published = description_from_bytes((out / DESCRIPTION_FILENAME).read_bytes())
+    return {
+        (cid, rid, tid): unit
+        for rid, repeat in published.repeats.items()
+        for cid, member in repeat.members.items()
+        for tid, unit in member.technical_repeats.items()
+    }
+
+
+# --- 1. Images fewer than three levels deep -----------------------------------------------
+
+
+def test_fast_describe_publishes_images_directly_in_condition_folders(tmp_path, capsys):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    for condition in ("condition_x", "condition_y"):
+        _ome(root / condition / "img.ome.tif")
+    assert main(["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]) == 0
+    text = capsys.readouterr().out
+    assert "tagged unit condition_x / single / single, header names ['DAPI', 'Phalloidin']" in (
+        text
+    )
+    published = description_from_bytes((out / DESCRIPTION_FILENAME).read_bytes())
+    assert published.channels["DNA"].header_names == ("DAPI",)  # the tagged image was found
+    assert set(_units(out)) == {
+        ("condition_x", "single", "single"),
+        ("condition_y", "single", "single"),
+    }
+
+
+def test_fast_describe_publishes_one_ome_zarr_in_the_experiment_folder(tmp_path, capsys):
+    from zarr_tree import write_ngff
+
+    root, out = tmp_path / "exp", tmp_path / "out"
+    write_ngff(root / "mosaic.zarr", np.zeros((2, 8, 8), np.uint8), axes="cyx")
+    assert main(["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]) == 0
+    assert "tagged unit single / single / single" in capsys.readouterr().out
+    assert set(_units(out)) == {("single", "single", "single")}
+
+
+# --- 2. The RGB header override -------------------------------------------------------------
+
+
+def _scanner_tree(root):
+    for path in ("tumour/core1.tif", "tumour/core2.tif", "normal/core3.tif"):
+        _scanner(root / path)
+    return root
+
+
+def test_a_minisblack_rgb_contradiction_names_the_describe_option(tmp_path, capsys):
+    root, out = _scanner_tree(tmp_path / "exp"), tmp_path / "out"
+    assert main(["describe", str(root), "--output", str(out), *COLOUR, "--publish"]) == 1
+    text = capsys.readouterr().out
+    assert "R_FAST_LAYOUT_CONTRADICTION" in text or "contradict the experiment" in text
+    assert "--rgb-header-override FOLDER" in text  # describe's own line
+    assert text.count("declare the RGB header override") == 1  # the action, once
+    assert text.count("On the command line: describe again with --rgb-header-override") == 1
+    assert not (out / DESCRIPTION_FILENAME).exists()
+
+
+def test_an_image_the_override_cannot_lift_gets_no_override_hint(tmp_path, capsys):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    _scanner(root / "a" / "x.tif")
+    path = root / "b" / "y.tif"  # four interleaved samples: never R, G and B
+    path.parent.mkdir(parents=True)
+    tifffile.imwrite(
+        path,
+        np.zeros((8, 8, 4), np.uint8),
+        photometric="minisblack",
+        planarconfig="contig",
+        metadata={"axes": "YXS"},
+    )
+    command = ["describe", str(root), "--output", str(out), *COLOUR, "--publish"]
+    assert main([*command, "--rgb-header-override"]) == 1
+    text = capsys.readouterr().out
+    assert "R_RGB_OVERRIDE_NOT_THREE_SAMPLES" in text or "not three interleaved" in text
+    assert "declare the RGB header override" not in text and "On the command line" not in text
+
+
+def test_the_texts_run_shares_never_name_the_describe_option(tmp_path):
+    from morphobricks_preprocessing.description_run_text import physical_issue
+    from morphobricks_preprocessing.physical_unit import (
+        IMAGE_TYPE_CONTRADICTS_HEADER,
+        PhysicalIssue,
+    )
+
+    issue = PhysicalIssue(IMAGE_TYPE_CONTRADICTS_HEADER, None, "a.tif", "a", None, "x")
+    text = physical_issue(issue).message + physical_issue(issue).action
+    assert "--rgb-header-override" not in text
+
+
+def test_rgb_header_override_for_every_unit_is_recorded_as_the_notebook_records_it(tmp_path):
+    root, out = _scanner_tree(tmp_path / "exp"), tmp_path / "out"
+    command = ["describe", str(root), "--output", str(out), *COLOUR, "--publish"]
+    assert main([*command, "--rgb-header-override"]) == 0
+    units = _units(out)
+    assert {u.rgb_header_override for u in units.values()} == {True}
+    assert {(u.image_type, u.channels_from) for u in units.values()} == {("rgb", "experiment")}
+    data = (out / DESCRIPTION_FILENAME).read_text()
+    assert data.count("rgb_header_override = true") == 2
+
+
+def test_rgb_header_override_per_folder_names_only_that_unit(tmp_path, capsys):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    _scanner(root / "tumour" / "core1.tif")
+    _scanner(root / "normal" / "core3.tif", colour="rgb")  # its header says colour
+    command = ["describe", str(root), "--output", str(out), *COLOUR, "--publish"]
+    assert main([*command, "--rgb-header-override", "tumour/"]) == 0
+    units = _units(out)
+    assert units["tumour", "single", "single"].rgb_header_override is True
+    assert units["normal", "single", "single"].rgb_header_override is None
+
+
+def test_rgb_header_override_refuses_an_unknown_folder_and_a_channel_list(tmp_path, capsys):
+    root, out = _scanner_tree(tmp_path / "exp"), tmp_path / "out"
+    command = ["describe", str(root), "--output", str(out), *YES, "--publish"]
+    colour = ["--channels", "R,G,B", "--image-type", "rgb"]
+    assert main([*command, *colour, "--rgb-header-override", "tumor"]) == 1
+    text = capsys.readouterr().out
+    assert "--rgb-header-override tumor: not an acquisition folder" in text
+    assert "normal, tumour" in text
+    channels = ["--channels", "A,B,C", "--image-type", "channels"]
+    assert main([*command, *channels, "--rgb-header-override"]) == 1
+    assert "for a colour (RGB) list only" in capsys.readouterr().out
+    assert not out.exists()
+
+
+def test_rgb_header_override_without_channels_says_what_is_missing(tmp_path, capsys):
+    root, out = _scanner_tree(tmp_path / "exp"), tmp_path / "out"
+    assert main(["describe", str(root), "--output", str(out), "--rgb-header-override"]) == 1
+    assert "add --channels R,G,B --image-type rgb" in capsys.readouterr().out
+    assert not out.exists()
+
+
+def test_rgb_header_override_in_strict_mode_or_on_a_published_file_is_refused(tmp_path, capsys):
+    root, out = _scanner_tree(tmp_path / "exp"), tmp_path / "out"
+    command = ["describe", str(root), "--output", str(out)]
+    assert main([*command, "--strict", "--rgb-header-override"]) == 1
+    assert "statement of a new fast-mode description" in capsys.readouterr().out
+    assert main([*command, *COLOUR, "--rgb-header-override", "--publish"]) == 0
+    capsys.readouterr()
+    assert main([*command, "--rgb-header-override"]) == 1
+    assert "statement of a new fast-mode description" in capsys.readouterr().out
+
+
+def test_rgb_header_override_refuses_every_acquisition_and_folders_together(tmp_path, capsys):
+    root, out = _scanner_tree(tmp_path / "exp"), tmp_path / "out"
+    command = ["describe", str(root), "--output", str(out), *COLOUR, "--publish"]
+    assert main([*command, "--rgb-header-override", "--rgb-header-override", "tumor"]) == 1
+    assert "give one or the other" in capsys.readouterr().out
+    assert not out.exists()
+
+
+# --- 3. Masks: check as run, declare-masks' next commands -----------------------------------
+
+
+def _labelled(tmp_path):
+    from zarr_tree import write_labels, write_ngff
+
+    root, out = tmp_path / "exp", tmp_path / "out"
+    for condition in ("a", "b"):
+        image = write_ngff(root / condition / "img.zarr", np.zeros((2, 8, 8), np.uint8), "cyx")
+        labels = np.zeros((8, 8), np.uint8)
+        labels[2:5, 2:5] = 1
+        write_labels(image, {"cells": labels}, axes="yx")
+    assert main(["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]) == 0
+    return root, out
+
+
+def test_check_reports_an_undeclared_ome_zarr_label_mask_as_run_refuses_it(tmp_path, capsys):
+    root, out = _labelled(tmp_path)
+    capsys.readouterr()
+    assert main(["check", str(root), "--output", str(out)]) == 1
+    checked = capsys.readouterr().out
+    assert main(["run", str(root), "--output", str(out)]) == 1
+    ran = capsys.readouterr().out
+    message = (
+        "Masks of type 'cells' were found (in the masks folder, beside the images or as "
+        "OME-Zarr label images), but are not declared in the description."
+    )
+    action = "declare-masks --output FOLDER --type cells=REPRESENTATION"
+    for text in (checked, ran):
+        assert message in text and action in text
+    assert "--type TYPE=instances" not in checked  # no representation is suggested for you
+    import json
+
+    report = json.loads((out / "discovery_report.json").read_text())
+    assert "R_MASK_TYPE_NOT_DECLARED" in json.dumps(report)  # the check's report records it
+
+
+def test_an_undeclared_mask_type_with_a_space_is_quoted_in_the_fix():
+    from morphobricks_preprocessing.description_run_text import physical_issue
+    from morphobricks_preprocessing.physical_check import MASK_TYPE_NOT_DECLARED
+    from morphobricks_preprocessing.physical_unit import PhysicalIssue
+
+    issue = physical_issue(PhysicalIssue(MASK_TYPE_NOT_DECLARED, None, detail="Cell outlines"))
+    assert "--type 'Cell outlines=REPRESENTATION'" in issue.action
+
+
+def test_declare_masks_without_a_masks_folder_names_no_placeholder_folder(tmp_path, capsys):
+    root, out = _labelled(tmp_path)
+    capsys.readouterr()
+    assert main(["declare-masks", "--output", str(out), "--type", "cells=instances"]) == 0
+    text = capsys.readouterr().out
+    assert f"morphobricks-preprocessing run EXPERIMENT --output {out}\n" in text
+    assert f"morphobricks-preprocessing masks EXPERIMENT --output {out}\n" in text
+    assert "--masks MASKS" not in text and "OME-Zarr label images" in text
+    assert main(["check", str(root), "--output", str(out)]) == 0
+    assert main(["run", str(root), "--output", str(out)]) == 0  # now recorded
+    capsys.readouterr()
+    assert main(["declare-masks", "--output", str(out), "--type", "cells=instances"]) == 0
+    text = capsys.readouterr().out
+    assert f"morphobricks-preprocessing run --output {out}\n" in text  # the recorded experiment
+
+
+def test_declare_masks_with_a_masks_folder_names_it(tmp_path, capsys):
+    from morphobricks_preprocessing.cli_declare_masks import next_commands
+
+    lines = next_commands(str(tmp_path / "out"), str(tmp_path / "my masks"))
+    assert lines[1].endswith(f"--masks '{tmp_path / 'my masks'}'")
+    assert all("Add --masks" not in line for line in lines)
+
+
+# --- 4. Open questions in fast mode ---------------------------------------------------------
+
+
+def test_fast_describe_lists_open_questions_only_while_some_remain(tmp_path, capsys):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    for condition in ("CTRL", "DrugA"):
+        _ome(root / condition / "rep1" / "img.ome.tif")
+    assert main(["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]) == 0
+    text = capsys.readouterr().out
+    assert "answered by you, in the notebook" not in text
+    assert "open questions are answered by your options" in text
+    partial = ["--channels", "DNA,ACTIN", "--image-type", "channels", "--accept-ids"]
+    assert main(["describe", str(root), "--output", str(tmp_path / "o2"), *partial]) == 0
+    text = capsys.readouterr().out
+    assert "1 open question (answer them with --accept-ids, --comparable" in text
+    assert "confirm that the folders of repeat rep1" in text
+    assert "choose the ID" not in text  # --accept-ids answered those
+
+
+def test_an_id_with_no_proposal_stays_open_under_accept_ids(tmp_path, capsys):
+    root = tmp_path / "exp"
+    for condition in ("files", "DrugB"):  # files is no ID: nothing is proposed
+        _ome(root / condition / "rep1" / "img.ome.tif")
+    command = ["describe", str(root), "--output", str(tmp_path / "out"), *CHANNELS]
+    assert main(command) in (0, 1)
+    text = capsys.readouterr().out
+    assert "are answered by your options" not in text
+    assert "1 open question (answer them" in text and "files" in text
+
+
+# --- 5. and 6. RGB as OME-Zarr: convert --store ome-zarr, then the suggestion ---------------
+
+
+def test_convert_store_ome_zarr_writes_every_image_as_ome_zarr(tmp_path, capsys):
+    pytest.importorskip("zarr")
+    src, copies = tmp_path / "src", tmp_path / "copies"
+    for condition in ("a", "b"):
+        _scanner(src / condition / "img.tif", colour="rgb")
+    command = ["convert", str(src), "--to", str(copies), "--axes", "YXC", "--store", "ome-zarr"]
+    assert main(command) == 0
+    text = capsys.readouterr().out
+    assert "written as OME-Zarr with your roles: 2 images" in text
+    assert sorted(p.relative_to(copies).as_posix() for p in copies.rglob("*.ome.zarr")) == [
+        "a/img.ome.zarr",
+        "b/img.ome.zarr",
+    ]
+    out = tmp_path / "out"
+    assert main(["describe", str(copies), "--output", str(out), *COLOUR, "--publish"]) == 0
+    capsys.readouterr()
+    assert main(["check", str(copies), "--output", str(out)]) == 0
+    assert "Suggested image type: rgb, because the published description declares" in (
+        capsys.readouterr().out
+    )
+    assert main(["run", str(copies), "--output", str(out)]) == 0
+    assert "Image type: rgb\n" in capsys.readouterr().out
+    import json
+
+    assert json.loads((out / "run_manifest.json").read_text())["image_type"] == "rgb"
+
+
+def test_convert_store_is_ome_tiff_by_default_and_refuses_another(tmp_path, capsys):
+    src = tmp_path / "src"
+    _scanner(src / "a" / "img.tif", colour="rgb")
+    with pytest.raises(SystemExit):
+        main(["convert", str(src), "--to", str(tmp_path / "c"), "--axes", "YXC", "--store", "x"])
+    assert "invalid choice: 'x'" in capsys.readouterr().err
+
+
+def test_the_suggestion_follows_only_a_description_declaring_every_unit_rgb():
+    from types import SimpleNamespace as NS
+
+    from morphobricks_preprocessing.image_type import declared_image_type
+
+    def described(*types):
+        units = {f"t{i}": NS(image_type=kind) for i, kind in enumerate(types)}
+        return NS(repeats={"r": NS(members={"c": NS(technical_repeats=units)})})
+
+    assert declared_image_type(described("rgb", "rgb")) == "rgb"
+    assert declared_image_type(described("rgb", None)) is None
+    assert declared_image_type(described()) is None
+    assert declared_image_type(None) is None
