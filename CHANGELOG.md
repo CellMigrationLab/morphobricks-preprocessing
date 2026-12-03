@@ -6,11 +6,11 @@ The design is [`docs/design-v0.4.md`](docs/design-v0.4.md), imported unchanged f
 are in [docs/plan.md](docs/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
-## v0.10.0 (unreleased)
+## v0.10.0 (3 December 2026)
 
 Minor release with a **breaking change of file format**: the histogram table is
 `plane_histograms.parquet`, schema version 6 (MorphoBricks-Spec ADR 0008), with run manifest
-version 6. Pins normalization v0.10.0 (while the wave is built: its branch commit, CellMigrationLab/morphobricks-normalization#125).
+version 6. Pins normalization at its v0.10.0 tag (`1bdeb81`, the merge of CellMigrationLab/morphobricks-normalization#125; while the wave was built, its branch commit `62eb84e`).
 Histograms and every number computed from them are unchanged; only the storage and the
 manifest's table digests change.
 
@@ -191,7 +191,7 @@ manifest's table digests change.
   `write_settings` (exactly the sections held; an existing file refused unless `overwrite`).
   `tests/test_cli_settings.py`.
 
-- **Requires morphobricks-normalization v0.9.0** (ADR 0011 settings, the shared scope words
+- **Requires morphobricks-normalization v0.9.0** *(superseded: this release pins normalization v0.10.0, see above)* (ADR 0011 settings, the shared scope words
   `biological_repeat | fov | plane | patch`). The core dependency and the `he-mask` extra use the
   identical URL at `@v0.9.0` (normalization `a58ced4`). Preprocessing's outputs are unchanged:
   it never relied on normalization's default scope and never passes `image` (its tests name the
@@ -247,6 +247,16 @@ manifest's table digests change.
   (`_per_plane`), and the output keeps the source's axis order. `TYX` masks give the same bytes as
   before. `tests/test_mask_conversion_axis_order.py` compares `TYX`, `YTX` and `YXT` with an
   independent 8-connected labelling of each Y-X plane and checks both lineage digests.
+- **The notebook tests no longer pip-install into the environment that runs them (#619, #614).**
+  Cell 1 of the Preprocessing notebooks pip-installs the pinned release when it does not find the
+  code it pins. The kernel tests ran it, and whenever the checkout was not found (the notebook's
+  `current_version` behind the checkout's, with no editable install) it replaced the package
+  under test with preprocessing 0.9.1 and normalization 0.8.0 mid-suite. The copy of cell 1 run in
+  a kernel now names this checkout's version (`test_notebook_file.for_this_checkout`, used by
+  both notebook files), so it loads this checkout or refuses it as shipped and never reaches pip;
+  `tests/no_pip.py` refuses pip install and uninstall as the kernel's first cell and, through
+  `conftest.py`, in pytest's process, and the session fails when the installed distributions
+  changed (`tests/test_no_pip.py`). Tests only; `src` is unchanged.
 
 ## v0.9.1 (27 November 2026)
 

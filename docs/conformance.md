@@ -6,6 +6,56 @@ real run; a skip is never counted as a pass. Owner rulings of 8 November 2026 (i
 "no skips" applies to the Spec conformance modules (`tests/test_spec_*.py`); a skip elsewhere
 in the suite is listed as **not run**, with its reason.
 
+## Release record: v0.10.0 (3 December 2026)
+
+A G1-style record of the v0.10.0 release candidate, a minor release with a breaking change of
+file format: the histogram table is `plane_histograms.parquet`, schema version 6 (Spec ADR 0008),
+with run manifest version 6 (version 5 manifests stay readable, their tables refused until a run
+recomputes them); normalization pinned at its v0.10.0 tag (`1bdeb81`, the same tree as the
+branch head `de3a2d2` of CellMigrationLab/morphobricks-normalization#125); the wave's entry work
+in the release PR #612 (the ADR 0007 entry fixes, the `resolve_settings` fix of one allowed
+value among them), on top of what `main` gained since v0.9.1 (CHANGELOG); and #619, the notebook
+tests that no longer pip-install into the environment running them. It does not decide a gate;
+deciding a gate is the owner's.
+
+| | |
+|---|---|
+| Release candidate | Measured on the tree of the v0.10.0 preparation commit A without this record: branch `feat/plane-histograms-v6` (release PR #612) at `05abe0d` (#619 merged), then A's changes (normalization re-pinned from the branch commit `62eb84e` to the tag `v0.10.0`, the CHANGELOG, the status, README and release-check texts, the notebooks' and tests' version 0.10.0, this record). The record changes only this file. A keeps the notebooks' `RELEASE_REF` at their v0.9.1 pins; commit B then points the `RELEASE_REF` of all three notebooks at A and records the pair in `RELEASE_CALLS`. |
+| Spec pin | `tests/spec_fixtures/PIN.toml`: MorphoBricks-Spec `232fb38880cc487510532d99dc71d46a27005f23` (unchanged since v0.9.0) |
+| Environment | Linux, Python 3.12.13, an existing shared conda environment (not a fresh venv; nothing was installed into it, and `pip freeze` was identical before and after every run): this checkout's `src` first on `PYTHONPATH`, over a non-editable preprocessing 0.9.1 installed from another local checkout; normalization 0.10.0 installed non-editable, its module files identical to the `src` of the tag `v0.10.0` (compared file by file); imagecodecs 2026.11.11, numpy 2.5.4, scipy 1.18.1, tifffile 2026.11.26, zarr 3.4.2, pyarrow 26.0.1, ipywidgets 8.1.9, scikit-image 0.26.0, pytest 9.2.0, pytest-xdist 3.8.0, ruff 0.17.2; `PYTEST_ADDOPTS` unset; run as a normal user on a case-sensitive file system |
+| Commands | `ruff check .`; `ruff format --check .`; `python tools/check.py --rules`; `python -m pytest -q -n auto -p no:cacheprovider -rfs --ignore=tests/test_notebook_file.py --ignore=tests/test_notebook_preprocessing_cellpose_file.py`; `python -m pytest -q -p no:cacheprovider tests/test_spec_*.py`; `python -m pytest -q -p no:cacheprovider tests/test_notebook_setup.py tests/test_notebook_installed_commit.py tests/test_notebook_file.py tests/test_notebook_preprocessing_cellpose_file.py -k "not kernel and not faked_colab_without_drive and not unexpected_error_in_a_cell and not stop_for_an_interface"` |
+| Ruff and code rules | Ruff clean, Ruff format 830 files already formatted, code rules passed (exit status 0) |
+| pytest (the whole suite but the two notebook kernel files) | **9245 passed, 21 skipped** (not run, below), **3 failed** (below) |
+| Spec modules (`tests/test_spec_*.py`, 30 files) | **2125 passed, 0 skipped, 0 failed** (one process). Run alone under `-n auto` they fail 1 to 3 order-dependent tests (`test_spec_refval_crosscheck.py::test_the_mutations_reach_every_error_code_of_phases_4_and_5`, which needs the file's mutation tests in the same process, and two of `test_spec_lab_links.py`); in the whole-suite run under `-n auto` all passed. Not a change of this release (`src` is unchanged by A) |
+| Notebook pin and version tests | `test_notebook_setup.py`, `test_notebook_installed_commit.py` and the tests of `test_notebook_file.py` and `test_notebook_preprocessing_cellpose_file.py` that start no kernel: **76 passed**, 0 skipped (8 kernel tests deselected) |
+| ipywidgets 7.7.5 | **Not measured** for this release |
+
+**Failed (3), all of the environment, none in the Spec modules:**
+`test_code_identity.py::test_the_installed_preprocessing_is_identified_for_real`,
+`test_he_tissue_mask.py::test_a_non_editable_install_is_verified_and_reused_for_real` and
+`test_he_tissue_array.py::test_a_non_editable_install_states_verified_identities_for_real`:
+"module not from this installation: morphobricks_preprocessing". They check the installed
+non-editable distribution against the imported code, and here the code comes from `PYTHONPATH`
+while the installed copy is another checkout's (0.9.1). CI's `wheel-identity` job runs them on a
+wheel install; their behaviour is **not verified by this run**.
+
+**Not run (21 skips, none in the Spec modules):** 12 parametrisations of
+`tests/test_mask_pieces.py` (`:137`, 2, and `:163`, 10) that skip by design (their case is tested
+elsewhere); two bind-mount tests that need root, `tests/test_mounts.py:237` (2) and
+`tests/test_folder_rules.py:243`; three that need a case-insensitive file system,
+`tests/test_cli_log.py:171` and `tests/test_folder_rules.py:199` and `:230`; and the 3
+release-only freshness tests (`tests/release_run.py:40`,
+`test_release_only_the_preprocessing_pin_is_a_commit_with_this_code` for each pinned notebook),
+which run on commit B with `MORPHOBRICKS_RELEASE_RUN=1`. Also not run: the notebook kernel tests
+of `tests/test_notebook_file.py` and `tests/test_notebook_preprocessing_cellpose_file.py` (left
+out of this shared environment although #619 stops them from installing) and a wheel install. The behaviours of the skipped and
+unrun tests are **not verified by this run**.
+
+**Still the owner's:** the full matrix as a release run, the notebook kernel tests in a clean
+environment, the Colab and JupyterLab browser check (`docs/colab-release-check.md`) at commit B,
+and the Cellpose stepper human test (`docs/testing/cellpose-stepper-human-test.md`), before
+tagging.
+
 ## Release record: v0.9.1 (27 November 2026)
 
 A G1-style record of the v0.9.1 release candidate, a patch release: the v0.9.1 batch #582 (the
