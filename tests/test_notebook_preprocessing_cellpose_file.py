@@ -21,6 +21,7 @@ from test_notebook_file import (
     _kernel_modules,
     _shows_a_widget,
     _text,
+    for_this_checkout,
 )
 
 ROOT = Path(__file__).parents[1]
@@ -107,11 +108,8 @@ def test_cells_1_to_4_run_in_a_plain_kernel_without_cellpose():
     notebook = nbformat.read(NOTEBOOK, as_version=4)
     code = [cell for cell in notebook.cells if cell.cell_type == "code"]
     install = code[INSTALL]
-    # The kernel runs this checkout, not RELEASE_REF: the developer's explicit override.
-    assert install.source.count("DEVELOPMENT_OVERRIDE = False") == 1
-    install.source = install.source.replace(
-        "DEVELOPMENT_OVERRIDE = False", "DEVELOPMENT_OVERRIDE = True"
-    )
+    # The kernel runs this checkout, not RELEASE_REF, and never installs anything (#614).
+    install.source = for_this_checkout(install.source)
     probe = nbformat.v4.new_code_cell(
         "import sys\n"
         "heavy = ('cellpose', 'torch')\n"
