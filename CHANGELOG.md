@@ -8,8 +8,9 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ## Unreleased (v0.10.1)
 
-Patch release: command-line gaps a new user met before reaching the next brick (the clean
-environment test of the v0.10.0 wave, 3 December 2026). No format change.
+Patch release: the gaps a new user met before reaching the next brick in the clean-environment
+test of the v0.10.0 wave (3 December 2026): reuse of entry outputs in conda environments, the
+command line, and the H&E tissue mask. No format change.
 
 ### Fixed
 
@@ -60,6 +61,25 @@ environment test of the v0.10.0 wave, 3 December 2026). No format change.
   OME-NGFF 0.4 has no colour field (its `omero` colours are display only) and the conversion
   record does not record it, so the suggestion cannot follow the converter; before, `run`
   recorded such a run as `fluorescence` unless given `--image-type rgb`.
+- **The H&E tissue mask kept nothing on scans whose glass is not white.** On the Zenodo 4550300
+  H&E TMA cores (glass near (127, 135, 145), photometric tag MINISBLACK read with
+  `rgb_header_override = true`), `tissue-mask` printed "kept 0.0 % (nothing kept: an empty
+  region)" for every core, so fiberfeatures measured `roi_area_px = 0` and NaN features. The
+  channel order, the override and the mask's polarity were correct: rule `he_tissue_v1` fixes the
+  white at 255, so against it every pixel of these scans has an optical density of at least 0.22,
+  the background never fires, `H >= 0.05` holds everywhere and the whole plane was "nuclei".
+  New rule **`he_tissue_v2`** (provisional), the default of `RunInputs.he_tissue_mask`,
+  `RunInputs.preview_he_tissue_mask`, `he_tissue_mask_array`, `tissue-mask --rule` and the
+  notebook card: v1 on the plane rescaled to its own white, estimated per channel as the median
+  of the brightest 0.1 % of pixels (by R + G + B) and applied with normalization's
+  `rescale_to_white`. v1's thresholds and sizes are unchanged; v1 itself is unchanged and still
+  offered (`rule="he_tissue_v1"`). Kept share on cores 1B_D9 and 2B_A6: 0.0 % -> 46.8 % and
+  44.4 %; on white-glass slides (CMU-1) v2 is within 0.4 points of v1, and identical when the
+  brightest pixels are 255; blank slides keep nothing. A mask written under v1 is not reused under
+  v2 (another rule record): use a new output mask ID. `TissueMaskPreview.white` gives the white
+  used (`None` under v1). Regression fixture: a 320 x 320 crop of core 1B_D9
+  (`tests/data/he_core_1B_D9_crop.npz`, CC-BY-4.0, with its generator). Design:
+  `docs/design/he-tissue-mask.md` ("`he_tissue_v2`").
 
 ### Added
 

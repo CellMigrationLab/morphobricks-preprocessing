@@ -159,7 +159,7 @@ class TissueMaskCard:
         return [
             ui.help_text(
                 "Writes a <b>new</b> region mask that leaves out nuclei, red blood cells and "
-                "empty space of H&E images, with a fixed rule (<b>he_tissue_v1</b>, "
+                "empty space of H&E images, with a fixed rule (<b>he_tissue_v2</b>, "
                 "provisional; not a trained segmentation). The images are only read and nothing "
                 "is overwritten. Each file gets a line in <b>mask_lineage.jsonl</b>. Declare the "
                 "new mask as binary, run again and describe the masks before a brick uses it."

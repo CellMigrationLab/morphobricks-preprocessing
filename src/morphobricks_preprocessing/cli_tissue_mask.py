@@ -1,16 +1,16 @@
 """The command line's ``tissue-mask``: the opt-in H&E tissue mask helper (Spec ADR 0005 BM15).
 
-``tissue-mask --output FOLDER --to NEW_ID`` writes, for every image of the run in ``--output``
-whose unit is declared ``rgb`` (or only the ``--image`` paths given, repeatable), its H&E tissue
-mask as the new ``binary`` region mask ``NEW_ID`` (``RunInputs.he_tissue_mask``, rule
-``he_tissue_v1``, provisional): nuclei, red blood cells and empty space left out, sizes in
-pixels. The outputs go to the run's masks folder, each with its line of ``mask_lineage.jsonl``;
-the image is never changed and nothing is overwritten. A same call again is a no-op, unless a
-code identity is unverified: such a mask is written but never reused, so a retry is refused.
-The command prints what it wrote, the kept share, and the next steps (declare the mask
-``binary``, run preprocessing and the masks step again, use it as a region). It stops at the
-first refusal (exit status 1), naming it; the images written before it stay written. Without
-scikit-image it names the extra to install and writes nothing (exit status 1).
+``tissue-mask --output FOLDER --to NEW_ID`` writes, for every image of the run in ``--output`` whose
+unit is declared ``rgb`` (or only the ``--image`` paths given, repeatable), its H&E tissue mask as
+the new ``binary`` region mask ``NEW_ID`` (``RunInputs.he_tissue_mask``, rule ``he_tissue_v2`` by
+default, provisional): nuclei, red blood cells and empty space left out, sizes in pixels. The
+outputs go to the run's masks folder, each with its line of ``mask_lineage.jsonl``; the image is
+never changed and nothing is overwritten. A same call again is a no-op, unless a code identity is
+unverified: such a mask is written but never reused, so a retry is refused. The command prints what
+it wrote, the kept share, and the next steps (declare the mask ``binary``, run preprocessing and the
+masks step again, use it as a region). It stops at the first refusal (exit status 1), naming it; the
+images written before it stay written. Without scikit-image it names the extra to install and writes
+nothing (exit status 1).
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ import argparse
 from .plane_errors import PlaneReadError
 from .run_inputs import RunInputs
 from .run_inputs_tissue import (
-    HE_TISSUE_V1,
+    HE_TISSUE_V2,
     NOT_REUSED,
     PROVISIONAL_NOTE,
     rgb_positions,
@@ -66,8 +66,9 @@ def add_tissue_mask_parser(commands: argparse._SubParsersAction) -> argparse.Arg
     )
     tissue.add_argument(
         "--rule",
-        default=HE_TISSUE_V1,
-        help=f"the fixed rule (default and only rule: {HE_TISSUE_V1}, provisional)",
+        default=HE_TISSUE_V2,
+        help=f"the fixed rule (default {HE_TISSUE_V2}, the white estimated from each image; or "
+        "he_tissue_v1, the white fixed at 255; both provisional)",
     )
     return tissue
 

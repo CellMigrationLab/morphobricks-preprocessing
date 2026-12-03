@@ -15,21 +15,21 @@ if TYPE_CHECKING:
     from .he_tissue_mask import TissueMaskPreview, TissueMaskResult
     from .run_inputs import Fov
 
-HE_TISSUE_V1 = "he_tissue_v1"
-"""The default rule (provisional; :mod:`.he_tissue_rule`)."""
+HE_TISSUE_V2 = "he_tissue_v2"
+"""The default rule (provisional; :mod:`.he_tissue_rule`; ``he_tissue_v1`` on request)."""
 
 
 class TissueMaskInputs:
     """The H&E tissue mask helper of ``RunInputs`` (mixed into it)."""
 
     def he_tissue_mask(
-        self, fov: Fov | str, *, output_mask_id: str, rule: str = HE_TISSUE_V1
+        self, fov: Fov | str, *, output_mask_id: str, rule: str = HE_TISSUE_V2
     ) -> TissueMaskResult:
         """Write one RGB position's H&E tissue mask as a new ``binary`` region mask.
 
         The position is resolved from this run by its image path (a ``Fov``'s other attributes
-        are ignored). The rule ``he_tissue_v1`` is **provisional** and fixed: it leaves out
-        nuclei, red blood cells and empty space, sizes in pixels, colour maths from
+        are ignored). The rule (``he_tissue_v2`` by default) is **provisional** and fixed: it
+        leaves out nuclei, red blood cells and empty space, sizes in pixels, colour maths from
         normalization. The output goes to ``<masks folder>/<output_mask_id>/...`` with its line
         of ``mask_lineage.jsonl``; declare it ``representation = "binary"``, run preprocessing
         and the masks step again, and use it as a region: in memory, never pass it as
@@ -42,7 +42,8 @@ class TissueMaskInputs:
         output_mask_id
             The new mask ID (experiment-v1 section 3.2), typed by the user.
         rule
-            The rule ID; ``"he_tissue_v1"`` is the only one.
+            The rule ID: ``"he_tissue_v2"`` (the default: the white estimated from the
+            plane) or ``"he_tissue_v1"`` (the white fixed at 255).
 
         Returns
         -------
@@ -63,7 +64,7 @@ class TissueMaskInputs:
         return he_tissue_mask(self, fov, output_mask_id=output_mask_id, rule=rule)
 
     def preview_he_tissue_mask(
-        self, fov: Fov | str, *, rule: str = HE_TISSUE_V1
+        self, fov: Fov | str, *, rule: str = HE_TISSUE_V2
     ) -> TissueMaskPreview:
         """Compute one RGB position's H&E tissue mask in memory; nothing is written.
 
@@ -84,7 +85,7 @@ class TissueMaskInputs:
 
 
 PROVISIONAL_NOTE = (
-    "Sizes are in pixels. Fixed rule he_tissue_v1 (provisional), not a trained segmentation."
+    "Sizes are in pixels. Fixed rule he_tissue_v2 (provisional), not a trained segmentation."
 )
 NOT_REUSED = "this mask will not be reused on retry"
 """Said whenever a code identity is unverified (the mask is written but never reused)."""
