@@ -12,6 +12,7 @@ import copy
 import json
 import os
 import sys
+import warnings
 
 import pytest
 from morphobricks_normalization.contracts import ResolverVersionError
@@ -163,10 +164,47 @@ def test_uncertain_identities_are_refused(run):
 def test_a_first_run_under_an_uncertain_identity_is_published_and_never_reused(run):
     output = entry.default_output(run.output, "demo")
     editable = dict(BRICK, uncertain="demo: editable install")
-    published, record = _compute(run, output, brick=editable)
+    with pytest.warns(entry.EntryIdentityWarning, match="will never be reused") as caught:
+        published, record = _compute(run, output, brick=editable)
+    assert len(caught) == 1 and "(demo: editable install)" in str(caught[0].message)
+    assert "Install a released demo" in str(caught[0].message)
     assert published and record["brick"]["uncertain"] == "demo: editable install"
     with pytest.raises(EntryError, match="computed under an uncertain identity"):
         entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(3,))
+
+
+def test_a_certain_first_run_warns_nothing(run):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", entry.EntryIdentityWarning)
+        _compute(run, entry.default_output(run.output, "demo"))
+
+
+def test_an_uncertain_library_is_named_on_first_write_and_in_the_refusal(run):
+    """A released brick with one library installed without RECORD: the fix names the library."""
+    libraries = dict(
+        BRICK["libraries"],
+        eggy={
+            "version": "2.0",
+            "vcs_commit": None,
+            "record_sha256": None,
+            "uncertain": "RECORD missing",
+        },
+    )
+    brick = dict(BRICK, libraries=libraries, uncertain="eggy: RECORD missing")
+    output = entry.default_output(run.output, "demo")
+    with pytest.warns(entry.EntryIdentityWarning) as caught:
+        _compute(run, output, brick=brick)
+    message = str(caught[0].message)
+    assert "Reinstall eggy with pip" in message and "Install a released demo" not in message
+    assert entry.identity_warning(_record(run, brick=brick), output).startswith(
+        f"The output {output} is written, but its code identity is uncertain"
+    )
+    with pytest.raises(EntryError) as raised:
+        entry.reuse_or_refuse(output, _record(run, brick=brick), supported_resolver_versions=(3,))
+    assert raised.value.code == "ENTRY_IDENTITY_UNCERTAIN"
+    assert "(eggy: RECORD missing)" in raised.value.message
+    assert raised.value.fix.startswith("The library eggy 2.0 is installed without a RECORD file")
+    assert "demo itself needs no change" in raised.value.fix
 
 
 def test_an_unsupported_resolver_version_is_refused(run):

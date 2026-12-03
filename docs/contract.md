@@ -1751,7 +1751,12 @@ no image of the run.
 **21.2 Entry refusals** (`entry_errors`). `EntryError` (`code`, `message`, `fix`, `subjects`;
 `as_json()` for the command line's stderr): `ENTRY_SETTING_MISSING`, `ENTRY_SETTING_INVALID`,
 `ENTRY_OUTPUT_PLACE`, `ENTRY_OUTPUT_EXISTS`, `ENTRY_OUTPUT_INCOMPLETE`, `ENTRY_IDENTITY_UNCERTAIN`,
-one constructor each, with the ADR's texts under its revision R2 (choices are settings).
+one constructor each, with the ADR's texts under its revision R2 (choices are settings). Ahead of
+the ADR (v0.10.1, plan §12 question 93): when the brick is a released install and a library of
+its identity is what is uncertain, the fix of `ENTRY_IDENTITY_UNCERTAIN` cases (a)-(c) names that
+library and why (`uncertain_code_fix`: no `RECORD`, with the `pip install --force-reinstall
+--no-deps "<name>==<version>"` that writes one, or an editable install) instead of telling the
+user to reinstall the brick.
 
 **21.3 Settings** (`entry_settings`, `entry_declaration`). A brick declares its settings in its
 ADR 0011 `defaults.toml` plus a static `entry_settings.json` keyed `<section>.<key>` (`type`,
@@ -1768,7 +1773,13 @@ canonical JSON (sorted keys, UTF-8, LF), written last: `entry_version` (1), `bri
 `source`, `resolver`, `settings`, `execution`, `locations`, `outputs`, `identity` (the SHA-256 of
 the canonical JSON of `entry_version`, `brick`, `run_folder` without its path and the table's file
 SHA-256, `resolver`, and the settings with `affects_values`) and `written_at`. Reuse or refuse
-(`reuse_or_refuse`) follows ADR 0007 RE10; publication is exclusive (`publish`).
+(`reuse_or_refuse`) follows ADR 0007 RE10; publication is exclusive (`publish`). The libraries
+of `brick` are the brick's requirements, directly or through another, every extra included,
+**except the installers `pip`, `setuptools` and `wheel`** (`entry_identity.INSTALL_TOOLS`, v0.10.1,
+plan §12 question 93), which are neither listed nor followed; a name the brick passes in
+`libraries` is identified whatever it is. `write_entry_record` of a record whose `brick` is
+`uncertain` writes it and warns (`EntryIdentityWarning`, text `identity_warning`) that the output
+will never be reused, naming the reason and the fix.
 
 **21.5 Test helpers.** `testing_spy.decoder_spy` counts every pixel-decoding route;
 `testing_folder_states.derive_state` and `report_state` make the folder states of ADR 0007 row E2.
