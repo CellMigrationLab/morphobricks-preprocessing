@@ -3,8 +3,8 @@
 A run without a published ``morphobricks.toml`` in its output folder is refused on every route
 (the notebook, the command line's ``check``, ``run`` and ``masks``, :func:`.run.run_experiment`,
 :func:`.run.mask_step.prepare_mask_step` and :class:`.run_inputs.RunInputs`) with the one code
-``A_DESCRIPTION_REQUIRED``, naming the fix: describe the experiment (the notebook's describe
-steps; the command line's ``describe`` shows what is still open). Nothing is taken from folder
+``A_DESCRIPTION_REQUIRED``, naming the fix: describe the experiment, in the notebook's describe
+steps or with the command line's ``describe --publish`` (both named). Nothing is taken from folder
 names in its place and there is no undescribed run.
 """
 
@@ -23,11 +23,14 @@ DESCRIPTION_REQUIRED = "A_DESCRIPTION_REQUIRED"
 """The refusal of a run without a published description (ADR 0002 AR11 ruling 1)."""
 
 FIX = (
-    "Describe the experiment first: run the notebook's describe steps and save the "
-    "description (Check and save), which publishes morphobricks.toml in the output folder. "
-    "The command line's 'describe' shows what is still to be answered."
+    "Describe the experiment first, which publishes morphobricks.toml in the output folder: "
+    "either in the notebook (its describe steps, then Check and save), or on the command line "
+    "with 'morphobricks-preprocessing describe EXPERIMENT --output FOLDER --channels ID,ID "
+    "--image-type channels|rgb --accept-ids --comparable --confirmed-on YYYY-MM-DD --publish' "
+    "(without --publish it shows what is still to be answered)."
 )
-"""What the user does about it: the notebook's describe steps or the command line's ``describe``."""
+"""What the user does about it: either route publishes (owner, 4 December 2026): the notebook's
+describe steps, or the command line's ``describe --publish`` (fast mode)."""
 
 
 def is_published(output_folder: str | os.PathLike) -> bool:

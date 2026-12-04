@@ -895,8 +895,9 @@ for images that are not three channels of a whole-number pixel type stops the ru
 `check`, `run` and `masks` need the experiment description published in the output folder
 (`morphobricks.toml`, v0.5.1): the conditions, which biological repeats pair across conditions
 and that they are comparable, the channels and the masks, answered in the notebook's describe
-steps and saved with *Check and save*. Without it they print `A_DESCRIPTION_REQUIRED` with what
-to do, write nothing and exit with status 1. `describe` shows the draft description of the
+steps and saved with *Check and save*, or published from the command line with `describe ...
+--publish` (§5). Without it they print `A_DESCRIPTION_REQUIRED`, naming both routes, write
+nothing and exit with status 1. `describe` shows the draft description of the
 folders and every question still open. The run writes `experiment_design.csv`, derived from the
 description (an output for later bricks; nothing reads it back). `check` and `run` write the
 report, `discovery_report.json` and `discovery_report.txt`, to the output folder; `run` writes

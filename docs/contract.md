@@ -16,8 +16,9 @@ whole experiment; any change to them goes through the normalization brick.
 There is no backward compatibility before the first pipeline release (owner policy of 10
 November 2026). **Every run needs a published experiment description** (`morphobricks.toml` in
 its output folder, experiment-v1). Without one every route refuses the run with the one code
-`A_DESCRIPTION_REQUIRED`, before anything is read or written, naming the fix (the notebook's
-describe steps and *Check and save*; the command line's `describe` shows what is still open):
+`A_DESCRIPTION_REQUIRED`, before anything is read or written, naming the fix, both routes that publish one (owner, 4 December 2026): the notebook's describe
+steps and *Check and save*, or the command line's `describe ... --publish` (fast mode; without
+`--publish` it shows what is still open):
 
 | Route | Refusal |
 |---|---|

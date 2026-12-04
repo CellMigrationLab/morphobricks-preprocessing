@@ -33,6 +33,9 @@ def test_without_a_published_description_every_run_command_exits_with_1(
     assert main([command, str(experiment), "--output", str(output), *extra]) == 1
     out = capsys.readouterr().out
     assert "A_DESCRIPTION_REQUIRED" in out and "describe" in out
+    # Both routes that publish are named (owner, 4 December 2026): notebook and command line.
+    assert "in the notebook" in out and "morphobricks-preprocessing describe" in out
+    assert "--publish" in out
     assert not output.exists()  # nothing read or written
 
 
