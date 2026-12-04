@@ -10,7 +10,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 Patch release: the gaps a new user met before reaching the next brick in the clean-environment
 test of the v0.10.0 wave (3 December 2026): reuse of entry outputs in conda environments, the
-command line, and the H&E tissue mask. No format change.
+command line, and the H&E tissue mask; then the owner's follow-ups of 4 December 2026
+(`describe --id`, `tissue-mask` creating a masks folder, `declare-masks --ignore`, the
+`A_DESCRIPTION_REQUIRED` fix). The histogram table, the description and the manifest version
+are unchanged; one optional output-folder file (`ignored_masks.toml`) and one optional manifest
+key (`ignored_masks`) are new. A v0.10.0 reader of a run that uses them ignores the key and so
+refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Fixed
 
@@ -52,8 +57,24 @@ command line, and the H&E tissue mask. No format change.
   records it.
 - **Fast `describe` prints "N open questions (answered by you, in the notebook)" only when
   questions remain:** with `--accept-ids`, `--comparable` and `--confirmed-on` it says the
-  options answer them; otherwise it lists only the questions left, naming the options (an ID
-  with no proposal stays open: `--accept-ids` cannot answer it). Counts use `plural`.
+  options answer them; otherwise it lists only the questions left, its heading naming only the
+  options that can answer them (owner, 4 December 2026): an ID with no proposal is answered by
+  `--id FOLDER=ID` alone, never offered `--accept-ids`. Counts use `plural`.
+- **`tissue-mask` on a run without a masks folder** (owner, 4 December 2026) no longer stops
+  with "the run has no masks folder ... Run preprocessing with a masks folder first": it
+  creates `<experiment>_masks` beside the experiment (or the new, empty folder `--masks FOLDER`
+  names), records it by running preprocessing again with it, as `run --masks` records one
+  (unchanged images are not read; `tissue_masks_folder.create_masks_folder`), and says so in one
+  line. A non-empty existing folder is never adopted. Its messages: a refusal names the image
+  once (it was repeated, "a.tif: no tissue mask written. a.tif is not an image of this run");
+  the next steps print the `declare-masks --type ID=binary`, `run` and `masks` commands with
+  the folders, no longer `source_channels` (which `declare-masks` cannot set), and name the
+  region as a brick's settings do, `region_mask = "<ID>"`, not `MaskRequest(<ID>, 'region')`
+  (the notebook card's next steps too).
+- **`A_DESCRIPTION_REQUIRED` names both routes** (owner, 4 December 2026): the notebook's
+  describe steps, and `describe ... --publish` with its fast-mode options; it named only the
+  notebook.
+- **`R_MASK_TYPE_NOT_DECLARED`'s fix names `--ignore TYPE`** beside `--type TYPE=REPRESENTATION`.
 - **The image-type suggestion of `check` and `run` follows the published description** when it
   declares every acquisition `rgb` and RGB is possible (`image_type.declared_image_type`,
   `review_image_type(..., declared=)`). An OME-Zarr copy written by
@@ -93,6 +114,26 @@ command line, and the H&E tissue mask. No format change.
   header override once in its action (from a flag set when the issue is built, never a search
   of the text), and `describe` adds a line naming the option; the shared texts that `run` also
   prints name only the notebook, since a published description is changed there.
+- **`describe --id FOLDER=ID`** (fast mode, repeatable; owner, 4 December 2026) names the ID of
+  any condition, biological-repeat or technical-repeat folder, so a folder whose name cannot be
+  an ID (`control`, `files`: `E_FORBIDDEN_FIELD`) is no dead end on the command line. The ID is
+  adopted exactly as typed and checked with the notebook's rules (`Draft.confirm_id`:
+  forbidden names, case collisions, an ID used twice, `single`); a refusal names the option to
+  give again (`--id control=<ID>`) and nothing is written. A label used at two levels takes
+  `condition:`, `repeat:` or `technical:`. Without `--channels` it shows the draft with the IDs.
+  Refused for a published description or `--strict`. New modules `describe_ids` and
+  `describe_questions` (the question texts, moved from `cli_describe`).
+- **`declare-masks --ignore TYPE`** (repeatable; owner, 4 December 2026) lets the runs skip an
+  OME-Zarr label image or mask type they do not use, instead of refusing it as undeclared. The
+  list is `ignored_masks.toml` beside `morphobricks.toml` (version 1, keys `version` and
+  `ignore`, read strictly; the description has no field for it), written under the output
+  folder's lock. `check` and `run` leave those types out of mask discovery
+  (`find_masks(..., ignore=)`); the run records the list and the file's SHA-256 in the manifest
+  (`ignored_masks`, optional), so `RunInputs.open` does not count them as unrecorded masks and
+  refuses a list changed, added or removed since the run (`RUN_FOLDER_STALE`). A declared type
+  cannot be ignored; declaring a type takes it off the list. An unreadable file is the error
+  `ignored_masks_invalid`. `--type` is no longer required (`--type` or `--ignore`). New module
+  `ignored_masks`.
 - **`convert --store ome-zarr`** writes every image that is read as an OME-Zarr copy (OME-NGFF
   0.4, `<image>.ome.zarr`), as `convert_experiment(..., store="ome-zarr")` and the notebook do;
   RGB TIFFs included. Default `ome-tiff`, as before. The user guide (§5) shows the H&E route:

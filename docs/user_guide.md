@@ -1111,8 +1111,29 @@ publishes nothing (`R_DRAFT_EXISTS`): they are finished and published in the not
 Images need not be three folder levels deep: images directly in condition folders
 (`exp1/condition_x/img.tif`) or in the experiment folder itself (one OME-Zarr mosaic, say) have
 the repeat and acquisition `single`, as everywhere. The draft lists the open questions only
-while some remain: `--accept-ids`, `--comparable` and `--confirmed-on` answer them, and the
-output says so.
+while some remain, each heading naming only the options that can answer what is left
+(`--id`, `--accept-ids`, `--comparable` and `--confirmed-on`), and the output says when your
+options answer them all.
+
+**Naming an ID yourself (`--id FOLDER=ID`).** A folder whose name cannot be an ID gets no
+proposal: `control` and `files` are reserved words of the description (`E_FORBIDDEN_FIELD`),
+and `--accept-ids` cannot accept a proposal that does not exist. Name it with `--id`
+(repeatable), for a condition, biological-repeat or technical-repeat folder:
+
+```bash
+morphobricks-preprocessing describe /data/exp1 --channels DNA,ACTIN --image-type channels \
+    --id control=ctrl --accept-ids --comparable --confirmed-on 2026-12-04 --publish
+```
+
+The ID is used exactly as you type it and checked with the notebook's rules: a forbidden word,
+an ID already used by another folder (also in another upper/lower case) or `single` for a
+folder that is not `single` is refused, the line naming the option to give again (`--id
+control=<ID>`), and nothing is written. The folder keeps its name; only the description's ID
+differs. A folder name used at two levels (a condition and a technical repeat both called `a`)
+needs the level: `--id condition:a=A1`, `--id repeat:a=...` or `--id technical:a=...`. When
+`--id` names every ID, `--accept-ids` is not needed. Without `--channels`, `describe --id`
+shows the draft with your IDs. `--id` is for a new fast-mode description; a published one, or
+the strict mode, names IDs in the notebook.
 
 **Colour scanner files whose header does not say colour.** Some scanners (and some public H&E
 datasets) store red, green and blue as three interleaved samples per pixel under the TIFF
@@ -1389,7 +1410,19 @@ morphobricks-preprocessing masks --output /data/exp1_MorphoBricks_Preprocessing 
   commands without it (`run EXPERIMENT --output FOLDER`, the experiment folder left out when a
   run of the output folder records it).
 - `check` reports a mask type the description does not declare exactly as `run` refuses it
-  (`R_MASK_TYPE_NOT_DECLARED`, naming the type), so you see it before the run.
+  (`R_MASK_TYPE_NOT_DECLARED`, naming the type), so you see it before the run. Its fix names
+  both ways out: `--type TYPE=REPRESENTATION` to use it, `--ignore TYPE` to skip it.
+- **Skipping a mask type you do not use (`--ignore TYPE`, repeatable).** An OME-Zarr image may
+  carry label images of another tool, or a masks folder a mask type outside your analysis.
+  `declare-masks --output FOLDER --ignore TYPE` lists it in `ignored_masks.toml` beside
+  `morphobricks.toml` (the description itself has no place for "not used"); `check` and `run`
+  then leave it out, without reading or recording it, instead of refusing it. The run records
+  the list and the file's SHA-256 in `run_manifest.json` (`ignored_masks`), so later bricks
+  neither refuse those label images as unrecorded nor accept a list changed since the run (run
+  preprocessing again after changing it). Undeclared types that are not listed are still
+  refused. A declared type cannot be ignored; declaring it with `--type` takes it off the list
+  (the file is removed when the list becomes empty). `--type` and `--ignore` may be given
+  together; at least one is needed.
 - In Python: `morphobricks_preprocessing.mask_declare.declare_masks(output, {"Cells": "instances"})`.
 
 ### Converting a mask (`convert-mask`)
@@ -1459,18 +1492,44 @@ morphobricks-preprocessing tissue-mask --output /data/exp1_MorphoBricks_Preproce
   be reused on retry**, the installed code could not be verified (for example a development
   install, `pip install -e`): the mask is written, but a second run with the same ID is refused;
   use a new ID.
-- Then declare it, run preprocessing and the masks step again, and use it **as a region**:
+- **A run without a masks folder** (scanner images often have no masks) gets one first:
+  `tissue-mask` creates `<experiment>_masks` beside the experiment folder (or the new, empty
+  folder `--masks FOLDER` names), records it by running preprocessing again on the output folder
+  with that masks folder, exactly as `run --masks FOLDER` records one (unchanged images are not
+  read again), and says so in one line. A folder that exists and is not empty is never adopted:
+  give another, or run preprocessing with `--masks` yourself if it is your masks folder.
+- A refusal names the image once, then what to do.
+- Then declare it, run preprocessing and the masks step again; the command prints these commands
+  with your folders:
 
-  ```toml
-  [masks.HETissue]
-  source_type = "HETissue"
-  representation = "binary"
-  source_channels = ["R", "G", "B"]
-  display_name = "H&E tissue (he_tissue_v2)"
+  ```bash
+  morphobricks-preprocessing declare-masks --output /data/exp1_MorphoBricks_Preprocessing \
+      --type HETissue=binary --masks /data/exp1_masks
+  morphobricks-preprocessing run --output /data/exp1_MorphoBricks_Preprocessing
+  morphobricks-preprocessing masks --output /data/exp1_MorphoBricks_Preprocessing
   ```
 
-  For example fiberfeatures `MaskRequest("HETissue", "region")`. It is never a set of cells: do
-  not pass it as cell-mode labels.
+  Use it **as a region**: in the next brick's settings, `region_mask = "HETissue"` (for example
+  fiberfeatures). It is never a set of cells: do not pass it as cell-mode labels.
+
+**The whole H&E route on the command line**, for scanner TIFFs with no masks (here a condition
+folder named `control`, which cannot be an ID, and a header that does not say colour):
+
+```bash
+morphobricks-preprocessing describe /data/he --channels R,G,B --image-type rgb --id control=ctrl \
+    --accept-ids --comparable --confirmed-on 2026-12-04 --rgb-header-override --publish
+morphobricks-preprocessing run /data/he
+morphobricks-preprocessing tissue-mask --output /data/he_MorphoBricks_Preprocessing --to HETissue
+morphobricks-preprocessing declare-masks --output /data/he_MorphoBricks_Preprocessing \
+    --type HETissue=binary --masks /data/he_masks
+morphobricks-preprocessing run --output /data/he_MorphoBricks_Preprocessing
+morphobricks-preprocessing masks --output /data/he_MorphoBricks_Preprocessing
+```
+
+`tissue-mask` creates and records `/data/he_masks` (the run had none) and prints the last three
+commands with your folders; then set `region_mask = "HETissue"` in the next brick's settings.
+If the images are OME-Zarr with label images you will not use, skip them first with
+`declare-masks --output ... --ignore LABEL`.
 
 In the notebook, the card **Make an H&E tissue mask (optional)** beside **Convert a mask** does
 the same: choose the RGB positions (or **Choose all of this unit**), **Preview** one image (the
@@ -1557,6 +1616,10 @@ The default output folder is next to the experiment folder:
   cache: delete it and the next restore reads every header; later bricks never read it.
 - **`calibration.csv`** (only when you state pixel sizes): your statements (§5, Stating
   pixel sizes). Runs read it and never change it.
+- **`ignored_masks.toml`** (only when you skip mask types, v0.10.1): the mask types and
+  OME-Zarr label images the runs leave out (`declare-masks --ignore`, §5). Runs read it and
+  never change it; the manifest records it (`ignored_masks`), and a list changed after a run
+  makes that run stale for later bricks until preprocessing runs again.
 - **`ome_zarr/`**: written only by v0.3 runs that converted TIFF images to OME-Zarr. That
   option was removed in v0.4.0; such a folder is left as it is, and may be deleted.
 
@@ -1806,6 +1869,7 @@ continues.
 | `manifest_channel_coverage_mismatch` | Error (other bricks) | `RunInputs.open` found a `channel_coverage` in the run manifest that is not the channel coverage of the published `morphobricks.toml` the run read (`ChannelCoverageMismatchError`); the message names `experiment_description.channel_coverage` and each biological repeat that differs. The manifest was changed after the run, so the run is refused, never corrected. Run preprocessing again. |
 | `manifest_unit_record_malformed` | Error (other bricks) | A record of the run manifest's `experiment_description.units` is not an object with `repeat`, `condition`, `technical_repeat`, `channels` and `image_type_header_verified` of their types, or holds a field the run does not write (`ManifestUnitRecordError`, when the manifest is read). The manifest was changed after the run, or was written by a newer release that records a unit field this one does not know (refused, never ignored); the message names the unit record and the field. Nothing is filled in: run preprocessing again. A manifest written before v0.5.2 never reaches this check: its version is refused first. |
 | `manifest_unit_record_mismatch` | Error (other bricks) | `RunInputs.open` found a unit record in the run manifest that is not a unit of the published `morphobricks.toml` the run read: an unknown repeat, condition or technical repeat, a unit recorded twice or not at all, other channels, or a declared `rgb_header_override` that the description does not declare (`UnitRecordMismatchError`); the message names the unit record and the field. Run preprocessing again. |
+| `ignored_masks_invalid` | Error | `ignored_masks.toml` in the output folder cannot be read as `declare-masks --ignore` writes it (other keys, another version, a name twice or with a `/`, a link). Write it again with `declare-masks --ignore`, or remove the file. |
 | `masks_folder_not_found` | Error | The masks folder does not exist. Select the folder that holds one folder per kind of mask. Later bricks opening a run (`RunInputs.open(..., masks_root=...)`) refuse a masks folder given that does not exist or is a file with the same code (`MasksFolderNotFoundError`); it is never read as a folder without masks. Give the folder that holds the masks, or leave `masks_root` out to use the one the run recorded. |
 | `masks_folder_unreadable` | Error | A masks folder given to a later brick (`RunInputs.open(..., masks_root=...)`) cannot be listed, for example for lack of permission, so its masks cannot be checked against the run (`MasksFolderUnreadableError`); the message names the folder and the reason. Check its permissions, or give another folder. |
 | `output_inside_masks` | Error | The output folder is inside the masks folder, where the run's files would be read as masks. Choose another output folder. |

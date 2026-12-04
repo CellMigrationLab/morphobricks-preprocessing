@@ -388,6 +388,11 @@ src/morphobricks_preprocessing/
                     the verified code identity (RECORD digest, PEP 610); lineage_schema.py the
                     reader's dispatch by operation and the duplicate-key refusal;
                     cli_tissue_mask.py the command tissue-mask
+  ignored_masks.py  ignored_masks.toml (v0.10.1, owner 4 Dec 2026): the mask types and OME-Zarr label
+                    images the runs skip; strict reader (read_ignored, parse_ignored), canonical text,
+                    the manifest's optional ignored_masks entry (recorded_ignored); written by
+                    mask_declare.ignore_masks (declare-masks --ignore, under the lock); preflight
+                    passes the list to find_masks(ignore=); unrecorded.py leaves them out
   mask_declare.py   declare_masks/with_declared_masks: declare mask types added after preprocessing in
                     the published description (#587), the representation stated (no default) and the
                     ID the folder name or given; published by publish_description (lock, base
@@ -448,6 +453,11 @@ src/morphobricks_preprocessing/
                     moved from report.py in PP-10d
   discovery_report.py the run report (discovery_report.json and .txt, design v0.4 §4): status,
                     manifest SHA-256, what was found, reused, recomputed and replaced
+  describe_ids.py   describe --id FOLDER=ID (v0.10.1): apply_ids through Draft.confirm_id (the
+                    notebook's rules), refusals naming the option; describe_questions.py the
+                    draft's open questions and which options answer them (moved from cli_describe)
+  tissue_masks_folder.py create_masks_folder: tissue-mask on a run without a masks folder creates
+                    <experiment>_masks (or --masks) and records it by running preprocessing again
   cli.py, __main__  `morphobricks-preprocessing check|run|masks|calibrate|describe|convert|settings` (also `python -m morphobricks_preprocessing`);
                     cli_run.py holds `run`'s options and output; cli_calibrate.py `calibrate`;
                     cli_convert.py `convert`; log_target.py where `--log` may write (#99),

@@ -1858,4 +1858,10 @@ Raised during review; to be decided before the milestones that need them:
     line; its refusals name the image once, and its next steps give the `declare-masks`, `run`
     and `masks` commands and the region as `region_mask` in a brick's settings.
     `A_DESCRIPTION_REQUIRED` names both routes that publish a description (the notebook, and
-    `describe --publish`).
+    `describe --publish`). `declare-masks --ignore TYPE` (repeatable) lets runs skip an
+    OME-Zarr label image or mask type they do not use; undeclared types not listed are still
+    refused, and the refusal's fix names `--ignore` beside `--type`. Where the list lives was
+    asked the same day (the description is closed by the Spec): *Decided (owner, 4 December
+    2026):* a TOML file beside `morphobricks.toml`, `ignored_masks.toml`, recorded in the run
+    manifest (`ignored_masks`, with its SHA-256); the owner also asked for a review of how many
+    files the output folder holds, and a consolidation if it gets out of hand (a follow-up).
