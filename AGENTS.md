@@ -298,7 +298,10 @@ src/morphobricks_preprocessing/
                     WindowLayoutError (shared by both);
                     window_reader.py WindowReader (#304): many windows of one image through a
                     bounded, thread-safe block_cache.BlockCache of decoded pieces (opt-in),
-                    RunInputs.window_reader -> RunWindowReader by channel IDs;
+                    RunInputs.window_reader -> RunWindowReader by channel IDs; it refuses at
+                    open an OME-Zarr whose chunks leave no window within the limit (v0.10.1);
+                    window_chunks.py check_window_chunks: check/run warn about such stores
+                    (chunks_too_large_for_windows, e.g. one chunk per plane);
                     window_map.py map_plan / map_windows / iter_windows: a function over
                     windows in a bounded thread pool, results in window order, memory
                     planned and checked against a budget before any read (lazy-windows §5);
@@ -599,7 +602,8 @@ src/morphobricks_preprocessing/
                             changed right there, the proposal the Axes step starts from
   notebook_zarr_copy.py     the first screen's "Also save a copy as OME-Zarr" and the Axes step's
                             card that writes it once the roles are confirmed; ome_zarr_copy.py
-                            the writers (OME-NGFF 0.4, written directly) and the copy's name
+                            the writers (OME-NGFF 0.4, written directly, chunks of at most
+                            1 x 1024 x 1024 since v0.10.1) and the copy's name
   notebook_projection.py    the Axes step's card for Z-stacks: choose the projection, write the
                             projected copies into the output folder (convert_experiment), open
                             them as the experiment; the greyed 3-D option
