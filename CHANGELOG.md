@@ -34,6 +34,27 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Fixed
 
+- **`check` checks what the next `run` reads**: without `--exclude` and `--masks`, it takes the
+  earlier run's exclusions and masks folder, as `run` does, and says so. A check of an output
+  folder whose run used `--masks` checked no masks before.
+- **Without `--comparable`, `describe` says where to answer for repeats that are not comparable**:
+  the notebook's *Check and save* card (step 1); the command line has no answer for them.
+- **`tissue-mask` checks the rule, the `he-mask` extra and every image before it creates a masks
+  folder**: a refusal (scikit-image missing, an image not declared rgb or not 8-bit RGB) used to
+  come after the folder was created and recorded in the run manifest.
+- **`declare-masks --type ... --ignore ...` either applies both or neither**: the `--ignore`
+  values (names, a type also declared, a missing output folder, an unreadable
+  `ignored_masks.toml`) are checked before any type is declared (`mask_declare.check_ignore`).
+- **`describe` refuses the fast-mode options (`--channels`, `--image-type`, `--accept-ids`,
+  `--comparable`, `--confirmed-on`) for an output folder whose description is published**: they
+  were ignored, so a changed channel list looked accepted. Nothing is written; the message names
+  the options, the notebook and another output folder.
+- **`describe --publish` exits with status 1 when the image headers contradict the published
+  description** (it printed "Nothing to publish" and exited 0, so a script read it as a success).
+- **`convert` refuses axis roles that put an RGB image's colours on rows or columns**
+  (`rgb_axes_contradict_header`, independent review of v0.10.1). `--axes CYX` on an RGB TIFF
+  (stored `YXS`) was written as channels of mixed colours and rows; the conversion now stops
+  before anything is written and names `--axes YXC`.
 - **OME-Zarr copies are written in spatial chunks, so a later brick can read them in windows.**
   `convert --store ome-zarr`, the notebook's OME-Zarr copy and `convert_experiment(...,
   store="ome-zarr")` wrote each plane as one chunk (the whole Y and X). A windowed route

@@ -28,6 +28,7 @@ from .ignored_masks import IGNORED_FILENAME
 from .mask_declare import (
     MaskDeclaration,
     MaskDeclarationRefused,
+    check_ignore,
     declare_masks,
     declared_types,
     ignore_masks,
@@ -143,12 +144,17 @@ def declare_masks_command(args: argparse.Namespace) -> int:
         return 1
     try:
         declarations = [parse_type(text) for text in args.types]
+        if args.ignore:  # refused before anything is declared: both apply or neither
+            declaring = {item.source_type for item in declarations}
+            check_ignore(
+                args.output, args.ignore, declared={*declared_types(args.output), *declaring}
+            )
         done = (
             declare_masks(args.output, declarations, masks_folder=args.masks)
             if declarations
             else None
         )
-    except (ValueError, MaskDeclarationRefused) as exc:
+    except (ValueError, MaskDeclarationRefused, OutputLockedError, OSError) as exc:
         return _refused(exc, "Nothing was written.")
     try:
         ignored, changed = ignore_masks(

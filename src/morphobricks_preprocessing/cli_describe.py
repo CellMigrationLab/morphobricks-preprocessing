@@ -101,6 +101,12 @@ ID_ONLY_NEW = (
     "--id names the IDs of a new fast-mode description; a published description, or the "
     "strict mode, names them in the notebook. Nothing was written."
 )
+PUBLISHED_UNCHANGED = (
+    "{options} would change the published description in {output}, which describe never "
+    "changes. Nothing was written. To check the experiment against it, repeat the command "
+    "without these options. To change it, use the notebook's step 1 (Check and save); or publish a "
+    "new description into another output folder (--output)."
+)
 NOT_IN_DRAFT = (
     "the channels of each acquisition, the image type and the meaning of the masks are not "
     "part of this draft and are answered in the notebook; the command line cannot publish "
@@ -175,12 +181,9 @@ def describe_command(args: argparse.Namespace) -> int:
         lines, blockers = draft_lines(draft, root), draft_blockers(draft)
         if not args.strict:
             lines.append(FAST_HINT)
-    if found is not None and args.id:  # never silently ignored
-        print(ID_ONLY_NEW)
-        return 1
-    if args.rgb_header_override:  # never silently ignored
-        new_fast = found is None and not args.strict
-        print(OVERRIDE_NEEDS_CHANNELS if new_fast else OVERRIDE_ONLY_FAST)
+    ignored = _ignored_options(args, published=found is not None, output=output)
+    if ignored is not None:
+        print(ignored)
         return 1
     print("\n".join(lines))
     if found is not None:
@@ -198,13 +201,26 @@ def describe_command(args: argparse.Namespace) -> int:
             "changed. Correct the channel names or order in the notebook, save the "
             "description, then run preprocessing again."
         )
-        return 0
+        return 1  # a header contradiction is never a success (review of v0.10.1)
     if not blockers:
         print("Nothing to publish: the published description matches the folders.")
         return 0
     print("Not published. What is missing:")
     print("\n".join(f"  - {item}" for item in blockers))
     return 1
+
+
+def _ignored_options(args: argparse.Namespace, *, published: bool, output: Path) -> str | None:
+    """Return the refusal of an option describe would ignore, or None: never silently ignored."""
+    given = _fast_options_given(args)
+    if published and given:  # review of v0.10.1
+        return PUBLISHED_UNCHANGED.format(options=", ".join(given), output=output)
+    if published and args.id:
+        return ID_ONLY_NEW
+    if args.rgb_header_override:
+        new_fast = not published and not args.strict
+        return OVERRIDE_NEEDS_CHANNELS if new_fast else OVERRIDE_ONLY_FAST
+    return None
 
 
 def _named(args: argparse.Namespace, draft: Draft) -> Draft | None:
@@ -357,6 +373,18 @@ def next_steps(args: argparse.Namespace, excluded: list[str]) -> list[str]:
         f"  morphobricks-preprocessing run {experiment}{options}",
         "If check suggests an --axes value, review it and give it to run.",
     ]
+
+
+def _fast_options_given(args: argparse.Namespace) -> list[str]:
+    """Return the fast-mode statements given, which only a new description can take."""
+    given = {
+        "--channels": args.channels is not None,
+        "--image-type": args.image_type is not None,
+        "--accept-ids": args.accept_ids,
+        "--comparable": args.comparable,
+        "--confirmed-on": args.confirmed_on is not None,
+    }
+    return [name for name, used in given.items() if used]
 
 
 def _publish_fast(

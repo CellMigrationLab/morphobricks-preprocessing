@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import shlex
 
+from .he_tissue_mask import current_rule, resolved_fov
 from .plane_errors import PlaneReadError
 from .run_inputs import RunInputs
 from .run_inputs_tissue import (
@@ -125,6 +126,10 @@ def tissue_mask_command(args: argparse.Namespace) -> int:
             f"{run.masks_root}, where the tissue masks go. Nothing was written."
         )
         return 1
+    refused = _prerequisites(run, images, args.rule)
+    if refused is not None:  # checked before a masks folder is created (review of v0.10.1)
+        print(refused)
+        return 1
     created = run.masks_root is None
     if created:
         try:
@@ -163,6 +168,25 @@ def tissue_mask_command(args: argparse.Namespace) -> int:
     ids = sorted({r.mask_id for r in written})
     print(tissue_next_steps(ids, run.masks_root, _commands(args.output, ids, run.masks_root)))
     return 0
+
+
+def _prerequisites(run: RunInputs, images: tuple[str, ...], rule: str) -> str | None:
+    """Return the first refusal of the rule, scikit-image or an image; None when all are met.
+
+    Nothing is read or written: the images are checked from the run's records (declared rgb,
+    8-bit, three channels, one plane), the rule and the ``he-mask`` extra by
+    :func:`.he_tissue_mask.current_rule`.
+    """
+    try:
+        current_rule(rule)
+    except (TypeError, ValueError, ImportError) as exc:
+        return f"No tissue mask written; nothing was created. {exc}"
+    for image in images:
+        try:
+            resolved_fov(run, image)
+        except ValueError as exc:  # RunInputsError included
+            return _refusal(image, exc)
+    return None
 
 
 def _refusal(image: str, exc: Exception) -> str:

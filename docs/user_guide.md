@@ -984,9 +984,10 @@ processing. `check` prints what will be analysed, the label tree, the number of 
 condition and biological repeat (with `!` marking unbalanced ones), the problems found and the
 suggested axis roles.
 
-To check the same images and external masks as your intended run, give `check` the same
-`--exclude`, `--masks` and `--mask-axes` options. Unlike `run`, `check` does not automatically
-reuse all these recorded choices.
+In an output folder that already holds a run, `check` without `--exclude` or `--masks` uses that
+run's exclusions and masks folder, as the next `run` does, and says so. To check other images or
+masks than the earlier run used, give `check` the `--exclude`, `--masks` and `--mask-axes`
+options you will give `run`.
 
 **Axis roles (`--axes`).** `--axes` gives one role per dimension of the images, in their
 stored order: `X`, `Y`, `Z`, `C`, `T`, or `-` for a length-1 dimension without a role. For
@@ -1227,7 +1228,10 @@ given in the notebook), so `--publish` publishes nothing from a draft made of fo
 lists what is missing. For
 a published description that matches the folders it says `Nothing to publish` and exits with
 status 0; for one whose only change is in the image headers, it says that no answer is
-missing and that the run stops until the headers fit, and exits with status 0; for one that
+missing and that the run stops until the headers fit, and exits with status 1 (v0.10.1: a
+header contradiction is never reported as a success); the fast-mode options (`--channels`, `--image-type`,
+`--accept-ids`, `--comparable`, `--confirmed-on`) are refused for a published description, which
+`describe` never changes (v0.10.1); for one that
 no longer matches otherwise, it lists the new, gone or changed folders and leaves the file as
 it is. Like the other commands, `describe` exits with status 1 when it reports an
 error (an experiment folder that is not found, an unreadable description) and 0 otherwise.
@@ -1987,6 +1991,7 @@ continues.
 | `copy_folder_overlaps_masks` | Error | `convert`: the folder for the copies is the masks folder, inside it, or holds it; copies there would be read as masks. Choose a folder outside the masks folder. |
 | `copy_folder_not_a_folder` | Error | `convert`: the path given with `--to` is a file. Choose a folder. |
 | `copy_path_too_long` | Error | `convert` on Windows: a copy would have a file whose path, while it is written in the conversion's work folder, is longer than 259 characters, or a folder whose path is longer than 247, which Windows cannot handle. Nothing is written. Choose a folder for the copies with a shorter path, or shorten the names of the images or folders named. Not checked when Windows' long paths are enabled (the `LongPathsEnabled` setting). |
+| `rgb_axes_contradict_header` | Error | `convert`: an image stored as RGB colour (three samples per pixel) was given axis roles that put the colour samples on another role than C, so the copies would mix colours with rows or columns (v0.10.1). Nothing is written. Give the stored order with the colours as C: an RGB TIFF stores them last, `--axes YXC`. |
 | `copy_names_collide` | Error | An OME-Zarr copy: two images of one folder differ only by their extension, so their copies would have the same name. Nothing is written. Rename or exclude one of them. |
 | `copy_folder_has_links` | Error | `convert`: the folder for the copies holds symbolic links (directory junctions on Windows) or mount points, named `link -> target`, through which the copies would be written elsewhere, perhaps over the originals. Nothing is written; remove them or choose a new, empty folder. |
 | `copy_folder_unreadable` | Error | `convert`: a folder below the folder for the copies cannot be read, or disappeared while it was checked, so it cannot be checked for links or mount points; it is named. Nothing is written. Make it readable or remove it, or choose a new, empty folder. |

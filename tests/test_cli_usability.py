@@ -19,6 +19,8 @@ import tifffile
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.description import description_from_bytes
 from morphobricks_preprocessing.description_file import DESCRIPTION_FILENAME
+from morphobricks_preprocessing.mask_declare import declared_types
+from morphobricks_preprocessing.run.description_run import load_description
 
 DAY = "2026-12-03"
 YES = ["--accept-ids", "--comparable", "--confirmed-on", DAY]
@@ -308,6 +310,32 @@ def test_declaring_an_ignored_type_takes_it_off_the_list_and_both_at_once_is_ref
     assert "Give at least one --type" in capsys.readouterr().out
 
 
+def test_without_comparable_the_blocker_points_to_the_notebook(tmp_path, capsys):
+    # Review of v0.10.1: a repeat that is not comparable has no command-line answer.
+    root, out = tmp_path / "exp", tmp_path / "out"
+    _ome(root / "CTRL" / "rep1" / "img.ome.tif")
+    command = ["describe", str(root), "--output", str(out), "--channels", "DNA,ACTIN"]
+    rest = ["--image-type", "channels", "--accept-ids", "--confirmed-on", DAY, "--publish"]
+    assert main([*command, *rest]) == 1
+    printed = capsys.readouterr().out
+    assert "--comparable" in printed and "Check and save card" in printed
+    assert not (out / DESCRIPTION_FILENAME).exists()
+
+
+def test_a_refused_ignore_declares_nothing_given_with_type(tmp_path, capsys):
+    # Review of v0.10.1: --type was published and then --ignore refused, leaving half a change.
+    _, out = _labelled(tmp_path)
+    found, _ = load_description(out)
+    before = (out / DESCRIPTION_FILENAME).read_bytes() if found is not None else None
+    capsys.readouterr()
+    command = ["declare-masks", "--output", str(out), "--type", "cells=instances"]
+    assert main([*command, "--ignore", "bad/name"]) == 1
+    assert "Nothing was written." in capsys.readouterr().out
+    after = (out / DESCRIPTION_FILENAME).read_bytes() if found is not None else None
+    assert after == before and "cells" not in declared_types(out)
+    assert not (out / "ignored_masks.toml").exists()
+
+
 def test_an_invalid_ignore_file_stops_check_and_run(tmp_path, capsys):
     root, out = _labelled(tmp_path)
     capsys.readouterr()
@@ -466,6 +494,21 @@ def test_describe_id_is_refused_for_a_published_or_strict_description(tmp_path, 
     capsys.readouterr()
     assert main(["describe", str(root), "--output", str(out), "--id", "CTRL=c"]) == 1
     assert "--id names the IDs of a new fast-mode description" in capsys.readouterr().out
+
+
+def test_describe_refuses_fast_options_that_would_change_a_published_description(tmp_path, capsys):
+    # Independent review of v0.10.1: --channels and the other fast-mode statements were ignored
+    # for a published description, so a changed channel list looked accepted.
+    root, out = tmp_path / "exp", tmp_path / "out"
+    _ome(root / "CTRL" / "rep1" / "img.ome.tif")
+    assert main(["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]) == 0
+    before = (out / DESCRIPTION_FILENAME).read_bytes()
+    capsys.readouterr()
+    assert main(["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]) == 1
+    printed = capsys.readouterr().out
+    assert "--channels" in printed and "would change the published description" in printed
+    assert (out / DESCRIPTION_FILENAME).read_bytes() == before
+    assert main(["describe", str(root), "--output", str(out), "--publish"]) == 0
 
 
 # --- 5. and 6. RGB as OME-Zarr: convert --store ome-zarr, then the suggestion ---------------

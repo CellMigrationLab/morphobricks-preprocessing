@@ -102,9 +102,10 @@ def _statements(
     if not comparable:
         blockers.append(
             "Comparability has not been confirmed. Add --comparable only if the samples in each "
-            "biological repeat were prepared and acquired comparably. Otherwise, review the "
-            "experimental grouping in the notebook. Do not confirm an incorrect experimental "
-            "design."
+            "biological repeat were prepared and acquired comparably. If some repeats were not, "
+            "do not add --comparable: answer for each biological repeat on the notebook's Check "
+            "and save card (step 1), which records the repeats that are not comparable. Do not "
+            "confirm an incorrect experimental design."
         )
     if confirmed_on is None or not valid_day(confirmed_on):
         blockers.append("give the day of your statements as YYYY-MM-DD (--confirmed-on)")

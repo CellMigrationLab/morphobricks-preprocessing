@@ -305,3 +305,17 @@ def lock_issue(exc: OutputLockedError) -> ValidationIssue:
         "Wait for it to finish. If none is going on (it was stopped or the computer "
         f"restarted), remove the lock: {removal}",
     )
+
+
+def rgb_axes_issue(paths: list[str]) -> ValidationIssue:
+    """Refuse axis roles that put an RGB TIFF's colour samples on another role than C."""
+    return error(
+        "rgb_axes_contradict_header",
+        f"{plural(len(paths), 'image')} {agree(paths, 'is', 'are')} stored as RGB colour "
+        "(three samples per pixel), but the axis roles given put the colour samples on "
+        "another role than C, so the copies would mix colours with image rows or columns. "
+        "Nothing was written.",
+        paths,
+        "Give the stored order of these images with the colour samples as C: an RGB TIFF "
+        "stores its colours last, so --axes YXC.",
+    )

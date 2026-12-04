@@ -68,6 +68,7 @@ from .description_run_text import physical_issues
 from .discovery import default_output_folder
 from .image_type import review_image_type
 from .log_target import log_refusal, run_log_refusal
+from .manifest import RunManifest
 from .mask_text import mask_summary
 from .masks import mask_axes_option
 from .physical_check import undeclared_mask_types
@@ -349,21 +350,16 @@ def _check(args: argparse.Namespace) -> int:
         return 1
     # As 'run' reads images lacking some axes (F10); no Z or T size without the axis.
     recorded = recorded_run(args)
+    reused_inputs = _reuse_recorded_inputs(args, recorded)
     missing = missing_as_singleton(args, recorded)
     pre, review = suggested_review(command_preflight(args), missing_as_singleton=missing)
+    if reused_inputs:
+        print(reused_inputs, end="\n\n")
     print(preflight_summary(pre))
     if pre.discovery.leaves:
         print()
         print(label_tree(pre.discovery))
-    if pre.masks is not None:
-        print()
-        print(mask_summary(pre.masks))
-    if pre.dataset.balance.cells:
-        print()
-        print(balance_summary(pre.dataset.balance))
-    if pre.calibration.calibration is not None:
-        print()
-        print(calibration_summary(pre.calibration.calibration))
+    _print_found(pre)
     if pre.issues:
         print()
         print(format_issues(pre.issues))
@@ -444,6 +440,38 @@ def check_status(
         f"Header check passed.{saved} Review the warnings and axis roles above, then run "
         f"preprocessing:\n  {' '.join(words)}"
     )
+
+
+def _print_found(pre: Preflight) -> None:
+    """Print the masks, the balance of the design and the calibration the preflight found."""
+    if pre.masks is not None:
+        print(f"\n{mask_summary(pre.masks)}")
+    if pre.dataset.balance.cells:
+        print(f"\n{balance_summary(pre.dataset.balance)}")
+    if pre.calibration.calibration is not None:
+        print(f"\n{calibration_summary(pre.calibration.calibration)}")
+
+
+def _reuse_recorded_inputs(args: argparse.Namespace, recorded: RunManifest | None) -> str:
+    """Take the earlier run's exclusions and masks folder where none is given, as ``run`` does.
+
+    ``check`` then checks what ``run`` would read (review of v0.10.1): without this, a check
+    of an output folder whose run used a masks folder or exclusions checked other inputs than
+    the next run. Returns the line saying what was taken over ("" when nothing was).
+    """
+    if recorded is None:
+        return ""
+    taken = []
+    if not args.exclude and recorded.settings.exclude:
+        args.exclude = list(recorded.settings.exclude)
+        taken.append(f"{len(args.exclude)} excluded image(s)")
+    folder = (recorded.masks or {}).get("folder")
+    if args.masks is None and folder:
+        args.masks = folder
+        taken.append(f"the masks folder {folder}")
+    if not taken:
+        return ""
+    return f"Checking with what the earlier run used, as the next run will: {' and '.join(taken)}."
 
 
 def undeclared_mask_issues(args: argparse.Namespace, pre: Preflight) -> list[ValidationIssue]:
