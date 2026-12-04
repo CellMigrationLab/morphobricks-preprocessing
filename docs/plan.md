@@ -1836,7 +1836,9 @@ Raised during review; to be decided before the milestones that need them:
     the installers are not followed (a Spec note for the owner).
 
 94. How should the command line close the gaps a new user met before the next brick (v0.10.1,
-    pull request 620)? *Decided (owner, 3 December 2026):* the image-type suggestion of `check`
+    pull request 620)? *Proposed by the session that built pull request 620 (3 December 2026),
+    pending the owner's review* (the owner did not decide these choices explicitly): the
+    image-type suggestion of `check`
     and `run` follows the published description when it declares every acquisition `rgb` (no
     marker is written into OME-Zarr copies: OME-NGFF 0.4 has no colour field); an image type
     recorded by an earlier run still comes before the suggestion (`--image-type`, then the
@@ -1844,3 +1846,16 @@ Raised during review; to be decided before the milestones that need them:
     option, without a folder for every acquisition, with a folder (repeatable, relative to the
     experiment) for that one; `check` reports an undeclared mask type as an error, as `run`
     refuses it, and exits with status 1.
+    *Decided (owner, 4 December 2026), folded into v0.10.1 before its release:* `describe --id
+    FOLDER=ID` (fast mode, repeatable) names any condition, biological-repeat or
+    technical-repeat folder's ID, checked with the notebook's rules (`Draft.confirm_id`), so a
+    folder named `control` (`E_FORBIDDEN_FIELD`) is no dead end; a refusal names the option,
+    and the open-question line offers only options that can answer it (never `--accept-ids`
+    for an ID with no proposal); a label used at two levels takes `condition:`, `repeat:` or
+    `technical:`. `tissue-mask` creates the run's masks folder when there is none
+    (`<experiment>_masks` beside the experiment, or the empty folder `--masks` names), records
+    it by running preprocessing again with it, as `run --masks` records one, and says so in one
+    line; its refusals name the image once, and its next steps give the `declare-masks`, `run`
+    and `masks` commands and the region as `region_mask` in a brick's settings.
+    `A_DESCRIPTION_REQUIRED` names both routes that publish a description (the notebook, and
+    `describe --publish`).
