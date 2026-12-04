@@ -40,6 +40,7 @@ from .conversion_issues import (
     overlap_issue,
     path_too_long_issue,
     pixel_type_issue,
+    rgb_axes_issue,
 )
 from .conversion_record import CONVERTED, COPIED, PROJECTED, RECORD_FILENAME, CopyEntry
 from .conversion_write import WORK_FOLDER, partial_path
@@ -166,6 +167,7 @@ def _plan(
             for rel, meta in headers.items()
             if rel in review.file_mappings and not meta.is_ome_zarr
         }
+    issues += _rgb_contradictions(to_convert, headers, review.file_mappings)
     issues += _cannot_convert(root, to_convert, headers, review.file_mappings, memory_limit)
     if has_errors(issues):
         return (), issues
@@ -178,6 +180,20 @@ def _plan(
         else:
             planned.append(_copied(rel, headers.get(rel), source, rel in pre.excluded))
     return _stored(tuple(planned), issues, as_zarr)
+
+
+def _rgb_contradictions(
+    to_convert: set[str], headers: dict[str, TiffMetadata], mappings: dict[str, AxisMapping]
+) -> list[ValidationIssue]:
+    """Refuse the RGB TIFFs whose colour samples (``S``) are given another role than C."""
+    wrong = sorted(
+        rel
+        for rel in to_convert
+        if headers[rel].rgb_samples
+        and "S" in mappings[rel].axes
+        and mappings[rel].roles[mappings[rel].axes.index("S")] != "C"
+    )
+    return [rgb_axes_issue(wrong)] if wrong else []
 
 
 WINDOWS_MAX_PATH = 259

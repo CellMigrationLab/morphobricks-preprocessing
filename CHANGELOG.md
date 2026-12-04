@@ -19,6 +19,10 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Fixed
 
+- **`convert` refuses axis roles that put an RGB image's colours on rows or columns**
+  (`rgb_axes_contradict_header`, independent review of v0.10.1). `--axes CYX` on an RGB TIFF
+  (stored `YXS`) was written as channels of mixed colours and rows; the conversion now stops
+  before anything is written and names `--axes YXC`.
 - **OME-Zarr copies are written in spatial chunks, so a later brick can read them in windows.**
   `convert --store ome-zarr`, the notebook's OME-Zarr copy and `convert_experiment(...,
   store="ome-zarr")` wrote each plane as one chunk (the whole Y and X). A windowed route
