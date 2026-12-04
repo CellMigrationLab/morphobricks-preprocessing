@@ -19,6 +19,9 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Fixed
 
+- **`tissue-mask` checks the rule, the `he-mask` extra and every image before it creates a masks
+  folder**: a refusal (scikit-image missing, an image not declared rgb or not 8-bit RGB) used to
+  come after the folder was created and recorded in the run manifest.
 - **`declare-masks --type ... --ignore ...` either applies both or neither**: the `--ignore`
   values (names, a type also declared, a missing output folder, an unreadable
   `ignored_masks.toml`) are checked before any type is declared (`mask_declare.check_ignore`).

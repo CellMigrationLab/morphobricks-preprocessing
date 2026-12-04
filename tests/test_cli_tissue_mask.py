@@ -133,6 +133,22 @@ def test_a_plane_that_cannot_be_read_exits_1_with_its_message(tmp_path, capsys, 
 # --- No masks folder: created and recorded (owner, 4 December 2026) --------------------------
 
 
+def test_a_missing_extra_is_refused_before_a_masks_folder_is_created(tmp_path, capsys, monkeypatch):
+    # Review of v0.10.1: the masks folder was created and recorded, then scikit-image refused.
+    from morphobricks_preprocessing import he_tissue_mask as helper
+
+    run = rgb_run(tmp_path, masks=False)
+    manifest = (run.output_folder / "run_manifest.json").read_bytes()
+    monkeypatch.setitem(sys.modules, "skimage", None)
+    monkeypatch.setattr(helper, "hed_matrix", helper.hed_matrix.__wrapped__)
+    args = ["tissue-mask", "--output", str(run.output_folder), "--to", "HETissue"]
+    assert main(args) == 1
+    printed = capsys.readouterr().out
+    assert "he-mask" in printed and "nothing was created" in printed
+    assert not (tmp_path / "experiment_masks").exists()
+    assert (run.output_folder / "run_manifest.json").read_bytes() == manifest
+
+
 def test_a_run_without_masks_folder_gets_one_recorded_as_run_masks_would(
     tmp_path, capsys, monkeypatch
 ):
