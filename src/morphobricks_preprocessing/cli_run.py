@@ -9,28 +9,28 @@ axes, design v0.4 §3) and for plain stacks that are new or changed;
 uses the recorded experiment folder (``experiment_not_recorded`` without one).
 ``--lab-links FILE`` gives lab-tool links, recorded in the run manifest only (never taken over
 by a later run), and ``--confirm-repeat-codes`` confirms their repeat codes (:mod:`.lab_links`).
-Also the helpers every command shares: :func:`parse_size` and :func:`command_preflight`.
+Also the helper every command shares, :func:`command_preflight`; :func:`parse_size` is in
+:mod:`.cli_run_options` (re-exported here).
 """
 
 from __future__ import annotations
 
 import argparse
-import re
+import shlex
 from dataclasses import replace
-from fractions import Fraction
 from pathlib import Path
 from typing import Literal
 
 from morphobricks_normalization.checks import IntensityCheckSettings
 from morphobricks_normalization.ranges import (
-    DEFAULT_ROBUST_QUANTILES,
-    HISTOGRAM_RANGES,
     HistogramSettings,
 )
 
 from .axes import AxisMapping, reference_axes
 from .axis_review import review_axes
 from .channel_identity import channel_identity_text
+from .cli_run_options import INTENSITY_HELP, add_run_settings
+from .cli_run_options import parse_size as parse_size
 from .discovery import default_output_folder
 from .image_type import IMAGE_TYPES, RGB, ImageTypeReview, review_image_type
 from .intensity import intensity_text
@@ -38,7 +38,6 @@ from .lab_links import INVALID, LabLinks, LabLinksError
 from .lab_links_file import read_lab_links
 from .manifest import RunManifest
 from .metadata import header_axes
-from .planes import DEFAULT_MEMORY_LIMIT
 from .report import (
     axis_check_summary,
     format_issues,
@@ -51,60 +50,6 @@ from .run.description_run import published_image_type
 from .run.recorded import usable
 from .run.reuse import read_previous, recorded_experiment_root
 from .validation import ValidationIssue, error
-
-_UNITS = {
-    "": 1,
-    "B": 1,
-    "KIB": 2**10,
-    "MIB": 2**20,
-    "GIB": 2**30,
-    "KB": 10**3,
-    "MB": 10**6,
-    "GB": 10**9,
-}
-
-
-def parse_size(text: str) -> int:
-    """Parse a memory size such as ``"1GiB"``, ``"1.5 GiB"`` or ``"1073741824"``.
-
-    The size must be an exact whole number of bytes above 0, computed without rounding
-    (``"1.5GiB"`` is 1610612736 bytes; ``"1.5"`` and ``"0.5B"`` are refused, issue #80).
-    ``argparse`` calls it while reading the command line, so a refused size stops the
-    command before anything is read.
-
-    Raises
-    ------
-    argparse.ArgumentTypeError
-        If the text is not a whole positive number of bytes.
-    """
-    match = re.fullmatch(r"\s*([0-9]+(?:\.[0-9]+)?)\s*([A-Za-z]*)\s*", text, flags=re.ASCII)
-    unit = match.group(2).upper() if match else None
-    if not match or unit not in _UNITS:
-        raise argparse.ArgumentTypeError(
-            f"{text!r} is not a memory size; use for example 1GiB, 512MiB or a number of bytes."
-        )
-    size = Fraction(match.group(1)) * _UNITS[unit]
-    if size.denominator != 1 or size <= 0:
-        raise argparse.ArgumentTypeError(
-            f"{text!r} is not a whole number of bytes above 0; use for example 1GiB, 512MiB "
-            "or a whole number of bytes."
-        )
-    return int(size)
-
-
-def parse_workers(text: str) -> int | str:
-    """Parse ``--workers``: a whole number of at least 1, or ``auto`` (issue #107).
-
-    Raises
-    ------
-    argparse.ArgumentTypeError
-        For any other text.
-    """
-    if text == "auto":
-        return text
-    if not re.fullmatch(r"[0-9]+", text, flags=re.ASCII) or int(text) < 1:
-        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number of at least 1 or auto.")
-    return int(text)
 
 
 def command_preflight(args: argparse.Namespace) -> Preflight:
@@ -162,8 +107,9 @@ def add_missing_as_singleton(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--missing-as-singleton",
         action=argparse.BooleanOptionalAction,
-        help="confirm that images lacking some axes have one plane along them (default: as "
-        "in the earlier run, else no)",
+        help="confirm that an image without a particular dimension has size 1 along it "
+        "(default: as in the earlier run, else no). This does not enable analysis of "
+        "multi-slice Z-stacks",
     )
 
 
@@ -239,7 +185,7 @@ def add_run_arguments(run: argparse.ArgumentParser) -> None:
         The ``run`` command's parser.
     """
     _run_inputs(run)
-    _run_settings(run)
+    add_run_settings(run)
     run.add_argument("--log", metavar="FILE", help="write technical details to this file")
 
 
@@ -248,20 +194,24 @@ def _run_inputs(run: argparse.ArgumentParser) -> None:
     run.add_argument(
         "--axes",
         metavar="ROLES",
-        help="role of each axis of the images, in the order of their axes: X, Y, Z, C, T, or "
-        "- for none (for example ZCYX). 'check' prints the suggested value. Needed for the "
-        "first run unless every image names its axes, and again for plain stacks that are "
-        "new or changed",
+        help="roles of the stored dimensions, in their stored order: Y and X are image height "
+        "and width, C is channel, Z is depth, T is time, - an unused length-1 dimension (for "
+        "example CYX). 'check' prints the suggested value. Needed for the first run unless "
+        "every image names its axes, and again for plain stacks that are new or changed",
     )
     run.add_argument(
         "--image-type",
         choices=IMAGE_TYPES,
-        help="fluorescence (each channel a separate stain) or rgb (colour images with "
-        "three channels); default: the earlier run's, else the type suggested from the "
-        "image headers, printed",
+        help="fluorescence (each channel a separate stain; the description calls it "
+        "channels) or rgb (colour images with three channels); default: the earlier run's, "
+        "else the type suggested from the image headers. The published description is the "
+        "record of what your channels are: correct it there, not with this option",
     )
     run.add_argument(
-        "--no-masks", action="store_true", help="drop the masks folder of the earlier run"
+        "--no-masks",
+        action="store_true",
+        help="stop using the previously recorded external masks folder (does not delete mask "
+        "files)",
     )
     run.add_argument(
         "--no-exclude",
@@ -293,77 +243,11 @@ def _run_inputs(run: argparse.ArgumentParser) -> None:
     run.add_argument(
         "--verify-content",
         action=argparse.BooleanOptionalAction,
-        help="reuse rows only when each image's content SHA-256 is the one recorded with them, "
-        "not only its size and modification time (reads every image once more; changing it "
-        "recomputes every row; on by default: as in the earlier run, else yes; "
-        "--no-verify-content opts out and the manifest records that)",
+        help="verify that each image's contents are unchanged before reusing its histogram "
+        "(on by default for a new run; as in the earlier run otherwise). This reads the image "
+        "files again but avoids recomputing unchanged histograms; changing it recomputes "
+        "every row. --no-verify-content opts out, and the run manifest records that",
     )
-
-
-def _run_settings(run: argparse.ArgumentParser) -> None:
-    """Add the settings of ``run``; each one left out is the earlier run's, else the default."""
-    run.add_argument("--bins", type=int, help="bins per plane (default: depends on pixel type)")
-    run.add_argument(
-        "--histogram-range",
-        choices=HISTOGRAM_RANGES,
-        help="range of histograms that are not exact (float images, and integer images with "
-        "more values than bins): minmax (default, each plane's minimum to maximum) or robust "
-        "(between the --robust-quantiles, the pixels outside counted separately); 8- and "
-        "16-bit histograms are the same either way",
-    )
-    run.add_argument(
-        "--robust-quantiles",
-        type=float,
-        nargs=2,
-        metavar=("LOW", "HIGH"),
-        help="quantiles in percent of the robust range, also used by the range check "
-        f"(default {DEFAULT_ROBUST_QUANTILES[0]:g} {DEFAULT_ROBUST_QUANTILES[1]:g})",
-    )
-    run.add_argument(
-        "--memory-limit",
-        type=parse_size,
-        default=DEFAULT_MEMORY_LIMIT,
-        metavar="SIZE",
-        help="working-memory limit per plane, e.g. 2GiB (default: 1GiB)",
-    )
-    run.add_argument(
-        "--workers",
-        type=parse_workers,
-        default=1,
-        metavar="N|auto",
-        help="images read at once, each in its own thread (default 1: one after another); "
-        "auto: at most the CPUs and, with --max-ram, what the largest image's estimate fits. "
-        "The outputs are the same with any value",
-    )
-    run.add_argument(
-        "--max-ram",
-        type=parse_size,
-        metavar="SIZE",
-        help="with --workers auto: memory the run may use, e.g. 8GiB (an image that does not "
-        "fit stops the run before any pixel is read)",
-    )
-    checks = run.add_argument_group(
-        "intensity checks", "limits of the warnings printed after the run; the defaults suit most"
-    )
-    for name, (kind, metavar, text) in _INTENSITY_HELP.items():
-        checks.add_argument(
-            "--" + name.replace("_", "-"), dest=name, type=kind, metavar=metavar, help=text
-        )
-
-
-_INTENSITY_HELP = {
-    "outlier_limit": (
-        float,
-        "N",
-        "robust deviations beyond which an image or biological repeat is reported (default 3)",
-    ),
-    "saturation_limit": (
-        float,
-        "FRACTION",
-        "fraction of saturated pixels above which an image is reported (default 0.01, 1 %%)",
-    ),
-    "min_images": (int, "N", "fewest images a comparison needs (default 5)"),
-}
 
 
 def run_command(args: argparse.Namespace) -> int:
@@ -417,7 +301,32 @@ def run_command(args: argparse.Namespace) -> int:
         print(intensity_text(result.intensity))
     if result.channel_identity is not None:
         print(f"\n{channel_identity_text(result.channel_identity)}")
+    if result.written:
+        print(f"\n{completed_text(result.output_folder)}")
     return 0 if result.written else 1
+
+
+def completed_text(output: Path) -> str:
+    """Return the hand-off of a run that wrote its outputs (review 7.1): which folder to give on.
+
+    Parameters
+    ----------
+    output
+        The run's output folder.
+
+    Returns
+    -------
+    str
+    """
+    folder = shlex.quote(str(output))
+    return "\n".join(
+        [
+            f"Preprocessing completed. Review the warnings above. Use {output} as the input "
+            "folder for your next MorphoBricks analysis.",
+            "If your analysis uses masks, check their pixel values and relationships first:",
+            f"  morphobricks-preprocessing masks --output {folder}",
+        ]
+    )
 
 
 def lab_links_option(args: argparse.Namespace) -> LabLinks | None | Literal[False]:
@@ -530,7 +439,7 @@ def _settings_options(
     Each is None when none of its options is given (the run then uses the recorded one);
     None as a whole when a value is refused, which is printed.
     """
-    intensity = {k: getattr(args, k) for k in _INTENSITY_HELP if getattr(args, k) is not None}
+    intensity = {k: getattr(args, k) for k in INTENSITY_HELP if getattr(args, k) is not None}
     histogram = {
         k: v
         for k, v in (

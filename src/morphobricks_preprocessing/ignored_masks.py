@@ -30,6 +30,7 @@ type's are :class:`IgnoredMasksError`; nothing is guessed.
 from __future__ import annotations
 
 import os
+import shlex
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -104,12 +105,31 @@ def ignored_types(manifest: object) -> frozenset[str]:
     return frozenset(() if entry is None else entry["types"])
 
 
+def unreadable_fix(output_folder: str | os.PathLike) -> str:
+    """Say how to recover from an ignore list that cannot be read (declare-masks reads it first).
+
+    ``declare-masks`` reads the file before it writes it, so it refuses while the unreadable
+    file is there: the file is moved out (kept as a backup), then the list is made again.
+    """
+    output = shlex.quote(Path(output_folder).as_posix())
+    return (
+        f"Move {IGNORED_FILENAME} out of the output folder and keep it as a backup: "
+        "declare-masks reads the list before changing it, so it cannot rewrite an unreadable "
+        "one. Then recreate the list with morphobricks-preprocessing declare-masks --output "
+        f"{output} --ignore TYPE, once for every mask type you still intend to skip (replacing "
+        "TYPE with its name; --ignore can be repeated), and run preprocessing again."
+    )
+
+
 def name_problem(name: str) -> str | None:
     """Return why ``name`` cannot be an ignored mask type, or None when it can."""
     if not name or name != name.strip():
-        return "a mask type's name is not empty and has no space at its start or end"
+        return "Give a non-empty mask-type name without leading or trailing spaces."
     if any(c in name for c in "/\\") or any(ord(c) < 32 for c in name):
-        return "a mask type's name is one folder or label name: no '/', '\\' or control character"
+        return (
+            "Give a mask-type name that is one folder or label name, without '/', '\\' or "
+            "control characters."
+        )
     return None
 
 
@@ -187,4 +207,5 @@ __all__ = [
     "parse_ignored",
     "read_ignored",
     "recorded_ignored",
+    "unreadable_fix",
 ]

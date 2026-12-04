@@ -26,7 +26,13 @@ from ..conversion_record import ConversionReview, review_conversion
 from ..dataset import DatasetReport, check_dataset
 from ..discovery import DiscoveryResult, default_output_folder, discover_experiment
 from ..fingerprint import Fingerprint, current_fingerprint
-from ..ignored_masks import IGNORED_FILENAME, IgnoredMasks, IgnoredMasksError, read_ignored
+from ..ignored_masks import (
+    IGNORED_FILENAME,
+    IgnoredMasks,
+    IgnoredMasksError,
+    read_ignored,
+    unreadable_fix,
+)
 from ..mask_names import MASK_NAME_CODES, mask_name_issues
 from ..masks import MaskFile, MaskInventory, find_masks
 from ..metadata import (
@@ -309,9 +315,9 @@ def _ignored(output: Path) -> tuple[IgnoredMasks, tuple[ValidationIssue, ...]]:
         return IgnoredMasks(), (
             error(
                 "ignored_masks_invalid",
-                f"The list of ignored mask types cannot be read: {exc}",
+                f"The ignored-mask list cannot be read: {exc}",
                 [IGNORED_FILENAME],
-                "Write it again with declare-masks --ignore, or remove the file.",
+                unreadable_fix(output),
             ),
         )
 

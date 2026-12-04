@@ -26,7 +26,7 @@ from .run_inputs import RunInputs
 from .run_inputs_tissue import (
     HE_TISSUE_V2,
     NOT_REUSED,
-    PROVISIONAL_NOTE,
+    provisional_note,
     rgb_positions,
     tissue_next_steps,
 )
@@ -49,25 +49,46 @@ def add_tissue_mask_parser(commands: argparse._SubParsersAction) -> argparse.Arg
     """
     tissue = commands.add_parser(
         "tissue-mask",
-        help="write an H&E tissue mask (nuclei, red blood cells and empty space left out) of "
-        "each RGB image as a new binary region mask (needs the he-mask extra)",
+        help="create a binary H&E tissue mask for each 8-bit RGB image of a preprocessing run "
+        "(provisional rule; needs the he-mask extra)",
+        description="""\
+Create a binary region mask for each selected 8-bit RGB H&E image in a
+completed preprocessing run. A provisional fixed rule attempts to exclude
+nuclei, red blood cells and empty background. Inspect the masks before you use
+them.
+
+Requires:
+  8-bit RGB images (three colour channels), one depth plane and one time point
+  the he-mask installation extra""",
+        epilog="""\
+Example:
+  morphobricks-preprocessing tissue-mask \\
+      --output he_MorphoBricks_Preprocessing --to HETissue
+
+Inspect the generated masks, then declare them as binary. The command prints
+the next commands to run.""",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     tissue.add_argument(
-        "--output", metavar="FOLDER", required=True, help="the output folder of the run"
+        "--output",
+        metavar="FOLDER",
+        required=True,
+        help="the preprocessing output folder containing morphobricks.toml",
     )
     tissue.add_argument(
         "--to",
         metavar="NEW_ID",
         required=True,
-        help="the new mask ID; declare it binary afterwards",
+        help="new, unused mask identifier, for example HETissue; declare it as binary after "
+        "checking the generated masks",
     )
     tissue.add_argument(
         "--image",
         action="append",
         default=[],
         metavar="PATH",
-        help="only this image, relative to the experiment folder (repeatable; default: every "
-        "image of a unit declared rgb)",
+        help="create masks only for this image, relative to the experiment folder "
+        "(repeatable). By default, every RGB image; other images do not receive this mask",
     )
     tissue.add_argument(
         "--masks",
@@ -93,7 +114,10 @@ def tissue_mask_command(args: argparse.Namespace) -> int:
         return 1
     images = tuple(args.image) or rgb_positions(run)
     if not images:
-        print("The run has no image of a unit declared rgb; nothing was written.")
+        print(
+            "No images in this preprocessing run are declared RGB; tissue-mask requires RGB "
+            "H&E images. Nothing was written."
+        )
         return 1
     if args.masks and run.masks_root is not None:
         print(
@@ -101,17 +125,18 @@ def tissue_mask_command(args: argparse.Namespace) -> int:
             f"{run.masks_root}, where the tissue masks go. Nothing was written."
         )
         return 1
-    if run.masks_root is None:
+    created = run.masks_root is None
+    if created:
         try:
             run = create_masks_folder(run, args.masks).run
         except MasksFolderRefused as exc:
             print(f"No tissue mask written. {exc}")
             return 1
         print(
-            f"The run had no masks folder: created {run.masks_root} and recorded it, as "
-            "run --masks does."
+            f"Masks folder created and registered: {run.masks_root}. The preprocessing run "
+            "now records this folder."
         )
-    print(PROVISIONAL_NOTE)
+    print(provisional_note(args.rule))
     written = []
     for image in images:
         try:
@@ -119,15 +144,20 @@ def tissue_mask_command(args: argparse.Namespace) -> int:
         # Every refusal: RunInputsError, a missing extra, and a plane that cannot be read (#469).
         except (ValueError, ImportError, PlaneReadError, OSError) as exc:
             print(_refusal(image, exc))
+            if created:
+                print(f"The registered masks folder {run.masks_root} remains in place.")
             if written:
-                print(f"{plural(len(written), 'image')} before it stay written.")
+                print(
+                    f"The masks of {plural(len(written), 'earlier image')} remain available. "
+                    "Complete the required masks before declaring this mask type."
+                )
             return 1
         written.append(result)
-        state = "written" if result.published else "already written"
+        state = "saved" if result.published else "already saved"
         kept = 100 * result.fractions["kept"]
-        line = f"{image}: {result.path} ({state}), kept {kept:.1f} %"
+        line = f"{image}: mask {state} to {result.path}; retained area: {kept:.1f} % of the image"
         if kept == 0:
-            line += " (nothing kept: an empty region)"
+            line += " (empty region: no tissue pixels retained; inspect this image)"
         print(line if result.reusable else f"{line}; {NOT_REUSED}")
     print()
     ids = sorted({r.mask_id for r in written})

@@ -288,8 +288,8 @@ def undeclared_mask_types(
     """Return ``R_MASK_TYPE_NOT_DECLARED`` for each mask type found that is not declared.
 
     The one rule of ``run`` (through :func:`check_physical`) and ``check``: a mask type found
-    (a masks folder's subfolder, ``<image>_<type>.tif`` beside the images, or an OME-Zarr
-    label image) must be the ``source_type`` of a declared mask. Only names are compared.
+    (a masks folder's subfolder, ``<image>_<type>.tif`` in the masks folder, or an
+    OME-Zarr label image) must be the ``source_type`` of a declared mask. Only names are compared.
     """
     known = {mask.source_type for mask in description.masks.values()}
     return [

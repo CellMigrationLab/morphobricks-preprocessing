@@ -194,7 +194,7 @@ def test_a_hand_built_rgb_fov_of_a_channels_position_is_refused(tmp_path, monkey
     run = channels_run(tmp_path)
     (own,) = run.fovs()
     no_reads(monkeypatch)
-    with pytest.raises(ValueError, match="is declared channels; the H&E tissue mask takes a unit"):
+    with pytest.raises(ValueError, match="was described as separate channels rather than RGB"):
         run.he_tissue_mask(dataclasses.replace(own, image_type="rgb"), output_mask_id="HETissue")
 
 
@@ -324,7 +324,9 @@ def test_a_foreign_file_and_an_existing_file_are_refused_before_any_read(run, mo
     no_reads(monkeypatch)
     with pytest.raises(ValueError, match="holds masks of the type 'Other' that this helper"):
         run.he_tissue_mask(IMAGE, output_mask_id="Other")
-    with pytest.raises(ValueError, match=f"{OUT} exists .* unverified code identity"):
+    with pytest.raises(
+        ValueError, match=f"A different mask already exists at {OUT} .* unverified code identity"
+    ):
         run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
     assert tree(run.masks_root) == before
 

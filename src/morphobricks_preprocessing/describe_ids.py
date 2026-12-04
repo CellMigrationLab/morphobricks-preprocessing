@@ -14,10 +14,12 @@ levels (a condition and a technical repeat both called ``a``) needs the level:
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import shlex
+import unicodedata
+from collections.abc import Collection, Iterable, Sequence
 
 from .draft import Draft, DraftError
-from .draft_ids import IdKind
+from .draft_ids import IdKind, id_problems
 
 LEVELS: dict[str, IdKind] = {
     "condition": "conditions",
@@ -32,9 +34,74 @@ NOUNS: dict[IdKind, str] = {
 }
 
 
-def id_option(folder: str, value: str = "<ID>") -> str:
-    """Return the ``--id`` option that names ``folder``'s ID (``<ID>`` as a placeholder)."""
-    return f"--id {folder}={value}"
+_RESERVED = "This name is reserved. Choose another identifier."
+_USED = "This identifier has already been used for another entry. Choose an unused identifier."
+REASONS: dict[str, str] = {
+    "E_FORBIDDEN_FIELD": _RESERVED,
+    "E_ID_RESERVED": _RESERVED,
+    "E_ID_SYNTAX": (
+        "This identifier contains characters that are not permitted. Choose a valid identifier."
+    ),
+    "E_ID_TEXT": (
+        "This identifier is empty, starts or ends with a space, or reads as a missing value "
+        "(such as NA or none). Choose a valid identifier."
+    ),
+    "E_ID_NOT_NFC": (
+        "This identifier contains accented characters in a form that is not permitted (not "
+        "Unicode NFC). Type it again, or choose another identifier."
+    ),
+    "E_SINGLE_MISUSE": (
+        "'single' is kept, in lower case, for a level without its own folder. Choose another "
+        "identifier."
+    ),
+    "E_ID_CASE_COLLISION": (
+        "This identifier differs from another identifier only in upper/lower case. Choose a "
+        "distinct identifier."
+    ),
+    "R_USED_ID_REUSED": _USED,
+    "id_in_use_in_draft": _USED,
+    "in_use": _USED,
+}
+"""Why an ID is refused, in words, by the code the ID rules give (``id_problems``, the draft)."""
+
+
+def reasons(codes: Iterable[str]) -> str:
+    """Say why an ID is refused, each reason once, then the codes in brackets."""
+    codes = tuple(dict.fromkeys(codes)) or ("in_use",)
+    said = dict.fromkeys(REASONS.get(code, "This identifier is not permitted.") for code in codes)
+    shown = ", ".join(code for code in codes if code != "in_use")
+    text = " ".join(said)
+    return f"{text[:-1]} ({shown})." if shown else text
+
+
+def example_id(kind: IdKind, folder: str, used: Collection[str] = ()) -> str:
+    """Return an allowed ID to show for ``folder``: ``ctrl`` for ``control``, else from its name."""
+    if folder == "control":
+        return "ctrl"
+    base = unicodedata.normalize("NFC", folder.strip()) or "Group"
+    for candidate in (base, f"{base}_1", f"{base}_2", "Group1"):
+        if not id_problems(kind, candidate, used):
+            return candidate
+    return "Group1"
+
+
+def id_option(folder: str, value: str) -> str:
+    """Return the ``--id`` option that names ``folder``'s ID, quoted for the shell where needed."""
+    return f"--id {shlex.quote(f'{folder}={value}')}"
+
+
+def needs_id(kind: IdKind, folder: str, used: Collection[str] = ()) -> str:
+    """Say why ``folder`` has no proposed ID and which ``--id`` names one (a concrete example)."""
+    codes = id_problems(kind, folder, used)
+    noun, option = NOUNS[kind], id_option(folder, example_id(kind, folder, used))
+    if {"E_FORBIDDEN_FIELD", "E_ID_RESERVED"} & set(codes):
+        why = f" because {folder!r} is reserved ({', '.join(codes)})."
+    else:
+        why = f". {reasons(codes)}"
+    return (
+        f"The {noun} {folder!r} needs another identifier{why} Keep the folder name and add "
+        f"{option} (or type the ID in the notebook)."
+    )
 
 
 def _keys(draft: Draft, kind: IdKind) -> Sequence[str]:
@@ -79,7 +146,10 @@ def apply_ids(draft: Draft, given: Sequence[str]) -> tuple[Draft, list[str]]:
         if len(found) > 1:
             prefixes = [p for p, kind in LEVELS.items() if (kind, folder) in found]
             levels = " or ".join(id_option(f"{p}:{folder}", value) for p in prefixes)
-            refusals.append(f"--id {item}: {folder!r} names folders of two levels: give {levels}")
+            refusals.append(
+                f"--id {item}: the name {folder!r} occurs at more than one folder level. "
+                f"Specify which level you mean: {levels}."
+            )
             continue
         key = found[0]
         if key in seen:
@@ -89,11 +159,12 @@ def apply_ids(draft: Draft, given: Sequence[str]) -> tuple[Draft, list[str]]:
         try:
             draft = draft.confirm_id(key[0], key[1], value)
         except DraftError as exc:
+            example = example_id(key[0], key[1], draft.used_ids.get(key[0], ()))
             refusals.append(
-                f"--id {item}: {value!r} cannot be the ID of {NOUNS[key[0]]} {key[1]} "
-                f"({', '.join(exc.codes) or exc}); give an allowed ID: {id_option(folder)}"
+                f"--id {item}: {value!r} cannot be the ID of {NOUNS[key[0]]} {key[1]!r}. "
+                f"{reasons(exc.codes)} For example: {id_option(folder, example)}"
             )
     return draft, refusals
 
 
-__all__ = ["LEVELS", "apply_ids", "id_option"]
+__all__ = ["LEVELS", "REASONS", "apply_ids", "example_id", "id_option", "needs_id", "reasons"]

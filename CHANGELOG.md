@@ -17,6 +17,21 @@ are unchanged; one optional output-folder file (`ignored_masks.toml`) and one op
 key (`ignored_masks`) are new. A v0.10.0 reader of a run that uses them ignores the key and so
 refuses the skipped label images as unrecorded: refused, never silently wrong.
 
+### Changed
+
+- **Command-line wording (independent review of v0.10.1, owner answers of 4 December 2026).**
+  Every subcommand has a description and examples in `--help`; option help is rewritten in plain
+  language. Success lines say what was saved and where, then print the next commands with the
+  user's own options, shell-quoted (`describe --publish`, `check`, `run`, `convert`,
+  `calibrate`, `declare-masks`, `tissue-mask`, `masks`). Refusals say what was refused, why and
+  what to do, with commands on their own lines (`A_DESCRIPTION_REQUIRED`, ID reasons in
+  `describe --id`, undeclared mask types with each representation's meaning, an unreadable
+  `ignored_masks.toml`, projection, conversion and tissue-mask refusals); the `zarr` install line
+  names the installed release. Issue codes, severities and paths are unchanged. README and user
+  guide follow (complete workflow, both masks-folder layouts, `plane_histograms.parquet`).
+  `cli_run_options` and `cli_describe_options` hold option definitions moved out of `cli_run`
+  and `cli_describe` (line limit); `parse_size` and `add_describe_parser` are re-exported.
+
 ### Fixed
 
 - **OME-Zarr copies are written in spatial chunks, so a later brick can read them in windows.**

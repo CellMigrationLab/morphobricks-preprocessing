@@ -8,16 +8,17 @@ line never offers ``--accept-ids`` for it.
 
 from __future__ import annotations
 
-from .describe_ids import id_option
+from .describe_ids import needs_id
 from .draft import Draft, OpenQuestion
-from .draft_ids import IdKind, id_problems
+from .draft_ids import IdKind
 from .validation import plural
 
 QUESTION_TEXT = {
     "id_pending": "choose the ID of {subject} (accept the proposal or type another)",
     "repeat_not_confirmed": (
-        "confirm that the folders of {subject} were prepared and acquired under the same "
-        "circumstances, so they are comparable"
+        "confirm, only if it is true, that the samples of {subject} were prepared and acquired "
+        "comparably; otherwise review the experimental grouping in the notebook. Do not confirm "
+        "an incorrect experimental design"
     ),
     "confirmed_on_missing": "{subject} is confirmed but has no date: confirm it again",
 }
@@ -30,8 +31,7 @@ def proposal(kind: IdKind, folder: str, proposed: str | None, named: str | None 
         return f"ID {named!r} (yours, --id)"
     if proposed is not None:
         return f"proposed ID {proposed!r}"
-    why = ", ".join(id_problems(kind, folder))
-    return f"no ID can be proposed ({why or 'in use'}): you name it ({id_option(folder)})"
+    return f"no ID proposed. {needs_id(kind, folder)}"
 
 
 def unproposed(draft: Draft) -> dict[str, tuple[IdKind, str]]:
@@ -54,11 +54,7 @@ def unproposed(draft: Draft) -> dict[str, tuple[IdKind, str]]:
 def _text(q: OpenQuestion, named_by: dict[str, tuple[IdKind, str]]) -> str:
     """Return one open question in words; an unproposable ID names its ``--id`` option."""
     if q.code == "id_pending" and q.subject in named_by:
-        kind, label = named_by[q.subject]
-        why = ", ".join(id_problems(kind, label)) or "in use"
-        return (
-            f"name the ID of {q.subject}: {label!r} cannot be one ({why}); give {id_option(label)}"
-        )
+        return needs_id(*named_by[q.subject])
     return QUESTION_TEXT[q.code].format(subject=q.subject)
 
 

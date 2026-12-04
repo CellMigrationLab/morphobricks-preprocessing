@@ -25,12 +25,14 @@ the notebook's *Masks* answer.
 from __future__ import annotations
 
 import os
+import shlex
 import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ._io import write_text_atomic
+from .describe_ids import reasons
 from .description import Description, DescriptionError, Mask
 from .description_rules import REPRESENTATIONS
 from .draft_ids import id_problems, propose_id
@@ -40,6 +42,7 @@ from .ignored_masks import (
     ignored_text,
     name_problem,
     read_ignored,
+    unreadable_fix,
 )
 from .run.description_file import Publication, PublicationRefused, publish_description
 from .run.description_run import load_description
@@ -75,15 +78,17 @@ def _mask_id(item: MaskDeclaration) -> str:
         codes = id_problems("masks", item.mask_id)
         if codes:
             raise MaskDeclarationRefused(
-                f"{item.mask_id!r} cannot be a mask ID: {', '.join(codes)}", tuple(codes)
+                f"{item.mask_id!r} cannot be a mask ID. {reasons(codes)}", tuple(codes)
             )
         return item.mask_id
     proposal = propose_id("masks", item.source_type)
     if proposal is None:
         codes = id_problems("masks", item.source_type)
+        example = shlex.quote(f"{item.source_type}=instances:Nuclei")
         raise MaskDeclarationRefused(
-            f"The mask type {item.source_type!r} is not a valid mask ID ({', '.join(codes)}): "
-            f"give its ID (for example --type {item.source_type}=<representation>:<ID>).",
+            f"The mask type {item.source_type!r} needs a different ID ({', '.join(codes)}). "
+            f"Keep its folder name and supply an ID, for example --type {example}, if it "
+            "contains instance labels.",
             ("mask_id_needed",),
         )
     return proposal
@@ -272,7 +277,12 @@ def ignore_masks(
     if not folder.is_dir():
         raise IgnoredMasksError(f"The output folder {folder} does not exist.")
     with output_lock(folder):
-        before = read_ignored(folder).types
+        try:
+            before = read_ignored(folder).types
+        except IgnoredMasksError as exc:
+            raise IgnoredMasksError(
+                f"The ignored-mask list cannot be read: {exc}. {unreadable_fix(folder)}"
+            ) from exc
         after = tuple(sorted((set(before) | set(add)) - declared))
         if after == before:
             return after, False

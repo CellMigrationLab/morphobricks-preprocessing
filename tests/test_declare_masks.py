@@ -42,7 +42,7 @@ def test_the_masks_of_a_run_are_declared_run_and_described_from_the_command_line
     out = str(run.output)
     assert main(["run", str(run.experiment), "--output", out, "--masks", str(masks)]) == 1
     refused = capsys.readouterr().out
-    assert "not declared" in refused and "declare-masks" in refused
+    assert "has not been declared" in refused and "declare-masks" in refused
 
     assert main(["declare-masks", "--output", out, "--type", "Cells=instances"]) == 0
     said = capsys.readouterr().out

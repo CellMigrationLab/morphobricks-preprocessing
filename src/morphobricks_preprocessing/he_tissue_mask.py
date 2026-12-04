@@ -267,8 +267,9 @@ def current_rule(rule: str) -> dict:
     found = stain.PRESETS[PRESET].version
     if found != PRESET_VERSION:
         raise ValueError(
-            f"The installed normalization's {PRESET} preset is version {found}; {rule} is "
-            f"defined on version {PRESET_VERSION}"
+            "The installed normalization version is incompatible with this tissue-mask rule "
+            f"({rule} needs its {PRESET} preset at version {PRESET_VERSION}, found {found}). "
+            "Reinstall this preprocessing release with its required dependencies and retry."
         )
     source, digest = hed_matrix()
     return rule_record(rule, hed_source=source, hed_sha256=digest)
@@ -296,18 +297,21 @@ def resolved_fov(run: RunInputs, fov: object) -> Fov:
         raise RunInputsError(f"{relative} is not an image of this run.")
     if found.image_type != "rgb":
         raise ValueError(
-            f"{relative} is declared {found.image_type}; the H&E tissue mask takes a unit declared "
-            'image_type = "rgb"'
+            f"{relative} was described as separate channels rather than RGB. If it is genuinely "
+            "a colour image, correct the experiment description and run preprocessing again."
         )
     if found.z_count > 1 or found.t_count > 1:
         raise ValueError(
-            f"{relative} has {found.z_count} Z planes and {found.t_count} time points; the H&E "
-            "tissue mask takes one 2-D plane"
+            f"{relative} has {found.z_count} Z planes and {found.t_count} time points. The H&E "
+            "tissue mask does not accept Z-stacks or time-lapses. Use a supported single-plane "
+            "RGB image, or create appropriate masks with another segmentation tool."
         )
     if found.dtype != "uint8" or found.c_count != 3:
         raise ValueError(
-            f"{relative} has the pixel type {found.dtype} and {found.c_count} channels; the H&E "
-            "tissue mask takes 8-bit RGB (uint8, three channels R, G, B)"
+            f"{relative} has the pixel type {found.dtype} and {found.c_count} channels. This "
+            "helper requires 8-bit colour images containing red, green and blue (uint8). Export "
+            "a suitable RGB copy (converting to 8-bit changes the intensities the rule's "
+            "thresholds apply to) or create a region mask using another tool."
         )
     return found
 
@@ -396,14 +400,14 @@ def _differences(
 def _collision(relative: str, differences: list[str]) -> ValueError:
     """Return the refusal of an existing output that is not this computation's."""
     text = (
-        f"{relative} exists in the masks folder and is not this computation's output (it "
-        f"differs in: {', '.join(differences)}); nothing is overwritten. Choose another output "
-        "mask ID"
+        f"A different mask already exists at {relative} in the masks folder (it differs in: "
+        f"{', '.join(differences)}). It will not be overwritten. Choose another output mask ID "
+        "(--to on the command line), for example HETissue_v2."
     )
     if "rule" in differences or "rule_sha256" in differences:
         text += (
-            ": a rule with another record (a frozen rule included) makes a new mask under a new "
-            "output mask ID, declared binary, with the masks step run again"
+            " A rule with another record (a frozen rule included) makes a new mask under a new "
+            "output mask ID, declared binary, with the masks step run again."
         )
     return ValueError(text)
 
