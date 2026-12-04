@@ -21,16 +21,14 @@ from __future__ import annotations
 import argparse
 import shlex
 
-from .plane_errors import PlaneReadError
-from .run_inputs import RunInputs
-from .run_inputs_tissue import (
-    HE_TISSUE_V2,
-    NOT_REUSED,
-    provisional_note,
-    rgb_positions,
-    tissue_next_steps,
+from .dataset_tissue import (
+    MASKS_FOLDER_RECORDED,
+    NO_RGB,
+    TissueMasksRefused,
+    generate_tissue_masks,
 )
-from .tissue_masks_folder import MasksFolderRefused, create_masks_folder
+from .run_inputs import RunInputs
+from .run_inputs_tissue import HE_TISSUE_V2, NOT_REUSED, provisional_note, tissue_next_steps
 from .validation import plural
 
 
@@ -105,98 +103,70 @@ the next commands to run.""",
     return tissue
 
 
+_OWN_WORDS = {
+    NO_RGB: (
+        "No images in this preprocessing run are declared RGB; tissue-mask requires RGB "
+        "H&E images. Nothing was written."
+    ),
+    MASKS_FOLDER_RECORDED: (
+        "--masks creates a masks folder for a run without one; this run records "
+        "{masks}, where the tissue masks go. Nothing was written."
+    ),
+}
+"""The command's words for the refusals that name an option."""
+
+
 def tissue_mask_command(args: argparse.Namespace) -> int:
-    """Write the tissue mask of each image; print the outputs and the next steps."""
+    """Write the tissue mask of each image (:func:`.generate_tissue_masks`); print the outcome."""
     try:
-        run = RunInputs.open(args.output)
-    except ValueError as exc:
+        made = generate_tissue_masks(
+            args.output,
+            mask_id=args.to,
+            rule=args.rule,
+            images=tuple(args.image) or None,
+            masks_folder=args.masks,
+        )
+    except TissueMasksRefused as exc:
+        text = _OWN_WORDS.get(exc.code, str(exc))
+        print(text.format(masks=_recorded_masks(args.output)) if "{masks}" in text else text)
+        return 1
+    except ValueError as exc:  # the run cannot be opened (RunInputsError)
         print(f"The run cannot be used: {exc}")
         return 1
-    images = tuple(args.image) or rgb_positions(run)
-    if not images:
+    if made.created_masks_folder is not None:
         print(
-            "No images in this preprocessing run are declared RGB; tissue-mask requires RGB "
-            "H&E images. Nothing was written."
-        )
-        return 1
-    if args.masks and run.masks_root is not None:
-        print(
-            f"--masks creates a masks folder for a run without one; this run records "
-            f"{run.masks_root}, where the tissue masks go. Nothing was written."
-        )
-        return 1
-    refused = _prerequisites(run, images, args.rule)
-    if refused is not None:  # checked before a masks folder is created (review of v0.10.1)
-        print(refused)
-        return 1
-    created = run.masks_root is None
-    if created:
-        try:
-            run = create_masks_folder(run, args.masks).run
-        except MasksFolderRefused as exc:
-            print(f"No tissue mask written. {exc}")
-            return 1
-        print(
-            f"Masks folder created and registered: {run.masks_root}. The preprocessing run "
+            f"Masks folder created and registered: {made.masks_folder}. The preprocessing run "
             "now records this folder."
         )
     print(provisional_note(args.rule))
-    written = []
-    for image in images:
-        try:
-            result = run.he_tissue_mask(image, output_mask_id=args.to, rule=args.rule)
-        # Every refusal: RunInputsError, a missing extra, and a plane that cannot be read (#469).
-        except (ValueError, ImportError, PlaneReadError, OSError) as exc:
-            print(_refusal(image, exc))
-            if created:
-                print(f"The registered masks folder {run.masks_root} remains in place.")
-            if written:
-                print(
-                    f"The masks of {plural(len(written), 'earlier image')} remain available. "
-                    "Complete the required masks before declaring this mask type."
-                )
-            return 1
-        written.append(result)
+    for result in made.written:
         state = "saved" if result.published else "already saved"
         kept = 100 * result.fractions["kept"]
-        line = f"{image}: mask {state} to {result.path}; retained area: {kept:.1f} % of the image"
+        line = f"{result.image}: mask {state} to {result.path}; retained area: {kept:.1f} %"
+        line += " of the image"
         if kept == 0:
             line += " (empty region: no tissue pixels retained; inspect this image)"
         print(line if result.reusable else f"{line}; {NOT_REUSED}")
+    if made.failed is not None:
+        print(made.failed[1])
+        if made.created_masks_folder is not None:
+            print(f"The registered masks folder {made.masks_folder} remains in place.")
+        if made.written:
+            print(
+                f"The masks of {plural(len(made.written), 'earlier image')} remain available. "
+                "Complete the required masks before declaring this mask type."
+            )
+        return 1
     print()
-    ids = sorted({r.mask_id for r in written})
-    print(tissue_next_steps(ids, run.masks_root, _commands(args.output, ids, run.masks_root)))
+    ids = sorted({r.mask_id for r in made.written})
+    commands = _commands(args.output, ids, made.masks_folder)
+    print(tissue_next_steps(ids, made.masks_folder, commands))
     return 0
 
 
-def _prerequisites(run: RunInputs, images: tuple[str, ...], rule: str) -> str | None:
-    """Return the first refusal of the rule, scikit-image or an image; None when all are met.
-
-    Nothing is read or written: the images are checked from the run's records (declared rgb,
-    8-bit, three channels, one plane), the rule and the ``he-mask`` extra by
-    :func:`.he_tissue_mask.current_rule`. That module is imported here, not at the top, so a
-    core-only install loads none of the H&E code until the command runs.
-    """
-    from .he_tissue_mask import current_rule, resolved_fov  # noqa: PLC0415
-
-    try:
-        current_rule(rule)
-    except (TypeError, ValueError, ImportError) as exc:
-        return f"No tissue mask written; nothing was created. {exc}"
-    for image in images:
-        try:
-            resolved_fov(run, image)
-        except ValueError as exc:  # RunInputsError included
-            return _refusal(image, exc)
-    return None
-
-
-def _refusal(image: str, exc: Exception) -> str:
-    """Return the refusal of one image, naming the image once (a message may name it already)."""
-    text = str(exc).removeprefix(f"{image}: ")
-    if image in text:
-        return f"No tissue mask written. {text}"
-    return f"{image}: no tissue mask written. {text}"
+def _recorded_masks(output: str) -> object:
+    """Return the masks folder the run in ``output`` records (for a refusal's words)."""
+    return RunInputs.open(output).masks_root
 
 
 def _commands(output: str, ids: list[str], masks_root: object) -> list[str]:

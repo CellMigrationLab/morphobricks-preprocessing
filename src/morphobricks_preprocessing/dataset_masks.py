@@ -1,0 +1,233 @@
+"""Register and validate a dataset's masks: ``declare-masks`` and ``masks``, for Python.
+
+Masks are four separate steps, never one: find or make them; **register** them (state what each
+mask type is: ``instances``, ``binary`` or ``parent_labels``, never inferred from a file);
+**run** preprocessing again so the run records them; **validate** them (their pixels read once:
+kinds, relationships, representation checks, ``mask_relationships.json``). Only validated masks
+reach the next brick.
+
+- :func:`register_masks` is ``declare-masks``: the declarations published into
+  ``morphobricks.toml`` by its one writer (:func:`.mask_declare.declare_masks`) and the mask types
+  the runs skip (``ignored_masks.toml``, :func:`.mask_declare.ignore_masks`); both are checked
+  before either is written.
+- :func:`validate_masks` is ``masks``: :func:`.run.mask_step.prepare_mask_step` (the masks
+  paired with the inputs the run recorded) then :func:`check_mask_step`, which reads them
+  (:func:`.run.mask_step.describe_masks`) and turns a mask changed while it was read into its
+  issue, as the command line and the notebook do.
+
+Omitted inputs are the recorded ones (``exclude=None``, ``masks_folder=None``); ``exclude=()``
+clears the recorded exclusions for this scan.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+from .mask_binding import MaskChangedError
+from .mask_declare import (
+    DeclaredMasks,
+    MaskDeclaration,
+    MaskDeclarationRefused,
+    check_ignore,
+    declare_masks,
+    declared_types,
+    ignore_masks,
+)
+from .mask_scan import MaskReport, mask_thresholds
+from .run.lock import OutputLockedError
+from .run.mask_step import MaskStep, MaskStepResult, describe_masks, prepare_mask_step
+from .validation import ValidationIssue, error, has_errors
+
+NO_MASKS = "no_masks_found"
+"""The issue of a mask step that found no mask type to validate."""
+UNUSABLE = "masks_unusable"
+"""The issue of masks whose pixels cannot be used (planes, labels; the reader's ValueError)."""
+
+
+class MasksNotRegistered(ValueError):
+    """The registration was refused; ``declared`` says what was written before the refusal.
+
+    ``stage`` is ``"declare"`` (nothing was written) or ``"ignore"`` (the declarations in
+    ``declared`` stand, the ignore list was not updated); ``codes`` are the refusal's codes and
+    ``cause`` the refusal itself.
+    """
+
+    def __init__(self, cause: Exception, stage: str, declared: DeclaredMasks | None) -> None:
+        self.cause, self.stage, self.declared = cause, stage, declared
+        self.codes = tuple(getattr(cause, "codes", ()))
+        super().__init__(str(cause))
+
+
+@dataclass(frozen=True)
+class MaskRegistration:
+    """What :func:`register_masks` changed: the declarations and the ignore list."""
+
+    declared: DeclaredMasks | None
+    ignored: tuple[str, ...] = ()
+    ignore_changed: bool = False
+
+    @property
+    def added(self) -> tuple[str, ...]:
+        """The mask IDs newly declared (empty when every type was declared as asked)."""
+        return () if self.declared is None else self.declared.added
+
+
+def register_masks(
+    output_folder: str | os.PathLike,
+    declarations: Iterable[MaskDeclaration] | Mapping[str, str] = (),
+    *,
+    masks_folder: str | os.PathLike | None = None,
+    ignore: Iterable[str] = (),
+) -> MaskRegistration:
+    """Declare mask types in the published description, and the types the runs skip.
+
+    Parameters
+    ----------
+    output_folder
+        The output folder holding the published ``morphobricks.toml``.
+    declarations
+        :class:`.mask_declare.MaskDeclaration` items, or ``{mask type: representation}`` with
+        ``"instances"``, ``"binary"`` or ``"parent_labels"`` (your statement; never inferred).
+    masks_folder
+        The masks folder; each declared type must be a folder name it may hold.
+    ignore
+        Mask types (or OME-Zarr label images) the runs skip; a type declared here or already is
+        refused, and declaring a listed type takes it off the list.
+
+    Raises
+    ------
+    MasksNotRegistered
+        With ``stage`` and what stands (:class:`MasksNotRegistered`).
+    """
+    ignore = tuple(ignore)
+    if isinstance(declarations, Mapping):
+        declarations = [MaskDeclaration(t, r) for t, r in declarations.items()]
+    declarations = tuple(declarations)
+    if not declarations and not ignore:
+        raise ValueError("Give at least one mask type to declare or to ignore.")
+    done = None
+    try:
+        if ignore:  # refused before anything is declared: both apply or neither
+            declaring = {item.source_type for item in declarations}
+            known = {*declared_types(output_folder), *declaring}
+            check_ignore(output_folder, ignore, declared=known)
+        if declarations:
+            done = declare_masks(output_folder, declarations, masks_folder=masks_folder)
+    except (ValueError, MaskDeclarationRefused, OutputLockedError, OSError) as exc:
+        raise MasksNotRegistered(exc, "declare", None) from exc
+    try:
+        listed, changed = ignore_masks(
+            output_folder, ignore, declared=declared_types(output_folder)
+        )
+    except (ValueError, OutputLockedError, OSError) as exc:
+        raise MasksNotRegistered(exc, "ignore", done) from exc
+    return MaskRegistration(done, listed, changed)
+
+
+@dataclass(frozen=True)
+class MaskValidation:
+    """What validating the masks found; ``ok`` only when every mask passed.
+
+    ``step`` holds the masks paired and the inputs used; ``result`` the report and its path
+    (None when nothing was read). ``issues`` are every issue of the step and of the reading.
+    """
+
+    step: MaskStep
+    result: MaskStepResult | None = None
+    issues: tuple[ValidationIssue, ...] = ()
+
+    @property
+    def report(self) -> MaskReport | None:
+        """The masks' kinds and relationships, or None when nothing was read."""
+        return None if self.result is None else self.result.report
+
+    @property
+    def path(self) -> Path | None:
+        """The ``mask_relationships.json`` written, or None."""
+        return None if self.result is None else self.result.path
+
+    @property
+    def ok(self) -> bool:
+        """True when a report was written and no mask failed its checks."""
+        return self.path is not None and self.report is not None and not has_errors(self.issues)
+
+
+def check_mask_step(
+    step: MaskStep,
+    *,
+    thresholds: Mapping[str, float] | None = None,
+    progress: Callable[[int, int, str], None] | None = None,
+) -> MaskValidation:
+    """Read the masks of a prepared step and write their report; refusals become issues.
+
+    The command line prints the masks found between :func:`.run.mask_step.prepare_mask_step`
+    and this call. ``thresholds`` are changes to :data:`.mask_scan.DEFAULT_THRESHOLDS`
+    (checked by :func:`.mask_scan.mask_thresholds`, a ``ValueError`` when refused).
+    """
+    limits = mask_thresholds(dict(thresholds or {}))
+    if step.refusal is not None:
+        return MaskValidation(step, issues=(step.refusal,))
+    if has_errors(step.issues):
+        return MaskValidation(step, issues=step.issues)
+    if not step.masks.types:
+        found = error(
+            NO_MASKS,
+            "No masks were found.",
+            (),
+            "If you have external masks, give their folder (masks_folder, or --masks); if you "
+            "do not analyse masks, skip this step.",
+        )
+        return MaskValidation(step, issues=(*step.issues, found))
+    try:
+        result = describe_masks(step, progress=progress, thresholds=limits)
+    except MaskChangedError as exc:  # changed since its header was read, or while read
+        return MaskValidation(step, issues=(*step.issues, exc.issue))
+    except ValueError as exc:  # masks whose pixels cannot be used (planes, labels)
+        unusable = error(UNUSABLE, f"The masks cannot be used: {exc}", (), "Correct the masks.")
+        return MaskValidation(step, issues=(*step.issues, unusable))
+    extra = () if result.refusal is None else (result.refusal,)
+    return MaskValidation(step, result, (*step.issues, *extra, *result.issues))
+
+
+def validate_masks(
+    experiment: str | os.PathLike | None = None,
+    output_folder: str | os.PathLike | None = None,
+    *,
+    exclude: Iterable[str] | None = None,
+    masks_folder: str | os.PathLike | None = None,
+    mask_axes: Mapping[str, str] | None = None,
+    verify_content: bool | None = None,
+    thresholds: Mapping[str, float] | None = None,
+    progress: Callable[[int, int, str], None] | None = None,
+) -> MaskValidation:
+    """Validate the masks of a preprocessed dataset (``masks``); writes ``mask_relationships.json``.
+
+    Every input left as None is the one the run in ``output_folder`` recorded (the experiment
+    folder too). The masks' pixels are read, each between two fingerprints (with
+    ``verify_content`` also its content SHA-256), under the output folder's lock.
+    """
+    step = prepare_mask_step(
+        experiment,
+        output_folder,
+        exclude=None if exclude is None else tuple(exclude),
+        masks_folder=masks_folder,
+        mask_axes=mask_axes,
+        verify_content=verify_content,
+    )
+    return check_mask_step(step, thresholds=thresholds, progress=progress)
+
+
+__all__ = [
+    "NO_MASKS",
+    "UNUSABLE",
+    "MaskDeclaration",
+    "MaskRegistration",
+    "MaskValidation",
+    "MasksNotRegistered",
+    "check_mask_step",
+    "register_masks",
+    "validate_masks",
+]

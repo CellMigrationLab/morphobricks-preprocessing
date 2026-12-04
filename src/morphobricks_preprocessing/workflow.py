@@ -31,6 +31,12 @@ Function                    Reads                                       Writes
 :func:`preprocess_dataset`  pixels (new or changed images only)         the run's outputs
 ==========================  ==========================================  ====================
 
+After preprocessing: :func:`register_masks` (``declare-masks``), :func:`validate_masks`
+(``masks``), :func:`generate_tissue_masks` (``tissue-mask``) and :func:`segment_dataset` (the
+Cellpose notebook's batch); stated pixel sizes (:func:`calibration_entry`,
+:func:`update_calibration`) and copies or Z projections (:func:`preview_conversion`,
+:func:`convert_experiment`, :class:`Projection`) are here too.
+
 Strict (per-acquisition) answers are :class:`DraftAnswers` with :class:`UnitAnswer`,
 :class:`ChannelAnswer`, :class:`ConditionAnswer`, :class:`RepeatAnswer` and :class:`MaskAnswer`;
 a changed published description is answered from :attr:`DatasetScan.published_answers` and
@@ -39,6 +45,10 @@ each removed group of folders confirmed with a :class:`Removal`.
 
 from __future__ import annotations
 
+from .calibration import Calibration, CalibrationEntry, calibration_entry, review_calibration
+from .calibration_io import read_calibration
+from .conversion import ConversionResult, convert_experiment
+from .conversion_plan import ConversionPreview, preview_conversion
 from .dataset_check import DatasetCheck, validate_dataset
 from .dataset_describe import (
     ALREADY_PUBLISHED,
@@ -48,6 +58,14 @@ from .dataset_describe import (
     FastStatements,
     describe_dataset,
     register_dataset,
+)
+from .dataset_masks import (
+    MaskRegistration,
+    MasksNotRegistered,
+    MaskValidation,
+    check_mask_step,
+    register_masks,
+    validate_masks,
 )
 from .dataset_run import (
     AXES_MISFIT,
@@ -61,6 +79,8 @@ from .dataset_run import (
     preprocess_dataset,
 )
 from .dataset_scan import DatasetScan, scan_dataset
+from .dataset_segment import DatasetSegmentation, SegmentationChoice, segment_dataset
+from .dataset_tissue import TissueMasks, TissueMasksRefused, generate_tissue_masks
 from .description_removal import Removal, RemovalQuestion
 from .draft import Draft, DraftError, OpenQuestion
 from .draft_answers import (
@@ -74,6 +94,9 @@ from .draft_answers import (
     UnitAnswer,
 )
 from .draft_format import SPEC_COMMIT
+from .mask_declare import MaskDeclaration
+from .projection import Projection
+from .run.calibrate import update_calibration, write_calibration
 from .run.description_file import DraftExists, Publication, PublicationRefused
 from .run.lock import OutputLockedError
 
@@ -87,11 +110,16 @@ __all__ = [
     "NO_IMAGES",
     "RECORDED",
     "SPEC_COMMIT",
+    "Calibration",
+    "CalibrationEntry",
     "ChannelAnswer",
     "ConditionAnswer",
+    "ConversionPreview",
+    "ConversionResult",
     "DatasetCheck",
     "DatasetDescription",
     "DatasetScan",
+    "DatasetSegmentation",
     "DescribeRefused",
     "Draft",
     "DraftAnswers",
@@ -101,19 +129,39 @@ __all__ = [
     "FastStatements",
     "LayoutAnswer",
     "MaskAnswer",
+    "MaskDeclaration",
+    "MaskRegistration",
+    "MaskValidation",
+    "MasksNotRegistered",
     "OpenQuestion",
     "OutputLockedError",
     "PreprocessingPlan",
+    "Projection",
     "Publication",
     "PublicationRefused",
     "Removal",
     "RemovalQuestion",
     "RepeatAnswer",
+    "SegmentationChoice",
+    "TissueMasks",
+    "TissueMasksRefused",
     "UnitAnswer",
+    "calibration_entry",
+    "check_mask_step",
+    "convert_experiment",
     "describe_dataset",
+    "generate_tissue_masks",
     "plan_preprocessing",
     "preprocess_dataset",
+    "preview_conversion",
+    "read_calibration",
     "register_dataset",
+    "register_masks",
+    "review_calibration",
     "scan_dataset",
+    "segment_dataset",
+    "update_calibration",
     "validate_dataset",
+    "validate_masks",
+    "write_calibration",
 ]
