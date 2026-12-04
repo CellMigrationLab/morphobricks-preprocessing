@@ -858,7 +858,9 @@ morphobricks-preprocessing check /data/exp1
 
 prints what will be analysed, the label tree, the number of images per condition and
 biological repeat (with `!` marking unbalanced ones), the problems found and the
-suggested axis roles, for example `--axes ZCYX`. Then:
+suggested axis roles, for example `--axes ZCYX`. In an output folder that already holds a run,
+`check` without `--exclude` or `--masks` uses that run's exclusions and masks folder, as the next
+`run` does, and says so (v0.10.1). Then:
 
 ```bash
 morphobricks-preprocessing run /data/exp1 --axes ZCYX

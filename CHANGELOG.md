@@ -19,6 +19,9 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Fixed
 
+- **`check` checks what the next `run` reads**: without `--exclude` and `--masks`, it takes the
+  earlier run's exclusions and masks folder, as `run` does, and says so. A check of an output
+  folder whose run used `--masks` checked no masks before.
 - **Without `--comparable`, `describe` says where to answer for repeats that are not comparable**:
   the notebook's *Check and save* card (step 1); the command line has no answer for them.
 - **`tissue-mask` checks the rule, the `he-mask` extra and every image before it creates a masks
