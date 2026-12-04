@@ -101,6 +101,30 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
   used (`None` under v1). Regression fixture: a 320 x 320 crop of core 1B_D9
   (`tests/data/he_core_1B_D9_crop.npz`, CC-BY-4.0, with its generator). Design:
   `docs/design/he-tissue-mask.md` ("`he_tissue_v2`").
+- **The two plane memory figures are named apart** (the owner's run of the formin OME-Zarr
+  mosaic, 30720 x 36864, 3 channels, `uint16`, chunks 1 x 1024 x 1024, 4 December 2026). `run`
+  warned that its planes "would need up to 38.0 GiB" while `xyc_plane_memory`, the bound
+  `RunInputs.read_plane` enforces and the next bricks check, gave about 14.8 GiB for the same
+  plane. Both figures are right and measure different things: the run's
+  (`PlaneLayout.memory_estimate`) is **one channel** read whole *and measured*: the chunks it
+  touches (2.1 GiB), the plane (2.1 GiB) and the histogram's working arrays (33.8 GiB: the
+  normalization brick's upper estimate of 32 bytes per pixel for an integer plane) with the
+  image QC sums; `xyc_plane_memory` is the pixels of **all three channels** in one
+  `(C, Y, X)` array with no histogram (4 planes and 3 copies of the chunks). No number
+  changes; the texts now say which is which: `planes_read_in_blocks` (and the notebook's run
+  plan) says "too large to measure whole ...: one channel and its histogram would need up to ..."
+  and that reading all channels without a histogram needs another amount; `read_plane`'s `PlaneMemoryError` says "the pixels
+  only: no histogram is computed". Tested on a lazily written OME-Zarr store of the mosaic's
+  size (metadata only, `tests/zarr_tree.Unwritten`).
+- **`link_outside_folder` says why and what to do.** A link in the experiment (or masks) folder
+  to an image or OME-Zarr store kept elsewhere (`exp/ctrl/rep1/formin_mosaic.zarr ->
+  /data/formin_mosaic.zarr`) stays refused: the "contain" rule is the owner's decision of 2
+  November 2026 (#81, plan §12 question 64; a run reads, fingerprints and records only what is
+  inside the selected folder). The message now says that the images behind the links are not
+  found and why, and the fix says to move (not copy) the data into the folder, instant on the
+  same drive, or to put the experiment's folders on the drive that holds the data, instead of
+  "Copy or move the files". Whether to offer an opt-in that follows such links is asked in plan
+  §12 question 95 (proposed, not decided).
 
 ### Added
 

@@ -1865,3 +1865,20 @@ Raised during review; to be decided before the milestones that need them:
     2026):* a TOML file beside `morphobricks.toml`, `ignored_masks.toml`, recorded in the run
     manifest (`ignored_masks`, with its SHA-256); the owner also asked for a review of how many
     files the output folder holds, and a consolidation if it gets out of hand (a follow-up).
+95. Should an experiment folder be allowed to link to images kept elsewhere (the owner's run of
+    the formin OME-Zarr mosaic, 4 December 2026: `exp/ctrl/rep1/formin_mosaic.zarr ->
+    /data/formin_mosaic.zarr` was refused with `link_outside_folder` and no image was found)?
+    *Kept for v0.10.1 (pull request from `fix/symlink-and-plane-memory`, 4 December 2026), as
+    question 64 decided:* the rule stays "contain"; the message now says that the images
+    behind the links are not found and why (a run reads, fingerprints and records only what is
+    inside the selected folder; a file behind a link out can change or move through its other
+    path unseen), and the fix says to move the data in (instant on the same drive) or to put
+    the experiment's folders on the drive that holds it. *Proposed, pending the owner's
+    decision:* an explicit opt-in, for example `run --follow-links` / `describe
+    --follow-links` and a notebook tick, recorded in the run manifest so that the run's
+    identity and fingerprints cover the link targets (their real paths, sizes, modification
+    times and inventory digests, with the content SHA-256 under `--verify-content`), and that
+    `RunInputs.open` and the bricks refuse a folder whose links lead elsewhere than recorded.
+    The trade-off: no move or reorganisation of large data, against a run whose inputs live
+    outside the folder it names (another user or a sync tool can change them; `linked_twice`
+    and the mount-point rule still apply). Not built until decided.
