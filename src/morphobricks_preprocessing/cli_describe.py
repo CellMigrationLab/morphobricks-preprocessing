@@ -27,9 +27,10 @@ description that matches the folders it reports that there is nothing to publish
 
 **Fast mode (Spec ADR 0006, owner decision FC1) is the default for a new description.** With
 ``--channels`` (the tagged unit's channel IDs in order), ``--image-type``, ``--accept-ids``,
-``--comparable`` and ``--confirmed-on``, every answer is the user's, stated in the command
-(:mod:`.fast_answers`), and ``--publish`` publishes a fast-mode file in one command after every
-image's header was checked against the list (a contradiction lists every image,
+``--comparable`` and ``--confirmed-on``, every answer is the user's (``--id FOLDER=ID`` names
+the ID of a folder that has no proposal, such as ``control``: :mod:`.describe_ids`), stated in
+the command (:mod:`.fast_answers`), and ``--publish`` publishes a fast-mode file in one command
+after every image's header was checked against the list (a contradiction lists every image,
 ``R_FAST_LAYOUT_CONTRADICTION``, and nothing is written). ``--rgb-header-override [FOLDER]``
 states that colour scanner TIFFs whose header does not say colour are R, G and B (recorded as
 ``rgb_header_override = true`` on those units, as the notebook records it). The open questions
@@ -46,6 +47,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from .describe_ids import apply_ids
+from .describe_questions import fast_question_lines, proposal, question_blockers, question_lines
 from .description import Description, DescriptionError
 from .description_reconcile import (
     CHANNELS_CHANGED,
@@ -59,9 +62,8 @@ from .description_reconcile import (
 )
 from .description_run_text import physical_issues
 from .discovery import DiscoveryResult, default_output_folder, discover_experiment
-from .draft import Draft, DraftError, OpenQuestion, draft_from_discovery
+from .draft import Draft, DraftError, draft_from_discovery
 from .draft_answers import DraftAnswers, description_from_draft, valid_day
-from .draft_ids import IdKind, id_problems
 from .fast_answers import fast_answers, tagged_unit
 from .metadata import inspect_images
 from .name_issues import non_nfc_folders_issue
@@ -71,7 +73,7 @@ from .report import format_issues
 from .run.description_file import PublicationRefused, publish_description
 from .run.description_run import load_description, without_global_channel_checks
 from .run.recorded import normalise_relative_path
-from .validation import has_errors, plural
+from .validation import has_errors
 
 FAST_HINT = (
     "\nFast mode is the default for a new description (one channel list for the experiment, "
@@ -93,16 +95,10 @@ OVERRIDE_ONLY_FAST = (
     "R,G,B --image-type rgb); a published description, or the strict mode, records it in the "
     "notebook (Channels, Image type). Nothing was written."
 )
-QUESTION_TEXT = {
-    "id_pending": "choose the ID of {subject} (accept the proposal or type another)",
-    "repeat_not_confirmed": (
-        "confirm that the folders of {subject} were prepared and acquired under the same "
-        "circumstances, so they are comparable"
-    ),
-    "confirmed_on_missing": "{subject} is confirmed but has no date: confirm it again",
-}
-"""What the user must do for each open question of a draft, in plain words."""
-
+ID_ONLY_NEW = (
+    "--id names the IDs of a new fast-mode description; a published description, or the "
+    "strict mode, names them in the notebook. Nothing was written."
+)
 NOT_IN_DRAFT = (
     "the channels of each acquisition, the image type and the meaning of the masks are not "
     "part of this draft and are answered in the notebook; the command line cannot publish "
@@ -190,6 +186,16 @@ def _add_fast_options(describe: argparse.ArgumentParser) -> None:
         "--accept-ids", action="store_true", help="fast mode: accept every proposed ID"
     )
     describe.add_argument(
+        "--id",
+        action="append",
+        default=[],
+        metavar="FOLDER=ID",
+        help="fast mode: the ID of a condition, biological-repeat or technical-repeat folder, "
+        "as you type it (repeatable), for example --id control=ctrl for a folder whose name "
+        "cannot be an ID; checked with the notebook's rules. A label used at two levels takes "
+        "the level: condition:FOLDER, repeat:FOLDER or technical:FOLDER",
+    )
+    describe.add_argument(
         "--comparable",
         action="store_true",
         help="fast mode: every biological repeat's folders were prepared and acquired under "
@@ -238,13 +244,18 @@ def describe_command(args: argparse.Namespace) -> int:
     if found is not None:
         lines, blockers = _published(found.description, discovery, excluded, output)
     else:
-        draft = draft_from_discovery(discovery, excluded)
+        draft = _named(args, draft_from_discovery(discovery, excluded))
+        if draft is None:
+            return 1
         if not args.strict and args.channels is not None:
             lines = draft_lines(draft, root, questions=False)
             return describe_fast(args, draft, discovery, excluded, output, lines)
         lines, blockers = draft_lines(draft, root), draft_blockers(draft)
         if not args.strict:
             lines.append(FAST_HINT)
+    if found is not None and args.id:  # never silently ignored
+        print(ID_ONLY_NEW)
+        return 1
     if args.rgb_header_override:  # never silently ignored
         new_fast = found is None and not args.strict
         print(OVERRIDE_NEEDS_CHANNELS if new_fast else OVERRIDE_ONLY_FAST)
@@ -265,6 +276,19 @@ def describe_command(args: argparse.Namespace) -> int:
     print("Not published. What is missing:")
     print("\n".join(f"  - {item}" for item in blockers))
     return 1
+
+
+def _named(args: argparse.Namespace, draft: Draft) -> Draft | None:
+    """Return the draft with the IDs ``--id`` names, or None after printing every refusal."""
+    if args.id and args.strict:
+        print(ID_ONLY_NEW)
+        return None
+    named, refusals = apply_ids(draft, args.id)
+    if refusals:
+        print("Nothing was written. These IDs cannot be used:")
+        print("\n".join(f"  - {item}" for item in refusals))
+        return None
+    return named
 
 
 def describe_fast(
@@ -294,7 +318,13 @@ def describe_fast(
     names = () if tagged is None else tuple(tagged.raw_channel_names)
     lines = [
         *lines,
-        *_fast_question_lines(draft, args),
+        *fast_question_lines(
+            draft,
+            accept_ids=args.accept_ids,
+            comparable=args.comparable,
+            dated=args.confirmed_on is not None and valid_day(args.confirmed_on),
+            named=bool(args.id),
+        ),
         "",
         "Fast mode (the default; --strict for the per-unit mode): one channel list for the "
         "experiment, the order of the tagged unit "
@@ -421,61 +451,6 @@ def _publish_fast(
     return 0
 
 
-def _proposal(kind: IdKind, folder: str, slot_proposed: str | None) -> str:
-    """Say what is proposed for a folder, or why nothing is."""
-    if slot_proposed is not None:
-        return f"proposed ID {slot_proposed!r}"
-    why = ", ".join(id_problems(kind, folder))
-    return f"no ID can be proposed ({why or 'in use'}): you name it"
-
-
-def _fast_question_lines(draft: Draft, args: argparse.Namespace) -> list[str]:
-    """Return the draft's questions the fast-mode options leave open, or say none is left.
-
-    ``--accept-ids`` answers every ID question (a folder with no proposal is named when
-    publishing), ``--comparable`` with a valid ``--confirmed-on`` every repeat question. The
-    questions are listed only while some remain, so a command that answers them all never
-    says that they are answered in the notebook.
-    """
-    dated = args.confirmed_on is not None and valid_day(args.confirmed_on)
-    unproposed = _unproposed(draft)
-    questions = draft.open_questions()
-    left = [q for q in questions if not _answered(q, args, dated, unproposed)]
-    if not questions:
-        return ["", "No question is open."]
-    if not left:
-        return [
-            "",
-            f"The draft's {plural(len(questions), 'open question')} are answered by your "
-            "options (--accept-ids, --comparable, --confirmed-on).",
-        ]
-    out = [
-        "",
-        f"{plural(len(left), 'open question')} (answer them with --accept-ids, --comparable "
-        "and --confirmed-on YYYY-MM-DD, or in the notebook):",
-    ]
-    out += [f"  - {QUESTION_TEXT[q.code].format(subject=q.subject)}" for q in left]
-    return out
-
-
-def _unproposed(draft: Draft) -> set[str]:
-    """Return the ID questions with no proposal: --accept-ids cannot answer them."""
-    out = {f"condition {k}" for k, slot in draft.conditions.items() if slot.proposed is None}
-    out |= {
-        f"technical repeat {k}"
-        for k, slot in draft.technical_repeats.items()
-        if slot.proposed is None
-    }
-    return out | {f"repeat {k}" for k, rep in draft.repeats.items() if rep.id.proposed is None}
-
-
-def _answered(q: OpenQuestion, args: argparse.Namespace, dated: bool, unproposed: set) -> bool:
-    """Return whether the fast-mode options answer one open question of the draft."""
-    if q.code == "id_pending":
-        return args.accept_ids and q.subject not in unproposed
-    return args.comparable and dated
-
-
 def draft_lines(draft: Draft, root: Path, *, questions: bool = True) -> list[str]:
     """Return the plain-language report of a draft.
 
@@ -489,18 +464,19 @@ def draft_lines(draft: Draft, root: Path, *, questions: bool = True) -> list[str
         "Conditions (folder: proposal)",
     ]
     out += [
-        f"  {folder}: {_proposal('conditions', folder, slot.proposed)}"
+        f"  {folder}: {proposal('conditions', folder, slot.proposed, slot.confirmed)}"
         for folder, slot in sorted(draft.conditions.items())
     ]
     out += ["", "Technical repeats (folder: proposal)"]
     out += [
-        f"  {folder}: {_proposal('technical_repeats', folder, slot.proposed)}"
+        f"  {folder}: {proposal('technical_repeats', folder, slot.proposed, slot.confirmed)}"
         for folder, slot in sorted(draft.technical_repeats.items())
     ]
     out += ["", "Biological repeats"]
     for group, repeat in sorted(draft.repeats.items()):
         state = f"confirmed on {repeat.confirmed_on}" if repeat.confirmed else "not confirmed"
-        out.append(f"  {group}: {_proposal('repeats', group, repeat.id.proposed)}; {state}")
+        said = proposal("repeats", group, repeat.id.proposed, repeat.id.confirmed)
+        out.append(f"  {group}: {said}; {state}")
         out += [
             f"    {m.condition} / {m.source_repeat}: {m.image_count} images" for m in repeat.members
         ]
@@ -508,24 +484,13 @@ def draft_lines(draft: Draft, root: Path, *, questions: bool = True) -> list[str
         out += ["", "References (condition is compared against)"]
         out += [f"  {c} -> {r}" for c, r in sorted(draft.references.items())]
     if questions:
-        out += _question_lines(draft)
-    return out
-
-
-def _question_lines(draft: Draft) -> list[str]:
-    """Return what the user still has to answer, one line each."""
-    questions = draft.open_questions()
-    if not questions:
-        return ["", "No question is open."]
-    out = ["", f"{plural(len(questions), 'open question')} (answered by you, in the notebook):"]
-    out += [f"  - {QUESTION_TEXT[q.code].format(subject=q.subject)}" for q in questions]
+        out += question_lines(draft)
     return out
 
 
 def draft_blockers(draft: Draft) -> list[str]:
     """Return everything that stops this draft from being published, in plain words."""
-    blockers = [QUESTION_TEXT[q.code].format(subject=q.subject) for q in draft.open_questions()]
-    return blockers or [NOT_IN_DRAFT]
+    return question_blockers(draft) or [NOT_IN_DRAFT]
 
 
 def _published(

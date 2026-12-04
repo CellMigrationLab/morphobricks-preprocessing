@@ -283,7 +283,7 @@ def test_fast_describe_lists_open_questions_only_while_some_remain(tmp_path, cap
     partial = ["--channels", "DNA,ACTIN", "--image-type", "channels", "--accept-ids"]
     assert main(["describe", str(root), "--output", str(tmp_path / "o2"), *partial]) == 0
     text = capsys.readouterr().out
-    assert "1 open question (answer them with --accept-ids, --comparable" in text
+    assert "1 open question (answer them with --comparable and --confirmed-on" in text
     assert "confirm that the folders of repeat rep1" in text
     assert "choose the ID" not in text  # --accept-ids answered those
 
@@ -296,7 +296,85 @@ def test_an_id_with_no_proposal_stays_open_under_accept_ids(tmp_path, capsys):
     assert main(command) in (0, 1)
     text = capsys.readouterr().out
     assert "are answered by your options" not in text
-    assert "1 open question (answer them" in text and "files" in text
+    assert "1 open question (answer them with --id FOLDER=ID, or in the notebook)" in text
+    assert "give --id files=<ID>" in text
+
+
+# --- 4b. describe --id FOLDER=ID (owner, 4 December 2026) ----------------------------------
+
+
+def test_describe_id_names_a_forbidden_folder_and_publishes(tmp_path, capsys):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    for condition in ("control", "DrugA"):  # control is a forbidden ID: no proposal
+        _ome(root / condition / "rep1" / "img.ome.tif")
+    command = ["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]
+    assert main(command) == 1
+    text = capsys.readouterr().out
+    assert "answer them with --id FOLDER=ID, or in the notebook" in text
+    assert "--accept-ids, " not in text.split("open question")[1].split("\n")[0]
+    assert "name it with --id control=<ID>" in text
+    assert not (out / DESCRIPTION_FILENAME).exists()
+    assert main([*command, "--id", "control=ctrl"]) == 0
+    assert "Published" in capsys.readouterr().out
+    published = description_from_bytes((out / DESCRIPTION_FILENAME).read_bytes())
+    assert published.conditions["ctrl"].source_folder == "control"
+    assert set(published.conditions) == {"ctrl", "DrugA"}
+
+
+def test_describe_id_refuses_what_the_notebook_refuses_and_names_the_option(tmp_path, capsys):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    for condition in ("control", "DrugA"):
+        _ome(root / condition / "rep1" / "img.ome.tif")
+    base = ["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]
+    for given, said in [
+        ("control=files", "(E_FORBIDDEN_FIELD); give an allowed ID: --id control=<ID>"),
+        ("control=druga", "E_ID_CASE_COLLISION"),
+        ("control=DrugA", "id_in_use_in_draft"),
+        ("nowhere=x", "'nowhere' is not a condition, biological-repeat or technical-repeat"),
+        ("control", "write it as FOLDER=ID"),
+    ]:
+        extra = ["--id", "DrugA=DrugA"] if given.endswith(("druga", "DrugA")) else []
+        assert main([*base, *extra, "--id", given]) == 1, given
+        text = capsys.readouterr().out
+        assert "Nothing was written. These IDs cannot be used:" in text
+        assert said in text, (given, text)
+        assert not out.exists()
+
+
+def test_describe_id_without_channels_shows_the_named_id(tmp_path, capsys):
+    root = tmp_path / "exp"
+    _ome(root / "control" / "rep1" / "img.ome.tif")
+    out = tmp_path / "out"
+    assert main(["describe", str(root), "--output", str(out), "--id", "control=ctrl"]) == 0
+    text = capsys.readouterr().out
+    assert "control: ID 'ctrl' (yours, --id)" in text
+    assert "condition control" not in text  # its question is answered
+
+
+def test_describe_id_needs_the_level_for_a_label_of_two_levels(tmp_path, capsys):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    _ome(root / "a" / "rep1" / "a" / "img.ome.tif")
+    _ome(root / "b" / "rep1" / "a" / "img.ome.tif")
+    base = ["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]
+    assert main([*base, "--id", "a=A1"]) == 1
+    assert "give --id condition:a=A1 or --id technical:a=A1" in capsys.readouterr().out
+    assert main([*base, "--id", "condition:a=A1"]) == 0
+    published = description_from_bytes((out / DESCRIPTION_FILENAME).read_bytes())
+    assert published.conditions["A1"].source_folder == "a"
+
+
+def test_describe_id_is_refused_for_a_published_or_strict_description(tmp_path, capsys):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    _ome(root / "CTRL" / "rep1" / "img.ome.tif")
+    assert (
+        main(["describe", str(root), "--output", str(tmp_path / "s"), "--strict", "--id", "CTRL=c"])
+        == 1
+    )
+    assert "--id names the IDs of a new fast-mode description" in capsys.readouterr().out
+    assert main(["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]) == 0
+    capsys.readouterr()
+    assert main(["describe", str(root), "--output", str(out), "--id", "CTRL=c"]) == 1
+    assert "--id names the IDs of a new fast-mode description" in capsys.readouterr().out
 
 
 # --- 5. and 6. RGB as OME-Zarr: convert --store ome-zarr, then the suggestion ---------------

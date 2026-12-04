@@ -9,7 +9,8 @@ stated in the command:
   in folder order (named in the output); its header names are confirmed as the channels'
   ``header_names`` (FC3 evidence), never matched by similarity;
 - ``--image-type`` is the list's image type, never inferred;
-- ``--accept-ids`` accepts every proposed ID (a folder with no proposal stops publication);
+- ``--accept-ids`` accepts every proposed ID; ``--id FOLDER=ID`` names one folder's ID (applied
+  to the draft before, :mod:`.describe_ids`), and a folder with neither stops publication;
 - ``--comparable`` is the N35 answer for every biological repeat;
 - ``--confirmed-on`` is the day of those statements, never the clock's;
 - ``--rgb-header-override`` (with ``--image-type rgb`` only) is the user's statement that the
@@ -55,27 +56,62 @@ def tagged_unit(draft: Draft) -> UnitKey | None:
 
 
 def _ids(draft: Draft) -> tuple[dict, dict, dict, list[str]]:
-    """Return the proposed IDs as answers, and every folder that has no proposal."""
+    """Return the IDs as answers (``--id``'s, else the proposal), and every folder with none."""
     missing: list[str] = []
     conditions = {}
     for folder, slot in sorted(draft.conditions.items()):
-        if slot.proposed is None:
-            missing.append(
-                f"condition folder {folder!r} has no proposed ID: name it in the notebook"
-            )
-        conditions[folder] = ConditionAnswer(slot.proposed)
+        chosen = slot.confirmed or slot.proposed
+        if chosen is None:
+            missing.append(f"condition folder {folder!r} has no proposed ID: {_name(folder)}")
+        conditions[folder] = ConditionAnswer(chosen)
     technical = {}
     for folder, slot in sorted(draft.technical_repeats.items()):
-        if slot.proposed is None:
-            missing.append(f"technical repeat folder {folder!r} has no proposed ID")
+        chosen = slot.confirmed or slot.proposed
+        if chosen is None:
+            missing.append(
+                f"technical repeat folder {folder!r} has no proposed ID: {_name(folder)}"
+            )
         else:
-            technical[folder] = slot.proposed
+            technical[folder] = chosen
     repeats = {}
     for label, repeat in sorted(draft.repeats.items()):
-        if repeat.id.proposed is None:
-            missing.append(f"repeat {label!r} has no proposed ID")
-        repeats[label] = RepeatAnswer(repeat.id.proposed)
+        chosen = repeat.id.confirmed or repeat.id.proposed
+        if chosen is None:
+            missing.append(f"repeat {label!r} has no proposed ID: {_name(label)}")
+        repeats[label] = RepeatAnswer(chosen)
     return conditions, technical, repeats, missing
+
+
+def _name(folder: str) -> str:
+    """Say how the user names an ID that cannot be proposed."""
+    return f"name it with --id {folder}=<ID> (or in the notebook)"
+
+
+def _all_named(draft: Draft) -> bool:
+    """Return whether every ID of the draft is already the user's (``--id``)."""
+    slots = [*draft.conditions.values(), *draft.technical_repeats.values()]
+    slots += [repeat.id for repeat in draft.repeats.values()]
+    return all(slot.confirmed is not None for slot in slots)
+
+
+def _statements(
+    draft: Draft, accept_ids: bool, comparable: bool, confirmed_on: str | None
+) -> list[str]:
+    """Return the user's statements still missing: the IDs, the N35 answer and its day."""
+    blockers = []
+    if not accept_ids and not _all_named(draft):
+        blockers.append(
+            "accept the proposed IDs (--accept-ids), or name them (--id FOLDER=ID, or in the "
+            "notebook)"
+        )
+    if not comparable:
+        blockers.append(
+            "say that every biological repeat's folders were prepared and acquired under the "
+            "same circumstances (--comparable)"
+        )
+    if confirmed_on is None or not valid_day(confirmed_on):
+        blockers.append("give the day of your statements as YYYY-MM-DD (--confirmed-on)")
+    return blockers
 
 
 def fast_answers(
@@ -96,16 +132,7 @@ def fast_answers(
     ``rgb_override`` are the units the user declares ``rgb_header_override = true`` on (a
     colour list only; every key must be a unit of the draft).
     """
-    blockers = []
-    if not accept_ids:
-        blockers.append("accept the proposed IDs (--accept-ids), or name them in the notebook")
-    if not comparable:
-        blockers.append(
-            "say that every biological repeat's folders were prepared and acquired under the "
-            "same circumstances (--comparable)"
-        )
-    if confirmed_on is None or not valid_day(confirmed_on):
-        blockers.append("give the day of your statements as YYYY-MM-DD (--confirmed-on)")
+    blockers = _statements(draft, accept_ids, comparable, confirmed_on)
     if image_type == "rgb" and tuple(channels) != RGB_LIST:
         blockers.append("a colour (RGB) list is exactly R,G,B (--channels R,G,B)")
     if rgb_override and image_type != "rgb":
