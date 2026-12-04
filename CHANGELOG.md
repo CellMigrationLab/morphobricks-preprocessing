@@ -17,6 +17,16 @@ are unchanged; one optional output-folder file (`ignored_masks.toml`) and one op
 key (`ignored_masks`) are new. A v0.10.0 reader of a run that uses them ignores the key and so
 refuses the skipped label images as unrecorded: refused, never silently wrong.
 
+### Added
+
+- **The dataset workflow from Python** (plan §12 question 96; `docs/python.md`). The step
+  functions `scan_dataset`, `describe_dataset`, `register_dataset` (with `FastStatements`, or
+  the strict `DraftAnswers` the notebook saves), `validate_dataset`, `plan_preprocessing` and
+  `preprocess_dataset`, exported from the package root; with `register_masks`,
+  `validate_masks`, `generate_tissue_masks`, `segment_dataset` and every result, answer and
+  refusal type in `morphobricks_preprocessing.workflow`. `describe`, `check`, `run`,
+  `declare-masks`, `masks` and `tissue-mask` call them (words and exit codes unchanged).
+
 ### Changed
 
 - **Command-line wording (independent review of v0.10.1, owner answers of 4 December 2026).**
@@ -34,6 +44,11 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Fixed
 
+- **`check` accepts a described experiment whose acquisitions list different channels, as
+  `run` does**: for a described experiment it leaves out the experiment-wide comparisons the
+  run replaces by the description's own (`channel_names_differ`, `mixed_dtypes`,
+  `inconsistent_dimensions`) and adds the description's layout checks. A different channel
+  count inside one folder is still refused.
 - **`check` checks what the next `run` reads**: without `--exclude` and `--masks`, it takes the
   earlier run's exclusions and masks folder, as `run` does, and says so. A check of an output
   folder whose run used `--masks` checked no masks before.

@@ -2101,6 +2101,13 @@ continues.
 
 ## 9. Python interface
 
+The whole workflow, from a raw experiment folder to a run the next brick opens, is in
+[python.md](python.md): `scan_dataset`, `describe_dataset`, `register_dataset`,
+`validate_dataset`, `plan_preprocessing` and `preprocess_dataset`, then `register_masks`,
+`validate_masks`, `generate_tissue_masks` and `segment_dataset`. They are the functions the
+command line runs, so a script and the command line publish the same files. This section
+describes the lower-level functions they are built on.
+
 Everything the notebook does is available as functions:
 
 ```python

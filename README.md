@@ -162,16 +162,27 @@ From a terminal, see [Command line](#command-line) below.
 
 ## Running an experiment
 
-```python
-from morphobricks_preprocessing import preflight, run_experiment
+From Python, the same steps as the command line and the notebooks (details in
+[docs/python.md](docs/python.md)). Every scientific statement is yours; nothing is confirmed
+for you:
 
-check = preflight("/data/exp1")  # folder and headers only, no pixels read
+```python
+import morphobricks_preprocessing as mp
+
+scan = mp.scan_dataset("/data/exp1")  # proposed IDs and open questions; nothing written
+statements = mp.FastStatements(
+    channels=["COL", "FN"],  # the stored channel order
+    image_type="channels",
+    accept_ids=True,  # after reviewing scan.draft
+    comparable=True,  # only if true for every biological repeat
+    confirmed_on="2026-12-04",
+)
+registered = mp.register_dataset(scan, statements)  # publishes morphobricks.toml
+check = mp.validate_dataset("/data/exp1")  # folder and headers only, no pixels read
 for issue in check.issues:
     print(issue)
-mapping = check.suggested_mapping  # review and edit, e.g. mapping.with_role(0, "T")
-
-result = run_experiment("/data/exp1", mapping)  # writes to /data/exp1_MorphoBricks_Preprocessing
-print(result.written, result.read, result.unchanged)
+result = mp.preprocess_dataset(mp.plan_preprocessing("/data/exp1"))
+print(result.written, result.read, result.unchanged)  # in /data/exp1_MorphoBricks_Preprocessing
 ```
 
 Rerunning (`mode="restart"`, the default) only reads images that are new or changed, and

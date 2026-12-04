@@ -1882,3 +1882,30 @@ Raised during review; to be decided before the milestones that need them:
     The trade-off: no move or reorganisation of large data, against a run whose inputs live
     outside the folder it names (another user or a sync tool can change them; `linked_twice`
     and the mount-point rule still apply). Not built until decided.
+96. How does a Python caller prepare an experiment without the command line or hand-written
+    TOML (the FiberFeatures assessment's G1, 4 December 2026)? *Proposed by the session that
+    built it (branch `feat/python-orchestration-api`, 4 December 2026), pending the owner's
+    review:* one public workflow, shared with the command line, named after its steps
+    (`scan_dataset`, `describe_dataset`, `register_dataset`, `validate_dataset`,
+    `plan_preprocessing`, `preprocess_dataset`; after the run `register_masks`,
+    `validate_masks`, `generate_tissue_masks`, `segment_dataset`), exported from the package
+    root (the step functions and `FastStatements`) and, every name of it, from
+    `morphobricks_preprocessing.workflow`. Nothing is a second implementation: `describe`,
+    `check`, `run`, `declare-masks`, `masks` and `tissue-mask` render these functions' results
+    (their words and exit codes kept), and the strict answers go through the notebook's own
+    checks and writers (`check_candidate`, `save_draft`, `publish_draft`). Session choices,
+    open to review: the fast-mode statements are one frozen object (`FastStatements`, every
+    scientific statement required: `comparable` and `confirmed_on` have no default), the strict
+    ones the notebook's `DraftAnswers`; a Python publication never replaces a saved notebook
+    draft (`R_DRAFT_EXISTS`), and a draft it saved is removed again if publication is refused;
+    the H&E rule is an argument with no default in Python (the command line keeps its default,
+    `he_tissue_v2`); `preprocess_dataset` never applies the suggested image type (the command
+    line still does, printed); the image-count record date of a reopened strict description is
+    an argument (`recorded_on`), never the clock. One correction: `check` judged a described
+    experiment by the experiment-wide channel comparison the run replaces, so it refused
+    acquisitions with different channel lists that `run` accepts; it now leaves out
+    `channel_names_differ`, `mixed_dtypes` and `inconsistent_dimensions` for a described
+    experiment, as the run does, and adds the description's layout checks
+    (`described_preflight`). Blockers name the command line's options (`--channels`), whose
+    Python keywords are the same names with underscores (a follow-up could word them per
+    interface).
