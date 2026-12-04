@@ -18,6 +18,7 @@ import shlex
 import unicodedata
 from collections.abc import Collection, Iterable, Sequence
 
+from .description_rules import Code, Refusal
 from .draft import Draft, DraftError
 from .draft_ids import IdKind, id_problems
 
@@ -37,28 +38,28 @@ NOUNS: dict[IdKind, str] = {
 _RESERVED = "This name is reserved. Choose another identifier."
 _USED = "This identifier has already been used for another entry. Choose an unused identifier."
 REASONS: dict[str, str] = {
-    "E_FORBIDDEN_FIELD": _RESERVED,
-    "E_ID_RESERVED": _RESERVED,
-    "E_ID_SYNTAX": (
+    Code.E_FORBIDDEN_FIELD: _RESERVED,
+    Code.E_ID_RESERVED: _RESERVED,
+    Code.E_ID_SYNTAX: (
         "This identifier contains characters that are not permitted. Choose a valid identifier."
     ),
-    "E_ID_TEXT": (
+    Code.E_ID_TEXT: (
         "This identifier is empty, starts or ends with a space, or reads as a missing value "
         "(such as NA or none). Choose a valid identifier."
     ),
-    "E_ID_NOT_NFC": (
+    Code.E_ID_NOT_NFC: (
         "This identifier contains accented characters in a form that is not permitted (not "
         "Unicode NFC). Type it again, or choose another identifier."
     ),
-    "E_SINGLE_MISUSE": (
+    Code.E_SINGLE_MISUSE: (
         "'single' is kept, in lower case, for a level without its own folder. Choose another "
         "identifier."
     ),
-    "E_ID_CASE_COLLISION": (
+    Code.E_ID_CASE_COLLISION: (
         "This identifier differs from another identifier only in upper/lower case. Choose a "
         "distinct identifier."
     ),
-    "R_USED_ID_REUSED": _USED,
+    Refusal.R_USED_ID_REUSED: _USED,
     "id_in_use_in_draft": _USED,
     "in_use": _USED,
 }

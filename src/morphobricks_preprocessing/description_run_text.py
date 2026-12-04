@@ -182,27 +182,27 @@ def physical_issues(
 
 
 _MEANINGS = {
-    "E_FILE_ENCODING": "is not saved as UTF-8 text",
-    "E_TOML_SYNTAX": "is not valid TOML text",
-    "E_DUPLICATE_KEY": "names the same entry twice",
-    "E_SCHEMA_ID": "is not an experiment description of this format",
-    "E_SCHEMA_VERSION_MISSING": "does not say which format version it is",
-    "E_SCHEMA_VERSION_UNSUPPORTED": "is of a format version this release does not read",
-    "E_TYPE": "has a value of the wrong kind",
-    "E_UNKNOWN_FIELD": "has a field this release does not know",
-    "E_FORBIDDEN_FIELD": "has a field that is not allowed in it",
-    "E_MISSING_FIELD": "is missing a required field",
-    "E_EMPTY": "has an empty list or table",
-    "E_TEXT_EMPTY": "has an empty text",
-    "E_ENUM": "has a value that is not one of the allowed choices",
-    "E_DATE_FORMAT": "has a date that is not written as YYYY-MM-DD",
-    "E_VALUE_RANGE": "has a number out of its allowed range",
-    "E_REPEAT_UNCONFIRMED": "has a biological repeat that is not confirmed",
-    "E_UNKNOWN_CONDITION": "refers to a condition it does not define",
-    "E_UNKNOWN_CHANNEL": "refers to a channel it does not define",
-    "E_REFERENCE_UNKNOWN": "compares a condition against one it does not define",
-    "E_REFERENCE_SELF": "compares a condition against itself",
-    "E_REFERENCE_CYCLE": "has conditions compared against each other in a circle",
+    Code.E_FILE_ENCODING: "is not saved as UTF-8 text",
+    Code.E_TOML_SYNTAX: "is not valid TOML text",
+    Code.E_DUPLICATE_KEY: "names the same entry twice",
+    Code.E_SCHEMA_ID: "is not an experiment description of this format",
+    Code.E_SCHEMA_VERSION_MISSING: "does not say which format version it is",
+    Code.E_SCHEMA_VERSION_UNSUPPORTED: "is of a format version this release does not read",
+    Code.E_TYPE: "has a value of the wrong kind",
+    Code.E_UNKNOWN_FIELD: "has a field this release does not know",
+    Code.E_FORBIDDEN_FIELD: "has a field that is not allowed in it",
+    Code.E_MISSING_FIELD: "is missing a required field",
+    Code.E_EMPTY: "has an empty list or table",
+    Code.E_TEXT_EMPTY: "has an empty text",
+    Code.E_ENUM: "has a value that is not one of the allowed choices",
+    Code.E_DATE_FORMAT: "has a date that is not written as YYYY-MM-DD",
+    Code.E_VALUE_RANGE: "has a number out of its allowed range",
+    Code.E_REPEAT_UNCONFIRMED: "has a biological repeat that is not confirmed",
+    Code.E_UNKNOWN_CONDITION: "refers to a condition it does not define",
+    Code.E_UNKNOWN_CHANNEL: "refers to a channel it does not define",
+    Code.E_REFERENCE_UNKNOWN: "compares a condition against one it does not define",
+    Code.E_REFERENCE_SELF: "compares a condition against itself",
+    Code.E_REFERENCE_CYCLE: "has conditions compared against each other in a circle",
 }
 """What a reader code means, in plain words, after "The experiment description"."""
 
@@ -211,11 +211,13 @@ def _meaning(code: str) -> str:
     """Say in plain words what a reader code means (a family's meaning for the others)."""
     if code in _MEANINGS:
         return _MEANINGS[code]
-    if code.startswith(("E_ID_", "E_SINGLE_")):
+    kind, _, rest = code.partition("_")  # E_ID_SYNTAX: kind E, family ID
+    family = rest.partition("_")[0]
+    if kind == "E" and family in {"ID", "SINGLE"}:
         return "has an identifier that is not permitted"
-    if code.startswith("E_RGB_"):
+    if kind == "E" and family == "RGB":
         return "has colour (RGB) settings that do not agree"
-    if code.startswith("R_"):
+    if kind == "R":
         return "differs from what was published before in a way that is not allowed"
     return "breaks one of its rules"
 

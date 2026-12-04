@@ -82,7 +82,7 @@ def test_calibrate_writes_next_to_the_experiment(exp, tmp_path, capsys):
     assert read_calibration(output / CALIBRATION_FILENAME)[0].entries
     assert not (output / LOCK_FILENAME).exists()
     assert main(["calibrate", str(exp), *SIZE]) == 0  # the default output folder
-    assert "Written to" in capsys.readouterr().out
+    assert "Calibration saved to" in capsys.readouterr().out
 
 
 def test_calibrate_allows_a_prefix_sibling_of_the_experiment(exp, tmp_path, capsys):
