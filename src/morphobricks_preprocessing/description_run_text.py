@@ -48,7 +48,9 @@ _ACTIONS = {
         "Declare the mask type in the description (the notebook's describe steps, or "
         "morphobricks-preprocessing declare-masks --output FOLDER --type "
         "TYPE=REPRESENTATION, where REPRESENTATION is what the mask is: instances, binary or "
-        "parent_labels), or remove its files."
+        "parent_labels); or, if the run does not use it (an OME-Zarr label image of another "
+        "tool, for example), skip it: declare-masks --output FOLDER --ignore TYPE; or remove "
+        "its files."
     ),
 }
 
@@ -104,6 +106,7 @@ def physical_issue(issue: PhysicalIssue) -> ValidationIssue:
     if issue.code == MASK_TYPE_NOT_DECLARED:  # the type found, never a guessed representation
         typed = shlex.quote(f"{issue.detail}=REPRESENTATION")
         action = action.replace("TYPE=REPRESENTATION", typed)
+        action = action.replace("--ignore TYPE", f"--ignore {shlex.quote(issue.detail)}")
     return error(issue.code, _what(issue), paths, action)
 
 

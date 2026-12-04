@@ -30,12 +30,20 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from ._io import write_text_atomic
 from .description import Description, DescriptionError, Mask
 from .description_rules import REPRESENTATIONS
 from .draft_ids import id_problems, propose_id
+from .ignored_masks import (
+    IGNORED_FILENAME,
+    IgnoredMasksError,
+    ignored_text,
+    name_problem,
+    read_ignored,
+)
 from .run.description_file import Publication, PublicationRefused, publish_description
 from .run.description_run import load_description
-from .run.lock import OutputLockedError
+from .run.lock import OutputLockedError, output_lock
 from .segmentation_record import SegmentationError, check_mask_type_folder
 
 
@@ -223,10 +231,65 @@ def declare_masks(
     return DeclaredMasks(added, publication)
 
 
+def declared_types(output_folder: str | os.PathLike) -> tuple[str, ...]:
+    """Return the ``source_type`` of every mask the published description declares (none: ())."""
+    found, problems = load_description(Path(output_folder))
+    if problems or found is None:
+        return ()
+    return tuple(sorted({mask.source_type for mask in found.description.masks.values()}))
+
+
+def ignore_masks(
+    output_folder: str | os.PathLike,
+    add: Iterable[str] = (),
+    *,
+    declared: Iterable[str] = (),
+) -> tuple[tuple[str, ...], bool]:
+    """Add types to the ignore list and take every declared type off it; return list, changed.
+
+    ``declared`` are the ``source_type``s of the published description's masks: a type both
+    asked to be ignored and declared is refused; one declared and listed is removed (declaring
+    a type uses it again). The file is written under the output folder's lock, atomically, and
+    removed when the list becomes empty. Nothing is written when nothing changes.
+
+    Raises
+    ------
+    IgnoredMasksError
+        A refused name, a declared type asked to be ignored, or a file that cannot be read.
+    """
+    add = tuple(add)
+    declared = set(declared)
+    for name in add:
+        if name_problem(name) is not None:
+            raise IgnoredMasksError(f"--ignore {name!r}: {name_problem(name)}")
+    both = sorted(set(add) & declared)
+    if both:
+        raise IgnoredMasksError(
+            f"--ignore {', '.join(both)}: declared in the description, so the run uses it; a "
+            "declared mask type is not ignored"
+        )
+    folder = Path(output_folder)
+    if not folder.is_dir():
+        raise IgnoredMasksError(f"The output folder {folder} does not exist.")
+    with output_lock(folder):
+        before = read_ignored(folder).types
+        after = tuple(sorted((set(before) | set(add)) - declared))
+        if after == before:
+            return after, False
+        path = folder / IGNORED_FILENAME
+        if after:
+            write_text_atomic(path, ignored_text(after))
+        else:
+            path.unlink()
+    return after, True
+
+
 __all__ = [
     "DeclaredMasks",
     "MaskDeclaration",
     "MaskDeclarationRefused",
     "declare_masks",
+    "declared_types",
+    "ignore_masks",
     "with_declared_masks",
 ]

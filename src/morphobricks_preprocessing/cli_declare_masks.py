@@ -10,8 +10,11 @@ checks each mask type against the masks folder. The command prints what it decla
 commands that follow (``run``, then ``masks``): with ``--masks`` they name that folder; without
 it they name none, because OME-Zarr label images and ``<image>_<type>.tif`` masks beside the
 images are found without a masks folder, and say when to add one. The experiment folder is
-named only when no run of the output folder records it. Exit status 1 for a refusal, with
-nothing written, else 0 (also when every mask type was declared as asked already).
+named only when no run of the output folder records it. ``--ignore TYPE`` (repeatable; owner,
+4 December 2026) lists a mask type or OME-Zarr label image the runs do not use in
+``ignored_masks.toml`` (:mod:`.ignored_masks`): ``check`` and ``run`` skip it instead of
+refusing it as undeclared. Exit status 1 for a refusal, with nothing written, else 0 (also when
+every mask type was declared as asked already).
 """
 
 from __future__ import annotations
@@ -21,7 +24,15 @@ import shlex
 from pathlib import Path
 
 from .description_rules import REPRESENTATIONS
-from .mask_declare import MaskDeclaration, MaskDeclarationRefused, declare_masks
+from .ignored_masks import IGNORED_FILENAME
+from .mask_declare import (
+    MaskDeclaration,
+    MaskDeclarationRefused,
+    declare_masks,
+    declared_types,
+    ignore_masks,
+)
+from .run.lock import OutputLockedError
 from .run.reuse import recorded_experiment_root
 
 NO_MASKS_FOLDER = (
@@ -56,10 +67,20 @@ def add_declare_masks_parser(commands: argparse._SubParsersAction) -> argparse.A
         "--type",
         dest="types",
         action="append",
-        required=True,
+        default=[],
         metavar="TYPE=REPRESENTATION[:ID]",
         help=f"a mask type (its folder name) and what it is: {', '.join(REPRESENTATIONS)}; "
         "optionally its ID (default: the folder name). Repeatable",
+    )
+    declare.add_argument(
+        "--ignore",
+        action="append",
+        default=[],
+        metavar="TYPE",
+        help="a mask type or OME-Zarr label image the runs do not use (repeatable): left out "
+        "of check and run instead of refused as undeclared; listed in ignored_masks.toml "
+        "beside morphobricks.toml and recorded by the run. Declaring a type with --type "
+        "takes it off the list",
     )
     declare.add_argument(
         "--masks",
@@ -88,22 +109,46 @@ def parse_type(text: str) -> MaskDeclaration:
 
 
 def declare_masks_command(args: argparse.Namespace) -> int:
-    """Declare the mask types; print what was declared and the next commands."""
+    """Declare the mask types and the ignored ones; print what changed and the next commands."""
+    if not args.types and not args.ignore:
+        print("Give at least one --type TYPE=REPRESENTATION or --ignore TYPE. Nothing was written.")
+        return 1
     try:
         declarations = [parse_type(text) for text in args.types]
-        done = declare_masks(args.output, declarations, masks_folder=args.masks)
+        done = (
+            declare_masks(args.output, declarations, masks_folder=args.masks)
+            if declarations
+            else None
+        )
     except (ValueError, MaskDeclarationRefused) as exc:
-        codes = f" ({', '.join(exc.codes)})" if getattr(exc, "codes", ()) else ""
-        print(f"Not declared{codes}: {exc}")
-        print("Nothing was written.")
-        return 1
-    if done.publication is None:
+        return _refused(exc, "Nothing was written.")
+    try:
+        ignored, changed = ignore_masks(
+            args.output, args.ignore, declared=declared_types(args.output)
+        )
+    except (ValueError, OutputLockedError, OSError) as exc:
+        kept = "the --ignore list was not changed"
+        return _refused(exc, f"{'The masks above were declared; ' if done else ''}{kept}.")
+    if done is not None and done.publication is None:
         print("Every mask type is declared as asked already; nothing was written.")
-    else:
+    elif done is not None:
         print(f"Declared in {done.publication.path}: {', '.join(done.added)}.")
+    if changed:
+        listed = ", ".join(ignored) if ignored else "none (the file was removed)"
+        print(f"Mask types the runs skip ({IGNORED_FILENAME}): {listed}.")
+    elif args.ignore:
+        print(f"Already skipped ({IGNORED_FILENAME}): {', '.join(ignored)}; nothing was written.")
     for line in next_commands(args.output, args.masks):
         print(line)
     return 0
+
+
+def _refused(exc: Exception, written: str) -> int:
+    """Print a refusal with its codes and what was (not) written; return exit status 1."""
+    codes = f" ({', '.join(exc.codes)})" if getattr(exc, "codes", ()) else ""
+    print(f"Not declared{codes}: {exc}")
+    print(written[0].upper() + written[1:])
+    return 1
 
 
 def next_commands(output: str, masks: str | None) -> list[str]:

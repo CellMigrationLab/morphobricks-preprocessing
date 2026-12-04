@@ -26,6 +26,7 @@ from ..conversion_record import ConversionReview, review_conversion
 from ..dataset import DatasetReport, check_dataset
 from ..discovery import DiscoveryResult, default_output_folder, discover_experiment
 from ..fingerprint import Fingerprint, current_fingerprint
+from ..ignored_masks import IGNORED_FILENAME, IgnoredMasks, IgnoredMasksError, read_ignored
 from ..mask_names import MASK_NAME_CODES, mask_name_issues
 from ..masks import MaskFile, MaskInventory, find_masks
 from ..metadata import (
@@ -88,6 +89,11 @@ class Preflight:
     headers_reused
         The images whose header was taken from a recorded check (``recorded`` of
         :func:`preflight`) instead of being read again, sorted; empty otherwise.
+    ignored
+        The mask types and label images the output folder's ``ignored_masks.toml`` lists
+        (:mod:`..ignored_masks`), left out of :attr:`masks`; empty without the file.
+    ignored_issues
+        The error ``ignored_masks_invalid`` when that file cannot be read as written.
     """
 
     discovery: DiscoveryResult
@@ -101,6 +107,8 @@ class Preflight:
     conversion: ConversionReview | None = None
     header_fingerprints: Mapping[str, Fingerprint | None] = field(default_factory=dict)
     headers_reused: tuple[str, ...] = ()
+    ignored: IgnoredMasks = field(default_factory=IgnoredMasks)
+    ignored_issues: tuple[ValidationIssue, ...] = ()
 
     @property
     def issues(self) -> tuple[ValidationIssue, ...]:
@@ -112,6 +120,7 @@ class Preflight:
             *self.dataset.issues,
             *(self.masks.issues if self.masks is not None else ()),
             *(self.conversion.issues if self.conversion is not None else ()),
+            *self.ignored_issues,
         ]
         return tuple(sorted(merged, key=lambda issue: not issue.is_error))
 
@@ -251,6 +260,7 @@ def preflight(
     inspected, bound, reused = _inspected(root, images, bind_headers, progress, recorded or {})
     metadata, calibration = _calibrated(inspected, discovery.images, output)
     report("masks", 0, 1, "")
+    ignored, ignored_issues = _ignored(output)
     masks = _masks(
         discovery,
         metadata,
@@ -259,6 +269,7 @@ def preflight(
         output,
         bind_headers,
         lambda done, total, path: report("masks", done, total, path),
+        ignored.types,
     )
     report("masks", 1, 1, "")
     # Each part of the comparison is reported, n of N (#579: the line seemed stuck).
@@ -283,9 +294,26 @@ def preflight(
         conversion=conversion,
         header_fingerprints=bound,
         headers_reused=reused,
+        ignored=ignored,
+        ignored_issues=ignored_issues,
     )
     report("acquisitions", total, total, "")
     return result
+
+
+def _ignored(output: Path) -> tuple[IgnoredMasks, tuple[ValidationIssue, ...]]:
+    """Return the output folder's ignored mask types, or the error of a file that is invalid."""
+    try:
+        return read_ignored(output), ()
+    except (IgnoredMasksError, OSError) as exc:
+        return IgnoredMasks(), (
+            error(
+                "ignored_masks_invalid",
+                f"The list of ignored mask types cannot be read: {exc}",
+                [IGNORED_FILENAME],
+                "Write it again with declare-masks --ignore, or remove the file.",
+            ),
+        )
 
 
 ACQUISITION_PARTS = (
@@ -406,8 +434,12 @@ def _masks(
     output: Path,
     bind: bool = False,
     progress: Callable[[int, int, str], None] | None = None,
+    ignore: tuple[str, ...] = (),
 ) -> MaskInventory | None:
-    """Pair the analysed images with their masks; None without masks folder or label image."""
+    """Pair the analysed images with their masks; None without masks folder or label image.
+
+    The types in ``ignore`` (``ignored_masks.toml``) are left out before any header is read.
+    """
     masks = find_masks(
         masks_folder,
         discovery,
@@ -416,6 +448,7 @@ def _masks(
         output_folder=output,
         bind=bind,
         progress=progress,
+        ignore=ignore,
     )
     if masks_folder is None and not masks.files and not masks.issues:
         return None  # no masks folder and no label images: the run has no masks

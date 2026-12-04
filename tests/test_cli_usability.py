@@ -229,6 +229,7 @@ def test_check_reports_an_undeclared_ome_zarr_label_mask_as_run_refuses_it(tmp_p
     action = "declare-masks --output FOLDER --type cells=REPRESENTATION"
     for text in (checked, ran):
         assert message in text and action in text
+        assert "declare-masks --output FOLDER --ignore cells" in text  # owner, 4 Dec 2026
     assert "--type TYPE=instances" not in checked  # no representation is suggested for you
     import json
 
@@ -243,6 +244,65 @@ def test_an_undeclared_mask_type_with_a_space_is_quoted_in_the_fix():
 
     issue = physical_issue(PhysicalIssue(MASK_TYPE_NOT_DECLARED, None, detail="Cell outlines"))
     assert "--type 'Cell outlines=REPRESENTATION'" in issue.action
+    assert "--ignore 'Cell outlines'" in issue.action
+
+
+def test_declare_masks_ignore_skips_a_label_image_and_the_run_records_it(tmp_path, capsys):
+    import json
+
+    from morphobricks_preprocessing.run_inputs import RunInputs
+
+    root, out = _labelled(tmp_path)
+    capsys.readouterr()
+    assert main(["declare-masks", "--output", str(out), "--ignore", "cells"]) == 0
+    text = capsys.readouterr().out
+    assert "Mask types the runs skip (ignored_masks.toml): cells." in text
+    assert (out / "ignored_masks.toml").read_text() == (
+        "# Mask types and OME-Zarr label images the runs of this output folder skip.\n"
+        "# Written by declare-masks --ignore; declare a type to use it again.\n"
+        'version = 1\nignore = ["cells"]\n'
+    )
+    assert main(["declare-masks", "--output", str(out), "--ignore", "cells"]) == 0
+    assert "Already skipped" in capsys.readouterr().out  # a retry writes nothing
+    assert main(["check", str(root), "--output", str(out)]) == 0
+    assert main(["run", str(root), "--output", str(out)]) == 0
+    capsys.readouterr()
+    manifest = json.loads((out / "run_manifest.json").read_text())
+    assert manifest["ignored_masks"]["types"] == ["cells"]
+    run = RunInputs.open(out)  # the label images are skipped, not unrecorded
+    assert run.manifest.masks is None or not run.manifest.masks.get("files")
+    # The list changed after the run: the run folder is stale until preprocessing runs again.
+    (out / "ignored_masks.toml").write_text('version = 1\nignore = ["cells", "other"]\n')
+    with pytest.raises(ValueError, match="RUN_FOLDER_STALE|ignored_masks.toml"):
+        RunInputs.open(out)
+
+
+def test_declaring_an_ignored_type_takes_it_off_the_list_and_both_at_once_is_refused(
+    tmp_path, capsys
+):
+    root, out = _labelled(tmp_path)
+    capsys.readouterr()
+    assert main(["declare-masks", "--output", str(out), "--ignore", "cells"]) == 0
+    capsys.readouterr()
+    both = ["declare-masks", "--output", str(out), "--type", "cells=instances"]
+    assert main([*both, "--ignore", "cells"]) == 1
+    assert "a declared mask type is not ignored" in capsys.readouterr().out
+    assert main(both) == 0
+    assert "none (the file was removed)" in capsys.readouterr().out
+    assert not (out / "ignored_masks.toml").exists()
+    assert main(["run", str(root), "--output", str(out)]) == 0  # cells is used now
+    assert main(["declare-masks", "--output", str(out)]) == 1
+    assert "Give at least one --type" in capsys.readouterr().out
+
+
+def test_an_invalid_ignore_file_stops_check_and_run(tmp_path, capsys):
+    root, out = _labelled(tmp_path)
+    capsys.readouterr()
+    (out / "ignored_masks.toml").write_text('version = 2\nignore = ["cells"]\n')
+    assert main(["check", str(root), "--output", str(out)]) == 1
+    assert "The list of ignored mask types cannot be read" in capsys.readouterr().out
+    assert main(["declare-masks", "--output", str(out), "--ignore", "x"]) == 1
+    assert "this release reads version 1" in capsys.readouterr().out
 
 
 def test_declare_masks_without_a_masks_folder_names_no_placeholder_folder(tmp_path, capsys):
