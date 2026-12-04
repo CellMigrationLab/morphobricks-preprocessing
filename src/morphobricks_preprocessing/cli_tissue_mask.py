@@ -21,7 +21,6 @@ from __future__ import annotations
 import argparse
 import shlex
 
-from .he_tissue_mask import current_rule, resolved_fov
 from .plane_errors import PlaneReadError
 from .run_inputs import RunInputs
 from .run_inputs_tissue import (
@@ -175,8 +174,11 @@ def _prerequisites(run: RunInputs, images: tuple[str, ...], rule: str) -> str | 
 
     Nothing is read or written: the images are checked from the run's records (declared rgb,
     8-bit, three channels, one plane), the rule and the ``he-mask`` extra by
-    :func:`.he_tissue_mask.current_rule`.
+    :func:`.he_tissue_mask.current_rule`. That module is imported here, not at the top, so a
+    core-only install loads none of the H&E code until the command runs.
     """
+    from .he_tissue_mask import current_rule, resolved_fov  # noqa: PLC0415
+
     try:
         current_rule(rule)
     except (TypeError, ValueError, ImportError) as exc:
