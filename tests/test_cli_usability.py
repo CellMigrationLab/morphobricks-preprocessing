@@ -19,6 +19,8 @@ import tifffile
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.description import description_from_bytes
 from morphobricks_preprocessing.description_file import DESCRIPTION_FILENAME
+from morphobricks_preprocessing.mask_declare import declared_types
+from morphobricks_preprocessing.run.description_run import load_description
 
 DAY = "2026-12-03"
 YES = ["--accept-ids", "--comparable", "--confirmed-on", DAY]
@@ -293,6 +295,20 @@ def test_declaring_an_ignored_type_takes_it_off_the_list_and_both_at_once_is_ref
     assert main(["run", str(root), "--output", str(out)]) == 0  # cells is used now
     assert main(["declare-masks", "--output", str(out)]) == 1
     assert "Give at least one --type" in capsys.readouterr().out
+
+
+def test_a_refused_ignore_declares_nothing_given_with_type(tmp_path, capsys):
+    # Review of v0.10.1: --type was published and then --ignore refused, leaving half a change.
+    _, out = _labelled(tmp_path)
+    found, _ = load_description(out)
+    before = (out / DESCRIPTION_FILENAME).read_bytes() if found is not None else None
+    capsys.readouterr()
+    command = ["declare-masks", "--output", str(out), "--type", "cells=instances"]
+    assert main([*command, "--ignore", "bad/name"]) == 1
+    assert "Nothing was written." in capsys.readouterr().out
+    after = (out / DESCRIPTION_FILENAME).read_bytes() if found is not None else None
+    assert after == before and "cells" not in declared_types(out)
+    assert not (out / "ignored_masks.toml").exists()
 
 
 def test_an_invalid_ignore_file_stops_check_and_run(tmp_path, capsys):

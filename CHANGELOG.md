@@ -19,6 +19,9 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Fixed
 
+- **`declare-masks --type ... --ignore ...` either applies both or neither**: the `--ignore`
+  values (names, a type also declared, a missing output folder, an unreadable
+  `ignored_masks.toml`) are checked before any type is declared (`mask_declare.check_ignore`).
 - **`describe` refuses the fast-mode options (`--channels`, `--image-type`, `--accept-ids`,
   `--comparable`, `--confirmed-on`) for an output folder whose description is published**: they
   were ignored, so a changed channel list looked accepted. Nothing is written; the message names

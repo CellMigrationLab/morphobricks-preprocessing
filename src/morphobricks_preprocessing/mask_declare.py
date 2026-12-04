@@ -257,20 +257,8 @@ def ignore_masks(
     IgnoredMasksError
         A refused name, a declared type asked to be ignored, or a file that cannot be read.
     """
-    add = tuple(add)
-    declared = set(declared)
-    for name in add:
-        if name_problem(name) is not None:
-            raise IgnoredMasksError(f"--ignore {name!r}: {name_problem(name)}")
-    both = sorted(set(add) & declared)
-    if both:
-        raise IgnoredMasksError(
-            f"--ignore {', '.join(both)}: declared in the description, so the run uses it; a "
-            "declared mask type is not ignored"
-        )
-    folder = Path(output_folder)
-    if not folder.is_dir():
-        raise IgnoredMasksError(f"The output folder {folder} does not exist.")
+    add, declared = tuple(add), set(declared)
+    folder = check_ignore(output_folder, add, declared=declared, read=False)
     with output_lock(folder):
         before = read_ignored(folder).types
         after = tuple(sorted((set(before) | set(add)) - declared))
@@ -284,7 +272,46 @@ def ignore_masks(
     return after, True
 
 
+def check_ignore(
+    output_folder: str | os.PathLike,
+    add: Iterable[str] = (),
+    *,
+    declared: Iterable[str] = (),
+    read: bool = True,
+) -> Path:
+    """Refuse what :func:`ignore_masks` would refuse, writing nothing; return the folder.
+
+    ``declare-masks`` calls it before declaring anything, with the types about to be declared
+    in ``declared``, so ``--type`` and ``--ignore`` given together either both apply or
+    neither does (review of v0.10.1). With ``read``, the ignore list is read too, so an
+    unreadable file is refused first.
+
+    Raises
+    ------
+    IgnoredMasksError
+        A refused name, a declared type asked to be ignored, a missing output folder or (with
+        ``read``) an ignore list that cannot be read.
+    """
+    add, declared = tuple(add), set(declared)
+    for name in add:
+        if name_problem(name) is not None:
+            raise IgnoredMasksError(f"--ignore {name!r}: {name_problem(name)}")
+    both = sorted(set(add) & declared)
+    if both:
+        raise IgnoredMasksError(
+            f"--ignore {', '.join(both)}: declared in the description, so the run uses it; a "
+            "declared mask type is not ignored"
+        )
+    folder = Path(output_folder)
+    if not folder.is_dir():
+        raise IgnoredMasksError(f"The output folder {folder} does not exist.")
+    if read:
+        read_ignored(folder)
+    return folder
+
+
 __all__ = [
+    "check_ignore",
     "DeclaredMasks",
     "MaskDeclaration",
     "MaskDeclarationRefused",
