@@ -19,6 +19,8 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Fixed
 
+- **`describe --publish` exits with status 1 when the image headers contradict the published
+  description** (it printed "Nothing to publish" and exited 0, so a script read it as a success).
 - **`convert` refuses axis roles that put an RGB image's colours on rows or columns**
   (`rgb_axes_contradict_header`, independent review of v0.10.1). `--axes CYX` on an RGB TIFF
   (stored `YXS`) was written as channels of mixed colours and rows; the conversion now stops

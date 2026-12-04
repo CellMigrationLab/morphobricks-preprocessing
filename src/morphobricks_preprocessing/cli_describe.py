@@ -269,7 +269,7 @@ def describe_command(args: argparse.Namespace) -> int:
             "Nothing to publish: no answer is missing. The run stops until the image headers "
             "fit the published description (headers changed, above)."
         )
-        return 0
+        return 1  # a header contradiction is never a success (review of v0.10.1)
     if not blockers:
         print("Nothing to publish: the published description matches the folders.")
         return 0
