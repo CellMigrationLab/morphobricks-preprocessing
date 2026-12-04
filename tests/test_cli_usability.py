@@ -437,6 +437,21 @@ def test_describe_id_is_refused_for_a_published_or_strict_description(tmp_path, 
     assert "--id names the IDs of a new fast-mode description" in capsys.readouterr().out
 
 
+def test_describe_refuses_fast_options_that_would_change_a_published_description(tmp_path, capsys):
+    # Independent review of v0.10.1: --channels and the other fast-mode statements were ignored
+    # for a published description, so a changed channel list looked accepted.
+    root, out = tmp_path / "exp", tmp_path / "out"
+    _ome(root / "CTRL" / "rep1" / "img.ome.tif")
+    assert main(["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]) == 0
+    before = (out / DESCRIPTION_FILENAME).read_bytes()
+    capsys.readouterr()
+    assert main(["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]) == 1
+    printed = capsys.readouterr().out
+    assert "--channels" in printed and "would change the published description" in printed
+    assert (out / DESCRIPTION_FILENAME).read_bytes() == before
+    assert main(["describe", str(root), "--output", str(out), "--publish"]) == 0
+
+
 # --- 5. and 6. RGB as OME-Zarr: convert --store ome-zarr, then the suggestion ---------------
 
 

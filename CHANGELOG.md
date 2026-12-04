@@ -19,6 +19,10 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Fixed
 
+- **`describe` refuses the fast-mode options (`--channels`, `--image-type`, `--accept-ids`,
+  `--comparable`, `--confirmed-on`) for an output folder whose description is published**: they
+  were ignored, so a changed channel list looked accepted. Nothing is written; the message names
+  the options, the notebook and another output folder.
 - **`describe --publish` exits with status 1 when the image headers contradict the published
   description** (it printed "Nothing to publish" and exited 0, so a script read it as a success).
 - **`convert` refuses axis roles that put an RGB image's colours on rows or columns**

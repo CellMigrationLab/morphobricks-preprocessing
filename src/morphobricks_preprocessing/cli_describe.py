@@ -99,6 +99,12 @@ ID_ONLY_NEW = (
     "--id names the IDs of a new fast-mode description; a published description, or the "
     "strict mode, names them in the notebook. Nothing was written."
 )
+PUBLISHED_UNCHANGED = (
+    "{options} would change the published description in {output}, which describe never "
+    "changes. Nothing was written. To check the experiment against it, repeat the command "
+    "without these options. To change it, open the notebook's Describe step; or publish a "
+    "new description into another output folder (--output)."
+)
 NOT_IN_DRAFT = (
     "the channels of each acquisition, the image type and the meaning of the masks are not "
     "part of this draft and are answered in the notebook; the command line cannot publish "
@@ -253,6 +259,10 @@ def describe_command(args: argparse.Namespace) -> int:
         lines, blockers = draft_lines(draft, root), draft_blockers(draft)
         if not args.strict:
             lines.append(FAST_HINT)
+    given = _fast_options_given(args)
+    if found is not None and given:  # never silently ignored (review of v0.10.1)
+        print(PUBLISHED_UNCHANGED.format(options=", ".join(given), output=output))
+        return 1
     if found is not None and args.id:  # never silently ignored
         print(ID_ONLY_NEW)
         return 1
@@ -408,6 +418,18 @@ def _image_units(discovery: DiscoveryResult) -> dict[str, tuple[str, str, str]]:
     """
     return {image: leaf.labels for leaf in discovery.leaves for image in leaf.images}
 
+
+
+def _fast_options_given(args: argparse.Namespace) -> list[str]:
+    """Return the fast-mode statements given, which only a new description can take."""
+    given = {
+        "--channels": args.channels is not None,
+        "--image-type": args.image_type is not None,
+        "--accept-ids": args.accept_ids,
+        "--comparable": args.comparable,
+        "--confirmed-on": args.confirmed_on is not None,
+    }
+    return [name for name, used in given.items() if used]
 
 def _publish_fast(
     draft: Draft,

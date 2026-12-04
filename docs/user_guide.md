@@ -1085,7 +1085,9 @@ lists what is missing. For
 a published description that matches the folders it says `Nothing to publish` and exits with
 status 0; for one whose only change is in the image headers, it says that no answer is
 missing and that the run stops until the headers fit, and exits with status 1 (v0.10.1: a
-header contradiction is never reported as a success); for one that
+header contradiction is never reported as a success); the fast-mode options (`--channels`, `--image-type`,
+`--accept-ids`, `--comparable`, `--confirmed-on`) are refused for a published description, which
+`describe` never changes (v0.10.1); for one that
 no longer matches otherwise, it lists the new, gone or changed folders and leaves the file as
 it is. Like the other commands, `describe` exits with status 1 when it reports an
 error (an experiment folder that is not found, an unreadable description) and 0 otherwise.
