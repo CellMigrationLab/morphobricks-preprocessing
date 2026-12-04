@@ -377,3 +377,51 @@ def test_workflow_g_a_new_folder_is_reviewed_and_registered_only_when_answered(t
     result = mp.preprocess_dataset(mp.plan_preprocessing(root, out))
     assert result.written
     assert mp.RunInputs.open(out).fovs()
+
+
+# --- No pixel is read before the run ---------------------------------------------------------
+
+
+def test_the_steps_before_the_run_decode_no_pixel(tmp_path):
+    from morphobricks_preprocessing.testing_spy import decoder_spy
+
+    root, out = experiment(tmp_path / "experiment"), tmp_path / "out"
+    with decoder_spy() as calls:
+        scan = mp.scan_dataset(root, out)
+        mp.describe_dataset(scan, fast())
+        mp.register_dataset(scan, fast())
+        mp.validate_dataset(root, out)
+        mp.plan_preprocessing(root, out)
+        reopened = mp.scan_dataset(root, out)  # the published file against the headers
+        mp.describe_dataset(
+            reopened, reopened.published_answers, axes=mp.AxisMapping("CYX", ("C", "Y", "X"))
+        )
+    assert calls.total == 0, calls.counts
+    with decoder_spy() as calls:
+        assert mp.preprocess_dataset(mp.plan_preprocessing(root, out)).written
+    assert calls.total > 0  # the run reads the pixels (the spy sees them)
+    with decoder_spy() as calls:
+        assert mp.preprocess_dataset(mp.plan_preprocessing(root, out)).written
+    assert calls.total == 0, calls.counts  # unchanged images are not read again
+
+
+def test_a_publication_from_a_stale_scan_is_refused_and_changes_nothing(tmp_path):
+    root, out = experiment(tmp_path / "experiment"), tmp_path / "out"
+    stale = mp.scan_dataset(root, out)  # no description yet
+    assert mp.register_dataset(mp.scan_dataset(root, out), fast()).published  # someone else
+    before = listing(out)
+    with pytest.raises(wf.PublicationRefused) as refused:
+        mp.register_dataset(stale, fast(channels=("A", "B")))
+    assert "R_PUBLISHED_FILE_CHANGED" in str(refused.value)
+    assert listing(out) == before
+
+    reopened = mp.scan_dataset(root, out)
+    answers = reopened.published_answers
+    axes = mp.AxisMapping("CYX", ("C", "Y", "X"))
+    named = {**answers.conditions, "ctrl": replace(answers.conditions["ctrl"], display_name="Ctl")}
+    changed = replace(answers, conditions=named)
+    assert mp.register_dataset(mp.scan_dataset(root, out), changed, axes=axes).published
+    before = listing(out)
+    with pytest.raises(wf.PublicationRefused, match="R_PUBLISHED_FILE_CHANGED"):  # older base
+        mp.register_dataset(reopened, answers, axes=axes)
+    assert listing(out) == before  # and the draft it saved was removed again
