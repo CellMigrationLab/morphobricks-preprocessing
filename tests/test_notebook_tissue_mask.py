@@ -108,7 +108,9 @@ def test_the_write_happens_only_on_the_click(tmp_path, monkeypatch):
     card.button.click()
     assert f"HETissue/{IMAGE}" in tree(run.masks_root)
     assert "Written: 1 file(s); already written before: 0." in card.status.value
-    assert "declare the mask HETissue (source type HETissue) as binary" in card.status.value
+    assert "declare the mask HETissue as binary" in card.status.value
+    assert "source_channels" not in card.status.value
+    assert "region_mask = &quot;HETissue&quot;" in card.status.value
     assert f"HETissue/{IMAGE}: kept 80.4 %" in card.result.value
     card.button.click()  # the same click again: nothing changes
     assert "Written: 0 file(s); already written before: 1." in card.status.value

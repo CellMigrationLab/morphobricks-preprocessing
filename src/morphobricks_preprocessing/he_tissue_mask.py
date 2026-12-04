@@ -338,7 +338,8 @@ def he_tissue_mask(
     if run.masks_root is None:
         raise ValueError(
             f"{found.relative_path}: the run has no masks folder; the H&E tissue mask is written "
-            "there only. Run preprocessing with a masks folder first"
+            "there only. Run preprocessing with a masks folder first (the command tissue-mask "
+            "creates and records one)"
         )
     record = current_rule(rule)
     relative = _output_target(run, found.relative_path, output_mask_id)

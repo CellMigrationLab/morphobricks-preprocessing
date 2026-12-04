@@ -96,20 +96,27 @@ def rgb_positions(run: object) -> tuple[str, ...]:
     return tuple(fov.relative_path for fov in run.fovs() if fov.image_type == "rgb")
 
 
-def tissue_next_steps(mask_ids: Iterable[str], masks_root: object) -> str:
-    """Return what to do with the tissue masks written: declare, run again, use as a region."""
+def tissue_next_steps(
+    mask_ids: Iterable[str], masks_root: object, commands: Iterable[str] = ()
+) -> str:
+    """Return what to do with the tissue masks written: declare, run again, use as a region.
+
+    ``commands`` are the command lines that declare the masks and run again (the command line's
+    ``tissue-mask`` gives them); without them the steps are said in words (the notebook).
+    The region is named as a brick's settings name it (``region_mask``), never as Python.
+    """
     ids = sorted(set(mask_ids))
     if not ids:
         return "No mask was written."
     lines = [f"Written to the masks folder {masks_root}. Next:"]
-    lines += [
-        f"- declare the mask {mask_id} (source type {mask_id}) as binary, with source_channels = "
-        '["R", "G", "B"]'
-        for mask_id in ids
-    ]
-    lines.append("- then run preprocessing and the masks step again to check them.")
+    commands = list(commands)
+    if commands:
+        lines += [f"  {command}" for command in commands]
+    else:
+        lines += [f"- declare the mask {mask_id} as binary" for mask_id in ids]
+        lines.append("- then run preprocessing and the masks step again to check them.")
     lines.append(
-        "- use it as a region (for example fiberfeatures MaskRequest(<ID>, 'region')); in "
-        "memory, never pass it as cell-mode labels."
+        f'- use it as a region: in the next brick\'s settings, region_mask = "{ids[0]}" (for '
+        "example fiberfeatures); never as cell-mode labels."
     )
     return "\n".join(lines)

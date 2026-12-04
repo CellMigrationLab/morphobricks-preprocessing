@@ -46,9 +46,16 @@ def test_it_writes_every_rgb_image_and_names_the_next_steps(tmp_path, capsys, mo
     printed = capsys.readouterr().out
     assert "Fixed rule he_tissue_v2 (provisional)" in printed
     assert f"{IMAGE}: HETissue/{IMAGE} (written), kept 80.4 %" in printed
-    assert "declare the mask HETissue (source type HETissue) as binary" in printed
-    assert "run preprocessing and the masks step again" in printed
-    assert "never pass it as cell-mode labels" in printed
+    output = run.output_folder
+    assert (
+        f"morphobricks-preprocessing declare-masks --output {output} --type HETissue=binary "
+        f"--masks {run.masks_root}" in printed
+    )
+    assert f"morphobricks-preprocessing run --output {output}\n" in printed
+    assert f"morphobricks-preprocessing masks --output {output}\n" in printed
+    assert 'region_mask = "HETissue"' in printed and "never as cell-mode labels" in printed
+    assert "source_channels" not in printed and "MaskRequest" not in printed
+    assert "had no masks folder" not in printed
     line = json.loads((run.masks_root / "HETissue" / LINEAGE_FILENAME).read_text())
     assert line["operation"] == "he_tissue_mask" and line["reusable"] is True
     before = tree(run.masks_root)
@@ -79,6 +86,11 @@ def test_a_refusal_is_printed_and_exits_1_writing_nothing(tmp_path, capsys):
     printed = capsys.readouterr().out
     assert printed.splitlines()[-1].startswith(f"{IMAGE}: no tissue mask written. The output")
     assert "is declared in the description already" in printed
+    other = "CTRL/rep1/zz.tif"
+    assert main([*args, "--image", other]) == 1
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert last == f"No tissue mask written. {other} is not an image of this run."
+    assert last.count(other) == 1  # the image is named once (owner, 4 December 2026)
     assert main(["tissue-mask", "--output", str(tmp_path / "none"), "--to", "X"]) == 1
     assert "The run cannot be used" in capsys.readouterr().out
     assert tree(run.masks_root) == before
@@ -116,3 +128,54 @@ def test_a_plane_that_cannot_be_read_exits_1_with_its_message(tmp_path, capsys, 
         f"{IMAGE}: no tissue mask written. the plane needs 9 GiB; the limit is 2 GiB"
     )
     assert tree(run.masks_root) == before
+
+
+# --- No masks folder: created and recorded (owner, 4 December 2026) --------------------------
+
+
+def test_a_run_without_masks_folder_gets_one_recorded_as_run_masks_would(
+    tmp_path, capsys, monkeypatch
+):
+    pytest.importorskip("skimage")
+    monkeypatch.setattr(IDENTITY_PATCH, lambda: identities())
+    run = rgb_run(tmp_path, masks=False)
+    assert run.masks_root is None
+    args = ["tissue-mask", "--output", str(run.output_folder), "--to", "HETissue"]
+    assert main(args) == 0
+    printed = capsys.readouterr().out
+    folder = (tmp_path / "experiment_masks").resolve()
+    created = [line for line in printed.splitlines() if "had no masks folder" in line]
+    assert created == [
+        f"The run had no masks folder: created {folder} and recorded it, as run --masks does."
+    ]
+    assert (folder / "HETissue" / IMAGE).is_file()
+    manifest = json.loads((run.output_folder / "run_manifest.json").read_text())
+    assert manifest["masks"]["folder"] == str(folder)  # recorded as a run with --masks does
+    from morphobricks_preprocessing.run_inputs import RunInputs
+
+    assert RunInputs.open(run.output_folder).masks_root == folder
+    assert main(args) == 0  # the same call again: the recorded folder, nothing created
+    printed = capsys.readouterr().out
+    assert "had no masks folder" not in printed and "(already written)" in printed
+
+
+def test_masks_names_the_folder_to_create_and_a_busy_folder_is_refused(
+    tmp_path, capsys, monkeypatch
+):
+    pytest.importorskip("skimage")
+    monkeypatch.setattr(IDENTITY_PATCH, lambda: identities())
+    run = rgb_run(tmp_path, masks=False)
+    busy = tmp_path / "busy"
+    (busy / "other").mkdir(parents=True)
+    args = ["tissue-mask", "--output", str(run.output_folder), "--to", "HETissue"]
+    assert main([*args, "--masks", str(busy)]) == 1
+    assert "exists and is not an empty folder" in capsys.readouterr().out
+    manifest = json.loads((run.output_folder / "run_manifest.json").read_text())
+    assert not (manifest.get("masks") or {}).get("folder")
+    chosen = tmp_path / "chosen"
+    assert main([*args, "--masks", str(chosen)]) == 0
+    assert f"created {chosen.resolve()}" in capsys.readouterr().out
+    assert (chosen / "HETissue" / IMAGE).is_file()
+    assert main([*args, "--masks", str(tmp_path / "third")]) == 1  # the run has one now
+    assert "this run records" in capsys.readouterr().out
+    assert not (tmp_path / "third").exists()
