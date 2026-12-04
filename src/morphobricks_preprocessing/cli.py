@@ -42,7 +42,6 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from .axes import AxisReview
 from .cli_calibrate import add_calibrate_parser, calibrate_command, calibration_summary
 from .cli_convert import add_convert_parser, convert_command
 from .cli_convert_mask import add_convert_mask_parser, convert_mask_command
@@ -50,28 +49,21 @@ from .cli_declare_masks import add_declare_masks_parser, declare_masks_command
 from .cli_describe import add_describe_parser, describe_command
 from .cli_masks import add_masks_arguments, masks_command
 from .cli_run import (
+    REUSED_MISSING,
     add_missing_as_singleton,
     add_run_arguments,
-    command_preflight,
-    declared_type,
     description_refusal,
-    missing_as_singleton,
     parse_size,
-    recorded_run,
-    reused_missing_as_singleton,
     run_command,
     use_recorded_experiment,
 )
 from .cli_settings import add_settings_parser, settings_command
 from .cli_tissue_mask import add_tissue_mask_parser, tissue_mask_command
-from .description_run_text import physical_issues
+from .dataset_check import DatasetCheck, validate_dataset
 from .discovery import default_output_folder
-from .image_type import review_image_type
 from .log_target import log_refusal, run_log_refusal
-from .manifest import RunManifest
 from .mask_text import mask_summary
 from .masks import mask_axes_option
-from .physical_check import undeclared_mask_types
 from .report import (
     axis_check_summary,
     balance_summary,
@@ -82,13 +74,8 @@ from .report import (
 from .run import (
     OutputLockedError,
     remove_stale_lock,
-    write_check_report,
 )
-from .run.check_step import suggested_review
-from .run.description_run import load_description
 from .run.preflight import Preflight
-from .validation import ValidationIssue
-from .window_chunks import check_window_chunks
 
 __all__ = ["build_parser", "main", "parse_size"]
 
@@ -330,31 +317,28 @@ def _remove_stale_lock(args: argparse.Namespace) -> bool:
     return True
 
 
-def _window_chunks(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:
-    """Print and return the warning naming OME-Zarr chunks too large for windows (v0.10.1).
-
-    Named by ``check``, before a later brick's windowed reads refuse them.
-    """
-    chunks = check_window_chunks(pre.discovery.root, review)
-    if chunks:
-        print()
-        print(format_issues(chunks))
-    return chunks
-
-
 def _check(args: argparse.Namespace) -> int:
-    """Print what the preflight found and the suggested roles, and write the report."""
-    refusal = description_refusal(args)
-    if refusal is not None:  # every run is described: nothing is read or written
-        print(format_issues([refusal]))
+    """Print what the shared check found and the suggested roles (:func:`.validate_dataset`)."""
+    found = validate_dataset(
+        args.experiment,
+        args.output,
+        exclude=args.exclude or None,  # none given: the earlier run's, as 'run' takes them
+        masks_folder=args.masks,
+        mask_axes=args.mask_axes,
+        missing_as_singleton=args.missing_as_singleton,
+    )
+    if found.refusal is not None:  # every run is described: nothing is read or written
+        print(format_issues([found.refusal]))
         return 1
-    # As 'run' reads images lacking some axes (F10); no Z or T size without the axis.
-    recorded = recorded_run(args)
-    reused_inputs = _reuse_recorded_inputs(args, recorded)
-    missing = missing_as_singleton(args, recorded)
-    pre, review = suggested_review(command_preflight(args), missing_as_singleton=missing)
-    if reused_inputs:
-        print(reused_inputs, end="\n\n")
+    args.exclude = list(found.exclude)  # the run command printed last keeps what was checked
+    args.masks = None if found.masks_folder is None else str(found.masks_folder)
+    pre, review = found.preflight, found.axis_review
+    if found.taken_over:
+        print(
+            "Checking with what the earlier run used, as the next run will: "
+            f"{' and '.join(found.taken_over)}.",
+            end="\n\n",
+        )
     print(preflight_summary(pre))
     if pre.discovery.leaves:
         print()
@@ -363,45 +347,44 @@ def _check(args: argparse.Namespace) -> int:
     if pre.issues:
         print()
         print(format_issues(pre.issues))
-    undeclared = undeclared_mask_issues(args, pre)
-    if undeclared:  # as 'run' refuses them, with its words
+    if found.description_issues:  # as 'run' refuses them, with its words
         print()
-        print(format_issues(undeclared))
-    axis_errors, chunks = (), []
+        print(format_issues(found.description_issues))
     if review is not None:
-        # The suggested roles are the header's own, so they never contradict it; 'run'
-        # checks the roles given with --axes.
-        axis_errors = review.axis_errors
-        print()
-        print(axis_check_summary(review))
-        reused = reused_missing_as_singleton(args, recorded)
-        if reused:
-            print(reused)
-        if review.axis_check:
-            print()
-            print(format_issues(review.axis_check))
-        chunks = _window_chunks(pre, review)
-        print()
-        # Suggested only where an image lacks some of the axes and is read with one plane.
-        lacking = any(found.singleton_roles for found in review.file_mappings.values())
-        singleton = " --missing-as-singleton" if missing and lacking else ""
-        print(
-            f"Suggested option for 'run': --axes {pre.suggested_mapping.roles_string}"
-            f"{singleton} (axes in the files: {pre.suggested_mapping.axes})"
-        )
-        _print_image_type(args, pre, review)
-    path, refusal = write_check_report(pre, args.output, review, extra=[*undeclared, *chunks])
-    if refusal is not None:
-        print("\n" + format_issues([refusal]))
-    blocked = not pre.ok or axis_errors or undeclared or refusal is not None
+        _print_review(args, found)
+    if found.report_refusal is not None:
+        print("\n" + format_issues([found.report_refusal]))
     roles = None if review is None else pre.suggested_mapping.roles_string
-    print("\n" + check_status(args, path, blocked=bool(blocked), roles=roles, missing=missing))
-    return 1 if blocked else 0  # every error printed exits with 1, as 'run' does
+    missing = found.missing_as_singleton
+    status = check_status(args, found.report, blocked=not found.ok, roles=roles, missing=missing)
+    print("\n" + status)
+    return 0 if found.ok else 1  # every error printed exits with 1, as 'run' does
 
 
-def _print_image_type(args: argparse.Namespace, pre: Preflight, review: AxisReview) -> None:
-    """Print the image type the headers suggest, to compare with the published description."""
-    type_review = review_image_type(pre.metadata, review, declared=declared_type(args, pre))
+def _print_review(args: argparse.Namespace, found: DatasetCheck) -> None:
+    """Print the review of the suggested roles, the suggested --axes and the image type."""
+    pre, review = found.preflight, found.axis_review
+    # The suggested roles are the header's own, so they never contradict it; 'run'
+    # checks the roles given with --axes.
+    print()
+    print(axis_check_summary(review))
+    if found.missing_reused:
+        print(REUSED_MISSING)
+    if review.axis_check:
+        print()
+        print(format_issues(review.axis_check))
+    if found.window_issues:
+        print()
+        print(format_issues(found.window_issues))
+    print()
+    # Suggested only where an image lacks some of the axes and is read with one plane.
+    lacking = any(f.singleton_roles for f in review.file_mappings.values())
+    singleton = " --missing-as-singleton" if found.missing_as_singleton and lacking else ""
+    print(
+        f"Suggested option for 'run': --axes {pre.suggested_mapping.roles_string}"
+        f"{singleton} (axes in the files: {pre.suggested_mapping.axes})"
+    )
+    type_review = found.image_type
     print(
         f"Suggested image type: {type_review.suggested}, because {type_review.reason}. "
         "Confirm that it agrees with the published experiment description."
@@ -450,44 +433,6 @@ def _print_found(pre: Preflight) -> None:
         print(f"\n{balance_summary(pre.dataset.balance)}")
     if pre.calibration.calibration is not None:
         print(f"\n{calibration_summary(pre.calibration.calibration)}")
-
-
-def _reuse_recorded_inputs(args: argparse.Namespace, recorded: RunManifest | None) -> str:
-    """Take the earlier run's exclusions and masks folder where none is given, as ``run`` does.
-
-    ``check`` then checks what ``run`` would read (review of v0.10.1): without this, a check
-    of an output folder whose run used a masks folder or exclusions checked other inputs than
-    the next run. Returns the line saying what was taken over ("" when nothing was).
-    """
-    if recorded is None:
-        return ""
-    taken = []
-    if not args.exclude and recorded.settings.exclude:
-        args.exclude = list(recorded.settings.exclude)
-        taken.append(f"{len(args.exclude)} excluded image(s)")
-    folder = (recorded.masks or {}).get("folder")
-    if args.masks is None and folder:
-        args.masks = folder
-        taken.append(f"the masks folder {folder}")
-    if not taken:
-        return ""
-    return f"Checking with what the earlier run used, as the next run will: {' and '.join(taken)}."
-
-
-def undeclared_mask_issues(args: argparse.Namespace, pre: Preflight) -> list[ValidationIssue]:
-    """Return ``run``'s refusal of every mask type found that the description does not declare.
-
-    ``check`` reads no pixel and confirms no axis role, so it does not run the description's
-    physical checks; the mask types are names only, so it reports them exactly as ``run``
-    would refuse them (``R_MASK_TYPE_NOT_DECLARED``), OME-Zarr label images included.
-    """
-    if pre.masks is None or not pre.masks.types:
-        return []
-    output = Path(args.output) if args.output else default_output_folder(pre.discovery.root)
-    found, _ = load_description(output.resolve())
-    if found is None:  # an unreadable description is refused by 'run' with its own words
-        return []
-    return physical_issues(undeclared_mask_types(found.description, pre.masks.types))
 
 
 def _log_refusal(args: argparse.Namespace) -> str | None:

@@ -1,0 +1,382 @@
+"""Describe a dataset and register (publish) its description: the public Python route.
+
+Two operations on one :class:`.dataset_scan.DatasetScan`:
+
+- :func:`describe_dataset` applies the user's answers and checks the result **without writing
+  anything**: the proposed IDs, every question still open, the description that would be
+  published, and every refusal publication would give.
+- :func:`register_dataset` does the same, then publishes ``morphobricks.toml`` (and the derived
+  ``experiment_design.csv``) through the one authorised writer, or writes nothing.
+
+The answers take one of two forms, both the user's statements, never defaults:
+
+- :class:`FastStatements`, the fast mode of a **new** description (Spec ADR 0006, FC1): one
+  channel list for the experiment, in the order of the tagged unit (the first acquisition in
+  folder order). It is exactly the command line's ``describe --channels ... --publish``: the
+  command calls :func:`describe_fast`, the function behind both. Every image's header is
+  checked against the list before anything is written (``R_FAST_LAYOUT_CONTRADICTION``).
+- :class:`.draft_answers.DraftAnswers`, the strict (per-acquisition) answers the notebook
+  saves: each unit's channel IDs by C position, its image type, the declared channels and
+  masks, the repeat pairing, references and confirmations. They need the axis roles the user
+  confirmed (``axes``), since each unit's channel count is read through them. The candidate is
+  checked on its exact bytes by the notebook's own check (:func:`.description_candidate.
+  check_candidate`), then saved and published by the notebook's own writers
+  (:func:`.run.draft_file.save_draft`, :func:`.run.draft_file.publish_draft`). This also
+  changes a published description (reopening): start from
+  :attr:`.dataset_scan.DatasetScan.published_answers`, and confirm each removed folder with a
+  :class:`.description_removal.Removal`.
+
+Nothing here confirms anything for the user, infers a channel, or reads the clock.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+from .axes import AxisMapping
+from .dataset_scan import DatasetScan
+from .describe_ids import apply_ids
+from .description import Description
+from .description_run_text import physical_issues
+from .draft import Draft, DraftError
+from .draft_answers import DraftAnswers, UnitKey, description_from_draft
+from .fast_answers import fast_answers, tagged_unit
+from .metadata import inspect_images
+from .physical_check import check_physical
+from .run.description_file import Publication, publish_description
+from .run.description_run import without_global_channel_checks
+from .validation import ValidationIssue
+
+ALREADY_PUBLISHED = "description_already_published"
+"""The refusal code of fast-mode statements for a dataset whose description is published."""
+CANNOT_DESCRIBE = "dataset_cannot_be_described"
+"""The refusal code of a scan whose errors stop any description."""
+
+
+class DescribeRefused(ValueError):
+    """The request cannot be applied to this dataset; nothing was written.
+
+    ``code`` is stable, ``message`` says why and ``action`` what to do instead.
+    """
+
+    def __init__(self, code: str, message: str, action: str) -> None:
+        self.code, self.message, self.action = code, message, action
+        super().__init__(f"{message} {action}")
+
+
+@dataclass(frozen=True, kw_only=True)
+class FastStatements:
+    """The user's statements of a new fast-mode description (Spec ADR 0006, FC1).
+
+    Every field is a statement, given explicitly; none is inferred.
+
+    Parameters
+    ----------
+    channels
+        The canonical channel IDs of the tagged unit, in stored order (C0, C1, ...); for a
+        colour list exactly ``("R", "G", "B")``.
+    image_type
+        ``"channels"`` (separate stains or markers) or ``"rgb"`` (colour images).
+    comparable
+        The N35 answer for every biological repeat: True only if the samples of each repeat
+        were prepared and acquired comparably. False leaves the repeats unconfirmed (nothing
+        is published); repeats that differ are answered one by one in strict mode.
+    confirmed_on
+        The day of these statements, ``YYYY-MM-DD`` (never the clock's).
+    accept_ids
+        Accept every proposed ID (review :attr:`.dataset_scan.DatasetScan.draft` first).
+    ids
+        IDs for folders, by folder label (``{"control": "ctrl"}``); a label used at two levels
+        takes ``condition:``, ``repeat:`` or ``technical:``. Checked with the notebook's rules.
+    rgb_header_override
+        With a colour list only: True for every acquisition, or the acquisition folders
+        (relative to the experiment) whose images store R, G and B as three interleaved
+        samples although their TIFF header does not say colour (experiment-v1 4.4b).
+    """
+
+    channels: Sequence[str]
+    image_type: str
+    comparable: bool
+    confirmed_on: str | None
+    accept_ids: bool = False
+    ids: Mapping[str, str] = field(default_factory=dict)
+    rgb_header_override: bool | Sequence[str | bool] = False
+
+
+@dataclass(frozen=True)
+class DatasetDescription:
+    """What describing a dataset found, and what was published (``publication``).
+
+    ``blockers`` are the user's answers still missing, in words (nothing is published while any
+    remains; they name the command line's options, ``--channels``, whose Python keywords are
+    the same names with underscores); ``issues`` the refusals of the images or of the
+    candidate's checks.
+    ``description`` is the candidate that would be (or was) published. ``tagged_unit`` and
+    ``header_names`` are the fast mode's tagged unit and its header channel names; in strict
+    mode ``suggested_axes`` are the roles the headers suggest when ``axes`` were not given
+    (a suggestion: give them back as ``axes`` only once you confirmed them).
+    """
+
+    scan: DatasetScan
+    answers: DraftAnswers | None = None
+    description: Description | None = None
+    blockers: tuple[str, ...] = ()
+    issues: tuple[ValidationIssue, ...] = ()
+    unchecked: tuple[str, ...] = ()
+    tagged_unit: UnitKey | None = None
+    header_names: tuple[str | None, ...] = ()
+    override_fits: bool = False
+    suggested_axes: AxisMapping | None = None
+    warnings: tuple[ValidationIssue, ...] = ()
+    refusal: str | None = None
+    publication: Publication | None = None
+
+    @property
+    def ready(self) -> bool:
+        """True when nothing stops publication: every answer given, every check passed."""
+        return (
+            self.description is not None
+            and not self.blockers
+            and not self.issues
+            and not self.unchecked
+            and self.refusal is None
+        )
+
+    @property
+    def published(self) -> bool:
+        """True when this call published the description."""
+        return self.publication is not None
+
+    @property
+    def path(self) -> Path | None:
+        """The published ``morphobricks.toml``, or None when nothing was published."""
+        return None if self.publication is None else self.publication.path
+
+
+def _new_draft(scan: DatasetScan) -> Draft:
+    """Return the draft of a new description, or refuse a scan that cannot be described."""
+    if scan.draft is None:
+        raise DescribeRefused(
+            CANNOT_DESCRIBE,
+            "The dataset cannot be described: the folder check found errors.",
+            "Read DatasetScan.issues; each says what to correct, then scan again.",
+        )
+    if scan.published is not None:
+        raise DescribeRefused(
+            ALREADY_PUBLISHED,
+            f"{scan.output_folder / 'morphobricks.toml'} is already published; fast-mode "
+            "statements only create a new description.",
+            "Change it with strict answers (start from DatasetScan.published_answers), or "
+            "describe into another output folder.",
+        )
+    return scan.draft
+
+
+def name_ids(draft: Draft, ids: Mapping[str, str]) -> tuple[Draft, list[str]]:
+    """Return the draft with the user's IDs confirmed, and every refusal in words."""
+    return apply_ids(draft, [f"{folder}={value}" for folder, value in ids.items()])
+
+
+def override_units(
+    given: bool | Sequence[str | bool], scan: DatasetScan, draft: Draft
+) -> tuple[list[UnitKey], list[str]]:
+    """Return the units the RGB header override names, and every folder it names in vain.
+
+    ``True`` names every imaging unit of the draft (an acquisition folder whose images are all
+    excluded is none); a folder is an acquisition (leaf) folder relative to the experiment,
+    with ``/`` (or Windows) separators. A sequence may hold ``True`` (the command line's option
+    given without a folder), never beside a folder.
+    """
+    given = [True] if given is True else list(given or ())
+    leaves = {leaf.relative_path: leaf.labels for leaf in scan.discovery.leaves}
+    found, unknown = set(), []
+    every = any(value is True for value in given)
+    if every and len(given) > 1:  # a folder beside "every acquisition" is never dropped
+        unknown.append(
+            "--rgb-header-override is given both without a folder (every acquisition) and with "
+            "folders: give one or the other"
+        )
+    if every:
+        rows = draft.unit_rows()
+        keys = {(r.condition, r.biological_repeat, r.technical_repeat) for r in rows}
+        return sorted(keys), unknown
+    for value in given:
+        folder = str(value).replace("\\", "/").strip("/") or "."
+        if folder in leaves:
+            found.add(leaves[folder])
+        else:
+            unknown.append(
+                f"--rgb-header-override {value}: not an acquisition folder of this experiment "
+                f"(acquisition folders: {', '.join(sorted(leaves))})"
+            )
+    return sorted(found), unknown
+
+
+def describe_fast(
+    scan: DatasetScan, statements: FastStatements, *, publish: bool, draft: Draft | None = None
+) -> DatasetDescription:
+    """Check fast-mode statements against the dataset; publish them only with ``publish``.
+
+    ``draft`` is the scan's draft with the IDs already named (the command line names them
+    first, to print the draft); None names them here. Every image header is read (no pixel).
+    """
+    if draft is None:
+        draft, refused = name_ids(_new_draft(scan), statements.ids)
+        if refused:
+            return DatasetDescription(scan, blockers=tuple(refused))
+    key = tagged_unit(draft)
+    images = [image for image in scan.discovery.images if image not in scan.excluded]
+    inspected = inspect_images(scan.discovery.root, images)
+    units = {image: leaf.labels for leaf in scan.discovery.leaves for image in leaf.images}
+    tagged = next(
+        (m for m in inspected.files if key is not None and units.get(m.relative_path) == key),
+        None,
+    )
+    names = () if tagged is None else tuple(tagged.raw_channel_names)
+    base = DatasetDescription(scan, tagged_unit=key, header_names=names)
+    channels = [c for c in statements.channels if c]
+    override, unknown = override_units(statements.rgb_header_override, scan, draft)
+    answers, blockers = fast_answers(
+        draft,
+        channels,
+        statements.image_type or "",
+        names,
+        accept_ids=statements.accept_ids,
+        comparable=statements.comparable,
+        confirmed_on=statements.confirmed_on,
+        rgb_override=override,
+    )
+    blockers += unknown
+    if not channels:
+        blockers.insert(0, "give the tagged unit's channel IDs in order (--channels)")
+    if not statements.image_type:
+        blockers.insert(0, "give the image type of the list (--image-type)")
+    if answers is None or blockers:
+        return replace(base, blockers=tuple(blockers))
+    refused = [i for i in without_global_channel_checks(inspected.issues) if i.is_error]
+    if refused:  # an image whose header cannot be read is never published unchecked
+        return replace(base, answers=answers, issues=tuple(refused))
+    return _checked_fast(replace(base, answers=answers), draft, inspected.files, publish)
+
+
+def _checked_fast(
+    base: DatasetDescription, draft: Draft, headers: list, publish: bool
+) -> DatasetDescription:
+    """Build the candidate, check every image against it, then publish when asked."""
+    try:
+        candidate = description_from_draft(draft, base.answers)
+    except DraftError as exc:
+        return replace(base, refusal=str(exc))
+    report = check_physical(candidate, base.scan.discovery, headers)
+    found = replace(
+        base,
+        description=candidate,
+        issues=tuple(physical_issues(report.issues)),
+        unchecked=tuple(report.unchecked),
+        override_fits=any(issue.override_fits for issue in report.issues),
+    )
+    if not publish or not found.ready:
+        return found
+    output = base.scan.output_folder
+    output.mkdir(parents=True, exist_ok=True)
+    publication = publish_description(output, candidate, base_sha256="absent", write_design=True)
+    return replace(found, publication=publication)
+
+
+def describe_dataset(
+    scan: DatasetScan,
+    answers: FastStatements | DraftAnswers,
+    *,
+    axes: AxisMapping | None = None,
+    missing_as_singleton: bool = False,
+    removals: tuple = (),
+    recorded_on: str | None = None,
+) -> DatasetDescription:
+    """Apply the user's answers to a scanned dataset and check them; nothing is written.
+
+    Parameters
+    ----------
+    scan
+        :func:`.dataset_scan.scan_dataset`'s result.
+    answers
+        :class:`FastStatements` (a new fast-mode description) or the strict
+        :class:`.draft_answers.DraftAnswers`.
+    axes, missing_as_singleton
+        Strict answers only: the axis roles the user confirmed for every image, and whether
+        images lacking some axes have one plane along them. Without ``axes`` nothing can be
+        published and :attr:`DatasetDescription.suggested_axes` holds the headers' suggestion.
+    removals
+        Strict answers only: the user's :class:`.description_removal.Removal` of each group of
+        folders gone from a published description (:attr:`.dataset_scan.DatasetScan.removals`).
+    recorded_on
+        Strict answers only: the day (``YYYY-MM-DD``) you confirm changed image counts of a
+        published description; required when any count changed, never defaulted.
+
+    Returns
+    -------
+    DatasetDescription
+        Read :attr:`~DatasetDescription.ready`, ``blockers`` and ``issues``.
+
+    Raises
+    ------
+    DescribeRefused
+        For a scan with errors, or fast-mode statements for a published description.
+    """
+    if isinstance(answers, FastStatements):
+        return describe_fast(scan, answers, publish=False)
+    from .dataset_strict import describe_strict
+
+    return describe_strict(
+        scan, answers, axes, missing_as_singleton, removals, recorded_on=recorded_on, publish=False
+    )
+
+
+def register_dataset(
+    scan: DatasetScan,
+    answers: FastStatements | DraftAnswers,
+    *,
+    axes: AxisMapping | None = None,
+    missing_as_singleton: bool = False,
+    removals: tuple = (),
+    recorded_on: str | None = None,
+) -> DatasetDescription:
+    """Check the user's answers as :func:`describe_dataset`, then publish the description.
+
+    Publication goes through the one writer (:func:`.run.description_file.publish_description`,
+    or for strict answers the notebook's :func:`.run.draft_file.publish_draft`): under the output
+    folder's lock, the exact bytes read back strictly, the base SHA-256 compared, the
+    transitions checked, the records appended and ``experiment_design.csv`` derived, all or
+    nothing. When anything is missing or refused nothing is written and
+    :attr:`DatasetDescription.publication` is None.
+
+    Raises
+    ------
+    DescribeRefused
+        As :func:`describe_dataset`.
+    PublicationRefused, DraftExists, OutputLockedError, DescriptionError
+        When the writer refuses (another description published meanwhile, a saved notebook
+        draft in the folder, a run holding the lock, ...); nothing is written.
+    """
+    if isinstance(answers, FastStatements):
+        return describe_fast(scan, answers, publish=True)
+    from .dataset_strict import describe_strict
+
+    return describe_strict(
+        scan, answers, axes, missing_as_singleton, removals, recorded_on=recorded_on, publish=True
+    )
+
+
+__all__ = [
+    "ALREADY_PUBLISHED",
+    "CANNOT_DESCRIBE",
+    "DatasetDescription",
+    "DescribeRefused",
+    "FastStatements",
+    "describe_dataset",
+    "describe_fast",
+    "name_ids",
+    "override_units",
+    "register_dataset",
+]

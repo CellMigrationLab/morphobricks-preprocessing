@@ -31,13 +31,13 @@ from .axis_review import review_axes
 from .channel_identity import channel_identity_text
 from .cli_run_options import INTENSITY_HELP, add_run_settings
 from .cli_run_options import parse_size as parse_size
+from .dataset_run import AXES_NEEDED, NO_IMAGES, resolve_axes
 from .discovery import default_output_folder
 from .image_type import IMAGE_TYPES, RGB, ImageTypeReview, review_image_type
 from .intensity import intensity_text
 from .lab_links import INVALID, LabLinks, LabLinksError
 from .lab_links_file import read_lab_links
 from .manifest import RunManifest
-from .metadata import header_axes
 from .report import (
     axis_check_summary,
     format_issues,
@@ -50,6 +50,12 @@ from .run.description_run import published_image_type
 from .run.recorded import usable
 from .run.reuse import read_previous, recorded_experiment_root
 from .validation import ValidationIssue, error
+
+REUSED_MISSING = (
+    "Images lacking some axes: read with one plane along them, as confirmed for the "
+    "earlier run (give --no-missing-as-singleton to ask again)"
+)
+"""Said when ``check`` or ``run`` reuses the earlier run's ``--missing-as-singleton``."""
 
 
 def command_preflight(args: argparse.Namespace) -> Preflight:
@@ -153,10 +159,7 @@ def reused_missing_as_singleton(args: argparse.Namespace, recorded: RunManifest 
         return ""
     if not recorded.settings.missing_as_singleton:
         return ""
-    return (
-        "Images lacking some axes: read with one plane along them, as confirmed for the "
-        "earlier run (give --no-missing-as-singleton to ask again)"
-    )
+    return REUSED_MISSING
 
 
 def recorded_run(args: argparse.Namespace) -> RunManifest | None:
@@ -385,50 +388,31 @@ def print_progress(done: int, total: int, path: str) -> None:
 def mapping_option(
     args: argparse.Namespace, pre: Preflight, recorded: RunManifest | None
 ) -> AxisMapping | None | Literal[False]:
-    """Return the mapping of ``--axes``, None for the recorded one, or False when refused."""
+    """Return the mapping of ``--axes``, None for the recorded one, or False when refused.
+
+    The rule is :func:`.dataset_run.resolve_axes`, shared with :func:`.plan_preprocessing`;
+    this prints its refusal in the command's words.
+    """
+    mapping, _, problem = resolve_axes(pre, recorded, args.axes)
+    if problem is None:
+        return mapping
     axes = reference_axes(pre.metadata.files)
-    if args.axes is None:
-        if recorded is not None:
-            return None
-        named = _named_mapping(pre)
-        if named is not None:  # design v0.4 §3: --axes is only needed for plain stacks
-            return named
-        if axes is None:  # no arrangement to give roles to: say why, not "--axes None"
-            print(format_issues(pre.issues) or "No readable images were found.")
-            return False
-        suggested = pre.suggested_mapping.roles_string if pre.suggested_mapping else axes
+    suggested = pre.suggested_mapping.roles_string if pre.suggested_mapping else axes
+    if problem == NO_IMAGES:  # no arrangement to give roles to: say why, not "--axes None"
+        print(format_issues(pre.issues) or "No readable images were found.")
+    elif problem == AXES_NEEDED:
         print(
             "Give the role of each axis with --axes (for example --axes "
             f"{suggested}); 'check' prints the suggested value. Later runs in the same output "
             "folder reuse it."
         )
-        return False
-    if axes is None:
-        print(format_issues(pre.issues) or "No readable images were found.")
-        return False
-    try:
-        return AxisMapping(axes, tuple(args.axes))
-    except ValueError:
+    else:
         print(
             f"--axes {args.axes} does not fit the images, whose axes are {axes}: give one role "
             f"(X, Y, Z, C, T or -) for each of the {len(axes)} axes, for example "
-            f"--axes {pre.suggested_mapping.roles_string if pre.suggested_mapping else axes}."
+            f"--axes {suggested}."
         )
-        return False
-
-
-def _named_mapping(pre: Preflight) -> AxisMapping | None:
-    """Return the roles every image's own metadata names, or None when any image needs them.
-
-    A plain stack names no axes, so its roles must be stated (``--axes``); when every
-    readable image names all its axes (:func:`.metadata.header_axes`) and the suggested
-    mapping gives each axis a role, the roles are the headers' and nothing is guessed.
-    """
-    suggested = pre.suggested_mapping
-    readable = [f for f in pre.metadata.files if f.readable]
-    if suggested is None or None in suggested.roles or not readable:
-        return None
-    return None if any(header_axes(f) is None for f in readable) else suggested
+    return False
 
 
 def _settings_options(

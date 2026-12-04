@@ -1,0 +1,173 @@
+"""Scan a dataset for its experiment description: the public first step (no file written).
+
+:func:`scan_dataset` is what ``describe`` (the command line) and a Python caller start from:
+the folders are discovered, a folder label that is not Unicode NFC is refused
+(``R_FOLDER_NOT_NFC``, experiment-v1 section 3.3; never normalized), and then either
+
+- there is no published ``morphobricks.toml``: the **draft** is built from the folders alone
+  (:func:`.draft.draft_from_discovery`; proposed IDs, the default repeat pairing, every open
+  question), and no image is opened; or
+- a description is published: it is read strictly (:func:`.run.description_run.load_description`)
+  and compared with the folders and the image headers (no pixel) exactly as the notebook
+  compares them on reopening (:func:`.reconcile_observe.observe_folders`, then
+  :func:`.description_reconcile.reconcile` and :func:`.description_removal.removal_questions`).
+  The draft is then the reopened one (the published file's retired and listed IDs kept), and
+  :attr:`DatasetScan.published_answers` are the published answers to start a change from.
+
+Nothing is confirmed for the user and nothing is written. This module adds no rule: it only
+calls the functions the command line and the notebook call.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from .description import Description
+from .description_reconcile import CHANNELS_CHANGED, Reconciliation, Status, reconcile
+from .description_removal import RemovalQuestion, removal_questions
+from .discovery import DiscoveryResult, default_output_folder, discover_experiment
+from .draft import Draft, OpenQuestion, draft_from_discovery
+from .draft_answers import DraftAnswers
+from .metadata import inspect_images
+from .name_issues import non_nfc_folders_issue
+from .published_answers import published_answers, retired_ids
+from .reconcile_observe import observe_folders
+from .run.description_run import RunDescription, load_description
+from .run.recorded import normalise_relative_path
+from .validation import ValidationIssue, has_errors
+
+
+@dataclass(frozen=True)
+class DatasetScan:
+    """What the folders, and the published description if any, say about a dataset.
+
+    ``issues`` are discovery's issues and the NFC refusal; ``description_issues`` say why a
+    published description cannot be read. :attr:`ok` is False while any is an error (nothing
+    can be described then, and ``draft`` is None). ``draft`` holds the proposed IDs and open
+    questions; with a published description it is the reopened draft and ``reconciliation``
+    the comparison with the folders and headers.
+    """
+
+    experiment: Path
+    output_folder: Path
+    excluded: tuple[str, ...]
+    discovery: DiscoveryResult
+    issues: tuple[ValidationIssue, ...]
+    draft: Draft | None = None
+    published: RunDescription | None = None
+    reconciliation: Reconciliation | None = None
+    description_issues: tuple[ValidationIssue, ...] = ()
+    """Why the published ``morphobricks.toml`` cannot be read (then ``draft`` is None)."""
+
+    @property
+    def ok(self) -> bool:
+        """True when the dataset can be described (no error in either list of issues)."""
+        return not has_errors((*self.issues, *self.description_issues))
+
+    @property
+    def description(self) -> Description | None:
+        """The published description, or None when none is published."""
+        return None if self.published is None else self.published.description
+
+    @property
+    def open_questions(self) -> tuple[OpenQuestion, ...]:
+        """The draft's open questions (IDs, repeat confirmations); empty without a draft."""
+        return () if self.draft is None else self.draft.open_questions()
+
+    @property
+    def removals(self) -> tuple[RemovalQuestion, ...]:
+        """One question per condition whose published folders are gone (Yes, remove)."""
+        if self.published is None or self.reconciliation is None:
+            return ()
+        return removal_questions(self.published.description, self.reconciliation)
+
+    @property
+    def published_answers(self) -> DraftAnswers | None:
+        """The published description as answers, the start of a change (None: not published)."""
+        if self.published is None:
+            return None
+        return published_answers(self.published.description, self.published.sha256)
+
+    @property
+    def headers_changed(self) -> tuple[str, ...]:
+        """Acquisitions whose image headers no longer fit the published channels (folder paths)."""
+        rec = self.reconciliation
+        if rec is None:
+            return ()
+        return tuple(
+            "/".join((u.folders.condition, u.folders.source_repeat, u.folders.technical))
+            for u in rec.unchanged
+            if CHANNELS_CHANGED in u.reasons
+        )
+
+    @property
+    def changed(self) -> bool:
+        """True when the folders differ from the published description (always False without)."""
+        rec = self.reconciliation
+        if rec is None:
+            return False
+        return bool(
+            rec.new
+            or rec.with_status(Status.REMOVED)
+            or rec.counts
+            or rec.reopened
+            or self.headers_changed
+        )
+
+
+def scan_dataset(
+    experiment: str | os.PathLike,
+    output_folder: str | os.PathLike | None = None,
+    *,
+    exclude: tuple[str, ...] | list[str] = (),
+) -> DatasetScan:
+    """Scan an experiment folder for its description; nothing is written or confirmed.
+
+    Parameters
+    ----------
+    experiment
+        The experiment folder (never written to).
+    output_folder
+        The folder that holds, or will hold, ``morphobricks.toml``; default
+        :func:`.discovery.default_output_folder` (``<experiment>_MorphoBricks_Preprocessing``).
+    exclude
+        Images to leave out, relative to the experiment folder.
+
+    Returns
+    -------
+    DatasetScan
+        With ``draft`` None when an error stops the description (see :attr:`DatasetScan.issues`).
+        Reads folder names only for a new description; the image headers (no pixel) when a
+        description is published.
+    """
+    root = Path(experiment).resolve()
+    output = Path(output_folder).resolve() if output_folder else default_output_folder(root)
+    excluded = tuple(sorted({normalise_relative_path(path) for path in exclude}))
+    discovery = discover_experiment(root, output)
+    issues = [*discovery.issues, *non_nfc_folders_issue(discovery.leaves)]
+    scan = DatasetScan(root, output, excluded, discovery, tuple(issues))
+    if has_errors(issues):
+        return scan
+    found, problems = load_description(output)
+    if problems:
+        return DatasetScan(
+            root, output, excluded, discovery, tuple(issues), description_issues=tuple(problems)
+        )
+    if found is None:
+        draft = draft_from_discovery(discovery, excluded)
+        return DatasetScan(root, output, excluded, discovery, tuple(issues), draft)
+    images = [image for image in discovery.images if image not in excluded]
+    headers = inspect_images(discovery.root, images).files
+    rec = reconcile(found.description, observe_folders(discovery, excluded, headers))
+    draft = draft_from_discovery(
+        discovery,
+        excluded,
+        used_ids=retired_ids(found.description),
+        listed_ids=found.description.used_ids,
+    )
+    return DatasetScan(root, output, excluded, discovery, tuple(issues), draft, found, rec)
+
+
+__all__ = ["DatasetScan", "scan_dataset"]
