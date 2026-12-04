@@ -316,7 +316,9 @@ def _read_source(
     position = _position(source.layout, mapping, {"Z": z, "T": t})
     plan = _plan(source, bounds, channels, memory_limit, position)
     if plan.memory_estimate > memory_limit:
-        raise WindowMemoryError(_memory_text(plan, path))
+        raise WindowMemoryError(
+            _memory_text(plan, path) + chunk_note(source, path, memory_limit, cache_bytes=0)
+        )
     rows_are_y = source.layout.blocking.rows_are_y
     y0, y1, x0, x1 = plan.bounds
     box = (y0, y1, x0, x1) if rows_are_y else (x0, x1, y0, y1)
@@ -520,4 +522,49 @@ def _memory_text(plan: WindowPlan, path: str | os.PathLike) -> str:
         f"{format_bytes(plan.memory_estimate)} of working memory, more than the limit of "
         f"{format_bytes(plan.memory_limit)}. Ask for a smaller window or fewer channels, or "
         "raise the memory limit if this computer has enough memory."
+    )
+
+
+CHUNK_FIX = (
+    "If it is an OME-Zarr copy written by 'convert --store ome-zarr' or the notebook before "
+    "v0.10.1 (one chunk per plane), convert the original images again into a new folder: "
+    "copies are now written in chunks of 1024 x 1024 pixels. Otherwise save the image again "
+    "with chunks of at most 1024 x 1024 pixels along Y and X (one plane along the other axes)."
+)
+"""What to do about an OME-Zarr image whose chunks are too large for windowed reads."""
+
+
+def smallest_window_memory(source: _Source, cache_bytes: int = 0) -> int:
+    """Return the working memory of the smallest window read of an open image, from its header.
+
+    A window of one pixel of one channel, read without a cache (``cache_bytes`` 0) or through a
+    reader whose cache holds ``cache_bytes`` (counted in the figure, as a reader's plan counts
+    it). An OME-Zarr chunk is decoded whole however small the window, so for a store in one
+    chunk per plane this is several times the plane: no window of it can be read in less.
+    """
+    plan = _plan(replace(source, cached=cache_bytes > 0), (0, 1, 0, 1), (0,), 0)
+    return plan.memory_estimate + cache_bytes
+
+
+def chunk_note(
+    source: _Source, path: str | os.PathLike, memory_limit: int, *, cache_bytes: int
+) -> str:
+    """Return the sentences naming chunks too large for any window within the limit, or "".
+
+    Only for OME-Zarr images (TIFF pieces are bounded by their own refusals, issue #356):
+    when even a window of one pixel (:func:`smallest_window_memory`, with ``cache_bytes``) is
+    over ``memory_limit``, no smaller window helps, and the chunks are what to change.
+    """
+    blocking = source.layout.blocking
+    if blocking.kind != "zarr":
+        return ""
+    need = smallest_window_memory(source, cache_bytes)
+    if need <= memory_limit:
+        return ""
+    rows, cols = blocking.unit
+    return (
+        f" {Path(path).name} is stored in chunks of {rows} x {cols} pixels "
+        f"({format_bytes(blocking.piece_nbytes)} each), and a chunk is decoded whole for any "
+        f"window it holds: even a window of one pixel needs about {format_bytes(need)}. "
+        + CHUNK_FIX
     )

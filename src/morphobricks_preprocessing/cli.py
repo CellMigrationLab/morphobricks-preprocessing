@@ -41,6 +41,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from .axes import AxisReview
 from .cli_calibrate import add_calibrate_parser, calibrate_command, calibration_summary
 from .cli_convert import add_convert_parser, convert_command
 from .cli_convert_mask import add_convert_mask_parser, convert_mask_command
@@ -85,6 +86,7 @@ from .run.check_step import suggested_review
 from .run.description_run import load_description
 from .run.preflight import Preflight
 from .validation import ValidationIssue
+from .window_chunks import check_window_chunks
 
 __all__ = ["build_parser", "main", "parse_size"]
 
@@ -265,6 +267,18 @@ def _remove_stale_lock(args: argparse.Namespace) -> bool:
     return True
 
 
+def _window_chunks(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:
+    """Print and return the warning naming OME-Zarr chunks too large for windows (v0.10.1).
+
+    Named by ``check``, before a later brick's windowed reads refuse them.
+    """
+    chunks = check_window_chunks(pre.discovery.root, review)
+    if chunks:
+        print()
+        print(format_issues(chunks))
+    return chunks
+
+
 def _check(args: argparse.Namespace) -> int:
     """Print what the preflight found and the suggested roles, and write the report."""
     refusal = description_refusal(args)
@@ -296,6 +310,7 @@ def _check(args: argparse.Namespace) -> int:
         print()
         print(format_issues(undeclared))
     axis_errors = ()
+    chunks: list[ValidationIssue] = []
     if review is not None:
         # The suggested roles are the header's own, so they never contradict it; 'run'
         # checks the roles given with --axes.
@@ -308,6 +323,7 @@ def _check(args: argparse.Namespace) -> int:
         if review.axis_check:
             print()
             print(format_issues(review.axis_check))
+        chunks = _window_chunks(pre, review)
         print()
         # Suggested only where an image lacks some of the axes and is read with one plane.
         lacking = any(found.singleton_roles for found in review.file_mappings.values())
@@ -321,7 +337,7 @@ def _check(args: argparse.Namespace) -> int:
             f"Suggested image type: {type_review.suggested}, because {type_review.reason}. "
             "'run' uses it unless you give --image-type."
         )
-    path, refusal = write_check_report(pre, args.output, review, extra=undeclared)
+    path, refusal = write_check_report(pre, args.output, review, extra=[*undeclared, *chunks])
     print()
     print(format_issues([refusal]) if refusal else f"Report written to {path}" if path else "")
     blocked = not pre.ok or axis_errors or undeclared or refusal is not None
