@@ -111,7 +111,9 @@ def test_an_invalid_description_stops_the_run_with_its_code_and_path(tmp_path):
     assert not result.written and not (out / "run_manifest.json").exists()
     assert result.issues and all(i.is_error for i in result.issues)
     assert result.issues[0].code.startswith("E_")
-    assert "morphobricks.toml cannot be used" in result.issues[0].message
+    message = result.issues[0].message  # its plain meaning first, then the path and code
+    assert "The experiment description (morphobricks.toml) is not an experiment" in message
+    assert "(at schema, value 'wrong', E_SCHEMA_ID)" in message
 
 
 def test_an_unreadable_records_file_stops_the_run(tmp_path):

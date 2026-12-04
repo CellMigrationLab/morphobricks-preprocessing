@@ -29,8 +29,8 @@ def nothing_to_project_issue(roles: str) -> ValidationIssue:
         f"--project was given, but no image has a depth axis (Z) under the roles {roles}. "
         "Nothing was written.",
         [],
-        "Check the roles: Z must be the axis of the slices of a stack, and every image is "
-        "otherwise left as it is.",
+        "Check the stored axis order: Z must be the axis of the slices of a stack. If these "
+        "images have no depth dimension, omit --project.",
     )
 
 
@@ -77,7 +77,8 @@ def over_memory_issue(path: str, needed: str, limit: str, count: int) -> Validat
         f"Projecting {path}{more} needs {needed} for one plane and its running total; the "
         f"limit is {limit}. Nothing was written.",
         [path],
-        "Raise the memory limit (--memory-limit).",
+        "Increase --memory-limit only if sufficient RAM is available, or export smaller images "
+        "for projection.",
     )
 
 
@@ -85,10 +86,11 @@ def zarr_issue(paths: Sequence[str]) -> ValidationIssue:
     """Refuse OME-Zarr images in a projection (they are not projected yet)."""
     return error(
         "projection_zarr_not_supported",
-        f"{plural(len(paths), 'OME-Zarr image')} cannot be projected yet: a projected copy is "
-        "an OME-TIFF, and the copy tree keeps each image's path. Nothing was written.",
+        "Projection of OME-Zarr source images is not supported in this release "
+        f"({plural(len(paths), 'OME-Zarr image')}). No projected copies were written.",
         paths,
-        "Exclude these images, or project the TIFF images in a separate experiment folder.",
+        "Export suitable TIFF copies of these images before projection, or process the TIFF "
+        "images separately.",
     )
 
 
@@ -102,7 +104,10 @@ def masks_3d_issue(by_type: Mapping[str, Sequence[str]]) -> ValidationIssue:
         "Masks are never projected: a projected label image merges different objects. "
         "Nothing was written.",
         paths,
-        "Make 2-D masks on the projected images, or move these masks out of the masks folder.",
+        "Existing 3-D masks cannot be used with this projection. Keep the original masks "
+        "separately, outside the masks folder, then convert the images without those 3-D masks. "
+        "Create new 2-D masks from the projected images and register them with the new "
+        "experiment.",
     )
 
 
@@ -114,7 +119,8 @@ def masks_axes_unknown_issue(paths: Sequence[str]) -> ValidationIssue:
         "are not named, so it is not known whether they have depth slices (Z). Masks are "
         "never projected, and no axis is guessed. Nothing was written.",
         paths,
-        "Name the axes in the masks' metadata, or move these masks out of the masks folder.",
+        "Check and export the mask axes correctly. If these masks belong to the original 3-D "
+        "images, keep them separate from the projected experiment.",
     )
 
 

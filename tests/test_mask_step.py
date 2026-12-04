@@ -58,7 +58,7 @@ def test_describe_masks_writes_the_report_the_command_writes(clean, capsys):
     result.path.unlink()
     assert main_described(["masks", "--output", str(clean.output)]) == 0
     assert without_versions(clean.output / MASK_REPORT_FILENAME) == written
-    assert f"Report written to {result.path}" in capsys.readouterr().out
+    assert f"Mask check completed. Relationships saved to {result.path}." in capsys.readouterr().out
 
 
 def test_without_an_experiment_or_a_recorded_run_the_step_is_refused(tmp_path):

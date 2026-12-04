@@ -238,11 +238,12 @@ def _stopped_summary(result: RunResult) -> str:
     if result.report_written:
         written.append(f"{REPORT_FILENAME} and {REPORT_TEXT_FILENAME} (the report)")
     lines = [
-        f"The run stopped ({issue_counts(result.issues)}): no table or manifest was written.",
+        f"Preprocessing stopped ({issue_counts(result.issues)}). No new histogram table or run "
+        "manifest was published; existing results from an earlier successful run were kept.",
         f"Written to {result.output_folder}: {', '.join(written)}."
         if written
         else "Nothing was written.",
-        "Resolve the errors and run again.",
+        "Review the errors, correct the problems and run again.",
     ]
     return "\n".join(lines)
 

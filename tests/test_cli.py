@@ -48,7 +48,11 @@ def test_check_prints_summary_and_suggested_axes(experiment, capsys):
     assert "Suggested option for 'run': --axes TCYX (axes in the files: TCYX)" in out
     # 'check' is the run's step stopped after the report: it writes the report only.
     output = experiment.parent / "exp_MorphoBricks_Preprocessing"
-    assert check_outputs(output) and f"Report written to {output}" in out
+    assert (
+        check_outputs(output)
+        and f"Report saved to {output}" in out
+        and "Header check passed." in out
+    )
 
 
 def test_check_exits_with_1_on_errors(experiment, capsys):
@@ -113,7 +117,10 @@ def test_rgb_is_refused_for_images_that_cannot_be_rgb(experiment, capsys):
     out = capsys.readouterr().out
     assert "contradict their header" in out
     assert "RGB images need exactly three colour channels" in out
-    assert "8 channels of type uint8" in out and "no table or manifest was written" in out
+    assert (
+        "8 channels of type uint8" in out
+        and "No new histogram table or run manifest was published" in out
+    )
 
 
 def test_image_type_must_be_known(experiment):
@@ -188,7 +195,7 @@ def test_run_reports_blocking_errors(experiment, capsys):
     assert main_described(["run", str(experiment), "--axes", "Z-YX"]) == 1
     out = capsys.readouterr().out
     assert "No role is chosen for the axis C (channel)" in out
-    assert "no table or manifest was written" in out
+    assert "No new histogram table or run manifest was published" in out
 
 
 def test_run_without_readable_images(tmp_path, capsys):
@@ -217,7 +224,7 @@ def test_different_channel_counts_stop_check_and_run(tmp_path, capsys):
     assert "different numbers of channels: 3 channels (2 images), 2 channels (1 image)" in out
     assert main_described(["run", str(root), "--axes", "TCYX"]) == 1
     out = capsys.readouterr().out  # one described unit: its images are not homogeneous
-    assert "b.tif" in out and "no table or manifest was written" in out
+    assert "b.tif" in out and "No new histogram table or run manifest was published" in out
 
 
 def test_axes_are_needed_for_the_first_run_of_plain_stacks_only(tmp_path, capsys):

@@ -87,25 +87,18 @@ def work_folder_issue(dest: Path, name: str, all_nul: bool = False) -> Validatio
     """
     if all_nul:
         cause = (
-            "Its owner file is unreadable: it holds only NUL bytes, possibly left by a power "
-            "loss while a conversion wrote it, so it cannot be proven that a conversion made "
-            "this folder."
+            "'s ownership record is unreadable (it holds only NUL bytes, possibly left by a "
+            "power loss)"
         )
     else:
-        cause = (
-            "So it was not made by a conversion, or was changed since, and it cannot be "
-            "proven that a conversion made it."
-        )
+        cause = " has an invalid or missing ownership record, or contains unexpected files"
     return error(
         "conversion_work_folder_unowned",
-        f"The folder for the named-axis copies holds {name}, the name of the folder a "
-        "conversion writes its copies in, but not as a conversion leaves it: the owner file a "
-        "conversion writes into it first is missing or not well formed, or it holds something "
-        f"else than that file and the folder 'files'. {cause} Nothing was removed and "
-        "nothing was written.",
+        f"The temporary conversion folder {dest / name}{cause}. The folder has not been "
+        "removed: it has been left untouched. Nothing was removed and nothing was written.",
         [name],
-        f"Check {dest / name}, then move or remove it yourself if you no longer need what it "
-        "holds, or choose a new, empty folder for the copies.",
+        "Use a new, empty folder for the copies (--to), or inspect the temporary folder before "
+        "moving it.",
     )
 
 
@@ -117,13 +110,12 @@ def work_folder_in_use_issue(dest: Path, name: str, holder: LockHolder) -> Valid
     """
     return error(
         "conversion_work_folder_in_use",
-        f"The folder for the named-axis copies holds {name}, the work folder of a "
-        f"conversion by {holder.describe()}, which is still running on this computer, so it "
-        "may still be writing there (its lock was probably removed by mistake). Nothing was "
-        "removed and nothing was written.",
+        "A process associated with an earlier conversion is still running on this computer "
+        f"({holder.describe()}). The temporary folder {dest / name} has been left untouched. "
+        "Nothing was removed and nothing was written.",
         [name],
-        "Wait for that conversion to finish, then convert again. If that process is not a "
-        f"conversion (process IDs are reused), move or remove {dest / name} yourself.",
+        "Wait for the conversion to finish, or use another destination. If that process is not "
+        "a conversion (process IDs are reused), inspect the temporary folder before moving it.",
     )
 
 
@@ -131,13 +123,11 @@ def work_folder_not_removed_issue(dest: Path, name: str, exc: OSError) -> Valida
     """Refuse a conversion whose leftover work folder ``name`` cannot be removed (#488)."""
     return error(
         "conversion_work_folder_not_removed",
-        f"The folder for the named-axis copies holds {name}, the work folder of a conversion "
-        f"that was stopped, and it cannot be removed ({exc}): a file in it may be open in "
-        "another program, such as an antivirus or a sync client (OneDrive, Dropbox). Part of "
-        "it may have been removed. Nothing was written.",
+        f"The temporary conversion folder {dest / name}, left by a stopped conversion, could "
+        f"not be removed: {exc}. Part of it may have been removed; nothing was written.",
         [name],
-        "Close the programs that may use it, or wait for them to finish, then convert again "
-        f"(the conversion removes it). Or remove {dest / name} yourself.",
+        f"Close programs using {dest / name} (such as an antivirus or a sync client like "
+        "OneDrive) and retry, or choose another empty destination.",
     )
 
 
@@ -154,13 +144,12 @@ def path_too_long_issue(
     )
     return error(
         "copy_path_too_long",
-        f"{plural(len(paths), 'copy', 'copies')} would have {what} while it is written in the "
-        f"conversion's work folder in {dest}, and Windows cannot handle such paths without "
-        "long paths enabled. Nothing was written.",
+        f"The converted files would exceed Windows' path-length limit: "
+        f"{plural(len(paths), 'copy', 'copies')} would have {what} in the conversion's work "
+        f"folder in {dest}. Nothing was written.",
         paths,
-        "Choose a folder for the copies with a shorter path (for example near the top of the "
-        "drive), or shorten the names of these images or of their folders, or ask your "
-        "administrator to enable Windows' long paths (LongPathsEnabled).",
+        "Choose a destination with a shorter path, shorten the named folders or ask your "
+        "administrator to enable long paths.",
     )
 
 

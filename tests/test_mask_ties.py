@@ -192,11 +192,12 @@ def test_the_report_and_its_texts_show_the_tie(tmp_path):
     (written,) = [p for p in data["pairs"] if (p["child"], p["parent"]) == ("Nuclei", "Cells")]
     assert written["evidence"]["ambiguous_parent"] == 2
     assert mask_ambiguous_lines(report) == [
-        "Nuclei in Cells: 2 objects of 4 equally in two or more Cells"
+        "Nuclei in Cells: 2 of 4 Nuclei labels overlap two or more Cells labels equally; no "
+        "parent was assigned"
     ]
     text = mask_report_summary(report)
-    assert "Objects given no parent (equally in two or more objects" in text
-    assert "Nuclei in Cells: 2 objects of 4" in text
+    assert "Objects with no assigned parent because of equal overlap" in text
+    assert "Nuclei in Cells: 2 of 4 Nuclei labels" in text
 
 
 def test_the_relationship_table_has_the_tied_children(tmp_path):

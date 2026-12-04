@@ -68,7 +68,7 @@ def test_describe_prints_the_proposals_and_the_open_questions_and_writes_nothing
     assert "rep1: proposed ID 'rep1'; not confirmed" in out
     assert "CTRL / rep1: 2 images" in out
     assert "open questions (answered by you, in the notebook)" in out
-    assert "confirm that the folders of repeat rep1 were prepared and acquired" in out
+    assert "only if it is true, that the samples of repeat rep1 were prepared and acquired" in out
     assert "choose the ID of condition CTRL" in out
     assert listing(tmp_path) == before and not output.exists()
 
@@ -77,7 +77,9 @@ def test_a_folder_that_cannot_be_an_id_has_no_proposal_and_is_not_repaired(tmp_p
     root = tree(tmp_path / "exp", "control/rep1", "DrugA/rep1")
     assert main(["describe", str(root)]) == 0
     out = capsys.readouterr().out
-    assert "control: no ID can be proposed" in out and "you name it" in out
+    assert "control: no ID proposed. The condition folder 'control' needs another" in out
+    assert "because 'control' is reserved (E_FORBIDDEN_FIELD)" in out
+    assert "Keep the folder name and add --id control=ctrl" in out
     assert "DrugA: proposed ID 'DrugA'" in out
 
 
@@ -123,7 +125,7 @@ def test_publish_refuses_a_draft_with_open_questions_and_lists_them(experiment, 
     assert "Not published. What is missing:" in out
     missing = out.split("Not published. What is missing:")[1]
     assert missing.count("  - choose the ID of") == 5  # 2 conditions, single, 2 repeats
-    assert "  - confirm that the folders of repeat rep2" in out
+    assert "  - confirm, only if it is true, that the samples of repeat rep2" in out
     assert not (output / TOML).exists() and not output.exists()
     assert listing(tmp_path) == before
 
@@ -142,7 +144,7 @@ def test_a_complete_draft_is_still_not_publishable_from_the_command_line(tmp_pat
     ]:
         draft = draft.confirm_id(kind, key, key)
     assert [q.code for q in draft.open_questions()] == ["repeat_not_confirmed"]
-    assert any("same circumstances" in item for item in draft_blockers(draft))
+    assert any("prepared and acquired comparably" in item for item in draft_blockers(draft))
     done = replace(
         draft,
         repeats={"rep1": replace(draft.repeats["rep1"], confirmed=True, confirmed_on="2026-11-01")},
@@ -208,4 +210,6 @@ def test_a_description_that_cannot_be_read_is_refused(tmp_path, capsys):
     root, output = published(tmp_path)
     (output / TOML).write_text("schema = 'nope'\n", encoding="utf-8")
     assert main(["describe", str(root), "--output", str(output)]) == 1
-    assert "cannot be used" in capsys.readouterr().out
+    out = capsys.readouterr().out  # the plain meaning first, then the field path and code
+    assert "The experiment description (morphobricks.toml) is not an experiment" in out
+    assert "(at schema, value 'nope', E_SCHEMA_ID)" in out

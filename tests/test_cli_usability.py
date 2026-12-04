@@ -223,14 +223,21 @@ def test_check_reports_an_undeclared_ome_zarr_label_mask_as_run_refuses_it(tmp_p
     assert main(["run", str(root), "--output", str(out)]) == 1
     ran = capsys.readouterr().out
     message = (
-        "Masks of type 'cells' were found (in the masks folder, beside the images or as "
-        "OME-Zarr label images), but are not declared in the description."
+        "The mask type 'cells' was found but has not been declared. Choose how its pixel "
+        "values should be interpreted."
     )
-    action = "declare-masks --output FOLDER --type cells=REPRESENTATION"
+    # Every representation is offered with what it means; none is guessed from the name.
+    action = (
+        "If every object has its own positive label, declare it as instance labels (replacing "
+        "OUTPUT with your output folder):\n"
+        "    morphobricks-preprocessing declare-masks --output OUTPUT --type cells=instances\n"
+    )
     for text in (checked, ran):
         assert message in text and action in text
-        assert "declare-masks --output FOLDER --ignore cells" in text  # owner, 4 Dec 2026
-    assert "--type TYPE=instances" not in checked  # no representation is suggested for you
+        assert "declare-masks --output OUTPUT --ignore cells" in text  # owner, 4 Dec 2026
+        assert "For a foreground/background mask, use cells=binary instead." in text
+        assert "For labels grouping several objects, use cells=parent_labels." in text
+    assert "beside the images" not in checked  # masks live in a masks folder, never there
     import json
 
     report = json.loads((out / "discovery_report.json").read_text())
@@ -243,8 +250,14 @@ def test_an_undeclared_mask_type_with_a_space_is_quoted_in_the_fix():
     from morphobricks_preprocessing.physical_unit import PhysicalIssue
 
     issue = physical_issue(PhysicalIssue(MASK_TYPE_NOT_DECLARED, None, detail="Cell outlines"))
-    assert "--type 'Cell outlines=REPRESENTATION'" in issue.action
+    assert "--type 'Cell outlines=instances'" in issue.action
     assert "--ignore 'Cell outlines'" in issue.action
+    assert "use 'Cell outlines=binary'" in issue.action
+    named = physical_issue(
+        PhysicalIssue(MASK_TYPE_NOT_DECLARED, None, detail="cells"), "/data/my out"
+    )
+    assert "declare-masks --output '/data/my out' --type cells=instances" in named.action
+    assert "OUTPUT" not in named.action
 
 
 def test_declare_masks_ignore_skips_a_label_image_and_the_run_records_it(tmp_path, capsys):
@@ -300,9 +313,18 @@ def test_an_invalid_ignore_file_stops_check_and_run(tmp_path, capsys):
     capsys.readouterr()
     (out / "ignored_masks.toml").write_text('version = 2\nignore = ["cells"]\n')
     assert main(["check", str(root), "--output", str(out)]) == 1
-    assert "The list of ignored mask types cannot be read" in capsys.readouterr().out
+    checked = capsys.readouterr().out
+    assert "The ignored-mask list cannot be read" in checked
+    # declare-masks reads the list first, so the fix moves the file out before recreating it.
+    assert "Move ignored_masks.toml out of the output folder and keep it as a backup" in checked
+    assert f"declare-masks --output {out.as_posix()} --ignore TYPE" in checked
     assert main(["declare-masks", "--output", str(out), "--ignore", "x"]) == 1
-    assert "this release reads version 1" in capsys.readouterr().out
+    refused = capsys.readouterr().out
+    assert "this release reads version 1" in refused
+    assert "Move ignored_masks.toml out of the output folder" in refused
+    (out / "ignored_masks.toml").rename(tmp_path / "ignored_masks.toml.bak")  # as it says
+    assert main(["declare-masks", "--output", str(out), "--ignore", "cells"]) == 0
+    assert main(["check", str(root), "--output", str(out)]) == 0
 
 
 def test_declare_masks_without_a_masks_folder_names_no_placeholder_folder(tmp_path, capsys):
@@ -325,7 +347,8 @@ def test_declare_masks_with_a_masks_folder_names_it(tmp_path, capsys):
     from morphobricks_preprocessing.cli_declare_masks import next_commands
 
     lines = next_commands(str(tmp_path / "out"), str(tmp_path / "my masks"))
-    assert lines[1].endswith(f"--masks '{tmp_path / 'my masks'}'")
+    run_line = next(line for line in lines if "morphobricks-preprocessing run" in line)
+    assert run_line.endswith(f"--masks '{tmp_path / 'my masks'}'")
     assert all("Add --masks" not in line for line in lines)
 
 
@@ -344,7 +367,7 @@ def test_fast_describe_lists_open_questions_only_while_some_remain(tmp_path, cap
     assert main(["describe", str(root), "--output", str(tmp_path / "o2"), *partial]) == 0
     text = capsys.readouterr().out
     assert "1 open question (answer them with --comparable and --confirmed-on" in text
-    assert "confirm that the folders of repeat rep1" in text
+    assert "confirm, only if it is true, that the samples of repeat rep1" in text
     assert "choose the ID" not in text  # --accept-ids answered those
 
 
@@ -357,7 +380,8 @@ def test_an_id_with_no_proposal_stays_open_under_accept_ids(tmp_path, capsys):
     text = capsys.readouterr().out
     assert "are answered by your options" not in text
     assert "1 open question (answer them with --id FOLDER=ID, or in the notebook)" in text
-    assert "give --id files=<ID>" in text
+    assert "needs another identifier because 'files' is reserved" in text
+    assert "add --id files=files_1" in text and "<ID>" not in text
 
 
 # --- 4b. describe --id FOLDER=ID (owner, 4 December 2026) ----------------------------------
@@ -372,10 +396,11 @@ def test_describe_id_names_a_forbidden_folder_and_publishes(tmp_path, capsys):
     text = capsys.readouterr().out
     assert "answer them with --id FOLDER=ID, or in the notebook" in text
     assert "--accept-ids, " not in text.split("open question")[1].split("\n")[0]
-    assert "name it with --id control=<ID>" in text
+    assert "The condition folder 'control' needs another identifier because 'control' is" in text
+    assert "Keep the folder name and add --id control=ctrl" in text and "<ID>" not in text
     assert not (out / DESCRIPTION_FILENAME).exists()
     assert main([*command, "--id", "control=ctrl"]) == 0
-    assert "Published" in capsys.readouterr().out
+    assert "Experiment description saved to" in capsys.readouterr().out
     published = description_from_bytes((out / DESCRIPTION_FILENAME).read_bytes())
     assert published.conditions["ctrl"].source_folder == "control"
     assert set(published.conditions) == {"ctrl", "DrugA"}
@@ -387,9 +412,13 @@ def test_describe_id_refuses_what_the_notebook_refuses_and_names_the_option(tmp_
         _ome(root / condition / "rep1" / "img.ome.tif")
     base = ["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]
     for given, said in [
-        ("control=files", "(E_FORBIDDEN_FIELD); give an allowed ID: --id control=<ID>"),
-        ("control=druga", "E_ID_CASE_COLLISION"),
-        ("control=DrugA", "id_in_use_in_draft"),
+        (
+            "control=files",
+            "This name is reserved. Choose another identifier (E_FORBIDDEN_FIELD). For "
+            "example: --id control=ctrl",
+        ),
+        ("control=druga", "only in upper/lower case. Choose a distinct identifier"),
+        ("control=DrugA", "already been used for another entry. Choose an unused identifier"),
         ("nowhere=x", "'nowhere' is not a condition, biological-repeat or technical-repeat"),
         ("control", "write it as FOLDER=ID"),
     ]:
@@ -417,7 +446,9 @@ def test_describe_id_needs_the_level_for_a_label_of_two_levels(tmp_path, capsys)
     _ome(root / "b" / "rep1" / "a" / "img.ome.tif")
     base = ["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]
     assert main([*base, "--id", "a=A1"]) == 1
-    assert "give --id condition:a=A1 or --id technical:a=A1" in capsys.readouterr().out
+    text = capsys.readouterr().out
+    assert "the name 'a' occurs at more than one folder level. Specify which level" in text
+    assert "--id condition:a=A1 or --id technical:a=A1" in text
     assert main([*base, "--id", "condition:a=A1"]) == 0
     published = description_from_bytes((out / DESCRIPTION_FILENAME).read_bytes())
     assert published.conditions["A1"].source_folder == "a"

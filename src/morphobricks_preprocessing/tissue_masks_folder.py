@@ -15,6 +15,7 @@ Nothing is created when the run is refused: a folder this module created is remo
 from __future__ import annotations
 
 import os
+import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -63,10 +64,12 @@ def create_masks_folder(run: RunInputs, folder: str | os.PathLike | None) -> Cre
     target = Path(folder).resolve() if folder else default_masks_folder(run.experiment_root)
     created = not target.exists()
     if not created and (not target.is_dir() or any(target.iterdir())):
+        output, masks = shlex.quote(str(run.output_folder)), shlex.quote(str(target))
         raise MasksFolderRefused(
-            f"{target} exists and is not an empty folder, so it is not made the run's masks "
-            "folder. Give another with --masks FOLDER, or run preprocessing with "
-            f"--masks {target} if it is your masks folder."
+            f"{target} already exists and is not an empty folder. Choose another empty folder "
+            "with --masks. If this is your experiment's existing masks folder, register it "
+            f"using morphobricks-preprocessing run --output {output} --masks {masks} before "
+            "retrying."
         )
     try:
         target.mkdir(parents=True, exist_ok=True)

@@ -3,16 +3,21 @@
 The preprocessing brick reads an experiment folder of microscopy images (TIFF or
 OME-Zarr) and computes
 one intensity histogram for every 2D plane. The histograms, with each plane's labels, are
-saved in `plane_histograms.csv`. Later MorphoBricks bricks (for example patch extraction)
-use this table to normalise images per condition, repeat or image without reading the
-pixels again.
+saved in `plane_histograms.parquet`. Later MorphoBricks tools (for example patch extraction)
+use this table to calculate normalisation parameters per condition, repeat or image without
+reading the pixels again.
+
+New to the command line? Start with the [quick start](#quick-start-from-a-terminal) after
+the installation section.
 
 The brick **never changes your images** and never normalises them itself. It writes only to
 its own output folder, which is never inside the experiment folder.
 
 ## 1. Installation
 
-You need Python 3.11 or newer and JupyterLab (or Google Colab). Download
+For the notebook, you need Python 3.11 or newer and JupyterLab (or Google Colab). For the
+command line only, see [Installing for the command line](#installing-for-the-command-line)
+below. Download
 [`notebooks/MorphoBricks_Preprocessing.ipynb`](../notebooks/MorphoBricks_Preprocessing.ipynb),
 open it and run its three code cells in order:
 
@@ -64,12 +69,12 @@ To install everything manually instead, run these commands in the environment us
 your notebook kernel:
 
 ```bash
-pip install "morphobricks-preprocessing[notebook] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git"
-pip install jupyterlab
+python -m pip install "morphobricks-preprocessing[notebook] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"
+python -m pip install jupyterlab
 ```
 
 To read OME-Zarr images, install the `zarr` extra too:
-`pip install "morphobricks-preprocessing[notebook,zarr] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git"`.
+`python -m pip install "morphobricks-preprocessing[notebook,zarr] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"`.
 
 Start JupyterLab with `jupyter lab` and open the notebook. **Browse…** opens your computer's
 folder dialog; where no dialog can open (Google Colab, a remote server), it says so and you
@@ -127,6 +132,48 @@ Google Drive is wiped when it disconnects (after some idle time, or after severa
   content**, ticked by default; CLI `--verify-content`), and every image is read once more per
   run. Untick it (CLI `--no-verify-content`) to compare size and time only; the manifest then
   records `verify_content: false`. An output folder keeps the choice of its earlier run.
+
+### Installing for the command line
+
+You need Python 3.11 or newer, Git and an internet connection. We recommend installing into a
+new Python virtual environment. JupyterLab is not required for command-line use.
+
+```bash
+python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"
+```
+
+To read OME-Zarr images, or to make the optional H&E tissue mask (`tissue-mask`, §5), install
+the extras too:
+
+```bash
+python -m pip install "morphobricks-preprocessing[zarr,he-mask] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"
+```
+
+The package is installed from GitHub; it is not on a package index.
+
+## Quick start from a terminal
+
+This is the shortest route for an experiment whose images all have the same channels in the
+same order. §5 explains each step and what to do when your experiment differs.
+
+```bash
+morphobricks-preprocessing describe my_experiment
+morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type channels \
+    --accept-ids --comparable --confirmed-on 2026-12-04 --publish
+morphobricks-preprocessing check my_experiment
+morphobricks-preprocessing run my_experiment
+```
+
+1. The first `describe` shows the proposed IDs and the open questions. It writes nothing.
+2. The second `describe` publishes the experiment description. Every preprocessing run needs
+   it. Give `--comparable` only if the samples of each biological repeat were prepared and
+   acquired comparably.
+3. `check` inspects the folders, image headers and masks, and writes a report.
+4. `run` computes the histograms and writes the output folder,
+   `my_experiment_MorphoBricks_Preprocessing`.
+
+If your analysis uses masks, declare them and run the `masks` command after preprocessing
+(§5, "Declaring existing masks or adding new masks").
 
 ## 2. Organising the experiment folder
 
@@ -221,10 +268,34 @@ masks/
         control/bio_rep1/tech_rep1/img_02.tif
 ```
 
-- Or keep the masks in the same folders as the experiment, each named after its image
-  followed by `_` and its kind (`img_01_cells.tif`, `img_01_nuclei.tif`), as many
-  segmentation tools write them; the kind is the part after the image name. Both ways may be
-  mixed in one masks folder.
+- OME-Zarr label images are discovered automatically. External TIFF masks must be stored in a
+  separate masks folder. Give that folder with `--masks`, unless an earlier preprocessing run
+  already recorded it.
+- Inside the masks folder, a mask type can be named in one of two ways. Both ways may be mixed
+  in one masks folder.
+
+  **(a) One subfolder per mask type**, each mask named exactly as its image:
+
+  ```
+  my_experiment/ctrl/image_01.tif
+  my_masks/Cells/ctrl/image_01.tif
+  ```
+
+  Declare it with `--type Cells=instances` (§5, `declare-masks`).
+
+  **(b) The mask type as the file-name ending**, after the image name and `_`, in the
+  experiment's folders. Cellpose names its masks this way:
+
+  ```
+  my_experiment/ctrl/image_01.tif
+  my_masks/ctrl/image_01_cp_masks.tif
+  ```
+
+  The mask type is `cp_masks`. Declare it with `--type cp_masks=instances:Cells`: the ending,
+  then the mask ID you want to use.
+
+  Do not combine the two. A file `my_masks/Cells/ctrl/image_01_cp_masks.tif` matches no
+  image: the run warns and leaves it out.
 - A mask is a TIFF label image with the width and height of its image: background 0,
   each object its own whole number (or a true/false mask). The extension may differ from
   the image's (`img_01.tiff` for `img_01.ome.tif`).
@@ -243,13 +314,16 @@ masks/
   starts another's (`a.tif` and `a_b.tif`), a mask named `a_b_cells.tif` could belong to
   either and is refused: rename the masks or the images.
 - The label images stored inside an OME-Zarr image (its `labels` group) are used as masks
-  too, named after the label image.
+  too, named after the label image, except for mask types listed in `ignored_masks.toml`
+  (§5, `declare-masks --ignore`).
 - An image without a mask of one kind is reported; its objects of that kind cannot be
   measured.
 
-Masks do not change `plane_histograms.csv`. They are checked and recorded for the bricks
-that measure objects; the optional `masks` command (§5), or **Describe the masks** in the
-notebook's step 3 (§4), also tells how they relate.
+Masks do not change `plane_histograms.parquet`. They are checked and recorded for the bricks
+that measure objects. If your analysis uses masks, run the `masks` command (§5), or
+**Describe the masks** in the notebook's step 3 (§4), after preprocessing. It checks the mask
+pixels against their declared representation and reports relationships between mask types.
+Skip this step only if the downstream analysis does not use masks.
 
 ### Making masks with Cellpose (optional)
 
@@ -454,10 +528,23 @@ run the experiment in the app of cell 3. Then:
   images must have their dimensions in the same order; the number of slices, time points
   and the size may differ. OME-Zarr images may store them in another order: they are
   matched by role, so z = 2, c = 1 means the same slice and channel in every image.
-- **Channels:** all images of an experiment must have the same number of channels (an
-  image without a channel dimension has one). Split images with other channels into a
-  separate experiment, or exclude them.
-- **RGB images:** the three colour samples are treated as channels (C).
+- **Channels:** images within one acquisition folder must have a consistent channel layout
+  (an image without a channel dimension has one channel). Different acquisitions may have
+  different channel lists or orders when each is described separately in the notebook. The
+  simple command-line publication workflow requires one shared channel list and order for the
+  experiment. Later analysis tools may require the selected channel to be present in every
+  image being analysed.
+- **RGB images:** RGB images must have exactly three colour channels containing red, green and
+  blue in that order, with an integer pixel type. Declare them using `--image-type rgb
+  --channels R,G,B`. TIFF files whose headers do not identify their interleaved colour samples
+  as RGB may need `--rgb-header-override`. OME-Zarr colour images must be declared RGB
+  explicitly. The three colour samples are treated as channels (C). The optional
+  `tissue-mask` command has narrower requirements: 8-bit RGB, one depth plane and one time
+  point.
+- **Image type names:** the experiment description records separate-channel images as
+  `channels` and colour images as `rgb`. The `run` command's `--image-type` option uses the
+  older name `fluorescence` for separate-channel images. In the normal described workflow, use
+  the published description as the authoritative record of what your channels represent.
 - **Pyramidal images:** only the full-resolution level is read.
 - **Not supported yet:** files with several positions or scenes (several image series),
   and position or tile axes. Export each position as its own file.
@@ -850,61 +937,98 @@ On Google Colab, cell 3 asks Colab not to put its output in a frame that scrolls
 
 ## 5. Command line
 
-The same checks and computations are available from a terminal:
+**Before you start.** Every preprocessing run needs a published experiment description
+(`morphobricks.toml` in the output folder). `check`, `run` and `masks` refuse an experiment
+without one: they print `A_DESCRIPTION_REQUIRED`, write nothing and exit with status 1. Publish
+the description first, with `describe ... --publish` (below) or in the notebook's describe
+steps.
+
+**A complete workflow.** This example assumes that every image contains collagen and
+fibronectin in that order, that the image axes are named correctly, and that your biological
+repeats were prepared and acquired comparably. Replace the channel names and date with your
+own. Review the proposed IDs before accepting them. If these assumptions do not fit your
+experiment, use the relevant instructions below.
 
 ```bash
-morphobricks-preprocessing check /data/exp1
+# 1. Preview the draft description: proposed IDs and open questions (writes nothing)
+morphobricks-preprocessing describe my_experiment
+# 2. Publish the description
+morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type channels \
+    --accept-ids --comparable --confirmed-on 2026-12-04 --publish
+# 3. Check the folders, image headers and masks
+morphobricks-preprocessing check my_experiment
+# 4. Compute the histograms
+morphobricks-preprocessing run my_experiment
 ```
 
-prints what will be analysed, the label tree, the number of images per condition and
-biological repeat (with `!` marking unbalanced ones), the problems found and the
-suggested axis roles, for example `--axes ZCYX`. Then:
+Your experiment is now described, checked and processed. The default output folder is
+`my_experiment_MorphoBricks_Preprocessing`. Give this folder to the MorphoBricks tool that will
+analyse your images.
 
-```bash
-morphobricks-preprocessing run /data/exp1 --axes ZCYX
-```
+- Fast publication from the command line creates a new description for an experiment with a
+  shared channel layout. Use the notebook to edit an existing description, change repeat
+  pairing or describe acquisitions with different channel lists or orders.
+- Give `--comparable` only if the samples of each biological repeat were prepared and acquired
+  comparably. Never give it just to get past the question.
+- If `describe` refuses to publish because some image headers do not name their axes or state
+  their channel count, name the axes with the notebook or with `convert` (below).
+- If your analysis uses masks, declare them, run preprocessing with them and run the `masks`
+  command ("Declaring existing masks or adding new masks", below).
+- To state pixel sizes the images do not record, use `calibrate` (below), then run
+  preprocessing again.
 
-`--axes` gives one role per dimension of the images, in their order: `X`, `Y`, `Z`, `C`,
-`T`, or `-` for a length-1 dimension without a role. It is needed only when some images are
+**What `check` does.** `check` inspects the folders, image headers and supplied masks, and
+suggests axis roles. It does not measure image pixels or perform every validation of the
+published description. `run` validates the description and confirmed axis roles before
+processing. `check` prints what will be analysed, the label tree, the number of images per
+condition and biological repeat (with `!` marking unbalanced ones), the problems found and the
+suggested axis roles.
+
+To check the same images and external masks as your intended run, give `check` the same
+`--exclude`, `--masks` and `--mask-axes` options. Unlike `run`, `check` does not automatically
+reuse all these recorded choices.
+
+**Axis roles (`--axes`).** `--axes` gives one role per dimension of the images, in their
+stored order: `X`, `Y`, `Z`, `C`, `T`, or `-` for a length-1 dimension without a role. For
+example, `--axes CYX` is for images stored as channels, then rows, then columns. A Z axis is
+allowed only with one slice: multi-slice Z-stacks are refused in this release (make 2-D
+projections with `convert --project`, below). `--axes` is needed only when some images are
 plain stacks, whose metadata do not name their axes: when every image names all its axes,
-`run` uses those roles without `--axes` (it prints **Axis roles (as every image names
-them)**; design v0.4 §3), and they are still checked as below. A later `run` in the same output folder needs neither the roles nor
-the experiment folder again, unless plain stacks were added or changed:
+`run` uses those roles without `--axes` (design v0.4 §3), and they are still checked as below.
+A later `run` in the same output folder needs neither the roles nor the experiment folder
+again, unless plain stacks were added or changed:
 
 ```bash
-morphobricks-preprocessing run --output /data/exp1_MorphoBricks_Preprocessing
+morphobricks-preprocessing run --output my_experiment_MorphoBricks_Preprocessing
 ```
 
-uses the experiment folder and everything else the earlier run recorded there. Without an
-experiment folder and without an output folder of a v0.4.0 run, `run` stops with
-`experiment_not_recorded`, naming what is missing. Giving an experiment folder other than
+uses the experiment folder and everything else the earlier run recorded there. If no
+experiment folder has been recorded, give the experiment folder explicitly (otherwise `run`
+stops with `experiment_not_recorded`). Giving an experiment folder other than
 the recorded one (for example after moving it) is reported as a change: every row is read
 again from the new place, and images that do not name their axes (plain stacks) must be
 confirmed again with `--axes`.
 
 Both commands check the axes (§4, step 2): `check` with the suggested roles, which are the
 headers' own, so only the `axes_not_named` warning of plain stacks can appear there; `run`
-with the roles given in `--axes`. They print **Axes checked: every image names its axes in
-its metadata, and the roles agree with them** when all is well (and name the plain stacks
-whose roles are recorded as confirmed), or the errors naming the images, the likely cause
-and the two fixes, and `run` stops (exit status 1).
+with the roles given in `--axes`. When all is well they say that every image names its axes
+and the roles agree (and name the plain stacks whose roles are recorded as confirmed);
+otherwise they print the errors naming the images, the likely cause and the two fixes, and
+`run` stops (exit status 1).
 
-`--image-type fluorescence` or `--image-type rgb` gives the image type (§4, step 3).
-Without it, `run` uses the type suggested from the image headers and prints it, with why it
-was suggested and how to choose the other one; `check` prints the suggestion too. `rgb`
-for images that are not three channels of a whole-number pixel type stops the run
-(`rgb_not_possible`).
+**Image type.** The experiment description records separate-channel images as `channels` and
+colour images as `rgb`. The `run` command's `--image-type` option uses the older name
+`fluorescence` for separate-channel images. In the normal described workflow, use the
+published description as the authoritative record of what your channels represent. Without
+`--image-type`, `run` uses the earlier run's type, else the type suggested from the published
+description and the image headers, and prints it; `check` prints the suggestion too. `rgb` for images that are not three
+channels of a whole-number pixel type stops the run (`rgb_not_possible`).
 
-`check`, `run` and `masks` need the experiment description published in the output folder
-(`morphobricks.toml`, v0.5.1): the conditions, which biological repeats pair across conditions
-and that they are comparable, the channels and the masks, answered in the notebook's describe
-steps and saved with *Check and save*, or published from the command line with `describe ...
---publish` (§5). Without it they print `A_DESCRIPTION_REQUIRED`, naming both routes, write
-nothing and exit with status 1. `describe` shows the draft description of the
-folders and every question still open. The run writes `experiment_design.csv`, derived from the
-description (an output for later bricks; nothing reads it back). `check` and `run` write the
-report, `discovery_report.json` and `discovery_report.txt`, to the output folder; `run` writes
-it on every run, also one that stops (`status` `stopped` or `written`, with the SHA-256 of the
+**Reports.** `describe` shows the draft description of the folders and every question still
+open. The run writes `experiment_design.csv`, derived from the description (an output for
+later tools; nothing reads it back). `check` and `run` write the report,
+`discovery_report.json` and `discovery_report.txt`, to the output folder; `run` writes it on
+every run, also one that stops (`status` `stopped` or `written`, with the SHA-256 of the
 manifest it describes). A run that stops says so, says that no table or manifest was written,
 and names what it did write: the report. Only a run refused before it starts (another run
 holds the lock, or no description is published) writes nothing.
@@ -928,19 +1052,38 @@ the same bytes in every file except that time (and the manifest SHA-256 the repo
 | `--memory-limit SIZE` | Working-memory limit per plane, e.g. `2GiB` or `1.5GiB`: a whole number of bytes above 0 (`1.5` or `0.5B` are refused before anything is read) |
 | `--workers N\|auto` | How many images are read at once, each in its own thread (default 1: one after another). `auto`: at most the number of CPUs, and with `--max-ram` as many as the largest image's estimated working memory fits. The results are exactly the same with any value; it is not recorded and changes nothing on the next run |
 | `--max-ram SIZE` | With `--workers auto`: the memory the run may use, e.g. `8GiB` (256 MiB of it kept for the run itself). An image that alone needs more stops the run before any pixel is read (`image_over_max_ram`) |
-| `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that images lacking some dimensions have one plane along them (`check` and `run`; default: the earlier run's answer, else no). `check` then reports what `run` will: an experiment of 2D images and Z-stacks passes `check` once confirmed, and the suggested option says `--axes ZCYX --missing-as-singleton` |
+| `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that images lacking some dimensions have one plane along them (`check` and `run`; default: the earlier run's answer, else no). Confirm that a dimension absent from an image has size 1. This can reconcile missing length-1 dimensions, but does not permit multi-slice Z-stacks. Project Z-stacks to 2-D before preprocessing (`convert --project`) |
 | `--image-type fluorescence\|rgb` | The image type (default: the earlier run's, else the suggested one, printed) |
 | `--mode restart\|full` | `restart` (default) reuses the rows of unchanged images; `full` recomputes every row and check. Both keep your confirmations and replace the results only when the run succeeds |
 | `--verify-content`, `--no-verify-content` | Reuse rows (earlier or staged) only when each image's content SHA-256 is the one recorded with them, not only its size and modification time; every image is read once more. Default: the earlier run's choice, else on; `--no-verify-content` opts out and the manifest records it. Turning it on or off recomputes every row. With `masks`: also compare each mask's content SHA-256 before and after it is read (same default) |
-| `--lab-links FILE` | A JSON file of lab-tool links (for example LabChronicle), recorded in `run_manifest.json` only (`lab_links`): exactly the keys `repository_url`, `commit` (the full 40- or 64-character lowercase SHA) and `experiment_path`, as non-empty text, and optionally `repeat_codes`, which maps each lab-tool repeat code to a biological repeat ID of the description (for example `{"R001": "rep1"}`). Any other key, a value of another type, an empty value, spaces around a value, or a key given twice is refused before anything is read (`lab_links_invalid`). A `repository_url` holding a credential (a password, `user:password@`, in any form; a user name before `@` in a URL whose scheme is not `ssh`, `git+ssh` or `ssh+git`, because `https://TOKEN@host/...` carries a token there), a query string or a fragment (`?` or `#`) is refused (`lab_links_invalid`), and the refusal does not repeat the URL: a credential is never written to the manifest. An SSH remote's login name (`git@host:lab/db.git`, `ssh://git@host/...`) is kept. The links change no result: no row, digest, cache or other file. They are not taken over by the next run: give the file to each run it belongs to. Not offered by the notebook |
+| `--lab-links FILE` | Record optional lab-tool provenance from a JSON file. See "The lab-links file" below the table for its format. Does not change the image measurements. |
 | `--confirm-repeat-codes` | Confirm the `repeat_codes` of `--lab-links` for this run. The run prints each pair; without this option a file with repeat codes is refused (`lab_links_repeat_codes_not_confirmed`), also when a code is spelled like the ID: the lab tool's codes and the description's IDs are separate names |
 | `--no-masks` | Drop the masks folder an earlier run recorded, with the mask axes stated for its masks (those of OME-Zarr label images are kept) |
 | `--no-exclude` | Clear the exclusions an earlier run recorded, so every image is analysed again (not together with `--exclude`) |
 | `--remove-stale-lock` | Remove the lock left by a run that was stopped or whose computer restarted (`check`, `run`, `masks` and `calibrate`); give it only when no other run uses the output folder, on any computer (only Linux and macOS can tell whether a process on this computer still runs) |
 | `--outlier-limit N`, `--saturation-limit FRACTION`, `--min-images N` | Limits of the intensity checks printed after the run (default 3, 0.01 and 5) |
-| `--log FILE` | Write technical details to a file (`run`, `masks`, `convert`). It is checked before anything is written and opened only once the other options are checked: a file inside the experiment or masks folder (given or recorded by the earlier run), inside the folder of the copies (`convert`), or named as one of the run's files in the output folder (`plane_histograms.csv`, `run_manifest.json`, the reports, `experiment_design.csv`, `calibration.csv`, `mask_relationships.json`, the lock) is refused and nothing is written; so is a file that is a hard link (it has another name). Any other name in the output folder is fine, for example `run.log` |
+| `--log FILE` | Write technical details to a file (`run`, `masks`, `convert`). It is checked before anything is written and opened only once the other options are checked: a file inside the experiment or masks folder (given or recorded by the earlier run), inside the folder of the copies (`convert`), or named as one of the run's files in the output folder (`plane_histograms.parquet`, `run_manifest.json`, the reports, `experiment_design.csv`, `calibration.csv`, `mask_relationships.json`, the lock) is refused and nothing is written; so is a file that is a hard link (it has another name). Any other name in the output folder is fine, for example `run.log` |
 | `--masks FOLDER` | The masks folder (§2). `check` lists the mask types found and checks every mask from its header; `run` stops on a mask error and records the masks in `run_manifest.json`. A masks folder other than the one an earlier run recorded does not reuse the mask axes stated for that folder's masks (`--mask-axes`): state them again for the new folder (those of OME-Zarr label images are kept) |
 | `--mask-axes TYPE=ROLES` | The axes of a mask type, one role (Y, X, Z or T) per axis as stored, stated once per type: `Cells=TYX` for plain stacks of time points whose files do not name their axes; a 2D mask needs none, and `Cells=YX` (the removed shared 2D mask) is the error `shared_mask_not_supported` (repeatable; `check`, `run`, `masks`). Masks are never reordered. |
+
+**The lab-links file.** `--lab-links` takes a JSON file of lab-tool links (for example
+LabChronicle). It is recorded in `run_manifest.json` only (`lab_links`), and is not offered by
+the notebook.
+
+- It holds exactly the keys `repository_url`, `commit` (the full 40- or 64-character lowercase
+  SHA) and `experiment_path`, as non-empty text. It may also hold `repeat_codes`, which maps
+  each lab-tool repeat code to a biological repeat ID of the description (for example
+  `{"R001": "rep1"}`).
+- Any other key, a value of another type, an empty value, spaces around a value, or a key given
+  twice is refused before anything is read (`lab_links_invalid`).
+- A `repository_url` holding a credential (a password, `user:password@`, in any form; a user
+  name before `@` in a URL whose scheme is not `ssh`, `git+ssh` or `ssh+git`, because
+  `https://TOKEN@host/...` carries a token there), a query string or a fragment (`?` or `#`) is
+  refused (`lab_links_invalid`). The refusal does not repeat the URL: a credential is never
+  written to the manifest. An SSH remote's login name (`git@host:lab/db.git`,
+  `ssh://git@host/...`) is kept.
+- The links change no result: no row, digest, cache or other file. They are not taken over by
+  the next run: give the file to each run it belongs to.
 
 After writing, `run` prints the intensity checks of the table, grouped by kind, each with
 the channel, the image or biological repeat and the values compared, and what to do once
@@ -968,16 +1111,16 @@ stored as 8-bit do not. The same experiment in 16 bits and as 0-1 floats gives t
 findings only while the channel's high percentile is above about 333 counts; below that, the
 whole-number files have a floor that floats do not.
 
-**Exit status.** Every command (`check`, `run`, `masks`, `calibrate`, `describe` and
-`convert`) exits with status 1 when it prints an error, and with 0 otherwise: warnings,
-intensity warnings included, never change it. So `check` exits with 1 on every error it
-reports, `A_DESCRIPTION_REQUIRED` included. Options that cannot be read exit with 2. Scripts can therefore stop on any
-non-zero status.
+**Exit status.** Commands use exit status 0 for successful completion and 1 for a refused
+operation. Invalid command-line arguments normally return 2. Read the command's final status
+message before proceeding. Warnings, intensity warnings included, never change the status.
 
-The optional `masks` command reads the masks and tells how they relate:
+If your analysis uses masks, run the `masks` command after preprocessing. It checks the mask
+pixels against their declared representation and reports relationships between mask types.
+Skip this step only if the downstream analysis does not use masks.
 
 ```bash
-morphobricks-preprocessing masks /data/exp1 --masks /data/exp1_masks
+morphobricks-preprocessing masks my_experiment --masks my_masks
 ```
 
 It reads every image's masks, one image at a time, and prints for each kind of mask
@@ -1167,6 +1310,17 @@ metadata give none, or the wrong one, state them in `calibration.csv` in the out
 folder. Nothing is ever guessed: an image with neither is *uncalibrated*, and the report
 says so.
 
+The most common case, 0.65 µm pixels in X and Y for the whole experiment, then a run that
+records them:
+
+```bash
+morphobricks-preprocessing calibrate my_experiment --size . XY 0.65 um
+morphobricks-preprocessing run my_experiment
+```
+
+Run preprocessing again after every change made with `calibrate`: the sizes are recorded only
+by the next run. More examples:
+
 ```bash
 # 0.65 um pixels for the whole experiment; a 2 um z-step for one condition
 morphobricks-preprocessing calibrate /data/exp1 --size . XY 0.65 um --size treated Z 2 um
@@ -1227,13 +1381,36 @@ exit status; it is not printed when the experiment is given or recorded.
 When the metadata of some images name their axes wrongly (the errors `axes_yx_swapped`,
 `axes_contradict_header`, `axes_x_before_y`) or do not name them at all (the warning
 `axes_not_named`), and you are sure of the roles, save the images again as named-axis
-copies with your roles, then run preprocessing on the copies:
+copies with your roles, then run preprocessing on the copies. `convert` has three common uses:
 
 ```bash
-morphobricks-preprocessing convert /data/exp1 --to /data/exp1_named_axes --axes ZXY --output /data/exp1_MorphoBricks_Preprocessing
-morphobricks-preprocessing check /data/exp1_named_axes --output /data/exp1_MorphoBricks_Preprocessing
-morphobricks-preprocessing run /data/exp1_named_axes --output /data/exp1_MorphoBricks_Preprocessing --axes ZYX
+# Correct axis metadata: write copies whose metadata name your roles
+morphobricks-preprocessing convert my_experiment --to my_experiment_named --axes CYX
+# Save a large fluorescence mosaic as OME-Zarr, so later tools can read it in windows
+morphobricks-preprocessing convert my_slides --to my_slides_zarr --axes CYX --store ome-zarr
+# Make maximum projections of Z-stacks (2-D copies)
+morphobricks-preprocessing convert my_experiment --to my_experiment_max --axes ZCYX --project max
 ```
+
+These axis orders are examples. Use the actual stored order of your images. RGB TIFFs store
+their colour samples last, so use `YXC` rather than `CYX`; `convert` does not check the order
+against the file, so look at a copy.
+
+**The copies are a new experiment folder.** Describe and publish the copies before `check` and
+`run`, for example for the projections:
+
+```bash
+morphobricks-preprocessing describe my_experiment_max
+morphobricks-preprocessing describe my_experiment_max --channels COL,FN --image-type channels \
+    --accept-ids --comparable --confirmed-on 2026-12-04 --publish
+morphobricks-preprocessing check my_experiment_max
+morphobricks-preprocessing run my_experiment_max
+```
+
+The same applies to `my_experiment_named` and `my_slides_zarr`. Projected copies always need
+their own description and output folder. Named-axis and OME-Zarr copies are the one
+exception: if the originals already have a published description in an output folder, give
+that folder to `check` and `run` on the copies with `--output` instead (see below).
 
 `--axes` gives your roles for the original images, exactly as for `run`; they are never
 taken from the metadata. `convert` writes a new folder (`--to`, outside the experiment)
@@ -1337,7 +1514,8 @@ make a projected copy first:
 default method; `--z-range 2:10` uses only those slices of every image, zero-based with the
 end excluded, `4:5` is the single slice 4, and every image must have them), or in Python
 `convert_experiment(EXP, mapping, FOLDER, projection=Projection("max", (2, 10)))`.
-Every image of the experiment is written as a 2-D OME-TIFF of the same folders and names:
+Every image of the experiment is written as a 2-D OME-TIFF (or a 2-D OME-Zarr image with
+`--store ome-zarr`) of the same folders and names:
 its axes are your roles without Z (`ZCYX` becomes `CYX`), each (t, c) is projected on its own,
 and the Z size is not written to the copy (it is recorded in the conversion record as
 dropped). Your originals are only read. The pixel type is decided by the input type and the
@@ -1349,8 +1527,8 @@ to infinity is refused (`projection_overflow`). The copy's OME-XML says how it w
 the conversion record (version 4) holds the method, the slices used, the source's SHA-256,
 the types, the rounding and the dropped Z size for every image. Masks are never projected:
 masks with depth slices stop the projection (`projection_masks_3d`); 2-D masks stay where
-they are. OME-Zarr images are not projected yet (`projection_zarr_not_supported`; exclude
-them). One folder holds one method and one slice range (`copy_differs` otherwise). The command prints the next commands with a
+they are. OME-Zarr source images are not projected in this release (`projection_zarr_not_supported`;
+export TIFF copies of them first, or process the TIFF images separately). One folder holds one method and one slice range (`copy_differs` otherwise). The command prints the next commands with a
 new output folder (by default the copy folder's name with `_MorphoBricks_Preprocessing`):
 the projected copies are a different source, so the description starts again there (the
 design and the stated pixel sizes are entered again). A run on the copies records the projection in its manifest (`projection`: the method, the slices used, the source SHA-256 of every image) and the report says "max projections of slices 1:4". Masks next to projected images are used as they are, with the warning `masks_on_projected_images`: check that they were made on, or for, the projection. A run on projected copies reads the conversion record strictly: a record that is missing or does not match the run is refused, never read as a plain image. The notebook card follows.
@@ -1388,49 +1566,56 @@ copies (optional)** card appears under it, calling the same functions as the com
 The card is not shown when another brick embeds step 1 without the output folder
 (`folder_step(show_output=False)`).
 
-### Declaring masks added after preprocessing (`declare-masks`)
+### Declaring existing masks or adding new masks (`declare-masks`)
 
-Masks you make after preprocessing (a segmentation of the output, for example) must be declared
-in the published description before `run --masks` accepts them; otherwise the run refuses them
-(`R_MASK_TYPE_NOT_DECLARED`). The notebook declares them on its *Masks* question or in its
-Register step. On the command line, say what each mask type is:
+Declare each mask type before running preprocessing with those masks. You can do this
+immediately after publishing the experiment description, or add masks to an existing
+preprocessing run later. An undeclared mask type is refused (`R_MASK_TYPE_NOT_DECLARED`). The
+notebook declares masks on its *Masks* question or in its Register step. On the command line,
+say what each mask type is:
 
 ```bash
-morphobricks-preprocessing declare-masks --output /data/exp1_MorphoBricks_Preprocessing \
-    --masks /data/exp1_masks --type Cells=instances --type Nuclei=instances
-morphobricks-preprocessing run --output /data/exp1_MorphoBricks_Preprocessing --masks /data/exp1_masks
-morphobricks-preprocessing masks --output /data/exp1_MorphoBricks_Preprocessing --masks /data/exp1_masks
+morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type channels \
+    --accept-ids --comparable --confirmed-on 2026-12-04 --publish
+morphobricks-preprocessing declare-masks --output my_experiment_MorphoBricks_Preprocessing \
+    --masks my_masks --type Cells=instances
+morphobricks-preprocessing run my_experiment --masks my_masks
+morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessing
 ```
 
-- `TYPE` is the mask type's folder name. `REPRESENTATION` is `instances` (each object has its
+The last command checks the mask pixels and reports their properties and relationships. Run it
+before using the masks in another MorphoBricks tool.
+
+- `TYPE` is the mask type: its folder name, or the file-name ending of masks such as
+  `image_01_cp_masks.tif` (§2, "Masks"). `REPRESENTATION` is `instances` (each object has its
   own number: Cellpose output), `binary` (foreground / background) or `parent_labels` (each
   non-zero value one group). There is no default; nothing is guessed from the files.
-- The mask ID is the folder name. When that is not a valid mask ID (`nuclei-mask`), give one:
-  `--type nuclei-mask=binary:nuclei`.
-- The description is published as the notebook publishes it: under the output folder's lock and
-  against the version it was read from. Running the command again with the same answers changes
-  nothing. A mask type already declared otherwise is refused: change it in the notebook's
-  describe steps.
+- The mask ID is the mask type unless you give another after a colon. Give one when the type is
+  not a valid mask ID (`--type nuclei-mask=binary:nuclei`), or to give a file-name ending a
+  clearer name (`--type cp_masks=instances:Cells`).
+- The command updates the saved experiment description safely. Repeating an identical
+  declaration makes no change. A mask type already declared otherwise is refused: change it in
+  the notebook's describe steps.
 - `--masks` also checks each mask type against the masks folder (no folder there that differs
   only in upper/lower case).
-- Masks that are not in a masks folder of their own, OME-Zarr label images (`<image>.zarr/labels/<type>`)
-  or `<image>_<type>.tif` beside the images, need no `--masks`: the command then prints the next
-  commands without it (`run EXPERIMENT --output FOLDER`, the experiment folder left out when a
-  run of the output folder records it).
+- OME-Zarr label images (`<image>.zarr/labels/<type>`) need no `--masks`: the command then
+  prints the next commands without it (`run EXPERIMENT --output FOLDER`, the experiment folder
+  left out when a run of the output folder records it).
 - `check` reports a mask type the description does not declare exactly as `run` refuses it
   (`R_MASK_TYPE_NOT_DECLARED`, naming the type), so you see it before the run. Its fix names
-  both ways out: `--type TYPE=REPRESENTATION` to use it, `--ignore TYPE` to skip it.
-- **Skipping a mask type you do not use (`--ignore TYPE`, repeatable).** An OME-Zarr image may
-  carry label images of another tool, or a masks folder a mask type outside your analysis.
-  `declare-masks --output FOLDER --ignore TYPE` lists it in `ignored_masks.toml` beside
-  `morphobricks.toml` (the description itself has no place for "not used"); `check` and `run`
-  then leave it out, without reading or recording it, instead of refusing it. The run records
-  the list and the file's SHA-256 in `run_manifest.json` (`ignored_masks`), so later bricks
-  neither refuse those label images as unrecorded nor accept a list changed since the run (run
-  preprocessing again after changing it). Undeclared types that are not listed are still
-  refused. A declared type cannot be ignored; declaring it with `--type` takes it off the list
-  (the file is removed when the list becomes empty). `--type` and `--ignore` may be given
-  together; at least one is needed.
+  both ways out: `--type TYPE=instances` (or `binary`, `parent_labels`, each with what it
+  means; none is guessed) to use it, `--ignore TYPE` to skip it.
+- **Skipping a mask type you do not use (`--ignore TYPE`, repeatable).** Ignored mask types are
+  recorded in `ignored_masks.toml`. Preprocessing skips them. Declare a previously ignored type
+  with `--type` to use it again. Run preprocessing after changing the list. For example:
+
+  ```bash
+  morphobricks-preprocessing declare-masks --output my_experiment_MorphoBricks_Preprocessing \
+      --type Cells=instances --ignore OtherLabels
+  ```
+
+- Do not declare and ignore the same mask type. If the ignore operation fails after new
+  declarations have been saved, those declarations remain saved.
 - In Python: `morphobricks_preprocessing.mask_declare.declare_masks(output, {"Cells": "instances"})`.
 
 ### Converting a mask (`convert-mask`)
@@ -1470,17 +1655,20 @@ masks** does the same.
 
 ### An H&E tissue mask (optional)
 
-For H&E images (a unit declared `image_type = "rgb"`), `tissue-mask` writes a **new** region mask
-that leaves out nuclei, red blood cells and empty space, so that a brick such as fiberfeatures
-measures the tissue between them. It needs the `he-mask` extra:
+For H&E images (a unit declared `image_type = "rgb"`), `tissue-mask` writes a binary region
+mask designed to exclude nuclei, red blood cells and empty background, so that a tool such as
+fiberfeatures measures the tissue between them. The images must be 8-bit RGB, with three colour
+channels, one depth plane and one time point. It needs the `he-mask` extra (see
+[Installing for the command line](#installing-for-the-command-line)):
 
 ```bash
-pip install "morphobricks-preprocessing[he-mask]"
-morphobricks-preprocessing tissue-mask --output /data/exp1_MorphoBricks_Preprocessing --to HETissue
+morphobricks-preprocessing tissue-mask --output my_experiment_MorphoBricks_Preprocessing --to HETissue
 ```
 
-- It is a **fixed rule**, `he_tissue_v2` by default, and it is **provisional**: its numbers are
-  not frozen until an acceptance report is accepted. `he_tissue_v2` first measures each image's
+Inspect the masks (the notebook's preview, or the printed "kept" share) before declaring them.
+
+- It is a **fixed rule**, `he_tissue_v2` by default. The rule is provisional and may change in a
+  later version. The rule version is recorded with each mask. `he_tissue_v2` first measures each image's
   white from its brightest pixels (the glass), so scans whose glass is grey rather than white
   work; `--rule he_tissue_v1` keeps the white fixed at 255 (it keeps nothing on such scans). An
   image with no glass or empty space at all takes its brightest tissue as white: check the
@@ -1496,15 +1684,18 @@ morphobricks-preprocessing tissue-mask --output /data/exp1_MorphoBricks_Preproce
   to `mask_lineage.jsonl`, which records the image, the complete rule and its digest, the exact
   installed code that computed it and the library versions. An image where nothing is kept gives
   an all-zero mask: a valid, empty region.
-- Running the same command again changes nothing. If the printed line says **this mask will not
-  be reused on retry**, the installed code could not be verified (for example a development
-  install, `pip install -e`): the mask is written, but a second run with the same ID is refused;
-  use a new ID.
+- Before declaring the generated mask, an identical retry can reuse existing files when their
+  contents and the software identity can be verified. Once the mask ID is declared,
+  `tissue-mask` refuses to write under that ID. To generate another version, choose a new ID
+  with `--to`. If the command says the mask will not be reused on retry, the installed code
+  could not be verified (for example a development install, `pip install -e`): the mask is
+  written, but a second run with the same ID is refused; use a new ID.
 - **A run without a masks folder** (scanner images often have no masks) gets one first:
   `tissue-mask` creates `<experiment>_masks` beside the experiment folder (or the new, empty
   folder `--masks FOLDER` names), records it by running preprocessing again on the output folder
-  with that masks folder, exactly as `run --masks FOLDER` records one (unchanged images are not
-  read again), and says so in one line. A folder that exists and is not empty is never adopted:
+  with that masks folder, exactly as `run --masks FOLDER` records one, and says so in one line.
+  Histograms of verified unchanged images are reused; content verification may still reread
+  the source files. A folder that exists and is not empty is never adopted:
   give another, or run preprocessing with `--masks` yourself if it is your masks folder.
 - A refusal names the image once, then what to do.
 - Then declare it, run preprocessing and the masks step again; the command prints these commands
@@ -1566,21 +1757,15 @@ it has no lineage file and cannot be declared as a mask of a run: for a MorphoBr
 The default output folder is next to the experiment folder:
 `/data/exp1` → `/data/exp1_MorphoBricks_Preprocessing`.
 
-- **`plane_histograms.csv`:** one row per plane (every channel of an image at one depth
-  slice and time point) with the position (`position_id`, the file name without its
-  extension), the file name, the zero-based plane coordinates `z` and `t` (0 when the
-  image has no such dimension), the three labels, the pixel type and the number of
-  channels; then, for each channel, its exact minimum and maximum, pixel counts and
-  histogram, in columns ending in the channel number (`Intensity_MinIntensity_C0`,
-  `Histogram_Count_C1_00042`, …). The table is very wide (one column per bin and channel),
-  so spreadsheet programs may not open it completely; read it in Python with
-  `read_plane_histograms()`. The columns are defined in the [normalization brick's
-  contract](https://github.com/CellMigrationLab/morphobricks-normalization/blob/main/docs/contract.md)
-  §6.2 (schema version 5: the columns are named by channel ID, for example
-  `Histogram_Count_DNA_00042`; a `channels` column lists the stains of each plane, and a stain
-  the image does not have is blank; each channel also has its underflow and overflow, zero
-  unless the robust range is used). A table written by an earlier version is recomputed on the next
-  run; later bricks ask you to run this brick again on it.
+- **`plane_histograms.parquet`:** the intensity histograms of every image plane, with its
+  experimental labels and channel IDs. The table contains one row per plane and stores each
+  channel's histogram as lists of bin indices and counts. Later MorphoBricks tools read this
+  file to calculate normalisation parameters without rereading the image pixels. Read it in
+  Python with `read_plane_histograms()` (from `morphobricks_normalization`). The format
+  (schema version 6) is defined in the [normalization brick's
+  contract](https://github.com/CellMigrationLab/morphobricks-normalization/blob/main/docs/contract.md).
+  From v0.10.0, this file replaces `plane_histograms.csv`. To update an older preprocessing
+  run, run preprocessing again.
 - **`image_qc.csv`:** one row per plane and channel with image QC metrics measured while the
   histograms are computed (no extra read): the share of the plane above its Otsu threshold
   (`foreground_fraction`; `otsu_separation` is about 0.64 for noise and for any dense field
@@ -1718,8 +1903,13 @@ Run the notebook or `run` again after adding, changing or removing images:
   types, and only the manifest records the new type.
 
 **After upgrading from an earlier version (v0.5.1 or before):** its run manifest is not read
-(only version 5 is, since v0.5.2), so the first run recomputes every row and reuses no recorded
+(only versions 5 and 6 are), so the first run recomputes every row and reuses no recorded
 input: give the axis roles, masks and exclusions again. Later bricks refuse such older runs until they are run again.
+
+**After upgrading from v0.5.2 to v0.9.x:** those runs wrote `plane_histograms.csv`. From v0.10.0,
+`plane_histograms.parquet` replaces it, and later tools refuse the old table. To update an
+older preprocessing run, run preprocessing again: every row is recomputed and the CSV file is
+removed.
 
 Run the brick again after adding images or masks before using a later brick: later bricks
 read the images and masks this brick's run recorded, and refuse an experiment holding images
@@ -1743,7 +1933,7 @@ continues.
 | `R_MASK_CONTRADICTS_REPRESENTATION` | Error | The masks step found a file of a mask declared `binary` that is stored as floats, or holds, over all its planes together, a negative value or two or more different positive values (the message names the file and the values found, or its pixel type). A binary mask holds 0 and at most one positive value (an all-zero or all-foreground file is accepted), stored as integers or true/false. Declare the mask as `instances` in the description if every value is an object, or as `parent_labels` (grouped labels) if every value is one group, such as the mitochondria of one cell; or fix the file (save a float mask as integers). The file stays `not yet checked`, so an analysis that names the mask refuses it (`A_MASK_UNCHECKED`) without reading it. |
 | `R_UNIT_NOT_FOUND`, `R_UNIT_NOT_DECLARED`, `R_UNIT_NOT_HOMOGENEOUS`, `R_CHANNEL_COUNT_MISMATCH`, `R_HEADER_CONTRADICTION`, `R_IMAGE_TYPE_CONTRADICTS_HEADER`, `R_MASK_TYPE_NOT_DECLARED` | Error | The published description and the folder or the image headers disagree (the message says where). Correct the description, publish it again and run again. |
 | `R_IMAGE_TYPE_CONTRADICTS_HEADER` for colour scanner files, `R_RGB_OVERRIDE_NOT_THREE_SAMPLES`, `E_RGB_OVERRIDE_WITHOUT_RGB` | Error | Some scanners store colour (RGB) images with a header that does not say RGB (for example TIFF photometric *minisblack* with three samples per pixel). The acquisition declared `image_type = "rgb"` is then refused, and the message says so and names `rgb_header_override`. If the three samples are red, green and blue in this order, add `rgb_header_override = true` to that acquisition in `morphobricks.toml` (beside `image_type = "rgb"`; in the notebook, tick **Read these folders as colour (RGB) although their header does not say colour** on the Image type card of the Channels step; on the command line, only while a new fast-mode description is published, `describe ... --image-type rgb --channels R,G,B --rgb-header-override`, §5; a published description is changed in the notebook) and publish again: the run then accepts the header and records the acquisition in the manifest as declared RGB with the header overridden (`image_type_header_overridden`, `header_photometric`). Every image whose header does not say RGB must have exactly three interleaved samples per pixel, else `R_RGB_OVERRIDE_NOT_THREE_SAMPLES` names the image (reported before `R_UNIT_NOT_HOMOGENEOUS`); the key on an acquisition that is not declared `rgb` is `E_RGB_OVERRIDE_WITHOUT_RGB`. Images of the acquisition that differ only in colour interpretation (some *minisblack*, some RGB) are then one layout. Images whose header already says RGB, or whose format states no colour interpretation (OME-Zarr), do not use the key; the manifest records, per image, whether it was used (`rgb_header_override_images`). Adding, removing or changing the key reopens the "same way" confirmation of that replicate. Only headers are read, never pixels. |
-| `R_FAST_LAYOUT_CONTRADICTION` | Error | The published description is in **fast mode** (it has a `channel_layout` table: "every imaging unit has the same channels in the same order", Spec ADR 0006) and some images of the acquisitions that follow it (`channels_from = "experiment"`) contradict that list. One message lists **every** contradicting image, with its FOV key (condition, repeat and acquisition folders, then the image name) and path, and every contradiction found in it: `image_type` (the header says colour where the list is not, or the reverse), `channel_count` (another number of channels), `header_order` (header names of the list in another order) or `header_names` (a header name that is no confirmed name of any channel of the list), each with its C index and what was expected and found. It is decided from the image headers only, before any pixel is read; nothing is reordered, dropped or guessed, and nothing was processed. Tag the acquisitions of these images on their own (`channels_from = "unit"`, confirmed per acquisition), publish again and run again. When the contradiction is an `image_type` of colour scanner files whose header does not say colour (three interleaved samples), the suggested action names the RGB header override instead (`rgb_header_override = true`, the notebook's Image type card), once; while a new description is published from the command line, `describe` also names `--rgb-header-override [FOLDER]` (§5). An image whose header gives no channel names (or an empty name) needs no evidence and follows the list; the manifest records each image of a fast acquisition in `fast_layout_images` (`header_verified` true only when every channel was confirmed by its header name). In such acquisitions this one code replaces `R_CHANNEL_COUNT_MISMATCH`, `R_HEADER_CONTRADICTION`, `R_IMAGE_TYPE_CONTRADICTS_HEADER` and `R_UNIT_NOT_HOMOGENEOUS` (which stays for the other axes); `R_RGB_OVERRIDE_NOT_THREE_SAMPLES` keeps its priority. An acquisition tagged on its own is checked as in a description without fast mode. Experiments with extra channels in some acquisitions are refused here: tag those acquisitions on their own. |
+| `R_FAST_LAYOUT_CONTRADICTION` | Error | The published description is in **fast mode** (it has a `channel_layout` table: "every imaging unit has the same channels in the same order", Spec ADR 0006) and some images of the acquisitions that follow it (`channels_from = "experiment"`) contradict that list. One message lists **every** contradicting image, with its FOV key (condition, repeat and acquisition folders, then the image name) and path, and every contradiction found in it: `image_type` (the header says colour where the list is not, or the reverse), `channel_count` (another number of channels), `header_order` (header names of the list in another order) or `header_names` (a header name that is no confirmed name of any channel of the list), each with its C index and what was expected and found. It is decided from the image headers only, before any pixel is read; nothing is reordered, dropped or guessed, and nothing was processed. Tag the acquisitions of these images on their own (`channels_from = "unit"`, confirmed per acquisition), save the description and run again. When the contradiction is an `image_type` of colour scanner files whose header does not say colour (three interleaved samples), the suggested action names the RGB header override instead (`rgb_header_override = true`, the notebook's Image type card), once; while a new description is published from the command line, `describe` also names `--rgb-header-override [FOLDER]` (§5). An image whose header gives no channel names (or an empty name) needs no evidence and follows the list; the manifest records each image of a fast acquisition in `fast_layout_images` (`header_verified` true only when every channel was confirmed by its header name). In such acquisitions this one code replaces `R_CHANNEL_COUNT_MISMATCH`, `R_HEADER_CONTRADICTION`, `R_IMAGE_TYPE_CONTRADICTS_HEADER` and `R_UNIT_NOT_HOMOGENEOUS` (which stays for the other axes); `R_RGB_OVERRIDE_NOT_THREE_SAMPLES` keeps its priority. An acquisition tagged on its own is checked as in a description without fast mode. Experiments with extra channels in some acquisitions are refused here: tag those acquisitions on their own. |
 | `folder_and_id_changed` | Error | *Check and save* (and publication) found an ID changed in the same save as a folder change of the same entity: for example a repeat ID `Day1 -> DayX` while one of its folders was renamed or removed, a condition ID changed while its folder was renamed, or a removed folder's ID typed for the new folder. Neither change is guessed from the other, so the message names the entity, its saved ID and its folders. Undo the ID edit: put the saved ID back (the folder change then saves on its own). A removed folder's ID stays used and is not given to another folder (experiment-v1 4.9). Nothing was published. |
 | `R_DRAFT_CHANGED` | Error | Notebook: `morphobricks.draft.json` was changed since this notebook read or saved it (another notebook, or a program, saved its own answers in the same output folder). Nothing was saved or published, and the answers saved there are kept. Press **Check folder** in step 1 to read them, then give your change again. |
 | `R_DRAFT_EXISTS` | Error | Command line (`describe --publish`): the output folder holds `morphobricks.draft.json`, answers saved in the notebook that the command does not read. Nothing was published or written. Finish those answers and publish them in the notebook (step 1, **Check folder**, then **Check and save**), or, if they are not wanted, remove or archive that file yourself and run the command again. |
@@ -1787,7 +1977,7 @@ continues.
 | `plane_over_memory_limit` | Error | A plane cannot be read within the memory limit, not even in blocks (for example, it is stored compressed in one piece). Raise the limit, or save the images again as tiled or uncompressed TIFF files or as OME-Zarr with smaller chunks. |
 | `compression_not_bounded` | Error | Planes too large to read whole within the memory limit are stored with a TIFF compression whose decoding memory has not been measured (old-style JPEG, PackBits, Zstandard, WebP, JPEG 2000, ..., or JPEG in another form than 8-bit greyscale, RGB or YCbCr), so they are not read in blocks: only uncompressed, deflate (zlib), LZW, LZMA and 8-bit greyscale, RGB or YCbCr JPEG TIFF images are (decoded by imagecodecs, a required dependency: an image is also refused when the installed imagecodecs is missing, older than 2024.12.30 or, for JPEG, not built on libjpeg-turbo 3, and the message says so). The message names the compression. Save the images again as uncompressed, deflate, LZW or LZMA TIFF files (tiled, for large images) or as OME-Zarr, or raise the memory limit so that their planes are read whole. The same refusal, from the header and before any pixel is read, stops window reads and `RunInputs.read_plane` of such an image whatever its size. |
 | `unsupported_layout` | Error | The image cannot be read one plane at a time. Check the axis roles or export again. |
-| `unreadable_planes` | Error | Pixel data cannot be decoded. The message names each plane that failed (its T, Z and C index and the channel ID) and why, at most 20 per image followed by "and N more"; the run report lists every one (`unreadable_planes`; in the notebook's run report, under *Unreadable planes*, one folded list per image); no `plane_histograms.csv` is written, since one channel that cannot be measured fails the whole table. Export again, or exclude the image. |
+| `unreadable_planes` | Error | Pixel data cannot be decoded. The message names each plane that failed (its T, Z and C index and the channel ID) and why, at most 20 per image followed by "and N more"; the run report lists every one (`unreadable_planes`; in the notebook's run report, under *Unreadable planes*, one folded list per image); no `plane_histograms.parquet` is written, since one channel that cannot be measured fails the whole table. Export again, or exclude the image. |
 | `image_over_max_ram` | Error | `--workers auto --max-ram`: an image needs more working memory to read than the budget leaves (estimated from its header). Nothing was read. Raise `--max-ram`, or lower `--memory-limit` so its planes are read in smaller blocks. |
 | `invalid_bin_count` | Error | Bin count outside the allowed range. Use the default or a value in range. |
 | `experiment_not_recorded` | Error | `run` was given no experiment folder, and the output folder holds no v0.4.0 run that records one (or no output folder was given). Give the experiment folder. |
@@ -1806,15 +1996,15 @@ continues.
 | `copy_folder_not_empty` | Error | `convert`: the folder for the copies holds files and no conversion record. Nothing is overwritten; choose a new or empty folder. When the folder also holds the work folder of a stopped conversion, the message says the files named may be copies it had moved into place when it was interrupted: remove them, then convert again. |
 | `copy_differs` | Error | `convert`: images in the folder of copies differ from the copies this conversion would write (an original changed, other roles, a copy changed, an image no longer in the experiment), or the folder holds copies of another experiment. Nothing is overwritten; convert into a new folder, or remove those copies first. |
 | `cannot_convert_pixel_type` | Error | `convert`: images of 64-bit integers cannot be saved as OME-TIFF, and pixel values are never changed to fit. Save them again with named axes in a 32-bit type if their values fit, or correct the roles. |
-| `nothing_to_project` | Error | `convert` with a projection: no image has a depth axis (Z) under the roles you gave. Check the roles; nothing was written. |
+| `nothing_to_project` | Error | `convert` with a projection: no image has a depth axis (Z) under the roles you gave. Check the stored axis order: Z must be the axis of the slices of a stack. If these images have no depth dimension, omit `--project`. Nothing was written. |
 | `projection_z_range_outside` | Error | `convert` with a projection: the slice range does not fit every image; the shorter images are named. Give a range every image has, or leave it out. |
 | `projection_cannot_be_exact` | Error | `convert` with a projection: a sum or mean of that many slices of that pixel type could not be held exactly. Use max or mean, or a shorter slice range. |
 | `projection_overflow` | Error | `convert` with a projection: a sum overflows to infinity (float64) at the pixels named. Use max, or mean if the values allow it. |
 | `projection_undefined` | Error | `convert` with a projection: a sum adds an infinity to its opposite at the pixels named, which is undefined. Use max. |
-| `projection_over_memory_limit` | Error | `convert` with a projection: one input plane and its running total do not fit the memory limit. Raise `--memory-limit`. |
-| `projection_masks_3d` | Error | `convert` with a projection: masks of the images have depth slices (Z), and masks are never projected. Make 2-D masks on the projected images, or move these masks out of the masks folder. |
-| `projection_masks_axes_unknown` | Error | `convert` with a projection: masks have more than Y and X and their axes are not named, so it is not known whether they have depth slices. Name the axes in the masks' metadata, or move them out. |
-| `projection_zarr_not_supported` | Error | `convert` with a projection: OME-Zarr images are not projected yet. Exclude them. |
+| `projection_over_memory_limit` | Error | `convert` with a projection: one input plane and its running total do not fit the memory limit. Increase `--memory-limit` only if sufficient RAM is available, or export smaller images for projection. |
+| `projection_masks_3d` | Error | `convert` with a projection: masks of the images have depth slices (Z), and masks are never projected. Keep the original masks separately, outside the masks folder, then convert the images without those 3-D masks; create new 2-D masks from the projected images and register them with the new experiment. |
+| `projection_masks_axes_unknown` | Error | `convert` with a projection: masks have more than Y and X and their axes are not named, so it is not known whether they have depth slices. Check and export the mask axes correctly. If these masks belong to the original 3-D images, keep them separate from the projected experiment. |
+| `projection_zarr_not_supported` | Error | `convert` with a projection: projection of OME-Zarr source images is not supported in this release, and no projected copies were written. Export suitable TIFF copies of these images before projection, or process the TIFF images separately. |
 | `source_changed_during_check` | Error | `convert`: an original changed while its metadata was read, so the metadata may not describe the file that would be copied. Nothing was written; convert again when nothing writes into the experiment. |
 | `conversion_failed` | Error | `convert`: an image could not be copied (unreadable, changed while copied, or the folder cannot be written). The copies written by this conversion were removed; fix the cause and convert again, or exclude the image. |
 | `not_enough_space` | Error | `convert`: the copies would not fit on the drive. Free space or choose another drive. |
@@ -1857,7 +2047,7 @@ continues.
 | `lab_links_repeat_unknown` | Error | A lab-tool repeat code names a biological repeat the description does not declare (IDs are compared exactly; a folder name or display name is not an ID). Correct the file. |
 | `lab_links_repeat_twice` | Error | Two lab-tool repeat codes name the same biological repeat; each repeat has exactly one code. Correct the file. |
 | `lab_links_repeat_missing` | Error | The lab-tool repeat codes leave out a biological repeat of the description; a mapping names every repeat. Add its code, or leave `repeat_codes` out. |
-| `rgb_not_possible` | Error | The image type RGB was chosen, but the images are not three channels of a whole-number pixel type. Choose fluorescence, or check the axis roles: the RGB samples must have the role C. |
+| `rgb_not_possible` | Error | The image type RGB was chosen, but the images are not three channels of a whole-number pixel type. If the images are separate stains, describe them as separate channels. If they are genuinely RGB, verify that the stored colour-sample count and axis roles are correct. |
 | `repeat_group_conflict` | Error | A repeat group holds two folders of the same condition. Move one into another replicate on the *Replicates* page and save the description again (*Check and save*). |
 | `invalid_experiment_design` | Error | A repeat group has no usable name (empty, `NA`, `nan`, `none`, `null`, `n/a`, `<NA>`, or spaces around it), two repeat groups are spelled the same apart from upper and lower case, or a confirmation date is not written `YYYY-MM-DD`. It comes from a description edited by hand or rows built in code; correct the description (the message names the folder). |
 | `image_intensity_outlier` | Warning (intensity check) | An image's median or high percentile in a channel is far from the other images of its condition and biological repeat. Look at it: it may be out of focus, contain debris or bubbles, or have been acquired differently. Exclude it if it is faulty. |
@@ -1878,7 +2068,7 @@ continues.
 | `manifest_channel_coverage_mismatch` | Error (other bricks) | `RunInputs.open` found a `channel_coverage` in the run manifest that is not the channel coverage of the published `morphobricks.toml` the run read (`ChannelCoverageMismatchError`); the message names `experiment_description.channel_coverage` and each biological repeat that differs. The manifest was changed after the run, so the run is refused, never corrected. Run preprocessing again. |
 | `manifest_unit_record_malformed` | Error (other bricks) | A record of the run manifest's `experiment_description.units` is not an object with `repeat`, `condition`, `technical_repeat`, `channels` and `image_type_header_verified` of their types, or holds a field the run does not write (`ManifestUnitRecordError`, when the manifest is read). The manifest was changed after the run, or was written by a newer release that records a unit field this one does not know (refused, never ignored); the message names the unit record and the field. Nothing is filled in: run preprocessing again. A manifest written before v0.5.2 never reaches this check: its version is refused first. |
 | `manifest_unit_record_mismatch` | Error (other bricks) | `RunInputs.open` found a unit record in the run manifest that is not a unit of the published `morphobricks.toml` the run read: an unknown repeat, condition or technical repeat, a unit recorded twice or not at all, other channels, or a declared `rgb_header_override` that the description does not declare (`UnitRecordMismatchError`); the message names the unit record and the field. Run preprocessing again. |
-| `ignored_masks_invalid` | Error | `ignored_masks.toml` in the output folder cannot be read as `declare-masks --ignore` writes it (other keys, another version, a name twice or with a `/`, a link). Write it again with `declare-masks --ignore`, or remove the file. |
+| `ignored_masks_invalid` | Error | `ignored_masks.toml` in the output folder cannot be read as `declare-masks --ignore` writes it (other keys, another version, a name twice or with a `/`, a link). `declare-masks` reads the list before changing it, so it cannot rewrite an unreadable one: move the file out of the output folder (keep it as a backup), recreate the list with `declare-masks --output FOLDER --ignore TYPE` for every mask type you still intend to skip, and run preprocessing again. |
 | `masks_folder_not_found` | Error | The masks folder does not exist. Select the folder that holds one folder per kind of mask. Later bricks opening a run (`RunInputs.open(..., masks_root=...)`) refuse a masks folder given that does not exist or is a file with the same code (`MasksFolderNotFoundError`); it is never read as a folder without masks. Give the folder that holds the masks, or leave `masks_root` out to use the one the run recorded. |
 | `masks_folder_unreadable` | Error | A masks folder given to a later brick (`RunInputs.open(..., masks_root=...)`) cannot be listed, for example for lack of permission, so its masks cannot be checked against the run (`MasksFolderUnreadableError`); the message names the folder and the reason. Check its permissions, or give another folder. |
 | `output_inside_masks` | Error | The output folder is inside the masks folder, where the run's files would be read as masks. Choose another output folder. |
@@ -1992,8 +2182,8 @@ write_mask_report(report, "/data/exp1_MorphoBricks_Preprocessing/mask_relationsh
 ```
 
 `scan_masks(..., thresholds={"inside_object_share": 0.8})` changes a threshold (the others
-keep their defaults, `DEFAULT_THRESHOLDS`). The label images of OME-Zarr images are always
-used, with or without a masks folder; `preflight(..., mask_axes={"Cells": "TYX"})` states
+keep their defaults, `DEFAULT_THRESHOLDS`). OME-Zarr label images are discovered
+automatically, except for mask types explicitly listed in `ignored_masks.toml`; `preflight(..., mask_axes={"Cells": "TYX"})` states
 the axes of a mask type whose files do not name them; `read_mask` reads one mask's pixels
 (a `ValueError` for a negative label or a label above 2,147,483,647, the int32 limit of
 every MorphoBricks brick, as in `piece_counts`, `pair_counts` and `scan_masks`; `check_labels`

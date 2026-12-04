@@ -36,7 +36,19 @@ def add_calibrate_parser(commands: argparse._SubParsersAction) -> argparse.Argum
     """Add the ``calibrate`` command and its options; return its parser."""
     parser = commands.add_parser(
         "calibrate",
-        help="show or state the pixel sizes in calibration.csv in the output folder",
+        help="show or state the physical pixel sizes of the images",
+        description="""\
+Show or state the physical pixel sizes of the images (calibration.csv in the
+output folder). A stated size replaces what the image metadata say; images
+without a stated size keep the sizes in their metadata, or stay uncalibrated.
+The image pixels are never changed.""",
+        epilog="""\
+Example (every image: 0.65 micrometres along X and Y):
+  morphobricks-preprocessing calibrate my_experiment --size . XY 0.65 um
+  morphobricks-preprocessing run my_experiment
+
+Run preprocessing again afterwards to record the sizes.""",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "experiment",
@@ -50,9 +62,9 @@ def add_calibrate_parser(commands: argparse._SubParsersAction) -> argparse.Argum
         action="append",
         default=[],
         metavar=("TARGET", "AXES", "SIZE", "UNIT"),
-        help="state a size: TARGET is . for the whole experiment, or a folder or image "
-        "relative to the experiment folder; AXES are X, Y and/or Z (XY: the same size for "
-        "both); UNIT is a length unit such as um or nm (repeatable)",
+        help="state the physical pixel size: TARGET is . for every image, or a folder or image "
+        "path relative to the experiment; AXES are X, Y and/or Z (XY: the same size for both); "
+        "UNIT is a length unit such as um or nm. Example: --size . XY 0.65 um (repeatable)",
     )
     parser.add_argument(
         "--pixels",
@@ -60,7 +72,8 @@ def add_calibrate_parser(commands: argparse._SubParsersAction) -> argparse.Argum
         action="append",
         default=[],
         metavar=("TARGET", "AXES"),
-        help="state that these axes are measured in pixels: deliberately uncalibrated (repeatable)",
+        help="use pixel units rather than physical lengths for these axes; does not rescale or "
+        "modify the image pixels (repeatable)",
     )
     parser.add_argument(
         "--remove",
@@ -114,7 +127,10 @@ def calibrate_command(args: argparse.Namespace) -> int:
         print(f"Nothing was changed: {exc}")
         return 1
     if written is not None:
-        print(f"Written to {written}. The next run records these sizes; no row is recomputed.")
+        print(
+            f"Calibration saved to {written}. Run preprocessing again to record these pixel "
+            "sizes; existing verified histograms can be reused."
+        )
     print(calibration_summary(changed))
     return 0
 
@@ -143,7 +159,10 @@ def _axes(text: str) -> tuple[str, ...]:
 def calibration_summary(calibration: Calibration) -> str:
     """Describe the statements, one per line, or say there are none."""
     if not calibration.entries:
-        return "No pixel size is stated: every image uses the sizes in its metadata."
+        return (
+            "No pixel sizes have been stated. Pixel sizes are taken from the image metadata "
+            "where available; otherwise the images remain uncalibrated."
+        )
     lines = ["Stated pixel sizes (calibration.csv):"]
     lines.extend(
         f"  {entry.target} {entry.axis}: {entry.describe()}" for entry in calibration.entries

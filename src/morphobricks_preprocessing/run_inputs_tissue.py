@@ -84,9 +84,26 @@ class TissueMaskInputs:
         return preview(self, fov, rule=rule)
 
 
-PROVISIONAL_NOTE = (
-    "Sizes are in pixels. Fixed rule he_tissue_v2 (provisional), not a trained segmentation."
-)
+def provisional_note(rule: str) -> str:
+    """Return the note naming the tissue-mask ``rule`` actually used (review P1.14).
+
+    Parameters
+    ----------
+    rule
+        The rule the masks are computed with, for example ``he_tissue_v1``.
+
+    Returns
+    -------
+    str
+    """
+    return (
+        f"Tissue-mask rule: {rule} (provisional, a fixed rule, not a trained segmentation). "
+        "All spatial thresholds are in pixels. Inspect the resulting masks before analysis."
+    )
+
+
+PROVISIONAL_NOTE = provisional_note(HE_TISSUE_V2)
+"""The note of the default rule (the notebook's previews use it)."""
 NOT_REUSED = "this mask will not be reused on retry"
 """Said whenever a code identity is unverified (the mask is written but never reused)."""
 
@@ -108,7 +125,12 @@ def tissue_next_steps(
     ids = sorted(set(mask_ids))
     if not ids:
         return "No mask was written."
-    lines = [f"Written to the masks folder {masks_root}. Next:"]
+    lines = [
+        f"Masks saved in the masks folder {masks_root}.",
+        "Inspect representative images with their masks overlaid (in Fiji or QuPath). Check "
+        "that the retained regions are the tissue you intend to measure. If the masks are "
+        "suitable, register and check them:",
+    ]
     commands = list(commands)
     if commands:
         lines += [f"  {command}" for command in commands]

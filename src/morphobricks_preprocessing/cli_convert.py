@@ -26,7 +26,9 @@ which are scanned (headers only) for 3-D masks that stop the projection.
 from __future__ import annotations
 
 import argparse
+import shlex
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from .cli_run import mapping_option, parse_size, print_progress
@@ -57,11 +59,29 @@ def add_convert_parser(commands: argparse._SubParsersAction) -> argparse.Argumen
     """
     convert = commands.add_parser(
         "convert",
-        help="save the images whose axes are wrong or not named as named-axis OME-TIFF copies "
-        "with your roles (or every image as OME-Zarr, --store ome-zarr), in a new folder (the "
-        "originals are only read)",
+        help="write image copies with corrected axis metadata, convert images to OME-Zarr, or "
+        "project Z-stacks to 2-D; the original images are unchanged",
+        description="""\
+Write image copies in a new folder: with corrected axis metadata (OME-TIFF), as
+OME-Zarr (--store ome-zarr), or as 2-D projections of Z-stacks (--project).
+The original images are only read. The copies are an experiment of their own:
+describe and publish it before you check and run preprocessing on it.""",
+        epilog="""\
+Examples (the axis orders are examples: give the stored order of your images;
+an RGB TIFF stores its colours last, YXC):
+  morphobricks-preprocessing convert my_experiment --to my_experiment_named --axes CYX
+  morphobricks-preprocessing convert my_slides --to my_slides_zarr --axes CYX \\
+      --store ome-zarr
+  morphobricks-preprocessing convert my_experiment --to my_experiment_max \\
+      --axes ZCYX --project max
+
+convert does not check the axis order against the image: look at a copy.""",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    convert.add_argument("experiment", help="the experiment folder")
+    convert.add_argument(
+        "experiment",
+        help="folder containing your original experiment images, organised by condition and repeat",
+    )
     convert.add_argument(
         "--to",
         metavar="FOLDER",
@@ -73,22 +93,33 @@ def add_convert_parser(commands: argparse._SubParsersAction) -> argparse.Argumen
         "--axes",
         metavar="ROLES",
         required=True,
-        help="the role of each axis of the images, in the order of their axes (X, Y, Z, C, T, "
-        "or - for none): the roles the copies are written with",
+        help="roles of the stored dimensions, in their stored order: Y and X are image height "
+        "and width, C is channel, Z is depth, T is time, - an unused length-1 dimension; for "
+        "example CYX (an RGB TIFF: YXC). The copies are written with these roles",
     )
     convert.add_argument(
         "--exclude",
         action="append",
         default=[],
         metavar="PATH",
-        help="image to leave unread, relative to the experiment folder; it is copied as it "
-        "is (repeatable)",
+        help="copy this image unchanged instead of converting it, relative to the experiment "
+        "folder (repeatable). The next commands printed keep it excluded; give the same "
+        "exclusion whenever you describe, check or run the copies",
     )
     convert.add_argument(
         "--missing-as-singleton",
         action="store_true",
-        help="confirm that images lacking some axes have one plane along them",
+        help="confirm that an image without a particular dimension has size 1 along it; "
+        "this does not enable analysis of multi-slice Z-stacks",
     )
+    _add_folder_options(convert)
+    _add_projection_options(convert)
+    _add_store_options(convert)
+    return convert
+
+
+def _add_store_options(convert: argparse.ArgumentParser) -> None:
+    """Add the memory, lock, store and log options of ``convert``."""
     convert.add_argument(
         "--memory-limit",
         type=parse_size,
@@ -106,15 +137,11 @@ def add_convert_parser(commands: argparse._SubParsersAction) -> argparse.Argumen
         "--store",
         choices=STORES,
         default=OME_TIFF,
-        help="how the copies are written: ome-tiff (default; only the images whose axes are "
-        "wrong or not named, the others copied as they are) or ome-zarr (every image that is "
-        "read, as an OME-Zarr image <position>.ome.zarr, OME-NGFF 0.4; RGB colour images "
-        "too). Reading OME-Zarr copies needs the zarr extra",
+        help="ome-tiff (default): correct the axis metadata where needed and copy the other "
+        "images unchanged; ome-zarr: convert every selected image to OME-Zarr (OME-NGFF 0.4), "
+        "RGB images included. Writing and reading OME-Zarr needs the zarr extra",
     )
-    _add_folder_options(convert)
-    _add_projection_options(convert)
     convert.add_argument("--log", metavar="FILE", help="write technical details to this file")
-    return convert
 
 
 def _add_folder_options(convert: argparse.ArgumentParser) -> None:
@@ -122,14 +149,16 @@ def _add_folder_options(convert: argparse.ArgumentParser) -> None:
     convert.add_argument(
         "--output",
         metavar="FOLDER",
-        help="the output folder of your runs on the originals, named in the next commands "
-        "(default: the experiment folder's name with _MorphoBricks_Preprocessing)",
+        help="preprocessing output folder of the original experiment (default: "
+        "EXPERIMENT_MorphoBricks_Preprocessing); --to says where the copies go. Projected "
+        "copies get a new output folder of their own",
     )
     convert.add_argument(
         "--masks",
         metavar="FOLDER",
-        help="the masks folder of your runs, which the copies may not be inside; by default "
-        "the one recorded by the run in the output folder (--output)",
+        help="masks folder of the original experiment, used to check that the copies are not "
+        "written inside it and that projection can proceed; masks are not converted "
+        "(default: the one recorded in --output)",
     )
 
 
@@ -141,19 +170,19 @@ def _add_projection_options(convert: argparse.ArgumentParser) -> None:
         const="",
         type=_method,
         metavar="METHOD",
-        help="write every image as a recorded 2-D projection of its Z-stack: max, mean or "
-        "sum (there is no default). Z must be among the roles in --axes. The copies are "
-        "named-axis OME-TIFFs without Z; a 16-bit sum is written in 32 bits, a mean in 64-bit "
-        "floats, a maximum keeps the type; the Z size is not written but recorded. Masks "
-        "are never projected: masks with depth slices stop the projection",
+        help="project the Z slices of each selected image with max, mean or sum (no "
+        "default); Z must be among the roles in --axes. The output has no Z dimension and is "
+        "OME-TIFF by default, OME-Zarr with --store ome-zarr. A maximum keeps the pixel type; "
+        "a 16-bit sum uses 32-bit values, a mean 64-bit floats. Masks are not projected: "
+        "masks with depth slices stop the projection",
     )
     convert.add_argument(
         "--z-range",
         type=_z_range,
         metavar="START:STOP",
-        help="with --project: use only these slices of every image (zero-based, STOP "
-        "excluded, for example 2:10; 4:5 is the single slice 4). Every image must have "
-        "them. Default: all slices",
+        help="with --project: the Z slices to project; 2:10 uses slices 2 to 9, counting the "
+        "first slice as 0 (4:5 is slice 4 alone). Every selected image must contain that "
+        "range. Default: all slices",
     )
 
 
@@ -213,12 +242,44 @@ def convert_command(args: argparse.Namespace) -> int:
         print()
     if result.projection is not None:
         output, given = default_output_folder(Path(args.to).resolve()), True
-    print(conversion_text(result, output, given=given, store=args.store))
+    after = _NextOptions(tuple(args.exclude), args.missing_as_singleton)
+    print(conversion_text(result, output, given=given, store=args.store, after=after))
     return 0 if result.written else 1
 
 
+@dataclass(frozen=True)
+class _NextOptions:
+    """The options of a conversion the next commands on the copies keep (review P0.2, P1.18)."""
+
+    exclude: tuple[str, ...] = ()
+    missing_as_singleton: bool = False
+
+    def arguments(self) -> str:
+        """Return the options as command-line text, each path quoted for the shell."""
+        words = [f" --exclude {shlex.quote(path)}" for path in self.exclude]
+        return "".join(words) + (" --missing-as-singleton" if self.missing_as_singleton else "")
+
+
+def _next_commands(dest: Path, output: Path, axes: str, after: _NextOptions) -> list[str]:
+    """Return the describe, check and run lines for the copies in ``dest`` (paths quoted)."""
+    folder, out, keep = shlex.quote(str(dest)), shlex.quote(str(output)), after.arguments()
+    exclude = "".join(f" --exclude {shlex.quote(path)}" for path in after.exclude)
+    return [
+        f"  morphobricks-preprocessing describe {folder} --output {out}{exclude}",
+        "Publish the description with describe --publish and your confirmed channel and "
+        "design options (or in the notebook). Once it is published, run:",
+        f"  morphobricks-preprocessing check {folder} --output {out}{keep}",
+        f"  morphobricks-preprocessing run {folder} --output {out}{axes}{keep}",
+    ]
+
+
 def conversion_text(
-    result: ConversionResult, output: Path, *, given: bool = True, store: str = OME_TIFF
+    result: ConversionResult,
+    output: Path,
+    *,
+    given: bool = True,
+    store: str = OME_TIFF,
+    after: _NextOptions | None = None,
 ) -> str:
     """Say what a conversion wrote and what to run next, in plain ASCII-safe words.
 
@@ -233,17 +294,21 @@ def conversion_text(
         says to give the folder of the runs on the originals if it is another one.
     store
         ``"ome-tiff"`` or ``"ome-zarr"``: the format the copies were written in.
+    after
+        The exclusions and ``--missing-as-singleton`` of the conversion, kept in the next
+        commands (default: none).
 
     Returns
     -------
     str
     """
+    after = after or _NextOptions()
     dest = result.destination
     fmt = "OME-Zarr" if store == OME_ZARR else "OME-TIFF"
     if not result.written:
         return f"No copies were written in {dest}: read the messages above."
     if result.projection is not None:
-        return projection_text(result, output, store=store)
+        return projection_text(result, output, store=store, after=after)
     # Cross-brick test F8: the next commands name the output folder of the user's runs,
     # given with --output; a default one may hold no run (the user then gives theirs).
     where = "" if given else f" (by default {output}; if your runs used another one, give it)"
@@ -252,18 +317,26 @@ def conversion_text(
         f"  written as {fmt} with your roles: {plural(len(result.converted), 'image')}",
         f"  copied as they are: {plural(len(result.copied), 'image')}",
         f"  already there and unchanged: {plural(len(result.reused), 'image')}",
-        f"Conversion record: {dest / RECORD_FILENAME} (SHA-256 {result.record_sha256})",
+        f"Conversion details saved to {dest / RECORD_FILENAME}.",
         "",
-        "Next, run preprocessing on the copies with the output folder of your runs on the "
-        f"originals{where}:",
-        f"  morphobricks-preprocessing check {dest} --output {output}",
+        f"Next, preprocess the copies with the output folder of your runs on the originals"
+        f"{where}. If it already holds a published description that matches these copies, "
+        "keep using it and skip describe. Otherwise describe the copied experiment first:",
     ]
     axes = f" --axes {result.suggested_axes}" if result.suggested_axes else " --axes ROLES"
-    lines.append(f"  morphobricks-preprocessing run {dest} --output {output}{axes}")
+    lines += _next_commands(dest, output, axes, after)
+    if not result.suggested_axes:
+        lines.append("Replace ROLES with the roles of the copies' stored dimensions.")
     return "\n".join(lines)
 
 
-def projection_text(result: ConversionResult, output: Path, *, store: str = OME_TIFF) -> str:
+def projection_text(
+    result: ConversionResult,
+    output: Path,
+    *,
+    store: str = OME_TIFF,
+    after: _NextOptions | None = None,
+) -> str:
     """Say what a projection wrote and what to run next (a new output folder, a new source).
 
     Parameters
@@ -275,11 +348,15 @@ def projection_text(result: ConversionResult, output: Path, *, store: str = OME_
         different source, so its description starts a new lineage.
     store
         ``"ome-tiff"`` or ``"ome-zarr"``: the format the copies were written in.
+    after
+        The exclusions and ``--missing-as-singleton`` of the conversion, kept in the next
+        commands (default: none).
 
     Returns
     -------
     str
     """
+    after = after or _NextOptions()
     dest, projection = result.destination, result.projection
     bounds = projection.z_range
     slices = "all slices" if bounds is None else f"slices {bounds[0]}:{bounds[1]}"
@@ -294,13 +371,12 @@ def projection_text(result: ConversionResult, output: Path, *, store: str = OME_
             f"  already there and unchanged: {plural(len(result.reused), 'image')}",
             "  The Z size is not written to the copies; the record keeps it, the slices used "
             "and the SHA-256 of every source.",
-            f"Conversion record: {dest / RECORD_FILENAME} (SHA-256 {result.record_sha256})",
+            f"Conversion details saved to {dest / RECORD_FILENAME}.",
             "",
-            "The projected copies are a different source: run preprocessing on them with a new "
-            f"output folder ({output}), which starts a new description; the design and the "
-            "pixel sizes are then entered again. Masks are never projected: 2-D masks pair "
-            "with the projected images as usual.",
-            f"  morphobricks-preprocessing check {dest} --output {output}",
-            f"  morphobricks-preprocessing run {dest} --output {output}{axes}",
+            f"Projected images were saved in {dest}. Describe them as a new experiment before "
+            f"running preprocessing, with a new output folder ({output}). Review the channel "
+            "names, experimental design and pixel sizes. Masks are not projected: make 2-D "
+            "masks for the projected images.",
+            *_next_commands(dest, output, axes, after),
         ]
     )

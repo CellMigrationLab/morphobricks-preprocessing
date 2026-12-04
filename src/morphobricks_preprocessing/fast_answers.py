@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Sequence
 
+from .describe_ids import needs_id
 from .draft import Draft
 from .draft_answers import (
     CHANNELS,
@@ -62,29 +63,23 @@ def _ids(draft: Draft) -> tuple[dict, dict, dict, list[str]]:
     for folder, slot in sorted(draft.conditions.items()):
         chosen = slot.confirmed or slot.proposed
         if chosen is None:
-            missing.append(f"condition folder {folder!r} has no proposed ID: {_name(folder)}")
+            missing.append(needs_id("conditions", folder, draft.used_ids.get("conditions", ())))
         conditions[folder] = ConditionAnswer(chosen)
     technical = {}
     for folder, slot in sorted(draft.technical_repeats.items()):
         chosen = slot.confirmed or slot.proposed
         if chosen is None:
-            missing.append(
-                f"technical repeat folder {folder!r} has no proposed ID: {_name(folder)}"
-            )
+            used = draft.used_ids.get("technical_repeats", ())
+            missing.append(needs_id("technical_repeats", folder, used))
         else:
             technical[folder] = chosen
     repeats = {}
     for label, repeat in sorted(draft.repeats.items()):
         chosen = repeat.id.confirmed or repeat.id.proposed
         if chosen is None:
-            missing.append(f"repeat {label!r} has no proposed ID: {_name(label)}")
+            missing.append(needs_id("repeats", label, draft.used_ids.get("repeats", ())))
         repeats[label] = RepeatAnswer(chosen)
     return conditions, technical, repeats, missing
-
-
-def _name(folder: str) -> str:
-    """Say how the user names an ID that cannot be proposed."""
-    return f"name it with --id {folder}=<ID> (or in the notebook)"
 
 
 def _all_named(draft: Draft) -> bool:
@@ -106,8 +101,10 @@ def _statements(
         )
     if not comparable:
         blockers.append(
-            "say that every biological repeat's folders were prepared and acquired under the "
-            "same circumstances (--comparable)"
+            "Comparability has not been confirmed. Add --comparable only if the samples in each "
+            "biological repeat were prepared and acquired comparably. Otherwise, review the "
+            "experimental grouping in the notebook. Do not confirm an incorrect experimental "
+            "design."
         )
     if confirmed_on is None or not valid_day(confirmed_on):
         blockers.append("give the day of your statements as YYYY-MM-DD (--confirmed-on)")
@@ -150,8 +147,10 @@ def fast_answers(
         blockers.append("--channels lists each channel ID once")
     if len(header_names) not in (0, len(channels)):
         blockers.append(
-            f"the tagged unit's image has {len(header_names)} named channels, --channels "
-            f"lists {len(channels)}: tag it again"
+            f"The first acquisition has {len(header_names)} named channels, but --channels lists "
+            f"{len(channels)}. Check the number and stored order of the channels, then correct "
+            "--channels. If acquisitions have different channel lists, describe their channels "
+            "separately in the notebook."
         )
     conditions, technical, repeats, missing = _ids(draft)
     blockers += missing

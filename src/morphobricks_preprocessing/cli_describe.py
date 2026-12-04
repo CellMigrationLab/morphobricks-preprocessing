@@ -45,8 +45,10 @@ read, a publication refused), else 0, as every command.
 from __future__ import annotations
 
 import argparse
+import shlex
 from pathlib import Path
 
+from .cli_describe_options import add_describe_parser as add_describe_parser
 from .describe_ids import apply_ids
 from .describe_questions import fast_question_lines, proposal, question_blockers, question_lines
 from .description import Description, DescriptionError
@@ -129,98 +131,18 @@ def _confirm_again(rec: Reconciliation) -> dict[str, tuple[str, ...]]:
     return {repeat: reasons for repeat, reasons in found.items() if reasons}
 
 
-def add_describe_parser(commands: argparse._SubParsersAction) -> argparse.ArgumentParser:
-    """Add the ``describe`` command and its options; return its parser."""
-    describe = commands.add_parser(
-        "describe",
-        help="show the draft experiment description (proposals, open questions) in plain "
-        "language; writes nothing, and confirms nothing",
-    )
-    describe.add_argument("experiment", help="the experiment folder")
-    describe.add_argument(
-        "--output",
-        metavar="FOLDER",
-        help="output folder holding morphobricks.toml "
-        "(default: next to the experiment, <name>_MorphoBricks_Preprocessing)",
-    )
-    describe.add_argument(
-        "--exclude",
-        action="append",
-        default=[],
-        metavar="PATH",
-        help="image to leave out, relative to the experiment folder (repeatable)",
-    )
-    describe.add_argument(
-        "--strict",
-        action="store_true",
-        help="describe in the strict per-unit mode: each acquisition's channels confirmed on "
-        "its own (in the notebook). Default: fast mode, one channel list for the experiment "
-        "(Spec ADR 0006)",
-    )
-    _add_fast_options(describe)
-    describe.add_argument(
-        "--publish",
-        action="store_true",
-        help="publish the description only when no question is open and every decision is "
-        "confirmed; otherwise exit with status 1 and list what is missing. Nothing is "
-        "confirmed for you",
-    )
-    return describe
+PREVIEW_NOTE = (
+    "Preview only. No description has been saved. Your options are reflected above; the "
+    "channel list and the image headers are validated when you publish (--publish)."
+)
+"""Said after a preview of a new description (review P1.3)."""
 
-
-def _add_fast_options(describe: argparse.ArgumentParser) -> None:
-    """Add the fast-mode statements of ``describe`` (Spec ADR 0006, :mod:`.fast_answers`)."""
-    describe.add_argument(
-        "--channels",
-        metavar="ID,ID,...",
-        help="fast mode: the channel IDs of the first acquisition in folder order (the tagged "
-        "unit, named in the output), in source order C0, C1, ...; its header names are "
-        "confirmed as their header names. Every acquisition is stated to have them",
-    )
-    describe.add_argument(
-        "--image-type",
-        choices=("channels", "rgb"),
-        help="fast mode: the image type of the list (never inferred)",
-    )
-    describe.add_argument(
-        "--accept-ids", action="store_true", help="fast mode: accept every proposed ID"
-    )
-    describe.add_argument(
-        "--id",
-        action="append",
-        default=[],
-        metavar="FOLDER=ID",
-        help="fast mode: the ID of a condition, biological-repeat or technical-repeat folder, "
-        "as you type it (repeatable), for example --id control=ctrl for a folder whose name "
-        "cannot be an ID; checked with the notebook's rules. A label used at two levels takes "
-        "the level: condition:FOLDER, repeat:FOLDER or technical:FOLDER",
-    )
-    describe.add_argument(
-        "--comparable",
-        action="store_true",
-        help="fast mode: every biological repeat's folders were prepared and acquired under "
-        "the same circumstances (your answer, dated --confirmed-on)",
-    )
-    describe.add_argument(
-        "--confirmed-on",
-        metavar="YYYY-MM-DD",
-        help="fast mode: the day of your statements (never read from the clock)",
-    )
-    describe.add_argument(
-        "--rgb-header-override",
-        action="append",
-        nargs="?",
-        const=True,
-        default=[],
-        metavar="FOLDER",
-        help="fast mode, with --image-type rgb (give the experiment folder before this "
-        "option, or it is taken as FOLDER): the images of this acquisition folder (relative "
-        "to the experiment, for example CTRL/rep1; repeatable; without a folder: every "
-        "acquisition) store R, G and B as three interleaved samples per pixel although their "
-        "TIFF header does not say colour. Records rgb_header_override = true on those units, "
-        "as the notebook's Image type card does; an image that is not three interleaved "
-        "samples is still refused",
-    )
+PUBLISHED_NOTE = (
+    "This experiment already has a published description. The command displays it but does "
+    "not change its channel list or experimental design. To edit it, open the existing "
+    "description in the notebook and use Check and save."
+)
+"""Said whenever describe shows an existing description (review P1.4)."""
 
 
 def describe_command(args: argparse.Namespace) -> int:
@@ -261,13 +183,20 @@ def describe_command(args: argparse.Namespace) -> int:
         print(OVERRIDE_NEEDS_CHANNELS if new_fast else OVERRIDE_ONLY_FAST)
         return 1
     print("\n".join(lines))
+    if found is not None:
+        print()
+        print(PUBLISHED_NOTE)
     if not args.publish:
+        if found is None:
+            print()
+            print(PREVIEW_NOTE)
         return 0
     print()
     if not blockers and any(line.startswith("  headers changed:") for line in lines):
         print(
-            "Nothing to publish: no answer is missing. The run stops until the image headers "
-            "fit the published description (headers changed, above)."
+            "The published description no longer matches the image headers. It was not "
+            "changed. Correct the channel names or order in the notebook, save the "
+            "description, then run preprocessing again."
         )
         return 0
     if not blockers:
@@ -332,6 +261,8 @@ def describe_fast(
     ]
     print("\n".join(lines))
     if not args.publish:
+        print()
+        print(PREVIEW_NOTE)
         return 0
     print()
     channels = [c for c in (args.channels or "").split(",") if c]
@@ -362,7 +293,10 @@ def describe_fast(
         print("Not published: some images cannot be checked against the channel list.")
         print(format_issues(refused))
         return 1
-    return _publish_fast(draft, answers, discovery, headers, output)
+    if not _publish_fast(draft, answers, discovery, headers, output):
+        return 1
+    print("\n".join(next_steps(args, excluded)))
+    return 0
 
 
 def override_units(
@@ -409,25 +343,41 @@ def _image_units(discovery: DiscoveryResult) -> dict[str, tuple[str, str, str]]:
     return {image: leaf.labels for leaf in discovery.leaves for image in leaf.images}
 
 
+def next_steps(args: argparse.Namespace, excluded: list[str]) -> list[str]:
+    """Return the check and run commands after a publication (review P1.2), paths quoted.
+
+    The experiment folder is the one given; ``--output`` and ``--exclude`` are kept when given.
+    """
+    options = f" --output {shlex.quote(args.output)}" if args.output else ""
+    options += "".join(f" --exclude {shlex.quote(path)}" for path in excluded)
+    experiment = shlex.quote(args.experiment)
+    return [
+        "Next, check the experiment and run preprocessing:",
+        f"  morphobricks-preprocessing check {experiment}{options}",
+        f"  morphobricks-preprocessing run {experiment}{options}",
+        "If check suggests an --axes value, review it and give it to run.",
+    ]
+
+
 def _publish_fast(
     draft: Draft,
     answers: DraftAnswers,
     discovery: DiscoveryResult,
     headers: list,
     output: Path,
-) -> int:
-    """Check every image against the list, then publish; nothing is written on any refusal."""
+) -> bool:
+    """Check every image against the list, then publish; False (nothing written) on a refusal."""
     try:
         candidate = description_from_draft(draft, answers)
     except DraftError as exc:
         print(f"Not published: {exc}")
-        return 1
+        return False
     report = check_physical(candidate, discovery, headers)
     if report.issues:
         print(format_issues(physical_issues(report.issues)))
         if any(issue.override_fits for issue in report.issues):
             print(OVERRIDE_CLI)
-        return 1
+        return False
     if report.unchecked:  # every image's count and type checked, never a guessed count
         print(
             "Not published: these images could not be checked against the channel list (their "
@@ -435,7 +385,7 @@ def _publish_fast(
             "example with the notebook or convert, and describe again):"
         )
         print("\n".join(f"  - {path}" for path in report.unchecked))
-        return 1
+        return False
     output.mkdir(parents=True, exist_ok=True)
     try:
         publication = publish_description(
@@ -443,12 +393,13 @@ def _publish_fast(
         )
     except (PublicationRefused, DescriptionError, ValueError) as exc:
         print(f"Not published: {exc}")
-        return 1
+        return False
     print(
-        f"Published {publication.path} in fast mode (channel list "
-        f"{list(candidate.channel_layout.channels)})."
+        f"Experiment description saved to {publication.path}. Channels, in their stored "
+        f"order: {', '.join(candidate.channel_layout.channels)}. The channel list agrees "
+        "with the image headers checked during publication."
     )
-    return 0
+    return True
 
 
 def draft_lines(draft: Draft, root: Path, *, questions: bool = True) -> list[str]:
