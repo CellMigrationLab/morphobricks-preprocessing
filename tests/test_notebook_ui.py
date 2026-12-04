@@ -752,7 +752,7 @@ def test_plan_names_images_read_in_blocks(tmp_path, monkeypatch):
     nb.confirm_button.click()
     nb.image_type_checked.button.click()
     plan = nb.plan.value
-    assert "<b>1 image</b> has planes too large to read whole" in plan
+    assert "<b>1 image</b> has planes too large to measure whole" in plan
     assert "will be read in blocks" in plan and "exactly the same" in plan
     assert "<b>ctrl/rep1/big.tif</b>" in plan and "small.tif" not in plan
     assert "cannot be read within the memory limit" not in plan

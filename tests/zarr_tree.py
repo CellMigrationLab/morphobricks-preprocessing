@@ -15,6 +15,20 @@ def zarr_major() -> int:
     return int(zarr.__version__.split(".")[0])
 
 
+class Unwritten:
+    """An image's shape and type only: :func:`write_ngff` writes its metadata, no chunk.
+
+    Reading it gives zarr's fill value (0); the store holds no pixel, so an image of any
+    size (the 30720 x 36864 x 3 mosaic of the owner's 4 December 2026 run) costs a few
+    kilobytes on disk.
+    """
+
+    def __init__(self, shape, dtype):
+        self.shape = tuple(shape)
+        self.dtype = np.dtype(dtype)
+        self.ndim = len(self.shape)
+
+
 def write_ngff(  # noqa: PLR0913
     path,
     data,
@@ -44,7 +58,8 @@ def write_ngff(  # noqa: PLR0913
         pytest.skip("OME-NGFF 0.5 needs zarr 3")
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    data = np.asarray(data)
+    if not isinstance(data, Unwritten):
+        data = np.asarray(data)
     group = _group(zarr, path, 3 if version == "0.5" else 2)
     chunks = chunks or (*(1,) * (data.ndim - 2), *data.shape[-2:])
     _array(group, "0", data, chunks)
@@ -139,5 +154,6 @@ def _array(group, name, data, chunks):
         array = group.create_array(name, shape=data.shape, chunks=chunks, dtype=data.dtype)
     else:
         array = group.create_dataset(name, shape=data.shape, chunks=chunks, dtype=data.dtype)
-    array[...] = data
+    if not isinstance(data, Unwritten):
+        array[...] = data
     return array
