@@ -297,6 +297,18 @@ def test_declaring_an_ignored_type_takes_it_off_the_list_and_both_at_once_is_ref
     assert "Give at least one --type" in capsys.readouterr().out
 
 
+def test_without_comparable_the_blocker_points_to_the_notebook(tmp_path, capsys):
+    # Review of v0.10.1: a repeat that is not comparable has no command-line answer.
+    root, out = tmp_path / "exp", tmp_path / "out"
+    _ome(root / "CTRL" / "rep1" / "img.ome.tif")
+    command = ["describe", str(root), "--output", str(out), "--channels", "DNA,ACTIN"]
+    rest = ["--image-type", "channels", "--accept-ids", "--confirmed-on", DAY, "--publish"]
+    assert main([*command, *rest]) == 1
+    printed = capsys.readouterr().out
+    assert "--comparable" in printed and "Check and save card" in printed
+    assert not (out / DESCRIPTION_FILENAME).exists()
+
+
 def test_a_refused_ignore_declares_nothing_given_with_type(tmp_path, capsys):
     # Review of v0.10.1: --type was published and then --ignore refused, leaving half a change.
     _, out = _labelled(tmp_path)

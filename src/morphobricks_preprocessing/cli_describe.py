@@ -102,7 +102,7 @@ ID_ONLY_NEW = (
 PUBLISHED_UNCHANGED = (
     "{options} would change the published description in {output}, which describe never "
     "changes. Nothing was written. To check the experiment against it, repeat the command "
-    "without these options. To change it, open the notebook's Describe step; or publish a "
+    "without these options. To change it, use the notebook's step 1 (Check and save); or publish a "
     "new description into another output folder (--output)."
 )
 NOT_IN_DRAFT = (
@@ -419,7 +419,6 @@ def _image_units(discovery: DiscoveryResult) -> dict[str, tuple[str, str, str]]:
     return {image: leaf.labels for leaf in discovery.leaves for image in leaf.images}
 
 
-
 def _fast_options_given(args: argparse.Namespace) -> list[str]:
     """Return the fast-mode statements given, which only a new description can take."""
     given = {
@@ -430,6 +429,7 @@ def _fast_options_given(args: argparse.Namespace) -> list[str]:
         "--confirmed-on": args.confirmed_on is not None,
     }
     return [name for name, used in given.items() if used]
+
 
 def _publish_fast(
     draft: Draft,

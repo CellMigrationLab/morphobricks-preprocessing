@@ -19,6 +19,8 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Fixed
 
+- **Without `--comparable`, `describe` says where to answer for repeats that are not comparable**:
+  the notebook's *Check and save* card (step 1); the command line has no answer for them.
 - **`tissue-mask` checks the rule, the `he-mask` extra and every image before it creates a masks
   folder**: a refusal (scikit-image missing, an image not declared rgb or not 8-bit RGB) used to
   come after the folder was created and recorded in the run manifest.
