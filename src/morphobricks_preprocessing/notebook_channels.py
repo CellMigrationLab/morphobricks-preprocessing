@@ -22,7 +22,7 @@ from . import notebook_style as ui
 from .axis_review import review_axes
 from .channel_answers import all_colour
 from .channel_labels import UnitLayout
-from .channel_units import header_names, slot_count, unit_channel_counts, unit_layouts
+from .channel_units import draft_unit_layouts, header_names, slot_count, unit_channel_counts
 from .description_file import DRAFT_FILENAME
 from .discovery import default_output_folder
 from .draft_answers import DraftAnswers
@@ -159,10 +159,7 @@ class _ChannelsStep:
             self.confirmed_mapping,
             missing_as_singleton=self.missing_as_singleton.value,
         )
-        keys = [
-            (r.condition, r.biological_repeat, r.technical_repeat) for r in self.draft.unit_rows()
-        ]
-        layouts = unit_layouts(keys, pre.discovery, pre.excluded, pre.metadata, review)
+        layouts = draft_unit_layouts(self.draft, pre, review)  # shared with Python's strict path
         slots, names = slot_count(pre.metadata, review), header_names(pre.metadata)
         # The pictures are of the images as this check read them: a new check, or another
         # revision of a representative image, is another key and its pictures are read again.

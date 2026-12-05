@@ -52,6 +52,7 @@ from .description import Description
 from .design import DESIGN_FILENAME
 from .fingerprint import Fingerprint
 from .folder_rules import masks_folder_issues
+from .ignored_masks import IGNORED_FILENAME, ignored_sha256
 from .links import LinkRefusedError
 from .manifest import (
     MANIFEST_FILENAME,
@@ -310,6 +311,8 @@ class RunInputs(
             design = published_path(output, DESIGN_FILENAME, manifest.experiment_design_sha256)
             check_sha(design, manifest.experiment_design_sha256)
         check_calibration(output / CALIBRATION_FILENAME, manifest.calibration_sha256)
+        # The list of skipped mask types, as the run read it (changed, added or removed: stale).
+        check_calibration(output / IGNORED_FILENAME, ignored_sha256(manifest))
         description = check_description(output, manifest)  # A_DRAFT_REFUSED, or changed
         check_section_digests(manifest, description)  # the digests a consumer keys on (#490)
         check_channel_coverage(manifest, description)  # recorded as the description's (#490)

@@ -3,14 +3,15 @@
 A run without a published ``morphobricks.toml`` in its output folder is refused on every route
 (the notebook, the command line's ``check``, ``run`` and ``masks``, :func:`.run.run_experiment`,
 :func:`.run.mask_step.prepare_mask_step` and :class:`.run_inputs.RunInputs`) with the one code
-``A_DESCRIPTION_REQUIRED``, naming the fix: describe the experiment (the notebook's describe
-steps; the command line's ``describe`` shows what is still open). Nothing is taken from folder
+``A_DESCRIPTION_REQUIRED``, naming the fix: describe the experiment, in the notebook's describe
+steps or with the command line's ``describe --publish`` (both named). Nothing is taken from folder
 names in its place and there is no undescribed run.
 """
 
 from __future__ import annotations
 
 import os
+import shlex
 from pathlib import Path
 from typing import Literal
 
@@ -22,12 +23,33 @@ from .validation import ValidationIssue, error
 DESCRIPTION_REQUIRED = "A_DESCRIPTION_REQUIRED"
 """The refusal of a run without a published description (ADR 0002 AR11 ruling 1)."""
 
-FIX = (
-    "Describe the experiment first: run the notebook's describe steps and save the "
-    "description (Check and save), which publishes morphobricks.toml in the output folder. "
-    "The command line's 'describe' shows what is still to be answered."
+_EXAMPLE = (
+    "morphobricks-preprocessing describe my_experiment{output} --channels COL,FN "
+    "--image-type channels --accept-ids --comparable --confirmed-on 2026-12-04 --publish"
 )
-"""What the user does about it: the notebook's describe steps or the command line's ``describe``."""
+_FIX = (
+    "Describe the experiment before running preprocessing. Start with the command below, "
+    "replacing EXPERIMENT with your images folder, and review the proposed IDs and channel "
+    "order:\n"
+    "    morphobricks-preprocessing describe EXPERIMENT{output}\n"
+    "To publish a simple two-channel fluorescence experiment, use the following example, "
+    "replacing my_experiment, the channels and the confirmation date with your own:\n"
+    "    {example}\n"
+    "If your acquisitions have different channel lists or orders, describe them in the notebook "
+    "instead."
+)
+FIX = _FIX.format(output="", example=_EXAMPLE.format(output="")) + (
+    " Add --output with your output folder to both commands when it is not the default one."
+)
+"""What the user does about it: either route publishes (owner, 4 December 2026): the notebook's
+describe steps, or the command line's ``describe --publish`` (fast mode). Placeholders are
+named in words, never as shell-unsafe text such as ``a|b`` (external review, 4 December 2026)."""
+
+
+def fix_text(output_folder: str | os.PathLike) -> str:
+    """Return :data:`FIX` naming the refused output folder in both commands (``--output``)."""
+    output = f" --output {shlex.quote(Path(output_folder).as_posix())}"
+    return _FIX.format(output=output, example=_EXAMPLE.format(output=output))
 
 
 def is_published(output_folder: str | os.PathLike) -> bool:
@@ -53,7 +75,7 @@ def description_required_issue(output_folder: str | os.PathLike) -> ValidationIs
         DESCRIPTION_REQUIRED,
         required_message(output_folder),
         [Path(output_folder).as_posix()],
-        FIX,
+        fix_text(output_folder),
     )
 
 

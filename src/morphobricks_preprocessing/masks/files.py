@@ -49,6 +49,7 @@ def find_masks(
     output_folder: str | os.PathLike | None = None,
     bind: bool = False,
     progress: Callable[[int, int, str], None] | None = None,
+    ignore: Collection[str] = (),
 ) -> MaskInventory:
     """Pair every image with its masks and check them from their headers, without pixels.
 
@@ -83,6 +84,10 @@ def find_masks(
         Called as ``progress(done, total, mask_path)`` before each mask's header is read, and
         as ``progress(total, total, "")`` after the last. It
         changes nothing about the result.
+    ignore
+        Mask types (masks-folder types and OME-Zarr label names) the run skips
+        (``ignored_masks.toml``, :mod:`..ignored_masks`): left out before any check or
+        header read, compared exactly, as declared types are.
 
     Returns
     -------
@@ -102,6 +107,7 @@ def find_masks(
             issues.extend(extra)
     found, unreadable = _label_masks(discovery.root, images)
     files.extend(found)
+    files = [f for f in files if f.mask_type not in ignore]
     issues.extend(_name_issues(files))
     issues.extend(_description_name_issues(files))
     files.sort(key=lambda f: (f.image, f.mask_type))

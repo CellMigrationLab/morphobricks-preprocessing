@@ -14,7 +14,8 @@ discovers them itself, so an image added after the run would be left out without
   OME-Zarr images, less the masks the run recorded and the outputs of the mask conversion
   helpers of a mask type the run did not record (each with its published line of
   ``mask_lineage.jsonl``, Spec ADR 0005 BM12: a new mask no description of this run declares,
-  read only after the run is made again). Label images are never skipped: without
+  read only after the run is made again), and the mask types the run skipped
+  (``ignored_masks.toml``, recorded in the manifest). Label images are never skipped: without
   the ``zarr`` extra, or with a ``labels`` group that cannot be read, the check raises
   instead of passing (owner, 2 November 2026);
 - links: a link that leaves the experiment or masks folder, leads back to a folder holding
@@ -29,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .discovery import DiscoveryResult, discover_experiment
+from .ignored_masks import ignored_types
 from .links import refuse_links
 from .manifest import RunManifest
 from .mask_lineage import conversion_outputs
@@ -101,8 +103,9 @@ def unrecorded_files(
     refuse_links(discovery.issues)
     images = set(discovery.images) - recorded - set(manifest.settings.exclude)
     recorded_masks = {m["path"] for m in (manifest.masks or {}).get("files", ())}
-    masks = _folder_mask_paths(masks_root, discovery, recorded) | _label_paths(
-        experiment_root, recorded
+    ignored = ignored_types(manifest)  # skipped by the run as ignored_masks.toml lists them
+    masks = _folder_mask_paths(masks_root, discovery, recorded, ignored) | _label_paths(
+        experiment_root, recorded, ignored
     )
     types = {str(t).casefold() for t in (manifest.masks or {}).get("types", ())}
     masks -= conversion_outputs(masks_root, masks, types)
@@ -110,17 +113,22 @@ def unrecorded_files(
 
 
 def _folder_mask_paths(
-    masks_root: Path | None, discovery: DiscoveryResult, recorded: Collection[str]
+    masks_root: Path | None,
+    discovery: DiscoveryResult,
+    recorded: Collection[str],
+    ignored: Collection[str] = (),
 ) -> set[str]:
     """Return the masks-folder files that pair with a recorded image, by the run's rules."""
     if masks_root is None or not masks_root.is_dir():
         return set()
     found, issues = _folder_masks(masks_root, discovery, recorded)
     refuse_links(issues)
-    return {mask.path for mask in found if mask.source == FOLDER}
+    return {m.path for m in found if m.source == FOLDER and m.mask_type not in ignored}
 
 
-def _label_paths(experiment_root: Path, recorded: Collection[str]) -> set[str]:
+def _label_paths(
+    experiment_root: Path, recorded: Collection[str], ignored: Collection[str] = ()
+) -> set[str]:
     """Return the label images of the recorded OME-Zarr images, as their mask paths.
 
     Without the ``zarr`` extra, :class:`.zarr_input.ZarrUnavailableError` is raised, and an
@@ -135,5 +143,5 @@ def _label_paths(experiment_root: Path, recorded: Collection[str]) -> set[str]:
             names = ngff_label_names(experiment_root / image)
         except NgffError as exc:
             raise NgffError(f"the label images of {image} cannot be read: {exc}") from exc
-        paths.update(f"{image}/labels/{name}" for name in names)
+        paths.update(f"{image}/labels/{name}" for name in names if name not in ignored)
     return paths

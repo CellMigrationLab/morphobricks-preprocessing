@@ -21,7 +21,7 @@ the IDs still in use are the published answers themselves, so they are not "used
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from .dataset import canonical_repeat
 from .description import USED_KINDS, Description
@@ -35,6 +35,8 @@ from .draft_answers import (
     RepeatAnswer,
     UnitAnswer,
     UnitKey,
+    apply_answers,
+    carry_over,
 )
 from .draft_format import SPEC_COMMIT
 
@@ -349,15 +351,78 @@ def kept_date(
     return repeat.confirmed_on
 
 
+def stale_confirmations(
+    draft: Draft, answers: DraftAnswers, published: Description
+) -> tuple[str, ...]:
+    """Return the repeats whose layout changed but whose published date is kept unchanged.
+
+    Section 10: a repeat whose channels, layout or grouping change is reopened, so its
+    published ``confirmed_on`` no longer stands; it must be confirmed again (a date given anew).
+    The notebook takes such a date back as the answer changes (:func:`reasked`); answers given
+    at once, as from Python, are refused while one is kept (:func:`.dataset_strict`).
+    """
+    _, asked = reopened(draft, answers, published)
+    return tuple(
+        label
+        for label in asked
+        if label in published.repeats
+        and answers.repeats[label].confirmed_on == published.repeats[label].confirmed_on
+    )
+
+
+def present_pairing(draft: Draft, pairing: Mapping[tuple[str, str], str]) -> dict:
+    """Return the pairing entries of the folders the draft still has (the others are gone)."""
+    members = {m.key for r in draft.repeats.values() for m in r.members}
+    return {key: label for key, label in pairing.items() if key in members}
+
+
+@dataclass(frozen=True)
+class ReopenedAnswers:
+    """The published file's answers that still apply to the folders now (:func:`reopen`).
+
+    ``dropped`` names the answers of folders that are gone; ``asked`` the repeats whose
+    comparability is asked again (their ``confirmed_on`` taken back, experiment-v1 section 10).
+    """
+
+    answers: DraftAnswers
+    dropped: tuple[str, ...] = ()
+    asked: tuple[str, ...] = ()
+
+
+def reopen(draft: Draft, published: Description, sha256: str) -> ReopenedAnswers:
+    """Return the published answers carried over to the folders now, the changed repeats asked.
+
+    The one rule of a reopened description, for the notebook's described run and
+    :attr:`.dataset_scan.DatasetScan.published_answers`: the published answers
+    (:func:`published_answers`), those of folders that are gone dropped
+    (:func:`.draft_answers.carry_over`), and the date of every repeat whose layout changed
+    taken back (:func:`reopened`). Nothing is ticked for the user.
+
+    Raises
+    ------
+    DraftError
+        When the carried-over answers do not apply to the draft.
+    """
+    derived = published_answers(published, sha256)
+    kept, dropped = carry_over(draft, derived, present_pairing(draft, derived.pairing))
+    kept, asked = reopened(draft, kept, published)
+    apply_answers(draft, kept)  # refused here, never later
+    return ReopenedAnswers(kept, tuple(dropped), tuple(asked))
+
+
 __all__ = [
     "CHANNELS_TYPE",
+    "ReopenedAnswers",
     "confirmed_layouts",
     "kept_date",
     "layouts",
     "published_answers",
+    "present_pairing",
     "published_layouts",
     "reasked",
+    "reopen",
     "reopened",
     "resumed",
     "retired_ids",
+    "stale_confirmations",
 ]

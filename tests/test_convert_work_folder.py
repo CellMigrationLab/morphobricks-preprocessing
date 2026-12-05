@@ -256,5 +256,5 @@ def test_an_owner_file_of_nul_bytes_is_refused_as_possibly_from_a_power_loss(
     message = result.issues[0].message
     assert ("possibly left by a power loss" in message) is named
     assert ("is unreadable" in message) is named
-    assert ("So it was not made by a conversion" in message) is not named
+    assert ("has an invalid or missing ownership record" in message) is not named
     assert _tree(copies) == before

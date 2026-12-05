@@ -1819,3 +1819,110 @@ Raised during review; to be decided before the milestones that need them:
     hashes is `RUN_FOLDER_CONTENT_NOT_RECORDED` (ahead of the ADR, Spec issue 84); masks stay
     `fingerprint` for now (the run records no mask hash; a separate issue).
 
+93. Why was an entry output never reused in a conda environment, and what is left out of the
+    code identity? *Decided (3 December 2026, in the session fixing the v0.10.0 wave's
+    entry-identity gap; for the owner's review):* conda installs `setuptools` as an `.egg-info`
+    with no `RECORD`, and the identity's closure, every extra included, reached it, so every
+    record was `uncertain` (ADR 0007 (b)) and every rerun refused. The installers `pip`,
+    `setuptools` and `wheel` leave the closure (`entry_identity.INSTALL_TOOLS`): they install and
+    build distributions and no brick computes a value with them, so they are not libraries "the
+    brick may compute with". The smallest change the ADR allows: dropping extras would make the
+    identity weaker than MorphoFeature's `brick_cache` key (which takes every extra) and would not
+    remove `setuptools`, which some libraries require with no extra (torch on Python 3.12);
+    identifying an `.egg-info` by name and version would contradict ADR 0007 (b), which keeps
+    every other library without a `RECORD` uncertain. A first run under an uncertain identity now
+    warns that its output will never be reused (`EntryIdentityWarning`), and the refusal's fix
+    names an uncertain library rather than the brick. The ADR's record paragraph is to say that
+    the installers are not followed (a Spec note for the owner).
+
+94. How should the command line close the gaps a new user met before the next brick (v0.10.1,
+    pull request 620)? *Proposed by the session that built pull request 620 (3 December 2026),
+    pending the owner's review* (the owner did not decide these choices explicitly): the
+    image-type suggestion of `check`
+    and `run` follows the published description when it declares every acquisition `rgb` (no
+    marker is written into OME-Zarr copies: OME-NGFF 0.4 has no colour field); an image type
+    recorded by an earlier run still comes before the suggestion (`--image-type`, then the
+    recorded type, then the suggestion); `describe --rgb-header-override [FOLDER]` stays one
+    option, without a folder for every acquisition, with a folder (repeatable, relative to the
+    experiment) for that one; `check` reports an undeclared mask type as an error, as `run`
+    refuses it, and exits with status 1.
+    *Decided (owner, 4 December 2026), folded into v0.10.1 before its release:* `describe --id
+    FOLDER=ID` (fast mode, repeatable) names any condition, biological-repeat or
+    technical-repeat folder's ID, checked with the notebook's rules (`Draft.confirm_id`), so a
+    folder named `control` (`E_FORBIDDEN_FIELD`) is no dead end; a refusal names the option,
+    and the open-question line offers only options that can answer it (never `--accept-ids`
+    for an ID with no proposal); a label used at two levels takes `condition:`, `repeat:` or
+    `technical:`. `tissue-mask` creates the run's masks folder when there is none
+    (`<experiment>_masks` beside the experiment, or the empty folder `--masks` names), records
+    it by running preprocessing again with it, as `run --masks` records one, and says so in one
+    line; its refusals name the image once, and its next steps give the `declare-masks`, `run`
+    and `masks` commands and the region as `region_mask` in a brick's settings.
+    `A_DESCRIPTION_REQUIRED` names both routes that publish a description (the notebook, and
+    `describe --publish`). `declare-masks --ignore TYPE` (repeatable) lets runs skip an
+    OME-Zarr label image or mask type they do not use; undeclared types not listed are still
+    refused, and the refusal's fix names `--ignore` beside `--type`. Where the list lives was
+    asked the same day (the description is closed by the Spec): *Decided (owner, 4 December
+    2026):* a TOML file beside `morphobricks.toml`, `ignored_masks.toml`, recorded in the run
+    manifest (`ignored_masks`, with its SHA-256); the owner also asked for a review of how many
+    files the output folder holds, and a consolidation if it gets out of hand (a follow-up).
+95. Should an experiment folder be allowed to link to images kept elsewhere (the owner's run of
+    the formin OME-Zarr mosaic, 4 December 2026: `exp/ctrl/rep1/formin_mosaic.zarr ->
+    /data/formin_mosaic.zarr` was refused with `link_outside_folder` and no image was found)?
+    *Kept for v0.10.1 (pull request from `fix/symlink-and-plane-memory`, 4 December 2026), as
+    question 64 decided:* the rule stays "contain"; the message now says that the images
+    behind the links are not found and why (a run reads, fingerprints and records only what is
+    inside the selected folder; a file behind a link out can change or move through its other
+    path unseen), and the fix says to move the data in (instant on the same drive) or to put
+    the experiment's folders on the drive that holds it. *Proposed, pending the owner's
+    decision:* an explicit opt-in, for example `run --follow-links` / `describe
+    --follow-links` and a notebook tick, recorded in the run manifest so that the run's
+    identity and fingerprints cover the link targets (their real paths, sizes, modification
+    times and inventory digests, with the content SHA-256 under `--verify-content`), and that
+    `RunInputs.open` and the bricks refuse a folder whose links lead elsewhere than recorded.
+    The trade-off: no move or reorganisation of large data, against a run whose inputs live
+    outside the folder it names (another user or a sync tool can change them; `linked_twice`
+    and the mount-point rule still apply). Not built until decided.
+96. How does a Python caller prepare an experiment without the command line or hand-written
+    TOML (the FiberFeatures assessment's G1, 4 December 2026)? *Proposed by the session that
+    built it (branch `feat/python-orchestration-api`, 4 December 2026), pending the owner's
+    review:* one public workflow, shared with the command line, named after its steps
+    (`scan_dataset`, `describe_dataset`, `register_dataset`, `validate_dataset`,
+    `plan_preprocessing`, `preprocess_dataset`; after the run `register_masks`,
+    `validate_masks`, `generate_tissue_masks`, `segment_dataset`), exported from the package
+    root (the step functions and `FastStatements`) and, every name of it, from
+    `morphobricks_preprocessing.workflow`. Nothing is a second implementation: `describe`,
+    `check`, `run`, `declare-masks`, `masks` and `tissue-mask` render these functions' results
+    (their words and exit codes kept), and the strict answers go through the notebook's own
+    folder check (`preflight(bind_headers=True)` then `unit_checked`), its candidate check
+    (`check_candidate`) and the one description writer (`publish_description`, with the
+    answers' base and mode switch, as `publish_draft` passes them). Session choices,
+    open to review: the fast-mode statements are one frozen object (`FastStatements`, every
+    scientific statement required: `comparable` and `confirmed_on` have no default), the strict
+    ones the notebook's `DraftAnswers`; a Python publication never replaces a saved notebook
+    draft (`R_DRAFT_EXISTS`) and writes no draft file itself (an independent audit of 5 December
+    2026 found that saving one, then publishing it under a second hold of the lock, could leave
+    it behind when a run took the lock in between);
+    the H&E rule is an argument with no default in Python (the command line keeps its default,
+    `he_tissue_v2`); `preprocess_dataset` never applies the suggested image type (the command
+    line still does, printed): without `image_type` it takes the one type the description
+    declares for every acquisition, as the notebook's described run does
+    (`described_image_type`); the image-count record date of a reopened strict description is
+    an argument (`recorded_on`), never the clock. One correction: `check` judged a described
+    experiment by the experiment-wide channel comparison the run replaces, so it refused
+    acquisitions with different channel lists that `run` accepts; it now leaves out
+    `channel_names_differ`, `mixed_dtypes` and `inconsistent_dimensions` for a described
+    experiment, as the run does, and adds the checks the run makes of the description before
+    any pixel (layouts, declared image types, an unreadable published file)
+    (`described_preflight`). Blockers name the command line's options (`--channels`), whose
+    Python keywords are the same names with underscores (a follow-up could word them per
+    interface). Owner decisions of 5 December 2026 (one core, thin interfaces: modular
+    functions computed once, Python orchestration functions, thin CLI and notebook wrappers):
+    the image type is one rule for every route (`image_type.run_image_type`: given, else the
+    one type the description declares for every acquisition, else the earlier run's; the
+    headers' suggestion printed, never applied); `run` prints `plan_preprocessing` and runs
+    `preprocess_dataset`; the recorded inputs are the run's own `resolve_inputs` for `check`,
+    `run` and Python; the notebook's mask step, conversion card and H&E card call
+    `check_mask_step`, `convert_masks` and `generate_tissue_masks` (the H&E card keeps its
+    masks-folder gate); a reopened description and the save gates are shared rules
+    (`published_answers.reopen`, `stale_confirmations`, `description_candidate`), so Python
+    refuses a kept date on a repeat whose layout changed, as the notebook asks it again.

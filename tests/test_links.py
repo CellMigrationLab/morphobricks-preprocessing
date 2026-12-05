@@ -291,3 +291,45 @@ def test_a_broken_link_in_the_masks_folder_is_named(clean):
     pre = preflight(clean.experiment, clean.output, masks_folder=clean.masks)
     issue = _issue(pre.masks.issues, "unreadable_mask")
     assert issue.is_error and issue.paths == ("Cells/ctrl/rep1/a.tif",)
+
+
+def _says_why_and_what_to_do(issue):
+    """The refusal says why links out are not followed and what to do instead (4 Dec 2026)."""
+    assert "not found" in issue.message
+    assert "fingerprints and records only what is inside it" in issue.message
+    assert "Move (do not copy) the data into the experiment folder" in issue.action
+    assert "instant" in issue.action and "remove the links" in issue.action
+
+
+def test_a_file_link_out_says_why_it_is_refused_and_what_to_do(tree):
+    root, outside = tree
+    (root / "ctrl/rep1/b.tif").symlink_to(outside / "far.tif")
+    found = discover_experiment(root)
+    assert "ctrl/rep1/b.tif" not in found.images
+    _says_why_and_what_to_do(_issue(found.issues, "link_outside_folder"))
+
+
+def test_a_linked_ome_zarr_store_says_why_it_is_refused_and_what_to_do(tree):
+    """The owner's case: exp/ctrl/rep1/mosaic.zarr -> a store kept elsewhere."""
+    pytest.importorskip("zarr")
+    from zarr_tree import write_ngff
+
+    root, outside = tree
+    write_ngff(outside / "mosaic.zarr", np.zeros((3, 4, 4), np.uint16), axes="cyx")
+    (root / "ctrl/rep1/mosaic.zarr").symlink_to(outside / "mosaic.zarr", target_is_directory=True)
+    found = discover_experiment(root)
+    assert "ctrl/rep1/mosaic.zarr" not in found.images
+    issue = _issue(found.issues, "link_outside_folder")
+    assert issue.paths == (f"ctrl/rep1/mosaic.zarr -> {(outside / 'mosaic.zarr').resolve()}",)
+    _says_why_and_what_to_do(issue)
+
+
+def test_a_mask_link_out_tells_to_move_the_mask_into_the_masks_folder(clean):
+    mask = clean.masks / "Cells/ctrl/rep1/a.tif"
+    real = clean.masks.parent / "elsewhere.tif"
+    mask.rename(real)
+    mask.symlink_to(real)
+    pre = preflight(clean.experiment, clean.output, masks_folder=clean.masks)
+    issue = _issue(pre.masks.issues, "link_outside_folder")
+    assert "Move (do not copy) the data into the masks folder" in issue.action
+    assert "select that folder as the masks folder" in issue.action

@@ -8,7 +8,9 @@ the reader, the physical checks and the layouts, never here.
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Iterable
+from pathlib import PurePath
 
 from .channel_plan import channel_coverage, partial_repeats
 from .description import Description
@@ -20,7 +22,6 @@ from .description_layouts import (
 from .description_report import DescriptionIssue
 from .description_rules import Code
 from .fast_layout import FAST_LAYOUT_CONTRADICTION, contradiction_message
-from .fast_layout import FIX as FAST_FIX
 from .physical_check import (
     CHANNEL_COUNT_MISMATCH,
     HEADER_CONTRADICTION,
@@ -43,12 +44,49 @@ FIX = (
 _ACTIONS = {
     UNIT_NOT_FOUND: "Remove that acquisition from the description or restore its folder.",
     UNIT_NOT_DECLARED: "Add the acquisition to the description, or exclude its images.",
-    MASK_TYPE_NOT_DECLARED: (
-        "Declare the mask type in the description (the notebook's describe steps, or "
-        "morphobricks-preprocessing declare-masks --output FOLDER --type TYPE=instances), or "
-        "remove its files."
-    ),
 }
+_DECLARE = (
+    "If every object has its own positive label, declare it as instance labels{where}:\n"
+    "    morphobricks-preprocessing declare-masks --output {output} --type {instances}\n"
+    "To skip this mask type instead:\n"
+    "    morphobricks-preprocessing declare-masks --output {output} --ignore {name}\n"
+    "For a foreground/background mask, use {binary} instead. For labels grouping several "
+    "objects, use {parent}. Then run preprocessing again."
+)
+"""The undeclared mask type's fix: each representation with what it means, none guessed."""
+
+
+def declare_action(mask_type: str, output_folder: str | PurePath | None = None) -> str:
+    """Return how to declare or skip an undeclared mask type, its name and folder quoted."""
+    where = ""
+    if output_folder is None:
+        where, output = " (replacing OUTPUT with your output folder)", "OUTPUT"
+    else:
+        output = shlex.quote(str(output_folder))
+    return _DECLARE.format(
+        where=where,
+        output=output,
+        instances=shlex.quote(f"{mask_type}=instances"),
+        name=shlex.quote(mask_type),
+        binary=shlex.quote(f"{mask_type}=binary"),
+        parent=shlex.quote(f"{mask_type}=parent_labels"),
+    )
+
+
+FAST_ACTION = (
+    "Review the channel order in the acquisitions listed above. Tag acquisitions separately in "
+    'the notebook where their channel lists differ (channels_from = "unit"), save the '
+    "description and run again."
+)
+"""The fix of ``R_FAST_LAYOUT_CONTRADICTION`` (experiment-v1 section 8 names it: tag those units
+on their own, ``channels_from = "unit"``); the message lists every image and its unit once."""
+
+OVERRIDE_FIX = (
+    "Images that store R, G and B as three interleaved samples under a header that does not "
+    "say colour need no own tags: declare the RGB header override on their acquisitions "
+    "instead (rgb_header_override = true; the notebook's Image type card)."
+)
+"""The fix of a type contradiction the RGB header override would accept (RH1), said once."""
 
 
 def unit_text(key: UnitKey | None) -> str:
@@ -69,7 +107,10 @@ def _what(issue: PhysicalIssue) -> str:
     if issue.code == UNIT_NOT_DECLARED:
         return f"The experiment has images in {where}, which the description does not list."
     if issue.code == MASK_TYPE_NOT_DECLARED:
-        return f"The masks folder has masks of type {issue.detail!r} that are not declared."
+        return (
+            f"The mask type {issue.detail!r} was found but has not been declared. Choose how "
+            "its pixel values should be interpreted."
+        )
     reasons = {
         UNIT_NOT_HOMOGENEOUS: "Images of one acquisition differ in their layout",
         CHANNEL_COUNT_MISMATCH: "An image has another number of channels than described",
@@ -84,10 +125,19 @@ def _what(issue: PhysicalIssue) -> str:
     return f"{reasons[issue.code]} in {where}{image}: {issue.detail}."
 
 
-def physical_issue(issue: PhysicalIssue) -> ValidationIssue:
-    """Return one physical check refusal as an error naming its code, unit and image."""
+def physical_issue(
+    issue: PhysicalIssue, output_folder: str | PurePath | None = None
+) -> ValidationIssue:
+    """Return one physical check refusal as an error naming its code, unit and image.
+
+    ``output_folder``, when known, is named in an undeclared mask type's commands; without it
+    they say OUTPUT and what to replace it with.
+    """
     paths = () if issue.path is None else (issue.path,)
-    return error(issue.code, _what(issue), paths, _ACTIONS.get(issue.code, FIX))
+    action = _ACTIONS.get(issue.code, FIX)
+    if issue.code == MASK_TYPE_NOT_DECLARED:  # the type found, never a guessed representation
+        action = declare_action(issue.detail, output_folder)
+    return error(issue.code, _what(issue), paths, action)
 
 
 def fast_layout_issue(issues: Iterable[PhysicalIssue]) -> ValidationIssue:
@@ -95,15 +145,16 @@ def fast_layout_issue(issues: Iterable[PhysicalIssue]) -> ValidationIssue:
 
     Every image of every fast unit is listed once, with its FOV key, path and every
     contradiction found in it (kind, C index, expected and found), and the action names the
-    one fix: tag those units on their own, then run again.
+    one fix: tag those acquisitions separately in the notebook, then run again.
     """
     listed = {
         (fov_text(issue), issue.path): issue.contradictions
         for issue in issues
         if issue.code == FAST_LAYOUT_CONTRADICTION
     }
-    units = sorted({unit_text(i.unit) for i in issues if i.code == FAST_LAYOUT_CONTRADICTION})
-    action = f"{FAST_FIX} Units: " + "; ".join(units) + "."
+    action = FAST_ACTION
+    if any(i.override_fits for i in issues if i.code == FAST_LAYOUT_CONTRADICTION):
+        action += f" {OVERRIDE_FIX}"
     paths = [path for _, path in listed]
     return error(FAST_LAYOUT_CONTRADICTION, contradiction_message(listed), paths, action)
 
@@ -114,29 +165,73 @@ def fov_text(issue: PhysicalIssue) -> str:
     return f"{unit.condition}/{unit.biological_repeat}/{unit.technical_repeat}/{issue.fov}"
 
 
-def physical_issues(issues: Iterable[PhysicalIssue]) -> list[ValidationIssue]:
+def physical_issues(
+    issues: Iterable[PhysicalIssue], output_folder: str | PurePath | None = None
+) -> list[ValidationIssue]:
     """Return the physical refusals, every fast-mode contradiction as one issue (ADR 0006).
 
     One publication or run carries ``R_FAST_LAYOUT_CONTRADICTION`` at most once, with all
     images, beside every other applicable code (AQ2); the others are one issue each.
+    ``output_folder`` is as in :func:`physical_issue`.
     """
     issues = list(issues)
-    out = [physical_issue(i) for i in issues if i.code != FAST_LAYOUT_CONTRADICTION]
+    out = [physical_issue(i, output_folder) for i in issues if i.code != FAST_LAYOUT_CONTRADICTION]
     if any(i.code == FAST_LAYOUT_CONTRADICTION for i in issues):
         out.append(fast_layout_issue(issues))
     return out
 
 
+_MEANINGS = {
+    Code.E_FILE_ENCODING: "is not saved as UTF-8 text",
+    Code.E_TOML_SYNTAX: "is not valid TOML text",
+    Code.E_DUPLICATE_KEY: "names the same entry twice",
+    Code.E_SCHEMA_ID: "is not an experiment description of this format",
+    Code.E_SCHEMA_VERSION_MISSING: "does not say which format version it is",
+    Code.E_SCHEMA_VERSION_UNSUPPORTED: "is of a format version this release does not read",
+    Code.E_TYPE: "has a value of the wrong kind",
+    Code.E_UNKNOWN_FIELD: "has a field this release does not know",
+    Code.E_FORBIDDEN_FIELD: "has a field that is not allowed in it",
+    Code.E_MISSING_FIELD: "is missing a required field",
+    Code.E_EMPTY: "has an empty list or table",
+    Code.E_TEXT_EMPTY: "has an empty text",
+    Code.E_ENUM: "has a value that is not one of the allowed choices",
+    Code.E_DATE_FORMAT: "has a date that is not written as YYYY-MM-DD",
+    Code.E_VALUE_RANGE: "has a number out of its allowed range",
+    Code.E_REPEAT_UNCONFIRMED: "has a biological repeat that is not confirmed",
+    Code.E_UNKNOWN_CONDITION: "refers to a condition it does not define",
+    Code.E_UNKNOWN_CHANNEL: "refers to a channel it does not define",
+    Code.E_REFERENCE_UNKNOWN: "compares a condition against one it does not define",
+    Code.E_REFERENCE_SELF: "compares a condition against itself",
+    Code.E_REFERENCE_CYCLE: "has conditions compared against each other in a circle",
+}
+"""What a reader code means, in plain words, after "The experiment description"."""
+
+
+def _meaning(code: str) -> str:
+    """Say in plain words what a reader code means (a family's meaning for the others)."""
+    if code in _MEANINGS:
+        return _MEANINGS[code]
+    kind, _, rest = code.partition("_")  # E_ID_SYNTAX: kind E, family ID
+    family = rest.partition("_")[0]
+    if kind == "E" and family in {"ID", "SINGLE"}:
+        return "has an identifier that is not permitted"
+    if kind == "E" and family == "RGB":
+        return "has colour (RGB) settings that do not agree"
+    if kind == "R":
+        return "differs from what was published before in a way that is not allowed"
+    return "breaks one of its rules"
+
+
 def reader_issue(issue: DescriptionIssue) -> ValidationIssue:
-    """Return one reader (or file) refusal as an error with its code, table path and value."""
+    """Return one reader (or file) refusal: its plain meaning, then its table path and code."""
     code = issue.code.value
-    shown = "" if issue.value is None else f" (value {issue.value!r})"
+    parts = [f"at {issue.path}"] if issue.path else []
     if issue.code is Code.E_TYPE:  # the type found, which the code alone does not say
-        shown = f" (value {issue.value!r}, of type {type_name(issue.value)})"
-    message = (
-        f"The experiment description morphobricks.toml cannot be used: {code} at "
-        f"{issue.path}{shown}."
-    )
+        parts.append(f"value {issue.value!r} of type {type_name(issue.value)}")
+    elif issue.value is not None:
+        parts.append(f"value {issue.value!r}")
+    shown = ", ".join([*parts, code])
+    message = f"The experiment description (morphobricks.toml) {_meaning(code)} ({shown})."
     return error(code, message, (), FIX)
 
 

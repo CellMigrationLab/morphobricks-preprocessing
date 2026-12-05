@@ -15,21 +15,21 @@ if TYPE_CHECKING:
     from .he_tissue_mask import TissueMaskPreview, TissueMaskResult
     from .run_inputs import Fov
 
-HE_TISSUE_V1 = "he_tissue_v1"
-"""The default rule (provisional; :mod:`.he_tissue_rule`)."""
+HE_TISSUE_V2 = "he_tissue_v2"
+"""The default rule (provisional; :mod:`.he_tissue_rule`; ``he_tissue_v1`` on request)."""
 
 
 class TissueMaskInputs:
     """The H&E tissue mask helper of ``RunInputs`` (mixed into it)."""
 
     def he_tissue_mask(
-        self, fov: Fov | str, *, output_mask_id: str, rule: str = HE_TISSUE_V1
+        self, fov: Fov | str, *, output_mask_id: str, rule: str = HE_TISSUE_V2
     ) -> TissueMaskResult:
         """Write one RGB position's H&E tissue mask as a new ``binary`` region mask.
 
         The position is resolved from this run by its image path (a ``Fov``'s other attributes
-        are ignored). The rule ``he_tissue_v1`` is **provisional** and fixed: it leaves out
-        nuclei, red blood cells and empty space, sizes in pixels, colour maths from
+        are ignored). The rule (``he_tissue_v2`` by default) is **provisional** and fixed: it
+        leaves out nuclei, red blood cells and empty space, sizes in pixels, colour maths from
         normalization. The output goes to ``<masks folder>/<output_mask_id>/...`` with its line
         of ``mask_lineage.jsonl``; declare it ``representation = "binary"``, run preprocessing
         and the masks step again, and use it as a region: in memory, never pass it as
@@ -42,7 +42,8 @@ class TissueMaskInputs:
         output_mask_id
             The new mask ID (experiment-v1 section 3.2), typed by the user.
         rule
-            The rule ID; ``"he_tissue_v1"`` is the only one.
+            The rule ID: ``"he_tissue_v2"`` (the default: the white estimated from the
+            plane) or ``"he_tissue_v1"`` (the white fixed at 255).
 
         Returns
         -------
@@ -63,7 +64,7 @@ class TissueMaskInputs:
         return he_tissue_mask(self, fov, output_mask_id=output_mask_id, rule=rule)
 
     def preview_he_tissue_mask(
-        self, fov: Fov | str, *, rule: str = HE_TISSUE_V1
+        self, fov: Fov | str, *, rule: str = HE_TISSUE_V2
     ) -> TissueMaskPreview:
         """Compute one RGB position's H&E tissue mask in memory; nothing is written.
 
@@ -83,11 +84,59 @@ class TissueMaskInputs:
         return preview(self, fov, rule=rule)
 
 
-PROVISIONAL_NOTE = (
-    "Sizes are in pixels. Fixed rule he_tissue_v1 (provisional), not a trained segmentation."
-)
+def provisional_note(rule: str) -> str:
+    """Return the note naming the tissue-mask ``rule`` actually used (review P1.14).
+
+    Parameters
+    ----------
+    rule
+        The rule the masks are computed with, for example ``he_tissue_v1``.
+
+    Returns
+    -------
+    str
+    """
+    return (
+        f"Tissue-mask rule: {rule} (provisional, a fixed rule, not a trained segmentation). "
+        "All spatial thresholds are in pixels. Inspect the resulting masks before analysis."
+    )
+
+
+PROVISIONAL_NOTE = provisional_note(HE_TISSUE_V2)
+"""The note of the default rule (the notebook's previews use it)."""
 NOT_REUSED = "this mask will not be reused on retry"
 """Said whenever a code identity is unverified (the mask is written but never reused)."""
+
+
+STACK, NOT_8_BIT, NOT_THREE = "stack", "not_8_bit", "not_three_channels"
+"""Why an RGB position cannot take the H&E rule (:func:`tissue_problem`)."""
+
+
+def tissue_problem(fov: object) -> str | None:
+    """Return why a position cannot take the H&E tissue rule, or None: the one rule.
+
+    A Z or T stack (:data:`STACK`), a pixel type other than ``uint8`` (:data:`NOT_8_BIT`), or
+    other than three channels (:data:`NOT_THREE`). The write refuses it in full words
+    (:func:`.he_tissue_mask.resolved_fov`) and the notebook's card greys it out in short ones
+    (:func:`unusable_reason`); both decide with this.
+    """
+    if fov.z_count > 1 or fov.t_count > 1:
+        return STACK
+    if fov.dtype != "uint8":
+        return NOT_8_BIT
+    return NOT_THREE if fov.c_count != 3 else None
+
+
+def unusable_reason(fov: object) -> str | None:
+    """Return why a position cannot take the rule, in a few words (the card's list), or None."""
+    problem = tissue_problem(fov)
+    if problem == STACK:
+        return f"a Z or T stack ({fov.z_count} Z planes, {fov.t_count} time points)"
+    if problem == NOT_8_BIT:
+        return f"not 8-bit ({fov.dtype})"
+    if problem == NOT_THREE:
+        return f"{fov.c_count} channels, not R, G, B"
+    return None
 
 
 def rgb_positions(run: object) -> tuple[str, ...]:
@@ -95,20 +144,32 @@ def rgb_positions(run: object) -> tuple[str, ...]:
     return tuple(fov.relative_path for fov in run.fovs() if fov.image_type == "rgb")
 
 
-def tissue_next_steps(mask_ids: Iterable[str], masks_root: object) -> str:
-    """Return what to do with the tissue masks written: declare, run again, use as a region."""
+def tissue_next_steps(
+    mask_ids: Iterable[str], masks_root: object, commands: Iterable[str] = ()
+) -> str:
+    """Return what to do with the tissue masks written: declare, run again, use as a region.
+
+    ``commands`` are the command lines that declare the masks and run again (the command line's
+    ``tissue-mask`` gives them); without them the steps are said in words (the notebook).
+    The region is named as a brick's settings name it (``region_mask``), never as Python.
+    """
     ids = sorted(set(mask_ids))
     if not ids:
         return "No mask was written."
-    lines = [f"Written to the masks folder {masks_root}. Next:"]
-    lines += [
-        f"- declare the mask {mask_id} (source type {mask_id}) as binary, with source_channels = "
-        '["R", "G", "B"]'
-        for mask_id in ids
+    lines = [
+        f"Masks saved in the masks folder {masks_root}.",
+        "Inspect representative images with their masks overlaid (in Fiji or QuPath). Check "
+        "that the retained regions are the tissue you intend to measure. If the masks are "
+        "suitable, register and check them:",
     ]
-    lines.append("- then run preprocessing and the masks step again to check them.")
+    commands = list(commands)
+    if commands:
+        lines += [f"  {command}" for command in commands]
+    else:
+        lines += [f"- declare the mask {mask_id} as binary" for mask_id in ids]
+        lines.append("- then run preprocessing and the masks step again to check them.")
     lines.append(
-        "- use it as a region (for example fiberfeatures MaskRequest(<ID>, 'region')); in "
-        "memory, never pass it as cell-mode labels."
+        f'- use it as a region: in the next brick\'s settings, region_mask = "{ids[0]}" (for '
+        "example fiberfeatures); never as cell-mode labels."
     )
     return "\n".join(lines)

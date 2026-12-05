@@ -87,6 +87,13 @@ def xyc_plane_memory(
 ) -> int:
     """Return the working memory :func:`read_xyc_plane` checks, from the header only.
 
+    This is the memory of reading the pixels of ``channel_count`` channels into one
+    ``(C, Y, X)`` array, with no histogram. It is not a run's measuring memory
+    (:attr:`.planes.PlaneLayout.memory_estimate`, the figure of ``planes_read_in_blocks``:
+    one channel read and its histogram and image QC computed), so the two figures differ
+    for the same plane: for the 30720 x 36864 x 3 ``uint16`` mosaic in 1024 x 1024 chunks,
+    about 14.8 GiB here and 38.0 GiB for the run (most of it the histogram's arrays).
+
     ``channel_count`` defaults to the image's channel count (1 without a channel axis). For
     TIFF the bound is of the pages holding the plane at ``z`` and ``t``, sized from their own
     strip or tile byte counts (pages can compress very differently). The request is checked
@@ -248,7 +255,8 @@ def _refuse_over(memory: int, layout: PlaneLayout, count: int, path: str | os.Pa
         return
     channels = "its channel" if count == 1 else f"all {count} channels"
     raise PlaneMemoryError(
-        f"Reading one plane of {Path(path).name} whole, {channels}, needs about "
+        f"Reading one plane of {Path(path).name} whole, {channels} into one array (the "
+        f"pixels only: no histogram is computed), needs about "
         f"{format_bytes(memory)} of working memory, more than the limit of "
         f"{format_bytes(layout.memory_limit)}. Raise the memory limit if this computer "
         "has enough memory, or read the plane in windows."

@@ -132,8 +132,20 @@ def _signature(meta: TiffMetadata | None, review: AxisReview) -> tuple | None:
     return None if count is None else (count, tuple(meta.raw_channel_names), meta.rgb_samples)
 
 
+def draft_unit_layouts(draft: object, pre: object, review: AxisReview) -> tuple[UnitLayout, ...]:
+    """Return the layout of every unit of a draft, read from a folder check through the roles.
+
+    The units are the draft's rows; ``pre`` is the folder check (:class:`.run.Preflight`).
+    The notebook's *Channels* screen and Python's strict description both take their units'
+    channel counts from here (:func:`unit_channel_counts`).
+    """
+    keys = [(r.condition, r.biological_repeat, r.technical_repeat) for r in draft.unit_rows()]
+    return unit_layouts(keys, pre.discovery, pre.excluded, pre.metadata, review)
+
+
 __all__ = [
     "channel_count",
+    "draft_unit_layouts",
     "header_names",
     "slot_count",
     "three_samples",

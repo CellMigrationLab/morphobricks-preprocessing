@@ -10,6 +10,12 @@ channel axis, ``fluorescence`` otherwise. RGB needs exactly three channels of an
 integer pixel type; the rule is the normalization brick's
 :func:`~morphobricks_normalization.rgb.check_rgb`.
 
+A described run (every run since v0.5.1) also passes the published description's answer:
+when every acquisition is declared ``rgb``, ``rgb`` is suggested from it (when RGB is
+possible), because a format that states no colour interpretation (an OME-Zarr image, also one
+written by ``convert --store ome-zarr`` from RGB TIFFs: OME-NGFF 0.4 has no field for it) or a
+TIFF whose header does not say colour under the RGB header override cannot suggest it.
+
 The histograms are the same for both types, so the type changes no row of
 ``plane_histograms.parquet``; it is recorded in the run manifest (contract §9).
 """
@@ -17,6 +23,7 @@ The histograms are the same for both types, so the type changes no row of
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from morphobricks_normalization.rgb import check_rgb
 
@@ -24,6 +31,9 @@ from .axes import AxisReview
 from .axis_review import channel_count
 from .metadata import MetadataReport
 from .validation import ValidationIssue, error
+
+if TYPE_CHECKING:
+    from .description import Description
 
 FLUORESCENCE = "fluorescence"
 RGB = "rgb"
@@ -77,7 +87,67 @@ def check_image_type(image_type: str) -> str:
     return image_type
 
 
-def review_image_type(metadata: MetadataReport, review: AxisReview) -> ImageTypeReview:
+def declared_image_type(description: Description | None) -> str | None:
+    """Return ``"rgb"`` when every acquisition of the description is declared ``rgb``.
+
+    None without a description, without an acquisition, or when any acquisition is an
+    ordinary channel image: only the user's own declaration of every unit is taken.
+    """
+    if description is None:
+        return None
+    types = {
+        unit.image_type
+        for repeat in description.repeats.values()
+        for member in repeat.members.values()
+        for unit in member.technical_repeats.values()
+    }
+    return RGB if types == {RGB} else None
+
+
+def described_image_type(description: Description | None) -> str | None:
+    """Return the run's image type the description declares: one type for every unit, or None.
+
+    ``"rgb"`` or ``"fluorescence"`` when every acquisition is declared the same kind; None
+    without a description or when the kinds differ. The notebook's described run and
+    :func:`.dataset_run.preprocess_dataset` take it as the user's answer (never the headers').
+    """
+    if description is None:
+        return None
+    kinds = {
+        unit.image_type == RGB
+        for repeat in description.repeats.values()
+        for member in repeat.members.values()
+        for unit in member.technical_repeats.values()
+    }
+    return None if len(kinds) != 1 else (RGB if kinds.pop() else FLUORESCENCE)
+
+
+GIVEN_TYPE, DESCRIBED_TYPE, RECORDED_TYPE = "given", "described", "recorded"
+"""Where the run's image type comes from (:func:`run_image_type`)."""
+
+
+def run_image_type(
+    given: str | None, description: Description | None, recorded: str | None
+) -> tuple[str | None, str | None]:
+    """Return the image type a run uses and where it comes from; the one rule of every interface.
+
+    Given, else the one type the published description declares for every acquisition
+    (:func:`described_image_type`, the user's declaration), else the earlier run's. The type the
+    headers suggest (:func:`review_image_type`) is never applied: ``(None, None)`` when none of
+    the three says it (the description declares several types and no run recorded one).
+    Owner decision of 5 December 2026: the command line, the notebook and Python share this.
+    """
+    if given:
+        return given, GIVEN_TYPE
+    described = described_image_type(description)
+    if described is not None:
+        return described, DESCRIBED_TYPE
+    return (recorded, RECORDED_TYPE) if recorded else (None, None)
+
+
+def review_image_type(
+    metadata: MetadataReport, review: AxisReview, *, declared: str | None = None
+) -> ImageTypeReview:
     """Suggest the image type and say whether RGB is possible, from the headers alone.
 
     Parameters
@@ -86,12 +156,15 @@ def review_image_type(metadata: MetadataReport, review: AxisReview) -> ImageType
         The image headers.
     review
         The confirmed axis roles, resolved for every image.
+    declared
+        ``"rgb"`` when the published description declares every acquisition ``rgb``
+        (:func:`declared_image_type`), else None.
 
     Returns
     -------
     ImageTypeReview
         ``rgb`` is suggested only when the images are RGB colour on the channel
-        axis and can be of type ``rgb``.
+        axis, or the description declares them ``rgb``, and they can be of type ``rgb``.
     """
     headers = {f.relative_path: f for f in metadata.files}
     files = [(headers[rel], mapping) for rel, mapping in sorted(review.file_mappings.items())]
@@ -107,6 +180,15 @@ def review_image_type(metadata: MetadataReport, review: AxisReview) -> ImageType
             "the images are stored as RGB colour (three colour samples per pixel), and these "
             "samples are their channels",
             True,
+            count,
+        )
+    if declared == RGB and problem is None:
+        return ImageTypeReview(
+            RGB,
+            "the published description declares every acquisition rgb (colour), and the "
+            "images have three channels of a whole-number type (not every header says "
+            "colour; an OME-Zarr image states no colour interpretation)",
+            from_samples,
             count,
         )
     if from_samples:

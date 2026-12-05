@@ -37,13 +37,21 @@ import numpy as np
 
 from . import notebook_style as ui
 from .content_memo import ContentMemo
+from .dataset_tissue import TissueMasksRefused, generate_tissue_masks
 from .fingerprint import current_fingerprint
 from .manifest import MANIFEST_FILENAME
 from .mask_conversion import _check_case_collision, _check_output_id
 from .notebook_render import blocked_line
 from .plane_errors import PlaneReadError
 from .run_inputs import RunInputs, open_checked
-from .run_inputs_tissue import NOT_REUSED, PROVISIONAL_NOTE, tissue_next_steps
+from .run_inputs_tissue import (
+    HE_TISSUE_V2,
+    NOT_REUSED,
+    PROVISIONAL_NOTE,
+    provisional_note,
+    tissue_next_steps,
+    unusable_reason,
+)
 
 INSTALL_HINT = 'pip install "morphobricks-preprocessing[he-mask]"'
 TINTS = (("background", (150, 150, 150)), ("red_cells", (255, 140, 0)), ("nuclei", (40, 90, 220)))
@@ -52,17 +60,6 @@ PREVIEW_SIDE = 512
 """The largest side of the preview picture; the numbers come from the full-resolution mask."""
 REFUSALS = (ValueError, ImportError, PlaneReadError, OSError)
 """The refusals a preview or a write shows as its message: a plane that cannot be read too."""
-
-
-def unusable_reason(fov: object) -> str | None:
-    """Return why a position of a unit declared ``rgb`` cannot be used, or None."""
-    if fov.z_count > 1 or fov.t_count > 1:
-        return f"a Z or T stack ({fov.z_count} Z planes, {fov.t_count} time points)"
-    if fov.dtype != "uint8":
-        return f"not 8-bit ({fov.dtype})"
-    if fov.c_count != 3:
-        return f"{fov.c_count} channels, not R, G, B"
-    return None
 
 
 def tinted(rgb: np.ndarray, components: object, side: int = PREVIEW_SIDE) -> np.ndarray:
@@ -159,7 +156,7 @@ class TissueMaskCard:
         return [
             ui.help_text(
                 "Writes a <b>new</b> region mask that leaves out nuclei, red blood cells and "
-                "empty space of H&E images, with a fixed rule (<b>he_tissue_v1</b>, "
+                "empty space of H&E images, with a fixed rule (<b>he_tissue_v2</b>, "
                 "provisional; not a trained segmentation). The images are only read and nothing "
                 "is overwritten. Each file gets a line in <b>mask_lineage.jsonl</b>. Declare the "
                 "new mask as binary, run again and describe the masks before a brick uses it."
@@ -344,21 +341,25 @@ class TissueMaskCard:
         return found
 
     def write(self) -> list | None:
-        """Write the tissue mask of every chosen position; show what was written."""
+        """Write the tissue mask of every chosen position (:func:`.generate_tissue_masks`).
+
+        The loop, its checks and its refusals are ``tissue-mask``'s, with the default rule
+        (``he_tissue_v2``, shown with the result). The card keeps its own gate: a run without
+        a masks folder is not offered (no folder is created from here).
+        """
         if self.button.disabled or self._run is None:
             return None
         self.button.disabled = True
         self.status.value, self.result.value = ui.working("Writing the tissue masks…"), ""
-        results: list = []
         try:
-            for image in self.positions.value:
-                results.append(self._run.he_tissue_mask(image, output_mask_id=self.name.value))
-        except REFUSALS as exc:
-            self.status.value = ui.status(
-                "error",
-                f"No tissue mask was written for {image}.",
-                [str(exc), f"{len(results)} position(s) before it stay written."],
+            made = generate_tissue_masks(
+                self._run,
+                mask_id=self.name.value,
+                rule=HE_TISSUE_V2,
+                images=self.positions.value,
             )
+        except TissueMasksRefused as exc:  # checked before anything is written
+            self.status.value = ui.status("error", "No tissue mask was written.", [str(exc)])
             return None
         except Exception as exc:  # unexpected failures still get a readable message
             self.status.value = ui.status(
@@ -369,14 +370,23 @@ class TissueMaskCard:
             return None
         finally:
             self._update_button()
-        self._show(results)
-        return results
+        if made.failed is not None:
+            image, why = made.failed
+            self.status.value = ui.status(
+                "error",
+                f"No tissue mask was written for {image}.",
+                [why, f"{len(made.written)} position(s) before it stay written."],
+            )
+            return None
+        self._show(list(made.written))
+        return list(made.written)
 
     def _show(self, results: list) -> None:
         """Show the files written, the retries that changed nothing and the next steps."""
         written = [r.path for r in results if r.published]
         kept = [r.path for r in results if not r.published]
         lines = [f"Written: {len(written)} file(s); already written before: {len(kept)}."]
+        lines.append(provisional_note(HE_TISSUE_V2))  # the rule used
         if not all(r.reusable for r in results):
             lines.append(f"A code identity is unverified: {NOT_REUSED}.")
         lines += tissue_next_steps((r.mask_id for r in results), self._run.masks_root).splitlines()

@@ -19,6 +19,7 @@ from morphobricks_normalization.ranges import HistogramSettings
 from . import notebook_style as ui
 from .axes import AxisReview
 from .axis_review import review_axes
+from .dataset_run import plan_preprocessing, preprocess_dataset
 from .notebook_options import (
     _WIDE,
     HISTOGRAM_RANGE_OPTIONS,
@@ -38,7 +39,7 @@ from .notebook_progress import BUSY_NOTE, COUNTED_PHASES, PREPARING
 from .notebook_render import _bins_help, _label, blocked_line, change_lines, issues_html
 from .notebook_run_attempt import _RunAttempt
 from .report import issue_counts, rebuild_line
-from .run import Preflight, RunMode, RunResult, run_experiment
+from .run import Preflight, RunMode, RunResult
 from .run.modes import AUTO
 from .run.workers import available_memory, max_ram_needed, memory_is_physical
 from .run_labels import recorded_labels
@@ -424,24 +425,17 @@ class _RunStep(_RunAttempt):
         return self.result
 
     def _call_run(self, histogram_settings: HistogramSettings) -> RunResult:
-        """Run the brick with the inputs of :meth:`_given_inputs` and the mode chosen."""
-        given = self._given_inputs()
-        return run_experiment(
-            given.experiment_root,
-            given.mapping,
-            output_folder=self._output_folder(),
-            bin_count=given.bin_count,
-            memory_limit=self._memory_limit(),
-            missing_as_singleton=given.missing_as_singleton,
-            exclude=given.exclude,
-            masks_folder=given.masks_folder,
-            mask_axes=given.mask_axes,
-            mode=self._run_mode(given.verify_content),
-            progress=self._progress,
-            image_type=given.image_type,
-            intensity_settings=given.intensity_settings,
-            histogram_settings=histogram_settings,
-        )
+        """Run :meth:`_given_inputs` through the Python API's plan (step 1's check reused)."""
+        g = self._given_inputs()
+        inputs = ("exclude", "masks_folder", "mask_axes", "missing_as_singleton", "image_type")
+        plan = plan_preprocessing(
+            self.preflight, self._output_folder(), axes=g.mapping,
+            **{name: getattr(g, name) for name in inputs},
+        )  # fmt: skip
+        run = {"bin_count": g.bin_count, "intensity_settings": g.intensity_settings}
+        run |= {"memory_limit": self._memory_limit(), "mode": self._run_mode(g.verify_content)}
+        run["histogram_settings"] = histogram_settings
+        return preprocess_dataset(plan, progress=self._progress, run_options=run)
 
     def _checking(self, phase: str, done: int, total: int, path: str) -> None:
         """Show the run's own checks: each phase, and each header or image of how many.

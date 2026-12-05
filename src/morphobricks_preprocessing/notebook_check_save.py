@@ -27,9 +27,15 @@ import ipywidgets as widgets
 from . import notebook_style as ui
 from .axes import AxisReview
 from .axis_review import review_axes
+from .channel_moves import publication_terms
 from .description import DescriptionError
-from .description_candidate import CandidateCheck, check_candidate
-from .description_removal import Removal, reconfirmations
+from .description_candidate import (
+    CandidateCheck,
+    check_candidate,
+    refused_names,
+    unanswered_references,
+)
+from .description_removal import Removal
 from .description_review import comparisons, short_names
 from .draft import DraftError
 from .draft_answers import (
@@ -41,7 +47,6 @@ from .draft_answers import (
 from .draft_format import DraftFileError
 from .fingerprint import changed_since_check
 from .mask_answers import masks_unanswered
-from .name_issues import NAME_CODES
 from .notebook_check_view import (
     blocked_html,
     changes_html,
@@ -301,13 +306,10 @@ class _CheckSaveScreen(_ReplicateBoxes):
         extra = [problem] if problem else []
         left = masks_unanswered(answers, self._mask_types())
         extra += [f"mask {m}: separate objects, regions or grouped labels? (Masks)" for m in left]
-        if len(applied.conditions) > 1:
-            extra += [
-                f"what {folder} is compared against (choose, or no comparison)"
-                for folder in sorted(applied.conditions)
-                if folder not in applied.references
-                and getattr(answers.conditions.get(folder), "reference", None) is None
-            ]
+        extra += [  # the shared rule (description_candidate), in the notebook's words
+            f"what {folder} is compared against (choose, or no comparison)"
+            for folder in unanswered_references(applied, answers)
+        ]
         state = self._published()
         if state is not None:
             extra += [
@@ -319,11 +321,10 @@ class _CheckSaveScreen(_ReplicateBoxes):
             extra.append("an output folder that can be written (step 1)")
         # Spec experiment-v1 section 3.3 and AQ11: names refused at discovery block the save.
         found = () if self.preflight is None else self.preflight.issues
-        refused = {i.code for i in found if i.code in NAME_CODES}
         extra += [
             f"the folder or mask type names that step 1 refuses ({code}): rename them on disk "
             "and check the folder again"
-            for code in sorted(refused)
+            for code in refused_names(found)
         ]
         return questions, extra
 
@@ -493,29 +494,27 @@ class _CheckSaveScreen(_ReplicateBoxes):
         return changed_since_check(Path(pre.discovery.root), pre.header_fingerprints, analysed)
 
     def _publication_terms(self, state: object, candidate: object) -> tuple[tuple, tuple]:
-        """Return the removals the user confirmed and the re-confirmations they give publication.
+        """Return the removals the user confirmed and the re-confirmations publication is given.
 
-        The same terms go to publication (:meth:`_publish`) and to the pre-save check, so Save
-        is enabled only for what publication accepts (with the moves and header-name changes
-        confirmed on Channels, #258 and #281).
+        The shared rule (:func:`.channel_moves.publication_terms`, also Python's): the same terms
+        go to publication and to the pre-save check, so Save is enabled only for what
+        publication accepts (the moves and header-name changes confirmed on Channels).
         """
-        removals, accepted = self._removal_terms(state, candidate)
-        return removals, accepted + self._move_terms(state, candidate)
-
-    def _removal_terms(self, state: object, candidate: object) -> tuple[tuple, tuple]:
-        """Return the removals the user confirmed and their (and the renames') re-confirmations."""
         if state is None:
             return (), ()
-        removals = tuple(
+        removals = self._removals_given(state)
+        terms = publication_terms(
+            state.description, candidate, state.reconciliation, removals, self._confirmed()
+        )
+        return removals, terms
+
+    def _removals_given(self, state: object) -> tuple:
+        """Return the removals the user confirmed (Yes, remove), each with its day."""
+        return tuple(
             Removal(q.units, self._removals[q.condition_id])
             for q in state.removals
             if q.condition_id in self._removals
         )
-        names = self._names_confirmed(state, candidate)
-        confirmations = reconfirmations(
-            state.description, candidate, state.reconciliation, removals, names
-        ).accepted
-        return removals, confirmations
 
     def _publish(self) -> object:
         """Publish the saved draft with the removals the user confirmed."""

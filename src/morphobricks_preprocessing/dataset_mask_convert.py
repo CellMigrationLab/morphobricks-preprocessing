@@ -1,0 +1,131 @@
+"""Convert a declared mask of a preprocessed dataset: ``convert-mask``, for Python and the notebook.
+
+:func:`convert_masks` runs, for every chosen image of a run, one of the run's two conversion
+helpers (:meth:`.run_inputs.RunInputs.binary_to_instances`: a binary mask to instance labels;
+:meth:`.run_inputs.RunInputs.classes_to_binary`: a class image to one binary mask per class).
+Each writes into the run's masks folder with its ``mask_lineage.jsonl`` line and never
+overwrites (the same call again reuses the outputs). It is the one loop of the command line's
+``convert-mask`` and the notebook's conversion card.
+
+Without ``images``, every image with a recorded file of the mask is converted. A declared mask
+the run recorded no file of is refused (:data:`NO_FILES`, #481): nothing converted is not a
+conversion. A mask the description does not declare reaches the helper, whose refusal says so.
+It stops at the first image refused; the outputs written before it stay written.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from pathlib import Path
+
+from .dataset_scan import path_list
+from .mask_conversion import MaskConversionResult, images_with_mask
+from .run_inputs import RunInputs
+
+NO_FILES = "mask_files_not_recorded"
+"""The refusal of a declared mask the run recorded no file of."""
+
+
+class MasksNotConverted(ValueError):
+    """Nothing was converted; ``code`` is stable, the message says why, ``action`` what to do."""
+
+    def __init__(self, code: str, message: str, action: str) -> None:
+        self.code, self.action = code, action
+        super().__init__(message)
+
+
+@dataclass(frozen=True)
+class MaskConversion:
+    """What :func:`convert_masks` wrote: one result per image done, and the image refused."""
+
+    output_folder: Path
+    mask_id: str
+    masks_folder: Path | None
+    images: tuple[str, ...]
+    written: tuple[MaskConversionResult, ...] = ()
+    failed: tuple[str, str] | None = None
+
+    @property
+    def complete(self) -> bool:
+        """True when every chosen image was converted."""
+        return self.failed is None
+
+
+def convert_masks(
+    output_folder: str | os.PathLike | RunInputs,
+    mask_id: str,
+    *,
+    to_instances: str | None = None,
+    to_classes: str | None = None,
+    images: Iterable[str] | None = None,
+    before_each: Callable[[MaskConversion], None] | None = None,
+) -> MaskConversion:
+    """Convert mask ``mask_id`` of each chosen image (one of ``to_instances``, ``to_classes``).
+
+    Parameters
+    ----------
+    output_folder
+        The preprocessing run (or the run already opened).
+    mask_id
+        The declared mask to convert.
+    to_instances
+        The new mask ID of the instance labels made from a binary mask.
+    to_classes
+        The prefix of the binary masks ``<prefix>_class<value>`` made from a class image.
+    images
+        Image paths relative to the experiment folder; None: every image with a file of the
+        mask. An empty list is refused.
+    before_each
+        ``before_each(so_far)`` before each image (the command line prints each line as done).
+
+    Raises
+    ------
+    RunInputsError, ManifestFormatError
+        When the run cannot be opened (both are ``ValueError``).
+    MasksNotConverted
+        :data:`NO_FILES` before anything is written.
+    ValueError
+        For both or neither of ``to_instances`` and ``to_classes``, or ``images=()``.
+    """
+    if (to_instances is None) == (to_classes is None):
+        raise ValueError("give exactly one of to_instances and to_classes")
+    given = path_list("images", images)
+    if given == ():
+        raise ValueError("images: give at least one image, or None for every image with one")
+    run = output_folder if isinstance(output_folder, RunInputs) else RunInputs.open(output_folder)
+    chosen = given or images_with_mask(run, mask_id)
+    if not chosen:
+        declared = run.description().masks.get(mask_id)
+        if declared is not None:
+            raise MasksNotConverted(
+                NO_FILES,
+                f"The run recorded no {mask_id} mask file (source type "
+                f"{declared.source_type}); nothing was written.",
+                "Put this mask's files in the masks folder, run the masks step again, then "
+                "convert.",
+            )
+        chosen = tuple(f.relative_path for f in run.files)  # the helper names the refusal
+    base = dict(
+        output_folder=Path(run.output_folder).resolve(),
+        mask_id=mask_id,
+        masks_folder=run.masks_root,
+        images=tuple(chosen),
+    )
+    written: list[MaskConversionResult] = []
+    for image in chosen:
+        if before_each is not None:
+            before_each(MaskConversion(**base, written=tuple(written)))
+        try:
+            if to_instances is not None:
+                result = run.binary_to_instances(image, mask_id, output_mask_id=to_instances)
+            else:
+                result = run.classes_to_binary(image, mask_id, output_prefix=to_classes)
+        except ValueError as exc:  # every refusal of the helpers (RunInputsError included)
+            return MaskConversion(**base, written=tuple(written), failed=(image, str(exc)))
+        written.append(result)
+    return MaskConversion(**base, written=tuple(written))
+
+
+__all__ = ["NO_FILES", "MaskConversion", "MasksNotConverted", "convert_masks"]

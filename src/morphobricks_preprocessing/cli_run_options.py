@@ -1,0 +1,149 @@
+"""The ``run`` command's settings options and the size parsers the commands share.
+
+Moved from :mod:`.cli_run` to keep that module within the line limit: :func:`parse_size`
+(memory sizes such as ``1GiB``), :func:`parse_workers` (``--workers``) and
+:func:`add_run_settings` (the histogram, memory, worker and intensity-check options of ``run``).
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+from fractions import Fraction
+
+from morphobricks_normalization.ranges import DEFAULT_ROBUST_QUANTILES, HISTOGRAM_RANGES
+
+from .planes import DEFAULT_MEMORY_LIMIT
+
+__all__ = ["INTENSITY_HELP", "add_run_settings", "parse_size", "parse_workers"]
+
+_UNITS = {
+    "": 1,
+    "B": 1,
+    "KIB": 2**10,
+    "MIB": 2**20,
+    "GIB": 2**30,
+    "KB": 10**3,
+    "MB": 10**6,
+    "GB": 10**9,
+}
+
+
+def parse_size(text: str) -> int:
+    """Parse a memory size such as ``"1GiB"``, ``"1.5 GiB"`` or ``"1073741824"``.
+
+    The size must be an exact whole number of bytes above 0, computed without rounding
+    (``"1.5GiB"`` is 1610612736 bytes; ``"1.5"`` and ``"0.5B"`` are refused, issue #80).
+    ``argparse`` calls it while reading the command line, so a refused size stops the
+    command before anything is read.
+
+    Raises
+    ------
+    argparse.ArgumentTypeError
+        If the text is not a whole positive number of bytes.
+    """
+    match = re.fullmatch(r"\s*([0-9]+(?:\.[0-9]+)?)\s*([A-Za-z]*)\s*", text, flags=re.ASCII)
+    unit = match.group(2).upper() if match else None
+    if not match or unit not in _UNITS:
+        raise argparse.ArgumentTypeError(
+            f"{text!r} is not a memory size; use for example 1GiB, 512MiB or a number of bytes."
+        )
+    size = Fraction(match.group(1)) * _UNITS[unit]
+    if size.denominator != 1 or size <= 0:
+        raise argparse.ArgumentTypeError(
+            f"{text!r} is not a whole number of bytes above 0; use for example 1GiB, 512MiB "
+            "or a whole number of bytes."
+        )
+    return int(size)
+
+
+def parse_workers(text: str) -> int | str:
+    """Parse ``--workers``: a whole number of at least 1, or ``auto`` (issue #107).
+
+    Raises
+    ------
+    argparse.ArgumentTypeError
+        For any other text.
+    """
+    if text == "auto":
+        return text
+    if not re.fullmatch(r"[0-9]+", text, flags=re.ASCII) or int(text) < 1:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number of at least 1 or auto.")
+    return int(text)
+
+
+def add_run_settings(run: argparse.ArgumentParser) -> None:
+    """Add the settings of ``run``; each one left out is the earlier run's, else the default.
+
+    Parameters
+    ----------
+    run
+        The ``run`` command's parser.
+    """
+    run.add_argument(
+        "--bins",
+        type=int,
+        help="number of intensity-histogram bins for each channel of an image plane (default: "
+        "depends on the pixel type)",
+    )
+    run.add_argument(
+        "--histogram-range",
+        choices=HISTOGRAM_RANGES,
+        help="range of histograms that are not exact (float images, and integer images with "
+        "more values than bins): minmax (default, each plane's minimum to maximum) or robust "
+        "(between the --robust-quantiles, the pixels outside counted separately); 8- and "
+        "16-bit histograms are the same either way",
+    )
+    run.add_argument(
+        "--robust-quantiles",
+        type=float,
+        nargs=2,
+        metavar=("LOW", "HIGH"),
+        help="quantiles in percent of the robust range, also used by the range check "
+        f"(default {DEFAULT_ROBUST_QUANTILES[0]:g} {DEFAULT_ROBUST_QUANTILES[1]:g})",
+    )
+    run.add_argument(
+        "--memory-limit",
+        type=parse_size,
+        default=DEFAULT_MEMORY_LIMIT,
+        metavar="SIZE",
+        help="working-memory limit per plane, e.g. 2GiB (default: 1GiB)",
+    )
+    run.add_argument(
+        "--workers",
+        type=parse_workers,
+        default=1,
+        metavar="N|auto",
+        help="number of images processed in parallel (default 1: one after another); with "
+        "auto, chosen from the available CPUs and, with --max-ram, memory. Does not change "
+        "the scientific results",
+    )
+    run.add_argument(
+        "--max-ram",
+        type=parse_size,
+        metavar="SIZE",
+        help="total memory budget, used only with --workers auto, for example --workers auto "
+        "--max-ram 8GiB (an image that does not fit stops the run before any pixel is read)",
+    )
+    checks = run.add_argument_group(
+        "intensity checks", "limits of the warnings printed after the run; the defaults suit most"
+    )
+    for name, (kind, metavar, text) in INTENSITY_HELP.items():
+        checks.add_argument(
+            "--" + name.replace("_", "-"), dest=name, type=kind, metavar=metavar, help=text
+        )
+
+
+INTENSITY_HELP = {
+    "outlier_limit": (
+        float,
+        "N",
+        "robust deviations beyond which an image or biological repeat is reported (default 3)",
+    ),
+    "saturation_limit": (
+        float,
+        "FRACTION",
+        "fraction of saturated pixels above which an image is reported (default 0.01, 1 %%)",
+    ),
+    "min_images": (int, "N", "fewest images a comparison needs (default 5)"),
+}

@@ -184,8 +184,9 @@ class _RunPlan:
             line = (
                 f"<b>{plural(len(plan.blocked), 'image')}</b> "
                 f"{'has' if len(plan.blocked) == 1 else 'have'} "
-                f"planes too large to read whole within the memory limit of {limit} (they need "
-                f"up to {largest}), so they will be read in blocks. The histograms are exactly the "
+                f"planes too large to measure whole within the memory limit of {limit} "
+                f"(reading one channel and computing its histogram at once needs up to "
+                f"{largest}), so they will be read in blocks. The histograms are exactly the "
                 "same; reading takes longer. To read them whole, raise the memory limit to "
                 f"{largest} or more in <b>Settings</b> above (untick <b>Use the recommended "
                 "settings</b>), "

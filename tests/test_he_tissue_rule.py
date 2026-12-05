@@ -234,8 +234,8 @@ def test_the_rule_record_is_the_designs_and_provisional():
         ["remove_pieces_smaller_than_px", 1000],
     ]
     assert RULE["connectivity"] == 8 and RULE["disk"] == "x*x + y*y <= r*r"
-    with pytest.raises(ValueError, match="known rules are he_tissue_v1"):
-        rule_record("he_tissue_v2", hed_source="x", hed_sha256="0" * 64)
+    with pytest.raises(ValueError, match="known rules are he_tissue_v1, he_tissue_v2"):
+        rule_record("he_tissue_v3", hed_source="x", hed_sha256="0" * 64)
 
 
 # B4: the boundary table of §1 -----------------------------------------------------------------

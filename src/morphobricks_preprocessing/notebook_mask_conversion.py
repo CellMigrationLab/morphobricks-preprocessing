@@ -21,6 +21,7 @@ from pathlib import Path
 import ipywidgets as widgets
 
 from . import notebook_style as ui
+from .dataset_mask_convert import MasksNotConverted, convert_masks
 from .description_consume import read_published_description
 from .description_file import DESCRIPTION_FILENAME
 from .fingerprint import current_fingerprint
@@ -29,10 +30,8 @@ from .mask_conversion import (
     CLASSES_TO_BINARY,
     MaskConversionResult,
     conversion_next_steps,
-    images_with_mask,
 )
 from .notebook_render import blocked_line
-from .run_inputs import RunInputs
 
 _LABEL = " Convert the mask"
 _ICON = "clone"
@@ -195,36 +194,32 @@ class MaskConversionCard:
     def _convert(
         self, operation: str, mask_id: str, name: str
     ) -> list[MaskConversionResult] | None:
-        """Run the helper on every image with a file of the mask; show the outputs.
+        """Convert the mask of every image with a file of it (:func:`.convert_masks`); show it.
 
-        A declared mask the run recorded no file of is refused: nothing converted is not a
-        conversion (#481). The run's manifest is read at the click, so it is never stale.
+        The loop and its refusals are ``convert-mask``'s; the run's manifest is read at the
+        click, so it is never stale. A declared mask the run recorded no file of is refused:
+        nothing converted is not a conversion (#481).
         """
-        run = RunInputs.open(self.output_folder)
-        images = images_with_mask(run, mask_id)
-        if not images:
-            declared = run.description().masks.get(mask_id)
-            what = f"source type {declared.source_type}" if declared else "not declared"
+        instances = operation == BINARY_TO_INSTANCES
+        try:
+            made = convert_masks(
+                self.output_folder,
+                mask_id,
+                to_instances=name if instances else None,
+                to_classes=None if instances else name,
+            )
+        except MasksNotConverted as exc:
             self.status.value = ui.status(
-                "error",
-                "The mask was not converted.",
-                [
-                    f"The run recorded no {mask_id} mask file ({what}); nothing was written.",
-                    "Put this mask's files in the masks folder, run the masks step again, "
-                    "then convert.",
-                ],
+                "error", "The mask was not converted.", [str(exc), exc.action]
             )
             return None
-        results = []
-        for image in images:
-            if operation == BINARY_TO_INSTANCES:
-                results.append(run.binary_to_instances(image, mask_id, output_mask_id=name))
-            else:
-                results.append(run.classes_to_binary(image, mask_id, output_prefix=name))
+        if made.failed is not None:  # the helper's refusal, as before: shown by convert()
+            raise ValueError(made.failed[1])
+        results = list(made.written)
         written = [o.path for r in results for o in r.outputs if o.published]
         kept = [o.path for r in results for o in r.outputs if not o.published]
         lines = [f"Written: {len(written)} file(s); already written before: {len(kept)}."]
-        lines += conversion_next_steps(results, run.masks_root).splitlines()
+        lines += conversion_next_steps(results, made.masks_folder).splitlines()
         self.status.value = ui.status("ok", "The mask is converted.", lines)
         rows = "".join(
             f"<li>{html.escape(r.image)}: {html.escape(_written(r))}</li>" for r in results

@@ -9,6 +9,7 @@ refuses an output folder without a published description first (``A_DESCRIPTION_
 from __future__ import annotations
 
 import os
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -78,6 +79,7 @@ def write_check_report(
     pre: Preflight,
     output_folder: str | os.PathLike | None = None,
     review: AxisReview | None = None,
+    extra: Sequence[ValidationIssue] = (),
 ) -> tuple[Path | None, ValidationIssue | None]:
     """Write the report of ``check`` (status ``"stopped"``) to the output folder.
 
@@ -92,6 +94,9 @@ def write_check_report(
         The output folder; defaults to :func:`.discovery.default_output_folder`.
     review
         The axis review of the suggested roles, or None.
+    extra
+        Further issues ``check`` found besides the preflight's (an undeclared mask type,
+        ``R_MASK_TYPE_NOT_DECLARED``), recorded in the report with them.
 
     Returns
     -------
@@ -113,7 +118,8 @@ def write_check_report(
         reported = {issue.code for issue in pre.issues}
         return None, next((i for i in inside_masks if i.code not in reported), None)
     output.mkdir(parents=True, exist_ok=True)
-    report = build_report(pre, output, pre.issues, review=review, outcome=RunOutcome("check"))
+    issues = [*pre.issues, *extra]
+    report = build_report(pre, output, issues, review=review, outcome=RunOutcome("check"))
     try:
         with output_lock(output):
             return write_report(report, output), None

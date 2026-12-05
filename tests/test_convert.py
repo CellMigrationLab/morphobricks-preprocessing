@@ -409,6 +409,21 @@ def test_an_rgb_image_with_swapped_y_and_x_is_written_as_channel_pages(tmp_path)
     assert_bitwise_equal(source, mapping, copy)
 
 
+def test_axes_that_put_an_rgb_images_colours_on_rows_are_refused_before_writing(tmp_path):
+    # Independent review of v0.10.1 (P0): --axes CYX on an RGB TIFF (stored YXS) used to be
+    # written as 6 "channels" of 9 x 3 pixels, mixing colours with rows and columns.
+    source = tmp_path / "exp" / "img.tif"
+    source.parent.mkdir(parents=True)
+    tifffile.imwrite(
+        source, pixels((6, 9, 3), np.uint8), photometric="rgb", metadata={"axes": "YXS"}
+    )
+    result = convert(tmp_path, AxisMapping("YXS", ("C", "Y", "X")))
+    assert not result.written and not (tmp_path / "copies" / "img.tif").exists()
+    refused = [i for i in result.issues if i.is_error]
+    assert [i.code for i in refused] == ["rgb_axes_contradict_header"]
+    assert refused[0].paths == ("img.tif",) and "--axes YXC" in refused[0].action
+
+
 def test_planes_that_cannot_be_read_within_the_memory_limit_stop_it_before_writing(tmp_path):
     # Review of PP-11 (issue #76's criterion): the memory budget fails fast. It used to be
     # found while writing, after the copies before it were written.

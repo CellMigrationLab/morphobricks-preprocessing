@@ -37,6 +37,7 @@ from ..description_run_text import (
 )
 from ..design import DesignTable
 from ..design_derive import derive_design
+from ..image_type import declared_image_type
 from ..lab_links import LabLinks, repeat_code_issues
 from ..mask_representation import NOT_CHECKED, file_status, read_checked
 from ..physical_check import PhysicalReport, check_physical
@@ -172,6 +173,17 @@ def check_description(
     return replace(found, physical=report), [*units, *physical_issues(report.issues)]
 
 
+def published_image_type(output: Path) -> str | None:
+    """Return ``"rgb"`` when the output folder's description declares every acquisition ``rgb``.
+
+    The suggestion of ``check`` and ``run`` then follows the user's declaration where the
+    headers cannot say colour (OME-Zarr images, :func:`..image_type.declared_image_type`).
+    None without a readable published description.
+    """
+    found, _ = load_description(output.resolve())
+    return declared_image_type(None if found is None else found.description)
+
+
 GLOBAL_UNIT_CODES = frozenset({"mixed_dtypes", "inconsistent_dimensions"})
 """The folder checks that compare pixel types and dimensions across the whole experiment.
 
@@ -191,6 +203,28 @@ def without_global_channel_checks(issues: Iterable[ValidationIssue]) -> list[Val
     """
     dropped = GLOBAL_CHANNEL_CODES | GLOBAL_UNIT_CODES
     return [issue for issue in issues if issue.code not in dropped]
+
+
+def described_preflight(pre: Preflight) -> Preflight:
+    """Return the preflight without the experiment-wide comparisons a description replaces.
+
+    ``check`` reads no pixel and confirms no axis role, so it cannot run the description's
+    physical checks; it leaves out only the checks that compare images **across** folders
+    (``channel_names_differ``, ``mixed_dtypes``, ``inconsistent_dimensions``), which the run
+    replaces by the description's per-unit and per-type checks (units with different channel
+    lists, Stage 3 S3.3). ``different_channel_counts`` compares the images of one folder: the
+    run refuses that too (``R_UNIT_NOT_HOMOGENEOUS``), so it stays.
+    """
+    replaced = (GLOBAL_CHANNEL_CODES - {"different_channel_counts"}) | GLOBAL_UNIT_CODES
+
+    def kept(issues: Iterable[ValidationIssue]) -> tuple[ValidationIssue, ...]:
+        return tuple(issue for issue in issues if issue.code not in replaced)
+
+    return replace(
+        pre,
+        metadata=replace(pre.metadata, issues=kept(pre.metadata.issues)),
+        dataset=replace(pre.dataset, issues=kept(pre.dataset.issues)),
+    )
 
 
 def checked_description(

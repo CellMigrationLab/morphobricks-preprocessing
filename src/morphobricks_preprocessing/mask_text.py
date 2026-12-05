@@ -49,14 +49,17 @@ def mask_summary(masks: MaskInventory) -> str:
 def mask_report_summary(report: MaskReport) -> str:
     """Describe the mask types, their relationships and the hierarchy in plain words.
 
-    Every statement is a suggestion from the masks' pixels; the text ends by asking the
-    user to name the masks and check the relationships.
+    Every statement is measured from the masks' pixels and never replaces the declared
+    representation; the text ends by saying the relationships are inferred from overlap.
     """
-    lines = [f"Mask types ({plural(report.images, 'image')} scanned):"]
+    lines = [
+        f"Mask properties measured from the pixel values ({plural(report.images, 'image')} "
+        "scanned). These properties do not replace the declared mask representation.",
+    ]
     for name, summary in sorted(report.types.items()):
         lines.append(
-            f"  {name}: {_MASK_KINDS[summary.kind]}; {plural(summary.objects, 'object')}, "
-            f"median {summary.median_pieces_per_label:g} piece(s) per label"
+            f"  {name}: {_MASK_KINDS[summary.kind]}; {plural(summary.objects, 'positive label')}; "
+            f"median {summary.median_pieces_per_label:g} connected piece(s) per label"
         )
     relationships = [pair for pair in report.relationships if pair.relation != "same_objects"]
     if relationships:
@@ -67,15 +70,15 @@ def mask_report_summary(report: MaskReport) -> str:
         lines += [f"  {first} and {second}" for first, second in report.same_objects]
     ambiguous = mask_ambiguous_lines(report)
     if ambiguous:
-        lines += ["", "Objects given no parent (equally in two or more objects of the other mask):"]
+        lines += ["", "Objects with no assigned parent because of equal overlap:"]
         lines += [f"  {line}" for line in ambiguous]
     lines += ["", "Hierarchy (direct parents only):"]
     lines += _hierarchy_lines(report.hierarchy)
     lines += ["", f"Thresholds: {mask_thresholds_used(report)}"]
     lines += [
         "",
-        "These are suggestions from the masks' pixels: name each mask, then check the "
-        "relationships before using them.",
+        "The relationships above are inferred from spatial overlap. Review them before using "
+        "them in a biological analysis.",
     ]
     return "\n".join(lines)
 
@@ -179,8 +182,9 @@ def mask_ambiguous_lines(report: MaskReport) -> list[str]:
     the relation of the pair, so every pair is listed, ``none`` included.
     """
     return [
-        f"{pair.child} in {pair.parent}: {plural(pair.evidence['ambiguous_parent'], 'object')}"
-        f" of {pair.evidence['children']:,} equally in two or more {pair.parent}"
+        f"{pair.child} in {pair.parent}: {pair.evidence['ambiguous_parent']:,} of "
+        f"{plural(pair.evidence['children'], pair.child + ' label')} overlap two or more "
+        f"{pair.parent} labels equally; no parent was assigned"
         for pair in report.pairs
         if pair.evidence.get("ambiguous_parent")
     ]
@@ -198,9 +202,9 @@ def _relationship_line(pair: PairRelation) -> str:
         f"  {pair.child} {_RELATIONS[pair.relation]} {pair.parent}"
         f"{'' if pair.direct else ' (through another mask)'}: "
         f"{e['inside']} of {plural(e['children'], 'object')} inside; "
-        f"{pair.parent} with 0/1/2/3+ {pair.child}: {e['parents_with_0_children']}/"
-        f"{e['parents_with_1_child']}/{e['parents_with_2_children']}/"
-        f"{e['parents_with_3_or_more_children']}"
+        f"{pair.parent} containing {pair.child}: none = {e['parents_with_0_children']}, "
+        f"one = {e['parents_with_1_child']}, two = {e['parents_with_2_children']}, three or "
+        f"more = {e['parents_with_3_or_more_children']}"
     )
     extra = []
     if e["outside_parents"]:

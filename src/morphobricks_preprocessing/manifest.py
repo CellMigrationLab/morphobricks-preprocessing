@@ -34,6 +34,8 @@ from .axes import AxisMapping
 from .channel_identity_model import ChannelIdentitySettings, recorded_settings, settings_entry
 from .description_record import KEY as DESCRIPTION_KEY
 from .description_record import SectionDigestsError, UnitRecordError, recorded_description
+from .ignored_masks import MANIFEST_KEY as IGNORED_KEY
+from .ignored_masks import recorded_ignored
 from .image_qc_record import KEY as IMAGE_QC_KEY
 from .image_qc_record import recorded_image_qc
 from .lab_links import KEY as LAB_LINKS_KEY
@@ -226,6 +228,9 @@ class RunManifest:
     image_qc
         The image QC table written with the run (:mod:`.image_qc_record`: file, SHA-256,
         metric version and settings); None (key left out) in manifests written before it.
+    ignored_masks
+        The mask types the run skipped and the SHA-256 of ``ignored_masks.toml``
+        (:mod:`.ignored_masks`, v0.10.1); None (key left out) when the run skipped none.
     schema_version
         Version of the histogram table format, as text: ``"6"`` (``"5"`` in a version 5
         manifest).
@@ -256,6 +261,7 @@ class RunManifest:
     projection: dict | None = None
     lab_links: dict | None = None
     image_qc: dict | None = None
+    ignored_masks: dict | None = None
     schema_version: str = str(SCHEMA_VERSION)
     manifest_version: str = MANIFEST_VERSION
 
@@ -337,6 +343,7 @@ class RunManifest:
         optional[PROJECTION_KEY] = self.projection
         optional[LAB_LINKS_KEY] = recorded_lab_links(self.lab_links)
         optional[IMAGE_QC_KEY] = recorded_image_qc(self.image_qc)
+        optional[IGNORED_KEY] = recorded_ignored(self.ignored_masks)
         data.update({key: value for key, value in optional.items() if value is not None})
         return data
 
@@ -393,6 +400,7 @@ class RunManifest:
                 projection=recorded_projection(data.get(PROJECTION_KEY)),
                 lab_links=recorded_lab_links(data.get(LAB_LINKS_KEY)),
                 image_qc=recorded_image_qc(data.get(IMAGE_QC_KEY)),
+                ignored_masks=recorded_ignored(data.get(IGNORED_KEY)),
                 schema_version=str(data["schema_version"]),
                 manifest_version=str(version),
             )
