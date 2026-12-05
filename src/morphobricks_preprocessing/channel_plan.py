@@ -35,15 +35,24 @@ def declared_channel_ids(description: Description) -> tuple[str, ...]:
     return tuple(sorted(description.channels))
 
 
-def units_by_folders(description: Description) -> dict[tuple[str, str, str], Unit]:
-    """Return each declared unit by its source folder labels (condition, repeat, technical)."""
-    found: dict[tuple[str, str, str], Unit] = {}
-    for repeat in description.repeats.values():
+def units_with_repeats(description: Description) -> dict[tuple[str, str, str], tuple[str, Unit]]:
+    """Return each declared unit, with its repeat ID, by its source folder labels.
+
+    The keys are (condition, repeat, technical) folder labels; the one walk of the declared
+    units (:func:`.physical_check.declared_units` keys the same as :class:`UnitKey`).
+    """
+    found: dict[tuple[str, str, str], tuple[str, Unit]] = {}
+    for repeat_id, repeat in description.repeats.items():
         for condition_id, member in repeat.members.items():
             folder = description.conditions[condition_id].source_folder
             for unit in member.technical_repeats.values():
-                found[(folder, member.source_repeat, unit.source_folder)] = unit
+                found[(folder, member.source_repeat, unit.source_folder)] = (repeat_id, unit)
     return found
+
+
+def units_by_folders(description: Description) -> dict[tuple[str, str, str], Unit]:
+    """Return each declared unit by its source folder labels (condition, repeat, technical)."""
+    return {key: unit for key, (_, unit) in units_with_repeats(description).items()}
 
 
 def file_channel_ids(
@@ -122,4 +131,5 @@ __all__ = [
     "file_channel_ids",
     "partial_repeats",
     "units_by_folders",
+    "units_with_repeats",
 ]

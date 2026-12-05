@@ -72,9 +72,8 @@ from .he_tissue_rule import (
     white_rescaled,
 )
 from .he_tissue_run_facts import override_record, pixel_size_record
-from .image_names import position_id
 from .lineage_schema import BM15_LINE_KEYS, CODE_KEYS, EXPERIMENT_ROOT, rule_sha256
-from .mask_conversion import _check_case_collision, _check_output_id, _digest_of
+from .mask_conversion import _digest_of, output_target
 from .mask_lineage import (
     LineageLine,
     content_sha256,
@@ -348,7 +347,7 @@ def he_tissue_mask(
             "creates and records one)"
         )
     record = current_rule(rule)
-    relative = _output_target(run, found.relative_path, output_mask_id)
+    relative = output_target(run, found.relative_path, output_mask_id, OPERATION, "this helper")
     planned = _planned(run, found, relative, output_mask_id, record)
     existing = _existing_line(run, relative, planned, before_read=True)
     computed = _compute(run, found, record)
@@ -412,28 +411,6 @@ def _collision(relative: str, differences: list[str]) -> ValueError:
             "output mask ID, declared binary, with the masks step run again."
         )
     return ValueError(text)
-
-
-def _output_target(run: RunInputs, image: str, output_id: str) -> str:
-    """Return the output's path after refusing an invalid or colliding output mask ID."""
-    _check_output_id(output_id, "output mask ID")
-    declared = run.description().masks
-    if output_id in declared:
-        raise ValueError(
-            f"The output mask ID {output_id!r} is declared in the description already; choose "
-            "another ID: an output never replaces a declared mask"
-        )
-    _check_case_collision(output_id, declared)
-    lines = published_lines(run.masks_root, run.masks_root / output_id)
-    written = {line.output_path for line in lines if line.record["operation"] == OPERATION}
-    foreign = [path for path in run._type_files(output_id) if path not in written]
-    if foreign:
-        raise ValueError(
-            f"The masks folder holds masks of the type {output_id!r} that this helper did not "
-            f"write ({', '.join(foreign)}); choose another output mask ID: nothing is overwritten"
-        )
-    parent, _, name = image.rpartition("/")
-    return "/".join(part for part in (output_id, parent, position_id(name) + ".tif") if part)
 
 
 def _existing_line(

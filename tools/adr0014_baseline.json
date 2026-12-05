@@ -1,17 +1,5 @@
 {
  "entries": {
-  "G4 testing:make_clean_run: calls random draw integers": {
-   "file": "testing",
-   "function": "make_clean_run",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G4 testing_described:_write_image: calls random draw integers": {
-   "file": "testing_described",
-   "function": "_write_image",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 2
-  },
   "G5 MorphoBricks_Cellpose[2]:(text): clones MorphoBricks_Preprocessing[2]": {
    "file": "MorphoBricks_Cellpose[2]",
    "function": "(text)",
@@ -60,12 +48,6 @@
    "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
    "size": 1
   },
-  "G5 _io:file_sha256: similar body to entry_record:file_sha256": {
-   "file": "_io",
-   "function": "file_sha256",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
   "G5 axis_example:spread: similar body to header_preview:_spread": {
    "file": "axis_example",
    "function": "spread",
@@ -75,12 +57,6 @@
   "G5 channel_identity_text:(text): clones intensity": {
    "file": "channel_identity_text",
    "function": "(text)",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G5 channel_plan:units_by_folders: similar body to physical_check:declared_units": {
-   "file": "channel_plan",
-   "function": "units_by_folders",
    "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
    "size": 1
   },
@@ -126,12 +102,6 @@
    "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
    "size": 1
   },
-  "G5 description_structure:_real_date: similar body to draft_answers:valid_day": {
-   "file": "description_structure",
-   "function": "_real_date",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
   "G5 entry_identity:plain: similar body to fingerprint:_frozen": {
    "file": "entry_identity",
    "function": "plain",
@@ -141,18 +111,6 @@
   "G5 fingerprint:_frozen: similar body to entry_record:_frozen": {
    "file": "fingerprint",
    "function": "_frozen",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G5 he_tissue_mask:_output_target: similar body to mask_conversion:_output_target": {
-   "file": "he_tissue_mask",
-   "function": "_output_target",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G5 lab_links:_unique_keys: similar body to lineage_schema:_unique_pairs": {
-   "file": "lab_links",
-   "function": "_unique_keys",
    "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
    "size": 1
   },
@@ -222,267 +180,9 @@
    "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
    "size": 63
   },
-  "G5 records_file:_pairs: similar body to lab_links:_unique_keys": {
-   "file": "records_file",
-   "function": "_pairs",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G5 records_file:_pairs: similar body to lineage_schema:_unique_pairs": {
-   "file": "records_file",
-   "function": "_pairs",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G5 repeat_tags:repeat_shown: similar body to channel_scope:shared_saved": {
-   "file": "repeat_tags",
-   "function": "repeat_shown",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
   "G5 run.lock:lock_issue: similar body to conversion_issues:lock_issue": {
    "file": "run.lock",
    "function": "lock_issue",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 codec_bounds:jpeg_unmeasured: writes CONNECTIVITY's value": {
-   "file": "codec_bounds",
-   "function": "jpeg_unmeasured",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 codec_bounds:jpeg_unmeasured: writes LABELLER_CONNECTIVITY's value": {
-   "file": "codec_bounds",
-   "function": "jpeg_unmeasured",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 codec_bounds:jpeg_unmeasured: writes TILE_GRID's value": {
-   "file": "codec_bounds",
-   "function": "jpeg_unmeasured",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 description_consume:_parsed: writes CONNECTIVITY's value": {
-   "file": "description_consume",
-   "function": "_parsed",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 description_consume:_parsed: writes LABELLER_CONNECTIVITY's value": {
-   "file": "description_consume",
-   "function": "_parsed",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 description_consume:_parsed: writes TILE_GRID's value": {
-   "file": "description_consume",
-   "function": "_parsed",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 ignored_masks:recorded_ignored: writes ENTROPY_BINS's value": {
-   "file": "ignored_masks",
-   "function": "recorded_ignored",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 manifest:_table_digests: writes ENTROPY_BINS's value": {
-   "file": "manifest",
-   "function": "_table_digests",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 mask_representation:_parsed_checked: writes CONNECTIVITY's value": {
-   "file": "mask_representation",
-   "function": "_parsed_checked",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 mask_representation:_parsed_checked: writes LABELLER_CONNECTIVITY's value": {
-   "file": "mask_representation",
-   "function": "_parsed_checked",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 mask_representation:_parsed_checked: writes TILE_GRID's value": {
-   "file": "mask_representation",
-   "function": "_parsed_checked",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_channel_identity:_draw_finding: writes CONNECTIVITY's value": {
-   "file": "notebook_channel_identity",
-   "function": "_draw_finding",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_channel_identity:_draw_finding: writes LABELLER_CONNECTIVITY's value": {
-   "file": "notebook_channel_identity",
-   "function": "_draw_finding",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_channel_identity:_draw_finding: writes TILE_GRID's value": {
-   "file": "notebook_channel_identity",
-   "function": "_draw_finding",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_channel_identity:_draw_type: writes CONNECTIVITY's value": {
-   "file": "notebook_channel_identity",
-   "function": "_draw_type",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_channel_identity:_draw_type: writes LABELLER_CONNECTIVITY's value": {
-   "file": "notebook_channel_identity",
-   "function": "_draw_type",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_channel_identity:_draw_type: writes TILE_GRID's value": {
-   "file": "notebook_channel_identity",
-   "function": "_draw_type",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_channel_identity:channel_identity_png: writes CONNECTIVITY's value": {
-   "file": "notebook_channel_identity",
-   "function": "channel_identity_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 2
-  },
-  "G6 notebook_channel_identity:channel_identity_png: writes LABELLER_CONNECTIVITY's value": {
-   "file": "notebook_channel_identity",
-   "function": "channel_identity_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 2
-  },
-  "G6 notebook_channel_identity:channel_identity_png: writes TILE_GRID's value": {
-   "file": "notebook_channel_identity",
-   "function": "channel_identity_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 2
-  },
-  "G6 notebook_plots:_build_limits: writes PAIR_TOLERANCE's value": {
-   "file": "notebook_plots",
-   "function": "_build_limits",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 3
-  },
-  "G6 notebook_plots:_build_limits: writes WHITE_PERCENTILE's value": {
-   "file": "notebook_plots",
-   "function": "_build_limits",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_plots:distribution_png: writes CONNECTIVITY's value": {
-   "file": "notebook_plots",
-   "function": "distribution_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_plots:distribution_png: writes LABELLER_CONNECTIVITY's value": {
-   "file": "notebook_plots",
-   "function": "distribution_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_plots:distribution_png: writes TILE_GRID's value": {
-   "file": "notebook_plots",
-   "function": "distribution_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_plots:example_png: writes CONNECTIVITY's value": {
-   "file": "notebook_plots",
-   "function": "example_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_plots:example_png: writes LABELLER_CONNECTIVITY's value": {
-   "file": "notebook_plots",
-   "function": "example_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_plots:example_png: writes TILE_GRID's value": {
-   "file": "notebook_plots",
-   "function": "example_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_plots:intensity_boxes_png: writes CONNECTIVITY's value": {
-   "file": "notebook_plots",
-   "function": "intensity_boxes_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 2
-  },
-  "G6 notebook_plots:intensity_boxes_png: writes LABELLER_CONNECTIVITY's value": {
-   "file": "notebook_plots",
-   "function": "intensity_boxes_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 2
-  },
-  "G6 notebook_plots:intensity_boxes_png: writes TILE_GRID's value": {
-   "file": "notebook_plots",
-   "function": "intensity_boxes_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 2
-  },
-  "G6 notebook_plots:repeat_curves_png: writes CONNECTIVITY's value": {
-   "file": "notebook_plots",
-   "function": "repeat_curves_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 2
-  },
-  "G6 notebook_plots:repeat_curves_png: writes LABELLER_CONNECTIVITY's value": {
-   "file": "notebook_plots",
-   "function": "repeat_curves_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 2
-  },
-  "G6 notebook_plots:repeat_curves_png: writes TILE_GRID's value": {
-   "file": "notebook_plots",
-   "function": "repeat_curves_png",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 2
-  },
-  "G6 notebook_run:_build_settings: writes PAIR_TOLERANCE's value": {
-   "file": "notebook_run",
-   "function": "_build_settings",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_run:_build_workers: writes PAIR_TOLERANCE's value": {
-   "file": "notebook_run",
-   "function": "_build_workers",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 notebook_values:display_range: writes PAIR_TOLERANCE's value": {
-   "file": "notebook_values",
-   "function": "display_range",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 tiff_pieces:check_jpeg_piece: writes CONNECTIVITY's value": {
-   "file": "tiff_pieces",
-   "function": "check_jpeg_piece",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 tiff_pieces:check_jpeg_piece: writes LABELLER_CONNECTIVITY's value": {
-   "file": "tiff_pieces",
-   "function": "check_jpeg_piece",
-   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
-   "size": 1
-  },
-  "G6 tiff_pieces:check_jpeg_piece: writes TILE_GRID's value": {
-   "file": "tiff_pieces",
-   "function": "check_jpeg_piece",
    "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
    "size": 1
   },

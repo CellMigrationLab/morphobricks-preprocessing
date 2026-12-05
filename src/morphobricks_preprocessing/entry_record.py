@@ -49,6 +49,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
+from ._io import file_sha256 as file_sha256  # the one file digest (ADR 0014 S2)
 from .entry_errors import (
     UNCERTAIN_CODE,
     UNCERTAIN_MOVED,
@@ -391,15 +392,6 @@ def check_entry_record(path: str | os.PathLike) -> dict[str, object]:
     except json.JSONDecodeError as exc:
         raise EntryRecordError(f"it is not valid JSON ({exc.msg})") from exc
     return _checked(data, Path(path))
-
-
-def file_sha256(path: Path) -> str:
-    """Return the SHA-256 of a file's bytes, read in blocks."""
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def output_files(folder: str | os.PathLike) -> dict[str, str]:

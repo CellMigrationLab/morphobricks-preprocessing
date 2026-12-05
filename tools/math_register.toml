@@ -27,14 +27,16 @@
 "recorded_sizes" = "pixel sizes: recorded and fitted"
 
 [constants]
-# NAME = { home = module, value = number }
-LABELLER_CONNECTIVITY = { home = "mask_requests", value = 8 }
-CONNECTIVITY = { home = "he_tissue_rule", value = 8 }
+# NAME = { home = module, value = number }; scan_value = false (with why) stops the literal scan
+# of a value too common to tell apart (owner decision of 5 December 2026); a second assignment
+# of the name is still refused.
+LABELLER_CONNECTIVITY = { home = "mask_requests", value = 8, scan_value = false, why = "8 is also a bit depth, a codec code and a cache size; owner decision of 5 December 2026: scan only the scientific values" }
+CONNECTIVITY = { home = "he_tissue_rule", value = 8, scan_value = false, why = "8 is also a bit depth, a codec code and a cache size; owner decision of 5 December 2026: scan only the scientific values" }
 WHITE_PERCENTILE = { home = "he_tissue_rule", value = 99.9 }
 OFFSET_FRACTION = { home = "channel_identity", value = 0.003 }
-PAIR_TOLERANCE = { home = "channel_identity_model", value = 0.5 }
-TILE_GRID = { home = "image_qc", value = 8 }
-ENTROPY_BINS = { home = "image_qc", value = 64 }
+PAIR_TOLERANCE = { home = "channel_identity_model", value = 0.5, scan_value = false, why = "0.5 is also a widget step and a display percentile; owner decision of 5 December 2026" }
+TILE_GRID = { home = "image_qc", value = 8, scan_value = false, why = "8 is also a bit depth, a codec code and a cache size; owner decision of 5 December 2026: scan only the scientific values" }
+ENTROPY_BINS = { home = "image_qc", value = 64, scan_value = false, why = "64 is also the length of a SHA-256 in hexadecimal; owner decision of 5 December 2026" }
 FLOW_ITERATIONS = { home = "segmentation_cellpose_settings", value = 200 }
 
 [primitives]

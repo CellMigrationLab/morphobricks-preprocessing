@@ -29,6 +29,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
+from .records_file import unique_object
 from .validation import ValidationIssue, agree, error, plural
 
 if TYPE_CHECKING:
@@ -338,10 +339,7 @@ def _checked_codes(codes: object) -> dict[str, str]:
 
 
 def _unique_keys(pairs: list[tuple[str, object]]) -> dict:
-    """Build one JSON object, refusing a key it holds twice."""
-    found: dict = {}
-    for key, value in pairs:
-        if key in found:
-            raise LabLinksError(f"the key {key!r} is given twice in one object")
-        found[key] = value
-    return found
+    """Build one JSON object, refusing a repeated key (:func:`.records_file.unique_object`)."""
+    return unique_object(
+        pairs, lambda key: LabLinksError(f"the key {key!r} is given twice in one object")
+    )

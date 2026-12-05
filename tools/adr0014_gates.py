@@ -39,6 +39,13 @@ MIN_STATEMENTS, SIMILARITY, CLONE_TOKENS = 6, 0.85, 50
 MAX_COMMAND_STATEMENTS, MAX_CELL_LINES = 25, 15
 LOOPS = (ast.For, ast.While, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+GEOMETRY = frozenset(
+    {"min", "max", "step", "value", "width", "height", "figsize", "dpi", "fontsize",
+     "linewidth", "alpha", "size", "maxsize", "layout"}
+)  # fmt: skip
+"""Keywords of plot and widget geometry, which ADR 0014 G6 does not scan."""
+TEST_DATA = "testing"
+"""Modules that write synthetic test data: their random draws are not statistics (G4)."""
 
 
 def _layers() -> dict[str, str]:
@@ -102,7 +109,7 @@ def primitive_findings(register: dict) -> list[dict]:
     homes, extra = set(register["math"]), register["primitives"].get("extra", [])
     found = []
     for name, _path, tree in _modules():
-        if name in homes:
+        if name in homes or name.startswith(TEST_DATA):
             continue
         for function in _functions(tree):
             for call in (n for n in ast.walk(function) if isinstance(n, ast.Call)):
@@ -218,12 +225,14 @@ def _literal_uses(name: str, tree: ast.AST, constants: dict, imported: set[str])
             if isinstance(node, ast.Compare):
                 literals += node.comparators
             elif isinstance(node, ast.Call):
-                literals += [k.value for k in node.keywords]
-        for literal in literals:
+                literals += [k.value for k in node.keywords if k.arg not in GEOMETRY]
+        for literal in literals:  # keywords of plot and widget geometry are not scanned
             value = getattr(literal, "value", None)
             if not isinstance(literal, ast.Constant) or type(value) not in (int, float):
                 continue
             for constant, entry in constants.items():
+                if not entry.get("scan_value", True):
+                    continue
                 if value == entry["value"] and entry["home"] != name and constant not in imported:
                     found.append(_finding("G6", name, function.name, f"writes {constant}'s value"))
     return found

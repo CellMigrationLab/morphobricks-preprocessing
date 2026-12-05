@@ -9,6 +9,7 @@ from collections.abc import Collection, Mapping, Sequence
 import numpy as np
 
 from .axes import AxisMapping
+from .preview_render import HIGH_PERCENTILE, LOW_PERCENTILE
 from .recorded_sizes import PIXELS, SIZE_ROLES, RecordedSize
 
 _DIGITS = re.compile(r"(\d+)")
@@ -30,8 +31,10 @@ def _finite(pixels: np.ndarray) -> np.ndarray:
     return pixels[np.isfinite(pixels)] if pixels.dtype.kind == "f" else pixels
 
 
-def display_range(pixels: np.ndarray, low: float = 0.5, high: float = 99.5) -> tuple[float, float]:
-    """Return the brightness range used to show a plane (finite values only)."""
+def display_range(
+    pixels: np.ndarray, low: float = LOW_PERCENTILE, high: float = HIGH_PERCENTILE
+) -> tuple[float, float]:
+    """Return the brightness range used to show a plane (finite values only; the previews' own)."""
     finite = _finite(pixels)
     if finite.size == 0:
         return 0.0, 1.0
