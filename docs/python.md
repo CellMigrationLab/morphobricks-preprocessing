@@ -186,7 +186,9 @@ mask_axes=None, missing_as_singleton=None, write_report=True)` is `check`: `chec
 each input comes from: `plan.axes_source` is `"given"`, `"recorded"` (the earlier run's) or
 `"headers"` (every image names its axes); without any, `plan.problems` asks for `axes`.
 `preprocess_dataset(plan, settings=None, image_type=None, progress=None, run_options=None)`
-runs it with `run_experiment`; `settings` are those of `mp.settings.load_settings()`.
+runs it with `run_experiment`; `settings` are those of `mp.settings.load_settings()`. Without
+`image_type`, the run takes the one image type the published description declares for every
+acquisition (your declaration, as the notebook does); the headers' suggestion is never applied.
 
 Omitted and explicit inputs differ: `exclude=None` keeps the earlier run's exclusions,
 `exclude=()` clears them; `masks_folder=None` keeps the recorded masks folder,
@@ -228,9 +230,10 @@ mp.preprocess_dataset(mp.plan_preprocessing(output_folder=out))
 assert wf.validate_masks(output_folder=out).ok
 ```
 
-The rules `he_tissue_v1` and `he_tissue_v2` are provisional; inspect the masks. A run without a
-masks folder gets `<experiment>_masks` (or `masks_folder=`), recorded by running preprocessing
-again. The masks are tissue regions: use them as `region_mask` in the next brick, never as
+The rules `he_tissue_v1` and `he_tissue_v2` are provisional; inspect the masks. `images=None`
+(the default) is every image declared RGB; an empty list is refused, never read as "every
+image". A run without a masks folder gets `<experiment>_masks` (or `masks_folder=`), recorded by
+running preprocessing again. The masks are tissue regions: use them as `region_mask` in the next brick, never as
 cells.
 
 ## Cellpose

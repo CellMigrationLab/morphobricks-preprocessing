@@ -21,6 +21,7 @@ calls the functions the command line and the notebook call.
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -117,6 +118,42 @@ class DatasetScan:
         )
 
 
+def path_list(name: str, value: Iterable[str] | None) -> tuple[str, ...] | None:
+    """Return ``value`` as a tuple of paths (None stays None); a plain string is refused.
+
+    A string would otherwise be read letter by letter (``exclude="a.tif"``); every step of the
+    API takes its lists of images through this check.
+    """
+    if value is None:
+        return None
+    if isinstance(value, (str, bytes)):
+        raise TypeError(f"{name}: give a list of paths, e.g. [{value!r}], not a string")
+    return tuple(value)
+
+
+def id_list(name: str, value: Iterable[str]) -> tuple[str, ...]:
+    """Return ``value`` as a tuple of non-empty strings; a plain string or an empty ID is refused.
+
+    Nothing is dropped or read letter by letter: channel IDs and roles are statements.
+    """
+    if isinstance(value, (str, bytes)):
+        raise TypeError(f"{name}: give one ID per item, e.g. ({value!r},), not a string")
+    items = tuple(value)
+    if any(not isinstance(item, str) or not item for item in items):
+        raise ValueError(f"{name}: every ID is a non-empty string, got {items}")
+    return items
+
+
+def require_bool(name: str, value: object) -> bool:
+    """Return ``value`` when it is True or False; anything else (``"no"``, 0, None) is refused.
+
+    A statement such as ``comparable`` is never read from a value's truthiness.
+    """
+    if not isinstance(value, bool):
+        raise TypeError(f"{name}: give True or False, got {value!r}")
+    return value
+
+
 def scan_dataset(
     experiment: str | os.PathLike,
     output_folder: str | os.PathLike | None = None,
@@ -144,7 +181,8 @@ def scan_dataset(
     """
     root = Path(experiment).resolve()
     output = Path(output_folder).resolve() if output_folder else default_output_folder(root)
-    excluded = tuple(sorted({normalise_relative_path(path) for path in exclude}))
+    listed = path_list("exclude", exclude)
+    excluded = tuple(sorted({normalise_relative_path(path) for path in listed}))
     discovery = discover_experiment(root, output)
     issues = [*discovery.issues, *non_nfc_folders_issue(discovery.leaves)]
     scan = DatasetScan(root, output, excluded, discovery, tuple(issues))
@@ -170,4 +208,4 @@ def scan_dataset(
     return DatasetScan(root, output, excluded, discovery, tuple(issues), draft, found, rec)
 
 
-__all__ = ["DatasetScan", "scan_dataset"]
+__all__ = ["id_list", "path_list", "require_bool", "DatasetScan", "scan_dataset"]

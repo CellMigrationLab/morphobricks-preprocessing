@@ -25,7 +25,15 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
   `preprocess_dataset`, exported from the package root; with `register_masks`,
   `validate_masks`, `generate_tissue_masks`, `segment_dataset` and every result, answer and
   refusal type in `morphobricks_preprocessing.workflow`. `describe`, `check`, `run`,
-  `declare-masks`, `masks` and `tissue-mask` call them (words and exit codes unchanged).
+  `declare-masks`, `masks` and `tissue-mask` call them (words and exit codes unchanged, except
+  the `check` additions under Fixed). Strict answers are checked with the notebook's own folder
+  check and published by the one description writer under one hold of the lock (no draft file
+  is written); without `image_type`, `preprocess_dataset` takes the one type the description
+  declares, as the notebook does (`image_type.described_image_type`, now shared by both; the
+  command line keeps its order: `--image-type`, the earlier run's, then the suggestion).
+  Statements and choices of the wrong kind are refused, never coerced: `comparable="False"`,
+  an unknown `image_type`, a plain string for a list of channels or images, an empty channel
+  ID, or `overwrite="False"` raise `TypeError` or `ValueError`.
 
 ### Changed
 
@@ -47,8 +55,12 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 - **`check` accepts a described experiment whose acquisitions list different channels, as
   `run` does**: for a described experiment it leaves out the experiment-wide comparisons the
   run replaces by the description's own (`channel_names_differ`, `mixed_dtypes`,
-  `inconsistent_dimensions`) and adds the description's layout checks. A different channel
-  count inside one folder is still refused.
+  `inconsistent_dimensions`) and adds the checks `run` makes of the description before any
+  pixel is read: its layout checks, the declared image types against each unit
+  (`R_HETEROGENEOUS_LAYOUT_NOT_ENABLED` and the image-type issues), and a published
+  `morphobricks.toml` that cannot be read (`E_TOML_SYNTAX` and the reader's other codes; `check`
+  said nothing about it before). These are printed after the folder check, whose `Checks:` line
+  counts only its own issues. A different channel count inside one folder is still refused.
 - **`check` checks what the next `run` reads**: without `--exclude` and `--masks`, it takes the
   earlier run's exclusions and masks folder, as `run` does, and says so. A check of an output
   folder whose run used `--masks` checked no masks before.

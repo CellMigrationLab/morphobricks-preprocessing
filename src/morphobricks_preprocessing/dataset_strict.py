@@ -4,21 +4,27 @@ The notebook's *Channels* and *Check and save* screens hold the user's answers a
 :class:`.draft_answers.DraftAnswers`; this module runs the same steps on answers a Python caller
 built, with the same functions and nothing else:
 
-1. the folder and header check (:func:`.run.preflight.preflight`) and the axis roles the user
-   confirmed (:func:`.axis_review.review_axes`);
+1. the folder and header check as the notebook runs it (:func:`.run.preflight.preflight` with
+   the headers bound to the files, then :func:`.unit_consistency.unit_checked`) and the axis
+   roles the user confirmed (:func:`.axis_review.review_axes`);
 2. each unit's channel count through those roles (:func:`.channel_units.unit_layouts`,
    :func:`.channel_units.unit_channel_counts`), so tags saved for another image are refused;
 3. the candidate (:func:`.draft_answers.description_from_draft`: every confirmation or none)
    checked on its exact bytes with the run's checks (:func:`.description_candidate.
    check_candidate`), with the re-confirmations the removals cover
    (:func:`.description_removal.reconfirmations`);
-4. on ``publish``: :func:`.run.draft_file.save_draft` then :func:`.run.draft_file.publish_draft`
-   under the output folder's lock, the draft file read back and deleted on success.
+4. on ``publish``: the answers pass the draft file's strict reader and its pinned Spec commit
+   (:func:`.draft_format.answers_to_bytes`, :func:`.run.draft_file.require_current_spec`), as
+   :func:`.run.draft_file.save_draft` checks them, then the candidate built from them is
+   published by the one writer, :func:`.run.description_file.publish_description`, with the
+   answers' base and mode switch, as :func:`.run.draft_file.publish_draft` passes them; all of it
+   under one hold of the output folder's lock. No draft file is written, so none can be left
+   behind (an earlier version saved one and could not remove it when a run took the lock
+   between the save and the publication).
 
 A folder that already holds a saved notebook draft (``morphobricks.draft.json``) is refused
-(``R_DRAFT_EXISTS``): the user's notebook answers are never replaced from Python. If the
-publication is refused after the draft was saved, the draft this call saved is removed again,
-so the folder is left as it was.
+(``R_DRAFT_EXISTS``, checked under the lock): the user's notebook answers are never replaced
+from Python. A refused publication writes nothing.
 """
 
 from __future__ import annotations
@@ -33,10 +39,12 @@ from .description_candidate import CandidateCheck, check_candidate
 from .description_removal import reconfirmations
 from .draft import DraftError
 from .draft_answers import DraftAnswers, apply_answers, description_from_draft
-from .run.description_file import DraftExists
-from .run.draft_file import NO_DRAFT, draft_generation, publish_draft, save_draft
-from .run.lock import output_lock
+from .draft_format import answers_from_bytes, answers_to_bytes
+from .run.description_file import publish_description
+from .run.draft_file import require_current_spec
+from .run.output_guard import refuse_output_inside_masks
 from .run.preflight import preflight
+from .unit_consistency import unit_checked
 
 COUNT_DAY_NEEDED = (
     "an acquisition's image count changed since publication: give the day you confirm the new "
@@ -50,7 +58,11 @@ AXES_NEEDED = (
 
 def _counts(scan: DatasetScan, draft: object, axes: object, missing: bool) -> tuple:
     """Return the check, the axis review (None without axes) and each unit's channel count."""
-    pre = preflight(scan.experiment, scan.output_folder, exclude=scan.excluded)
+    # The notebook's folder check: each header bound to its file's fingerprint (audit batch 33)
+    # and the whole-experiment comparisons made inside each unit (a described run).
+    pre = unit_checked(
+        preflight(scan.experiment, scan.output_folder, exclude=scan.excluded, bind_headers=True)
+    )
     if axes is None:
         return pre, None, {}
     review = review_axes(pre.metadata, axes, missing_as_singleton=missing)
@@ -135,34 +147,24 @@ def _publish(
     counts: dict,
     terms: tuple,
 ) -> object:
-    """Save the answers as the draft file and publish it (the notebook's two writers)."""
+    """Publish the answers' description under one hold of the lock; no draft file is written."""
     output = scan.output_folder
-    output.mkdir(parents=True, exist_ok=True)
-    if draft_generation(output) != NO_DRAFT:
-        raise DraftExists(output)
+    refuse_output_inside_masks(output)
+    checked = answers_from_bytes(answers_to_bytes(answers))  # the draft file's strict reader
+    require_current_spec(checked)
+    candidate = description_from_draft(scan.draft, checked, channel_counts=counts)
     confirmations, removals, recorded_on = terms
-    written = save_draft(output, scan.draft, answers, expected=NO_DRAFT)
-    saved = draft_generation(output)
-    try:
-        return publish_draft(
-            output,
-            scan.draft,
-            channel_counts=counts,
-            confirmations=confirmations,
-            removals=removals,
-            recorded_on=recorded_on,
-            expected=saved,
-        )
-    except BaseException:
-        _remove_own_draft(output, written, saved)
-        raise
-
-
-def _remove_own_draft(output: object, written: object, saved: str) -> None:
-    """Remove the draft this call saved, only while it is still that file (under the lock)."""
-    with output_lock(output):
-        if draft_generation(output) == saved:
-            written.unlink()
+    output.mkdir(parents=True, exist_ok=True)
+    return publish_description(
+        output,
+        candidate,
+        base_sha256=checked.base_sha256,
+        confirmations=confirmations,
+        removals=removals,
+        recorded_on=recorded_on,
+        switch_mode=checked.switch_mode,
+        write_design=True,
+    )
 
 
 __all__ = ["AXES_NEEDED", "COUNT_DAY_NEEDED", "describe_strict"]

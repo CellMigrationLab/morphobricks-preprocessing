@@ -104,6 +104,24 @@ def declared_image_type(description: Description | None) -> str | None:
     return RGB if types == {RGB} else None
 
 
+def described_image_type(description: Description | None) -> str | None:
+    """Return the run's image type the description declares: one type for every unit, or None.
+
+    ``"rgb"`` or ``"fluorescence"`` when every acquisition is declared the same kind; None
+    without a description or when the kinds differ. The notebook's described run and
+    :func:`.dataset_run.preprocess_dataset` take it as the user's answer (never the headers').
+    """
+    if description is None:
+        return None
+    kinds = {
+        unit.image_type == RGB
+        for repeat in description.repeats.values()
+        for member in repeat.members.values()
+        for unit in member.technical_repeats.values()
+    }
+    return None if len(kinds) != 1 else (RGB if kinds.pop() else FLUORESCENCE)
+
+
 def review_image_type(
     metadata: MetadataReport, review: AxisReview, *, declared: str | None = None
 ) -> ImageTypeReview:

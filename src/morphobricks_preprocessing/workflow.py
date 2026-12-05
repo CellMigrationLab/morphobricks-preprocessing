@@ -60,6 +60,8 @@ from .dataset_describe import (
     register_dataset,
 )
 from .dataset_masks import (
+    NO_MASKS,
+    UNUSABLE,
     MaskRegistration,
     MasksNotRegistered,
     MaskValidation,
@@ -80,7 +82,15 @@ from .dataset_run import (
 )
 from .dataset_scan import DatasetScan, scan_dataset
 from .dataset_segment import DatasetSegmentation, SegmentationChoice, segment_dataset
-from .dataset_tissue import TissueMasks, TissueMasksRefused, generate_tissue_masks
+from .dataset_tissue import (
+    MASKS_FOLDER_RECORDED,
+    MASKS_FOLDER_REFUSED,
+    NO_RGB,
+    PREREQUISITE,
+    TissueMasks,
+    TissueMasksRefused,
+    generate_tissue_masks,
+)
 from .description_removal import Removal, RemovalQuestion
 from .draft import Draft, DraftError, OpenQuestion
 from .draft_answers import (
@@ -107,9 +117,15 @@ __all__ = [
     "CANNOT_DESCRIBE",
     "GIVEN",
     "HEADERS",
+    "MASKS_FOLDER_RECORDED",
+    "MASKS_FOLDER_REFUSED",
     "NO_IMAGES",
+    "NO_MASKS",
+    "NO_RGB",
+    "PREREQUISITE",
     "RECORDED",
     "SPEC_COMMIT",
+    "UNUSABLE",
     "Calibration",
     "CalibrationEntry",
     "ChannelAnswer",

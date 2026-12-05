@@ -29,13 +29,15 @@ from typing import Any, Literal
 
 from .axes import AxisMapping, reference_axes
 from .axis_review import review_axes
+from .dataset_check import taken_over
+from .dataset_scan import path_list
 from .discovery import default_output_folder
-from .image_type import ImageTypeReview, review_image_type
+from .image_type import ImageTypeReview, described_image_type, review_image_type
 from .manifest import RunManifest
 from .metadata import header_axes
 from .required_description import description_required_issue, is_published
 from .run import Preflight, RunResult, preflight, run_experiment
-from .run.description_run import published_image_type
+from .run.description_run import load_description, published_image_type
 from .run.recorded import usable
 from .run.reuse import read_previous, recorded_experiment_root
 from .validation import ValidationIssue
@@ -170,17 +172,15 @@ def plan_preprocessing(
     Parameters are those of :func:`.run.run_experiment`; ``experiment`` None takes the one the
     earlier run in ``output_folder`` recorded. Nothing is written.
     """
+    exclude = path_list("exclude", exclude)  # a string is refused before anything
     root, output, missing = _folders(experiment, output_folder)
     if missing is not None:
         return PreprocessingPlan(None, output, refusal=missing)
     if not is_published(output):  # every run is described: nothing is read
         return PreprocessingPlan(root, output, refusal=description_required_issue(output))
     recorded = usable(read_previous(output)[0])
-    if exclude is None and recorded is not None:
-        listed = tuple(recorded.settings.exclude)  # the preflight leaves them out too
-    else:
-        listed = tuple(exclude or ())
-    masks = None if masks_folder is False else masks_folder
+    # the inputs the run will use: omitted ones are the earlier run's, as validate_dataset checks
+    listed, masks, _ = taken_over(recorded, exclude, masks_folder)
     pre = preflight(root, output, exclude=listed, masks_folder=masks, mask_axes=mask_axes)
     mapping, source, problem = resolve_axes(pre, recorded, axes)
     image_type = None
@@ -201,7 +201,7 @@ def plan_preprocessing(
         axes_source=source,
         axes_problem=problem,
         image_type=image_type,
-        exclude=None if exclude is None else tuple(exclude),
+        exclude=path_list("exclude", exclude),
         masks_folder=masks_folder,
         mask_axes=mask_axes,
         missing_as_singleton=missing_as_singleton,
@@ -227,8 +227,10 @@ def preprocess_dataset(
         mode, memory limit, bin count, histogram and intensity settings
         (:func:`.settings.run_arguments`). None: each as recorded, else its default.
     image_type
-        ``"fluorescence"`` or ``"rgb"``, your answer; None: as recorded (the suggestion,
-        ``plan.image_type.suggested``, is never applied for you).
+        ``"fluorescence"`` or ``"rgb"``, your answer. None: the one image type the published
+        description declares for every acquisition (your declaration, as the notebook's
+        described run takes it, :func:`.image_type.described_image_type`), else as recorded.
+        The suggestion from the headers, ``plan.image_type.suggested``, is never applied.
     progress
         ``progress(done, total, relative_path)`` per image read.
     run_options
@@ -249,6 +251,9 @@ def preprocess_dataset(
 
         arguments.update(run_arguments(settings))
     arguments.update(run_options or {})
+    if image_type is None:
+        found, _ = load_description(Path(plan.output_folder))
+        image_type = described_image_type(None if found is None else found.description)
     return run_experiment(
         plan.experiment,
         plan.axes,

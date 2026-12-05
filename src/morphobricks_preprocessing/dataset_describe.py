@@ -36,7 +36,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .axes import AxisMapping
-from .dataset_scan import DatasetScan
+from .dataset_scan import DatasetScan, id_list, require_bool
 from .describe_ids import apply_ids
 from .description import Description
 from .description_run_text import physical_issues
@@ -64,6 +64,10 @@ class DescribeRefused(ValueError):
     def __init__(self, code: str, message: str, action: str) -> None:
         self.code, self.message, self.action = code, message, action
         super().__init__(f"{message} {action}")
+
+
+FAST_IMAGE_TYPES = ("channels", "rgb", "")
+"""The fast-mode image types (``""``: not answered yet, reported as a blocker)."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -103,6 +107,27 @@ class FastStatements:
     accept_ids: bool = False
     ids: Mapping[str, str] = field(default_factory=dict)
     rgb_header_override: bool | Sequence[str | bool] = False
+
+    def __post_init__(self) -> None:
+        """Refuse a statement of the wrong kind; nothing is coerced, dropped or defaulted.
+
+        ``channels`` is one non-empty ID per channel (a plain string is refused, never read
+        letter by letter); ``comparable`` and ``accept_ids`` are True or False (``"no"`` is
+        refused, never read as true); ``image_type`` is ``"channels"`` or ``"rgb"`` (``""``:
+        not answered yet, a blocker); ``rgb_header_override`` is True, False or a list. The
+        command line splits ``--channels`` itself and argparse limits ``--image-type``.
+        """
+        object.__setattr__(self, "channels", id_list("channels", self.channels))
+        require_bool("comparable", self.comparable)
+        require_bool("accept_ids", self.accept_ids)
+        if self.image_type not in FAST_IMAGE_TYPES:
+            raise ValueError(f"image_type: 'channels' or 'rgb', got {self.image_type!r}")
+        if self.confirmed_on is not None and not isinstance(self.confirmed_on, str):
+            raise TypeError(f"confirmed_on: a 'YYYY-MM-DD' string, got {self.confirmed_on!r}")
+        if not isinstance(self.ids, Mapping):
+            raise TypeError("ids: a mapping {folder label: ID}")
+        if isinstance(self.rgb_header_override, (str, bytes)):
+            raise TypeError("rgb_header_override: give True or a list of folders, not a string")
 
 
 @dataclass(frozen=True)
@@ -214,6 +239,23 @@ def override_units(
     return sorted(found), unknown
 
 
+def tagged_headers(scan: DatasetScan, draft: Draft) -> tuple:
+    """Return the tagged unit, its header channel names and every image's header (no pixel).
+
+    Fast mode's channel list is in the tagged unit's order (the first unit in folder order);
+    the command line names the unit and its header names also when publication is refused.
+    """
+    key = tagged_unit(draft)
+    images = [image for image in scan.discovery.images if image not in scan.excluded]
+    inspected = inspect_images(scan.discovery.root, images)
+    units = {image: leaf.labels for leaf in scan.discovery.leaves for image in leaf.images}
+    tagged = next(
+        (m for m in inspected.files if key is not None and units.get(m.relative_path) == key),
+        None,
+    )
+    return key, (() if tagged is None else tuple(tagged.raw_channel_names)), inspected
+
+
 def describe_fast(
     scan: DatasetScan, statements: FastStatements, *, publish: bool, draft: Draft | None = None
 ) -> DatasetDescription:
@@ -226,17 +268,9 @@ def describe_fast(
         draft, refused = name_ids(_new_draft(scan), statements.ids)
         if refused:
             return DatasetDescription(scan, blockers=tuple(refused))
-    key = tagged_unit(draft)
-    images = [image for image in scan.discovery.images if image not in scan.excluded]
-    inspected = inspect_images(scan.discovery.root, images)
-    units = {image: leaf.labels for leaf in scan.discovery.leaves for image in leaf.images}
-    tagged = next(
-        (m for m in inspected.files if key is not None and units.get(m.relative_path) == key),
-        None,
-    )
-    names = () if tagged is None else tuple(tagged.raw_channel_names)
+    key, names, inspected = tagged_headers(scan, draft)
     base = DatasetDescription(scan, tagged_unit=key, header_names=names)
-    channels = [c for c in statements.channels if c]
+    channels = list(statements.channels)
     override, unknown = override_units(statements.rgb_header_override, scan, draft)
     answers, blockers = fast_answers(
         draft,
@@ -369,6 +403,7 @@ def register_dataset(
 
 
 __all__ = [
+    "tagged_headers",
     "ALREADY_PUBLISHED",
     "CANNOT_DESCRIBE",
     "DatasetDescription",

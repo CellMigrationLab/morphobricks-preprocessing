@@ -32,6 +32,7 @@ from .description_reopen import PublishedState, published_state
 from .draft import Draft, DraftError, draft_from_discovery
 from .draft_answers import DraftAnswers, UnitKey, apply_answers, carry_over
 from .fingerprint import current_fingerprint
+from .image_type import described_image_type
 from .notebook_row_fold import reopen_units
 from .published_answers import (
     confirmed_layouts,
@@ -212,15 +213,7 @@ class _DescribedRun:
     def _described_image_type(self) -> str | None:
         """Return the run's image type from the saved description: one type, or None."""
         state = self._published()
-        if state is None:
-            return None
-        kinds = {
-            unit.image_type == "rgb"
-            for repeat in state.description.repeats.values()
-            for member in repeat.members.values()
-            for unit in member.technical_repeats.values()
-        }
-        return None if len(kinds) != 1 else ("rgb" if kinds.pop() else "fluorescence")
+        return described_image_type(None if state is None else state.description)
 
     def _refresh_axis_next(self) -> None:
         self.axis_next.value = ui.next_steps(

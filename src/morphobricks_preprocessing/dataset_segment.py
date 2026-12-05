@@ -22,6 +22,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .dataset_scan import id_list, path_list, require_bool
 from .segmentation_cellpose import BatchResult, SegmentationJob, run_batch
 from .segmentation_cellpose_model import LoadedModel, choose_model, load_model
 from .segmentation_cellpose_run import check_channel_count, open_pinned
@@ -62,6 +63,12 @@ class SegmentationChoice:
     output: str | None = None
     channel_roles: Sequence[str] = ()
     overwrite: bool = False
+
+    def __post_init__(self) -> None:
+        """Refuse a choice of the wrong kind: a string for a list, or a non-boolean overwrite."""
+        object.__setattr__(self, "channels", id_list("channels", self.channels))
+        object.__setattr__(self, "channel_roles", id_list("channel_roles", self.channel_roles))
+        require_bool("overwrite", self.overwrite)  # "False" never replaces masks
 
 
 @dataclass(frozen=True)
@@ -140,7 +147,7 @@ def segment_dataset(
     plan = resolve_segmentation(inputs, ids)
     fovs = None
     if images is not None:
-        chosen = set(images)
+        chosen = set(path_list("images", images))
         fovs = [fov for fov in inputs.fovs() if fov.relative_path in chosen]
         missing = sorted(chosen - {fov.relative_path for fov in fovs})
         if missing:

@@ -1893,19 +1893,26 @@ Raised during review; to be decided before the milestones that need them:
     `morphobricks_preprocessing.workflow`. Nothing is a second implementation: `describe`,
     `check`, `run`, `declare-masks`, `masks` and `tissue-mask` render these functions' results
     (their words and exit codes kept), and the strict answers go through the notebook's own
-    checks and writers (`check_candidate`, `save_draft`, `publish_draft`). Session choices,
+    folder check (`preflight(bind_headers=True)` then `unit_checked`), its candidate check
+    (`check_candidate`) and the one description writer (`publish_description`, with the
+    answers' base and mode switch, as `publish_draft` passes them). Session choices,
     open to review: the fast-mode statements are one frozen object (`FastStatements`, every
     scientific statement required: `comparable` and `confirmed_on` have no default), the strict
     ones the notebook's `DraftAnswers`; a Python publication never replaces a saved notebook
-    draft (`R_DRAFT_EXISTS`), and a draft it saved is removed again if publication is refused;
+    draft (`R_DRAFT_EXISTS`) and writes no draft file itself (an independent audit of 5 December
+    2026 found that saving one, then publishing it under a second hold of the lock, could leave
+    it behind when a run took the lock in between);
     the H&E rule is an argument with no default in Python (the command line keeps its default,
     `he_tissue_v2`); `preprocess_dataset` never applies the suggested image type (the command
-    line still does, printed); the image-count record date of a reopened strict description is
+    line still does, printed): without `image_type` it takes the one type the description
+    declares for every acquisition, as the notebook's described run does
+    (`described_image_type`); the image-count record date of a reopened strict description is
     an argument (`recorded_on`), never the clock. One correction: `check` judged a described
     experiment by the experiment-wide channel comparison the run replaces, so it refused
     acquisitions with different channel lists that `run` accepts; it now leaves out
     `channel_names_differ`, `mixed_dtypes` and `inconsistent_dimensions` for a described
-    experiment, as the run does, and adds the description's layout checks
+    experiment, as the run does, and adds the checks the run makes of the description before
+    any pixel (layouts, declared image types, an unreadable published file)
     (`described_preflight`). Blockers name the command line's options (`--channels`), whose
     Python keywords are the same names with underscores (a follow-up could word them per
     interface).

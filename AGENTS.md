@@ -465,7 +465,8 @@ src/morphobricks_preprocessing/
                     dataset_scan.py scan_dataset (draft, or the published file reconciled);
                     dataset_describe.py describe_dataset/register_dataset, FastStatements,
                     describe_fast (also CLI describe); dataset_strict.py the strict answers
-                    through the notebook's check_candidate, save_draft and publish_draft;
+                    through the notebook's folder check and check_candidate, published by
+                    publish_description in one hold of the lock (no draft file);
                     dataset_check.py validate_dataset (CLI check; described_preflight);
                     dataset_run.py resolve_axes (also CLI run), plan_preprocessing,
                     preprocess_dataset (run_experiment); dataset_masks.py register_masks (CLI

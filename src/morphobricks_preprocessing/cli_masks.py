@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import argparse
 
-from .dataset_masks import check_mask_step
+from .dataset_masks import UNUSABLE, check_mask_step
 from .mask_scan import DEFAULT_THRESHOLDS, mask_thresholds
 from .mask_text import mask_report_summary, mask_summary
 from .report import format_issues
@@ -113,7 +113,9 @@ def masks_command(args: argparse.Namespace) -> int:
     checked = check_mask_step(step, thresholds=thresholds, progress=progress)
     result = checked.result
     if result is None:  # changed while read, or pixels that cannot be used: nothing written
-        print(format_issues(checked.issues[len(step.issues) :]))
+        (issue,) = checked.issues[len(step.issues) :]
+        # the unusable masks keep the command's own words (no issue frame), as before
+        print(issue.message if issue.code == UNUSABLE else format_issues([issue]))
         return 1
     if result.refusal is not None:  # refused before any mask is read
         print(format_issues([result.refusal]))

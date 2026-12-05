@@ -58,6 +58,8 @@ def test_workflow_c_register_run_validate_and_open_the_objects(tmp_path):
     result = mp.preprocess_dataset(mp.plan_preprocessing(root, out, masks_folder=masks))
     assert result.written, result.issues
 
+    plan = mp.plan_preprocessing(root, out)  # the recorded masks folder, as the run takes it
+    assert plan.preflight.masks is not None and "cells" in plan.preflight.masks.types
     checked = wf.validate_masks(output_folder=out)  # every input as the run recorded it
     assert checked.ok, checked.issues
     assert checked.path.name == mp.MASK_REPORT_FILENAME
@@ -65,6 +67,24 @@ def test_workflow_c_register_run_validate_and_open_the_objects(tmp_path):
     inputs = mp.RunInputs.open(out)
     resolved = inputs.resolve_request(mp.Request(masks=(mp.MaskRequest("cells"),)))
     assert not resolved.refusals and len(resolved.selections) == len(IMAGES)
+
+
+def test_unusable_masks_keep_the_command_line_words_and_python_gets_an_issue(tmp_path, capsys):
+    root, out = described(tmp_path)
+    masks = masks_tree(tmp_path / "masks")
+    wf.register_masks(out, {"cells": "instances"}, masks_folder=masks)
+    assert mp.preprocess_dataset(mp.plan_preprocessing(root, out, masks_folder=masks)).written
+    bad = np.full((16, 16), 2**31, np.uint32)  # labels the reader refuses
+    tifffile.imwrite(masks / "cells" / IMAGES[0], bad, photometric="minisblack")
+    capsys.readouterr()
+    assert main(["masks", "--output", str(out)]) == 1
+    said = capsys.readouterr().out
+    assert "The masks cannot be used: " in said
+    assert "Suggested action" not in said and "Error:" not in said  # the command's own words
+    checked = wf.validate_masks(output_folder=out)
+    assert not checked.ok and checked.path is None
+    assert wf.UNUSABLE in {i.code for i in checked.issues}
+    assert not (out / mp.MASK_REPORT_FILENAME).exists()
 
 
 def test_registration_is_idempotent_and_a_refusal_writes_nothing(tmp_path):
@@ -173,6 +193,43 @@ def test_workflow_d_tissue_masks_registered_and_validated(tmp_path, monkeypatch)
     assert not resolved.refusals
 
 
+def test_the_command_line_prints_each_tissue_mask_as_it_is_written(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("skimage")
+    monkeypatch.setattr(IDENTITY_PATCH, lambda: identities())
+    root, out = he_experiment(tmp_path / "he"), tmp_path / "he_out"
+    statements = fast(channels=("R", "G", "B"), image_type="rgb")
+    assert mp.register_dataset(mp.scan_dataset(root, out), statements).published
+    assert mp.preprocess_dataset(mp.plan_preprocessing(root, out)).written  # no image_type given
+    assert mp.read_manifest(out / mp.MANIFEST_FILENAME).image_type == "rgb"  # the declared one
+    capsys.readouterr()
+    seen = []
+    original = mp.RunInputs.he_tissue_mask
+
+    def watched(self, image, **kwargs):
+        seen.append(capsys.readouterr().out)  # what was printed before this image is read
+        return original(self, image, **kwargs)
+
+    monkeypatch.setattr(mp.RunInputs, "he_tissue_mask", watched)
+    images = ["core_a/a.tif", "core_b/a.tif"]
+    argv = ["tissue-mask", "--output", str(out), "--to", "HETissue", "--rule", "he_tissue_v2"]
+    assert main([*argv, *(f"--image={i}" for i in images)]) == 0
+    first, second = seen
+    assert first.index("Masks folder created") < first.index("provisional")
+    assert images[0] not in first  # nothing about an image before it is done
+    assert second.startswith(f"{images[0]}: mask saved to ")  # printed as soon as it was written
+
+
+def test_tissue_mask_on_an_unreadable_manifest_says_the_run_cannot_be_used(tmp_path, capsys):
+    root, out = described(tmp_path)
+    assert mp.preprocess_dataset(mp.plan_preprocessing(root, out)).written
+    (out / mp.MANIFEST_FILENAME).write_text("{not json", encoding="utf-8")
+    capsys.readouterr()
+    assert main(["tissue-mask", "--output", str(out), "--to", "HETissue"]) == 1
+    assert capsys.readouterr().out.startswith("The run cannot be used: ")
+    with pytest.raises(ValueError):  # ManifestFormatError, for a Python caller
+        wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v2")
+
+
 def test_tissue_masks_refuse_a_fluorescence_run(tmp_path):
     root, out = described(tmp_path)
     assert mp.preprocess_dataset(mp.plan_preprocessing(root, out)).written
@@ -180,5 +237,7 @@ def test_tissue_masks_refuse_a_fluorescence_run(tmp_path):
     with pytest.raises(wf.TissueMasksRefused) as refused:
         wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v2")
     assert refused.value.code == "no_rgb_images"
+    with pytest.raises(ValueError, match="at least one image"):  # () is never "every image"
+        wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v2", images=())
     assert listing(out) == before
     assert not (tmp_path / "experiment_masks").exists()

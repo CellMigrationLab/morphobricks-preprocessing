@@ -138,6 +138,7 @@ def test_python_and_command_line_publish_the_same_description_and_tables(tmp_pat
     py_manifest = mp.read_manifest(py_out / mp.MANIFEST_FILENAME)
     assert cli_manifest.mapping == py_manifest.mapping
     assert cli_manifest.settings == py_manifest.settings
+    assert cli_manifest.image_type == py_manifest.image_type == "fluorescence"  # declared
 
 
 def test_python_and_command_line_check_agree(tmp_path, capsys):
@@ -308,8 +309,9 @@ def test_workflow_b_units_with_different_channel_orders_and_an_extra_channel(tmp
     assert not (out / TOML).exists()
     registered = mp.register_dataset(scan, answers, axes=axes)
     assert registered.published and not (out / "morphobricks.draft.json").exists()
-    # check judges a described experiment as the run does: the experiment-wide channel checks
-    # (channel_names_differ, different_channel_counts) are replaced by the description's own.
+    # check judges a described experiment as the run does: the experiment-wide channel-name
+    # check (channel_names_differ) is replaced by the description's own; different_channel_counts
+    # is kept, since it compares the images of one folder only.
     assert mp.validate_dataset(root, out).ok
     assert main(["check", str(root), "--output", str(out)]) == 0
     result = mp.preprocess_dataset(mp.plan_preprocessing(root, out, axes=axes))
@@ -343,6 +345,64 @@ def test_strict_publication_never_replaces_a_saved_notebook_draft(tmp_path):
     with pytest.raises(wf.DraftExists):
         mp.register_dataset(scan, answers, axes=mp.AxisMapping("CYX", ("C", "Y", "X")))
     assert (out / "morphobricks.draft.json").read_text(encoding="utf-8") == "{}"
+    assert not (out / TOML).exists()
+
+
+def test_strict_publication_while_a_run_holds_the_lock_leaves_nothing(tmp_path):
+    from morphobricks_preprocessing.run.lock import output_lock  # a run holding the folder
+
+    root, out = experiment(tmp_path / "experiment"), tmp_path / "out"
+    scan = mp.scan_dataset(root, out)
+    answers = _strict_answers(scan, {"ctrl": ("DNA", "ACTIN"), "treated": ("DNA", "ACTIN")})
+    axes = mp.AxisMapping("CYX", ("C", "Y", "X"))
+    out.mkdir()
+    with output_lock(out), pytest.raises(wf.OutputLockedError):
+        mp.register_dataset(scan, answers, axes=axes)
+    assert listing(out) == {}  # no draft file left to be taken for the notebook's
+    assert mp.register_dataset(scan, answers, axes=axes).published  # once the run is done
+
+
+def test_fast_statements_refuse_a_string_or_an_empty_channel(tmp_path):
+    with pytest.raises(TypeError, match="not a string"):
+        fast(channels="DNA")
+    with pytest.raises(ValueError, match="non-empty"):
+        fast(channels=("DAPI", "", "Actin"))
+    with pytest.raises(TypeError, match="not a string"):
+        fast(rgb_header_override="ctrl")
+    assert fast(channels=["DAPI", "Actin"]).channels == ("DAPI", "Actin")
+
+
+@pytest.mark.parametrize(
+    ("changes", "error"),
+    [
+        ({"comparable": "False"}, TypeError),  # never read as true
+        ({"accept_ids": "no"}, TypeError),
+        ({"comparable": 1}, TypeError),
+        ({"image_type": "RGB"}, ValueError),  # never read as channels
+        ({"image_type": "fluorescence"}, ValueError),
+        ({"confirmed_on": 20261204}, TypeError),
+    ],
+)
+def test_a_statement_of_the_wrong_kind_is_refused_never_coerced(changes, error):
+    with pytest.raises(error):
+        fast(**changes)
+
+
+def test_a_path_list_given_as_a_string_is_refused(tmp_path):
+    root, out = experiment(tmp_path / "experiment"), tmp_path / "out"
+    for step in (mp.scan_dataset, mp.validate_dataset, mp.plan_preprocessing):
+        with pytest.raises(TypeError, match="not a string"):
+            step(root, out, exclude="ctrl/repeat_1/image_01.tif")
+
+
+def test_a_refused_publication_still_names_the_tagged_unit(tmp_path, capsys):
+    root, out = experiment(tmp_path / "experiment"), tmp_path / "out"
+    argv = ["describe", str(root), "--output", str(out), "--channels", "A,B"]
+    argv += ["--image-type", "channels", "--accept-ids", "--comparable"]
+    assert main([*argv, "--confirmed-on", DAY, "--publish"]) == 1  # B is a colour token
+    said = capsys.readouterr().out
+    assert "Not published: " in said
+    assert "the order of the tagged unit ctrl / repeat_1" in said  # not "(none)"
     assert not (out / TOML).exists()
 
 
@@ -424,4 +484,4 @@ def test_a_publication_from_a_stale_scan_is_refused_and_changes_nothing(tmp_path
     before = listing(out)
     with pytest.raises(wf.PublicationRefused, match="R_PUBLISHED_FILE_CHANGED"):  # older base
         mp.register_dataset(reopened, answers, axes=axes)
-    assert listing(out) == before  # and the draft it saved was removed again
+    assert listing(out) == before  # nothing written, no draft file either

@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Literal
 
 from .axes import AxisMapping, AxisReview
+from .dataset_scan import path_list
 from .description_run_text import physical_issues
 from .discovery import default_output_folder
 from .image_type import ImageTypeReview, review_image_type
@@ -111,13 +112,17 @@ class DatasetCheck:
         return tuple(issue for issue in self.issues if issue.is_error)
 
 
-def _taken_over(
+def taken_over(
     recorded: RunManifest | None,
     exclude: Iterable[str] | None,
     masks_folder: str | os.PathLike | Literal[False] | None,
 ) -> tuple[tuple[str, ...], str | os.PathLike | None, tuple[str, ...]]:
-    """Return the exclusions and masks folder to check, and what the earlier run gave."""
-    given = None if exclude is None else tuple(exclude)
+    """Return the exclusions and masks folder to check, and what the earlier run gave.
+
+    The run's own rule for omitted inputs (``exclude=None``, ``masks_folder=None``: the earlier
+    run's); :func:`.dataset_run.plan_preprocessing` checks the same inputs.
+    """
+    given = path_list("exclude", exclude)
     taken = []
     if recorded is not None and not given and given != () and recorded.settings.exclude:
         given = tuple(recorded.settings.exclude)
@@ -195,12 +200,13 @@ def validate_dataset(
         Read :attr:`DatasetCheck.ok`, :attr:`~DatasetCheck.issues` (each with its ``code``,
         ``message``, ``paths`` and ``action``) and :attr:`~DatasetCheck.suggested_axes`.
     """
+    exclude = path_list("exclude", exclude)  # a string is refused before anything
     root = Path(experiment).resolve()
     output = Path(output_folder).resolve() if output_folder else default_output_folder(root)
     if not is_published(output):  # every run is described: nothing is read or written
         return DatasetCheck(root, output, refusal=description_required_issue(output))
     recorded = usable(read_previous(output)[0])
-    excluded, masks, taken = _taken_over(recorded, exclude, masks_folder)
+    excluded, masks, taken = taken_over(recorded, exclude, masks_folder)
     if missing_as_singleton is None:
         missing = recorded.settings.missing_as_singleton if recorded is not None else False
     else:
@@ -235,4 +241,4 @@ def validate_dataset(
     )
 
 
-__all__ = ["DatasetCheck", "undeclared_masks", "validate_dataset"]
+__all__ = ["DatasetCheck", "taken_over", "undeclared_masks", "validate_dataset"]

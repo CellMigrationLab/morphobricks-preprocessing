@@ -128,7 +128,7 @@ def _read_draft_bytes(folder: Path) -> bytes | None:
         ) from error
 
 
-def _require_current_spec(answers: DraftAnswers) -> None:
+def require_current_spec(answers: DraftAnswers) -> None:
     """Refuse answers recorded under another pinned Spec commit; never rewrite the commit."""
     if answers.spec_commit != SPEC_COMMIT:
         raise DraftFileError(
@@ -225,7 +225,7 @@ def save_draft(
     refuse_output_inside_masks(folder)
     apply_answers(draft, answers)
     data = answers_to_bytes(answers)
-    _require_current_spec(answers_from_bytes(data))
+    require_current_spec(answers_from_bytes(data))
     folder.mkdir(parents=True, exist_ok=True)
     with output_lock(folder):
         # a symbolic link is refused, never replaced; another generation is never replaced
@@ -265,7 +265,7 @@ def _read_answers(folder: Path) -> DraftAnswers:
     if data is None:
         raise DraftFileError(f"{folder / DRAFT_FILENAME} does not exist", "no_draft")
     answers = answers_from_bytes(data)
-    _require_current_spec(answers)
+    require_current_spec(answers)
     try:
         check_base(answers.base_sha256, read_file_bytes(folder / DESCRIPTION_FILENAME))
     except DescriptionError as error:

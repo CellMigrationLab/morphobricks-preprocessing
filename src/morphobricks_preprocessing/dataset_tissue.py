@@ -26,6 +26,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .dataset_scan import path_list
 from .plane_errors import PlaneReadError
 from .run_inputs import RunInputs
 from .run_inputs_tissue import rgb_positions
@@ -116,7 +117,10 @@ def _opened(
 ) -> tuple[RunInputs, tuple[str, ...]]:
     """Open the run and check every input before anything is written or created."""
     run = output_folder if isinstance(output_folder, RunInputs) else RunInputs.open(output_folder)
-    chosen = tuple(images or ()) or rgb_positions(run)
+    given = path_list("images", images)
+    if given == ():  # () never stands for "every image"
+        raise ValueError("images: give at least one image, or None for every RGB image")
+    chosen = rgb_positions(run) if given is None else given
     if not chosen:
         raise TissueMasksRefused(
             NO_RGB,
@@ -143,6 +147,7 @@ def generate_tissue_masks(
     images: Iterable[str] | None = None,
     masks_folder: str | os.PathLike | None = None,
     progress: Callable[[int, int, str], None] | None = None,
+    before_each: Callable[[TissueMasks], None] | None = None,
 ) -> TissueMasks:
     """Write the H&E tissue mask of each chosen RGB image of a run as region mask ``mask_id``.
 
@@ -164,11 +169,17 @@ def generate_tissue_masks(
         (None: ``<experiment>_masks``).
     progress
         ``progress(done, total, image)`` before each image.
+    before_each
+        ``before_each(so_far)`` before each image, with what is done so far (the masks folder
+        created, if any, and the masks already written): the command line prints its opening
+        lines before the first image and each image's line before the next one is read.
 
     Raises
     ------
-    RunInputsError
-        When the run cannot be opened.
+    RunInputsError, ManifestFormatError
+        When the run cannot be opened (both are ``ValueError``).
+    ValueError
+        For ``images=()``, never read as every image.
     TissueMasksRefused
         Before anything is written or created (no RGB image, the rule, the extra, an image the
         rule cannot take, a masks folder that cannot be created).
@@ -189,6 +200,8 @@ def generate_tissue_masks(
     for done, image in enumerate(chosen):
         if progress is not None:
             progress(done, len(chosen), image)
+        if before_each is not None:
+            before_each(TissueMasks(**base, written=tuple(written)))
         try:
             written.append(run.he_tissue_mask(image, output_mask_id=mask_id, rule=rule))
         # Every refusal: RunInputsError, a missing extra, and a plane that cannot be read (#469).

@@ -26,6 +26,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from .dataset_scan import path_list
 from .mask_binding import MaskChangedError
 from .mask_declare import (
     DeclaredMasks,
@@ -212,7 +213,7 @@ def validate_masks(
     step = prepare_mask_step(
         experiment,
         output_folder,
-        exclude=None if exclude is None else tuple(exclude),
+        exclude=path_list("exclude", exclude),
         masks_folder=masks_folder,
         mask_axes=mask_axes,
         verify_content=verify_content,

@@ -49,7 +49,7 @@ import shlex
 from pathlib import Path
 
 from .cli_describe_options import add_describe_parser as add_describe_parser
-from .dataset_describe import DatasetDescription, FastStatements
+from .dataset_describe import DatasetDescription, FastStatements, tagged_headers
 from .dataset_describe import describe_fast as describe_fast_dataset
 from .dataset_scan import DatasetScan, scan_dataset
 from .describe_ids import apply_ids
@@ -250,9 +250,14 @@ def describe_fast(
     try:
         result = describe_fast_dataset(scan, statements, publish=args.publish, draft=draft)
     except (PublicationRefused, DescriptionError, ValueError) as exc:
+        if not args.publish:  # only the publication's refusals are expected: never hidden
+            raise
         refused = exc
-    key = None if result is None else result.tagged_unit
-    names = [] if result is None else list(result.header_names)
+    if result is None:  # publication refused: the unit and its names are still printed
+        key, header_names, _ = tagged_headers(scan, draft)
+    else:
+        key, header_names = result.tagged_unit, result.header_names
+    names = list(header_names)
     lines = [
         *lines,
         *fast_question_lines(

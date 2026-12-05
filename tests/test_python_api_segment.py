@@ -69,3 +69,16 @@ def test_an_unknown_image_is_refused_before_any_model_runs(setup):
             images=["nope.tif"],
         )
     assert setup.stub.calls == []
+
+
+@pytest.mark.parametrize(
+    ("changes", "error"),
+    [
+        ({"channels": "DNA"}, TypeError),  # never ('D', 'N', 'A')
+        ({"channel_roles": "cell"}, TypeError),
+        ({"overwrite": "False"}, TypeError),  # never replaces masks
+    ],
+)
+def test_a_choice_of_the_wrong_kind_is_refused(changes, error):
+    with pytest.raises(error):
+        choice(**changes)

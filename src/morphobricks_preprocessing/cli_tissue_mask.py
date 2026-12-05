@@ -24,6 +24,7 @@ import shlex
 from .dataset_tissue import (
     MASKS_FOLDER_RECORDED,
     NO_RGB,
+    TissueMasks,
     TissueMasksRefused,
     generate_tissue_masks,
 )
@@ -117,7 +118,22 @@ _OWN_WORDS = {
 
 
 def tissue_mask_command(args: argparse.Namespace) -> int:
-    """Write the tissue mask of each image (:func:`.generate_tissue_masks`); print the outcome."""
+    """Write the tissue mask of each image (:func:`.generate_tissue_masks`); print the outcome.
+
+    The masks folder line and the rule's note come before the first image, and each image's
+    line as soon as its mask is written (before the next image is read), as before the Python
+    API shared this loop.
+    """
+    shown: list[int] = []  # the image lines printed; [] until the opening lines are
+
+    def show(so_far: TissueMasks) -> None:
+        if not shown:
+            _opening(args, so_far)
+            shown.append(0)
+        for index in range(shown[0], len(so_far.written)):
+            print(_image_line(so_far.images[index], so_far.written[index]), flush=True)
+        shown[0] = len(so_far.written)
+
     try:
         made = generate_tissue_masks(
             args.output,
@@ -125,28 +141,16 @@ def tissue_mask_command(args: argparse.Namespace) -> int:
             rule=args.rule,
             images=tuple(args.image) or None,
             masks_folder=args.masks,
+            before_each=show,
         )
     except TissueMasksRefused as exc:
         text = _OWN_WORDS.get(exc.code, str(exc))
         print(text.format(masks=_recorded_masks(args.output)) if "{masks}" in text else text)
         return 1
-    except ValueError as exc:  # the run cannot be opened (RunInputsError)
+    except ValueError as exc:  # the run cannot be opened (RunInputsError, ManifestFormatError)
         print(f"The run cannot be used: {exc}")
         return 1
-    if made.created_masks_folder is not None:
-        print(
-            f"Masks folder created and registered: {made.masks_folder}. The preprocessing run "
-            "now records this folder."
-        )
-    print(provisional_note(args.rule))
-    for result in made.written:
-        state = "saved" if result.published else "already saved"
-        kept = 100 * result.fractions["kept"]
-        line = f"{result.image}: mask {state} to {result.path}; retained area: {kept:.1f} %"
-        line += " of the image"
-        if kept == 0:
-            line += " (empty region: no tissue pixels retained; inspect this image)"
-        print(line if result.reusable else f"{line}; {NOT_REUSED}")
+    show(made)  # the last image's line (the opening lines, if no image was reached)
     if made.failed is not None:
         print(made.failed[1])
         if made.created_masks_folder is not None:
@@ -162,6 +166,26 @@ def tissue_mask_command(args: argparse.Namespace) -> int:
     commands = _commands(args.output, ids, made.masks_folder)
     print(tissue_next_steps(ids, made.masks_folder, commands))
     return 0
+
+
+def _opening(args: argparse.Namespace, made: TissueMasks) -> None:
+    """Print the masks folder created (if any) and the rule's note, before any image line."""
+    if made.created_masks_folder is not None:
+        print(
+            f"Masks folder created and registered: {made.masks_folder}. The preprocessing run "
+            "now records this folder."
+        )
+    print(provisional_note(args.rule))
+
+
+def _image_line(image: str, result: object) -> str:
+    """Return one image's line: where its mask is and the share of the image it keeps."""
+    state = "saved" if result.published else "already saved"
+    kept = 100 * result.fractions["kept"]
+    line = f"{image}: mask {state} to {result.path}; retained area: {kept:.1f} % of the image"
+    if kept == 0:
+        line += " (empty region: no tissue pixels retained; inspect this image)"
+    return line if result.reusable else f"{line}; {NOT_REUSED}"
 
 
 def _recorded_masks(output: str) -> object:
