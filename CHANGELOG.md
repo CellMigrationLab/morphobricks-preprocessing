@@ -37,6 +37,15 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Changed
 
+- **ADR 0014 gates (MorphoBricks-Spec ADR 0014, accepted 5 December 2026).** `tools/adr0014_gates.py`
+  runs G4-G9 in `tools/check.py` and CI against `tools/adr0014_baseline.json` (only shrinks,
+  compared with the base branch in CI), reading the register of canonical math
+  `tools/math_register.toml` (G3); `tests/test_route_equivalence.py` runs one described
+  experiment through Python, the command line and the notebook and requires identical outputs
+  and refusals (G10). Fixed on the way: the labelling connectivity and the TIFF memory
+  estimates are defined once; six modules were labelled the layer they are; the H&E rule
+  defaults to `he_tissue_v2` on every route (Python required it; owner decision).
+
 - **One core, thin interfaces (owner request of 5 December 2026).** Every workflow rule now
   lives once in the Python core; the command line and the notebooks only read options or
   widgets and render results.

@@ -1,0 +1,3100 @@
+{
+ "entries": {
+  "G4 testing:make_clean_run: calls random draw integers": {
+   "file": "testing",
+   "function": "make_clean_run",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G4 testing_described:_write_image: calls random draw integers": {
+   "file": "testing_described",
+   "function": "_write_image",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 2
+  },
+  "G5 MorphoBricks_Cellpose[2]:(text): clones MorphoBricks_Preprocessing[2]": {
+   "file": "MorphoBricks_Cellpose[2]",
+   "function": "(text)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 268
+  },
+  "G5 MorphoBricks_Cellpose[2]:(text): clones MorphoBricks_Preprocessing_Cellpose[2]": {
+   "file": "MorphoBricks_Cellpose[2]",
+   "function": "(text)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 268
+  },
+  "G5 MorphoBricks_Cellpose[4]:(text): clones MorphoBricks_Preprocessing[4]": {
+   "file": "MorphoBricks_Cellpose[4]",
+   "function": "(text)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 38
+  },
+  "G5 MorphoBricks_Cellpose[4]:(text): clones MorphoBricks_Preprocessing_Cellpose[4]": {
+   "file": "MorphoBricks_Cellpose[4]",
+   "function": "(text)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 38
+  },
+  "G5 MorphoBricks_Preprocessing[2]:(text): clones MorphoBricks_Preprocessing_Cellpose[2]": {
+   "file": "MorphoBricks_Preprocessing[2]",
+   "function": "(text)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1780
+  },
+  "G5 MorphoBricks_Preprocessing[4]:(text): clones MorphoBricks_Preprocessing_Cellpose[4]": {
+   "file": "MorphoBricks_Preprocessing[4]",
+   "function": "(text)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 62
+  },
+  "G5 MorphoBricks_Preprocessing[6]:(text): clones MorphoBricks_Preprocessing_Cellpose[6]": {
+   "file": "MorphoBricks_Preprocessing[6]",
+   "function": "(text)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 152
+  },
+  "G5 _brick_settings:_plain: similar body to entry_identity:plain": {
+   "file": "_brick_settings",
+   "function": "_plain",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 _io:file_sha256: similar body to entry_record:file_sha256": {
+   "file": "_io",
+   "function": "file_sha256",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 axis_example:spread: similar body to header_preview:_spread": {
+   "file": "axis_example",
+   "function": "spread",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 channel_identity_text:(text): clones intensity": {
+   "file": "channel_identity_text",
+   "function": "(text)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 channel_plan:units_by_folders: similar body to physical_check:declared_units": {
+   "file": "channel_plan",
+   "function": "units_by_folders",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 cli_describe_options:add_describe_parser: similar body to cli_tissue_mask:add_tissue_mask_parser": {
+   "file": "cli_describe_options",
+   "function": "add_describe_parser",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 cli_tissue_mask:add_tissue_mask_parser: similar body to cli_convert:add_convert_parser": {
+   "file": "cli_tissue_mask",
+   "function": "add_tissue_mask_parser",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 conversion_plan:(text): clones projection_plan": {
+   "file": "conversion_plan",
+   "function": "(text)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 3
+  },
+  "G5 dataset_check:(text): clones dataset_run": {
+   "file": "dataset_check",
+   "function": "(text)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 description_identity:check_identity: similar body to description_semantics:check_semantics": {
+   "file": "description_identity",
+   "function": "check_identity",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 description_layouts:(text): clones description_record": {
+   "file": "description_layouts",
+   "function": "(text)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 2
+  },
+  "G5 description_structure:_date: similar body to description_structure:_text": {
+   "file": "description_structure",
+   "function": "_date",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 description_structure:_real_date: similar body to draft_answers:valid_day": {
+   "file": "description_structure",
+   "function": "_real_date",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 entry_identity:plain: similar body to fingerprint:_frozen": {
+   "file": "entry_identity",
+   "function": "plain",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 fingerprint:_frozen: similar body to entry_record:_frozen": {
+   "file": "fingerprint",
+   "function": "_frozen",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 he_tissue_mask:_output_target: similar body to mask_conversion:_output_target": {
+   "file": "he_tissue_mask",
+   "function": "_output_target",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 lab_links:_unique_keys: similar body to lineage_schema:_unique_pairs": {
+   "file": "lab_links",
+   "function": "_unique_keys",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 mask_evidence:overlay_png: similar body to dataset_scan:reopened": {
+   "file": "mask_evidence",
+   "function": "overlay_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 masks.checks:_fingerprint: similar body to content_hash:unchanged_content": {
+   "file": "masks.checks",
+   "function": "_fingerprint",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 notebook_cellpose:load_nuclei: similar body to notebook_cellpose:load": {
+   "file": "notebook_cellpose",
+   "function": "load_nuclei",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 notebook_image_type_line:(text): clones notebook_rgb_override": {
+   "file": "notebook_image_type_line",
+   "function": "(text)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 notebook_mask_step:_mask_step_progressed: similar body to notebook_run:_progress": {
+   "file": "notebook_mask_step",
+   "function": "_mask_step_progressed",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 notebook_masks_screen:__init__: similar body to notebook_channels_type:__init__": {
+   "file": "notebook_masks_screen",
+   "function": "__init__",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 notebook_preprocessing_cellpose:segmentation_step: similar body to notebook_mask_register:register_step": {
+   "file": "notebook_preprocessing_cellpose",
+   "function": "segmentation_step",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 notebook_projection:(text): clones notebook_zarr_copy": {
+   "file": "notebook_projection",
+   "function": "(text)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 8
+  },
+  "G5 notebook_style:ask_directory: similar body to notebook_style:ask_open_file": {
+   "file": "notebook_style",
+   "function": "ask_directory",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 notebook_zarr_copy:_write_zarr_copy: similar body to notebook_projection:_write_projection": {
+   "file": "notebook_zarr_copy",
+   "function": "_write_zarr_copy",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 ome_tiff_copy:(text): clones ome_zarr_copy": {
+   "file": "ome_tiff_copy",
+   "function": "(text)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 63
+  },
+  "G5 records_file:_pairs: similar body to lab_links:_unique_keys": {
+   "file": "records_file",
+   "function": "_pairs",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 records_file:_pairs: similar body to lineage_schema:_unique_pairs": {
+   "file": "records_file",
+   "function": "_pairs",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 repeat_tags:repeat_shown: similar body to channel_scope:shared_saved": {
+   "file": "repeat_tags",
+   "function": "repeat_shown",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G5 run.lock:lock_issue: similar body to conversion_issues:lock_issue": {
+   "file": "run.lock",
+   "function": "lock_issue",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 codec_bounds:jpeg_unmeasured: writes CONNECTIVITY's value": {
+   "file": "codec_bounds",
+   "function": "jpeg_unmeasured",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 codec_bounds:jpeg_unmeasured: writes LABELLER_CONNECTIVITY's value": {
+   "file": "codec_bounds",
+   "function": "jpeg_unmeasured",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 codec_bounds:jpeg_unmeasured: writes TILE_GRID's value": {
+   "file": "codec_bounds",
+   "function": "jpeg_unmeasured",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 description_consume:_parsed: writes CONNECTIVITY's value": {
+   "file": "description_consume",
+   "function": "_parsed",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 description_consume:_parsed: writes LABELLER_CONNECTIVITY's value": {
+   "file": "description_consume",
+   "function": "_parsed",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 description_consume:_parsed: writes TILE_GRID's value": {
+   "file": "description_consume",
+   "function": "_parsed",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 ignored_masks:recorded_ignored: writes ENTROPY_BINS's value": {
+   "file": "ignored_masks",
+   "function": "recorded_ignored",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 manifest:_table_digests: writes ENTROPY_BINS's value": {
+   "file": "manifest",
+   "function": "_table_digests",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 mask_representation:_parsed_checked: writes CONNECTIVITY's value": {
+   "file": "mask_representation",
+   "function": "_parsed_checked",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 mask_representation:_parsed_checked: writes LABELLER_CONNECTIVITY's value": {
+   "file": "mask_representation",
+   "function": "_parsed_checked",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 mask_representation:_parsed_checked: writes TILE_GRID's value": {
+   "file": "mask_representation",
+   "function": "_parsed_checked",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_channel_identity:_draw_finding: writes CONNECTIVITY's value": {
+   "file": "notebook_channel_identity",
+   "function": "_draw_finding",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_channel_identity:_draw_finding: writes LABELLER_CONNECTIVITY's value": {
+   "file": "notebook_channel_identity",
+   "function": "_draw_finding",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_channel_identity:_draw_finding: writes TILE_GRID's value": {
+   "file": "notebook_channel_identity",
+   "function": "_draw_finding",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_channel_identity:_draw_type: writes CONNECTIVITY's value": {
+   "file": "notebook_channel_identity",
+   "function": "_draw_type",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_channel_identity:_draw_type: writes LABELLER_CONNECTIVITY's value": {
+   "file": "notebook_channel_identity",
+   "function": "_draw_type",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_channel_identity:_draw_type: writes TILE_GRID's value": {
+   "file": "notebook_channel_identity",
+   "function": "_draw_type",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_channel_identity:channel_identity_png: writes CONNECTIVITY's value": {
+   "file": "notebook_channel_identity",
+   "function": "channel_identity_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 2
+  },
+  "G6 notebook_channel_identity:channel_identity_png: writes LABELLER_CONNECTIVITY's value": {
+   "file": "notebook_channel_identity",
+   "function": "channel_identity_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 2
+  },
+  "G6 notebook_channel_identity:channel_identity_png: writes TILE_GRID's value": {
+   "file": "notebook_channel_identity",
+   "function": "channel_identity_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 2
+  },
+  "G6 notebook_plots:_build_limits: writes PAIR_TOLERANCE's value": {
+   "file": "notebook_plots",
+   "function": "_build_limits",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 3
+  },
+  "G6 notebook_plots:_build_limits: writes WHITE_PERCENTILE's value": {
+   "file": "notebook_plots",
+   "function": "_build_limits",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_plots:distribution_png: writes CONNECTIVITY's value": {
+   "file": "notebook_plots",
+   "function": "distribution_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_plots:distribution_png: writes LABELLER_CONNECTIVITY's value": {
+   "file": "notebook_plots",
+   "function": "distribution_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_plots:distribution_png: writes TILE_GRID's value": {
+   "file": "notebook_plots",
+   "function": "distribution_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_plots:example_png: writes CONNECTIVITY's value": {
+   "file": "notebook_plots",
+   "function": "example_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_plots:example_png: writes LABELLER_CONNECTIVITY's value": {
+   "file": "notebook_plots",
+   "function": "example_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_plots:example_png: writes TILE_GRID's value": {
+   "file": "notebook_plots",
+   "function": "example_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_plots:intensity_boxes_png: writes CONNECTIVITY's value": {
+   "file": "notebook_plots",
+   "function": "intensity_boxes_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 2
+  },
+  "G6 notebook_plots:intensity_boxes_png: writes LABELLER_CONNECTIVITY's value": {
+   "file": "notebook_plots",
+   "function": "intensity_boxes_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 2
+  },
+  "G6 notebook_plots:intensity_boxes_png: writes TILE_GRID's value": {
+   "file": "notebook_plots",
+   "function": "intensity_boxes_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 2
+  },
+  "G6 notebook_plots:repeat_curves_png: writes CONNECTIVITY's value": {
+   "file": "notebook_plots",
+   "function": "repeat_curves_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 2
+  },
+  "G6 notebook_plots:repeat_curves_png: writes LABELLER_CONNECTIVITY's value": {
+   "file": "notebook_plots",
+   "function": "repeat_curves_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 2
+  },
+  "G6 notebook_plots:repeat_curves_png: writes TILE_GRID's value": {
+   "file": "notebook_plots",
+   "function": "repeat_curves_png",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 2
+  },
+  "G6 notebook_run:_build_settings: writes PAIR_TOLERANCE's value": {
+   "file": "notebook_run",
+   "function": "_build_settings",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_run:_build_workers: writes PAIR_TOLERANCE's value": {
+   "file": "notebook_run",
+   "function": "_build_workers",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 notebook_values:display_range: writes PAIR_TOLERANCE's value": {
+   "file": "notebook_values",
+   "function": "display_range",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 tiff_pieces:check_jpeg_piece: writes CONNECTIVITY's value": {
+   "file": "tiff_pieces",
+   "function": "check_jpeg_piece",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 tiff_pieces:check_jpeg_piece: writes LABELLER_CONNECTIVITY's value": {
+   "file": "tiff_pieces",
+   "function": "check_jpeg_piece",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G6 tiff_pieces:check_jpeg_piece: writes TILE_GRID's value": {
+   "file": "tiff_pieces",
+   "function": "check_jpeg_piece",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli:(imports): wrapper imports core discovery": {
+   "file": "cli",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli:(imports): wrapper imports core log_target": {
+   "file": "cli",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli:(imports): wrapper imports core mask_text": {
+   "file": "cli",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli:(imports): wrapper imports core masks": {
+   "file": "cli",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli:(imports): wrapper imports core report": {
+   "file": "cli",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli:(imports): wrapper imports core run.preflight": {
+   "file": "cli",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_calibrate:(imports): wrapper imports core calibration": {
+   "file": "cli_calibrate",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_calibrate:(imports): wrapper imports core calibration_io": {
+   "file": "cli_calibrate",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_calibrate:(imports): wrapper imports core discovery": {
+   "file": "cli_calibrate",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_calibrate:(imports): wrapper imports core recorded_sizes": {
+   "file": "cli_calibrate",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_calibrate:(imports): wrapper imports core report": {
+   "file": "cli_calibrate",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_calibrate:(imports): wrapper imports core run.calibrate": {
+   "file": "cli_calibrate",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_calibrate:(imports): wrapper imports core run.lock": {
+   "file": "cli_calibrate",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_calibrate:(imports): wrapper imports core run.output_guard": {
+   "file": "cli_calibrate",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_convert:(imports): wrapper imports core conversion_record": {
+   "file": "cli_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_convert:(imports): wrapper imports core discovery": {
+   "file": "cli_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_convert:(imports): wrapper imports core ome_zarr_copy": {
+   "file": "cli_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_convert:(imports): wrapper imports core planes": {
+   "file": "cli_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_convert:(imports): wrapper imports core projection": {
+   "file": "cli_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_convert:(imports): wrapper imports core report": {
+   "file": "cli_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_convert:(imports): wrapper imports core run.output_guard": {
+   "file": "cli_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_convert:(imports): wrapper imports core run.preflight": {
+   "file": "cli_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_convert:(imports): wrapper imports core validation": {
+   "file": "cli_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_convert_mask:(imports): wrapper imports core mask_conversion": {
+   "file": "cli_convert_mask",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_convert_mask:(imports): wrapper imports core validation": {
+   "file": "cli_convert_mask",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_declare_masks:(imports): wrapper imports core description_rules": {
+   "file": "cli_declare_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_declare_masks:(imports): wrapper imports core ignored_masks": {
+   "file": "cli_declare_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_declare_masks:(imports): wrapper imports core run.reuse": {
+   "file": "cli_declare_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_describe:(imports): wrapper imports core describe_ids": {
+   "file": "cli_describe",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_describe:(imports): wrapper imports core describe_questions": {
+   "file": "cli_describe",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_describe:(imports): wrapper imports core description": {
+   "file": "cli_describe",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_describe:(imports): wrapper imports core description_reconcile": {
+   "file": "cli_describe",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_describe:(imports): wrapper imports core draft": {
+   "file": "cli_describe",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_describe:(imports): wrapper imports core draft_answers": {
+   "file": "cli_describe",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_describe:(imports): wrapper imports core report": {
+   "file": "cli_describe",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_describe:(imports): wrapper imports core run.description_file": {
+   "file": "cli_describe",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_describe:(imports): wrapper imports core validation": {
+   "file": "cli_describe",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_masks:(imports): wrapper imports core mask_scan": {
+   "file": "cli_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_masks:(imports): wrapper imports core mask_text": {
+   "file": "cli_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_masks:(imports): wrapper imports core report": {
+   "file": "cli_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_masks:(imports): wrapper imports core validation": {
+   "file": "cli_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_run:(imports): wrapper imports core axes": {
+   "file": "cli_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_run:(imports): wrapper imports core channel_identity": {
+   "file": "cli_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_run:(imports): wrapper imports core discovery": {
+   "file": "cli_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_run:(imports): wrapper imports core image_type": {
+   "file": "cli_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_run:(imports): wrapper imports core intensity": {
+   "file": "cli_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_run:(imports): wrapper imports core lab_links": {
+   "file": "cli_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_run:(imports): wrapper imports core lab_links_file": {
+   "file": "cli_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_run:(imports): wrapper imports core manifest": {
+   "file": "cli_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_run:(imports): wrapper imports core report": {
+   "file": "cli_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_run:(imports): wrapper imports core required_description": {
+   "file": "cli_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_run:(imports): wrapper imports core run.recorded": {
+   "file": "cli_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_run:(imports): wrapper imports core run.reuse": {
+   "file": "cli_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_run:(imports): wrapper imports core validation": {
+   "file": "cli_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_run_options:(imports): wrapper imports core planes": {
+   "file": "cli_run_options",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_settings:(imports): wrapper imports core settings": {
+   "file": "cli_settings",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_tissue_mask:(imports): wrapper imports core run_inputs": {
+   "file": "cli_tissue_mask",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_tissue_mask:(imports): wrapper imports core run_inputs_tissue": {
+   "file": "cli_tissue_mask",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 cli_tissue_mask:(imports): wrapper imports core validation": {
+   "file": "cli_tissue_mask",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axes:(imports): wrapper imports core axes": {
+   "file": "notebook_axes",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axes:(imports): wrapper imports core axis_check": {
+   "file": "notebook_axes",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axes:(imports): wrapper imports core validation": {
+   "file": "notebook_axes",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axes_quick:(imports): wrapper imports core axes": {
+   "file": "notebook_axes_quick",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axes_quick:(imports): wrapper imports core axis_check": {
+   "file": "notebook_axes_quick",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axes_quick:(imports): wrapper imports core axis_review": {
+   "file": "notebook_axes_quick",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axes_quick:(imports): wrapper imports core description_reconcile": {
+   "file": "notebook_axes_quick",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axes_quick:(imports): wrapper imports core fingerprint": {
+   "file": "notebook_axes_quick",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axis_preview:(imports): wrapper imports core axes": {
+   "file": "notebook_axis_preview",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axis_preview:(imports): wrapper imports core axis_example": {
+   "file": "notebook_axis_preview",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axis_preview:(imports): wrapper imports core axis_review": {
+   "file": "notebook_axis_preview",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axis_preview:(imports): wrapper imports core image_type": {
+   "file": "notebook_axis_preview",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axis_preview:(imports): wrapper imports core planes": {
+   "file": "notebook_axis_preview",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axis_preview:(imports): wrapper imports core preview": {
+   "file": "notebook_axis_preview",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axis_preview:(imports): wrapper imports core validation": {
+   "file": "notebook_axis_preview",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axis_step:(imports): wrapper imports core axes": {
+   "file": "notebook_axis_step",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axis_step:(imports): wrapper imports core axis_check": {
+   "file": "notebook_axis_step",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axis_step:(imports): wrapper imports core axis_review": {
+   "file": "notebook_axis_step",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axis_step:(imports): wrapper imports core description_layouts": {
+   "file": "notebook_axis_step",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axis_step:(imports): wrapper imports core image_type": {
+   "file": "notebook_axis_step",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_axis_step:(imports): wrapper imports core validation": {
+   "file": "notebook_axis_step",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_calibration:(imports): wrapper imports core axis_review": {
+   "file": "notebook_calibration",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_calibration:(imports): wrapper imports core calibration": {
+   "file": "notebook_calibration",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_calibration:(imports): wrapper imports core calibration_io": {
+   "file": "notebook_calibration",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_calibration:(imports): wrapper imports core notebook_values": {
+   "file": "notebook_calibration",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_calibration:(imports): wrapper imports core pixel_size_summary": {
+   "file": "notebook_calibration",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_calibration:(imports): wrapper imports core recorded_sizes": {
+   "file": "notebook_calibration",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_calibration:(imports): wrapper imports core run.calibrate": {
+   "file": "notebook_calibration",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_calibration:(imports): wrapper imports core run.preflight": {
+   "file": "notebook_calibration",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose:(imports): wrapper imports core open_checks": {
+   "file": "notebook_cellpose",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose:(imports): wrapper imports core run_inputs": {
+   "file": "notebook_cellpose",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose:(imports): wrapper imports core segmentation_cellpose": {
+   "file": "notebook_cellpose",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose:(imports): wrapper imports core segmentation_cellpose_run": {
+   "file": "notebook_cellpose",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose:(imports): wrapper imports core segmentation_handoff": {
+   "file": "notebook_cellpose",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose:(imports): wrapper imports core segmentation_record": {
+   "file": "notebook_cellpose",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_app:(imports): wrapper imports core run_inputs": {
+   "file": "notebook_cellpose_app",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_app:(imports): wrapper imports core segmentation_cellpose": {
+   "file": "notebook_cellpose_app",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_channels:(imports): wrapper imports core run_inputs": {
+   "file": "notebook_cellpose_channels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_channels:(imports): wrapper imports core segmentation_cellpose": {
+   "file": "notebook_cellpose_channels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_channels:(imports): wrapper imports core segmentation_cellpose_run": {
+   "file": "notebook_cellpose_channels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_channels:(imports): wrapper imports core segmentation_handoff": {
+   "file": "notebook_cellpose_channels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_channels:(imports): wrapper imports core segmentation_record": {
+   "file": "notebook_cellpose_channels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_fields:(imports): wrapper imports core segmentation_cellpose": {
+   "file": "notebook_cellpose_fields",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_fields:(imports): wrapper imports core segmentation_cellpose_model": {
+   "file": "notebook_cellpose_fields",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_form:(imports): wrapper imports core segmentation_cellpose": {
+   "file": "notebook_cellpose_form",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_preview:(imports): wrapper imports core preview_render": {
+   "file": "notebook_cellpose_preview",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_view:(imports): wrapper imports core axes": {
+   "file": "notebook_cellpose_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_view:(imports): wrapper imports core fingerprint": {
+   "file": "notebook_cellpose_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_view:(imports): wrapper imports core image_tree": {
+   "file": "notebook_cellpose_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_view:(imports): wrapper imports core metadata": {
+   "file": "notebook_cellpose_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_cellpose_view:(imports): wrapper imports core run_inputs": {
+   "file": "notebook_cellpose_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_identity:(imports): wrapper imports core channel_identity": {
+   "file": "notebook_channel_identity",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_identity:(imports): wrapper imports core channel_identity_model": {
+   "file": "notebook_channel_identity",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_identity:(imports): wrapper imports core channel_identity_text": {
+   "file": "notebook_channel_identity",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_identity:(imports): wrapper imports core run_labels": {
+   "file": "notebook_channel_identity",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_moves:(imports): wrapper imports core channel_moves": {
+   "file": "notebook_channel_moves",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_moves:(imports): wrapper imports core description": {
+   "file": "notebook_channel_moves",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_moves:(imports): wrapper imports core description_removal": {
+   "file": "notebook_channel_moves",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_moves:(imports): wrapper imports core draft": {
+   "file": "notebook_channel_moves",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_moves:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_channel_moves",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_moves:(imports): wrapper imports core validation": {
+   "file": "notebook_channel_moves",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_thumbs:(imports): wrapper imports core axes": {
+   "file": "notebook_channel_thumbs",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_thumbs:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_channel_thumbs",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_thumbs:(imports): wrapper imports core fingerprint": {
+   "file": "notebook_channel_thumbs",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_thumbs:(imports): wrapper imports core preview": {
+   "file": "notebook_channel_thumbs",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_thumbs:(imports): wrapper imports core preview_crop": {
+   "file": "notebook_channel_thumbs",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channel_thumbs:(imports): wrapper imports core preview_render": {
+   "file": "notebook_channel_thumbs",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels:(imports): wrapper imports core axis_review": {
+   "file": "notebook_channels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels:(imports): wrapper imports core channel_answers": {
+   "file": "notebook_channels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_channels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels:(imports): wrapper imports core channel_units": {
+   "file": "notebook_channels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels:(imports): wrapper imports core description_file": {
+   "file": "notebook_channels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels:(imports): wrapper imports core discovery": {
+   "file": "notebook_channels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_channels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels:(imports): wrapper imports core strict_draft": {
+   "file": "notebook_channels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_grid:(imports): wrapper imports core channel_answers": {
+   "file": "notebook_channels_grid",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_grid:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_channels_grid",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_grid:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_channels_grid",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_grid:(imports): wrapper imports core notebook_values": {
+   "file": "notebook_channels_grid",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_guide:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_channels_guide",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_guide:(imports): wrapper imports core channel_scope": {
+   "file": "notebook_channels_guide",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_labels:(imports): wrapper imports core channel_answers": {
+   "file": "notebook_channels_labels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_labels:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_channels_labels",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_matrix:(imports): wrapper imports core channel_answers": {
+   "file": "notebook_channels_matrix",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_matrix:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_channels_matrix",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_matrix:(imports): wrapper imports core channel_matrix": {
+   "file": "notebook_channels_matrix",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_matrix:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_channels_matrix",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_matrix:(imports): wrapper imports core fast_statement": {
+   "file": "notebook_channels_matrix",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_matrix:(imports): wrapper imports core notebook_values": {
+   "file": "notebook_channels_matrix",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_memory:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_channels_memory",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_memory:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_channels_memory",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_memory:(imports): wrapper imports core repeat_review": {
+   "file": "notebook_channels_memory",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_override:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_channels_override",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_override:(imports): wrapper imports core channel_matrix": {
+   "file": "notebook_channels_override",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_override:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_channels_override",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_override:(imports): wrapper imports core repeat_tags": {
+   "file": "notebook_channels_override",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_repeat:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_channels_repeat",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_repeat:(imports): wrapper imports core channel_matrix": {
+   "file": "notebook_channels_repeat",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_repeat:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_channels_repeat",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_repeat:(imports): wrapper imports core repeat_review": {
+   "file": "notebook_channels_repeat",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_repeat:(imports): wrapper imports core repeat_tags": {
+   "file": "notebook_channels_repeat",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_rows:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_channels_rows",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_submit:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_channels_submit",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_submit:(imports): wrapper imports core channel_matrix": {
+   "file": "notebook_channels_submit",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_submit:(imports): wrapper imports core channel_scope": {
+   "file": "notebook_channels_submit",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_submit:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_channels_submit",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_submit:(imports): wrapper imports core repeat_tags": {
+   "file": "notebook_channels_submit",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_summary:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_channels_summary",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_type:(imports): wrapper imports core channel_answers": {
+   "file": "notebook_channels_type",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_type:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_channels_type",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_type:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_channels_type",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_type:(imports): wrapper imports core notebook_values": {
+   "file": "notebook_channels_type",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_view:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_channels_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_channels_view:(imports): wrapper imports core strict_draft": {
+   "file": "notebook_channels_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core axes": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core axis_review": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core channel_moves": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core description": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core description_removal": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core description_review": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core draft": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core draft_format": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core fingerprint": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core mask_answers": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core published_answers": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core run.description_file": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core run.draft_file": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_save:(imports): wrapper imports core validation": {
+   "file": "notebook_check_save",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_view:(imports): wrapper imports core description_reconcile": {
+   "file": "notebook_check_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_view:(imports): wrapper imports core description_removal": {
+   "file": "notebook_check_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_view:(imports): wrapper imports core description_review": {
+   "file": "notebook_check_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_view:(imports): wrapper imports core draft": {
+   "file": "notebook_check_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_view:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_check_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_check_view:(imports): wrapper imports core validation": {
+   "file": "notebook_check_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_convert:(imports): wrapper imports core axes": {
+   "file": "notebook_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_convert:(imports): wrapper imports core axis_check": {
+   "file": "notebook_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_convert:(imports): wrapper imports core conversion_record": {
+   "file": "notebook_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_convert:(imports): wrapper imports core planes": {
+   "file": "notebook_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_convert:(imports): wrapper imports core run.output_guard": {
+   "file": "notebook_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_convert:(imports): wrapper imports core validation": {
+   "file": "notebook_convert",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_described:(imports): wrapper imports core description_file": {
+   "file": "notebook_described",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_described:(imports): wrapper imports core description_reopen": {
+   "file": "notebook_described",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_described:(imports): wrapper imports core draft": {
+   "file": "notebook_described",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_described:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_described",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_described:(imports): wrapper imports core fingerprint": {
+   "file": "notebook_described",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_described:(imports): wrapper imports core image_type": {
+   "file": "notebook_described",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_described:(imports): wrapper imports core published_answers": {
+   "file": "notebook_described",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description:(imports): wrapper imports core description_file": {
+   "file": "notebook_description",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description:(imports): wrapper imports core draft": {
+   "file": "notebook_description",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_description",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description:(imports): wrapper imports core draft_format": {
+   "file": "notebook_description",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description:(imports): wrapper imports core run.draft_file": {
+   "file": "notebook_description",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description:(imports): wrapper imports core run.output_guard": {
+   "file": "notebook_description",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description_saved:(imports): wrapper imports core description": {
+   "file": "notebook_description_saved",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description_saved:(imports): wrapper imports core description_file": {
+   "file": "notebook_description_saved",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description_saved:(imports): wrapper imports core draft": {
+   "file": "notebook_description_saved",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description_saved:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_description_saved",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description_saved:(imports): wrapper imports core draft_format": {
+   "file": "notebook_description_saved",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description_saved:(imports): wrapper imports core run.description_file": {
+   "file": "notebook_description_saved",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description_saved:(imports): wrapper imports core run.draft_file": {
+   "file": "notebook_description_saved",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description_view:(imports): wrapper imports core description_identity": {
+   "file": "notebook_description_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description_view:(imports): wrapper imports core draft": {
+   "file": "notebook_description_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_description_view:(imports): wrapper imports core draft_ids": {
+   "file": "notebook_description_view",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_design:(imports): wrapper imports core dataset": {
+   "file": "notebook_design",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_design:(imports): wrapper imports core discovery": {
+   "file": "notebook_design",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_design:(imports): wrapper imports core draft": {
+   "file": "notebook_design",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_design:(imports): wrapper imports core validation": {
+   "file": "notebook_design",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_design_step:(imports): wrapper imports core notebook_values": {
+   "file": "notebook_design_step",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_design_step:(imports): wrapper imports core validation": {
+   "file": "notebook_design_step",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_entry_card:(imports): wrapper imports core _brick_settings": {
+   "file": "notebook_entry_card",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_entry_card:(imports): wrapper imports core entry_record": {
+   "file": "notebook_entry_card",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_entry_card:(imports): wrapper imports core entry_settings": {
+   "file": "notebook_entry_card",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_entry_card:(imports): wrapper imports core run_inputs": {
+   "file": "notebook_entry_card",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_folder:(imports): wrapper imports core dataset": {
+   "file": "notebook_folder",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_folder:(imports): wrapper imports core discovery": {
+   "file": "notebook_folder",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_folder:(imports): wrapper imports core manifest": {
+   "file": "notebook_folder",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_folder:(imports): wrapper imports core run.preflight": {
+   "file": "notebook_folder",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_folder:(imports): wrapper imports core unit_consistency": {
+   "file": "notebook_folder",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_folder:(imports): wrapper imports core validation": {
+   "file": "notebook_folder",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_folder_previews:(imports): wrapper imports core discovery": {
+   "file": "notebook_folder_previews",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_folder_previews:(imports): wrapper imports core fingerprint": {
+   "file": "notebook_folder_previews",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_folder_previews:(imports): wrapper imports core header_preview": {
+   "file": "notebook_folder_previews",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_folder_previews:(imports): wrapper imports core metadata": {
+   "file": "notebook_folder_previews",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_folder_previews:(imports): wrapper imports core preview": {
+   "file": "notebook_folder_previews",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_folder_previews:(imports): wrapper imports core validation": {
+   "file": "notebook_folder_previews",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_image_type_line:(imports): wrapper imports core channel_answers": {
+   "file": "notebook_image_type_line",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_image_type_line:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_image_type_line",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_image_type_line:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_image_type_line",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_image_type_line:(imports): wrapper imports core validation": {
+   "file": "notebook_image_type_line",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_conversion:(imports): wrapper imports core description_consume": {
+   "file": "notebook_mask_conversion",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_conversion:(imports): wrapper imports core description_file": {
+   "file": "notebook_mask_conversion",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_conversion:(imports): wrapper imports core fingerprint": {
+   "file": "notebook_mask_conversion",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_conversion:(imports): wrapper imports core mask_conversion": {
+   "file": "notebook_mask_conversion",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_question:(imports): wrapper imports core mask_answers": {
+   "file": "notebook_mask_question",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_question:(imports): wrapper imports core mask_evidence": {
+   "file": "notebook_mask_question",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_question:(imports): wrapper imports core validation": {
+   "file": "notebook_mask_question",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_register:(imports): wrapper imports core content_memo": {
+   "file": "notebook_mask_register",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_register:(imports): wrapper imports core folder_rules": {
+   "file": "notebook_mask_register",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_register:(imports): wrapper imports core mask_answers": {
+   "file": "notebook_mask_register",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_register:(imports): wrapper imports core open_checks": {
+   "file": "notebook_mask_register",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_register:(imports): wrapper imports core register_checks": {
+   "file": "notebook_mask_register",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_register:(imports): wrapper imports core run.expected": {
+   "file": "notebook_mask_register",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_register:(imports): wrapper imports core run_inputs": {
+   "file": "notebook_mask_register",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_register:(imports): wrapper imports core segmentation_cellpose_run": {
+   "file": "notebook_mask_register",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_register:(imports): wrapper imports core segmentation_record": {
+   "file": "notebook_mask_register",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_step:(imports): wrapper imports core discovery": {
+   "file": "notebook_mask_step",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_step:(imports): wrapper imports core fingerprint": {
+   "file": "notebook_mask_step",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_step:(imports): wrapper imports core manifest": {
+   "file": "notebook_mask_step",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_step:(imports): wrapper imports core mask_scan": {
+   "file": "notebook_mask_step",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_step:(imports): wrapper imports core mask_text": {
+   "file": "notebook_mask_step",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_mask_step:(imports): wrapper imports core validation": {
+   "file": "notebook_mask_step",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks:(imports): wrapper imports core axes": {
+   "file": "notebook_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks:(imports): wrapper imports core axis_review": {
+   "file": "notebook_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks:(imports): wrapper imports core discovery": {
+   "file": "notebook_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks:(imports): wrapper imports core fingerprint": {
+   "file": "notebook_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks:(imports): wrapper imports core manifest": {
+   "file": "notebook_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks:(imports): wrapper imports core mask_checks": {
+   "file": "notebook_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks:(imports): wrapper imports core mask_review": {
+   "file": "notebook_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks:(imports): wrapper imports core masks": {
+   "file": "notebook_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks:(imports): wrapper imports core metadata": {
+   "file": "notebook_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks:(imports): wrapper imports core run.preflight": {
+   "file": "notebook_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks:(imports): wrapper imports core run.recorded": {
+   "file": "notebook_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks:(imports): wrapper imports core validation": {
+   "file": "notebook_masks",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks_screen:(imports): wrapper imports core axis_review": {
+   "file": "notebook_masks_screen",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks_screen:(imports): wrapper imports core channel_answers": {
+   "file": "notebook_masks_screen",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks_screen:(imports): wrapper imports core channel_units": {
+   "file": "notebook_masks_screen",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks_screen:(imports): wrapper imports core fingerprint": {
+   "file": "notebook_masks_screen",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks_screen:(imports): wrapper imports core mask_answers": {
+   "file": "notebook_masks_screen",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks_screen:(imports): wrapper imports core mask_evidence": {
+   "file": "notebook_masks_screen",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks_screen:(imports): wrapper imports core masks": {
+   "file": "notebook_masks_screen",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks_screen:(imports): wrapper imports core preview": {
+   "file": "notebook_masks_screen",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_masks_screen:(imports): wrapper imports core validation": {
+   "file": "notebook_masks_screen",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_names:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_names",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_names:(imports): wrapper imports core notebook_values": {
+   "file": "notebook_names",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_open_progress:(imports): wrapper imports core open_checks": {
+   "file": "notebook_open_progress",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_options:(imports): wrapper imports core image_type": {
+   "file": "notebook_options",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_options:(imports): wrapper imports core run.modes": {
+   "file": "notebook_options",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_options:(imports): wrapper imports core settings": {
+   "file": "notebook_options",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_output:(imports): wrapper imports core check_record": {
+   "file": "notebook_output",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_output:(imports): wrapper imports core discovery": {
+   "file": "notebook_output",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_output:(imports): wrapper imports core discovery_report": {
+   "file": "notebook_output",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_output:(imports): wrapper imports core report_view": {
+   "file": "notebook_output",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_output:(imports): wrapper imports core run.lock": {
+   "file": "notebook_output",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_plots:(imports): wrapper imports core intensity": {
+   "file": "notebook_plots",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_plots:(imports): wrapper imports core notebook_values": {
+   "file": "notebook_plots",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_plots:(imports): wrapper imports core planes": {
+   "file": "notebook_plots",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_plots:(imports): wrapper imports core run_labels": {
+   "file": "notebook_plots",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_plots:(imports): wrapper imports core validation": {
+   "file": "notebook_plots",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_prefill:(imports): wrapper imports core discovery": {
+   "file": "notebook_prefill",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_prefill:(imports): wrapper imports core run.recorded": {
+   "file": "notebook_prefill",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_preprocessing_cellpose:(imports): wrapper imports core cellpose_install": {
+   "file": "notebook_preprocessing_cellpose",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_preprocessing_cellpose:(imports): wrapper imports core open_checks": {
+   "file": "notebook_preprocessing_cellpose",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_preprocessing_cellpose:(imports): wrapper imports core run_inputs": {
+   "file": "notebook_preprocessing_cellpose",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_preprocessing_cellpose:(imports): wrapper imports core segmentation_cellpose": {
+   "file": "notebook_preprocessing_cellpose",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_preprocessing_cellpose:(imports): wrapper imports core segmentation_cellpose_run": {
+   "file": "notebook_preprocessing_cellpose",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_projection:(imports): wrapper imports core conversion_record": {
+   "file": "notebook_projection",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_projection:(imports): wrapper imports core image_view": {
+   "file": "notebook_projection",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_projection:(imports): wrapper imports core ome_zarr_copy": {
+   "file": "notebook_projection",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_projection:(imports): wrapper imports core projection": {
+   "file": "notebook_projection",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_projection:(imports): wrapper imports core size_checks": {
+   "file": "notebook_projection",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_projection:(imports): wrapper imports core validation": {
+   "file": "notebook_projection",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_quick_scan:(imports): wrapper imports core discovery": {
+   "file": "notebook_quick_scan",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_quick_scan:(imports): wrapper imports core image_tree": {
+   "file": "notebook_quick_scan",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_quick_scan:(imports): wrapper imports core run.recorded": {
+   "file": "notebook_quick_scan",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_quick_scan:(imports): wrapper imports core validation": {
+   "file": "notebook_quick_scan",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_render:(imports): wrapper imports core axes": {
+   "file": "notebook_render",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_render:(imports): wrapper imports core dataset": {
+   "file": "notebook_render",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_render:(imports): wrapper imports core discovery": {
+   "file": "notebook_render",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_render:(imports): wrapper imports core notebook_values": {
+   "file": "notebook_render",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_render:(imports): wrapper imports core planes": {
+   "file": "notebook_render",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_render:(imports): wrapper imports core run.recorded": {
+   "file": "notebook_render",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_render:(imports): wrapper imports core validation": {
+   "file": "notebook_render",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_replicates:(imports): wrapper imports core description_review": {
+   "file": "notebook_replicates",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_replicates:(imports): wrapper imports core preview_crop": {
+   "file": "notebook_replicates",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_restore:(imports): wrapper imports core check_record": {
+   "file": "notebook_restore",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_restore:(imports): wrapper imports core description_file": {
+   "file": "notebook_restore",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_restore:(imports): wrapper imports core earlier_work": {
+   "file": "notebook_restore",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_restore:(imports): wrapper imports core manifest": {
+   "file": "notebook_restore",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_restore:(imports): wrapper imports core validation": {
+   "file": "notebook_restore",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_results:(imports): wrapper imports core report": {
+   "file": "notebook_results",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_results:(imports): wrapper imports core validation": {
+   "file": "notebook_results",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_rgb_override:(imports): wrapper imports core channel_answers": {
+   "file": "notebook_rgb_override",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_rgb_override:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_rgb_override",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_rgb_override:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_rgb_override",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_rgb_override:(imports): wrapper imports core validation": {
+   "file": "notebook_rgb_override",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_row_fold:(imports): wrapper imports core description_reconcile": {
+   "file": "notebook_row_fold",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_row_fold:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_row_fold",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_row_fold:(imports): wrapper imports core validation": {
+   "file": "notebook_row_fold",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_run:(imports): wrapper imports core axes": {
+   "file": "notebook_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_run:(imports): wrapper imports core axis_review": {
+   "file": "notebook_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_run:(imports): wrapper imports core report": {
+   "file": "notebook_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_run:(imports): wrapper imports core run.modes": {
+   "file": "notebook_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_run:(imports): wrapper imports core run.workers": {
+   "file": "notebook_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_run:(imports): wrapper imports core run_labels": {
+   "file": "notebook_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_run:(imports): wrapper imports core validation": {
+   "file": "notebook_run",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_run_plan:(imports): wrapper imports core axes": {
+   "file": "notebook_run_plan",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_run_plan:(imports): wrapper imports core discovery": {
+   "file": "notebook_run_plan",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_run_plan:(imports): wrapper imports core discovery_report": {
+   "file": "notebook_run_plan",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_run_plan:(imports): wrapper imports core manifest": {
+   "file": "notebook_run_plan",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_run_plan:(imports): wrapper imports core planes": {
+   "file": "notebook_run_plan",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_run_plan:(imports): wrapper imports core run.recorded": {
+   "file": "notebook_run_plan",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_run_plan:(imports): wrapper imports core validation": {
+   "file": "notebook_run_plan",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_scan_axes:(imports): wrapper imports core axes": {
+   "file": "notebook_scan_axes",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_scan_axes:(imports): wrapper imports core axis_review": {
+   "file": "notebook_scan_axes",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_scan_axes:(imports): wrapper imports core metadata": {
+   "file": "notebook_scan_axes",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_scan_axes:(imports): wrapper imports core validation": {
+   "file": "notebook_scan_axes",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_step_states:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_step_states",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_step_states:(imports): wrapper imports core description_reconcile": {
+   "file": "notebook_step_states",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_step_states:(imports): wrapper imports core mask_answers": {
+   "file": "notebook_step_states",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_step_states:(imports): wrapper imports core notebook_values": {
+   "file": "notebook_step_states",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_step_states:(imports): wrapper imports core validation": {
+   "file": "notebook_step_states",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_steps:(imports): wrapper imports core dataset": {
+   "file": "notebook_steps",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_strict_draft:(imports): wrapper imports core draft": {
+   "file": "notebook_strict_draft",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_strict_draft:(imports): wrapper imports core draft_answers": {
+   "file": "notebook_strict_draft",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_strict_draft:(imports): wrapper imports core strict_draft": {
+   "file": "notebook_strict_draft",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_thumb_tile:(imports): wrapper imports core preview_crop": {
+   "file": "notebook_thumb_tile",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_tissue_mask:(imports): wrapper imports core content_memo": {
+   "file": "notebook_tissue_mask",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_tissue_mask:(imports): wrapper imports core fingerprint": {
+   "file": "notebook_tissue_mask",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_tissue_mask:(imports): wrapper imports core manifest": {
+   "file": "notebook_tissue_mask",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_tissue_mask:(imports): wrapper imports core mask_conversion": {
+   "file": "notebook_tissue_mask",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_tissue_mask:(imports): wrapper imports core plane_errors": {
+   "file": "notebook_tissue_mask",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_tissue_mask:(imports): wrapper imports core run_inputs": {
+   "file": "notebook_tissue_mask",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_tissue_mask:(imports): wrapper imports core run_inputs_tissue": {
+   "file": "notebook_tissue_mask",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_ui:(imports): wrapper imports core axes": {
+   "file": "notebook_ui",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_ui:(imports): wrapper imports core dataset": {
+   "file": "notebook_ui",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_ui:(imports): wrapper imports core image_type": {
+   "file": "notebook_ui",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_ui:(imports): wrapper imports core notebook_values": {
+   "file": "notebook_ui",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_ui:(imports): wrapper imports core planes": {
+   "file": "notebook_ui",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_viewer:(imports): wrapper imports core axes": {
+   "file": "notebook_viewer",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_viewer:(imports): wrapper imports core fingerprint": {
+   "file": "notebook_viewer",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_viewer:(imports): wrapper imports core image_tree": {
+   "file": "notebook_viewer",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_viewer:(imports): wrapper imports core image_view": {
+   "file": "notebook_viewer",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_viewer:(imports): wrapper imports core planes": {
+   "file": "notebook_viewer",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_viewer:(imports): wrapper imports core preview": {
+   "file": "notebook_viewer",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_viewers:(imports): wrapper imports core axes": {
+   "file": "notebook_viewers",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_viewers:(imports): wrapper imports core channel_labels": {
+   "file": "notebook_viewers",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_viewers:(imports): wrapper imports core fingerprint": {
+   "file": "notebook_viewers",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_viewers:(imports): wrapper imports core header_preview": {
+   "file": "notebook_viewers",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_viewers:(imports): wrapper imports core image_tree": {
+   "file": "notebook_viewers",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_viewers:(imports): wrapper imports core metadata": {
+   "file": "notebook_viewers",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_viewers:(imports): wrapper imports core run.recorded": {
+   "file": "notebook_viewers",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_zarr_copy:(imports): wrapper imports core ome_zarr_copy": {
+   "file": "notebook_zarr_copy",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G8 notebook_zarr_copy:(imports): wrapper imports core size_checks": {
+   "file": "notebook_zarr_copy",
+   "function": "(imports)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 MorphoBricks_Cellpose[2]:(cell): defines a function or class": {
+   "file": "MorphoBricks_Cellpose[2]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 MorphoBricks_Cellpose[2]:(cell): lines": {
+   "file": "MorphoBricks_Cellpose[2]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 190
+  },
+  "G9 MorphoBricks_Cellpose[2]:(cell): loops": {
+   "file": "MorphoBricks_Cellpose[2]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 MorphoBricks_Cellpose[4]:(cell): lines": {
+   "file": "MorphoBricks_Cellpose[4]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 21
+  },
+  "G9 MorphoBricks_Preprocessing[2]:(cell): defines a function or class": {
+   "file": "MorphoBricks_Preprocessing[2]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 MorphoBricks_Preprocessing[2]:(cell): lines": {
+   "file": "MorphoBricks_Preprocessing[2]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 337
+  },
+  "G9 MorphoBricks_Preprocessing[2]:(cell): loops": {
+   "file": "MorphoBricks_Preprocessing[2]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 MorphoBricks_Preprocessing[4]:(cell): defines a function or class": {
+   "file": "MorphoBricks_Preprocessing[4]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 MorphoBricks_Preprocessing[4]:(cell): lines": {
+   "file": "MorphoBricks_Preprocessing[4]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 21
+  },
+  "G9 MorphoBricks_Preprocessing[6]:(cell): defines a function or class": {
+   "file": "MorphoBricks_Preprocessing[6]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 MorphoBricks_Preprocessing[6]:(cell): lines": {
+   "file": "MorphoBricks_Preprocessing[6]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 40
+  },
+  "G9 MorphoBricks_Preprocessing_Cellpose[2]:(cell): defines a function or class": {
+   "file": "MorphoBricks_Preprocessing_Cellpose[2]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 MorphoBricks_Preprocessing_Cellpose[2]:(cell): lines": {
+   "file": "MorphoBricks_Preprocessing_Cellpose[2]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 337
+  },
+  "G9 MorphoBricks_Preprocessing_Cellpose[2]:(cell): loops": {
+   "file": "MorphoBricks_Preprocessing_Cellpose[2]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 MorphoBricks_Preprocessing_Cellpose[4]:(cell): defines a function or class": {
+   "file": "MorphoBricks_Preprocessing_Cellpose[4]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 MorphoBricks_Preprocessing_Cellpose[4]:(cell): lines": {
+   "file": "MorphoBricks_Preprocessing_Cellpose[4]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 21
+  },
+  "G9 MorphoBricks_Preprocessing_Cellpose[6]:(cell): defines a function or class": {
+   "file": "MorphoBricks_Preprocessing_Cellpose[6]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 MorphoBricks_Preprocessing_Cellpose[6]:(cell): lines": {
+   "file": "MorphoBricks_Preprocessing_Cellpose[6]",
+   "function": "(cell)",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 40
+  },
+  "G9 cli_calibrate:calibrate_command: statements": {
+   "file": "cli_calibrate",
+   "function": "calibrate_command",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 30
+  },
+  "G9 cli_convert_mask:convert_mask_command: defines a function or class": {
+   "file": "cli_convert_mask",
+   "function": "convert_mask_command",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 cli_convert_mask:convert_mask_command: loops": {
+   "file": "cli_convert_mask",
+   "function": "convert_mask_command",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 cli_declare_masks:declare_masks_command: loops": {
+   "file": "cli_declare_masks",
+   "function": "declare_masks_command",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 cli_declare_masks:declare_masks_command: statements": {
+   "file": "cli_declare_masks",
+   "function": "declare_masks_command",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 28
+  },
+  "G9 cli_describe:describe_command: loops": {
+   "file": "cli_describe",
+   "function": "describe_command",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 cli_describe:describe_command: statements": {
+   "file": "cli_describe",
+   "function": "describe_command",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 47
+  },
+  "G9 cli_masks:masks_command: defines a function or class": {
+   "file": "cli_masks",
+   "function": "masks_command",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 cli_masks:masks_command: loops": {
+   "file": "cli_masks",
+   "function": "masks_command",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 cli_masks:masks_command: statements": {
+   "file": "cli_masks",
+   "function": "masks_command",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 38
+  },
+  "G9 cli_run:run_command: statements": {
+   "file": "cli_run",
+   "function": "run_command",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 33
+  },
+  "G9 cli_tissue_mask:tissue_mask_command: defines a function or class": {
+   "file": "cli_tissue_mask",
+   "function": "tissue_mask_command",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 cli_tissue_mask:tissue_mask_command: loops": {
+   "file": "cli_tissue_mask",
+   "function": "tissue_mask_command",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 1
+  },
+  "G9 cli_tissue_mask:tissue_mask_command: statements": {
+   "file": "cli_tissue_mask",
+   "function": "tissue_mask_command",
+   "reason": "ADR 0014 audit of 5 December 2026: existing code, the first baseline (Migration); to shrink",
+   "size": 29
+  }
+ }
+}

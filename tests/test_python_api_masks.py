@@ -185,7 +185,7 @@ def test_workflow_d_tissue_masks_registered_and_validated(tmp_path, monkeypatch)
     assert mp.register_dataset(mp.scan_dataset(root, out), statements).published
     assert mp.preprocess_dataset(mp.plan_preprocessing(root, out), image_type="rgb").written
 
-    with pytest.raises(wf.TissueMasksRefused) as refused:  # the rule is never defaulted
+    with pytest.raises(wf.TissueMasksRefused) as refused:  # an unknown rule is refused
         wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v9")
     assert refused.value.code == "tissue_mask_prerequisite"
     assert not (tmp_path / "he_masks").exists()  # nothing created before the checks pass

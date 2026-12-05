@@ -14,13 +14,12 @@ import math
 import numpy as np
 from scipy import ndimage
 
+from ..mask_requests import LABELLER_CONNECTIVITY as CONNECTIVITY  # defined once (ADR 0014)
 from ..mask_rules import check_binary_values
 from . import labels
 
 __all__ = ["CONNECTIVITY", "STRUCTURE", "label_binary", "labelling_bytes"]
 
-CONNECTIVITY = 8
-"""The number of neighbours of a pixel that join it to an object: edges and corners."""
 STRUCTURE = np.ones((3, 3), dtype=bool)
 """The 3 x 3 structure of ones of 8-connectivity (SciPy's ``generate_binary_structure(2, 2)``)."""
 STRUCTURE.flags.writeable = False

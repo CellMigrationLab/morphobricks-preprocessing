@@ -30,6 +30,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+import adr0014_gates
 from code_rules import (
     check_source,
     compare_with_baseline,
@@ -165,6 +166,8 @@ def main(argv: list[str]) -> int:
     problems = baseline_problems()
     for problem in problems:
         print(problem)
+    print("$ ADR 0014 gates", flush=True)  # tools/adr0014_gates.py, its own baseline (G2)
+    failed |= adr0014_gates.main([]) != 0
     return 1 if failed or problems else 0
 
 

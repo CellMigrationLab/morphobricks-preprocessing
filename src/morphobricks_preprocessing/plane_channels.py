@@ -64,14 +64,8 @@ from .planes import (
 from .tiff_pieces import piece_decode
 from .zarr_input import NgffImage, is_zarr_store
 
-KIB = 2**10
-MIB = 2**20
-OPEN_BYTES = 2 * MIB
+OPEN_BYTES = 2 * window_memory.MIB
 """The open file and the reader's bookkeeping, beside the per-page and per-piece entries."""
-PAGE_BYTES = 2 * KIB
-"""tifffile's parsed page (or frame) and its tags, per page of the series."""
-PIECE_ENTRY_BYTES = 80
-"""One strip or tile's offset and byte count, as tifffile holds them (two Python integers)."""
 ZARR_COPIES = 3
 """Copies of each chunk a plane touches held at once: stored, decompressed and decoded."""
 
@@ -194,7 +188,8 @@ def _tiff_memory(
     found = [_page(series, index) for index in pages]
     check_tiff_codec(found, path, "every channel at once (RunInputs.read_plane)")
     pieces = max(len(page.databytecounts) for page in found)
-    header = OPEN_BYTES + PAGE_BYTES * len(series.pages) + PIECE_ENTRY_BYTES * pieces
+    wm = window_memory  # the page and piece entries are its estimates, defined once
+    header = OPEN_BYTES + wm.PAGE_BYTES * len(series.pages) + wm.PIECE_ENTRY_BYTES * pieces
     decode = max(_decode_memory(series.keyframe, page) for page in found)
     return count * _plane_nbytes(layout) + layout.page_nbytes + decode + header
 
