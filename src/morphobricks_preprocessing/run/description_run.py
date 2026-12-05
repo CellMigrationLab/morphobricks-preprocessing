@@ -205,6 +205,28 @@ def without_global_channel_checks(issues: Iterable[ValidationIssue]) -> list[Val
     return [issue for issue in issues if issue.code not in dropped]
 
 
+def described_preflight(pre: Preflight) -> Preflight:
+    """Return the preflight without the experiment-wide comparisons a description replaces.
+
+    ``check`` reads no pixel and confirms no axis role, so it cannot run the description's
+    physical checks; it leaves out only the checks that compare images **across** folders
+    (``channel_names_differ``, ``mixed_dtypes``, ``inconsistent_dimensions``), which the run
+    replaces by the description's per-unit and per-type checks (units with different channel
+    lists, Stage 3 S3.3). ``different_channel_counts`` compares the images of one folder: the
+    run refuses that too (``R_UNIT_NOT_HOMOGENEOUS``), so it stays.
+    """
+    replaced = (GLOBAL_CHANNEL_CODES - {"different_channel_counts"}) | GLOBAL_UNIT_CODES
+
+    def kept(issues: Iterable[ValidationIssue]) -> tuple[ValidationIssue, ...]:
+        return tuple(issue for issue in issues if issue.code not in replaced)
+
+    return replace(
+        pre,
+        metadata=replace(pre.metadata, issues=kept(pre.metadata.issues)),
+        dataset=replace(pre.dataset, issues=kept(pre.dataset.issues)),
+    )
+
+
 def checked_description(
     output: Path,
     pre: Preflight,

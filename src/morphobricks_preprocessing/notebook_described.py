@@ -30,14 +30,15 @@ from . import notebook_style as ui
 from .description_file import DESCRIPTION_FILENAME
 from .description_reopen import PublishedState, published_state
 from .draft import Draft, DraftError, draft_from_discovery
-from .draft_answers import DraftAnswers, UnitKey, apply_answers, carry_over
+from .draft_answers import DraftAnswers, UnitKey
 from .fingerprint import current_fingerprint
+from .image_type import described_image_type
 from .notebook_row_fold import reopen_units
 from .published_answers import (
     confirmed_layouts,
-    published_answers,
+    present_pairing,
     reasked,
-    reopened,
+    reopen,
     resumed,
     retired_ids,
 )
@@ -102,8 +103,7 @@ class _DescribedRun:
 
     def _resume_pairing(self, saved: DraftAnswers) -> dict[tuple[str, str], str]:
         """Return the saved pairing of the folders that still exist."""
-        members = {m.key for r in self._draft_base.repeats.values() for m in r.members}
-        return {key: label for key, label in saved.pairing.items() if key in members}
+        return present_pairing(self._draft_base, saved.pairing)
 
     def _new_answers(self, output: object) -> DraftAnswers:
         """Return the published file's answers that still apply, or empty answers."""
@@ -112,16 +112,13 @@ class _DescribedRun:
         self._reopen_note = ((), ())
         if state is None:
             return answers
-        derived = published_answers(state.description, state.sha256)
-        kept, dropped = carry_over(self._draft_base, derived, self._resume_pairing(derived))
-        try:
-            kept, asked = reopened(self._draft_base, kept, state.description)
-            apply_answers(self._draft_base, kept)
+        try:  # the one rule of a reopened description, shared with Python's scan
+            found = reopen(self._draft_base, state.description, state.sha256)
         except DraftError as exc:
             self._draft_note = ui.status("warn", "The saved description was not used.", [str(exc)])
             return answers
-        self._reopen_note = (dropped, asked)
-        return kept
+        self._reopen_note = (found.dropped, found.asked)
+        return found.answers
 
     def _reask(
         self, before: DraftAnswers | None, after: DraftAnswers, *, strict: bool
@@ -212,15 +209,7 @@ class _DescribedRun:
     def _described_image_type(self) -> str | None:
         """Return the run's image type from the saved description: one type, or None."""
         state = self._published()
-        if state is None:
-            return None
-        kinds = {
-            unit.image_type == "rgb"
-            for repeat in state.description.repeats.values()
-            for member in repeat.members.values()
-            for unit in member.technical_repeats.values()
-        }
-        return None if len(kinds) != 1 else ("rgb" if kinds.pop() else "fluorescence")
+        return described_image_type(None if state is None else state.description)
 
     def _refresh_axis_next(self) -> None:
         self.axis_next.value = ui.next_steps(

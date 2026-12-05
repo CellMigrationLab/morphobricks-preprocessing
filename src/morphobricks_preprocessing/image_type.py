@@ -104,6 +104,47 @@ def declared_image_type(description: Description | None) -> str | None:
     return RGB if types == {RGB} else None
 
 
+def described_image_type(description: Description | None) -> str | None:
+    """Return the run's image type the description declares: one type for every unit, or None.
+
+    ``"rgb"`` or ``"fluorescence"`` when every acquisition is declared the same kind; None
+    without a description or when the kinds differ. The notebook's described run and
+    :func:`.dataset_run.preprocess_dataset` take it as the user's answer (never the headers').
+    """
+    if description is None:
+        return None
+    kinds = {
+        unit.image_type == RGB
+        for repeat in description.repeats.values()
+        for member in repeat.members.values()
+        for unit in member.technical_repeats.values()
+    }
+    return None if len(kinds) != 1 else (RGB if kinds.pop() else FLUORESCENCE)
+
+
+GIVEN_TYPE, DESCRIBED_TYPE, RECORDED_TYPE = "given", "described", "recorded"
+"""Where the run's image type comes from (:func:`run_image_type`)."""
+
+
+def run_image_type(
+    given: str | None, description: Description | None, recorded: str | None
+) -> tuple[str | None, str | None]:
+    """Return the image type a run uses and where it comes from; the one rule of every interface.
+
+    Given, else the one type the published description declares for every acquisition
+    (:func:`described_image_type`, the user's declaration), else the earlier run's. The type the
+    headers suggest (:func:`review_image_type`) is never applied: ``(None, None)`` when none of
+    the three says it (the description declares several types and no run recorded one).
+    Owner decision of 5 December 2026: the command line, the notebook and Python share this.
+    """
+    if given:
+        return given, GIVEN_TYPE
+    described = described_image_type(description)
+    if described is not None:
+        return described, DESCRIBED_TYPE
+    return (recorded, RECORDED_TYPE) if recorded else (None, None)
+
+
 def review_image_type(
     metadata: MetadataReport, review: AxisReview, *, declared: str | None = None
 ) -> ImageTypeReview:

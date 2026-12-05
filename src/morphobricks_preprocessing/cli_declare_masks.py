@@ -23,17 +23,12 @@ import argparse
 import shlex
 from pathlib import Path
 
+from .dataset_masks import MasksNotRegistered, register_masks
 from .description_rules import REPRESENTATIONS
 from .ignored_masks import IGNORED_FILENAME
 from .mask_declare import (
     MaskDeclaration,
-    MaskDeclarationRefused,
-    check_ignore,
-    declare_masks,
-    declared_types,
-    ignore_masks,
 )
-from .run.lock import OutputLockedError
 from .run.reuse import recorded_experiment_root
 
 NO_MASKS_FOLDER = (
@@ -138,46 +133,42 @@ def parse_type(text: str) -> MaskDeclaration:
 
 
 def declare_masks_command(args: argparse.Namespace) -> int:
-    """Declare the mask types and the ignored ones; print what changed and the next commands."""
+    """Declare the mask types and the ignored ones (:func:`.register_masks`); print the outcome."""
     if not args.types and not args.ignore:
         print("Give at least one --type TYPE=REPRESENTATION or --ignore TYPE. Nothing was written.")
         return 1
     try:
         declarations = [parse_type(text) for text in args.types]
-        if args.ignore:  # refused before anything is declared: both apply or neither
-            declaring = {item.source_type for item in declarations}
-            check_ignore(
-                args.output, args.ignore, declared={*declared_types(args.output), *declaring}
-            )
-        done = (
-            declare_masks(args.output, declarations, masks_folder=args.masks)
-            if declarations
-            else None
-        )
-    except (ValueError, MaskDeclarationRefused, OutputLockedError, OSError) as exc:
+    except ValueError as exc:
         return _refused(exc, "Nothing was written.")
     try:
-        ignored, changed = ignore_masks(
-            args.output, args.ignore, declared=declared_types(args.output)
+        done = register_masks(
+            args.output, declarations, masks_folder=args.masks, ignore=args.ignore
         )
-    except (ValueError, OutputLockedError, OSError) as exc:
-        if done is not None and done.publication is not None:
+    except MasksNotRegistered as exc:
+        if exc.stage == "declare":
+            return _refused(exc.cause, "Nothing was written.")
+        if exc.declared is not None and exc.declared.publication is not None:
             saved = (
-                f"Mask declarations saved to {done.publication.path}: {', '.join(done.added)}. "
-                "The ignore list was not updated. The saved declarations remain in place."
+                f"Mask declarations saved to {exc.declared.publication.path}: "
+                f"{', '.join(exc.declared.added)}. The ignore list was not updated. The saved "
+                "declarations remain in place."
             )
         else:
             saved = "No mask declaration changed. The ignore list was not updated."
-        return _refused(exc, saved, ignore=True)
-    if done is not None and done.publication is None:
+        return _refused(exc.cause, saved, ignore=True)
+    declared = done.declared
+    if declared is not None and declared.publication is None:
         print("Every mask type is declared as asked already; nothing was written.")
-    elif done is not None:
-        print(f"Declared in {done.publication.path}: {', '.join(done.added)}.")
-    if changed:
-        listed = ", ".join(ignored) if ignored else "none (the file was removed)"
+    elif declared is not None:
+        print(f"Declared in {declared.publication.path}: {', '.join(declared.added)}.")
+    if done.ignore_changed:
+        listed = ", ".join(done.ignored) if done.ignored else "none (the file was removed)"
         print(f"Mask types the runs skip ({IGNORED_FILENAME}): {listed}.")
     elif args.ignore:
-        print(f"Already skipped ({IGNORED_FILENAME}): {', '.join(ignored)}; nothing was written.")
+        print(
+            f"Already skipped ({IGNORED_FILENAME}): {', '.join(done.ignored)}; nothing was written."
+        )
     for line in next_commands(args.output, args.masks):
         print(line)
     return 0

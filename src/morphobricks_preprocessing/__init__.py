@@ -1,15 +1,13 @@
-"""MorphoBricks preprocessing brick.
+"""MorphoBricks preprocessing brick: one exact histogram per channel of every plane.
 
-Builds one intensity histogram per channel of every plane and stores them, with
-each plane's experimental labels, in a CSV table: one row per plane (an image at
-one Z and T position), the channels in columns. Later bricks pool these histograms to get
-group statistics and normalization parameters without rereading the images.
+From Python, the dataset workflow is :mod:`.workflow` (``scan_dataset`` to ``preprocess_dataset``).
 """
 
 from __future__ import annotations
 
 from importlib.metadata import PackageNotFoundError, version
 
+from . import settings, workflow
 from .axes import (
     AxisMapping,
     AxisReview,
@@ -298,6 +296,15 @@ from .segmentation_record import (
 from .sources import check_sources
 from .unrecorded import UnrecordedFiles, unrecorded_files
 from .validation import Severity, ValidationIssue, has_errors
+from .workflow import (
+    FastStatements,
+    describe_dataset,
+    plan_preprocessing,
+    preprocess_dataset,
+    register_dataset,
+    scan_dataset,
+    validate_dataset,
+)
 from .write_target import same_file, write_target_refusal
 from .zarr_input import (
     NgffError,
@@ -581,4 +588,13 @@ __all__ = [
     "write_record",
     "write_target_refusal",
     "zarr_available",
+    "FastStatements",
+    "describe_dataset",
+    "plan_preprocessing",
+    "preprocess_dataset",
+    "register_dataset",
+    "scan_dataset",
+    "settings",
+    "validate_dataset",
+    "workflow",
 ]

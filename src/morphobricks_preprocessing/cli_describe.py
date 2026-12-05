@@ -49,9 +49,12 @@ import shlex
 from pathlib import Path
 
 from .cli_describe_options import add_describe_parser as add_describe_parser
+from .dataset_describe import DatasetDescription, FastStatements, tagged_headers
+from .dataset_describe import describe_fast as describe_fast_dataset
+from .dataset_scan import DatasetScan, scan_dataset
 from .describe_ids import apply_ids
 from .describe_questions import fast_question_lines, proposal, question_blockers, question_lines
-from .description import Description, DescriptionError
+from .description import DescriptionError
 from .description_reconcile import (
     CHANNELS_CHANGED,
     NEW_UNIT,
@@ -60,21 +63,11 @@ from .description_reconcile import (
     Reconciliation,
     Status,
     UnitFolders,
-    reconcile,
 )
-from .description_run_text import physical_issues
-from .discovery import DiscoveryResult, default_output_folder, discover_experiment
-from .draft import Draft, DraftError, draft_from_discovery
-from .draft_answers import DraftAnswers, description_from_draft, valid_day
-from .fast_answers import fast_answers, tagged_unit
-from .metadata import inspect_images
-from .name_issues import non_nfc_folders_issue
-from .physical_check import check_physical
-from .reconcile_observe import observe_folders
+from .draft import Draft
+from .draft_answers import valid_day
 from .report import format_issues
-from .run.description_file import PublicationRefused, publish_description
-from .run.description_run import load_description, without_global_channel_checks
-from .run.recorded import normalise_relative_path
+from .run.description_file import PublicationRefused
 from .validation import has_errors
 
 FAST_HINT = (
@@ -153,31 +146,27 @@ PUBLISHED_NOTE = (
 
 def describe_command(args: argparse.Namespace) -> int:
     """Print the draft (or the comparison with the published description); return the status."""
-    root = Path(args.experiment).resolve()
-    output = Path(args.output).resolve() if args.output else default_output_folder(root)
-    excluded = sorted({normalise_relative_path(path) for path in args.exclude})
-    discovery = discover_experiment(root, output)
-    # A description is drafted from the folders: a label that is not NFC is refused (Spec
-    # experiment-v1 section 3.3), never normalized or renamed.
-    issues = [*discovery.issues, *non_nfc_folders_issue(discovery.leaves)]
-    if has_errors(issues):
-        print(format_issues(issues))
+    scan = scan_dataset(args.experiment, args.output, exclude=args.exclude)
+    if has_errors(scan.issues):
+        print(format_issues(scan.issues))
         return 1
-    if issues:
-        print(format_issues(issues), end="\n\n")
-    found, problems = load_description(output)
-    if problems:
-        print(format_issues(problems))
+    if scan.issues:
+        print(format_issues(scan.issues), end="\n\n")
+    if scan.description_issues:
+        print(format_issues(scan.description_issues))
         return 1
+    root, output = scan.experiment, scan.output_folder
+    found = scan.published
     if found is not None:
-        lines, blockers = _published(found.description, discovery, excluded, output)
+        lines = reconciliation_lines(scan.reconciliation, output)
+        blockers = reconciliation_blockers(scan.reconciliation)
     else:
-        draft = _named(args, draft_from_discovery(discovery, excluded))
+        draft = _named(args, scan.draft)
         if draft is None:
             return 1
         if not args.strict and args.channels is not None:
             lines = draft_lines(draft, root, questions=False)
-            return describe_fast(args, draft, discovery, excluded, output, lines)
+            return describe_fast(args, scan, draft, lines)
         lines, blockers = draft_lines(draft, root), draft_blockers(draft)
         if not args.strict:
             lines.append(FAST_HINT)
@@ -195,7 +184,7 @@ def describe_command(args: argparse.Namespace) -> int:
             print(PREVIEW_NOTE)
         return 0
     print()
-    if not blockers and any(line.startswith("  headers changed:") for line in lines):
+    if not blockers and scan.headers_changed:  # the scan's own finding, never the printed text
         print(
             "The published description no longer matches the image headers. It was not "
             "changed. Correct the channel names or order in the notebook, save the "
@@ -237,30 +226,38 @@ def _named(args: argparse.Namespace, draft: Draft) -> Draft | None:
 
 
 def describe_fast(
-    args: argparse.Namespace,
-    draft: Draft,
-    discovery: DiscoveryResult,
-    excluded: list[str],
-    output: Path,
-    lines: list[str],
+    args: argparse.Namespace, scan: DatasetScan, draft: Draft, lines: list[str]
 ) -> int:
     """Print the fast-mode draft of a new description and publish it on ``--publish``.
 
     Fast mode is the default for a new description (Spec ADR 0006, FC1): one channel list for
     the experiment, the order of the tagged unit (the first in folder order). Every answer is
-    the command's (:mod:`.fast_answers`); every image's header is checked against the list
-    before anything is written, and a contradiction lists every image
+    the command's (:class:`.dataset_describe.FastStatements`), checked and published by
+    :func:`.dataset_describe.describe_fast`, the function a Python caller's
+    :func:`.dataset_describe.register_dataset` runs: every image's header is checked against the
+    list before anything is written, and a contradiction lists every image
     (``R_FAST_LAYOUT_CONTRADICTION``), with nothing published.
     """
-    key = tagged_unit(draft)
-    images = [image for image in discovery.images if image not in excluded]
-    inspected = inspect_images(discovery.root, images)
-    headers = inspected.files
-    units = _image_units(discovery)
-    tagged = next(
-        (m for m in headers if key is not None and units.get(m.relative_path) == key), None
+    statements = FastStatements(
+        channels=[c for c in (args.channels or "").split(",") if c],
+        image_type=args.image_type or "",
+        comparable=args.comparable,
+        confirmed_on=args.confirmed_on,
+        accept_ids=args.accept_ids,
+        rgb_header_override=args.rgb_header_override,
     )
-    names = () if tagged is None else tuple(tagged.raw_channel_names)
+    result, refused = None, None
+    try:
+        result = describe_fast_dataset(scan, statements, publish=args.publish, draft=draft)
+    except (PublicationRefused, DescriptionError, ValueError) as exc:
+        if not args.publish:  # only the publication's refusals are expected: never hidden
+            raise
+        refused = exc
+    if result is None:  # publication refused: the unit and its names are still printed
+        key, header_names, _ = tagged_headers(scan, draft)
+    else:
+        key, header_names = result.tagged_unit, result.header_names
+    names = list(header_names)
     lines = [
         *lines,
         *fast_question_lines(
@@ -273,90 +270,54 @@ def describe_fast(
         "",
         "Fast mode (the default; --strict for the per-unit mode): one channel list for the "
         "experiment, the order of the tagged unit "
-        + ("(none)" if key is None else f"{' / '.join(key)}, header names {list(names)}"),
+        + ("(none)" if key is None else f"{' / '.join(key)}, header names {names}"),
     ]
     print("\n".join(lines))
+    print()
     if not args.publish:
-        print()
         print(PREVIEW_NOTE)
         return 0
-    print()
-    channels = [c for c in (args.channels or "").split(",") if c]
-    override, unknown = override_units(args.rgb_header_override, discovery, draft)
-    answers, blockers = fast_answers(
-        draft,
-        channels,
-        args.image_type or "",
-        names,
-        accept_ids=args.accept_ids,
-        comparable=args.comparable,
-        confirmed_on=args.confirmed_on,
-        rgb_override=override,
-    )
-    blockers += unknown
-    if not channels:
-        blockers.insert(0, "give the tagged unit's channel IDs in order (--channels)")
-    if args.image_type is None:
-        blockers.insert(0, "give the image type of the list (--image-type)")
-    if answers is None or blockers:
-        print("Not published. What is missing:")
-        print("\n".join(f"  - {item}" for item in blockers))
+    if not _fast_published(result, refused):
         return 1
-    # The experiment-wide channel and dimension checks are replaced by the description's own
-    # (as in a described run); every other error, an unreadable header first, refuses.
-    refused = [i for i in without_global_channel_checks(inspected.issues) if i.is_error]
-    if refused:  # an image whose header cannot be read is never published unchecked
-        print("Not published: some images cannot be checked against the channel list.")
-        print(format_issues(refused))
-        return 1
-    if not _publish_fast(draft, answers, discovery, headers, output):
-        return 1
-    print("\n".join(next_steps(args, excluded)))
+    print("\n".join(next_steps(args, list(scan.excluded))))
     return 0
 
 
-def override_units(
-    given: list[str | bool], discovery: DiscoveryResult, draft: Draft
-) -> tuple[list[tuple[str, str, str]], list[str]]:
-    """Return the units ``--rgb-header-override`` names, and every folder it names in vain.
-
-    ``True`` (the option without a folder) names every imaging unit of the draft (an
-    acquisition folder whose images are all excluded is none); a folder is an acquisition
-    (leaf) folder relative to the experiment, with ``/`` (or Windows) separators.
-    """
-    leaves = {leaf.relative_path: leaf.labels for leaf in discovery.leaves}
-    found, unknown = set(), []
-    every = any(value is True for value in given)
-    if every and len(given) > 1:  # a folder beside "every acquisition" is never dropped
-        unknown.append(
-            "--rgb-header-override is given both without a folder (every acquisition) and with "
-            "folders: give one or the other"
+def _fast_published(result: DatasetDescription | None, refused: Exception | None) -> bool:
+    """Print what stopped the publication, or what was published; return whether it was."""
+    if refused is not None:
+        print(f"Not published: {refused}")
+        return False
+    if result.blockers:
+        print("Not published. What is missing:")
+        print("\n".join(f"  - {item}" for item in result.blockers))
+        return False
+    if result.description is None and result.issues:
+        print("Not published: some images cannot be checked against the channel list.")
+        print(format_issues(result.issues))
+        return False
+    if result.refusal is not None:
+        print(f"Not published: {result.refusal}")
+        return False
+    if result.issues:
+        print(format_issues(result.issues))
+        if result.override_fits:
+            print(OVERRIDE_CLI)
+        return False
+    if result.unchecked:  # every image's count and type checked, never a guessed count
+        print(
+            "Not published: these images could not be checked against the channel list (their "
+            "header does not state the channel count, or cannot be read; name their axes, for "
+            "example with the notebook or convert, and describe again):"
         )
-    if every:
-        rows = draft.unit_rows()
-        return sorted({(r.condition, r.biological_repeat, r.technical_repeat) for r in rows}), (
-            unknown
-        )
-    for value in given:
-        folder = str(value).replace("\\", "/").strip("/") or "."
-        if folder in leaves:
-            found.add(leaves[folder])
-        else:
-            unknown.append(
-                f"--rgb-header-override {value}: not an acquisition folder of this experiment "
-                f"(acquisition folders: {', '.join(sorted(leaves))})"
-            )
-    return sorted(found), unknown
-
-
-def _image_units(discovery: DiscoveryResult) -> dict[str, tuple[str, str, str]]:
-    """Return each image's unit key (condition, repeat, technical) from its leaf folder.
-
-    The labels are discovery's, so a branch that stops early (``condition/image.tif``, or an
-    image in the experiment folder itself) has ``single`` for its missing levels, as in the
-    draft; the path is never split into levels here.
-    """
-    return {image: leaf.labels for leaf in discovery.leaves for image in leaf.images}
+        print("\n".join(f"  - {path}" for path in result.unchecked))
+        return False
+    print(
+        f"Experiment description saved to {result.path}. Channels, in their stored "
+        f"order: {', '.join(result.description.channel_layout.channels)}. The channel list "
+        "agrees with the image headers checked during publication."
+    )
+    return True
 
 
 def next_steps(args: argparse.Namespace, excluded: list[str]) -> list[str]:
@@ -385,49 +346,6 @@ def _fast_options_given(args: argparse.Namespace) -> list[str]:
         "--confirmed-on": args.confirmed_on is not None,
     }
     return [name for name, used in given.items() if used]
-
-
-def _publish_fast(
-    draft: Draft,
-    answers: DraftAnswers,
-    discovery: DiscoveryResult,
-    headers: list,
-    output: Path,
-) -> bool:
-    """Check every image against the list, then publish; False (nothing written) on a refusal."""
-    try:
-        candidate = description_from_draft(draft, answers)
-    except DraftError as exc:
-        print(f"Not published: {exc}")
-        return False
-    report = check_physical(candidate, discovery, headers)
-    if report.issues:
-        print(format_issues(physical_issues(report.issues)))
-        if any(issue.override_fits for issue in report.issues):
-            print(OVERRIDE_CLI)
-        return False
-    if report.unchecked:  # every image's count and type checked, never a guessed count
-        print(
-            "Not published: these images could not be checked against the channel list (their "
-            "header does not state the channel count, or cannot be read; name their axes, for "
-            "example with the notebook or convert, and describe again):"
-        )
-        print("\n".join(f"  - {path}" for path in report.unchecked))
-        return False
-    output.mkdir(parents=True, exist_ok=True)
-    try:
-        publication = publish_description(
-            output, candidate, base_sha256="absent", write_design=True
-        )
-    except (PublicationRefused, DescriptionError, ValueError) as exc:
-        print(f"Not published: {exc}")
-        return False
-    print(
-        f"Experiment description saved to {publication.path}. Channels, in their stored "
-        f"order: {', '.join(candidate.channel_layout.channels)}. The channel list agrees "
-        "with the image headers checked during publication."
-    )
-    return True
 
 
 def draft_lines(draft: Draft, root: Path, *, questions: bool = True) -> list[str]:
@@ -470,20 +388,6 @@ def draft_lines(draft: Draft, root: Path, *, questions: bool = True) -> list[str
 def draft_blockers(draft: Draft) -> list[str]:
     """Return everything that stops this draft from being published, in plain words."""
     return question_blockers(draft) or [NOT_IN_DRAFT]
-
-
-def _published(
-    published: Description, discovery: DiscoveryResult, excluded: list[str], output: Path
-) -> tuple[list[str], list[str]]:
-    """Compare the published description with the folders and headers; return report, blockers.
-
-    The headers of every image to analyse are read (no pixel), so a header rewritten under the
-    same files is a change here as in the notebook (:func:`.description_reopen.published_state`).
-    """
-    images = [image for image in discovery.images if image not in excluded]
-    headers = inspect_images(discovery.root, images).files
-    rec = reconcile(published, observe_folders(discovery, excluded, headers))
-    return reconciliation_lines(rec, output), reconciliation_blockers(rec)
 
 
 def _folders(unit: UnitFolders) -> str:

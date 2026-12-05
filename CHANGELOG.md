@@ -17,7 +17,47 @@ are unchanged; one optional output-folder file (`ignored_masks.toml`) and one op
 key (`ignored_masks`) are new. A v0.10.0 reader of a run that uses them ignores the key and so
 refuses the skipped label images as unrecorded: refused, never silently wrong.
 
+### Added
+
+- **The dataset workflow from Python** (plan §12 question 96; `docs/python.md`). The step
+  functions `scan_dataset`, `describe_dataset`, `register_dataset` (with `FastStatements`, or
+  the strict `DraftAnswers` the notebook saves), `validate_dataset`, `plan_preprocessing` and
+  `preprocess_dataset`, exported from the package root; with `register_masks`,
+  `validate_masks`, `generate_tissue_masks`, `segment_dataset` and every result, answer and
+  refusal type in `morphobricks_preprocessing.workflow`. `describe`, `check`, `run`,
+  `declare-masks`, `masks` and `tissue-mask` call them (words and exit codes unchanged, except
+  the `check` additions under Fixed). Strict answers are checked with the notebook's own folder
+  check and published by the one description writer under one hold of the lock (no draft file
+  is written); without `image_type`, `preprocess_dataset` takes the one type the description
+  declares, as the notebook does (`image_type.described_image_type`, now shared by both; the
+  command line keeps its order: `--image-type`, the earlier run's, then the suggestion).
+  Statements and choices of the wrong kind are refused, never coerced: `comparable="False"`,
+  an unknown `image_type`, a plain string for a list of channels or images, an empty channel
+  ID, or `overwrite="False"` raise `TypeError` or `ValueError`.
+
 ### Changed
+
+- **One core, thin interfaces (owner request of 5 December 2026).** Every workflow rule now
+  lives once in the Python core; the command line and the notebooks only read options or
+  widgets and render results.
+  - `run` prints `plan_preprocessing` and runs `preprocess_dataset`; its own copies of the
+    earlier run's inputs, `--missing-as-singleton`, the settings over the recorded ones and the
+    image type are gone (`dataset_check.taken_over` is now the run's own
+    `run.recorded.resolve_inputs`, so `check` and `run` also take the earlier run's mask axes).
+  - **Image type, one rule (owner decision):** given, else the one type the description
+    declares for every acquisition, else the earlier run's (`image_type.run_image_type`); the
+    headers' suggestion is shown, never applied. `run` prints where the type comes from.
+  - The notebook's mask step calls `check_mask_step` (`MaskValidation.failure` names why no
+    report was written); `convert-mask` and the notebook's conversion card call the new
+    `workflow.convert_masks` (a declared mask with no recorded file is refused, #481, also on
+    the command line); the notebook's H&E card calls `generate_tissue_masks` (it still
+    requires a run with a masks folder, and names the rule used); the suitability of an RGB
+    position is one rule (`run_inputs_tissue.tissue_problem`).
+  - A reopened description is one rule (`published_answers.reopen`): Python's
+    `scan_dataset(...).published_answers` now takes back the date of a repeat whose layout
+    changed, as the notebook does, and a strict description is refused while such a date is
+    kept (`stale_confirmations`) or a comparison is unanswered (`description_candidate.
+    unanswered_references`, `refused_names`, shared with the notebook's *Check and save*).
 
 - **Command-line wording (independent review of v0.10.1, owner answers of 4 December 2026).**
   Every subcommand has a description and examples in `--help`; option help is rewritten in plain
@@ -34,6 +74,15 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Fixed
 
+- **`check` accepts a described experiment whose acquisitions list different channels, as
+  `run` does**: for a described experiment it leaves out the experiment-wide comparisons the
+  run replaces by the description's own (`channel_names_differ`, `mixed_dtypes`,
+  `inconsistent_dimensions`) and adds the checks `run` makes of the description before any
+  pixel is read: its layout checks, the declared image types against each unit
+  (`R_HETEROGENEOUS_LAYOUT_NOT_ENABLED` and the image-type issues), and a published
+  `morphobricks.toml` that cannot be read (`E_TOML_SYNTAX` and the reader's other codes; `check`
+  said nothing about it before). These are printed after the folder check, whose `Checks:` line
+  counts only its own issues. A different channel count inside one folder is still refused.
 - **`check` checks what the next `run` reads**: without `--exclude` and `--masks`, it takes the
   earlier run's exclusions and masks folder, as `run` does, and says so. A check of an output
   folder whose run used `--masks` checked no masks before.

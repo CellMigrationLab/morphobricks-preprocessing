@@ -459,6 +459,27 @@ src/morphobricks_preprocessing/
   describe_ids.py   describe --id FOLDER=ID (v0.10.1): apply_ids through Draft.confirm_id (the
                     notebook's rules), refusals naming the option; describe_questions.py the
                     draft's open questions and which options answer them (moved from cli_describe)
+  workflow.py       the dataset workflow from Python (plan §12 Q96; docs/python.md): every public name
+                    of it; the step functions are also exported from the package root. The
+                    modules behind it are shared with the CLI, never a second implementation:
+                    dataset_scan.py scan_dataset (draft, or the published file reconciled);
+                    dataset_describe.py describe_dataset/register_dataset, FastStatements,
+                    describe_fast (also CLI describe); dataset_strict.py the strict answers
+                    through the notebook's folder check and check_candidate, published by
+                    publish_description in one hold of the lock (no draft file);
+                    dataset_check.py validate_dataset (CLI check; described_preflight);
+                    dataset_run.py resolve_axes (also CLI run), plan_preprocessing,
+                    preprocess_dataset (run_experiment); dataset_masks.py register_masks (CLI
+                    declare-masks), validate_masks/check_mask_step (CLI masks, notebook mask
+                    step); dataset_mask_convert.py convert_masks (CLI convert-mask, notebook
+                    card); dataset_tissue.py generate_tissue_masks (CLI tissue-mask, notebook
+                    H&E card); dataset_segment.py segment_dataset (the Cellpose notebook's
+                    batch). One core, thin interfaces: CLI `run` prints plan_preprocessing and
+                    runs preprocess_dataset; the rules live in the core (image_type.
+                    run_image_type, dataset_check.taken_over on run.recorded.resolve_inputs,
+                    run.recorded.settings_over_recorded, published_answers.reopen and
+                    stale_confirmations, description_candidate save gates); never re-implement
+                    one in a cli_* or notebook_* module
   tissue_masks_folder.py create_masks_folder: tissue-mask on a run without a masks folder creates
                     <experiment>_masks (or --masks) and records it by running preprocessing again
   cli.py, __main__  `morphobricks-preprocessing check|run|masks|calibrate|describe|convert|settings` (also `python -m morphobricks_preprocessing`);

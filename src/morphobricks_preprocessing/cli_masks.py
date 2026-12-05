@@ -17,11 +17,11 @@ from __future__ import annotations
 
 import argparse
 
-from .mask_binding import MaskChangedError
+from .dataset_masks import UNUSABLE, check_mask_step
 from .mask_scan import DEFAULT_THRESHOLDS, mask_thresholds
 from .mask_text import mask_report_summary, mask_summary
 from .report import format_issues
-from .run.mask_step import MaskStepResult, describe_masks, prepare_mask_step
+from .run.mask_step import MaskStepResult, prepare_mask_step
 from .validation import has_errors
 
 THRESHOLD_HELP = {
@@ -110,13 +110,12 @@ def masks_command(args: argparse.Namespace) -> int:
             print(f"[{done + 1}/{total}] {path}", flush=True)
 
     print()
-    try:
-        result = describe_masks(step, progress=progress, thresholds=thresholds)
-    except MaskChangedError as exc:  # changed since its header was read, or while read
-        print(format_issues([exc.issue]))
-        return 1
-    except ValueError as exc:  # masks whose pixels cannot be used (planes, labels)
-        print(f"The masks cannot be used: {exc}")
+    checked = check_mask_step(step, thresholds=thresholds, progress=progress)
+    result = checked.result
+    if result is None:  # changed while read, or pixels that cannot be used: nothing written
+        (issue,) = checked.failure_issues
+        # the unusable masks keep the command's own words (no issue frame), as before
+        print(issue.message if issue.code == UNUSABLE else format_issues([issue]))
         return 1
     if result.refusal is not None:  # refused before any mask is read
         print(format_issues([result.refusal]))

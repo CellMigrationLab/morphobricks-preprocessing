@@ -1882,3 +1882,47 @@ Raised during review; to be decided before the milestones that need them:
     The trade-off: no move or reorganisation of large data, against a run whose inputs live
     outside the folder it names (another user or a sync tool can change them; `linked_twice`
     and the mount-point rule still apply). Not built until decided.
+96. How does a Python caller prepare an experiment without the command line or hand-written
+    TOML (the FiberFeatures assessment's G1, 4 December 2026)? *Proposed by the session that
+    built it (branch `feat/python-orchestration-api`, 4 December 2026), pending the owner's
+    review:* one public workflow, shared with the command line, named after its steps
+    (`scan_dataset`, `describe_dataset`, `register_dataset`, `validate_dataset`,
+    `plan_preprocessing`, `preprocess_dataset`; after the run `register_masks`,
+    `validate_masks`, `generate_tissue_masks`, `segment_dataset`), exported from the package
+    root (the step functions and `FastStatements`) and, every name of it, from
+    `morphobricks_preprocessing.workflow`. Nothing is a second implementation: `describe`,
+    `check`, `run`, `declare-masks`, `masks` and `tissue-mask` render these functions' results
+    (their words and exit codes kept), and the strict answers go through the notebook's own
+    folder check (`preflight(bind_headers=True)` then `unit_checked`), its candidate check
+    (`check_candidate`) and the one description writer (`publish_description`, with the
+    answers' base and mode switch, as `publish_draft` passes them). Session choices,
+    open to review: the fast-mode statements are one frozen object (`FastStatements`, every
+    scientific statement required: `comparable` and `confirmed_on` have no default), the strict
+    ones the notebook's `DraftAnswers`; a Python publication never replaces a saved notebook
+    draft (`R_DRAFT_EXISTS`) and writes no draft file itself (an independent audit of 5 December
+    2026 found that saving one, then publishing it under a second hold of the lock, could leave
+    it behind when a run took the lock in between);
+    the H&E rule is an argument with no default in Python (the command line keeps its default,
+    `he_tissue_v2`); `preprocess_dataset` never applies the suggested image type (the command
+    line still does, printed): without `image_type` it takes the one type the description
+    declares for every acquisition, as the notebook's described run does
+    (`described_image_type`); the image-count record date of a reopened strict description is
+    an argument (`recorded_on`), never the clock. One correction: `check` judged a described
+    experiment by the experiment-wide channel comparison the run replaces, so it refused
+    acquisitions with different channel lists that `run` accepts; it now leaves out
+    `channel_names_differ`, `mixed_dtypes` and `inconsistent_dimensions` for a described
+    experiment, as the run does, and adds the checks the run makes of the description before
+    any pixel (layouts, declared image types, an unreadable published file)
+    (`described_preflight`). Blockers name the command line's options (`--channels`), whose
+    Python keywords are the same names with underscores (a follow-up could word them per
+    interface). Owner decisions of 5 December 2026 (one core, thin interfaces: modular
+    functions computed once, Python orchestration functions, thin CLI and notebook wrappers):
+    the image type is one rule for every route (`image_type.run_image_type`: given, else the
+    one type the description declares for every acquisition, else the earlier run's; the
+    headers' suggestion printed, never applied); `run` prints `plan_preprocessing` and runs
+    `preprocess_dataset`; the recorded inputs are the run's own `resolve_inputs` for `check`,
+    `run` and Python; the notebook's mask step, conversion card and H&E card call
+    `check_mask_step`, `convert_masks` and `generate_tissue_masks` (the H&E card keeps its
+    masks-folder gate); a reopened description and the save gates are shared rules
+    (`published_answers.reopen`, `stale_confirmations`, `description_candidate`), so Python
+    refuses a kept date on a repeat whose layout changed, as the notebook asks it again.
