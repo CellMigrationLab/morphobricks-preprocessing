@@ -877,7 +877,7 @@ def test_run_with_errors_shows_what_to_do(experiment, monkeypatch):
 
 
 def test_unexpected_failures_are_reported(experiment, monkeypatch):
-    import morphobricks_preprocessing.notebook_run as module
+    import morphobricks_preprocessing.dataset_run as module  # the notebook runs the plan
 
     nb = confirmed(experiment)
 

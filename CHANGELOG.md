@@ -53,6 +53,12 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
     the command line); the notebook's H&E card calls `generate_tissue_masks` (it still
     requires a run with a masks folder, and names the rule used); the suitability of an RGB
     position is one rule (`run_inputs_tissue.tissue_problem`).
+  - The notebook's run is `plan_preprocessing` (given step 1's folder check, so no header is
+    read again) then `preprocess_dataset`; its folder check writes `check`'s own report
+    (`dataset_check.check_findings`: with a published description it now includes the
+    description's refusals, as `check` does); *Check and save* and Python's strict
+    description take their re-confirmations from one function (`channel_moves.
+    publication_terms`).
   - A reopened description is one rule (`published_answers.reopen`): Python's
     `scan_dataset(...).published_answers` now takes back the date of a repeat whose layout
     changed, as the notebook does, and a strict description is refused while such a date is

@@ -32,6 +32,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from .axis_review import review_axes
+from .channel_moves import publication_terms
 from .channel_units import draft_unit_layouts, unit_channel_counts
 from .dataset_describe import CANNOT_DESCRIBE, DatasetDescription, DescribeRefused
 from .dataset_scan import DatasetScan
@@ -41,7 +42,6 @@ from .description_candidate import (
     refused_names,
     unanswered_references,
 )
-from .description_removal import reconfirmations
 from .draft import DraftError
 from .draft_answers import DraftAnswers, apply_answers, description_from_draft
 from .draft_format import answers_from_bytes, answers_to_bytes
@@ -79,9 +79,9 @@ def _terms(scan: DatasetScan, candidate: object, removals: tuple) -> tuple:
     """Return the re-confirmations the user's removals cover (the notebook's rule)."""
     if scan.published is None or scan.reconciliation is None:
         return ()
-    return reconfirmations(
-        scan.published.description, candidate, scan.reconciliation, removals
-    ).accepted
+    return publication_terms(  # the notebook's rule; Python confirms no move or name change
+        scan.published.description, candidate, scan.reconciliation, removals, {}
+    )
 
 
 def describe_strict(

@@ -28,6 +28,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from .description import Description
+from .description_removal import reconfirmations
 from .description_rules import Refusal
 from .description_transition import CHANNELS, Reconfirmation, transition_issues
 
@@ -141,12 +142,48 @@ def move_confirmations(
     )
 
 
+def confirmed_names(
+    published: Description, candidate: Description, confirmed: Mapping[object, str]
+) -> set[str]:
+    """Return the channels whose header-name change the user confirmed exactly as shown."""
+    return {c.channel for c in name_changes(published, candidate) if c in confirmed}
+
+
+def publication_terms(
+    published: Description,
+    candidate: Description,
+    reconciliation: object,
+    removals: tuple,
+    confirmed: Mapping[object, str],
+) -> tuple[Reconfirmation, ...]:
+    """Return every re-confirmation a reopened description's publication is given.
+
+    Those the removals and confirmed header-name changes cover
+    (:func:`.description_removal.reconfirmations`), then one per confirmed move or header-name
+    change (``confirmed`` maps each change shown to the day it was confirmed); an ID already
+    re-confirmed keeps its one record. The notebook's *Check and save* and Python's strict
+    description both publish with these.
+    """
+    names = confirmed_names(published, candidate, confirmed)
+    accepted = reconfirmations(published, candidate, reconciliation, removals, names).accepted
+    taken = {(c.kind, c.old_id) for c in accepted}
+    out = list(accepted)
+    changes = (*channel_moves(published, candidate), *name_changes(published, candidate))
+    for record in move_confirmations(changes, confirmed):
+        if (record.kind, record.old_id) not in taken:
+            taken.add((record.kind, record.old_id))
+            out.append(record)
+    return tuple(out)
+
+
 __all__ = [
     "ChannelMove",
     "Moved",
     "NameChange",
     "Unit",
     "channel_moves",
+    "confirmed_names",
     "move_confirmations",
     "name_changes",
+    "publication_terms",
 ]

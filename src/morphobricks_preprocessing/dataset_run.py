@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from .axes import AxisMapping, AxisReview, reference_axes
+from .axis_check import ConfirmedAxes
 from .axis_review import review_axes
 from .dataset_check import RunInputsUsed, taken_over
 from .dataset_scan import path_list
@@ -83,7 +84,7 @@ def resolve_axes(
     (:data:`NO_IMAGES`, :data:`AXES_NEEDED`, :data:`AXES_MISFIT`).
     """
     axes = reference_axes(pre.metadata.files)
-    if isinstance(given, AxisMapping):
+    if isinstance(given, (AxisMapping, ConfirmedAxes)):
         return given, GIVEN, None
     if given is None:
         if recorded is not None:
@@ -166,10 +167,10 @@ def _folders(
 
 
 def plan_preprocessing(
-    experiment: str | os.PathLike | None = None,
+    experiment: str | os.PathLike | Preflight | None = None,
     output_folder: str | os.PathLike | None = None,
     *,
-    axes: AxisMapping | str | None = None,
+    axes: AxisMapping | ConfirmedAxes | str | None = None,
     exclude: Iterable[str] | None = None,
     masks_folder: str | os.PathLike | Literal[False] | None = None,
     mask_axes: Mapping[str, str] | None = None,
@@ -181,9 +182,13 @@ def plan_preprocessing(
     Parameters are those of :func:`.run.run_experiment`; ``experiment`` None takes the one the
     earlier run in ``output_folder`` recorded. ``image_type`` is your answer; None: the one
     type the description declares, else the earlier run's (:func:`.image_type.run_image_type`).
-    Nothing is written. The command line's ``run`` prints this plan, then runs it.
+    Nothing is written. The command line's ``run`` prints this plan, then runs it; the
+    notebook gives its folder check as ``experiment``, so no header is read again.
     """
     exclude = path_list("exclude", exclude)  # a string is refused before anything
+    checked = experiment if isinstance(experiment, Preflight) else None
+    if checked is not None:
+        experiment = checked.discovery.root
     root, output, missing = _folders(experiment, output_folder)
     if missing is not None:
         return PreprocessingPlan(None, output, refusal=missing)
@@ -191,7 +196,7 @@ def plan_preprocessing(
         return PreprocessingPlan(root, output, refusal=description_required_issue(output))
     recorded = usable(read_previous(output)[0])
     used = taken_over(recorded, exclude, masks_folder, mask_axes, missing_as_singleton)
-    pre = preflight(
+    pre = checked or preflight(
         root,
         output,
         exclude=used.exclude,
@@ -201,6 +206,7 @@ def plan_preprocessing(
     mapping, source, problem = resolve_axes(pre, recorded, axes)
     review, type_review = None, None
     roles = mapping or (recorded.mapping if recorded is not None else None)
+    roles = roles.mapping if isinstance(roles, ConfirmedAxes) else roles
     if roles is not None:
         review = review_axes(pre.metadata, roles, missing_as_singleton=used.missing_as_singleton)
         declared = published_image_type(output)

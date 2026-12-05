@@ -26,12 +26,11 @@ from .channel_moves import (
     ChannelMove,
     NameChange,
     channel_moves,
-    move_confirmations,
+    confirmed_names,
     name_changes,
 )
 from .description import Description
 from .description_removal import reconfirmations
-from .description_transition import Reconfirmation
 from .draft import DraftError
 from .draft_answers import description_from_draft
 from .notebook_channels_view import ORANGE
@@ -177,27 +176,9 @@ class _ChannelMoves:
         """Return True while a move or header-name change on Channels is not confirmed."""
         return self._moves.open() or self._names.open()
 
-    def _names_confirmed(self, state: object, candidate: Description) -> set[str]:
-        """Return the channels whose header-name change the user confirmed exactly as shown."""
-        return {c.channel for c in self._names_of(state, candidate) if c in self._names.clicked}
-
-    def _move_terms(self, state: object, candidate: Description) -> tuple[Reconfirmation, ...]:
-        """Return the re-confirmations of the moves and header-name changes the user confirmed.
-
-        An ID a removal or rename answer (or a move) already re-confirms keeps that one record
-        (one line per ID); each click is still required before saving (:meth:`_moves_open`).
-        """
-        taken = {(c.kind, c.old_id) for c in self._removal_terms(state, candidate)[1]}
-        out = []
-        for changes, clicked in (
-            (self._moves_of(state, candidate), self._moves.clicked),
-            (self._names_of(state, candidate), self._names.clicked),
-        ):
-            for record in move_confirmations(changes, clicked):
-                if (record.kind, record.old_id) not in taken:
-                    taken.add((record.kind, record.old_id))
-                    out.append(record)
-        return tuple(out)
+    def _confirmed(self) -> dict:
+        """Return every move and header-name change the user confirmed, with its day."""
+        return {**self._moves.clicked, **self._names.clicked}
 
     def _open_change_lines(self) -> list[str]:
         """Say which change on Channels still waits for its click (beside the Save button)."""
@@ -222,8 +203,8 @@ class _ChannelMoves:
             state.description,
             candidate,
             state.reconciliation,
-            self._removal_terms(state, candidate)[0],
-            self._names_confirmed(state, candidate),
+            self._removals_given(state),
+            confirmed_names(state.description, candidate, self._confirmed()),
         )
         kept = {c.old_id for c in self._publication_terms(state, candidate)[1]}
         return [
