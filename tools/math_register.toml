@@ -1,0 +1,45 @@
+# The register of canonical math of morphobricks-preprocessing (MorphoBricks-Spec ADR 0014 G3).
+#
+# Each formula, statistic, edge rule and scientific constant has one home module. The gates
+# (tools/adr0014_gates.py) read this file: G4 allows the statistical primitives only in the math
+# homes, G6 refuses a second assignment of a constant or its value used elsewhere without the
+# import, G7 requires a test tying each fast variant to its canonical function.
+# Histograms, ranges, pooling and intensity checks are morphobricks-normalization's (ADR 0014
+# S8); preprocessing imports them and keeps no copy.
+
+[math]
+# home module (under the package) = what it is the canonical implementation of
+"channel_identity" = "channel identity: offsets, robust spread (median absolute deviation), swap scores"
+"channel_identity_model" = "channel identity: pairing of swapped channels"
+"image_qc" = "image QC: tiles, entropy, focus measures"
+"image_qc_moments" = "image QC: moments"
+"image_qc_sums" = "image QC: banded sums"
+"he_tissue_rule" = "H&E tissue rule (v1, v2): optical density, components, cleanups"
+"projection" = "Z projections: max, mean, sum, with their NaN and Inf rules"
+"masks.binary" = "binary masks: 8-connected labelling"
+"masks.labels" = "label images: relabelling and counts"
+"masks.objects" = "mask objects: boxes, areas"
+"mask_pairs" = "mask relationships: overlaps between mask types"
+"mask_pieces" = "mask pieces: run-length pieces"
+"mask_rules" = "mask representation rules (binary, instances, parent labels)"
+"border_rule" = "border rule of objects touching the image edge"
+"length_units" = "length units: conversion to micrometres"
+"recorded_sizes" = "pixel sizes: recorded and fitted"
+
+[constants]
+# NAME = { home = module, value = number }
+LABELLER_CONNECTIVITY = { home = "mask_requests", value = 8 }
+CONNECTIVITY = { home = "he_tissue_rule", value = 8 }
+WHITE_PERCENTILE = { home = "he_tissue_rule", value = 99.9 }
+OFFSET_FRACTION = { home = "channel_identity", value = 0.003 }
+PAIR_TOLERANCE = { home = "channel_identity_model", value = 0.5 }
+TILE_GRID = { home = "image_qc", value = 8 }
+ENTROPY_BINS = { home = "image_qc", value = 64 }
+FLOW_ITERATIONS = { home = "segmentation_cellpose_settings", value = 200 }
+
+[primitives]
+# calls added to ADR 0014 G4's default list (dotted names, as written in the code)
+extra = []
+
+[fast_variants]
+# variant = canonical function (both as module.function); none so far

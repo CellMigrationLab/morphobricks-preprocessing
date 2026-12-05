@@ -21,7 +21,8 @@ from .axes import AxisMapping, AxisReview, axis_length_ranges, axis_name
 from .dataset import BalanceTable
 from .discovery import DiscoveryResult
 from .discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
-from .run import Preflight, RunResult
+from .run.preflight import Preflight
+from .run.result import RunResult
 from .validation import Severity, ValidationIssue, plural
 
 LEVEL_NAMES = {

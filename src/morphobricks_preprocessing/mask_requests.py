@@ -21,8 +21,9 @@ LABELLER = "morphobricks_preprocessing.RunInputs.read_objects"
 """The labeller a ``connected_components`` record names: the one helper that applies it."""
 LABELLER_CONNECTIVITY = 8
 """The connectivity a ``connected_components`` record states (neighbours, not SciPy's rank);
-fixed, never a parameter (Spec ADR 0005 BM1). :data:`.masks.binary.CONNECTIVITY` is the
-labeller's own constant; a test keeps the two equal (the resolver imports no labelling code)."""
+fixed, never a parameter (Spec ADR 0005 BM1). Defined here once: the labeller
+(:data:`.masks.binary.CONNECTIVITY`) takes it from here, and the resolver imports no labelling
+code."""
 
 
 class _Use(Protocol):

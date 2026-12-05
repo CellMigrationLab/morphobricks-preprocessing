@@ -51,6 +51,10 @@ jobs:
       - run: ruff format --check .
       # The code standards (spec §9) against their shrink-only baseline.
       - run: python tools/check.py --rules
+      - name: ADR 0014 gates, baseline not grown against the base branch (G2)
+        run: |
+          git fetch --no-tags origin "${GITHUB_BASE_REF:-main}"
+          python tools/adr0014_gates.py --check-against "origin/${GITHUB_BASE_REF:-main}"
 
   # Runs on every pull request: it takes under a minute and is the only job where the
   # code-identity tests check an installed (non-editable) package; they skip in the test job.
