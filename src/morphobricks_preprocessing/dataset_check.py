@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
@@ -196,6 +196,40 @@ def described(pre: Preflight, output: Path) -> tuple[Preflight, tuple[Validation
     return described_preflight(pre), tuple(check_description(found, pre, None)[1])
 
 
+def check_findings(
+    found: Preflight, output: Path, *, missing_as_singleton: bool = False, write: bool = True
+) -> DatasetCheck:
+    """Judge a folder check as the next run will and write its report: ``check``'s one sequence.
+
+    Called by :func:`validate_dataset` and by the notebook's folder check (the same report).
+    Raises ``OSError`` when the report cannot be written.
+    """
+    pre, review = suggested_review(found, missing_as_singleton=missing_as_singleton)
+    undeclared: tuple[ValidationIssue, ...] = ()
+    if is_published(output):
+        pre, layout = described(pre, output)
+        undeclared = (*layout, *undeclared_masks(pre, output))
+    chunks, kind, path, refused = (), None, None, None
+    if review is not None:
+        chunks = tuple(check_window_chunks(pre.discovery.root, review))
+        kind = review_image_type(pre.metadata, review, declared=published_image_type(output))
+    if write:
+        path, refused = write_check_report(pre, output, review, extra=[*undeclared, *chunks])
+    return DatasetCheck(
+        pre.discovery.root,
+        output,
+        None,
+        pre,
+        review,
+        kind,
+        undeclared,
+        chunks,
+        missing_as_singleton=missing_as_singleton,
+        report=path,
+        report_refusal=refused,
+    )
+
+
 def validate_dataset(
     experiment: str | os.PathLike,
     output_folder: str | os.PathLike | None = None,
@@ -248,38 +282,21 @@ def validate_dataset(
         masks_folder=used.masks_folder,
         mask_axes=used.mask_axes or None,
     )
-    pre, review = suggested_review(found, missing_as_singleton=missing)
-    pre, layout = described(pre, output)
-    undeclared = (*layout, *undeclared_masks(pre, output))
-    chunks, type_review = (), None
-    if review is not None:
-        chunks = tuple(check_window_chunks(pre.discovery.root, review))
-        declared = published_image_type(output)
-        type_review = review_image_type(pre.metadata, review, declared=declared)
-    path, refused = None, None
-    if write_report:
-        path, refused = write_check_report(pre, output, review, extra=[*undeclared, *chunks])
-    return DatasetCheck(
-        root,
-        output,
-        preflight=pre,
-        axis_review=review,
-        image_type=type_review,
-        description_issues=undeclared,
-        window_issues=chunks,
+    seen = check_findings(found, output, missing_as_singleton=missing, write=write_report)
+    return replace(
+        seen,
+        experiment=root,
         exclude=used.exclude,
         masks_folder=used.masks_folder,
-        missing_as_singleton=missing,
         missing_reused=used.missing_reused,
         taken_over=used.taken_over,
-        report=path,
-        report_refusal=refused,
     )
 
 
 __all__ = [
     "DatasetCheck",
     "RunInputsUsed",
+    "check_findings",
     "taken_over",
     "undeclared_masks",
     "validate_dataset",

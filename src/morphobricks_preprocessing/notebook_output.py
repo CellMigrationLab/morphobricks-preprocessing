@@ -20,6 +20,7 @@ import ipywidgets as widgets
 
 from . import notebook_style as ui
 from .check_record import write_check_record
+from .dataset_check import check_findings
 from .discovery import default_output_folder
 from .discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
 from .report_view import report_html
@@ -29,9 +30,7 @@ from .run import (
     Preflight,
     read_lock,
     remove_stale_lock,
-    write_check_report,
 )
-from .run.check_step import suggested_review
 from .run.lock import output_lock
 
 DRIVE_LIMIT = (
@@ -235,10 +234,10 @@ class _OutputCards:
         self.check_report.clear()
         if not self._show_output:
             return
-        checked, review = suggested_review(pre, missing_as_singleton=missing_as_singleton)
         output = self._output_path(pre.discovery.root)
-        try:
-            report, refusal = write_check_report(checked, output, review)
+        try:  # check's own sequence (dataset_check.check_findings): the same report as check
+            seen = check_findings(pre, output, missing_as_singleton=missing_as_singleton)
+            report, refusal = seen.report, seen.report_refusal
         except OSError as exc:
             logging.getLogger(__name__).warning("Cannot write the check report", exc_info=True)
             self.check_report.where.value = ui.status(

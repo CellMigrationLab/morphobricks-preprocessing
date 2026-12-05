@@ -263,7 +263,7 @@ class _FolderStep:
             try:
                 with self.log.attached(), wait.ticking():  # the time goes on (#579)
                     masks, mask_axes = self._check_masks_arguments(Path(folder).resolve())
-                    pre = preflight(
+                    found = preflight(
                         folder,
                         self._output_folder(),
                         exclude=self._excluded(),
@@ -276,7 +276,7 @@ class _FolderStep:
                         recorded=recorded,
                     )
                     wait.phase("Comparing the images within each folder")
-                    pre = unit_checked(pre)  # a described run checks inside each unit
+                    pre = unit_checked(found)  # a described run checks inside each unit
                     self._note_edits()  # a check fills only what the user left as filled
                     self.missing_as_singleton.set(
                         self._recorded_missing_as_singleton(), notify=False
@@ -284,7 +284,8 @@ class _FolderStep:
                     # The report reads images lacking some axes by that answer, as 'check
                     # --missing-as-singleton' does (F10); step 2 asks again before the run.
                     wait.phase("Writing the check report")
-                    self._write_check(pre, self.missing_as_singleton.value)
+                    # The report is check's (dataset_check.check_findings), of the same check.
+                    self._write_check(found, self.missing_as_singleton.value)
             finally:
                 self._idle(self.check_button, *getattr(self, "_check_label", CHECK_LABEL))
             if self._check_inputs() != checked:  # edited while checked: a late result (B5)

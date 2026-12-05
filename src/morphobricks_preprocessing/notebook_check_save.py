@@ -27,6 +27,7 @@ import ipywidgets as widgets
 from . import notebook_style as ui
 from .axes import AxisReview
 from .axis_review import review_axes
+from .channel_moves import publication_terms
 from .description import DescriptionError
 from .description_candidate import (
     CandidateCheck,
@@ -34,7 +35,7 @@ from .description_candidate import (
     refused_names,
     unanswered_references,
 )
-from .description_removal import Removal, reconfirmations
+from .description_removal import Removal
 from .description_review import comparisons, short_names
 from .draft import DraftError
 from .draft_answers import (
@@ -493,29 +494,27 @@ class _CheckSaveScreen(_ReplicateBoxes):
         return changed_since_check(Path(pre.discovery.root), pre.header_fingerprints, analysed)
 
     def _publication_terms(self, state: object, candidate: object) -> tuple[tuple, tuple]:
-        """Return the removals the user confirmed and the re-confirmations they give publication.
+        """Return the removals the user confirmed and the re-confirmations publication is given.
 
-        The same terms go to publication (:meth:`_publish`) and to the pre-save check, so Save
-        is enabled only for what publication accepts (with the moves and header-name changes
-        confirmed on Channels, #258 and #281).
+        The shared rule (:func:`.channel_moves.publication_terms`, also Python's): the same terms
+        go to publication and to the pre-save check, so Save is enabled only for what
+        publication accepts (the moves and header-name changes confirmed on Channels).
         """
-        removals, accepted = self._removal_terms(state, candidate)
-        return removals, accepted + self._move_terms(state, candidate)
-
-    def _removal_terms(self, state: object, candidate: object) -> tuple[tuple, tuple]:
-        """Return the removals the user confirmed and their (and the renames') re-confirmations."""
         if state is None:
             return (), ()
-        removals = tuple(
+        removals = self._removals_given(state)
+        terms = publication_terms(
+            state.description, candidate, state.reconciliation, removals, self._confirmed()
+        )
+        return removals, terms
+
+    def _removals_given(self, state: object) -> tuple:
+        """Return the removals the user confirmed (Yes, remove), each with its day."""
+        return tuple(
             Removal(q.units, self._removals[q.condition_id])
             for q in state.removals
             if q.condition_id in self._removals
         )
-        names = self._names_confirmed(state, candidate)
-        confirmations = reconfirmations(
-            state.description, candidate, state.reconciliation, removals, names
-        ).accepted
-        return removals, confirmations
 
     def _publish(self) -> object:
         """Publish the saved draft with the removals the user confirmed."""
