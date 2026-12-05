@@ -184,7 +184,7 @@ def describe_command(args: argparse.Namespace) -> int:
             print(PREVIEW_NOTE)
         return 0
     print()
-    if not blockers and any(line.startswith("  headers changed:") for line in lines):
+    if not blockers and scan.headers_changed:  # the scan's own finding, never the printed text
         print(
             "The published description no longer matches the image headers. It was not "
             "changed. Correct the channel names or order in the notebook, save the "

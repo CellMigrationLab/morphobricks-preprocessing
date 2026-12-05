@@ -46,6 +46,17 @@ NO_MASKS = "no_masks_found"
 """The issue of a mask step that found no mask type to validate."""
 UNUSABLE = "masks_unusable"
 """The issue of masks whose pixels cannot be used (planes, labels; the reader's ValueError)."""
+REFUSED, ERRORS, CHANGED, LOCKED, NO_DESCRIPTION = (
+    "step_refused",
+    "mask_errors",
+    "masks_changed",
+    "output_locked",
+    "description_unreadable",
+)
+"""Why no report was written (:attr:`MaskValidation.failure`), with :data:`NO_MASKS` and
+:data:`UNUSABLE`: the step was refused (no recorded experiment), a mask error stops it, a mask
+changed while read, the output folder is locked, or the description cannot be read. The command
+line and the notebook word each one their own way; the decision is made here once."""
 
 
 class MasksNotRegistered(ValueError):
@@ -134,11 +145,22 @@ class MaskValidation:
 
     ``step`` holds the masks paired and the inputs used; ``result`` the report and its path
     (None when nothing was read). ``issues`` are every issue of the step and of the reading.
+    ``failure`` says why no report was written (:data:`REFUSED`, :data:`ERRORS`,
+    :data:`NO_MASKS`, :data:`CHANGED`, :data:`UNUSABLE`, :data:`LOCKED`,
+    :data:`NO_DESCRIPTION`), None when one was; ``detail`` is the reader's own words for
+    :data:`UNUSABLE`.
     """
 
     step: MaskStep
     result: MaskStepResult | None = None
     issues: tuple[ValidationIssue, ...] = ()
+    failure: str | None = None
+    detail: str = ""
+
+    @property
+    def failure_issues(self) -> tuple[ValidationIssue, ...]:
+        """The issues of the failure itself (after the step's own), for its message."""
+        return self.issues[len(self.step.issues) :] if self.failure else ()
 
     @property
     def report(self) -> MaskReport | None:
@@ -170,9 +192,9 @@ def check_mask_step(
     """
     limits = mask_thresholds(dict(thresholds or {}))
     if step.refusal is not None:
-        return MaskValidation(step, issues=(step.refusal,))
+        return MaskValidation(step, issues=(step.refusal,), failure=REFUSED)
     if has_errors(step.issues):
-        return MaskValidation(step, issues=step.issues)
+        return MaskValidation(step, issues=step.issues, failure=ERRORS)
     if not step.masks.types:
         found = error(
             NO_MASKS,
@@ -181,16 +203,20 @@ def check_mask_step(
             "If you have external masks, give their folder (masks_folder, or --masks); if you "
             "do not analyse masks, skip this step.",
         )
-        return MaskValidation(step, issues=(*step.issues, found))
+        return MaskValidation(step, issues=(*step.issues, found), failure=NO_MASKS)
     try:
         result = describe_masks(step, progress=progress, thresholds=limits)
     except MaskChangedError as exc:  # changed since its header was read, or while read
-        return MaskValidation(step, issues=(*step.issues, exc.issue))
+        return MaskValidation(step, issues=(*step.issues, exc.issue), failure=CHANGED)
     except ValueError as exc:  # masks whose pixels cannot be used (planes, labels)
         unusable = error(UNUSABLE, f"The masks cannot be used: {exc}", (), "Correct the masks.")
-        return MaskValidation(step, issues=(*step.issues, unusable))
+        issues = (*step.issues, unusable)
+        return MaskValidation(step, issues=issues, failure=UNUSABLE, detail=str(exc))
     extra = () if result.refusal is None else (result.refusal,)
-    return MaskValidation(step, result, (*step.issues, *extra, *result.issues))
+    failure = LOCKED if result.refusal is not None else None
+    if failure is None and result.report is None:  # the description is gone or unreadable
+        failure = NO_DESCRIPTION
+    return MaskValidation(step, result, (*step.issues, *extra, *result.issues), failure)
 
 
 def validate_masks(
@@ -222,7 +248,12 @@ def validate_masks(
 
 
 __all__ = [
+    "CHANGED",
+    "ERRORS",
+    "LOCKED",
+    "NO_DESCRIPTION",
     "NO_MASKS",
+    "REFUSED",
     "UNUSABLE",
     "MaskDeclaration",
     "MaskRegistration",

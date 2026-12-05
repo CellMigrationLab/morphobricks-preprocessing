@@ -470,9 +470,16 @@ src/morphobricks_preprocessing/
                     dataset_check.py validate_dataset (CLI check; described_preflight);
                     dataset_run.py resolve_axes (also CLI run), plan_preprocessing,
                     preprocess_dataset (run_experiment); dataset_masks.py register_masks (CLI
-                    declare-masks), validate_masks/check_mask_step (CLI masks);
-                    dataset_tissue.py generate_tissue_masks (CLI tissue-mask);
-                    dataset_segment.py segment_dataset (the Cellpose notebook's batch)
+                    declare-masks), validate_masks/check_mask_step (CLI masks, notebook mask
+                    step); dataset_mask_convert.py convert_masks (CLI convert-mask, notebook
+                    card); dataset_tissue.py generate_tissue_masks (CLI tissue-mask, notebook
+                    H&E card); dataset_segment.py segment_dataset (the Cellpose notebook's
+                    batch). One core, thin interfaces: CLI `run` prints plan_preprocessing and
+                    runs preprocess_dataset; the rules live in the core (image_type.
+                    run_image_type, dataset_check.taken_over on run.recorded.resolve_inputs,
+                    run.recorded.settings_over_recorded, published_answers.reopen and
+                    stale_confirmations, description_candidate save gates); never re-implement
+                    one in a cli_* or notebook_* module
   tissue_masks_folder.py create_masks_folder: tissue-mask on a run without a masks folder creates
                     <experiment>_masks (or --masks) and records it by running preprocessing again
   cli.py, __main__  `morphobricks-preprocessing check|run|masks|calibrate|describe|convert|settings` (also `python -m morphobricks_preprocessing`);

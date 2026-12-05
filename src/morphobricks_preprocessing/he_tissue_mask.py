@@ -85,6 +85,7 @@ from .mask_lineage import (
     roll_back_pending,
 )
 from .run_inputs_error import RunInputsError
+from .run_inputs_tissue import STACK, tissue_problem
 
 if TYPE_CHECKING:
     from .run_inputs import Fov, RunInputs
@@ -300,13 +301,14 @@ def resolved_fov(run: RunInputs, fov: object) -> Fov:
             f"{relative} was described as separate channels rather than RGB. If it is genuinely "
             "a colour image, correct the experiment description and run preprocessing again."
         )
-    if found.z_count > 1 or found.t_count > 1:
+    problem = tissue_problem(found)  # the one rule, shared with the notebook's card
+    if problem == STACK:
         raise ValueError(
             f"{relative} has {found.z_count} Z planes and {found.t_count} time points. The H&E "
             "tissue mask does not accept Z-stacks or time-lapses. Use a supported single-plane "
             "RGB image, or create appropriate masks with another segmentation tool."
         )
-    if found.dtype != "uint8" or found.c_count != 3:
+    if problem is not None:  # not 8-bit, or not three channels
         raise ValueError(
             f"{relative} has the pixel type {found.dtype} and {found.c_count} channels. This "
             "helper requires 8-bit colour images containing red, green and blue (uint8). Export "

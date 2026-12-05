@@ -19,6 +19,7 @@ type) are returned for you to review, never applied by themselves.
 | 5. Preprocess | `plan_preprocessing`, `preprocess_dataset` | `run` | pixels of new or changed images | the run's outputs |
 | Masks | `workflow.register_masks` | `declare-masks` | the description | `morphobricks.toml`, `ignored_masks.toml` |
 | | `workflow.validate_masks` | `masks` | mask pixels | `mask_relationships.json` |
+| | `workflow.convert_masks` | `convert-mask` | mask pixels | masks, `mask_lineage.jsonl` |
 | H&E | `workflow.generate_tissue_masks` | `tissue-mask` | RGB pixels | masks, `mask_lineage.jsonl` |
 | Cellpose | `workflow.segment_dataset` | (notebook) | image pixels | masks, `segmentation_record.json` |
 
@@ -119,7 +120,10 @@ per_condition = {"ctrl": ("DNA", "ACTIN"), "treated": ("ACTIN", "DNA", "FN")}
 answers = wf.DraftAnswers(
     "absent",  # no published description yet
     wf.SPEC_COMMIT,
-    conditions={k: wf.ConditionAnswer(s.proposed) for k, s in scan.draft.conditions.items()},
+    conditions={  # treated is compared against ctrl; ctrl against nothing ("")
+        "ctrl": wf.ConditionAnswer("ctrl", reference=""),
+        "treated": wf.ConditionAnswer("treated", reference="ctrl"),
+    },
     technical_repeats={k: s.proposed for k, s in scan.draft.technical_repeats.items()},
     repeats={
         k: wf.RepeatAnswer(r.id.proposed, "2026-12-04") for k, r in scan.draft.repeats.items()
@@ -186,9 +190,13 @@ mask_axes=None, missing_as_singleton=None, write_report=True)` is `check`: `chec
 each input comes from: `plan.axes_source` is `"given"`, `"recorded"` (the earlier run's) or
 `"headers"` (every image names its axes); without any, `plan.problems` asks for `axes`.
 `preprocess_dataset(plan, settings=None, image_type=None, progress=None, run_options=None)`
-runs it with `run_experiment`; `settings` are those of `mp.settings.load_settings()`. Without
-`image_type`, the run takes the one image type the published description declares for every
-acquisition (your declaration, as the notebook does); the headers' suggestion is never applied.
+runs it with `run_experiment`; `settings` are those of `mp.settings.load_settings()` (complete
+settings, ADR 0011). The plan states the inputs the run will use, `plan.inputs` (each given,
+else the earlier run's: exclusions, masks folder and mask axes, `missing_as_singleton`), and
+the image type, `plan.image_type_used` with `plan.image_type_source`: given (`image_type=`),
+else the one type the published description declares for every acquisition (`"described"`),
+else the earlier run's (`"recorded"`). The headers' suggestion is never applied. The command
+line's `run` prints this same plan and runs it, so both always agree.
 
 Omitted and explicit inputs differ: `exclude=None` keeps the earlier run's exclusions,
 `exclude=()` clears them; `masks_folder=None` keeps the recorded masks folder,
@@ -213,6 +221,11 @@ print(checked.ok, checked.path, [i.code for i in checked.issues])
 The representation is `instances`, `binary` or `parent_labels`; it is never inferred from a
 file. `register_masks(out, ignore=["Unused"])` lists mask types (or OME-Zarr label images) the
 runs skip. A refusal raises `workflow.MasksNotRegistered` (`stage`, `codes`, what was written).
+
+`wf.convert_masks(out, "cells", to_instances="CellObjects")` makes instance labels from a binary
+mask, `to_classes="Tissue"` one binary mask per class of a class image (`convert-mask` and the
+notebook's conversion card run this same loop). A declared mask with no recorded file is
+refused (`MasksNotConverted`, `mask_files_not_recorded`); outputs are never overwritten.
 
 ## H&E tissue masks
 

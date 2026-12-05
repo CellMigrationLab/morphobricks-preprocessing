@@ -108,6 +108,37 @@ NOT_REUSED = "this mask will not be reused on retry"
 """Said whenever a code identity is unverified (the mask is written but never reused)."""
 
 
+STACK, NOT_8_BIT, NOT_THREE = "stack", "not_8_bit", "not_three_channels"
+"""Why an RGB position cannot take the H&E rule (:func:`tissue_problem`)."""
+
+
+def tissue_problem(fov: object) -> str | None:
+    """Return why a position cannot take the H&E tissue rule, or None: the one rule.
+
+    A Z or T stack (:data:`STACK`), a pixel type other than ``uint8`` (:data:`NOT_8_BIT`), or
+    other than three channels (:data:`NOT_THREE`). The write refuses it in full words
+    (:func:`.he_tissue_mask.resolved_fov`) and the notebook's card greys it out in short ones
+    (:func:`unusable_reason`); both decide with this.
+    """
+    if fov.z_count > 1 or fov.t_count > 1:
+        return STACK
+    if fov.dtype != "uint8":
+        return NOT_8_BIT
+    return NOT_THREE if fov.c_count != 3 else None
+
+
+def unusable_reason(fov: object) -> str | None:
+    """Return why a position cannot take the rule, in a few words (the card's list), or None."""
+    problem = tissue_problem(fov)
+    if problem == STACK:
+        return f"a Z or T stack ({fov.z_count} Z planes, {fov.t_count} time points)"
+    if problem == NOT_8_BIT:
+        return f"not 8-bit ({fov.dtype})"
+    if problem == NOT_THREE:
+        return f"{fov.c_count} channels, not R, G, B"
+    return None
+
+
 def rgb_positions(run: object) -> tuple[str, ...]:
     """Return the images of the run whose unit is declared ``rgb``, sorted (nothing is read)."""
     return tuple(fov.relative_path for fov in run.fovs() if fov.image_type == "rgb")

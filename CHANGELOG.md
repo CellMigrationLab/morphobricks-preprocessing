@@ -37,6 +37,28 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Changed
 
+- **One core, thin interfaces (owner request of 5 December 2026).** Every workflow rule now
+  lives once in the Python core; the command line and the notebooks only read options or
+  widgets and render results.
+  - `run` prints `plan_preprocessing` and runs `preprocess_dataset`; its own copies of the
+    earlier run's inputs, `--missing-as-singleton`, the settings over the recorded ones and the
+    image type are gone (`dataset_check.taken_over` is now the run's own
+    `run.recorded.resolve_inputs`, so `check` and `run` also take the earlier run's mask axes).
+  - **Image type, one rule (owner decision):** given, else the one type the description
+    declares for every acquisition, else the earlier run's (`image_type.run_image_type`); the
+    headers' suggestion is shown, never applied. `run` prints where the type comes from.
+  - The notebook's mask step calls `check_mask_step` (`MaskValidation.failure` names why no
+    report was written); `convert-mask` and the notebook's conversion card call the new
+    `workflow.convert_masks` (a declared mask with no recorded file is refused, #481, also on
+    the command line); the notebook's H&E card calls `generate_tissue_masks` (it still
+    requires a run with a masks folder, and names the rule used); the suitability of an RGB
+    position is one rule (`run_inputs_tissue.tissue_problem`).
+  - A reopened description is one rule (`published_answers.reopen`): Python's
+    `scan_dataset(...).published_answers` now takes back the date of a repeat whose layout
+    changed, as the notebook does, and a strict description is refused while such a date is
+    kept (`stale_confirmations`) or a comparison is unanswered (`description_candidate.
+    unanswered_references`, `refused_names`, shared with the notebook's *Check and save*).
+
 - **Command-line wording (independent review of v0.10.1, owner answers of 4 December 2026).**
   Every subcommand has a description and examples in `--help`; option help is rewritten in plain
   language. Success lines say what was saved and where, then print the next commands with the

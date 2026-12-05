@@ -59,6 +59,7 @@ from .dataset_describe import (
     describe_dataset,
     register_dataset,
 )
+from .dataset_mask_convert import MaskConversion, MasksNotConverted, convert_masks
 from .dataset_masks import (
     NO_MASKS,
     UNUSABLE,
@@ -145,8 +146,10 @@ __all__ = [
     "FastStatements",
     "LayoutAnswer",
     "MaskAnswer",
+    "MaskConversion",
     "MaskDeclaration",
     "MaskRegistration",
+    "MasksNotConverted",
     "MaskValidation",
     "MasksNotRegistered",
     "OpenQuestion",
@@ -164,6 +167,7 @@ __all__ = [
     "UnitAnswer",
     "calibration_entry",
     "check_mask_step",
+    "convert_masks",
     "convert_experiment",
     "describe_dataset",
     "generate_tissue_masks",

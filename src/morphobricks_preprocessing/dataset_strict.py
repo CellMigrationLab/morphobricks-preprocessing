@@ -32,16 +32,22 @@ from __future__ import annotations
 from dataclasses import replace
 
 from .axis_review import review_axes
-from .channel_units import unit_channel_counts, unit_layouts
+from .channel_units import draft_unit_layouts, unit_channel_counts
 from .dataset_describe import CANNOT_DESCRIBE, DatasetDescription, DescribeRefused
 from .dataset_scan import DatasetScan
-from .description_candidate import CandidateCheck, check_candidate
+from .description_candidate import (
+    CandidateCheck,
+    check_candidate,
+    refused_names,
+    unanswered_references,
+)
 from .description_removal import reconfirmations
 from .draft import DraftError
 from .draft_answers import DraftAnswers, apply_answers, description_from_draft
 from .draft_format import answers_from_bytes, answers_to_bytes
+from .published_answers import stale_confirmations
 from .run.description_file import publish_description
-from .run.draft_file import require_current_spec
+from .run.draft_file import answers_publication, require_current_spec
 from .run.output_guard import refuse_output_inside_masks
 from .run.preflight import preflight
 from .unit_consistency import unit_checked
@@ -66,9 +72,7 @@ def _counts(scan: DatasetScan, draft: object, axes: object, missing: bool) -> tu
     if axes is None:
         return pre, None, {}
     review = review_axes(pre.metadata, axes, missing_as_singleton=missing)
-    keys = [(r.condition, r.biological_repeat, r.technical_repeat) for r in draft.unit_rows()]
-    layouts = unit_layouts(keys, pre.discovery, scan.excluded, pre.metadata, review)
-    return pre, review, unit_channel_counts(layouts)
+    return pre, review, unit_channel_counts(draft_unit_layouts(draft, pre, review))
 
 
 def _terms(scan: DatasetScan, candidate: object, removals: tuple) -> tuple:
@@ -100,7 +104,7 @@ def describe_strict(
     draft = scan.draft
     base = DatasetDescription(scan, answers=answers)
     try:
-        apply_answers(draft, answers)  # an answer the rules refuse is named first
+        applied = apply_answers(draft, answers)  # an answer the rules refuse is named first
     except DraftError as exc:
         return replace(base, blockers=(str(exc),))
     pre, review, counts = _counts(scan, draft, axes, missing_as_singleton)
@@ -118,13 +122,41 @@ def describe_strict(
         candidate, pre, review.file_mappings, published, confirmations, removals
     )
     found = _found(base, check)
+    gates = _gates(scan, applied, answers, pre)
     rec = scan.reconciliation
     if rec is not None and rec.counts and recorded_on is None:
-        found = replace(found, blockers=(*found.blockers, COUNT_DAY_NEEDED))
+        gates = (*gates, COUNT_DAY_NEEDED)
+    if gates:
+        found = replace(found, blockers=(*found.blockers, *gates))
     if not publish or not found.ready:
         return found
     terms = (confirmations, removals, recorded_on)
     return replace(found, publication=_publish(scan, answers, counts, terms))
+
+
+def _gates(scan: DatasetScan, applied: object, answers: DraftAnswers, pre: object) -> tuple:
+    """Return what the notebook's *Check and save* also blocks on, in Python's words.
+
+    The rules are the shared ones (:mod:`.description_candidate`, :mod:`.published_answers`):
+    an unanswered comparison, a refused folder or mask type name, and a repeat whose layout
+    changed since publication but whose published date is kept.
+    """
+    said = [
+        f"what {folder} is compared against: ConditionAnswer(reference=...), '' for none"
+        for folder in unanswered_references(applied, answers)
+    ]
+    said += [
+        f"the folder or mask type names the scan refuses ({code}): rename them on disk and "
+        "scan again"
+        for code in refused_names(pre.issues)
+    ]
+    if scan.published is not None:
+        said += [
+            f"repeat {label}: its layout changed since publication; confirm its comparability "
+            "again (RepeatAnswer confirmed_on, the day you confirm it)"
+            for label in stale_confirmations(scan.draft, answers, scan.published.description)
+        ]
+    return tuple(said)
 
 
 def _found(base: DatasetDescription, check: CandidateCheck) -> DatasetDescription:
@@ -152,18 +184,16 @@ def _publish(
     refuse_output_inside_masks(output)
     checked = answers_from_bytes(answers_to_bytes(answers))  # the draft file's strict reader
     require_current_spec(checked)
-    candidate = description_from_draft(scan.draft, checked, channel_counts=counts)
+    candidate, publication = answers_publication(scan.draft, checked, counts)  # as publish_draft
     confirmations, removals, recorded_on = terms
     output.mkdir(parents=True, exist_ok=True)
     return publish_description(
         output,
         candidate,
-        base_sha256=checked.base_sha256,
         confirmations=confirmations,
         removals=removals,
         recorded_on=recorded_on,
-        switch_mode=checked.switch_mode,
-        write_design=True,
+        **publication,
     )
 
 

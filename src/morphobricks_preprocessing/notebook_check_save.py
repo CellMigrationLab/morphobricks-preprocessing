@@ -28,7 +28,12 @@ from . import notebook_style as ui
 from .axes import AxisReview
 from .axis_review import review_axes
 from .description import DescriptionError
-from .description_candidate import CandidateCheck, check_candidate
+from .description_candidate import (
+    CandidateCheck,
+    check_candidate,
+    refused_names,
+    unanswered_references,
+)
 from .description_removal import Removal, reconfirmations
 from .description_review import comparisons, short_names
 from .draft import DraftError
@@ -41,7 +46,6 @@ from .draft_answers import (
 from .draft_format import DraftFileError
 from .fingerprint import changed_since_check
 from .mask_answers import masks_unanswered
-from .name_issues import NAME_CODES
 from .notebook_check_view import (
     blocked_html,
     changes_html,
@@ -301,13 +305,10 @@ class _CheckSaveScreen(_ReplicateBoxes):
         extra = [problem] if problem else []
         left = masks_unanswered(answers, self._mask_types())
         extra += [f"mask {m}: separate objects, regions or grouped labels? (Masks)" for m in left]
-        if len(applied.conditions) > 1:
-            extra += [
-                f"what {folder} is compared against (choose, or no comparison)"
-                for folder in sorted(applied.conditions)
-                if folder not in applied.references
-                and getattr(answers.conditions.get(folder), "reference", None) is None
-            ]
+        extra += [  # the shared rule (description_candidate), in the notebook's words
+            f"what {folder} is compared against (choose, or no comparison)"
+            for folder in unanswered_references(applied, answers)
+        ]
         state = self._published()
         if state is not None:
             extra += [
@@ -319,11 +320,10 @@ class _CheckSaveScreen(_ReplicateBoxes):
             extra.append("an output folder that can be written (step 1)")
         # Spec experiment-v1 section 3.3 and AQ11: names refused at discovery block the save.
         found = () if self.preflight is None else self.preflight.issues
-        refused = {i.code for i in found if i.code in NAME_CODES}
         extra += [
             f"the folder or mask type names that step 1 refuses ({code}): rename them on disk "
             "and check the folder again"
-            for code in sorted(refused)
+            for code in refused_names(found)
         ]
         return questions, extra
 

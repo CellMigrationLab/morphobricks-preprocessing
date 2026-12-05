@@ -90,12 +90,14 @@ def test_check_suggests_the_image_type(experiment, tmp_path, capsys):
     )
 
 
-def test_run_uses_and_prints_the_suggested_image_type(tmp_path, capsys):
+def test_run_uses_and_prints_the_declared_image_type(tmp_path, capsys):
+    # Owner decision of 5 December 2026: given, else the description's declared type, else the
+    # earlier run's (image_type.run_image_type, shared with Python and the notebook).
     root = rgb_experiment(tmp_path / "exp")
     assert main_described(["run", str(root), "--axes", "TYXC"]) == 0
     out = capsys.readouterr().out
-    assert "Image type: rgb\n  suggested, because the images are stored as RGB colour" in out
-    assert "Give --image-type fluorescence if these are fluorescence images." in out
+    assert "Image type: rgb\n  as the description declares it for every acquisition" in out
+    assert "headers suggest" not in out  # the suggestion agrees: not repeated
     manifest = read_manifest(default_output_folder(root) / "run_manifest.json")
     assert manifest.image_type == "rgb" and manifest.channels_from_rgb_samples
     assert main_described(["run", str(root), "--axes", "TYXC", "--image-type", "fluorescence"]) == 0
@@ -109,8 +111,7 @@ def test_run_uses_and_prints_the_suggested_image_type(tmp_path, capsys):
 def test_rgb_is_refused_for_images_that_cannot_be_rgb(experiment, capsys):
     assert main_described(["run", str(experiment), "--axes", "TCYX"]) == 0
     out = capsys.readouterr().out
-    assert "Image type: fluorescence" in out
-    assert "Give --image-type rgb if these are rgb images." in out
+    assert "Image type: fluorescence\n  as the description declares it" in out
     assert main_described(["run", str(experiment), "--axes", "TCYX", "--image-type", "rgb"]) == 0
     capsys.readouterr()
     assert main_described(["run", str(experiment), "--axes", "TYCX", "--image-type", "rgb"]) == 1

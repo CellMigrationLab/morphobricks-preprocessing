@@ -1020,10 +1020,12 @@ otherwise they print the errors naming the images, the likely cause and the two 
 **Image type.** The experiment description records separate-channel images as `channels` and
 colour images as `rgb`. The `run` command's `--image-type` option uses the older name
 `fluorescence` for separate-channel images. In the normal described workflow, use the
-published description as the authoritative record of what your channels represent. Without
-`--image-type`, `run` uses the earlier run's type, else the type suggested from the published
-description and the image headers, and prints it; `check` prints the suggestion too. `rgb` for images that are not three
-channels of a whole-number pixel type stops the run (`rgb_not_possible`).
+published description as the authoritative record of what your channels represent. The
+image type a run uses is given (`--image-type`, or `image_type=` in Python), else the one type the published description declares for every acquisition, else the earlier run's (one rule for the command line, the notebook and
+Python since v0.10.1). `run` prints it and where it comes from; the type the image headers
+suggest is shown when it differs, never applied. `check` prints the suggestion. `rgb` for
+images that are not three channels of a whole-number pixel type stops the run
+(`rgb_not_possible`).
 
 **Reports.** `describe` shows the draft description of the folders and every question still
 open. The run writes `experiment_design.csv`, derived from the description (an output for
@@ -1054,7 +1056,7 @@ the same bytes in every file except that time (and the manifest SHA-256 the repo
 | `--workers N\|auto` | How many images are read at once, each in its own thread (default 1: one after another). `auto`: at most the number of CPUs, and with `--max-ram` as many as the largest image's estimated working memory fits. The results are exactly the same with any value; it is not recorded and changes nothing on the next run |
 | `--max-ram SIZE` | With `--workers auto`: the memory the run may use, e.g. `8GiB` (256 MiB of it kept for the run itself). An image that alone needs more stops the run before any pixel is read (`image_over_max_ram`) |
 | `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that images lacking some dimensions have one plane along them (`check` and `run`; default: the earlier run's answer, else no). Confirm that a dimension absent from an image has size 1. This can reconcile missing length-1 dimensions, but does not permit multi-slice Z-stacks. Project Z-stacks to 2-D before preprocessing (`convert --project`) |
-| `--image-type fluorescence\|rgb` | The image type (default: the earlier run's, else the suggested one, printed) |
+| `--image-type fluorescence\|rgb` | The image type (default: the one type the published description declares for every acquisition, else the earlier run's; printed with where it comes from) |
 | `--mode restart\|full` | `restart` (default) reuses the rows of unchanged images; `full` recomputes every row and check. Both keep your confirmations and replace the results only when the run succeeds |
 | `--verify-content`, `--no-verify-content` | Reuse rows (earlier or staged) only when each image's content SHA-256 is the one recorded with them, not only its size and modification time; every image is read once more. Default: the earlier run's choice, else on; `--no-verify-content` opts out and the manifest records it. Turning it on or off recomputes every row. With `masks`: also compare each mask's content SHA-256 before and after it is read (same default) |
 | `--lab-links FILE` | Record optional lab-tool provenance from a JSON file. See "The lab-links file" below the table for its format. Does not change the image measurements. |
@@ -1434,8 +1436,8 @@ record and refusals as the OME-TIFF copies; the notebook's **Also save a copy as
 Python's `convert_experiment(..., store="ome-zarr")` write the same copies. RGB colour TIFFs are
 converted too (`--axes YXC`: their three samples become the copy's channel axis). OME-NGFF has
 no field for colour, so the copies cannot say RGB themselves: describe them with
-`--image-type rgb --channels R,G,B`, and `check` and `run` then suggest the image type `rgb`
-from the published description (no `--image-type rgb` needed). Reading OME-Zarr copies needs the
+`--image-type rgb --channels R,G,B`, and `run` then uses the image type `rgb` the published
+description declares (no `--image-type rgb` needed). Reading OME-Zarr copies needs the
 `zarr` extra; writing them does not. `--project` writes OME-Zarr projections the same way.
 The copies are stored in chunks of one plane by at most 1024 x 1024 pixels (since v0.10.1;
 before, one chunk per plane), so a later brick can read a large slide in windows; `check`
@@ -1643,7 +1645,8 @@ morphobricks-preprocessing convert-mask --output /data/exp1_MorphoBricks_Preproc
   numbers, 0 the background) declared **parent_labels** or **instances**; each class value v
   present gives `PREFIX_classv`, and an image holding only 0 gives none ("no class present").
 - `--image PATH` (repeatable) converts only those images; by default every image with a file of
-  the mask.
+  the mask. A declared mask the run recorded no file of is refused before anything is written
+  (`mask_files_not_recorded`), as in the notebook.
 - The new files go to `<NEW_ID>/<the image's folders>/<image name>.tif` in the masks folder, next
   to a `mask_lineage.jsonl` that records, for each file, the mask it was made from, how, and a
   digest of both. Running the same command again changes nothing.
@@ -1655,7 +1658,7 @@ morphobricks-preprocessing convert-mask --output /data/exp1_MorphoBricks_Preproc
 Then, as the command prints: declare each new mask (its source type is its ID; `instances` for
 `--to-instances`, `binary` for `--to-classes`), run preprocessing and the masks step again, and
 use it like any mask. In the notebook, the card **Convert a mask (optional)** under **Describe the
-masks** does the same.
+masks** runs this same conversion (and Python's `workflow.convert_masks`).
 
 ### An H&E tissue mask (optional)
 
@@ -1737,7 +1740,10 @@ If the images are OME-Zarr with label images you will not use, skip them first w
 In the notebook, the card **Make an H&E tissue mask (optional)** beside **Convert a mask** does
 the same: choose the RGB positions (or **Choose all of this unit**), **Preview** one image (the
 nuclei tinted blue, red cells orange, empty space grey, with the kept share; nothing is written),
-type the new mask ID, then **Write the tissue mask**.
+type the new mask ID, then **Write the tissue mask**. The card runs the same function as
+`tissue-mask` and Python (`workflow.generate_tissue_masks`) with the rule `he_tissue_v2`, named
+with the result; unlike them, it needs a run that already records a masks folder (it creates
+none).
 
 **Without a run** (Python, for an image you have read yourself): `he_tissue_mask_array` computes
 the same provisional rule on one 8-bit `(Y, X, 3)` R, G, B array and writes nothing.
@@ -2104,8 +2110,9 @@ continues.
 The whole workflow, from a raw experiment folder to a run the next brick opens, is in
 [python.md](python.md): `scan_dataset`, `describe_dataset`, `register_dataset`,
 `validate_dataset`, `plan_preprocessing` and `preprocess_dataset`, then `register_masks`,
-`validate_masks`, `generate_tissue_masks` and `segment_dataset`. They are the functions the
-command line runs, so a script and the command line publish the same files. This section
+`validate_masks`, `convert_masks`, `generate_tissue_masks` and `segment_dataset`. They are the
+functions the command line and the notebook run (the command line only prints their results),
+so a script, the command line and the notebook publish the same files. This section
 describes the lower-level functions they are built on.
 
 Everything the notebook does is available as functions:

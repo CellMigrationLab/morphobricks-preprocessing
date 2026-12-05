@@ -193,9 +193,9 @@ and every run, also one that stops, writes `discovery_report.json` and a text ve
 notebook asks for the experiment description (conditions, which biological repeats pair
 across conditions and that they are comparable, channels, masks) and publishes
 `morphobricks.toml`; every run needs it, and writes the `experiment_design.csv` derived from
-it (an output only). They also ask for the image type, `fluorescence` or `rgb`
-(suggested by `review_image_type`), and record it in the manifest; in Python, pass it with
-`image_type=`. After writing, the run checks the images' intensities from the table
+it (an output only). The run's image type, `fluorescence` or `rgb`, is given (`--image-type`, or `image_type=` in Python), else the one type the published description declares for every acquisition, else the earlier run's; the
+headers' suggestion (`review_image_type`) is shown, never applied, and the type is recorded in
+the manifest. After writing, the run checks the images' intensities from the table
 (`result.intensity`); `check_table(path)` checks any table.
 
 Settings (the run's and Cellpose's) are loaded, modified and saved with

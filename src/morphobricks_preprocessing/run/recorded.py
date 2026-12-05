@@ -192,6 +192,33 @@ def resolve_inputs(given: GivenInputs, previous: RunManifest | None) -> Resolved
     return _with_changes(resolved, given, before)
 
 
+def settings_over_recorded(
+    recorded: RunManifest | None,
+    intensity: Mapping[str, object],
+    histogram: Mapping[str, object],
+) -> tuple[IntensityCheckSettings | None, HistogramSettings | None]:
+    """Return the intensity and histogram settings with only the given fields changed.
+
+    The fields given replace those of the earlier run's settings (else the defaults); every
+    other field stays as recorded, so a run given one value never resets the others (and never
+    reads every image again because a histogram setting it did not give fell back to the
+    default). Each is None when none of its fields is given: the run then takes the recorded
+    one (:func:`resolve_inputs`). The command line, the notebook's defaults and
+    :func:`.dataset_run.preprocess_dataset` take the run's settings through this.
+
+    Raises
+    ------
+    ValueError
+        For a value the settings refuse.
+    """
+    base_intensity = (recorded and recorded.intensity_checks) or IntensityCheckSettings()
+    base_histogram = recorded.settings.histogram if recorded else HistogramSettings()
+    return (
+        replace(base_intensity, **intensity) if intensity else None,
+        replace(base_histogram, **histogram) if histogram else None,
+    )
+
+
 def recorded_confirmation(manifest: RunManifest) -> ConfirmedAxes:
     """Return the recorded mapping, confirmed for the plain stacks the earlier run read.
 

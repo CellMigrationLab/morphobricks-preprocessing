@@ -9,7 +9,8 @@ axes, design v0.4 §3) and for plain stacks that are new or changed;
 uses the recorded experiment folder (``experiment_not_recorded`` without one).
 ``--lab-links FILE`` gives lab-tool links, recorded in the run manifest only (never taken over
 by a later run), and ``--confirm-repeat-codes`` confirms their repeat codes (:mod:`.lab_links`).
-Also the helper every command shares, :func:`command_preflight`; :func:`parse_size` is in
+Every rule is the Python API's: ``run`` prints :func:`.dataset_run.plan_preprocessing` and runs
+it with :func:`.dataset_run.preprocess_dataset`. :func:`parse_size` is in
 :mod:`.cli_run_options` (re-exported here).
 """
 
@@ -17,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import shlex
-from dataclasses import replace
 from pathlib import Path
 from typing import Literal
 
@@ -27,13 +27,25 @@ from morphobricks_normalization.ranges import (
 )
 
 from .axes import AxisMapping, reference_axes
-from .axis_review import review_axes
 from .channel_identity import channel_identity_text
 from .cli_run_options import INTENSITY_HELP, add_run_settings
 from .cli_run_options import parse_size as parse_size
-from .dataset_run import AXES_NEEDED, NO_IMAGES, resolve_axes
+from .dataset_run import (
+    AXES_NEEDED,
+    NO_IMAGES,
+    PreprocessingPlan,
+    plan_preprocessing,
+    preprocess_dataset,
+    resolve_axes,
+)
 from .discovery import default_output_folder
-from .image_type import IMAGE_TYPES, RGB, ImageTypeReview, review_image_type
+from .image_type import (
+    DESCRIBED_TYPE,
+    GIVEN_TYPE,
+    IMAGE_TYPES,
+    RECORDED_TYPE,
+    ImageTypeReview,
+)
 from .intensity import intensity_text
 from .lab_links import INVALID, LabLinks, LabLinksError
 from .lab_links_file import read_lab_links
@@ -45,10 +57,9 @@ from .report import (
     run_summary,
 )
 from .required_description import description_required_issue, is_published
-from .run import MODES, RESTART, Preflight, RunMode, preflight, run_experiment
-from .run.description_run import published_image_type
-from .run.recorded import usable
-from .run.reuse import read_previous, recorded_experiment_root
+from .run import MODES, RESTART, Preflight, RunMode
+from .run.recorded import settings_over_recorded
+from .run.reuse import recorded_experiment_root
 from .validation import ValidationIssue, error
 
 REUSED_MISSING = (
@@ -56,17 +67,6 @@ REUSED_MISSING = (
     "earlier run (give --no-missing-as-singleton to ask again)"
 )
 """Said when ``check`` or ``run`` reuses the earlier run's ``--missing-as-singleton``."""
-
-
-def command_preflight(args: argparse.Namespace) -> Preflight:
-    """Run :func:`preflight` with the options every command shares."""
-    return preflight(
-        args.experiment,
-        args.output,
-        exclude=args.exclude,
-        masks_folder=args.masks,
-        mask_axes=args.mask_axes,
-    )
 
 
 def description_refusal(args: argparse.Namespace) -> ValidationIssue | None:
@@ -117,66 +117,6 @@ def add_missing_as_singleton(parser: argparse.ArgumentParser) -> None:
         "(default: as in the earlier run, else no). This does not enable analysis of "
         "multi-slice Z-stacks",
     )
-
-
-def missing_as_singleton(args: argparse.Namespace, recorded: RunManifest | None) -> bool:
-    """Return the answer of ``--missing-as-singleton``: given, else the earlier run's, else no.
-
-    Parameters
-    ----------
-    args
-        The ``check`` or ``run`` command's arguments.
-    recorded
-        The earlier run in the output folder (:func:`recorded_run`), or None.
-
-    Returns
-    -------
-    bool
-        Whether images lacking some axes are read with one plane along them.
-    """
-    if args.missing_as_singleton is not None:
-        return args.missing_as_singleton
-    return recorded.settings.missing_as_singleton if recorded is not None else False
-
-
-def reused_missing_as_singleton(args: argparse.Namespace, recorded: RunManifest | None) -> str:
-    """Return the line saying that the earlier run's ``--missing-as-singleton`` is reused.
-
-    Parameters
-    ----------
-    args
-        The ``check`` or ``run`` command's arguments.
-    recorded
-        The earlier run in the output folder (:func:`recorded_run`), or None.
-
-    Returns
-    -------
-    str
-        Empty unless the option is not given and the earlier run recorded yes: then
-        ``check`` and ``run`` print it, so an answer read from the folder is never silent.
-    """
-    if args.missing_as_singleton is not None or recorded is None:
-        return ""
-    if not recorded.settings.missing_as_singleton:
-        return ""
-    return REUSED_MISSING
-
-
-def recorded_run(args: argparse.Namespace) -> RunManifest | None:
-    """Return the earlier run in the command's output folder, or None when none is usable.
-
-    Parameters
-    ----------
-    args
-        The command's arguments: ``output``, else the default next to ``experiment``.
-
-    Returns
-    -------
-    RunManifest or None
-    """
-    root = Path(args.experiment).resolve()
-    output = Path(args.output) if args.output else default_output_folder(root)
-    return usable(read_previous(output.resolve())[0])
 
 
 def add_run_arguments(run: argparse.ArgumentParser) -> None:
@@ -254,46 +194,50 @@ def _run_inputs(run: argparse.ArgumentParser) -> None:
 
 
 def run_command(args: argparse.Namespace) -> int:
-    """Run pass 2 with the command's options, print what it did and return the status."""
+    """Print the plan of the run (:func:`.plan_preprocessing`), run it, and print what it did.
+
+    Every rule (the earlier run's inputs, the axis roles, the image type, the settings over
+    the recorded ones) is the Python API's (:mod:`.dataset_run`); this only reads the options
+    and prints.
+    """
     if args.max_ram is not None and args.workers != "auto":
         print("--max-ram is used only with --workers auto.")
         return 1
-    if not use_recorded_experiment(args):
-        return 1
-    refusal = description_refusal(args)
-    if refusal is not None:
-        print(format_issues([refusal]))
+    plan = plan_preprocessing(
+        args.experiment,
+        args.output,
+        axes=args.axes,
+        exclude=() if args.no_exclude else (tuple(args.exclude) or None),
+        masks_folder=False if args.no_masks else args.masks,
+        mask_axes=args.mask_axes or None,
+        missing_as_singleton=args.missing_as_singleton,
+        image_type=args.image_type,
+    )
+    if plan.refusal is not None:  # no experiment recorded, or no published description
+        print(format_issues([plan.refusal]))
         return 1
     links = lab_links_option(args)
     if links is False:
         return 1
-    recorded = recorded_run(args)
-    if recorded is not None and not args.exclude and not args.no_exclude:
-        args.exclude = list(recorded.settings.exclude)  # the preflight leaves them out too
-    pre = command_preflight(args)
-    mapping = mapping_option(args, pre, recorded)
-    settings = _settings_options(args, recorded)
-    if mapping is False or settings is None:
+    if plan.axes_problem is not None:
+        print(axes_problem_text(plan.axes_problem, plan.preflight, args.axes))
+    settings = _settings_options(args, plan.recorded)
+    if plan.axes_problem is not None or settings is None:
         return 1
-    image_type = _print_inputs(args, pre, mapping, recorded)
+    _print_inputs(args, plan)
     if links is not None:
         print(lab_links_text(links))
         print()
-    result = run_experiment(
-        args.experiment,
-        mapping,
-        output_folder=args.output,
-        bin_count=args.bins,
-        memory_limit=args.memory_limit,
-        missing_as_singleton=args.missing_as_singleton,
-        exclude=[] if args.no_exclude else args.exclude or None,
-        mode=RunMode(args.mode, args.verify_content, links, args.workers, args.max_ram),
+    result = preprocess_dataset(
+        plan,
         progress=print_progress,
-        masks_folder=False if args.no_masks else args.masks,
-        mask_axes=args.mask_axes or None,
-        image_type=image_type,
-        intensity_settings=settings[0],
-        histogram_settings=settings[1],
+        run_options={
+            "bin_count": args.bins,
+            "memory_limit": args.memory_limit,
+            "mode": RunMode(args.mode, args.verify_content, links, args.workers, args.max_ram),
+            "intensity_settings": settings[0],
+            "histogram_settings": settings[1],
+        },
     )
     if result.issues:
         print(format_issues(result.issues))
@@ -391,28 +335,32 @@ def mapping_option(
     """Return the mapping of ``--axes``, None for the recorded one, or False when refused.
 
     The rule is :func:`.dataset_run.resolve_axes`, shared with :func:`.plan_preprocessing`;
-    this prints its refusal in the command's words.
+    this prints its refusal in the command's words (``convert`` uses it).
     """
     mapping, _, problem = resolve_axes(pre, recorded, args.axes)
     if problem is None:
         return mapping
+    print(axes_problem_text(problem, pre, args.axes))
+    return False
+
+
+def axes_problem_text(problem: str, pre: Preflight, given: str | None) -> str:
+    """Return why no axis roles can be used (:func:`.dataset_run.resolve_axes`), in CLI words."""
     axes = reference_axes(pre.metadata.files)
     suggested = pre.suggested_mapping.roles_string if pre.suggested_mapping else axes
     if problem == NO_IMAGES:  # no arrangement to give roles to: say why, not "--axes None"
-        print(format_issues(pre.issues) or "No readable images were found.")
-    elif problem == AXES_NEEDED:
-        print(
+        return format_issues(pre.issues) or "No readable images were found."
+    if problem == AXES_NEEDED:
+        return (
             "Give the role of each axis with --axes (for example --axes "
             f"{suggested}); 'check' prints the suggested value. Later runs in the same output "
             "folder reuse it."
         )
-    else:
-        print(
-            f"--axes {args.axes} does not fit the images, whose axes are {axes}: give one role "
-            f"(X, Y, Z, C, T or -) for each of the {len(axes)} axes, for example "
-            f"--axes {suggested}."
-        )
-    return False
+    return (
+        f"--axes {given} does not fit the images, whose axes are {axes}: give one role "
+        f"(X, Y, Z, C, T or -) for each of the {len(axes)} axes, for example "
+        f"--axes {suggested}."
+    )
 
 
 def _settings_options(
@@ -432,61 +380,48 @@ def _settings_options(
         )
         if v is not None
     }
-    base_intensity = (recorded and recorded.intensity_checks) or IntensityCheckSettings()
-    base_histogram = recorded.settings.histogram if recorded else HistogramSettings()
-    try:
-        return (
-            replace(base_intensity, **intensity) if intensity else None,
-            replace(base_histogram, **histogram) if histogram else None,
-        )
+    try:  # the core rule: only the fields given change (run.recorded.settings_over_recorded)
+        return settings_over_recorded(recorded, intensity, histogram)
     except ValueError as exc:
         print(exc)
         return None
 
 
-def _print_inputs(
-    args: argparse.Namespace,
-    pre: Preflight,
-    mapping: AxisMapping | None,
-    recorded: RunManifest | None,
-) -> str:
-    """Print the axis roles and image type the run uses; return the image type."""
-    missing = missing_as_singleton(args, recorded)
-    review = review_axes(pre.metadata, mapping or recorded.mapping, missing_as_singleton=missing)
-    if mapping is None:
+def _print_inputs(args: argparse.Namespace, plan: PreprocessingPlan) -> None:
+    """Print the axis roles and the image type the plan uses (the run's, decided there)."""
+    recorded, review = plan.recorded, plan.axis_review
+    if plan.axes is None:
         print(f"Axis roles: as confirmed for the earlier run ({recorded.mapping.roles_string})")
     else:
-        named = args.axes is None  # mapping_option: every image names its axes
+        named = args.axes is None  # resolve_axes: every image names its axes
         print("Axis roles (as every image names them):" if named else "Axis roles:")
-        print(mapping_summary(mapping, pre.metadata.files))
+        print(mapping_summary(plan.axes, plan.preflight.metadata.files))
         print()
         print(axis_check_summary(review))
-    reused = reused_missing_as_singleton(args, recorded)
-    if reused:
-        print(reused)
+    if plan.inputs.missing_reused:
+        print(REUSED_MISSING)
     print()
-    type_review = review_image_type(pre.metadata, review, declared=declared_type(args, pre))
-    given = args.image_type or (recorded.image_type if recorded else None)
-    image_type = given or type_review.suggested
-    print(f"Image type: {image_type}")
-    print(_image_type_note(type_review, given))
+    print(f"Image type: {plan.image_type_used or 'not stated'}")
+    print(image_type_note(plan.image_type_source, plan.image_type, plan.image_type_used))
     print()
-    return image_type
 
 
-def declared_type(args: argparse.Namespace, pre: Preflight) -> str | None:
-    """Return ``"rgb"`` when the published description declares every acquisition ``rgb``."""
-    return published_image_type(Path(args.output or default_output_folder(pre.discovery.root)))
+def image_type_note(
+    source: str | None, review: ImageTypeReview | None, used: str | None = None
+) -> str:
+    """Say where the run's image type comes from (:func:`.image_type.run_image_type`).
 
-
-def _image_type_note(review: ImageTypeReview, given: str | None) -> str:
-    """Say where the image type comes from and how to choose the other one."""
-    if given is not None:
-        return "  given with --image-type, or as in the earlier run"
-    other = "fluorescence" if review.suggested == RGB else RGB
-    lines = [f"  suggested, because {review.reason}"]
-    if other == RGB and not review.rgb_allowed:
-        lines.append(f"  rgb is not possible: {review.rgb_problem}")
+    The headers' suggestion is shown when it differs from the type used, never applied (owner
+    decision of 5 December 2026).
+    """
+    if source == GIVEN_TYPE:
+        return "  given with --image-type"
+    if source == DESCRIBED_TYPE:
+        lines = ["  as the description declares it for every acquisition"]
+    elif source == RECORDED_TYPE:
+        lines = ["  as in the earlier run"]
     else:
-        lines.append(f"  Give --image-type {other} if these are {other} images.")
+        lines = ["  the description declares several types: the run reads each as declared"]
+    if review is not None and review.suggested and review.suggested != used:
+        lines.append(f"  (the headers suggest {review.suggested}: {review.reason})")
     return "\n".join(lines)

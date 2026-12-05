@@ -29,11 +29,11 @@ from .description import Description
 from .description_reconcile import CHANNELS_CHANGED, Reconciliation, Status, reconcile
 from .description_removal import RemovalQuestion, removal_questions
 from .discovery import DiscoveryResult, default_output_folder, discover_experiment
-from .draft import Draft, OpenQuestion, draft_from_discovery
+from .draft import Draft, DraftError, OpenQuestion, draft_from_discovery
 from .draft_answers import DraftAnswers
 from .metadata import inspect_images
 from .name_issues import non_nfc_folders_issue
-from .published_answers import published_answers, retired_ids
+from .published_answers import ReopenedAnswers, published_answers, reopen, retired_ids
 from .reconcile_observe import observe_folders
 from .run.description_run import RunDescription, load_description
 from .run.recorded import normalise_relative_path
@@ -86,10 +86,34 @@ class DatasetScan:
 
     @property
     def published_answers(self) -> DraftAnswers | None:
-        """The published description as answers, the start of a change (None: not published)."""
+        """The published description as answers for the folders now, the start of a change.
+
+        As the notebook reopens it (:func:`.published_answers.reopen`): answers of folders that
+        are gone dropped, and the comparability date of every repeat whose layout changed taken
+        back (:attr:`reopened_repeats`), to be confirmed again. None: not published.
+        """
+        found = self.reopened
+        if found is not None:
+            return found.answers
         if self.published is None:
             return None
         return published_answers(self.published.description, self.published.sha256)
+
+    @property
+    def reopened(self) -> ReopenedAnswers | None:
+        """The reopened answers with what was dropped and asked again; None if not reopened."""
+        if self.published is None or self.draft is None:
+            return None
+        try:
+            return reopen(self.draft, self.published.description, self.published.sha256)
+        except DraftError:  # answers that no longer apply: describe refuses them, named
+            return None
+
+    @property
+    def reopened_repeats(self) -> tuple[str, ...]:
+        """The repeats whose comparability must be confirmed again (their layout changed)."""
+        found = self.reopened
+        return () if found is None else found.asked
 
     @property
     def headers_changed(self) -> tuple[str, ...]:

@@ -27,12 +27,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from .axes import AxisMapping, reference_axes
+from .axes import AxisMapping, AxisReview, reference_axes
 from .axis_review import review_axes
-from .dataset_check import taken_over
+from .dataset_check import RunInputsUsed, taken_over
 from .dataset_scan import path_list
 from .discovery import default_output_folder
-from .image_type import ImageTypeReview, described_image_type, review_image_type
+from .image_type import ImageTypeReview, review_image_type, run_image_type
 from .manifest import RunManifest
 from .metadata import header_axes
 from .required_description import description_required_issue, is_published
@@ -107,8 +107,12 @@ class PreprocessingPlan:
     ``refusal`` stops everything (no published description, no experiment recorded).
     ``axes`` are the roles the run uses (None with ``axes_source`` ``"recorded"``: the earlier
     run's; None with ``axes_problem``: none can be used). ``suggested_axes`` and
-    ``image_type.suggested`` are suggestions from the headers, to review. The other fields are
-    the inputs as given (None: the recorded ones).
+    ``image_type.suggested`` are suggestions from the headers, to review. ``exclude`` to
+    ``missing_as_singleton`` are the inputs as given (None: the recorded ones); ``inputs`` are
+    the ones the run will use (:func:`.dataset_check.taken_over`, the run's rule), and
+    ``axis_review`` the roles' review with them. ``image_type_used`` is the image type the run
+    will use and ``image_type_source`` where it comes from (``"given"``, ``"described"``,
+    ``"recorded"``; :func:`.image_type.run_image_type`, the one rule of every interface).
     """
 
     experiment: Path | None
@@ -124,6 +128,10 @@ class PreprocessingPlan:
     masks_folder: str | os.PathLike | Literal[False] | None = None
     mask_axes: Mapping[str, str] | None = None
     missing_as_singleton: bool | None = None
+    inputs: RunInputsUsed | None = None
+    axis_review: AxisReview | None = None
+    image_type_used: str | None = None
+    image_type_source: str | None = None
 
     @property
     def suggested_axes(self) -> AxisMapping | None:
@@ -166,11 +174,14 @@ def plan_preprocessing(
     masks_folder: str | os.PathLike | Literal[False] | None = None,
     mask_axes: Mapping[str, str] | None = None,
     missing_as_singleton: bool | None = None,
+    image_type: str | None = None,
 ) -> PreprocessingPlan:
     """Say what a run will use and what is missing; reads the folders and headers only.
 
     Parameters are those of :func:`.run.run_experiment`; ``experiment`` None takes the one the
-    earlier run in ``output_folder`` recorded. Nothing is written.
+    earlier run in ``output_folder`` recorded. ``image_type`` is your answer; None: the one
+    type the description declares, else the earlier run's (:func:`.image_type.run_image_type`).
+    Nothing is written. The command line's ``run`` prints this plan, then runs it.
     """
     exclude = path_list("exclude", exclude)  # a string is refused before anything
     root, output, missing = _folders(experiment, output_folder)
@@ -179,19 +190,27 @@ def plan_preprocessing(
     if not is_published(output):  # every run is described: nothing is read
         return PreprocessingPlan(root, output, refusal=description_required_issue(output))
     recorded = usable(read_previous(output)[0])
-    # the inputs the run will use: omitted ones are the earlier run's, as validate_dataset checks
-    listed, masks, _ = taken_over(recorded, exclude, masks_folder)
-    pre = preflight(root, output, exclude=listed, masks_folder=masks, mask_axes=mask_axes)
+    used = taken_over(recorded, exclude, masks_folder, mask_axes, missing_as_singleton)
+    pre = preflight(
+        root,
+        output,
+        exclude=used.exclude,
+        masks_folder=used.masks_folder,
+        mask_axes=used.mask_axes or None,
+    )
     mapping, source, problem = resolve_axes(pre, recorded, axes)
-    image_type = None
-    used = mapping or (recorded.mapping if recorded is not None else None)
-    if used is not None:
-        answer = missing_as_singleton
-        if answer is None:
-            answer = recorded.settings.missing_as_singleton if recorded else False
-        review = review_axes(pre.metadata, used, missing_as_singleton=answer)
+    review, type_review = None, None
+    roles = mapping or (recorded.mapping if recorded is not None else None)
+    if roles is not None:
+        review = review_axes(pre.metadata, roles, missing_as_singleton=used.missing_as_singleton)
         declared = published_image_type(output)
-        image_type = review_image_type(pre.metadata, review, declared=declared)
+        type_review = review_image_type(pre.metadata, review, declared=declared)
+    found, _ = load_description(output)
+    kind, kind_source = run_image_type(
+        image_type,
+        None if found is None else found.description,
+        None if recorded is None else recorded.image_type,
+    )
     return PreprocessingPlan(
         root,
         output,
@@ -200,11 +219,15 @@ def plan_preprocessing(
         axes=mapping,
         axes_source=source,
         axes_problem=problem,
-        image_type=image_type,
-        exclude=path_list("exclude", exclude),
+        image_type=type_review,
+        exclude=exclude,
         masks_folder=masks_folder,
         mask_axes=mask_axes,
         missing_as_singleton=missing_as_singleton,
+        inputs=used,
+        axis_review=review,
+        image_type_used=kind,
+        image_type_source=kind_source,
     )
 
 
@@ -227,10 +250,9 @@ def preprocess_dataset(
         mode, memory limit, bin count, histogram and intensity settings
         (:func:`.settings.run_arguments`). None: each as recorded, else its default.
     image_type
-        ``"fluorescence"`` or ``"rgb"``, your answer. None: the one image type the published
-        description declares for every acquisition (your declaration, as the notebook's
-        described run takes it, :func:`.image_type.described_image_type`), else as recorded.
-        The suggestion from the headers, ``plan.image_type.suggested``, is never applied.
+        ``"fluorescence"`` or ``"rgb"``, your answer; None: the plan's
+        (``plan.image_type_used``: given to the plan, else the one type the description
+        declares, else the earlier run's). The headers' suggestion is never applied.
     progress
         ``progress(done, total, relative_path)`` per image read.
     run_options
@@ -251,9 +273,6 @@ def preprocess_dataset(
 
         arguments.update(run_arguments(settings))
     arguments.update(run_options or {})
-    if image_type is None:
-        found, _ = load_description(Path(plan.output_folder))
-        image_type = described_image_type(None if found is None else found.description)
     return run_experiment(
         plan.experiment,
         plan.axes,
@@ -262,7 +281,7 @@ def preprocess_dataset(
         masks_folder=plan.masks_folder,
         mask_axes=plan.mask_axes,
         missing_as_singleton=plan.missing_as_singleton,
-        image_type=image_type,
+        image_type=image_type or plan.image_type_used,
         progress=progress,
         **arguments,
     )

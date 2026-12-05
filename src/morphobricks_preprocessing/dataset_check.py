@@ -45,7 +45,7 @@ from .run.description_run import (
     published_image_type,
 )
 from .run.preflight import Preflight, preflight
-from .run.recorded import usable
+from .run.recorded import GivenInputs, recorded_masks_folder, resolve_inputs, usable
 from .run.reuse import read_previous
 from .validation import ValidationIssue, has_errors
 from .window_chunks import check_window_chunks
@@ -112,27 +112,60 @@ class DatasetCheck:
         return tuple(issue for issue in self.issues if issue.is_error)
 
 
+@dataclass(frozen=True)
+class RunInputsUsed:
+    """The inputs the next run uses, each given or else the earlier run's (the run's own rule).
+
+    ``taken_over`` names, in words, what was taken from the earlier run (for the message that
+    says so); ``missing_reused`` is True when the earlier run's yes to
+    ``missing_as_singleton`` is reused.
+    """
+
+    exclude: tuple[str, ...]
+    masks_folder: Path | None
+    mask_axes: dict[str, str]
+    missing_as_singleton: bool
+    missing_reused: bool
+    taken_over: tuple[str, ...]
+
+
 def taken_over(
     recorded: RunManifest | None,
     exclude: Iterable[str] | None,
     masks_folder: str | os.PathLike | Literal[False] | None,
-) -> tuple[tuple[str, ...], str | os.PathLike | None, tuple[str, ...]]:
-    """Return the exclusions and masks folder to check, and what the earlier run gave.
+    mask_axes: Mapping[str, str] | None = None,
+    missing_as_singleton: bool | None = None,
+) -> RunInputsUsed:
+    """Return the inputs the run will use: :func:`.run.recorded.resolve_inputs`, the run's rule.
 
-    The run's own rule for omitted inputs (``exclude=None``, ``masks_folder=None``: the earlier
-    run's); :func:`.dataset_run.plan_preprocessing` checks the same inputs.
+    ``None`` is the earlier run's (exclusions, masks folder and its mask axes,
+    ``missing_as_singleton``); ``exclude=()`` and ``masks_folder=False`` clear them. ``check``,
+    ``run``, :func:`validate_dataset` and :func:`.dataset_run.plan_preprocessing` all take their
+    inputs from here, as the run itself and the notebook's defaults do.
     """
-    given = path_list("exclude", exclude)
+    given_exclude = path_list("exclude", exclude)
+    folder = masks_folder if masks_folder in (None, False) else Path(masks_folder)
+    given = GivenInputs(
+        exclude=given_exclude,
+        masks_folder=folder,
+        mask_axes=None if mask_axes is None else dict(mask_axes),
+        missing_as_singleton=missing_as_singleton,
+    )
+    resolved = resolve_inputs(given, recorded)
     taken = []
-    if recorded is not None and not given and given != () and recorded.settings.exclude:
-        given = tuple(recorded.settings.exclude)
-        taken.append(f"{len(given)} excluded image(s)")
-    folder = None if masks_folder is False else masks_folder
-    recorded_folder = (recorded.masks or {}).get("folder") if recorded is not None else None
-    if masks_folder is None and recorded_folder:
-        folder = recorded_folder
-        taken.append(f"the masks folder {recorded_folder}")
-    return given or (), folder, tuple(taken)
+    if given_exclude is None and recorded is not None and recorded.settings.exclude:
+        taken.append(f"{len(resolved.exclude)} excluded image(s)")
+    recorded_folder = None if recorded is None else recorded_masks_folder(recorded)
+    if masks_folder is None and recorded_folder is not None:
+        taken.append(f"the masks folder {(recorded.masks or {}).get('folder')}")
+    return RunInputsUsed(
+        exclude=tuple(resolved.exclude),
+        masks_folder=None if resolved.masks_folder is None else Path(resolved.masks_folder),
+        mask_axes=dict(resolved.mask_axes or {}),
+        missing_as_singleton=bool(resolved.missing_as_singleton),
+        missing_reused=missing_as_singleton is None and bool(resolved.missing_as_singleton),
+        taken_over=tuple(taken),
+    )
 
 
 def undeclared_masks(pre: Preflight, output: Path) -> list[ValidationIssue]:
@@ -206,12 +239,15 @@ def validate_dataset(
     if not is_published(output):  # every run is described: nothing is read or written
         return DatasetCheck(root, output, refusal=description_required_issue(output))
     recorded = usable(read_previous(output)[0])
-    excluded, masks, taken = taken_over(recorded, exclude, masks_folder)
-    if missing_as_singleton is None:
-        missing = recorded.settings.missing_as_singleton if recorded is not None else False
-    else:
-        missing = missing_as_singleton
-    found = preflight(root, output, exclude=excluded, masks_folder=masks, mask_axes=mask_axes)
+    used = taken_over(recorded, exclude, masks_folder, mask_axes, missing_as_singleton)
+    missing = used.missing_as_singleton
+    found = preflight(
+        root,
+        output,
+        exclude=used.exclude,
+        masks_folder=used.masks_folder,
+        mask_axes=used.mask_axes or None,
+    )
     pre, review = suggested_review(found, missing_as_singleton=missing)
     pre, layout = described(pre, output)
     undeclared = (*layout, *undeclared_masks(pre, output))
@@ -231,14 +267,20 @@ def validate_dataset(
         image_type=type_review,
         description_issues=undeclared,
         window_issues=chunks,
-        exclude=excluded,
-        masks_folder=None if masks is None else Path(masks),
+        exclude=used.exclude,
+        masks_folder=used.masks_folder,
         missing_as_singleton=missing,
-        missing_reused=missing_as_singleton is None and missing,
-        taken_over=taken,
+        missing_reused=used.missing_reused,
+        taken_over=used.taken_over,
         report=path,
         report_refusal=refused,
     )
 
 
-__all__ = ["DatasetCheck", "taken_over", "undeclared_masks", "validate_dataset"]
+__all__ = [
+    "DatasetCheck",
+    "RunInputsUsed",
+    "taken_over",
+    "undeclared_masks",
+    "validate_dataset",
+]

@@ -113,7 +113,7 @@ def masks_command(args: argparse.Namespace) -> int:
     checked = check_mask_step(step, thresholds=thresholds, progress=progress)
     result = checked.result
     if result is None:  # changed while read, or pixels that cannot be used: nothing written
-        (issue,) = checked.issues[len(step.issues) :]
+        (issue,) = checked.failure_issues
         # the unusable masks keep the command's own words (no issue frame), as before
         print(issue.message if issue.code == UNUSABLE else format_issues([issue]))
         return 1

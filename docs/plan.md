@@ -1915,4 +1915,14 @@ Raised during review; to be decided before the milestones that need them:
     any pixel (layouts, declared image types, an unreadable published file)
     (`described_preflight`). Blockers name the command line's options (`--channels`), whose
     Python keywords are the same names with underscores (a follow-up could word them per
-    interface).
+    interface). Owner decisions of 5 December 2026 (one core, thin interfaces: modular
+    functions computed once, Python orchestration functions, thin CLI and notebook wrappers):
+    the image type is one rule for every route (`image_type.run_image_type`: given, else the
+    one type the description declares for every acquisition, else the earlier run's; the
+    headers' suggestion printed, never applied); `run` prints `plan_preprocessing` and runs
+    `preprocess_dataset`; the recorded inputs are the run's own `resolve_inputs` for `check`,
+    `run` and Python; the notebook's mask step, conversion card and H&E card call
+    `check_mask_step`, `convert_masks` and `generate_tissue_masks` (the H&E card keeps its
+    masks-folder gate); a reopened description and the save gates are shared rules
+    (`published_answers.reopen`, `stale_confirmations`, `description_candidate`), so Python
+    refuses a kept date on a repeat whose layout changed, as the notebook asks it again.

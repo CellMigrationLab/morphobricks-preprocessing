@@ -147,6 +147,24 @@ def test_python_and_command_line_write_the_same_mask_report(tmp_path):
     assert cli == py
 
 
+def test_convert_masks_is_the_one_loop_of_the_command_line_and_the_notebook(tmp_path):
+    root, out = described(tmp_path)
+    masks = masks_tree(tmp_path / "masks", values=[0, 1])  # a binary mask per image
+    wf.register_masks(out, {"cells": "binary"}, masks_folder=masks)
+    assert mp.preprocess_dataset(mp.plan_preprocessing(root, out, masks_folder=masks)).written
+    assert wf.validate_masks(output_folder=out).ok
+    with pytest.raises(ValueError, match="exactly one"):
+        wf.convert_masks(out, "cells")
+    seen = []
+    made = wf.convert_masks(out, "cells", to_instances="CellObjects", before_each=seen.append)
+    assert made.complete and len(made.written) == len(IMAGES) == len(seen)
+    assert all(o.published for r in made.written for o in r.outputs)
+    again = wf.convert_masks(out, "cells", to_instances="CellObjects")
+    assert not any(o.published for r in again.written for o in r.outputs)  # never overwritten
+    with pytest.raises(ValueError, match="at least one image"):
+        wf.convert_masks(out, "cells", to_instances="CellObjects", images=())
+
+
 # --- Workflow D: H&E tissue masks ------------------------------------------------------------
 
 

@@ -272,7 +272,10 @@ ALIASES = {"DNA": ("DAPI",), "ACTIN": ("Actin",), "FN": ("FN",)}
 
 
 def _strict_answers(scan, per_condition, image_type="channels", aliases=ALIASES):
-    """Answers the user gives per unit: every ID confirmed, every repeat confirmed on DAY."""
+    """Answers the user gives per unit: every ID confirmed, every repeat confirmed on DAY.
+
+    With several conditions each one's comparison is answered ("" for none), as the save asks.
+    """
     draft = scan.draft
     units = {
         (r.condition, r.biological_repeat, r.technical_repeat): wf.UnitAnswer(
@@ -284,7 +287,10 @@ def _strict_answers(scan, per_condition, image_type="channels", aliases=ALIASES)
     return wf.DraftAnswers(
         "absent",
         wf.SPEC_COMMIT,
-        conditions={k: wf.ConditionAnswer(s.proposed) for k, s in draft.conditions.items()},
+        conditions={
+            k: wf.ConditionAnswer(s.proposed, reference="" if len(draft.conditions) > 1 else None)
+            for k, s in draft.conditions.items()
+        },
         technical_repeats={k: s.proposed for k, s in draft.technical_repeats.items()},
         repeats={k: wf.RepeatAnswer(r.id.proposed, DAY) for k, r in draft.repeats.items()},
         units=units,
@@ -437,6 +443,51 @@ def test_workflow_g_a_new_folder_is_reviewed_and_registered_only_when_answered(t
     result = mp.preprocess_dataset(mp.plan_preprocessing(root, out))
     assert result.written
     assert mp.RunInputs.open(out).fovs()
+
+
+def test_a_repeat_whose_layout_changed_is_confirmed_again_never_kept(tmp_path):
+    # The notebook's rule of a reopened description (published_answers.reopen), shared.
+    root, out = experiment(tmp_path / "experiment"), tmp_path / "out"
+    assert mp.register_dataset(mp.scan_dataset(root, out), fast()).published
+    for j in (1, 2):  # a third condition joins repeat_1: its layout changes
+        _ome(root / "other" / "repeat_1" / f"image_0{j}.tif", seed=70 + j)
+    scan = mp.scan_dataset(root, out)
+    assert scan.reopened_repeats == ("repeat_1",)
+    answers = scan.published_answers
+    assert answers.repeats["repeat_1"].confirmed_on is None  # taken back, as the notebook does
+    axes = mp.AxisMapping("CYX", ("C", "Y", "X"))
+    other = {**answers.conditions, "other": wf.ConditionAnswer("other")}
+    kept = replace(
+        answers,
+        conditions=other,
+        repeats={**answers.repeats, "repeat_1": wf.RepeatAnswer("repeat_1", DAY)},  # old date
+    )
+    found = mp.describe_dataset(scan, kept, axes=axes)
+    assert not found.ready
+    assert any("repeat repeat_1: its layout changed" in b for b in found.blockers)
+    assert any("what other is compared against" in b for b in found.blockers)  # unanswered
+    answered = replace(
+        kept,
+        conditions={**other, "other": wf.ConditionAnswer("other", reference="")},
+        repeats={**answers.repeats, "repeat_1": wf.RepeatAnswer("repeat_1", "2026-12-05")},
+    )
+    registered = mp.register_dataset(scan, answered, axes=axes)
+    assert registered.published, (registered.blockers, registered.issues)
+    assert registered.description.repeats["repeat_1"].confirmed_on == "2026-12-05"
+
+
+def test_the_plan_states_every_input_and_the_one_image_type_rule(tmp_path):
+    root, out = experiment(tmp_path / "experiment"), tmp_path / "out"
+    mp.register_dataset(mp.scan_dataset(root, out), fast())
+    plan = mp.plan_preprocessing(root, out)
+    assert (plan.image_type_used, plan.image_type_source) == ("fluorescence", "described")
+    assert plan.inputs.exclude == () and plan.inputs.missing_as_singleton is False
+    given = mp.plan_preprocessing(root, out, image_type="rgb")
+    assert (given.image_type_used, given.image_type_source) == ("rgb", "given")
+    excluded = "ctrl/repeat_1/image_01.tif"
+    assert mp.preprocess_dataset(mp.plan_preprocessing(root, out, exclude=[excluded])).written
+    again = mp.plan_preprocessing(root, out)  # the earlier run's exclusions, as the run takes
+    assert again.inputs.exclude == (excluded,) and again.inputs.taken_over
 
 
 # --- No pixel is read before the run ---------------------------------------------------------

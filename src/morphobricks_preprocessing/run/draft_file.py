@@ -367,16 +367,33 @@ def publish_draft(
     with output_lock(folder):
         _require_generation(folder, _read_draft_bytes(folder), expected)
         resumed = _resume(folder, draft)
-        candidate = description_from_draft(draft, resumed.answers, channel_counts=channel_counts)
+        candidate, terms = answers_publication(draft, resumed.answers, channel_counts)
         publication = publish_locked(
             folder,
             candidate,
-            base_sha256=resumed.answers.base_sha256,
             confirmations=confirmations,
             removals=removals,
             recorded_on=recorded_on,
-            switch_mode=resumed.answers.switch_mode,
-            write_design=True,
+            **terms,
         )
         (folder / DRAFT_FILENAME).unlink()
         return publication
+
+
+def answers_publication(
+    draft: Draft, answers: DraftAnswers, channel_counts: Mapping[UnitKey, int]
+) -> tuple[object, dict]:
+    """Return the description the answers make and the publication terms they carry.
+
+    The candidate (:func:`.draft_answers.description_from_draft`) and, for the one writer
+    (:func:`.description_file.publish_description` / ``publish_locked``), the base it was
+    derived from, the recorded mode switch and the derived design. The notebook's
+    :func:`publish_draft` and Python's strict description publish through this.
+    """
+    candidate = description_from_draft(draft, answers, channel_counts=channel_counts)
+    terms = {
+        "base_sha256": answers.base_sha256,
+        "switch_mode": answers.switch_mode,
+        "write_design": True,
+    }
+    return candidate, terms

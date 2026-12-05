@@ -18,7 +18,7 @@ import pytest
 import tifffile
 
 import morphobricks_preprocessing.cli_convert as cli_convert
-import morphobricks_preprocessing.cli_run as cli_run
+import morphobricks_preprocessing.dataset_run as dataset_run
 import morphobricks_preprocessing.metadata as metadata_module
 import morphobricks_preprocessing.ome_tiff_copy as copy_module
 from described_tree import main_described, run_described
@@ -286,7 +286,7 @@ def test_the_commands_refuse_a_bad_memory_size_before_reading_anything(
     tmp_path, monkeypatch, capsys, command
 ):
     exp = swapped_experiment(tmp_path / "exp")
-    for module in (cli_run, cli_convert):
+    for module in (dataset_run, cli_convert):  # run reads through the Python plan
         monkeypatch.setattr(module, "preflight", lambda *a, **k: pytest.fail("read"))
     args = [command, str(exp), "--axes", "TXY", "--memory-limit", "1.5"]
     if command == "convert":
