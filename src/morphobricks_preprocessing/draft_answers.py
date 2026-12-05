@@ -21,7 +21,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from datetime import date
 from types import MappingProxyType
 
 from .description import (
@@ -35,7 +34,7 @@ from .description import (
     Repeat,
     Unit,
 )
-from .description_transition import DATE
+from .description_structure import valid_day as valid_day  # the one day check
 from .draft import Draft, DraftError, OpenQuestion
 from .repeat_review import TagReview
 
@@ -160,17 +159,6 @@ class DraftIncomplete(DraftError):
             f"the draft is not fully confirmed ({len(questions)} missing): {shown}",
             tuple(dict.fromkeys(q.code for q in questions)),
         )
-
-
-def valid_day(text: str) -> bool:
-    """Return True when ``text`` is a real calendar day written ``YYYY-MM-DD``."""
-    if not DATE.fullmatch(text):
-        return False
-    try:
-        date.fromisoformat(text)
-    except ValueError:
-        return False
-    return True
 
 
 def fast_units(draft: Draft, answers: DraftAnswers) -> DraftAnswers:

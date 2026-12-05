@@ -241,6 +241,33 @@ class _Source:
     fingerprint: Fingerprint
 
 
+def output_target(run: object, image: str, output_id: str, operation: str, writer: str) -> str:
+    """Return a new mask's path after refusing an invalid or colliding output mask ID.
+
+    The one rule of every helper that writes a mask into the masks folder (the conversions and
+    the H&E tissue mask): the ID is valid, not declared, not a case variant of a declared one,
+    and its type folder holds only files ``writer`` wrote with ``operation``.
+    """
+    _check_output_id(output_id, "output mask ID")
+    declared = run.description().masks
+    if output_id in declared:
+        raise ValueError(
+            f"The output mask ID {output_id!r} is declared in the description already; "
+            "choose another ID: an output never replaces a declared mask"
+        )
+    _check_case_collision(output_id, declared)
+    lines = published_lines(run.masks_root, run.masks_root / output_id)
+    written = {line.output_path for line in lines if line.record["operation"] == operation}
+    foreign = [path for path in run._type_files(output_id) if path not in written]
+    if foreign:
+        raise ValueError(
+            f"The masks folder holds masks of the type {output_id!r} that {writer} did not "
+            f"write ({', '.join(foreign)}); choose another output mask ID: nothing is overwritten"
+        )
+    parent, _, name = image.rpartition("/")
+    return "/".join(part for part in (output_id, parent, position_id(name) + ".tif") if part)
+
+
 class ConversionInputs:
     """The conversion helpers of ``RunInputs`` (mixed into it).
 
@@ -396,25 +423,7 @@ class ConversionInputs:
 
     def _output_target(self, source: _Source, output_id: str, operation: str) -> str:
         """Return an output's path after refusing an invalid or colliding output mask ID."""
-        _check_output_id(output_id, "output mask ID")
-        declared = self.description().masks
-        if output_id in declared:
-            raise ValueError(
-                f"The output mask ID {output_id!r} is declared in the description already; "
-                "choose another ID: an output never replaces a declared mask"
-            )
-        _check_case_collision(output_id, declared)
-        lines = published_lines(self.masks_root, self.masks_root / output_id)
-        written = {line.output_path for line in lines if line.record["operation"] == operation}
-        foreign = [path for path in self._type_files(output_id) if path not in written]
-        if foreign:
-            raise ValueError(
-                f"The masks folder holds masks of the type {output_id!r} that this conversion "
-                f"did not write ({', '.join(foreign)}); choose another output mask ID: nothing "
-                "is overwritten"
-            )
-        parent, _, name = source.image.rpartition("/")
-        return "/".join(part for part in (output_id, parent, position_id(name) + ".tif") if part)
+        return output_target(self, source.image, output_id, operation, "this conversion")
 
     def _type_files(self, mask_type: str) -> list[str]:
         """Return the masks-folder files discovery pairs under a mask type (any case)."""
