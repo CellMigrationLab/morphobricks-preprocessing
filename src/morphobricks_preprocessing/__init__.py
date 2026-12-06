@@ -91,10 +91,7 @@ from .discovery import (
     default_output_folder,
     discover_experiment,
 )
-from .entry_errors import (
-    ENTRY_CODES,
-    EntryError,
-)
+from .entry_errors import ENTRY_CODES, EntryError
 from .entry_record import (
     ENTRY_FILENAME,
     EntryIdentityWarning,
@@ -121,6 +118,7 @@ from .entry_settings import (
 from .fit_errors import FIT_CODES, FitError
 from .he_tissue_array import TissueMaskArray, TissueMaskArrayRecord, he_tissue_mask_array
 from .image_names import position_id
+from .image_qc import histogram_metrics
 from .image_type import (
     FLUORESCENCE,
     IMAGE_TYPES,
@@ -241,10 +239,7 @@ from .run import (
     sample_planes,
     write_calibration,
 )
-from .run_folder_errors import (
-    RUN_FOLDER_CODES,
-    RunFolderError,
-)
+from .run_folder_errors import RUN_FOLDER_CODES, RunFolderError
 from .run_inputs import Fov, LazyImage, RunInputs, RunInputsError, UnrecordedFilesError
 from .run_inputs_error import (
     ChannelNotFoundError,
@@ -520,6 +515,7 @@ __all__ = [
     "he_tissue_mask_array",
     "header_axes",
     "header_axis_issue",
+    "histogram_metrics",
     "identity_warning",
     "image_type_issues",
     "inspect_experiment",

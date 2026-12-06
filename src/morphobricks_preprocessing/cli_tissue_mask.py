@@ -28,8 +28,9 @@ from .dataset_tissue import (
     TissueMasksRefused,
     generate_tissue_masks,
 )
+from .he_tissue_rule import DEFAULT_RULE
 from .run_inputs import RunInputs
-from .run_inputs_tissue import HE_TISSUE_V2, NOT_REUSED, provisional_note, tissue_next_steps
+from .run_inputs_tissue import NOT_REUSED, provisional_note, tissue_next_steps
 from .validation import plural
 
 
@@ -97,8 +98,8 @@ the next commands to run.""",
     )
     tissue.add_argument(
         "--rule",
-        default=HE_TISSUE_V2,
-        help=f"the fixed rule (default {HE_TISSUE_V2}, the white estimated from each image; or "
+        default=DEFAULT_RULE,
+        help=f"the fixed rule (default {DEFAULT_RULE}, the white estimated from each image; or "
         "he_tissue_v1, the white fixed at 255; both provisional)",
     )
     return tissue

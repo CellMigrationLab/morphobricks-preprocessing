@@ -39,13 +39,13 @@ from . import notebook_style as ui
 from .content_memo import ContentMemo
 from .dataset_tissue import TissueMasksRefused, generate_tissue_masks
 from .fingerprint import current_fingerprint
+from .he_tissue_rule import DEFAULT_RULE
 from .manifest import MANIFEST_FILENAME
 from .mask_conversion import _check_case_collision, _check_output_id
 from .notebook_render import blocked_line
 from .plane_errors import PlaneReadError
 from .run_inputs import RunInputs, open_checked
 from .run_inputs_tissue import (
-    HE_TISSUE_V2,
     NOT_REUSED,
     PROVISIONAL_NOTE,
     provisional_note,
@@ -355,7 +355,7 @@ class TissueMaskCard:
             made = generate_tissue_masks(
                 self._run,
                 mask_id=self.name.value,
-                rule=HE_TISSUE_V2,
+                rule=DEFAULT_RULE,
                 images=self.positions.value,
             )
         except TissueMasksRefused as exc:  # checked before anything is written
@@ -386,7 +386,7 @@ class TissueMaskCard:
         written = [r.path for r in results if r.published]
         kept = [r.path for r in results if not r.published]
         lines = [f"Written: {len(written)} file(s); already written before: {len(kept)}."]
-        lines.append(provisional_note(HE_TISSUE_V2))  # the rule used
+        lines.append(provisional_note(DEFAULT_RULE))  # the rule used
         if not all(r.reusable for r in results):
             lines.append(f"A code identity is unverified: {NOT_REUSED}.")
         lines += tissue_next_steps((r.mask_id for r in results), self._run.masks_root).splitlines()
