@@ -135,7 +135,15 @@ jobs:
         run: python -m pip install "zarr>=2.18,<3"
       - run: python -m pytest -ra --junitxml=tests.xml
       # G1: every test the gates rely on (the route-equivalence tests) ran and passed.
-      - run: python tools/gates/gates.py --test-report tests.xml
+      # On Python 3.11, as the lint job: the gates' G5 sizes depend on the version (Spec #103).
+      - id: gates-python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          update-environment: false
+      - run: '"${GATES_PYTHON}" tools/gates/gates.py --test-report tests.xml'
+        env:
+          GATES_PYTHON: ${{ steps.gates-python.outputs.python-path }}
       # G9: the shared notebook runner (tools/gates/README.md wiring). Every notebook is
       # excluded with a why in the register today (run by the kernel tests above), so it
       # checks that list; a notebook moved to the shared runner is executed here.
