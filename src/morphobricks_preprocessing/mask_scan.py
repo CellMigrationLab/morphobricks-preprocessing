@@ -74,15 +74,25 @@ MASK_REPORT_VERSION = "4"
 """Version of the report's format: 2 since the one-to-one matches are a matching (issue #67),
 3 since ties give no parent (``ambiguous_parent``), 4 since pieces are 8-connected."""
 
+INSIDE_PIXEL_SHARE = 0.5
+INSIDE_OBJECT_SHARE = 0.9
+PARENT_LARGER_SHARE = 0.9
+SAME_OBJECTS_IOU = 0.5
+SAME_OBJECTS_SHARE = 0.9
+GROUPED_LABEL_SHARE = 0.99
+GROUPED_MEDIAN_PIECES = 2.0
+"""The default threshold of each relationship (contract §15.1), registered in
+``tools/gates_register.toml`` (ADR 0014 G3, G6); :data:`DEFAULT_THRESHOLDS` collects them."""
+
 DEFAULT_THRESHOLDS = MappingProxyType(
     {
-        "inside_pixel_share": 0.5,
-        "inside_object_share": 0.9,
-        "parent_larger_share": 0.9,
-        "same_objects_iou": 0.5,
-        "same_objects_share": 0.9,
-        "grouped_label_share": 0.99,
-        "grouped_median_pieces": 2.0,
+        "inside_pixel_share": INSIDE_PIXEL_SHARE,
+        "inside_object_share": INSIDE_OBJECT_SHARE,
+        "parent_larger_share": PARENT_LARGER_SHARE,
+        "same_objects_iou": SAME_OBJECTS_IOU,
+        "same_objects_share": SAME_OBJECTS_SHARE,
+        "grouped_label_share": GROUPED_LABEL_SHARE,
+        "grouped_median_pieces": GROUPED_MEDIAN_PIECES,
     }
 )
 """Default thresholds of the kinds and relationships (contract §15.1); each may be changed

@@ -1473,13 +1473,19 @@ python tools/gates/gates.py --lower-baseline                  # after a fix: low
 pytest tests/test_route_equivalence.py                        # G10: Python, CLI, notebook
 ```
 
+- **Python 3.11:** the gates run on Python 3.11 until Spec issue #103 is fixed (their G5 clone
+  sizes depend on the Python version): the CI lint job uses 3.11, the baseline is in 3.11 sizes
+  (as CellPatcher's), and `python tools/check.py` prints a warning on stderr on any other
+  version. Run `--lower-baseline` on 3.11 only.
 - **Register** `tools/gates_register.toml` (G3): each math home and its main definition, each
   scientific constant's home and value, the primitives' homes, the wrappers, the routes and
   refusals; add new math or constants there first. Format: `tools/gates/README.md`.
 - **Baseline** `tools/gates_baseline.json` (G2): the migration of 6 December 2026 to the shared
-  tool is the first baseline (516 entries since the re-pin to Spec `3ea85e5`, whose G14 adds
-  the two untested Cellpose notebook routes; G8 wrapper imports of core modules are most of
-  it). It only shrinks. Raising it, or loosening the register, needs the owner's decision as an
+  tool is the first baseline (651 entries: 515 since the re-pin to Spec `3ea85e5`, whose G14 adds
+  the two untested Cellpose notebook routes, G8 wrapper imports of core modules being most of
+  it, plus 136 G6 entries created by registering the mask thresholds and `dataset.LOW` and
+  `HIGH` on 6 December 2026; 130 of them are `ndim == 2`-style comparisons that G6 reads as
+  the value 2.0, to be removed by a Spec fix or an owner's `scan_value = false`). It only shrinks. Raising it, or loosening the register, needs the owner's decision as an
   `Owner-decision: ...` trailer in a commit of the pull request.
 - **Route tests** use the Spec's `tools/gates/equivalence.py` (tables bit for bit, records
   without the run's own timestamps, refusals by code); fast variants would use

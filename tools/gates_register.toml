@@ -145,6 +145,51 @@ scan_value = false
 why = "64 is also the length of a SHA-256 in hexadecimal; owner decision of 5 December 2026"
 
 [[constants]]
+name = "INSIDE_PIXEL_SHARE"
+home = "morphobricks_preprocessing.mask_scan"
+value = 0.5
+
+[[constants]]
+name = "INSIDE_OBJECT_SHARE"
+home = "morphobricks_preprocessing.mask_scan"
+value = 0.9
+
+[[constants]]
+name = "PARENT_LARGER_SHARE"
+home = "morphobricks_preprocessing.mask_scan"
+value = 0.9
+
+[[constants]]
+name = "SAME_OBJECTS_IOU"
+home = "morphobricks_preprocessing.mask_scan"
+value = 0.5
+
+[[constants]]
+name = "SAME_OBJECTS_SHARE"
+home = "morphobricks_preprocessing.mask_scan"
+value = 0.9
+
+[[constants]]
+name = "GROUPED_LABEL_SHARE"
+home = "morphobricks_preprocessing.mask_scan"
+value = 0.99
+
+[[constants]]
+name = "GROUPED_MEDIAN_PIECES"
+home = "morphobricks_preprocessing.mask_scan"
+value = 2.0
+
+[[constants]]
+name = "LOW"
+home = "morphobricks_preprocessing.dataset"
+value = 0.5
+
+[[constants]]
+name = "HIGH"
+home = "morphobricks_preprocessing.dataset"
+value = 2.0
+
+[[constants]]
 name = "FLOW_ITERATIONS"
 home = "morphobricks_preprocessing.segmentation_cellpose_settings"
 value = 200

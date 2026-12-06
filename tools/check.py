@@ -50,6 +50,8 @@ from code_rules import (  # noqa: E402
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+GATES_PYTHON = (3, 11)
+"""The Python the gates' baseline is measured on (their G5 sizes vary with it, Spec #103)."""
 RELEASE_SWITCH = "MORPHOBRICKS_RELEASE_RUN"
 """Set to ``1`` for pytest by ``--release`` (``tests/release_run.py``)."""
 LINTED = ("src", "tests", "tools")
@@ -177,6 +179,14 @@ def main(argv: list[str]) -> int:
     problems = baseline_problems()
     for problem in problems:
         print(problem)
+    if sys.version_info[:2] != GATES_PYTHON:
+        print(
+            f"WARNING: the ADR 0014 gates run on Python {GATES_PYTHON[0]}.{GATES_PYTHON[1]} "
+            f"(their G5 sizes depend on the version, Spec issue #103); this is Python "
+            f"{sys.version_info[0]}.{sys.version_info[1]}, so G5 may report false problems.",
+            file=sys.stderr,
+            flush=True,
+        )
     print("$ ADR 0014 gates", flush=True)  # the shared tools/gates/gates.py, its own baseline (G2)
     failed |= gates.run(["--root", str(ROOT)]) != 0
     return 1 if failed or problems else 0

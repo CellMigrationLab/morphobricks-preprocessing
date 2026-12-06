@@ -35,8 +35,10 @@ from equivalence import (  # noqa: E402
 )
 
 VOLATILE = Volatile(
-    # The hash of a record that holds the run's own times.
-    keys=(*VOLATILE_KEYS, r"(^|_)sha256$"),
+    # The report's hash of run_manifest.json: that file holds the run's own times and absolute
+    # paths (masked when the manifest itself is compared). It is the only digest that differs
+    # between routes (checked by removing the pattern); every other *_sha256 is compared.
+    keys=(*VOLATILE_KEYS, r"^manifest_sha256$"),
     # The notebook's header cache (check_record.py, owner decision of 25 November 2026): no
     # brick reads it, and only the notebook route writes it.
     files=("check_headers.json",),
