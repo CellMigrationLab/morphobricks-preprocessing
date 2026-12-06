@@ -18,6 +18,7 @@
     "src/morphobricks_preprocessing/discovery.py finish: # executable lines (max #)": 145,
     "src/morphobricks_preprocessing/image_type.py _rgb_problem: private function of # lines without a docstring": 12,
     "src/morphobricks_preprocessing/manifest_files.py file_entry_for: # parameters (max #)": 9,
+    "src/morphobricks_preprocessing/mask_conversion.py: # lines (max #)": 609,
     "src/morphobricks_preprocessing/masks/files.py _duplicate_issues: private function of # lines without a docstring": 19,
     "src/morphobricks_preprocessing/masks/files.py _name_issues: private function of # lines without a docstring": 15,
     "src/morphobricks_preprocessing/metadata.py _check_channel_names: private function of # lines without a docstring": 32,

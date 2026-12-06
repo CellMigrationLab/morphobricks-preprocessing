@@ -343,7 +343,7 @@ class TissueMaskCard:
     def write(self) -> list | None:
         """Write the tissue mask of every chosen position (:func:`.generate_tissue_masks`).
 
-        The loop, its checks and its refusals are ``tissue-mask``'s, with the default rule
+        The loop, its checks and its refusals are ``tissue-mask``'s, with the one default rule
         (``he_tissue_v2``, shown with the result). The card keeps its own gate: a run without
         a masks folder is not offered (no folder is created from here).
         """
@@ -355,7 +355,6 @@ class TissueMaskCard:
             made = generate_tissue_masks(
                 self._run,
                 mask_id=self.name.value,
-                rule=HE_TISSUE_V2,
                 images=self.positions.value,
             )
         except TissueMasksRefused as exc:  # checked before anything is written

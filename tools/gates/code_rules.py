@@ -1,8 +1,9 @@
 """MorphoBricks code standards that Ruff does not check, as AST checks (spec §9).
 
-The shared copy of this file is identical in every MorphoBricks repository (a SHA-256 test
-keeps it so); each repository configures it in ``pyproject.toml`` under
-``[tool.morphobricks.code-rules]``.
+Owned by MorphoBricks-Spec (``tools/gates/code_rules.py``, ADR 0014 S9) and vendored with the
+gates into every brick's ``tools/gates/`` by the Spec's ``tools/vendor_gates.py``; the pin test
+(``tools/gates.PIN``) keeps every copy identical. Never edit a brick's copy. Each repository
+configures it in ``pyproject.toml`` under ``[tool.morphobricks.code-rules]``.
 
 Ruff (configured in ``pyproject.toml``) checks line length, annotations, docstrings,
 complexity, statements and blind or silent exception handling. This module checks the

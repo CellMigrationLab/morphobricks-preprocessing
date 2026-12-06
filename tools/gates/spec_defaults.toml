@@ -1,0 +1,40 @@
+# Gate G11 (ADR 0014 amendment S10, accepted by the owner on 6 December 2026).
+#
+# The closed list of Spec defaults (ADR 0007 "Spec defaults (closed list)", the only defaults an
+# entry may apply to a setting the user did not give). An `entry_settings.json` "default" is valid
+# only on a setting with one of these names, this type and this value, with a "spec" citation
+# (ADR 0007, the declaration's `default` field and row E5). Each row cites its source line at Spec
+# main 28db7a0. A default in a brick's defaults TOML (ADR 0011: documentation, form hints) is not
+# read here: only what the entry applies.
+
+schema = 1
+
+[defaults.execution_route]
+type = "string"
+value = "whole_plane"
+source = "ADR 0007:352; ADR 0004 EW7, EW10"
+
+[defaults.scoring_unit]
+type = "string"
+value = "repeat_group"
+source = "ADR 0007:353; ADR 0002 AR6"
+
+[defaults.device]
+type = "string"
+scope = "notebook_only"
+source = "ADR 0007:354; ADR 0002 AR9 (the notebook card's default only; an entry declaration has none)"
+
+[defaults.fov_subset]
+type = "fov_subset"
+value = "all"
+source = "ADR 0007:355; ADR 0002 AR12"
+
+[defaults.keep_border_objects]
+type = "boolean"
+value = false
+source = "ADR 0007:356; ADR 0012 FP9 (owner decision of 30 November 2026, ADR 0007 R1)"
+
+[defaults.inspection]
+type = "string"
+value = "thumbnails"
+source = "ADR 0007 closed list (row added 6 December 2026); ADR 0015 I2 (accepted by the owner on 6 December 2026)"

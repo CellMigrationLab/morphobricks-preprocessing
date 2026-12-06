@@ -6,8 +6,9 @@ second implementation: `describe`, `check`, `run`, `declare-masks`, `masks` and 
 call these functions too.
 
 Your scientific decisions stay yours. Nothing below confirms a channel, a repeat's
-comparability, an ID, an axis role, an image type, a mask representation or a rule for you:
-each is an argument you give. Suggestions (proposed IDs, suggested axes, the suggested image
+comparability, an ID, an axis role, an image type or a mask representation for you: each is
+an argument you give (the H&E rule defaults to `he_tissue_v2`, as on the command line and in
+the notebook, and is recorded with each mask). Suggestions (proposed IDs, suggested axes, the suggested image
 type) are returned for you to review, never applied by themselves.
 
 | Step | Python | Command line | Reads | Writes |
@@ -243,7 +244,7 @@ mp.preprocess_dataset(mp.plan_preprocessing(output_folder=out))
 assert wf.validate_masks(output_folder=out).ok
 ```
 
-The rules `he_tissue_v1` and `he_tissue_v2` are provisional; inspect the masks. `images=None`
+The rules `he_tissue_v1` and `he_tissue_v2` (the default) are provisional; inspect the masks. `images=None`
 (the default) is every image declared RGB; an empty list is refused, never read as "every
 image". A run without a masks folder gets `<experiment>_masks` (or `masks_folder=`), recorded by
 running preprocessing again. The masks are tissue regions: use them as `region_mask` in the next brick, never as

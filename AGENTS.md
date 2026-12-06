@@ -1455,6 +1455,56 @@ jupyter lab notebooks/MorphoBricks_Preprocessing.ipynb
 
 ---
 
+## 10a. ADR 0014 gates (one core, one orchestration, thin routes)
+
+MorphoBricks-Spec ADR 0014 (accepted 5 December 2026) is effective for new code. Its gates are
+the Spec's shared tool (S9), vendored into `tools/gates/` and pinned in `tools/gates.PIN`:
+**never edit `tools/gates/`**; fix the Spec, then re-pin with the Spec's
+`python tools/vendor_gates.py --into <this checkout> --commit <sha>` (`tests/test_gates_pin.py`
+fails any changed byte). They run in `python tools/check.py` (and `--rules`) and in CI, where
+they are also compared with the pull request's base branch:
+
+```bash
+python tools/gates/gates.py                                   # G3-G10 against the baseline
+python tools/gates/gates.py --check-against origin/main       # G2: no entry new or grown, register not loosened
+python tools/gates/gates.py --test-report tests.xml           # G1: the route tests ran and passed
+python tools/gates/gates.py --rename OLD=NEW                  # code moved: move its entries (file::function)
+python tools/gates/gates.py --lower-baseline                  # after a fix: lower or drop entries
+pytest tests/test_route_equivalence.py                        # G10: Python, CLI, notebook
+```
+
+- **Python 3.11:** the gates run on Python 3.11 until Spec issue #103 is fixed (their G5 clone
+  sizes depend on the Python version): the CI lint job uses 3.11, the baseline is in 3.11 sizes
+  (as CellPatcher's), and `python tools/check.py` prints a warning on stderr on any other
+  version. Run `--lower-baseline` on 3.11 only.
+- **Register** `tools/gates_register.toml` (G3): each math home and its main definition, each
+  scientific constant's home and value, the primitives' homes, the wrappers, the routes and
+  refusals; add new math or constants there first. Format: `tools/gates/README.md`.
+- **Baseline** `tools/gates_baseline.json` (G2): the migration of 6 December 2026 to the shared
+  tool is the first baseline (515 entries since the re-pin to Spec `3ea85e5`, whose G14 adds
+  the two untested Cellpose notebook routes; G8 wrapper imports of core modules are most of
+  it; the five constants whose value G6 confuses with an integer 2 or a widget step 0.5 are not
+  registered until MorphoBricks-Spec#105). It only shrinks. Raising it, or loosening the register, needs the owner's decision as an
+  `Owner-decision: ...` trailer in a commit of the pull request.
+- **Route tests** use the Spec's `tools/gates/equivalence.py` (tables bit for bit, records
+  without the run's own timestamps, refusals by code); fast variants would use
+  `tools/gates/fast_variants.py`.
+- **Code rules** are the shared `tools/gates/code_rules.py`, vendored with the gates.
+- **Still missing:** the notebooks are executed by this repository's own kernel tests
+  (`tests/test_notebook_file.py`, `tests/test_notebook_cellpose_*.py`), not yet by the shared
+  `tools/gates/notebooks.py` (their cells are rewritten from the release pins at run time);
+  `tools/gates/notebooks.py` runs in CI and checks that each is excluded with a reason; the
+  Cellpose notebooks have no route-equivalence test (two G10 and two G14 entries).
+- **Still missing (S3, one orchestration per task; audit of 6 December 2026):** the
+  notebook's folder check calls `run.preflight` and then `dataset_check.check_findings` (the
+  report `check` writes) rather than `validate_dataset`; its *Check and save* publishes with
+  `run.draft_file.publish_draft` rather than `register_dataset`; its mask registration
+  (`notebook_mask_register`) and the Cellpose notebooks' segmentation
+  (`segmentation_cellpose_run`) do not go through `register_masks` and `segment_dataset`. The
+  run (`plan_preprocessing`, `preprocess_dataset`), the mask check (`check_mask_step`), the
+  tissue masks, the copies, the mask conversion and the calibration already share one
+  function with the command line.
+
 ## 11. Status (current state, v0.10.0)
 
 - **Released:** v0.10.0 (3 December 2026), a minor release with a breaking change of file

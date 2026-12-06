@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
@@ -90,13 +91,20 @@ def encode_record(record: dict) -> bytes:
     return (json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
 
 
-def _pairs(items: list[tuple[str, object]]) -> dict:
-    out: dict = {}
-    for key, value in items:
-        if key in out:
-            raise _Duplicate(key)
-        out[key] = value
-    return out
+def unique_object(
+    pairs: list[tuple[str, object]], refused: Callable[[str], Exception] = _Duplicate
+) -> dict:
+    """Build one JSON object (``object_pairs_hook``), refusing a key it holds twice.
+
+    The one reader rule for every JSON file preprocessing reads (records, lineage, lab-tool
+    links): a repeated key raises ``refused(key)`` instead of keeping the last value.
+    """
+    found: dict = {}
+    for key, value in pairs:
+        if key in found:
+            raise refused(key)
+        found[key] = value
+    return found
 
 
 def _constant(name: str) -> object:
@@ -195,7 +203,7 @@ _VALUE_CHECKS = {
 
 def _parse(text: str, number: int) -> tuple[dict | None, RecordsIssue | None]:
     try:
-        rec = json.loads(text, object_pairs_hook=_pairs, parse_constant=_constant)
+        rec = json.loads(text, object_pairs_hook=unique_object, parse_constant=_constant)
     except _Duplicate as error:
         return None, RecordsIssue(NOT_JSON_OBJECT, number, f"key {error} twice")
     except ValueError as error:

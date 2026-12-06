@@ -9,17 +9,16 @@ date is repaired or guessed. Pure: it compares two models and touches no file.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from datetime import date
 
 from .description import USED_KINDS, Description
 from .description_rules import CHANNEL_LAYOUT, Refusal
+from .description_structure import DATE as DATE  # one date pattern (ADR 0014 S2)
 
 CONDITIONS, CHANNELS, REPEATS, TECHNICAL = USED_KINDS
 LAYOUT_KIND = CHANNEL_LAYOUT
 """The ``kind`` of the one refusal about ``channel_layout`` itself (its ``confirmed_on``)."""
-DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 @dataclass(frozen=True, order=True)
