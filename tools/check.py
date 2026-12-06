@@ -17,8 +17,11 @@ Usage:
   moves code; then ``--update-baseline`` drops what the move removed. Nothing is added or
   raised: an entry whose new key already exists keeps the smaller size.
 
-The code rules are the shared ``tools/code_rules.py``, configured in ``pyproject.toml``
-under ``[tool.morphobricks.code-rules]`` (owner, package, layers, baseline file).
+The code rules are the shared ``tools/gates/code_rules.py`` (vendored from MorphoBricks-Spec
+with the ADR 0014 gates, pinned in ``tools/gates.PIN``), configured in ``pyproject.toml``
+under ``[tool.morphobricks.code-rules]`` (owner, package, layers, baseline file). The ADR 0014
+gates (``tools/gates/gates.py``) run after them, with their register
+``tools/gates_register.toml`` and baseline ``tools/gates_baseline.json``.
 """
 
 from __future__ import annotations
@@ -30,8 +33,10 @@ import sys
 import tomllib
 from pathlib import Path
 
-import adr0014_gates
-from code_rules import (
+sys.path.insert(0, str(Path(__file__).resolve().parent / "gates"))  # the vendored Spec tools
+
+import gates  # noqa: E402
+from code_rules import (  # noqa: E402
     check_source,
     compare_with_baseline,
     duplicate_bodies,
@@ -63,11 +68,17 @@ def config() -> dict:
 def _python_files() -> list[Path]:
     """Return the repository's checked Python files.
 
-    The guard fixtures are deliberately bad and ``spec_fixtures`` holds byte-exact copies of
-    Spec files (the reference validator among them).
+    The guard fixtures are deliberately bad, ``spec_fixtures`` holds byte-exact copies of Spec
+    files (the reference validator among them) and ``tools/gates`` is the vendored Spec copy.
     """
     files = [path for folder in LINTED for path in sorted((ROOT / folder).rglob("*.py"))]
-    return [path for path in files if not {"guard_fixtures", "spec_fixtures"} & set(path.parts)]
+    vendored = ROOT / "tools" / "gates"
+    return [
+        path
+        for path in files
+        if not {"guard_fixtures", "spec_fixtures"} & set(path.parts)
+        and vendored not in path.parents
+    ]
 
 
 def _module_name(path: Path, package_dir: Path) -> str:
@@ -166,8 +177,8 @@ def main(argv: list[str]) -> int:
     problems = baseline_problems()
     for problem in problems:
         print(problem)
-    print("$ ADR 0014 gates", flush=True)  # tools/adr0014_gates.py, its own baseline (G2)
-    failed |= adr0014_gates.main([]) != 0
+    print("$ ADR 0014 gates", flush=True)  # the shared tools/gates/gates.py, its own baseline (G2)
+    failed |= gates.run(["--root", str(ROOT)]) != 0
     return 1 if failed or problems else 0
 
 

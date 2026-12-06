@@ -42,7 +42,10 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
+      # Full history: the gates read the "Owner-decision:" trailers of the pull request's commits.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -51,10 +54,13 @@ jobs:
       - run: ruff format --check .
       # The code standards (spec §9) against their shrink-only baseline.
       - run: python tools/check.py --rules
-      - name: ADR 0014 gates, baseline not grown against the base branch (G2)
+      # The shared ADR 0014 gates (tools/gates/, vendored from MorphoBricks-Spec, pinned in
+      # tools/gates.PIN): no baseline entry new or grown and the register not loosened against
+      # the base branch (G2), unless a commit carries an "Owner-decision:" trailer.
+      - name: ADR 0014 gates against the base branch (G2)
         run: |
           git fetch --no-tags origin "${GITHUB_BASE_REF:-main}"
-          python tools/adr0014_gates.py --check-against "origin/${GITHUB_BASE_REF:-main}"
+          python tools/gates/gates.py --check-against "origin/${GITHUB_BASE_REF:-main}"
 
   # Runs on every pull request: it takes under a minute and is the only job where the
   # code-identity tests check an installed (non-editable) package; they skip in the test job.
@@ -126,6 +132,8 @@ jobs:
       - if: matrix.python-version == '3.11'
         run: python -m pip install "zarr>=2.18,<3"
       - run: python -m pytest -ra --junitxml=tests.xml
+      # G1: every test the gates rely on (the route-equivalence tests) ran and passed.
+      - run: python tools/gates/gates.py --test-report tests.xml
       # A release run must have run the release-only tests, never skipped them.
       - name: The release-only tests ran (release runs)
         if: env.MORPHOBRICKS_RELEASE_RUN == '1'

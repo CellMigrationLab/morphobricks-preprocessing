@@ -11,42 +11,48 @@ with the same code on each route. A new route is added here, or the gate refuses
 
 from __future__ import annotations
 
-import json
 import re
 import shutil
-
-import pandas as pd
+import sys
+from pathlib import Path
 
 import morphobricks_preprocessing as mp
 from morphobricks_preprocessing.cli import main
 from test_python_api import DAY, experiment, fast
 
-VOLATILE = re.compile(r"time|written_at|created|duration|elapsed|seconds|_sha256$|^sha256$")
-"""Keys whose values change from one run to the next (or hash such a value)."""
-FILES = ("morphobricks.toml", "experiment_design.csv", "image_qc.csv")
+# The Spec's shared helpers, vendored with the ADR 0014 gates (tools/gates.PIN).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "gates"))
+
+from equivalence import (  # noqa: E402
+    VOLATILE_KEYS,
+    Refusal,
+    Volatile,
+    assert_routes_identical,
+    assert_same_refusal,
+    cli_refusal,
+    read_output,
+    value_differences,
+)
+
+VOLATILE = Volatile(
+    # The hash of a record that holds the run's own times.
+    keys=(*VOLATILE_KEYS, r"(^|_)sha256$"),
+    # The notebook's header cache (check_record.py, owner decision of 25 November 2026): no
+    # brick reads it, and only the notebook route writes it.
+    files=("check_headers.json",),
+)
+MANIFEST_HASH = re.compile(rb"Run manifest SHA-256: [0-9a-f]{64}")
+
+
+def _report_text(first: bytes, second: bytes, name: str) -> list[str]:
+    """Compare the text report byte for byte, but for the run manifest's hash (it holds the
+    run's own times); every other line counts."""
+    mask = b"Run manifest SHA-256: <volatile>"
+    masked = [MANIFEST_HASH.sub(mask, text) for text in (first, second)]
+    return value_differences(*masked, name)
+
+
 DESCRIBE = ["--channels", "DNA,ACTIN", "--image-type", "channels", "--accept-ids", "--comparable"]
-
-
-def _scrub(value: object, roots: tuple[str, ...]) -> object:
-    """Return a JSON value with volatile keys removed and run-specific paths replaced."""
-    if isinstance(value, dict):
-        return {k: _scrub(v, roots) for k, v in value.items() if not VOLATILE.search(k)}
-    if isinstance(value, list):
-        return [_scrub(v, roots) for v in value]
-    if isinstance(value, str):
-        for root in roots:
-            value = value.replace(root, "<ROOT>")
-    return value
-
-
-def _outputs(root, out) -> dict:
-    """Return what a route wrote, comparable across routes."""
-    roots = (str(out.resolve()), str(root.resolve()))
-    found = {name: (out / name).read_bytes() for name in FILES}
-    found["histograms"] = pd.read_parquet(out / "plane_histograms.parquet")
-    for name in ("run_manifest.json", "discovery_report.json"):
-        found[name] = _scrub(json.loads((out / name).read_text(encoding="utf-8")), roots)
-    return found
 
 
 def _python(root, out):
@@ -84,6 +90,7 @@ ROUTES = {"python": _python, "cli": _cli, "notebook": _notebook}
 
 
 def test_every_route_writes_the_same_outputs(tmp_path):
+    """Every file each route wrote, compared by the Spec's rules (tables bit for bit)."""
     source = experiment(tmp_path / "source")
     written = {}
     for name, route in ROUTES.items():
@@ -91,20 +98,21 @@ def test_every_route_writes_the_same_outputs(tmp_path):
         shutil.copytree(source, root)
         out = tmp_path / name / "out"
         route(root, out)
-        written[name] = _outputs(root, out)
-    reference = written.pop("python")
-    for name, found in written.items():
-        # values, dtypes and missingness of the table; the rest compared as is
-        pd.testing.assert_frame_equal(found.pop("histograms"), reference["histograms"])
-        for key, value in found.items():
-            assert value == reference[key], f"{name} differs from python in {key}"
+        written[name] = read_output(out, VOLATILE.with_roots(root))
+    assert_routes_identical(written, compare={"discovery_report.txt": _report_text})
 
 
-def test_every_route_refuses_an_undescribed_folder_with_one_code(tmp_path, capsys):
+def test_every_route_refuses_an_undescribed_folder_with_one_code(tmp_path):
     root, out = experiment(tmp_path / "experiment"), tmp_path / "out"
-    plan = mp.plan_preprocessing(root, out)
-    assert plan.refusal.code == "A_DESCRIPTION_REQUIRED"  # Python
-    assert main(["run", str(root), "--output", str(out)]) == 1  # the command line
-    assert "A_DESCRIPTION_REQUIRED" in capsys.readouterr().out
-    result = mp.run_experiment(root, None, output_folder=out)  # the run the notebook calls
-    assert [i.code for i in result.issues] == ["A_DESCRIPTION_REQUIRED"]
+
+    def notebook():  # the run the notebook calls
+        return Refusal(mp.run_experiment(root, None, output_folder=out).issues[0].code)
+
+    assert_same_refusal(
+        {
+            "python": lambda: Refusal(mp.plan_preprocessing(root, out).refusal.code),
+            "cli": lambda: cli_refusal(main, ["run", str(root), "--output", str(out)]),
+            "notebook": notebook,
+        },
+        code="A_DESCRIPTION_REQUIRED",
+    )

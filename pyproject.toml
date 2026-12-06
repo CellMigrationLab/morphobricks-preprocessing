@@ -62,6 +62,10 @@ dev = [
     # Running the notebook file in a real kernel (tests/test_notebook_file.py).
     "nbclient>=0.7",
     "ipykernel>=6",
+    # The vendored Spec helpers (tools/gates/): route equivalence reads tables with pandas
+    # (tests/test_route_equivalence.py); the notebook runner needs nbformat.
+    "pandas>=2",
+    "nbformat>=5",
 ]
 
 [project.scripts]
@@ -86,7 +90,7 @@ line-length = 100
 target-version = "py311"
 src = ["src", "tests", "tools"]
 # The vendored Spec files are byte-exact copies (tests/spec_fixtures/README.md).
-extend-exclude = ["tests/guard_fixtures", "tests/spec_fixtures"]
+extend-exclude = ["tests/guard_fixtures", "tests/spec_fixtures", "tools/gates"]
 
 [tool.ruff.lint]
 select = [
@@ -120,7 +124,7 @@ max-args = 8
 max-statements = 50
 
 [tool.ruff.lint.isort]
-known-first-party = ["morphobricks_preprocessing", "code_rules", "check"]
+known-first-party = ["morphobricks_preprocessing", "code_rules", "check", "gates", "equivalence"]
 # Spec §9: annotations come with postponed evaluation (I002 enforces it).
 required-imports = ["from __future__ import annotations"]
 
@@ -132,7 +136,7 @@ required-imports = ["from __future__ import annotations"]
 "notebooks/**" = ["I002", "E402", "UP036"]
 
 [tool.morphobricks.code-rules]
-# The shared tools/code_rules.py (spec §9), configured for this repository.
+# The shared code rules (spec §9; tools/gates/code_rules.py, vendored from the Spec), configured here.
 owner = "preprocessing"
 package = "src/morphobricks_preprocessing"
 baseline = "tools/code_rules_baseline.json"

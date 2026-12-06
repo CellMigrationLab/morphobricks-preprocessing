@@ -64,11 +64,12 @@ are never cancelled.
   `orchestration` in `pyproject.toml` (`[tool.morphobricks.code-rules.layers]`). Pure
   modules do no I/O and no UI; UI modules do not compute.
 - **Ownership:** shared logic lives in its owner repository; `RESERVED_NAMES` in
-  `tools/code_rules.py` fails a copy anywhere else. Write files with
+  `tools/gates/code_rules.py` fails a copy anywhere else. Write files with
   `_io.write_text_atomic` and word messages with `validation.plural` and
   `validation.agree`, never a local copy.
-- **Enforcement:** `tools/code_rules.py` is the shared file, identical in every MorphoBricks
-  repository (`tests/test_code_rules.py` checks its SHA-256). The violations that existed
+- **Enforcement:** `tools/gates/code_rules.py` is the shared file, owned by MorphoBricks-Spec
+  and vendored with the ADR 0014 gates (pinned in `tools/gates.PIN`; `tests/test_gates_pin.py`
+  fails any changed byte). The violations that existed
   when the rules came in are listed in `tools/code_rules_baseline.json`, with the number of
   `# noqa` comments of the rules above. The baseline may only shrink: a new or grown
   violation fails, and so does an entry the code no longer needs, until

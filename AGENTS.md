@@ -1457,33 +1457,37 @@ jupyter lab notebooks/MorphoBricks_Preprocessing.ipynb
 
 ## 10a. ADR 0014 gates (one core, one orchestration, thin routes)
 
-MorphoBricks-Spec ADR 0014 (accepted 5 December 2026) is effective for new code. Its gates run
-in `python tools/check.py` (and `--rules`) and in CI, where the baseline is also compared with
-the pull request's base branch:
+MorphoBricks-Spec ADR 0014 (accepted 5 December 2026) is effective for new code. Its gates are
+the Spec's shared tool (S9), vendored into `tools/gates/` and pinned in `tools/gates.PIN`:
+**never edit `tools/gates/`**; fix the Spec, then re-pin with the Spec's
+`python tools/vendor_gates.py --into <this checkout> --commit <sha>` (`tests/test_gates_pin.py`
+fails any changed byte). They run in `python tools/check.py` (and `--rules`) and in CI, where
+they are also compared with the pull request's base branch:
 
 ```bash
-python tools/adr0014_gates.py                                  # G4-G9 against the baseline
-python tools/adr0014_gates.py --check-against origin/main      # G2: no entry new or grown
-python tools/adr0014_gates.py --write-baseline --reason "..."  # explicit; quote the owner decision
-pytest tests/test_route_equivalence.py                         # G10: Python, CLI, notebook
+python tools/gates/gates.py                                   # G3-G10 against the baseline
+python tools/gates/gates.py --check-against origin/main       # G2: no entry new or grown, register not loosened
+python tools/gates/gates.py --test-report tests.xml           # G1: the route tests ran and passed
+python tools/gates/gates.py --rename OLD=NEW                  # code moved: move its entries (file::function)
+python tools/gates/gates.py --lower-baseline                  # after a fix: lower or drop entries
+pytest tests/test_route_equivalence.py                        # G10: Python, CLI, notebook
 ```
 
-- **G3 register:** `tools/math_register.toml` names each math home module and each scientific
-  constant's home; add new math or constants there first.
-- **G4** statistical primitives only in the math homes; **G5** duplicate bodies (normalised AST,
-  token similarity 0.85) and 50-token text clones over the code and the notebook cells; **G6**
-  a registered constant assigned once, its value not written elsewhere without the import;
-  **G7** each fast variant tested against its canonical function; **G8** core may not import
-  orchestration or wrappers, orchestration may not import wrappers, wrappers import only the
-  public orchestration API; **G9** CLI commands of at most 25 statements and notebook cells of
-  at most 15 lines, with no definitions or loops; **G10** the route-equivalence test.
-- **Baseline** `tools/adr0014_baseline.json` (G2): the audit of 5 December 2026 is the first
-  baseline (516 entries; G8 wrapper imports of core modules are most of it). It only shrinks:
-  a fix removes its entry (`--write-baseline` keeps the reasons of the others).
-- **Still missing (ADR 0014 Migration):** the notebooks are not executed in CI (G9; their
-  first cell installs the package on Colab); the text clone scan is this repository's own
-  (no jscpd); G10 runs on a synthetic described experiment, not yet on the Spec fixtures.
-  These gates live here, not in the shared `tools/code_rules.py`, until the bricks share them.
+- **Register** `tools/gates_register.toml` (G3): each math home and its main definition, each
+  scientific constant's home and value, the primitives' homes, the wrappers, the routes and
+  refusals; add new math or constants there first. Format: `tools/gates/README.md`.
+- **Baseline** `tools/gates_baseline.json` (G2): the migration of 6 December 2026 to the shared
+  tool is the first baseline (514 entries; G8 wrapper imports of core modules are most of it).
+  It only shrinks. Raising it, or loosening the register, needs the owner's decision as an
+  `Owner-decision: ...` trailer in a commit of the pull request.
+- **Route tests** use the Spec's `tools/gates/equivalence.py` (tables bit for bit, records
+  without the run's own timestamps, refusals by code); fast variants would use
+  `tools/gates/fast_variants.py`.
+- **Code rules** are the shared `tools/gates/code_rules.py`, vendored with the gates.
+- **Still missing:** the notebooks are executed by this repository's own kernel tests
+  (`tests/test_notebook_file.py`, `tests/test_notebook_cellpose_*.py`), not yet by the shared
+  `tools/gates/notebooks.py` (their cells are rewritten from the release pins at run time);
+  the Cellpose notebooks have no route-equivalence test (two G10 entries).
 
 ## 11. Status (current state, v0.10.0)
 

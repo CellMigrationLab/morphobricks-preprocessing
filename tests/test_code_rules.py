@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 GUARDS = Path(__file__).parent / "guard_fixtures"
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "gates"))  # the vendored Spec copy (tools/gates.PIN)
 
 import check  # noqa: E402
 from code_rules import (  # noqa: E402
@@ -28,16 +28,6 @@ from code_rules import (  # noqa: E402
     reserved_name_problems,
     shrunk_baseline,
 )
-
-SHARED_SHA256 = "cc04a420a4d25d5ef200bfa370f052d9911786fde0c57385dcaf155716d6e0a2"
-"""SHA-256 of the shared ``tools/code_rules.py``, identical in every MorphoBricks repository."""
-
-
-def test_the_shared_rules_file_is_the_shared_copy():
-    # With LF line endings, as committed (a Windows checkout may convert them).
-    data = (ROOT / "tools" / "code_rules.py").read_bytes().replace(b"\r\n", b"\n")
-    digest = hashlib.sha256(data).hexdigest()
-    assert digest == SHARED_SHA256
 
 
 def test_the_repository_matches_its_baseline():
