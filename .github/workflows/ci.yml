@@ -134,6 +134,10 @@ jobs:
       - run: python -m pytest -ra --junitxml=tests.xml
       # G1: every test the gates rely on (the route-equivalence tests) ran and passed.
       - run: python tools/gates/gates.py --test-report tests.xml
+      # G9: the shared notebook runner (tools/gates/README.md wiring). Every notebook is
+      # excluded with a why in the register today (run by the kernel tests above), so it
+      # checks that list; a notebook moved to the shared runner is executed here.
+      - run: python tools/gates/notebooks.py
       # A release run must have run the release-only tests, never skipped them.
       - name: The release-only tests ran (release runs)
         if: env.MORPHOBRICKS_RELEASE_RUN == '1'

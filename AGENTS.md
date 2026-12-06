@@ -1477,8 +1477,9 @@ pytest tests/test_route_equivalence.py                        # G10: Python, CLI
   scientific constant's home and value, the primitives' homes, the wrappers, the routes and
   refusals; add new math or constants there first. Format: `tools/gates/README.md`.
 - **Baseline** `tools/gates_baseline.json` (G2): the migration of 6 December 2026 to the shared
-  tool is the first baseline (514 entries; G8 wrapper imports of core modules are most of it).
-  It only shrinks. Raising it, or loosening the register, needs the owner's decision as an
+  tool is the first baseline (516 entries since the re-pin to Spec `3ea85e5`, whose G14 adds
+  the two untested Cellpose notebook routes; G8 wrapper imports of core modules are most of
+  it). It only shrinks. Raising it, or loosening the register, needs the owner's decision as an
   `Owner-decision: ...` trailer in a commit of the pull request.
 - **Route tests** use the Spec's `tools/gates/equivalence.py` (tables bit for bit, records
   without the run's own timestamps, refusals by code); fast variants would use
@@ -1487,7 +1488,17 @@ pytest tests/test_route_equivalence.py                        # G10: Python, CLI
 - **Still missing:** the notebooks are executed by this repository's own kernel tests
   (`tests/test_notebook_file.py`, `tests/test_notebook_cellpose_*.py`), not yet by the shared
   `tools/gates/notebooks.py` (their cells are rewritten from the release pins at run time);
-  the Cellpose notebooks have no route-equivalence test (two G10 entries).
+  `tools/gates/notebooks.py` runs in CI and checks that each is excluded with a reason; the
+  Cellpose notebooks have no route-equivalence test (two G10 and two G14 entries).
+- **Still missing (S3, one orchestration per task; audit of 6 December 2026):** the
+  notebook's folder check calls `run.preflight` and then `dataset_check.check_findings` (the
+  report `check` writes) rather than `validate_dataset`; its *Check and save* publishes with
+  `run.draft_file.publish_draft` rather than `register_dataset`; its mask registration
+  (`notebook_mask_register`) and the Cellpose notebooks' segmentation
+  (`segmentation_cellpose_run`) do not go through `register_masks` and `segment_dataset`. The
+  run (`plan_preprocessing`, `preprocess_dataset`), the mask check (`check_mask_step`), the
+  tissue masks, the copies, the mask conversion and the calibration already share one
+  function with the command line.
 
 ## 11. Status (current state, v0.10.0)
 
