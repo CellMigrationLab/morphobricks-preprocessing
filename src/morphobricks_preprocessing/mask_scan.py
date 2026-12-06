@@ -81,8 +81,9 @@ SAME_OBJECTS_IOU = 0.5
 SAME_OBJECTS_SHARE = 0.9
 GROUPED_LABEL_SHARE = 0.99
 GROUPED_MEDIAN_PIECES = 2.0
-"""The default threshold of each relationship (contract §15.1), registered in
-``tools/gates_register.toml`` (ADR 0014 G3, G6); :data:`DEFAULT_THRESHOLDS` collects them."""
+"""The default threshold of each relationship (contract §15.1); :data:`DEFAULT_THRESHOLDS`
+collects them. The ones G6 can tell apart are registered in ``tools/gates_register.toml``
+(ADR 0014 G3, G6)."""
 
 DEFAULT_THRESHOLDS = MappingProxyType(
     {

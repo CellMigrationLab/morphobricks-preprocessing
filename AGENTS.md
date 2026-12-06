@@ -1481,11 +1481,10 @@ pytest tests/test_route_equivalence.py                        # G10: Python, CLI
   scientific constant's home and value, the primitives' homes, the wrappers, the routes and
   refusals; add new math or constants there first. Format: `tools/gates/README.md`.
 - **Baseline** `tools/gates_baseline.json` (G2): the migration of 6 December 2026 to the shared
-  tool is the first baseline (651 entries: 515 since the re-pin to Spec `3ea85e5`, whose G14 adds
-  the two untested Cellpose notebook routes, G8 wrapper imports of core modules being most of
-  it, plus 136 G6 entries created by registering the mask thresholds and `dataset.LOW` and
-  `HIGH` on 6 December 2026; 127 of them are integer `2` comparisons such as `len(groups) < 2`
-  that G6 reads as the value 2.0 and 9 are widget `step=0.5`, none a copy of a constant; to be removed by a Spec fix or an owner's `scan_value = false`). It only shrinks. Raising it, or loosening the register, needs the owner's decision as an
+  tool is the first baseline (515 entries since the re-pin to Spec `3ea85e5`, whose G14 adds
+  the two untested Cellpose notebook routes; G8 wrapper imports of core modules are most of
+  it; the five constants whose value G6 confuses with an integer 2 or a widget step 0.5 are not
+  registered until MorphoBricks-Spec#105). It only shrinks. Raising it, or loosening the register, needs the owner's decision as an
   `Owner-decision: ...` trailer in a commit of the pull request.
 - **Route tests** use the Spec's `tools/gates/equivalence.py` (tables bit for bit, records
   without the run's own timestamps, refusals by code); fast variants would use
