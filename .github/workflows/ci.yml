@@ -42,15 +42,27 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
+      # Full history: the gates read the "Owner-decision:" trailers of the pull request's commits.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Python 3.11, not 3.12: the G5 clone sizes of the shared gates depend on the Python
+      # version (Spec issue #103), and the baseline is in 3.11 sizes, as CellPatcher's.
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
       - run: python -m pip install ruff
       - run: ruff check .
       - run: ruff format --check .
       # The code standards (spec §9) against their shrink-only baseline.
       - run: python tools/check.py --rules
+      # The shared ADR 0014 gates (tools/gates/, vendored from MorphoBricks-Spec, pinned in
+      # tools/gates.PIN): no baseline entry new or grown and the register not loosened against
+      # the base branch (G2), unless a commit carries an "Owner-decision:" trailer.
+      - name: ADR 0014 gates against the base branch (G2)
+        run: |
+          git fetch --no-tags origin "${GITHUB_BASE_REF:-main}"
+          python tools/gates/gates.py --check-against "origin/${GITHUB_BASE_REF:-main}"
 
   # Runs on every pull request: it takes under a minute and is the only job where the
   # code-identity tests check an installed (non-editable) package; they skip in the test job.
@@ -122,6 +134,20 @@ jobs:
       - if: matrix.python-version == '3.11'
         run: python -m pip install "zarr>=2.18,<3"
       - run: python -m pytest -ra --junitxml=tests.xml
+      # G1: every test the gates rely on (the route-equivalence tests) ran and passed.
+      # On Python 3.11, as the lint job: the gates' G5 sizes depend on the version (Spec #103).
+      - id: gates-python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          update-environment: false
+      - run: '"${GATES_PYTHON}" tools/gates/gates.py --test-report tests.xml'
+        env:
+          GATES_PYTHON: ${{ steps.gates-python.outputs.python-path }}
+      # G9: the shared notebook runner (tools/gates/README.md wiring). Every notebook is
+      # excluded with a why in the register today (run by the kernel tests above), so it
+      # checks that list; a notebook moved to the shared runner is executed here.
+      - run: python tools/gates/notebooks.py
       # A release run must have run the release-only tests, never skipped them.
       - name: The release-only tests ran (release runs)
         if: env.MORPHOBRICKS_RELEASE_RUN == '1'

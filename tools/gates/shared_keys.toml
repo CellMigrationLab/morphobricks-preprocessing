@@ -1,0 +1,26 @@
+# Gate G12 (ADR 0014 amendment S10, accepted by the owner on 6 December 2026).
+#
+# Settings shared by several bricks. A brick that declares one in its entry_settings.json declares
+# it as `common.<key>` (ADR 0013, accepted 6 December 2026: shared keys in [common]) and with these
+# constraints. A brick need not declare a key it does not use.
+#
+# Fields: type, affects_values, required (the declaration's `required`), default = false (the
+# declaration may hold no `default`), source.
+
+schema = 1
+
+[keys.device]
+type = "string"
+affects_values = true
+source = "ADR 0002:83 AR9 (an explicit device, recorded); ADR 0004:55 EW9 as amended by owner decision 3 of 1 December 2026 (the device is part of a result's identity)"
+
+[keys.keep_border_objects]
+type = "boolean"
+source = "ADR 0007:356 and ADR 0012 FP9 (one border rule, in preprocessing)"
+
+[keys.channel_ids]
+type = "list[string]"
+affects_values = true
+required = "always"
+default = false
+source = "ADR 0014 S10 owner decision of 6 December 2026 (canonical channel IDs, required, never defaulted: no guessed channels)"

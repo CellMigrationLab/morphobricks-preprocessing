@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .dataset_scan import path_list
+from .he_tissue_rule import DEFAULT_RULE
 from .plane_errors import PlaneReadError
 from .run_inputs import RunInputs
 from .run_inputs_tissue import rgb_positions
@@ -143,7 +144,7 @@ def generate_tissue_masks(
     output_folder: str | os.PathLike | RunInputs,
     *,
     mask_id: str,
-    rule: str,
+    rule: str = DEFAULT_RULE,
     images: Iterable[str] | None = None,
     masks_folder: str | os.PathLike | None = None,
     progress: Callable[[int, int, str], None] | None = None,
@@ -161,7 +162,8 @@ def generate_tissue_masks(
         inspecting the masks.
     rule
         ``"he_tissue_v2"`` (the white estimated from each image) or ``"he_tissue_v1"`` (white
-        at 255); both provisional. Never defaulted here: the rule is your choice.
+        at 255); both provisional. The default, ``he_tissue_v2``, is the command line's and the
+        notebook's (ADR 0014 S4: one default on every route); the rule used is recorded.
     images
         Image paths relative to the experiment folder; None: every image declared ``rgb``.
     masks_folder

@@ -43,6 +43,17 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Changed
 
+- **ADR 0014 gates (MorphoBricks-Spec ADR 0014, accepted 5 December 2026).** The Spec's shared
+  gates (S9), vendored into `tools/gates/` and pinned in `tools/gates.PIN`, run G1-G10 in
+  `tools/check.py` and CI against `tools/gates_baseline.json` (only shrinks; compared with the
+  base branch in CI, with the register), reading the register `tools/gates_register.toml` (G3);
+  `tests/test_route_equivalence.py` runs one described experiment through Python, the command
+  line and the notebook and requires identical outputs (every file, by the Spec's
+  `equivalence.py`) and refusals (G10). The shared `code_rules.py` now comes with the gates
+  (`tools/gates/`), its SHA-256 test replaced by the pin test. Fixed on the way: the labelling connectivity and the TIFF memory
+  estimates are defined once; six modules were labelled the layer they are; the H&E rule
+  defaults to `he_tissue_v2` on every route (Python required it; owner decision).
+
 - **One core, thin interfaces (owner request of 5 December 2026).** Every workflow rule now
   lives once in the Python core; the command line and the notebooks only read options or
   widgets and render results.

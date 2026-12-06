@@ -1902,8 +1902,8 @@ Raised during review; to be decided before the milestones that need them:
     draft (`R_DRAFT_EXISTS`) and writes no draft file itself (an independent audit of 5 December
     2026 found that saving one, then publishing it under a second hold of the lock, could leave
     it behind when a run took the lock in between);
-    the H&E rule is an argument with no default in Python (the command line keeps its default,
-    `he_tissue_v2`); `preprocess_dataset` never applies the suggested image type (the command
+    the H&E rule defaults to `he_tissue_v2` on every route (owner decision of 5 December 2026,
+    ADR 0014 S4; it was required in Python before); `preprocess_dataset` never applies the suggested image type (the command
     line still does, printed): without `image_type` it takes the one type the description
     declares for every acquisition, as the notebook's described run does
     (`described_image_type`); the image-count record date of a reopened strict description is

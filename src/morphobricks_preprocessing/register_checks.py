@@ -53,7 +53,7 @@ OTHER_AXES = (
     "step Axes, confirm the recorded axes, then press Register the masks again. Nothing was "
     "declared."
 )
-SHOWN = 3
+CHANGED_NAMED = 3
 """How many changed images a reason names."""
 
 
@@ -89,7 +89,7 @@ def changes_since_check(app: object, inputs: object) -> list[str]:
     ]
     if not changed:
         return []
-    named = ", ".join(changed[:SHOWN]) + (", …" if len(changed) > SHOWN else "")
+    named = ", ".join(changed[:CHANGED_NAMED]) + (", …" if len(changed) > CHANGED_NAMED else "")
     return [f"{plural(len(changed), 'image')} changed since cell 3 checked the folder ({named})"]
 
 

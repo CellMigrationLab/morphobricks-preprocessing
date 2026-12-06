@@ -24,6 +24,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
+from .channel_plan import units_with_repeats
 from .description import Description, Unit
 from .description_identity import header_name_matches, nfc
 from .discovery import DiscoveryResult
@@ -152,16 +153,7 @@ def _name(name: str | None) -> str | None:
 
 def declared_units(description: Description) -> dict[UnitKey, tuple[str, Unit]]:
     """Return the declared units by source folders, with the repeat ID they belong to."""
-    found: dict[UnitKey, tuple[str, Unit]] = {}
-    for repeat_id, repeat in description.repeats.items():
-        for condition_id, member in repeat.members.items():
-            folder = description.conditions[condition_id].source_folder
-            for unit in member.technical_repeats.values():
-                found[UnitKey(folder, member.source_repeat, unit.source_folder)] = (
-                    repeat_id,
-                    unit,
-                )
-    return found
+    return {UnitKey(*key): found for key, found in units_with_repeats(description).items()}
 
 
 def discovered_units(

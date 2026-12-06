@@ -1,0 +1,274 @@
+# The register of morphobricks-preprocessing's canonical math and the configuration of the shared
+# ADR 0014 gates (MorphoBricks-Spec ADR 0014 G3, S9; format: tools/gates/README.md).
+#
+# Each formula, statistic, edge rule and scientific constant has one home module; a new one is
+# added here, with its home, before it is used anywhere else. Histograms, ranges, pooling and
+# intensity checks are morphobricks-normalization's (ADR 0014 S8): preprocessing imports them
+# and keeps no copy. Converted from tools/math_register.toml of the audit of 5 December 2026
+# (PRs #631, #632); every home, constant and owner decision is kept.
+
+[brick]
+package = "morphobricks_preprocessing"
+# Deliberately bad modules and byte-exact Spec copies: not this brick's code.
+exclude = ["tests/guard_fixtures/*", "tests/spec_fixtures/*"]
+other_baselines = ["tools/code_rules_baseline.json"]
+
+# --- G3: canonical math (one entry per home module, naming its main definition) --------------
+
+[[math]]
+name = "channel_offsets"
+home = "morphobricks_preprocessing.channel_identity"
+what = "channel identity: offsets, robust spread (median absolute deviation), swap scores"
+
+[[math]]
+name = "ChannelSignature"
+home = "morphobricks_preprocessing.channel_identity_model"
+what = "channel identity: pairing of swapped channels"
+
+[[math]]
+name = "histogram_metrics"
+home = "morphobricks_preprocessing.image_qc"
+what = "image QC: tiles, entropy, focus measures"
+
+[[math]]
+name = "Moments"
+home = "morphobricks_preprocessing.image_qc_moments"
+what = "image QC: moments and co-moments"
+
+[[math]]
+name = "BlockSums"
+home = "morphobricks_preprocessing.image_qc_sums"
+what = "image QC: banded sums"
+
+[[math]]
+name = "tissue_components"
+home = "morphobricks_preprocessing.he_tissue_rule"
+what = "H&E tissue rule (v1, v2): optical density, components, cleanups"
+
+[[math]]
+name = "projection_dtype"
+home = "morphobricks_preprocessing.projection"
+what = "Z projections: max, mean, sum, with their NaN and Inf rules"
+
+[[math]]
+name = "label_binary"
+home = "morphobricks_preprocessing.masks.binary"
+what = "binary masks: 8-connected labelling"
+
+[[math]]
+name = "check_labels"
+home = "morphobricks_preprocessing.masks.labels"
+what = "label images: relabelling and counts"
+
+[[math]]
+name = "check_object_set"
+home = "morphobricks_preprocessing.masks.objects"
+what = "mask objects: boxes, areas"
+
+[[math]]
+name = "best_parents"
+home = "morphobricks_preprocessing.mask_pairs"
+what = "mask relationships: overlaps between mask types"
+
+[[math]]
+name = "piece_counts"
+home = "morphobricks_preprocessing.mask_pieces"
+what = "mask pieces: run-length pieces"
+
+[[math]]
+name = "check_binary_values"
+home = "morphobricks_preprocessing.mask_rules"
+what = "mask representation rules (binary, instances, parent labels)"
+
+[[math]]
+name = "border_labels"
+home = "morphobricks_preprocessing.border_rule"
+what = "border rule of objects touching the image edge"
+
+[[math]]
+name = "to_micrometers"
+home = "morphobricks_preprocessing.length_units"
+what = "length units: conversion to micrometres"
+
+[[math]]
+name = "header_sizes"
+home = "morphobricks_preprocessing.recorded_sizes"
+what = "pixel sizes: recorded and fitted"
+
+# --- G3, G6: scientific constants ------------------------------------------------------------
+# scan_value = false (with why) stops the literal scan of a value too common to tell apart (owner
+# decision of 5 December 2026); a second assignment of the name is still refused.
+
+[[constants]]
+name = "LABELLER_CONNECTIVITY"
+home = "morphobricks_preprocessing.mask_requests"
+value = 8
+scan_value = false
+why = "8 is also a bit depth, a codec code and a cache size; owner decision of 5 December 2026: scan only the scientific values"
+
+[[constants]]
+name = "CONNECTIVITY"
+home = "morphobricks_preprocessing.he_tissue_rule"
+value = 8
+scan_value = false
+why = "8 is also a bit depth, a codec code and a cache size; owner decision of 5 December 2026: scan only the scientific values"
+
+[[constants]]
+name = "WHITE_PERCENTILE"
+home = "morphobricks_preprocessing.he_tissue_rule"
+value = 99.9
+
+[[constants]]
+name = "OFFSET_FRACTION"
+home = "morphobricks_preprocessing.channel_identity"
+value = 0.003
+
+[[constants]]
+name = "PAIR_TOLERANCE"
+home = "morphobricks_preprocessing.channel_identity_model"
+value = 0.5
+scan_value = false
+why = "0.5 is also a widget step and a display percentile; owner decision of 5 December 2026"
+
+[[constants]]
+name = "TILE_GRID"
+home = "morphobricks_preprocessing.image_qc"
+value = 8
+scan_value = false
+why = "8 is also a bit depth, a codec code and a cache size; owner decision of 5 December 2026: scan only the scientific values"
+
+[[constants]]
+name = "ENTROPY_BINS"
+home = "morphobricks_preprocessing.image_qc"
+value = 64
+scan_value = false
+why = "64 is also the length of a SHA-256 in hexadecimal; owner decision of 5 December 2026"
+
+[[constants]]
+name = "INSIDE_OBJECT_SHARE"
+home = "morphobricks_preprocessing.mask_scan"
+value = 0.9
+
+[[constants]]
+name = "PARENT_LARGER_SHARE"
+home = "morphobricks_preprocessing.mask_scan"
+value = 0.9
+
+[[constants]]
+name = "SAME_OBJECTS_SHARE"
+home = "morphobricks_preprocessing.mask_scan"
+value = 0.9
+
+[[constants]]
+name = "GROUPED_LABEL_SHARE"
+home = "morphobricks_preprocessing.mask_scan"
+value = 0.99
+
+# Not registered until MorphoBricks-Spec#105 (G6 matches int 2 to float 2.0); see review of 6 Dec 2026:
+# mask_scan INSIDE_PIXEL_SHARE (0.5), SAME_OBJECTS_IOU (0.5) and GROUPED_MEDIAN_PIECES (2.0), and
+# dataset LOW (0.5) and HIGH (2.0): registering them reads `len(x) < 2` and widget `step=0.5` as copies.
+
+[[constants]]
+name = "FLOW_ITERATIONS"
+home = "morphobricks_preprocessing.segmentation_cellpose_settings"
+value = 200
+
+# --- G4: the statistical primitives, only in the math homes -----------------------------------
+# The testing modules write synthetic test data: their random draws are not statistics (the
+# audit's rule, kept).
+
+[primitives]
+extra = []
+
+[primitives.homes]
+"morphobricks_preprocessing.channel_identity" = ["*"]
+"morphobricks_preprocessing.channel_identity_model" = ["*"]
+"morphobricks_preprocessing.image_qc" = ["*"]
+"morphobricks_preprocessing.image_qc_moments" = ["*"]
+"morphobricks_preprocessing.image_qc_sums" = ["*"]
+"morphobricks_preprocessing.he_tissue_rule" = ["*"]
+"morphobricks_preprocessing.projection" = ["*"]
+"morphobricks_preprocessing.masks.binary" = ["*"]
+"morphobricks_preprocessing.masks.labels" = ["*"]
+"morphobricks_preprocessing.masks.objects" = ["*"]
+"morphobricks_preprocessing.mask_pairs" = ["*"]
+"morphobricks_preprocessing.mask_pieces" = ["*"]
+"morphobricks_preprocessing.mask_rules" = ["*"]
+"morphobricks_preprocessing.border_rule" = ["*"]
+"morphobricks_preprocessing.length_units" = ["*"]
+"morphobricks_preprocessing.recorded_sizes" = ["*"]
+"morphobricks_preprocessing.testing" = ["permutation draw", "resampling draw", "permutation keys"]
+"morphobricks_preprocessing.testing_described" = ["permutation draw", "resampling draw", "permutation keys"]
+"morphobricks_preprocessing.testing_folder_states" = ["permutation draw", "resampling draw", "permutation keys"]
+"morphobricks_preprocessing.testing_spy" = ["permutation draw", "resampling draw", "permutation keys"]
+
+# --- G8, G9: wrappers -----------------------------------------------------------------------
+# The "ui" layer (cli_*, notebook_*) is the wrappers; the CLI commands are main and *_command.
+
+[wrappers]
+layers = ["ui"]
+commands = ["morphobricks_preprocessing.cli.main", "morphobricks_preprocessing.cli*.*_command"]
+forbidden_imports = ["numpy", "pandas", "scipy", "tifffile", "zarr", "pyarrow"]
+display_imports = ["IPython", "ipywidgets", "matplotlib", "google.colab"]  # google.colab: the Drive cell mounts Drive
+display_calls = []
+
+# --- G10: routes (tests/test_route_equivalence.py) -------------------------------------------
+
+[route_callables]
+python = "plan_preprocessing"
+cli = "main"
+notebook = "run_experiment"
+
+[[routes]]
+name = "cli"
+ships = "script:morphobricks-preprocessing"
+tests = ["tests/test_route_equivalence.py::test_every_route_writes_the_same_outputs"]
+
+[[routes]]
+name = "notebook"
+ships = "notebook:notebooks/MorphoBricks_Preprocessing.ipynb"
+tests = ["tests/test_route_equivalence.py::test_every_route_writes_the_same_outputs"]
+
+[[routes]]
+name = "cellpose notebook"
+ships = "notebook:notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb"
+tests = []
+
+[[routes]]
+name = "cellpose notebook (standalone)"
+ships = "notebook:notebooks/MorphoBricks_Cellpose.ipynb"
+tests = []
+
+# --- G14: outputs left out of the route comparison ------------------------------------------
+
+[[excluded_outputs]]
+pattern = "check_headers.json"
+why = "the notebook's header cache (check_record.py, owner decision of 25 November 2026): only the notebook route writes it, no brick reads it, and the run reads every header itself"
+
+[[refusals]]
+code = "A_DESCRIPTION_REQUIRED"
+rule = "an undescribed folder is not run"
+applies_to = ["python", "cli", "notebook"]
+tests = ["tests/test_route_equivalence.py::test_every_route_refuses_an_undescribed_folder_with_one_code"]
+
+# --- G9: notebook execution -----------------------------------------------------------------
+# The notebooks are executed by the brick's own kernel tests (tests/test_notebook_file.py and
+# tests/test_notebook_cellpose_*.py), with the pip guard and transport the shared runner was
+# built from: their cells are rewritten from the release pins (RELEASE_REF, current_version)
+# at run time, which the register's static replacements cannot express yet. Moving them to
+# tools/gates/notebooks.py is a follow-up; until then the shared runner leaves them out.
+
+[notebooks]
+timeout = 600
+
+[[notebooks.excluded]]
+path = "notebooks/MorphoBricks_Preprocessing.ipynb"
+why = "executed by tests/test_notebook_file.py (pip guard, faked Colab, release-pin rewrites); migration to the shared runner pending"
+
+[[notebooks.excluded]]
+path = "notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb"
+why = "executed by tests/test_notebook_cellpose_*.py with release-pin rewrites; needs Cellpose; migration to the shared runner pending"
+
+[[notebooks.excluded]]
+path = "notebooks/MorphoBricks_Cellpose.ipynb"
+why = "executed by tests/test_notebook_cellpose_*.py with release-pin rewrites; needs Cellpose; migration to the shared runner pending"
