@@ -216,6 +216,7 @@ def generate_tissue_masks(
 
 
 __all__ = [
+    "DEFAULT_RULE",
     "MASKS_FOLDER_RECORDED",
     "MASKS_FOLDER_REFUSED",
     "NO_RGB",

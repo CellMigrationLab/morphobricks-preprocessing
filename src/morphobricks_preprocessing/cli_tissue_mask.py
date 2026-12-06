@@ -22,13 +22,13 @@ import argparse
 import shlex
 
 from .dataset_tissue import (
+    DEFAULT_RULE,
     MASKS_FOLDER_RECORDED,
     NO_RGB,
     TissueMasks,
     TissueMasksRefused,
     generate_tissue_masks,
 )
-from .he_tissue_rule import DEFAULT_RULE
 from .run_inputs import RunInputs
 from .run_inputs_tissue import NOT_REUSED, provisional_note, tissue_next_steps
 from .validation import plural

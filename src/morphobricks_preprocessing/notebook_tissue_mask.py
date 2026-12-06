@@ -37,9 +37,8 @@ import numpy as np
 
 from . import notebook_style as ui
 from .content_memo import ContentMemo
-from .dataset_tissue import TissueMasksRefused, generate_tissue_masks
+from .dataset_tissue import DEFAULT_RULE, TissueMasksRefused, generate_tissue_masks
 from .fingerprint import current_fingerprint
-from .he_tissue_rule import DEFAULT_RULE
 from .manifest import MANIFEST_FILENAME
 from .mask_conversion import _check_case_collision, _check_output_id
 from .notebook_render import blocked_line
