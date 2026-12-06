@@ -52,11 +52,11 @@ from scan import Finding, Limits, Unit  # noqa: E402
 DEFAULT_REGISTER = "tools/gates_register.toml"
 DEFAULT_BASELINE = "tools/gates_baseline.json"
 BASELINE_SCHEMA = 1
-EDGE_CASES = {"random data": ("random", "rng", "default_rng", "normal", "uniform", "given"),
-              "constant": ("constant", "constants"), "missing": ("nan", "missing"),
-              "tied": ("tie", "tied", "ties", "degenerate")}
-"""G7: the words a test of a fast variant names its inputs with (S2: random data, and the constant,
-missing and tied edge cases), matched as whole words of its identifiers and strings."""
+S2_CASES = ("random", "constant", "missing", "tied")
+"""G7: the inputs ADR 0014 S2 names (random data and the constant, missing and tied edge cases), as
+``fast_variants.check_fast_variant`` names its cases."""
+SHARED_CHECK = "fast_variants.check_fast_variant"
+"""G7: the one check a fast-variant test is recognised by (ADR 0014 S9, helper 2)."""
 OWNER_DECISION = re.compile(r"^Owner-decision:\s*(\S.*)$", re.MULTILINE)
 """G2: the commit trailer that records the owner's decision to raise a baseline or loosen the register."""
 CELL_MAGICS_IN_PYTHON = frozenset({"time", "timeit", "capture", "prun"})
@@ -140,10 +140,20 @@ def _parse(brick: Brick, into: list[Unit], name: str, text: str, module: str | N
         brick.problems.append(f"G1: {name} does not parse ({error.msg}, line {error.lineno}); the gates cannot read it")
 
 
+def _magic_as_pass(line: str) -> str:
+    """Return a line magic or shell line (``%pip``, ``!git``) as ``pass`` at its indentation, else the line.
+
+    A ``pass`` keeps a block whose only statement is a magic (``if colab:`` then ``!git clone``)
+    Python, and keeps every line number.
+    """
+    body = line.lstrip()
+    return line[: len(line) - len(body)] + "pass" if body.startswith(("%", "!")) else line
+
+
 def _read_notebook(brick: Brick, path: Path) -> None:
     """Add every code cell, named ``<notebook>#<title>`` (else ``code cell <n>``).
 
-    IPython line magics and shell lines are blanked; a cell magic whose body is not Python
+    IPython line magics and shell lines are read as ``pass`` (:func:`_magic_as_pass`); a cell magic whose body is not Python
     (``%%bash``, ``%%writefile``) is not read. Two cells with one title get one key each (the
     second ``<title> (2)``) and a G9 finding: the title is the cell's name in the baseline.
     """
@@ -165,7 +175,7 @@ def _read_notebook(brick: Brick, path: Path) -> None:
         first = source.lstrip().split("\n", 1)[0]
         if first.startswith("%%") and first[2:].split(" ")[0].strip() not in CELL_MAGICS_IN_PYTHON:
             source = ""
-        code = "\n".join("" if line.lstrip().startswith(("%", "!")) else line for line in source.splitlines())
+        code = "\n".join(_magic_as_pass(line) for line in source.splitlines())
         _parse(brick, brick.cells, f"{name}#{title}", code + "\n")
 
 
@@ -195,8 +205,12 @@ def layers(brick: Brick) -> dict[str, str]:
 # --- G3: the register --------------------------------------------------------------------
 
 
-def _defined(units: Sequence[Unit], module: str, name: str) -> ast.AST | None:
-    """Return the top-level definition or assignment of ``name`` in ``module``, else None."""
+def _defined(units: Sequence[Unit], module: str, name: str, callable_only: bool = False) -> ast.AST | None:
+    """Return the top-level definition or assignment of ``name`` in ``module``, else None.
+
+    With ``callable_only`` (a math entry), an assignment counts only when it can be a function (a
+    name, an attribute or a call: ``cohens_d = _d``), never a literal or a display (audit F07).
+    """
     for unit in units:
         if unit.module != module:
             continue
@@ -206,6 +220,8 @@ def _defined(units: Sequence[Unit], module: str, name: str) -> ast.AST | None:
             targets = node.targets if isinstance(node, ast.Assign) else [getattr(node, "target", None)]
             if isinstance(node, (ast.Assign, ast.AnnAssign)) and any(
                     isinstance(t, ast.Name) and t.id == name for t in targets):
+                if callable_only and not isinstance(node.value, (ast.Name, ast.Attribute, ast.Call)):
+                    continue
                 return node
     return None
 
@@ -222,7 +238,7 @@ def register_problems(brick: Brick) -> list[str]:
         for item in [entry, *entry.get("fast_variants", [])]:
             if item["home"].split(".")[0] != brick.package:
                 continue
-            if _defined(brick.units, item["home"], item["name"]) is None:
+            if _defined(brick.units, item["home"], item["name"], callable_only=True) is None:
                 problems.append(f"G3 register: {item['home']} defines no {item['name']}")
     for constant in brick.register.get("constants", []):
         node = _defined(brick.units, constant["home"], constant["name"])
@@ -257,57 +273,79 @@ def _test_functions(tests: Sequence[Unit]) -> dict[str, ast.FunctionDef | ast.As
     return found
 
 
-def _words(node: ast.AST) -> set[str]:
-    """Return the whole words of a test's identifiers, attribute names and strings, lower case.
+def _test_units(tests: Sequence[Unit]) -> dict[str, Unit]:
+    """Return each test file by its name."""
+    return {unit.name: unit for unit in tests}
 
-    ``equal_nan`` (a keyword's name) is not a word of the test; ``np.nan`` gives ``nan``;
-    ``properties`` does not give ``tie``.
+
+def _argument(call: ast.Call, position: int, keyword: str) -> ast.AST | None:
+    """Return a call's argument by position, else by keyword, else None."""
+    if len(call.args) > position:
+        return call.args[position]
+    return next((k.value for k in call.keywords if k.arg == keyword), None)
+
+
+def _cases_of(call: ast.Call) -> set[str]:
+    """Return the S2 cases a shared check runs: all without ``cases=``, the literal ones listed, else none."""
+    given = next((k.value for k in call.keywords if k.arg == "cases"), None)
+    if given is None:
+        return set(S2_CASES)
+    if isinstance(given, (ast.List, ast.Tuple, ast.Set)) and all(
+            isinstance(e, ast.Constant) and isinstance(e.value, str) for e in given.elts):
+        return {e.value for e in given.elts} & set(S2_CASES)
+    return set()  # cases computed at run time: none can be read, so none is counted
+
+
+def shared_checks(test: ast.AST, aliases: Mapping[str, str], entry: Mapping, variant: Mapping) -> set[str]:
+    """G7: return the S2 cases a test runs through the shared check on this canonical function and fast variant.
+
+    A call counts only when it is ``fast_variants.check_fast_variant`` (read through the test's
+    imports: a local function of that name is not it, audit F20) and its ``canonical`` and ``fast``
+    arguments name the registered functions (audit F18, F20). Naming the functions or the cases,
+    without the shared check, is not a test of them (audit F19).
     """
-    texts = [n.id for n in ast.walk(node) if isinstance(n, ast.Name)]
-    texts += [n.name for n in ast.walk(node) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
-    texts += [n.attr for n in ast.walk(node) if isinstance(n, ast.Attribute)]
-    texts += [n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
-    return {word for text in texts for word in re.split(r"[^a-z0-9]+", text.lower()) if word} | {
-        text.lower() for text in texts}
+    found: set[str] = set()
+    for node in ast.walk(test):
+        if not isinstance(node, ast.Call):
+            continue
+        called = scan.dotted(node.func, aliases)
+        if called != SHARED_CHECK and not called.endswith("." + SHARED_CHECK):  # tools.gates.fast_variants...
+            continue
+        canonical, fast = _argument(node, 0, "canonical"), _argument(node, 1, "fast")
+        names = [scan.dotted(arg, aliases).rsplit(".", 1)[-1] if arg is not None else "" for arg in (canonical, fast)]
+        if names == [entry["name"], variant["name"]]:
+            found |= _cases_of(node)
+    return found
 
 
-def _names(node: ast.AST) -> set[str]:
-    """Return every identifier and attribute name used in ``node``."""
-    return {n.id for n in ast.walk(node) if isinstance(n, ast.Name)} | {
-        n.attr for n in ast.walk(node) if isinstance(n, ast.Attribute)}
-
-
-def variant_tests(brick: Brick) -> list[tuple[dict, dict, dict[str, ast.AST]]]:
-    """Return ``(canonical entry, fast variant, {test key: test})``: the tests that call both (G7)."""
-    functions = _test_functions(brick.tests)
-    return [(entry, variant, {key: node for key, node in functions.items()
-                              if {entry["name"], variant["name"]} <= _names(node)})
-            for entry in brick.register.get("math", []) for variant in entry.get("fast_variants", [])]
-
-
-def _shared_check(test: ast.AST) -> bool:
-    """Return whether a test calls the shared ``check_fast_variant`` on every S2 case (no ``cases=``)."""
-    return any(isinstance(node, ast.Call) and scan.dotted(node.func, {}).rsplit(".", 1)[-1] == "check_fast_variant"
-               and not any(keyword.arg == "cases" for keyword in node.keywords) for node in ast.walk(test))
+def variant_tests(brick: Brick) -> list[tuple[dict, dict, dict[str, set[str]]]]:
+    """Return ``(canonical entry, fast variant, {test key: cases it runs})`` for the tests that run the shared check (G7)."""
+    functions, units = _test_functions(brick.tests), _test_units(brick.tests)
+    result = []
+    for entry in brick.register.get("math", []):
+        for variant in entry.get("fast_variants", []):
+            tests = {}
+            for key, node in functions.items():
+                cases = shared_checks(node, scan.import_aliases(units[key.split("::")[0]]), entry, variant)
+                if cases:
+                    tests[key] = cases
+            result.append((entry, variant, tests))
+    return result
 
 
 def fast_variant_findings(brick: Brick) -> list[Finding]:
-    """G7: return each fast variant without a test that calls it and its canonical function on every edge case.
+    """G7: return each fast variant whose S2 cases no test runs through the shared check on both functions.
 
-    A test covers the inputs when it names them as whole words (random, constant, missing or NaN,
-    tied), or when it calls the shared ``fast_variants.check_fast_variant`` without narrowing its
-    ``cases`` (the recommended form: the words are only a heuristic).
+    The cases may be split between tests (``cases=[...]`` in each); the finding's size is the
+    number of S2 cases (random, constant, missing, tied) no test runs.
     """
     findings = []
     for entry, variant, tests in variant_tests(brick):
-        used = set().union(*(_words(node) for node in tests.values())) if tests else set()
-        missing = [case for case, words in EDGE_CASES.items() if not used & set(words)]
-        if any(_shared_check(node) for node in tests.values()):
-            missing = []
+        missing = [case for case in S2_CASES if not any(case in cases for cases in tests.values())]
         if missing:
             what = f"{variant['home']}.{variant['name']} ~ {entry['home']}.{entry['name']}"
             findings.append(Finding("G7", brick.register_name, "<fast variants>", what, len(missing),
-                                    f"{what}: no equivalence test on {missing}"))
+                                    f"{what}: no shared check_fast_variant on {missing}"))
     return findings
 
 
@@ -323,35 +361,88 @@ def documented_routes(brick: Brick) -> set[str]:
     return routes | {f"notebook:{cell.name.split('#')[0]}" for cell in brick.cells}
 
 
-def _route_names(node: ast.AST, aliases: Mapping[str, str], package: str) -> set[str]:
-    """Return the callables a test can reach a route through: bare names not imported from outside the
-    package (``run``, not ``subprocess.run`` imported as ``run``), and attributes of the package
-    (``pkg.cli.main``), never an attribute of another object (``subprocess.run``)."""
-    names = {n.id for n in ast.walk(node) if isinstance(n, ast.Name) and aliases.get(n.id, package).split(".")[0]
-             == package}
-    names |= {n.attr for n in ast.walk(node) if isinstance(n, ast.Attribute)
-              and scan.dotted(n.value, aliases).split(".")[0] == package}
+def _package_name(node: ast.AST, aliases: Mapping[str, str], package: str) -> str | None:
+    """Return the name a callable expression stands for when it can be the brick's, else None.
+
+    A bare name not imported from outside the package (``run``, not ``subprocess.run`` imported
+    as ``run``), or an attribute of the package (``pkg.cli.main``); never an attribute of another
+    object (``subprocess.run``).
+    """
+    if isinstance(node, ast.Name) and aliases.get(node.id, package).split(".")[0] == package:
+        return node.id
+    if isinstance(node, ast.Attribute) and scan.dotted(node.value, aliases).split(".")[0] == package:
+        return node.attr
+    return None
+
+
+def _called_names(node: ast.AST, aliases: Mapping[str, str], package: str) -> set[str]:
+    """Return the callables a test calls, or hands to a call (``cli_refusal(main, argv)``).
+
+    A name only referenced (``assert main and run``) is not called (audit F29).
+    """
+    names = set()
+    for call in ast.walk(node):
+        if isinstance(call, ast.Call):
+            for part in [call.func, *call.args, *(k.value for k in call.keywords)]:
+                name = _package_name(part, aliases, package)
+                if name:
+                    names.add(name)
     return names
 
 
-def _names_with_helpers(test: ast.AST, tests: Sequence[Unit], file: str, package: str) -> set[str]:
-    """Return the callables a test reaches (:func:`_route_names`), with those of the module-level
-    helpers of its file it calls."""
-    unit = next(unit for unit in tests if unit.name == file)
+def _module_tables(unit: Unit, names: set[str]) -> list[ast.AST]:
+    """Return the module-level assignments a test reads: a parametrize table, a dispatch table of routes."""
+    return [node for node in unit.tree.body
+            if isinstance(node, (ast.Assign, ast.AnnAssign)) and scan._bound_names(node) & names]
+
+
+def _reach(test: ast.AST, unit: Unit, package: str) -> tuple[set[str], set[str]]:
+    """Return ``(callables called, strings written)`` by a test and the helpers of its file it calls, at any depth.
+
+    Helpers are the file's module-level functions; one calling another is followed (audit F30).
+    """
     aliases = scan.import_aliases(unit)
-    helpers = {node.name: node for node in unit.tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
-    names = _route_names(test, aliases, package)
-    for name in list(names):
-        if name in helpers and not name.startswith("test"):
-            names |= _route_names(helpers[name], aliases, package)
-    return names
+    helpers = {node.name: node for node in unit.tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+               and not node.name.startswith("test")}
+    fixtures = {arg.arg for arg in test.args.args} if isinstance(test, (ast.FunctionDef, ast.AsyncFunctionDef)) else set()
+    seen = fixtures & set(helpers)  # a fixture of the same file is part of the test
+    todo, called, strings = [test, *(helpers[name] for name in seen)], set(), set()
+    while todo:
+        node = todo.pop()
+        found = _called_names(node, aliases, package)
+        called |= found
+        names = {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
+        strings |= {n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+        for table in _module_tables(unit, names):  # ``ROUTES = {"cli": _cli}`` then ``route(root)``
+            strings |= {n.value for n in ast.walk(table) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+            listed = {_package_name(n, aliases, package) for n in ast.walk(table) if isinstance(n, (ast.Name, ast.Attribute))}
+            found |= listed - {None}
+            called |= listed - {None}
+        for name in found & set(helpers) - seen:
+            seen.add(name)
+            todo.append(helpers[name])
+    return called, strings
+
+
+def _names_code(strings: Iterable[str], code: str) -> bool:
+    """Return whether a string names the refusal code as a whole word (``match="ENTRY_X: ..."`` too)."""
+    pattern = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(code)}(?![A-Za-z0-9_])")
+    return any(pattern.search(text) for text in strings)
 
 
 def route_findings(brick: Brick) -> list[Finding]:
-    """G10: return each shipped route without its row, each row without a test, each refusal untested."""
-    functions = _test_functions(brick.tests)
+    """G10: return each shipped route without its row, each row without a test that runs it, each refusal untested.
+
+    A route's test runs it when it (or a helper or fixture of its file) calls a ``[route_callables]``
+    callable or one of the row's own ``callables`` (a notebook's steps class), or, for a notebook,
+    names the notebook's file (audit F27). A refusal is tested on a route when
+    a test both reaches the route's callable and names the registered code (audit F28).
+    """
+    functions, units = _test_functions(brick.tests), _test_units(brick.tests)
     rows = {route["name"]: route for route in brick.register.get("routes", [])}
     where = brick.register_name
+    callables = brick.register.get("route_callables", {})
+    reached = {key: _reach(node, units[key.split("::")[0]], brick.package) for key, node in functions.items()}
     findings = [Finding("G10", where, "<routes>", f"route {name} not registered", 1,
                         f"{name}: a shipped route the register omits (add its row and its test)")
                 for name in sorted(documented_routes(brick) - {r.get("ships", r["name"]) for r in rows.values()})]
@@ -359,23 +450,40 @@ def route_findings(brick: Brick) -> list[Finding]:
         unknown = [test for test in route.get("tests", []) if test not in functions]
         if unknown:
             brick.problems.append(f"G10 register: route {name} names tests that do not exist: {unknown}")
-        if not [test for test in route.get("tests", []) if test in functions]:
+        ships = str(route.get("ships", ""))
+        notebook = Path(ships.partition(":")[2]).name if ships.startswith("notebook:") else None
+
+        drivers = set(callables.values()) | set(route.get("callables", []))
+
+        def runs(test: str) -> bool:
+            called, strings = reached[test]
+            return bool(called & drivers) or bool(
+                notebook and any(text.endswith(notebook) for text in strings))
+
+        if not [test for test in route.get("tests", []) if test in functions and runs(test)]:
             findings.append(Finding("G10", where, "<routes>", f"route {name} untested", 1,
-                                    f"{name}: no route-equivalence test"))
-    callables = brick.register.get("route_callables", {})
+                                    f"{name}: no route-equivalence test that runs it"))
     for refusal in brick.register.get("refusals", []):
-        reached: set[str] = set()
+        routes: set[str] = set()
         for test in refusal.get("tests", []):
             if test not in functions:
                 brick.problems.append(f"G10 register: refusal {refusal['code']} names a test that does not exist: {test}")
                 continue
-            names = _names_with_helpers(functions[test], brick.tests, test.split("::")[0], brick.package)
-            reached |= {route for route, name in callables.items() if name in names}
-        missing = sorted(set(refusal["applies_to"]) - reached)
+            called, strings = reached[test]
+            if _names_code(strings, refusal["code"]):
+                routes |= {route for route, name in callables.items() if name in called}
+        missing = sorted(set(refusal["applies_to"]) - routes)
         if missing:
             what = f"refusal {refusal['code']} {refusal.get('rule', '')}".rstrip()
             findings.append(Finding("G10", where, "<refusals>", what, len(missing),
                                     f"{what}: no test refuses it on {missing}"))
+    defined = {node.name if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else name
+               for unit in brick.units for node in unit.tree.body
+               for name in ([None] if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                            else scan._bound_names(node))}
+    for route, name in sorted(callables.items()):
+        if name not in defined:
+            brick.problems.append(f"G10 register: the route callable {route} = {name!r} is defined nowhere in the package")
     return findings
 
 
@@ -383,7 +491,7 @@ def gate_tests(brick: Brick) -> set[str]:
     """Return every test the gates rely on (routes, refusals, fast variants): G1 requires each to pass."""
     named = {test for route in brick.register.get("routes", []) for test in route.get("tests", [])}
     named |= {test for refusal in brick.register.get("refusals", []) for test in refusal.get("tests", [])}
-    named |= {key for _, _, tests in variant_tests(brick) for key in tests}
+    named |= {key for _, _, tests in variant_tests(brick) for key in tests}  # the shared checks G7 counts
     return named
 
 
@@ -418,14 +526,26 @@ def test_report_problems(brick: Brick, report: Path) -> list[str]:
 # --- all gates ---------------------------------------------------------------------------
 
 
+def _scripts(brick: Brick) -> list[str]:
+    """Return ``module.function`` of every console script ``pyproject.toml`` ships from the package."""
+    project = tomllib.loads((brick.root / "pyproject.toml").read_text(encoding="utf-8")).get("project", {})
+    targets = [*project.get("scripts", {}).values(), *project.get("gui-scripts", {}).values()]
+    return [target.replace(":", ".") for target in targets
+            if target.split(":")[0].split(".")[0] == brick.package and target.count(":") == 1]
+
+
 def _commands(brick: Brick) -> list[tuple[Unit, str]]:
-    """Return ``(module, function)`` of every CLI command the register names (``fnmatch`` patterns)."""
+    """Return ``(module, function)`` of every CLI command: the register's patterns and the console scripts.
+
+    A console script is scanned whether or not the register names it (audit F25).
+    """
     patterns = brick.register.get("wrappers", {}).get("commands", [])
+    shipped = _scripts(brick)
     found = []
     for unit in brick.units:
         for node in unit.tree.body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
-                    fnmatch.fnmatchcase(f"{unit.module}.{node.name}", pattern) for pattern in patterns):
+                    fnmatch.fnmatchcase(f"{unit.module}.{node.name}", pattern) for pattern in [*patterns, *shipped]):
                 found.append((unit, node.name))
     for pattern in patterns:
         if not any(fnmatch.fnmatchcase(f"{unit.module}.{name}", pattern) for unit, name in found):
@@ -487,13 +607,19 @@ def compare(findings: Iterable[Finding], baseline: Mapping[str, Mapping]) -> lis
     current = {finding.key: finding for finding in findings}
     problems = [f"G2 {key}: the baseline entry has no one-line reason" for key, entry in sorted(baseline.items())
                 if not str(entry.get("reason", "")).strip()]
+    for key, entry in sorted(baseline.items()):  # ADR 0014 G2: each entry names its file and function (audit F03)
+        problems += [f"G2 {key}: the baseline entry names no {part}" for part in ("file", "function")
+                     if not str(entry.get(part, "")).strip()]
+        size = entry.get("size")
+        if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+            problems.append(f"G2 {key}: the baseline entry's size {size!r} is not a whole number")
     for key, finding in current.items():
         allowed = int(baseline.get(key, {}).get("size", 0))
         if finding.size > allowed:
             problems.append(f"{finding.detail}" + (f" (baseline {allowed})" if allowed else " (new)"))
     for key, entry in sorted(baseline.items()):
         size = current[key].size if key in current else 0
-        if size < int(entry["size"]):
+        if isinstance(entry.get("size"), int) and size < entry["size"]:
             problems.append(f"G2 {key}: fixed or smaller ({size} < {entry['size']}); lower it with --lower-baseline")
     return problems
 
@@ -584,6 +710,11 @@ def register_loosenings(old: Mapping, new: Mapping) -> list[str]:
     old_constants = {c["name"]: c for c in old.get("constants", [])}
     new_constants = {c["name"]: c for c in new.get("constants", [])}
     gained("[[constants]] removed", new_constants, old_constants)
+    found += [f"[[constants]] {name} value {old_constants[name]['value']} -> {constant['value']}"  # audit F05
+              for name, constant in sorted(new_constants.items())
+              if name in old_constants and float(constant["value"]) != float(old_constants[name]["value"])]
+    canonical = lambda register: [f"{e['home']}.{e['name']}" for e in register.get("math", [])]  # noqa: E731
+    gained("[[math]] removed", canonical(new), canonical(old))
     gained("[[constants]] literal scan turned off", [n for n, c in old_constants.items() if not c.get("scan_value", True)],
            [n for n, c in new_constants.items() if not c.get("scan_value", True)])
     variants = lambda register: [f"{e['name']}~{v['name']}" for e in register.get("math", [])  # noqa: E731
@@ -595,6 +726,12 @@ def register_loosenings(old: Mapping, new: Mapping) -> list[str]:
     for key in ("display_imports", "display_calls"):
         gained(f"[wrappers] {key}", old_wrappers.get(key, []), new_wrappers.get(key, []))
     gained("[[routes]] removed", [r["name"] for r in new.get("routes", [])], [r["name"] for r in old.get("routes", [])])
+    old_callables, new_callables = old.get("route_callables", {}), new.get("route_callables", {})
+    found += [f"[route_callables] {route}: {old_callables[route]!r} -> {new_callables.get(route)!r}"
+              for route in sorted(old_callables) if new_callables.get(route) != old_callables[route]]  # audit F06
+    row_callables = lambda register: [f"{r['name']}: {c}" for r in register.get("routes", [])  # noqa: E731
+                                      for c in r.get("callables", [])]
+    gained("[[routes]] callables", row_callables(old), row_callables(new))
     refusals = lambda register: [f"{r['code']} on {route}" for r in register.get("refusals", [])  # noqa: E731
                                  for route in r.get("applies_to", [])]
     gained("[[refusals]] removed", refusals(new), refusals(old))
@@ -652,8 +789,14 @@ def grown_against(brick: Brick, ref: str) -> tuple[list[str], list[str]]:
             continue
         text = (brick.root / path).read_text(encoding="utf-8")
         old, new, renamed = _sizes(before), _sizes(text), _renamed(text)
+        claimed = {key for key in new if key in old}  # an entry kept under its key is its own
         for key, size in sorted(new.items()):
             known = key if key in old else renamed.get(key)
+            if known is not None and key not in old:
+                if known in claimed:  # one old entry is the history of one new entry only (audit F04)
+                    known = None
+                else:
+                    claimed.add(known)
             if known not in old or size > old[known]:
                 raised.append(f"G2 {path}: {key} is new or grew ({old.get(known, 0) if known else 0} -> {size})")
     decisions = owner_decisions(brick.root, ref) if raised else []
@@ -754,13 +897,15 @@ def run(argv: Sequence[str]) -> int:
         if args.list:
             for finding in findings:
                 print(f"{finding.key} [{finding.size}]")
-        if args.write_baseline:
-            print(f"Baseline written: {brick.relative(brick.baseline)} "
-                  f"({write_baseline(brick, findings, args.reason)} entries)")
-            return 0
-        if args.lower_baseline:
-            print(f"Baseline lowered by {lower_baseline(brick, findings)}: {brick.relative(brick.baseline)}")
-            return 0
+        if args.write_baseline or args.lower_baseline:
+            if args.write_baseline:
+                print(f"Baseline written: {brick.relative(brick.baseline)} "
+                      f"({write_baseline(brick, findings, args.reason)} entries)")
+            else:
+                print(f"Baseline lowered by {lower_baseline(brick, findings)}: {brick.relative(brick.baseline)}")
+            for line in problems:  # never baselined (G1, G3, register errors): still a failure (audit F01)
+                print(line)
+            return 1 if problems else 0
         problems += compare(findings, read_baseline(brick.baseline))
         notes: list[str] = []
         if args.check_against:

@@ -200,14 +200,28 @@ def _location(unit: Unit, spans: Sequence[tuple[int, int, str]], line: int) -> s
 # --- G4: statistics primitives -----------------------------------------------------------
 
 
-def primitive(call: ast.Call, aliases: Mapping[str, str], extra: Iterable[str]) -> str | None:
+GENERATOR_FACTORIES = ("numpy.random.default_rng", "numpy.random.Generator", "numpy.random.RandomState",
+                      "random.Random")
+"""Calls that make a random generator: a name bound to one is a generator, whatever it is called (audit F10)."""
+
+
+def generator_names(tree: ast.AST, aliases: Mapping[str, str]) -> set[str]:
+    """Return the names bound to a new random generator (``g = np.random.default_rng(0)``)."""
+    return {name for node in ast.walk(tree) if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
+            and dotted(node.value.func, aliases) in GENERATOR_FACTORIES
+            for target in node.targets for name in _target_names(target)}
+
+
+def primitive(call: ast.Call, aliases: Mapping[str, str], extra: Iterable[str],
+              generators: frozenset[str] = frozenset()) -> str | None:
     """Return the G4 primitive ``call`` is (ADR 0014's default list, plus ``extra``), or None."""
     name = dotted(call.func, aliases)
     last = name.rsplit(".", 1)[-1]
     keywords = {keyword.arg for keyword in call.keywords}
     if name.startswith("scipy.stats.") or last.startswith("ttest_") or last in STATISTICS_PRIMITIVES:
         return f"scipy.stats.{last}" if name.startswith("scipy.stats.") else last
-    if last in {"var", "std", "nanvar", "nanstd"} and "ddof" in keywords:
+    if last in {"var", "std", "nanvar", "nanstd"} and ("ddof" in keywords or (
+            name.startswith("numpy.") and len(call.args) >= 5)):  # numpy's 5th positional is ddof (audit F09)
         return f"{last} with ddof"
     if last in {"median", "nanmedian"} and call.args and isinstance(call.args[0], ast.Call):
         if dotted(call.args[0].func, aliases).rsplit(".", 1)[-1] in {"abs", "absolute"}:
@@ -215,7 +229,8 @@ def primitive(call: ast.Call, aliases: Mapping[str, str], extra: Iterable[str]) 
     if last in LOGARITHMS and call.args and _ratio_of_means(call.args[0], aliases):
         return "log of a ratio of means"
     if last in DRAWS and (name.startswith("numpy.random.") or (
-            isinstance(call.func, ast.Attribute) and _is_generator(call.func.value, aliases))):
+            isinstance(call.func, ast.Attribute) and (_is_generator(call.func.value, aliases) or (
+                isinstance(call.func.value, ast.Name) and call.func.value.id in generators)))):
         return DRAWS[last]
     if last == "argsort" and any(_random_keys(node, aliases) for node in ast.walk(call)):
         return "permutation keys"
@@ -256,10 +271,11 @@ def primitive_calls(unit: Unit, extra: Iterable[str], homes: Mapping[str, Sequen
         return []
     counts: Counter[tuple[str, str]] = Counter()
     lines: defaultdict[tuple[str, str], list[int]] = defaultdict(list)
+    generators = frozenset(generator_names(unit.tree, aliases))
     for node in ast.walk(unit.tree):
         found = None
         if isinstance(node, ast.Call):
-            found = primitive(node, aliases, extra)
+            found = primitive(node, aliases, extra, generators)
         elif isinstance(node, ast.ImportFrom) and resolve_from(node, unit) == "scipy.stats" and any(
                 alias.name == "*" for alias in node.names):
             found = "scipy.stats.* (a star import hides which primitives are called)"
@@ -388,12 +404,16 @@ def token_clones(units: Sequence[Unit], limits: Limits = Limits()) -> list[Findi
     for places in windows.values():
         if len(places) < 2:
             continue
-        by_location: defaultdict[str, list[tuple[int, int]]] = defaultdict(list)
-        for unit_index, start in places:  # a window repeated inside one place is not a clone of it
-            by_location[streams[unit_index][1][streams[unit_index][0][start][1]]].append((unit_index, start))
-        for first, second in itertools.combinations(sorted(by_location), 2):
-            covered[(first, second)].update((unit_index, start + k) for unit_index, start in by_location[first]
-                                            for k in range(width))
+        same: defaultdict[tuple[str, ...], list[tuple[int, int]]] = defaultdict(list)
+        for unit_index, start in places:  # equal hashes are compared token by token (audit F12)
+            same[tuple(token for token, _ in streams[unit_index][0][start: start + width])].append((unit_index, start))
+        for group in same.values():
+            by_location: defaultdict[str, list[tuple[int, int]]] = defaultdict(list)
+            for unit_index, start in group:  # a window repeated inside one place is not a clone of it
+                by_location[streams[unit_index][1][streams[unit_index][0][start][1]]].append((unit_index, start))
+            for first, second in itertools.combinations(sorted(by_location), 2):
+                covered[(first, second)].update((unit_index, start + k) for unit_index, start in by_location[first]
+                                                for k in range(width))
     return [_finding("G5", first, f"clone ~ {second}", len(tokens),
                      f"{first} ~ {second}: {len(tokens)} tokens repeated")
             for (first, second), tokens in sorted(covered.items())]
@@ -428,6 +448,21 @@ def _checked_literals(tree: ast.AST) -> Iterator[ast.AST]:
             yield node.value
 
 
+def _target_names(target: ast.AST) -> set[str]:
+    """Return the names a target binds: a name, or the names inside a tuple, list or starred target.
+
+    ``table.ALPHA = 1`` and ``table[ALPHA] = 1`` bind no name (audit F17): the receiver and the index
+    are read, not bound.
+    """
+    if isinstance(target, ast.Name):
+        return {target.id}
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return set().union(*(_target_names(element) for element in target.elts))
+    if isinstance(target, ast.Starred):
+        return _target_names(target.value)
+    return set()
+
+
 def _bound_names(node: ast.AST) -> set[str]:
     """Return the names a statement or expression binds (assignments, unpacking, walrus, loop targets)."""
     if isinstance(node, ast.Assign):
@@ -438,7 +473,18 @@ def _bound_names(node: ast.AST) -> set[str]:
         targets = [item.optional_vars for item in node.items if item.optional_vars is not None]
     else:
         return set()
-    return {n.id for target in targets for n in ast.walk(target) if isinstance(n, ast.Name)}
+    return {name for target in targets for name in _target_names(target)}
+
+
+def _imported_names(unit: Unit, aliases: Mapping[str, str]) -> set[str]:
+    """Return the dotted names the unit imports or reads through an imported module.
+
+    ``from home import ALPHA as A`` and ``from pkg import home`` then ``home.ALPHA`` both import
+    ``home.ALPHA`` (audit F15). A constant is imported by its name, never by its value (audit F16).
+    """
+    names = set(aliases.values())
+    names |= {dotted(node, aliases) for node in ast.walk(unit.tree) if isinstance(node, ast.Attribute)}
+    return names
 
 
 def constant_uses(unit: Unit, constants: Sequence[Mapping[str, object]]) -> list[Finding]:
@@ -449,17 +495,16 @@ def constant_uses(unit: Unit, constants: Sequence[Mapping[str, object]]) -> list
     """
     aliases, spans = import_aliases(unit), function_spans(unit.tree)
     findings: Counter[tuple[str, str]] = Counter()
-    imported = {float(c["value"]) for c in constants  # type: ignore[arg-type]
-                if aliases.get(str(c["name"])) == f"{c['home']}.{c['name']}"}
+    imported = _imported_names(unit, aliases)
     for constant in constants:
         name, home, value = str(constant["name"]), str(constant["home"]), float(constant["value"])  # type: ignore[arg-type]
+        bindings = sorted((node.target.lineno if isinstance(node, ast.comprehension) else node.lineno)
+                          for node in ast.walk(unit.tree) if name in _bound_names(node))
         if unit.module == home:
-            continue
-        for node in ast.walk(unit.tree):
-            if name in _bound_names(node):
-                line = node.target.lineno if isinstance(node, ast.comprehension) else node.lineno
-                findings[(_location(unit, spans, line), f"assigns {name}")] += 1
-        if value in imported or not constant.get("scan_value", True):
+            bindings = bindings[1:]  # its one assignment; any other is a second one (audit F14)
+        for line in bindings:
+            findings[(_location(unit, spans, line), f"assigns {name}")] += 1
+        if unit.module == home or f"{home}.{name}" in imported or not constant.get("scan_value", True):
             continue
         for node in _checked_literals(unit.tree):
             if literal_value(node) == value:
@@ -489,10 +534,12 @@ def imported_modules(unit: Unit, package: str) -> Iterator[tuple[str, str, int]]
     """Yield ``(module, name, line)`` for every name the unit imports from ``package``.
 
     Lazy imports inside functions count, and so does ``importlib.import_module("pkg.x")`` with a
-    literal name.
+    literal name, under any alias (audit F22); a function of another module that is also named
+    ``import_module`` is not an import (audit F23).
     """
+    aliases = import_aliases(unit)
     for node in ast.walk(unit.tree):
-        if (isinstance(node, ast.Call) and dotted(node.func, {}).rsplit(".", 1)[-1] == "import_module"
+        if (isinstance(node, ast.Call) and dotted(node.func, aliases) == "importlib.import_module"
                 and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)):
             name = node.args[0].value
             if name == package or name.startswith(package + "."):
@@ -535,6 +582,9 @@ def layer_imports(unit: Unit, layers: Mapping[str, str], package: str) -> list[F
     """G8: return the imports that go the wrong way between the core, orchestration and wrappers."""
     layer = layers.get(unit.module or "", "")
     findings = set()
+    if unit.module and not layer:  # unclassified: no rule can be checked on it (audit F21)
+        findings.add(Finding("G8", unit.name, "<imports>", "no layer", 1,
+                             f"{unit.name}: {unit.module} has no layer in [tool.morphobricks.code-rules.layers]"))
     for target_module, name, line in imported_modules(unit, package):
         module = f"{target_module}.{name}" if f"{target_module}.{name}" in layers else target_module
         target = layers.get(module)
@@ -642,12 +692,33 @@ def thin_command(unit: Unit, command: str, forbidden: Sequence[str], limits: Lim
                                          f"{location}: {statements} statements (at most "
                                          f"{limits.max_command_statements})"))
             aliases = import_aliases(unit)
+            forwarded = _forwarding_raises(node, aliases)
             kinds = Counter([*(k for stmt in node.body for k in _logic(stmt)),
                              *(k for stmt in node.body for k in _numerical_calls(stmt, aliases, display))])
+            kinds["own refusal (raise)"] -= len(forwarded)
             for kind, count in sorted(kinds.items()):
-                if kind != "own refusal (raise)":  # a CLI turns a refusal into an exit code
+                if count > 0:
                     findings.append(_finding("G9", location, kind, count, f"{location}: {kind} ({count}x)"))
     return findings
+
+
+def _forwarding_raises(function: ast.AST, aliases: Mapping[str, str]) -> list[ast.Raise]:
+    """Return the raises a command may hold: an exit (``SystemExit``), and a re-raise or conversion in an ``except``.
+
+    A CLI turns a refusal into an exit code; a new refusal of its own (``raise ValueError`` outside
+    a handler) is the orchestration's to make (S1, audit F26).
+    """
+    handled = {id(node) for handler in ast.walk(function) if isinstance(handler, ast.ExceptHandler)
+               for node in ast.walk(handler) if isinstance(node, ast.Raise)}
+    allowed = []
+    for node in ast.walk(function):
+        if not isinstance(node, ast.Raise):
+            continue
+        target = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
+        if node.exc is None or id(node) in handled or (
+                target is not None and dotted(target, aliases).rsplit(".", 1)[-1] == "SystemExit"):
+            allowed.append(node)
+    return allowed
 
 
 def forbidden_imports(unit: Unit, forbidden: Sequence[str]) -> list[Finding]:

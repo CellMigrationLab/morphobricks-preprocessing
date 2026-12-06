@@ -42,13 +42,16 @@ python tools/gates/gates.py --check-against origin/main --test-report report.xml
 - with no option: every gate against the baseline. Exit 1 on any problem, including a gate that cannot run (G1);
 - `--check-against REF`: G2. Every baseline the register named at `REF` is compared with the one it names
   now (a renamed baseline is still compared, a dropped one is a loosening); a new entry (size 0 included) or a
-  grown one fails. The register is compared with `REF`'s too: a raised limit, a new primitive home, a removed
-  constant, fast variant, route, refusal or wrapper rule, a literal scan turned off, a new display call, a
-  notebook excluded or allowed a tag, a changed `[brick]` folder all fail. An `Owner-decision: ...` trailer in
+  grown one fails, and one old entry is the history of one renamed entry only. The register is compared with
+  `REF`'s too: a raised limit, a new primitive home, a removed constant, math entry, fast variant, route,
+  refusal or wrapper rule, a constant's value changed, a literal scan turned off, a changed route callable or
+  a new row callable, a new display call, a notebook excluded or allowed a tag, a changed `[brick]` folder all
+  fail. An `Owner-decision: ...` trailer in
   a commit of `REF..HEAD` admits them, printed with the decision. A `REF` that is not available fails;
 - `--test-report XML`: G1, every test the gates rely on (route rows, refusals, fast-variant tests) passed in a
   JUnit report (`pytest --junitxml=report.xml`); skipped, failed or absent fails;
-- `--lower-baseline`: lower entries to the code and drop fixed ones; it never adds or raises an entry;
+- `--lower-baseline`: lower entries to the code and drop fixed ones; it never adds or raises an entry. Like
+  `--write-baseline`, it exits 1 while a problem that is never baselined (G1, G3, the register) remains;
 - `--rename OLD=NEW` (repeatable): move the entries of `file::function` `OLD` (and its methods) to `NEW` when
   code moves or is renamed; each records `renamed_from`, so `--check-against` compares it with its old entry;
 - `--write-baseline --reason TEXT`: the explicit regeneration of G2 (a brick's first baseline, its audit, or a
@@ -102,8 +105,9 @@ dtype's limits, subnormals, `-0.0`) and offset (far from zero) inputs, for every
 asked (integer dtypes get the cases an integer can hold), each function on a fresh copy of its input. It
 requires equal outputs (type, structure, dtype, NaN equal to NaN, `0.0` not `-0.0`; exact unless the test gives
 `rtol`/`atol` or a `compare` of its own) and the same exception class when the canonical function refuses.
-`prepare` converts the fast function's arguments (a torch tensor). G7 accepts a test that calls it without
-`cases=`.
+`prepare` converts the fast function's arguments (a torch tensor). G7 counts only this check, imported from
+`fast_variants`, called with the registered canonical function and fast variant; the S2 cases it runs (all
+without `cases=`, else the literal ones listed) may be split between tests.
 
 **Notebooks (G9).** `python tools/gates/notebooks.py` executes a copy of every notebook the register's
 `[brick] notebooks` globs find (default: every `.ipynb` git tracks) in a fresh kernel, from the notebook's own
@@ -145,7 +149,7 @@ it with `--lower-baseline`), so the baseline always equals the code.
 | `[primitives]` | G4 | `extra` (the brick's primitives); `[primitives.homes]` module = primitives it may call, `"*"` for all |
 | `[wrappers]` | G8, G9 | `modules`, `layers` (code-rules layers that are wrappers), `commands` (fnmatch over `module.function`), `forbidden_imports`, `display_imports`, `display_calls` |
 | `[route_callables]` | G10 | route name = the function a test calls to run it |
-| `[[routes]]` | G10 | `name`, `ships` (`script:<name>`, `entry-point:<group>:<name>`, `notebook:<path>`), `tests` |
+| `[[routes]]` | G10 | `name`, `ships` (`script:<name>`, `entry-point:<group>:<name>`, `notebook:<path>`), `tests`, `callables` (optional: the functions or classes a test runs this route through, such as a notebook's steps class) |
 | `[[refusals]]` | G10 | `code`, `rule`, `applies_to` (route names), `tests` |
 | `[notebooks]` | G9 | `timeout`, `kernel`; `[[notebooks.run]]` `path`, `replace`, `inject`, `env`, `cwd`, `timeout`, `allow_tags`; `[[notebooks.excluded]]` `path`, `why` |
 
@@ -157,33 +161,44 @@ it with `--lower-baseline`), so the baseline always equals the code.
   absolute deviations, the log of a ratio of means, permutation and resampling draws of a random generator, and
   `argsort` of random keys, plus the brick's `extra`, outside the homes named for them. Imports are followed
   through aliases (`from scipy import stats as st`, `import numpy.random as npr`, `from numpy.random import
-  choice`); `from scipy.stats import *` is itself a finding.
-- **G5:** function bodies of 6 statements or more whose node sequence (names and literals removed) is equal or
-  at least 0.85 similar; text clones of 50 tokens or more between two functions or notebook cells.
-- **G6:** a registered constant's name assigned outside its home; its value as a function default, a comparison
-  operand or a keyword argument in a module that does not import it. Assignments include unpacking, `:=`
-  and loop targets. Plot geometry keywords (`figsize`, `width`, `fontsize`...) are not scanned; `alpha`,
+  choice`); `from scipy.stats import *` is itself a finding. NumPy's positional `ddof` (5th argument) counts. A
+  generator is a name like `rng`, `gen` or `random`, or any name bound to `default_rng`, `Generator`,
+  `RandomState` or `random.Random` in the module. `ttest_*` is matched by name, as ADR 0014 lists it.
+- **G5:** function bodies of 6 statements or more of the package (not of notebook cells, where G9 refuses a
+  `def`) whose node sequence (names and literals removed) is equal or at least 0.85 similar; text clones of 50
+  tokens or more between two functions or notebook cells, compared token by token.
+- **G6:** a registered constant's name assigned twice in its home or at all outside it; its value as a function
+  default, a comparison operand or a keyword argument in a module that does not import **that** constant (by
+  name, under any alias or as `module.NAME`; importing another constant of the same value does not count).
+  Assignments include unpacking, `:=` and loop targets; `obj.NAME = ...` and `obj[NAME] = ...` bind nothing. Plot geometry keywords (`figsize`, `width`, `fontsize`...) are not scanned; `alpha`,
   `size`, `value`, `min` and `max` are.
-- **G7:** each fast variant has a test that names it and its canonical function and covers random data and
-  constant, missing (NaN) and tied values, named as whole words (`equal_nan` or `properties` do not count); or
-  that calls `check_fast_variant` without `cases=`, the recommended form.
+- **G7:** each fast variant has tests that run `fast_variants.check_fast_variant` (read through the imports;
+  a local function of that name is not it) on its registered canonical function and itself, together covering
+  random data and constant, missing and tied values. Naming the functions or the cases is not a test of them.
 - **G8:** core (`pure`, `io`) importing orchestration (`orchestration`, `ui`), the package root or a wrapper;
   orchestration importing a wrapper (it may import the package root); a wrapper importing a core module, a
   private module, or a private name of a module that is not itself a wrapper (a wrapper split into modules
-  shares its own parts). `importlib.import_module("pkg.x")` counts as an import. What a layer does
-  inside itself (a pure module doing I/O) is `code_rules.py`'s.
+  shares its own parts). A package module without a layer is a finding (no rule can be checked on it).
+  `importlib.import_module("pkg.x")`, under any alias, counts as an import; another function named
+  `import_module` does not. What a layer does inside itself (a pure module doing I/O) is `code_rules.py`'s.
 - **G9:** notebook cells with `def`, `class`, `lambda`, loops, comprehensions, `raise`, imports outside the
   public API (a private module or name of the package included), the standard library and the display
   helpers, numerical calls, or more than 15 code lines; CLI commands of more than 25 statements or with
-  definitions, loops or numerical calls, and their modules' forbidden imports. A cell is named by its
+  definitions, loops, numerical calls or refusals of their own, and their modules' forbidden imports. Every
+  console script of `pyproject.toml` is a command, named in `commands` or not. A command may raise
+  `SystemExit` and re-raise or convert inside an `except`; any other `raise` is its own refusal. A cell is named by its
   `# @title` (or `#@title`); two cells with one title are a finding. A `%%bash` or `%%writefile` cell is not
   Python and is not read. A method call on a result (`table.groupby(...).mean()`) cannot be resolved without
   types and is left to review.
 - **G9 (register):** every notebook is run or excluded with a `why`; `notebooks.py` runs them.
-- **G10:** each shipped route has its register row and a test; each declared refusal is reached by a test on
-  every route that applies it (the test, or a helper of its file, uses the route's callable as a bare name or
-  an attribute of the package: `subprocess.run` does not reach a route called `run`); a test the register
-  names exists. With `--test-report`, each passed.
+- **G10:** each shipped route has its register row and a test that runs it: the test, or a helper or fixture of
+  its file at any depth, **calls** a `[route_callables]` callable or one of the row's own `callables` (or hands
+  it to a call, `cli_refusal(main, argv)`), or, for a notebook, names the notebook's file. A reference is not
+  a call (`assert main` runs nothing), and `subprocess.run` does not reach a route called `run`. Each declared
+  refusal is reached on every route that applies it by a test that calls the route's callable **and** names
+  the code. Every route callable is defined in the package; a test the register names exists. With
+  `--test-report`, each passed. G10 checks that the routes are run, not that their outputs are compared (the
+  shared comparison is `equivalence.py`'s; proposed S10 G14 would check that it is used).
 
 What the gates do not catch is in ADR 0014 S7: two formulas that compute one quantity with different
 primitives. Review still checks new math against the register.
