@@ -2,7 +2,7 @@
 #
 # The ENTRY_* and RUN_FOLDER_* refusal codes the accepted ADRs define (Spec main 28db7a0), each
 # with its source row. Other namespaces (A_*, E_*, R_*, W_*: experiment-v1 §8) are not covered.
-# A proposed code (ADR 0015's ENTRY_MASK_OTHER_RULE) is added only when its ADR is accepted.
+# ENTRY_MASK_OTHER_RULE was added when ADR 0015 was accepted (owner decision of 6 December 2026).
 
 schema = 1
 
@@ -23,6 +23,7 @@ ENTRY_OUTPUT_PLACE = "ADR 0007:290"
 ENTRY_OUTPUT_EXISTS = "ADR 0007:291"
 ENTRY_OUTPUT_INCOMPLETE = "ADR 0007:292"
 ENTRY_IDENTITY_UNCERTAIN = "ADR 0007:293"
+ENTRY_MASK_OTHER_RULE = "ADR 0007:357; ADR 0015 I4 (accepted 6 December 2026)"
 
 [superseded]
 ENTRY_CHOICE_MISSING = "ENTRY_SETTING_MISSING"

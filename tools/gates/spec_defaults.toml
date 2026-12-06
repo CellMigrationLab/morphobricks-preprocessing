@@ -33,3 +33,8 @@ source = "ADR 0007:355; ADR 0002 AR12"
 type = "boolean"
 value = false
 source = "ADR 0007:356; ADR 0012 FP9 (owner decision of 30 November 2026, ADR 0007 R1)"
+
+[defaults.inspection]
+type = "string"
+value = "thumbnails"
+source = "ADR 0007 closed list (row added 6 December 2026); ADR 0015 I2 (accepted by the owner on 6 December 2026)"
