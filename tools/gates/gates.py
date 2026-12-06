@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the MorphoBricks-Spec ADR 0014 gates (S7, G1-G10) on a brick.
+"""Run the MorphoBricks-Spec ADR 0014 gates (S7, G1-G14) on a brick.
 
 Shared by every brick (ADR 0014 S9): vendored byte for byte into each brick's ``tools/gates/`` by
 the Spec's ``tools/vendor_gates.py``. Never edit a brick's copy; fix the Spec and re-pin.
@@ -46,6 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # ``python -I`` does not add the script's folder
 
 import notebooks  # noqa: E402
+import entry_gates  # noqa: E402
 import scan  # noqa: E402
 from scan import Finding, Limits, Unit  # noqa: E402
 
@@ -396,8 +397,8 @@ def _module_tables(unit: Unit, names: set[str]) -> list[ast.AST]:
             if isinstance(node, (ast.Assign, ast.AnnAssign)) and scan._bound_names(node) & names]
 
 
-def _reach(test: ast.AST, unit: Unit, package: str) -> tuple[set[str], set[str]]:
-    """Return ``(callables called, strings written)`` by a test and the helpers of its file it calls, at any depth.
+def _reach(test: ast.AST, unit: Unit, package: str) -> tuple[set[str], set[str], list[ast.AST]]:
+    """Return ``(callables called, strings written, nodes run)`` by a test and the helpers of its file it calls, at any depth.
 
     Helpers are the file's module-level functions; one calling another is followed (audit F30).
     """
@@ -406,14 +407,16 @@ def _reach(test: ast.AST, unit: Unit, package: str) -> tuple[set[str], set[str]]
                and not node.name.startswith("test")}
     fixtures = {arg.arg for arg in test.args.args} if isinstance(test, (ast.FunctionDef, ast.AsyncFunctionDef)) else set()
     seen = fixtures & set(helpers)  # a fixture of the same file is part of the test
-    todo, called, strings = [test, *(helpers[name] for name in seen)], set(), set()
+    todo, called, strings, nodes = [test, *(helpers[name] for name in seen)], set(), set(), []
     while todo:
         node = todo.pop()
+        nodes.append(node)
         found = _called_names(node, aliases, package)
         called |= found
         names = {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
         strings |= {n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
         for table in _module_tables(unit, names):  # ``ROUTES = {"cli": _cli}`` then ``route(root)``
+            nodes.append(table)
             strings |= {n.value for n in ast.walk(table) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
             listed = {_package_name(n, aliases, package) for n in ast.walk(table) if isinstance(n, (ast.Name, ast.Attribute))}
             found |= listed - {None}
@@ -421,7 +424,7 @@ def _reach(test: ast.AST, unit: Unit, package: str) -> tuple[set[str], set[str]]
         for name in found & set(helpers) - seen:
             seen.add(name)
             todo.append(helpers[name])
-    return called, strings
+    return called, strings, nodes
 
 
 def _names_code(strings: Iterable[str], code: str) -> bool:
@@ -456,7 +459,7 @@ def route_findings(brick: Brick) -> list[Finding]:
         drivers = set(callables.values()) | set(route.get("callables", []))
 
         def runs(test: str) -> bool:
-            called, strings = reached[test]
+            called, strings, _ = reached[test]
             return bool(called & drivers) or bool(
                 notebook and any(text.endswith(notebook) for text in strings))
 
@@ -469,7 +472,7 @@ def route_findings(brick: Brick) -> list[Finding]:
             if test not in functions:
                 brick.problems.append(f"G10 register: refusal {refusal['code']} names a test that does not exist: {test}")
                 continue
-            called, strings = reached[test]
+            called, strings, _ = reached[test]
             if _names_code(strings, refusal["code"]):
                 routes |= {route for route, name in callables.items() if name in called}
         missing = sorted(set(refusal["applies_to"]) - routes)
@@ -485,6 +488,20 @@ def route_findings(brick: Brick) -> list[Finding]:
         if name not in defined:
             brick.problems.append(f"G10 register: the route callable {route} = {name!r} is defined nowhere in the package")
     return findings
+
+
+def entry_findings(brick: Brick) -> list[Finding]:
+    """Return the findings of G11-G14 (S10): entry defaults, shared keys, refusal codes, route comparison."""
+    declarations = entry_gates.entry_declarations(brick.root, brick.units, brick.register.get("brick", {}).get("source", "src"))
+    functions, units = _test_functions(brick.tests), _test_units(brick.tests)
+    reached = {}
+    for key, node in functions.items():
+        unit = units[key.split("::")[0]]
+        reached[key] = (_reach(node, unit, brick.package)[2], scan.import_aliases(unit))
+    return merged([*entry_gates.default_findings(declarations), *entry_gates.shared_key_findings(declarations),
+                   *entry_gates.refusal_code_findings(brick.units, brick.register, brick.register_name),
+                   *entry_gates.comparison_findings(brick.register.get("routes", []), brick.register, brick.register_name,
+                                                 reached)])
 
 
 def gate_tests(brick: Brick) -> set[str]:
@@ -567,14 +584,15 @@ def all_findings(brick: Brick) -> tuple[list[Finding], list[str]]:
     findings += scan.token_clones([*brick.units, *brick.cells], limits)
     allowed_imports = [brick.package, *wrappers.get("display_imports", [])]
     for cell in brick.cells:
-        findings += scan.thin_cell(cell, allowed_imports, wrappers.get("display_calls", []), brick.package, limits)
+        findings += scan.thin_cell(cell, allowed_imports, wrappers.get("display_calls", []), brick.package, limits,
+                                   layer_of)
     commands = _commands(brick)
     for unit, command in commands:
         findings += scan.thin_command(unit, command, wrappers.get("forbidden_imports", []), limits,
                                       wrappers.get("display_calls", []))
     for unit in {id(unit): unit for unit, _ in commands}.values():
         findings += scan.forbidden_imports(unit, wrappers.get("forbidden_imports", []))
-    findings += fast_variant_findings(brick) + route_findings(brick)
+    findings += fast_variant_findings(brick) + route_findings(brick) + entry_findings(brick)
     notebook_problems = notebooks.plan(brick.root, register)[1]  # G9: every notebook run or excluded with a why
     return merged(findings), [*brick.problems, *register_problems(brick), *notebook_problems]
 
@@ -732,6 +750,8 @@ def register_loosenings(old: Mapping, new: Mapping) -> list[str]:
     row_callables = lambda register: [f"{r['name']}: {c}" for r in register.get("routes", [])  # noqa: E731
                                       for c in r.get("callables", [])]
     gained("[[routes]] callables", row_callables(old), row_callables(new))
+    gained("[[excluded_outputs]]", [e["pattern"] for e in old.get("excluded_outputs", [])],  # G14
+           [e["pattern"] for e in new.get("excluded_outputs", [])])
     refusals = lambda register: [f"{r['code']} on {route}" for r in register.get("refusals", [])  # noqa: E731
                                  for route in r.get("applies_to", [])]
     gained("[[refusals]] removed", refusals(new), refusals(old))

@@ -215,6 +215,12 @@ name = "cellpose notebook (standalone)"
 ships = "notebook:notebooks/MorphoBricks_Cellpose.ipynb"
 tests = []
 
+# --- G14: outputs left out of the route comparison ------------------------------------------
+
+[[excluded_outputs]]
+pattern = "check_headers.json"
+why = "the notebook's header cache (check_record.py, owner decision of 25 November 2026): only the notebook route writes it, no brick reads it, and the run reads every header itself"
+
 [[refusals]]
 code = "A_DESCRIPTION_REQUIRED"
 rule = "an undescribed folder is not run"

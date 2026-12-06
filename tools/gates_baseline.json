@@ -16,6 +16,22 @@
    "size": 1,
    "what": "route cellpose notebook untested"
   },
+  "G14 tools/gates_register.toml::<routes> route cellpose notebook (standalone) not compared": {
+   "file": "tools/gates_register.toml",
+   "function": "<routes>",
+   "gate": "G14",
+   "reason": "Spec re-pin 5b5b2ec (MorphoBricks-Spec#98, #99): new gates find existing code",
+   "size": 1,
+   "what": "route cellpose notebook (standalone) not compared"
+  },
+  "G14 tools/gates_register.toml::<routes> route cellpose notebook not compared": {
+   "file": "tools/gates_register.toml",
+   "function": "<routes>",
+   "gate": "G14",
+   "reason": "Spec re-pin 5b5b2ec (MorphoBricks-Spec#98, #99): new gates find existing code",
+   "size": 1,
+   "what": "route cellpose notebook not compared"
+  },
   "G4 src/morphobricks_preprocessing/notebook_quick_scan.py::random_image calls resampling draw": {
    "file": "src/morphobricks_preprocessing/notebook_quick_scan.py",
    "function": "random_image",

@@ -601,8 +601,24 @@ def layer_imports(unit: Unit, layers: Mapping[str, str], package: str) -> list[F
 # --- G9: thin wrappers -------------------------------------------------------------------
 
 
-def _import_problems(tree: ast.AST, allowed: Sequence[str], package: str) -> Iterator[str]:
-    """Yield the imports outside the public API, the standard library and the display helpers (G9)."""
+def _layer_of(module: str, layers: Mapping[str, str]) -> str:
+    """Return the layer of ``module``, or of the nearest package above it that has one."""
+    parts = module.split(".")
+    for end in range(len(parts), 0, -1):
+        layer = layers.get(".".join(parts[:end]))
+        if layer:
+            return layer
+    return ""
+
+
+def _import_problems(tree: ast.AST, allowed: Sequence[str], package: str,
+                     layers: Mapping[str, str] | None = None) -> Iterator[str]:
+    """Yield the imports outside the public API, the standard library and the display helpers (G9).
+
+    With ``layers``, a cell's import of a core module (``pure`` or ``io``) is refused too: a
+    notebook calls one orchestration function (ADR 0014 S5 as decided on 6 December 2026, audit
+    F24). The package root is its public API and is not resolved further.
+    """
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             names = [alias.name for alias in node.names]
@@ -617,6 +633,10 @@ def _import_problems(tree: ast.AST, allowed: Sequence[str], package: str) -> Ite
         for name in names:
             if name.split(".")[0] == package and _private(name, ""):
                 yield f"imports the private module {name}"
+                continue
+            if layers is not None and name != package and name.split(".")[0] == package \
+                    and _layer_of(name, layers) in CORE:
+                yield f"imports the core module {name}"
                 continue
             top = name.split(".")[0]
             if name == package or top in sys.stdlib_module_names or top == "__future__" or any(
@@ -658,10 +678,10 @@ def code_lines(text: str) -> int:
 
 
 def thin_cell(unit: Unit, allowed: Sequence[str], display: Sequence[str], package: str,
-              limits: Limits = Limits()) -> list[Finding]:
+              limits: Limits = Limits(), layers: Mapping[str, str] | None = None) -> list[Finding]:
     """G9: return what makes a notebook cell more than parameters, one call and a display."""
     aliases = import_aliases(unit)
-    kinds = Counter([*_logic(unit.tree), *_import_problems(unit.tree, allowed, package),
+    kinds = Counter([*_logic(unit.tree), *_import_problems(unit.tree, allowed, package, layers),
                      *_numerical_calls(unit.tree, aliases, display)])
     findings = [_finding("G9", unit.name, kind, count, f"{unit.name}: {kind} ({count}x)")
                 for kind, count in sorted(kinds.items())]
