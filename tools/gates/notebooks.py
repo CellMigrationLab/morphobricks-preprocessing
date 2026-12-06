@@ -21,7 +21,7 @@ with a ``why``; anything else not run fails (G1). The notebook file is never cha
 How it runs, by default: the working folder is the notebook's own folder (a setup cell that
 looks for the checkout from there finds it); ``PYTHONPATH`` starts with the package's source
 folder; ``MORPHOBRICKS_NOTEBOOK_WORK`` names a fresh temporary folder for the notebook's outputs.
-In ``replace``, ``inject`` and ``env`` values, ``{root}`` (the checkout), ``{work}`` (that
+In ``replace``, ``inject``, ``env`` and ``cwd`` values, ``{root}`` (the checkout), ``{work}`` (that
 temporary folder) and ``{notebook_dir}`` are replaced before the run.
 
 The register's ``[notebooks]`` table (``tools/gates_register.toml``)::
@@ -229,14 +229,15 @@ def _unlimited_queue(manager: Any) -> None:
     manager.client = client
 
 
-def run_notebook(path: Path, *, root: Path | None = None, source: str = "src", cwd: Path | None = None,
+def run_notebook(path: Path, *, root: Path | None = None, source: str = "src", cwd: Path | str | None = None,
                  replace: Mapping[str, str] = {}, inject: Sequence[Mapping[str, Any]] = (),
                  env: Mapping[str, Any] = {}, allow_tags: Sequence[str] = (),
                  timeout: int = DEFAULT_TIMEOUT, kernel: str = "python3") -> Any:
     """Execute a copy of the notebook at ``path``; return it executed, or raise :class:`NotebookError`.
 
     ``root`` is the checkout (default: the notebook's git top level, else its folder); it gets no
-    new or changed file. ``cwd`` defaults to the notebook's folder.
+    new or changed file. ``cwd`` defaults to the notebook's folder; its placeholders are filled
+    (``"{work}"`` runs the notebook in its temporary folder) and a relative one is read from ``root``.
     """
     try:
         import nbclient
@@ -256,7 +257,8 @@ def run_notebook(path: Path, *, root: Path | None = None, source: str = "src", c
         before, files_before = installed(), checkout_state(root)
         os.environ.update(variables)  # the kernel inherits the environment
         try:
-            _execute(notebook, Path(cwd) if cwd else path.parent, timeout, kernel)
+            folder = root / fill(str(cwd), places) if cwd else path.parent  # an absolute one stays as is
+            _execute(notebook, folder, timeout, kernel)
         except nbclient.exceptions.CellTimeoutError as error:
             raise NotebookError(f"{path.name}: a cell ran longer than {timeout} s") from error
         except nbclient.exceptions.CellExecutionError as error:
@@ -345,7 +347,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     for notebook, item in notebooks:
         name = notebook.relative_to(root).as_posix()
         try:
-            run_notebook(notebook, root=root, source=source, cwd=root / item["cwd"] if "cwd" in item else None,
+            run_notebook(notebook, root=root, source=source, cwd=item.get("cwd"),
                          replace=item.get("replace", {}), inject=item.get("inject", []), env=item.get("env", {}),
                          allow_tags=item.get("allow_tags", []),
                          timeout=int(item.get("timeout", settings.get("timeout", DEFAULT_TIMEOUT))),

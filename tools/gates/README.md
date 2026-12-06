@@ -112,7 +112,8 @@ folder for its outputs. It fails on any error output, a timeout, a replacement t
 `pip install` (the kernel refuses it, and the installed packages are compared before and after), a file written
 into the checkout, and nbclient's `skip-execution`/`raises-exception` tags unless `allow_tags` allows them. The
 register's `[notebooks]` declares per-notebook `replace`, `inject` (cells added `"first"`, after a title or an
-index), `env`, `cwd`, `timeout`, `allow_tags`, with `{root}`, `{work}` and `{notebook_dir}` filled in; and
+index), `env`, `cwd` (`"{work}"`: run in the temporary folder, for a notebook that writes beside itself), `timeout`,
+`allow_tags`, with `{root}`, `{work}` and `{notebook_dir}` filled in; and
 `[[notebooks.excluded]]` with a `why` for a notebook CI cannot run. Brick tests can call
 `notebooks.run_notebook(path, replace=..., inject=...)` directly.
 
