@@ -70,7 +70,9 @@ and the notebook (its own cards and buttons), from the raw folder. It compares t
 description, the folder check and the run: every file written must be the same, apart from
 times and absolute paths. A second test does the same for answers given per acquisition
 (strict answers), between Python and the notebook only. Both tests are listed in
-`tools/gates_register.toml`.
+`tools/gates_register.toml`. The notebook they drive is the seven-step app that cell 3 opens.
+The register lists them for `MorphoBricks_Preprocessing.ipynb`; the combined notebook opens the
+same app with the same cells 1 to 3, but has no route test of its own.
 
 **What the tests do not prove.** The routes are not proven identical for anything else. In
 particular:
@@ -527,7 +529,7 @@ look at the kept share first. Cellpose masks are generated in
 from morphobricks_preprocessing import workflow as wf
 
 out = "my_experiment_MorphoBricks_Preprocessing"
-wf.register_masks(out, {"cells": "instances"}, masks_folder="my_masks")  # your statement
+wf.register_masks(out, {"Cells": "instances"}, masks_folder="my_masks")  # your statement
 # run again so the run records the masks: preprocess_dataset(plan_preprocessing(..., masks_folder="my_masks"))
 checked = wf.validate_masks(output_folder=out)  # reads the masks; writes mask_relationships.json
 print(checked.ok, [i.code for i in checked.issues])
@@ -627,7 +629,8 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
     --id control=ctrl --accept-ids --comparable --confirmed-on 2026-12-04
 ```
 
-`--comparable` answers for every biological repeat at once. Give it only if it is true for
+`--id control=ctrl` gives a folder named `control` (a reserved word) the ID `ctrl`; leave it
+out when no folder needs one. `--comparable` answers for every biological repeat at once. Give it only if it is true for
 all of them. The command never fills in a date and never answers for you. The pairing and what
 each condition is compared against are set in the notebook (or with `DraftAnswers`).
 
@@ -704,7 +707,7 @@ A saved description is written under the output folder's lock, read back, and ch
 |---|---|---|
 | `A_DESCRIPTION_REQUIRED` | `check`, `run` or `masks` was given an experiment with no published description. Nothing is written. Exit status 1. | Publish it: `describe ... --publish`, or save it in the notebook. |
 | `R_DRAFT_EXISTS` | `describe --publish` found answers saved in the notebook. | Finish them in the notebook, or remove the file. |
-| `R_DRAFT_CHANGED` | Another notebook saved answers in the same output folder after yours. Nothing was saved. | Press **Check folder** to read them, then give your change again. |
+| `R_DRAFT_CHANGED` | Another notebook saved answers in the same output folder after yours. Nothing was saved. | Press **Scan the folders** (step 1) to read them, then give your change again. |
 | `R_FAST_LAYOUT_CONTRADICTION` | An image contradicts the published fast-mode channel list. | Tag that acquisition on its own in the notebook. |
 | `output_locked` | Another run holds the output folder. | Wait, or if it was stopped press **Remove the lock of a stopped run** (`--remove-stale-lock`). Never while another session uses the folder. |
 | `R_UNIT_NOT_HOMOGENEOUS`, `R_HEADER_CONTRADICTION` | The headers no longer fit the published description. | Correct the description (tag the channels again) and publish again. |
@@ -845,7 +848,7 @@ from morphobricks_preprocessing.segmentation_cellpose import Settings
 choice = wf.SegmentationChoice(
     mask_type="Cells",
     channels=["ACTIN", "DNA"],
-    model="cpsam",
+    model="cpsam_v2",
     device="cuda",  # never replaced by the CPU
     settings=Settings(diameter=30.0),
     output="cells",
@@ -986,7 +989,8 @@ experiment/
 ```
 
 - Folder names are your labels. They only need to differ from their neighbours:
-  `bio_rep1` under `control` and under `treated` are two different samples.
+  `bio_rep1` under `control` and under `treated` are two samples of one biological repeat,
+  paired by name (see [step 5](#8-step-5-design)).
 - A branch may stop early. The missing labels are `single`, so `treated/bio_rep1/img_01.tif`
   has the technical repeat `single`. If the images are directly in the experiment folder,
   every label is `single`.
