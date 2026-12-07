@@ -1,8 +1,11 @@
 """The ``run`` command's settings options and the size parsers the commands share.
 
 Moved from :mod:`.cli_run` to keep that module within the line limit: :func:`parse_size`
-(memory sizes such as ``1GiB``), :func:`parse_workers` (``--workers``) and
-:func:`add_run_settings` (the histogram, memory, worker and intensity-check options of ``run``).
+(memory sizes such as ``1GiB``), :func:`parse_workers` (``--workers``), :func:`parse_max_ram`
+(``--max-ram``) and :func:`add_run_settings` (``--settings`` and the histogram, memory, worker
+and intensity-check options of ``run``). Every option left out is None: the run request
+(:func:`.run_request.resolve_run_request`) takes it from ``--settings``, else the earlier run,
+else the default, as on every route.
 """
 
 from __future__ import annotations
@@ -13,9 +16,14 @@ from fractions import Fraction
 
 from morphobricks_normalization.ranges import DEFAULT_ROBUST_QUANTILES, HISTOGRAM_RANGES
 
-from .planes import DEFAULT_MEMORY_LIMIT
-
-__all__ = ["INTENSITY_HELP", "add_run_settings", "parse_size", "parse_workers"]
+__all__ = [
+    "INTENSITY_HELP",
+    "SETTING_OPTIONS",
+    "add_run_settings",
+    "parse_max_ram",
+    "parse_size",
+    "parse_workers",
+]
 
 _UNITS = {
     "": 1,
@@ -72,6 +80,17 @@ def parse_workers(text: str) -> int | str:
     return int(text)
 
 
+def parse_max_ram(text: str) -> int:
+    """Parse ``--max-ram``: a memory size (:func:`parse_size`), or ``0`` for no cap.
+
+    Raises
+    ------
+    argparse.ArgumentTypeError
+        If the text is neither.
+    """
+    return 0 if text.strip() == "0" else parse_size(text)
+
+
 def add_run_settings(run: argparse.ArgumentParser) -> None:
     """Add the settings of ``run``; each one left out is the earlier run's, else the default.
 
@@ -80,6 +99,14 @@ def add_run_settings(run: argparse.ArgumentParser) -> None:
     run
         The ``run`` command's parser.
     """
+    run.add_argument(
+        "--settings",
+        metavar="FILE",
+        help="a settings file (TOML, or JSON for a .json name; 'settings' writes one, the "
+        "notebook's Save settings too): its [common] keys are the run's settings, the options "
+        "below win over it. A key it does not name keeps the earlier run's value, else its "
+        "default",
+    )
     run.add_argument(
         "--bins",
         type=int,
@@ -105,25 +132,25 @@ def add_run_settings(run: argparse.ArgumentParser) -> None:
     run.add_argument(
         "--memory-limit",
         type=parse_size,
-        default=DEFAULT_MEMORY_LIMIT,
         metavar="SIZE",
         help="working-memory limit per plane, e.g. 2GiB (default: 1GiB)",
     )
     run.add_argument(
         "--workers",
         type=parse_workers,
-        default=1,
         metavar="N|auto",
-        help="number of images processed in parallel (default 1: one after another); with "
-        "auto, chosen from the available CPUs and, with --max-ram, memory. Does not change "
-        "the scientific results",
+        help="number of images processed in parallel (default auto, the same on every route: "
+        "as many as the CPUs allow under a memory cap of half the memory available, one at a "
+        "time when that memory cannot be read or the cap cannot hold the largest image); 1: "
+        "one after another. Does not change the scientific results",
     )
     run.add_argument(
         "--max-ram",
-        type=parse_size,
+        type=parse_max_ram,
         metavar="SIZE",
-        help="total memory budget, used only with --workers auto, for example --workers auto "
-        "--max-ram 8GiB (an image that does not fit stops the run before any pixel is read)",
+        help="total memory budget of --workers auto, for example --max-ram 8GiB (default: "
+        "half the memory available; 0: no cap). An image that does not fit a budget you give "
+        "stops the run before any pixel is read. Not with a number of workers",
     )
     checks = run.add_argument_group(
         "intensity checks", "limits of the warnings printed after the run; the defaults suit most"
@@ -133,6 +160,21 @@ def add_run_settings(run: argparse.ArgumentParser) -> None:
             "--" + name.replace("_", "-"), dest=name, type=kind, metavar=metavar, help=text
         )
 
+
+SETTING_OPTIONS = (
+    ("mode", "mode"),
+    ("verify_content", "verify_content"),
+    ("workers", "workers"),
+    ("max_ram", "max_ram"),
+    ("memory_limit", "memory_limit"),
+    ("bins", "bin_count"),
+    ("histogram_range", "histogram_range"),
+    ("robust_quantiles", "robust_quantiles"),
+    ("outlier_limit", "outlier_limit"),
+    ("saturation_limit", "saturation_limit"),
+    ("min_images", "min_images"),
+)
+"""Each settings option of ``run`` (its ``dest``) and the ``common`` key it gives."""
 
 INTENSITY_HELP = {
     "outlier_limit": (

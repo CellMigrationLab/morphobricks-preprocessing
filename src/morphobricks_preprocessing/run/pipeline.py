@@ -82,7 +82,7 @@ from .steps import (
     outcome_of,
     unreadable_issue,
 )
-from .workers import Workers
+from .workers import Workers, default_workers
 
 logger = logging.getLogger(__name__)
 _Checks = tuple[IntensityReport, ChannelIdentityReport]
@@ -150,6 +150,8 @@ def run_experiment(  # noqa: PLR0913
         turning it on or off recomputes every row). Its ``lab_links``: manifest only (PP-2).
         Its ``workers`` and ``max_ram``: how many images are read at once, each whole in a
         worker thread (issue #107, :mod:`.workers`); the outputs are the same with any value.
+        Unset, the default: Auto under half the memory available when the run starts, one
+        image at a time when that cannot be read (:func:`.workers.default_workers`).
         Its ``checking``: the progress of the run's own folder and header check, before any
         image is read (:attr:`.modes.RunMode.checking`).
         With more than one worker, ``progress`` is called in this thread as each image is done.
@@ -218,7 +220,11 @@ def run_experiment(  # noqa: PLR0913
     output.mkdir(parents=True, exist_ok=True)
     try:
         with output_lock(output):
-            reading = Workers(chosen.workers, chosen.max_ram)
+            reading = (
+                default_workers()  # unset: the default of every route
+                if chosen.workers is None
+                else Workers(chosen.workers, chosen.max_ram)
+            )
             options = RunOptions(
                 mode,
                 memory_limit,

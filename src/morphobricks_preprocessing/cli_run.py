@@ -9,6 +9,9 @@ axes, design v0.4 §3) and for plain stacks that are new or changed;
 uses the recorded experiment folder (``experiment_not_recorded`` without one).
 ``--lab-links FILE`` gives lab-tool links, recorded in the run manifest only (never taken over
 by a later run), and ``--confirm-repeat-codes`` confirms their repeat codes (:mod:`.lab_links`).
+``--settings FILE`` gives the run's settings; the options win over it, and the run request
+(:func:`.run_request.resolve_run_request`, every route's) takes every key neither names from
+the earlier run, else the default.
 Every rule is the Python API's: ``run`` prints :func:`.dataset_run.plan_preprocessing` and runs
 it with :func:`.dataset_run.preprocess_dataset`. :func:`parse_size` is in
 :mod:`.cli_run_options` (re-exported here).
@@ -21,14 +24,9 @@ import shlex
 from pathlib import Path
 from typing import Literal
 
-from morphobricks_normalization.checks import IntensityCheckSettings
-from morphobricks_normalization.ranges import (
-    HistogramSettings,
-)
-
 from .axes import AxisMapping, reference_axes
 from .channel_identity import channel_identity_text
-from .cli_run_options import INTENSITY_HELP, add_run_settings
+from .cli_run_options import SETTING_OPTIONS, add_run_settings
 from .cli_run_options import parse_size as parse_size
 from .dataset_run import (
     AXES_NEEDED,
@@ -57,9 +55,9 @@ from .report import (
     run_summary,
 )
 from .required_description import description_required_issue, is_published
-from .run import MODES, RESTART, Preflight, RunMode
-from .run.recorded import settings_over_recorded
+from .run import MODES, Preflight
 from .run.reuse import recorded_experiment_root
+from .run_request import RunRequest, given_settings, resolve_run_request
 from .validation import ValidationIssue, error
 
 REUSED_MISSING = (
@@ -180,7 +178,6 @@ def _run_inputs(run: argparse.ArgumentParser) -> None:
     run.add_argument(
         "--mode",
         choices=MODES,
-        default=RESTART,
         help="restart (default): reuse the rows of unchanged images; full: recompute every "
         "row and check. Both keep your confirmations and replace the results only on success",
     )
@@ -201,9 +198,6 @@ def run_command(args: argparse.Namespace) -> int:
     the recorded ones) is the Python API's (:mod:`.dataset_run`); this only reads the options
     and prints.
     """
-    if args.max_ram is not None and args.workers != "auto":
-        print("--max-ram is used only with --workers auto.")
-        return 1
     plan = plan_preprocessing(
         args.experiment,
         args.output,
@@ -222,24 +216,14 @@ def run_command(args: argparse.Namespace) -> int:
         return 1
     if plan.axes_problem is not None:
         print(axes_problem_text(plan.axes_problem, plan.preflight, args.axes))
-    settings = _settings_options(args, plan.recorded)
-    if plan.axes_problem is not None or settings is None:
+    request = _run_request(args, plan, links)
+    if plan.axes_problem is not None or request is None:
         return 1
     _print_inputs(args, plan)
     if links is not None:
         print(lab_links_text(links))
         print()
-    result = preprocess_dataset(
-        plan,
-        progress=print_progress,
-        run_options={
-            "bin_count": args.bins,
-            "memory_limit": args.memory_limit,
-            "mode": RunMode(args.mode, args.verify_content, links, args.workers, args.max_ram),
-            "intensity_settings": settings[0],
-            "histogram_settings": settings[1],
-        },
-    )
+    result = preprocess_dataset(plan, settings=request, progress=print_progress)
     if result.issues:
         print(format_issues(result.issues))
         print()
@@ -364,27 +348,27 @@ def axes_problem_text(problem: str, pre: Preflight, given: str | None) -> str:
     )
 
 
-def _settings_options(
-    args: argparse.Namespace, recorded: RunManifest | None
-) -> tuple[IntensityCheckSettings | None, HistogramSettings | None] | None:
-    """Return the intensity and histogram settings given, over the recorded ones.
+def _run_request(
+    args: argparse.Namespace, plan: PreprocessingPlan, links: LabLinks | None
+) -> RunRequest | None:
+    """Return the run request of ``--settings`` and the options (which win over it).
 
-    Each is None when none of its options is given (the run then uses the recorded one);
-    None as a whole when a value is refused, which is printed.
+    The rule is every route's (:func:`.run_request.resolve_run_request`): a key neither names
+    is the earlier run's, else the default. None, after printing why, when refused.
     """
-    intensity = {k: getattr(args, k) for k in INTENSITY_HELP if getattr(args, k) is not None}
-    histogram = {
-        k: v
-        for k, v in (
-            ("histogram_range", args.histogram_range),
-            ("robust_quantiles", args.robust_quantiles and tuple(args.robust_quantiles)),
-        )
-        if v is not None
-    }
-    try:  # the core rule: only the fields given change (run.recorded.settings_over_recorded)
-        return settings_over_recorded(recorded, intensity, histogram)
-    except ValueError as exc:
-        print(exc)
+    try:
+        given = given_settings(args.settings)
+        given |= {
+            key: getattr(args, dest)
+            for dest, key in SETTING_OPTIONS
+            if getattr(args, dest) is not None
+        }
+        if "robust_quantiles" in given:
+            given["robust_quantiles"] = tuple(given["robust_quantiles"])
+        return resolve_run_request(plan, {"common": given}, lab_links=links)
+    except (ValueError, OSError) as exc:
+        where = f" ({args.settings})" if args.settings else ""
+        print(f"Settings not used{where}: {exc}")
         return None
 
 

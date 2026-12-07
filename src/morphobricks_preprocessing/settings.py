@@ -39,7 +39,7 @@ from morphobricks_normalization.checks import IntensityCheckSettings
 from morphobricks_normalization.ranges import HistogramSettings
 
 from . import _brick_settings
-from .run.modes import RunMode, run_mode
+from .run.modes import RunMode, run_mode, settings_workers
 from .segmentation_cellpose_model import BUILTIN_MODELS
 from .segmentation_cellpose_settings import Settings
 from .segmentation_record import DEVICES, SegmentationError
@@ -138,12 +138,8 @@ def run_arguments(settings: Mapping) -> dict[str, Any]:
     bins = params.get("bin_count")
     if bins is not None and (isinstance(bins, bool) or not isinstance(bins, int) or bins < 1):
         raise ValueError(f"bin_count must be a whole number of at least 1, not {bins!r}")
-    mode = RunMode(
-        params["mode"],
-        params.get("verify_content"),
-        workers=params["workers"],
-        max_ram=params.get("max_ram"),
-    )
+    workers, max_ram = settings_workers(params["workers"], params.get("max_ram"))
+    mode = RunMode(params["mode"], params.get("verify_content"), workers=workers, max_ram=max_ram)
     return {
         "mode": run_mode(mode),
         "memory_limit": memory_limit,

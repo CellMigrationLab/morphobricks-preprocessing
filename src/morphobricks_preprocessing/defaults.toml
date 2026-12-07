@@ -17,13 +17,13 @@ unit = ""
 help = "Verify each image's content (SHA-256) before its earlier rows are reused: true or false. Unset: as the earlier run recorded, true without one."
 
 [common.workers]
-default = 1
+default = "auto"
 unit = "1"
-help = "Images read at once, each whole in its own thread: a whole number of at least 1, or auto. The outputs are the same for any number."
+help = "Images read at once, each whole in its own thread: auto (the default on every route: as many as the CPUs and max_ram allow) or a whole number of at least 1. The outputs are the same for any number."
 
 [common.max_ram]
 unit = "bytes"
-help = "With workers = auto, the memory the run may use, in bytes. Unset: no cap."
+help = "With workers = auto, the memory the run may use, in bytes; 0: no cap. Unset: half the memory available when the run starts, and one image at a time when that cannot be read or cannot hold the largest image."
 
 [common.memory_limit]
 default = 1073741824

@@ -11,8 +11,9 @@ here, once, for both:
 - :func:`plan_preprocessing` says, before anything is read or written beyond the headers, where
   each input comes from (``given``, ``recorded``, ``headers``), what is still missing, and the
   image type the headers suggest (a suggestion: never applied for a Python caller).
-- :func:`preprocess_dataset` runs the plan with :func:`.run.run_experiment`, optionally with the
-  ADR 0011 settings (:func:`.settings.run_arguments`).
+- :func:`preprocess_dataset` runs the plan with :func:`.run.run_experiment`, with the ADR 0011
+  settings resolved by :func:`.run_request.resolve_run_request` (given, else recorded, else
+  the default), the one resolver of every route.
 
 Omitted and explicit inputs differ as in the run: ``exclude=None`` keeps the recorded
 exclusions and ``exclude=()`` clears them; ``masks_folder=None`` keeps the recorded masks folder
@@ -41,6 +42,7 @@ from .run import Preflight, RunResult, preflight, run_experiment
 from .run.description_run import load_description, published_image_type
 from .run.recorded import usable
 from .run.reuse import read_previous, recorded_experiment_root
+from .run_request import RunRequest, resolve_run_request
 from .validation import ValidationIssue
 
 GIVEN, RECORDED, HEADERS = "given", "recorded", "headers"
@@ -240,7 +242,7 @@ def plan_preprocessing(
 def preprocess_dataset(
     plan: PreprocessingPlan,
     *,
-    settings: Mapping[str, Any] | None = None,
+    settings: str | os.PathLike | Mapping[str, Any] | RunRequest | None = None,
     image_type: str | None = None,
     progress: Callable[[int, int, str], None] | None = None,
     run_options: Mapping[str, object] | None = None,
@@ -252,9 +254,14 @@ def preprocess_dataset(
     plan
         :func:`plan_preprocessing`'s result; it must be :attr:`~PreprocessingPlan.ready`.
     settings
-        ADR 0011 settings (:func:`.settings.load_settings`): their ``common`` section gives the
-        mode, memory limit, bin count, histogram and intensity settings
-        (:func:`.settings.run_arguments`). None: each as recorded, else its default.
+        The run's ADR 0011 settings: a settings file (``"preprocessing.toml"``), a mapping of
+        the same shape, or a :class:`.run_request.RunRequest`. Resolved by
+        :func:`.run_request.resolve_run_request`, as on every route: a key the settings give
+        wins, then the earlier run's recorded value, then the default (owner decision of 7
+        December 2026). A partial file changes only what it names; note that
+        :func:`.settings.load_settings` fills in every key, so its result gives every key.
+        None: each as recorded, else its default (workers: Auto under half the available
+        memory).
     image_type
         ``"fluorescence"`` or ``"rgb"``, your answer; None: the plan's
         (``plan.image_type_used``: given to the plan, else the one type the description
@@ -268,16 +275,13 @@ def preprocess_dataset(
     Raises
     ------
     ValueError
-        When the plan is not ready (its :attr:`~PreprocessingPlan.problems` say why), or for a
-        value the run refuses.
+        When the plan is not ready (its :attr:`~PreprocessingPlan.problems` say why), for
+        settings refused, or for a value the run refuses.
     """
     if not plan.ready:
         raise ValueError("The run cannot start: " + " ".join(plan.problems))
-    arguments: dict[str, Any] = {}
-    if settings is not None:
-        from .settings import run_arguments
-
-        arguments.update(run_arguments(settings))
+    request = settings if isinstance(settings, RunRequest) else resolve_run_request(plan, settings)
+    arguments = request.run_arguments()
     arguments.update(run_options or {})
     return run_experiment(
         plan.experiment,

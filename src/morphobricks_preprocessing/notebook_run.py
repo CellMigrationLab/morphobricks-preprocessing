@@ -14,7 +14,6 @@ from morphobricks_normalization.dtypes import (
     is_integer,
 )
 from morphobricks_normalization.parquet_io import read_plane_histograms
-from morphobricks_normalization.ranges import HistogramSettings
 
 from . import notebook_style as ui
 from .axes import AxisReview
@@ -38,8 +37,9 @@ from .notebook_plots import IntensityPanel
 from .notebook_progress import BUSY_NOTE, COUNTED_PHASES, PREPARING
 from .notebook_render import _bins_help, _label, blocked_line, change_lines, issues_html
 from .notebook_run_attempt import _RunAttempt
+from .notebook_run_settings import _RunSettingsFile
 from .report import issue_counts, rebuild_line
-from .run import Preflight, RunMode, RunResult
+from .run import Preflight, RunResult
 from .run.modes import AUTO
 from .run.workers import available_memory, max_ram_needed, memory_is_physical
 from .run_labels import recorded_labels
@@ -48,7 +48,7 @@ from .validation import has_errors, plural
 READING = "Reading images"
 
 
-class _RunStep(_RunAttempt):
+class _RunStep(_RunAttempt, _RunSettingsFile):
     """Step 3: settings, what will happen, and the run."""
 
     # Step 3 ------------------------------------------------------------------------------
@@ -158,6 +158,7 @@ class _RunStep(_RunAttempt):
                 self.verify_content,
                 ui.help_text(VERIFY_CONTENT_HELP),
                 *self._build_workers(),
+                *self._build_settings_file(),
             ],
         )
 
@@ -165,7 +166,8 @@ class _RunStep(_RunAttempt):
         """Build the worker threads choice (issue #107) and its memory cap; return the widgets.
 
         Auto by default, under a cap of half the memory available now (owner, 16 November
-        2026; the command line's ``--workers`` stays 1): Auto alone bounds only by the CPUs.
+        2026; the default of every route since the owner decision of 7 December 2026, the
+        run's :func:`.run.workers.default_workers`): Auto alone bounds only by the CPUs.
         One image at a time when the available memory cannot be read. The cap is shown with
         Auto only. Until the user changes either, the default follows the dataset
         (:meth:`_fit_default_workers`).
@@ -240,20 +242,6 @@ class _RunStep(_RunAttempt):
             self._setting_workers = False
         self.workers_note.value = (
             "" if fits else ui.status("warn", html.escape(serial_note(cap, need)))
-        )
-
-    def _run_mode(self, verify_content: bool | None) -> RunMode:
-        """Return the run's mode with the workers chosen; the memory cap only with Auto."""
-        workers = self.workers.value
-        cap = round(self.max_ram_gib.value * 2**30) if workers == AUTO else 0
-        return RunMode(
-            self.mode.value,
-            verify_content,
-            workers=workers,
-            max_ram=cap or None,
-            checking=self._checking,
-            memo=getattr(self, "_press_memo", None),  # cell 5's press (content_memo)
-            expected=getattr(self, "_press_expected", None),  # its segmented images (bc B2)
         )
 
     def _build_histogram_range(self) -> list[widgets.Widget]:
@@ -399,7 +387,7 @@ class _RunStep(_RunAttempt):
         if self.run_button.disabled:
             return None
         try:
-            histogram_settings = self._histogram_settings()
+            self._histogram_settings()
         except ValueError as exc:
             self._clear_attempt()  # review bc F2: a refused press is this press's result
             self.run_status.value = ui.status(
@@ -413,7 +401,7 @@ class _RunStep(_RunAttempt):
             # The run checks every header again before its first image, with no image read to
             # report: the line says which header, and its elapsed time goes on (owner, v0.9.0).
             with self.log.attached(), self._run_wait.ticking():
-                self.result = self._call_run(histogram_settings)
+                self.result = self._call_run()
         except Exception as exc:  # unexpected failures still get a readable message
             self._run_failed(exc)
             return None
@@ -424,18 +412,19 @@ class _RunStep(_RunAttempt):
         self._finish_run(self.result)
         return self.result
 
-    def _call_run(self, histogram_settings: HistogramSettings) -> RunResult:
-        """Run :meth:`_given_inputs` through the Python API's plan (step 1's check reused)."""
+    def _call_run(self) -> RunResult:
+        """Run :meth:`_given_inputs` through the Python API's plan (step 1's check reused).
+
+        The settings go through every route's run request
+        (:meth:`.notebook_run_settings._RunSettingsFile._run_request`): the widgets give each.
+        """
         g = self._given_inputs()
         inputs = ("exclude", "masks_folder", "mask_axes", "missing_as_singleton", "image_type")
         plan = plan_preprocessing(
             self.preflight, self._output_folder(), axes=g.mapping,
             **{name: getattr(g, name) for name in inputs},
         )  # fmt: skip
-        run = {"bin_count": g.bin_count, "intensity_settings": g.intensity_settings}
-        run |= {"memory_limit": self._memory_limit(), "mode": self._run_mode(g.verify_content)}
-        run["histogram_settings"] = histogram_settings
-        return preprocess_dataset(plan, progress=self._progress, run_options=run)
+        return preprocess_dataset(plan, settings=self._run_request(plan), progress=self._progress)
 
     def _checking(self, phase: str, done: int, total: int, path: str) -> None:
         """Show the run's own checks: each phase, and each header or image of how many.

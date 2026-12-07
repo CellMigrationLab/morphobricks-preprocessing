@@ -205,8 +205,8 @@ def test_one_worker_reads_in_the_calling_thread_as_before(tmp_path, experiment, 
     monkeypatch.setattr(run_module.resume, "_read_file", recording_read)
     out = tmp_path / "out"
     result = run_described(
-        experiment, TYX, output_folder=out, progress=lambda *a: calls.append(a)
-    )  # the default: RunMode(workers=1)
+        experiment, TYX, output_folder=out, progress=lambda *a: calls.append(a), mode=mode(1)
+    )
     assert result.written and result.workers == 1
     assert readers == {threading.main_thread()}
     expected = [(i, len(IMAGES), rel) for i, rel in enumerate(IMAGES)]
@@ -468,11 +468,21 @@ def test_the_command_line_reads_with_workers(tmp_path, experiment, capsys):
     assert published(auto) == published(serial)
 
 
-def test_the_command_line_refuses_max_ram_without_auto(tmp_path, experiment, capsys):
+def test_the_command_line_refuses_max_ram_with_a_number_of_workers(tmp_path, experiment, capsys):
     argv = ["run", experiment, "--axes", "TYX", "--output", tmp_path / "out", "--max-ram", "1GiB"]
-    assert main_described(argv) == 1
-    assert "--max-ram is used only with --workers auto" in capsys.readouterr().out
+    assert main_described([*argv, "--workers", "2"]) == 1
+    assert "max_ram is used only with workers='auto'" in capsys.readouterr().out
     assert not (tmp_path / "out" / "plane_histograms.parquet").exists()
+
+
+def test_the_command_line_max_ram_alone_caps_the_default_auto(tmp_path, experiment, capsys):
+    # Owner decision of 7 December 2026: the default is Auto, so --max-ram alone is its cap.
+    serial = tmp_path / "serial"
+    assert main_described(["run", experiment, "--axes", "TYX", "--output", serial]) == 0
+    out = tmp_path / "out"
+    argv = ["run", experiment, "--axes", "TYX", "--output", out, "--max-ram", "4GiB"]
+    assert main_described(argv) == 0
+    assert published(out) == published(serial)
 
 
 @pytest.mark.parametrize("text", ["0", "-2", "1.5", "two", ""])

@@ -18,7 +18,11 @@ provenance recorded only in the run manifest, which changes no row, check or oth
 is not taken over by the next run.
 
 And it says how many images the run reads at once (``workers``, ``max_ram``; issue #107,
-:mod:`.workers`): operational only, in no row key, output file or recorded input.
+:mod:`.workers`): operational only, in no row key, output file or recorded input. Unset
+(``workers=None``), the default of every route (owner decision of 7 December 2026): Auto under
+half the memory available when the run starts, one image at a time when that memory cannot
+be read (:func:`.workers.default_workers`). :func:`settings_workers` turns the settings
+file's and the command line's ``workers`` and ``max_ram`` into these.
 """
 
 from __future__ import annotations
@@ -86,10 +90,13 @@ class RunMode:
         verbatim in the run manifest only; None: none (an earlier run's are not taken over).
     workers
         How many images are read at once, each whole in its own worker thread (issue #107,
-        :mod:`.workers`): 1 (the default) one after another in the calling thread; a whole
-        number; or ``"auto"``: at most the CPUs this process may use and, with ``max_ram``,
-        as many as the largest image's working-memory estimate fits. The outputs are byte
-        for byte the same with any value; it is not recorded.
+        :mod:`.workers`): 1, one after another in the calling thread; a whole number; or
+        ``"auto"``: at most the CPUs this process may use and, with ``max_ram``, as many as
+        the largest image's working-memory estimate fits. None (the default, owner decision
+        of 7 December 2026): ``"auto"`` under half the memory available when the run starts,
+        one image at a time when that memory cannot be read or that cap cannot hold the
+        largest image to read (:func:`.workers.default_workers`). The outputs are byte for
+        byte the same with any value; it is not recorded.
     max_ram
         With ``workers="auto"``, the bytes of memory the run may use; None: no RAM cap.
     checking
@@ -114,7 +121,7 @@ class RunMode:
     name: str = RESTART
     verify_content: bool | None = None
     lab_links: LabLinks | None = None
-    workers: int | Literal["auto"] = 1
+    workers: int | Literal["auto"] | None = None
     max_ram: int | None = None
     checking: Callable[[str, int, int, str], None] | None = field(default=None, compare=False)
     memo: ContentMemo | None = field(default=None, compare=False)
@@ -174,7 +181,7 @@ def check_workers(workers: object, max_ram: object) -> None:
     Parameters
     ----------
     workers
-        A whole number of at least 1 (not a bool), or ``"auto"``.
+        A whole number of at least 1 (not a bool), ``"auto"``, or None (the default).
     max_ram
         None, or with ``workers="auto"`` a whole number of bytes above 0.
 
@@ -184,8 +191,10 @@ def check_workers(workers: object, max_ram: object) -> None:
         For any other ``workers``, a ``max_ram`` that is not a positive whole number, or a
         ``max_ram`` without ``workers="auto"``.
     """
-    if workers != AUTO and (
-        isinstance(workers, bool) or not isinstance(workers, int) or workers < 1
+    if (
+        workers is not None
+        and workers != AUTO
+        and (isinstance(workers, bool) or not isinstance(workers, int) or workers < 1)
     ):
         raise ValueError(f"workers must be a whole number of at least 1 or 'auto', not {workers!r}")
     if max_ram is not None:
@@ -193,3 +202,34 @@ def check_workers(workers: object, max_ram: object) -> None:
             raise ValueError(f"max_ram must be a whole number of bytes above 0, not {max_ram!r}")
         if workers != AUTO:
             raise ValueError(MAX_RAM_ONLY_WITH_AUTO)
+
+
+def settings_workers(workers: object, max_ram: object) -> tuple[object, object]:
+    """Return a settings file's ``workers`` and ``max_ram`` as :class:`RunMode`'s.
+
+    The settings file and the command line say ``workers = "auto"`` for the default (owner
+    decision of 7 December 2026); there, ``max_ram`` unset is the default cap and ``0`` is no
+    cap (as the notebook's *Memory cap (GiB)*). So:
+
+    - neither given, or ``"auto"`` without ``max_ram``: ``(None, None)``, the default;
+    - ``"auto"`` (or no ``workers``) with ``max_ram`` 0: ``("auto", None)``, Auto without a cap;
+    - ``"auto"`` (or no ``workers``) with ``max_ram``: ``("auto", max_ram)``;
+    - a whole number: itself, without ``max_ram``.
+
+    Raises
+    ------
+    ValueError
+        For ``max_ram`` with a whole number of workers, or a value :func:`check_workers`
+        refuses (``max_ram`` must be a whole number of bytes, at least 0).
+    """
+    if workers is not None and workers != AUTO:
+        if max_ram is not None:
+            raise ValueError(MAX_RAM_ONLY_WITH_AUTO)
+        check_workers(workers, None)
+        return workers, None
+    if max_ram is None:
+        return None, None
+    if max_ram == 0 and not isinstance(max_ram, bool):
+        return AUTO, None
+    check_workers(AUTO, max_ram)
+    return AUTO, max_ram

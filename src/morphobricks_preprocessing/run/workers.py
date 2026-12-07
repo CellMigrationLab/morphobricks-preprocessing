@@ -15,6 +15,13 @@ and reads with the smaller. It is deliberately conservative: every image is coun
 largest one. An image whose estimate alone is over what ``max_ram`` leaves is refused with
 ``image_over_max_ram`` before any pixel is read: the limit is never exceeded silently.
 
+The default (``RunMode(workers=None)``, owner decision of 7 December 2026, the same on every
+route): ``"auto"`` under :func:`default_max_ram`, half the memory available when the run
+starts; one image at a time when that memory cannot be read (or its half is below
+:data:`MIN_DEFAULT_CAP`), and when that cap cannot hold the largest image to read
+(:func:`default_workers`, :attr:`Workers.fit`). The notebook's *Images read at once* starts
+from the same cap.
+
 The number of workers is operational: it is in no row key, staging key, manifest or table,
 so the same images give byte-identical outputs with any value.
 """
@@ -39,6 +46,8 @@ logger = logging.getLogger(__name__)
 PARENT_RESERVE = 256 * 2**20
 """Bytes of ``max_ram`` kept for the run itself (its rows, staging and checks), not workers."""
 OVER_MAX_RAM = "image_over_max_ram"
+MIN_DEFAULT_CAP = 2**29
+"""Below this default cap (0.5 GiB) the default reads one image at a time: too little to share."""
 
 
 @dataclass(frozen=True)
@@ -51,10 +60,41 @@ class Workers:
         A whole number of workers, at least 1, or ``"auto"``.
     max_ram
         With ``"auto"``, the bytes of memory the run may use, or None for no RAM cap.
+    fit
+        The default's own rule (:func:`default_workers`): one image at a time, instead of the
+        refusal ``image_over_max_ram``, when ``max_ram`` cannot hold the largest image to read.
+        A cap the user gives keeps its refusal.
     """
 
     count: int | Literal["auto"] = 1
     max_ram: int | None = None
+    fit: bool = False
+
+
+def default_max_ram(available: int | None) -> int | None:
+    """Return the default memory cap in bytes: half of ``available``, or None.
+
+    Half of ``available`` rounded down to 0.1 GiB (the figure the notebook shows), in bytes.
+    None when the available memory is unknown or that half is below :data:`MIN_DEFAULT_CAP`:
+    the default then reads one image at a time.
+    """
+    if available is None:
+        return None
+    tenths = int(available / 2 / 2**30 * 10)
+    cap = round(tenths / 10 * 2**30)
+    return cap if cap >= MIN_DEFAULT_CAP else None
+
+
+def default_workers() -> Workers:
+    """Return the default workers (``RunMode(workers=None)``), from the memory available now.
+
+    ``"auto"`` under :func:`default_max_ram` of :func:`available_memory`, reading one image at
+    a time when that cap cannot hold the largest image (:attr:`Workers.fit`); one image at a
+    time when there is no default cap. The notebook starts from the same rule (owner decision
+    of 7 December 2026: one default on every route).
+    """
+    cap = default_max_ram(available_memory())
+    return Workers(1) if cap is None else Workers(AUTO, cap, fit=True)
 
 
 def available_cpus() -> int:
@@ -295,6 +335,8 @@ def plan_workers(
         return WorkerPlan(count)
     largest = max(estimates.values())
     budget = workers.max_ram - PARENT_RESERVE
+    if largest > budget and workers.fit:  # the default: one at a time, as the notebook starts
+        return WorkerPlan(1)
     if largest > budget:
         over = sorted(rel for rel, needed in estimates.items() if needed > budget)
         return WorkerPlan(0, over_max_ram(over, largest, workers.max_ram))
