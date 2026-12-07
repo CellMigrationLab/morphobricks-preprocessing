@@ -78,6 +78,8 @@ NOTEBOOK_METHODS = {
     "check_folder": [],
     "show_preview": [],
     "run": [],
+    "load_run_settings": [],
+    "save_run_settings": [],
     "show_statistics": [],
 }
 

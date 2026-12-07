@@ -69,6 +69,7 @@ import os, signal, sys
 from pathlib import Path
 from morphobricks_preprocessing import prefill_mapping, run_experiment
 from morphobricks_preprocessing.run import resume
+from morphobricks_preprocessing.run.modes import RunMode
 
 root, out, kill_at = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
 read = resume._read_file
@@ -81,7 +82,8 @@ def killing(*args, **kwargs):
     return read(*args, **kwargs)
 
 resume._read_file = killing
-run_experiment(root, prefill_mapping("TYX"), output_folder=out)
+# One image after another (not the default Auto), so the kill falls at a known file.
+run_experiment(root, prefill_mapping("TYX"), output_folder=out, mode=RunMode(workers=1))
 """
 
 

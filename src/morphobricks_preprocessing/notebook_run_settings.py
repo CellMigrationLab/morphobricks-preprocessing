@@ -44,8 +44,8 @@ from .run_request import (
 
 SETTINGS_FILE_HELP = (
     "A settings file (TOML) holds the run's settings, to keep beside the results or to run the "
-    "same way from Python (<code>preprocess_dataset(plan, settings=FILE)</code>) or the command "
-    "line (<code>run --settings FILE</code>). <b>Load settings</b> changes only the settings the "
+    "same way from Python (<b>preprocess_dataset(plan, settings=FILE)</b>) or the command "
+    "line (<b>run --settings FILE</b>). <b>Load settings</b> changes only the settings the "
     "file names; the others stay as shown (the earlier run's, or the defaults). <b>Save "
     "settings</b> never replaces an existing file."
 )
