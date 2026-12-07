@@ -114,13 +114,13 @@ def test_describe_publish_is_refused_over_a_saved_tag_review(
             rows.override.buttons[key].click()
             rows.override.confirm_button.click()
     expected = []
-    real = notebook_check_save.publish_draft
+    real = notebook_check_save.publish_saved_draft
 
     def spy(*args, **kwargs):
         expected.append(kwargs.get("expected"))
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(notebook_check_save, "publish_draft", spy)
+    monkeypatch.setattr(notebook_check_save, "publish_saved_draft", spy)
     _set_row(nb, ("rep1", 3), TAGS)
     answer_all(nb)
     assert nb.save_experiment()

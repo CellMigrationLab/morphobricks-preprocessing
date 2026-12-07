@@ -12,6 +12,7 @@ from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
 from . import notebook_style as ui
 from .dataset import CONSISTENCY_CODES
+from .dataset_check import check_folder
 from .discovery import check_output_folder, default_output_folder
 from .manifest import MANIFEST_FILENAME
 from .notebook_folder_inputs import FoldersEditedError, check_inputs, expected_check_failure
@@ -26,8 +27,7 @@ from .notebook_render import (
     issues_html,
     labels_html,
 )
-from .run import Preflight, preflight
-from .unit_consistency import unit_checked
+from .run import Preflight
 from .validation import ValidationIssue, plural
 
 CHECK_LABEL = (" Check folder", "search")
@@ -263,7 +263,7 @@ class _FolderStep:
             try:
                 with self.log.attached(), wait.ticking():  # the time goes on (#579)
                     masks, mask_axes = self._check_masks_arguments(Path(folder).resolve())
-                    found = preflight(
+                    checked_folder = check_folder(  # the first step of every route (check)
                         folder,
                         self._output_folder(),
                         exclude=self._excluded(),
@@ -275,8 +275,9 @@ class _FolderStep:
                         progress=check_progress(wait),
                         recorded=recorded,
                     )
+                    found = checked_folder.found
                     wait.phase("Comparing the images within each folder")
-                    pre = unit_checked(found)  # a described run checks inside each unit
+                    pre = checked_folder.checked  # a described run checks inside each unit
                     self._note_edits()  # a check fills only what the user left as filled
                     self.missing_as_singleton.set(
                         self._recorded_missing_as_singleton(), notify=False

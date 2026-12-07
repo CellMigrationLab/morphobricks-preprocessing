@@ -17,7 +17,10 @@ from test_notebook_check_save import FOLDERS, add_folder
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
-from morphobricks_preprocessing import notebook_folder, notebook_progress  # noqa: E402
+from morphobricks_preprocessing import (  # noqa: E402
+    dataset_check,  # noqa: E402
+    notebook_progress,
+)
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
 from morphobricks_preprocessing.run.preflight import ACQUISITION_PARTS, preflight  # noqa: E402
@@ -44,7 +47,7 @@ def nothing_read(monkeypatch):
     monkeypatch.setattr(
         "morphobricks_preprocessing.notebook_quick_scan.discover_experiment", refuse
     )
-    monkeypatch.setattr(notebook_folder, "preflight", refuse)
+    monkeypatch.setattr(dataset_check, "preflight", refuse)
     monkeypatch.setattr("morphobricks_preprocessing.notebook_restore.earlier_work", refuse)
 
 
@@ -101,13 +104,13 @@ def test_the_folder_check_runs_with_a_ticking_time(tmp_path, monkeypatch):
 
     monkeypatch.setattr(notebook_progress.Wait, "ticking", spy)
     inside = []
-    real_preflight = notebook_folder.preflight
+    real_preflight = dataset_check.preflight
 
     def watched(*args, **kwargs):
         inside.append(list(ticking))
         return real_preflight(*args, **kwargs)
 
-    monkeypatch.setattr(notebook_folder, "preflight", watched)
+    monkeypatch.setattr(dataset_check, "preflight", watched)
     nb.check_button.click()
     assert inside == [[nb.folder_status]] and nb.preflight is not None
 

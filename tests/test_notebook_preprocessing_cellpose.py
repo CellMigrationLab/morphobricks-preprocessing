@@ -370,7 +370,7 @@ def test_cell_5_run_again_after_it_registered_the_masks_is_not_refused(tmp_path,
 
 def pressed_with_a_failed_check(tmp_path, monkeypatch, error):
     """Return the app, cell 5 and the run after a press whose folder check raised ``error``."""
-    from morphobricks_preprocessing import notebook_folder
+    from morphobricks_preprocessing import dataset_check
 
     nb = ran_app(tmp_path)
     out = nb.result.output_folder
@@ -379,12 +379,12 @@ def pressed_with_a_failed_check(tmp_path, monkeypatch, error):
     registration = register_step(nb, step)
     registration.choices["Cells"].value = "instances"
     nb.confirm_button.click()  # a change since cell 3's check: the press checks the folders
-    real = notebook_folder.preflight
+    real = dataset_check.preflight
 
     def failing(*args, **kwargs):
         raise error
 
-    monkeypatch.setattr(notebook_folder, "preflight", failing)
+    monkeypatch.setattr(dataset_check, "preflight", failing)
     before = snapshot(out)
     return nb, registration, out, before, real
 
@@ -393,7 +393,7 @@ def test_a_failed_folder_check_says_so_in_cell_5_not_the_axes(tmp_path, stub, mo
     # Before, cell 5 said to confirm the axes again (there was no check to confirm), the
     # reason was drawn only in cell 3, and every later press raised AttributeError out of the
     # click handler with the axes line left on screen.
-    from morphobricks_preprocessing import notebook_folder
+    from morphobricks_preprocessing import dataset_check
 
     nb, registration, out, before, real = pressed_with_a_failed_check(
         tmp_path, monkeypatch, OSError("Drive stopped answering")
@@ -407,7 +407,7 @@ def test_a_failed_folder_check_says_so_in_cell_5_not_the_axes(tmp_path, stub, mo
     assert "did not finish" in registration.status.value
     again = register_step(nb, registration.segmentation)  # cell 5 run again
     assert "did not finish" in again.status.value
-    monkeypatch.setattr(notebook_folder, "preflight", real)  # Drive answers again
+    monkeypatch.setattr(dataset_check, "preflight", real)  # Drive answers again
     nb.check_button.click()  # cell 3's check, as the refusal says; the axes, then Register
     nb.quick_confirm.click()
     assert registration.register(), registration.status.value

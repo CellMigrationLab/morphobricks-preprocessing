@@ -1,12 +1,19 @@
 """MorphoBricks-Spec ADR 0014 S6/G10: every route gives the same outputs and the same refusals.
 
-One described experiment is preprocessed through each documented route: Python
-(``register_dataset``, ``preprocess_dataset``), the command line (``describe --publish``,
-``run``) and the notebook (its folder check and run, after the description the command line
-published, as its *Check and save* publishes the same file). The tables (values, dtypes,
-missingness), the description, the records and the reports must be identical once the volatile
+One experiment is described and preprocessed through each documented route, from the raw folder:
+Python (``scan_dataset``, ``register_dataset``, ``validate_dataset``, ``preprocess_dataset``), the
+command line (``describe --publish``, ``check``, ``run``) and the notebook, driven by its own
+cards and buttons as a user clicks them (*Check folder*, the axis roles, *Channels*, *Design*,
+*Check and save*, *Compute histograms*). The notebook's folder check and its *Check and save*
+go through the same orchestration as Python's (``dataset_check.check_folder`` and the
+description service, ``description_service``). Every file each route wrote is compared by the
+Spec's rules: the tables (values, dtypes, missingness), the description and
+``experiment_design.csv``, the records and the reports must be identical once the volatile
 fields (timestamps, durations, absolute paths) are removed. An undescribed folder is refused
 with the same code on each route. A new route is added here, or the gate refuses it.
+
+The notebook dates every confirmation the day of the click (never a typed date), so the other
+routes state that same day.
 """
 
 from __future__ import annotations
@@ -14,11 +21,14 @@ from __future__ import annotations
 import re
 import shutil
 import sys
+from datetime import date
 from pathlib import Path
+
+import pytest
 
 import morphobricks_preprocessing as mp
 from morphobricks_preprocessing.cli import main
-from test_python_api import DAY, experiment, fast
+from test_python_api import experiment, fast
 
 # The Spec's shared helpers, vendored with the ADR 0014 gates (tools/gates.PIN).
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "gates"))
@@ -55,10 +65,12 @@ def _report_text(first: bytes, second: bytes, name: str) -> list[str]:
 
 
 DESCRIBE = ["--channels", "DNA,ACTIN", "--image-type", "channels", "--accept-ids", "--comparable"]
+TAGS = ["DNA", "ACTIN"]
+DAY = date.today().isoformat()  # the day the notebook gives every confirmation it records
 
 
 def _python(root, out):
-    assert mp.register_dataset(mp.scan_dataset(root, out), fast()).published
+    assert mp.register_dataset(mp.scan_dataset(root, out), fast(confirmed_on=DAY)).published
     assert mp.validate_dataset(root, out).ok  # the check every route makes before its run
     assert mp.preprocess_dataset(mp.plan_preprocessing(root, out)).written
 
@@ -71,21 +83,37 @@ def _cli(root, out):
 
 
 def _notebook(root, out):
+    """The shipped notebook's steps, by its own cards and buttons; nothing published for it."""
+    pytest.importorskip("ipywidgets")
+    pytest.importorskip("matplotlib")
     from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook
 
-    assert main(["describe", str(root), "--output", str(out), *DESCRIBE,
-                 "--confirmed-on", DAY, "--publish"]) == 0  # fmt: skip
-    nb = PreprocessingNotebook(str(root))
+    nb = PreprocessingNotebook(str(root), output_folder=str(out))
     nb.welcome()
-    nb.folder_step()
-    nb.output.value = str(out)
-    nb.axis_step()
-    nb.run_step()
-    nb.check_button.click()
-    nb.preview_button.click()
-    nb.preview_checked.button.click()
+    nb.steps()  # the stepper of the shipped notebook
+    nb.results_step()
+    nb.check_button.click()  # 1. Images: Check folder (writes check's report)
+    nb.preview_checked.set(True)  # 2. Axes: the roles the headers name, reviewed and confirmed
+    nb.show_preview()
     nb.confirm_button.click()
-    assert nb.run().written
+    nb._stepper.go(2)  # 3. Channels
+    nb.type_line.apply.click()  # the image type: "Use for all folders"
+    labels = nb.channel_labels
+    for row, text in zip(labels.rows, TAGS, strict=True):
+        row.id_box.value = text
+    labels.confirm.button.click()
+    guide = nb.channel_grid.guide
+    guide.same.value = "yes"  # the same channel order for the whole dataset (fast mode)
+    for drop, tag in zip(guide.drops[guide.rows[0].key], TAGS, strict=True):
+        drop.value = tag
+    assert guide.submit()
+    for condition in ("ctrl", "treated"):  # 5. Design: compared against nothing, as the CLI
+        nb.reference_boxes[condition].value = ""
+    nb.design_confirm.click()
+    for toggle in list(nb.same_way.values()):  # 6. Check and save: "prepared the same way?"
+        toggle.button.click()
+    assert nb.save_experiment()  # Yes, save the experiment description
+    assert nb.run().written  # 7. Run: Compute histograms
 
 
 ROUTES = {"python": _python, "cli": _cli, "notebook": _notebook}

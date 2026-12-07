@@ -8,7 +8,9 @@ date the day of the click). Then the short names that never change once saved, w
 reader and the run's checks say about the exact bytes (:mod:`.description_candidate`), the
 change of the derived ``experiment_design.csv``, and one **Yes, save the experiment
 description** click: it adopts every short name, publishes ``morphobricks.toml`` under the lock
-and writes ``experiment_design.csv`` (:func:`.run.draft_file.publish_draft`). Run waits for it.
+and writes ``experiment_design.csv`` through the description service Python's
+``register_dataset`` uses too (:mod:`.description_service`: the candidate, its check and
+:func:`~.description_service.publish_saved_draft`). Run waits for it.
 
 On reopening, a published file whose folders did not change folds every screen behind one green
 line ("Saved on …, nothing changed. [Run] [Change…]"); new or removed folders are listed in
@@ -27,23 +29,19 @@ import ipywidgets as widgets
 from . import notebook_style as ui
 from .axes import AxisReview
 from .axis_review import review_axes
-from .channel_moves import publication_terms
 from .description import DescriptionError
-from .description_candidate import (
-    CandidateCheck,
-    check_candidate,
-    refused_names,
-    unanswered_references,
-)
+from .description_candidate import CandidateCheck, refused_names, unanswered_references
 from .description_removal import Removal
 from .description_review import comparisons, short_names
-from .draft import DraftError
-from .draft_answers import (
-    RepeatAnswer,
-    apply_answers,
-    description_from_draft,
-    missing_confirmations,
+from .description_service import (
+    NO_DRAFT,
+    build_candidate,
+    confirmations_for,
+    publish_saved_draft,
+    review_candidate,
 )
+from .draft import DraftError
+from .draft_answers import RepeatAnswer, apply_answers, missing_confirmations
 from .draft_format import DraftFileError
 from .fingerprint import changed_since_check
 from .mask_answers import masks_unanswered
@@ -65,7 +63,6 @@ from .notebook_replicates import _ReplicateBoxes
 from .published_answers import kept_date
 from .run import OutputLockedError
 from .run.description_file import PublicationRefused
-from .run.draft_file import NO_DRAFT, publish_draft
 from .validation import plural
 
 INTRO = (
@@ -178,9 +175,9 @@ class _CheckSaveScreen(_ReplicateBoxes):
         key = (id(state), id(self.confirmed_mapping))
         if getattr(self, "_published_check_key", None) != key:
             self._published_check_key = key
-            self._published_checked = check_candidate(
-                state.description, self.preflight, roles, state.description
-            )
+            self._published_checked = review_candidate(  # the description service's check
+                state.description, self.preflight, roles, published=state.description
+            ).check
         return self._published_checked
 
     def _review(self) -> AxisReview:
@@ -330,8 +327,8 @@ class _CheckSaveScreen(_ReplicateBoxes):
 
     def _candidate_check(self, answers: object) -> CandidateCheck | None:
         """Build the candidate from the answers and check its exact bytes; None if refused."""
-        try:
-            candidate = description_from_draft(
+        try:  # the description service (also Python's register_dataset): candidate, check
+            candidate = build_candidate(
                 self._draft_base, answers, channel_counts=self._channel_counts()
             )
         except DraftError as exc:
@@ -339,9 +336,17 @@ class _CheckSaveScreen(_ReplicateBoxes):
             return None
         roles = None if self.confirmed_mapping is None else self._review().file_mappings
         state = self._published()
-        published = state.description if state is not None else None
-        removals, confirmations = self._publication_terms(state, candidate)
-        return check_candidate(candidate, self.preflight, roles, published, confirmations, removals)
+        if state is None:
+            return review_candidate(candidate, self.preflight, roles).check
+        return review_candidate(
+            candidate,
+            self.preflight,
+            roles,
+            published=state.description,
+            reconciliation=state.reconciliation,
+            removals=self._removals_given(state),
+            confirmed=self._confirmed(),
+        ).check
 
     def _folder_cell(self, key: tuple[str, str], text: str) -> widgets.Widget:
         """Return a folder of the pairing card, with its picture."""
@@ -496,15 +501,16 @@ class _CheckSaveScreen(_ReplicateBoxes):
     def _publication_terms(self, state: object, candidate: object) -> tuple[tuple, tuple]:
         """Return the removals the user confirmed and the re-confirmations publication is given.
 
-        The shared rule (:func:`.channel_moves.publication_terms`, also Python's): the same terms
-        go to publication and to the pre-save check, so Save is enabled only for what
-        publication accepts (the moves and header-name changes confirmed on Channels).
+        The description service's rule (:func:`.description_service.confirmations_for`, also
+        Python's): the same terms go to publication and to the pre-save check, so Save is
+        enabled only for what publication accepts (the moves and header-name changes confirmed
+        on Channels).
         """
         if state is None:
             return (), ()
         removals = self._removals_given(state)
-        terms = publication_terms(
-            state.description, candidate, state.reconciliation, removals, self._confirmed()
+        terms = confirmations_for(
+            candidate, state.description, state.reconciliation, removals, self._confirmed()
         )
         return removals, terms
 
@@ -517,17 +523,17 @@ class _CheckSaveScreen(_ReplicateBoxes):
         )
 
     def _publish(self) -> object:
-        """Publish the saved draft with the removals the user confirmed."""
+        """Publish the saved draft with the removals the user confirmed (description service)."""
         state, today = self._published(), date.today().isoformat()
         removals, confirmations, recorded = (), (), None
         if state is not None:
-            candidate = description_from_draft(
+            candidate = build_candidate(
                 self._draft_base, self.draft_answers, channel_counts=self._channel_counts()
             )
             removals, confirmations = self._publication_terms(state, candidate)
             recorded = today if state.reconciliation.counts else None
         output = self._design_folder()
-        publication = publish_draft(
+        publication = publish_saved_draft(
             output,
             self._draft_base,
             channel_counts=self._channel_counts(),
