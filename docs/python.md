@@ -288,7 +288,7 @@ Stated pixel sizes are `wf.calibration_entry(target, axis, size, unit)` statemen
 records them. Named-axis copies, OME-Zarr copies and Z projections are previewed with
 `wf.preview_conversion(experiment, mapping, destination, ...)` and written with
 `wf.convert_experiment(...)`, with an explicit `projection=wf.Projection("max")`; describe and
-run the copies as their own experiment. See the [user guide](user_guide.md) §5 for what each
+run the copies as their own experiment. See the [user guide](user_guide.md#5-step-2-axes-and-pixel-size) for what each
 statement and option means.
 
 ## Errors

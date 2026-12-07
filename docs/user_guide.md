@@ -1,181 +1,972 @@
-# User Guide
+# MorphoBricks preprocessing: user guide
 
-The preprocessing brick reads an experiment folder of microscopy images (TIFF or
-OME-Zarr) and computes
-one intensity histogram for every 2D plane. The histograms, with each plane's labels, are
-saved in `plane_histograms.parquet`. Later MorphoBricks tools (for example patch extraction)
-use this table to calculate normalisation parameters per condition, repeat or image without
-reading the pixels again.
+This is the start page for the preprocessing brick. It follows the notebook, step by step.
+Each step says what you do in the notebook, the Python call and the command-line command that
+do the same job, what is written, and the refusals you may meet, with their codes and fixes.
 
-New to the command line? Start with the [quick start](#quick-start-from-a-terminal) after
-the installation section.
+The brick reads an experiment folder of microscopy images (TIFF or OME-Zarr). It computes one
+intensity histogram per channel for every 2D plane and saves them in `plane_histograms.parquet`.
+Later MorphoBricks tools use this table to calculate normalisation per condition, repeat or
+image without reading the pixels again.
 
-The brick **never changes your images** and never normalises them itself. It writes only to
-its own output folder, which is never inside the experiment folder.
+The brick never changes your images. It never normalises them. It writes only to its own
+output folder, which is never inside the experiment folder.
 
-## 1. Installation
+For function signatures see [python.md](python.md). For the rules other bricks rely on see
+[contract.md](contract.md).
 
-For the notebook, you need Python 3.11 or newer and JupyterLab (or Google Colab). For the
-command line only, see [Installing for the command line](#installing-for-the-command-line)
-below. Download
-[`notebooks/MorphoBricks_Preprocessing.ipynb`](../notebooks/MorphoBricks_Preprocessing.ipynb),
-open it and run its three code cells in order:
+## Contents
 
-1. **Install MorphoBricks preprocessing** prepares the environment and prints the versions.
-   Running it again installs nothing that is already there; no restart is needed.
-2. **Mount Google Drive** connects Google Drive on Google Colab. In JupyterLab or
-   LabConstrictor it prints a one-line note and does nothing.
-3. **Run preprocessing** displays the complete preprocessing widget app. Run before cell 1,
-   it stops with one line saying to run cell 1. On Colab without Drive mounted it opens the
-   app after one line: "Google Drive is not mounted: only files on this Colab runtime are
-   visible, and they are deleted when the runtime stops." It never runs an earlier cell for
-   you.
+**Part 1: the guide, in notebook order**
 
-Cell 1 chooses one source:
+1. [Three ways to run it, and where they differ](#1-three-ways-to-run-it-and-where-they-differ)
+2. [Before you start](#2-before-you-start)
+3. [Notebook cells 1 to 3: install, Drive, open the app](#3-notebook-cells-1-to-3-install-drive-open-the-app)
+4. [Step 1: Images](#4-step-1-images)
+5. [Step 2: Axes and pixel size](#5-step-2-axes-and-pixel-size)
+6. [Step 3: Channels](#6-step-3-channels)
+7. [Step 4: Masks (optional)](#7-step-4-masks-optional)
+8. [Step 5: Design](#8-step-5-design)
+9. [Step 6: Check and save](#9-step-6-check-and-save)
+10. [Step 7: Run](#10-step-7-run)
+11. [Optional: Cellpose (cells 4 and 5)](#11-optional-cellpose-cells-4-and-5)
+12. [What to hand to the next brick](#12-what-to-hand-to-the-next-brick)
+13. [Running again, and excluding images](#13-running-again-and-excluding-images)
+14. [Troubleshooting](#14-troubleshooting)
 
-1. **Nearby checkout:** when the kernel is running in this repository or one of its subfolders,
-   use that checkout's source code. The checkout must be the commit the notebook pins
-   (`RELEASE_REF`) with no uncommitted changes, and setup prints its commit and tree state. Any
-   other commit or edited tree is refused; developers set `DEVELOPMENT_OVERRIDE = True` at the
-   top of cell 1 to use it, and the printed header then says so. An editable install
-   (`pip install -e`) of a checkout elsewhere follows the same rule: used when it is the clean
-   `RELEASE_REF` commit, otherwise refused (never replaced, since a developer set it up).
-   `DEVELOPMENT_OVERRIDE` covers local checkouts only: an installed package of another commit
-   is still replaced.
-2. **Matching installed package:** otherwise, reuse an installed preprocessing package only
-   when pip recorded (its `direct_url.json`, PEP 610) that it installed `RELEASE_REF` from the
-   notebook's GitHub repository. The version number alone is never enough: the same version
-   built from another commit, another repository or no record is replaced by `RELEASE_REF`
-   (#371). pip would keep such a package (same version), so cell 1 reinstalls the package
-   alone at `RELEASE_REF` (`--force-reinstall --no-deps`) before installing what is missing.
-3. **Pinned GitHub source:** otherwise install the notebook's immutable `RELEASE_REF`, never
-   moving `main`.
+**Part 2: reference** (look things up here)
 
-Missing notebook dependencies are installed into the same Python environment as the kernel.
-A local checkout is installed in editable mode when it needs dependencies. Setup prints the
-preprocessing version and commit, the normalization and ipywidgets versions, the notebook
-version and the selected source; after an installation it reads the commit again and stops if
-pip did not install `RELEASE_REF`, naming the `pip install --force-reinstall --no-deps` command
-that replaces it (a restart would not help there). Installation needs internet access, and the GitHub option needs Git. If another copy
-of the package is already loaded, restart the kernel before switching source checkouts. When
-pip replaces a preprocessing the kernel had already imported, cell 1 stops and asks for a
-restart (the loaded module stays the old copy until then); run it again after the restart: it
-installs nothing more. The Cellpose notebook's cell 1 does the same. Both also stop when the
-package the kernel imports is not the copy pip installed (for example when the working folder
-is a checkout's `src` folder): pip's record would then name a commit that is not the code
-running.
+- [Reference A: the experiment folder and the masks folder](#reference-a-the-experiment-folder-and-the-masks-folder)
+- [Reference B: Cellpose in detail](#reference-b-cellpose-in-detail)
+- [Reference C: supported images](#reference-c-supported-images)
+- [Reference D: the notebook app, widget by widget](#reference-d-the-notebook-app-widget-by-widget)
+- [Reference E: the command line in detail](#reference-e-the-command-line-in-detail)
+- [Reference F: output files](#reference-f-output-files)
+- [Reference G: every message code](#reference-g-every-message-code)
+- [Reference H: Python, lower-level functions and settings](#reference-h-python-lower-level-functions-and-settings)
+- [Reference I: installation and Google Colab in detail](#reference-i-installation-and-google-colab-in-detail)
 
-To install everything manually instead, run these commands in the environment used by
-your notebook kernel:
+## 1. Three ways to run it, and where they differ
 
-```bash
-python -m pip install "morphobricks-preprocessing[notebook] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"
-python -m pip install jupyterlab
-```
+You can prepare an experiment in the notebook, from Python, or from a terminal. All three
+need the same thing first: **a published experiment description** (`morphobricks.toml` in the
+output folder). It records your answers: what each channel is, which folders are which
+condition and repeat, and what each mask is. A run without it is refused
+(`A_DESCRIPTION_REQUIRED`).
 
-To read OME-Zarr images, install the `zarr` extra too:
-`python -m pip install "morphobricks-preprocessing[notebook,zarr] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"`.
+| Notebook step | Python | Command line |
+|---|---|---|
+| 1. Images | `scan_dataset`, then `validate_dataset` | `describe` (preview), then `check` |
+| 2. Axes and pixel size | `plan_preprocessing(axes=...)`, `workflow.update_calibration`, `workflow.convert_experiment` | `run --axes`, `calibrate`, `convert` |
+| 3. Channels | `describe_dataset` with `FastStatements` or `workflow.DraftAnswers` | `describe --channels ... --image-type ...` |
+| 4. Masks | `workflow.register_masks`, `validate_masks`, `convert_masks`, `generate_tissue_masks` | `declare-masks`, `masks`, `convert-mask`, `tissue-mask` |
+| 5. Design | the same statements and answers as step 3 | `describe --accept-ids --id --comparable --confirmed-on` |
+| 6. Check and save | `register_dataset` | `describe --publish` |
+| 7. Run | `plan_preprocessing`, `preprocess_dataset` | `run` |
+| Cellpose (cells 4 and 5) | `workflow.segment_dataset` | none |
 
-Start JupyterLab with `jupyter lab` and open the notebook. **Browse…** opens your computer's
-folder dialog; where no dialog can open (Google Colab, a remote server), it says so and you
-paste the path instead.
+**What the tests prove.** One test runs the same experiment through Python, the command line
+and the notebook (its own cards and buttons), from the raw folder. It compares the experiment
+description, the folder check and the run: every file written must be the same, apart from
+times and absolute paths. A second test does the same for answers given per acquisition
+(strict answers), between Python and the notebook only. Both tests are listed in
+`tools/gates_register.toml`.
 
-### Google Colab
+**What the tests do not prove.** The routes are not proven identical for anything else. In
+particular:
 
-Open the notebook in Google Colab (**File › Open notebook › GitHub**, or upload the file) and
-run the notebook's three code cells in order. On Colab:
+- **Strict answers on the command line.** The command line publishes fast mode only: one
+  channel list for the whole experiment. Different channel layouts need Python
+  (`workflow.DraftAnswers`) or the notebook.
+- **Masks.** Declaring, checking, converting and generating masks is not covered by the route
+  test. The commands and the notebook call the same functions, but nothing compares their
+  outputs.
+- **Cellpose.** There is no command line for Cellpose. The Cellpose notebooks do not yet call
+  the same functions as Python's `workflow.segment_dataset` and `workflow.register_masks`, and no
+  test compares their masks.
+- **Run settings.** The command line has no `--settings` file. Each route builds its own run
+  options. The defaults differ in one place: the notebook's **Images read at once** starts at
+  **Auto**; the command line's `--workers` and Python's default are **1**. A separate test
+  (`tests/test_run_workers_bytes.py`) checks that 1, 2, 4 and auto workers write the same
+  bytes on its fixtures. The route test does not set the number: each route runs with its own
+  default.
+- **Option rules.** Each route checks some options in its own code (for example the memory cap
+  and the number of workers on the command line). The words of a refusal can differ between
+  routes. The one refusal the route test compares is the refusal of an undescribed folder
+  (`A_DESCRIPTION_REQUIRED`).
 
-- cell 1 installs the notebook's pinned preprocessing revision, with its notebook
-  dependencies and the `zarr` extra when needed;
-- cell 2 connects your Google Drive: allow access in the window that opens. Your Drive is then
-  the folder `/content/drive/MyDrive`. Cell 3 refuses to open the app until Drive is
-  connected, so the data and the output are never silently put on the runtime's own disk;
-- uses Colab's native core ipywidgets support. The notebook accepts ipywidgets 7.7 or 8 and
-  does not force a widget upgrade, runtime restart or custom-widget manager.
+This guide does not claim that results are numerically identical beyond what those two tests
+compare.
 
-**Where to keep the data.** A Colab runtime is a temporary computer: everything on it except
-Google Drive is wiped when it disconnects (after some idle time, or after several hours).
+## 2. Before you start
 
-- Put the experiment folder on Google Drive and paste its path in step 1, for example
-  `/content/drive/MyDrive/experiment_2026_10`. **Browse…** cannot open a dialog on Colab: open
-  the **Files** panel in the left bar, right-click the folder, choose **Copy path** and paste.
-- Keep the output folder on Google Drive too, outside the experiment folder. The default,
-  next to the experiment folder, is right when the experiment is on Drive.
-- Keep both there for every session. The output records where the images were read (their
-  full path) and each image's size and modification time; a later run reuses the rows only
-  when the images are read from the same place. Do not copy the experiment to the runtime's
-  own disk to read it faster: the copy is lost when the runtime disconnects, and reading it
-  from another place recomputes every row.
+**What the brick does.** It reads image headers and pixels. It records what you tell it. It
+computes histograms. It does not correct images (no flat-field, no background subtraction), and
+it does not normalise them. Nothing is guessed: axes, channels, repeats, pixel sizes and mask
+types are always your answers. Suggestions are shown for you to review.
 
-**Limits of Google Drive** (the run behaves the same; these are things to know):
+**What you need.**
 
-- **One session per output folder.** On Google Drive the lock cannot guard an output folder
-  across machines or sessions. It only stops a second run in the same Colab runtime. Google
-  Drive copies files between computers with a delay, so a run started at the same time from
-  another Colab session, or from a computer that syncs the same Drive folder, is not
-  stopped. Use one session at a time per output folder on Drive.
-- **A lock left by a disconnected runtime.** If the runtime disconnects during a check or a
-  run, its lock stays in the output folder and the next check shows **The output folder is
-  locked**, naming the run that holds it (computer, process ID, start time). When you are
-  sure no other session uses the folder, press **Remove the lock of a stopped run**, then
-  check the folder again. The button never removes the lock of a process still running on
-  the same computer; outside the notebook, `remove_stale_lock(output_folder)` or
-  `--remove-stale-lock` do the same.
+- Python 3.11 or newer. Notebook: JupyterLab or Google Colab. Terminal: Git and an internet
+  connection (the package is installed from GitHub, not from a package index).
+- One experiment folder of TIFF (`.tif`, `.tiff`) or OME-Zarr images.
+- Somewhere to write the output, outside the experiment folder. The default is a folder
+  next to it, named `<experiment>_MorphoBricks_Preprocessing`.
 
-- **Unchanged images read again.** An image counts as unchanged when its size and
-  modification time are the same as at the last run. If Google Drive reports a file's
-  time differently later (for example after the file was synced again from another
-  computer), the image is read again. That costs time but never reuses wrong rows. The
-  other way round is not seen: a file rewritten with the same size and its modification
-  time set back (by a tool that restores times) counts as unchanged, and its earlier rows
-  are kept. Every run therefore compares each image's SHA-256 too (**Verify each image's
-  content**, ticked by default; CLI `--verify-content`), and every image is read once more per
-  run. Untick it (CLI `--no-verify-content`) to compare size and time only; the manifest then
-  records `verify_content: false`. An output folder keeps the choice of its earlier run.
-
-### Installing for the command line
-
-You need Python 3.11 or newer, Git and an internet connection. We recommend installing into a
-new Python virtual environment. JupyterLab is not required for command-line use.
+**Install for the command line or Python.**
 
 ```bash
 python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"
-```
-
-To read OME-Zarr images, or to make the optional H&E tissue mask (`tissue-mask`, §5), install
-the extras too:
-
-```bash
+# for OME-Zarr input and the H&E tissue mask:
 python -m pip install "morphobricks-preprocessing[zarr,he-mask] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"
 ```
 
-The package is installed from GitHub; it is not on a package index.
+Use the release tag you are installing in place of `v0.10.1`. The notebook installs the
+release it was made for by itself (cell 1). More in [Reference I](#reference-i-installation-and-google-colab-in-detail).
 
-## Quick start from a terminal
+**Folder tree.** The folders under the experiment folder give every image its labels. There
+are up to three levels:
 
-This is the shortest route for an experiment whose images all have the same channels in the
-same order. §5 explains each step and what to do when your experiment differs.
+```text
+my_experiment/
+    ctrl/                      condition
+        repeat_1/              biological repeat
+            run_a/             technical repeat (optional)
+                image_01.tif
+                image_02.tif
+    treated/
+        repeat_1/
+            image_01.tif       technical repeat: single (no folder)
+```
+
+- A folder holds either images or subfolders, never both (`tiff_outside_leaf`).
+- A missing level means one member: its label is `single`.
+- Folder names are your labels. Two folders with the same name under different conditions are
+  the same biological repeat (see [step 5](#8-step-5-design)).
+- Links are followed only when they stay inside the folder. See
+  [Reference A](#reference-a-the-experiment-folder-and-the-masks-folder) for every folder rule.
+
+**Supported images.** TIFF (including OME-TIFF and ImageJ hyperstacks) and OME-Zarr (NGFF
+0.4 and 0.5, `zarr` extra). Integer and floating-point pixel types; one pixel type per
+experiment. Only 2D planes are analysed: a Z-stack is refused (`z_stack_not_supported`), and
+you make 2D projections first (step 2). Time-lapses work: each time point is one plane. See
+[Reference C](#reference-c-supported-images).
+
+**Optional masks.** If your analysis needs masks, keep them in a masks folder outside the
+experiment folder. See [step 4](#7-step-4-masks-optional).
+
+**Success:** you know your experiment folder, your output folder, and what each folder level
+means.
+
+## 3. Notebook cells 1 to 3: install, Drive, open the app
+
+Download [`notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb`](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
+It is the combined notebook: preprocessing, then optional Cellpose segmentation and mask
+registration. Its cells 1 to 3 are the same as in
+[`MorphoBricks_Preprocessing.ipynb`](../notebooks/MorphoBricks_Preprocessing.ipynb), which stops
+after the run. Run the code cells in order (click a cell, press **Shift + Enter**).
+
+| Cell | What it does | What it writes |
+|---|---|---|
+| **1. Install MorphoBricks preprocessing** | Installs the release the notebook was made for, with its notebook dependencies. Running it again installs nothing that is already there. Prints **Ready** with the versions. It does not install Cellpose. | Python packages in the kernel's environment |
+| **2. Mount Google Drive** | On Google Colab, connects your Drive (your files are under `/content/drive/MyDrive`). Elsewhere it prints a note and does nothing. | nothing |
+| **3. Run preprocessing** | Opens the app with seven steps: Images, Axes, Channels, Masks, Design, Check and save, Run. | nothing until you act |
+| **4. Segment with Cellpose** (combined notebook) | See [section 11](#11-optional-cellpose-cells-4-and-5). | |
+| **5. Register the masks** (combined notebook) | See [section 11](#11-optional-cellpose-cells-4-and-5). | |
+
+Python and the command line need no cells. For them, "open the app" means: install the package
+and call the functions in the steps below.
+
+**Refusals you may meet**
+
+| Message | Meaning and fix |
+|---|---|
+| Cell 3 stops and names cell 1 | Cell 1 has not run in this session. Run it, then run cell 3 again. |
+| Cell 1 asks for a restart | pip replaced a package the kernel had already loaded. Restart the kernel, then run cell 1 again: it installs nothing more. |
+| A line says Google Drive is not mounted (Colab) | The app still opens, but only the temporary files of the Colab runtime are visible, and they are deleted when the runtime stops. Run cell 2 and keep the experiment and the output on Drive. |
+
+**Success:** cell 1 prints **Ready**, and cell 3 shows the app with its seven steps.
+
+On Google Colab keep the experiment and the output on Drive, one session at a time per output
+folder. See [Reference I](#reference-i-installation-and-google-colab-in-detail).
+
+## 4. Step 1: Images
+
+**Prerequisite:** the app is open (cell 3), or the package is installed.
+
+**In the notebook.**
+
+1. Give the experiment folder. The masks folder and the output folder are optional. Typing a
+   path reads nothing.
+2. Click **Scan the folders**. This lists the conditions and folders without reading any image
+   header, and shows one image chosen at random in the viewer.
+3. Look at the picture. If it looks wrong (a strip, stripes, channels that are really slices),
+   change a role under **Axes of this image**. What you leave there is only a proposal.
+4. Click **Looks right: read all image headers**. Every header is read and the proposal is
+   checked against every image.
+5. To leave out a damaged file, list it under **Exclude images**.
+
+If the output folder already holds earlier work, **Scan the folders** restores it (the headers
+it read, your saved answers, a finished run) and says what it restored. **Start fresh** forgets
+that and starts a new session. No file is changed or deleted.
+
+**In Python.**
+
+```python
+import morphobricks_preprocessing as mp
+
+scan = mp.scan_dataset("my_experiment")  # folder names only; nothing written
+print(scan.ok, scan.issues)  # a folder error stops here: rename the folder
+print(scan.draft.conditions)  # the IDs proposed for each folder
+print(scan.open_questions)  # what you still have to answer
+```
+
+`validate_dataset("my_experiment")` reads every header and writes its report. It needs a
+published description (see [step 6](#9-step-6-check-and-save)). To read headers before any
+description exists, use `describe_dataset` (step 3), which checks every header and writes
+nothing.
+
+**On the command line.**
 
 ```bash
-morphobricks-preprocessing describe my_experiment
+morphobricks-preprocessing describe my_experiment   # preview: proposed IDs, open questions
+morphobricks-preprocessing check my_experiment      # needs a published description
+```
+
+`describe` reads the folder structure and writes nothing. `check` reads every header and
+writes a report. Unlike the notebook, `check` refuses an experiment that has no published
+description, so on the command line you publish first (step 6), then check.
+Run `morphobricks-preprocessing describe --help` and `check --help` for every option.
+
+**What is written.** Never inside the experiment folder. In the output folder: the check report
+(`discovery_report.json` and `.txt`) and, in the notebook, `check_headers.json` (a cache of the
+headers it read, so reopening does not read unchanged images again).
+
+**Refusals you may meet**
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `experiment_not_found` | The folder does not exist. | Select an existing folder. |
+| `tiff_outside_leaf` | Images sit in a folder that also holds subfolders. | Move the images into a folder of their own. |
+| `invalid_name` | A folder or image name starts or ends with a space, or reads as a missing value (`NA`, `nan`, `none`, `null`, `n/a`). | Rename it. |
+| `case_conflict` | Two folders of one level differ only in upper or lower case. | Spell each name one way. |
+| `link_outside_folder` | A link leads outside the experiment folder. | Move (do not copy) the data into the folder. |
+| `mounted_folder` | A mounted disk or share sits inside the folder. | Copy the files in, or select the mounted folder itself. |
+| `image_named_as_mask` | An image is named like a mask (`f1_mask.tif` beside `f1.tif`). | Move it to a masks folder, exclude it, or rename it. |
+| `zarr_not_installed` | OME-Zarr images need the `zarr` extra. | Install it, or exclude the OME-Zarr images. |
+| `mixed_dtypes` | Images have different pixel types. | Process them separately, or convert. |
+| `inconsistent_dimensions` | Images store their dimensions in different orders. | Export them the same way, or process them separately. |
+
+The notebook shows the same codes in its check report. Every code is in
+[Reference G](#reference-g-every-message-code).
+
+**Success:** the scan lists your conditions and repeats, the viewer shows your images, and the
+header check reports no error.
+
+## 5. Step 2: Axes and pixel size
+
+**Prerequisite:** step 1 has read all headers.
+
+An image is cut into flat 2D planes. This step says what each stored dimension is: `X`, `Y`,
+`Z` (depth), `C` (channel), `T` (time), or `-` for a length-1 dimension with no role. It also
+records the pixel size.
+
+**Named by the file, or confirmed by you.** Some files name their axes in their metadata
+(OME-TIFF, ImageJ hyperstacks, OME-Zarr). Their roles are the file's own, and the run checks
+that your roles agree. A plain stack of pages does not name its axes. The roles you give are
+then your confirmation, and the run warns that they were not named (`axes_not_named`). Nothing
+is ever guessed.
+
+Examples (the order is the stored order of the dimensions):
+
+| Stored as | Roles | Example |
+|---|---|---|
+| channels, rows, columns | `CYX` | a two-channel fluorescence image |
+| rows, columns, colour samples | `YXC` | an RGB colour TIFF (colour is stored last) |
+| depth, channels, rows, columns | `ZCYX` | a Z-stack (project it first, see below) |
+
+**In the notebook.** Open **Axes**. One box per dimension shows its role, and the viewer
+redraws the image as the roles read it: a wrong role looks wrong. Click **Confirm these
+axes** (offered when every header names every axis), or **Yes, the example looks right** then
+**Confirm axis roles**. **Change axis roles** takes a confirmation back.
+
+*Pixel size.* One line shows the size from the headers, for example *Pixel size: 0.108 x
+0.108 um (from the headers, same in all 270 images)*. If the headers give none, type it once
+and click **Use for all images**, or leave the images uncalibrated. If the headers disagree,
+nothing is chosen for you: state one size for all images, or sizes per folder (**Set per
+imaging unit**).
+
+*Z-stacks.* A Z-stack is refused. The step offers **Z-stacks: save the dataset as
+projections**: choose maximum, mean or sum (there is no default), look at the preview, then
+**Write the projected copies and continue with them**.
+
+*Wrong or missing axis metadata.* If the check reports `axes_yx_swapped`, `axes_contradict_header`
+or `axes_x_before_y`, and you are sure of the roles, the card **Make named-axis copies**
+saves copies whose metadata name your roles.
+
+**In Python.**
+
+```python
+import morphobricks_preprocessing as mp
+from morphobricks_preprocessing import workflow as wf
+
+# Your confirmation of the roles (here: every image is stored as C, Y, X):
+axes = mp.AxisMapping("CYX", ("C", "Y", "X"))
+plan = mp.plan_preprocessing("my_experiment", axes=axes)
+print(plan.axes, plan.axes_source, plan.problems)  # source: given, recorded or headers
+
+# A pixel size the headers do not give: 0.65 um in X and Y for the whole experiment.
+entries = [wf.calibration_entry(".", axis, 0.65, "um") for axis in ("X", "Y")]
+wf.update_calibration("my_experiment_MorphoBricks_Preprocessing", lambda current: current.stating(entries))
+```
+
+If you leave `axes` out and every image names its axes, `plan.axes_source` is `"headers"`.
+Without either, `plan.problems` asks for `axes`. `update_calibration` writes
+`calibration.csv` under the output folder's lock; the next run records the sizes. Copies and
+projections: `wf.preview_conversion(...)` shows
+what would be written; `wf.convert_experiment(...)` writes it (use
+`projection=wf.Projection("max")` for Z-stacks). Describe and run the copies as their own
+experiment.
+
+**On the command line.**
+
+```bash
+morphobricks-preprocessing run my_experiment --axes CYX          # your roles, first run
+morphobricks-preprocessing calibrate my_experiment --size . XY 0.65 um
+morphobricks-preprocessing convert my_experiment --to my_experiment_named --axes CYX
+morphobricks-preprocessing convert my_experiment --to my_experiment_max --axes ZCYX --project max
+```
+
+`--axes` is needed only when some images are plain stacks. `check` prints the roles the
+headers suggest; they are a suggestion, not your confirmation. Run `calibrate --help` and
+`convert --help` for every option. Run preprocessing again after `calibrate`: the sizes are
+recorded by the next run. See [Reference E](#reference-e-the-command-line-in-detail) for
+`calibrate` and `convert` in full.
+
+**What is written.** `calibration.csv` in the output folder when you state sizes. Named-axis
+copies, OME-Zarr copies and projections go to the new folder you give, with a conversion
+record. Your originals are only read. The roles you confirm are recorded by the run, in
+`run_manifest.json`.
+
+**Refusals you may meet**
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `axes_not_confirmed` | No roles were given and no earlier run recorded them. | Give `--axes`, or confirm the roles in the notebook. |
+| `axes_contradict_header` | Your roles contradict the axes the header names. | Use the header's roles, or save named-axis copies. |
+| `axes_yx_swapped`, `axes_x_before_y` | Your roles would read the image transposed. Nothing is ever transposed. | Correct the roles, or save copies with Y before X (`convert`). |
+| `z_stack_not_supported` | An image has more than one depth slice. | Make 2D projections with `convert --project max` (or `mean`, `sum`) and use the copies. |
+| `inconsistent_dimensions` | Images store their dimensions in different orders. `convert` keeps each image's order and cannot fix this. | Export them the same way, or process them separately. |
+| `calibration_target_not_found` | `calibration.csv` names a folder or image that is not in the experiment. | Correct the target or remove the line. |
+| `calibration_differs_from_header` (warning) | A stated size differs from the metadata. The stated size is used. | Remove the statement if the metadata are right. |
+| `cannot_convert_pixel_type` | `convert`: 64-bit integers cannot be saved as OME-TIFF. | Save them again in a 32-bit type if the values fit. |
+
+**Success:** every image has confirmed roles, and the pixel size line says where each size
+comes from (headers, stated by you, or uncalibrated).
+
+## 6. Step 3: Channels
+
+**Prerequisite:** the axes are confirmed.
+
+This step records what the channel dimension holds, and which stain is at which channel.
+
+1. **Image type.** Either separate stains or markers (`channels`), or a colour picture (`rgb`).
+   The headers suggest one; it is recorded only when you click. A colour image has the
+   channels `R`, `G`, `B`, in that order, with a whole-number pixel type. An experiment that
+   mixes colour and separate-channel folders is refused in this version
+   (`R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`).
+2. **Names.** Name what you stained, using short labels (`DNA`, `ACTIN`). These are the channel
+   IDs. Later bricks ask for a channel by its ID, never by position.
+3. **Order.** For each folder, say which stain is at which stored channel (C0, C1, ...). The
+   viewer shows each channel with its header name beside the tag you chose.
+
+**Is the channel order the same for the whole dataset?** The notebook asks this first.
+
+- **Yes.** One list serves every acquisition. This is *fast mode*. The command line can only
+  do this.
+- **No.** Some folders store the channels in another order, or have an extra channel. You
+  choose how far one order goes: per biological-repeat folder, or per imaging unit (one
+  condition, repeat and technical repeat). **Submit** saves every row at once.
+
+Example of different layouts (the strict case): every `ctrl` image stores DNA then ACTIN;
+every `treated` image stores ACTIN, DNA, then FN. A later brick asking for `DNA` reads C0 in
+`ctrl` and C1 in `treated`. One asking for `FN` is refused for `ctrl`: **a channel a folder
+does not have stays absent, never zero.**
+
+**In the notebook** the tags you choose are saved with **Submit**. The saved answers go to
+`morphobricks.draft.json` in the output folder. A header name that disagrees with your tag
+lists the image and is not tagged until you confirm it.
+
+**In Python.** Fast mode (one channel list for the experiment):
+
+```python
+statements = mp.FastStatements(
+    channels=["COL", "FN"],  # the stored order: C0, C1
+    image_type="channels",  # or "rgb" with channels=["R", "G", "B"]
+    accept_ids=True,  # only after you reviewed scan.draft
+    comparable=True,  # see step 5: only if true
+    confirmed_on="2026-12-04",  # the day of these statements, never read from the clock
+)
+preview = mp.describe_dataset(scan, statements)  # checks every header; writes nothing
+print(preview.ready, preview.blockers, preview.issues)
+```
+
+For different layouts use `workflow.DraftAnswers` with one `UnitAnswer` per acquisition. The
+complete example is in [python.md](python.md#different-channel-layouts-strict-answers). A
+folder that holds the notebook's saved answers (`morphobricks.draft.json`) is refused
+(`R_DRAFT_EXISTS`, `workflow.DraftExists`): finish them in the notebook, or remove the file on
+purpose.
+
+**On the command line.**
+
+```bash
+morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type channels \
+    --accept-ids --comparable --confirmed-on 2026-12-04      # preview: add --publish to save
+```
+
+`--channels` lists the IDs in stored order. `--image-type rgb --channels R,G,B` is for colour.
+Colour scanner TIFFs whose header does not say colour (three interleaved samples under
+*minisblack*) need `--rgb-header-override`, and only if you know the samples are red, green and
+blue in that order. `--strict` exists but the answers it needs are given in the notebook. Run
+`morphobricks-preprocessing describe --help` for every option.
+
+**What is written.** Nothing yet in fast mode (it is published in step 6). Strict answers from
+the notebook go to `morphobricks.draft.json`.
+
+**Refusals you may meet**
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `R_FAST_LAYOUT_CONTRADICTION` | Some image contradicts your one channel list (another count, order, names or image type). One message lists every such image. Nothing is published. | Describe those acquisitions on their own in the notebook (or with `DraftAnswers`). |
+| `R_IMAGE_TYPE_CONTRADICTS_HEADER` | A header that says colour was answered as separate stains, or the other way round. | Answer to match the header, or correct the header. For colour scanner files use the RGB header override. |
+| `R_RGB_OVERRIDE_NOT_THREE_SAMPLES` | The override was given for images that are not three interleaved samples. | Remove the override. |
+| `rgb_not_possible` | RGB was chosen but the images are not three channels of a whole-number type. | Describe them as separate channels, or check the axes. |
+| `different_channel_counts` | Images of one folder have different numbers of channels. | Move the others to a folder of their own, exclude them, or correct the axis roles. |
+| `R_DRAFT_EXISTS` | The output folder holds answers saved in the notebook. The command line does not read them. | Finish them in the notebook, or remove the file. |
+| `R_CONFIRMED_ID_CHANGED` | A saved channel ID was changed. Saved IDs never change. | Undo the edit. |
+
+**Success:** every folder has an image type, and every channel has an ID. The preview says
+`ready`.
+
+## 7. Step 4: Masks (optional)
+
+Skip this step if your analysis does not use masks. Masks never change
+`plane_histograms.parquet`: they are checked and recorded for the bricks that measure objects.
+
+**Two kinds of mask.**
+
+- **Instance mask** (`instances`). Every object has its own whole number, 0 is the background.
+  Cellpose output is of this kind.
+- **Binary mask** (`binary`). Only foreground and background: 0 and one other value, stored as
+  integers or true/false. A tissue region is binary.
+
+A third answer, `parent_labels`, is for grouped labels: one value per parent, whose pixels lie
+in several pieces (for example mitochondria labelled with their cell's number).
+
+The representation is **never inferred from a file**. You say what each mask type is.
+
+**The mask folder layout.** Keep masks outside the experiment folder, with one mask per image,
+under the image's own name. There are two ways to name the mask type:
+
+```text
+my_experiment/ctrl/image_01.tif
+
+my_masks/Cells/ctrl/image_01.tif          (a) one subfolder per mask type
+my_masks/ctrl/image_01_cp_masks.tif       (b) the mask type as the file-name ending
+```
+
+Case (a) is declared as `Cells`. Case (b), which is how Cellpose names its files, is declared as
+`cp_masks` and given a clearer mask ID, for example `cp_masks=instances:Cells`. Do not mix the
+two for one mask. A mask is a TIFF label image with the width and height of its image. For a
+time-lapse the mask needs the same time points as its image. OME-Zarr label images inside an
+image are found automatically. See
+[Reference A](#reference-a-the-experiment-folder-and-the-masks-folder) for every rule.
+
+**Order of validation.** Masks pass through these checks, in this order:
+
+1. **Folder rules**, when you give the masks folder. It must be outside the experiment folder,
+   the copies and the output folder, and none of them may be inside it.
+2. **Header check** (`check`, or the notebook's folder check). Each mask is paired with its
+   image by name. The check reads its header: its size must match its image, it must hold
+   integers or true/false, and its axes must be named or stated. An undeclared mask type is
+   reported here (`R_MASK_TYPE_NOT_DECLARED`).
+3. **You declare what each mask type is** (`instances`, `binary` or `parent_labels`), or skip
+   a type you do not use.
+4. **Check and save** publishes the declarations in the experiment description.
+5. **Run** (with the masks folder) records the masks in the run's manifest. A mask that does
+   not fit its image under the confirmed axes stops the run.
+6. **Describe the masks** (the notebook) or `masks` (the command line) reads every mask's
+   pixels and checks them against the declared representation: a `binary` mask must hold 0
+   and at most one other value. It also reports how the mask types relate (which lie inside
+   which). Pixels cannot prove `instances` or `parent_labels`, so those are recorded as
+   checked once read.
+7. **Later bricks** accept only masks that step 6 read. An unchecked mask is refused
+   (`A_MASK_UNCHECKED`).
+
+The notebook offers **Describe the masks** only after a run, because it reads the masks the
+run recorded.
+
+**Converting a mask.** Some bricks need objects where your mask is binary, or one mask per
+class where you have a class image. **Convert a mask (optional)** writes new mask files; yours
+is only read. A binary mask becomes an instance mask (its 8-connected objects), and a class
+image becomes one binary mask per class value. The source must be declared and checked first.
+
+**Generated masks.** For 8-bit H&E (RGB) images, **Make an H&E tissue mask (optional)** writes
+a binary region mask by a fixed provisional rule (`he_tissue_v2` by default). It is a tissue
+region, to be used as a region (`region_mask`) in the next brick, never as cells. Preview it and
+look at the kept share first. Cellpose masks are generated in
+[section 11](#11-optional-cellpose-cells-4-and-5).
+
+**In the notebook.** Open **Masks**. For each mask type choose *separate objects*, *regions* or
+*grouped labels*. Nothing is chosen for you. After a run, press **Describe the masks**.
+**Convert a mask** and **Make an H&E tissue mask** are cards below.
+
+**In Python.**
+
+```python
+from morphobricks_preprocessing import workflow as wf
+
+out = "my_experiment_MorphoBricks_Preprocessing"
+wf.register_masks(out, {"cells": "instances"}, masks_folder="my_masks")  # your statement
+# run again so the run records the masks: preprocess_dataset(plan_preprocessing(..., masks_folder="my_masks"))
+checked = wf.validate_masks(output_folder=out)  # reads the masks; writes mask_relationships.json
+print(checked.ok, [i.code for i in checked.issues])
+wf.convert_masks(out, "TumorRegion", to_instances="TumorObjects")  # a mask declared binary; or to_classes="Tissue"
+wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v2")  # for a run of RGB images
+```
+
+**On the command line.**
+
+```bash
+morphobricks-preprocessing declare-masks --output my_experiment_MorphoBricks_Preprocessing \
+    --masks my_masks --type Cells=instances
+morphobricks-preprocessing run my_experiment --masks my_masks
+morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessing
+morphobricks-preprocessing convert-mask --output my_experiment_MorphoBricks_Preprocessing \
+    --mask TumorRegion --to-instances TumorObjects     # TumorRegion: a mask declared binary
+morphobricks-preprocessing tissue-mask --output he_MorphoBricks_Preprocessing --to HETissue
+```
+
+Run `declare-masks --help`, `masks --help`, `convert-mask --help` and `tissue-mask --help` for
+every option. More in [Reference E](#reference-e-the-command-line-in-detail).
+
+**What is written.** `morphobricks.toml` (the declarations, when you save), `ignored_masks.toml`
+(types you skip), `mask_representation.json` and `mask_relationships.json` (the masks step), and
+for conversions and generated masks the new files in the masks folder with a
+`mask_lineage.jsonl`. New files are never written over existing ones.
+
+**Refusals you may meet**
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `R_MASK_TYPE_NOT_DECLARED` | A mask type was found that the description does not declare. | Declare it (`--type TYPE=instances`, `binary` or `parent_labels`), or skip it (`--ignore TYPE`). |
+| `R_MASK_CONTRADICTS_REPRESENTATION` | A mask declared `binary` is stored as floats, or holds a negative value or two or more different positive values. | Declare it `instances` if every value is an object, or correct the file. |
+| `A_MASK_UNCHECKED` | The masks step has not read this mask, or it changed since. | Run the masks step again. |
+| `mask_planes_mismatch` | The mask does not have its image's time points. A 2D mask is never used for every plane of a time-lapse. | Save one mask plane per time point. |
+| `mask_size_mismatch` | A mask does not have the width and height of its image. | Check it was made from that image at full resolution. |
+| `mask_missing` (warning) | Some images have no mask of a kind others have. | Add the masks, or exclude the images. |
+| `experiment_inside_masks`, `output_inside_masks` | The experiment or the output folder is inside the masks folder. | Use a masks folder that holds only masks, beside the experiment. |
+| `mask_type_differs_in_case` | A mask type differs only in case from an existing masks folder. | Type the exact existing name, or choose another type. |
+| `mask_files_not_recorded` | `convert-mask` or the notebook: a declared mask has no file recorded by the run. | Run preprocessing with the masks folder, then convert. |
+
+**Success:** every mask type is declared, `masks` (or **Describe the masks**) finishes without
+error, and `mask_relationships.json` exists.
+
+## 8. Step 5: Design
+
+**Prerequisite:** channels are tagged.
+
+This step says which folders are which condition and biological repeat, and what each
+condition is compared against. Later bricks normalise each biological repeat over all its
+conditions together, so folders prepared together must be the same repeat.
+
+Terms:
+
+- **Condition**: what you varied (control, treated).
+- **Biological repeat**: one independent preparation. Technical repeats are repeated
+  acquisitions of the same preparation.
+- **ID**: a short name that later bricks use. It never changes once the description is saved.
+  The folder name is proposed when it can serve as an ID.
+- **Comparable**: your statement that the samples of one biological repeat were prepared and
+  imaged under the same circumstances, so that they can be compared with each other.
+
+**Paired example.** The same repeat name appears under both conditions. The two `repeat_1`
+folders are one group (paired): the same preparation, imaged for each condition.
+
+```text
+ctrl/repeat_1/    treated/repeat_1/
+ctrl/repeat_2/    treated/repeat_2/
+```
+
+**Unpaired example.** The repeat folders carry different names. They are not paired by name:
+each is its own repeat. If they were prepared together, say so (see below).
+
+```text
+ctrl/day_1/       treated/day_2/
+```
+
+If a repeat has another folder name in some condition (acquired a day later, for example),
+choose its group in the dropdown under **Edit names or pairing**. A group holds at most one
+folder per condition (`repeat_group_conflict`).
+
+**In the notebook.** One grid: conditions down, biological repeats across, and in the last
+column what each condition is compared against. If it is right, click **Looks right: confirm
+the design**. Otherwise change a comparison in the grid, or a name or the pairing under
+**Edit names or pairing**, first. The question *Were these prepared and imaged the same way?*
+is asked per replicate in step 6.
+
+**In Python.** The same statements as step 3: `accept_ids=True` accepts the proposed IDs,
+`ids={"control": "ctrl"}` names a folder that has no valid ID (`control` and `files` are
+reserved words), and `comparable=True` is your statement for every repeat. Per-repeat answers
+and the pairing (`DraftAnswers.pairing`) need `workflow.DraftAnswers`.
+
+**On the command line.**
+
+```bash
+morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type channels \
+    --id control=ctrl --accept-ids --comparable --confirmed-on 2026-12-04
+```
+
+`--comparable` answers for every biological repeat at once. Give it only if it is true for
+all of them. The command never fills in a date and never answers for you. The pairing and what
+each condition is compared against are set in the notebook (or with `DraftAnswers`).
+
+**What is written.** Nothing yet. The design is derived into `experiment_design.csv` when you
+save (step 6).
+
+**Refusals you may meet**
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `design_not_confirmed` | A repeat group is not confirmed as comparable. | Confirm it in step 6, and save again. |
+| `repeat_group_conflict` | A repeat group holds two folders of one condition. | Move one into another repeat in the pairing, and save again. |
+| `repeat_missing_conditions` (warning) | A repeat is not found in every condition. | Check the folder names. The group is used as it is. |
+
+**Success:** every repeat has a name, a comparison is chosen for each condition, and the grid
+says it is confirmed.
+
+## 9. Step 6: Check and save
+
+**Prerequisite:** steps 1 to 5 are answered.
+
+**In the notebook.** Open **Check and save**. Your experiment is restated in sentences. Answer
+for each replicate whether its folders were prepared and imaged the same way, read the short
+names (they never change once saved), then click **Yes, save the experiment description**. A
+line beside the button says what is still missing. Warnings (for example `W_UNUSED_CHANNEL`, a
+label no folder uses) are listed above the button. They do not stop the save.
+
+When you open the notebook again on a saved experiment, it restores your answers and the saved
+description. If folders were added or removed, or headers changed, the step lists what changed
+and asks one question for each: reopened repeats must be confirmed again, removed folders must
+be confirmed as removed, and a changed channel header name needs your click. A saved ID never
+changes. You then save again.
+
+**In Python.**
+
+```python
+registered = mp.register_dataset(scan, statements)  # publishes morphobricks.toml
+print(registered.published, registered.blockers)
+check = mp.validate_dataset("my_experiment")  # every header; writes its report
+for issue in check.issues:
+    print(issue.code, issue.message, issue.action)
+if not check.ok:
+    raise SystemExit("Fix the issues above first.")
+```
+
+`register_dataset` publishes only when nothing is missing. It raises `workflow.DescribeRefused`
+for a scan with errors and for fast-mode statements on a dataset whose description is already
+published: a published description is never overwritten. To change a published description,
+start from `scan.published_answers`, answer what changed and register again (see
+[python.md](python.md#changing-a-published-description)).
+
+**On the command line.**
+
+```bash
 morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type channels \
     --accept-ids --comparable --confirmed-on 2026-12-04 --publish
 morphobricks-preprocessing check my_experiment
-morphobricks-preprocessing run my_experiment
 ```
 
-1. The first `describe` shows the proposed IDs and the open questions. It writes nothing.
-2. The second `describe` publishes the experiment description. Every preprocessing run needs
-   it. Give `--comparable` only if the samples of each biological repeat were prepared and
-   acquired comparably.
-3. `check` inspects the folders, image headers and masks, and writes a report.
-4. `run` computes the histograms and writes the output folder,
-   `my_experiment_MorphoBricks_Preprocessing`.
+With `--publish`, the command publishes only when no question is open and every decision is
+confirmed. Otherwise it prints `Not published. What is missing:`, lists every item and exits with
+status 1. For a published description that already matches the folders it says `Nothing to
+publish`. It never changes a published description. It publishes new descriptions in fast mode
+only. `check` reads the folders, headers and any masks you give, writes a report and suggests
+axis roles. It does not measure pixels and does not repeat every check that `run` makes.
 
-If your analysis uses masks, declare them and run the `masks` command after preprocessing
-(§5, "Declaring existing masks or adding new masks").
+**What is written.** In the output folder: `morphobricks.toml` (the published description) and
+`experiment_design.csv` (derived, for people; nothing reads it back). `check` writes the report.
+A saved description is written under the output folder's lock, read back, and checked.
 
-## 2. Organising the experiment folder
+**Refusals you may meet**
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `A_DESCRIPTION_REQUIRED` | `check`, `run` or `masks` was given an experiment with no published description. Nothing is written. Exit status 1. | Publish it: `describe ... --publish`, or save it in the notebook. |
+| `R_DRAFT_EXISTS` | `describe --publish` found answers saved in the notebook. | Finish them in the notebook, or remove the file. |
+| `R_DRAFT_CHANGED` | Another notebook saved answers in the same output folder after yours. Nothing was saved. | Press **Check folder** to read them, then give your change again. |
+| `R_FAST_LAYOUT_CONTRADICTION` | An image contradicts the published fast-mode channel list. | Tag that acquisition on its own in the notebook. |
+| `output_locked` | Another run holds the output folder. | Wait, or if it was stopped press **Remove the lock of a stopped run** (`--remove-stale-lock`). Never while another session uses the folder. |
+| `R_UNIT_NOT_HOMOGENEOUS`, `R_HEADER_CONTRADICTION` | The headers no longer fit the published description. | Correct the description (tag the channels again) and publish again. |
+
+**Success:** `morphobricks.toml` exists in the output folder, and `check` ends without an error.
+
+## 10. Step 7: Run
+
+**Prerequisite:** a published description and confirmed axes.
+
+The run reads every image plane by plane and writes the histogram table.
+
+**In the notebook.** Open **Run** and click **Compute histograms**. Settings:
+
+- **Images read at once.** Starts at **Auto**: as many images at once as the processors and the
+  **Memory cap (GiB)** allow. The cap starts at half of the memory available when the notebook
+  started. The notebook starts at 1 when it cannot read the available memory or the cap cannot
+  hold your largest image. You can choose 1, 2, 4 or 8. The command line and Python start at 1.
+  The outputs do not depend on the number.
+- **Verify each image's content** (ticked by default). Reuses earlier rows only when the
+  image's SHA-256 is the one recorded, and reads every image once more. Untick it to compare
+  size and modification time only. The manifest records the choice.
+- **Mode.** `restart` (the default) reuses the rows of unchanged images. `full` recomputes
+  everything.
+
+After the run you see the result, the **intensity checks and plots**, and **Compare groups**
+(pooled statistics and a distribution per condition, repeat or image; it writes nothing).
+
+**Intensity warnings.** They are prompts to look, not verdicts. They report outliers, saturated
+pixels, narrow histogram ranges and channels that look alike or swapped. They never change a
+result and never stop a run. With very noisy data false warnings are frequent.
+
+**In Python.**
+
+```python
+plan = mp.plan_preprocessing("my_experiment")  # where each input comes from
+print(plan.axes, plan.axes_source, plan.problems, plan.ready)
+if not plan.ready:  # preprocess_dataset raises ValueError for an unready plan
+    raise SystemExit("; ".join(plan.problems))
+result = mp.preprocess_dataset(plan)
+print(result.written, result.read, result.unchanged, result.output_folder)
+```
+
+Settings: load a settings file with `morphobricks_preprocessing.settings.load_settings(path)` and
+pass the mapping as `settings=` (keyword only). Workers default to 1. See
+[Reference H](#reference-h-python-lower-level-functions-and-settings).
+
+**On the command line.**
+
+```bash
+morphobricks-preprocessing run my_experiment
+morphobricks-preprocessing run my_experiment --workers auto --max-ram 8GiB --mode restart
+```
+
+`run` prints the plan it uses (the roles, the image type and where each comes from) and runs it.
+Run `morphobricks-preprocessing run --help` for every option. The options are listed in
+[Reference E](#reference-e-the-command-line-in-detail). `--workers` defaults to 1. There is no
+`--settings` option. To write a settings file to edit and share, use
+`morphobricks-preprocessing settings -o preprocessing.toml`; the run command does not read it.
+
+**What is written.** In the output folder: `plane_histograms.parquet`, `image_qc.csv`,
+`experiment_design.csv`, `run_manifest.json`, and `discovery_report.json` and `.txt`. A run that
+stops still writes the report. The new results are written aside and switched in in one step,
+so a stopped run leaves the earlier results as they were. An interrupted run resumes: images
+already read are not read again. `written_at` is the only field of a run's outputs excluded from byte identity: two runs of the same inputs and settings, with any number of workers, write
+the same bytes in every file except that time (and the manifest SHA-256 the report names). See
+[Reference F](#reference-f-output-files).
+
+**Refusals you may meet**
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `A_DESCRIPTION_REQUIRED` | No published description. | Publish it (step 6). |
+| `axes_not_confirmed` | No roles given or recorded. | Give `--axes`, or confirm the axes. |
+| `experiment_not_recorded` | `run` was given no experiment folder and the output folder records none. | Give the experiment folder. |
+| `output_locked` | Another run is using the output folder. | Wait, or remove the lock of a stopped run. |
+| `image_over_max_ram` | `--workers auto` with `--max-ram`: one image needs more memory than the cap leaves. Nothing was read. | Raise the cap, lower `--memory-limit`, or use 1 worker. |
+| `source_changed_during_run` | An image changed while it was read. Nothing is published. | Wait until nothing writes to the experiment, then run again. The images already read resume. |
+| `mask_changed_during_run` | A mask changed before the run published. | Wait until the segmentation finishes, then run again. |
+| `copy_changed_after_conversion` | A folder of named-axis copies changed since `convert`. | Convert the originals again into a new folder. |
+| `R_MASK_TYPE_NOT_DECLARED` | A mask type is not declared. | Declare or skip it (step 4). |
+| `A_SCOPE_INCOMPLETE` | A later brick asked for a channel that some images lack. | Choose the units that have it, or a channel all have. |
+
+**Success:** the output folder holds `plane_histograms.parquet` and `run_manifest.json`, and
+the final message says the table was written.
+
+## 11. Optional: Cellpose (cells 4 and 5)
+
+Cellpose is available in the notebooks only. There is no command line for it. Python has
+`workflow.segment_dataset`. The combined notebook has two more cells after the app.
+
+**Prerequisites:** a finished run (step 7). Cellpose 4.2.1.1 and PyTorch, which cell 4 installs
+when you tick its box. Cellpose reads **2D images only** and at most three channels. A GPU
+is advised on Google Colab.
+
+**Cell 4: Segment with Cellpose.** It segments the run the app just finished, in the masks
+folder the run uses. It shows four steps, one at a time:
+
+1. **Folders.** The run and the masks folder (outside the experiment and the output folder).
+   **Open the run** checks the images against the run again. A run whose images changed since it
+   ran is refused.
+2. **Output and channels.** Choose *Cell mask*, *Nuclei mask* or *Both*. Choose the channels
+   by channel ID, or **By number** (counted from 1, only when every image has the same channels
+   in the same order). A channel some images lack cannot be used (`A_SCOPE_INCOMPLETE`).
+3. **Model and preview.** Choose the model (default `cpsam_v2`), the device (`cuda`, `mps` or
+   `cpu`) and the settings. **Preview** loads the model, segments one chosen image and writes
+   nothing. Choosing a built-in model and pressing **Preview** or **Segment** is your
+   consent to download that model's weights, once, from a pinned revision and checked against a
+   pinned SHA-256. A failed download is refused. A GPU that is not available is refused and
+   never replaced by the CPU. No other model is ever used instead.
+4. **Segment.** The whole experiment. Existing masks are never overwritten unless you tick it.
+
+Each mask type gets its own folder with a `segmentation_record.json`: the model, its weights
+file and SHA-256, the device, every setting, the channels and each image as written, skipped or
+failed.
+
+**Cell 5: Register the masks.** For each mask type cell 4 wrote, the step shows the declaration
+it would add:
+
+```toml
+[masks.Cells]
+source_type = "Cells"
+representation = "instances"
+```
+
+Nothing is declared until you tick each one and press **Register the masks**. The app then
+checks the folders again with the masks folder, saves the description, runs again (the
+histograms of unchanged images are reused) and describes the masks, in one press. Cellpose gives
+each object its own number, so only `instances` is registered. Cells and nuclei are never paired
+by label number: a later brick relates them by geometry.
+
+**In Python.**
+
+```python
+from morphobricks_preprocessing import workflow as wf
+from morphobricks_preprocessing.segmentation_cellpose import Settings
+
+choice = wf.SegmentationChoice(
+    mask_type="Cells",
+    channels=["ACTIN", "DNA"],
+    model="cpsam",
+    device="cuda",  # never replaced by the CPU
+    settings=Settings(diameter=30.0),
+    output="cells",
+    channel_roles=["cell", "nuclear"],
+)
+done = wf.segment_dataset("my_experiment_MorphoBricks_Preprocessing", choice, masks_folder="masks")
+```
+
+`segment_dataset` writes the masks and the record. It does not register or validate them. Then
+register `Cells` as `instances` (`workflow.register_masks`), run again with the masks folder, and
+validate (`workflow.validate_masks`).
+
+**Where the routes differ.** The notebook's segmentation and its mask registration are not yet
+built on `segment_dataset` and `register_masks`, and no test compares their masks with
+Python's. Use one route for a given experiment.
+
+**On the command line.** Nothing for segmentation. Masks you already have are declared with
+`declare-masks` (step 4).
+
+**The standalone Cellpose notebook.** [`MorphoBricks_Cellpose.ipynb`](../notebooks/MorphoBricks_Cellpose.ipynb)
+makes masks for a run you already have. Its cells are 1 Install, 2 Mount Google Drive, 3 Open
+the preprocessing run, 4 Choose the output and the channels, 5 Choose the model and the settings
+then load the model, 6 Preview one example result, 7 Segment the whole experiment. It does not
+register the masks: declare them as in step 4, run preprocessing again with the masks folder, and
+describe the masks.
+
+**What is written.** Masks at `<masks>/<type>/<the image's folders>/<image>.tif` (2D, `int32`,
+0 is the background) and `<masks>/<type>/segmentation_record.json`. Cell 5 then updates
+`morphobricks.toml` and the run.
+
+**Refusals you may meet**
+
+| Message | Meaning and fix |
+|---|---|
+| A masks folder inside the run or experiment folder | Choose a masks folder outside both. |
+| The run changed since it was opened | Press **Open the run** again. |
+| `mask_type_differs_in_case` | A mask type differs only in case from a folder already in the masks folder. Type the existing name, or choose another type. |
+| `cellpose_mask_not_binary` | You tried to register Cellpose masks as binary. They give each object its own number: register them as `instances`. |
+| `A_SCOPE_INCOMPLETE` | A chosen channel is missing from some images. Choose a channel all images have. |
+| A model file that does not exist | Refused: Cellpose itself would silently use `cpsam_v2`. |
+| Cell 5 refuses and changes nothing | A mask type collides with a declared one; the masks folder is inside the experiment; the masks belong to another run; cell 3 published the run again after cell 4 opened it; or the images changed. Fix the cause, open the run again in cell 4 if asked, and press the button again. |
+
+All settings and downloads are in [Reference B](#reference-b-cellpose-in-detail).
+
+**Success:** each mask type has files and a `segmentation_record.json`, and after cell 5 the
+masks are declared and `masks` finishes without error.
+
+## 12. What to hand to the next brick
+
+Give the **output folder** (`my_experiment_MorphoBricks_Preprocessing`) to the next MorphoBricks
+tool. It reads the run from there, not from your experiment folder. In Python:
+
+```python
+inputs = mp.RunInputs.open(result.output_folder)  # what every later brick opens
+```
+
+Later bricks read the pairing from the description, the table from
+`plane_histograms.parquet` (with `read_plane_histograms` from `morphobricks_normalization`),
+and the masks the run recorded. They refuse an experiment holding images or masks the run did
+not record (`UnrecordedFilesError`). Run again after adding images or masks.
+
+Use a tissue mask as `region_mask` in the next brick's settings, never as cell labels.
+
+## 13. Running again, and excluding images
+
+Run the notebook or `run` again after adding, changing or removing images:
+
+- only new and changed images are read; rows of unchanged images are kept;
+- rows of deleted or renamed images are removed (a renamed image counts as removed and
+  added);
+- everything is recomputed when the bin count, the histogram range, the axis roles or the
+  pixel type changed,
+  when the table was edited by hand or written by an earlier version of the brick, or when
+  you ask for it (`--mode full`, `mode="full"`);
+- changing only the image type reads nothing again: the histograms are the same for both
+  types, and only the manifest records the new type.
+
+To leave out images, for example a damaged file, list them under **Exclude images** (one per
+line) or pass `--exclude`. Excluded images are not read, are listed in the messages and the
+manifest, and their earlier rows are removed. Remove them from the list to analyse them
+again.
+
+A later `run` in the same output folder reuses what the earlier run recorded: the axis roles,
+the masks folder, the exclusions, the image type and the settings. An option you give that
+differs is used and reported as a change. An interrupted run resumes.
+
+**After upgrading from an earlier version.** v0.5.1 or before: its run manifest is not read, so
+the first run recomputes every row and reuses no recorded input: give the axis roles, masks and
+exclusions again. Later bricks refuse such older runs until they are run again. v0.5.2 to
+v0.9.x wrote `plane_histograms.csv`. From v0.10.0, `plane_histograms.parquet` replaces it, and
+later tools refuse the old table: run preprocessing again; every row is recomputed and the CSV
+file is removed.
+
+## 14. Troubleshooting
+
+Find your symptom, then the reason and the action.
+
+| Symptom | Reason | Action |
+|---|---|---|
+| `check`, `run` or `masks` prints `A_DESCRIPTION_REQUIRED` | The output folder has no `morphobricks.toml`. | Publish the description (step 6). |
+| `describe --publish` prints `Not published. What is missing:` | Some answer is still open. | Give the option each item names, or finish in the notebook. |
+| `R_FAST_LAYOUT_CONTRADICTION` | Some acquisitions have other channels than your list. | Tag them on their own (notebook or `DraftAnswers`). |
+| `z_stack_not_supported` | Image has more than one depth slice. | `convert --project max`, then describe and run the copies. |
+| `axes_*` errors | Your roles disagree with the header, or would transpose the image. | Correct the roles, or write named-axis copies. |
+| `output_locked` | Another run holds the folder, or a run was stopped. | Wait, or remove the lock of a stopped run when no other session uses the folder. |
+| A masks command is refused with `A_MASK_UNCHECKED` | The masks step has not read a mask. | Run `masks` (or **Describe the masks**) again. |
+| Every row is recomputed | The bins, range, roles or pixel type changed, or the images were read from another place. | Expected. Keep the experiment in one place, and on Colab on Drive. |
+| The notebook's channel step lists an acquisition | Its header names contradict your tags. | Confirm its tags on its own, or correct its header. |
+| Cellpose refuses a GPU | The device you chose is not available. | Choose another device on purpose. It is never replaced for you. |
+
+Every code is in [Reference G](#reference-g-every-message-code). The rules behind them are in
+[contract.md](contract.md).
+
+---
+
+# Part 2: reference
+
+The sections below are the full reference. They hold every folder rule, every option and
+every message code. The guide above links to them.
+
+## Reference A: the experiment folder and the masks folder
 
 The folder you select is the **experiment folder**. Below it, up to three levels of folders
 give each image its labels:
@@ -281,7 +1072,7 @@ masks/
   my_masks/Cells/ctrl/image_01.tif
   ```
 
-  Declare it with `--type Cells=instances` (§5, `declare-masks`).
+  Declare it with `--type Cells=instances` (Reference E, `declare-masks`).
 
   **(b) The mask type as the file-name ending**, after the image name and `_`, in the
   experiment's folders. Cellpose names its masks this way:
@@ -302,8 +1093,8 @@ masks/
 - A 2D mask belongs to an image with one plane. For a time-lapse, the mask needs the same
   time points as its image, one plane per time point, with its axes named in its metadata
   (an ImageJ hyperstack or OME-TIFF with axes `TYX`), or stated once for its kind of mask
-  when its file does not name them (`--mask-axes Cells=TYX`, §5, or **Mask axes** in the
-  notebook's step 1, §4). A plain stack whose axis could be depth or time is refused until
+  when its file does not name them (`--mask-axes Cells=TYX`, Reference E, or **Mask axes** in the
+  notebook's step 1, Reference D). A plain stack whose axis could be depth or time is refused until
   its axes are stated.
 - A 2D mask is never used for every plane of a time-lapse, whatever its metadata says:
   `run` stops with `mask_planes_mismatch`. Save one mask plane per time point. (The release
@@ -315,15 +1106,17 @@ masks/
   either and is refused: rename the masks or the images.
 - The label images stored inside an OME-Zarr image (its `labels` group) are used as masks
   too, named after the label image, except for mask types listed in `ignored_masks.toml`
-  (§5, `declare-masks --ignore`).
+  (Reference E, `declare-masks --ignore`).
 - An image without a mask of one kind is reported; its objects of that kind cannot be
   measured.
 
 Masks do not change `plane_histograms.parquet`. They are checked and recorded for the bricks
-that measure objects. If your analysis uses masks, run the `masks` command (§5), or
-**Describe the masks** in the notebook's step 3 (§4), after preprocessing. It checks the mask
+that measure objects. If your analysis uses masks, run the `masks` command (Reference E), or
+**Describe the masks** in the notebook's step 3 (Reference D), after preprocessing. It checks the mask
 pixels against their declared representation and reports relationships between mask types.
 Skip this step only if the downstream analysis does not use masks.
+
+## Reference B: Cellpose in detail
 
 ### Making masks with Cellpose (optional)
 
@@ -503,10 +1296,10 @@ run the experiment in the app of cell 3. Then:
   run again in cell 4 and segment again), and, after that stop, axes other than those the
   segmented run recorded or another experiment in cell 3.
 
-## 3. Supported images
+## Reference C: supported images
 
 - **TIFF files:** `.tif` and `.tiff` (any case), including OME-TIFF and ImageJ hyperstacks.
-  The axis roles must agree with the axes their metadata names (§4 step 2); a file whose
+  The axis roles must agree with the axes their metadata names (Reference D step 2); a file whose
   axes you know better than its header is saved as a named-axis copy first. A plain stack
   of pages without axis metadata is read with the roles you confirm (a warning).
 - **OME-Zarr images:** OME-NGFF 0.4 and 0.5 (needs the `zarr` extra; 0.5 needs Python 3.11
@@ -549,7 +1342,7 @@ run the experiment in the app of cell 3. Then:
 - **Not supported yet:** files with several positions or scenes (several image series),
   and position or tile axes. Export each position as its own file.
 
-## 4. The notebook, step by step
+## Reference D: the notebook app, widget by widget
 
 Run the notebook's three cells from top to bottom (install, mount Google Drive, run
 preprocessing). Cell 3 opens the app: a strip of seven steps, one on screen at a time, with
@@ -846,7 +1639,7 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    to it after **Run**. The histogram table does not need it, but bricks that use masks accept
    only masks it has read. Without masks, the step says so. Under it, **Convert a mask
    (optional)** writes new mask files from a declared, checked mask: a binary mask's objects as
-   an objects mask, or one binary mask per class of a class image (see `convert-mask`, §5).
+   an objects mask, or one binary mask per class of a class image (see `convert-mask`, Reference E).
    Choose what to write, the mask and the new mask ID (or prefix), then **Convert the mask**;
    the card lists the files written and says what to declare next. While the button is
    disabled, the line beside it says what is missing.
@@ -893,7 +1686,7 @@ the slices used; **Show this projection of the image above** draws it for lookin
 **Yes, the example looks right**, **Write the projected copies and continue with them** writes
 a 2-D copy of every image, with the conversion record, into the output folder
 (`<output>/projected_max`, or for example `projected_mean_z1-4`), exactly as `convert
---project` does (§5), and opens the copies as the experiment: they are scanned and checked
+--project` does (Reference E), and opens the copies as the experiment: they are scanned and checked
 again, a line says what they are copies of, and you confirm their axes and go on. Masks are
 never projected. The original stacks are only read, never changed or deleted, and the record
 lists each one (folder, path, fingerprint, SHA-256, slices used). **Keep the 3-D stacks for
@@ -935,7 +1728,7 @@ of the viewer.
 On Google Colab, cell 3 asks Colab not to put its output in a frame that scrolls on its own
 (`google.colab.output.no_vertical_scroll()`), so the page scrolls as a whole there too.
 
-## 5. Command line
+## Reference E: the command line in detail
 
 **Before you start.** Every preprocessing run needs a published experiment description
 (`morphobricks.toml` in the output folder). `check`, `run` and `masks` refuse an experiment
@@ -1010,7 +1803,7 @@ the recorded one (for example after moving it) is reported as a change: every ro
 again from the new place, and images that do not name their axes (plain stacks) must be
 confirmed again with `--axes`.
 
-Both commands check the axes (§4, step 2): `check` with the suggested roles, which are the
+Both commands check the axes (Reference D, step 2): `check` with the suggested roles, which are the
 headers' own, so only the `axes_not_named` warning of plain stacks can appear there; `run`
 with the roles given in `--axes`. When all is well they say that every image names its axes
 and the roles agree (and name the plain stacks whose roles are recorded as confirmed);
@@ -1066,7 +1859,7 @@ the same bytes in every file except that time (and the manifest SHA-256 the repo
 | `--remove-stale-lock` | Remove the lock left by a run that was stopped or whose computer restarted (`check`, `run`, `masks` and `calibrate`); give it only when no other run uses the output folder, on any computer (only Linux and macOS can tell whether a process on this computer still runs) |
 | `--outlier-limit N`, `--saturation-limit FRACTION`, `--min-images N` | Limits of the intensity checks printed after the run (default 3, 0.01 and 5) |
 | `--log FILE` | Write technical details to a file (`run`, `masks`, `convert`). It is checked before anything is written and opened only once the other options are checked: a file inside the experiment or masks folder (given or recorded by the earlier run), inside the folder of the copies (`convert`), or named as one of the run's files in the output folder (`plane_histograms.parquet`, `run_manifest.json`, the reports, `experiment_design.csv`, `calibration.csv`, `mask_relationships.json`, the lock) is refused and nothing is written; so is a file that is a hard link (it has another name). Any other name in the output folder is fine, for example `run.log` |
-| `--masks FOLDER` | The masks folder (§2). `check` lists the mask types found and checks every mask from its header; `run` stops on a mask error and records the masks in `run_manifest.json`. A masks folder other than the one an earlier run recorded does not reuse the mask axes stated for that folder's masks (`--mask-axes`): state them again for the new folder (those of OME-Zarr label images are kept) |
+| `--masks FOLDER` | The masks folder (Reference A). `check` lists the mask types found and checks every mask from its header; `run` stops on a mask error and records the masks in `run_manifest.json`. A masks folder other than the one an earlier run recorded does not reuse the mask axes stated for that folder's masks (`--mask-axes`): state them again for the new folder (those of OME-Zarr label images are kept) |
 | `--mask-axes TYPE=ROLES` | The axes of a mask type, one role (Y, X, Z or T) per axis as stored, stated once per type: `Cells=TYX` for plain stacks of time points whose files do not name their axes; a 2D mask needs none, and `Cells=YX` (the removed shared 2D mask) is the error `shared_mask_not_supported` (repeatable; `check`, `run`, `masks`). Masks are never reordered. |
 
 **The lab-links file.** `--lab-links` takes a JSON file of lab-tool links (for example
@@ -1153,7 +1946,7 @@ and the command lists it under "Objects given no parent" (`ambiguous_parent` in 
 report, since v0.4.0rc5); a smaller tied share is counted as split, as before. These are suggestions from the
 pixels, not decisions: you name each kind of mask and check the relationships in the bricks
 that use them. The report is written to `mask_relationships.json` in the output folder
-(§6). The command takes `--output`, `--exclude` and `--log` like the others, and exits with
+(Reference F). The command takes `--output`, `--exclude` and `--log` like the others, and exits with
 status 1 when an error blocks it or when no masks are found. Like `run`, it uses what the
 run in the output folder recorded: after a run,
 
@@ -1304,7 +2097,7 @@ Without a folder the statement covers every acquisition; `--rgb-header-override 
 together are refused. Give the experiment folder before the option, or it is taken as the
 folder. It records
 `rgb_header_override = true` on those acquisitions, exactly as the notebook's Image type card
-does (see `R_IMAGE_TYPE_CONTRADICTS_HEADER` in §8); an image that is not three interleaved
+does (see `R_IMAGE_TYPE_CONTRADICTS_HEADER` in Reference G); an image that is not three interleaved
 samples is still refused (`R_RGB_OVERRIDE_NOT_THREE_SAMPLES`). The option needs `--channels R,G,B --image-type
 rgb` (without `--channels` the command says so and writes nothing), and it is a statement of a new fast-mode description only: a published description, or
 the strict mode, records it in the notebook.
@@ -1369,7 +2162,7 @@ is used. A Z (or time) size is recorded only for images that have that axis: a m
 projection whose metadata still give the z-step of its stack gets no Z size, and a
 statement for an axis some images lack is a warning naming them
 (`calibration_axis_absent`). In Python, `write_calibration(calibration, output_folder)`
-writes the file (see §9).
+writes the file (see Reference H).
 
 `calibrate` never writes inside the experiment folder: an output folder that is the experiment
 folder or inside it (also through a link) is refused with `output_inside_experiment` before
@@ -1593,7 +2386,7 @@ The last command checks the mask pixels and reports their properties and relatio
 before using the masks in another MorphoBricks tool.
 
 - `TYPE` is the mask type: its folder name, or the file-name ending of masks such as
-  `image_01_cp_masks.tif` (§2, "Masks"). `REPRESENTATION` is `instances` (each object has its
+  `image_01_cp_masks.tif` (Reference A, "Masks"). `REPRESENTATION` is `instances` (each object has its
   own number: Cellpose output), `binary` (foreground / background) or `parent_labels` (each
   non-zero value one group). There is no default; nothing is guessed from the files.
 - The mask ID is the mask type unless you give another after a colon. Give one when the type is
@@ -1762,7 +2555,7 @@ moved to `(Y, X, 3)` by you. The mask is the one the run route writes for the sa
 it has no lineage file and cannot be declared as a mask of a run: for a MorphoBricks run, use
 `tissue-mask` (or the notebook card) above.
 
-## 6. Output files
+## Reference F: output files
 
 The default output folder is next to the experiment folder:
 `/data/exp1` → `/data/exp1_MorphoBricks_Preprocessing`.
@@ -1815,12 +2608,12 @@ The default output folder is next to the experiment folder:
   why. It is for you to read; later bricks never use it.
 - **`check_headers.json`** (notebook only): the image headers the last **Check folder** read,
   each with the fingerprint it was read at, so that reopening the output folder restores the
-  check without reading unchanged images again (§4, *Coming back to earlier work*). It is a
+  check without reading unchanged images again (Reference D, *Coming back to earlier work*). It is a
   cache: delete it and the next restore reads every header; later bricks never read it.
-- **`calibration.csv`** (only when you state pixel sizes): your statements (§5, Stating
+- **`calibration.csv`** (only when you state pixel sizes): your statements (Reference E, Stating
   pixel sizes). Runs read it and never change it.
 - **`ignored_masks.toml`** (only when you skip mask types, v0.10.1): the mask types and
-  OME-Zarr label images the runs leave out (`declare-masks --ignore`, §5). Runs read it and
+  OME-Zarr label images the runs leave out (`declare-masks --ignore`, Reference E). Runs read it and
   never change it; the manifest records it (`ignored_masks`), and a list changed after a run
   makes that run stale for later bricks until preprocessing runs again.
 - **`ome_zarr/`**: written only by v0.3 runs that converted TIFF images to OME-Zarr. That
@@ -1898,39 +2691,7 @@ rerunning checks the table against the manifest and rebuilds a mismatched pair.
 `mask_relationships.json` is removed by a `full` run and when the masks changed since it
 was written; run the `masks` command (or **Describe the masks**) again.
 
-## 7. Running again, and excluding images
-
-Run the notebook or `run` again after adding, changing or removing images:
-
-- only new and changed images are read; rows of unchanged images are kept;
-- rows of deleted or renamed images are removed (a renamed image counts as removed and
-  added);
-- everything is recomputed when the bin count, the histogram range, the axis roles or the
-  pixel type changed,
-  when the table was edited by hand or written by an earlier version of the brick, or when
-  you ask for it (`--mode full`, `mode="full"`);
-- changing only the image type reads nothing again: the histograms are the same for both
-  types, and only the manifest records the new type.
-
-**After upgrading from an earlier version (v0.5.1 or before):** its run manifest is not read
-(only versions 5 and 6 are), so the first run recomputes every row and reuses no recorded
-input: give the axis roles, masks and exclusions again. Later bricks refuse such older runs until they are run again.
-
-**After upgrading from v0.5.2 to v0.9.x:** those runs wrote `plane_histograms.csv`. From v0.10.0,
-`plane_histograms.parquet` replaces it, and later tools refuse the old table. To update an
-older preprocessing run, run preprocessing again: every row is recomputed and the CSV file is
-removed.
-
-Run the brick again after adding images or masks before using a later brick: later bricks
-read the images and masks this brick's run recorded, and refuse an experiment holding images
-or masks the run did not record (they name them).
-
-To leave out images, for example a damaged file, list them under *Exclude images* (one per
-line) or pass `--exclude`. Excluded images are not read, are listed in the messages and the
-manifest, and their earlier rows are removed. Remove them from the list to analyse them
-again.
-
-## 8. Messages
+## Reference G: every message code
 
 Errors stop processing until they are resolved; warnings are reported and processing
 continues.
@@ -1942,7 +2703,7 @@ continues.
 | `partial_channel_coverage` | Warning | A biological repeat has a stain in only some of its imaging units (for example one technical repeat imaged an extra stain); the message counts imaging units (`rep1: PHASE in 1 of 2 imaging units`). The images are measured as acquired (the stain is blank where it was not acquired) and the coverage is in the manifest. Later analyses that pool the stain over the whole repeat refuse it (`A_SCOPE_INCOMPLETE`) unless you choose the imaging units that have it; that refusal counts images ("present in 2 of 4 images"). |
 | `R_MASK_CONTRADICTS_REPRESENTATION` | Error | The masks step found a file of a mask declared `binary` that is stored as floats, or holds, over all its planes together, a negative value or two or more different positive values (the message names the file and the values found, or its pixel type). A binary mask holds 0 and at most one positive value (an all-zero or all-foreground file is accepted), stored as integers or true/false. Declare the mask as `instances` in the description if every value is an object, or as `parent_labels` (grouped labels) if every value is one group, such as the mitochondria of one cell; or fix the file (save a float mask as integers). The file stays `not yet checked`, so an analysis that names the mask refuses it (`A_MASK_UNCHECKED`) without reading it. |
 | `R_UNIT_NOT_FOUND`, `R_UNIT_NOT_DECLARED`, `R_UNIT_NOT_HOMOGENEOUS`, `R_CHANNEL_COUNT_MISMATCH`, `R_HEADER_CONTRADICTION`, `R_IMAGE_TYPE_CONTRADICTS_HEADER`, `R_MASK_TYPE_NOT_DECLARED` | Error | The published description and the folder or the image headers disagree (the message says where). Correct the description, publish it again and run again. |
-| `R_IMAGE_TYPE_CONTRADICTS_HEADER` for colour scanner files, `R_RGB_OVERRIDE_NOT_THREE_SAMPLES`, `E_RGB_OVERRIDE_WITHOUT_RGB` | Error | Some scanners store colour (RGB) images with a header that does not say RGB (for example TIFF photometric *minisblack* with three samples per pixel). The acquisition declared `image_type = "rgb"` is then refused, and the message says so and names `rgb_header_override`. If the three samples are red, green and blue in this order, add `rgb_header_override = true` to that acquisition in `morphobricks.toml` (beside `image_type = "rgb"`; in the notebook, tick **Read these folders as colour (RGB) although their header does not say colour** on the Image type card of the Channels step; on the command line, only while a new fast-mode description is published, `describe ... --image-type rgb --channels R,G,B --rgb-header-override`, §5; a published description is changed in the notebook) and publish again: the run then accepts the header and records the acquisition in the manifest as declared RGB with the header overridden (`image_type_header_overridden`, `header_photometric`). Every image whose header does not say RGB must have exactly three interleaved samples per pixel, else `R_RGB_OVERRIDE_NOT_THREE_SAMPLES` names the image (reported before `R_UNIT_NOT_HOMOGENEOUS`); the key on an acquisition that is not declared `rgb` is `E_RGB_OVERRIDE_WITHOUT_RGB`. Images of the acquisition that differ only in colour interpretation (some *minisblack*, some RGB) are then one layout. Images whose header already says RGB, or whose format states no colour interpretation (OME-Zarr), do not use the key; the manifest records, per image, whether it was used (`rgb_header_override_images`). Adding, removing or changing the key reopens the "same way" confirmation of that replicate. Only headers are read, never pixels. |
+| `R_IMAGE_TYPE_CONTRADICTS_HEADER` for colour scanner files, `R_RGB_OVERRIDE_NOT_THREE_SAMPLES`, `E_RGB_OVERRIDE_WITHOUT_RGB` | Error | Some scanners store colour (RGB) images with a header that does not say RGB (for example TIFF photometric *minisblack* with three samples per pixel). The acquisition declared `image_type = "rgb"` is then refused, and the message says so and names `rgb_header_override`. If the three samples are red, green and blue in this order, add `rgb_header_override = true` to that acquisition in `morphobricks.toml` (beside `image_type = "rgb"`; in the notebook, tick **Read these folders as colour (RGB) although their header does not say colour** on the Image type card of the Channels step; on the command line, only while a new fast-mode description is published, `describe ... --image-type rgb --channels R,G,B --rgb-header-override`, Reference E; a published description is changed in the notebook) and publish again: the run then accepts the header and records the acquisition in the manifest as declared RGB with the header overridden (`image_type_header_overridden`, `header_photometric`). Every image whose header does not say RGB must have exactly three interleaved samples per pixel, else `R_RGB_OVERRIDE_NOT_THREE_SAMPLES` names the image (reported before `R_UNIT_NOT_HOMOGENEOUS`); the key on an acquisition that is not declared `rgb` is `E_RGB_OVERRIDE_WITHOUT_RGB`. Images of the acquisition that differ only in colour interpretation (some *minisblack*, some RGB) are then one layout. Images whose header already says RGB, or whose format states no colour interpretation (OME-Zarr), do not use the key; the manifest records, per image, whether it was used (`rgb_header_override_images`). Adding, removing or changing the key reopens the "same way" confirmation of that replicate. Only headers are read, never pixels. |
 | `R_FAST_LAYOUT_CONTRADICTION` | Error | The published description is in **fast mode** (it has a `channel_layout` table: "every imaging unit has the same channels in the same order", Spec ADR 0006) and some images of the acquisitions that follow it (`channels_from = "experiment"`) contradict that list. One message lists **every** contradicting image, with its FOV key (condition, repeat and acquisition folders, then the image name) and path, and every contradiction found in it: `image_type` (the header says colour where the list is not, or the reverse), `channel_count` (another number of channels), `header_order` (header names of the list in another order) or `header_names` (a header name that is no confirmed name of any channel of the list), each with its C index and what was expected and found. It is decided from the image headers only, before any pixel is read; nothing is reordered, dropped or guessed, and nothing was processed. Tag the acquisitions of these images on their own (`channels_from = "unit"`, confirmed per acquisition), save the description and run again. When the contradiction is an `image_type` of colour scanner files whose header does not say colour (three interleaved samples), the suggested action names the RGB header override instead (`rgb_header_override = true`, the notebook's Image type card), once; while a new description is published from the command line, `describe` also names `--rgb-header-override [FOLDER]` (§5). An image whose header gives no channel names (or an empty name) needs no evidence and follows the list; the manifest records each image of a fast acquisition in `fast_layout_images` (`header_verified` true only when every channel was confirmed by its header name). In such acquisitions this one code replaces `R_CHANNEL_COUNT_MISMATCH`, `R_HEADER_CONTRADICTION`, `R_IMAGE_TYPE_CONTRADICTS_HEADER` and `R_UNIT_NOT_HOMOGENEOUS` (which stays for the other axes); `R_RGB_OVERRIDE_NOT_THREE_SAMPLES` keeps its priority. An acquisition tagged on its own is checked as in a description without fast mode. Experiments with extra channels in some acquisitions are refused here: tag those acquisitions on their own. |
 | `folder_and_id_changed` | Error | *Check and save* (and publication) found an ID changed in the same save as a folder change of the same entity: for example a repeat ID `Day1 -> DayX` while one of its folders was renamed or removed, a condition ID changed while its folder was renamed, or a removed folder's ID typed for the new folder. Neither change is guessed from the other, so the message names the entity, its saved ID and its folders. Undo the ID edit: put the saved ID back (the folder change then saves on its own). A removed folder's ID stays used and is not given to another folder (experiment-v1 4.9). Nothing was published. |
 | `R_DRAFT_CHANGED` | Error | Notebook: `morphobricks.draft.json` was changed since this notebook read or saved it (another notebook, or a program, saved its own answers in the same output folder). Nothing was saved or published, and the answers saved there are kept. Press **Check folder** in step 1 to read them, then give your change again. |
@@ -1975,10 +2736,10 @@ continues.
 | `inconsistent_dimensions`, `inconsistent_mapping` | Error | Images have their dimensions in a different order. Export them the same way or process separately; named-axis copies (`convert`) keep each image's order, so they do not solve this. |
 | `missing_axes` | Error | Some images lack a dimension. Confirm they have one plane along it (step 2, or `--missing-as-singleton` for `check` and `run`), or export them again. |
 | `ambiguous_missing_axes` | Error | It is unclear which dimension an image lacks. Export it again. |
-| `axes_not_named` | Warning | The metadata of some images does not name their axes (a plain stack of pages, `IYX` or `QYX`), so which dimension is depth, time or channel comes only from the roles you confirm. The images are read with them, and the roles are recorded as confirmed by you. Check the roles with the preview. Before segmenting these images in other tools, consider saving named-axis copies (OME-TIFF) with the `convert` command (§5), so every tool reads the same axes. |
-| `axes_yx_swapped` | Error | The roles you confirmed give the Y and X the image header names the other way round, so the images are not read (never transposed). The message names the likely cause. Two fixes: correct the axes (if the header is right, choose its roles), or convert (save named-axis copies with your roles with the `convert` command, §5, then run preprocessing on the copies). |
+| `axes_not_named` | Warning | The metadata of some images does not name their axes (a plain stack of pages, `IYX` or `QYX`), so which dimension is depth, time or channel comes only from the roles you confirm. The images are read with them, and the roles are recorded as confirmed by you. Check the roles with the preview. Before segmenting these images in other tools, consider saving named-axis copies (OME-TIFF) with the `convert` command (Reference E), so every tool reads the same axes. |
+| `axes_yx_swapped` | Error | The roles you confirmed give the Y and X the image header names the other way round, so the images are not read (never transposed). The message names the likely cause. Two fixes: correct the axes (if the header is right, choose its roles), or convert (save named-axis copies with your roles with the `convert` command, Reference E, then run preprocessing on the copies). |
 | `axes_contradict_header` | Error | The roles you confirmed contradict the axes the image header names (for example the header says channels, C, and you chose time, T). The images are not read under a contradicted declaration. The message names the likely cause, often the tool that saved the files: tifffile labels a 3-D stack saved with `imagej=True` or `ome=True` as `CYX`, and an ImageJ stack of slices reads as depth even for a time-lapse. The same two fixes as `axes_yx_swapped`. |
-| `axes_x_before_y` | Error | The roles you confirmed put X before Y (for example a plain stack confirmed `TXY`). Reading them would transpose every plane, and nothing is ever read transposed. Save the images again with Y before X, or as OME-TIFF copies with Y before X (the `convert` command, §5); if the roles are wrong, correct them. |
+| `axes_x_before_y` | Error | The roles you confirmed put X before Y (for example a plain stack confirmed `TXY`). Reading them would transpose every plane, and nothing is ever read transposed. Save the images again with Y before X, or as OME-TIFF copies with Y before X (the `convert` command, Reference E); if the roles are wrong, correct them. |
 | `plain_stack_not_confirmed` | Error | Some images that do not name their axes (plain stacks) are new or changed since you confirmed the axis roles, so the confirmation does not cover them: a plain stack's roles are your statement about the images you checked, and are never applied to others. Check their roles with the preview and confirm them again (on the command line: give `--axes`). |
 | `missing_xy_axis`, `duplicate_axis_role` | Error | X/Y missing or a role used twice. Correct the axis roles. |
 | `unassigned_axis` | Error | A dimension with several planes has no role. Choose Z, C or T. |
@@ -2029,7 +2790,6 @@ continues.
 | `mask_header_unbound` | Error | `scan_masks` called directly with masks found without their headers bound to the files' fingerprints (`find_masks(..., bind=True)` or `preflight(..., bind_headers=True)`), so their headers might describe other versions of the files. No mask is read and no report is made. Find the masks with their headers bound and scan again. The `masks` command and the notebook always bind them. |
 | `mask_changed_during_scan` | Error | The `masks` command (or **Describe the masks**): a mask changed or went missing after its header was read or while its pixels were read. No report is written; an earlier `mask_relationships.json` is left as it was. Wait until nothing writes to the masks, then describe them again. |
 | `mask_without_pixels` | Error | The `masks` command (or **Describe the masks**): a mask plane has no pixels (a height or width of 0), so it has no objects to describe. No report is written. Save the mask again with its image's height and width. |
-| `design_unreadable` | Error | The `experiment_design.csv` an earlier run wrote cannot be read. Correct it, or delete it to confirm the design again. |
 | `no_usable_planes` | Error | No plane has finite pixel values. Check the images. |
 | `tiff_outside_leaf` | Error | Images sit in a folder that also holds subfolders, so they have no condition or repeat of their own. A folder holds either images or subfolders, never both. Move the images into a folder of their own, or out of the experiment folder. |
 | `non_tiff_file`, `empty_folder` | Warning | Files or folders that are skipped. |
@@ -2105,17 +2865,19 @@ continues.
 | `UnrecordedFilesError` | Error (other bricks) | The experiment holds images or masks that the preprocessing run neither recorded nor excluded, for example added after the run. Later bricks never look for images themselves, so they refuse rather than leave them out: run this brick again on the experiment as it is (with its masks folder, `--masks`, for masks), or exclude the images. Files the run ignores (non-image files, system files, masks matching no image) do not count. A run holding OME-Zarr images also needs the `zarr` extra here (`pip install "morphobricks-preprocessing[zarr]"`), so that their label images can be checked; an OME-Zarr image whose `labels` group cannot be read is refused too. |
 | `zarr_not_installed` | Error | OME-Zarr images need the `zarr` extra. Install it, or exclude the OME-Zarr images. |
 
-## 9. Python interface
+## Reference H: Python, lower-level functions and settings
 
 The whole workflow, from a raw experiment folder to a run the next brick opens, is in
 [python.md](python.md): `scan_dataset`, `describe_dataset`, `register_dataset`,
 `validate_dataset`, `plan_preprocessing` and `preprocess_dataset`, then `register_masks`,
 `validate_masks`, `convert_masks`, `generate_tissue_masks` and `segment_dataset`. They are the
-functions the command line and the notebook run (the command line only prints their results),
-so a script, the command line and the notebook publish the same files. This section
-describes the lower-level functions they are built on.
+functions the command line runs (it only prints their results). The notebook's *Check and save*
+and folder check use the same description service and folder check; its Cellpose cells do not yet
+call `segment_dataset` and `register_masks` (see
+[section 1](#1-three-ways-to-run-it-and-where-they-differ) for what the tests compare). This
+section describes the lower-level functions these are built on.
 
-Everything the notebook does is available as functions:
+The lower-level functions below are available to a script:
 
 ```python
 from morphobricks_normalization import read_plane_histograms
@@ -2123,9 +2885,10 @@ from morphobricks_preprocessing import preflight, run_experiment
 
 check = preflight("/data/exp1")  # pass 1: folders and headers
 print(check.issues)
-mapping = check.suggested_mapping  # AxisMapping; edit with mapping.with_role(...)
+mapping = check.suggested_mapping  # the headers' SUGGESTION, not your confirmation yet:
+# look at the example images, edit it with mapping.with_role(index, role), and only then use it
 result = run_experiment("/data/exp1", mapping)
-records = read_plane_histograms(result.csv_path)
+records = read_plane_histograms(result.csv_path)  # the path of plane_histograms.parquet
 ```
 
 The output folder must hold the published experiment description (`morphobricks.toml`,
@@ -2146,7 +2909,7 @@ outputs are byte for byte those of `workers=1` (the default); `result.workers` s
 threads read. With more than one worker, `progress` is still called in the calling thread, as
 each image is done.
 
-Stated pixel sizes (§5) are built with `calibration_entry` and written with
+Stated pixel sizes (Reference E) are built with `calibration_entry` and written with
 `write_calibration`; the next run records them, and later bricks read every image's sizes
 with their source through `RunInputs.pixel_sizes`:
 
@@ -2183,7 +2946,9 @@ from morphobricks_preprocessing import review_axes, review_image_type
 
 suggestion = review_image_type(check.metadata, review_axes(check.metadata, mapping))
 print(suggestion.suggested, suggestion.reason, suggestion.rgb_problem)
-result = run_experiment("/data/exp1", mapping, image_type=suggestion.suggested)
+# The suggestion is never applied for you. Pass the type you have confirmed
+# (the published description records it):
+result = run_experiment("/data/exp1", mapping, image_type="fluorescence")  # or "rgb"
 ```
 
 Masks are found from their headers by `preflight` and read by `scan_masks`:
@@ -2283,3 +3048,142 @@ normalization brick (`morphobricks_normalization`, installed with this package):
 `percentile_range`, `z_score` and `robust_z_score`. The same names imported from
 `morphobricks_preprocessing` still work for one version, with a warning. The rules
 behind them are in [contract.md](contract.md); the design in [plan.md](plan.md).
+
+## Reference I: installation and Google Colab in detail
+
+For the notebook, you need Python 3.11 or newer and JupyterLab (or Google Colab). For the
+command line only, see [Installing for the command line](#installing-for-the-command-line)
+below. Download
+[`notebooks/MorphoBricks_Preprocessing.ipynb`](../notebooks/MorphoBricks_Preprocessing.ipynb),
+open it and run its three code cells in order:
+
+1. **Install MorphoBricks preprocessing** prepares the environment and prints the versions.
+   Running it again installs nothing that is already there; no restart is needed.
+2. **Mount Google Drive** connects Google Drive on Google Colab. In JupyterLab or
+   LabConstrictor it prints a one-line note and does nothing.
+3. **Run preprocessing** displays the complete preprocessing widget app. Run before cell 1,
+   it stops with one line saying to run cell 1. On Colab without Drive mounted it opens the
+   app after one line: "Google Drive is not mounted: only files on this Colab runtime are
+   visible, and they are deleted when the runtime stops." It never runs an earlier cell for
+   you.
+
+Cell 1 chooses one source:
+
+1. **Nearby checkout:** when the kernel is running in this repository or one of its subfolders,
+   use that checkout's source code. The checkout must be the commit the notebook pins
+   (`RELEASE_REF`) with no uncommitted changes, and setup prints its commit and tree state. Any
+   other commit or edited tree is refused; developers set `DEVELOPMENT_OVERRIDE = True` at the
+   top of cell 1 to use it, and the printed header then says so. An editable install
+   (`pip install -e`) of a checkout elsewhere follows the same rule: used when it is the clean
+   `RELEASE_REF` commit, otherwise refused (never replaced, since a developer set it up).
+   `DEVELOPMENT_OVERRIDE` covers local checkouts only: an installed package of another commit
+   is still replaced.
+2. **Matching installed package:** otherwise, reuse an installed preprocessing package only
+   when pip recorded (its `direct_url.json`, PEP 610) that it installed `RELEASE_REF` from the
+   notebook's GitHub repository. The version number alone is never enough: the same version
+   built from another commit, another repository or no record is replaced by `RELEASE_REF`
+   (#371). pip would keep such a package (same version), so cell 1 reinstalls the package
+   alone at `RELEASE_REF` (`--force-reinstall --no-deps`) before installing what is missing.
+3. **Pinned GitHub source:** otherwise install the notebook's immutable `RELEASE_REF`, never
+   moving `main`.
+
+Missing notebook dependencies are installed into the same Python environment as the kernel.
+A local checkout is installed in editable mode when it needs dependencies. Setup prints the
+preprocessing version and commit, the normalization and ipywidgets versions, the notebook
+version and the selected source; after an installation it reads the commit again and stops if
+pip did not install `RELEASE_REF`, naming the `pip install --force-reinstall --no-deps` command
+that replaces it (a restart would not help there). Installation needs internet access, and the GitHub option needs Git. If another copy
+of the package is already loaded, restart the kernel before switching source checkouts. When
+pip replaces a preprocessing the kernel had already imported, cell 1 stops and asks for a
+restart (the loaded module stays the old copy until then); run it again after the restart: it
+installs nothing more. The Cellpose notebook's cell 1 does the same. Both also stop when the
+package the kernel imports is not the copy pip installed (for example when the working folder
+is a checkout's `src` folder): pip's record would then name a commit that is not the code
+running.
+
+To install everything manually instead, run these commands in the environment used by
+your notebook kernel:
+
+```bash
+python -m pip install "morphobricks-preprocessing[notebook] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"
+python -m pip install jupyterlab
+```
+
+To read OME-Zarr images, install the `zarr` extra too:
+`python -m pip install "morphobricks-preprocessing[notebook,zarr] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"`.
+
+Start JupyterLab with `jupyter lab` and open the notebook. **Browse…** opens your computer's
+folder dialog; where no dialog can open (Google Colab, a remote server), it says so and you
+paste the path instead.
+
+### Google Colab
+
+Open the notebook in Google Colab (**File › Open notebook › GitHub**, or upload the file) and
+run the notebook's three code cells in order (the combined notebook's cells 1 to 3 are the same). On Colab:
+
+- cell 1 installs the notebook's pinned preprocessing revision, with its notebook
+  dependencies and the `zarr` extra when needed;
+- cell 2 connects your Google Drive: allow access in the window that opens. Your Drive is then
+  the folder `/content/drive/MyDrive`. Without it cell 3 still opens the app, after one line
+  saying that only the files of the Colab runtime are visible and that they are deleted when the
+  runtime stops: keep the data and the output on Drive;
+- uses Colab's native core ipywidgets support. The notebook accepts ipywidgets 7.7 or 8 and
+  does not force a widget upgrade, runtime restart or custom-widget manager.
+
+**Where to keep the data.** A Colab runtime is a temporary computer: everything on it except
+Google Drive is wiped when it disconnects (after some idle time, or after several hours).
+
+- Put the experiment folder on Google Drive and paste its path in step 1, for example
+  `/content/drive/MyDrive/experiment_2026_10`. **Browse…** cannot open a dialog on Colab: open
+  the **Files** panel in the left bar, right-click the folder, choose **Copy path** and paste.
+- Keep the output folder on Google Drive too, outside the experiment folder. The default,
+  next to the experiment folder, is right when the experiment is on Drive.
+- Keep both there for every session. The output records where the images were read (their
+  full path) and each image's size and modification time; a later run reuses the rows only
+  when the images are read from the same place. Do not copy the experiment to the runtime's
+  own disk to read it faster: the copy is lost when the runtime disconnects, and reading it
+  from another place recomputes every row.
+
+**Limits of Google Drive** (the run behaves the same; these are things to know):
+
+- **One session per output folder.** On Google Drive the lock cannot guard an output folder
+  across machines or sessions. It only stops a second run in the same Colab runtime. Google
+  Drive copies files between computers with a delay, so a run started at the same time from
+  another Colab session, or from a computer that syncs the same Drive folder, is not
+  stopped. Use one session at a time per output folder on Drive.
+- **A lock left by a disconnected runtime.** If the runtime disconnects during a check or a
+  run, its lock stays in the output folder and the next check shows **The output folder is
+  locked**, naming the run that holds it (computer, process ID, start time). When you are
+  sure no other session uses the folder, press **Remove the lock of a stopped run**, then
+  check the folder again. The button never removes the lock of a process still running on
+  the same computer; outside the notebook, `morphobricks_preprocessing.run.lock.remove_stale_lock(output_folder)` or
+  `--remove-stale-lock` do the same.
+
+- **Unchanged images read again.** An image counts as unchanged when its size and
+  modification time are the same as at the last run. If Google Drive reports a file's
+  time differently later (for example after the file was synced again from another
+  computer), the image is read again. That costs time but never reuses wrong rows. The
+  other way round is not seen: a file rewritten with the same size and its modification
+  time set back (by a tool that restores times) counts as unchanged, and its earlier rows
+  are kept. Every run therefore compares each image's SHA-256 too (**Verify each image's
+  content**, ticked by default; CLI `--verify-content`), and every image is read once more per
+  run. Untick it (CLI `--no-verify-content`) to compare size and time only; the manifest then
+  records `verify_content: false`. An output folder keeps the choice of its earlier run.
+
+### Installing for the command line
+
+You need Python 3.11 or newer, Git and an internet connection. We recommend installing into a
+new Python virtual environment. JupyterLab is not required for command-line use.
+
+```bash
+python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"
+```
+
+To read OME-Zarr images, or to make the optional H&E tissue mask (`tissue-mask`, Reference E), install
+the extras too:
+
+```bash
+python -m pip install "morphobricks-preprocessing[zarr,he-mask] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"
+```
+
+The package is installed from GitHub; it is not on a package index.
