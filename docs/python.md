@@ -1,9 +1,12 @@
 # Preprocessing from Python
 
 Every step of preparing an experiment can be run from a Python script, a notebook cell or
-another package, with the same code the command line and the notebooks run. Nothing here is a
-second implementation: `describe`, `check`, `run`, `declare-masks`, `masks` and `tissue-mask`
-call these functions too.
+another package. The commands `describe`, `check`, `run`, `declare-masks`, `masks` and
+`tissue-mask` call these functions and print their results. The notebook shares the description
+service, the folder check and the run with them, but not everything: the paragraph *Where the
+routes still differ* below lists what is not shared, and the
+[user guide](user_guide.md#1-three-ways-to-run-it-and-where-they-differ) says what the tests
+compare.
 
 Your scientific decisions stay yours. Nothing below confirms a channel, a repeat's
 comparability, an ID, an axis role, an image type or a mask representation for you: each is
@@ -64,14 +67,20 @@ preview = mp.describe_dataset(scan, statements)  # every image header checked; n
 print(preview.ready, preview.blockers, preview.issues)
 
 registered = mp.register_dataset(scan, statements)  # publishes morphobricks.toml
+if not registered.published:
+    raise SystemExit(f"Not published: {registered.blockers} {registered.issues}")
 print(registered.path)
 
 check = mp.validate_dataset("my_experiment")  # as `check`; writes its report
 for issue in check.issues:
     print(issue.code, issue.message, issue.action)
+if not check.ok:
+    raise SystemExit("Fix the errors above, then check again.")
 
 plan = mp.plan_preprocessing("my_experiment")  # where each input comes from
 print(plan.axes, plan.axes_source, plan.problems)
+if not plan.ready:  # preprocess_dataset refuses a plan that is not ready
+    raise SystemExit("; ".join(plan.problems))
 result = mp.preprocess_dataset(plan)
 print(result.written, result.output_folder)
 
@@ -198,7 +207,8 @@ mask_axes=None, missing_as_singleton=None, write_report=True)` is `check`: `chec
 `plan_preprocessing` takes the same inputs plus `axes`, reads the headers only, and says where
 each input comes from: `plan.axes_source` is `"given"`, `"recorded"` (the earlier run's) or
 `"headers"` (every image names its axes); without any, `plan.problems` asks for `axes`.
-`preprocess_dataset(plan, settings=None, image_type=None, progress=None, run_options=None)`
+`preprocess_dataset(plan, *, settings=None, image_type=None, progress=None, run_options=None)`
+(everything after `plan` is keyword-only)
 runs it with `run_experiment`; `settings` are those of `mp.settings.load_settings()` (complete
 settings, ADR 0011). The plan states the inputs the run will use, `plan.inputs` (each given,
 else the earlier run's: exclusions, masks folder and mask axes, `missing_as_singleton`), and
