@@ -16,8 +16,8 @@ pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
 from morphobricks_preprocessing import (  # noqa: E402
+    dataset_check,
     metadata,
-    notebook_folder,
     notebook_quick_scan,
     notebook_viewers,
 )
@@ -68,7 +68,7 @@ def test_the_scan_reads_no_header_but_the_one_image_it_shows(exp, monkeypatch): 
 
     monkeypatch.setattr(notebook_viewers, "inspect_image", one_header)
     monkeypatch.setattr(metadata, "inspect_image", no_check)
-    monkeypatch.setattr(notebook_folder, "preflight", no_check)
+    monkeypatch.setattr(dataset_check, "preflight", no_check)
     nb.scan_button.click()
     found = discover_experiment(exp[0], exp[2])
     assert opened == [nb.scan_image] and nb.scan_image in found.images

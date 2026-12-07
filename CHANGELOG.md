@@ -54,6 +54,18 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
   estimates are defined once; six modules were labelled the layer they are; the H&E rule
   defaults to `he_tissue_v2` on every route (Python required it; owner decision).
 
+- **One description service and one folder check for the notebook and Python (L9, Spec ADR
+  0014 S3).** The notebook's *Check and save* and `register_dataset`'s strict answers now call
+  the same orchestration, `description_service`: the candidate (`build_candidate`), its check
+  with the publication's re-confirmations (`review_candidate`, `confirmations_for`) and the one
+  writer (`publish_saved_draft`, the notebook's saved draft under the generation it checked;
+  `publish_answers`, Python's answers held in memory). The notebook's *Check folder*,
+  `validate_dataset` (`check`) and strict answers start from one folder check,
+  `dataset_check.check_folder`. The route test now drives the notebook's own cards and buttons
+  from the raw folder (it no longer publishes the notebook's description with the command
+  line) and compares strict answers between Python and the notebook. No output, refusal or
+  default changes: every file each route writes is compared.
+
 - **One core, thin interfaces (owner request of 5 December 2026).** Every workflow rule now
   lives once in the Python core; the command line and the notebooks only read options or
   widgets and render results.

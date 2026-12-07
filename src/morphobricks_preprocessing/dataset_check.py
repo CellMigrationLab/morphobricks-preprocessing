@@ -26,6 +26,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
+from functools import cached_property
 from pathlib import Path
 from typing import Literal
 
@@ -47,6 +48,7 @@ from .run.description_run import (
 from .run.preflight import Preflight, preflight
 from .run.recorded import GivenInputs, recorded_masks_folder, resolve_inputs, usable
 from .run.reuse import read_previous
+from .unit_consistency import unit_checked
 from .validation import ValidationIssue, has_errors
 from .window_chunks import check_window_chunks
 
@@ -196,6 +198,47 @@ def described(pre: Preflight, output: Path) -> tuple[Preflight, tuple[Validation
     return described_preflight(pre), tuple(check_description(found, pre, None)[1])
 
 
+@dataclass(frozen=True)
+class FolderCheck:
+    """The folder and header check (pass 1, no pixel read) of an experiment.
+
+    ``found`` is :func:`.run.preflight.preflight`'s result, the check ``check`` judges and
+    reports (:func:`check_findings`); :attr:`checked` the same check with its
+    whole-experiment comparisons made inside each unit, as a described run (the notebook's
+    folder check, strict answers) reads it.
+    """
+
+    found: Preflight
+
+    @cached_property
+    def checked(self) -> Preflight:
+        """The check compared within each unit (:func:`.unit_consistency.unit_checked`)."""
+        return unit_checked(self.found)
+
+
+def check_folder(
+    experiment: str | os.PathLike, output_folder: str | os.PathLike | None, **options: object
+) -> FolderCheck:
+    """Check the folders and the image headers (no pixel): the first step of every route.
+
+    :func:`validate_dataset` (``check``), the notebook's *Check folder* and the strict answers
+    of :func:`.dataset_describe.describe_dataset` start here, then judge the result with
+    :func:`check_findings` or read :attr:`FolderCheck.checked`.
+
+    Parameters
+    ----------
+    experiment, output_folder
+        The experiment folder (never written to) and the output folder.
+    **options
+        The keywords of :func:`.run.preflight.preflight`, as given: ``exclude``,
+        ``masks_folder``, ``mask_axes`` (no earlier run's input is taken over here:
+        :func:`taken_over`), ``bind_headers`` (each header read between two fingerprints that
+        must agree, so later pictures and the save are of the images as this check read them),
+        ``progress`` and ``recorded`` (an earlier check's headers, reused where unchanged).
+    """
+    return FolderCheck(preflight(experiment, output_folder, **options))
+
+
 def check_findings(
     found: Preflight, output: Path, *, missing_as_singleton: bool = False, write: bool = True
 ) -> DatasetCheck:
@@ -275,13 +318,13 @@ def validate_dataset(
     recorded = usable(read_previous(output)[0])
     used = taken_over(recorded, exclude, masks_folder, mask_axes, missing_as_singleton)
     missing = used.missing_as_singleton
-    found = preflight(
+    found = check_folder(
         root,
         output,
         exclude=used.exclude,
         masks_folder=used.masks_folder,
         mask_axes=used.mask_axes or None,
-    )
+    ).found
     seen = check_findings(found, output, missing_as_singleton=missing, write=write_report)
     return replace(
         seen,
@@ -295,8 +338,10 @@ def validate_dataset(
 
 __all__ = [
     "DatasetCheck",
+    "FolderCheck",
     "RunInputsUsed",
     "check_findings",
+    "check_folder",
     "taken_over",
     "undeclared_masks",
     "validate_dataset",

@@ -27,8 +27,11 @@ from tiff_tree import write_data
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
+from morphobricks_preprocessing import (  # noqa: E402
+    dataset_check,  # noqa: E402
+    prefill_mapping,
+)
 from morphobricks_preprocessing import earlier_work as earlier_module  # noqa: E402
-from morphobricks_preprocessing import notebook_folder, prefill_mapping  # noqa: E402
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.check_record import CHECK_RECORD_FILENAME  # noqa: E402
 from morphobricks_preprocessing.description_file import DRAFT_FILENAME  # noqa: E402
@@ -325,7 +328,7 @@ def test_a_check_that_fails_during_the_restore_clears_and_says_so(exp, monkeypat
     def broken(*args, **kwargs):
         raise OSError(5, "Input/output error")
 
-    monkeypatch.setattr(notebook_folder, "preflight", broken)
+    monkeypatch.setattr(dataset_check, "preflight", broken)
     nb = stepper()
     nb.output.value = str(out)
     press(nb)

@@ -9,7 +9,9 @@ pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
 from described_tree import describe_tree  # noqa: E402
-from morphobricks_preprocessing import notebook_folder  # noqa: E402
+from morphobricks_preprocessing import (
+    dataset_check,  # noqa: E402
+)
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
 from morphobricks_preprocessing.run_inputs_error import MasksFolderUnreadableError  # noqa: E402
@@ -88,8 +90,8 @@ def test_a_failed_recheck_clears_the_checked_state_and_can_be_retried(
     nb = ready(experiment, output)
     assert nb._default_bins == 256 and "256 bins per plane" in nb.recommended_hint.value
     before = files_under(output)
-    real = notebook_folder.preflight
-    monkeypatch.setattr(notebook_folder, "preflight", failing_preflight(exc))
+    real = dataset_check.preflight
+    monkeypatch.setattr(dataset_check, "preflight", failing_preflight(exc))
     assert nb.check_folder() is None  # the same folder, checked again: no traceback
     assert_cleared(nb)
     status = nb.folder_status.value
@@ -100,7 +102,7 @@ def test_a_failed_recheck_clears_the_checked_state_and_can_be_retried(
     assert "Traceback" in "".join(nb.log.lines)  # the details are in Technical details
     assert files_under(output) == before  # nothing written, nothing run
     assert nb.run() is None and nb.result is None
-    monkeypatch.setattr(notebook_folder, "preflight", real)
+    monkeypatch.setattr(dataset_check, "preflight", real)
     nb.check_button.click()  # the retry works
     assert nb.preflight is not None and nb.preflight.ok
     assert "could not be checked" not in nb.folder_status.value
@@ -111,7 +113,7 @@ def test_a_programming_error_is_raised_after_clearing_the_checked_state(
     experiment, tmp_path, monkeypatch
 ):
     nb = ready(experiment, tmp_path / "out")
-    monkeypatch.setattr(notebook_folder, "preflight", failing_preflight(KeyError("bug")))
+    monkeypatch.setattr(dataset_check, "preflight", failing_preflight(KeyError("bug")))
     with pytest.raises(KeyError, match="bug"):
         nb.check_folder()
     assert_cleared(nb)
@@ -126,7 +128,7 @@ def test_a_programming_error_is_raised_after_clearing_the_checked_state(
 def test_an_exit_is_cleared_then_raised_not_swallowed(experiment, tmp_path, monkeypatch, exc):
     """``SystemExit("msg")`` has a str ``code`` but is not a coded refusal: it propagates."""
     nb = ready(experiment, tmp_path / "out")
-    monkeypatch.setattr(notebook_folder, "preflight", failing_preflight(exc))
+    monkeypatch.setattr(dataset_check, "preflight", failing_preflight(exc))
     with pytest.raises(type(exc)):
         nb.check_folder()
     assert_cleared(nb)
@@ -134,7 +136,7 @@ def test_an_exit_is_cleared_then_raised_not_swallowed(experiment, tmp_path, monk
 
 def test_a_clearing_error_does_not_hide_a_programming_error(experiment, tmp_path, monkeypatch):
     nb = ready(experiment, tmp_path / "out")
-    monkeypatch.setattr(notebook_folder, "preflight", failing_preflight(KeyError("bug")))
+    monkeypatch.setattr(dataset_check, "preflight", failing_preflight(KeyError("bug")))
 
     def broken(self, status):
         raise RuntimeError("clearing failed")
@@ -149,7 +151,7 @@ def test_a_clearing_error_after_an_expected_failure_is_raised_from_it(
 ):
     nb = ready(experiment, tmp_path / "out")
     original = OSError(5, "I/O")
-    monkeypatch.setattr(notebook_folder, "preflight", failing_preflight(original))
+    monkeypatch.setattr(dataset_check, "preflight", failing_preflight(original))
 
     def broken(self, status):
         raise RuntimeError("clearing failed")

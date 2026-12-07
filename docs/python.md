@@ -27,6 +27,14 @@ type) are returned for you to review, never applied by themselves.
 The step functions are importable from `morphobricks_preprocessing`; every name of the
 workflow (results, answer types, refusals) is in `morphobricks_preprocessing.workflow`.
 
+Where the routes still differ: the notebook's *Check and save* publishes through the same
+description service as `register_dataset` (`description_service`: candidate, check, one writer),
+but from its saved draft; the command line publishes fast mode only (strict answers are Python
+and the notebook); the Cellpose notebooks' segmentation and the combined notebook's mask
+registration do not yet call `segment_dataset` and `register_masks`; and the command line has no
+`--settings` (each route assembles its run options; the notebook's *Images read at once*
+defaults to Auto, the command line's `--workers` to 1, with byte-identical outputs).
+
 ## Quick start
 
 An experiment of two conditions, one biological repeat, every image storing collagen then

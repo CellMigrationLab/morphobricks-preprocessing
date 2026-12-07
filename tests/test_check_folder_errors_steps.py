@@ -16,7 +16,9 @@ import pytest
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
-from morphobricks_preprocessing import notebook_folder  # noqa: E402
+from morphobricks_preprocessing import (
+    dataset_check,  # noqa: E402
+)
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
 from test_check_folder_errors import failing_preflight  # noqa: E402
@@ -76,7 +78,7 @@ def assert_nothing_of_the_check(nb):
 
 def test_a_failed_check_clears_what_the_steps_showed_of_the_earlier_one(copies, monkeypatch):
     nb = copies
-    monkeypatch.setattr(notebook_folder, "preflight", failing_preflight(OSError(5, "I/O")))
+    monkeypatch.setattr(dataset_check, "preflight", failing_preflight(OSError(5, "I/O")))
     assert nb.check_folder() is None
     assert_nothing_of_the_check(nb)
     assert "The folder could not be checked" in nb.folder_status.value
@@ -129,7 +131,7 @@ def test_a_programming_error_after_the_check_is_raised_after_clearing(copies, mo
 
 def test_an_interrupted_check_is_cleared_then_raised(copies, monkeypatch):
     nb = copies
-    monkeypatch.setattr(notebook_folder, "preflight", failing_preflight(KeyboardInterrupt()))
+    monkeypatch.setattr(dataset_check, "preflight", failing_preflight(KeyboardInterrupt()))
     with pytest.raises(KeyboardInterrupt):
         nb.check_folder()
     assert_nothing_of_the_check(nb)
@@ -162,7 +164,7 @@ def test_a_storage_error_while_the_folder_changes_leaves_no_check(
 def test_an_exit_is_cleared_then_raised_not_swallowed(copies, monkeypatch, exc):
     """``SystemExit("msg")`` has a str ``code`` but is not a coded refusal: it propagates."""
     nb = copies
-    monkeypatch.setattr(notebook_folder, "preflight", failing_preflight(exc))
+    monkeypatch.setattr(dataset_check, "preflight", failing_preflight(exc))
     with pytest.raises(type(exc)):
         nb.check_folder()
     monkeypatch.undo()
@@ -171,7 +173,7 @@ def test_an_exit_is_cleared_then_raised_not_swallowed(copies, monkeypatch, exc):
 
 def test_a_clearing_error_does_not_hide_the_original_on_the_steps(copies, monkeypatch):
     nb = copies
-    monkeypatch.setattr(notebook_folder, "preflight", failing_preflight(KeyError("bug")))
+    monkeypatch.setattr(dataset_check, "preflight", failing_preflight(KeyError("bug")))
 
     def broken(self, status):
         raise RuntimeError("clearing failed")
