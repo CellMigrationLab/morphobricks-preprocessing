@@ -43,6 +43,7 @@ __all__ = ["experiment", "fixed_clock"]  # the fixtures, imported to apply to th
 
 def _memory(monkeypatch, available):
     monkeypatch.setattr(workers_module, "available_memory", lambda: available)
+    monkeypatch.setattr(workers_module, "memory_is_physical", lambda: False)  # also on macOS
 
 
 def _planned(monkeypatch):
