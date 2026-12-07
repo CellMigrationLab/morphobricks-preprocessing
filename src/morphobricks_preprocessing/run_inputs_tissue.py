@@ -11,19 +11,18 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
+from .he_tissue_rule import DEFAULT_RULE
+
 if TYPE_CHECKING:
     from .he_tissue_mask import TissueMaskPreview, TissueMaskResult
     from .run_inputs import Fov
-
-HE_TISSUE_V2 = "he_tissue_v2"
-"""The default rule (provisional; :mod:`.he_tissue_rule`; ``he_tissue_v1`` on request)."""
 
 
 class TissueMaskInputs:
     """The H&E tissue mask helper of ``RunInputs`` (mixed into it)."""
 
     def he_tissue_mask(
-        self, fov: Fov | str, *, output_mask_id: str, rule: str = HE_TISSUE_V2
+        self, fov: Fov | str, *, output_mask_id: str, rule: str = DEFAULT_RULE
     ) -> TissueMaskResult:
         """Write one RGB position's H&E tissue mask as a new ``binary`` region mask.
 
@@ -64,7 +63,7 @@ class TissueMaskInputs:
         return he_tissue_mask(self, fov, output_mask_id=output_mask_id, rule=rule)
 
     def preview_he_tissue_mask(
-        self, fov: Fov | str, *, rule: str = HE_TISSUE_V2
+        self, fov: Fov | str, *, rule: str = DEFAULT_RULE
     ) -> TissueMaskPreview:
         """Compute one RGB position's H&E tissue mask in memory; nothing is written.
 
@@ -102,7 +101,7 @@ def provisional_note(rule: str) -> str:
     )
 
 
-PROVISIONAL_NOTE = provisional_note(HE_TISSUE_V2)
+PROVISIONAL_NOTE = provisional_note(DEFAULT_RULE)
 """The note of the default rule (the notebook's previews use it)."""
 NOT_REUSED = "this mask will not be reused on retry"
 """Said whenever a code identity is unverified (the mask is written but never reused)."""

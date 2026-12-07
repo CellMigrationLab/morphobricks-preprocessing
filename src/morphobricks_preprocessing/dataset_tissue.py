@@ -27,9 +27,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .dataset_scan import path_list
+from .he_tissue_rule import DEFAULT_RULE
 from .plane_errors import PlaneReadError
 from .run_inputs import RunInputs
-from .run_inputs_tissue import HE_TISSUE_V2, rgb_positions
+from .run_inputs_tissue import rgb_positions
 from .tissue_masks_folder import MasksFolderRefused, create_masks_folder
 
 NO_RGB = "no_rgb_images"
@@ -143,7 +144,7 @@ def generate_tissue_masks(
     output_folder: str | os.PathLike | RunInputs,
     *,
     mask_id: str,
-    rule: str = HE_TISSUE_V2,
+    rule: str = DEFAULT_RULE,
     images: Iterable[str] | None = None,
     masks_folder: str | os.PathLike | None = None,
     progress: Callable[[int, int, str], None] | None = None,
@@ -215,6 +216,7 @@ def generate_tissue_masks(
 
 
 __all__ = [
+    "DEFAULT_RULE",
     "MASKS_FOLDER_RECORDED",
     "MASKS_FOLDER_REFUSED",
     "NO_RGB",

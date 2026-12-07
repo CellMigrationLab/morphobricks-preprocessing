@@ -38,8 +38,8 @@ from typing import Any
 
 import numpy as np
 
-HE_TISSUE_V2 = "he_tissue_v2"
-"""The default rule, as in ``RunInputs.he_tissue_mask`` (provisional; :mod:`.he_tissue_rule`)."""
+from .he_tissue_rule import DEFAULT_RULE
+
 IN_MEMORY = "<in-memory array>"
 """The label of the plane in the shared computation: an array, not an image of a run."""
 ARRAY_HELPER = "morphobricks_preprocessing.he_tissue_mask_array"
@@ -154,7 +154,7 @@ class TissueMaskArray:
     record: TissueMaskArrayRecord
 
 
-def he_tissue_mask_array(rgb: np.ndarray, *, rule: str = HE_TISSUE_V2) -> TissueMaskArray:
+def he_tissue_mask_array(rgb: np.ndarray, *, rule: str = DEFAULT_RULE) -> TissueMaskArray:
     """Compute the H&E tissue mask of one ``uint8`` ``(Y, X, 3)`` R, G, B array in memory.
 
     The rule (``he_tissue_v2`` by default) is **provisional** and fixed: it leaves out nuclei,

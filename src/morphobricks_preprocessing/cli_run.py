@@ -146,8 +146,9 @@ def _run_inputs(run: argparse.ArgumentParser) -> None:
         "--image-type",
         choices=IMAGE_TYPES,
         help="fluorescence (each channel a separate stain; the description calls it "
-        "channels) or rgb (colour images with three channels); default: the earlier run's, "
-        "else the type suggested from the image headers. The published description is the "
+        "channels) or rgb (colour images with three channels); default: the type the "
+        "published description declares for every image, else the earlier run's. The type "
+        "the image headers suggest is shown, never applied. The published description is the "
         "record of what your channels are: correct it there, not with this option",
     )
     run.add_argument(

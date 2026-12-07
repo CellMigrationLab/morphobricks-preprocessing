@@ -30,10 +30,16 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
   check and published by the one description writer under one hold of the lock (no draft file
   is written); without `image_type`, `preprocess_dataset` takes the one type the description
   declares, as the notebook does (`image_type.described_image_type`, now shared by both; the
-  command line keeps its order: `--image-type`, the earlier run's, then the suggestion).
+  command line uses the same rule: `--image-type`, the description's type, then the earlier
+  run's; the type the headers suggest is shown, never applied).
   Statements and choices of the wrong kind are refused, never coerced: `comparable="False"`,
   an unknown `image_type`, a plain string for a list of channels or images, an empty channel
   ID, or `overwrite="False"` raise `TypeError` or `ValueError`.
+
+- **`histogram_metrics` from the package root (Spec ADR 0014 S8).** The Otsu threshold,
+  separation, foreground fraction and entropy of a plane histogram (`image_qc.histogram_metrics`,
+  the one implementation CellPatcher imports) is re-exported in `morphobricks_preprocessing`
+  and its `__all__`. No behaviour change.
 
 ### Changed
 

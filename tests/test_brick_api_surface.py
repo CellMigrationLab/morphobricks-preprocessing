@@ -395,3 +395,12 @@ def test_the_conversion_results_are_pinned():
         ("published", "bool"),
     ]
     assert "MaskConversionResult" in package.__all__ and "ConvertedMask" in package.__all__
+
+
+def test_histogram_metrics_is_importable_from_the_root():
+    """The root re-exports the one Otsu implementation CellPatcher imports (ADR 0014 S8)."""
+    from morphobricks_preprocessing import histogram_metrics
+    from morphobricks_preprocessing.image_qc import histogram_metrics as home
+
+    assert histogram_metrics is home
+    assert "histogram_metrics" in package.__all__
