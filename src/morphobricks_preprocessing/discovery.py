@@ -288,7 +288,7 @@ def check_output_folder(
             "separate from the source images.",
             [below],
             f"Choose an output folder outside the experiment, for example "
-            f"{default_output_folder(root)}.",
+            f"{default_output_folder(root) if root.name else 'on another drive'}.",
         )
     ]
 

@@ -28,6 +28,7 @@ from .discovery import (
     default_output_folder,
 )
 from .draft import DraftMember
+from .notebook_folder_inputs import has_default_output
 from .notebook_options import _PAIRING_COLUMNS
 from .notebook_row_fold import RowFold, row_status
 from .validation import plural
@@ -91,6 +92,8 @@ class _DesignCard:
         folder = ui.clean_path(self.folder.value)
         if not folder:
             return None
+        if not self._output_folder() and not has_default_output(folder):
+            return None  # a drive or root folder (C:\), and no output folder typed
         output = Path(self._output_folder() or default_output_folder(folder))
         if check_output_folder(folder, output) or self._output_file_in_the_way():
             return None

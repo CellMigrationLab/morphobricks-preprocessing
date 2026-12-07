@@ -15,7 +15,14 @@ from .dataset import CONSISTENCY_CODES
 from .dataset_check import check_folder
 from .discovery import check_output_folder, default_output_folder
 from .manifest import MANIFEST_FILENAME
-from .notebook_folder_inputs import FoldersEditedError, check_inputs, expected_check_failure
+from .notebook_folder_inputs import (
+    FoldersEditedError,
+    check_inputs,
+    expected_check_failure,
+    file_in_the_way,
+    has_default_output,
+    root_folder_hint,
+)
 from .notebook_folder_previews import DRAWN_AT_ONCE, LabelPreviews
 from .notebook_options import _WIDE, EXCLUDABLE_CODES
 from .notebook_progress import Wait
@@ -547,6 +554,9 @@ class _FolderStep:
                 "<b>&lt;experiment&gt;_MorphoBricks_Preprocessing</b>.</div>"
             )
             return
+        if not output and not has_default_output(folder):  # C:\ typed on the way (Windows CI)
+            self.output_hint.value = root_folder_hint(folder)
+            return
         target = Path(output) if output else default_output_folder(folder)
         lines = [
             f"Results will be written to <b>{html.escape(str(target))}</b>"
@@ -568,20 +578,11 @@ class _FolderStep:
         self.output_hint.value = f"<div class='mb-help'>{'<br>'.join(lines)}</div>"
 
     def _output_file_in_the_way(self) -> Path | None:
-        """Return the file the output folder is, or is under; None if it can be a folder.
-
-        A path such as ``somefile/out`` can never be created, so the notebook says so
-        instead of failing with ``NotADirectoryError`` when it looks there.
-        """
-        folder = ui.clean_path(self.folder.value)
-        output = self._output_folder()
-        if not folder and not output:
-            return None
-        target = Path(output or default_output_folder(folder)).absolute()
-        for path in (target, *target.parents):
-            if path.exists():
-                return None if path.is_dir() else path
-        return None
+        """Return the file the output folder is, or is under (:func:`.file_in_the_way`)."""
+        folder, output = ui.clean_path(self.folder.value), self._output_folder()
+        if not output and not (folder and has_default_output(folder)):
+            return None  # no folder, or a drive or root folder: nothing to create yet
+        return file_in_the_way(Path(output or default_output_folder(folder)))
 
     def _browse(self, target: widgets.Text) -> None:
         chosen = ui.ask_directory(ui.clean_path(target.value))
