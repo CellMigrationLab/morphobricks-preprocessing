@@ -296,7 +296,7 @@ choice = wf.SegmentationChoice(
     output="cells",
     channel_roles=["cell", "nuclear"],
 )
-done = wf.segment_dataset("my_experiment_MorphoBricks_Preprocessing", choice, masks_folder="masks")
+done = wf.segment_dataset("layouts_MorphoBricks_Preprocessing", choice, masks_folder="masks")
 print(done.counts)
 ```
 
