@@ -21,11 +21,15 @@ and checked (:mod:`.segmentation_cellpose_weights`), both read in Cellpose 4.2.1
   Cellpose loads that copy, so the bytes recorded are the bytes loaded. The copy is deleted
   when the load ends (a full extra read and write of the weights per load: up to 1.2 GB).
 - **Windows** (Windows CI). There ``st_ctime`` is the creation time, so a rewrite in place with
-  the size and modification time kept keeps the identity: the source is hashed again after the
-  copy and must have the copy's SHA-256 (:data:`CHANGE_TIME_KEPT`; a second full read of the
-  weights there). And Windows deletes no read-only file: the copy is made writable again before
-  its folder is deleted, a deletion refused is tried again, and one that still fails is logged
-  with the folder to delete (:func:`remove_private_folder`).
+  the size and modification time kept keeps the identity. A model file of one's own is hashed
+  again after the copy and must have the copy's SHA-256 (:data:`CHANGE_TIME_KEPT`; a second
+  full read of it). Pinned weights are not: their copy must already have the pinned SHA-256, so
+  the bytes loaded are the pinned ones whatever happens to the source. What stays open there is
+  a same-size, same-time rewrite of the source after the copy (during the load): only the claim
+  that the path still holds the bytes recorded can then go stale, never the bytes loaded. And
+  Windows deletes no read-only file: the copy is made writable again before its folder is
+  deleted, a deletion refused is tried again, and one that still fails is logged with the folder
+  to delete (:func:`remove_private_folder`).
 
 The owner's consent rule is unchanged: choosing a model and pressing Preview, Segment or Load
 the model is the consent to download that model's weights only (#574); these guards make sure
@@ -130,7 +134,8 @@ def private_copy(
                 f"({type(exc).__name__}: {exc}). Nothing was loaded. Free some space in the "
                 "temporary folder (the file is up to 1.2 GB), then press the button again."
             ) from exc
-        if _identity(source) != identity or not _same_bytes(source, found):
+        # Pinned weights need no second hash: the copy must have the pinned SHA-256 below.
+        if _identity(source) != identity or (sha256 is None and not _same_bytes(source, found)):
             raise changed_refusal(source)
         if sha256 is not None and found != sha256:
             raise SegmentationError(
@@ -159,7 +164,7 @@ def remove_private_folder(folder: Path) -> None:
     for attempt in range(REMOVE_ATTEMPTS):
         try:
             for path in folder.iterdir() if folder.is_dir() else ():
-                os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+                _make_writable(path)
             shutil.rmtree(folder)
             return
         except FileNotFoundError:
@@ -193,6 +198,16 @@ def _copy_hashed(source: Path, target: Path) -> str:
         writing.flush()
         os.fsync(writing.fileno())
     return digest.hexdigest()
+
+
+def _make_writable(path: Path) -> None:
+    """Make the copy ``path`` writable; never a link (its target is outside the folder)."""
+    if path.is_symlink():
+        return
+    try:
+        os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+    except FileNotFoundError:
+        pass  # gone already: the folder is still deleted
 
 
 def _same_bytes(source: Path, copied: str) -> bool:

@@ -91,6 +91,7 @@ def _registered(tmp_path, monkeypatch, memo, images_of=None):
 
 
 def test_register_with_and_without_the_memo_writes_the_same_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(content_memo, "REUSE", True)  # also on Windows, where it is off
     with_memo = _registered(tmp_path / "a", monkeypatch, memo=True)
     without = _registered(tmp_path / "b", monkeypatch, memo=False, images_of=tmp_path / "a/exp")
     first = _digests(with_memo, str((tmp_path / "a").resolve()))

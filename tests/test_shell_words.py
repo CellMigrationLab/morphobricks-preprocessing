@@ -29,6 +29,8 @@ WINDOWS = {
     'say "hi"': '"say \\"hi\\""',
     "": '""',
     "a&b": '"a&b"',  # cmd.exe would run b
+    "a,b": '"a,b"',  # PowerShell: an array of two words
+    "@args": '"@args"',  # PowerShell: splatting
 }
 
 

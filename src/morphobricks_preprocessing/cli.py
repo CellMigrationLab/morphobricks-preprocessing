@@ -36,9 +36,10 @@ otherwise; argparse exits with 2 on options it cannot read.
 from __future__ import annotations
 
 import argparse
+import functools
 import logging
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from .cli_calibrate import add_calibrate_parser, calibrate_command, calibration_summary
@@ -59,7 +60,7 @@ from .cli_run import (
 from .cli_settings import add_settings_parser, settings_command
 from .cli_tissue_mask import add_tissue_mask_parser, tissue_mask_command
 from .dataset_check import DatasetCheck, validate_dataset
-from .discovery import default_output_folder
+from .discovery import OutputFolderNeeded, default_output_folder
 from .log_target import log_refusal, run_log_refusal
 from .mask_text import mask_summary
 from .masks import mask_axes_option
@@ -181,6 +182,21 @@ _STANDALONE = {
 """The commands that open what they need themselves (no log, lock or recorded experiment)."""
 
 
+def _refusing_a_root(run: Callable[[Sequence[str] | None], int]) -> Callable[..., int]:
+    """Print :class:`.OutputFolderNeeded` (a drive or root, no ``--output``) as a refusal."""
+
+    @functools.wraps(run)
+    def refusing(argv: Sequence[str] | None = None) -> int:
+        try:
+            return run(argv)
+        except OutputFolderNeeded as exc:
+            print(f"{exc} ({exc.code})")
+            return 1
+
+    return refusing
+
+
+@_refusing_a_root
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command line; return the exit status."""
     _safe_output()

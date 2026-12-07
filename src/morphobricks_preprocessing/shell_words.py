@@ -7,6 +7,10 @@ terminal: a POSIX shell on Linux and macOS, ``cmd.exe`` or PowerShell on Windows
 Windows a word is therefore left bare when it holds only characters no Windows shell treats
 specially, and otherwise put in double quotes, with the backslash rules of the Microsoft C
 runtime that splits a Python program's command line (:func:`subprocess.list2cmdline`'s).
+
+What no quoting protects on Windows: ``cmd.exe`` expands ``%VAR%`` inside double quotes too, and
+PowerShell expands ``$name`` and reads a backtick as its escape inside them. A path holding one
+of these has to be typed by hand there.
 """
 
 from __future__ import annotations
@@ -15,8 +19,9 @@ import os
 import re
 import shlex
 
-# Characters a Windows shell (cmd.exe or PowerShell) never treats specially inside a word.
-_BARE_ON_WINDOWS = re.compile(r"[\w@+=:,./\\-]+")
+# Characters a Windows shell (cmd.exe or PowerShell) never treats specially inside a word; not
+# "," (a PowerShell array) nor "@" (PowerShell splatting).
+_BARE_ON_WINDOWS = re.compile(r"[\w+=:./\\-]+")
 
 
 def quote_word(word: str) -> str:

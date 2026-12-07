@@ -372,6 +372,15 @@ def test_declare_masks_without_a_masks_folder_names_no_placeholder_folder(tmp_pa
     assert f"morphobricks-preprocessing run --output {out}\n" in text  # the recorded experiment
 
 
+@pytest.mark.parametrize("command", ["check", "run", "masks"])
+def test_a_drive_or_root_folder_without_output_is_refused_with_its_code(tmp_path, capsys, command):
+    # Review of #640: default_output_folder raised "has an empty name" for C:\ or /.
+    assert main([command, tmp_path.anchor]) == 1
+    said = capsys.readouterr().out
+    assert "is a drive or root folder" in said and "(output_folder_needed)" in said
+    assert "--output" in said
+
+
 def test_declare_masks_with_a_masks_folder_names_it(tmp_path, capsys):
     from morphobricks_preprocessing.cli_declare_masks import next_commands
     from morphobricks_preprocessing.shell_words import quote_word  # the system's quoting

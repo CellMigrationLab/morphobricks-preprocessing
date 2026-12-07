@@ -153,6 +153,9 @@ class _MasksCard:
             self._paired_masks = None
             return None, None
         plan = self._planned_masks(root)
+        if plan is None:  # a drive or root, no output folder: the check refuses it (coded)
+            self._paired_masks = None
+            return None, None
         self._paired_masks = _pairing(plan)
         return plan.folder, plan.mask_axes or None
 

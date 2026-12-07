@@ -83,6 +83,21 @@ def test_a_drive_or_root_folder_typed_asks_for_an_output_folder(tmp_path, monkey
     assert nb.preflight is None and not ui.is_visible(nb.restore_box)
 
 
+@pytest.mark.parametrize("stepper", [True, False])
+def test_a_check_of_a_drive_or_root_folder_is_refused_with_its_code(tmp_path, stepper):
+    # Review of #640: pressed with no output folder, the check reached default_output_folder,
+    # which raised; it is now the coded refusal output_folder_needed, reported, not raised.
+    nb = PreprocessingNotebook()
+    nb.steps() if stepper else nb.folder_step()
+    nb.folder.value = tmp_path.anchor
+    if stepper:
+        nb.scan_button.click()
+    nb.check_button.click()
+    said = _text(nb.folder_status.value)
+    assert "is a drive or root folder" in said and "Choose an output folder" in said
+    assert nb.preflight is None
+
+
 def test_two_scans_of_two_folders_leave_nothing_of_the_first(tmp_path):
     first, second = experiment(tmp_path, "A", 1), experiment(tmp_path, "B", 7)
     nb = PreprocessingNotebook(str(first), output_folder=str(tmp_path / "outA"))
