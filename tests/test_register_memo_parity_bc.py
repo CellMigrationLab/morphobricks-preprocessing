@@ -31,13 +31,24 @@ VOLATILE = {"written_at", "created_at", "checked_at", "saved_at", "mtime_ns", "m
 """Times, and the SHA-256 of the manifest that holds them (the manifest is compared itself)."""
 
 
+def _masked(text, base):
+    r"""Replace the experiment's folder in every form a file writes it (Windows CI).
+
+    JSON-escaped (``C:\\data``), native (``C:\data``) and with "/" (``C:/data``, the recorded
+    form); on POSIX the three are one.
+    """
+    for form in (json.dumps(base)[1:-1], base, base.replace("\\", "/")):
+        text = text.replace(form, "<base>")
+    return text
+
+
 def _normalised(data, base):
     if isinstance(data, dict):
         return {k: ("<v>" if k in VOLATILE else _normalised(v, base)) for k, v in data.items()}
     if isinstance(data, list):
         return [_normalised(v, base) for v in data]
     if isinstance(data, str):
-        return TIMES.sub("<time>", data.replace(base, "<base>"))
+        return TIMES.sub("<time>", _masked(data, base))
     return data
 
 
@@ -51,7 +62,7 @@ def _digests(folder, base):
         if path.suffix == ".json":
             text = json.dumps(_normalised(json.loads(raw), base), sort_keys=True)
         else:
-            text = TIMES.sub("<time>", raw.decode("utf-8", "replace").replace(base, "<base>"))
+            text = TIMES.sub("<time>", _masked(raw.decode("utf-8", "replace"), base))
             text = re.sub(r"(mtime_ns|written_at|Run manifest SHA-256)[^\n]*", r"\1 <v>", text)
         found[rel] = hashlib.sha256(text.encode()).hexdigest()
     return found
