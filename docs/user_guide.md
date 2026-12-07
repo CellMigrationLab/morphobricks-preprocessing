@@ -319,7 +319,8 @@ print(plan.axes, plan.axes_source, plan.problems)  # source: given, recorded or 
 
 # A pixel size the headers do not give: 0.65 um in X and Y for the whole experiment.
 entries = [wf.calibration_entry(".", axis, 0.65, "um") for axis in ("X", "Y")]
-wf.update_calibration("my_experiment_MorphoBricks_Preprocessing", lambda current: current.stating(entries))
+out = "my_experiment_MorphoBricks_Preprocessing"
+wf.update_calibration(out, lambda current: current.stating(entries))
 ```
 
 If you leave `axes` out and every image names its axes, `plan.axes_source` is `"headers"`.
@@ -533,7 +534,8 @@ wf.register_masks(out, {"Cells": "instances"}, masks_folder="my_masks")  # your 
 # run again so the run records the masks: preprocess_dataset(plan_preprocessing(..., masks_folder="my_masks"))
 checked = wf.validate_masks(output_folder=out)  # reads the masks; writes mask_relationships.json
 print(checked.ok, [i.code for i in checked.issues])
-wf.convert_masks(out, "TumorRegion", to_instances="TumorObjects")  # a mask declared binary; or to_classes="Tissue"
+# TumorRegion: a mask declared binary (or to_classes="Tissue" for a class image)
+wf.convert_masks(out, "TumorRegion", to_instances="TumorObjects")
 wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v2")  # for a run of RGB images
 ```
 
