@@ -16,7 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import pickle
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import numpy as np
 import pytest
@@ -153,6 +153,15 @@ def test_t1_the_repeat_group_refusals_keep_their_codes_paths_and_texts(case):
     assert (str(again), again.code, again.paths) == (str(refusal), refusal.code, refusal.paths)
     tagged = refusal.with_subjects("morphoembed")
     assert str(tagged) == str(refusal) and tagged.subjects[-1] == "morphoembed"
+
+
+def test_the_repeat_group_conflict_names_the_manifest_with_slashes_on_windows():
+    # Windows CI: the path was built with str(), so it read "<run>\\run_manifest.json".
+    run = _Run([_Fov(("CTRL", "rep1", "t1", "a"), "R1"), _Fov(("CTRL", "rep1", "t2", "a"), "R2")])
+    run.output_folder = PureWindowsPath("C:/runs/exp")
+    with pytest.raises(FitError) as raised:
+        run.repeat_groups()
+    assert raised.value.paths[-1] == "C:/runs/exp/run_manifest.json"
 
 
 def test_t8_the_border_rule_is_cellpatchers(subtests=None):
