@@ -17,7 +17,6 @@ it with :func:`.dataset_run.preprocess_dataset`. :func:`parse_size` is in
 from __future__ import annotations
 
 import argparse
-import shlex
 from pathlib import Path
 from typing import Literal
 
@@ -50,6 +49,7 @@ from .intensity import intensity_text
 from .lab_links import INVALID, LabLinks, LabLinksError
 from .lab_links_file import read_lab_links
 from .manifest import RunManifest
+from .printed_commands import quote_word
 from .report import (
     axis_check_summary,
     format_issues,
@@ -266,7 +266,7 @@ def completed_text(output: Path) -> str:
     -------
     str
     """
-    folder = shlex.quote(str(output))
+    folder = quote_word(str(output))
     return "\n".join(
         [
             f"Preprocessing completed. Review the warnings above. Use {output} as the input "

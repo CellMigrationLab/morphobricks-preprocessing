@@ -26,7 +26,6 @@ which are scanned (headers only) for 3-D masks that stop the projection.
 from __future__ import annotations
 
 import argparse
-import shlex
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,6 +36,7 @@ from .conversion_record import RECORD_FILENAME
 from .discovery import default_output_folder
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES
 from .planes import DEFAULT_MEMORY_LIMIT
+from .printed_commands import quote_word
 from .projection import METHODS, Projection
 from .report import format_issues
 from .run import preflight
@@ -256,14 +256,14 @@ class _NextOptions:
 
     def arguments(self) -> str:
         """Return the options as command-line text, each path quoted for the shell."""
-        words = [f" --exclude {shlex.quote(path)}" for path in self.exclude]
+        words = [f" --exclude {quote_word(path)}" for path in self.exclude]
         return "".join(words) + (" --missing-as-singleton" if self.missing_as_singleton else "")
 
 
 def _next_commands(dest: Path, output: Path, axes: str, after: _NextOptions) -> list[str]:
     """Return the describe, check and run lines for the copies in ``dest`` (paths quoted)."""
-    folder, out, keep = shlex.quote(str(dest)), shlex.quote(str(output)), after.arguments()
-    exclude = "".join(f" --exclude {shlex.quote(path)}" for path in after.exclude)
+    folder, out, keep = quote_word(str(dest)), quote_word(str(output)), after.arguments()
+    exclude = "".join(f" --exclude {quote_word(path)}" for path in after.exclude)
     return [
         f"  morphobricks-preprocessing describe {folder} --output {out}{exclude}",
         "Publish the description with describe --publish and your confirmed channel and "

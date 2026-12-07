@@ -25,7 +25,6 @@ the notebook's *Masks* answer.
 from __future__ import annotations
 
 import os
-import shlex
 import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -48,6 +47,7 @@ from .run.description_file import Publication, PublicationRefused, publish_descr
 from .run.description_run import load_description
 from .run.lock import OutputLockedError, output_lock
 from .segmentation_record import SegmentationError, check_mask_type_folder
+from .shell_words import quote_word
 
 
 @dataclass(frozen=True)
@@ -84,7 +84,7 @@ def _mask_id(item: MaskDeclaration) -> str:
     proposal = propose_id("masks", item.source_type)
     if proposal is None:
         codes = id_problems("masks", item.source_type)
-        example = shlex.quote(f"{item.source_type}=instances:Nuclei")
+        example = quote_word(f"{item.source_type}=instances:Nuclei")
         raise MaskDeclarationRefused(
             f"The mask type {item.source_type!r} needs a different ID ({', '.join(codes)}). "
             f"Keep its folder name and supply an ID, for example --type {example}, if it "

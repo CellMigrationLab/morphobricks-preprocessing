@@ -37,7 +37,6 @@ from __future__ import annotations
 
 import argparse
 import logging
-import shlex
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -64,6 +63,7 @@ from .discovery import default_output_folder
 from .log_target import log_refusal, run_log_refusal
 from .mask_text import mask_summary
 from .masks import mask_axes_option
+from .printed_commands import quote_word
 from .report import (
     axis_check_summary,
     balance_summary,
@@ -407,14 +407,14 @@ def check_status(
     saved = f" Report saved to {path}." if path else ""
     if blocked:
         return f"Header check failed.{saved} Correct the errors above, then repeat the check."
-    words = ["morphobricks-preprocessing run", shlex.quote(args.experiment)]
+    words = ["morphobricks-preprocessing run", quote_word(args.experiment)]
     if args.output:
-        words.append(f"--output {shlex.quote(args.output)}")
-    words += [f"--exclude {shlex.quote(item)}" for item in args.exclude]
+        words.append(f"--output {quote_word(args.output)}")
+    words += [f"--exclude {quote_word(item)}" for item in args.exclude]
     if args.masks:
-        words.append(f"--masks {shlex.quote(args.masks)}")
+        words.append(f"--masks {quote_word(args.masks)}")
     stated = args.mask_axes or {}  # read by main into {type: roles}
-    words += [f"--mask-axes {shlex.quote(f'{kind}={value}')}" for kind, value in stated.items()]
+    words += [f"--mask-axes {quote_word(f'{kind}={value}')}" for kind, value in stated.items()]
     if roles:
         words.append(f"--axes {roles}")
     if missing:

@@ -45,7 +45,6 @@ read, a publication refused), else 0, as every command.
 from __future__ import annotations
 
 import argparse
-import shlex
 from pathlib import Path
 
 from .cli_describe_options import add_describe_parser as add_describe_parser
@@ -66,6 +65,7 @@ from .description_reconcile import (
 )
 from .draft import Draft
 from .draft_answers import valid_day
+from .printed_commands import quote_word
 from .report import format_issues
 from .run.description_file import PublicationRefused
 from .validation import has_errors
@@ -325,9 +325,9 @@ def next_steps(args: argparse.Namespace, excluded: list[str]) -> list[str]:
 
     The experiment folder is the one given; ``--output`` and ``--exclude`` are kept when given.
     """
-    options = f" --output {shlex.quote(args.output)}" if args.output else ""
-    options += "".join(f" --exclude {shlex.quote(path)}" for path in excluded)
-    experiment = shlex.quote(args.experiment)
+    options = f" --output {quote_word(args.output)}" if args.output else ""
+    options += "".join(f" --exclude {quote_word(path)}" for path in excluded)
+    experiment = quote_word(args.experiment)
     return [
         "Next, check the experiment and run preprocessing:",
         f"  morphobricks-preprocessing check {experiment}{options}",

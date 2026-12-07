@@ -20,7 +20,6 @@ every mask type was declared as asked already).
 from __future__ import annotations
 
 import argparse
-import shlex
 from pathlib import Path
 
 from .dataset_masks import MasksNotRegistered, register_masks
@@ -29,6 +28,7 @@ from .ignored_masks import IGNORED_FILENAME
 from .mask_declare import (
     MaskDeclaration,
 )
+from .printed_commands import quote_word
 from .run.reuse import recorded_experiment_root
 
 NO_MASKS_FOLDER = (
@@ -191,9 +191,9 @@ def next_commands(output: str, masks: str | None) -> list[str]:
     of the output folder records it, and the text then says to replace it.
     """
     recorded, _ = recorded_experiment_root(Path(output).resolve())
-    target = ("" if recorded is not None else "EXPERIMENT ") + f"--output {shlex.quote(output)}"
+    target = ("" if recorded is not None else "EXPERIMENT ") + f"--output {quote_word(output)}"
     if masks is not None:
-        option = f" --masks {shlex.quote(masks)}"
+        option = f" --masks {quote_word(masks)}"
         lines = ["Next, run preprocessing with the masks folder, then check the masks:"]
     else:
         option = ""

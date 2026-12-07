@@ -14,13 +14,13 @@ levels (a condition and a technical repeat both called ``a``) needs the level:
 
 from __future__ import annotations
 
-import shlex
 import unicodedata
 from collections.abc import Collection, Iterable, Sequence
 
 from .description_rules import Code, Refusal
 from .draft import Draft, DraftError
 from .draft_ids import IdKind, id_problems
+from .shell_words import quote_word
 
 LEVELS: dict[str, IdKind] = {
     "condition": "conditions",
@@ -88,7 +88,7 @@ def example_id(kind: IdKind, folder: str, used: Collection[str] = ()) -> str:
 
 def id_option(folder: str, value: str) -> str:
     """Return the ``--id`` option that names ``folder``'s ID, quoted for the shell where needed."""
-    return f"--id {shlex.quote(f'{folder}={value}')}"
+    return f"--id {quote_word(f'{folder}={value}')}"
 
 
 def needs_id(kind: IdKind, folder: str, used: Collection[str] = ()) -> str:

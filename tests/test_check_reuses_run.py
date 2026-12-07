@@ -23,7 +23,7 @@ def test_check_uses_the_recorded_masks_folder(clean, capsys):
     printed = capsys.readouterr().out
     assert (
         "Checking with what the earlier run used, as the next run will: "
-        f"the masks folder {clean.masks}" in printed
+        f"the masks folder {clean.masks.as_posix()}" in printed  # as recorded, with "/"
     )
     assert "Masks: 1 mask type for 4 images" in printed
 

@@ -30,13 +30,13 @@ type's are :class:`IgnoredMasksError`; nothing is guessed.
 from __future__ import annotations
 
 import os
-import shlex
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
 from ._io import file_sha256
+from .shell_words import quote_word
 
 IGNORED_FILENAME = "ignored_masks.toml"
 IGNORED_VERSION = 1
@@ -111,7 +111,7 @@ def unreadable_fix(output_folder: str | os.PathLike) -> str:
     ``declare-masks`` reads the file before it writes it, so it refuses while the unreadable
     file is there: the file is moved out (kept as a backup), then the list is made again.
     """
-    output = shlex.quote(Path(output_folder).as_posix())
+    output = quote_word(Path(output_folder).as_posix())
     return (
         f"Move {IGNORED_FILENAME} out of the output folder and keep it as a backup: "
         "declare-masks reads the list before changing it, so it cannot rewrite an unreadable "
