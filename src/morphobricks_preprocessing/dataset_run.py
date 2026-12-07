@@ -42,6 +42,7 @@ from .run import Preflight, RunResult, preflight, run_experiment
 from .run.description_run import load_description, published_image_type
 from .run.modes import run_mode
 from .run.recorded import usable
+from .run.reuse import EARLIER_RUN_CHANGED as EARLIER_RUN_CHANGED  # for the notebook (G8)
 from .run.reuse import read_previous, recorded_experiment_root, recorded_generation
 from .run_request import RunRequest, resolve_run_request
 from .validation import ValidationIssue

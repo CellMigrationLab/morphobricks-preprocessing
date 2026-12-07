@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import traceback
+from dataclasses import replace
 from pathlib import Path
 
 import ipywidgets as widgets
@@ -18,7 +19,7 @@ from morphobricks_normalization.parquet_io import read_plane_histograms
 from . import notebook_style as ui
 from .axes import AxisReview
 from .axis_review import review_axes
-from .dataset_run import plan_preprocessing, preprocess_dataset
+from .dataset_run import EARLIER_RUN_CHANGED, plan_preprocessing, preprocess_dataset
 from .notebook_options import (
     _WIDE,
     HISTOGRAM_RANGE_OPTIONS,
@@ -404,6 +405,12 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
                 [str(exc), "Correct the quantiles in Settings above."],
             )
             return None
+        try:
+            self._widget_settings()  # a chosen bin count the checked pixel type cannot take
+        except ValueError as exc:
+            self._clear_attempt()
+            self.run_status.value = ui.status("error", "The settings cannot be used.", [str(exc)])
+            return None
         self._start_run()
         try:
             # The run checks every header again before its first image, with no image read to
@@ -432,7 +439,13 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             self.preflight, self._output_folder(), axes=g.mapping,
             **{name: getattr(g, name) for name in inputs},
         )  # fmt: skip
-        return preprocess_dataset(plan, settings=self._run_request(plan), progress=self._progress)
+        if self._prefill_for == plan.output_folder.resolve():  # bound to the run shown
+            plan = replace(plan, recorded_sha256=self._recorded_generation)
+        result = preprocess_dataset(plan, settings=self._run_request(plan), progress=self._progress)
+        if any(issue.code == EARLIER_RUN_CHANGED for issue in result.issues):
+            self._prefill_for = None  # show the run now recorded; the next press runs it
+            self._prefill_from_output()
+        return result
 
     def _checking(self, phase: str, done: int, total: int, path: str) -> None:
         """Show the run's own checks: each phase, and each header or image of how many.

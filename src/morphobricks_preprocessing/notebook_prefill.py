@@ -20,6 +20,7 @@ from pathlib import Path
 from morphobricks_normalization.ranges import HistogramSettings
 
 from . import notebook_style as ui
+from .dataset_run import recorded_generation
 from .discovery import default_output_folder
 from .notebook_options import HISTOGRAM_DEFAULTS, INTENSITY_DEFAULTS
 from .run.planned import recorded_inputs
@@ -34,6 +35,7 @@ class _Prefill:
         self._prefill_for: Path | None = None
         self._prefill_root: Path | None = None  # the experiment root ``_recorded`` is of (#519)
         self._prefilled: dict[str, object] = {}
+        self._recorded_generation: str | None = None  # the earlier run the widgets show
         # The inputs filled at each check that the user changed: a check keeps them.
         self._edited: set[str] = set()
         # The recorded histogram settings without a widget (``min_central_bins``) are kept.
@@ -56,7 +58,7 @@ class _Prefill:
             return
         self._prefill_for, self._prefill_root = output, root
         self._edited = set()
-        self._recorded = None if output is None else recorded_inputs(output, root)
+        self._read_recorded(output, root)
         if self._recorded is None:
             self._unfill()
         else:
@@ -79,9 +81,11 @@ class _Prefill:
             self.exclude_box.selected_index = 0  # an exclusion is never hidden
         histogram = recorded.histogram_settings
         # Ticking the recommended settings sets them back, so it goes first.
-        self.recommended.value = histogram == HISTOGRAM_DEFAULTS and self._recorded_bins() in (
-            None,
-            getattr(self, "_default_bins", None),
+        chosen = getattr(self, "_bins_chosen", None) is not None  # kept (owner decision 58)
+        self.recommended.value = (
+            not chosen
+            and histogram == HISTOGRAM_DEFAULTS
+            and self._recorded_bins() in (None, getattr(self, "_default_bins", None))
         )
         self._histogram_base = histogram
         self.histogram_range.value = histogram.histogram_range
@@ -102,7 +106,7 @@ class _Prefill:
         if now["verify_content"] == self._prefilled["verify_content"]:
             self.verify_content.value = True
         kept = ("recommended", "bins", "histogram")
-        unedited = "bins" not in self._edited
+        unedited = "bins" not in self._edited and getattr(self, "_bins_chosen", None) is None
         unedited = unedited and all(now[key] == self._prefilled[key] for key in kept)
         if unedited and not now["recommended"]:
             self.recommended.value = True  # sets the bins and the histogram range back
@@ -170,12 +174,22 @@ class _Prefill:
         kind = None if self._recorded is None else self._recorded.image_type
         return None if kind == "rgb" and not rgb_allowed else kind
 
+    def _read_recorded(self, output: Path | None, root: Path | None) -> None:
+        """Read the earlier run in ``output`` whose values the widgets show, and its generation.
+
+        The generation (the SHA-256 of its manifest, taken before it is read) binds the next
+        press to it: a run another route published in between is not silently reverted to the
+        values shown (``earlier_run_changed``; review of 7 December 2026, finding 1).
+        """
+        self._recorded_generation = None if output is None else recorded_generation(output)
+        self._recorded = None if output is None else recorded_inputs(output, root)
+
     def _recorded_after_run(self) -> None:
         """Take the inputs the run just recorded as those of the output folder."""
         if self._prefill_for is not None:
             folder = ui.clean_path(self.folder.value)
             root = Path(folder).resolve() if folder else None
-            self._recorded = recorded_inputs(self._prefill_for, root)
+            self._read_recorded(self._prefill_for, root)
             self._prefilled = self._prefill_values()
             self._edited = set()  # what was run is now what is recorded
 

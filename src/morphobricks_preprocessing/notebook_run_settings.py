@@ -43,6 +43,7 @@ from .run_request import (
     RunRequest,
     given_settings,
     layered_workers,
+    replaced_workers,
     resolve_run_request,
     save_run_settings,
     settings_workers,
@@ -226,7 +227,8 @@ class _RunSettingsFile:
         path = self._settings_file()
         try:
             given = given_settings(path)
-            named = layered_workers(self._workers_given(), given)
+            current = self._workers_given()
+            named = layered_workers(current, given)
             workers = settings_workers(named.get("workers"), named.get("max_ram"))
             self._check_shown(given, workers[0])
         except (ValueError, OSError) as exc:
@@ -234,14 +236,10 @@ class _RunSettingsFile:
             return None
         self._show_given(given, workers)
         named = ", ".join(sorted(given)) or "none"
-        self.settings_file_status.value = ui.status(
-            "ok",
-            "Settings loaded.",
-            [
-                html.escape(f"{path}: {named}."),
-                "The other settings stay as shown (the earlier run's, or the defaults).",
-            ],
-        )
+        lines = [html.escape(f"{path}: {named}.")]
+        lines += [html.escape(line) for line in _replaced_lines(current, given)]
+        lines.append("The other settings stay as shown (the earlier run's, or the defaults).")
+        self.settings_file_status.value = ui.status("ok", "Settings loaded.", lines)
         return given
 
     def _check_shown(self, given: dict[str, Any], workers: object) -> None:
@@ -310,6 +308,20 @@ class _RunSettingsFile:
 
     def _settings_file_refused(self, title: str, exc: Exception) -> None:
         self.settings_file_status.value = ui.status("error", title, [html.escape(str(exc))])
+
+
+def _replaced_lines(current: dict[str, Any], given: dict[str, Any]) -> list[str]:
+    """Say which of the user's workers or cap a loaded file replaced (owner decision 55)."""
+    lines = []
+    for key in replaced_workers(current, given):
+        if key == "workers":
+            lines.append(f"workers {current['workers']} → Auto (the file sets max_ram)")
+        else:
+            cap = current["max_ram"]
+            shown = "no cap" if cap == 0 else f"{cap / 2**30:g} GiB"
+            number = given["workers"]
+            lines.append(f"memory cap {shown} → not used (the file sets workers {number})")
+    return lines
 
 
 __all__ = ["SETTINGS_FILE_HELP", "_RunSettingsFile"]

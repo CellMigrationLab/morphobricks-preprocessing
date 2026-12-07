@@ -126,10 +126,39 @@ def test_loading_a_number_of_workers_drops_only_the_cap(experiment, tmp_path, mo
     nb = ready(experiment)
     nb.max_ram_gib.value = 4
     nb.mode.value = "full"
-    _load(nb, _settings_file(tmp_path / "two.toml", "workers = 2"))
+    status = _load(nb, _settings_file(tmp_path / "two.toml", "workers = 2"))
     assert nb.workers.value == 2 and nb.mode.value == "full"  # the mode is not named: kept
+    # Never silently (owner decision 55): the status names the cap it replaced.
+    assert "memory cap 4 GiB → not used (the file sets workers 2)" in status
     assert nb.run().written
     assert (modes[-1].name, modes[-1].workers, modes[-1].max_ram) == ("full", 2, None)
+
+
+def test_loading_a_cap_over_a_number_of_workers_says_the_number_is_replaced(
+    experiment, tmp_path, monkeypatch
+):
+    _memory(monkeypatch, 16 * 2**30)
+    nb = ready(experiment)
+    nb.workers.value = 2
+    status = _load(nb, _settings_file(tmp_path / "cap.toml", "max_ram = 4294967296"))
+    assert (nb.workers.value, nb.max_ram_gib.value) == ("auto", 4)
+    assert "workers 2 → Auto (the file sets max_ram)" in status
+    # A file that replaces nothing says nothing of it.
+    assert "→" not in _load(nb, _settings_file(tmp_path / "same.toml", "max_ram = 4294967296"))
+
+
+def test_loading_the_default_workers_previews_one_at_a_time_again(
+    experiment, tmp_path, monkeypatch
+):
+    # Review finding 7: a file setting the workers back to the default shows the default's
+    # preview for these images (1 at a time with 1 GiB), not Auto.
+    _memory(monkeypatch, 2**30)
+    _large_images(monkeypatch)
+    nb = ready(experiment)
+    assert nb.workers.value == 1
+    nb.workers.value = 2
+    _load(nb, _settings_file(tmp_path / "auto.toml", 'workers = "auto"'))
+    assert nb.workers.value == 1 and "Images read at once: 1" in nb.workers_note.value
 
 
 def test_a_loaded_byte_count_reaches_the_run_exactly(experiment, tmp_path, monkeypatch):
@@ -188,11 +217,52 @@ def test_a_chosen_bin_count_the_new_pixel_type_cannot_take_stops_the_run(experim
     confirm_axes(nb)
     assert "The bin count you chose (1000)" in nb.bins_hint.value
     assert nb.run() is None  # refused, naming it; nothing written
+    # A plain refusal, not an "unexpected problem" (review finding 2).
+    assert "The settings cannot be used." in nb.run_status.value
+    assert "1000" in nb.run_status.value and "unexpected" not in nb.run_status.value.lower()
     assert not (output_of(experiment) / "run_manifest.json").exists()
     nb.bins.value = 128  # chosen again
     result = nb.run()
     assert result.written
     assert mp.read_manifest(result.output_folder / "run_manifest.json").settings.bin_count == 128
+
+
+def test_another_output_folder_keeps_a_chosen_bin_count(experiment, tmp_path):
+    # Owner decision 58: an output folder with an earlier run on the defaults ticks
+    # "recommended" again, which set the bin count back. A chosen count is kept.
+    nb = ready(experiment)
+    other = _described_copy(output_of(experiment), tmp_path / "other_out")
+    assert mp.preprocess_dataset(mp.plan_preprocessing(experiment, other)).written
+    nb.recommended.value = False
+    nb.bins.value = 64
+    nb.output.value = str(tmp_path / "empty_out")  # no earlier run: nothing set back
+    assert nb.bins.value == 64
+    nb.output.value = str(other)
+    assert nb.bins.value == 64 and not nb.recommended.value
+    result = nb.run()
+    assert result.written
+    assert mp.read_manifest(result.output_folder / "run_manifest.json").settings.bin_count == 64
+
+
+def test_a_press_is_bound_to_the_earlier_run_the_widgets_show(experiment, tmp_path):
+    # Review finding 1: a run published from Python after the notebook showed the earlier
+    # run's values is not silently reverted to them by the next press.
+    nb = ready(experiment)
+    first = nb.run()
+    assert first.written
+    out = first.output_folder
+    robust = _settings_file(tmp_path / "robust.toml", 'histogram_range = "robust"')
+    assert mp.preprocess_dataset(mp.plan_preprocessing(experiment, out), settings=robust).written
+    manifest = (out / "run_manifest.json").read_bytes()
+    nb.verify_content.value = not nb.verify_content.value  # any edit: a next run
+    refused = nb.run()
+    assert [i.code for i in refused.issues if i.is_error] == ["earlier_run_changed"]
+    assert (out / "run_manifest.json").read_bytes() == manifest  # nothing written
+    assert nb.histogram_range.value == "robust"  # now showing the run recorded
+    again = nb.run()
+    assert again.written
+    histogram = mp.read_manifest(out / "run_manifest.json").settings.histogram
+    assert histogram.histogram_range == "robust"
 
 
 def test_a_saved_default_bin_count_resets_an_earlier_other_count(experiment, tmp_path):
@@ -291,6 +361,14 @@ def test_a_run_is_refused_when_its_earlier_run_changed_after_the_plan(described,
     assert written.intensity_checks.outlier_limit == 4.0
 
 
+def test_a_plan_serves_one_run(described):
+    root, out = described
+    plan = mp.plan_preprocessing(root, out)
+    assert mp.preprocess_dataset(plan).written
+    again = mp.preprocess_dataset(plan)  # the earlier run is now the one it published
+    assert [i.code for i in again.issues] == ["earlier_run_changed"]
+
+
 def test_a_command_line_run_mode_given_to_python_stays_bound(described, tmp_path):
     root, out = described
     assert mp.preprocess_dataset(mp.plan_preprocessing(root, out)).written
@@ -351,7 +429,19 @@ def test_a_folder_without_hard_links_still_creates_exclusively(tmp_path, monkeyp
         raise OSError("hard links not supported")
 
     monkeypatch.setattr(os, "link", no_links)
+    # Review finding 8: the content arrives by one rename over the empty claim, never by
+    # writing into the file in place.
+    real_replace, seen = os.replace, []
+
+    def replace(src, dst):
+        if Path(dst).name == "a.toml":
+            seen.append((Path(src).name, Path(dst).read_bytes()))
+        real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", replace)
     path = settings_module.write_settings({"common": {"outlier_limit": 4.0}}, tmp_path / "a.toml")
     assert "outlier_limit = 4.0" in path.read_text(encoding="utf-8")
+    assert len(seen) == 1 and seen[0][0].startswith(".a.") and seen[0][1] == b""
+    assert [p.name for p in tmp_path.iterdir()] == ["a.toml"]
     with pytest.raises(FileExistsError):
         settings_module.write_settings({"common": {}}, path)

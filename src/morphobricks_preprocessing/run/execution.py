@@ -5,9 +5,10 @@ cap, the memory figure the default cap is taken from and why the default read on
 time are written beside the manifest, in a record of their own. They are operational: the
 same images give byte-identical outputs with any number of workers (:mod:`.workers`), so the
 record is not in ``run_manifest.json``, takes no part in any manifest digest or value identity,
-and is not read by any later run or brick. It names the manifest of its generation
-(``manifest_sha256``): a record whose digest is not the manifest in place describes an earlier
-generation (a later step that publishes without reading images writes none).
+and is not read by any later run or brick. It belongs to the generation whose manifest it
+names (``manifest_sha256``). Every generation a run publishes writes one (only the run's
+publication writes generations with rows), so none is left stale today; should one ever be,
+:func:`read_execution` gives None for it (owner decision 57).
 """
 
 from __future__ import annotations
@@ -16,7 +17,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .._io import write_text_atomic
+from .._io import file_sha256, write_text_atomic
+from ..manifest import MANIFEST_FILENAME
 from .modes import AUTO
 from .workers import SERIAL_REASONS, WorkerPlan, Workers
 
@@ -73,11 +75,17 @@ def write_execution(record: dict[str, Any], manifest_sha256: str, folder: Path) 
 
 
 def read_execution(folder: Path) -> dict[str, Any] | None:
-    """Return the execution record in ``folder``, or None when there is none."""
+    """Return the execution record of the generation in ``folder``, or None.
+
+    None when there is none, or when it names another manifest than the one in place: it then
+    describes an earlier generation (owner decision 57).
+    """
     path = Path(folder) / EXECUTION_FILENAME
-    if not path.exists():
+    manifest = Path(folder) / MANIFEST_FILENAME
+    if not path.exists() or not manifest.exists():
         return None
-    return json.loads(path.read_text(encoding="utf-8"))
+    record = json.loads(path.read_text(encoding="utf-8"))
+    return record if record.get("manifest_sha256") == file_sha256(manifest) else None
 
 
 __all__ = [

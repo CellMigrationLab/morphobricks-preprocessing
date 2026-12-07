@@ -250,15 +250,29 @@ def write_settings(settings: Mapping, path: str | os.PathLike, *, overwrite: boo
             os.link(checked, path)  # atomic, and never over an existing file
         except FileExistsError:
             raise exists from None
-        except OSError:  # a folder that takes no hard links: an exclusive create
-            try:
-                with path.open("xb") as handle:
-                    handle.write(checked.read_bytes())
-            except FileExistsError:
-                raise exists from None
+        except OSError:  # a folder that takes no hard links
+            _claim_and_replace(checked, path, exists)
     finally:
         checked.unlink(missing_ok=True)
     return path
+
+
+def _claim_and_replace(checked: Path, path: Path, exists: FileExistsError) -> None:
+    """Put ``checked`` at ``path`` whole, never over a file created in between.
+
+    The name is claimed by an exclusive create (an empty file), then the checked file is
+    renamed over that claim: the settings appear whole, never half written (review of
+    7 December 2026, finding 8). A failed rename takes the claim back.
+    """
+    try:
+        path.open("xb").close()
+    except FileExistsError:
+        raise exists from None
+    try:
+        os.replace(checked, path)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
 
 
 def _complete(settings: Mapping) -> dict[str, Any]:

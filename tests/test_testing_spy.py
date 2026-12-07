@@ -79,7 +79,9 @@ def test_each_tiff_decoder_is_counted(tmp_path):
 
 def test_zarr_indexing_is_counted(tmp_path):
     zarr = pytest.importorskip("zarr")
-    array = zarr.create_array(tmp_path / "a.zarr", shape=(4, 4), dtype="uint8", chunks=(2, 2))
+    # open_array exists in zarr 2 and 3 (create_array is zarr 3's; CI pins zarr 2 on 3.11).
+    path = str(tmp_path / "a.zarr")
+    array = zarr.open_array(path, mode="w", shape=(4, 4), dtype="uint8", chunks=(2, 2))
     with decoder_spy() as calls:
         array[0:2, 0:2]
     assert calls.counts["zarr.Array.__getitem__"] == 1

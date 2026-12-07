@@ -198,15 +198,25 @@ def test_a_withdrawn_missing_axes_answer_is_not_given_again(tmp_path):
 
 
 def test_a_newer_run_from_the_cli_is_a_change_before_the_notebook_runs(experiment):
-    """Review of #137: the widgets keep their values; the plan and run name the change."""
+    """Review of #137: the widgets keep their values and the plan names the change.
+
+    The press is bound to the earlier run the widgets were filled from (review of
+    7 December 2026, finding 1): it is refused with ``earlier_run_changed``, nothing written,
+    and the widgets then show the run now recorded; the next press runs it.
+    """
     args = ["run", str(experiment), "--axes", "TYX", "--image-type", "fluorescence"]
     assert main_described([*args, "--bins", "64"]) == 0
     nb = ready(experiment)
     assert main_described([*args, "--bins", "32"]) == 0  # written meanwhile
     nb._refresh_run_step()
     assert nb.bins.value == 64 and "<b>bin_count</b>: 32 → 64" in nb.plan.value
-    planned = nb._planned_changes(output_of(experiment).resolve())
-    assert nb.run().input_changes == planned and [c.name for c in planned] == ["bin_count"]
+    manifest = (output_of(experiment) / "run_manifest.json").read_bytes()
+    refused = nb.run()
+    assert [i.code for i in refused.issues if i.is_error] == ["earlier_run_changed"]
+    assert (output_of(experiment) / "run_manifest.json").read_bytes() == manifest
+    assert nb.bins.value == 32
+    assert not nb._planned_changes(output_of(experiment).resolve())
+    assert nb.run().written
 
 
 @pytest.mark.parametrize("saturation", [0.07, 0.123456789, 1 / 3, 0.29, 0.57])

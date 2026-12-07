@@ -305,7 +305,7 @@ def _settings(tmp_path, text):
 
 
 def test_workers_given_on_the_command_line_drop_the_files_max_ram(
-    tmp_path, experiment, monkeypatch
+    tmp_path, experiment, monkeypatch, capsys
 ):
     # The help says the options win: --workers 2 over a file's max_ram runs with 2 workers
     # (before: refused, max_ram with a number of workers).
@@ -316,10 +316,13 @@ def test_workers_given_on_the_command_line_drop_the_files_max_ram(
     assert main_described([*argv, "--workers", "2"]) == 0
     record = read_execution(out)
     assert (record["workers_chosen"], record["max_ram"]) == (2, None)
+    # Never silently (owner decision 55): one line names the value not used.
+    line = "--workers 2: the settings file's max_ram (4294967296) is not used"
+    assert capsys.readouterr().out.count(line) == 1
 
 
 def test_a_cap_given_on_the_command_line_drops_the_files_number_of_workers(
-    tmp_path, experiment, monkeypatch
+    tmp_path, experiment, monkeypatch, capsys
 ):
     _memory(monkeypatch, 16 * 2**30)
     settings = _settings(tmp_path, "workers = 4")
@@ -328,6 +331,8 @@ def test_a_cap_given_on_the_command_line_drops_the_files_number_of_workers(
     assert main_described([*argv, "--max-ram", "2GiB"]) == 0
     record = read_execution(out)
     assert (record["workers_chosen"], record["max_ram"]) == (AUTO, 2 * 2**30)
+    line = "--max-ram 2147483648: the settings file's workers (4) is not used"
+    assert line in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
@@ -354,3 +359,14 @@ def test_max_ram_0_with_a_number_of_workers_is_refused_on_python_and_the_command
     assert main_described([*argv, "--max-ram", "0"]) == 1
     assert "max_ram is used only with workers='auto'" in capsys.readouterr().out
     assert not (out / "run_manifest.json").exists()
+
+
+def test_a_record_of_another_generation_is_not_read(tmp_path, experiment, monkeypatch):
+    # Owner decision 57: the record belongs to the generation whose manifest it names.
+    _memory(monkeypatch, 16 * 2**30)
+    out = tmp_path / "out"
+    assert run_described(experiment, TYX, output_folder=out).written
+    assert read_execution(out) is not None
+    manifest = out / "run_manifest.json"
+    manifest.write_bytes(manifest.read_bytes() + b"\n")  # another generation's manifest
+    assert read_execution(out) is None

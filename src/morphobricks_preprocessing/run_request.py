@@ -159,6 +159,15 @@ def layered_workers(base: Mapping[str, Any], over: Mapping[str, Any]) -> dict[st
     return out | named
 
 
+def replaced_workers(base: Mapping[str, Any], over: Mapping[str, Any]) -> list[str]:
+    """Return the keys of ``base`` that :func:`layered_workers` drops for ``over``'s other key.
+
+    Owner decision 55: the newest explicit choice wins, but the value it replaces is said.
+    """
+    kept = layered_workers(base, over)
+    return [key for key in WORKER_KEYS if key in base and key not in over and key not in kept]
+
+
 def resolve_run_request(
     plan: PreprocessingPlan,
     settings: Settings | None = None,
@@ -320,6 +329,7 @@ __all__ = [
     "default_max_ram",
     "given_settings",
     "layered_workers",
+    "replaced_workers",
     "resolve_run_request",
     "save_run_settings",
     "settings_workers",

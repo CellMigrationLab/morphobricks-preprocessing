@@ -62,6 +62,7 @@ from .run_request import (
     RunRequest,
     given_settings,
     layered_workers,
+    replaced_workers,
     resolve_run_request,
 )
 from .validation import ValidationIssue, error
@@ -372,6 +373,10 @@ def _run_request(
         # The options win, --workers and --max-ram as one choice (layered_workers): a
         # number of workers given drops the file's max_ram, as the help says.
         workers = layered_workers(given, options)
+        for key in replaced_workers(given, options):  # decision 55: said, never silent
+            other = "max_ram" if key == "workers" else "workers"
+            option = f"--{other.replace('_', '-')} {getattr(args, other)}"
+            print(f"{option}: the settings file's {key} ({given[key]}) is not used")
         given = {k: v for k, v in given.items() if k not in WORKER_KEYS} | options | workers
         if "robust_quantiles" in given:
             given["robust_quantiles"] = tuple(given["robust_quantiles"])
