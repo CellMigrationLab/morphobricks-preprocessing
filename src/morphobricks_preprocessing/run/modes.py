@@ -116,6 +116,12 @@ class RunMode:
         the one masks were segmented from, for the notebook's **Register the masks** (v0.9.1,
         review bc B2). A run whose images are not it is refused (``source_not_segmented``) and
         publishes nothing. Not recorded; None (the default): no such constraint.
+    recorded_manifest
+        The SHA-256 of the earlier run's ``run_manifest.json`` the run's settings were
+        resolved against (:func:`..run_request.resolve_run_request`; ``""``: no earlier run).
+        A run whose output folder holds another one when it takes the lock is refused
+        (``earlier_run_changed``) before anything is read (review br blocker 3). Not
+        recorded; None (the default): not bound.
     """
 
     name: str = RESTART
@@ -126,6 +132,7 @@ class RunMode:
     checking: Callable[[str, int, int, str], None] | None = field(default=None, compare=False)
     memo: ContentMemo | None = field(default=None, compare=False)
     expected: ExpectedSources | None = field(default=None, compare=False)
+    recorded_manifest: str | None = field(default=None, compare=False)
 
 
 def run_mode(mode: object) -> RunMode:
@@ -163,6 +170,9 @@ def run_mode(mode: object) -> RunMode:
         raise ValueError(f"memo must be a ContentMemo or None; found {mode.memo!r}")
     if mode.expected is not None and not isinstance(mode.expected, ExpectedSources):
         raise ValueError(f"expected must be ExpectedSources or None; found {mode.expected!r}")
+    bound = mode.recorded_manifest
+    if bound is not None and not isinstance(bound, str):
+        raise ValueError(f"recorded_manifest must be a SHA-256 text or None; found {bound!r}")
     return RunMode(
         check_mode(mode.name),
         mode.verify_content,
@@ -172,6 +182,7 @@ def run_mode(mode: object) -> RunMode:
         mode.checking,
         mode.memo,
         mode.expected,
+        mode.recorded_manifest,
     )
 
 

@@ -112,17 +112,21 @@ def cap_help(available: int | None, cap: float | None, physical: bool = False) -
         what = "physical memory" if physical else "memory this computer has available"
         return (
             f"The {what} could not be read (or is too small to share), so the notebook starts "
-            "with one image at a time."
+            "with one image at a time. Unless you choose here, the run reads its own default "
+            "when it starts, and records it in run_execution.json."
         )
     if physical:
         return (
             f"Default: {cap:g} GiB, half of the {available / 2**30:.1f} GiB of physical memory "
             "this computer has (other programs' use is not counted here). Change it if other "
-            "programs need more or less."
+            "programs need more or less. Unless you change it, the run takes its own default "
+            "when it starts, and records it in run_execution.json."
         )
     return (
         f"Default: {cap:g} GiB, half of the {available / 2**30:.1f} GiB this computer had "
-        "available when the notebook started. Change it if other programs need more or less."
+        "available when the notebook started. Change it if other programs need more or less. "
+        "Unless you change it, the run takes half of what is available when it starts, and "
+        "records it in run_execution.json."
     )
 
 
@@ -135,7 +139,9 @@ def serial_note(cap: float, need: int) -> str:
     largest = math.ceil(need / 2**30 * 10) / 10
     return (
         f"Images read at once: 1, because the default memory cap ({cap:g} GiB) is smaller than "
-        f"the largest image ({largest:.1f} GiB); outputs are identical for any number."
+        f"the largest image ({largest:.1f} GiB); outputs are identical for any number. A "
+        "preview: the run decides when it starts, from the images it still has to read and "
+        "the memory available then, and reports it (default_cap_read_serially)."
     )
 
 

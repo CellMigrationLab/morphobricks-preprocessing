@@ -31,14 +31,14 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
 from ..axes import AxisMapping
 from ..manifest import RunSettings
 from ..planes import PlaneLayout, PlaneReadError, format_bytes, plane_layout
-from ..validation import ValidationIssue, error, plural
+from ..validation import ValidationIssue, error, plural, warning
 from .modes import AUTO, MAX_RAM_ONLY_WITH_AUTO
 
 logger = logging.getLogger(__name__)
@@ -48,6 +48,19 @@ PARENT_RESERVE = 256 * 2**20
 OVER_MAX_RAM = "image_over_max_ram"
 MIN_DEFAULT_CAP = 2**29
 """Below this default cap (0.5 GiB) the default reads one image at a time: too little to share."""
+AVAILABLE, PHYSICAL, UNKNOWN = "available", "physical", "unknown"
+"""The memory figure the default cap is half of (:attr:`Workers.basis`): the memory available
+now, the physical memory (macOS: other programs' use not taken off), or none."""
+OVER_DEFAULT_CAP = "largest_image_over_default_cap"
+MEMORY_UNKNOWN = "memory_unknown"
+CAP_TOO_SMALL = "default_cap_below_minimum"
+"""Why the default reads one image at a time (:attr:`WorkerPlan.serial_reason`, decision 36)."""
+SERIAL_REASONS = {
+    OVER_DEFAULT_CAP: "the default memory cap cannot hold the largest image to read",
+    MEMORY_UNKNOWN: "the memory of this computer could not be read",
+    CAP_TOO_SMALL: "half the memory available is below 0.5 GiB",
+}
+"""Each reason, in words (the execution record and the report)."""
 
 
 @dataclass(frozen=True)
@@ -69,6 +82,16 @@ class Workers:
     count: int | Literal["auto"] = 1
     max_ram: int | None = None
     fit: bool = False
+    basis: str | None = field(default=None, compare=False)
+    """The default's memory figure: :data:`AVAILABLE`, :data:`PHYSICAL` or :data:`UNKNOWN`
+    (None: the workers were given). Operational: only in the execution record."""
+    measured: int | None = field(default=None, compare=False)
+    """The bytes of memory the default was taken from (None: unknown, or given workers)."""
+
+    @property
+    def default(self) -> bool:
+        """True for the default of every route (:func:`default_workers`)."""
+        return self.basis is not None
 
 
 def default_max_ram(available: int | None) -> int | None:
@@ -93,8 +116,12 @@ def default_workers() -> Workers:
     time when there is no default cap. The notebook starts from the same rule (owner decision
     of 7 December 2026: one default on every route).
     """
-    cap = default_max_ram(available_memory())
-    return Workers(1) if cap is None else Workers(AUTO, cap, fit=True)
+    measured = available_memory()
+    basis = UNKNOWN if measured is None else PHYSICAL if memory_is_physical() else AVAILABLE
+    cap = default_max_ram(measured)
+    if cap is None:
+        return Workers(1, basis=basis, measured=measured)
+    return Workers(AUTO, cap, fit=True, basis=basis, measured=measured)
 
 
 def available_cpus() -> int:
@@ -276,10 +303,19 @@ class WorkerPlan:
         The number of worker threads (1: in the calling thread, one image after another).
     refused
         ``image_over_max_ram`` when an image cannot be read within ``max_ram``, else None.
+    serial_reason
+        Why the default reads one image at a time (:data:`SERIAL_REASONS`), else None (owner
+        decision 36: recorded and reported, never silent).
+    over, largest
+        With :data:`OVER_DEFAULT_CAP`: the images whose estimate is over the default cap's
+        budget, and the largest estimate in bytes.
     """
 
     count: int
     refused: ValidationIssue | None = None
+    serial_reason: str | None = None
+    over: tuple[str, ...] = ()
+    largest: int | None = None
 
 
 def plan_workers(
@@ -321,7 +357,7 @@ def plan_workers(
     if workers.count != AUTO:
         if workers.max_ram is not None:
             raise ValueError(MAX_RAM_ONLY_WITH_AUTO)
-        return WorkerPlan(workers.count)
+        return serial_plan(workers)
     count = max(1, min(len(to_read), available_cpus()))
     if workers.max_ram is None or not to_read:
         return WorkerPlan(count)
@@ -335,12 +371,51 @@ def plan_workers(
         return WorkerPlan(count)
     largest = max(estimates.values())
     budget = workers.max_ram - PARENT_RESERVE
-    if largest > budget and workers.fit:  # the default: one at a time, as the notebook starts
-        return WorkerPlan(1)
+    if largest > budget and workers.fit:  # the default: one at a time, recorded (decision 36)
+        over = tuple(sorted(rel for rel, needed in estimates.items() if needed > budget))
+        return WorkerPlan(1, serial_reason=OVER_DEFAULT_CAP, over=over, largest=largest)
     if largest > budget:
         over = sorted(rel for rel, needed in estimates.items() if needed > budget)
         return WorkerPlan(0, over_max_ram(over, largest, workers.max_ram))
     return WorkerPlan(min(count, budget // largest))
+
+
+def serial_plan(workers: Workers) -> WorkerPlan:
+    """Return the plan of a whole number of workers: itself, with why when it is the default.
+
+    The default is a whole number (1) only when it has no cap: the memory could not be read
+    (:data:`MEMORY_UNKNOWN`) or its half is below :data:`MIN_DEFAULT_CAP`
+    (:data:`CAP_TOO_SMALL`).
+    """
+    if workers.count != 1 or not workers.default:
+        return WorkerPlan(workers.count)
+    return WorkerPlan(
+        1, serial_reason=MEMORY_UNKNOWN if workers.measured is None else CAP_TOO_SMALL
+    )
+
+
+def default_cap_serial_issue(plan: WorkerPlan, max_ram: int) -> ValidationIssue:
+    """Return the warning that the default cap read the images one at a time (decision 36).
+
+    ``default_cap_read_serially``: which images do not fit the default cap and the cap; the
+    run completes, with the same outputs as with any number of workers.
+    """
+    return warning(
+        SERIAL_WARNING,
+        f"{plural(len(plan.over), 'image')} need more working memory to read than the default "
+        f"memory cap allows: up to {format_bytes(plan.largest or 0)}, with "
+        f"{format_bytes(PARENT_RESERVE)} of the {format_bytes(max_ram)} cap (half the memory "
+        "available when the run started) kept for the run itself. The run read one image at a "
+        "time instead of stopping; the outputs are the same with any number of images read at "
+        "once. It is recorded in run_execution.json.",
+        list(plan.over),
+        "Nothing to do. To read several at once, give a larger memory cap (max_ram, "
+        "--max-ram) if this computer has the memory; a cap you give stops the run instead.",
+    )
+
+
+SERIAL_WARNING = "default_cap_read_serially"
+"""The warning code of :func:`default_cap_serial_issue`."""
 
 
 def over_max_ram(paths: list[str], largest: int, max_ram: int) -> ValidationIssue:

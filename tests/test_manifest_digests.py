@@ -24,7 +24,11 @@ def out(tmp_path):
 def test_a_written_run_names_its_own_manifest_sha256(out):
     digest = checked_manifest_digest(out)
     found = manifest_references(out)
-    assert found == {"discovery_report.json": [digest], "discovery_report.txt": [digest]}
+    assert found == {
+        "discovery_report.json": [digest],
+        "discovery_report.txt": [digest],
+        "run_execution.json": [digest],  # the execution record names its generation (decision 51)
+    }
 
 
 def _report(out):
@@ -59,4 +63,38 @@ def test_a_changed_manifest_no_longer_matches_its_references(out):
     manifest = out / "run_manifest.json"
     manifest.write_bytes(manifest.read_bytes() + b"\n")
     with pytest.raises(AssertionError):
+        checked_manifest_digest(out)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda d: d + "junk",  # a correct digest followed by more text
+        lambda d: d[:-1],  # truncated
+        lambda d: d.upper(),  # another case
+        lambda d: d + "\nRun manifest SHA-256: " + d,  # named twice
+        lambda d: d + " ",  # padded
+    ],
+)
+def test_a_digest_line_must_be_exactly_the_digest(out, change):
+    # Review br FILE: the text reference is anchored and exactly 64 lower-case hex characters.
+    text = out / "discovery_report.txt"
+    digest = checked_manifest_digest(out)
+    line = f"Run manifest SHA-256: {digest}"
+    changed = text.read_text(encoding="utf-8").replace(
+        line, f"Run manifest SHA-256: {change(digest)}"
+    )
+    text.write_text(changed, encoding="utf-8")
+    with pytest.raises(AssertionError, match="discovery_report.txt"):
+        checked_manifest_digest(out)
+
+
+def test_the_execution_record_must_name_its_own_manifest(out):
+    # Decision 51: the execution record names the manifest of its generation; a stale or
+    # missing reference fails like the report's.
+    record = out / "run_execution.json"
+    data = json.loads(record.read_text(encoding="utf-8"))
+    data["manifest_sha256"] = FAKE
+    record.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(AssertionError, match="run_execution.json"):
         checked_manifest_digest(out)

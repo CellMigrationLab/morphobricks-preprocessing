@@ -80,7 +80,32 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
   `--max-ram` with a number of workers is still refused. The outputs are byte-identical for
   any number of workers (`tests/test_run_workers_bytes.py`); only the progress lines may come
   in the order the images finish. `RunMode.workers` is `None` by default (the Auto default);
-  `RunMode(workers=1)` reads serially as before.
+  `RunMode(workers=1)` reads serially as before. **`workers = "auto"` in a settings file (and
+  `--workers auto`) without `max_ram` now means the default cap** (half the memory available);
+  `max_ram = 0` is Auto without a cap. From Python, `RunMode(workers="auto")` still means Auto
+  without a cap (`RunMode()` is the default). On the command line a worker option wins over the
+  `--settings` file as one choice (owner decision 10): `--workers N` drops the file's
+  `max_ram` (before, refused), and `--max-ram` drops the file's number of workers
+  (`run_request.layered_workers`; the notebook's **Load settings** lays a file over its own
+  choice the same way). The default is planned by the run itself, under its lock, on the
+  images it still has to read (resumed and reused images are not read): the notebook shows a
+  preview and gives no workers or cap to the run until you choose them (review br blocker 1;
+  before, it gave the cap it computed when it opened, from every image, as a cap you chose).
+  An early interruption may leave fewer images to resume, as the number of images read at once
+  is larger (owner decision 35).
+
+- **The default's one-image-at-a-time read is reported and recorded (owner decisions 36, 51).**
+  When the default cap cannot hold the largest image to read, the run reads one image at a time
+  and says so: the warning `default_cap_read_serially` (the images, the cap) in
+  `discovery_report.json`/`.txt` and the command line's output, and the line "Read one image at
+  a time: ..." in its summary. Each published generation has a new **execution record**,
+  `run_execution.json`, beside the manifest: the workers chosen (`"default"` or the number),
+  the images read at once, the cap and where it comes from, the memory figure the default is
+  taken from (`available`, `physical` on macOS, or `unknown`) and why the default read one image
+  at a time (`largest_image_over_default_cap`, `memory_unknown`, `default_cap_below_minimum`). It
+  names its generation's `manifest_sha256`; it is not in `run_manifest.json`, changes no
+  manifest byte or digest, and no run or brick reads it. `RunResult.serial_reason` gives the
+  same reason.
 
 - **Route tests check every manifest digest before masking it (bm B1).** Before
   `manifest_sha256` is masked for the comparison, each route's own `run_manifest.json` is
@@ -161,6 +186,21 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
   and `cli_describe` (line limit); `parse_size` and `add_describe_parser` are re-exported.
 
 ### Fixed
+
+- **Run settings keep the user's intent (review br blockers 2 and 3).** The settings file is
+  read once: the values checked are the values applied. The effective settings (given over the
+  earlier run's over the defaults) are checked as a whole. The run request is bound to the
+  earlier run it was resolved against (`PreprocessingPlan.recorded_sha256`,
+  `RunMode.recorded_manifest`): a run whose output folder holds another run by the time it
+  takes the lock is refused with `earlier_run_changed` before anything is read; plan again.
+  `RunRequest.sources` says `recorded` only for a value the run takes over (not for intensity
+  limits an earlier run did not record, nor for a bin count recorded for another pixel type).
+  In the notebook, a bin count you chose (edited or loaded) is kept when the folder is checked
+  again; one the new pixel type cannot take stops the run until you choose again. **Save
+  settings** writes the bin count also when it is the pixel type's default but you chose it or
+  it resets another count the earlier run recorded (before, it was left out, so the file kept the
+  earlier count). Without overwriting, a settings file is created exclusively (never over a file
+  another program created in between).
 
 - **`check` accepts a described experiment whose acquisitions list different channels, as
   `run` does**: for a described experiment it leaves out the experiment-wide comparisons the

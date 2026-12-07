@@ -10,6 +10,9 @@ itself, the command line and Python. The outputs are byte-identical for any numb
 
 from __future__ import annotations
 
+import hashlib
+import json
+import shutil
 import threading
 
 import pytest
@@ -18,16 +21,21 @@ from described_tree import main_described, run_described
 from morphobricks_preprocessing import run as run_module
 from morphobricks_preprocessing.run import RunMode
 from morphobricks_preprocessing.run import workers as workers_module
+from morphobricks_preprocessing.run.execution import read_execution
 from morphobricks_preprocessing.run.modes import AUTO, settings_workers
 from morphobricks_preprocessing.run.workers import (
     MIN_DEFAULT_CAP,
+    OVER_DEFAULT_CAP,
     PARENT_RESERVE,
+    SERIAL_WARNING,
     Workers,
     default_max_ram,
     default_workers,
 )
+from morphobricks_preprocessing.run_request import layered_workers
 from run_files import outputs
-from test_run_workers import IMAGES, TYX, experiment
+from test_run_workers import IMAGES, TYX, experiment, stack
+from tiff_tree import write_data
 from worker_bytes import fixed_clock
 
 __all__ = ["experiment", "fixed_clock"]  # the fixtures, imported to apply to this module
@@ -140,3 +148,209 @@ def test_the_command_line_default_is_the_same(tmp_path, experiment, monkeypatch,
     assert main_described(["run", experiment, "--axes", "TYX", "--output", out, *argv]) == 0
     assert planned == [Workers(AUTO, 8 * 2**30, fit=True)]
     assert len(IMAGES) > 1
+
+
+# The default's one-at-a-time read is reported and recorded (decisions 36, 51; review br B1) ----
+
+
+def _over_default_cap(monkeypatch):
+    """A 0.5 GiB default cap and images whose estimate (300 MiB) it cannot hold."""
+    _memory(monkeypatch, 2**30)
+    monkeypatch.setattr(workers_module, "layout_memory", lambda layout, bins: 300 * 2**20)
+
+
+def test_the_default_reports_and_records_a_one_at_a_time_read(tmp_path, experiment, monkeypatch):
+    _over_default_cap(monkeypatch)
+    out = tmp_path / "default"
+    result = run_described(experiment, TYX, output_folder=out)
+    assert result.written and result.workers == 1
+    assert result.serial_reason == OVER_DEFAULT_CAP
+    found = [i for i in result.issues if i.code == SERIAL_WARNING]
+    assert len(found) == 1 and not found[0].is_error
+    assert sorted(found[0].paths) == sorted(IMAGES)  # which images
+    assert "of the 512.0 MiB cap" in found[0].message  # the cap
+    report = json.loads((out / "discovery_report.json").read_text(encoding="utf-8"))
+    assert SERIAL_WARNING in json.dumps(report)
+    assert SERIAL_WARNING in (out / "discovery_report.txt").read_text(encoding="utf-8")
+    record = read_execution(out)
+    assert (
+        record["manifest_sha256"]
+        == hashlib.sha256((out / "run_manifest.json").read_bytes()).hexdigest()
+    )
+    assert record["workers_chosen"] == "default" and record["workers"] == 1
+    assert (record["max_ram"], record["max_ram_source"]) == (MIN_DEFAULT_CAP, "default")
+    assert record["memory_basis"] == "available" and record["memory_measured"] == 2**30
+    assert record["serial_reason"] == OVER_DEFAULT_CAP
+    assert record["images_over_cap"] == sorted(IMAGES)
+    assert record["largest_estimate"] == 300 * 2**20
+
+
+def test_the_execution_record_changes_no_manifest_byte(tmp_path, experiment, monkeypatch):
+    # Decision 51: the record is beside the manifest, never in it; the manifest, table and QC
+    # bytes are those of an explicit one-worker run (fixed clock), the record differs.
+    from worker_bytes import fresh_run
+
+    out = tmp_path / "out"
+    _, serial = fresh_run(experiment, out, 1, TYX, keep=())
+    _over_default_cap(monkeypatch)
+    for path in out.iterdir():
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
+    result = run_described(experiment, TYX, output_folder=out, mode=RunMode(verify_content=True))
+    assert result.written and result.serial_reason == OVER_DEFAULT_CAP
+    default = {
+        path.name: path.read_bytes()
+        for path in out.iterdir()
+        if path.is_file() and path.name != "run_execution.json"
+    }
+    assert default.keys() == serial.keys()
+    for name in ("run_manifest.json", "plane_histograms.parquet", "image_qc.csv"):
+        assert default[name] == serial[name], name
+    assert "workers" not in json.loads(default["run_manifest.json"])
+    assert "serial_reason" not in default["run_manifest.json"].decode()
+
+
+def test_the_one_worker_fallback_reads_in_one_thread_that_is_not_the_callers(
+    tmp_path, experiment, monkeypatch
+):
+    # Review br B1: a one-worker pool is not the calling thread; the outputs are the same.
+    _over_default_cap(monkeypatch)
+    readers, read = set(), run_module.resume._read_file
+
+    def recording(path, rel, *args):
+        readers.add(threading.current_thread())
+        return read(path, rel, *args)
+
+    monkeypatch.setattr(run_module.resume, "_read_file", recording)
+    result = run_described(experiment, TYX, output_folder=tmp_path / "out")
+    assert result.written and result.workers == 1
+    assert len(readers) == 1 and threading.main_thread() not in readers
+
+
+@pytest.mark.parametrize(
+    ("available", "physical", "basis", "reason"),
+    [
+        (None, False, "unknown", "memory_unknown"),
+        (2**29, False, "available", "default_cap_below_minimum"),
+        (2**29, True, "physical", "default_cap_below_minimum"),
+    ],
+)
+def test_the_record_says_why_the_default_has_no_cap(
+    tmp_path, experiment, monkeypatch, available, physical, basis, reason
+):
+    _memory(monkeypatch, available)
+    monkeypatch.setattr(workers_module, "memory_is_physical", lambda: physical)
+    out = tmp_path / "out"
+    result = run_described(experiment, TYX, output_folder=out)
+    assert result.written and result.serial_reason == reason
+    assert not any(i.code == SERIAL_WARNING for i in result.issues)  # no cap to be over
+    record = read_execution(out)
+    assert (record["memory_basis"], record["serial_reason"]) == (basis, reason)
+    assert (record["max_ram"], record["memory_measured"]) == (None, available)
+
+
+def test_a_given_number_of_workers_is_recorded_as_given(tmp_path, experiment, monkeypatch):
+    _memory(monkeypatch, 16 * 2**30)
+    out = tmp_path / "out"
+    given = RunMode(workers=AUTO, max_ram=4 * 2**30)
+    result = run_described(experiment, TYX, output_folder=out, mode=given)
+    assert result.written and result.serial_reason is None
+    record = read_execution(out)
+    assert (record["workers_chosen"], record["max_ram"], record["max_ram_source"]) == (
+        AUTO,
+        4 * 2**30,
+        "given",
+    )
+    assert record["memory_basis"] is None and record["workers"] == result.workers
+
+
+def test_the_command_line_summary_says_the_images_were_read_one_at_a_time(
+    tmp_path, experiment, monkeypatch, capsys
+):
+    _over_default_cap(monkeypatch)
+    out = tmp_path / "out"
+    assert main_described(["run", experiment, "--axes", "TYX", "--output", out]) == 0
+    printed = capsys.readouterr().out
+    assert "need more working memory to read than the default memory cap allows" in printed
+    assert "Read one image at a time: the default memory cap cannot hold the largest" in printed
+
+
+def test_the_default_is_planned_on_the_images_still_to_read(tmp_path, experiment, monkeypatch):
+    # Review br B1: reused images are not read, so a large reused image does not make the
+    # default read the new small ones one at a time.
+    _memory(monkeypatch, 16 * 2**30)
+    out = tmp_path / "out"
+    assert run_described(experiment, TYX, output_folder=out).written
+    new = ["ctrl/r1/c.tif", "drug/r1/c.tif"]
+    for seed, rel in enumerate(new, start=100):
+        write_data(experiment / rel, stack(seed), "TYX")
+    _memory(monkeypatch, 2**30)  # a 0.5 GiB cap: the old images (300 MiB) do not fit it
+
+    def estimate(path, mapping, settings):
+        return 2**20 if path.name == "c.tif" else 300 * 2**20
+
+    monkeypatch.setattr(workers_module, "image_memory", estimate)
+    result = run_described(experiment, TYX, output_folder=out)
+    assert result.written and sorted(result.read) == sorted(new)
+    assert result.serial_reason is None and result.workers == 2
+    assert not any(i.code == SERIAL_WARNING for i in result.issues)
+
+
+# The command line's options over a settings file: one choice (decision 10, review fix 4) ------
+
+
+def _settings(tmp_path, text):
+    path = tmp_path / "run.toml"
+    path.write_text(f"settings_version = 1\n\n[common]\n{text}\n", encoding="utf-8")
+    return path
+
+
+def test_workers_given_on_the_command_line_drop_the_files_max_ram(
+    tmp_path, experiment, monkeypatch
+):
+    # The help says the options win: --workers 2 over a file's max_ram runs with 2 workers
+    # (before: refused, max_ram with a number of workers).
+    _memory(monkeypatch, 16 * 2**30)
+    settings = _settings(tmp_path, "max_ram = 4294967296")
+    out = tmp_path / "out"
+    argv = ["run", experiment, "--axes", "TYX", "--output", out, "--settings", settings]
+    assert main_described([*argv, "--workers", "2"]) == 0
+    record = read_execution(out)
+    assert (record["workers_chosen"], record["max_ram"]) == (2, None)
+
+
+def test_a_cap_given_on_the_command_line_drops_the_files_number_of_workers(
+    tmp_path, experiment, monkeypatch
+):
+    _memory(monkeypatch, 16 * 2**30)
+    settings = _settings(tmp_path, "workers = 4")
+    out = tmp_path / "out"
+    argv = ["run", experiment, "--axes", "TYX", "--output", out, "--settings", settings]
+    assert main_described([*argv, "--max-ram", "2GiB"]) == 0
+    record = read_execution(out)
+    assert (record["workers_chosen"], record["max_ram"]) == (AUTO, 2 * 2**30)
+
+
+@pytest.mark.parametrize(
+    ("base", "over", "expected"),
+    [
+        ({"workers": "auto", "max_ram": 8}, {"workers": "auto"}, {"workers": "auto", "max_ram": 8}),
+        ({"workers": "auto", "max_ram": 8}, {"workers": 2}, {"workers": 2}),
+        ({"workers": 4}, {"max_ram": 8}, {"max_ram": 8}),
+        ({"workers": 4}, {}, {"workers": 4}),
+        ({}, {"workers": 2, "max_ram": 8}, {"workers": 2, "max_ram": 8}),  # refused later
+    ],
+)
+def test_layered_workers(base, over, expected):
+    assert layered_workers(base, over) == expected
+
+
+def test_max_ram_0_with_a_number_of_workers_is_refused_on_python_and_the_command_line(
+    tmp_path, experiment, capsys
+):
+    with pytest.raises(ValueError, match="max_ram is used only with workers='auto'"):
+        settings_workers(2, 0)
+    out = tmp_path / "out"
+    argv = ["run", experiment, "--axes", "TYX", "--output", out, "--workers", "2"]
+    assert main_described([*argv, "--max-ram", "0"]) == 1
+    assert "max_ram is used only with workers='auto'" in capsys.readouterr().out
+    assert not (out / "run_manifest.json").exists()

@@ -10,13 +10,17 @@ the default.
   the defaults: :mod:`.notebook_prefill`). A value the widgets cannot show exactly (a number of
   workers other than 1, 2, 4, 8 or Auto, a size outside a field's range) is refused, naming
   it, and nothing is changed.
+  The number of workers and the memory cap are one choice, laid over the one shown as the
+  command line lays its options over a file (:func:`.run_request.layered_workers`).
 - **Save settings** writes the widgets' settings (:func:`.run_request.save_run_settings`); an
   existing file is never replaced. The number of workers and the memory cap are written only
-  once you changed them (the default cap is this computer's), and the bin count only when it
-  is not the pixel type's default.
+  once you chose them (the default cap is this computer's), and the bin count when it is not
+  the pixel type's default, when you chose it, or when it resets another count the earlier
+  run recorded.
 
 The run itself goes through the same resolver: :meth:`_RunSettingsFile._run_request` gives it
-every value the widgets show.
+every value the widgets show, but the workers and the cap only once you chose them: until
+then the run plans its own default (review br blocker 1).
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 import ipywidgets as widgets
+from morphobricks_normalization.dtypes import MAX_BIN_COUNT
 
 from . import notebook_style as ui
 from .dataset_run import PreprocessingPlan
@@ -37,6 +42,7 @@ from .run_request import (
     INTENSITY_KEYS,
     RunRequest,
     given_settings,
+    layered_workers,
     resolve_run_request,
     save_run_settings,
     settings_workers,
@@ -80,24 +86,46 @@ class _RunSettingsFile:
     # The values the widgets give ----------------------------------------------------------
 
     def _widget_settings(self) -> dict[str, Any]:
-        """Return every ``common`` value the widgets show (what the run is given)."""
+        """Return the ``common`` values the run is given: every widget but the default workers.
+
+        The number of images read at once and the memory cap are given only once the user
+        chose them (or loaded them): until then the run plans its own default under its lock,
+        on the images it still has to read, with the memory available when it starts
+        (:func:`.run.workers.default_workers`, review br blocker 1). What step 7 shows until
+        then is a preview of that default.
+        """
         histogram = self._histogram_settings()  # ValueError for quantiles that cannot be used
         intensity = self.run_checks.settings()
+        conflict = getattr(self, "_bins_conflict", None)
+        if conflict is not None:
+            raise ValueError(
+                f"The bin count {conflict} chosen earlier does not suit the pixel type of the "
+                f"images checked now ({self.bins.min} to {self.bins.max}): choose the bin "
+                "count again (or tick the recommended settings)."
+            )
         values = {
             "mode": self.mode.value,
             "verify_content": self.verify_content.value,
-            "workers": self.workers.value,
             "memory_limit": self._memory_limit(),
             "bin_count": self.bins.value,
             **{key: getattr(histogram, key) for key in HISTOGRAM_KEYS},
             **{key: getattr(intensity, key) for key in INTENSITY_KEYS},
         }
+        return values | self._workers_given()
+
+    def _workers_given(self) -> dict[str, Any]:
+        """Return the user's own ``workers`` (and ``max_ram`` with Auto, 0: no cap), or {}."""
+        if not self._workers_chosen:
+            return {}
+        values: dict[str, Any] = {"workers": self.workers.value}
         if self.workers.value == AUTO:
+            # Exact: a whole number of bytes over 2**30 is a float that multiplies back exactly
+            # (below 2**53 bytes; the field's maximum is 2**46), so a loaded cap round-trips.
             values["max_ram"] = round(self.max_ram_gib.value * 2**30)  # 0: no cap
         return values
 
     def _run_request(self, plan: PreprocessingPlan) -> RunRequest:
-        """Return the run request of the widgets (every value given), with this press's options."""
+        """Return the run request of the widgets, with this press's options."""
         return resolve_run_request(
             plan,
             {"common": self._widget_settings()},
@@ -111,11 +139,8 @@ class _RunSettingsFile:
     def save_run_settings(self) -> Path | None:
         """Write the widgets' settings to the settings file; return it, or None when refused."""
         try:
-            values = self._widget_settings()
-            if not self._workers_chosen:  # the default cap is this computer's: not written
-                values.pop("workers")
-                values.pop("max_ram", None)
-            if values["bin_count"] == getattr(self, "_default_bins", None):
+            values = self._widget_settings()  # the default workers and cap are not written
+            if not self._bins_to_save(values["bin_count"]):
                 values.pop("bin_count")  # the pixel type's default, wherever the file is used
             path = save_run_settings(values, self._settings_file())
         except FileExistsError as exc:
@@ -129,6 +154,71 @@ class _RunSettingsFile:
         )
         return path
 
+    def _bins_to_save(self, bins: int) -> bool:
+        """Return True when the saved file must name the bin count.
+
+        Always when it is not the pixel type's default; and when it is the default but chosen
+        (edited or loaded) or the earlier run recorded another count for this pixel type: left
+        out, the file would keep that recorded count wherever it is run (review br blocker 2).
+        """
+        if bins != getattr(self, "_default_bins", None):
+            return True
+        if getattr(self, "_bins_chosen", None) is not None:
+            return True
+        recorded = self._recorded_bins()
+        return recorded is not None and recorded != bins
+
+    # The bin count the user chose (review br blocker 2) ------------------------------------
+
+    def _init_bins_intent(self) -> None:
+        """Start noting the bin count the user chooses (edited or loaded)."""
+        self._bins_chosen: int | None = None
+        """The user's bin count: a new check keeps it when the pixel type takes it."""
+        self._bins_conflict: int | None = None
+        """A chosen bin count the pixel type checked since cannot take: the run waits."""
+        self._setting_bins = False
+        self.bins.observe(lambda change: self._bins_edited(change["new"]), names="value")
+
+    def _bins_for_type(self, low: int, top: int) -> None:
+        """Set the bin count limits of a checked pixel type: the user's count, else its default.
+
+        A bin count the user chose is kept when this pixel type takes it; when it does not,
+        the run waits until a bin count is chosen again, naming it: a check never replaces the
+        user's choice silently.
+        """
+        chosen = self._bins_chosen
+        fits = chosen is not None and low <= chosen <= top
+        self._setting_bins = True
+        try:
+            self.bins.min, self.bins.max = 1, MAX_BIN_COUNT  # never clipped on the way
+            self.bins.value = chosen if fits else self._default_bins
+            self.bins.min, self.bins.max = low, top
+        finally:
+            self._setting_bins = False
+        self._bins_conflict = chosen if chosen is not None and not fits else None
+        if self._bins_conflict is not None:
+            self.bins_hint.value += ui.status(
+                "warn",
+                html.escape(
+                    f"The bin count you chose ({chosen}) does not suit these images ({low} to "
+                    f"{top}): choose one again before the run."
+                ),
+            )
+
+    def _set_bins(self, value: int) -> None:
+        """Show ``value`` as the bin count, not as the user's own choice."""
+        self._setting_bins = True
+        try:
+            self.bins.value = value
+        finally:
+            self._setting_bins = False
+
+    def _bins_edited(self, value: int) -> None:
+        """Note the user's own bin count: a new check keeps it."""
+        if not self._setting_bins:
+            self._bins_chosen = value
+            self._bins_conflict = None
+
     # Load -------------------------------------------------------------------------------------
 
     def load_run_settings(self) -> dict[str, Any] | None:
@@ -136,7 +226,8 @@ class _RunSettingsFile:
         path = self._settings_file()
         try:
             given = given_settings(path)
-            workers = settings_workers(given.get("workers"), given.get("max_ram"))
+            named = layered_workers(self._workers_given(), given)
+            workers = settings_workers(named.get("workers"), named.get("max_ram"))
             self._check_shown(given, workers[0])
         except (ValueError, OSError) as exc:
             self._settings_file_refused("The settings were not loaded; nothing changed.", exc)
@@ -182,9 +273,11 @@ class _RunSettingsFile:
         if "verify_content" in given:
             self.verify_content.value = given["verify_content"]
         if "memory_limit" in given:
-            self.memory_gib.value = given["memory_limit"] / 2**30
+            self.memory_gib.value = given["memory_limit"] / 2**30  # exact (see _workers_given)
         if "bin_count" in given:
-            self.bins.value = given["bin_count"]
+            self._set_bins(given["bin_count"])
+            self._bins_chosen = given["bin_count"]  # kept by a new check (review br B2)
+            self._bins_conflict = None
         if "histogram_range" in given:
             self.histogram_range.value = given["histogram_range"]
         if "robust_quantiles" in given:

@@ -448,7 +448,10 @@ src/morphobricks_preprocessing/
                     read each file between fingerprints, source_changed_during_run; files read
                     in worker threads, one per worker, the calling thread staging), workers.py
                     (RunMode(workers=, max_ram=): plan_workers, image_memory, image_over_max_ram;
-                    #107), arguments.py (run_experiment's argument checks)
+                    #107; the default and its serial reason, default_cap_read_serially,
+                    decision 36), execution.py (run_execution.json, the non-scientific execution
+                    record beside the manifest, decision 51), arguments.py (run_experiment's
+                    argument checks)
   report.py         plain-language summaries shared by CLI and notebook, group statistics tables
   mask_text.py      the masks' texts (mask_summary, mask_report_summary) and the notebook's
                     tables of the mask step (mask_type_rows, mask_relationship_rows,

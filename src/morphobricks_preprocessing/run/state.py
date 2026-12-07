@@ -36,6 +36,8 @@ class RunOptions:
     """The content SHA-256s one notebook press already took (:attr:`.modes.RunMode.memo`)."""
     expected: ExpectedSources | None = None
     """The generation the run's images must be (:attr:`.modes.RunMode.expected`)."""
+    recorded_manifest: str | None = None
+    """The earlier run the settings were resolved against (``RunMode.recorded_manifest``)."""
 
 
 @dataclass(frozen=True)

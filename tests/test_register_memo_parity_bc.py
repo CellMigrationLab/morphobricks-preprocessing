@@ -20,6 +20,7 @@ import pytest
 import test_notebook_preprocessing_cellpose as cell_tests
 from cellpose_stub import install
 from manifest_digests import checked_manifest_digest
+from same_memory import same_memory  # noqa: F401 (autouse: both runs plan the same workers)
 from test_mask_register_progress import answered, segmented_app
 
 pytest.importorskip("ipywidgets")

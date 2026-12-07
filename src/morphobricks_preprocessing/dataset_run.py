@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -40,8 +40,9 @@ from .metadata import header_axes
 from .required_description import description_required_issue, is_published
 from .run import Preflight, RunResult, preflight, run_experiment
 from .run.description_run import load_description, published_image_type
+from .run.modes import run_mode
 from .run.recorded import usable
-from .run.reuse import read_previous, recorded_experiment_root
+from .run.reuse import read_previous, recorded_experiment_root, recorded_generation
 from .run_request import RunRequest, resolve_run_request
 from .validation import ValidationIssue
 
@@ -116,6 +117,9 @@ class PreprocessingPlan:
     ``axis_review`` the roles' review with them. ``image_type_used`` is the image type the run
     will use and ``image_type_source`` where it comes from (``"given"``, ``"described"``,
     ``"recorded"``; :func:`.image_type.run_image_type`, the one rule of every interface).
+    ``recorded_sha256`` is the SHA-256 of the earlier run's manifest taken before ``recorded``
+    was read (``""``: none; None: a plan built by hand): the run request is bound to it, and
+    a run whose output folder holds another one by then is refused (review br blocker 3).
     """
 
     experiment: Path | None
@@ -135,6 +139,7 @@ class PreprocessingPlan:
     axis_review: AxisReview | None = None
     image_type_used: str | None = None
     image_type_source: str | None = None
+    recorded_sha256: str | None = None
 
     @property
     def suggested_axes(self) -> AxisMapping | None:
@@ -196,6 +201,7 @@ def plan_preprocessing(
         return PreprocessingPlan(None, output, refusal=missing)
     if not is_published(output):  # every run is described: nothing is read
         return PreprocessingPlan(root, output, refusal=description_required_issue(output))
+    generation = recorded_generation(output)  # before it is read: a later one is refused
     recorded = usable(read_previous(output)[0])
     used = taken_over(recorded, exclude, masks_folder, mask_axes, missing_as_singleton)
     pre = checked or preflight(
@@ -236,6 +242,7 @@ def plan_preprocessing(
         axis_review=review,
         image_type_used=kind,
         image_type_source=kind_source,
+        recorded_sha256=generation,
     )
 
 
@@ -283,6 +290,10 @@ def preprocess_dataset(
     request = settings if isinstance(settings, RunRequest) else resolve_run_request(plan, settings)
     arguments = request.run_arguments()
     arguments.update(run_options or {})
+    if "mode" in (run_options or {}):  # still bound to the plan's earlier run (br blocker 3)
+        mode = run_mode(arguments["mode"])
+        if mode.recorded_manifest is None:
+            arguments["mode"] = replace(mode, recorded_manifest=request.mode.recorded_manifest)
     return run_experiment(
         plan.experiment,
         plan.axes,

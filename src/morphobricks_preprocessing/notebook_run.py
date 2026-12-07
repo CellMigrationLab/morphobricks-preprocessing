@@ -114,6 +114,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             value=65_536, min=1, max=MAX_BIN_COUNT, description="Bins per plane", style=_label()
         )
         self.bins_hint = ui.help_text("")
+        self._init_bins_intent()
         self.memory_gib = widgets.BoundedFloatText(
             value=RUN_DEFAULTS["memory_limit"] / 2**30,
             min=0.01,
@@ -219,14 +220,16 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             self.workers_note.value = ""
 
     def _fit_default_workers(self, review: AxisReview | None) -> None:
-        """Start at 1 worker when the default cap cannot hold this dataset's largest image.
+        """Preview 1 worker when the default cap cannot hold this dataset's largest image.
 
         Only while the user has changed neither the workers nor the cap, and once the axis
-        roles give each image's layout (``review``): Auto under the default cap would stop the
-        run with ``image_over_max_ram`` where one image at a time completes, and the outputs
-        are byte-identical for any number of workers. The largest image is of every image
-        analysed (the reused ones too), from the headers (:func:`.run.workers.max_ram_needed`).
-        A user's own values are kept, and so is the refusal they give.
+        roles give each image's layout (``review``). A preview only: until the user chooses,
+        the run is given no workers and plans its own default under its lock, on the images
+        it still has to read and the memory available when it starts (review br blocker 1;
+        :func:`.run.workers.default_workers`), and reports a one-at-a-time read. Here the
+        largest image is of every image analysed (the reused ones too), from the headers
+        (:func:`.run.workers.max_ram_needed`). A user's own values are given to the run, and
+        so is the refusal they give.
         """
         if self._workers_chosen or self._default_cap is None or review is None:
             return
@@ -277,7 +280,12 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         ]
 
     def _reset_settings(self, pre: Preflight) -> None:
-        """Set the bin count limits and default for the checked pixel type."""
+        """Set the bin count limits and default for the checked pixel type.
+
+        A bin count the user chose (edited or loaded) is kept when this pixel type takes it;
+        when it does not, the run waits until a bin count is chosen again, naming it (review
+        br blocker 2): a check never replaces the user's choice silently.
+        """
         dtype = pre.metadata.dtype
         self._default_bins = None
         if (
@@ -287,10 +295,9 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         ):
             self._default_bins = default_bin_count(dtype)
             top = min(MAX_BIN_COUNT, 2 ** (dtype.itemsize * 8)) if is_integer(dtype) else None
-            self.bins.min = 1 if is_integer(dtype) else MIN_FLOAT_BIN_COUNT
-            self.bins.max = top or MAX_BIN_COUNT
-            self.bins.value = self._default_bins
+            low = 1 if is_integer(dtype) else MIN_FLOAT_BIN_COUNT
             self.bins_hint.value = f"<div class='mb-help'>{_bins_help(dtype)}</div>"
+            self._bins_for_type(low, top or MAX_BIN_COUNT)
         self._prefill_check()
         self._recommended_changed()
 
@@ -299,8 +306,9 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         recommended = self.recommended.value
         ui.set_visible(self.advanced, not recommended)
         if recommended:
+            self._bins_chosen = self._bins_conflict = None  # the recommended bin count
             if getattr(self, "_default_bins", None):
-                self.bins.value = self._default_bins
+                self._set_bins(self._default_bins)
             self.histogram_range.value = RUN_DEFAULTS["histogram_range"]
             self.robust_low.value, self.robust_high.value = RUN_DEFAULTS["robust_quantiles"]
             self.memory_gib.value = RUN_DEFAULTS["memory_limit"] / 2**30

@@ -140,8 +140,10 @@ class _Prefill:
         bins = self._recorded_bins()
         if bins is None or bins == getattr(self, "_default_bins", None):
             return
+        if getattr(self, "_bins_chosen", None) is not None:
+            return  # the user's own bin count (edited or loaded) is kept
         self.recommended.value = False
-        self.bins.value = bins
+        self._set_bins(bins)
 
     def _recorded_bins(self) -> int | None:
         """Return the recorded bin count the run would reuse for the checked images."""

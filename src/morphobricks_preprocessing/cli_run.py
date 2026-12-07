@@ -57,7 +57,13 @@ from .report import (
 from .required_description import description_required_issue, is_published
 from .run import MODES, Preflight
 from .run.reuse import recorded_experiment_root
-from .run_request import RunRequest, given_settings, resolve_run_request
+from .run_request import (
+    WORKER_KEYS,
+    RunRequest,
+    given_settings,
+    layered_workers,
+    resolve_run_request,
+)
 from .validation import ValidationIssue, error
 
 REUSED_MISSING = (
@@ -358,11 +364,15 @@ def _run_request(
     """
     try:
         given = given_settings(args.settings)
-        given |= {
+        options = {
             key: getattr(args, dest)
             for dest, key in SETTING_OPTIONS
             if getattr(args, dest) is not None
         }
+        # The options win, --workers and --max-ram as one choice (layered_workers): a
+        # number of workers given drops the file's max_ram, as the help says.
+        workers = layered_workers(given, options)
+        given = {k: v for k, v in given.items() if k not in WORKER_KEYS} | options | workers
         if "robust_quantiles" in given:
             given["robust_quantiles"] = tuple(given["robust_quantiles"])
         return resolve_run_request(plan, {"common": given}, lab_links=links)

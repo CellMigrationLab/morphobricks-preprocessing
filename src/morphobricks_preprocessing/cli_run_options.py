@@ -139,18 +139,18 @@ def add_run_settings(run: argparse.ArgumentParser) -> None:
         "--workers",
         type=parse_workers,
         metavar="N|auto",
-        help="number of images processed in parallel (default auto, the same on every route: "
-        "as many as the CPUs allow under a memory cap of half the memory available, one at a "
-        "time when that memory cannot be read or the cap cannot hold the largest image); 1: "
-        "one after another. Does not change the scientific results",
+        help="images read in parallel (default auto on every route: as many as the CPUs allow "
+        "under half the available memory; one at a time, reported, when it cannot be read or "
+        "cannot hold the largest image); 1: one after another; a number drops the --settings "
+        "file's max_ram. Does not change the scientific results",
     )
     run.add_argument(
         "--max-ram",
         type=parse_max_ram,
         metavar="SIZE",
         help="total memory budget of --workers auto, for example --max-ram 8GiB (default: "
-        "half the memory available; 0: no cap). An image that does not fit a budget you give "
-        "stops the run before any pixel is read. Not with a number of workers",
+        "half the memory available; 0: no cap). An image over a budget you give stops the "
+        "run before any pixel is read. Not with a number of workers (drops the file's)",
     )
     checks = run.add_argument_group(
         "intensity checks", "limits of the warnings printed after the run; the defaults suit most"

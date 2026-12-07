@@ -28,6 +28,7 @@ import copy
 import functools
 import json
 import os
+import tempfile
 import tomllib
 from collections.abc import Iterable, Mapping
 from dataclasses import fields
@@ -221,8 +222,10 @@ def write_settings(settings: Mapping, path: str | os.PathLike, *, overwrite: boo
     """Write exactly the sections ``settings`` holds to ``path`` (TOML, or JSON by suffix).
 
     Like :func:`save_settings` (checked, atomic, read back), but a section ``settings`` lacks
-    stays out, and an existing ``path`` is refused unless ``overwrite`` (checked just before
-    the write, so a file created in between is replaced).
+    stays out, and an existing ``path`` is refused unless ``overwrite``. Without
+    ``overwrite`` the file is created exclusively (a hard link of the checked file, else an
+    exclusive create where the folder takes no links), so a file created by another program
+    in between is never replaced (review br FILE).
 
     Raises
     ------
@@ -233,9 +236,29 @@ def write_settings(settings: Mapping, path: str | os.PathLike, *, overwrite: boo
     """
     path = Path(path)
     whole = _complete(settings)
-    if not overwrite and (path.exists() or path.is_symlink()):
-        raise FileExistsError(f"{path} exists already; it is kept (overwrite it to replace it)")
-    return _brick_settings.save_settings(whole, path)
+    if overwrite:
+        return _brick_settings.save_settings(whole, path)
+    exists = FileExistsError(f"{path} exists already; it is kept (overwrite it to replace it)")
+    if path.exists() or path.is_symlink():
+        raise exists
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.stem}.", suffix=path.suffix)
+    os.close(fd)
+    checked = Path(name)
+    try:
+        _brick_settings.save_settings(whole, checked)  # checked and read back, by suffix
+        try:
+            os.link(checked, path)  # atomic, and never over an existing file
+        except FileExistsError:
+            raise exists from None
+        except OSError:  # a folder that takes no hard links: an exclusive create
+            try:
+                with path.open("xb") as handle:
+                    handle.write(checked.read_bytes())
+            except FileExistsError:
+                raise exists from None
+    finally:
+        checked.unlink(missing_ok=True)
+    return path
 
 
 def _complete(settings: Mapping) -> dict[str, Any]:

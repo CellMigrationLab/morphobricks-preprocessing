@@ -45,6 +45,7 @@ from morphobricks_preprocessing import workflow as wf
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.run_request import DEFAULT, GIVEN, RECORDED, resolve_run_request
 from morphobricks_preprocessing.settings import load_settings
+from same_memory import same_memory  # noqa: F401 (autouse: every route the same memory)
 from test_python_api import experiment, fast
 
 # The Spec's shared helpers, vendored with the ADR 0014 gates (tools/gates.PIN).
@@ -357,9 +358,11 @@ def test_one_partial_settings_file_writes_the_same_outputs_on_every_route(tmp_pa
     # The notebook's Save settings, run from Python on its folder: no input changes, no file but
     # the report (which no longer lists the partial file's changes) is different.
     out, root = tmp_path / "python" / "out", tmp_path / "python" / "experiment"
+    digest = checked_manifest_digest(out)  # br FILE: checked before it is masked, as above
     before = read_output(out, VOLATILE.with_roots(root))
     result = mp.preprocess_dataset(mp.plan_preprocessing(root, out), settings=saved)
     assert result.written and result.input_changes == () and result.read == ()
+    assert checked_manifest_digest(out) == digest  # the replay changed no manifest byte
     after = read_output(out, VOLATILE.with_roots(root))
     kept = sorted(name for name in before if not name.startswith("discovery_report"))
     assert sorted(after) == sorted(before)

@@ -46,7 +46,7 @@ from .run.modes import RunMode, run_mode
 from .run.modes import settings_workers as settings_workers
 from .run.recorded import settings_over_recorded
 from .run.workers import default_max_ram as default_max_ram
-from .settings import COMMON, default_settings, load_settings, write_settings
+from .settings import COMMON, default_settings, load_settings, run_arguments, write_settings
 from .settings import _defaults as _declared
 
 if TYPE_CHECKING:
@@ -126,13 +126,37 @@ def given_settings(settings: Settings | None) -> dict[str, Any]:
     """
     if settings is None:
         return {}
-    if not isinstance(settings, Mapping):
-        settings = Path(settings)
-    load_settings(settings)  # every value checked against what the run accepts
-    named = _brick_settings.set_values(settings, _declared()).get(COMMON, {})
+    # Read once (review br blocker 3): the values checked are the values named, even when the
+    # file is replaced while it is read.
+    snapshot = _brick_settings._read(settings)  # noqa: SLF001 (the vendored reader)
+    load_settings(snapshot)  # every value checked against what the run accepts
+    named = _brick_settings.set_values(snapshot, _declared()).get(COMMON, {})
     if "robust_quantiles" in named:
         named["robust_quantiles"] = tuple(named["robust_quantiles"])
     return named
+
+
+WORKER_KEYS = ("workers", "max_ram")
+"""The two keys of one choice: how many images are read at once."""
+
+
+def layered_workers(base: Mapping[str, Any], over: Mapping[str, Any]) -> dict[str, Any]:
+    """Return ``workers`` and ``max_ram`` of ``over`` laid over those of ``base``.
+
+    A key ``over`` names wins (owner decision 10: the key named explicitly). The two keys are
+    one choice, so ``over`` replaces the pair where they would contradict: a whole number of
+    workers it names drops ``base``'s ``max_ram`` (a cap is Auto's only), and a ``max_ram`` it
+    names without ``workers`` drops ``base``'s whole number of workers (``max_ram`` alone is
+    Auto under that cap). The command line's options over ``--settings`` and the notebook's
+    *Load settings* over its own choice. Only these two keys are returned.
+    """
+    out = {key: base[key] for key in WORKER_KEYS if key in base}
+    named = {key: over[key] for key in WORKER_KEYS if key in over}
+    if "workers" in named and named["workers"] != AUTO and "max_ram" not in named:
+        out.pop("max_ram", None)
+    if "max_ram" in named and "workers" not in named and out.get("workers", AUTO) != AUTO:
+        out.pop("workers")
+    return out | named
 
 
 def resolve_run_request(
@@ -185,10 +209,13 @@ def resolve_run_request(
         checking,
         memo,
         expected,
+        plan.recorded_sha256,  # bound to the earlier run resolved against (br blocker 3)
     )
+    applied = _recorded_applied(plan)
+    _check_effective(given, defaults, plan, applied, (intensity, histogram))
     return RunRequest(
         given=MappingProxyType(dict(given)),
-        sources=MappingProxyType(_sources(given, recorded is not None)),
+        sources=MappingProxyType(_sources(given, applied)),
         mode=run_mode(mode),  # refuses what the run would refuse, before anything is read
         memory_limit=given.get("memory_limit", defaults["memory_limit"]),
         bin_count=given.get("bin_count"),
@@ -217,13 +244,64 @@ def save_run_settings(
     return write_settings({COMMON: dict(values)}, path, overwrite=overwrite)
 
 
-def _sources(given: Mapping[str, Any], has_recorded: bool) -> dict[str, str]:
-    """Return where each ``common`` value comes from."""
+def _recorded_applied(plan: PreprocessingPlan) -> dict[str, Any]:
+    """Return the earlier run's values the run takes over when not given, by ``common`` key.
+
+    Only those it actually applies (review br blocker 3): the intensity limits when the
+    earlier run recorded them, and the bin count only for the pixel type it was recorded for
+    (:func:`.run.steps._bins`).
+    """
+    recorded = plan.recorded
+    if recorded is None:
+        return {}
+    settings = recorded.settings
+    applied: dict[str, Any] = {"verify_content": settings.verify_content}
+    applied |= {key: getattr(settings.histogram, key) for key in HISTOGRAM_KEYS}
+    if recorded.intensity_checks is not None:
+        applied |= {key: getattr(recorded.intensity_checks, key) for key in INTENSITY_KEYS}
+    pre = plan.preflight
+    dtype = None if pre is None or pre.metadata.dtype is None else pre.metadata.dtype.name
+    if settings.bin_count is not None and dtype is not None and recorded.dtype == dtype:
+        applied["bin_count"] = settings.bin_count
+    return applied
+
+
+def _check_effective(
+    given: Mapping[str, Any],
+    defaults: Mapping[str, Any],
+    plan: PreprocessingPlan,
+    applied: Mapping[str, Any],
+    merged: tuple[IntensityCheckSettings | None, HistogramSettings | None],
+) -> None:
+    """Check the settings the run will use, given over recorded over default, as one whole.
+
+    Review br blocker 3: not only the keys named (checked against the defaults by
+    :func:`given_settings`) but the effective request, merged with the earlier run's values.
+
+    Raises
+    ------
+    ValueError
+        For an effective value the run refuses.
+    """
+    effective = {**defaults, **applied, **given}
+    intensity, histogram = merged
+    for value in (intensity, histogram):
+        effective |= (
+            {} if value is None else {f.name: getattr(value, f.name) for f in fields(value)}
+        )
+    effective = {key: value for key, value in effective.items() if value is not None}
+    if "robust_quantiles" in effective:
+        effective["robust_quantiles"] = list(effective["robust_quantiles"])
+    run_arguments({COMMON: effective})
+
+
+def _sources(given: Mapping[str, Any], applied: Mapping[str, Any]) -> dict[str, str]:
+    """Return where each ``common`` value comes from: "recorded" only for a value applied."""
     sources = {}
     for key in _declared()[COMMON]:
         if key in given:
             sources[key] = GIVEN
-        elif has_recorded and key in RECORDED_KEYS:
+        elif key in applied:
             sources[key] = RECORDED
         else:
             sources[key] = DEFAULT
@@ -241,6 +319,7 @@ __all__ = [
     "RunRequest",
     "default_max_ram",
     "given_settings",
+    "layered_workers",
     "resolve_run_request",
     "save_run_settings",
     "settings_workers",

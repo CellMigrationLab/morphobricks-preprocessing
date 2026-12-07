@@ -217,8 +217,11 @@ then the value the earlier run recorded (bins, histogram range and quantiles,
 `min_central_bins`, intensity limits, `verify_content`), then the default; a partial file
 changes only what it names. `workers` defaults to `"auto"` capped at half the memory available
 when the run starts (`max_ram = 0`: no cap), and to one image at a time when that memory
-cannot be read or the default cap cannot hold the largest image; a `max_ram` you give refuses
-such an image (`image_over_max_ram`). The plan states the inputs the run will use, `plan.inputs` (each given,
+cannot be read or the default cap cannot hold the largest image to read (the warning
+`default_cap_read_serially`, recorded in `run_execution.json` and `result.serial_reason`); a
+`max_ram` you give refuses such an image (`image_over_max_ram`). The request is bound to the
+earlier run the plan read: if another run is published in the output folder before this one
+takes its lock, the run is refused (`earlier_run_changed`); plan again. The plan states the inputs the run will use, `plan.inputs` (each given,
 else the earlier run's: exclusions, masks folder and mask axes, `missing_as_singleton`), and
 the image type, `plan.image_type_used` with `plan.image_type_source`: given (`image_type=`),
 else the one type the published description declares for every acquisition (`"described"`),

@@ -13,20 +13,23 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 from collections.abc import Iterator
 from pathlib import Path
 
 from morphobricks_preprocessing.discovery_report import REPORT_TEXT_FILENAME
 from morphobricks_preprocessing.manifest import MANIFEST_FILENAME
+from morphobricks_preprocessing.run.execution import EXECUTION_FILENAME
 
 REPORT_JSON = "discovery_report.json"
-LINE = re.compile(r"Run manifest SHA-256: ([0-9a-fA-F]+)")
-"""The text report's line naming the manifest's SHA-256."""
+LABEL = "Run manifest SHA-256"
+"""A text line naming the manifest's SHA-256: ``Run manifest SHA-256: <digest>`` and nothing
+else. All the rest of the line is the reference, so a truncated, padded, suffixed or upper-case
+digest is not the digest (review br FILE: exact, anchored, 64 lower-case hex)."""
 KEY = "manifest_sha256"
 """The record key naming the SHA-256 of the output folder's own manifest."""
-REQUIRED = (REPORT_JSON, REPORT_TEXT_FILENAME)
-"""The files that must name it (contract §9: the report of a written run)."""
+REQUIRED = (REPORT_JSON, REPORT_TEXT_FILENAME, EXECUTION_FILENAME)
+"""The files that must name it (contract §9: the report of a written run), and the execution
+record of its generation (``run_execution.json``, decision 51)."""
 
 
 def _keys(data: object) -> Iterator[object]:
@@ -41,6 +44,20 @@ def _keys(data: object) -> Iterator[object]:
             yield from _keys(value)
 
 
+def _lines(text: str) -> list[str]:
+    """Return the reference of every line naming the manifest's SHA-256 (:data:`LABEL`).
+
+    A line that starts with ``LABEL: `` gives the rest of the line; any other line holding
+    the label gives itself, which is never a digest.
+    """
+    prefix = f"{LABEL}: "
+    return [
+        line[len(prefix) :] if line.startswith(prefix) else line
+        for line in text.splitlines()
+        if LABEL in line
+    ]
+
+
 def manifest_references(out: Path) -> dict[str, list[object]]:
     """Return, per file of ``out`` (hidden ones left out), the manifest SHA-256s it names."""
     found = {}
@@ -52,7 +69,7 @@ def manifest_references(out: Path) -> dict[str, list[object]]:
         if path.suffix == ".json":
             values = list(_keys(json.loads(raw)))
         else:
-            values = LINE.findall(raw.decode("utf-8", "replace"))
+            values = _lines(raw.decode("utf-8", "replace"))
         if values:
             found[rel.as_posix()] = values
     return found

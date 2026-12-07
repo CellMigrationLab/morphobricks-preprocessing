@@ -37,7 +37,7 @@ from .recorded import ResolvedInputs
 from .resume import FileJob, changed_during_check, new_rows
 from .reuse import _load_previous, _load_previous_qc
 from .rows import _bin_count
-from .workers import Workers
+from .workers import WorkerPlan, Workers
 
 GLOBAL_CHANNEL_CODES = frozenset({"channel_names_differ", "different_channel_counts"})
 """The folder check's channel comparisons across the whole experiment.
@@ -232,6 +232,8 @@ class Rows:
         count of the threads used; operational only).
     refused
         ``image_over_max_ram`` when nothing was read for ``max_ram``, else None.
+    plan
+        The worker plan the files were read with (:attr:`.resume.NewRows.plan`), or None.
     """
 
     records: list[PlaneRecord]
@@ -248,6 +250,7 @@ class Rows:
     workers: int = 1
     refused: ValidationIssue | None = None
     qc: list[QcRow] = field(default_factory=list)
+    plan: WorkerPlan | None = None
 
 
 def compute_rows(
@@ -338,6 +341,7 @@ def compute_rows(
         workers=new.workers,
         refused=new.refused,
         qc=[*qc, *new.qc],
+        plan=new.plan,
     )
 
 
@@ -434,4 +438,5 @@ def counts(rows: Rows | None) -> dict:
         "read": rows.read,
         "resumed": rows.resumed,
         "workers": rows.workers,
+        "serial_reason": None if rows.plan is None else rows.plan.serial_reason,
     }

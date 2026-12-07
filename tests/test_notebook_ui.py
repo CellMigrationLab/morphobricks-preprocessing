@@ -462,6 +462,7 @@ def test_intensity_checks_follow_a_successful_run(tmp_path):
     assert sorted(p.name for p in out.iterdir() if "report" not in p.name) == [
         *("check_headers.json", "experiment_design.csv", "image_qc.csv", "morphobricks.toml"),
         "plane_histograms.parquet",
+        "run_execution.json",  # how the images were read (decision 51), not a result
         "run_manifest.json",
     ]
     panel = nb.run_checks

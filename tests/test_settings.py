@@ -112,7 +112,9 @@ def test_the_command_line_defaults_are_the_declared_ones():
     assert all(getattr(args, dest) is None for dest, _ in SETTING_OPTIONS)
     assert args.settings is None
     common = settings.default_settings()["common"]
-    request = resolve_run_request(SimpleNamespace(recorded=None))
+    request = resolve_run_request(
+        SimpleNamespace(recorded=None, recorded_sha256=None, preflight=None)
+    )
     mode = request.mode
     assert mode.name == common["mode"] and request.memory_limit == common["memory_limit"]
     assert (mode.workers, mode.max_ram) == settings_workers(common["workers"], None)

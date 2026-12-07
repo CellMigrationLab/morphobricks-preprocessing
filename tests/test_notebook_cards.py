@@ -25,6 +25,7 @@ from morphobricks_preprocessing.calibration import Calibration, calibration_entr
 from morphobricks_preprocessing.notebook_options import default_max_ram_gib  # noqa: E402
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
 from morphobricks_preprocessing.run import LOCK_FILENAME, write_calibration  # noqa: E402
+from morphobricks_preprocessing.run.execution import read_execution  # noqa: E402
 from run_files import check_outputs, finished_pid  # noqa: E402
 from tiff_tree import write_data, write_plain  # noqa: E402
 
@@ -286,8 +287,10 @@ def _spy_run(monkeypatch):
 def _memory(monkeypatch, available):
     """Make the notebook read ``available`` bytes as this computer's available memory."""
     import morphobricks_preprocessing.notebook_run as module
+    import morphobricks_preprocessing.run.workers as workers
 
     monkeypatch.setattr(module, "available_memory", lambda: available)
+    monkeypatch.setattr(workers, "available_memory", lambda: available)  # the run's default
 
 
 def test_auto_with_half_the_available_memory_is_the_default_and_1_is_serial(
@@ -304,7 +307,11 @@ def test_auto_with_half_the_available_memory_is_the_default_and_1_is_serial(
     assert any("outputs are byte-identical" in t and "GIL" in t for t in shown)
     assert any("Default: 4.5 GiB, half of the 9.0 GiB" in t for t in shown)
     auto = nb.run()
-    assert (modes[-1].workers, modes[-1].max_ram) == ("auto", round(4.5 * 2**30))
+    # Review br blocker 1: the notebook shows the default but does not give it; the run plans
+    # its own (Auto under half the memory available when it starts) and records it.
+    assert (modes[-1].workers, modes[-1].max_ram) == (None, None)
+    record = read_execution(auto.output_folder)
+    assert (record["workers_chosen"], record["max_ram"]) == ("default", round(4.5 * 2**30))
     assert auto.written and 1 <= auto.workers <= 4
     assert f"Images read at once (worker threads): <b>{auto.workers}</b>" in nb.run_status.value
     table = auto.csv_path.read_bytes()
@@ -332,8 +339,11 @@ def test_without_a_usable_memory_reading_the_notebook_starts_serial(
     assert nb.workers.value == 1 and not ui.is_visible(nb.max_ram_box)
     assert nb.max_ram_gib.value == 0
     assert any("starts with one image at a time" in t for t in _texts(nb.settings_card))
-    nb.run()
-    assert (modes[-1].workers, modes[-1].max_ram) == (1, None)
+    result = nb.run()
+    assert (modes[-1].workers, modes[-1].max_ram) == (None, None)  # the run's own default
+    record = read_execution(result.output_folder)
+    reason = "memory_unknown" if available is None else "default_cap_below_minimum"
+    assert (record["workers"], record["serial_reason"]) == (1, reason)
 
 
 def test_the_cap_is_passed_only_with_auto_and_0_is_no_cap(experiment, monkeypatch):
@@ -379,9 +389,12 @@ def test_the_default_starts_at_1_when_its_cap_cannot_hold_the_largest_image(
     assert nb.workers.value == 1 and nb.max_ram_gib.value == 0.5
     assert SERIAL_NOTE in nb.workers_note.value
     serial = nb.run()
-    assert (modes[-1].workers, modes[-1].max_ram) == (1, None)
+    assert (modes[-1].workers, modes[-1].max_ram) == (None, None)  # the run decides (br B1)
     assert serial.written and serial.workers == 1
     assert not any(i.code == "image_over_max_ram" for i in serial.issues)
+    assert [i.code for i in serial.issues if i.code == "default_cap_read_serially"] == [
+        "default_cap_read_serially"
+    ]  # decision 36: reported, never silent
     table = serial.csv_path.read_bytes()
     nb.mode.value = "full"
     nb.workers.value = "auto"  # the user's own choice, with a cap that holds the images
