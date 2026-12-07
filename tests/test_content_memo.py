@@ -9,6 +9,8 @@ checks at publication never reuse one.
 import hashlib
 import os
 
+import pytest
+
 from morphobricks_preprocessing import content_memo
 from morphobricks_preprocessing.content_memo import ContentMemo, file_identity
 from morphobricks_preprocessing.manifest import FileEntry
@@ -33,7 +35,13 @@ def counting(calls):
     return compute
 
 
-def test_an_unchanged_file_is_hashed_once_per_memo(tmp_path):
+@pytest.fixture
+def reusing(monkeypatch):
+    """Reuse as on POSIX, also on Windows: the rule itself is tested on every system."""
+    monkeypatch.setattr(content_memo, "REUSE", True)
+
+
+def test_an_unchanged_file_is_hashed_once_per_memo(tmp_path, reusing):
     image = tmp_path / "a.tif"
     image.write_bytes(b"pixels")
     memo, calls = ContentMemo(), []
@@ -97,7 +105,7 @@ def test_a_folder_is_never_remembered(tmp_path):
     assert len(calls) == 2
 
 
-def test_the_identity_rule_cannot_see_what_keeps_every_value(tmp_path, monkeypatch):
+def test_the_identity_rule_cannot_see_what_keeps_every_value(tmp_path, monkeypatch, reusing):
     # Documented limit: a file system that keeps no status-change time (or a rewrite that keeps
     # all five values) is not seen by the memo. The run's check before it publishes never uses
     # a memo, so such a change is still caught there (see test_mask_register_progress.py).
@@ -112,7 +120,24 @@ def test_the_identity_rule_cannot_see_what_keeps_every_value(tmp_path, monkeypat
     assert content_changed([entry("a.tif", sha(b"pixels"))], tmp_path) == ["a.tif"]  # caught
 
 
-def test_with_content_and_content_changed_use_the_memo(tmp_path):
+def test_on_windows_a_rewrite_that_keeps_every_value_is_hashed_again(tmp_path, monkeypatch):
+    # Windows CI: st_ctime is the creation time there, so a rewrite keeping the size and the
+    # modification time kept all five values and the memo reused a stale SHA-256. Windows never
+    # reuses one: simulated here with an identity that does not move.
+    assert content_memo.REUSE is (os.name != "nt")
+    image = tmp_path / "a.tif"
+    image.write_bytes(b"pixels")
+    frozen = file_identity(image)
+    monkeypatch.setattr(content_memo, "file_identity", lambda path: frozen)
+    monkeypatch.setattr(content_memo, "REUSE", False)  # as on Windows
+    memo, calls = ContentMemo(), []
+    memo.sha256(image, counting(calls))
+    image.write_bytes(b"PIXELS")
+    assert memo.sha256(image, counting(calls)) == sha(b"PIXELS")
+    assert calls == ["a.tif", "a.tif"] and memo.reused == 0
+
+
+def test_with_content_and_content_changed_use_the_memo(tmp_path, reusing):
     for name in ("a.tif", "b.tif"):
         (tmp_path / name).write_bytes(name.encode())
     entries = {name: entry(name) for name in ("a.tif", "b.tif")}
