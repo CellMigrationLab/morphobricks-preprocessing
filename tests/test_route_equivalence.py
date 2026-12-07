@@ -12,6 +12,9 @@ Spec's rules: the tables (values, dtypes, missingness), the description and
 fields (timestamps, durations, absolute paths) are removed. An undescribed folder is refused
 with the same code on each route. A new route is added here, or the gate refuses it.
 
+Strict (per-acquisition) answers, which only Python and the notebook can give today, are compared
+the same way between those two routes.
+
 The notebook dates every confirmation the day of the click (never a typed date), so the other
 routes state that same day.
 """
@@ -27,6 +30,8 @@ from pathlib import Path
 import pytest
 
 import morphobricks_preprocessing as mp
+from channel_images import write_channels
+from morphobricks_preprocessing import workflow as wf
 from morphobricks_preprocessing.cli import main
 from test_python_api import experiment, fast
 
@@ -82,8 +87,8 @@ def _cli(root, out):
     assert main(["run", str(root), "--output", str(out)]) == 0
 
 
-def _notebook(root, out):
-    """The shipped notebook's steps, by its own cards and buttons; nothing published for it."""
+def _opened(root, out):
+    """Open the shipped notebook and click through Images and Axes to Channels' labels."""
     pytest.importorskip("ipywidgets")
     pytest.importorskip("matplotlib")
     from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook
@@ -102,12 +107,12 @@ def _notebook(root, out):
     for row, text in zip(labels.rows, TAGS, strict=True):
         row.id_box.value = text
     labels.confirm.button.click()
-    guide = nb.channel_grid.guide
-    guide.same.value = "yes"  # the same channel order for the whole dataset (fast mode)
-    for drop, tag in zip(guide.drops[guide.rows[0].key], TAGS, strict=True):
-        drop.value = tag
-    assert guide.submit()
-    for condition in ("ctrl", "treated"):  # 5. Design: compared against nothing, as the CLI
+    return nb
+
+
+def _saved_and_run(nb, conditions):
+    """Answer Design and Check and save as a user does, save, then run."""
+    for condition in conditions:  # 5. Design: compared against nothing, as the CLI states it
         nb.reference_boxes[condition].value = ""
     nb.design_confirm.click()
     for toggle in list(nb.same_way.values()):  # 6. Check and save: "prepared the same way?"
@@ -116,19 +121,96 @@ def _notebook(root, out):
     assert nb.run().written  # 7. Run: Compute histograms
 
 
+def _notebook(root, out):
+    """The shipped notebook's steps, by its own cards and buttons; nothing published for it."""
+    nb = _opened(root, out)
+    guide = nb.channel_grid.guide
+    guide.same.value = "yes"  # the same channel order for the whole dataset (fast mode)
+    for drop, tag in zip(guide.drops[guide.rows[0].key], TAGS, strict=True):
+        drop.value = tag
+    assert guide.submit()
+    _saved_and_run(nb, ("ctrl", "treated"))
+
+
 ROUTES = {"python": _python, "cli": _cli, "notebook": _notebook}
 
 
-def test_every_route_writes_the_same_outputs(tmp_path):
-    """Every file each route wrote, compared by the Spec's rules (tables bit for bit)."""
-    source = experiment(tmp_path / "source")
+def _written(tmp_path, source, routes):
+    """Run each route on its own copy of ``source``; return every file each wrote."""
     written = {}
-    for name, route in ROUTES.items():
+    for name, route in routes.items():
         root = tmp_path / name / "experiment"
         shutil.copytree(source, root)
         out = tmp_path / name / "out"
         route(root, out)
         written[name] = read_output(out, VOLATILE.with_roots(root))
+    return written
+
+
+def test_every_route_writes_the_same_outputs(tmp_path):
+    """Every file each route wrote, compared by the Spec's rules (tables bit for bit)."""
+    written = _written(tmp_path, experiment(tmp_path / "source"), ROUTES)
+    assert_routes_identical(written, compare={"discovery_report.txt": _report_text})
+
+
+# --- strict (per-acquisition) answers: Python and the notebook --------------------------------
+
+ORDERS = {"ctrl": ("DNA", "ACTIN"), "treated": ("ACTIN", "DNA")}
+"""Each condition's stored channel order (no header names): only strict answers describe it."""
+CYX = mp.AxisMapping("CYX", ("C", "Y", "X"))
+
+
+def _layouts(root):
+    for i, condition in enumerate(ORDERS):
+        for j in (1, 2):
+            path = root / condition / "repeat_1" / f"image_0{j}.tif"
+            write_channels(path, None, ["blobs", "filaments"], seed=10 * i + j)
+    return root
+
+
+def _python_strict(root, out):
+    scan = mp.scan_dataset(root, out)
+    rows = scan.draft.unit_rows()
+    answers = wf.DraftAnswers(
+        "absent",
+        wf.SPEC_COMMIT,
+        conditions={k: wf.ConditionAnswer(k, reference="") for k in ORDERS},
+        technical_repeats={k: s.proposed for k, s in scan.draft.technical_repeats.items()},
+        repeats={k: wf.RepeatAnswer(r.id.proposed, DAY) for k, r in scan.draft.repeats.items()},
+        units={
+            (r.condition, r.biological_repeat, r.technical_repeat): wf.UnitAnswer(
+                ORDERS[r.condition], "channels"
+            )
+            for r in rows
+        },
+        channels={tag: wf.ChannelAnswer() for tag in TAGS},
+    )
+    assert mp.register_dataset(scan, answers, axes=CYX).published
+    assert mp.validate_dataset(root, out).ok
+    assert mp.preprocess_dataset(mp.plan_preprocessing(root, out, axes=CYX)).written
+
+
+def _notebook_strict(root, out):
+    nb = _opened(root, out)
+    guide = nb.channel_grid.guide
+    guide.same.value = "no"
+    guide.narrow.value = "unit"  # "Tag every imaging unit"
+    for row in guide.rows:
+        condition = row.key[1][0]  # ("unit", (condition, repeat, technical))
+        for drop, tag in zip(guide.drops[row.key], ORDERS[condition], strict=True):
+            drop.value = tag
+    assert guide.submit()
+    _saved_and_run(nb, ORDERS)
+
+
+def test_strict_answers_write_the_same_outputs_from_python_and_the_notebook(tmp_path):
+    """The description service from both routes: the same strict description and run.
+
+    The command line publishes fast mode only (strict answers from a file are a follow-up), so
+    it has no row here.
+    """
+    routes = {"python": _python_strict, "notebook": _notebook_strict}
+    written = _written(tmp_path, _layouts(tmp_path / "source"), routes)
     assert_routes_identical(written, compare={"discovery_report.txt": _report_text})
 
 

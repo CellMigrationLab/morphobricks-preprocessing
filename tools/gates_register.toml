@@ -227,7 +227,10 @@ tests = ["tests/test_route_equivalence.py::test_every_route_writes_the_same_outp
 [[routes]]
 name = "notebook"
 ships = "notebook:notebooks/MorphoBricks_Preprocessing.ipynb"
-tests = ["tests/test_route_equivalence.py::test_every_route_writes_the_same_outputs"]
+tests = [
+    "tests/test_route_equivalence.py::test_every_route_writes_the_same_outputs",
+    "tests/test_route_equivalence.py::test_strict_answers_write_the_same_outputs_from_python_and_the_notebook",
+]
 
 [[routes]]
 name = "cellpose notebook"

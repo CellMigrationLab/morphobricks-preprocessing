@@ -1495,15 +1495,22 @@ pytest tests/test_route_equivalence.py                        # G10: Python, CLI
   `tools/gates/notebooks.py` (their cells are rewritten from the release pins at run time);
   `tools/gates/notebooks.py` runs in CI and checks that each is excluded with a reason; the
   Cellpose notebooks have no route-equivalence test (two G10 and two G14 entries).
-- **Still missing (S3, one orchestration per task; audit of 6 December 2026):** the
-  notebook's folder check calls `run.preflight` and then `dataset_check.check_findings` (the
-  report `check` writes) rather than `validate_dataset`; its *Check and save* publishes with
-  `run.draft_file.publish_draft` rather than `register_dataset`; its mask registration
-  (`notebook_mask_register`) and the Cellpose notebooks' segmentation
-  (`segmentation_cellpose_run`) do not go through `register_masks` and `segment_dataset`. The
-  run (`plan_preprocessing`, `preprocess_dataset`), the mask check (`check_mask_step`), the
-  tissue masks, the copies, the mask conversion and the calibration already share one
-  function with the command line.
+- **Still missing (S3, one orchestration per task; audit of 6 December 2026, updated by L9):**
+  the notebook's folder check now starts from `dataset_check.check_folder` (as
+  `validate_dataset` and strict answers do) and then writes check's report with
+  `dataset_check.check_findings`; it does not call `validate_dataset` itself, which refuses an
+  undescribed folder (the notebook checks the folder before its description exists). Its
+  *Check and save* goes through `description_service` (`build_candidate`, `review_candidate`,
+  `publish_saved_draft`), the service `register_dataset`'s strict answers use too
+  (`publish_answers`); the two differ only in where the answers come from (the saved draft
+  under its expected generation, or answers held in memory). Still separate: the combined
+  notebook's mask registration (`notebook_mask_register`, cell 5, which declares the masks
+  through the app's *Check and save*) and `register_masks`; the Cellpose notebooks'
+  segmentation (`segmentation_cellpose_run`) and `segment_dataset`; the command line publishes
+  fast mode only (no strict answers file) and has no `--settings`; the run options are
+  assembled by each wrapper (no shared run-request resolver). The run (`plan_preprocessing`,
+  `preprocess_dataset`), the mask check (`check_mask_step`), the tissue masks, the copies, the
+  mask conversion and the calibration already share one function with the command line.
 
 ## 11. Status (current state, v0.10.0)
 
