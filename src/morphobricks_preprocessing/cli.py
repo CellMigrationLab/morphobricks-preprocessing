@@ -85,9 +85,9 @@ image headers and any masks folder you give. Write a report and suggest the
 image axis roles.
 
 Requires: a published experiment description (describe --publish).
-check does not perform every validation of the description that run performs,
-and it does not reuse the recorded --exclude, --masks and --mask-axes choices:
-give the same options as your intended run."""
+Like run, check reuses the --exclude, --masks and --mask-axes choices the
+earlier run in the output folder recorded, unless you give them, and says so.
+check does not perform every validation of the description that run performs."""
 
 _CHECK_EXAMPLE = """\
 Example:

@@ -60,7 +60,9 @@ Pre-alpha; the current release is v0.10.0 (what is planned next is in
   or the notebook. Every preprocessing run requires a published description
   (`morphobricks.toml`); a run without one is refused with `A_DESCRIPTION_REQUIRED`.
 
-Every feature, message code and output file is described in the [user guide](docs/user_guide.md).
+**Start with the [user guide](docs/user_guide.md):** it follows the notebook step by step, with the
+Python call and the command line beside each step. Every feature, message code and output file is
+described there.
 
 From the normalization brick (`morphobricks_normalization`, a required dependency, pinned
 to its release v0.10.0): per-plane histograms with the robust range and the range check
@@ -71,7 +73,7 @@ version 6: channels by canonical ID, so acquisitions may have different channels
 removed in v0.4.0).
 
 Optional (the `zarr` extra): OME-Zarr images as input (`zarr_input`). **New users: start with the
-[user guide](docs/user_guide.md).**
+[user guide](docs/user_guide.md), the start page.**
 
 **Upgrading:** there is no backward compatibility before the first pipeline release (Spec
 ADR 0002 AR10). Every run needs a published experiment description, and a run written before
@@ -162,8 +164,9 @@ From a terminal, see [Command line](#command-line) below.
 
 ## Running an experiment
 
-From Python, the same steps as the command line and the notebooks (details in
-[docs/python.md](docs/python.md)). Every scientific statement is yours; nothing is confirmed
+From Python, the steps of the notebook and the command line (details in
+[docs/python.md](docs/python.md); where the three routes still differ is in the
+[user guide](docs/user_guide.md#1-three-ways-to-run-it-and-where-they-differ)). Every scientific statement is yours; nothing is confirmed
 for you:
 
 ```python
@@ -189,8 +192,8 @@ Rerunning (`mode="restart"`, the default) only reads images that are new or chan
 reuses every input the earlier run recorded in the output folder (axis roles, masks,
 exclusions, design, image type, settings); `mode="full"` recomputes everything, and
 `exclude=[...]` leaves out damaged files. One run at a time holds the output folder's lock,
-and every run, also one that stops, writes `discovery_report.json` and a text version. The notebook and the
-notebook asks for the experiment description (conditions, which biological repeats pair
+and every run, also one that stops, writes `discovery_report.json` and a text version. The notebook
+asks for the experiment description (conditions, which biological repeats pair
 across conditions and that they are comparable, channels, masks) and publishes
 `morphobricks.toml`; every run needs it, and writes the `experiment_design.csv` derived from
 it (an output only). The run's image type, `fluorescence` or `rgb`, is given (`--image-type`, or `image_type=` in Python), else the one type the published description declares for every acquisition, else the earlier run's; the
@@ -202,7 +205,7 @@ Settings (the run's and Cellpose's) are loaded, modified and saved with
 `morphobricks_preprocessing.settings` (`load_settings`, `update_settings`, `save_settings`,
 `request_parameters`; MorphoBricks-Spec ADR 0011), from the defaults declared in the package's
 `defaults.toml`; `run_experiment(..., **run_arguments(settings))` runs with them. Details in
-the [user guide](docs/user_guide.md) §9, "Settings".
+the [user guide](docs/user_guide.md#settings-load-modify-save-run), "Settings: load, modify, save, run".
 
 ## Command line
 
@@ -210,7 +213,7 @@ A complete workflow. This example assumes that every image contains collagen and
 in that order, that the image axes are named correctly, and that your biological repeats were
 prepared and acquired comparably. Replace the channel names and date with your own. Review the
 proposed IDs before accepting them. If these assumptions do not fit your experiment, use the
-relevant instructions in the [user guide](docs/user_guide.md) §5.
+relevant instructions in the [user guide](docs/user_guide.md#reference-e-the-command-line-in-detail).
 
 ```bash
 morphobricks-preprocessing describe my_experiment    # preview: proposed IDs, open questions
@@ -256,7 +259,7 @@ output file gets the permissions a file you save yourself would (your umask). `c
 copies of the images in a new folder (named-axis OME-TIFF, OME-Zarr with `--store ome-zarr`,
 or 2-D projections with `--project`); the copies are a new experiment folder, described and
 published before `check` and `run`. Use the actual stored axis order of your images: RGB TIFFs store their colour samples
-last (`YXC`). Details in the [user guide](docs/user_guide.md) §5.
+last (`YXC`). Details in the [user guide](docs/user_guide.md#reference-e-the-command-line-in-detail).
 
 ## Example
 

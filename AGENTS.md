@@ -1099,7 +1099,7 @@ functions the tests use.
 
 Every expected problem is a `ValidationIssue` with:
 
-- a stable snake_case `code` (e.g. `missing_axes`, `unreadable_tiff`), listed in user guide §8;
+- a stable snake_case `code` (e.g. `missing_axes`, `unreadable_tiff`), listed in the user guide, Reference G;
 - a severity: errors block processing, warnings do not;
 - a plain-language `message` saying what happened (no jargon, no stack traces);
 - `paths`: sorted relative paths of the affected files;
