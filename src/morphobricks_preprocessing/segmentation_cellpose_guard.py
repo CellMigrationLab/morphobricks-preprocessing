@@ -20,6 +20,12 @@ and checked (:mod:`.segmentation_cellpose_weights`), both read in Cellpose 4.2.1
   size, modification and status-change times) must be unchanged after Cellpose loaded it.
   Cellpose loads that copy, so the bytes recorded are the bytes loaded. The copy is deleted
   when the load ends (a full extra read and write of the weights per load: up to 1.2 GB).
+- **Windows** (Windows CI). There ``st_ctime`` is the creation time, so a rewrite in place with
+  the size and modification time kept keeps the identity: the source is hashed again after the
+  copy and must have the copy's SHA-256 (:data:`CHANGE_TIME_KEPT`; a second full read of the
+  weights there). And Windows deletes no read-only file: the copy is made writable again before
+  its folder is deleted, a deletion refused is tried again, and one that still fails is logged
+  with the folder to delete (:func:`remove_private_folder`).
 
 The owner's consent rule is unchanged: choosing a model and pressing Preview, Segment or Load
 the model is the consent to download that model's weights only (#574); these guards make sure
@@ -29,20 +35,31 @@ nothing else is fetched.
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import shutil
 import stat
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
+from ._io import file_sha256
 from .segmentation_cellpose_weights import CHUNK, changed_refusal, file_identity
 from .segmentation_record import SegmentationError
+
+logger = logging.getLogger(__name__)
+
+CHANGE_TIME_KEPT = os.name != "nt"
+"""Whether a file's identity proves it unchanged: its status-change time moves with every write
+on POSIX; on Windows ``st_ctime`` is the creation time, so the source is hashed again instead."""
+REMOVE_ATTEMPTS = 3
+"""How many times the private folder's deletion is tried (Windows: a scanner may hold the file)."""
 
 GUARDED = (("cellpose.models", "cache_model_path"), ("cellpose.utils", "download_url_to_file"))
 """The Cellpose 4.2.1.1 functions that fetch weights, replaced by a refusal during a load."""
@@ -113,7 +130,7 @@ def private_copy(
                 f"({type(exc).__name__}: {exc}). Nothing was loaded. Free some space in the "
                 "temporary folder (the file is up to 1.2 GB), then press the button again."
             ) from exc
-        if _identity(source) != identity:
+        if _identity(source) != identity or not _same_bytes(source, found):
             raise changed_refusal(source)
         if sha256 is not None and found != sha256:
             raise SegmentationError(
@@ -128,7 +145,36 @@ def private_copy(
             raise changed_refusal(target)
         yield PrivateCopy(target, found, copied)
     finally:
-        shutil.rmtree(folder, ignore_errors=True)
+        remove_private_folder(folder)
+
+
+def remove_private_folder(folder: Path) -> None:
+    """Delete the private folder of a copy; log the folder to delete if it cannot be deleted.
+
+    Its files are made writable first: Windows refuses to delete a read-only file (the copy is
+    made read-only). A refused deletion is tried again (:data:`REMOVE_ATTEMPTS`), as another
+    program (an antivirus scanner) may hold the file a moment. A folder that still cannot be
+    deleted does not change the load's outcome: it is logged as a warning that names it.
+    """
+    for attempt in range(REMOVE_ATTEMPTS):
+        try:
+            for path in folder.iterdir() if folder.is_dir() else ():
+                os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+            shutil.rmtree(folder)
+            return
+        except FileNotFoundError:
+            return
+        except OSError as exc:
+            if attempt + 1 == REMOVE_ATTEMPTS:
+                logger.warning(
+                    "The private copy of the weights in %s could not be deleted (%s: %s); "
+                    "delete that folder (up to 1.2 GB) once nothing uses it.",
+                    folder,
+                    type(exc).__name__,
+                    exc,
+                )
+                return
+            time.sleep(0.1 * (attempt + 1))
 
 
 def unchanged(copy: PrivateCopy) -> None:
@@ -147,6 +193,20 @@ def _copy_hashed(source: Path, target: Path) -> str:
         writing.flush()
         os.fsync(writing.fileno())
     return digest.hexdigest()
+
+
+def _same_bytes(source: Path, copied: str) -> bool:
+    """Return whether ``source`` still holds the bytes copied (SHA-256 ``copied``).
+
+    Where :data:`CHANGE_TIME_KEPT`, the identity already compared proves it; on Windows the
+    source is hashed again (a source that cannot be read is not the one copied).
+    """
+    if CHANGE_TIME_KEPT:
+        return True
+    try:
+        return file_sha256(source) == copied
+    except OSError:
+        return False
 
 
 def _identity(path: Path) -> tuple[int, ...] | None:
@@ -228,12 +288,15 @@ def weight_devices(loaded: object) -> tuple[int, set[str]]:
 
 
 __all__ = [
+    "CHANGE_TIME_KEPT",
     "DOWNLOAD_REFUSED",
+    "REMOVE_ATTEMPTS",
     "GUARDED",
     "CellposeDownloadError",
     "PrivateCopy",
     "no_cellpose_downloads",
     "private_copy",
+    "remove_private_folder",
     "unchanged",
     "weight_devices",
 ]
