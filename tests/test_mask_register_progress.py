@@ -216,7 +216,7 @@ def test_the_recorded_declaration_is_unchanged(tmp_path, stub):
 # item 7: what Register reads, and its wait ----------------------------------------------------
 
 
-def test_one_press_reads_each_image_whole_twice(tmp_path, stub, larger, reads):
+def test_one_press_reads_each_image_whole_twice(tmp_path, stub, larger, reads, monkeypatch):
     # Before v0.9.1 (pinned here then): 4 whole reads per image per registering press (the
     # run's checks in cell 5, the app's run, its check before it publishes, the tissue-mask
     # step's opening), after a first press that stopped for the axes and read each image whole
@@ -226,6 +226,8 @@ def test_one_press_reads_each_image_whole_twice(tmp_path, stub, larger, reads):
     # the run and its check before publishing (SHA-256), the mask step's fingerprints before and
     # after reading, and its pixels, as before; the first mask is read once more, whole (it is
     # small here), by the masks pairing that the first press's folder check used to make.
+    # The memo's budget, also on Windows, where no SHA-256 is reused (content_memo.REUSE).
+    monkeypatch.setattr("morphobricks_preprocessing.content_memo.REUSE", True)
     nb, step = segmented_app(tmp_path)
     registration = answered(nb, step)
     images = sorted(f"exp/{f.relative_path}" for f in step.workflow.inputs.fovs())
