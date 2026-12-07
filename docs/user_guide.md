@@ -69,8 +69,13 @@ condition and repeat, and what each mask is. A run without it is refused
 and the notebook (its own cards and buttons), from the raw folder. It compares the experiment
 description, the folder check and the run: every file written must be the same, apart from
 times and absolute paths. A second test does the same for answers given per acquisition
-(strict answers), between Python and the notebook only. Both tests are listed in
-`tools/gates_register.toml`. The notebook they drive is the seven-step app that cell 3 opens.
+(strict answers), between Python and the notebook only. A third runs one partial settings file
+on the three routes (Python's `settings=`, `run --settings`, the notebook's **Load settings**)
+over an earlier run, and checks that every output is the same and that the keys the file does
+not name keep the earlier run's values. A fourth runs the standalone Cellpose notebook
+(`MorphoBricks_Cellpose.ipynb`) and Python's `workflow.segment_dataset` with a deterministic
+stand-in for Cellpose, and compares their masks and `segmentation_record.json`. They are
+listed in `tools/gates_register.toml`. The notebook they drive is the seven-step app that cell 3 opens.
 The register lists them for `MorphoBricks_Preprocessing.ipynb`; the combined notebook opens the
 same app with the same cells 1 to 3, but has no route test of its own.
 
@@ -83,18 +88,25 @@ particular:
 - **Masks.** Declaring, checking, converting and generating masks is not covered by the route
   test. The commands and the notebook call the same functions, but nothing compares their
   outputs.
-- **Cellpose.** There is no command line for Cellpose. The Cellpose notebooks do not yet call
-  the same functions as Python's `workflow.segment_dataset` and `workflow.register_masks`, and no
-  test compares their masks.
-- **Run settings.** The command line has no `--settings` file. Each route builds its own run
-  options. The defaults differ in one place: the notebook's **Images read at once** starts at
-  **Auto**; the command line's `--workers` and Python's default are **1**. A separate test
-  (`tests/test_run_workers_bytes.py`) checks that 1, 2, 4 and auto workers write the same
-  bytes on its fixtures. The route test does not set the number: each route runs with its own
-  default.
-- **Option rules.** Each route checks some options in its own code (for example the memory cap
-  and the number of workers on the command line). The words of a refusal can differ between
-  routes. The one refusal the route test compares is the refusal of an undescribed folder
+- **Cellpose.** There is no command line for Cellpose. The standalone Cellpose notebook is
+  compared with `workflow.segment_dataset` with a stand-in for Cellpose only (not the real
+  model), and for one GPU refusal. The combined notebook's Cellpose cells (4 and 5) have no
+  route test yet.
+- **Run settings.** The route test sets no number of workers: each route uses the default.
+  One settings file serves every route: Python's
+  `preprocess_dataset(plan, settings="run.toml")`, the command line's `run --settings run.toml`
+  and the notebook's **Load settings** / **Save settings** (in Settings). One resolver
+  (`run_request.resolve_run_request`) reads it on each route: a key the file names wins, then
+  the value the earlier run recorded, then the default. A partial file changes only what it
+  names; a command-line option wins over the file. A route test runs the same partial file on
+  the three routes and compares every output. The defaults are the same on every route (owner
+  decision of 7 December 2026): images are read **Auto** at once, capped at half the memory
+  available when the run starts, and one at a time when that memory cannot be read.
+  `tests/test_run_workers_bytes.py` checks that 1, 2, 4 and auto workers write the same bytes
+  on its fixtures.
+- **Option rules.** The run's options are checked by the same code on every route (the
+  resolver and the run). The words of a refusal can still differ where a route words its own
+  message. The one refusal the route test compares is the refusal of an undescribed folder
   (`A_DESCRIPTION_REQUIRED`).
 
 This guide does not claim that results are numerically identical beyond what those two tests
@@ -753,9 +765,11 @@ result = mp.preprocess_dataset(plan)
 print(result.written, result.read, result.unchanged, result.output_folder)
 ```
 
-Settings: load a settings file with `morphobricks_preprocessing.settings.load_settings(path)` and
-pass the mapping as `settings=` (keyword only). Workers default to 1. See
-[Reference H](#reference-h-python-lower-level-functions-and-settings).
+Settings: pass a settings file (or a mapping of the same sections) as `settings=` (keyword
+only): `mp.preprocess_dataset(plan, settings="run.toml")`. A key the file names wins, then the
+earlier run's recorded value, then the default; a partial file changes only what it names.
+Images are read Auto at once by default, capped at half the available memory (one at a time
+when it cannot be read). See [Reference H](#reference-h-python-lower-level-functions-and-settings).
 
 **On the command line.**
 
@@ -766,9 +780,10 @@ morphobricks-preprocessing run my_experiment --workers auto --max-ram 8GiB --mod
 
 `run` prints the plan it uses (the roles, the image type and where each comes from) and runs it.
 Run `morphobricks-preprocessing run --help` for every option. The options are listed in
-[Reference E](#reference-e-the-command-line-in-detail). `--workers` defaults to 1. There is no
-`--settings` option. To write a settings file to edit and share, use
-`morphobricks-preprocessing settings -o preprocessing.toml`; the run command does not read it.
+[Reference E](#reference-e-the-command-line-in-detail). `--workers` defaults to `auto`, as on
+every route. `--settings FILE` reads a settings file, as Python and the notebook do; an option
+given on the command line wins over the file. To write a settings file to edit and share, use
+`morphobricks-preprocessing settings -o preprocessing.toml`.
 
 **What is written.** In the output folder: `plane_histograms.parquet`, `image_qc.csv`,
 `experiment_design.csv`, `run_manifest.json`, and `discovery_report.json` and `.txt`. A run that
@@ -786,7 +801,7 @@ the same bytes in every file except that time (and the manifest SHA-256 the repo
 | `axes_not_confirmed` | No roles given or recorded. | Give `--axes`, or confirm the axes. |
 | `experiment_not_recorded` | `run` was given no experiment folder and the output folder records none. | Give the experiment folder. |
 | `output_locked` | Another run is using the output folder. | Wait, or remove the lock of a stopped run. |
-| `image_over_max_ram` | `--workers auto` with `--max-ram`: one image needs more memory than the cap leaves. Nothing was read. | Raise the cap, lower `--memory-limit`, or use 1 worker. |
+| `image_over_max_ram` | `--workers auto` with a `--max-ram` you gave: one image needs more memory than the cap leaves. Nothing was read. (The default cap reads such a dataset one image at a time instead.) | Raise the cap, lower `--memory-limit`, or use 1 worker. |
 | `source_changed_during_run` | An image changed while it was read. Nothing is published. | Wait until nothing writes to the experiment, then run again. The images already read resume. |
 | `mask_changed_during_run` | A mask changed before the run published. | Wait until the segmentation finishes, then run again. |
 | `copy_changed_after_conversion` | A folder of named-axis copies changed since `convert`. | Convert the originals again into a new folder. |
@@ -1665,8 +1680,9 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    its own thread. The cap starts at half of the memory the computer had available when the
    notebook started (on Linux, also within the limit of its container), rounded down to
    0.1 GiB, and the line under it says the figure; change it if other programs need more or
-   less, or set 0 for no cap. Choose 1 to read one image after another (the command line's
-   default, `--workers 1`), or 2, 4 or 8. When the available memory cannot be read, or half of
+   less, or set 0 for no cap. Every route has the same default (the command line's
+   `--workers auto`, Python's `preprocess_dataset`). Choose 1 to read one image after another
+   (`--workers 1`), or 2, 4 or 8. When the available memory cannot be read, or half of
    it is below 0.5 GiB, the notebook starts with 1. The outputs are byte-identical whatever the
    number; the speed-up is modest, because most of the histogram work holds Python's global
    interpreter lock (GIL). On macOS the figure is the computer's physical memory (no
@@ -1852,8 +1868,9 @@ the same bytes in every file except that time (and the manifest SHA-256 the repo
 | `--bins N` | Bins per plane |
 | `--histogram-range minmax\|robust`, `--robust-quantiles LOW HIGH` | Histogram range of histograms that are not exact (default minmax; robust quantiles 0.01 99.99) |
 | `--memory-limit SIZE` | Working-memory limit per plane, e.g. `2GiB` or `1.5GiB`: a whole number of bytes above 0 (`1.5` or `0.5B` are refused before anything is read) |
-| `--workers N\|auto` | How many images are read at once, each in its own thread (default 1: one after another). `auto`: at most the number of CPUs, and with `--max-ram` as many as the largest image's estimated working memory fits. The results are exactly the same with any value; it is not recorded and changes nothing on the next run |
-| `--max-ram SIZE` | With `--workers auto`: the memory the run may use, e.g. `8GiB` (256 MiB of it kept for the run itself). An image that alone needs more stops the run before any pixel is read (`image_over_max_ram`) |
+| `--workers N\|auto` | How many images are read at once, each in its own thread (default `auto`, as on every route: at most the number of CPUs, and as many as the largest image's estimated working memory fits in the memory cap; one at a time when the available memory cannot be read). The results are exactly the same with any value; it is not recorded and changes nothing on the next run |
+| `--max-ram SIZE` | With `auto` workers (the default): the memory the run may use, e.g. `8GiB` (256 MiB of it kept for the run itself); `0` for no cap. Default: half the memory available when the run starts, rounded down to 0.1 GiB, and one image at a time when that cannot hold the largest image. An image that alone needs more than a cap you give stops the run before any pixel is read (`image_over_max_ram`). Refused with a number of workers |
+| `--settings FILE` | A settings file (TOML, or JSON by its suffix; Reference H): each `[common]` key it names is used, the others keep the earlier run's value, else the default. An option given on the command line wins over the file |
 | `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that images lacking some dimensions have one plane along them (`check` and `run`; default: the earlier run's answer, else no). Confirm that a dimension absent from an image has size 1. This can reconcile missing length-1 dimensions, but does not permit multi-slice Z-stacks. Project Z-stacks to 2-D before preprocessing (`convert --project`) |
 | `--image-type fluorescence\|rgb` | The image type (default: the one type the published description declares for every acquisition, else the earlier run's; printed with where it comes from) |
 | `--mode restart\|full` | `restart` (default) reuses the rows of unchanged images; `full` recomputes every row and check. Both keep your confirmations and replace the results only when the run succeeds |
@@ -3022,13 +3039,34 @@ batch_size = 4
 ```
 
 `verify_content`, `max_ram`, `bin_count` and `diameter` have no default: unset, they keep
-their meaning (as the earlier run recorded; no cap; the pixel type's bin count; the model's
-native scale). An unknown section or key, another `settings_version`, or a value the run or
+their meaning (as the earlier run recorded; half the available memory; the pixel type's bin
+count; the model's native scale). An unknown section or key, another `settings_version`, or a value the run or
 Cellpose would refuse is refused when the settings are loaded, updated or saved, naming it.
 `request_parameters(settings, "cellpose")` gives the flat parameters of one request
 (`common` overlaid with the section), as MorphoFeature passes them. The experiment
-description (`morphobricks.toml`), the run manifest and the records are not settings. The
-command line has no `--settings` option; its run options keep the same defaults.
+description (`morphobricks.toml`), the run manifest and the records are not settings.
+
+**One run request on every route.** `preprocess_dataset(plan, settings=...)`, the command
+line's `run --settings FILE` and the notebook's **Load settings** read a settings file through
+one resolver, `morphobricks_preprocessing.run_request.resolve_run_request(plan, settings)`.
+Each `[common]` key is taken from, in order: the file, when it names the key; the value the
+earlier run in the output folder recorded (the bins, the histogram range and quantiles,
+`min_central_bins`, the intensity checks' limits and `verify_content`); the default. A
+partial file therefore changes only what it names (unlike `load_settings`, which fills every
+other key with its default):
+
+```toml
+settings_version = 1
+
+[common]
+outlier_limit = 4.0
+```
+
+run on an output folder whose earlier run used a robust histogram range keeps the robust range
+and changes only the outlier limit. The notebook's **Save settings** writes the values shown
+in its widgets (the number of workers and the memory cap only when you changed them).
+`workers` defaults to `"auto"` and `max_ram` to half the memory available when the run starts
+(`0`: no cap), the same on every route.
 
 From the command line, `settings` writes the effective settings, to start a file to edit, keep
 beside the results or share. It reads no experiment and writes nothing else:

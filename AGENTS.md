@@ -469,7 +469,9 @@ src/morphobricks_preprocessing/
                     publish_description in one hold of the lock (no draft file);
                     dataset_check.py validate_dataset (CLI check; described_preflight);
                     dataset_run.py resolve_axes (also CLI run), plan_preprocessing,
-                    preprocess_dataset (run_experiment); dataset_masks.py register_masks (CLI
+                    preprocess_dataset (run_experiment); run_request.py
+                    resolve_run_request (the run's settings on every route: given, else
+                    recorded, else default; workers Auto); dataset_masks.py register_masks (CLI
                     declare-masks), validate_masks/check_mask_step (CLI masks, notebook mask
                     step); dataset_mask_convert.py convert_masks (CLI convert-mask, notebook
                     card); dataset_tissue.py generate_tissue_masks (CLI tissue-mask, notebook
@@ -681,6 +683,8 @@ src/morphobricks_preprocessing/
                             available memory, run.workers.available_memory; 1 with a note while
                             untouched when that cap cannot hold the largest image, D4b), what
                             will happen, the run (_RunStep)
+  notebook_run_settings.py  step 3: Load / Save settings (one settings file, the shared run
+                            request resolver, run_request.py) (_RunSettingsFile)
   notebook_results.py       step 4: pooled statistics per group and channel (_ResultsStep)
   notebook_plots.py         the PNG plots and IntensityPanel (the intensity checks card)
   run_labels.py             RunLabels: channel and replicate IDs of a described run's plots, from the
@@ -1507,8 +1511,9 @@ pytest tests/test_route_equivalence.py                        # G10: Python, CLI
   notebook's mask registration (`notebook_mask_register`, cell 5, which declares the masks
   through the app's *Check and save*) and `register_masks`; the Cellpose notebooks'
   segmentation (`segmentation_cellpose_run`) and `segment_dataset`; the command line publishes
-  fast mode only (no strict answers file) and has no `--settings`; the run options are
-  assembled by each wrapper (no shared run-request resolver). The run (`plan_preprocessing`,
+  fast mode only (no strict answers file). The run options of every route go through one
+  resolver (`run_request.resolve_run_request`: given, else recorded, else default; Python's
+  `settings=`, `run --settings`, the notebook's Load settings). The run (`plan_preprocessing`,
   `preprocess_dataset`), the mask check (`check_mask_step`), the tissue masks, the copies, the
   mask conversion and the calibration already share one function with the command line.
 

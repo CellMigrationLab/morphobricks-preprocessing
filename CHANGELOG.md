@@ -43,6 +43,59 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Changed
 
+- **One run-request resolver on every route (owner decision 10 of 7 December 2026).** The
+  run's settings are resolved by one function, `run_request.resolve_run_request(plan,
+  settings)`, on every route: Python's `preprocess_dataset(plan, settings=...)` (a settings
+  file, a mapping of its sections, or a `RunRequest`), the command line's new
+  `run --settings FILE`, and the notebook's new **Load settings** / **Save settings** (step 3,
+  the same TOML file). Each `[common]` key is taken from the settings when they name it, else
+  from the earlier run's recorded value, else from the default; a command-line option wins over
+  the file. `[common]` and `[cellpose]` are unchanged (no key moved). **Behaviour change:** a
+  partial file changes only what it names. Before, `preprocess_dataset(settings=...)` took
+  complete settings (`load_settings` fills every key it does not name with its default), so
+
+  ```toml
+  settings_version = 1
+
+  [common]
+  outlier_limit = 4.0
+  ```
+
+  over an earlier run with a robust histogram range and `min_images = 3` reset the range to
+  `minmax` and `min_images` to 5, and so recomputed every row; it now keeps the robust range
+  and `min_images = 3` and changes only the outlier limit. Outputs for a given set of values
+  are unchanged. `tests/test_route_equivalence.py` runs one partial file on Python, the command
+  line and the notebook (identical outputs) and checks that an unnamed key keeps the recorded
+  value. `memory_limit` is recorded by the run but, as before, not taken over (given, else the
+  default).
+
+- **Images read Auto at once on every route (owner decision 11 of 7 December 2026).** The
+  command line's `--workers`, `RunMode.workers`, `preprocess_dataset` and `defaults.toml` now
+  default, as the notebook already did, to `"auto"` capped at half the memory available when
+  the run starts (rounded down to 0.1 GiB; `run.workers.default_workers`), and to one image at
+  a time when that memory cannot be read or is below 0.5 GiB. With that default cap only, a
+  dataset whose largest image does not fit is read one image at a time instead of refused
+  (`image_over_max_ram` stays the refusal of a cap you give). `--max-ram` alone now caps the
+  default Auto (it needed `--workers auto`), `--max-ram 0` / `max_ram = 0` mean no cap, and
+  `--max-ram` with a number of workers is still refused. The outputs are byte-identical for
+  any number of workers (`tests/test_run_workers_bytes.py`); only the progress lines may come
+  in the order the images finish. `RunMode.workers` is `None` by default (the Auto default);
+  `RunMode(workers=1)` reads serially as before.
+
+- **Route tests check every manifest digest before masking it (bm B1).** Before
+  `manifest_sha256` is masked for the comparison, each route's own `run_manifest.json` is
+  hashed and every reference to it (`discovery_report.json`, `discovery_report.txt`, the
+  records) must name that digest (`tests/manifest_digests.py`). The refusal test drives the
+  notebook's own Run (blocked until the description is saved, nothing written) and records why
+  it cannot reach `A_DESCRIPTION_REQUIRED`. New `tests/test_route_equivalence_cellpose.py`:
+  the standalone Cellpose notebook and `workflow.segment_dataset` write the same masks and
+  `segmentation_record.json` (deterministic stand-in Cellpose) and refuse a missing GPU alike;
+  the combined notebook's Cellpose cells are a listed follow-up in the register.
+
+- **CI `gates-pin` job (bm B3).** The vendored gates are checked against the Spec at
+  `tools/gates.PIN` (`spec/tools/vendor_gates.py --into . --check`), as in MorphoCoverage; the
+  3.11 gate step runs with `shell: bash` on every runner.
+
 - **ADR 0014 gates (MorphoBricks-Spec ADR 0014, accepted 5 December 2026).** The Spec's shared
   gates (S9), vendored into `tools/gates/` and pinned in `tools/gates.PIN`, run G1-G10 in
   `tools/check.py` and CI against `tools/gates_baseline.json` (only shrinks; compared with the
