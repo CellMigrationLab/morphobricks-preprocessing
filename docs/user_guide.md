@@ -1824,6 +1824,16 @@ Your experiment is now described, checked and processed. The default output fold
 `my_experiment_MorphoBricks_Preprocessing`. Give this folder to the MorphoBricks tool that will
 analyse your images.
 
+**The commands it prints.** When a step prints the next command to run, each folder or name in
+it is quoted for the shell of your system: POSIX single quotes on Linux and macOS (bash, zsh);
+on Windows, bare or in double quotes, as `cmd.exe` and PowerShell both read them. No Windows
+quoting keeps `%` (and `!`) literal in `cmd.exe`, or `$` and the backtick in PowerShell: a
+folder such as `C:\data\%USERNAME%` would become another folder when pasted. Such a word is
+printed as `"<type by hand: C:\data\%USERNAME%>"`: pasted as it is, the command stops (no folder
+has `<` in its name); type that word by hand instead, quoted for your shell (in PowerShell, in
+single quotes; in `cmd.exe`, a `%` cannot always be kept literal, so rename the folder or run
+from Python).
+
 - Fast publication from the command line creates a new description for an experiment with a
   shared channel layout. Use the notebook to edit an existing description, change repeat
   pairing or describe acquisitions with different channel lists or orders.
