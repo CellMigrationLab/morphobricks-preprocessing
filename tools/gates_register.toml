@@ -285,6 +285,7 @@ tests = [
 [[routes]]
 name = "notebook"
 ships = "notebook:notebooks/MorphoBricks_Preprocessing.ipynb"
+callables = ["PreprocessingNotebook"]  # the notebook's steps class; its route tests run the notebook through it
 tests = [
     "tests/test_route_equivalence.py::test_every_route_writes_the_same_outputs",
     "tests/test_route_equivalence.py::test_strict_answers_write_the_same_outputs_from_python_and_the_notebook",
