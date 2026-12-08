@@ -17,6 +17,16 @@ are unchanged; one optional output-folder file (`ignored_masks.toml`) and one op
 key (`ignored_masks`) are new. A v0.10.0 reader of a run that uses them ignores the key and so
 refuses the skipped label images as unrecorded: refused, never silently wrong.
 
+### Fixed
+
+- **A near-square pixel size is no longer said to be refused.** `non_square_pixels` warned at any
+  Y not equal to X and said the bricks measuring lengths "will refuse such an image". MorphoFeature
+  (owner decision of 27 November 2026, MorphoFeature #278) and MorphoObjects' own entry read sizes
+  within a 1e-3 relative difference as square, at their mean, and record both sizes. Above 1e-3 the
+  warning and its refusal text are unchanged; within 1e-3 a new plain note, `near_square_pixels`,
+  says so. Wording only: no recorded or measured value changes. The tolerance is the registered
+  constant `SQUARE_TOLERANCE`.
+
 ### Added
 
 - **The dataset workflow from Python** (plan §12 question 96; `docs/python.md`). The step

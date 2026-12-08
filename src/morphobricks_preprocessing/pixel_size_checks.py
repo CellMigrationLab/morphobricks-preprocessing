@@ -5,7 +5,8 @@ for only some of them (``missing_pixel_size``), or are given in a length unit th
 converted (``unsupported_pixel_size_unit``, decision D-a2), or come from a calibration the
 metadata give but that cannot be used (``invalid_physical_calibration``, issue #94), and
 images the bricks measuring lengths will refuse: a pixel size known along only one of X and
-Y (``partial_pixel_size``) or pixels that are not square (``non_square_pixels``, audit m5). The
+Y (``partial_pixel_size``) or pixels that are not square (``non_square_pixels``, audit m5; sizes
+within :data:`SQUARE_TOLERANCE` of each other only get the note ``near_square_pixels``). The
 checks run on the sizes an image is recorded with: its header's, or those stated in
 ``calibration.csv`` (design v0.4 §3, :mod:`.calibration`), so they check the resolved values.
 Moved from :mod:`.metadata` (PP-8).
@@ -24,6 +25,12 @@ from .validation import ValidationIssue, agree, plural, warning
 if TYPE_CHECKING:
     from .metadata import TiffMetadata
 
+SQUARE_TOLERANCE = 1e-3
+"""Two recorded pixel sizes within this relative difference (``|Y - X| <= tolerance * mean``) are
+read as square, at their mean, with both recorded sizes kept: MorphoFeature's rule for a run
+(owner decision of 27 November 2026, MorphoFeature #278; ``morphofeature.calibration``), also
+applied by MorphoObjects' own entry. Not imported: each brick keeps its own copy."""
+
 PIXEL_SIZE_CODES = (
     "different_pixel_sizes",
     "missing_pixel_size",
@@ -31,6 +38,7 @@ PIXEL_SIZE_CODES = (
     "invalid_physical_calibration",
     "partial_pixel_size",
     "non_square_pixels",
+    "near_square_pixels",
 )
 """The codes of these checks; :func:`.run.preflight.preflight` gives them on resolved sizes."""
 
@@ -141,16 +149,21 @@ def _shape_issues(
 
     Calibration decisions 1 and 8 (2 November 2026): a pixel size known in micrometres along
     only one of X and Y (the other unknown or stated as ``pixels``) is partial; the Y and X
-    sizes are square only when exactly equal in micrometres, never within a tolerance.
+    sizes are exactly equal in micrometres to be square for the API, but the bricks that
+    measure a run read sizes within :data:`SQUARE_TOLERANCE` as square, at their mean, so
+    those get a plain note (``near_square_pixels``; the issue model has no lower severity, so it
+    is a warning that asks for no action), not the refusal text.
     """
-    partial, non_square = {}, {}
+    partial, non_square, near_square = {}, {}, {}
     for f in files:
         x, y = (by_role[f.relative_path].get(role) for role in ("X", "Y"))
         x, y = (None if size is None else size.micrometers() for size in (x, y))
         if (x is None) != (y is None):
             partial[f.relative_path] = f"X {_shown(x)}, Y {_shown(y)}"
         elif x is not None and x != y:
-            non_square[f.relative_path] = f"X {x!r}, Y {y!r} micrometres"
+            detail = f"X {x!r}, Y {y!r} micrometres"
+            near = abs(y - x) <= SQUARE_TOLERANCE * (y + x) / 2
+            (near_square if near else non_square)[f.relative_path] = detail
     issues = []
     if partial:
         issues.append(
@@ -170,12 +183,23 @@ def _shape_issues(
             warning(
                 "non_square_pixels",
                 f"{plural(len(non_square), 'image')} {agree(non_square, 'has', 'have')} pixels "
-                f"that are not square: the Y and X sizes are not exactly equal "
+                f"that are not square: the Y and X sizes differ by more than 0.1 % "
                 f"({_listed(non_square)}). Bricks that measure lengths (perimeter, Feret "
                 "diameter, axis lengths) will refuse such an image; nothing is approximated.",
                 list(non_square),
                 "If the pixels are square, state both sizes, equal, in calibration.csv (the "
                 "'calibrate' command). No action needed if no lengths are measured.",
+            )
+        )
+    if near_square:
+        issues.append(
+            warning(
+                "near_square_pixels",
+                f"{plural(len(near_square), 'image')} {agree(near_square, 'has', 'have')} Y and "
+                f"X sizes that differ by 0.1 % or less ({_listed(near_square)}). They will be "
+                "read as square, at their mean; both recorded sizes are kept.",
+                list(near_square),
+                "No action needed.",
             )
         )
     return issues
