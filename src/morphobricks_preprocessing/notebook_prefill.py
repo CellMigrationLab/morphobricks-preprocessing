@@ -105,7 +105,7 @@ class _Prefill:
             self.run_checks.restore_defaults()
         if now["verify_content"] == self._prefilled["verify_content"]:
             self.verify_content.value = True
-        kept = ("recommended", "bins", "histogram")
+        kept = ("recommended", "bins", "histogram", "memory")
         unedited = "bins" not in self._edited and getattr(self, "_bins_chosen", None) is None
         unedited = unedited and all(now[key] == self._prefilled[key] for key in kept)
         if unedited and not now["recommended"]:
@@ -142,10 +142,15 @@ class _Prefill:
     def _prefill_bins(self) -> None:
         """Show the recorded bin count, when it was recorded for the checked pixel type."""
         bins = self._recorded_bins()
-        if bins is None or bins == getattr(self, "_default_bins", None):
-            return
         if getattr(self, "_bins_chosen", None) is not None:
             return  # the user's own bin count (edited or loaded) is kept
+        default = getattr(self, "_default_bins", None)
+        if bins is None or bins == default:
+            # The pixel type's default, also over a count shown from another run (review of
+            # 8 December 2026, finding 1): never kept unless the user chose it.
+            if default and "bins" not in self._edited and self.bins.value != default:
+                self._set_bins(default)
+            return
         self.recommended.value = False
         self._set_bins(bins)
 
@@ -189,14 +194,16 @@ class _Prefill:
 
         After ``earlier_run_changed`` (review of 7 December 2026, round 3, finding A): the values
         filled from the earlier run and not edited show the run now recorded, and the next press
-        is bound to it; a value the user edited (it differs from the one filled) is kept.
+        is bound to it; a value the user edited (it differs from the one filled) is kept. The
+        missing-axes answer and the image type are answers, not filled values: they are kept
+        as they are, and the plan names any difference from the run now recorded.
         """
         before = self._prefill_values()
         edited = {key for key, value in before.items() if value != self._prefilled.get(key)}
-        edited |= {"bins"} & self._edited
+        edited |= {"bins", "singleton"} & self._edited
         self._prefill_for = None
         self._prefill_from_output()
-        group = edited & {"recommended", "bins", "histogram"}
+        group = edited & {"recommended", "bins", "histogram", "memory"}
         if "recommended" in group or (group and not before["recommended"]):
             self.recommended.value = before["recommended"]  # ticked first: it sets the rest
         if "bins" in group and not before["recommended"]:
@@ -205,12 +212,14 @@ class _Prefill:
         if "histogram" in group and not before["recommended"]:
             self.histogram_range.value = before["histogram"][0]
             self.robust_low.value, self.robust_high.value = before["histogram"][1:]
+        if "memory" in group and not before["recommended"]:
+            self.memory_gib.value = before["memory"]
         if "exclude" in edited:
             self.exclude.value = before["exclude"]
         if "intensity" in edited:
             self.run_checks.use(before["intensity"])
         if "singleton" in edited:
-            self.missing_as_singleton.value = before["singleton"]
+            self.missing_as_singleton.set(before["singleton"])
             self._edited.add("singleton")
         if "verify_content" in edited:
             self.verify_content.value = before["verify_content"]
@@ -238,6 +247,7 @@ class _Prefill:
             "intensity": self.run_checks.settings(),
             "singleton": self.missing_as_singleton.value,
             "verify_content": self.verify_content.value,
+            "memory": self.memory_gib.value,  # set back by ticking "recommended"
         }
 
     def _histogram_from(

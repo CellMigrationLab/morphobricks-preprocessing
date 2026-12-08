@@ -32,7 +32,7 @@ from morphobricks_preprocessing.run.workers import (
     default_max_ram,
     default_workers,
 )
-from morphobricks_preprocessing.run_request import layered_workers
+from morphobricks_preprocessing.run_request import cap_text, layered_workers
 from run_files import outputs
 from test_run_workers import IMAGES, TYX, experiment, stack
 from tiff_tree import write_data
@@ -371,3 +371,12 @@ def test_a_record_of_another_generation_is_not_read(tmp_path, experiment, monkey
     manifest = out / "run_manifest.json"
     manifest.write_bytes(manifest.read_bytes() + b"\n")  # another generation's manifest
     assert read_execution(out) is None
+
+
+@pytest.mark.parametrize(
+    ("max_ram", "text"),
+    [(3 * 10**9, "2.79 GiB"), (512 * 2**20, "0.5 GiB"), (4 * 2**30, "4 GiB"), (0, "0 (no cap)")],
+)
+def test_one_cap_text_on_the_command_line_and_in_the_notebook(max_ram, text):
+    # Round 4, finding 6: cli_run and notebook_run_settings both show a cap with cap_text.
+    assert cap_text(max_ram) == text

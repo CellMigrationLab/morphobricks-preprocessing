@@ -164,6 +164,10 @@ def test_a_dinov3_without_the_vitb_constructor_is_refused_for_cpdino_vitb(stub):
         ("2.15.0", "2.16.0", False),
         ("2.15.0+cu132", "2.16.0", False),
         ("2.15.0+cu132", "2.15.0+cu126", False),  # different local tags on both sides
+        ("2.15.0", "2.15.0+cu132", False),  # a plain build loaded, a tagged one installed
+        ("2.15.0rc1+cu132", "2.15.0rc1", True),
+        ("2.15.0rc1", "2.15.0", False),
+        ("2.15.0rc1+cu132", "2.15.0", False),
     ],
 )
 def test_a_local_version_tag_alone_is_not_a_replaced_torch(monkeypatch, loaded, installed, same):

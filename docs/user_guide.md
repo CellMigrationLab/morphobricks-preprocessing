@@ -92,25 +92,28 @@ particular:
   compared with `workflow.segment_dataset` with a stand-in for Cellpose only (not the real
   model), and for one GPU refusal. The combined notebook's Cellpose cells (4 and 5) have no
   route test yet.
-- **Run settings.** The route test sets no number of workers: each route uses the default.
-  One settings file serves every route: Python's `preprocess_dataset(plan,
-  settings="run.toml")`, the command line's `run --settings run.toml` and the notebook's
-  **Load settings** / **Save settings** (in Settings). One resolver
-  (`run_request.resolve_run_request`) reads it on each route: a key the file names wins, then
-  the value the earlier run recorded, then the default. A partial file changes only what it
-  names; a command-line option wins over the file. A file written by `settings -o` names every
-  value but `bin_count` and `verify_content`; one written by **Save settings** names every
-  value but `bin_count` when it is the pixel type's default and resets no other count. A key
-  left out keeps the earlier run's value; every other value, the histogram range included, is
-  the file's, so editing one key of such a file sets the rest to the file's values, not to the
-  earlier run's. A hand-written partial file is the override form. A route test runs the same
-  partial file on the three routes and compares every output. The defaults are the same on
-  every route (owner decision of 7 December 2026): images are read **Auto** at once, capped at
-  half the memory available when the run starts, and one at a time when that memory cannot be
-  read or that cap cannot hold the largest image the run still has to read (reported as
-  `default_cap_read_serially`). The run itself works the default out when it starts; the
-  notebook previews it. `tests/test_run_workers_bytes.py` checks that 1, 2, 4 and auto workers
-  write the same bytes on its fixtures.
+- **Run settings.** The route test sets no number of workers: each route uses the default. One
+  settings file serves every route: Python's `preprocess_dataset(plan, settings="run.toml")`,
+  the command line's `run --settings run.toml` and the notebook's **Load settings** / **Save
+  settings** (in Settings). One resolver (`run_request.resolve_run_request`) reads it on each
+  route: a key the file names wins, then the value the earlier run recorded, then the default. A
+  partial file changes only what it names; a command-line option wins over the file. A file
+  written by `settings -o` leaves out `bin_count`, `verify_content` and `max_ram`. One written
+  by **Save settings** always names `verify_content` and `workers` (`"auto"` unless you chose a
+  number: loading `workers = "auto"` without `max_ram` keeps the default), names `max_ram` only
+  when you changed the workers or cap and kept **Auto**, and leaves out `bin_count` only when it is the
+  pixel type's default, you did not choose it, and the earlier run did not record another count
+  for this pixel type. A key left out keeps the earlier run's value (`max_ram`: the default
+  cap); every other value, the histogram range included, is the file's, so editing one key of
+  such a file sets the rest to the file's values, not to the earlier run's. A hand-written
+  partial file is the override form. A route test runs the same partial file on the three routes
+  and compares every output. The defaults are the same on every route (owner decision of 7
+  December 2026): images are read **Auto** at once, capped at half the memory available when the
+  run starts, and one at a time when that memory cannot be read or that cap cannot hold the
+  largest image the run still has to read (reported as `default_cap_read_serially`). The run
+  itself works the default out when it starts; the notebook previews it.
+  `tests/test_run_workers_bytes.py` checks that 1, 2, 4 and auto workers write the same bytes on
+  its fixtures.
 - **Option rules.** The run's options are checked by the same code on every route (the
   resolver and the run). The words of a refusal can still differ where a route words its own
   message. The one refusal the route test compares is the refusal of an undescribed folder
@@ -781,15 +784,18 @@ print(result.written, result.read, result.unchanged, result.output_folder)
 Settings: pass a settings file (or a mapping of the same sections) as `settings=` (keyword
 only): `mp.preprocess_dataset(plan, settings="run.toml")`. A key the file names wins, then the
 earlier run's recorded value, then the default; a partial file changes only what it names. A
-file written by `settings -o` names every value but `bin_count` and `verify_content`; one
-written by **Save settings** names every value but `bin_count` when it is the pixel type's
-default and resets no other count. A key left out keeps the earlier run's value; every other
-value, the histogram range included, is the file's, so editing one key of such a file sets the
-rest to the file's values, not to the earlier run's. Write a partial file by hand to change only
-some values. Images are read Auto at once by default, capped at half the available memory (one
-at a time when it cannot be read, or when that cap cannot hold the largest image to read:
-reported as `default_cap_read_serially`).
-See [Reference H](#reference-h-python-lower-level-functions-and-settings).
+file written by `settings -o` leaves out `bin_count`, `verify_content` and `max_ram`. One
+written by **Save settings** always names `verify_content` and `workers` (`"auto"` unless you
+chose a number: loading `workers = "auto"` without `max_ram` keeps the default), names `max_ram`
+only when you changed the workers or cap and kept **Auto**, and leaves out `bin_count` only when it is
+the pixel type's default, you did not choose it, and the earlier run did not record another
+count for this pixel type. A key left out keeps the earlier run's value (`max_ram`: the default
+cap); every other value, the histogram range included, is the file's, so editing one key of such
+a file sets the rest to the file's values, not to the earlier run's. Write a partial file by
+hand to change only some values. Images are read Auto at once by default, capped at half the
+available memory (one at a time when it cannot be read, or when that cap cannot hold the largest
+image to read: reported as `default_cap_read_serially`). See [Reference
+H](#reference-h-python-lower-level-functions-and-settings).
 
 **On the command line.**
 
@@ -1702,6 +1708,11 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    example a label declared that no folder uses, `W_UNUSED_CHANNEL`) are listed above the
    button; they do not stop the save.
 7. **Run.** **Compute histograms**; what is still to do is listed only while something is.
+   If another run was published in the output folder since the notebook filled the settings
+   from the earlier run, the press is refused (`earlier_run_changed`) and nothing is written:
+   the settings you did not change now show the run just published, those you changed stay,
+   and the next press runs them. The missing-axes answer and the image type are not filled
+   again; the plan names any difference from the run now recorded.
    **Images read at once** (in Settings) is **Auto** by default: as many images at once as
    the CPUs allow and the **Memory cap (GiB)** fits (the command line's `--max-ram`), each in
    its own thread. The cap starts at half of the memory the computer had available when the
@@ -3110,13 +3121,17 @@ outlier_limit = 4.0
 
 run on an output folder whose earlier run used a robust histogram range keeps the robust range
 and changes only the outlier limit. That is the override form. A file written by `settings -o`
-names every value but `bin_count` and `verify_content`; one written by **Save settings** names
-every value but `bin_count` when it is the pixel type's default and resets no other count. A key
-left out keeps the earlier run's value; every other value, the histogram range included, is the
-file's, so editing one key of such a file sets the rest to the file's values, not to the earlier
-run's. **Save settings** writes the values shown in its widgets (the number of workers and the
-memory cap only when you changed them). `workers` defaults to `"auto"` and `max_ram` to half the
-memory available when the run starts (`0`: no cap), the same on every route.
+leaves out `bin_count`, `verify_content` and `max_ram`. One written by **Save settings** always
+names `verify_content` and `workers` (`"auto"` unless you chose a number: loading `workers =
+"auto"` without `max_ram` keeps the default), names `max_ram` only when you changed the workers or
+cap and kept **Auto**, and leaves out `bin_count` only when it is the pixel type's default, you did
+not choose it, and the earlier run did not record another count for this pixel type. A key left
+out keeps the earlier run's value (`max_ram`: the default cap); every other value, the histogram
+range included, is the file's, so editing one key of such a file sets the rest to the file's
+values, not to the earlier run's. **Save settings** writes the values shown in its widgets (the
+number of workers and the memory cap only when you changed them). `workers` defaults to `"auto"`
+and `max_ram` to half the memory available when the run starts (`0`: no cap), the same on every
+route.
 
 From the command line, `settings` writes the effective settings, to start a file to edit, keep
 beside the results or share. It reads no experiment and writes nothing else:

@@ -41,6 +41,7 @@ from .run_request import (
     HISTOGRAM_KEYS,
     INTENSITY_KEYS,
     RunRequest,
+    cap_text,
     given_settings,
     layered_workers,
     replaced_workers,
@@ -317,8 +318,7 @@ def _replaced_lines(current: dict[str, Any], given: dict[str, Any]) -> list[str]
         if key == "workers":
             lines.append(f"workers {current['workers']} → Auto (the file sets max_ram)")
         else:
-            cap = current["max_ram"]
-            shown = "no cap" if cap == 0 else f"{cap / 2**30:g} GiB"
+            shown = cap_text(current["max_ram"])
             number = given["workers"]
             lines.append(f"memory cap {shown} → not used (the file sets workers {number})")
     return lines

@@ -238,6 +238,68 @@ def test_values_edited_before_a_refused_press_are_kept_and_run(experiment):
     assert manifest.settings.bin_count == 32
 
 
+RUN_ARGS = ("--axes", "TYX", "--image-type", "fluorescence")
+
+
+def _cli(experiment, *options):
+    assert main_described(["run", str(experiment), *RUN_ARGS, *options]) == 0
+
+
+def test_a_default_bin_count_recorded_since_replaces_the_one_shown(experiment):
+    """Round 4, finding 1: 64 shown, the run now recorded has the default (256)."""
+    _cli(experiment, "--bins", "64", "--histogram-range", "robust")
+    nb = ready(experiment)
+    assert nb.bins.value == 64 and not nb.recommended.value
+    _cli(experiment, "--bins", "256", "--histogram-range", "robust")  # written meanwhile
+    refused = nb.run()
+    assert [i.code for i in refused.issues if i.is_error] == ["earlier_run_changed"]
+    assert nb.bins.value == 256  # before: 64 stayed, and the next press wrote it back
+    again = nb.run()
+    assert again.written and "bin_count" not in {c.name for c in again.input_changes}
+    assert read_manifest(output_of(experiment) / "run_manifest.json").settings.bin_count == 256
+
+
+def test_another_output_folder_with_the_default_bin_count_shows_it(experiment, tmp_path):
+    """Round 4, finding 1: from a 64-bin output folder to a default-bin one."""
+    other = tmp_path / "other_out"
+    _cli(experiment, "--output", other, "--histogram-range", "robust")
+    _cli(experiment, "--bins", "64")
+    nb = ready(experiment)
+    assert nb.bins.value == 64
+    nb.output.value = str(other)
+    assert nb.bins.value == 256 and nb.histogram_range.value == "robust"
+
+
+def test_a_memory_limit_edited_before_a_refused_press_is_kept(experiment):
+    """Round 4, finding 2: ticking "recommended" again set the memory limit back."""
+    _cli(experiment, "--bins", "64")
+    nb = ready(experiment)
+    nb.memory_gib.value = 3
+    _cli(experiment, "--bins", "256")  # the defaults: "recommended" is ticked by the refill
+    refused = nb.run()
+    assert [i.code for i in refused.issues if i.is_error] == ["earlier_run_changed"]
+    assert nb.memory_gib.value == 3 and not nb.recommended.value
+    assert nb.run().written
+    manifest = read_manifest(output_of(experiment) / "run_manifest.json")
+    assert manifest.settings.memory_limit == 3 * 2**30
+
+
+def test_a_missing_axes_answer_changed_at_a_check_stays_edited_after_a_refusal(experiment):
+    """Round 4, finding 3: an answer noted as changed at a check (``_edited``) stays edited.
+
+    A check notes the change in ``_edited`` and takes the new answer as the one filled, so
+    only ``_edited`` tells it apart after the refill.
+    """
+    _cli(experiment, "--bins", "64")
+    nb = ready(experiment)
+    nb._edited.add("singleton")  # as _note_edits does at a check after the user changed it
+    _cli(experiment, "--bins", "32")
+    refused = nb.run()
+    assert refused is not None, nb.run_status.value
+    assert [i.code for i in refused.issues if i.is_error] == ["earlier_run_changed"]
+    assert "singleton" in nb._edited  # before: dropped, so the next check filled it again
+
+
 @pytest.mark.parametrize("saturation", [0.07, 0.123456789, 1 / 3, 0.29, 0.57])
 def test_recorded_intensity_limits_come_back_exactly(experiment, saturation):
     limits = IntensityCheckSettings(outlier_limit=7 / 3, saturation_limit=saturation)

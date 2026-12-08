@@ -60,6 +60,7 @@ from .run.reuse import recorded_experiment_root
 from .run_request import (
     WORKER_KEYS,
     RunRequest,
+    cap_text,
     given_settings,
     layered_workers,
     replaced_workers,
@@ -428,7 +429,7 @@ def image_type_note(
 
 
 def _shown(key: str, value: object) -> object:
-    """Show a ``max_ram`` byte count as a size (``2.0 GiB``; ``0``: no cap), else ``value``."""
+    """Show a ``max_ram`` byte count as :func:`.run_request.cap_text` does, else ``value``."""
     if key != "max_ram" or not isinstance(value, int):
         return value
-    return "0 (no cap)" if value == 0 else f"{value / 2**30:g} GiB"
+    return cap_text(value)

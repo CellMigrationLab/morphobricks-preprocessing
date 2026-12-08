@@ -159,6 +159,17 @@ def layered_workers(base: Mapping[str, Any], over: Mapping[str, Any]) -> dict[st
     return out | named
 
 
+def cap_text(max_ram: int) -> str:
+    """Return a ``max_ram`` byte count as the routes show it: ``2.79 GiB``, ``0 (no cap)``.
+
+    One text for the command line's and the notebook's replaced-value lines (owner
+    decision 55): GiB with at most two decimals.
+    """
+    if max_ram == 0:
+        return "0 (no cap)"
+    return f"{max_ram / 2**30:.2f}".rstrip("0").rstrip(".") + " GiB"
+
+
 def replaced_workers(base: Mapping[str, Any], over: Mapping[str, Any]) -> list[str]:
     """Return the keys of ``base`` that :func:`layered_workers` drops for ``over``'s other key.
 
@@ -318,6 +329,7 @@ def _sources(given: Mapping[str, Any], applied: Mapping[str, Any]) -> dict[str, 
 
 
 __all__ = [
+    "cap_text",
     "AUTO",
     "DEFAULT",
     "GIVEN",
