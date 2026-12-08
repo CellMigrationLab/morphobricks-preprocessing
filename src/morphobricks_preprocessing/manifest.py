@@ -4,10 +4,10 @@
 labels and axis mapping, the settings, the package versions, and each source file's
 fingerprint (size and modification time, and for an OME-Zarr folder its inventory). The next
 run compares these with the experiment folder to find new, changed and deleted files, and
-reads again only those (``docs/plan.md`` §7). The fingerprint is metadata: a file rewritten
-with the same size and its modification time set back is not seen as changed, unless the run
-verifies content (``verify_content``: each source's SHA-256 is recorded and must match). The
-format is described in ``docs/contract.md`` §9.
+reads again only those (``docs/developer/plan.md`` §7). The fingerprint is metadata: a file
+rewritten with the same size and its modification time set back is not seen as changed, unless
+the run verifies content (``verify_content``: each source's SHA-256 is recorded and must match). The
+format is described in ``docs/advanced/contract.md`` §9.
 
 The manifest also records, for information only, each file's channel names and
 significant bits, the SHA-256 of the experiment design used (so later bricks can check it

@@ -1,6 +1,6 @@
 """The values of ``experiment_design.csv``: its header, booleans, counts and dates.
 
-The rules both design readers share (``docs/contract.md`` §12, §16): a header names
+The rules both design readers share (``docs/advanced/contract.md`` §12, §16): a header names
 every column once (issue #83: a column named twice would leave a reader to choose one
 value, silently), ``control`` and ``confirmed`` are booleans, the counts whole numbers
 of at least 0 and ``confirmed_on`` a date in :data:`DATE_FORMAT`. Nothing here reads

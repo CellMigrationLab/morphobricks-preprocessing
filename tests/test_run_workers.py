@@ -580,7 +580,7 @@ def test_the_run_result_says_workers_is_the_pool_capacity():
     docstring = " ".join(inspect.getdoc(RunResult).split())
     assert "The size of the thread pool the images were read with" in docstring
     assert "The number of worker threads that read images" not in docstring
-    contract = Path(__file__).resolve().parents[1] / "docs" / "contract.md"
+    contract = Path(__file__).resolve().parents[1] / "docs" / "advanced" / "contract.md"
     text = " ".join(contract.read_text(encoding="utf-8").split())
     assert "`RunResult.workers` only: the size of the thread pool" in text
     assert "`RunResult.workers` only: the threads that read images" not in text

@@ -468,7 +468,7 @@ It gives:
   managers: closing drops the cache at once (also when the `with` block fails), a later window or
   plan is `window_reader.WindowReaderClosedError`, a window being read meanwhile finishes bitwise
   and keeps nothing; a reader holds no open file between windows. One reader per image is meant
-  to be shared by every thread reading it (`docs/design/lazy-windows.md`).
+  to be shared by every thread reading it (`docs/developer/design/lazy-windows.md`).
   `window_cache_plan(fov, *, window, margin, channels)` (Unreleased; `window_reader.cache_plan`
   for a file) returns a `window_reader.CachePlan` from the header: `cache_bytes`, the cache a
   grid of `window` px windows with `margin` px margins read row by row needs to decode each
@@ -1231,7 +1231,7 @@ time.
 
 An opt-in helper, never run by default, computes a `binary` **region** mask from one declared
 RGB image with a named, versioned, fixed rule whose colour maths is normalization's
-(`docs/design/he-tissue-mask.md`). `RunInputs.he_tissue_mask(fov, *, output_mask_id,
+(`docs/developer/design/he-tissue-mask.md`). `RunInputs.he_tissue_mask(fov, *, output_mask_id,
 rule="he_tissue_v2")` writes it and returns `TissueMaskResult` (`image`, `mask_id`, `path`,
 `line`, `published`, `reusable`, `fractions`); `RunInputs.preview_he_tissue_mask(fov, *,
 rule="he_tissue_v2")` computes it in memory and returns `TissueMaskPreview` (`E`, `H`, `od`,

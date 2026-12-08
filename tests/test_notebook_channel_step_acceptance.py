@@ -9,7 +9,7 @@ description passes the Spec's reference validator and records exactly the intend
 every imaging unit, in fast mode only when the order is the same for the whole dataset with
 one channel count).
 
-The same scenarios, as clicks for a person, are in ``docs/colab-release-check.md``.
+The same scenarios, as clicks for a person, are in ``docs/developer/colab-release-check.md``.
 """
 
 from __future__ import annotations

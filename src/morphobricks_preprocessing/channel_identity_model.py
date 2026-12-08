@@ -1,4 +1,4 @@
-"""The channel-identity check's limits and results (``docs/contract.md`` §14.1).
+"""The channel-identity check's limits and results (``docs/advanced/contract.md`` §14.1).
 
 :class:`ChannelIdentitySettings` (recorded in the run manifest beside ``intensity_checks``) and
 the frozen results :func:`.channel_identity.check_channel_identity` returns. Pure: nothing here

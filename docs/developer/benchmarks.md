@@ -8,7 +8,7 @@ digests** for every case that has an output identity (the full reports, with eve
 digest of every generated input and every timed call, are
 [`2026-11-25-kernels.json`](benchmark_results/2026-11-25-kernels.json) and
 [`2026-11-25-description-read.json`](benchmark_results/2026-11-25-description-read.json)). The protocol of each tool is its docstring;
-`docs/development.md` (*Benchmarks*) has the summary.
+`docs/developer/development.md` (*Benchmarks*) has the summary.
 
 ## Machine and run (25 November 2026)
 

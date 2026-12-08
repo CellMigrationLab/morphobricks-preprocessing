@@ -2,7 +2,7 @@
 
 Every check in the preflight returns :class:`ValidationIssue` objects. An error
 blocks processing; a warning is reported and processing continues. The
-severities follow ``docs/contract.md`` §8.
+severities follow ``docs/advanced/contract.md`` §8.
 """
 
 from __future__ import annotations

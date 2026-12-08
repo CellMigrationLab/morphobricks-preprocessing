@@ -1,4 +1,4 @@
-"""The Python guide (``docs/python.md``) runs as written, on synthetic data.
+"""The Python guide (``docs/advanced/python.md``) runs as written, on synthetic data.
 
 Each ``python`` block is executed in order in one folder holding the datasets it names, so the
 documented examples cannot drift from the code. The Cellpose block runs only where Cellpose is
@@ -19,7 +19,7 @@ import morphobricks_preprocessing as mp
 from he_tissue_tree import IDENTITY_PATCH, identities, synthetic_he
 from test_python_api import _ome
 
-GUIDE = Path(__file__).resolve().parents[1] / "docs" / "python.md"
+GUIDE = Path(__file__).resolve().parents[1] / "docs" / "advanced" / "python.md"
 
 
 def blocks() -> list[str]:

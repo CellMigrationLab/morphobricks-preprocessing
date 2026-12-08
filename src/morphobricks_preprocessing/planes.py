@@ -28,7 +28,7 @@ encoded bytes, a copy of the plane and, for histograms only (not
 channel of the XYC plane. One decision, whole or in blocks, applies to a file.
 
 Planes above the memory limit (default 1 GiB) are read in blocks instead
-(``docs/plan.md`` §5): rectangles made of the pieces the image is stored in
+(``docs/developer/plan.md`` §5): rectangles made of the pieces the image is stored in
 (TIFF strips or tiles, OME-Zarr chunks), as large as the limit allows. Such a
 plane is never held in memory as a whole; :meth:`Plane.blocks` reads its blocks
 again each time it is called, and :meth:`Plane.histogram` reads them twice to
@@ -39,7 +39,7 @@ is reported by :func:`check_planes` and refused by the readers, like any plane
 whose smallest block would still need more memory than the limit.
 
 Only the first image (series) is read, at full-resolution level 0 for pyramidal
-files (``docs/contract.md`` §2).
+files (``docs/advanced/contract.md`` §2).
 """
 
 from __future__ import annotations

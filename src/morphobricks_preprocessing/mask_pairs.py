@@ -1,6 +1,6 @@
 """How the objects of two masks of one plane overlap: best parents and one-to-one matches.
 
-Pure helpers of :func:`.mask_scan.pair_counts` (``docs/contract.md`` §15.1), moved from
+Pure helpers of :func:`.mask_scan.pair_counts` (``docs/advanced/contract.md`` §15.1), moved from
 :mod:`.mask_scan`: each child's parent with the largest overlap, a tie giving none
 (:func:`best_parents`, plan §12 question 74), and the maximum matching of ``same_objects``
 (:func:`one_to_one_matches`, issue #67). Every count they give is independent of the

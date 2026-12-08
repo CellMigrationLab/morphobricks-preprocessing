@@ -1,4 +1,6 @@
-"""Find the masks of every image and check them from their headers (``docs/contract.md`` §15).
+"""Find the masks of every image and check them from their headers (contract §15).
+
+The contract is ``docs/advanced/contract.md``.
 
 Masks (segmentations: label images of cells, nuclei, ...) are kept in a masks folder outside
 the experiment, one subfolder per mask type, each mirroring the experiment's folders::

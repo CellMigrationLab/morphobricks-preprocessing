@@ -6,7 +6,7 @@ its labels are the folder names on the way down, with ``single`` for the levels
 the branch does not have. A folder may itself be named ``single`` (in lower
 case) when it is the only folder in its place: like a missing level, it is a
 level with one member (the MorphoBricks convention). The rules are in
-``docs/contract.md`` §1.
+``docs/advanced/contract.md`` §1.
 
 Images are TIFF files (``.tif``, ``.tiff``) and OME-Zarr images, which are
 folders whose names end in ``.zarr`` (usually ``.ome.zarr``). An OME-Zarr folder

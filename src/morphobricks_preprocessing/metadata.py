@@ -3,7 +3,7 @@
 Images are TIFF files or OME-Zarr folders (:mod:`.zarr_input`). For each
 candidate image this records whether it opens, its shape, pixel type, axis
 labels and series/page counts. Across the experiment it checks the rules
-that must hold before any pixel is read (``docs/contract.md`` §3 and §8): one
+that must hold before any pixel is read (``docs/advanced/contract.md`` §3 and §8): one
 supported pixel type, the same arrangement of dimensions and the same number
 of channels in every file. Images that differ in width or height, in their
 numbers of depth slices or time points, or in their physical pixel sizes are
