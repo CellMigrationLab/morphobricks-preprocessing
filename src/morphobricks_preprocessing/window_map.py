@@ -1,11 +1,11 @@
 """Map a function over windows of one image in threads, results in window order.
 
-The processing-agnostic concurrency of ``docs/design/lazy-windows.md`` §5.2 (b), with (a) as
-its special case: a consumer gives a reader of one image, the windows it wants (plane-frame
-bounds, Spec ADR 0004 EW1/EW2; their geometry is the consumer's, for example CellPatcher's grid
-and ``context_bounds``, EW5), the channels and a function, and gets the function's results in
-the order of the windows, whatever thread finished first. Nothing here knows what the function
-computes.
+The processing-agnostic concurrency of ``docs/developer/design/lazy-windows.md`` §5.2 (b), with
+(a) as its special case: a consumer gives a reader of one image, the windows it wants
+(plane-frame bounds, Spec ADR 0004 EW1/EW2; their geometry is the consumer's, for example
+CellPatcher's grid and ``context_bounds``, EW5), the channels and a function, and gets the
+function's results in the order of the windows, whatever thread finished first. Nothing here
+knows what the function computes.
 
 Two steps, so that memory is checked before any pixel is read:
 

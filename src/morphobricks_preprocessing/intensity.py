@@ -1,4 +1,4 @@
-"""Intensity checks on the histogram table (``docs/contract.md`` §14, follow-up P5).
+"""Intensity checks on the histogram table (``docs/advanced/contract.md`` §14, follow-up P5).
 
 After the histograms are computed, the normalization brick's
 :func:`~morphobricks_normalization.summaries.image_summaries` pools every image's

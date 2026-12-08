@@ -3,7 +3,7 @@
 The axis labels ``tifffile`` reports from a file's metadata prefill an
 :class:`AxisMapping`, which the user edits and confirms once for the whole
 experiment. :func:`review_axes` checks the confirmed mapping against the rules of
-``docs/contract.md`` §2 and resolves it for every file, including files that lack
+``docs/advanced/contract.md`` §2 and resolves it for every file, including files that lack
 a dimension the others have (the ``missing_axes`` case of
 :mod:`~morphobricks_preprocessing.metadata`). It also checks every TIFF's confirmed roles
 against the axes its header names (:func:`header_axis_issue`): confirmed roles that swap or

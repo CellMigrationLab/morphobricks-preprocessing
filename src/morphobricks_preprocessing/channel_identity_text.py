@@ -1,6 +1,6 @@
 """The words of the channel-identity check: warnings, limits and the command line's text.
 
-Pure, ASCII only (the command line prints it on Windows consoles too); ``docs/contract.md``
+Pure, ASCII only (the command line prints it on Windows consoles too); ``docs/advanced/contract.md``
 §14.1.
 """
 

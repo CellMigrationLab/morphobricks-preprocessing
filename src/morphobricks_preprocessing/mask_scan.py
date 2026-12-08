@@ -1,4 +1,6 @@
-"""Describe every mask type and how the masks relate to each other (``docs/contract.md`` §15).
+"""Describe every mask type and how the masks relate to each other (contract §15).
+
+The contract is ``docs/advanced/contract.md``.
 
 The optional mask step: it reads the masks found by :func:`.masks.find_masks`, one image at a
 time, and summarises each mask type and every ordered pair of types over the whole

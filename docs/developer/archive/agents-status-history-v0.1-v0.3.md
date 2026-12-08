@@ -1,6 +1,6 @@
 > Historical record, not current. The per-release status log that was `AGENTS.md` §11 up to the
 > v0.4.0 cleanup, moved unchanged. The current state is `AGENTS.md` §11; releases are in
-> [CHANGELOG.md](../../CHANGELOG.md).
+> [CHANGELOG.md](../../../CHANGELOG.md).
 
 # Status log, October 2026 (v0.1 to v0.3.4 and PP-10 to PP-11b)
 

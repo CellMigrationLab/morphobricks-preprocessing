@@ -52,8 +52,8 @@ out of this shared environment although #619 stops them from installing) and a w
 unrun tests are **not verified by this run**.
 
 **Still the owner's:** the full matrix as a release run, the notebook kernel tests in a clean
-environment, the Colab and JupyterLab browser check (`docs/colab-release-check.md`) at commit B,
-and the Cellpose stepper human test (`docs/testing/cellpose-stepper-human-test.md`), before
+environment, the Colab and JupyterLab browser check (`docs/developer/colab-release-check.md`) at commit B,
+and the Cellpose stepper human test (`docs/developer/testing/cellpose-stepper-human-test.md`), before
 tagging.
 
 ## Release record: v0.9.1 (27 November 2026)
@@ -91,8 +91,8 @@ behaviours of the skips are **not verified by this run**.
 
 **Still the owner's:** the full matrix as a release run (GitHub Actions is blocked by the
 organization's billing, so this local run is the gate), the Colab and JupyterLab browser check
-(`docs/colab-release-check.md`) at commit B, and the Cellpose stepper human test
-(`docs/testing/cellpose-stepper-human-test.md`), before tagging.
+(`docs/developer/colab-release-check.md`) at commit B, and the Cellpose stepper human test
+(`docs/developer/testing/cellpose-stepper-human-test.md`), before tagging.
 
 ## Release record: v0.9.0 (26 November 2026)
 
@@ -135,8 +135,8 @@ The scikit-image tests ran (the `he-mask` extra is installed). The behaviours of
 **not verified by this run**.
 
 **Still the owner's:** the `release` label (the full matrix as a release run), the Colab and
-JupyterLab browser check (`docs/colab-release-check.md`) at commit B, and the Cellpose stepper
-human test (`docs/testing/cellpose-stepper-human-test.md`), before tagging.
+JupyterLab browser check (`docs/developer/colab-release-check.md`) at commit B, and the Cellpose stepper
+human test (`docs/developer/testing/cellpose-stepper-human-test.md`), before tagging.
 
 ## Release record: v0.8.0 (19 November 2026)
 
@@ -164,7 +164,7 @@ P3 needs fiberfeatures v0.7.0, not installed); `tests/test_cli_log.py:166`,
 `tests/test_he_tissue_mask.py:500`), which CI's `wheel-identity` job runs on a wheel install with
 no skip allowed. The behaviours of these skips are **not verified by this run**.
 
-**Still the owner's:** the Colab and JupyterLab browser check (`docs/colab-release-check.md`),
+**Still the owner's:** the Colab and JupyterLab browser check (`docs/developer/colab-release-check.md`),
 before tagging.
 
 ## Release record: v0.7.0 (17 November 2026)
@@ -199,7 +199,7 @@ fiberfeatures v0.7.0, not installed) and the two editable-install identity tests
 on a wheel install with no skip allowed. The behaviours of the remaining skips are **not
 verified by this run**.
 
-**Still the owner's:** the Colab and JupyterLab browser check (`docs/colab-release-check.md`),
+**Still the owner's:** the Colab and JupyterLab browser check (`docs/developer/colab-release-check.md`),
 before tagging.
 
 ## Release record: v0.6.1 (16 November 2026)
@@ -225,7 +225,7 @@ deciding a gate is the owner's.
 case-insensitive file system, and `tests/test_discovery.py:665`, which cannot run as root). These
 four behaviours are **not verified by this run**.
 
-**Still the owner's:** the Colab and JupyterLab browser check (`docs/colab-release-check.md`),
+**Still the owner's:** the Colab and JupyterLab browser check (`docs/developer/colab-release-check.md`),
 before tagging.
 
 ## Release record: v0.6.0 (16 November 2026)
@@ -251,7 +251,7 @@ tests that need a case-insensitive file system, `tests/test_cli_log.py:166` and
 `tests/test_folder_rules.py:199` and `:230`, and `tests/test_discovery.py:665`, which cannot run
 as root). These four behaviours are **not verified by this run**.
 
-**Still the owner's:** the Colab and JupyterLab browser check (`docs/colab-release-check.md`),
+**Still the owner's:** the Colab and JupyterLab browser check (`docs/developer/colab-release-check.md`),
 before tagging.
 
 ## Release record: v0.5.6 (15 November 2026)
@@ -272,7 +272,7 @@ It does not decide a gate; deciding a gate is the owner's.
 **Not run (4 environment skips, outside the Spec modules):** the four of v0.5.5 below. These four
 behaviours are **not verified by this run**.
 
-**Still the owner's:** the Colab and JupyterLab browser check (`docs/colab-release-check.md`),
+**Still the owner's:** the Colab and JupyterLab browser check (`docs/developer/colab-release-check.md`),
 before tagging.
 
 ## Release record: v0.5.5 (14 November 2026)
@@ -293,7 +293,7 @@ to v0.6.1, which only adds `stain.check_options` and records a provenance's `axe
 **Not run (4 environment skips, outside the Spec modules):** the four of v0.5.4 below. These four
 behaviours are **not verified by this run**.
 
-**Still the owner's:** the Colab and JupyterLab browser check (`docs/colab-release-check.md`),
+**Still the owner's:** the Colab and JupyterLab browser check (`docs/developer/colab-release-check.md`),
 before tagging.
 
 ## Release record: v0.5.4 (14 November 2026)
@@ -316,7 +316,7 @@ v0.6.0. It does not decide a gate; deciding a gate is the owner's.
 case-sensitive; `tests/test_discovery.py:665`: run as root). These four behaviours are **not
 verified by this run**.
 
-**Still the owner's:** the Colab and JupyterLab browser check (`docs/colab-release-check.md`),
+**Still the owner's:** the Colab and JupyterLab browser check (`docs/developer/colab-release-check.md`),
 before tagging.
 
 ## Release record: v0.5.3 (13 November 2026)
@@ -339,7 +339,7 @@ normalization moves from v0.5.0 to v0.6.0, which only adds the `stain` module an
 case-sensitive; `tests/test_discovery.py:665`: run as root). These four behaviours are **not
 verified by this run**.
 
-**Still the owner's:** the Colab and JupyterLab browser check (`docs/colab-release-check.md`),
+**Still the owner's:** the Colab and JupyterLab browser check (`docs/developer/colab-release-check.md`),
 before tagging.
 
 ## Release record: v0.5.2 (12 November 2026)
@@ -376,7 +376,7 @@ description 9, RunInputs semantic 8, transitions 75, vendored missing 3. New sin
 
 These four behaviours are **not verified by this run**.
 
-**Still the owner's:** the Colab and JupyterLab browser check (`docs/colab-release-check.md`),
+**Still the owner's:** the Colab and JupyterLab browser check (`docs/developer/colab-release-check.md`),
 before tagging; the decision on mixed RGB and channel units (still refused, #288). Decided:
 the conversion record is version 4 before v0.5.2 (owner, 12 November 2026; #291), so a v0.5.1
 folder of copies is refused, never misread.
@@ -431,7 +431,7 @@ undescribed and legacy ones (PP-C, SWEEP-PP, PP-03; the P30 legacy case per Spec
 
 These four behaviours are **not verified by this run**.
 
-**Still the owner's:** the Colab and JupyterLab browser check (`docs/colab-release-check.md`),
+**Still the owner's:** the Colab and JupyterLab browser check (`docs/developer/colab-release-check.md`),
 before tagging. P24, P27 and P31 stay brick outcomes for the Stage 2 gate.
 
 ## Gate G1 record: release candidate v0.5.0 (10 November 2026)
@@ -595,7 +595,7 @@ All headless (ipywidgets driven by `click()` and `.value`) and in a real kernel;
 | Shipped notebook install | `test_notebook_file::test_remote_install_is_pinned_to_one_exact_commit`, `test_version_metadata_matches_labconstrictor_index`; `test_notebook_setup` (18, including `test_setup_installs_missing_package_from_the_exact_commit`) |
 
 **Colab and JupyterLab browser check: owner, before tagging.** The browser smoke check of
-`docs/colab-release-check.md` (a fresh Google Colab runtime and JupyterLab/LabConstrictor) was not
+`docs/developer/colab-release-check.md` (a fresh Google Colab runtime and JupyterLab/LabConstrictor) was not
 run for this record: headless tests cannot show that a browser renders the widgets.
 
 ### Section 2 rows (conformance plan section 2)

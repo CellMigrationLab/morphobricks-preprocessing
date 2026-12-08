@@ -10,7 +10,7 @@ question 12).
 brick), spatial correction methods.
 
 The exact rules (folder layout, binning formulas, CSV columns, statistic definitions,
-validation severities) are in [contract.md](contract.md). Coding conventions are in
+validation severities) are in [contract.md](../advanced/contract.md). Coding conventions are in
 [development.md](development.md).
 
 ## Instructions for implementation

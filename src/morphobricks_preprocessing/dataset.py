@@ -1,7 +1,7 @@
 """Dataset consistency: the balance of an experiment and how alike its images are.
 
 The folder check (pass 1) gathers every consistency warning in one place
-(``docs/contract.md`` §11, normalization plan N37). The image headers are
+(``docs/advanced/contract.md`` §11, normalization plan N37). The image headers are
 compared in :mod:`.metadata` (pixel types, axes, sizes, channel and plane
 counts, channel names, pixel sizes); this module looks at the folders: how many images each
 condition and biological repeat has, and whether every biological repeat is

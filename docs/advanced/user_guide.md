@@ -1,6 +1,7 @@
 # MorphoBricks preprocessing: user guide
 
-This is the start page for the preprocessing brick. It follows the notebook, step by step.
+This is the full user guide of the preprocessing brick; the short [entry guide](../usage.md) is
+the place to start. It follows the notebook, step by step.
 Each step says what you do in the notebook, the Python call and the command-line command that
 do the same job, what is written, and the refusals you may meet, with their codes and fixes.
 
@@ -184,10 +185,10 @@ means.
 
 ## 3. Notebook cells 1 to 3: install, Drive, open the app
 
-Download [`notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb`](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
+Download [`notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb`](../../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
 It is the combined notebook: preprocessing, then optional Cellpose segmentation and mask
 registration. Its cells 1 to 3 are the same as in
-[`MorphoBricks_Preprocessing.ipynb`](../notebooks/MorphoBricks_Preprocessing.ipynb), which stops
+[`MorphoBricks_Preprocessing.ipynb`](../../notebooks/MorphoBricks_Preprocessing.ipynb), which stops
 after the run. Run the code cells in order (click a cell, press **Shift + Enter**).
 
 | Cell | What it does | What it writes |
@@ -925,7 +926,7 @@ Python's. Use one route for a given experiment.
 **On the command line.** Nothing for segmentation. Masks you already have are declared with
 `declare-masks` (step 4).
 
-**The standalone Cellpose notebook.** [`MorphoBricks_Cellpose.ipynb`](../notebooks/MorphoBricks_Cellpose.ipynb)
+**The standalone Cellpose notebook.** [`MorphoBricks_Cellpose.ipynb`](../../notebooks/MorphoBricks_Cellpose.ipynb)
 makes masks for a run you already have. Its cells are 1 Install, 2 Mount Google Drive, 3 Open
 the preprocessing run, 4 Choose the output and the channels, 5 Choose the model and the settings
 then load the model, 6 Preview one example result, 7 Segment the whole experiment. It does not
@@ -1181,7 +1182,7 @@ Skip this step only if the downstream analysis does not use masks.
 
 ### Making masks with Cellpose (optional)
 
-[`notebooks/MorphoBricks_Cellpose.ipynb`](../notebooks/MorphoBricks_Cellpose.ipynb) makes masks
+[`notebooks/MorphoBricks_Cellpose.ipynb`](../../notebooks/MorphoBricks_Cellpose.ipynb) makes masks
 for a run you already have (run preprocessing first and describe the experiment). Its cells:
 install (Cellpose 4.2.1.1 and the preprocessing commit it is made for), Google Drive, open the
 run's output folder and a masks folder, choose the output and the **channels by channel ID**,
@@ -1298,7 +1299,7 @@ MorphoFeature.
 
 ### Preprocessing, Cellpose and the masks in one notebook (optional)
 
-[`notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb`](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb)
+[`notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb`](../../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb)
 does the whole flow. Its cells 1 to 3 are exactly those of the Preprocessing notebook (cell 1
 pins its own preprocessing commit, the one holding cells 4 and 5; it never installs Cellpose):
 run the experiment in the app of cell 3. Then:
@@ -3177,14 +3178,14 @@ normalization brick (`morphobricks_normalization`, installed with this package):
 `read_plane_histograms`, `PooledHistogram`, `group_records`, `min_max`,
 `percentile_range`, `z_score` and `robust_z_score`. The same names imported from
 `morphobricks_preprocessing` still work for one version, with a warning. The rules
-behind them are in [contract.md](contract.md); the design in [plan.md](plan.md).
+behind them are in [contract.md](contract.md); the design in [plan.md](../developer/plan.md).
 
 ## Reference I: installation and Google Colab in detail
 
 For the notebook, you need Python 3.11 or newer and JupyterLab (or Google Colab). For the
 command line only, see [Installing for the command line](#installing-for-the-command-line)
 below. Download
-[`notebooks/MorphoBricks_Preprocessing.ipynb`](../notebooks/MorphoBricks_Preprocessing.ipynb),
+[`notebooks/MorphoBricks_Preprocessing.ipynb`](../../notebooks/MorphoBricks_Preprocessing.ipynb),
 open it and run its three code cells in order:
 
 1. **Install MorphoBricks preprocessing** prepares the environment and prints the versions.

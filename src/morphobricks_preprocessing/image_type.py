@@ -1,4 +1,4 @@
-"""The image type: fluorescence or RGB (``docs/contract.md`` §13, follow-up P4).
+"""The image type: fluorescence or RGB (``docs/advanced/contract.md`` §13, follow-up P4).
 
 Later bricks normalize the two types differently (normalization contract §5):
 ``fluorescence`` images channel by channel, ``rgb`` images with StarDist's

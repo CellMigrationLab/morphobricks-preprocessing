@@ -1,5 +1,5 @@
 > **Imported unchanged** from MorphoFeature `claude/restart-doc` (`574073e`, `docs/restart/preprocessing-design-v0.4.md`) on 2026-12-01 under CellMigrationLab/MorphoBricks-Spec#73 (owner decision C1). Code across the bricks cites it as "design v0.4 §N".
-> - **§6** (manifest and `RunInputs`): where it differs from [docs/contract.md §9.1](contract.md#91-reading-a-clean-run-runinputs-v040) (the current `RunInputs` contract), the contract wins. The manifest has moved past v2.
+> - **§6** (manifest and `RunInputs`): where it differs from [docs/advanced/contract.md §9.1](../advanced/contract.md#91-reading-a-clean-run-runinputs-v040) (the current `RunInputs` contract), the contract wins. The manifest has moved past v2.
 > - **§8** (release plan) is historical.
 > - **§9** (code standards) is enforced by `tools/code_rules.py`, which is kept identical in every brick.
 

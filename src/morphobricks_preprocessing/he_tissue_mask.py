@@ -1,4 +1,6 @@
-"""The opt-in H&E tissue mask helper (Spec ADR 0005 BM15; design ``docs/design/he-tissue-mask.md``).
+"""The opt-in H&E tissue mask helper (Spec ADR 0005 BM15; design ``he-tissue-mask.md``).
+
+The design is ``docs/developer/design/he-tissue-mask.md``.
 
 ``RunInputs.he_tissue_mask(fov, output_mask_id=...)`` writes one ``uint8`` region mask of one RGB
 position: ``1`` where the fixed rule (:mod:`.he_tissue_rule`, ``he_tissue_v2`` by default,

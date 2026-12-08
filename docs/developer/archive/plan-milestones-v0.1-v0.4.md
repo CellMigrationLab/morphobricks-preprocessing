@@ -1,5 +1,5 @@
 > Historical record, not current. Milestones PP-0 to PP-13 of v0.1 to v0.4, moved unchanged from
-> [docs/plan.md](../plan.md) §10. The current plan and decision ledger are in `docs/plan.md`.
+> [docs/developer/plan.md](../plan.md) §10. The current plan and decision ledger are in `docs/developer/plan.md`.
 
 # Milestones and architecture notes (v0.1 to v0.4)
 
@@ -8,7 +8,7 @@ TIFF metadata, axes, histograms, CSV I/O, manifest, validation, pooling, normali
 API, CLI). The notebook and CLI only call the API.
 
 - **Milestone 0 — Contract:** folder rules, axis rules, histogram semantics, CSV schema,
-  validation severities ([contract.md](../contract.md)). *Done.*
+  validation severities ([contract.md](../../advanced/contract.md)). *Done.*
 - **Milestone 1 — Scanner/validator:** folder tree, TIFF headers, inferred hierarchy,
   dtype, axes, actionable validation results. *Folder discovery, header inspection and
   dtype/dimension checks implemented; axis-role checks follow with the axis review.*
@@ -37,7 +37,7 @@ API, CLI). The notebook and CLI only call the API.
 - **Milestone 5 — Integration and docs:** public API, notebook, CLI, user documentation.
   *Implemented: summaries (`report`), notebook widgets (`notebook_ui`,
   `notebooks/MorphoBricks_Preprocessing.ipynb`), `check`/`run` command line (`cli`) and the
-  [user guide](../user_guide.md).*
+  [user guide](../../advanced/user_guide.md).*
   *Step-4 feedback: show an animated spinner through table loading, statistics and plotting;
   disable the calculation button while busy and restore it on success or failure.*
   *Setup feedback: standalone Step 0 detects the environment, prefers a nearby checkout,
@@ -347,14 +347,14 @@ API, CLI). The notebook and CLI only call the API.
     the output folder (on main too, for the provisional report); the lock could remove
     them.
 - **PP-13 (docs and the migration guide)** *(done, this PR; design v0.4 §8)*:
-  - [docs/migration-0.3-to-0.4.md](../migration-0.3-to-0.4.md): every breaking change from
+  - [docs/migration-0.3-to-0.4.md](../../migration-0.3-to-0.4.md): every breaking change from
     v0.3.4 for users and for bricks (what changed, why, what to do), linked from the README
     and the user guide §7;
-  - [CHANGELOG.md](../../CHANGELOG.md) for 0.4.0 (breaking, added, fixed, removed);
+  - [CHANGELOG.md](../../../CHANGELOG.md) for 0.4.0 (breaking, added, fixed, removed);
   - docs pass: README (masks, `RunInputs`, resume), user guide §7 (upgrading), contract
     (§9.3 before §9.4; the removed declared-axes text dropped), the notebook's step 3 note on
     resuming;
-  - [docs/colab-release-check.md](../colab-release-check.md): the Colab hand checks of PRs
+  - [docs/developer/colab-release-check.md](../colab-release-check.md): the Colab hand checks of PRs
     #118, #123 and #127 in one list, for the major release;
   - version 0.4.0rc4 (pyproject and the notebook pin), for the data-flow audit and the bricks'
     migration; the final 0.4.0 bump comes after the audit.
@@ -378,13 +378,13 @@ API, CLI). The notebook and CLI only call the API.
     `current_version` to the tag without "v", the same version in
     `notebooks/notebook_latest_versions.yaml`, and the tag named in the Step 0 Colab callout
     (`tests/test_notebook_file.py` checks that the four agree);
-  - add the tag's changes to [CHANGELOG.md](../../CHANGELOG.md), and any breaking change to the
-    [migration guide](../migration-0.3-to-0.4.md);
+  - add the tag's changes to [CHANGELOG.md](../../../CHANGELOG.md), and any breaking change to the
+    [migration guide](../../migration-0.3-to-0.4.md);
   - run the full gate (ruff check and format, pytest with `.[dev,notebook,zarr]`,
     `tools/check.py --rules`) and wait for CI on every platform;
   - **for the major release v0.4.0 only** (owner, 2 November 2026): after the round-2
     data-flow audit and the matrix run, run the notebook by hand on Google Colab with
-    [docs/colab-release-check.md](../colab-release-check.md) (PRs #118, #123 and #127). Release
+    [docs/developer/colab-release-check.md](../colab-release-check.md) (PRs #118, #123 and #127). Release
     candidates are not checked on Colab: until then the notebook is verified headless only
     (the tests run it in a local kernel).
   - v0.4.0rc4 (PP-13): version and pin set; the owner tags it. The data-flow audit and

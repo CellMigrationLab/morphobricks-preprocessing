@@ -10,12 +10,21 @@
   the `zarr` extra, and development tools in the `dev` extra.
 - Set up a clone with `python -m venv .venv` and `pip install -e ".[dev]"`.
 
+From a clone, the checks to run before a pull request:
+
+```bash
+ruff check .
+ruff format .
+pytest
+```
+
 ## Layout
 
 ```
 src/morphobricks_preprocessing/   importable package, one module per job
 tests/                            pytest suite with simulated data
-docs/                             plan, contract, these conventions
+docs/usage.md                     the entry guide (docs/advanced/: user guide, Python, contract)
+docs/developer/                   plan, designs, these conventions, release checks
 experiments/                      studies behind design decisions (not part of the package)
 notebooks/                        biologist-facing notebooks, calling the API only
 ```
@@ -165,5 +174,5 @@ The result of the last recorded whole-suite run, with its skips, is in
 ## Versioning
 
 - Semantic versioning for the package.
-- `schema_version` in the CSV changes whenever the contract in `docs/contract.md`
+- `schema_version` in the CSV changes whenever the contract in `docs/advanced/contract.md`
   changes in a way readers must know about.

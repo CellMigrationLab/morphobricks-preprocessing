@@ -1,6 +1,6 @@
 """Count the connected pieces of every label of a 2D mask (issue #69).
 
-The kernel of :func:`.mask_scan.piece_counts` (``docs/contract.md`` §15), moved from
+The kernel of :func:`.mask_scan.piece_counts` (``docs/advanced/contract.md`` §15), moved from
 :mod:`.mask_scan`. Two routes give the same counts as labelling each label alone with the
 labeller's structure (:data:`.masks.binary.STRUCTURE`, imported, not restated: Spec ADR 0005
 BM1):

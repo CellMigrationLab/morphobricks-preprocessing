@@ -2,8 +2,8 @@
 
 All notable changes to `morphobricks-preprocessing`. Numbers are pull requests (PR) and
 issues of [CellMigrationLab/morphobricks-preprocessing](https://github.com/CellMigrationLab/morphobricks-preprocessing).
-The design is [`docs/design-v0.4.md`](docs/design-v0.4.md), imported unchanged from MorphoFeature's archive branch `claude/restart-doc` (MorphoBricks-Spec#73). The decisions
-are in [docs/plan.md](docs/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
+The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported unchanged from MorphoFeature's archive branch `claude/restart-doc` (MorphoBricks-Spec#73). The decisions
+are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
 ## Unreleased (v0.10.1)
@@ -4259,7 +4259,7 @@ v0.3.4** (it was v0.3.3 in the release candidates).
 What changed between v0.4.0rc4 and v0.4.0rc5: PRs #139 (cross-brick test of 3 November
 2026), #140 (review of rc4), #142 (round-2 audit), #143 (this release candidate), #145
 (normalization v0.3.3) and #146 (release review: strict manifests, the final content check).
-Each item is described in full under 0.4.0 below. Decisions: [plan](docs/plan.md) §12
+Each item is described in full under 0.4.0 below. Decisions: [plan](docs/developer/plan.md) §12
 questions 66, 72, 73 and 74.
 
 ### Migration notes (from rc4)
@@ -4430,7 +4430,7 @@ and the bricks' migration) and **v0.4.0rc5** (#143, after the round-2 audit fixe
 - Code standards (design v0.4 §9) enforced by `tools/check.py --rules` with a shrink-only
   baseline (PP-0, #65). The pinned embedding API for MorphoRelate (PP-9, #119).
 - Docs: the [migration guide](docs/migration-0.3-to-0.4.md), this changelog, and the
-  [Colab hand check](docs/colab-release-check.md) for the major release (PP-13). The roadmap
+  [Colab hand check](docs/developer/colab-release-check.md) for the major release (PP-13). The roadmap
   (#116).
 - Warnings `partial_pixel_size` (a pixel size along only one of X and Y) and
   `non_square_pixels` (X and Y not exactly equal in micrometres): bricks that measure
@@ -4594,4 +4594,4 @@ and the bricks' migration) and **v0.4.0rc5** (#143, after the round-2 audit fixe
 
 ## 0.3.4 and earlier
 
-See the release notes of the tags and [docs/plan.md](docs/plan.md) §12, questions 33 to 41.
+See the release notes of the tags and [docs/plan.md](docs/developer/plan.md) §12, questions 33 to 41.
