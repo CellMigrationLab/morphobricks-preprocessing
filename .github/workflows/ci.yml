@@ -64,6 +64,25 @@ jobs:
           git fetch --no-tags origin "${GITHUB_BASE_REF:-main}"
           python tools/gates/gates.py --check-against "origin/${GITHUB_BASE_REF:-main}"
 
+  # The vendored ADR 0014 gates (tools/gates/) must be the Spec's at the commit tools/gates.PIN
+  # names: vendor_gates.py --check changes nothing and names each difference (the Spec's
+  # tools/gates/README.md, "Wiring"; the same job as MorphoCoverage's and MorphoFeature's).
+  gates-pin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the Spec (full history, to find the pinned commit)
+        uses: actions/checkout@v4
+        with:
+          repository: CellMigrationLab/MorphoBricks-Spec
+          path: spec
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: The vendored gates are the Spec's at their pin
+        run: python spec/tools/vendor_gates.py --into . --check
+
   # Runs on every pull request: it takes under a minute and is the only job where the
   # code-identity tests check an installed (non-editable) package; they skip in the test job.
   # BM15's verified code identity on a real install: the package and the he-mask extra are
@@ -141,7 +160,10 @@ jobs:
         with:
           python-version: "3.11"
           update-environment: false
+      # bash on every runner: Windows' default shell (PowerShell) does not run a quoted
+      # "${GATES_PYTHON}" as a command.
       - run: '"${GATES_PYTHON}" tools/gates/gates.py --test-report tests.xml'
+        shell: bash
         env:
           GATES_PYTHON: ${{ steps.gates-python.outputs.python-path }}
       # G9: the shared notebook runner (tools/gates/README.md wiring). Every notebook is

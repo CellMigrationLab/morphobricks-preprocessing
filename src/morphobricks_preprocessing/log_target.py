@@ -38,6 +38,7 @@ from .discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
 from .image_qc_record import IMAGE_QC_FILENAME
 from .manifest import MANIFEST_FILENAME
 from .mask_scan import MASK_REPORT_FILENAME
+from .run.execution import EXECUTION_FILENAME
 from .run.generation import PUBLISH_FOLDER
 from .run.lock import LOCK_FILENAME
 from .run.recorded import recorded_masks_folder, usable
@@ -58,6 +59,7 @@ PROTECTED_OUTPUTS = frozenset(
         LOCK_FILENAME,
         RECORD_FILENAME,
         CHECK_RECORD_FILENAME,
+        EXECUTION_FILENAME,
         PUBLISH_FOLDER,
         STAGING_FOLDER,
     }

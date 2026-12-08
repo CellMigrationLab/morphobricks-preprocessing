@@ -53,6 +53,7 @@ from .description_run import (
     run_checks,
     unit_entries,
 )
+from .execution import execution_record, write_execution
 from .expected import expected_issues
 from .generation import REMOVABLE, staged_generation
 from .lock import OutputLockedError, lock_issue, output_lock
@@ -69,7 +70,12 @@ from .recorded import (
 )
 from .result import RunResult
 from .resume import changed_issue, changed_since
-from .reuse import read_previous, recorded_experiment_root
+from .reuse import (
+    earlier_run_changed_issue,
+    read_previous,
+    recorded_experiment_root,
+    recorded_generation,
+)
 from .rows import _pixel_issues, _range_issues, _row_order
 from .staging import clear_staging
 from .state import RunOptions, RunState
@@ -82,7 +88,7 @@ from .steps import (
     outcome_of,
     unreadable_issue,
 )
-from .workers import Workers
+from .workers import OVER_DEFAULT_CAP, Workers, default_cap_serial_issue, default_workers
 
 logger = logging.getLogger(__name__)
 _Checks = tuple[IntensityReport, ChannelIdentityReport]
@@ -150,6 +156,8 @@ def run_experiment(  # noqa: PLR0913
         turning it on or off recomputes every row). Its ``lab_links``: manifest only (PP-2).
         Its ``workers`` and ``max_ram``: how many images are read at once, each whole in a
         worker thread (issue #107, :mod:`.workers`); the outputs are the same with any value.
+        Unset, the default: Auto under half the memory available when the run starts, one
+        image at a time when that cannot be read (:func:`.workers.default_workers`).
         Its ``checking``: the progress of the run's own folder and header check, before any
         image is read (:attr:`.modes.RunMode.checking`).
         With more than one worker, ``progress`` is called in this thread as each image is done.
@@ -218,7 +226,11 @@ def run_experiment(  # noqa: PLR0913
     output.mkdir(parents=True, exist_ok=True)
     try:
         with output_lock(output):
-            reading = Workers(chosen.workers, chosen.max_ram)
+            reading = (
+                default_workers()  # unset: the default of every route
+                if chosen.workers is None
+                else Workers(chosen.workers, chosen.max_ram)
+            )
             options = RunOptions(
                 mode,
                 memory_limit,
@@ -228,10 +240,23 @@ def run_experiment(  # noqa: PLR0913
                 chosen.checking,
                 chosen.memo,
                 chosen.expected,
+                chosen.recorded_manifest,
             )
-            return _locked_run(given, output, options)
+            return _earlier_run_changed(output, options) or _locked_run(given, output, options)
     except OutputLockedError as exc:
         return RunResult(output, False, (lock_issue(exc),), mode=mode)
+
+
+def _earlier_run_changed(output: Path, options: RunOptions) -> RunResult | None:
+    """Refuse a run whose earlier run changed since its settings were resolved, else None.
+
+    Under the lock, before anything is read (review br blocker 3,
+    :attr:`.modes.RunMode.recorded_manifest`): ``earlier_run_changed``, nothing written.
+    """
+    bound = options.recorded_manifest
+    if bound is None or recorded_generation(output) == bound:
+        return None
+    return RunResult(output, False, (earlier_run_changed_issue(output),), mode=options.mode)
 
 
 def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunResult:
@@ -297,7 +322,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     checked.issues.extend(_range_issues(rows.narrow))
     if has_errors(checked.issues):
         return _stop(run, base, rows)
-    return _publish(run, base, rows, settings)
+    return _publish(run, base, rows, (settings, options.workers))
 
 
 def _not_expected(
@@ -329,10 +354,15 @@ def _read_issues(
 ) -> list[ValidationIssue]:
     """Return the errors of reading the images: refused for ``max_ram``, changed, unreadable.
 
+    And the warning ``default_cap_read_serially`` when the default read one image at a time
+    because its cap cannot hold the largest image (owner decision 36).
+
     And ``source_not_segmented`` when the entries the run would publish are not the expected
     generation (review bc B2, :func:`_not_expected`).
     """
     issues = [] if rows.refused is None else [rows.refused]
+    if rows.plan is not None and rows.plan.serial_reason == OVER_DEFAULT_CAP:  # decision 36
+        issues.append(default_cap_serial_issue(rows.plan, options.workers.max_ram))
     issues.extend(_not_expected(options, inputs, None, rows.entries))
     if rows.changed:
         compared = "fingerprint or content" if settings.verify_content else "fingerprint"
@@ -395,14 +425,20 @@ def _stop(run: RunState, base: RunOutcome, rows: Rows | None) -> RunResult:
     )
 
 
-def _publish(run: RunState, base: RunOutcome, rows: Rows, settings: RunSettings) -> RunResult:
+def _publish(
+    run: RunState, base: RunOutcome, rows: Rows, how: tuple[RunSettings, Workers]
+) -> RunResult:
     """Publish the table, design, manifest and report as one generation; return the result.
 
     Every image is fingerprinted again just before the commit (issue #90), and in a strict
     run hashed again as the last step before it (:func:`_final_content_check`): an image
     changed since the run checked it stops the run, and no scientific output is published.
-    Every mask likewise (issue #160): ``mask_changed_during_run``.
+    Every mask likewise (issue #160): ``mask_changed_during_run``. ``how`` is the run's
+    settings and workers; how the images were read is the execution record
+    (:mod:`.execution`, decision 51), published beside the manifest and never in it.
     """
+    settings, workers = how
+    execution = execution_record(workers, rows.plan, rows.workers, len(rows.read))
     output, pre, design = run.output, run.pre, run.checked.design
     records = sorted(rows.records, key=_row_order)
     # From the rows in memory: no image is read again.
@@ -417,6 +453,7 @@ def _publish(run: RunState, base: RunOutcome, rows: Rows, settings: RunSettings)
             sha256 = write_generation(
                 run, rows, settings, records, (masks, intensity, identity), staged
             )
+            write_execution(execution, sha256, staged)  # operational: not in the manifest
             changed = changed_since(rows.entries, pre.discovery.root)
             if changed:
                 raise _SourcesChangedError(changed)

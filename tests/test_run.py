@@ -770,10 +770,10 @@ def test_preflight_leaves_excluded_files_out(experiment):
 
 
 def test_progress_reports_each_file_read(experiment):
-    calls = []
+    calls, total = [], len(IMAGES)
     run_described(experiment, TYX, progress=lambda *args: calls.append(args))
-    total = len(IMAGES)
-    assert calls == [(i, total, rel) for i, rel in enumerate(sorted(IMAGES))] + [(total, total, "")]
+    assert [c[:2] for c in calls] == [(i, total) for i in range(total + 1)]  # Auto: any order
+    assert sorted(c[2] for c in calls[:-1]) == sorted(IMAGES) and calls[-1][2] == ""
     calls.clear()
     run_described(experiment, TYX, progress=lambda *args: calls.append(args))
     assert calls == [(0, 0, "")]

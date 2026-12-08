@@ -461,8 +461,7 @@ def test_intensity_checks_follow_a_successful_run(tmp_path):
     nb.run()
     assert sorted(p.name for p in out.iterdir() if "report" not in p.name) == [
         *("check_headers.json", "experiment_design.csv", "image_qc.csv", "morphobricks.toml"),
-        "plane_histograms.parquet",
-        "run_manifest.json",
+        *("plane_histograms.parquet", "run_execution.json", "run_manifest.json"),
     ]
     panel = nb.run_checks
     assert ui.is_visible(panel.card) and "intensity warning" in panel.status.value

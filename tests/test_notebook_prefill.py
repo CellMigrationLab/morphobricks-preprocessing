@@ -198,15 +198,125 @@ def test_a_withdrawn_missing_axes_answer_is_not_given_again(tmp_path):
 
 
 def test_a_newer_run_from_the_cli_is_a_change_before_the_notebook_runs(experiment):
-    """Review of #137: the widgets keep their values; the plan and run name the change."""
+    """Review of #137: the widgets keep their values and the plan names the change.
+
+    The press is bound to the earlier run the widgets were filled from (review of
+    7 December 2026, finding 1): it is refused with ``earlier_run_changed``, nothing written,
+    and the widgets then show the run now recorded; the next press runs it.
+    """
     args = ["run", str(experiment), "--axes", "TYX", "--image-type", "fluorescence"]
     assert main_described([*args, "--bins", "64"]) == 0
     nb = ready(experiment)
     assert main_described([*args, "--bins", "32"]) == 0  # written meanwhile
     nb._refresh_run_step()
     assert nb.bins.value == 64 and "<b>bin_count</b>: 32 → 64" in nb.plan.value
-    planned = nb._planned_changes(output_of(experiment).resolve())
-    assert nb.run().input_changes == planned and [c.name for c in planned] == ["bin_count"]
+    manifest = (output_of(experiment) / "run_manifest.json").read_bytes()
+    refused = nb.run()
+    assert [i.code for i in refused.issues if i.is_error] == ["earlier_run_changed"]
+    assert (output_of(experiment) / "run_manifest.json").read_bytes() == manifest
+    assert nb.bins.value == 32
+    assert not nb._planned_changes(output_of(experiment).resolve())
+    assert nb.run().written
+
+
+def test_values_edited_before_a_refused_press_are_kept_and_run(experiment):
+    """Round 3, finding A: the refusal shows the run now recorded but keeps the user's edits."""
+    args = ["run", str(experiment), "--axes", "TYX", "--image-type", "fluorescence"]
+    assert main_described([*args, "--bins", "64"]) == 0
+    nb = ready(experiment)
+    nb.run_checks.outlier_limit.value = 7.5
+    nb.histogram_range.value = "robust"
+    assert main_described([*args, "--bins", "32"]) == 0  # written meanwhile
+    refused = nb.run()
+    assert [i.code for i in refused.issues if i.is_error] == ["earlier_run_changed"]
+    assert nb.run_checks.outlier_limit.value == 7.5 and nb.histogram_range.value == "robust"
+    assert nb.bins.value == 32  # not edited: the run now recorded
+    assert nb.run().written
+    manifest = read_manifest(output_of(experiment) / "run_manifest.json")
+    assert manifest.intensity_checks.outlier_limit == 7.5
+    assert manifest.settings.histogram.histogram_range == "robust"
+    assert manifest.settings.bin_count == 32
+
+
+RUN_ARGS = ("--axes", "TYX", "--image-type", "fluorescence")
+
+
+def _cli(experiment, *options):
+    assert main_described(["run", str(experiment), *RUN_ARGS, *options]) == 0
+
+
+def test_a_default_bin_count_recorded_since_replaces_the_one_shown(experiment):
+    """Round 4, finding 1: 64 shown, the run now recorded has the default (256)."""
+    _cli(experiment, "--bins", "64", "--histogram-range", "robust")
+    nb = ready(experiment)
+    assert nb.bins.value == 64 and not nb.recommended.value
+    _cli(experiment, "--bins", "256", "--histogram-range", "robust")  # written meanwhile
+    refused = nb.run()
+    assert [i.code for i in refused.issues if i.is_error] == ["earlier_run_changed"]
+    assert nb.bins.value == 256  # before: 64 stayed, and the next press wrote it back
+    again = nb.run()
+    assert again.written and "bin_count" not in {c.name for c in again.input_changes}
+    assert read_manifest(output_of(experiment) / "run_manifest.json").settings.bin_count == 256
+
+
+def test_another_output_folder_with_the_default_bin_count_shows_it(experiment, tmp_path):
+    """Round 4, finding 1: from a 64-bin output folder to a default-bin one."""
+    other = tmp_path / "other_out"
+    _cli(experiment, "--output", other, "--histogram-range", "robust")
+    _cli(experiment, "--bins", "64")
+    nb = ready(experiment)
+    assert nb.bins.value == 64
+    nb.output.value = str(other)
+    assert nb.bins.value == 256 and nb.histogram_range.value == "robust"
+
+
+@pytest.mark.parametrize("edit", ["memory", "bins"])
+def test_an_empty_output_folder_sets_back_what_was_filled_but_keeps_an_edit(
+    experiment, tmp_path, edit
+):
+    """Round 5, finding 1: the robust range filled from the other folder is set back."""
+    _cli(experiment, "--histogram-range", "robust")
+    nb = ready(experiment)
+    assert nb.histogram_range.value == "robust" and not nb.recommended.value
+    if edit == "memory":
+        nb.memory_gib.value = 3
+    else:
+        nb.bins.value = 64
+    nb.output.value = str(tmp_path / "empty_out")  # no earlier run there
+    assert nb.histogram_range.value == "minmax"  # before: robust stayed, unmarked
+    assert not nb.recommended.value
+    assert nb.memory_gib.value == (3 if edit == "memory" else 1)
+    assert nb.bins.value == (64 if edit == "bins" else 256)
+
+
+def test_a_memory_limit_edited_before_a_refused_press_is_kept(experiment):
+    """Round 4, finding 2: ticking "recommended" again set the memory limit back."""
+    _cli(experiment, "--bins", "64")
+    nb = ready(experiment)
+    nb.memory_gib.value = 3
+    _cli(experiment, "--bins", "256")  # the defaults: "recommended" is ticked by the refill
+    refused = nb.run()
+    assert [i.code for i in refused.issues if i.is_error] == ["earlier_run_changed"]
+    assert nb.memory_gib.value == 3 and not nb.recommended.value
+    assert nb.run().written
+    manifest = read_manifest(output_of(experiment) / "run_manifest.json")
+    assert manifest.settings.memory_limit == 3 * 2**30
+
+
+def test_a_missing_axes_answer_changed_at_a_check_stays_edited_after_a_refusal(experiment):
+    """Round 4, finding 3: an answer noted as changed at a check (``_edited``) stays edited.
+
+    A check notes the change in ``_edited`` and takes the new answer as the one filled, so
+    only ``_edited`` tells it apart after the refill.
+    """
+    _cli(experiment, "--bins", "64")
+    nb = ready(experiment)
+    nb._edited.add("singleton")  # as _note_edits does at a check after the user changed it
+    _cli(experiment, "--bins", "32")
+    refused = nb.run()
+    assert refused is not None, nb.run_status.value
+    assert [i.code for i in refused.issues if i.is_error] == ["earlier_run_changed"]
+    assert "singleton" in nb._edited  # before: dropped, so the next check filled it again
 
 
 @pytest.mark.parametrize("saturation", [0.07, 0.123456789, 1 / 3, 0.29, 0.57])

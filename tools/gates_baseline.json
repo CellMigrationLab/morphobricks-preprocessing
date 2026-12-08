@@ -16,14 +16,6 @@
    "size": 1,
    "what": "route cellpose notebook untested"
   },
-  "G14 tools/gates_register.toml::<routes> route cellpose notebook (standalone) not compared": {
-   "file": "tools/gates_register.toml",
-   "function": "<routes>",
-   "gate": "G14",
-   "reason": "Spec re-pin 5b5b2ec (MorphoBricks-Spec#98, #99): new gates find existing code",
-   "size": 1,
-   "what": "route cellpose notebook (standalone) not compared"
-  },
   "G14 tools/gates_register.toml::<routes> route cellpose notebook not compared": {
    "file": "tools/gates_register.toml",
    "function": "<routes>",
@@ -776,14 +768,6 @@
    "size": 1,
    "what": "imports morphobricks_preprocessing.required_description"
   },
-  "G8 src/morphobricks_preprocessing/cli_run.py::<imports> imports morphobricks_preprocessing.run.recorded": {
-   "file": "src/morphobricks_preprocessing/cli_run.py",
-   "function": "<imports>",
-   "gate": "G8",
-   "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 1,
-   "what": "imports morphobricks_preprocessing.run.recorded"
-  },
   "G8 src/morphobricks_preprocessing/cli_run.py::<imports> imports morphobricks_preprocessing.run.reuse": {
    "file": "src/morphobricks_preprocessing/cli_run.py",
    "function": "<imports>",
@@ -799,14 +783,6 @@
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
    "size": 1,
    "what": "imports morphobricks_preprocessing.validation"
-  },
-  "G8 src/morphobricks_preprocessing/cli_run_options.py::<imports> imports morphobricks_preprocessing.planes": {
-   "file": "src/morphobricks_preprocessing/cli_run_options.py",
-   "function": "<imports>",
-   "gate": "G8",
-   "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 1,
-   "what": "imports morphobricks_preprocessing.planes"
   },
   "G8 src/morphobricks_preprocessing/cli_settings.py::<imports> imports morphobricks_preprocessing.settings": {
    "file": "src/morphobricks_preprocessing/cli_settings.py",
@@ -4053,7 +4029,7 @@
    "function": "run_command",
    "gate": "G9",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 33,
+   "size": 30,
    "what": "statements"
   },
   "G9 src/morphobricks_preprocessing/cli_tissue_mask.py::tissue_mask_command comprehension": {

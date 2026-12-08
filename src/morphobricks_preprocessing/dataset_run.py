@@ -11,8 +11,9 @@ here, once, for both:
 - :func:`plan_preprocessing` says, before anything is read or written beyond the headers, where
   each input comes from (``given``, ``recorded``, ``headers``), what is still missing, and the
   image type the headers suggest (a suggestion: never applied for a Python caller).
-- :func:`preprocess_dataset` runs the plan with :func:`.run.run_experiment`, optionally with the
-  ADR 0011 settings (:func:`.settings.run_arguments`).
+- :func:`preprocess_dataset` runs the plan with :func:`.run.run_experiment`, with the ADR 0011
+  settings resolved by :func:`.run_request.resolve_run_request` (given, else recorded, else
+  the default), the one resolver of every route.
 
 Omitted and explicit inputs differ as in the run: ``exclude=None`` keeps the recorded
 exclusions and ``exclude=()`` clears them; ``masks_folder=None`` keeps the recorded masks folder
@@ -23,7 +24,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -39,8 +40,11 @@ from .metadata import header_axes
 from .required_description import description_required_issue, is_published
 from .run import Preflight, RunResult, preflight, run_experiment
 from .run.description_run import load_description, published_image_type
+from .run.modes import run_mode
 from .run.recorded import usable
-from .run.reuse import read_previous, recorded_experiment_root
+from .run.reuse import EARLIER_RUN_CHANGED as EARLIER_RUN_CHANGED  # for the notebook (G8)
+from .run.reuse import read_previous, recorded_experiment_root, recorded_generation
+from .run_request import RunRequest, resolve_run_request
 from .validation import ValidationIssue
 
 GIVEN, RECORDED, HEADERS = "given", "recorded", "headers"
@@ -114,6 +118,9 @@ class PreprocessingPlan:
     ``axis_review`` the roles' review with them. ``image_type_used`` is the image type the run
     will use and ``image_type_source`` where it comes from (``"given"``, ``"described"``,
     ``"recorded"``; :func:`.image_type.run_image_type`, the one rule of every interface).
+    ``recorded_sha256`` is the SHA-256 of the earlier run's manifest taken before ``recorded``
+    was read (``""``: none; None: a plan built by hand): the run request is bound to it, and
+    a run whose output folder holds another one by then is refused (review br blocker 3).
     """
 
     experiment: Path | None
@@ -133,6 +140,7 @@ class PreprocessingPlan:
     axis_review: AxisReview | None = None
     image_type_used: str | None = None
     image_type_source: str | None = None
+    recorded_sha256: str | None = None
 
     @property
     def suggested_axes(self) -> AxisMapping | None:
@@ -194,6 +202,7 @@ def plan_preprocessing(
         return PreprocessingPlan(None, output, refusal=missing)
     if not is_published(output):  # every run is described: nothing is read
         return PreprocessingPlan(root, output, refusal=description_required_issue(output))
+    generation = recorded_generation(output)  # before it is read: a later one is refused
     recorded = usable(read_previous(output)[0])
     used = taken_over(recorded, exclude, masks_folder, mask_axes, missing_as_singleton)
     pre = checked or preflight(
@@ -234,13 +243,14 @@ def plan_preprocessing(
         axis_review=review,
         image_type_used=kind,
         image_type_source=kind_source,
+        recorded_sha256=generation,
     )
 
 
 def preprocess_dataset(
     plan: PreprocessingPlan,
     *,
-    settings: Mapping[str, Any] | None = None,
+    settings: str | os.PathLike | Mapping[str, Any] | RunRequest | None = None,
     image_type: str | None = None,
     progress: Callable[[int, int, str], None] | None = None,
     run_options: Mapping[str, object] | None = None,
@@ -252,9 +262,14 @@ def preprocess_dataset(
     plan
         :func:`plan_preprocessing`'s result; it must be :attr:`~PreprocessingPlan.ready`.
     settings
-        ADR 0011 settings (:func:`.settings.load_settings`): their ``common`` section gives the
-        mode, memory limit, bin count, histogram and intensity settings
-        (:func:`.settings.run_arguments`). None: each as recorded, else its default.
+        The run's ADR 0011 settings: a settings file (``"preprocessing.toml"``), a mapping of
+        the same shape, or a :class:`.run_request.RunRequest`. Resolved by
+        :func:`.run_request.resolve_run_request`, as on every route: a key the settings give
+        wins, then the earlier run's recorded value, then the default (owner decision of 7
+        December 2026). A partial file changes only what it names; note that
+        :func:`.settings.load_settings` fills in every key, so its result gives every key.
+        None: each as recorded, else its default (workers: Auto under half the available
+        memory).
     image_type
         ``"fluorescence"`` or ``"rgb"``, your answer; None: the plan's
         (``plan.image_type_used``: given to the plan, else the one type the description
@@ -268,17 +283,18 @@ def preprocess_dataset(
     Raises
     ------
     ValueError
-        When the plan is not ready (its :attr:`~PreprocessingPlan.problems` say why), or for a
-        value the run refuses.
+        When the plan is not ready (its :attr:`~PreprocessingPlan.problems` say why), for
+        settings refused, or for a value the run refuses.
     """
     if not plan.ready:
         raise ValueError("The run cannot start: " + " ".join(plan.problems))
-    arguments: dict[str, Any] = {}
-    if settings is not None:
-        from .settings import run_arguments
-
-        arguments.update(run_arguments(settings))
+    request = settings if isinstance(settings, RunRequest) else resolve_run_request(plan, settings)
+    arguments = request.run_arguments()
     arguments.update(run_options or {})
+    if "mode" in (run_options or {}):  # still bound to the plan's earlier run (br blocker 3)
+        mode = run_mode(arguments["mode"])
+        if mode.recorded_manifest is None:
+            arguments["mode"] = replace(mode, recorded_manifest=request.mode.recorded_manifest)
     return run_experiment(
         plan.experiment,
         plan.axes,

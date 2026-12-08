@@ -43,6 +43,84 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Changed
 
+- **One run-request resolver on every route (owner decision 10 of 7 December 2026).** The
+  run's settings are resolved by one function, `run_request.resolve_run_request(plan,
+  settings)`, on every route: Python's `preprocess_dataset(plan, settings=...)` (a settings
+  file, a mapping of its sections, or a `RunRequest`), the command line's new
+  `run --settings FILE`, and the notebook's new **Load settings** / **Save settings** (step 3,
+  the same TOML file). Each `[common]` key is taken from the settings when they name it, else
+  from the earlier run's recorded value, else from the default; a command-line option wins over
+  the file. `[common]` and `[cellpose]` are unchanged (no key moved). **Behaviour change:** a
+  partial file changes only what it names. Before, `preprocess_dataset(settings=...)` took
+  complete settings (`load_settings` fills every key it does not name with its default), so
+
+  ```toml
+  settings_version = 1
+
+  [common]
+  outlier_limit = 4.0
+  ```
+
+  over an earlier run with a robust histogram range and `min_images = 3` reset the range to
+  `minmax` and `min_images` to 5, and so recomputed every row; it now keeps the robust range
+  and `min_images = 3` and changes only the outlier limit. Outputs for a given set of values
+  are unchanged. `tests/test_route_equivalence.py` runs one partial file on Python, the command
+  line and the notebook (identical outputs) and checks that an unnamed key keeps the recorded
+  value. `memory_limit` is recorded by the run but, as before, not taken over (given, else the
+  default).
+
+- **Images read Auto at once on every route (owner decision 11 of 7 December 2026).** The
+  command line's `--workers`, `RunMode.workers`, `preprocess_dataset` and `defaults.toml` now
+  default, as the notebook already did, to `"auto"` capped at half the memory available when
+  the run starts (rounded down to 0.1 GiB; `run.workers.default_workers`), and to one image at
+  a time when that memory cannot be read or is below 0.5 GiB. With that default cap only, a
+  dataset whose largest image does not fit is read one image at a time instead of refused
+  (`image_over_max_ram` stays the refusal of a cap you give). `--max-ram` alone now caps the
+  default Auto (it needed `--workers auto`), `--max-ram 0` / `max_ram = 0` mean no cap, and
+  `--max-ram` with a number of workers is still refused. The outputs are byte-identical for
+  any number of workers (`tests/test_run_workers_bytes.py`); only the progress lines may come
+  in the order the images finish. `RunMode.workers` is `None` by default (the Auto default);
+  `RunMode(workers=1)` reads serially as before. **`workers = "auto"` in a settings file (and
+  `--workers auto`) without `max_ram` now means the default cap** (half the memory available);
+  `max_ram = 0` is Auto without a cap. From Python, `RunMode(workers="auto")` still means Auto
+  without a cap (`RunMode()` is the default). On the command line a worker option wins over the
+  `--settings` file as one choice (owner decision 10): `--workers N` drops the file's
+  `max_ram` (before, refused), and `--max-ram` drops the file's number of workers
+  (`run_request.layered_workers`; the notebook's **Load settings** lays a file over its own
+  choice the same way). The default is planned by the run itself, under its lock, on the
+  images it still has to read (resumed and reused images are not read): the notebook shows a
+  preview and gives no workers or cap to the run until you choose them (review br blocker 1;
+  before, it gave the cap it computed when it opened, from every image, as a cap you chose).
+  An early interruption may leave fewer images to resume, as the number of images read at once
+  is larger (owner decision 35).
+
+- **The default's one-image-at-a-time read is reported and recorded (owner decisions 36, 51).**
+  When the default cap cannot hold the largest image to read, the run reads one image at a time
+  and says so: the warning `default_cap_read_serially` (the images, the cap) in
+  `discovery_report.json`/`.txt` and the command line's output, and the line "Read one image at
+  a time: ..." in its summary. Each published generation has a new **execution record**,
+  `run_execution.json`, beside the manifest: the workers chosen (`"default"` or the number),
+  the images read at once, the cap and where it comes from, the memory figure the default is
+  taken from (`available`, `physical` on macOS, or `unknown`) and why the default read one image
+  at a time (`largest_image_over_default_cap`, `memory_unknown`, `default_cap_below_minimum`). It
+  names its generation's `manifest_sha256`; it is not in `run_manifest.json`, changes no
+  manifest byte or digest, and no run or brick reads it. `RunResult.serial_reason` gives the
+  same reason.
+
+- **Route tests check every manifest digest before masking it (bm B1).** Before
+  `manifest_sha256` is masked for the comparison, each route's own `run_manifest.json` is
+  hashed and every reference to it (`discovery_report.json`, `discovery_report.txt`, the
+  records) must name that digest (`tests/manifest_digests.py`). The refusal test drives the
+  notebook's own Run (blocked until the description is saved, nothing written) and records why
+  it cannot reach `A_DESCRIPTION_REQUIRED`. New `tests/test_route_equivalence_cellpose.py`:
+  the standalone Cellpose notebook and `workflow.segment_dataset` write the same masks and
+  `segmentation_record.json` (deterministic stand-in Cellpose) and refuse a missing GPU alike;
+  the combined notebook's Cellpose cells are a listed follow-up in the register.
+
+- **CI `gates-pin` job (bm B3).** The vendored gates are checked against the Spec at
+  `tools/gates.PIN` (`spec/tools/vendor_gates.py --into . --check`), as in MorphoCoverage; the
+  3.11 gate step runs with `shell: bash` on every runner.
+
 - **ADR 0014 gates (MorphoBricks-Spec ADR 0014, accepted 5 December 2026).** The Spec's shared
   gates (S9), vendored into `tools/gates/` and pinned in `tools/gates.PIN`, run G1-G10 in
   `tools/check.py` and CI against `tools/gates_baseline.json` (only shrinks; compared with the
@@ -108,6 +186,35 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
   and `cli_describe` (line limit); `parse_size` and `add_describe_parser` are re-exported.
 
 ### Fixed
+
+- **Run settings keep the user's intent (review br blockers 2 and 3).** The settings file is
+  read once: the values checked are the values applied. The effective settings (given over the
+  earlier run's over the defaults) are checked as a whole. The run request is bound to the
+  earlier run it was resolved against (`PreprocessingPlan.recorded_sha256`,
+  `RunMode.recorded_manifest`): a run whose output folder holds another run by the time it
+  takes the lock is refused with `earlier_run_changed` before anything is read; plan again.
+  A plan therefore serves one run: running `preprocess_dataset(plan)` again after it published
+  is refused with `earlier_run_changed` (plan again). The notebook's press is bound to the
+  earlier run whose values it shows: one another route published in between is refused, and the
+  notebook then shows the run now recorded, keeping every value you edited.
+  `RunRequest.sources` says `recorded` only for a value the run takes over (not for intensity
+  limits an earlier run did not record, nor for a bin count recorded for another pixel type).
+  In the notebook, a bin count you chose (edited or loaded) is kept when the folder is checked
+  again; one the new pixel type cannot take stops the run until you choose again. **Save
+  settings** writes the bin count also when it is the pixel type's default but you chose it or
+  it resets another count the earlier run recorded (before, it was left out, so the file kept the
+  earlier count). Without overwriting, a settings file is created exclusively (never over a file
+  another program created in between), whole (a folder without hard links gets the checked file
+  renamed over an exclusive claim, never written in place). A bin count you chose is kept when
+  you change the output folder (owner decision 58). A file's `workers` or `max_ram` replacing
+  the other is said: the command line prints one line, the notebook's "Settings loaded" names
+  the value replaced (owner decision 55). A stale `run_execution.json` (of another generation
+  than the manifest's) is not read (owner decision 57).
+
+- **Cellpose on a CUDA build of PyTorch is no longer refused as "PyTorch was replaced on disk".**
+  The loaded `torch.__version__` (`2.15.0+cu132`) was compared with the installed metadata's
+  version (`2.15.0`) as exact strings; a local tag on the loaded side alone is now the same
+  release. Two different releases, or two different local tags, are still refused.
 
 - **`check` accepts a described experiment whose acquisitions list different channels, as
   `run` does**: for a described experiment it leaves out the experiment-wide comparisons the

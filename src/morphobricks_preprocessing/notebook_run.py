@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import traceback
+from dataclasses import replace
 from pathlib import Path
 
 import ipywidgets as widgets
@@ -14,12 +15,11 @@ from morphobricks_normalization.dtypes import (
     is_integer,
 )
 from morphobricks_normalization.parquet_io import read_plane_histograms
-from morphobricks_normalization.ranges import HistogramSettings
 
 from . import notebook_style as ui
 from .axes import AxisReview
 from .axis_review import review_axes
-from .dataset_run import plan_preprocessing, preprocess_dataset
+from .dataset_run import EARLIER_RUN_CHANGED, plan_preprocessing, preprocess_dataset
 from .notebook_options import (
     _WIDE,
     HISTOGRAM_RANGE_OPTIONS,
@@ -38,8 +38,9 @@ from .notebook_plots import IntensityPanel
 from .notebook_progress import BUSY_NOTE, COUNTED_PHASES, PREPARING
 from .notebook_render import _bins_help, _label, blocked_line, change_lines, issues_html
 from .notebook_run_attempt import _RunAttempt
+from .notebook_run_settings import _RunSettingsFile
 from .report import issue_counts, rebuild_line
-from .run import Preflight, RunMode, RunResult
+from .run import Preflight, RunResult
 from .run.modes import AUTO
 from .run.workers import available_memory, max_ram_needed, memory_is_physical
 from .run_labels import recorded_labels
@@ -48,7 +49,7 @@ from .validation import has_errors, plural
 READING = "Reading images"
 
 
-class _RunStep(_RunAttempt):
+class _RunStep(_RunAttempt, _RunSettingsFile):
     """Step 3: settings, what will happen, and the run."""
 
     # Step 3 ------------------------------------------------------------------------------
@@ -114,6 +115,7 @@ class _RunStep(_RunAttempt):
             value=65_536, min=1, max=MAX_BIN_COUNT, description="Bins per plane", style=_label()
         )
         self.bins_hint = ui.help_text("")
+        self._init_bins_intent()
         self.memory_gib = widgets.BoundedFloatText(
             value=RUN_DEFAULTS["memory_limit"] / 2**30,
             min=0.01,
@@ -158,6 +160,7 @@ class _RunStep(_RunAttempt):
                 self.verify_content,
                 ui.help_text(VERIFY_CONTENT_HELP),
                 *self._build_workers(),
+                *self._build_settings_file(),
             ],
         )
 
@@ -165,7 +168,8 @@ class _RunStep(_RunAttempt):
         """Build the worker threads choice (issue #107) and its memory cap; return the widgets.
 
         Auto by default, under a cap of half the memory available now (owner, 16 November
-        2026; the command line's ``--workers`` stays 1): Auto alone bounds only by the CPUs.
+        2026; the default of every route since the owner decision of 7 December 2026, the
+        run's :func:`.run.workers.default_workers`): Auto alone bounds only by the CPUs.
         One image at a time when the available memory cannot be read. The cap is shown with
         Auto only. Until the user changes either, the default follows the dataset
         (:meth:`_fit_default_workers`).
@@ -217,14 +221,16 @@ class _RunStep(_RunAttempt):
             self.workers_note.value = ""
 
     def _fit_default_workers(self, review: AxisReview | None) -> None:
-        """Start at 1 worker when the default cap cannot hold this dataset's largest image.
+        """Preview 1 worker when the default cap cannot hold this dataset's largest image.
 
         Only while the user has changed neither the workers nor the cap, and once the axis
-        roles give each image's layout (``review``): Auto under the default cap would stop the
-        run with ``image_over_max_ram`` where one image at a time completes, and the outputs
-        are byte-identical for any number of workers. The largest image is of every image
-        analysed (the reused ones too), from the headers (:func:`.run.workers.max_ram_needed`).
-        A user's own values are kept, and so is the refusal they give.
+        roles give each image's layout (``review``). A preview only: until the user chooses,
+        the run is given no workers and plans its own default under its lock, on the images
+        it still has to read and the memory available when it starts (review br blocker 1;
+        :func:`.run.workers.default_workers`), and reports a one-at-a-time read. Here the
+        largest image is of every image analysed (the reused ones too), from the headers
+        (:func:`.run.workers.max_ram_needed`). A user's own values are given to the run, and
+        so is the refusal they give.
         """
         if self._workers_chosen or self._default_cap is None or review is None:
             return
@@ -240,20 +246,6 @@ class _RunStep(_RunAttempt):
             self._setting_workers = False
         self.workers_note.value = (
             "" if fits else ui.status("warn", html.escape(serial_note(cap, need)))
-        )
-
-    def _run_mode(self, verify_content: bool | None) -> RunMode:
-        """Return the run's mode with the workers chosen; the memory cap only with Auto."""
-        workers = self.workers.value
-        cap = round(self.max_ram_gib.value * 2**30) if workers == AUTO else 0
-        return RunMode(
-            self.mode.value,
-            verify_content,
-            workers=workers,
-            max_ram=cap or None,
-            checking=self._checking,
-            memo=getattr(self, "_press_memo", None),  # cell 5's press (content_memo)
-            expected=getattr(self, "_press_expected", None),  # its segmented images (bc B2)
         )
 
     def _build_histogram_range(self) -> list[widgets.Widget]:
@@ -289,7 +281,12 @@ class _RunStep(_RunAttempt):
         ]
 
     def _reset_settings(self, pre: Preflight) -> None:
-        """Set the bin count limits and default for the checked pixel type."""
+        """Set the bin count limits and default for the checked pixel type.
+
+        A bin count the user chose (edited or loaded) is kept when this pixel type takes it;
+        when it does not, the run waits until a bin count is chosen again, naming it (review
+        br blocker 2): a check never replaces the user's choice silently.
+        """
         dtype = pre.metadata.dtype
         self._default_bins = None
         if (
@@ -299,10 +296,9 @@ class _RunStep(_RunAttempt):
         ):
             self._default_bins = default_bin_count(dtype)
             top = min(MAX_BIN_COUNT, 2 ** (dtype.itemsize * 8)) if is_integer(dtype) else None
-            self.bins.min = 1 if is_integer(dtype) else MIN_FLOAT_BIN_COUNT
-            self.bins.max = top or MAX_BIN_COUNT
-            self.bins.value = self._default_bins
+            low = 1 if is_integer(dtype) else MIN_FLOAT_BIN_COUNT
             self.bins_hint.value = f"<div class='mb-help'>{_bins_help(dtype)}</div>"
+            self._bins_for_type(low, top or MAX_BIN_COUNT)
         self._prefill_check()
         self._recommended_changed()
 
@@ -311,8 +307,9 @@ class _RunStep(_RunAttempt):
         recommended = self.recommended.value
         ui.set_visible(self.advanced, not recommended)
         if recommended:
+            self._bins_chosen = self._bins_conflict = None  # the recommended bin count
             if getattr(self, "_default_bins", None):
-                self.bins.value = self._default_bins
+                self._set_bins(self._default_bins)
             self.histogram_range.value = RUN_DEFAULTS["histogram_range"]
             self.robust_low.value, self.robust_high.value = RUN_DEFAULTS["robust_quantiles"]
             self.memory_gib.value = RUN_DEFAULTS["memory_limit"] / 2**30
@@ -399,7 +396,7 @@ class _RunStep(_RunAttempt):
         if self.run_button.disabled:
             return None
         try:
-            histogram_settings = self._histogram_settings()
+            self._histogram_settings()
         except ValueError as exc:
             self._clear_attempt()  # review bc F2: a refused press is this press's result
             self.run_status.value = ui.status(
@@ -408,12 +405,18 @@ class _RunStep(_RunAttempt):
                 [str(exc), "Correct the quantiles in Settings above."],
             )
             return None
+        try:
+            self._widget_settings()  # a chosen bin count the checked pixel type cannot take
+        except ValueError as exc:
+            self._clear_attempt()
+            self.run_status.value = ui.status("error", "The settings cannot be used.", [str(exc)])
+            return None
         self._start_run()
         try:
             # The run checks every header again before its first image, with no image read to
             # report: the line says which header, and its elapsed time goes on (owner, v0.9.0).
             with self.log.attached(), self._run_wait.ticking():
-                self.result = self._call_run(histogram_settings)
+                self.result = self._call_run()
         except Exception as exc:  # unexpected failures still get a readable message
             self._run_failed(exc)
             return None
@@ -424,18 +427,25 @@ class _RunStep(_RunAttempt):
         self._finish_run(self.result)
         return self.result
 
-    def _call_run(self, histogram_settings: HistogramSettings) -> RunResult:
-        """Run :meth:`_given_inputs` through the Python API's plan (step 1's check reused)."""
+    def _call_run(self) -> RunResult:
+        """Run :meth:`_given_inputs` through the Python API's plan (step 1's check reused).
+
+        The settings go through every route's run request
+        (:meth:`.notebook_run_settings._RunSettingsFile._run_request`): the widgets give each.
+        """
         g = self._given_inputs()
         inputs = ("exclude", "masks_folder", "mask_axes", "missing_as_singleton", "image_type")
         plan = plan_preprocessing(
             self.preflight, self._output_folder(), axes=g.mapping,
             **{name: getattr(g, name) for name in inputs},
         )  # fmt: skip
-        run = {"bin_count": g.bin_count, "intensity_settings": g.intensity_settings}
-        run |= {"memory_limit": self._memory_limit(), "mode": self._run_mode(g.verify_content)}
-        run["histogram_settings"] = histogram_settings
-        return preprocess_dataset(plan, progress=self._progress, run_options=run)
+        if self._prefill_for == plan.output_folder.resolve():  # bound to the run shown
+            plan = replace(plan, recorded_sha256=self._recorded_generation)
+        result = preprocess_dataset(plan, settings=self._run_request(plan), progress=self._progress)
+        if any(issue.code == EARLIER_RUN_CHANGED for issue in result.issues):
+            self._refill_unedited()  # the run now recorded, with every value the user edited
+            self._settings_edited()
+        return result
 
     def _checking(self, phase: str, done: int, total: int, path: str) -> None:
         """Show the run's own checks: each phase, and each header or image of how many.

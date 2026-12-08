@@ -4,8 +4,9 @@ Two identical experiments are segmented and registered in one press each, one wi
 of #578 (a SHA-256 reused while the file's identity is unchanged) and one without it (every
 SHA-256 taken again). Every file of the run folder must be the same, after the fields that
 differ between any two runs are normalised: the folder paths (two experiments) and the times
-the files were written (and the manifest's own SHA-256, which covers them). No file may be
-missing from either side. Both experiments have the very same image bytes.
+the files were written (and the manifest's own SHA-256, which covers them; each run's references
+to it are checked against its own manifest first, review bm B1). No file may be missing from
+either side. Both experiments have the very same image bytes.
 """
 
 import hashlib
@@ -18,6 +19,8 @@ import pytest
 
 import test_notebook_preprocessing_cellpose as cell_tests
 from cellpose_stub import install
+from manifest_digests import checked_manifest_digest
+from same_memory import same_memory  # noqa: F401 (autouse: both runs plan the same workers)
 from test_mask_register_progress import answered, segmented_app
 
 pytest.importorskip("ipywidgets")
@@ -82,6 +85,8 @@ def _registered(tmp_path, monkeypatch, memo, images_of=None):
 def test_register_with_and_without_the_memo_writes_the_same_run(tmp_path, monkeypatch):
     with_memo = _registered(tmp_path / "a", monkeypatch, memo=True)
     without = _registered(tmp_path / "b", monkeypatch, memo=False, images_of=tmp_path / "a/exp")
+    for out in (with_memo, without):  # bm B1: every reference is its own manifest's, then masked
+        checked_manifest_digest(out)
     first = _digests(with_memo, str((tmp_path / "a").resolve()))
     second = _digests(without, str((tmp_path / "b").resolve()))
     assert len(first) >= 10, sorted(first)

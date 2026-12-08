@@ -34,9 +34,10 @@ Where the routes still differ: the notebook's *Check and save* publishes through
 description service as `register_dataset` (`description_service`: candidate, check, one writer),
 but from its saved draft; the command line publishes fast mode only (strict answers are Python
 and the notebook); the Cellpose notebooks' segmentation and the combined notebook's mask
-registration do not yet call `segment_dataset` and `register_masks`; and the command line has no
-`--settings` (each route assembles its run options; the notebook's *Images read at once*
-defaults to Auto, the command line's `--workers` to 1, with byte-identical outputs).
+registration do not yet call `segment_dataset` and `register_masks`. The run's settings are
+resolved by one function on every route (`run_request.resolve_run_request`: Python's
+`settings=`, the command line's `run --settings FILE`, the notebook's *Load settings*), and the
+number of workers defaults to Auto, capped at half the available memory, on every route.
 
 ## Quick start
 
@@ -209,8 +210,18 @@ each input comes from: `plan.axes_source` is `"given"`, `"recorded"` (the earlie
 `"headers"` (every image names its axes); without any, `plan.problems` asks for `axes`.
 `preprocess_dataset(plan, *, settings=None, image_type=None, progress=None, run_options=None)`
 (everything after `plan` is keyword-only)
-runs it with `run_experiment`; `settings` are those of `mp.settings.load_settings()` (complete
-settings, ADR 0011). The plan states the inputs the run will use, `plan.inputs` (each given,
+runs it with `run_experiment`. `settings` is a settings file (TOML or JSON, ADR 0011), a
+mapping of its sections, or a `run_request.RunRequest`, resolved by
+`run_request.resolve_run_request(plan, settings)`: each `[common]` key the settings name wins,
+then the value the earlier run recorded (bins, histogram range and quantiles,
+`min_central_bins`, intensity limits, `verify_content`), then the default; a partial file
+changes only what it names. `workers` defaults to `"auto"` capped at half the memory available
+when the run starts (`max_ram = 0`: no cap), and to one image at a time when that memory
+cannot be read or the default cap cannot hold the largest image to read (the warning
+`default_cap_read_serially`, recorded in `run_execution.json` and `result.serial_reason`); a
+`max_ram` you give refuses such an image (`image_over_max_ram`). The request is bound to the
+earlier run the plan read: if another run is published in the output folder before this one
+takes its lock, the run is refused (`earlier_run_changed`); plan again. The plan states the inputs the run will use, `plan.inputs` (each given,
 else the earlier run's: exclusions, masks folder and mask axes, `missing_as_singleton`), and
 the image type, `plan.image_type_used` with `plan.image_type_source`: given (`image_type=`),
 else the one type the published description declares for every acquisition (`"described"`),
@@ -285,7 +296,7 @@ choice = wf.SegmentationChoice(
     output="cells",
     channel_roles=["cell", "nuclear"],
 )
-done = wf.segment_dataset("my_experiment_MorphoBricks_Preprocessing", choice, masks_folder="masks")
+done = wf.segment_dataset("layouts_MorphoBricks_Preprocessing", choice, masks_folder="masks")
 print(done.counts)
 ```
 

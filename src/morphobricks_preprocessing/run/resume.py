@@ -36,7 +36,7 @@ from ..validation import ValidationIssue, error, plural
 from .preflight import Preflight
 from .rows import ChannelReadError, _read_file
 from .staging import StagedFile, discard_staged, load_staged, stage_file, staging_key
-from .workers import Workers, plan_workers
+from .workers import WorkerPlan, Workers, plan_workers, serial_plan
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +72,9 @@ class NewRows:
     refused
         ``image_over_max_ram`` when no file was read because one cannot be read within
         ``max_ram`` (:func:`.workers.plan_workers`), else None.
+    plan
+        The worker plan the files were read with, with why the default read one at a time
+        (:attr:`.workers.WorkerPlan.serial_reason`, decision 36); None when nothing was planned.
     """
 
     records: list[PlaneRecord] = field(default_factory=list)
@@ -85,6 +88,7 @@ class NewRows:
     discarded: dict[str, str] = field(default_factory=dict)
     workers: int = 1
     refused: ValidationIssue | None = None
+    plan: WorkerPlan | None = None
 
 
 @dataclass(frozen=True)
@@ -181,6 +185,7 @@ def new_rows(
     dtype = job.pre.metadata.dtype.name
     keys = {rel: _staging_key(job, rel, dtype) for rel in to_read}
     if workers.count == 1:
+        found.plan = serial_plan(workers)
         for done, rel in enumerate(to_read):
             if progress is not None:
                 progress(done, len(to_read), rel)
@@ -241,7 +246,7 @@ def _read_in_workers(
             pending.append(rel)
     mappings = job.review.file_mappings
     plan = plan_workers(workers, job.pre.discovery.root, pending, mappings, job.settings)
-    found.refused = plan.refused
+    found.refused, found.plan = plan.refused, plan
     if plan.refused is not None or not pending:
         return  # no image read: found.workers stays 1
     # No larger pool than images to read: the number reported is the pool's capacity (the

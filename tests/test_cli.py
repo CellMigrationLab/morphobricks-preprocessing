@@ -65,7 +65,8 @@ def test_check_exits_with_1_on_errors(experiment, capsys):
 def test_run_writes_the_table(experiment, capsys):
     assert main_described(["run", str(experiment), "--axes", "TCYX"]) == 0
     out = capsys.readouterr().out
-    assert "[1/3] ctrl/rep1/a.tif" in out
+    # One line per image as each is read; with the default Auto workers they finish in any order.
+    assert "[1/3] " in out and "[3/3] " in out and "ctrl/rep1/a.tif" in out
     assert "Wrote 6 planes" in out
     output = experiment.parent / "exp_MorphoBricks_Preprocessing"
     records = read_plane_histograms(output / "plane_histograms.parquet")

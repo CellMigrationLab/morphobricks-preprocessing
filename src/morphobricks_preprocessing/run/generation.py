@@ -53,6 +53,7 @@ from ..discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
 from ..image_qc_record import IMAGE_QC_FILENAME
 from ..manifest import MANIFEST_FILENAME, file_sha256
 from ..mask_scan import MASK_REPORT_FILENAME
+from .execution import EXECUTION_FILENAME
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +68,7 @@ MOVED_IN_ORDER = (
     OUTPUT_FILENAME,
     IMAGE_QC_FILENAME,
     DESIGN_FILENAME,
+    EXECUTION_FILENAME,
     REPORT_TEXT_FILENAME,
     REPORT_FILENAME,
 )

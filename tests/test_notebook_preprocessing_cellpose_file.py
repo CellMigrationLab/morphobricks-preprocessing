@@ -112,7 +112,7 @@ def test_cells_1_to_4_run_in_a_plain_kernel_without_cellpose():
     install.source = for_this_checkout(install.source)
     probe = nbformat.v4.new_code_cell(
         "import sys\n"
-        "heavy = ('cellpose', 'torch')\n"
+        "heavy = ('cellpose',)\n"
         "print('LOADED', sorted(m for m in sys.modules if m.split('.')[0] in heavy))\n"
         "print('NOTICE', 'No finished run to segment' in segmentation.notice.value)\n"
     )
@@ -122,7 +122,10 @@ def test_cells_1_to_4_run_in_a_plain_kernel_without_cellpose():
     assert [e for cell in cells for e in _errors(cell)] == []
     assert "Ready: preprocessing" in _text(cells[INSTALL])
     assert _shows_a_widget(cells[APP]) and _shows_a_widget(cells[SEGMENT])
-    assert "LOADED []" in _text(cells[-1])  # cell 4 imports no Cellpose and no torch
+    # Cell 4 imports no Cellpose. torch is not checked: where it is installed, the form's GPU
+    # line (segmentation_cellpose_model.device_status) imports it to say whether a GPU is
+    # found, by design; the CI venvs have no torch, a local one with Cellpose does.
+    assert "LOADED []" in _text(cells[-1])
     assert "NOTICE True" in _text(cells[-1])  # the app has no run yet: cell 3 is named
 
 

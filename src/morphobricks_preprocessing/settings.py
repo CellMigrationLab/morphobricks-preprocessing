@@ -28,6 +28,7 @@ import copy
 import functools
 import json
 import os
+import tempfile
 import tomllib
 from collections.abc import Iterable, Mapping
 from dataclasses import fields
@@ -39,7 +40,7 @@ from morphobricks_normalization.checks import IntensityCheckSettings
 from morphobricks_normalization.ranges import HistogramSettings
 
 from . import _brick_settings
-from .run.modes import RunMode, run_mode
+from .run.modes import RunMode, run_mode, settings_workers
 from .segmentation_cellpose_model import BUILTIN_MODELS
 from .segmentation_cellpose_settings import Settings
 from .segmentation_record import DEVICES, SegmentationError
@@ -138,12 +139,8 @@ def run_arguments(settings: Mapping) -> dict[str, Any]:
     bins = params.get("bin_count")
     if bins is not None and (isinstance(bins, bool) or not isinstance(bins, int) or bins < 1):
         raise ValueError(f"bin_count must be a whole number of at least 1, not {bins!r}")
-    mode = RunMode(
-        params["mode"],
-        params.get("verify_content"),
-        workers=params["workers"],
-        max_ram=params.get("max_ram"),
-    )
+    workers, max_ram = settings_workers(params["workers"], params.get("max_ram"))
+    mode = RunMode(params["mode"], params.get("verify_content"), workers=workers, max_ram=max_ram)
     return {
         "mode": run_mode(mode),
         "memory_limit": memory_limit,
@@ -225,8 +222,10 @@ def write_settings(settings: Mapping, path: str | os.PathLike, *, overwrite: boo
     """Write exactly the sections ``settings`` holds to ``path`` (TOML, or JSON by suffix).
 
     Like :func:`save_settings` (checked, atomic, read back), but a section ``settings`` lacks
-    stays out, and an existing ``path`` is refused unless ``overwrite`` (checked just before
-    the write, so a file created in between is replaced).
+    stays out, and an existing ``path`` is refused unless ``overwrite``. Without
+    ``overwrite`` the file is created exclusively (a hard link of the checked file, else an
+    exclusive create where the folder takes no links), so a file created by another program
+    in between is never replaced (review br FILE).
 
     Raises
     ------
@@ -237,9 +236,43 @@ def write_settings(settings: Mapping, path: str | os.PathLike, *, overwrite: boo
     """
     path = Path(path)
     whole = _complete(settings)
-    if not overwrite and (path.exists() or path.is_symlink()):
-        raise FileExistsError(f"{path} exists already; it is kept (overwrite it to replace it)")
-    return _brick_settings.save_settings(whole, path)
+    if overwrite:
+        return _brick_settings.save_settings(whole, path)
+    exists = FileExistsError(f"{path} exists already; it is kept (overwrite it to replace it)")
+    if path.exists() or path.is_symlink():
+        raise exists
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.stem}.", suffix=path.suffix)
+    os.close(fd)
+    checked = Path(name)
+    try:
+        _brick_settings.save_settings(whole, checked)  # checked and read back, by suffix
+        try:
+            os.link(checked, path)  # atomic, and never over an existing file
+        except FileExistsError:
+            raise exists from None
+        except OSError:  # a folder that takes no hard links
+            _claim_and_replace(checked, path, exists)
+    finally:
+        checked.unlink(missing_ok=True)
+    return path
+
+
+def _claim_and_replace(checked: Path, path: Path, exists: FileExistsError) -> None:
+    """Put ``checked`` at ``path`` whole, never over a file created in between.
+
+    The name is claimed by an exclusive create (an empty file), then the checked file is
+    renamed over that claim: the settings appear whole, never half written (review of
+    7 December 2026, finding 8). A failed rename takes the claim back.
+    """
+    try:
+        path.open("xb").close()
+    except FileExistsError:
+        raise exists from None
+    try:
+        os.replace(checked, path)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
 
 
 def _complete(settings: Mapping) -> dict[str, Any]:

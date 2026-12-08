@@ -222,7 +222,11 @@ notebook = "run_experiment"
 [[routes]]
 name = "cli"
 ships = "script:morphobricks-preprocessing"
-tests = ["tests/test_route_equivalence.py::test_every_route_writes_the_same_outputs"]
+tests = [
+    "tests/test_route_equivalence.py::test_every_route_writes_the_same_outputs",
+    "tests/test_route_equivalence.py::test_one_partial_settings_file_writes_the_same_outputs_on_every_route",
+    "tests/test_route_equivalence.py::test_a_key_the_settings_do_not_name_keeps_the_recorded_value",
+]
 
 [[routes]]
 name = "notebook"
@@ -230,17 +234,26 @@ ships = "notebook:notebooks/MorphoBricks_Preprocessing.ipynb"
 tests = [
     "tests/test_route_equivalence.py::test_every_route_writes_the_same_outputs",
     "tests/test_route_equivalence.py::test_strict_answers_write_the_same_outputs_from_python_and_the_notebook",
+    "tests/test_route_equivalence.py::test_one_partial_settings_file_writes_the_same_outputs_on_every_route",
+    "tests/test_route_equivalence.py::test_a_key_the_settings_do_not_name_keeps_the_recorded_value",
 ]
 
 [[routes]]
 name = "cellpose notebook"
 ships = "notebook:notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb"
+# Follow-up: its Cellpose cells (4/5) chain the preprocessing run, segmentation, registration
+# and validation in one kernel; a route test against segment_dataset + register_masks +
+# preprocess_dataset + validate_masks is not written yet. Its cells are executed by
+# tests/test_notebook_cellpose_*.py with the stand-in Cellpose.
 tests = []
 
 [[routes]]
 name = "cellpose notebook (standalone)"
 ships = "notebook:notebooks/MorphoBricks_Cellpose.ipynb"
-tests = []
+tests = [
+    "tests/test_route_equivalence_cellpose.py::test_the_standalone_notebook_and_python_write_the_same_masks_and_records",
+    "tests/test_route_equivalence_cellpose.py::test_a_gpu_that_is_not_there_is_refused_on_both_routes",
+]
 
 # --- G14: outputs left out of the route comparison ------------------------------------------
 
@@ -252,6 +265,9 @@ why = "the notebook's header cache (check_record.py, owner decision of 25 Novemb
 code = "A_DESCRIPTION_REQUIRED"
 rule = "an undescribed folder is not run"
 applies_to = ["python", "cli", "notebook"]
+# The notebook cannot reach this refusal: its Run button stays disabled until the description
+# is saved (Check and save), so the test drives the notebook's own Run, sees it refuse to start
+# with nothing written, and compares the code of run_experiment, the callable its Run calls.
 tests = ["tests/test_route_equivalence.py::test_every_route_refuses_an_undescribed_folder_with_one_code"]
 
 # --- G9: notebook execution -----------------------------------------------------------------

@@ -17,7 +17,7 @@ from morphobricks_preprocessing.image_qc_record import IMAGE_QC_FILENAME
 from morphobricks_preprocessing.image_qc_table import QcRow, read_image_qc, write_image_qc
 from morphobricks_preprocessing.planes import plane_layout
 from morphobricks_preprocessing.run.staging import STAGING_FOLDER
-from qc_tree import CTYX, IMAGES, interrupt_at_second_file, make_experiment, run, sha256
+from qc_tree import CTYX, IMAGES, SERIAL, interrupt_at_second_file, make_experiment, run, sha256
 
 
 @pytest.fixture
@@ -85,7 +85,7 @@ def test_staged_rows_are_not_resumed_under_another_limit(
     expected = fresh_table(tmp_path, experiment, "fresh", **extra[1])
     out, read = tmp_path / "out", interrupt_at_second_file(monkeypatch)
     with pytest.raises(RuntimeError, match="stopped"):
-        run_described(experiment, CTYX, output_folder=out, **extra[0])
+        run_described(experiment, CTYX, output_folder=out, mode=SERIAL, **extra[0])
     assert any(p.name.endswith(".qc.csv") for p in (out / STAGING_FOLDER).iterdir())
     monkeypatch.setattr(run_module.resume, "_read_file", read)
     result = run(experiment, out, **extra[1])

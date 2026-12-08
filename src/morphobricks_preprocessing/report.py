@@ -23,6 +23,7 @@ from .discovery import DiscoveryResult
 from .discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
 from .run.preflight import Preflight
 from .run.result import RunResult
+from .run.workers import SERIAL_REASONS
 from .validation import Severity, ValidationIssue, plural
 
 LEVEL_NAMES = {
@@ -224,8 +225,13 @@ def run_summary(result: RunResult) -> str:
     ):
         if files:
             lines.append(f"{label}: {plural(len(files), 'image')}")
-    if result.workers > 1:  # operational only (issue #107): in no output file
+    if result.workers > 1:  # operational only (issue #107): in the execution record only
         lines.append(f"Read with {result.workers} workers (one image each)")
+    if result.serial_reason is not None and result.read:  # decision 36: never silent
+        lines.append(
+            f"Read one image at a time: {SERIAL_REASONS[result.serial_reason]} "
+            "(recorded in run_execution.json)"
+        )
     lines.extend(
         f"Changed {c.name}: {c.recorded} -> {c.given} ({c.effect})" for c in result.input_changes
     )

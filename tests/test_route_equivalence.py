@@ -15,6 +15,15 @@ with the same code on each route. A new route is added here, or the gate refuses
 Strict (per-acquisition) answers, which only Python and the notebook can give today, are compared
 the same way between those two routes.
 
+The run's settings go through one resolver on every route (``run_request.resolve_run_request``):
+the same partial settings file, given to ``preprocess_dataset(settings=...)``, to ``run
+--settings`` and to the notebook's *Load settings*, gives the same outputs, and a key it does
+not name keeps the earlier run's value (owner decision 10 of 7 December 2026).
+
+Before the SHA-256 of ``run_manifest.json`` is masked, each route's own manifest is hashed and
+every reference to it checked (``manifest_digests.checked_manifest_digest``, review bm B1): a
+wrong or missing digest fails, it is never masked away.
+
 The notebook dates every confirmation the day of the click (never a typed date), so the other
 routes state that same day.
 """
@@ -31,8 +40,12 @@ import pytest
 
 import morphobricks_preprocessing as mp
 from channel_images import write_channels
+from manifest_digests import checked_manifest_digest
 from morphobricks_preprocessing import workflow as wf
 from morphobricks_preprocessing.cli import main
+from morphobricks_preprocessing.run_request import DEFAULT, GIVEN, RECORDED, resolve_run_request
+from morphobricks_preprocessing.settings import load_settings
+from same_memory import same_memory  # noqa: F401 (autouse: every route the same memory)
 from test_python_api import experiment, fast
 
 # The Spec's shared helpers, vendored with the ADR 0014 gates (tools/gates.PIN).
@@ -52,7 +65,8 @@ from equivalence import (  # noqa: E402
 VOLATILE = Volatile(
     # The report's hash of run_manifest.json: that file holds the run's own times and absolute
     # paths (masked when the manifest itself is compared). It is the only digest that differs
-    # between routes (checked by removing the pattern); every other *_sha256 is compared.
+    # between routes (checked by removing the pattern); every other *_sha256 is compared. Each
+    # route's references to it are checked against its own manifest first (_written).
     keys=(*VOLATILE_KEYS, r"^manifest_sha256$"),
     # The notebook's header cache (check_record.py, owner decision of 25 November 2026): no
     # brick reads it, and only the notebook route writes it.
@@ -143,6 +157,7 @@ def _written(tmp_path, source, routes):
         shutil.copytree(source, root)
         out = tmp_path / name / "out"
         route(root, out)
+        checked_manifest_digest(out)  # bm B1: every reference is its own manifest's, then masked
         written[name] = read_output(out, VOLATILE.with_roots(root))
     return written
 
@@ -217,7 +232,14 @@ def test_strict_answers_write_the_same_outputs_from_python_and_the_notebook(tmp_
 def test_every_route_refuses_an_undescribed_folder_with_one_code(tmp_path):
     root, out = experiment(tmp_path / "experiment"), tmp_path / "out"
 
-    def notebook():  # the run the notebook calls
+    def notebook():
+        # The notebook's own path cannot reach this refusal: its Run waits for Check and save
+        # (the press is blocked, nothing is run or written). Its code is that of the run the
+        # notebook calls (tools/gates_register.toml, route_callables).
+        nb = _opened(root, out)
+        assert nb.run() is None and nb.run_button.disabled
+        assert "Save the experiment description" in nb.readiness.value
+        assert not (out / "plane_histograms.parquet").exists()
         return Refusal(mp.run_experiment(root, None, output_folder=out).issues[0].code)
 
     assert_same_refusal(
@@ -228,3 +250,142 @@ def test_every_route_refuses_an_undescribed_folder_with_one_code(tmp_path):
         },
         code="A_DESCRIPTION_REQUIRED",
     )
+
+
+# --- settings: one resolver on every route (owner decision 10 of 7 December 2026) ------------
+
+FIRST = """settings_version = 1
+
+[common]
+bin_count = 128
+histogram_range = "robust"
+robust_quantiles = [1.0, 99.0]
+min_central_bins = 50
+outlier_limit = 2.5
+min_images = 3
+verify_content = false
+"""
+"""The first run's settings: values other than the defaults, recorded by the run."""
+PARTIAL = """settings_version = 1
+
+[common]
+outlier_limit = 4.0
+saturation_limit = 0.02
+"""
+"""The second run's partial file: it changes only what it names."""
+
+
+def _settings_files(folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "first.toml").write_text(FIRST, encoding="utf-8")
+    (folder / "partial.toml").write_text(PARTIAL, encoding="utf-8")
+    return [folder / "first.toml", folder / "partial.toml"]
+
+
+def _python_settings(files):
+    def route(root, out):
+        assert mp.register_dataset(mp.scan_dataset(root, out), fast(confirmed_on=DAY)).published
+        assert mp.validate_dataset(root, out).ok
+        for path in files:
+            plan = mp.plan_preprocessing(root, out)
+            assert mp.preprocess_dataset(plan, settings=path).written
+
+    return route
+
+
+def _cli_settings(files):
+    def route(root, out):
+        assert main(["describe", str(root), "--output", str(out), *DESCRIBE,
+                     "--confirmed-on", DAY, "--publish"]) == 0  # fmt: skip
+        assert main(["check", str(root), "--output", str(out)]) == 0
+        for path in files:
+            assert main(["run", str(root), "--output", str(out), "--settings", str(path)]) == 0
+
+    return route
+
+
+def _load(nb, path):
+    nb.settings_path.value = str(path)
+    nb.load_settings_button.click()
+    assert "Settings loaded" in nb.settings_file_status.value, nb.settings_file_status.value
+
+
+def _notebook_settings(files, saved=None):
+    def route(root, out):
+        nb = _opened(root, out)
+        guide = nb.channel_grid.guide
+        guide.same.value = "yes"
+        for drop, tag in zip(guide.drops[guide.rows[0].key], TAGS, strict=True):
+            drop.value = tag
+        assert guide.submit()
+        for condition in ("ctrl", "treated"):
+            nb.reference_boxes[condition].value = ""
+        nb.design_confirm.click()
+        for toggle in list(nb.same_way.values()):
+            toggle.button.click()
+        assert nb.save_experiment()
+        for path in files:  # 7. Run: Load settings, then Compute histograms
+            _load(nb, path)
+            assert nb.run().written
+        if saved is not None:  # Save settings: the file the other routes read
+            nb.settings_path.value = str(saved)
+            nb.save_settings_button.click()
+            assert "Settings saved" in nb.settings_file_status.value
+
+    return route
+
+
+def test_one_partial_settings_file_writes_the_same_outputs_on_every_route(tmp_path):
+    """The same two settings files, on Python, the command line and the notebook."""
+    files = _settings_files(tmp_path / "settings")
+    saved = tmp_path / "settings" / "saved.toml"
+    routes = {
+        "python": _python_settings(files),
+        "cli": _cli_settings(files),
+        "notebook": _notebook_settings(files, saved),
+    }
+    written = _written(tmp_path, experiment(tmp_path / "source"), routes)
+    assert_routes_identical(written, compare={"discovery_report.txt": _report_text})
+    # The keys the partial file does not name kept the first run's values (recorded), the
+    # others are the partial file's: on every route, as the comparison above requires.
+    manifest = mp.read_manifest(tmp_path / "python" / "out" / "run_manifest.json")
+    assert manifest.settings.bin_count == 128 and manifest.settings.verify_content is False
+    histogram = manifest.settings.histogram
+    assert (histogram.histogram_range, histogram.robust_quantiles) == ("robust", (1.0, 99.0))
+    assert histogram.min_central_bins == 50
+    limits = manifest.intensity_checks
+    assert (limits.outlier_limit, limits.saturation_limit, limits.min_images) == (4.0, 0.02, 3)
+    # The notebook's Save settings, run from Python on its folder: no input changes, no file but
+    # the report (which no longer lists the partial file's changes) is different.
+    out, root = tmp_path / "python" / "out", tmp_path / "python" / "experiment"
+    digest = checked_manifest_digest(out)  # br FILE: checked before it is masked, as above
+    before = read_output(out, VOLATILE.with_roots(root))
+    result = mp.preprocess_dataset(mp.plan_preprocessing(root, out), settings=saved)
+    assert result.written and result.input_changes == () and result.read == ()
+    assert checked_manifest_digest(out) == digest  # the replay changed no manifest byte
+    after = read_output(out, VOLATILE.with_roots(root))
+    kept = sorted(name for name in before if not name.startswith("discovery_report"))
+    assert sorted(after) == sorted(before)
+    assert_routes_identical(
+        {"before": {n: before[n] for n in kept}, "saved": {n: after[n] for n in kept}}
+    )
+
+
+def test_a_key_the_settings_do_not_name_keeps_the_recorded_value(tmp_path):
+    """Precedence: given, then recorded, then default; load_settings gives every key."""
+    files = _settings_files(tmp_path / "settings")
+    root, out = experiment(tmp_path / "experiment"), tmp_path / "out"
+    _python_settings(files)(root, out)
+    plan = mp.plan_preprocessing(root, out)
+    request = resolve_run_request(plan, files[1])
+    assert dict(request.given) == {"outlier_limit": 4.0, "saturation_limit": 0.02}
+    assert request.sources["outlier_limit"] == GIVEN
+    assert request.sources["histogram_range"] == request.sources["bin_count"] == RECORDED
+    assert request.sources["memory_limit"] == request.sources["workers"] == DEFAULT
+    assert request.histogram_settings is None  # none given: the run takes the recorded ones
+    assert request.intensity_settings.min_images == 3  # recorded; the two named are given
+    # Behaviour change (CHANGELOG): load_settings() completes the file with every default, so
+    # its result names every key and the recorded histogram range is not kept.
+    full = resolve_run_request(plan, load_settings(files[1]))
+    assert full.histogram_settings.histogram_range == "minmax"
+    assert full.intensity_settings.min_images == 5
