@@ -48,11 +48,12 @@ NUMERICAL_MODULES = ("numpy", "pandas", "scipy", "torch")
 """G9: a call into these modules from a wrapper is a computation, unless listed as a display call."""
 GEOMETRY_KEYWORDS = frozenset(
     {"width", "height", "figsize", "dpi", "fontsize", "linewidth", "maxsize", "layout", "s", "markersize",
-     "zorder", "pad", "rotation"}
+     "zorder", "pad", "rotation", "step"}
 )
-"""G6: keyword arguments of plot geometry, which ADR 0014 G6 does not scan. ``alpha``, ``size``,
-``value``, ``min``, ``max`` and ``step`` are scanned: they carry an alpha, a permutation count or a
-threshold as often as an opacity or a slider's range."""
+"""G6: keyword arguments of plot and widget geometry, which ADR 0014 G6 does not scan. ``alpha``, ``size``,
+``value``, ``min`` and ``max`` are scanned: they carry an alpha, a permutation count or a threshold as often
+as an opacity or a slider's range. ``step`` is not (Spec issue 105): it is the spacing of the values a
+widget offers, and matched every ``step=0.5`` slider against a registered 0.5 threshold."""
 LOGARITHMS = frozenset({"log", "log2", "log10", "log1p"})
 
 
@@ -423,13 +424,43 @@ def token_clones(units: Sequence[Unit], limits: Limits = Limits()) -> list[Findi
 
 
 def literal_value(node: ast.AST | None) -> float | None:
-    """Return a numeric literal's value (a negated one included; booleans are not numbers), else None."""
+    """Return a numeric literal's value as a float (a negated one included; booleans are not numbers), else None.
+
+    G3 and G6 compare with :func:`literal_number`, which keeps the literal's type; this float form is kept
+    for callers that only need the number.
+    """
+    number = literal_number(node)
+    return None if number is None else float(number)
+
+
+def literal_number(node: ast.AST | None) -> int | float | None:
+    """Return a numeric literal as written: an ``int`` or a ``float`` (a negated one included), else None.
+
+    Booleans and complex numbers are not numbers here.
+    """
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
-        value = literal_value(node.operand)
+        value = literal_number(node.operand)
         return None if value is None else -value
-    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
-        return float(node.value)
+    if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+        return node.value
     return None
+
+
+def registered_number(value: object) -> int | float:
+    """Return a register's ``value`` as the number it states: a TOML integer stays an ``int``, a TOML float a
+    ``float`` (``2`` and ``2.0`` are different constants, Spec issue 105); a string is read as a float."""
+    if type(value) in (int, float):
+        return value  # type: ignore[return-value]
+    return float(value)  # type: ignore[arg-type]
+
+
+def same_number(literal: int | float | None, value: int | float) -> bool:
+    """G6: whether a literal restates a registered value: the same type and the same value.
+
+    An ``int`` literal never matches a ``float`` constant, nor the reverse: ``len(groups) < 2`` is not a
+    copy of ``HIGH = 2.0`` (Spec issue 105).
+    """
+    return literal is not None and type(literal) is type(value) and literal == value
 
 
 def _checked_literals(tree: ast.AST) -> Iterator[ast.AST]:
@@ -497,7 +528,7 @@ def constant_uses(unit: Unit, constants: Sequence[Mapping[str, object]]) -> list
     findings: Counter[tuple[str, str]] = Counter()
     imported = _imported_names(unit, aliases)
     for constant in constants:
-        name, home, value = str(constant["name"]), str(constant["home"]), float(constant["value"])  # type: ignore[arg-type]
+        name, home, value = str(constant["name"]), str(constant["home"]), registered_number(constant["value"])
         bindings = sorted((node.target.lineno if isinstance(node, ast.comprehension) else node.lineno)
                           for node in ast.walk(unit.tree) if name in _bound_names(node))
         if unit.module == home:
@@ -507,7 +538,7 @@ def constant_uses(unit: Unit, constants: Sequence[Mapping[str, object]]) -> list
         if unit.module == home or f"{home}.{name}" in imported or not constant.get("scan_value", True):
             continue
         for node in _checked_literals(unit.tree):
-            if literal_value(node) == value:
+            if same_number(literal_number(node), value):
                 findings[(_location(unit, spans, node.lineno), f"literal {name}")] += 1
     return [_finding("G6", location, what, count,
                      f"{location} {what} ({count}x) instead of importing it from its home module")

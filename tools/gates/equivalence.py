@@ -35,7 +35,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-VOLATILE_KEYS = (r"_at$", r"^(timestamp|datetime|created|written|started|finished|generated_on)$",
+RUN_EVENTS = ("created", "written", "started", "finished", "ended", "completed", "saved", "checked", "generated",
+              "updated", "modified")
+"""The run's own events whose ``<event>_at`` key is a timestamp of the run (G10; L36 review of 7 December 2026)."""
+VOLATILE_KEYS = (rf"^({'|'.join(RUN_EVENTS)})_at$",
+                 r"^(timestamp|datetime|created|written|started|finished|generated_on)$",
                  r"(^|_)(timestamp|datetime)$",
                  r"^(run_|wall_|total_)?(duration|elapsed|runtime|wall_time)(_seconds|_s|_ms)?$",
                  r"(^|_)mtime(_ns)?$")
@@ -43,8 +47,12 @@ VOLATILE_KEYS = (r"_at$", r"^(timestamp|datetime|created|written|started|finishe
 
 Deliberately narrow: only the run's own timestamps and duration. A key such as ``per_time_point``,
 ``time_interval``, ``exposure_time``, ``track_duration``, ``max_compute_seconds`` or
-``audit_date`` is a setting or a result, and is compared. A brick adds its own volatile keys (``n_jobs``, a hash
-of a volatile record) to :class:`Volatile`'s ``keys``.
+``audit_date`` is a setting or a result, and is compared. An ``_at`` key is volatile only when it names
+an event of the run (:data:`RUN_EVENTS`: ``written_at``, ``started_at``...); any other (``acquired_at``,
+a time of the data; ``cut_at``, ``saturates_at``, a setting or a result) is compared (L36 review of
+7 December 2026; it was every ``_at`` key before). Dates: :data:`TIMESTAMP` masks a date *with* a time
+of day in text and record strings; a date alone (``2026-12-07``) is compared. A brick adds its own volatile
+keys (``n_jobs``, a hash of a volatile record) to :class:`Volatile`'s ``keys``.
 """
 TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2}| ?UTC)?")
 """An ISO-like date and time, replaced by ``<time>`` in text files and record strings."""
