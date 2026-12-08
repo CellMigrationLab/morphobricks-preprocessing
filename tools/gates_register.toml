@@ -164,9 +164,58 @@ name = "GROUPED_LABEL_SHARE"
 home = "morphobricks_preprocessing.mask_scan"
 value = 0.99
 
-# Not registered until MorphoBricks-Spec#105 (G6 matches int 2 to float 2.0); see review of 6 Dec 2026:
-# mask_scan INSIDE_PIXEL_SHARE (0.5), SAME_OBJECTS_IOU (0.5) and GROUPED_MEDIAN_PIECES (2.0), and
-# dataset LOW (0.5) and HIGH (2.0): registering them reads `len(x) < 2` and widget `step=0.5` as copies.
+# The five deferred on 6 December 2026 (MorphoBricks-Spec#105), registered with the literal scan
+# on (decisions 20 and 65 of 7 and 8 December 2026; Spec tag spec-2026-12-08). Reasons approved by
+# the owner (decision 65):
+
+# A child is inside a parent when at least half of its pixels are in it: the plain majority rule,
+# a conventional default, not tuned on data. Lower, children that straddle two cells start counting
+# as inside; higher, fewer children are inside and an `inside` relation can drop to `none`.
+[[constants]]
+name = "INSIDE_PIXEL_SHARE"
+home = "morphobricks_preprocessing.mask_scan"
+value = 0.5
+
+# Two objects are the same object at an intersection over union of 0.5 or more: the usual cut for
+# matching segmentations, and the lowest value at which each object has at most one partner. Lower,
+# one object can match several and more pairs read as `same_objects`; higher, two segmentations of
+# the same objects that disagree at the edges stop matching.
+[[constants]]
+name = "SAME_OBJECTS_IOU"
+home = "morphobricks_preprocessing.mask_scan"
+value = 0.5
+
+# A mask is grouped when its labels have, at the median, more than two pieces each: a conventional
+# default, not tuned on data. Lower, segmentations with a few broken objects are read as grouped;
+# higher, sparse grouped masks (few mitochondria per cell) are read as instances.
+[[constants]]
+name = "GROUPED_MEDIAN_PIECES"
+home = "morphobricks_preprocessing.mask_scan"
+value = 2.0
+
+# A condition and biological repeat with fewer than half the median number of images is flagged as
+# unbalanced: the owner's rule of normalization plan N37, a round factor chosen to flag clear gaps.
+# Lower, fewer are flagged; higher, ordinary variation in image counts raises warnings. It only warns.
+[[constants]]
+name = "UNBALANCED_IMAGES_LOW"
+home = "morphobricks_preprocessing.dataset"
+value = 0.5
+
+# A condition and biological repeat with more than twice the median number of images is flagged as
+# unbalanced: the owner's rule of normalization plan N37, the mirror of UNBALANCED_IMAGES_LOW. Lower,
+# ordinary variation raises warnings; higher, a heavily over-sampled one goes unnoticed. It only warns.
+[[constants]]
+name = "UNBALANCED_IMAGES_HIGH"
+home = "morphobricks_preprocessing.dataset"
+value = 2.0
+
+# The smallest outlier limit (in robust deviations) the notebook's widget accepts: a bound of the
+# interface, one widget step above zero, not a scientific threshold (the checks accept any positive
+# limit). Named so that G6 does not read it as a copy of a 0.5 above (decision 65).
+[[constants]]
+name = "OUTLIER_LIMIT_MIN"
+home = "morphobricks_preprocessing.notebook_plots"
+value = 0.5
 
 [[constants]]
 name = "SQUARE_TOLERANCE"

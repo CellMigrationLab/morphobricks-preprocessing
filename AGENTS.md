@@ -1490,9 +1490,10 @@ pytest tests/test_route_equivalence.py                        # G10: Python, CLI
 - **Baseline** `tools/gates_baseline.json` (G2): the migration of 6 December 2026 to the shared
   tool is the first baseline (515 entries since the re-pin to Spec `3ea85e5`, whose G14 adds
   the two untested Cellpose notebook routes; G8 wrapper imports of core modules are most of
-  it; the five constants whose value G6 confuses with an integer 2 or a widget step 0.5 are not
-  registered until MorphoBricks-Spec#105). It only shrinks. Raising it, or loosening the register, needs the owner's decision as an
-  `Owner-decision: ...` trailer in a commit of the pull request.
+  it). The five constants deferred until MorphoBricks-Spec#105 and the notebook's outlier-limit
+  bound are registered with the literal scan on (L34, decision 65). It only shrinks. Raising it,
+  or loosening the register, needs the owner's decision as an `Owner-decision: ...` trailer,
+  quoting each subject in backticks, in a commit of the pull request.
 - **Route tests** use the Spec's `tools/gates/equivalence.py` (tables bit for bit, records
   without the run's own timestamps, refusals by code); fast variants would use
   `tools/gates/fast_variants.py`.
