@@ -196,8 +196,8 @@ def _shape_issues(
             warning(
                 "near_square_pixels",
                 f"{plural(len(near_square), 'image')} {agree(near_square, 'has', 'have')} Y and "
-                f"X sizes that differ by 0.1 % or less ({_listed(near_square)}). They will be "
-                "read as square, at their mean; both recorded sizes are kept.",
+                f"X sizes that differ by 0.1 % or less ({_listed(near_square)}). MorphoFeature and "
+                "MorphoObjects read them as square, at their mean; both recorded sizes are kept.",
                 list(near_square),
                 "No action needed.",
             )

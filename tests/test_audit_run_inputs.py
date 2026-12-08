@@ -167,7 +167,7 @@ def test_near_square_pixel_sizes_get_a_note_not_the_refusal(tmp_path):
     report = inspect_images(root, ["c/near.ome.tif", "c/far.ome.tif"])
     near = issue(report.issues, "near_square_pixels")
     assert near.paths == ("c/near.ome.tif",) and "0.5004" in near.message
-    assert "read as square, at their mean" in near.message
+    assert "read them as square, at their mean" in near.message
     assert "both recorded sizes are kept" in near.message and "refuse" not in near.message
     far = issue(report.issues, "non_square_pixels")
     assert far.paths == ("c/far.ome.tif",) and "refuse" in far.message
