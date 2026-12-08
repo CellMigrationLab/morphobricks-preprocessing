@@ -254,6 +254,7 @@ def test_the_deletion_never_changes_a_file_a_link_in_the_folder_points_to(tmp_pa
     outside = tmp_path / "outside"
     outside.write_bytes(b"x")
     os.chmod(outside, stat.S_IRUSR)
+    before = stat.S_IMODE(outside.stat().st_mode)  # Windows reports read-only as 0o444, not 0o400
     folder = tmp_path / "morphobricks-weights-x"
     folder.mkdir()
     try:
@@ -263,7 +264,7 @@ def test_the_deletion_never_changes_a_file_a_link_in_the_folder_points_to(tmp_pa
     (folder / "cpsam").write_bytes(b"w")
     os.chmod(folder / "cpsam", stat.S_IRUSR)
     guard.remove_private_folder(folder)
-    assert not folder.exists() and stat.S_IMODE(outside.stat().st_mode) == stat.S_IRUSR
+    assert not folder.exists() and stat.S_IMODE(outside.stat().st_mode) == before
 
 
 def test_a_copy_that_cannot_be_deleted_is_logged_and_the_load_kept(stub, monkeypatch, caplog):
