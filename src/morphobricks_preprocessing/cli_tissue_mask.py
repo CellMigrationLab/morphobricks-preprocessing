@@ -165,8 +165,10 @@ def tissue_mask_command(args: argparse.Namespace) -> int:
     print()
     ids = sorted({r.mask_id for r in made.written})
     commands = _commands(args.output, ids, made.masks_folder)
-    paths = (args.output, str(made.masks_folder), *ids)
-    print(tissue_next_steps(ids, made.masks_folder, commands) + by_hand_text(*paths))
+    print(
+        tissue_next_steps(ids, made.masks_folder, commands)
+        + by_hand_text(args.output, str(made.masks_folder), *ids)
+    )
     return 0
 
 
