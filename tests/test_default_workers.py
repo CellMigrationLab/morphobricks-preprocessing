@@ -375,7 +375,13 @@ def test_a_record_of_another_generation_is_not_read(tmp_path, experiment, monkey
 
 @pytest.mark.parametrize(
     ("max_ram", "text"),
-    [(3 * 10**9, "2.79 GiB"), (512 * 2**20, "0.5 GiB"), (4 * 2**30, "4 GiB"), (0, "0 (no cap)")],
+    [
+        (3 * 10**9, "2.79 GiB"),
+        (512 * 2**20, "0.5 GiB"),
+        (4 * 2**30, "4 GiB"),
+        (0, "0 (no cap)"),
+        (4 * 2**20, "4 MiB"),
+    ],  # never "0 GiB" for a small cap
 )
 def test_one_cap_text_on_the_command_line_and_in_the_notebook(max_ram, text):
     # Round 4, finding 6: cli_run and notebook_run_settings both show a cap with cap_text.

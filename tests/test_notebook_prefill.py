@@ -270,6 +270,25 @@ def test_another_output_folder_with_the_default_bin_count_shows_it(experiment, t
     assert nb.bins.value == 256 and nb.histogram_range.value == "robust"
 
 
+@pytest.mark.parametrize("edit", ["memory", "bins"])
+def test_an_empty_output_folder_sets_back_what_was_filled_but_keeps_an_edit(
+    experiment, tmp_path, edit
+):
+    """Round 5, finding 1: the robust range filled from the other folder is set back."""
+    _cli(experiment, "--histogram-range", "robust")
+    nb = ready(experiment)
+    assert nb.histogram_range.value == "robust" and not nb.recommended.value
+    if edit == "memory":
+        nb.memory_gib.value = 3
+    else:
+        nb.bins.value = 64
+    nb.output.value = str(tmp_path / "empty_out")  # no earlier run there
+    assert nb.histogram_range.value == "minmax"  # before: robust stayed, unmarked
+    assert not nb.recommended.value
+    assert nb.memory_gib.value == (3 if edit == "memory" else 1)
+    assert nb.bins.value == (64 if edit == "bins" else 256)
+
+
 def test_a_memory_limit_edited_before_a_refused_press_is_kept(experiment):
     """Round 4, finding 2: ticking "recommended" again set the memory limit back."""
     _cli(experiment, "--bins", "64")

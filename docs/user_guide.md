@@ -3128,8 +3128,8 @@ cap and kept **Auto**, and leaves out `bin_count` only when it is the pixel type
 not choose it, and the earlier run did not record another count for this pixel type. A key left
 out keeps the earlier run's value (`max_ram`: the default cap); every other value, the histogram
 range included, is the file's, so editing one key of such a file sets the rest to the file's
-values, not to the earlier run's. **Save settings** writes the values shown in its widgets (the
-number of workers and the memory cap only when you changed them). `workers` defaults to `"auto"`
+values, not to the earlier run's. **Save settings** writes the values shown in its widgets as
+above (the memory cap only as said). `workers` defaults to `"auto"`
 and `max_ram` to half the memory available when the run starts (`0`: no cap), the same on every
 route.
 

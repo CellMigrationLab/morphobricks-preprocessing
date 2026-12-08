@@ -167,6 +167,8 @@ def cap_text(max_ram: int) -> str:
     """
     if max_ram == 0:
         return "0 (no cap)"
+    if max_ram < 0.01 * 2**30:  # never "0 GiB", which reads as no cap
+        return f"{max_ram / 2**20:.2f}".rstrip("0").rstrip(".") + " MiB"
     return f"{max_ram / 2**30:.2f}".rstrip("0").rstrip(".") + " GiB"
 
 
@@ -329,7 +331,6 @@ def _sources(given: Mapping[str, Any], applied: Mapping[str, Any]) -> dict[str, 
 
 
 __all__ = [
-    "cap_text",
     "AUTO",
     "DEFAULT",
     "GIVEN",
@@ -338,6 +339,7 @@ __all__ = [
     "RECORDED",
     "RECORDED_KEYS",
     "RunRequest",
+    "cap_text",
     "default_max_ram",
     "given_settings",
     "layered_workers",

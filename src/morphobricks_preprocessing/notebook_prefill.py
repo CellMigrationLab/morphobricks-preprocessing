@@ -105,11 +105,23 @@ class _Prefill:
             self.run_checks.restore_defaults()
         if now["verify_content"] == self._prefilled["verify_content"]:
             self.verify_content.value = True
-        kept = ("recommended", "bins", "histogram", "memory")
-        unedited = "bins" not in self._edited and getattr(self, "_bins_chosen", None) is None
-        unedited = unedited and all(now[key] == self._prefilled[key] for key in kept)
-        if unedited and not now["recommended"]:
-            self.recommended.value = True  # sets the bins and the histogram range back
+        chosen = getattr(self, "_bins_chosen", None)
+        group = ("recommended", "bins", "histogram", "memory")
+        edits = {key for key in group if now[key] != self._prefilled[key]}
+        if "bins" in self._edited or chosen is not None:
+            edits.add("bins")
+        if now["recommended"] or edits & {"recommended", "histogram"}:
+            return  # the recommended settings, or the user's own histogram settings
+        # Review of 8 December 2026 (round 5): ticking "recommended" sets back every value of
+        # the group filled from the other folder; an edited bin count or memory limit is kept.
+        self.recommended.value = True
+        if edits:
+            self.recommended.value = False
+        if "bins" in edits:
+            self.bins.value = now["bins"]
+            self._bins_chosen = chosen if chosen is not None else now["bins"]
+        if "memory" in edits:
+            self.memory_gib.value = now["memory"]
 
     def _note_edits(self) -> None:
         """Note the inputs filled at a check that were changed since, before checking again."""
