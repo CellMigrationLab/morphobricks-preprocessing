@@ -36,7 +36,7 @@ from .conversion_record import RECORD_FILENAME
 from .discovery import default_output_folder
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES
 from .planes import DEFAULT_MEMORY_LIMIT
-from .printed_commands import quote_word
+from .printed_commands import by_hand_lines, quote_word
 from .projection import METHODS, Projection
 from .report import format_issues
 from .run import preflight
@@ -270,6 +270,7 @@ def _next_commands(dest: Path, output: Path, axes: str, after: _NextOptions) -> 
         "design options (or in the notebook). Once it is published, run:",
         f"  morphobricks-preprocessing check {folder} --output {out}{keep}",
         f"  morphobricks-preprocessing run {folder} --output {out}{axes}{keep}",
+        *by_hand_lines(str(dest), str(output), *after.exclude),
     ]
 
 

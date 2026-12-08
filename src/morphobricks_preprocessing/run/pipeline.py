@@ -488,6 +488,7 @@ def _publish(
         replaced=tuple(sorted(outcome.replaced)),
         input_changes=run.inputs.changes,
         report_written=True,
+        manifest_sha256=sha256,  # the generation published under the lock (review bw B2)
         **counts(rows),
     )
 

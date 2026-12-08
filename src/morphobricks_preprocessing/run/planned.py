@@ -35,7 +35,7 @@ from .recorded import (
     resolve_inputs,
     usable,
 )
-from .reuse import read_previous
+from .reuse import read_previous, recorded_generation
 
 
 def planned_changes(
@@ -95,6 +95,27 @@ def recorded_inputs(
     if previous is None:
         return None
     return resolve_inputs(GivenInputs(experiment_root=experiment_root), previous)
+
+
+def recorded_snapshot(
+    output_folder: str | os.PathLike, experiment_root: Path | None = None, *, attempts: int = 3
+) -> tuple[str, ResolvedInputs | None]:
+    """Return the earlier run's generation and its :func:`recorded_inputs`, read as one.
+
+    The generation (:func:`.reuse.recorded_generation`, the SHA-256 of ``run_manifest.json``)
+    is taken before and after the inputs are read; the pair is returned when both agree, so
+    the inputs are those of that generation (review bw, blocker B2). When another route keeps
+    publishing, the last generation taken *before* the read is returned with what was read:
+    a run bound to it is refused (``earlier_run_changed``) if the manifest changed since, so
+    values read from a later manifest are never run as that generation's.
+    """
+    output = Path(output_folder).resolve()
+    for _ in range(attempts):
+        before = recorded_generation(output)
+        inputs = recorded_inputs(output, experiment_root)
+        if recorded_generation(output) == before:
+            break
+    return before, inputs
 
 
 @dataclass(frozen=True)

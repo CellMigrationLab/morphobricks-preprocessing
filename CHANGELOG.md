@@ -19,6 +19,31 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Fixed
 
+- **The notebook keeps each setting you chose, key by key** (review bw, blocker B1). A setting
+  you edited or loaded (also one equal to the value shown) is kept when the values shown are
+  worked out again: another output folder, one without an earlier run, or a press refused
+  because another route published a run in between. Before, choosing another output folder
+  replaced edited exclusions, `verify_content` and intensity limits; an empty one left another
+  folder's histogram settings when one of them was edited; a refusal restored a whole group for
+  one edited key; and a loaded `min_central_bins` was lost. Every key you did not choose shows
+  the run now recorded, else the default, as on every route. Ticking "Use the recommended
+  settings" sets back the bin count, the histogram settings and the memory limit, and keeps them
+  so; it also resets the hidden `min_central_bins` (set only from a settings file) to its
+  default, which it did not before.
+- **A run is bound to the generation it used** (review bw, blocker B2). `RunResult` has
+  `manifest_sha256`, the manifest it published under its lock; the notebook binds its next press
+  to that run, so a run another route published after the lock was released is refused
+  (`earlier_run_changed`) instead of overwritten with the values shown. `preprocess_dataset`
+  refuses a `RunRequest` resolved against another plan (experiment, output folder or earlier run;
+  `RunRequest.plan_target`), and a `run_options` mode bound to another earlier run. A
+  `RunRequest` built by hand (its `plan_target` None) is now refused too: requests come from
+  `resolve_run_request(plan, ...)`, or give `preprocess_dataset` the settings themselves.
+- **No printed Windows command names another folder** (review bw, blocker B3). On Windows a word
+  holding `%`, `!`, `$`, a backtick, `"` or a typographic quote, which `cmd.exe` or PowerShell
+  expand or interpret even in double quotes (PowerShell runs `$( ... )` there), is never put in a
+  command: the command says `"<type the path by hand>"` (pasted, it names no folder and the
+  command stops), and the word is printed on a separate line that is not a command; the user
+  guide (Reference E) says how to type it.
 - **A near-square pixel size is no longer said to be refused.** `non_square_pixels` warned at any
   Y not equal to X and said the bricks measuring lengths "will refuse such an image". MorphoFeature
   (owner decision of 27 November 2026, MorphoFeature #278) and MorphoObjects' own entry read sizes

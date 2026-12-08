@@ -44,7 +44,7 @@ from .run.modes import run_mode
 from .run.recorded import usable
 from .run.reuse import EARLIER_RUN_CHANGED as EARLIER_RUN_CHANGED  # for the notebook (G8)
 from .run.reuse import read_previous, recorded_experiment_root, recorded_generation
-from .run_request import RunRequest, resolve_run_request
+from .run_request import RunRequest, plan_target, resolve_run_request
 from .validation import ValidationIssue
 
 GIVEN, RECORDED, HEADERS = "given", "recorded", "headers"
@@ -289,12 +289,26 @@ def preprocess_dataset(
     if not plan.ready:
         raise ValueError("The run cannot start: " + " ".join(plan.problems))
     request = settings if isinstance(settings, RunRequest) else resolve_run_request(plan, settings)
+    if request.plan_target != plan_target(plan):
+        # Review bw, blocker B2: a request is resolved against one plan's earlier run, folders
+        # and images; run with another plan, its values would not be the ones resolved.
+        raise ValueError(
+            "The run request was resolved against another plan (another experiment, output "
+            "folder or earlier run): resolve it again with resolve_run_request(plan), or give "
+            "the settings themselves."
+        )
     arguments = request.run_arguments()
     arguments.update(run_options or {})
     if "mode" in (run_options or {}):  # still bound to the plan's earlier run (br blocker 3)
         mode = run_mode(arguments["mode"])
+        bound = request.mode.recorded_manifest
         if mode.recorded_manifest is None:
-            arguments["mode"] = replace(mode, recorded_manifest=request.mode.recorded_manifest)
+            arguments["mode"] = replace(mode, recorded_manifest=bound)
+        elif mode.recorded_manifest != bound:  # review bw B2: never silently another binding
+            raise ValueError(
+                "run_options' mode is bound to another earlier run than the plan "
+                "(recorded_manifest): plan the run again, or leave recorded_manifest unset."
+            )
     return run_experiment(
         plan.experiment,
         plan.axes,

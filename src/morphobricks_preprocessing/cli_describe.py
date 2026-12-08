@@ -65,7 +65,7 @@ from .description_reconcile import (
 )
 from .draft import Draft
 from .draft_answers import valid_day
-from .printed_commands import quote_word
+from .printed_commands import by_hand_lines, quote_word
 from .report import format_issues
 from .run.description_file import PublicationRefused
 from .validation import has_errors
@@ -333,6 +333,7 @@ def next_steps(args: argparse.Namespace, excluded: list[str]) -> list[str]:
         f"  morphobricks-preprocessing check {experiment}{options}",
         f"  morphobricks-preprocessing run {experiment}{options}",
         "If check suggests an --axes value, review it and give it to run.",
+        *by_hand_lines(args.experiment, args.output or "", *excluded),
     ]
 
 

@@ -89,7 +89,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             "below in <b>run_manifest.json</b>; changing them here updates the warnings and "
             "plots at once and is recorded by the next run.",
         )
-        self.recommended.observe(lambda _: self._recommended_changed(), names="value")
+        self.recommended.observe(lambda _: self._recommended_ticked(), names="value")
         for control in (
             self.bins,
             self.histogram_range,
@@ -104,6 +104,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             lambda change: ui.set_visible(self.robust_box, change["new"] == "robust"), names="value"
         )
         self.run_button.on_click(lambda _: self.run())
+        self._observe_intent()  # every setting the user chooses, per key (review bw B1)
 
     def _build_settings(self) -> None:
         """Build the settings card: the recommended settings, the advanced ones and the mode."""
@@ -303,23 +304,20 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         self._recommended_changed()
 
     def _recommended_changed(self) -> None:
-        """Show or hide the advanced settings; the recommended ones are set back when ticked."""
+        """Show or hide the advanced settings, and say what the recommended ones are.
+
+        The user's tick sets them back (:meth:`._Prefill._recommended_ticked`, review bw B1);
+        the notebook ticks it only when they are at their defaults (:meth:`._Prefill._show_inputs`).
+        """
         recommended = self.recommended.value
         ui.set_visible(self.advanced, not recommended)
-        if recommended:
-            self._bins_chosen = self._bins_conflict = None  # the recommended bin count
-            if getattr(self, "_default_bins", None):
-                self._set_bins(self._default_bins)
-            self.histogram_range.value = RUN_DEFAULTS["histogram_range"]
-            self.robust_low.value, self.robust_high.value = RUN_DEFAULTS["robust_quantiles"]
-            self.memory_gib.value = RUN_DEFAULTS["memory_limit"] / 2**30
         bins = getattr(self, "_default_bins", None)
         bins_text = f"{bins:,} bins per plane" if bins else "the default bin count"
         self.recommended_hint.value = (
             f"<div class='mb-help'>Recommended: {bins_text}, each plane's minimum to maximum as "
             f"the histogram range and a memory limit of {RUN_DEFAULTS['memory_limit'] / 2**30:g} "
-            "GiB per plane. Untick to change "
-            "them.</div>"
+            "GiB per plane. Ticking it also resets the hidden min_central_bins (set only from a "
+            "settings file) to its default. Untick to change them.</div>"
         )
         self._refresh_run_step()
 
@@ -481,7 +479,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         self._refresh_plan_card()
         self._show_run_result(result)
         if result.written:
-            self._recorded_after_run()
+            self._recorded_after_run(result)  # bound to the generation it wrote (bw B2)
             self._refresh_mask_step(open_run=True)  # the press opens the run it wrote (bc B4)
             self._show_run_checks(result.csv_path)
         self._show_log()

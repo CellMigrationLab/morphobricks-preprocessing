@@ -83,6 +83,11 @@ class RunResult:
     serial_reason
         Why the default read one image at a time (:data:`.workers.SERIAL_REASONS`; decision
         36), else None.
+    manifest_sha256
+        The SHA-256 of the ``run_manifest.json`` this run published under its lock, or None
+        when nothing was written: the generation it wrote (review bw, blocker B2). Another
+        route may publish after the lock is released, so the manifest in the folder later is
+        not necessarily this one: :func:`.reuse.recorded_generation` tells.
     """
 
     output_folder: Path
@@ -107,6 +112,7 @@ class RunResult:
     report_written: bool = False
     workers: int = 1
     serial_reason: str | None = None
+    manifest_sha256: str | None = None
 
     @property
     def ok(self) -> bool:

@@ -17,7 +17,7 @@ from typing import Literal
 from .description_file import DESCRIPTION_FILENAME
 from .discovery import check_output_folder
 from .folder_rules import output_inside_masks_issues
-from .shell_words import quote_word
+from .shell_words import by_hand_text, quote_word
 from .validation import ValidationIssue, error
 
 DESCRIPTION_REQUIRED = "A_DESCRIPTION_REQUIRED"
@@ -49,7 +49,8 @@ named in words, never as shell-unsafe text such as ``a|b`` (external review, 4 D
 def fix_text(output_folder: str | os.PathLike) -> str:
     """Return :data:`FIX` naming the refused output folder in both commands (``--output``)."""
     output = f" --output {quote_word(Path(output_folder).as_posix())}"
-    return _FIX.format(output=output, example=_EXAMPLE.format(output=output))
+    text = _FIX.format(output=output, example=_EXAMPLE.format(output=output))
+    return text + by_hand_text(Path(output_folder).as_posix())
 
 
 def is_published(output_folder: str | os.PathLike) -> bool:

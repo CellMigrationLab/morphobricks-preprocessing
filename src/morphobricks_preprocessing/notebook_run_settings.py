@@ -58,6 +58,8 @@ SETTINGS_FILE_HELP = (
     "settings</b> never replaces an existing file."
 )
 _OFFERED_WORKERS = tuple(value for _, value in WORKER_OPTIONS)
+INTENT_KEYS = frozenset({"verify_content", *HISTOGRAM_KEYS, *INTENSITY_KEYS})
+"""The keys of a loaded file kept as the user's intent as they are (``exclude`` is no key)."""
 
 
 class _RunSettingsFile:
@@ -167,6 +169,8 @@ class _RunSettingsFile:
             return True
         if getattr(self, "_bins_chosen", None) is not None:
             return True
+        if getattr(self, "_bins_default_chosen", False):
+            return True  # the user's "recommended", over any count recorded (review bw B1)
         recorded = self._recorded_bins()
         return recorded is not None and recorded != bins
 
@@ -176,6 +180,8 @@ class _RunSettingsFile:
         """Start noting the bin count the user chooses (edited or loaded)."""
         self._bins_chosen: int | None = None
         """The user's bin count: a new check keeps it when the pixel type takes it."""
+        self._bins_default_chosen = False
+        """The user ticked "recommended": the pixel type's default, kept (review bw B1)."""
         self._bins_conflict: int | None = None
         """A chosen bin count the pixel type checked since cannot take: the run waits."""
         self._setting_bins = False
@@ -220,6 +226,7 @@ class _RunSettingsFile:
         if not self._setting_bins:
             self._bins_chosen = value
             self._bins_conflict = None
+            self._bins_default_chosen = False
 
     # Load -------------------------------------------------------------------------------------
 
@@ -277,6 +284,7 @@ class _RunSettingsFile:
             self._set_bins(given["bin_count"])
             self._bins_chosen = given["bin_count"]  # kept by a new check (review br B2)
             self._bins_conflict = None
+            self._bins_default_chosen = False
         if "histogram_range" in given:
             self.histogram_range.value = given["histogram_range"]
         if "robust_quantiles" in given:
@@ -290,7 +298,22 @@ class _RunSettingsFile:
             self.run_checks.use(replace(self.run_checks.settings(), **intensity))
         if "workers" in given or "max_ram" in given:
             self._show_workers(*workers)
+        self._note_given(given)
         self._settings_edited()
+
+    def _note_given(self, given: dict[str, Any]) -> None:
+        """Note each setting the file names as the user's own (review bw, blocker B1).
+
+        Also one equal to the value shown: loaded, it is the user's choice, kept when the values
+        shown are worked out again (another output folder, a run published in between).
+        """
+        for key, value in given.items():
+            if key == "memory_limit":
+                self._intent[key] = value / 2**30  # as the widget shows it (exact)
+            elif key == "robust_quantiles":
+                self._intent[key] = tuple(value)
+            elif key in INTENT_KEYS:
+                self._intent[key] = value
 
     def _show_workers(self, workers: object, max_ram: int | None) -> None:
         """Show the workers given: the default (None), Auto with or without a cap, or a number."""

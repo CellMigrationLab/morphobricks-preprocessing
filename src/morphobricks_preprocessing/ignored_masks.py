@@ -36,7 +36,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ._io import file_sha256
-from .shell_words import quote_word
+from .shell_words import by_hand_text, quote_word
 
 IGNORED_FILENAME = "ignored_masks.toml"
 IGNORED_VERSION = 1
@@ -118,6 +118,7 @@ def unreadable_fix(output_folder: str | os.PathLike) -> str:
         "one. Then recreate the list with morphobricks-preprocessing declare-masks --output "
         f"{output} --ignore TYPE, once for every mask type you still intend to skip (replacing "
         "TYPE with its name; --ignore can be repeated), and run preprocessing again."
+        + by_hand_text(Path(output_folder).as_posix())
     )
 
 

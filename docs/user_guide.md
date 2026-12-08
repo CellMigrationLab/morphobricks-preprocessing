@@ -762,6 +762,13 @@ The run reads every image plane by plane and writes the histogram table.
   compare size and modification time only. The manifest records the choice.
 - **Mode.** `restart` (the default) reuses the rows of unchanged images. `full` recomputes
   everything.
+- **Use the recommended settings.** Ticking it sets back the bin count, the histogram range and
+  quantiles and the memory limit to their defaults; it also resets the hidden
+  `min_central_bins` (set only from a settings file) to its default.
+- **Your own values are kept.** Each setting you edit or load (also one equal to the value
+  shown) is kept when you choose another output folder or when a run published in between makes
+  the notebook show the newer run; every other setting shows that output folder's earlier run,
+  else the default.
 
 After the run you see the result, the **intensity checks and plots**, and **Compare groups**
 (pooled statistics and a distribution per condition, repeat or image; it writes nothing).
@@ -1823,6 +1830,19 @@ morphobricks-preprocessing run my_experiment
 Your experiment is now described, checked and processed. The default output folder is
 `my_experiment_MorphoBricks_Preprocessing`. Give this folder to the MorphoBricks tool that will
 analyse your images.
+
+**The commands it prints.** When a step prints the next command to run, each folder or name in
+it is quoted for the shell of your system: POSIX single quotes on Linux and macOS (bash, zsh);
+on Windows, bare or in double quotes, as `cmd.exe` and PowerShell both read them. No Windows
+quoting keeps `%` (and `!`) literal in `cmd.exe`, or `$` and the backtick in PowerShell: a
+folder such as `C:\data\%USERNAME%` would become another folder when pasted, and PowerShell
+runs `$( ... )` inside double quotes. A command never holds such a word (nor `"` or the
+typographic quotes): it says `"<type the path by hand>"` instead, so pasted as it is it stops (no
+folder has `<` in its name), and a separate line, `Path to type by hand where a command says
+<type the path by hand> (not a command): C:\data\%USERNAME%`, gives the word. Do not paste that
+line; type the word into the command yourself, quoted for your shell (in PowerShell, in single
+quotes; in `cmd.exe`, a `%` cannot always be kept literal, so rename the folder or run from
+Python).
 
 - Fast publication from the command line creates a new description for an experiment with a
   shared channel layout. Use the notebook to edit an existing description, change repeat
