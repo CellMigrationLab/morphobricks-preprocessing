@@ -346,3 +346,19 @@ why = "executed by tests/test_notebook_cellpose_*.py with release-pin rewrites; 
 [[notebooks.excluded]]
 path = "notebooks/MorphoBricks_Cellpose.ipynb"
 why = "executed by tests/test_notebook_cellpose_*.py with release-pin rewrites; needs Cellpose; migration to the shared runner pending"
+
+# --- D1/D2: documentation (MorphoBricks-Spec ADR 0016) ----------------------------------------
+# Every notebook under notebooks/ is classified once. `adopted = true` (and the CI step) is set
+# only on a clean pass (decision 99): until [project].version is 0.10.1, D2's install-tag check
+# refuses the entry guide's v0.10.1 install, which is the release the guide documents.
+
+[documentation]
+user_notebooks = [
+    "notebooks/MorphoBricks_Preprocessing.ipynb",
+    "notebooks/MorphoBricks_Cellpose.ipynb",
+    "notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb",
+]
+other_notebooks = []
+# Anchors other repositories link to: fiberfeatures' preparation page (and the other bricks'
+# entry guides) send readers to this section.
+protected_anchors = ["docs/usage.md#prepare-your-images-with-preprocessing"]
