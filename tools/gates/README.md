@@ -52,7 +52,9 @@ python tools/gates/gates.py --check-against origin/main --test-report report.xml
   backticks (see [Owner decisions](#owner-decisions-g2)), printed with the decision. A `REF` that is not
   available fails;
 - `--test-report XML`: G1, every test the gates rely on (route rows, refusals, fast-variant tests) passed in a
-  JUnit report (`pytest --junitxml=report.xml`); skipped, failed or absent fails;
+  JUnit report (`pytest --junitxml=report.xml`); skipped, xfailed, failed, errored or absent (deselected)
+  fails, and so does a test its suite lists without running it (`pytest --setup-only`: the suite's counts show
+  fewer passes than the tests it lists);
 - `--lower-baseline`: lower entries to the code and drop fixed ones; it never adds or raises an entry. Like
   `--write-baseline`, it exits 1 while a problem that is never baselined (G1, G3, the register) remains;
 - `--rename OLD=NEW` (repeatable): move the entries of `file::function` `OLD` (and its methods) to `NEW` when
@@ -226,13 +228,38 @@ it with `--lower-baseline`), so the baseline always equals the code.
   types and is left to review.
 - **G9 (register):** every notebook is run or excluded with a `why`; `notebooks.py` runs them.
 - **G10:** each shipped route has its register row and a test that runs it: the test, or a helper or fixture of
-  its file at any depth, **calls** a `[route_callables]` callable or one of the row's own `callables` (or hands
-  it to a call, `cli_refusal(main, argv)`), or, for a notebook, names the notebook's file. A reference is not
+  its file at any depth, **calls** one of **that route's own** callables: its `[route_callables]` entry, its
+  row's `callables` or the target of its `pyproject.toml` script or entry point (or hands it to a call,
+  `cli_refusal(main, argv)`), starts its script in a `subprocess` call with a literal argument list
+  (`["toy", ...]`, `[sys.executable, "-m", "toy.cli", ...]`), or, for a notebook, names the notebook's file.
+  Another route's callable does not count: a Python-only test does not run the CLI or a notebook row (Spec
+  issue 109). A reference is not
   a call (`assert main` runs nothing), and `subprocess.run` does not reach a route called `run`. Each declared
-  refusal is reached on every route that applies it by a test that calls the route's callable **and** names
+  refusal is reached on every route that applies it by a test that runs that route so **and** names
   the code. Every route callable is defined in the package; a test the register names exists. With
   `--test-report`, each passed. G10 checks that the routes are run, not that their outputs are compared (the
-  shared comparison is `equivalence.py`'s; S10 G14 checks that it is used).
+  shared comparison is `equivalence.py`'s; S10 G14 checks that it is used). G14 reads the test, its fixtures and
+  the helpers and nested functions that code calls or hands to a call (a generator only when iterated). It skips
+  what its static reading sees cannot report a failure: code after a `return`, `raise`, `break`, `continue` or
+  `pytest.skip`/`fail`/`xfail`/`exit`; a body under `pytest.raises`/`assertRaises`/`suppress` of an
+  `AssertionError` (directly or through a name); an `except` that catches it without raising again; a `finally`
+  that returns, breaks or continues; a branch a literal condition excludes; a lambda.
+  **G14 limits (left to review):** a neutraliser applied indirectly (`ExitStack.enter_context(raises(...))`, a
+  file-local `@contextmanager` that wraps `raises`); a dead condition that depends on run-time values
+  (`if os.environ.get(...)`); a named result mutated before its assert (`d.clear()`, `d[:] = []`); a rebound
+  helper name (`assert_routes_identical = print`) or a monkeypatched one; a comparison run in another thread
+  (`Thread(target=...)`); a comparison of a route with itself. G14 does not prove the routes had the same input.
+  **G10 limits:** a route callable is matched by its bare name (a file-local `def main` counts as the CLI); a
+  callable the test monkeypatches still counts; a notebook named but not executed counts, and one found by
+  `glob("*.ipynb")` does not; a CLI test that only runs `--help` counts; a command line built outside the
+  `subprocess` call, or run with `shell=True`, is not read; a refusal counts on a route when one test of the
+  refusal runs the route and names the code, even in different places. **G1 limits:** the JUnit report is not
+  bound to a commit (CI must write it in the same job, on the same checkout), and a parametrized test some of
+  whose cases were deselected passes on the cases that ran.
 
 What the gates do not catch is in ADR 0014 S7: two formulas that compute one quantity with different
 primitives. Review still checks new math against the register.
+
+## Proposed documentation gates D1/D2 (not yet active)
+
+[ADR 0016](../../docs/adr/0016-federated-documentation.md) and its [documentation standard](../../docs/documentation-standard.md) propose a common README and standalone entry guide for every software brick. The draft `documentation.py` and `documentation_usage.py` (with `doc_links.py`, shared with `tools/check_doc_links.py`) check the two source Markdown files offline. They are vendored with this folder but inactive in a brick until its register opts in with `[documentation] adopted = true` (ADR 0016 D-E, S10); their findings are never baselined. Shared notebook-cell composition (ADR 0016 D-G) is deferred until after the coordinated release. Run `python tools/gates/documentation.py --audit /path/to/brick` for an audit. Spec self-tests: `python -I -m unittest discover -s tools -p test_documentation.py -v`. This draft is not called by `gates.py`; it does not change G1-G14, CI or baseline rules.
