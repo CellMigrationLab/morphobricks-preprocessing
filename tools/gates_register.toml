@@ -169,6 +169,11 @@ value = 0.99
 # dataset LOW (0.5) and HIGH (2.0): registering them reads `len(x) < 2` and widget `step=0.5` as copies.
 
 [[constants]]
+name = "SQUARE_TOLERANCE"
+home = "morphobricks_preprocessing.pixel_size_checks"
+value = 0.001
+
+[[constants]]
 name = "FLOW_ITERATIONS"
 home = "morphobricks_preprocessing.segmentation_cellpose_settings"
 value = 200

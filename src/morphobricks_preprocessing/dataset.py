@@ -37,6 +37,7 @@ CONSISTENCY_CODES = (
     "invalid_physical_calibration",
     "partial_pixel_size",
     "non_square_pixels",
+    "near_square_pixels",
     "unbalanced_images",
     "repeat_missing_conditions",
 )

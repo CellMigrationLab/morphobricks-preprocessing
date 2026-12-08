@@ -146,15 +146,31 @@ def test_partial_and_non_square_pixel_sizes_are_named(tmp_path):
     root = tmp_path / "exp"
     write_ome(root / "c/square.ome.tif", axes="YX", PhysicalSizeX=0.5, PhysicalSizeY=0.5)
     write_ome(root / "c/x_only.ome.tif", axes="YX", PhysicalSizeX=0.5)
-    write_ome(root / "c/wide.ome.tif", axes="YX", PhysicalSizeX=0.5, PhysicalSizeY=0.5004)
+    write_ome(root / "c/wide.ome.tif", axes="YX", PhysicalSizeX=0.5, PhysicalSizeY=0.51)
     report = inspect_images(root, ["c/square.ome.tif", "c/x_only.ome.tif", "c/wide.ome.tif"])
     partial = issue(report.issues, "partial_pixel_size")
     assert partial.paths == ("c/x_only.ome.tif",)
     assert "X 0.5 micrometres, Y unknown" in partial.message
     assert "refuse" in partial.message
     wide = issue(report.issues, "non_square_pixels")
-    assert wide.paths == ("c/wide.ome.tif",) and "0.5004" in wide.message
-    assert "exactly equal" in wide.message and "refuse" in wide.message
+    assert wide.paths == ("c/wide.ome.tif",) and "0.51" in wide.message
+    assert "more than 0.1 %" in wide.message and "refuse" in wide.message
+    assert "near_square_pixels" not in codes(report.issues)
+
+
+def test_near_square_pixel_sizes_get_a_note_not_the_refusal(tmp_path):
+    """Within 1e-3 (relative, to the mean) the sizes are read as square, as MorphoFeature does."""
+    root = tmp_path / "exp"
+    # |Y - X| / mean: 0.0004 / 0.5002 = 8.0e-4 (near); 0.0006 / 0.5003 = 1.2e-3 (not near).
+    write_ome(root / "c/near.ome.tif", axes="YX", PhysicalSizeX=0.5, PhysicalSizeY=0.5004)
+    write_ome(root / "c/far.ome.tif", axes="YX", PhysicalSizeX=0.5, PhysicalSizeY=0.5006)
+    report = inspect_images(root, ["c/near.ome.tif", "c/far.ome.tif"])
+    near = issue(report.issues, "near_square_pixels")
+    assert near.paths == ("c/near.ome.tif",) and "0.5004" in near.message
+    assert "read them as square, at their mean" in near.message
+    assert "both recorded sizes are kept" in near.message and "refuse" not in near.message
+    far = issue(report.issues, "non_square_pixels")
+    assert far.paths == ("c/far.ome.tif",) and "refuse" in far.message
 
 
 def test_square_and_uncalibrated_images_are_not_named(tmp_path):
