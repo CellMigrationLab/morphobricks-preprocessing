@@ -88,6 +88,11 @@ class RunRequest:
     histogram_settings, intensity_settings
         The fields given over the recorded ones (else the defaults); None when none is given
         (the run then takes the recorded ones).
+    plan_target
+        The plan it was resolved against (:func:`plan_target`): its experiment folder, its
+        output folder and the earlier run's generation. :func:`.dataset_run.preprocess_dataset`
+        runs the request only with a plan of the same target (review bw, blocker B2); None (a
+        request not made by :func:`resolve_run_request`) is run with no plan.
     """
 
     given: Mapping[str, Any]
@@ -97,6 +102,7 @@ class RunRequest:
     bin_count: int | None
     histogram_settings: HistogramSettings | None
     intensity_settings: IntensityCheckSettings | None
+    plan_target: tuple[str | None, str | None, str | None] | None = None
 
     def run_arguments(self) -> dict[str, Any]:
         """Return the keyword arguments of :func:`.run.run_experiment` this request gives."""
@@ -243,6 +249,22 @@ def resolve_run_request(
         bin_count=given.get("bin_count"),
         histogram_settings=histogram,
         intensity_settings=intensity,
+        plan_target=plan_target(plan),
+    )
+
+
+def plan_target(plan: PreprocessingPlan) -> tuple[str | None, str | None, str | None]:
+    """Return what a run request is bound to: the plan's experiment, output folder and generation.
+
+    The experiment and output folders resolved, as text; the generation is the plan's
+    ``recorded_sha256`` (the earlier run its settings were resolved against, br blocker 3).
+    """
+    experiment = getattr(plan, "experiment", None)
+    output = getattr(plan, "output_folder", None)
+    return (
+        None if experiment is None else str(Path(experiment).resolve()),
+        None if output is None else str(Path(output).resolve()),
+        getattr(plan, "recorded_sha256", None),
     )
 
 
@@ -343,6 +365,7 @@ __all__ = [
     "default_max_ram",
     "given_settings",
     "layered_workers",
+    "plan_target",
     "replaced_workers",
     "resolve_run_request",
     "save_run_settings",
