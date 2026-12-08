@@ -375,8 +375,8 @@ def _run_request(
         workers = layered_workers(given, options)
         for key in replaced_workers(given, options):  # decision 55: said, never silent
             other = "max_ram" if key == "workers" else "workers"
-            option = f"--{other.replace('_', '-')} {getattr(args, other)}"
-            print(f"{option}: the settings file's {key} ({given[key]}) is not used")
+            option = f"--{other.replace('_', '-')} {_shown(other, getattr(args, other))}"
+            print(f"{option}: the settings file's {key} ({_shown(key, given[key])}) is not used")
         given = {k: v for k, v in given.items() if k not in WORKER_KEYS} | options | workers
         if "robust_quantiles" in given:
             given["robust_quantiles"] = tuple(given["robust_quantiles"])
@@ -425,3 +425,10 @@ def image_type_note(
     if review is not None and review.suggested and review.suggested != used:
         lines.append(f"  (the headers suggest {review.suggested}: {review.reason})")
     return "\n".join(lines)
+
+
+def _shown(key: str, value: object) -> object:
+    """Show a ``max_ram`` byte count as a size (``2.0 GiB``; ``0``: no cap), else ``value``."""
+    if key != "max_ram" or not isinstance(value, int):
+        return value
+    return "0 (no cap)" if value == 0 else f"{value / 2**30:g} GiB"

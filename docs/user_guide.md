@@ -93,19 +93,21 @@ particular:
   model), and for one GPU refusal. The combined notebook's Cellpose cells (4 and 5) have no
   route test yet.
 - **Run settings.** The route test sets no number of workers: each route uses the default.
-  One settings file serves every route: Python's
-  `preprocess_dataset(plan, settings="run.toml")`, the command line's `run --settings run.toml`
-  and the notebook's **Load settings** / **Save settings** (in Settings). One resolver
+  One settings file serves every route: Python's `preprocess_dataset(plan,
+  settings="run.toml")`, the command line's `run --settings run.toml` and the notebook's
+  **Load settings** / **Save settings** (in Settings). One resolver
   (`run_request.resolve_run_request`) reads it on each route: a key the file names wins, then
   the value the earlier run recorded, then the default. A partial file changes only what it
-  names; a command-line option wins over the file. A file written by `settings -o` or **Save
-  settings** is complete: it names every value that shapes the results (the histogram range too), so editing one key of
-  it sets every other value to the file's, not to the earlier run's. A hand-written partial
-  file is the override form. A route test runs the same partial file on
-  the three routes and compares every output. The defaults are the same on every route (owner
-  decision of 7 December 2026): images are read **Auto** at once, capped at half the memory
-  available when the run starts, and one at a time when that memory cannot be read or that
-  cap cannot hold the largest image the run still has to read (reported as
+  names; a command-line option wins over the file. A file written by `settings -o` names every
+  value but `bin_count` and `verify_content`; one written by **Save settings** names every
+  value but `bin_count` when it is the pixel type's default and resets no other count. A key
+  left out keeps the earlier run's value; every other value, the histogram range included, is
+  the file's, so editing one key of such a file sets the rest to the file's values, not to the
+  earlier run's. A hand-written partial file is the override form. A route test runs the same
+  partial file on the three routes and compares every output. The defaults are the same on
+  every route (owner decision of 7 December 2026): images are read **Auto** at once, capped at
+  half the memory available when the run starts, and one at a time when that memory cannot be
+  read or that cap cannot hold the largest image the run still has to read (reported as
   `default_cap_read_serially`). The run itself works the default out when it starts; the
   notebook previews it. `tests/test_run_workers_bytes.py` checks that 1, 2, 4 and auto workers
   write the same bytes on its fixtures.
@@ -779,11 +781,15 @@ print(result.written, result.read, result.unchanged, result.output_folder)
 Settings: pass a settings file (or a mapping of the same sections) as `settings=` (keyword
 only): `mp.preprocess_dataset(plan, settings="run.toml")`. A key the file names wins, then the
 earlier run's recorded value, then the default; a partial file changes only what it names. A
-file written by `settings -o` or **Save settings** is complete (it names every value that
-shapes the results, the histogram range too): editing one key of it sets the rest to the file's values. Write a partial
-file by hand to change only some values. Images are read Auto at once by default, capped at half the available memory (one at a time
-when it cannot be read, or when that cap cannot hold the largest image to read: reported as
-`default_cap_read_serially`). See [Reference H](#reference-h-python-lower-level-functions-and-settings).
+file written by `settings -o` names every value but `bin_count` and `verify_content`; one
+written by **Save settings** names every value but `bin_count` when it is the pixel type's
+default and resets no other count. A key left out keeps the earlier run's value; every other
+value, the histogram range included, is the file's, so editing one key of such a file sets the
+rest to the file's values, not to the earlier run's. Write a partial file by hand to change only
+some values. Images are read Auto at once by default, capped at half the available memory (one
+at a time when it cannot be read, or when that cap cannot hold the largest image to read:
+reported as `default_cap_read_serially`).
+See [Reference H](#reference-h-python-lower-level-functions-and-settings).
 
 **On the command line.**
 
@@ -3103,13 +3109,14 @@ outlier_limit = 4.0
 ```
 
 run on an output folder whose earlier run used a robust histogram range keeps the robust range
-and changes only the outlier limit. That is the override form. A file written by
-`settings -o` or the notebook's **Save settings** is complete instead: it names every value
-that shapes the results (`histogram_range` included), so a run with it takes none of the earlier run's values, and
-editing one key of it sets every other value to the file's. **Save settings** writes the values
-shown in its widgets (the number of workers and the memory cap only when you changed them).
-`workers` defaults to `"auto"` and `max_ram` to half the memory available when the run starts
-(`0`: no cap), the same on every route.
+and changes only the outlier limit. That is the override form. A file written by `settings -o`
+names every value but `bin_count` and `verify_content`; one written by **Save settings** names
+every value but `bin_count` when it is the pixel type's default and resets no other count. A key
+left out keeps the earlier run's value; every other value, the histogram range included, is the
+file's, so editing one key of such a file sets the rest to the file's values, not to the earlier
+run's. **Save settings** writes the values shown in its widgets (the number of workers and the
+memory cap only when you changed them). `workers` defaults to `"auto"` and `max_ram` to half the
+memory available when the run starts (`0`: no cap), the same on every route.
 
 From the command line, `settings` writes the effective settings, to start a file to edit, keep
 beside the results or share. It reads no experiment and writes nothing else:

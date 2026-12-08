@@ -443,8 +443,8 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             plan = replace(plan, recorded_sha256=self._recorded_generation)
         result = preprocess_dataset(plan, settings=self._run_request(plan), progress=self._progress)
         if any(issue.code == EARLIER_RUN_CHANGED for issue in result.issues):
-            self._prefill_for = None  # show the run now recorded; the next press runs it
-            self._prefill_from_output()
+            self._refill_unedited()  # the run now recorded, with every value the user edited
+            self._settings_edited()
         return result
 
     def _checking(self, phase: str, done: int, total: int, path: str) -> None:

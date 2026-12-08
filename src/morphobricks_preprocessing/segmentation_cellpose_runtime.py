@@ -82,9 +82,17 @@ def check_dinov3_loaded(vit: object, model: str | None, commit: str) -> None:
 
 
 def _same(what: str, loaded: str | None, installed: str | None) -> None:
-    """Refuse when both versions are known and differ."""
-    if loaded is not None and installed is not None and loaded != installed:
-        raise SegmentationError(RESTART.format(what=what, loaded=loaded, installed=installed))
+    """Refuse when both versions are known and differ.
+
+    A loaded version with a local tag (PyTorch's CUDA wheels: ``2.15.0+cu132``) is the same as
+    an installed one without it (their metadata says ``2.15.0``); two different local tags, or
+    two different releases, are not.
+    """
+    if loaded is None or installed is None or loaded == installed:
+        return
+    if "+" not in installed and loaded.split("+", 1)[0] == installed:
+        return
+    raise SegmentationError(RESTART.format(what=what, loaded=loaded, installed=installed))
 
 
 __all__ = ["CONSTRUCTORS", "RESTART", "check_dinov3_loaded", "check_loaded", "remember_dinov3"]

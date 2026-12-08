@@ -219,6 +219,25 @@ def test_a_newer_run_from_the_cli_is_a_change_before_the_notebook_runs(experimen
     assert nb.run().written
 
 
+def test_values_edited_before_a_refused_press_are_kept_and_run(experiment):
+    """Round 3, finding A: the refusal shows the run now recorded but keeps the user's edits."""
+    args = ["run", str(experiment), "--axes", "TYX", "--image-type", "fluorescence"]
+    assert main_described([*args, "--bins", "64"]) == 0
+    nb = ready(experiment)
+    nb.run_checks.outlier_limit.value = 7.5
+    nb.histogram_range.value = "robust"
+    assert main_described([*args, "--bins", "32"]) == 0  # written meanwhile
+    refused = nb.run()
+    assert [i.code for i in refused.issues if i.is_error] == ["earlier_run_changed"]
+    assert nb.run_checks.outlier_limit.value == 7.5 and nb.histogram_range.value == "robust"
+    assert nb.bins.value == 32  # not edited: the run now recorded
+    assert nb.run().written
+    manifest = read_manifest(output_of(experiment) / "run_manifest.json")
+    assert manifest.intensity_checks.outlier_limit == 7.5
+    assert manifest.settings.histogram.histogram_range == "robust"
+    assert manifest.settings.bin_count == 32
+
+
 @pytest.mark.parametrize("saturation", [0.07, 0.123456789, 1 / 3, 0.29, 0.57])
 def test_recorded_intensity_limits_come_back_exactly(experiment, saturation):
     limits = IntensityCheckSettings(outlier_limit=7 / 3, saturation_limit=saturation)

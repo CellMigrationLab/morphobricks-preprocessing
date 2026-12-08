@@ -184,6 +184,37 @@ class _Prefill:
         self._recorded_generation = None if output is None else recorded_generation(output)
         self._recorded = None if output is None else recorded_inputs(output, root)
 
+    def _refill_unedited(self) -> None:
+        """Show the run another route published since the prefill, keeping the user's edits.
+
+        After ``earlier_run_changed`` (review of 7 December 2026, round 3, finding A): the values
+        filled from the earlier run and not edited show the run now recorded, and the next press
+        is bound to it; a value the user edited (it differs from the one filled) is kept.
+        """
+        before = self._prefill_values()
+        edited = {key for key, value in before.items() if value != self._prefilled.get(key)}
+        edited |= {"bins"} & self._edited
+        self._prefill_for = None
+        self._prefill_from_output()
+        group = edited & {"recommended", "bins", "histogram"}
+        if "recommended" in group or (group and not before["recommended"]):
+            self.recommended.value = before["recommended"]  # ticked first: it sets the rest
+        if "bins" in group and not before["recommended"]:
+            self.bins.value = before["bins"]
+            self._edited.add("bins")
+        if "histogram" in group and not before["recommended"]:
+            self.histogram_range.value = before["histogram"][0]
+            self.robust_low.value, self.robust_high.value = before["histogram"][1:]
+        if "exclude" in edited:
+            self.exclude.value = before["exclude"]
+        if "intensity" in edited:
+            self.run_checks.use(before["intensity"])
+        if "singleton" in edited:
+            self.missing_as_singleton.value = before["singleton"]
+            self._edited.add("singleton")
+        if "verify_content" in edited:
+            self.verify_content.value = before["verify_content"]
+
     def _recorded_after_run(self) -> None:
         """Take the inputs the run just recorded as those of the output folder."""
         if self._prefill_for is not None:

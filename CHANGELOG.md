@@ -196,7 +196,7 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
   A plan therefore serves one run: running `preprocess_dataset(plan)` again after it published
   is refused with `earlier_run_changed` (plan again). The notebook's press is bound to the
   earlier run whose values it shows: one another route published in between is refused, and the
-  notebook then shows the run now recorded.
+  notebook then shows the run now recorded, keeping every value you edited.
   `RunRequest.sources` says `recorded` only for a value the run takes over (not for intensity
   limits an earlier run did not record, nor for a bin count recorded for another pixel type).
   In the notebook, a bin count you chose (edited or loaded) is kept when the folder is checked
@@ -210,6 +210,11 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
   the other is said: the command line prints one line, the notebook's "Settings loaded" names
   the value replaced (owner decision 55). A stale `run_execution.json` (of another generation
   than the manifest's) is not read (owner decision 57).
+
+- **Cellpose on a CUDA build of PyTorch is no longer refused as "PyTorch was replaced on disk".**
+  The loaded `torch.__version__` (`2.15.0+cu132`) was compared with the installed metadata's
+  version (`2.15.0`) as exact strings; a local tag on the loaded side alone is now the same
+  release. Two different releases, or two different local tags, are still refused.
 
 - **`check` accepts a described experiment whose acquisitions list different channels, as
   `run` does**: for a described experiment it leaves out the experiment-wide comparisons the

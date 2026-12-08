@@ -318,7 +318,7 @@ def test_workers_given_on_the_command_line_drop_the_files_max_ram(
     record = read_execution(out)
     assert (record["workers_chosen"], record["max_ram"]) == (2, None)
     # Never silently (owner decision 55): one line names the value not used.
-    line = "--workers 2: the settings file's max_ram (4294967296) is not used"
+    line = "--workers 2: the settings file's max_ram (4 GiB) is not used"
     assert capsys.readouterr().out.count(line) == 1
 
 
@@ -332,7 +332,7 @@ def test_a_cap_given_on_the_command_line_drops_the_files_number_of_workers(
     assert main_described([*argv, "--max-ram", "2GiB"]) == 0
     record = read_execution(out)
     assert (record["workers_chosen"], record["max_ram"]) == (AUTO, 2 * 2**30)
-    line = "--max-ram 2147483648: the settings file's workers (4) is not used"
+    line = "--max-ram 2 GiB: the settings file's workers (4) is not used"
     assert line in capsys.readouterr().out
 
 

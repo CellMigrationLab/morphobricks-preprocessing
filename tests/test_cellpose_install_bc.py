@@ -154,3 +154,28 @@ def test_a_dinov3_without_the_vitb_constructor_is_refused_for_cpdino_vitb(stub):
         cp.load_model("cpdino-vitb", "cpu")
     assert stub.constructed == []
     cp.load_model("cpdino", "cpu")  # its own constructor is there
+
+
+@pytest.mark.parametrize(
+    ("loaded", "installed", "same"),
+    [
+        ("2.15.0+cu132", "2.15.0", True),  # a CUDA wheel: its metadata has no local tag
+        ("2.15.0", "2.15.0", True),
+        ("2.15.0", "2.16.0", False),
+        ("2.15.0+cu132", "2.16.0", False),
+        ("2.15.0+cu132", "2.15.0+cu126", False),  # different local tags on both sides
+    ],
+)
+def test_a_local_version_tag_alone_is_not_a_replaced_torch(monkeypatch, loaded, installed, same):
+    # Round 3, finding B: torch.__version__ "2.15.0+cu132" against the metadata's "2.15.0" was
+    # refused as "PyTorch was replaced on disk" on every CUDA install.
+    torch = ModuleType("torch")
+    torch.__version__ = loaded
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.delitem(sys.modules, "cellpose.version", raising=False)
+    versions = {"torch": installed}
+    if same:
+        runtime.check_loaded(versions.get)
+    else:
+        with pytest.raises(SegmentationError, match="PyTorch was replaced"):
+            runtime.check_loaded(versions.get)
