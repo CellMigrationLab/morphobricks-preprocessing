@@ -35,6 +35,7 @@ from .mask_checks import mask_issues
 from .mask_review import MaskAxesQuestion, mask_axes_questions, mask_type_rows
 from .masks import MaskInventory
 from .metadata import TiffMetadata
+from .notebook_folder_inputs import has_default_output
 from .notebook_options import _WIDE
 from .notebook_progress import Wait
 from .notebook_render import issue_count_chips, issues_html
@@ -136,6 +137,8 @@ class _MasksCard:
         if root is None and not folder:
             return None
         root = Path(folder).resolve() if root is None else root
+        if not self._output_folder() and not has_default_output(root):
+            return None  # a drive or root folder (C:\), and no output folder typed
         given = GivenInputs(masks_folder=self._masks_given(), mask_axes=self._mask_axes or None)
         output = Path(self._output_folder() or default_output_folder(root)).resolve()
         # Every refresh of step 3 asks; the earlier run's manifest is read once per version.
@@ -150,6 +153,9 @@ class _MasksCard:
             self._paired_masks = None
             return None, None
         plan = self._planned_masks(root)
+        if plan is None:  # a drive or root, no output folder: the check refuses it (coded)
+            self._paired_masks = None
+            return None, None
         self._paired_masks = _pairing(plan)
         return plan.folder, plan.mask_axes or None
 

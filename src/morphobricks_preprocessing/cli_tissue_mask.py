@@ -19,7 +19,6 @@ nothing (exit status 1).
 from __future__ import annotations
 
 import argparse
-import shlex
 
 from .dataset_tissue import (
     DEFAULT_RULE,
@@ -29,6 +28,7 @@ from .dataset_tissue import (
     TissueMasksRefused,
     generate_tissue_masks,
 )
+from .printed_commands import quote_word
 from .run_inputs import RunInputs
 from .run_inputs_tissue import NOT_REUSED, provisional_note, tissue_next_steps
 from .validation import plural
@@ -196,11 +196,11 @@ def _recorded_masks(output: str) -> object:
 
 def _commands(output: str, ids: list[str], masks_root: object) -> list[str]:
     """Return the commands that declare the masks binary and check them (run, then masks)."""
-    types = " ".join(f"--type {shlex.quote(i)}=binary" for i in ids)
-    target = f"--output {shlex.quote(output)}"
+    types = " ".join(f"--type {quote_word(i)}=binary" for i in ids)
+    target = f"--output {quote_word(output)}"
     return [
         f"morphobricks-preprocessing declare-masks {target} {types} "
-        f"--masks {shlex.quote(str(masks_root))}",
+        f"--masks {quote_word(str(masks_root))}",
         f"morphobricks-preprocessing run {target}",
         f"morphobricks-preprocessing masks {target}",
     ]

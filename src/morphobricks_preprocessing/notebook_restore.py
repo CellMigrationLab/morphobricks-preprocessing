@@ -49,6 +49,7 @@ from .check_record import CHECK_RECORD_FILENAME
 from .description_file import DRAFT_FILENAME
 from .earlier_work import WHAT, EarlierWork, earlier_work, run_mismatch
 from .manifest import MANIFEST_FILENAME
+from .notebook_folder_inputs import has_default_output
 from .notebook_stepper import StepState
 from .validation import plural
 
@@ -80,6 +81,17 @@ class _RestoreEarlier:
         ui.set_visible(self.restore_box, False)
 
     # The trigger -------------------------------------------------------------------------
+
+    def _prefill_target(self) -> Path | None:
+        r"""Return :class:`.notebook_prefill._Prefill`'s target; None for a folder without one.
+
+        A drive or root folder (``C:\``, typed on the way to a folder; Windows CI) with no output
+        folder typed has no output folder to fill from, restore or compare with.
+        """
+        folder = ui.clean_path(self.folder.value)
+        if folder and not self._output_folder() and not has_default_output(folder):
+            return None
+        return super()._prefill_target()
 
     def _folders_edited(self) -> None:
         """Clear what was restored from another output folder, after a folder box was edited.

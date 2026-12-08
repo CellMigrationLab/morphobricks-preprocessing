@@ -8,7 +8,6 @@ the reader, the physical checks and the layouts, never here.
 
 from __future__ import annotations
 
-import shlex
 from collections.abc import Iterable
 from pathlib import PurePath
 
@@ -35,6 +34,7 @@ from .physical_check import (
     PhysicalIssue,
     UnitKey,
 )
+from .shell_words import quote_word
 from .type_names import type_name
 from .validation import ValidationIssue, error, warning
 
@@ -62,14 +62,14 @@ def declare_action(mask_type: str, output_folder: str | PurePath | None = None) 
     if output_folder is None:
         where, output = " (replacing OUTPUT with your output folder)", "OUTPUT"
     else:
-        output = shlex.quote(str(output_folder))
+        output = quote_word(str(output_folder))
     return _DECLARE.format(
         where=where,
         output=output,
-        instances=shlex.quote(f"{mask_type}=instances"),
-        name=shlex.quote(mask_type),
-        binary=shlex.quote(f"{mask_type}=binary"),
-        parent=shlex.quote(f"{mask_type}=parent_labels"),
+        instances=quote_word(f"{mask_type}=instances"),
+        name=quote_word(mask_type),
+        binary=quote_word(f"{mask_type}=binary"),
+        parent=quote_word(f"{mask_type}=parent_labels"),
     )
 
 

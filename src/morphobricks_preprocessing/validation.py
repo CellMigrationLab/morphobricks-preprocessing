@@ -101,3 +101,20 @@ def agree(items: Sized, one: str, several: str) -> str:
         ``one`` for exactly one item, ``several`` otherwise.
     """
     return one if len(items) == 1 else several
+
+
+class OutputFolderNeeded(ValueError):
+    r"""A drive or root folder as the experiment, and no output folder given (Windows CI).
+
+    Such a folder (``C:\``, ``/``) has no name and no parent, so it has no default output
+    folder beside it: the user has to choose one. A coded refusal (``code``), which the
+    notebook's folder check reports instead of raising.
+    """
+
+    code = "output_folder_needed"
+
+    def __init__(self, folder: object) -> None:
+        super().__init__(
+            f"{folder} is a drive or root folder: there is no folder next to it for the "
+            "results. Choose an output folder (--output)."
+        )

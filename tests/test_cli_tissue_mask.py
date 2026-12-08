@@ -167,7 +167,8 @@ def test_a_run_without_masks_folder_gets_one_recorded_as_run_masks_would(
     ]
     assert (folder / "HETissue" / IMAGE).is_file()
     manifest = json.loads((run.output_folder / "run_manifest.json").read_text())
-    assert manifest["masks"]["folder"] == str(folder)  # recorded as a run with --masks does
+    # Recorded as a run with --masks does: with "/" on every system (Windows CI).
+    assert manifest["masks"]["folder"] == folder.as_posix()
     from morphobricks_preprocessing.run_inputs import RunInputs
 
     assert RunInputs.open(run.output_folder).masks_root == folder

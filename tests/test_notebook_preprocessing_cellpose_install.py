@@ -211,8 +211,9 @@ def test_an_interrupted_install_kills_pip(monkeypatch):
 
 
 def test_pip_output_that_is_not_text_is_replaced_not_fatal():
+    # 0x81 is text in neither UTF-8 nor cp1252 (Windows CI: cp1252 reads 0xE9 as "\u00e9").
     lines = []
-    child = "import sys; sys.stdout.buffer.write(b'Downloading caf\\xe9 (1 MB)\\n')"
+    child = "import sys; sys.stdout.buffer.write(b'Downloading caf\\x81 (1 MB)\\n')"
     cellpose_install._pip([sys.executable, "-c", child], lines.append)
     assert lines == ["Downloading caf\ufffd (1 MB)"]
 

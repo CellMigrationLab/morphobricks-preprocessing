@@ -36,10 +36,10 @@ otherwise; argparse exits with 2 on options it cannot read.
 from __future__ import annotations
 
 import argparse
+import functools
 import logging
-import shlex
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from .cli_calibrate import add_calibrate_parser, calibrate_command, calibration_summary
@@ -60,10 +60,11 @@ from .cli_run import (
 from .cli_settings import add_settings_parser, settings_command
 from .cli_tissue_mask import add_tissue_mask_parser, tissue_mask_command
 from .dataset_check import DatasetCheck, validate_dataset
-from .discovery import default_output_folder
+from .discovery import OutputFolderNeeded, default_output_folder
 from .log_target import log_refusal, run_log_refusal
 from .mask_text import mask_summary
 from .masks import mask_axes_option
+from .printed_commands import quote_word
 from .report import (
     axis_check_summary,
     balance_summary,
@@ -181,6 +182,21 @@ _STANDALONE = {
 """The commands that open what they need themselves (no log, lock or recorded experiment)."""
 
 
+def _refusing_a_root(run: Callable[[Sequence[str] | None], int]) -> Callable[..., int]:
+    """Print :class:`.OutputFolderNeeded` (a drive or root, no ``--output``) as a refusal."""
+
+    @functools.wraps(run)
+    def refusing(argv: Sequence[str] | None = None) -> int:
+        try:
+            return run(argv)
+        except OutputFolderNeeded as exc:
+            print(f"{exc} ({exc.code})")
+            return 1
+
+    return refusing
+
+
+@_refusing_a_root
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command line; return the exit status."""
     _safe_output()
@@ -407,14 +423,14 @@ def check_status(
     saved = f" Report saved to {path}." if path else ""
     if blocked:
         return f"Header check failed.{saved} Correct the errors above, then repeat the check."
-    words = ["morphobricks-preprocessing run", shlex.quote(args.experiment)]
+    words = ["morphobricks-preprocessing run", quote_word(args.experiment)]
     if args.output:
-        words.append(f"--output {shlex.quote(args.output)}")
-    words += [f"--exclude {shlex.quote(item)}" for item in args.exclude]
+        words.append(f"--output {quote_word(args.output)}")
+    words += [f"--exclude {quote_word(item)}" for item in args.exclude]
     if args.masks:
-        words.append(f"--masks {shlex.quote(args.masks)}")
+        words.append(f"--masks {quote_word(args.masks)}")
     stated = args.mask_axes or {}  # read by main into {type: roles}
-    words += [f"--mask-axes {shlex.quote(f'{kind}={value}')}" for kind, value in stated.items()]
+    words += [f"--mask-axes {quote_word(f'{kind}={value}')}" for kind, value in stated.items()]
     if roles:
         words.append(f"--axes {roles}")
     if missing:

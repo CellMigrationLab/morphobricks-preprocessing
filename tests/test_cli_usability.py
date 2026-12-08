@@ -250,15 +250,16 @@ def test_an_undeclared_mask_type_with_a_space_is_quoted_in_the_fix():
     from morphobricks_preprocessing.description_run_text import physical_issue
     from morphobricks_preprocessing.physical_check import MASK_TYPE_NOT_DECLARED
     from morphobricks_preprocessing.physical_unit import PhysicalIssue
+    from morphobricks_preprocessing.shell_words import quote_word as q  # the system's quoting
 
     issue = physical_issue(PhysicalIssue(MASK_TYPE_NOT_DECLARED, None, detail="Cell outlines"))
-    assert "--type 'Cell outlines=instances'" in issue.action
-    assert "--ignore 'Cell outlines'" in issue.action
-    assert "use 'Cell outlines=binary'" in issue.action
+    assert f"--type {q('Cell outlines=instances')}" in issue.action
+    assert f"--ignore {q('Cell outlines')}" in issue.action
+    assert f"use {q('Cell outlines=binary')}" in issue.action
     named = physical_issue(
         PhysicalIssue(MASK_TYPE_NOT_DECLARED, None, detail="cells"), "/data/my out"
     )
-    assert "declare-masks --output '/data/my out' --type cells=instances" in named.action
+    assert f"declare-masks --output {q('/data/my out')} --type cells=instances" in named.action
     assert "OUTPUT" not in named.action
 
 
@@ -371,12 +372,22 @@ def test_declare_masks_without_a_masks_folder_names_no_placeholder_folder(tmp_pa
     assert f"morphobricks-preprocessing run --output {out}\n" in text  # the recorded experiment
 
 
+@pytest.mark.parametrize("command", ["check", "run", "masks"])
+def test_a_drive_or_root_folder_without_output_is_refused_with_its_code(tmp_path, capsys, command):
+    # Review of #640: default_output_folder raised "has an empty name" for C:\ or /.
+    assert main([command, tmp_path.anchor]) == 1
+    said = capsys.readouterr().out
+    assert "is a drive or root folder" in said and "(output_folder_needed)" in said
+    assert "--output" in said
+
+
 def test_declare_masks_with_a_masks_folder_names_it(tmp_path, capsys):
     from morphobricks_preprocessing.cli_declare_masks import next_commands
+    from morphobricks_preprocessing.shell_words import quote_word  # the system's quoting
 
     lines = next_commands(str(tmp_path / "out"), str(tmp_path / "my masks"))
     run_line = next(line for line in lines if "morphobricks-preprocessing run" in line)
-    assert run_line.endswith(f"--masks '{tmp_path / 'my masks'}'")
+    assert run_line.endswith(f"--masks {quote_word(str(tmp_path / 'my masks'))}")
     assert all("Add --masks" not in line for line in lines)
 
 

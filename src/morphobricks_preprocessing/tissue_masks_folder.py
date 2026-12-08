@@ -15,13 +15,13 @@ Nothing is created when the run is refused: a folder this module created is remo
 from __future__ import annotations
 
 import os
-import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
 from .report import format_issues
 from .run import run_experiment
 from .run_inputs import RunInputs
+from .shell_words import quote_word
 from .validation import has_errors
 
 MASKS_SUFFIX = "_masks"
@@ -64,7 +64,7 @@ def create_masks_folder(run: RunInputs, folder: str | os.PathLike | None) -> Cre
     target = Path(folder).resolve() if folder else default_masks_folder(run.experiment_root)
     created = not target.exists()
     if not created and (not target.is_dir() or any(target.iterdir())):
-        output, masks = shlex.quote(str(run.output_folder)), shlex.quote(str(target))
+        output, masks = quote_word(str(run.output_folder)), quote_word(str(target))
         raise MasksFolderRefused(
             f"{target} already exists and is not an empty folder. Choose another empty folder "
             "with --masks. If this is your experiment's existing masks folder, register it "

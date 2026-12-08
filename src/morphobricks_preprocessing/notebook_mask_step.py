@@ -36,6 +36,7 @@ from .mask_text import (
     mask_thresholds_used,
     mask_type_rows,
 )
+from .notebook_folder_inputs import has_default_output
 from .notebook_mask_conversion import MaskConversionCard
 from .notebook_output import _LockCard
 from .notebook_progress import Wait
@@ -139,7 +140,9 @@ class _MaskStepCard:
         folder = ui.clean_path(self.folder.value)
         if output:
             return Path(output).resolve()
-        return default_output_folder(Path(folder).resolve()).resolve() if folder else None
+        if not folder or not has_default_output(folder):  # none, or a drive or root (C:\)
+            return None
+        return default_output_folder(Path(folder).resolve()).resolve()
 
     def _mask_step_stale(self) -> None:
         """Clear the step and disable it while a run replaces the results it describes."""
