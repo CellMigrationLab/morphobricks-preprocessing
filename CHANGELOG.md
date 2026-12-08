@@ -53,6 +53,14 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Changed
 
+- **Gates from MorphoBricks-Spec `spec-2026-12-08`; the five deferred constants registered (L34, owner
+  decision 65 of 8 December 2026).** `tools/gates/` is re-vendored from the Spec tag (G6 literal types, scoped
+  `Owner-decision:` trailers). Registered with the literal scan on: `mask_scan.INSIDE_PIXEL_SHARE` (0.5),
+  `mask_scan.SAME_OBJECTS_IOU` (0.5), `mask_scan.GROUPED_MEDIAN_PIECES` (2.0), and the unbalanced-images
+  warning bounds, renamed from `dataset.LOW`/`dataset.HIGH` to `dataset.UNBALANCED_IMAGES_LOW` (0.5) and
+  `dataset.UNBALANCED_IMAGES_HIGH` (2.0); the notebook's outlier-limit widget bound is the new constant
+  `notebook_plots.OUTLIER_LIMIT_MIN` (0.5). No value changes. `dataset.LOW`/`HIGH` were not public API.
+
 - **One run-request resolver on every route (owner decision 10 of 7 December 2026).** The
   run's settings are resolved by one function, `run_request.resolve_run_request(plan,
   settings)`, on every route: Python's `preprocess_dataset(plan, settings=...)` (a settings

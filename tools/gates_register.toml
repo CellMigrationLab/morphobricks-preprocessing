@@ -194,7 +194,7 @@ home = "morphobricks_preprocessing.mask_scan"
 value = 2.0
 
 # A condition and biological repeat with fewer than half the median number of images is flagged as
-# unbalanced: the owner's rule of normalization plan N37, a round factor chosen to flag clear gaps.
+# unbalanced: the owner's rule of normalization plan N37.
 # Lower, fewer are flagged; higher, ordinary variation in image counts raises warnings. It only warns.
 [[constants]]
 name = "UNBALANCED_IMAGES_LOW"
