@@ -44,6 +44,12 @@ from .planes import Plane
 from .run_labels import NO_LABELS, RunLabels
 from .validation import plural
 
+OUTLIER_LIMIT_MIN = 0.5
+"""The smallest outlier limit, in robust deviations, the notebook's widget accepts. A bound of
+the interface, not a scientific threshold: the checks accept any positive limit, and the
+widget stops at one step (0.5) above zero. Registered in ``tools/gates_register.toml``
+(ADR 0014 G3, G6; decision 65 of 8 December 2026)."""
+
 
 class IntensityPanel:
     """The intensity checks of one histogram table: warnings, limits and plots (follow-up P5).
@@ -133,7 +139,7 @@ class IntensityPanel:
         defaults = INTENSITY_DEFAULTS
         self.outlier_limit = widgets.BoundedFloatText(
             value=defaults.outlier_limit,
-            min=0.5,
+            min=OUTLIER_LIMIT_MIN,
             max=100,
             step=0.5,
             description="Outlier limit",

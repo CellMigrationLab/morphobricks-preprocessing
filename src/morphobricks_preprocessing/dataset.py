@@ -44,9 +44,10 @@ CONSISTENCY_CODES = (
 """Codes of the issues shown together as the dataset consistency of an experiment."""
 
 # A condition and biological repeat is unbalanced when its number of images is
-# below LOW or above HIGH times the median of all of them (N37).
-LOW = 0.5
-HIGH = 2.0
+# below UNBALANCED_IMAGES_LOW or above UNBALANCED_IMAGES_HIGH times the median of all
+# of them (normalization plan N37).
+UNBALANCED_IMAGES_LOW = 0.5
+UNBALANCED_IMAGES_HIGH = 2.0
 
 
 @dataclass(frozen=True)
@@ -336,7 +337,7 @@ def _repeat_folder(leaf) -> str:  # noqa: ANN001
 
 
 def _unbalanced(images: int, median: float) -> bool:
-    return images < LOW * median or images > HIGH * median
+    return images < UNBALANCED_IMAGES_LOW * median or images > UNBALANCED_IMAGES_HIGH * median
 
 
 def _unbalanced_issues(balance: BalanceTable) -> list[ValidationIssue]:

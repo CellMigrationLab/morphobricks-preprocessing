@@ -48,8 +48,9 @@ python tools/gates/gates.py --check-against origin/main --test-report report.xml
   `REF`'s too: a raised limit, a new primitive home, a removed constant, math entry, fast variant, route,
   refusal or wrapper rule, a constant's value changed, a literal scan turned off, a changed route callable or
   a new row callable, a new display call, a notebook excluded or allowed a tag, a changed `[brick]` folder all
-  fail. An `Owner-decision: ...` trailer in
-  a commit of `REF..HEAD` admits them, printed with the decision. A `REF` that is not available fails;
+  fail. An `Owner-decision: ...` trailer in a commit of `REF..HEAD` admits **only the items it names**, each in
+  backticks (see [Owner decisions](#owner-decisions-g2)), printed with the decision. A `REF` that is not
+  available fails;
 - `--test-report XML`: G1, every test the gates rely on (route rows, refusals, fast-variant tests) passed in a
   JUnit report (`pytest --junitxml=report.xml`); skipped, failed or absent fails;
 - `--lower-baseline`: lower entries to the code and drop fixed ones; it never adds or raises an entry. Like
@@ -58,7 +59,7 @@ python tools/gates/gates.py --check-against origin/main --test-report report.xml
   code moves or is renamed; each records `renamed_from`, so `--check-against` compares it with its old entry;
 - `--write-baseline --reason TEXT`: the explicit regeneration of G2 (a brick's first baseline, its audit, or a
   raise the owner decided). Known entries keep their reason; `--check-against` still refuses the new ones
-  unless a commit carries the owner's decision as an `Owner-decision:` trailer;
+  unless a commit carries the owner's decision as an `Owner-decision:` trailer naming them;
 - `--list`: print every finding, baselined or not.
 
 Wiring (G1): `tools/check.py` runs `python tools/gates/gates.py`; CI on every pull request runs it with
@@ -86,7 +87,9 @@ dtype and names) and missing cells and bit-identical values (`0.0` is not `-0.0`
 `1` is not `True` and `None` is not `NaN`). CSV and TSV are read as text, with the run roots and timestamps
 replaced in cells, and their layout (quoting, line endings) is compared too. Records (`.json`, `.jsonl`,
 `.toml`) are compared after masking the volatile keys (default: the run's own timestamps and duration only;
-`time_interval`, `exposure_time` or `track_duration` are compared) and replacing the run roots by `<ROOT>`;
+`time_interval`, `exposure_time` or `track_duration` are compared; an `_at` key only when it names an event of
+the run, `written_at`, `started_at`, `created_at`, `saved_at`, `checked_at`..., so `acquired_at` is compared; a date
+alone is compared, a date with a time of day is masked) and replacing the run roots by `<ROOT>`;
 every other file byte for byte, roots and timestamps replaced. A refusal is compared by its code (the
 exception's `code`, else the first `UPPER_CASE` word of its message or output). `cli_refusal(main, argv)` turns
 a command's non-zero exit, returned or raised, into a refusal with the code it printed. `route_differences` and
@@ -127,6 +130,31 @@ index), `env`, `cwd` (`"{work}"`: run in the temporary folder, for a notebook th
 identical by a SHA-256 test. The brick's `tools/check.py` imports it from `tools/gates/`, and the pin test
 replaces the SHA-256 test.
 
+## Owner decisions (G2)
+
+A change that `--check-against` refuses (a baseline entry new or grown, a register loosening) is admitted by an
+`Owner-decision:` trailer, in any commit of `REF..HEAD`, that names it. A trailer names an item by quoting its
+**subject** in backticks; the rest of the line is the decision (who, when, why). One trailer may name several
+items, and a change may carry several trailers. Each refused line prints the trailer that would admit it.
+
+| Item | Subject | Example |
+|---|---|---|
+| a baseline entry | its key | `` `G6 src/pkg/reader.py::check literal ALPHA` `` |
+| every entry of a baseline the change introduces (a first baseline only; an existing baseline's new or grown entries are named by their keys) | the baseline's path | `` `tools/gates_baseline.json` `` |
+| a raised limit | `[limits] NAME` | `` `[limits] similarity` `` |
+| a constant removed, its scan turned off, its value changed | `[[constants]] removed: NAME`, `[[constants]] literal scan turned off: NAME`, `[[constants]] value: NAME` | `` `[[constants]] literal scan turned off: HIGH` `` |
+| any other register item | the printed line without its values: `TABLE CHANGE: ITEM` | `` `[primitives.homes] pkg.flow: *` ``, `` `[[routes]] removed: cli` ``, `` `[route_callables] cli` `` |
+
+```text
+Register dataset LOW and HIGH with the scan on
+
+Owner-decision: `G6 src/pkg/dataset.py::load literal HIGH` `[[constants]] value: HIGH` decision 26 of 7 December 2026
+```
+
+Subjects are compared after collapsing white space; a subject must fit on the trailer's line. A trailer that
+quotes no subject (the free text that admitted everything before 7 December 2026), or none of the items this change
+raises, admits nothing and is printed as a note.
+
 ## The baseline
 
 ```json
@@ -147,7 +175,7 @@ it with `--lower-baseline`), so the baseline always equals the code.
 | `[brick]` | all | `package` (required); `source`, `notebooks`, `tests`, `exclude` (globs of fixtures not read), `baseline`, `other_baselines` |
 | `[limits]` | G5, G9 | only stricter than ADR 0014: `min_body_statements` (6), `similarity` (0.85), `min_clone_tokens` (50), `max_cell_lines` (15), `max_command_statements` (25); a weaker, non-numeric or non-finite value fails |
 | `[[math]]` | G3, G7 | `name`, `home`, `what`, `edge_rules`, `fast_variants = [{name, home}]` |
-| `[[constants]]` | G3, G6 | `name`, `home`, `value`; `scan_value = false` with `why` stops the literal scan of a common value (a second assignment is still refused) |
+| `[[constants]]` | G3, G6 | `name`, `home`, `value` (of the type the home assigns: `2.0` for `X = 2.0`, `2` for `X = 2`); `scan_value = false` with `why` stops the literal scan of a common value (a second assignment is still refused) |
 | `[primitives]` | G4 | `extra` (the brick's primitives); `[primitives.homes]` module = primitives it may call, `"*"` for all |
 | `[wrappers]` | G8, G9 | `modules`, `layers` (code-rules layers that are wrappers), `commands` (fnmatch over `module.function`), `forbidden_imports`, `display_imports`, `display_calls` |
 | `[route_callables]` | G10 | route name = the function a test calls to run it |
@@ -173,8 +201,11 @@ it with `--lower-baseline`), so the baseline always equals the code.
 - **G6:** a registered constant's name assigned twice in its home or at all outside it; its value as a function
   default, a comparison operand or a keyword argument in a module that does not import **that** constant (by
   name, under any alias or as `module.NAME`; importing another constant of the same value does not count).
-  Assignments include unpacking, `:=` and loop targets; `obj.NAME = ...` and `obj[NAME] = ...` bind nothing. Plot geometry keywords (`figsize`, `width`, `fontsize`...) are not scanned; `alpha`,
-  `size`, `value`, `min` and `max` are.
+  Assignments include unpacking, `:=` and loop targets; `obj.NAME = ...` and `obj[NAME] = ...` bind nothing. A
+  literal matches only a value of its own type (Spec issue #105): `2` never matches `2.0`, so `len(x) < 2` is
+  not a copy of `HIGH = 2.0`, while `len(x) >= 3` is a copy of `MIN_REPEATS = 3`. Plot and widget geometry
+  keywords (`figsize`, `width`, `fontsize`, `step`...) are not scanned; `alpha`, `size`, `value`, `min` and `max`
+  are. Positional arguments are not scanned (ADR 0014 G6 names defaults, comparisons and keywords).
 - **G7:** each fast variant has tests that run `fast_variants.check_fast_variant` (read through the imports;
   a local function of that name is not it) on its registered canonical function and itself, together covering
   random data and constant, missing and tied values. Naming the functions or the cases is not a test of them.

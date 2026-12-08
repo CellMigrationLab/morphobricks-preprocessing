@@ -60,6 +60,9 @@ SHARED_CHECK = "fast_variants.check_fast_variant"
 """G7: the one check a fast-variant test is recognised by (ADR 0014 S9, helper 2)."""
 OWNER_DECISION = re.compile(r"^Owner-decision:\s*(\S.*)$", re.MULTILINE)
 """G2: the commit trailer that records the owner's decision to raise a baseline or loosen the register."""
+DECISION_SUBJECT = re.compile(r"`([^`]+)`")
+"""G2: what an ``Owner-decision:`` trailer admits: each subject it quotes in backticks (L36). A trailer
+that quotes none (the free text of earlier trailers) is printed but admits nothing."""
 CELL_MAGICS_IN_PYTHON = frozenset({"time", "timeit", "capture", "prun"})
 """Cell magics whose body is Python (read by the gates); any other ``%%`` cell (bash, writefile) is not."""
 
@@ -244,8 +247,12 @@ def register_problems(brick: Brick) -> list[str]:
     for constant in brick.register.get("constants", []):
         node = _defined(brick.units, constant["home"], constant["name"])
         value = getattr(node, "value", None)
-        if node is None or scan.literal_value(value) != float(constant["value"]):
-            problems.append(f"G3 register: {constant['home']} does not assign {constant['name']} = {constant['value']}")
+        assigned, registered = scan.literal_number(value), scan.registered_number(constant["value"])
+        if node is None or not scan.same_number(assigned, registered):
+            other_type = assigned is not None and assigned == registered  # 2 and 2.0: G6 compares the type too
+            problems.append(f"G3 register: {constant['home']} does not assign {constant['name']} = {constant['value']}"
+                            + (f" (it assigns {assigned!r}: an int and a float are different values)" if other_type
+                               else ""))
         if constant.get("scan_value", True) is False and not str(constant.get("why", "")).strip():
             problems.append(f"G3 register: {constant['name']} turns its literal scan off without a 'why'")
     for module in brick.register.get("primitives", {}).get("homes", {}):
@@ -697,6 +704,20 @@ def owner_decisions(root: Path, ref: str) -> list[str]:
     return OWNER_DECISION.findall(done.stdout)
 
 
+def _subject(text: str) -> str:
+    """Return a G2 subject with its runs of white space made single spaces (how subjects are compared)."""
+    return " ".join(text.split())
+
+
+def decision_subjects(decision: str) -> set[str]:
+    """Return the subjects an ``Owner-decision:`` trailer's text admits: each span it quotes in backticks.
+
+    ``Owner-decision: `[[constants]] literal scan turned off: HIGH` `G6 src/p/a.py::f literal HIGH`
+    decision 26 of 7 December 2026`` admits those two and nothing else; free text admits nothing.
+    """
+    return {_subject(span) for span in DECISION_SUBJECT.findall(decision) if span.strip()}
+
+
 def _limit_values(register: Mapping) -> dict[str, float]:
     """Return the register's limits, ADR 0014's defaults filled in."""
     adr = Limits()
@@ -704,23 +725,37 @@ def _limit_values(register: Mapping) -> dict[str, float]:
 
 
 def register_loosenings(old: Mapping, new: Mapping) -> list[str]:
-    """G2: return how the register at HEAD lets more through than at the base.
+    """G2: return how the register at HEAD lets more through than at the base, one line per item.
 
     A threshold raised, a primitive given a new home, a constant or a fast variant removed or its
     literal scan turned off, a wrapper rule removed, a display call or import added, a route or a
     refusal removed or narrowed, a notebook excluded or allowed a tag, a baseline dropped, a
     folder the gates read changed: each needs the owner's recorded decision, as a baseline raise does.
     """
-    found = []
+    return [f"G2 register: {line}" for _, line in register_loosening_items(old, new)]
+
+
+def register_loosening_items(old: Mapping, new: Mapping) -> list[tuple[str, str]]:
+    """G2: return ``(subject, line)`` for each loosening :func:`register_loosenings` reports.
+
+    The subject is what an ``Owner-decision:`` trailer quotes to admit that one item: the table, the
+    change and the entry, without the values (``[limits] similarity``, ``[[constants]] removed: ALPHA``,
+    ``[[constants]] literal scan turned off: HIGH``, ``[[constants]] value: ALPHA``,
+    ``[primitives.homes] toy.flow: *``). The line is what is printed: the item with its values.
+    """
+    found: list[tuple[str, str]] = []
 
     def gained(what: str, before: Iterable, after: Iterable) -> None:
-        extra = sorted(set(map(str, after)) - set(map(str, before)))
-        if extra:
-            found.append(f"{what}: {extra}")
+        for item in sorted(set(map(str, after)) - set(map(str, before))):
+            found.append((f"{what}: {item}", f"{what}: {item}"))
+
+    def changed(subject: str, line: str) -> None:
+        found.append((subject, line))
 
     before_limits, after_limits = _limit_values(old), _limit_values(new)
-    found += [f"[limits] {name} {before_limits[name]} -> {value}" for name, value in after_limits.items()
-              if isinstance(value, (int, float)) and value > before_limits[name]]
+    for name, value in after_limits.items():
+        if isinstance(value, (int, float)) and value > before_limits[name]:
+            changed(f"[limits] {name}", f"[limits] {name} {before_limits[name]} -> {value}")
     for module, names in new.get("primitives", {}).get("homes", {}).items():
         gained(f"[primitives.homes] {module}", old.get("primitives", {}).get("homes", {}).get(module, []), names)
     gained("[primitives] extra removed", new.get("primitives", {}).get("extra", []),
@@ -728,9 +763,11 @@ def register_loosenings(old: Mapping, new: Mapping) -> list[str]:
     old_constants = {c["name"]: c for c in old.get("constants", [])}
     new_constants = {c["name"]: c for c in new.get("constants", [])}
     gained("[[constants]] removed", new_constants, old_constants)
-    found += [f"[[constants]] {name} value {old_constants[name]['value']} -> {constant['value']}"  # audit F05
-              for name, constant in sorted(new_constants.items())
-              if name in old_constants and float(constant["value"]) != float(old_constants[name]["value"])]
+    for name, constant in sorted(new_constants.items()):  # audit F05; a value of another type is another value
+        if name in old_constants and not scan.same_number(scan.registered_number(constant["value"]),
+                                                          scan.registered_number(old_constants[name]["value"])):
+            changed(f"[[constants]] value: {name}",
+                    f"[[constants]] {name} value {old_constants[name]['value']} -> {constant['value']}")
     canonical = lambda register: [f"{e['home']}.{e['name']}" for e in register.get("math", [])]  # noqa: E731
     gained("[[math]] removed", canonical(new), canonical(old))
     gained("[[constants]] literal scan turned off", [n for n, c in old_constants.items() if not c.get("scan_value", True)],
@@ -745,8 +782,10 @@ def register_loosenings(old: Mapping, new: Mapping) -> list[str]:
         gained(f"[wrappers] {key}", old_wrappers.get(key, []), new_wrappers.get(key, []))
     gained("[[routes]] removed", [r["name"] for r in new.get("routes", [])], [r["name"] for r in old.get("routes", [])])
     old_callables, new_callables = old.get("route_callables", {}), new.get("route_callables", {})
-    found += [f"[route_callables] {route}: {old_callables[route]!r} -> {new_callables.get(route)!r}"
-              for route in sorted(old_callables) if new_callables.get(route) != old_callables[route]]  # audit F06
+    for route in sorted(old_callables):  # audit F06
+        if new_callables.get(route) != old_callables[route]:
+            changed(f"[route_callables] {route}",
+                    f"[route_callables] {route}: {old_callables[route]!r} -> {new_callables.get(route)!r}")
     row_callables = lambda register: [f"{r['name']}: {c}" for r in register.get("routes", [])  # noqa: E731
                                       for c in r.get("callables", [])]
     gained("[[routes]] callables", row_callables(old), row_callables(new))
@@ -761,14 +800,14 @@ def register_loosenings(old: Mapping, new: Mapping) -> list[str]:
     tags = lambda books: [f"{r['path']}: {t}" for r in books.get("run", []) for t in r.get("allow_tags", [])]  # noqa: E731
     gained("[[notebooks.run]] allow_tags", tags(old_books), tags(new_books))
     if new_books.get("timeout", notebooks.DEFAULT_TIMEOUT) > old_books.get("timeout", notebooks.DEFAULT_TIMEOUT):
-        found.append(f"[notebooks] timeout {old_books.get('timeout')} -> {new_books.get('timeout')}")
+        changed("[notebooks] timeout", f"[notebooks] timeout {old_books.get('timeout')} -> {new_books.get('timeout')}")
     old_brick, new_brick = old.get("brick", {}), new.get("brick", {})
     gained("[brick] other_baselines removed", new_brick.get("other_baselines", []), old_brick.get("other_baselines", []))
     gained("[brick] exclude", old_brick.get("exclude", []), new_brick.get("exclude", []))
     for key in ("package", "source", "notebooks", "tests"):
         if old_brick.get(key) != new_brick.get(key):
-            found.append(f"[brick] {key} {old_brick.get(key)!r} -> {new_brick.get(key)!r}")
-    return [f"G2 register: {line}" for line in found]
+            changed(f"[brick] {key}", f"[brick] {key} {old_brick.get(key)!r} -> {new_brick.get(key)!r}")
+    return found
 
 
 def grown_against(brick: Brick, ref: str) -> tuple[list[str], list[str]]:
@@ -777,10 +816,18 @@ def grown_against(brick: Brick, ref: str) -> tuple[list[str], list[str]]:
     Every baseline entry new or larger than on ``ref`` (a new entry of size 0 included), and every
     loosening of the register (:func:`register_loosenings`). The baselines are those the register
     named at ``ref``, compared with the ones it names now (a renamed baseline is still compared; a
-    dropped one is a loosening). An ``Owner-decision:`` trailer in a commit of ``ref..HEAD`` admits
-    them: they are then printed as notes with the decision, never silently.
+    dropped one is a loosening).
+
+    An ``Owner-decision:`` trailer in a commit of ``ref..HEAD`` admits only the items it names, each
+    quoted in backticks (:func:`decision_subjects`): a baseline entry by its key, every entry of a
+    baseline the change introduces (a first baseline only) by its path, a register item by its subject
+    (:func:`register_loosening_items`). An admitted item is printed as a note with the decision, never
+    silently; an item no trailer names stays a problem, and a trailer that names nothing raised here
+    (the free text of earlier trailers included) is printed as a note and admits nothing.
     """
-    problems, notes, raised = [], [], []
+    problems: list[str] = []
+    notes: list[str] = []
+    raised: list[tuple[tuple[str, ...], str]] = []  # (the subjects that admit it, the line printed)
     old_text = _at(brick.root, ref, brick.register_name)
     old_register = tomllib.loads(old_text) if old_text is not None else None
     current = [brick.relative(brick.baseline), *brick.other_baselines]
@@ -792,7 +839,8 @@ def grown_against(brick: Brick, ref: str) -> tuple[list[str], list[str]]:
         pairs = [(old_config.get("baseline", DEFAULT_BASELINE), current[0]),
                  *((path, path) for path in old_config.get("other_baselines", []) if path in brick.other_baselines),
                  *((path, path) for path in brick.other_baselines if path not in old_config.get("other_baselines", []))]
-        raised += register_loosenings(old_register, brick.register)
+        raised += [((subject,), f"G2 register: {line}")
+                   for subject, line in register_loosening_items(old_register, brick.register)]
     for old_path, path in pairs:
         if not (brick.root / path).is_file():
             problems.append(f"G1: the baseline {path} the register names does not exist")
@@ -801,10 +849,10 @@ def grown_against(brick: Brick, ref: str) -> tuple[list[str], list[str]]:
         if before is None:
             if old_register is not None and old_path in [current[0], *old_register.get("brick", {}).get(
                     "other_baselines", [])]:
-                raised.append(f"G2 {path}: the register named it at {ref}, where it does not exist")
+                raised.append(((path,), f"G2 {path}: the register named it at {ref}, where it does not exist"))
             notes.append(f"G2: {old_path} does not exist at {ref}; this change introduces it")
             if old_register is not None:
-                raised += [f"G2 {path}: {key} is new ({size})"
+                raised += [((key, path), f"G2 {path}: {key} is new ({size})")
                            for key, size in sorted(_sizes((brick.root / path).read_text(encoding="utf-8")).items())]
             continue
         text = (brick.root / path).read_text(encoding="utf-8")
@@ -817,14 +865,22 @@ def grown_against(brick: Brick, ref: str) -> tuple[list[str], list[str]]:
                     known = None
                 else:
                     claimed.add(known)
-            if known not in old or size > old[known]:
-                raised.append(f"G2 {path}: {key} is new or grew ({old.get(known, 0) if known else 0} -> {size})")
-    decisions = owner_decisions(brick.root, ref) if raised else []
-    if decisions:
-        notes += [f"{line} (admitted by the owner's decision: {'; '.join(decisions)})" for line in raised]
-    else:
-        problems += [f"{line}; this needs the owner's recorded decision, as an 'Owner-decision:' trailer in a commit "
-                     f"since {ref}" for line in raised]
+            if known not in old or size > old[known]:  # named by its key only: the path admits a first baseline
+                raised.append(((key,),
+                               f"G2 {path}: {key} is new or grew ({old.get(known, 0) if known else 0} -> {size})"))
+    decisions = [(text, decision_subjects(text)) for text in owner_decisions(brick.root, ref)] if raised else []
+    for subjects, line in raised:
+        admitting = [text for text, names in decisions if names & {_subject(s) for s in subjects}]
+        if admitting:
+            notes.append(f"{line} (admitted by the owner's decision: {'; '.join(admitting)})")
+        else:
+            problems.append(f"{line}; this needs the owner's recorded decision: a commit since {ref} with the trailer "
+                            f"'Owner-decision: `{subjects[0]}` <the decision>'")
+    used = {_subject(s) for subjects, _ in raised for s in subjects}
+    notes += [f"G2: the trailer 'Owner-decision: {text}' admits nothing: "
+              + (f"it names nothing raised here ({', '.join(sorted(names - used))})" if names
+                 else "it quotes no subject in backticks")
+              for text, names in decisions if not names & used]
     return problems, notes
 
 
