@@ -21,7 +21,7 @@ from pathlib import Path
 from .report import format_issues
 from .run import run_experiment
 from .run_inputs import RunInputs
-from .shell_words import quote_word
+from .shell_words import by_hand_text, quote_word
 from .validation import has_errors
 
 MASKS_SUFFIX = "_masks"
@@ -69,7 +69,7 @@ def create_masks_folder(run: RunInputs, folder: str | os.PathLike | None) -> Cre
             f"{target} already exists and is not an empty folder. Choose another empty folder "
             "with --masks. If this is your experiment's existing masks folder, register it "
             f"using morphobricks-preprocessing run --output {output} --masks {masks} before "
-            "retrying."
+            "retrying." + by_hand_text(str(run.output_folder), str(target))
         )
     try:
         target.mkdir(parents=True, exist_ok=True)

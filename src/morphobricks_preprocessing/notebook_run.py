@@ -316,8 +316,8 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         self.recommended_hint.value = (
             f"<div class='mb-help'>Recommended: {bins_text}, each plane's minimum to maximum as "
             f"the histogram range and a memory limit of {RUN_DEFAULTS['memory_limit'] / 2**30:g} "
-            "GiB per plane. Untick to change "
-            "them.</div>"
+            "GiB per plane. Ticking it also resets the hidden min_central_bins (set only from a "
+            "settings file) to its default. Untick to change them.</div>"
         )
         self._refresh_run_step()
 

@@ -10,12 +10,12 @@ runtime that splits a Python program's command line (:func:`subprocess.list2cmdl
 
 What no quoting protects on Windows (review bw, blocker B3): ``cmd.exe`` expands ``%VAR%``
 inside double quotes too (and ``!VAR!`` with delayed expansion), and PowerShell expands
-``$name`` and reads a backtick as its escape inside them. No one spelling is literal in both
-shells, so a word holding one of these characters (:data:`EXPANDED_ON_WINDOWS`) is never
-printed as if it were safe: it is printed as :data:`BY_HAND` names it, ``"<type by hand:
-WORD>"``. Pasted as it is, the angle brackets make it a path no Windows folder can have, so
-the command stops (no such folder) instead of running on another folder the shell made of it;
-the user types the word by hand, in the shell's own quoting.
+``$name`` and runs ``$(...)`` and reads a backtick as its escape inside them; it also reads the
+typographic quotes (U+201C, U+201D, U+201E) as double quotes, and a ``"`` inside the word ends
+``cmd.exe``'s quoting. No one spelling is literal in both shells, so a word holding one of these
+characters (:data:`TYPED_BY_HAND`) is never put in a command: the command says :data:`BY_HAND`
+instead (no character any shell expands), and :func:`by_hand_lines` gives the word itself on a
+separate line that is not a command, for the user to type in the shell's own quoting.
 """
 
 from __future__ import annotations
@@ -27,16 +27,33 @@ import shlex
 # Characters a Windows shell (cmd.exe or PowerShell) never treats specially inside a word; not
 # "," (a PowerShell array) nor "@" (PowerShell splatting).
 _BARE_ON_WINDOWS = re.compile(r"[\w+=:./\\-]+")
-EXPANDED_ON_WINDOWS = frozenset("%!$`")
-"""Characters ``cmd.exe`` (``%``, ``!`` with delayed expansion) or PowerShell (``$``, the
-backtick) expand or interpret even inside double quotes."""
-BY_HAND = "<type by hand: {word}>"
-"""How a word no Windows quoting keeps literal is printed (inside double quotes)."""
+TYPED_BY_HAND = frozenset('%!$`"\u201c\u201d\u201e')
+"""Characters ``cmd.exe`` (``%``, ``!`` with delayed expansion, ``"``) or PowerShell (``$``, the
+backtick, the double quotes) expand or interpret even inside double quotes."""
+BY_HAND = "<type the path by hand>"
+"""What a command says, in double quotes, for a word no Windows quoting keeps literal."""
 
 
-def expanded_on_windows(word: str) -> bool:
-    """Return True when a Windows shell would change ``word`` inside double quotes."""
-    return not EXPANDED_ON_WINDOWS.isdisjoint(word)
+def typed_by_hand(word: str) -> bool:
+    """Return True when the printed commands say :data:`BY_HAND` for ``word`` (Windows only)."""
+    return os.name == "nt" and not TYPED_BY_HAND.isdisjoint(word)
+
+
+def by_hand_lines(*words: str) -> list[str]:
+    """Return one line per word a command printed as :data:`BY_HAND`: the word to type.
+
+    Empty on POSIX systems and when no word needs it. Each line is text, not a command: it
+    names the word to type, in the shell's own quoting, where the command says
+    ``"<type the path by hand>"``.
+    """
+    seen = dict.fromkeys(word for word in words if typed_by_hand(word))
+    said = f"Path to type by hand where a command says {BY_HAND} (not a command): "
+    return [said + word for word in seen]
+
+
+def by_hand_text(*words: str) -> str:
+    """Return :func:`by_hand_lines` as text to add after a message, or "" when there is none."""
+    return "".join(f"\n{line}" for line in by_hand_lines(*words))
 
 
 def quote_word(word: str) -> str:
@@ -51,15 +68,15 @@ def quote_word(word: str) -> str:
     -------
     str
         :func:`shlex.quote`'s quoting on POSIX systems; on Windows the word bare, or in
-        double quotes, or, when a Windows shell would expand it (:func:`expanded_on_windows`),
-        :data:`BY_HAND`'s placeholder in double quotes (see the module docstring).
+        double quotes, or, when a Windows shell would expand it (:func:`typed_by_hand`),
+        :data:`BY_HAND` in double quotes (see the module docstring).
     """
     if os.name != "nt":
         return shlex.quote(word)
     if _BARE_ON_WINDOWS.fullmatch(word):
         return word
-    if expanded_on_windows(word):
-        return _double_quoted(BY_HAND.format(word=word))
+    if typed_by_hand(word):
+        return f'"{BY_HAND}"'
     return _double_quoted(word)
 
 

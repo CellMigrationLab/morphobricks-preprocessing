@@ -28,7 +28,7 @@ from .ignored_masks import IGNORED_FILENAME
 from .mask_declare import (
     MaskDeclaration,
 )
-from .printed_commands import quote_word
+from .printed_commands import by_hand_lines, quote_word
 from .run.reuse import recorded_experiment_root
 
 NO_MASKS_FOLDER = (
@@ -204,4 +204,5 @@ def next_commands(output: str, masks: str | None) -> list[str]:
         f"  morphobricks-preprocessing run {target}{option}",
         f"  morphobricks-preprocessing masks {target}{option}",
     ]
+    lines += by_hand_lines(output, masks or "")  # review bw B3: never in a command
     return lines if masks is not None else [*lines, NO_MASKS_FOLDER]

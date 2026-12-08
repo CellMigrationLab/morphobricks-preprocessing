@@ -34,7 +34,7 @@ from .physical_check import (
     PhysicalIssue,
     UnitKey,
 )
-from .shell_words import quote_word
+from .shell_words import by_hand_text, quote_word
 from .type_names import type_name
 from .validation import ValidationIssue, error, warning
 
@@ -70,7 +70,7 @@ def declare_action(mask_type: str, output_folder: str | PurePath | None = None) 
         name=quote_word(mask_type),
         binary=quote_word(f"{mask_type}=binary"),
         parent=quote_word(f"{mask_type}=parent_labels"),
-    )
+    ) + by_hand_text("" if output_folder is None else str(output_folder), mask_type)
 
 
 FAST_ACTION = (

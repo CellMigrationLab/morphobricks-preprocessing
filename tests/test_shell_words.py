@@ -18,6 +18,7 @@ import pytest
 from morphobricks_preprocessing import shell_words
 from morphobricks_preprocessing.cli import check_status
 from morphobricks_preprocessing.cli_run import completed_text
+from morphobricks_preprocessing.required_description import fix_text
 from morphobricks_preprocessing.shell_words import quote_word
 
 WINDOWS = {
@@ -26,7 +27,7 @@ WINDOWS = {
     "Cells=instances": "Cells=instances",
     r"C:\Users\Jane Doe\exp": r'"C:\Users\Jane Doe\exp"',
     "C:\\my folder\\": '"C:\\my folder\\\\"',  # a backslash before the closing quote doubled
-    'say "hi"': '"say \\"hi\\""',
+    'say "hi"': '"<type the path by hand>"',  # cmd.exe: a " ends its quoting (review bw B3)
     "": '""',
     "a&b": '"a&b"',  # cmd.exe would run b
     "a,b": '"a,b"',  # PowerShell: an array of two words
@@ -49,7 +50,7 @@ def test_elsewhere_a_word_is_quoted_as_shlex_does(word):
 @pytest.mark.parametrize(("word", "quoted"), WINDOWS.items())
 def test_on_windows_a_word_is_bare_or_in_double_quotes(windows, word, quoted):
     assert quote_word(word) == quoted
-    if " " in word or '"' in word or not word:  # list2cmdline: the C runtime split's inverse
+    if " " in word and '"' not in word or not word:  # list2cmdline: the C runtime split's inverse
         assert quoted == subprocess.list2cmdline([word])
 
 
@@ -73,7 +74,10 @@ EXPANDED = [
     r"C:\data\$HOME",  # PowerShell
     r"C:\data\costs$x y",
     r"C:\data\a`tb",  # PowerShell: the backtick escape, here a tab
+    r"C:\x\$(calc)",  # PowerShell runs $( ... ) inside double quotes (review of #643)
+    "C:\\x\\\u201c;calc;\u201c",  # PowerShell reads typographic quotes as double quotes
 ]
+SHELL_SPECIAL = set('%!$`"\u201c\u201d\u201e') - {'"'}
 _ENV = {"USERNAME": "jane", "TAG": "2", "HOME": r"C:\Users\jane", "x": "1"}
 
 
@@ -134,12 +138,15 @@ def test_on_windows_a_pasted_word_is_the_word_or_names_no_folder(windows, word, 
     printed = quote_word(word)
     (received,) = _crt_split(shell(printed))
     assert received == word or "<" in received  # "<" is in no Windows file or folder name
-    assert word in printed  # still names the word to type by hand
+    assert not SHELL_SPECIAL & set(printed)  # nothing any shell expands is pasted
 
 
 @pytest.mark.parametrize("word", EXPANDED)
 def test_on_windows_an_expanded_word_says_to_type_it_by_hand(windows, word):
-    assert quote_word(word) == subprocess.list2cmdline([f"<type by hand: {word}>"])
+    assert quote_word(word) == '"<type the path by hand>"'
+    assert shell_words.by_hand_lines(word) == [
+        f"Path to type by hand where a command says <type the path by hand> (not a command): {word}"
+    ]
 
 
 @pytest.mark.parametrize("word", EXPANDED)
@@ -148,14 +155,36 @@ def test_elsewhere_an_expanded_word_is_still_quoted_as_shlex_does(word):
     assert quote_word(word) == shlex.quote(word)
 
 
-def test_on_windows_a_printed_run_command_never_names_another_folder(windows):
-    """The counterexample: C:\\data\\%USERNAME% printed as a literal path ran on C:\\data\\jane."""
+def _commands(text: str) -> list[str]:
+    return [line for line in text.splitlines() if "morphobricks-preprocessing " in line]
+
+
+@pytest.mark.parametrize("folder", EXPANDED)
+def test_on_windows_a_printed_command_holds_nothing_a_shell_expands(windows, folder):
+    """Review of #643: C:\\x\\$(calc) in double quotes ran calc when pasted in PowerShell.
+
+    The command says "<type the path by hand>"; the folder is on its own line, not a command.
+    """
     args = argparse.Namespace(
-        experiment=r"C:\data\%USERNAME%", output=None, exclude=[], masks=None, mask_axes=None
+        experiment=folder, output=None, exclude=[], masks=None, mask_axes=None
     )
-    line = check_status(args, None, blocked=False, roles="YX", missing=False)
-    assert r'run "<type by hand: C:\data\%USERNAME%>"' in line
-    assert r'"C:\data\%USERNAME%"' not in line
+    texts = [
+        check_status(args, None, blocked=False, roles="YX", missing=False),
+        completed_text(Path(folder)),
+        fix_text(folder),
+    ]
+    for text in texts:
+        commands = _commands(text)
+        assert commands and all("<type the path by hand>" in line for line in commands)
+        assert not any(SHELL_SPECIAL & set(line) for line in commands)
+        (note,) = [line for line in text.splitlines() if "(not a command)" in line]
+        assert note.endswith(folder) and "morphobricks-preprocessing" not in note
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the POSIX quoting")
+def test_elsewhere_no_line_is_added():
+    assert shell_words.by_hand_lines(r"/data/$(calc)") == []
+    assert completed_text(Path("/data/$x")).count("\n") == 2
 
 
 _RECORD = "import json, sys; print(json.dumps(sys.argv[1:]))"

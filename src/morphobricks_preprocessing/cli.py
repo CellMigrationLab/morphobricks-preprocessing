@@ -64,7 +64,7 @@ from .discovery import OutputFolderNeeded, default_output_folder
 from .log_target import log_refusal, run_log_refusal
 from .mask_text import mask_summary
 from .masks import mask_axes_option
-from .printed_commands import quote_word
+from .printed_commands import by_hand_text, quote_word
 from .report import (
     axis_check_summary,
     balance_summary,
@@ -438,7 +438,7 @@ def check_status(
     return (
         f"Header check passed.{saved} Review the warnings and axis roles above, then run "
         f"preprocessing:\n  {' '.join(words)}"
-    )
+    ) + by_hand_text(args.experiment, args.output or "", *args.exclude, args.masks or "")
 
 
 def _print_found(pre: Preflight) -> None:

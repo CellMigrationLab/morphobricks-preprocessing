@@ -47,7 +47,7 @@ from .run.description_file import Publication, PublicationRefused, publish_descr
 from .run.description_run import load_description
 from .run.lock import OutputLockedError, output_lock
 from .segmentation_record import SegmentationError, check_mask_type_folder
-from .shell_words import quote_word
+from .shell_words import by_hand_text, quote_word
 
 
 @dataclass(frozen=True)
@@ -88,7 +88,7 @@ def _mask_id(item: MaskDeclaration) -> str:
         raise MaskDeclarationRefused(
             f"The mask type {item.source_type!r} needs a different ID ({', '.join(codes)}). "
             f"Keep its folder name and supply an ID, for example --type {example}, if it "
-            "contains instance labels.",
+            "contains instance labels." + by_hand_text(item.source_type),
             ("mask_id_needed",),
         )
     return proposal

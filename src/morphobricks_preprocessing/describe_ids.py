@@ -20,7 +20,7 @@ from collections.abc import Collection, Iterable, Sequence
 from .description_rules import Code, Refusal
 from .draft import Draft, DraftError
 from .draft_ids import IdKind, id_problems
-from .shell_words import quote_word
+from .shell_words import by_hand_text, quote_word
 
 LEVELS: dict[str, IdKind] = {
     "condition": "conditions",
@@ -94,7 +94,8 @@ def id_option(folder: str, value: str) -> str:
 def needs_id(kind: IdKind, folder: str, used: Collection[str] = ()) -> str:
     """Say why ``folder`` has no proposed ID and which ``--id`` names one (a concrete example)."""
     codes = id_problems(kind, folder, used)
-    noun, option = NOUNS[kind], id_option(folder, example_id(kind, folder, used))
+    example = example_id(kind, folder, used)
+    noun, option = NOUNS[kind], id_option(folder, example)
     if {"E_FORBIDDEN_FIELD", "E_ID_RESERVED"} & set(codes):
         why = f" because {folder!r} is reserved ({', '.join(codes)})."
     else:
@@ -102,7 +103,7 @@ def needs_id(kind: IdKind, folder: str, used: Collection[str] = ()) -> str:
     return (
         f"The {noun} {folder!r} needs another identifier{why} Keep the folder name and add "
         f"{option} (or type the ID in the notebook)."
-    )
+    ) + by_hand_text(f"{folder}={example}")
 
 
 def _keys(draft: Draft, kind: IdKind) -> Sequence[str]:
@@ -150,6 +151,7 @@ def apply_ids(draft: Draft, given: Sequence[str]) -> tuple[Draft, list[str]]:
             refusals.append(
                 f"--id {item}: the name {folder!r} occurs at more than one folder level. "
                 f"Specify which level you mean: {levels}."
+                + by_hand_text(*(f"{p}:{folder}={value}" for p in prefixes))
             )
             continue
         key = found[0]
@@ -164,6 +166,7 @@ def apply_ids(draft: Draft, given: Sequence[str]) -> tuple[Draft, list[str]]:
             refusals.append(
                 f"--id {item}: {value!r} cannot be the ID of {NOUNS[key[0]]} {key[1]!r}. "
                 f"{reasons(exc.codes)} For example: {id_option(folder, example)}"
+                + by_hand_text(f"{folder}={example}")
             )
     return draft, refusals
 

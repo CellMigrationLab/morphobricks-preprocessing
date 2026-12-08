@@ -28,7 +28,7 @@ from .dataset_tissue import (
     TissueMasksRefused,
     generate_tissue_masks,
 )
-from .printed_commands import quote_word
+from .printed_commands import by_hand_text, quote_word
 from .run_inputs import RunInputs
 from .run_inputs_tissue import NOT_REUSED, provisional_note, tissue_next_steps
 from .validation import plural
@@ -165,7 +165,8 @@ def tissue_mask_command(args: argparse.Namespace) -> int:
     print()
     ids = sorted({r.mask_id for r in made.written})
     commands = _commands(args.output, ids, made.masks_folder)
-    print(tissue_next_steps(ids, made.masks_folder, commands))
+    paths = (args.output, str(made.masks_folder), *ids)
+    print(tissue_next_steps(ids, made.masks_folder, commands) + by_hand_text(*paths))
     return 0
 
 
