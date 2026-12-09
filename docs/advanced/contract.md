@@ -9,7 +9,7 @@ parameters) are defined by the [normalization brick's contract][normalization co
 19). They keep their numbers here as short pointers, with the rules this brick adds for a
 whole experiment; any change to them goes through the normalization brick.
 
-[normalization contract]: https://github.com/CellMigrationLab/morphobricks-normalization/blob/main/docs/contract.md
+[normalization contract]: https://github.com/CellMigrationLab/morphobricks-normalization/blob/main/docs/advanced/contract.md
 
 ## 0. Every run is described (v0.5.1, Spec ADR 0002 AR10/AR11)
 

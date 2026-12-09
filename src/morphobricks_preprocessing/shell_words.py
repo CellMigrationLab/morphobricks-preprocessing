@@ -16,6 +16,12 @@ typographic quotes (U+201C, U+201D, U+201E) as double quotes, and a ``"`` inside
 characters (:data:`TYPED_BY_HAND`) is never put in a command: the command says :data:`BY_HAND`
 instead (no character any shell expands), and :func:`by_hand_lines` gives the word itself on a
 separate line that is not a command, for the user to type in the shell's own quoting.
+
+A command pasted as it is must then stop: an experiment or output folder named :data:`BY_HAND`
+does not exist, but an optional word, such as an ``--exclude`` path, need not name anything
+(review cb, blocker B1: the run warned ``excluded_path_not_found`` and analysed the image the user
+had excluded). The command line therefore refuses every word holding :data:`BY_HAND`
+(:func:`placeholder_refusal`) before it reads or writes anything.
 """
 
 from __future__ import annotations
@@ -23,6 +29,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
+from collections.abc import Sequence
 
 # Characters a Windows shell (cmd.exe or PowerShell) never treats specially inside a word; not
 # "," (a PowerShell array) nor "@" (PowerShell splatting).
@@ -54,6 +61,27 @@ def by_hand_lines(*words: str) -> list[str]:
 def by_hand_text(*words: str) -> str:
     """Return :func:`by_hand_lines` as text to add after a message, or "" when there is none."""
     return "".join(f"\n{line}" for line in by_hand_lines(*words))
+
+
+def placeholder_refusal(argv: Sequence[str]) -> str | None:
+    """Return the refusal of a command line holding :data:`BY_HAND`, or None (review cb B1).
+
+    The message names the option whose word was pasted as the placeholder (``--exclude``), or
+    "a folder" for a positional word, and says to type the word the note gives instead.
+    """
+    for index, word in enumerate(argv):
+        if BY_HAND not in word:
+            continue
+        option, _, _ = word.partition("=")
+        if not option.startswith("-") or BY_HAND in option:
+            before = argv[index - 1] if index else ""
+            option = before if before.startswith("-") else "a folder"
+        return (
+            f"The command still says {BY_HAND} (for {option}): type the word the line "
+            "'Path to type by hand' gives in its place, in your shell's own quoting, then run "
+            "the command again. Nothing was read or written (typed_by_hand_placeholder)."
+        )
+    return None
 
 
 def quote_word(word: str) -> str:

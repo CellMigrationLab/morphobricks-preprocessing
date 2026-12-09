@@ -271,7 +271,14 @@ class _RunSettingsFile:
 
     def _show_given(self, given: dict[str, Any], workers: tuple[object, object]) -> None:
         """Set the widgets of the keys ``given`` names; leave every other widget as it is."""
-        advanced = {"memory_limit", "bin_count", "histogram_range", "robust_quantiles"}
+        # min_central_bins has no widget, but "recommended" sets it back too (decision 79, cb).
+        advanced = {
+            "memory_limit",
+            "bin_count",
+            "histogram_range",
+            "robust_quantiles",
+            "min_central_bins",
+        }
         if advanced & given.keys():
             self.recommended.value = False  # ticking it would set them back
         if "mode" in given:

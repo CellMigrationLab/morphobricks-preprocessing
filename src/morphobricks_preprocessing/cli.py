@@ -64,7 +64,7 @@ from .discovery import OutputFolderNeeded, default_output_folder
 from .log_target import log_refusal, run_log_refusal
 from .mask_text import mask_summary
 from .masks import mask_axes_option
-from .printed_commands import by_hand_text, quote_word
+from .printed_commands import by_hand_text, placeholder_refusal, quote_word
 from .report import (
     axis_check_summary,
     balance_summary,
@@ -183,10 +183,19 @@ _STANDALONE = {
 
 
 def _refusing_a_root(run: Callable[[Sequence[str] | None], int]) -> Callable[..., int]:
-    """Print :class:`.OutputFolderNeeded` (a drive or root, no ``--output``) as a refusal."""
+    """Print :class:`.OutputFolderNeeded` (a drive or root, no ``--output``) as a refusal.
+
+    A command line still holding the placeholder ``<type the path by hand>`` of a printed
+    Windows command is refused first, before anything is read or written (review cb, blocker
+    B1: an ``--exclude`` placeholder only warned, and the excluded image was analysed).
+    """
 
     @functools.wraps(run)
     def refusing(argv: Sequence[str] | None = None) -> int:
+        refused = placeholder_refusal(sys.argv[1:] if argv is None else argv)
+        if refused is not None:
+            print(refused)
+            return 1
         try:
             return run(argv)
         except OutputFolderNeeded as exc:
@@ -438,7 +447,13 @@ def check_status(
     return (
         f"Header check passed.{saved} Review the warnings and axis roles above, then run "
         f"preprocessing:\n  {' '.join(words)}"
-    ) + by_hand_text(args.experiment, args.output or "", *args.exclude, args.masks or "")
+    ) + by_hand_text(
+        args.experiment,
+        args.output or "",
+        *args.exclude,
+        args.masks or "",
+        *(f"{kind}={value}" for kind, value in stated.items()),  # review cb B1
+    )
 
 
 def _print_found(pre: Preflight) -> None:

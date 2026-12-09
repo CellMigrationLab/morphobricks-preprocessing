@@ -38,12 +38,25 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
   `RunRequest.plan_target`), and a `run_options` mode bound to another earlier run. A
   `RunRequest` built by hand (its `plan_target` None) is now refused too: requests come from
   `resolve_run_request(plan, ...)`, or give `preprocess_dataset` the settings themselves.
+- **Another experiment folder with the same output folder shows the run it is bound to** (review
+  cb, blocker B2). When another route published in the output folder after the notebook showed
+  its settings, choosing another experiment folder (same output folder) bound the next press to
+  the new run but kept showing the older run's settings, so the run wrote those values as if
+  chosen. Every setting you did not choose now shows the run the press is bound to, as for
+  another output folder; the ones you chose are kept.
+- **Loading only `min_central_bins` unticks "Use the recommended settings"** (review cb; owner
+  decision 79). The box stayed ticked over a value it does not recommend; ticking it sets the
+  default back.
 - **No printed Windows command names another folder** (review bw, blocker B3). On Windows a word
   holding `%`, `!`, `$`, a backtick, `"` or a typographic quote, which `cmd.exe` or PowerShell
   expand or interpret even in double quotes (PowerShell runs `$( ... )` there), is never put in a
-  command: the command says `"<type the path by hand>"` (pasted, it names no folder and the
-  command stops), and the word is printed on a separate line that is not a command; the user
-  guide (Reference E) says how to type it.
+  command: the command says `"<type the path by hand>"`, and the word is printed on a separate
+  line that is not a command; the user guide (Reference E) says how to type it. Every command
+  refuses a word holding the placeholder before it reads or writes anything
+  (`typed_by_hand_placeholder`; review cb, blocker B1): an optional word such as an `--exclude`
+  path need not name anything, so the pasted placeholder only warned `excluded_path_not_found`
+  and the run analysed the image the user had excluded. The `check` command's note now also
+  lists a `--mask-axes` word to type by hand, which its command already replaced.
 - **A near-square pixel size is no longer said to be refused.** `non_square_pixels` warned at any
   Y not equal to X and said the bricks measuring lengths "will refuse such an image". MorphoFeature
   (owner decision of 27 November 2026, MorphoFeature #278) and MorphoObjects' own entry read sizes
