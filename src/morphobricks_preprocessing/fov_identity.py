@@ -8,6 +8,12 @@ two, is refused. The unit's declared image type rides along (``image_type``: ``r
 ``channels`` for a unit that declares none, experiment-v1 section 4.4b): the one source of
 ``Fov.image_type`` and of the request resolver's ``FovSelection.image_type``
 (:mod:`.run_inputs_resolve`). It is never read from a header.
+
+:data:`CANONICAL_ID_COLUMNS` are the names every brick writes these IDs under, right after
+``position_id`` in each of its FOV-level and object-level tables (owner decision 114 of 9 December
+2026; the names of experiment-v1 section 3.4 and Spec ADR 0001 SQ8, which MorphoCoverage pairs and
+names conditions by). :func:`canonical_ids` gives them for one position, from a ``Fov`` or a
+``FovSelection``, as the reader gave them: nothing is taken from a folder label.
 """
 
 from __future__ import annotations
@@ -15,7 +21,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .description import Description, Unit
+from .run_inputs_error import RunInputsError
 from .run_inputs_request import CHANNELS, RGB
+
+CANONICAL_ID_COLUMNS = ("repeat_group", "condition_id", "technical_repeat_id")
+"""The canonical IDs a brick writes after the FOV key's ``position_id``, in this order."""
 
 
 @dataclass(frozen=True)
@@ -70,3 +80,30 @@ def fov_identity(description: Description, labels: tuple[str, str, str]) -> FovI
             f"{len(found)} units of the description, not one"
         )
     return found[0]
+
+
+def canonical_ids(fov: object) -> dict[str, str]:
+    """Return a position's canonical IDs by :data:`CANONICAL_ID_COLUMNS` name, in that order.
+
+    Parameters
+    ----------
+    fov
+        A :class:`.run_inputs.Fov` (from ``RunInputs.fovs()``) or a
+        :class:`.run_inputs_request.FovSelection` (from ``RunInputs.resolve_request``).
+
+    Raises
+    ------
+    RunInputsError
+        When one of them is missing or empty, as in a ``Fov`` built by hand: it names the image.
+        Nothing is filled from the folder labels of the key.
+    """
+    values = {name: getattr(fov, name, None) for name in CANONICAL_ID_COLUMNS}
+    missing = [name for name, value in values.items() if not isinstance(value, str) or not value]
+    if missing:
+        where = getattr(fov, "relative_path", None) or "/".join(map(str, getattr(fov, "key", ())))
+        raise RunInputsError(
+            f"{where or 'This position'} has no {', '.join(missing)}: the canonical IDs come "
+            "from the run's published description (RunInputs.fovs() or resolve_request), never "
+            "from a folder label. Open the run with RunInputs.open."
+        )
+    return values

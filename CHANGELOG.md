@@ -6,7 +6,7 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
-## Unreleased (v0.10.1)
+## v0.10.1 (10 December 2026)
 
 Patch release: the gaps a new user met before reaching the next brick in the clean-environment
 test of the v0.10.0 wave (3 December 2026): reuse of entry outputs in conda environments, the
@@ -38,12 +38,25 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
   `RunRequest.plan_target`), and a `run_options` mode bound to another earlier run. A
   `RunRequest` built by hand (its `plan_target` None) is now refused too: requests come from
   `resolve_run_request(plan, ...)`, or give `preprocess_dataset` the settings themselves.
+- **Another experiment folder with the same output folder shows the run it is bound to** (review
+  cb, blocker B2). When another route published in the output folder after the notebook showed
+  its settings, choosing another experiment folder (same output folder) bound the next press to
+  the new run but kept showing the older run's settings, so the run wrote those values as if
+  chosen. Every setting you did not choose now shows the run the press is bound to, as for
+  another output folder; the ones you chose are kept.
+- **Loading only `min_central_bins` unticks "Use the recommended settings"** (review cb; owner
+  decision 79). The box stayed ticked over a value it does not recommend; ticking it sets the
+  default back.
 - **No printed Windows command names another folder** (review bw, blocker B3). On Windows a word
   holding `%`, `!`, `$`, a backtick, `"` or a typographic quote, which `cmd.exe` or PowerShell
   expand or interpret even in double quotes (PowerShell runs `$( ... )` there), is never put in a
-  command: the command says `"<type the path by hand>"` (pasted, it names no folder and the
-  command stops), and the word is printed on a separate line that is not a command; the user
-  guide (Reference E) says how to type it.
+  command: the command says `"<type the path by hand>"`, and the word is printed on a separate
+  line that is not a command; the user guide (Reference E) says how to type it. Every command
+  refuses a word holding the placeholder before it reads or writes anything
+  (`typed_by_hand_placeholder`; review cb, blocker B1): an optional word such as an `--exclude`
+  path need not name anything, so the pasted placeholder only warned `excluded_path_not_found`
+  and the run analysed the image the user had excluded. The `check` command's note now also
+  lists a `--mask-axes` word to type by hand, which its command already replaced.
 - **A near-square pixel size is no longer said to be refused.** `non_square_pixels` warned at any
   Y not equal to X and said the bricks measuring lengths "will refuse such an image". MorphoFeature
   (owner decision of 27 November 2026, MorphoFeature #278) and MorphoObjects' own entry read sizes
@@ -54,6 +67,16 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Added
 
+- **`CANONICAL_ID_COLUMNS` and `canonical_ids(fov)`** (owner decision 114 of 9 December 2026;
+  `fov_identity.py`, exported from the package root). The names under which every brick writes
+  the canonical IDs right after `position_id` in its FOV-level and object-level tables
+  (`repeat_group`, `condition_id`, `technical_repeat_id`: experiment-v1 §3.4, Spec ADR 0001
+  SQ8), so one brick's table reaches MorphoCoverage, which pairs repeats by `repeat_group`.
+  `canonical_ids` gives them for a `Fov` or a `FovSelection`, in that order, as the published
+  description gives them, and raises `RunInputsError` naming the image when one is missing (a
+  `Fov` built by hand); nothing is taken from a folder label. `RunInputs` already gave the IDs
+  (`Fov.repeat_group`, `FovSelection.condition_id`, ...): nothing read changes. Contract
+  "RunInputs" section; `tests/test_canonical_id_columns.py` (Spec `v03`, `v33`).
 - **The dataset workflow from Python** (plan §12 question 96; `docs/python.md`). The step
   functions `scan_dataset`, `describe_dataset`, `register_dataset` (with `FastStatements`, or
   the strict `DraftAnswers` the notebook saves), `validate_dataset`, `plan_preprocessing` and

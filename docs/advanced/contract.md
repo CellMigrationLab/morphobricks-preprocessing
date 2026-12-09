@@ -9,7 +9,7 @@ parameters) are defined by the [normalization brick's contract][normalization co
 19). They keep their numbers here as short pointers, with the rules this brick adds for a
 whole experiment; any change to them goes through the normalization brick.
 
-[normalization contract]: https://github.com/CellMigrationLab/morphobricks-normalization/blob/main/docs/contract.md
+[normalization contract]: https://github.com/CellMigrationLab/morphobricks-normalization/blob/main/docs/advanced/contract.md
 
 ## 0. Every run is described (v0.5.1, Spec ADR 0002 AR10/AR11)
 
@@ -622,7 +622,14 @@ It gives:
   is not the image's, or folders that name no declared unit, is a `RunInputsError`: nothing is
   guessed) and `Fov.image_type` (v0.5.1, PP-1: the unit's declared type, `"rgb"` or
   `"channels"` for a unit that declares none, experiment-v1 §4.4b; from the published
-  description only, never from a header, and never None on a `Fov` of `fovs()`). Each position
+  description only, never from a header, and never None on a `Fov` of `fovs()`).
+  `CANONICAL_ID_COLUMNS` (`repeat_group`, `condition_id`, `technical_repeat_id`) are the names
+  under which every brick writes these IDs, right after `position_id`, in each of its FOV-level
+  and object-level tables (owner decision 114 of 9 December 2026), so that one brick's table
+  reaches MorphoCoverage, which pairs repeats by `repeat_group` and names conditions by
+  `condition_id`; `canonical_ids(fov)` gives them, in that order, for a `Fov` or a
+  `FovSelection`, and raises `RunInputsError` naming the image when one is missing (a `Fov`
+  built by hand): nothing is filled from a folder label. Each position
   carries its own unit's type, through `FovIdentity` (`fov_identity`), the one source of
   `Fov.image_type` and `FovSelection.image_type` alike. There is no run-wide image type:
   `RunInputs.image_type()` is removed (v0.5.1, PP-1; it returned the manifest's run-level

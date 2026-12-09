@@ -1838,8 +1838,9 @@ on Windows, bare or in double quotes, as `cmd.exe` and PowerShell both read them
 quoting keeps `%` (and `!`) literal in `cmd.exe`, or `$` and the backtick in PowerShell: a
 folder such as `C:\data\%USERNAME%` would become another folder when pasted, and PowerShell
 runs `$( ... )` inside double quotes. A command never holds such a word (nor `"` or the
-typographic quotes): it says `"<type the path by hand>"` instead, so pasted as it is it stops (no
-folder has `<` in its name), and a separate line, `Path to type by hand where a command says
+typographic quotes): it says `"<type the path by hand>"` instead, and every command refuses a
+word holding it before reading or writing anything (`typed_by_hand_placeholder`), so pasted as it
+is the command stops, also where the word is optional such as an `--exclude` path. A separate line, `Path to type by hand where a command says
 <type the path by hand> (not a command): C:\data\%USERNAME%`, gives the word. Do not paste that
 line; type the word into the command yourself, quoted for your shell (in PowerShell, in single
 quotes; in `cmd.exe`, a `%` cannot always be kept literal, so rename the folder or run from
@@ -2655,7 +2656,7 @@ The default output folder is next to the experiment folder:
   file to calculate normalisation parameters without rereading the image pixels. Read it in
   Python with `read_plane_histograms()` (from `morphobricks_normalization`). The format
   (schema version 6) is defined in the [normalization brick's
-  contract](https://github.com/CellMigrationLab/morphobricks-normalization/blob/main/docs/contract.md).
+  contract](https://github.com/CellMigrationLab/morphobricks-normalization/blob/main/docs/advanced/contract.md).
   From v0.10.0, this file replaces `plane_histograms.csv`. To update an older preprocessing
   run, run preprocessing again.
 - **`image_qc.csv`:** one row per plane and channel with image QC metrics measured while the
@@ -2933,6 +2934,7 @@ continues.
 | `mask_hierarchy_cycle` | Warning (mask step) | The direct parents of some mask types form a cycle (for example A inside B in some images, B inside C in others and C inside A), so no parent-child hierarchy can be inferred for them. The hierarchy lists them together as `[cycle: …]` with every link. Check those masks; nothing is guessed. |
 | `no_finite_pixels` | Warning | Some planes have a channel without finite pixels; those channels are left out of group statistics. |
 | `excluded_images`, `excluded_path_not_found` | Warning | Images excluded as requested, or an excluded path that matches no image. |
+| `typed_by_hand_placeholder` | Error (command line) | A word of the command is still `<type the path by hand>`, pasted from a printed Windows command. Type the word the line "Path to type by hand" gives in its place; nothing was read or written. |
 | `manifest_section_digests_malformed` | Error (other bricks) | The run manifest's `experiment_description.section_digests` does not hold exactly the sections `conditions`, `channels`, `repeats` and `masks`, each a lowercase SHA-256 (`ManifestSectionDigestsError`, when the manifest is read). The manifest was changed after the run; the message names the field. Nothing is filled in: run preprocessing again. |
 | `manifest_section_digest_mismatch` | Error (other bricks) | `RunInputs.open` found a section digest in the run manifest that is not the digest of that section of the published `morphobricks.toml` the run read (`SectionDigestMismatchError`); the message names each such section. The manifest was changed after the run, and later bricks key their caches on these digests, so the run is refused, never corrected. Run preprocessing again. |
 | `manifest_channel_coverage_mismatch` | Error (other bricks) | `RunInputs.open` found a `channel_coverage` in the run manifest that is not the channel coverage of the published `morphobricks.toml` the run read (`ChannelCoverageMismatchError`); the message names `experiment_description.channel_coverage` and each biological repeat that differs. The manifest was changed after the run, so the run is refused, never corrected. Run preprocessing again. |

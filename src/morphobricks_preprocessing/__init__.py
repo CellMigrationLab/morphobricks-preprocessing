@@ -116,6 +116,7 @@ from .entry_settings import (
     settings_template,
 )
 from .fit_errors import FIT_CODES, FitError
+from .fov_identity import CANONICAL_ID_COLUMNS, canonical_ids
 from .he_tissue_array import TissueMaskArray, TissueMaskArrayRecord, he_tissue_mask_array
 from .image_names import position_id
 from .image_qc import histogram_metrics
@@ -321,6 +322,7 @@ __all__ = [
     "AXIS_CHECK_CODES",
     "AXIS_ERROR_CODES",
     "CALIBRATION_FILENAME",
+    "CANONICAL_ID_COLUMNS",
     "CHANNEL_IDENTITY_CODES",
     "CONSISTENCY_CODES",
     "CONVERSION_RECORD_FILENAME",
@@ -480,6 +482,7 @@ __all__ = [
     "balance_table",
     "biological_repeats",
     "calibration_entry",
+    "canonical_ids",
     "check_channel_identity",
     "check_dataset",
     "check_identity_case",

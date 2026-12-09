@@ -13,6 +13,7 @@ import posixpath
 import re
 import subprocess
 import tomllib
+from collections.abc import Iterable
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -27,6 +28,12 @@ BRICKS = frozenset({
 # A shell session transcript: ``$ `` / ``> `` / ``PS> `` / ``% `` prompts; unprompted lines are output.
 SESSIONS = frozenset({"console", "shell-session", "shellsession"})
 PROMPT = re.compile(r"^[ \t]*(?:\$|>|PS(?: [^>\n]*)?>|%)[ \t]+")
+# S3: words that start a command, so an unprompted line starting with one is not output (``pip``'s output
+# starts with ``Collecting``, ``Successfully``...). The brick names and the brick's console scripts are added.
+COMMANDS = frozenset({"python", "python3", "py", "pip", "pip3", "pipx", "uv", "uvx", "conda", "mamba",
+                      "micromamba", "pixi", "poetry", "pdm", "git", "cd", "export", "set", "source", "sudo",
+                      "jupyter", "pytest", "bash", "sh", "zsh", "docker", "make", "curl", "wget"})
+VERSION_WORD = re.compile(r"v?[0-9]+(?:\.[0-9]+)*[.,:]?")
 SHELL = frozenset({"bash", "sh", "shell", "console", "zsh", "fish", "shell-session", "shellsession",
                    "powershell", "pwsh", "ps1", "cmd", "bat", "batch"})
 # S7: the one allowed index flag is the PyTorch CPU wheel index, before the requirement, on the same line.
@@ -40,12 +47,20 @@ INSTALL = re.compile(
 UPCOMING = re.compile(r"Upcoming release: v([0-9]+\.[0-9]+\.[0-9]+) is not tagged yet\.")
 TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
 # S1 everywhere in the two pages: any GitHub requirement or ``==`` pin of the brick names a version.
-GIT_REF = re.compile(r"git\+(?:https://|ssh://git@)github\.com[/:]CellMigrationLab/([A-Za-z0-9_.-]+?)(?:\.git)?"
+GIT_REF = re.compile(r"git\+(?:https?://|ssh://git@)(?:www\.)?github\.com[/:]CellMigrationLab/([A-Za-z0-9_.-]+?)(?:\.git)?"
                      r"@v?([0-9][^\s\"'`#)>\]]*)", re.I)
 ARCHIVE = re.compile(r"github\.com/CellMigrationLab/([A-Za-z0-9_.-]+?)/archive/(?:refs/tags/)?v?([0-9][^\s\"'`#)>\]]*?)"
                      r"\.(?:zip|tar\.gz)", re.I)
+# The same archive, served by GitHub's download host: ``codeload.github.com/<org>/<brick>/zip/refs/tags/<tag>``.
+CODELOAD = re.compile(r"codeload\.github\.com/CellMigrationLab/([A-Za-z0-9_.-]+?)/(?:legacy\.)?(?:zip|tar\.gz)/"
+                      r"(?:refs/tags/)?v?([0-9][^\s\"'`#)>\]]*)", re.IGNORECASE)
 PIN = re.compile(r"(?<![\w.-])([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]\s]*\])?\s*(?:===?|~=|>=)\s*v?([0-9][^\s\"'`;,)>\]]*)")
-INSTALLS = re.compile(r"\b(?:install|uv\s+add)\b")
+INSTALLS = re.compile(r"\b(?:install|(?:uv|poetry|pixi|pdm|rye|hatch)\s+add)\b")
+# Poetry's ``<brick>@X.Y.Z`` (``@^``, ``@~``), only on an ``add`` line and only a whole version, so that
+# ``write to brick@2lab.org`` is not a pin (Spec PR 114 review).
+ADDS = re.compile(r"\b(?:uv|poetry|pixi|pdm|rye|hatch)\s+add\b")
+AT_PIN = re.compile(r"(?<![\w.-])([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]\s]*\])?@[\^~]?v?([0-9]+(?:\.[0-9]+)+)"
+                    r"(?=[\s\"'`;,)>\]]|$)")
 # S2: the marker on the line directly above the checked example, as fiberfeatures' tests/doc_blocks.py reads it.
 EXAMPLE_MARKER = "<!-- usage: first-analysis -->"
 SHELL_OUTS = frozenset({"os.system", "os.popen", "os.startfile", "get_ipython", "IPython.get_ipython"})
@@ -301,10 +316,12 @@ def own_versions(lines: list[str], project: str | None) -> list[tuple[int, str]]
     if project is None:
         return found
     for number, line in enumerate(lines, 1):
-        found += [(number, match[2]) for pattern in (GIT_REF, ARCHIVE) for match in pattern.finditer(line)
+        found += [(number, match[2]) for pattern in (GIT_REF, ARCHIVE, CODELOAD) for match in pattern.finditer(line)
                   if name(match[1]) == project]
         if INSTALLS.search(line):
             found += [(number, match[2]) for match in PIN.finditer(line) if name(match[1]) == project]
+        if ADDS.search(line):
+            found += [(number, match[2]) for match in AT_PIN.finditer(line) if name(match[1]) == project]
     return found
 
 
@@ -360,10 +377,33 @@ def notebook_problems(root: Path, register: dict | None, prose: list[str]) -> li
     return []
 
 
-def session_commands(lines: list[str]) -> list[str]:
-    """The commands of a ``console`` session: prompts removed and, when the block uses prompts, output dropped."""
-    prompted = [match for line in lines if (match := PROMPT.match(line))]
-    return [match.string[match.end():] for match in prompted] if prompted else lines
+def console_scripts(root: Path) -> set[str]:
+    """The brick's own command names, ``[project.scripts]`` of its ``pyproject.toml``, read statically."""
+    try:
+        data = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError):
+        return set()
+    scripts = data.get("project", {}).get("scripts", {}) if isinstance(data.get("project"), dict) else {}
+    return {script for script in scripts if isinstance(script, str)} if isinstance(scripts, dict) else set()
+
+
+def session_commands(lines: list[str], commands: Iterable[str] = ()) -> list[str]:
+    """The commands of a ``console`` session: prompts removed and, when the block uses prompts, output dropped.
+
+    An unprompted line that starts with a command word, written exactly (``COMMANDS``, a brick, or one of
+    ``commands``; commands are case-sensitive, so ``Python 3.11 detected`` is output), is a command written
+    without its prompt, never output, so it is kept (Spec issue 111). A brick or command name followed by a
+    version (``fiberfeatures 0.9.0 installed``) is output.
+    """
+    known = COMMANDS | BRICKS | set(commands)
+    kept = []
+    for line in lines:
+        if match := PROMPT.match(line):
+            kept.append(line[match.end():])
+        elif ((words := line.split()) and posixpath.basename(words[0]) in known
+              and not (len(words) > 1 and VERSION_WORD.fullmatch(words[1]))):
+            kept.append(line)
+    return kept if any(PROMPT.match(line) for line in lines) else lines
 
 
 def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str, list[str]],
@@ -377,10 +417,11 @@ def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str
     versions: list[str] = []
     bad_shell: dict[str, int] = {}
     project, version = project_metadata(root)
+    scripts = console_scripts(root) | ({project} if project else set())  # ``project``: normalised, as BRICKS
     for section, language, lines, _ in blocks:
         if language not in SHELL:
             continue
-        for line in session_commands(lines) if language in SESSIONS else lines:
+        for line in session_commands(lines, scripts) if language in SESSIONS else lines:
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
             found = installed_brick(line)
