@@ -20,6 +20,14 @@ S9). A defect or a new need is fixed in the Spec, then every brick re-pins.
 import `numpy`/`pandas` when they compare arrays or tables, and `notebooks.py` needs `nbclient`, `nbformat` and
 `ipykernel`. Python 3.11 or newer.
 
+**Run the gates on Python 3.11** whenever the verdict counts: brick CI, the owner's local gate,
+release evidence and every baseline written or lowered. The scripts run on 3.11 or newer, but G5's
+clone sizes are not the same on every version: 3.12 tokenizes f-strings differently (PEP 701). G2
+compares those sizes exactly, so a baseline written on one version can fail on another
+([#103](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/103)). The brick baselines
+are in 3.11 sizes. Never grow or regenerate a baseline to absorb a version difference; until G5's
+sizes are made version-independent, a run on another version is not evidence.
+
 ## In a brick
 
 What the brick keeps, beside this folder:
@@ -239,16 +247,33 @@ it with `--lower-baseline`), so the baseline always equals the code.
   the code. Every route callable is defined in the package; a test the register names exists. With
   `--test-report`, each passed. G10 checks that the routes are run, not that their outputs are compared (the
   shared comparison is `equivalence.py`'s; S10 G14 checks that it is used). G14 reads the test, its fixtures and
-  the helpers and nested functions that code calls or hands to a call (a generator only when iterated). It skips
-  what its static reading sees cannot report a failure: code after a `return`, `raise`, `break`, `continue` or
-  `pytest.skip`/`fail`/`xfail`/`exit`; a body under `pytest.raises`/`assertRaises`/`suppress` of an
-  `AssertionError` (directly or through a name); an `except` that catches it without raising again; a `finally`
-  that returns, breaks or continues; a branch a literal condition excludes; a lambda.
+  the helpers and nested functions that code calls or hands to a call (a generator only when iterated, and by
+  `next` only to its first `yield`; a hand-off to `map`, `filter` or `functools.partial` unless the wrapper is
+  thrown away: an expression statement, or a name never read; a nested function run through a loop over a literal, `for f in [check]: f(o)`). It
+  skips what its static reading sees cannot report a failure: code after a `return`, `raise`, `break`,
+  `continue` or `pytest.skip`/`fail`/`xfail`/`exit`, or after a compound statement every path of which ends
+  (`if c: return` / `else: return`, `with nullcontext(): return`, `try: return` / `finally: pass`,
+  `for _ in [0]: return`, `while True:` without a `break`); a body under `pytest.raises`/`assertRaises`/
+  `suppress` of an `AssertionError` (directly, through a name, a walrus, a tuple target, a class attribute
+  or `self.X` set in `setUp`, an attribute only when every binding of it is one; the class and its set-up
+  are read for this only, not for `Volatile(files=...)`, and bind only `self.X`, never a bare name); an `except` that catches it without raising again; a `finally` that returns,
+  breaks or continues; a branch a literal condition excludes; a lambda (Spec issues 109, 112).
   **G14 limits (left to review):** a neutraliser applied indirectly (`ExitStack.enter_context(raises(...))`, a
   file-local `@contextmanager` that wraps `raises`); a dead condition that depends on run-time values
   (`if os.environ.get(...)`); a named result mutated before its assert (`d.clear()`, `d[:] = []`); a rebound
   helper name (`assert_routes_identical = print`) or a monkeypatched one; a comparison run in another thread
-  (`Thread(target=...)`); a comparison of a route with itself. G14 does not prove the routes had the same input.
+  (`Thread(target=...)`); a comparison of a route with itself; `pytest.importorskip` (it skips only when the
+  module is missing, so it is not a stop: G1's `--test-report` refuses the skipped test); a `with` body that
+  ends by a `raise` is not terminal (a context may swallow it), and one under `raises`/`suppress` never is, while
+  a hand-written context that swallows an exception before a `return` of its body is not seen; `any`/`all`
+  stopping a generator early; a module-level helper run only through a loop over a literal
+  (`for f in [_check]: f(o)`), which G10 does not follow either, and a call through a comprehension over one
+  (`[f(o) for f in [check]]`) are not counted. Still counted: a lazy wrapper handed to any other call
+  (`print(map(check, xs))`); a generator run by `next` whose comparison is in a `finally` (it runs only when the
+  generator is closed, where its failure is ignored); a neutraliser held in a loop variable
+  (`for cm in [pytest.raises(AssertionError)]: with cm: ...`); a `self.X` neutraliser set in a helper method
+  or an autouse fixture rather than in a set-up method (only `setUp`, `asyncSetUp`, `setUpClass`, `setup_method`
+  and `setup_class` are followed) is not seen, and the test counts. G14 does not prove the routes had the same input.
   **G10 limits:** a route callable is matched by its bare name (a file-local `def main` counts as the CLI); a
   callable the test monkeypatches still counts; a notebook named but not executed counts, and one found by
   `glob("*.ipynb")` does not; a CLI test that only runs `--help` counts; a command line built outside the
