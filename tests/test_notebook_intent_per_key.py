@@ -174,3 +174,56 @@ def test_the_notebook_runs_what_python_runs_with_the_same_sparse_request(experim
     assert a.settings.verify_content == b.settings.verify_content
     assert a.intensity_checks == b.intensity_checks
     assert a.histogram_table_content_sha256 == b.histogram_table_content_sha256
+
+
+def test_another_experiment_into_the_same_output_folder_shows_the_generation_it_binds(
+    experiment, tmp_path
+):
+    """Review cb, blocker B2: the same output folder, another experiment folder chosen.
+
+    The notebook shows A's settings for an explicit output folder; another route publishes B
+    there; the user then picks another experiment folder and keeps the output folder. The
+    press was bound to B while every setting the user did not choose still showed A's, and
+    the run wrote A's values as if chosen (no ``earlier_run_changed``). Now the values shown
+    are B's for every key the user did not choose, and the run records them.
+    """
+    import shutil
+
+    out = tmp_path / "shared_out"
+    _cli(experiment, tmp_path, A_SETTINGS, "--output", out)
+    nb = ready(experiment)
+    nb.output.value = str(out)
+    assert nb.run_checks.settings().outlier_limit == 2.5  # A's
+    nb.run_checks.min_images.value = 9  # the user's own
+    other = tmp_path / "exp2"
+    shutil.copytree(experiment, other)
+    _cli(other, tmp_path, B_SETTINGS, "--output", out, name="b.toml")  # published in between
+    nb.folder.value = str(other)
+    checks = nb.run_checks.settings()
+    assert checks.min_images == 9  # the user's, kept
+    assert (checks.outlier_limit, checks.saturation_limit) == (6.0, 0.2)  # before: A's
+    assert not nb.verify_content.value  # B's
+    assert nb._histogram_settings().min_central_bins == 30  # B's, the hidden key too
+    for step in (nb.check_button, nb.preview_button, nb.preview_checked.button, nb.confirm_button):
+        step.click()
+    written = nb.run()
+    assert written.written, [i.code for i in written.issues]
+    manifest = mp.read_manifest(written.manifest_path)
+    assert manifest.intensity_checks.outlier_limit == 6.0  # before: A's 2.5, run as chosen
+    assert manifest.intensity_checks.min_images == 9
+    assert manifest.settings.histogram.min_central_bins == 30
+
+
+def test_loading_only_the_hidden_min_central_bins_unticks_recommended(experiment):
+    """Review cb (FILE, owner decision 79): "recommended" covers the hidden key too.
+
+    A file naming only ``min_central_bins = 50`` left "Use the recommended settings" ticked
+    while the run used 50; ticking it again sets the default back.
+    """
+    nb = ready(experiment)
+    assert nb.recommended.value
+    _load(nb, _settings_file(experiment.parent / "load.toml", "min_central_bins = 50"))
+    assert nb._histogram_settings().min_central_bins == 50
+    assert not nb.recommended.value  # before: ticked over a value it does not recommend
+    nb.recommended.value = True
+    assert nb._histogram_settings() == HistogramSettings()

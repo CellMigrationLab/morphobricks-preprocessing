@@ -220,3 +220,84 @@ def test_native_windows_shells_receive_the_word_or_no_folder(tmp_path, monkeypat
         (received,) = json.loads(out.strip().splitlines()[-1])
         same = os.path.normpath(received) == os.path.normpath(word)
         assert same or "<" in received, (argv, received)
+
+
+def _three_images(tmp_path):
+    """A described experiment of three OME-TIFF images, two in condition a."""
+    import numpy as np
+    import tifffile
+
+    from morphobricks_preprocessing.cli import main
+
+    root, out = tmp_path / "exp", tmp_path / "out"
+    for name in ("a/rep1/img1", "a/rep1/img2", "b/rep1/img1"):
+        path = root / f"{name}.ome.tif"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tifffile.imwrite(
+            path,
+            np.zeros((2, 8, 8), np.uint8),
+            ome=True,
+            photometric="minisblack",
+            metadata={"axes": "CYX", "Channel": {"Name": ["DAPI", "Phalloidin"]}},
+        )
+    yes = ["--accept-ids", "--comparable", "--confirmed-on", "2026-12-03"]
+    described = ["describe", str(root), "--output", str(out), "--channels", "DNA,ACTIN"]
+    assert main([*described, "--image-type", "channels", *yes, "--publish"]) == 0
+    return root, out
+
+
+@pytest.mark.parametrize("command", ["check", "run"])
+@pytest.mark.parametrize(
+    "option",
+    [
+        ["--exclude", shell_words.BY_HAND],  # optional: no folder needs to exist (review cb B1)
+        ["--exclude", "a/rep1/img1.ome.tif", "--exclude", shell_words.BY_HAND],
+        ["--mask-axes", f"Cells={shell_words.BY_HAND}"],
+    ],
+    ids=["exclude", "second-exclude", "inside-a-word"],
+)
+def test_a_pasted_by_hand_placeholder_is_refused_before_anything_runs(
+    tmp_path, capsys, command, option
+):
+    """Review cb B1: ``--exclude "<type the path by hand>"`` pasted from a Windows command.
+
+    An exclusion need not name an existing image, so the placeholder only warned
+    (``excluded_path_not_found``) and the run analysed the image the user had excluded. Every
+    command now refuses a word holding the placeholder, before it reads or writes anything.
+    """
+    from morphobricks_preprocessing.cli import main
+
+    root, out = _three_images(tmp_path)
+    before = sorted(p.relative_to(out) for p in out.rglob("*"))
+    capsys.readouterr()
+    assert main([command, str(root), "--output", str(out), *option]) == 1
+    said = capsys.readouterr().out
+    assert "(typed_by_hand_placeholder)" in said
+    assert option[-2] in said  # names the option to correct
+    assert sorted(p.relative_to(out) for p in out.rglob("*")) == before  # nothing written
+
+
+@pytest.mark.parametrize("command", ["check", "run"])
+def test_the_same_command_with_the_word_typed_runs(tmp_path, capsys, command):
+    """The positive: the literal word the note gives is accepted (here an ordinary exclusion)."""
+    from morphobricks_preprocessing.cli import main
+
+    root, out = _three_images(tmp_path)
+    capsys.readouterr()
+    excluded = ["--exclude", "a/rep1/img1.ome.tif"]
+    assert main([command, str(root), "--output", str(out), *excluded]) == 0
+    assert "typed_by_hand_placeholder" not in capsys.readouterr().out
+
+
+def test_on_windows_check_names_every_word_to_type_by_hand_mask_axes_included(windows):
+    """Review cb B1: the ``--mask-axes`` word was quoted as by hand but not listed to type."""
+    args = argparse.Namespace(
+        experiment=r"C:\data\exp",
+        output=None,
+        exclude=["a/%TAG%.tif"],
+        masks=None,
+        mask_axes={"Cells$": "YX"},
+    )
+    text = check_status(args, None, blocked=False, roles="YX", missing=False)
+    notes = [line.split(": ", 1)[1] for line in text.splitlines() if "(not a command)" in line]
+    assert notes == ["a/%TAG%.tif", "Cells$=YX"]
