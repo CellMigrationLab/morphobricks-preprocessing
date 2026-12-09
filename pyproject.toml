@@ -32,8 +32,9 @@ dependencies = [
     # run time by codec_bounds.decoder_unmeasured.
     "imagecodecs>=2024.12.30",
     # Per-plane histograms, the plane-histogram table, pooling and normalization, pinned to a
-    # release tag; what each pin brought is in CHANGELOG.md.
-    "morphobricks-normalization @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@v0.10.0",
+    # release tag; what each pin brought is in CHANGELOG.md. Pinned for now to the v0.11.0
+    # release candidate's full commit (pin set P), replaced by the tag v0.11.0 once it exists.
+    "morphobricks-normalization @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@4a7f9f115b6e61f83254d90110fb2290d0fa7cd5",
     # plane_histograms.parquet (Spec ADR 0008 PQ8): the floor normalization requires, stated
     # here too; no upper bound (the release gate runs the floor and the latest pyarrow).
     "pyarrow>=18",
@@ -51,7 +52,7 @@ zarr = [
 # BM15): scikit-image through normalization's histology extra, spelled with exactly the core
 # requirement's URL (pip refuses two direct URLs for one package).
 he-mask = [
-    "morphobricks-normalization[histology] @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@v0.10.0",
+    "morphobricks-normalization[histology] @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@4a7f9f115b6e61f83254d90110fb2290d0fa7cd5",
     # Normalization's histology extra allows scikit-image 0.22, which does not import with
     # NumPy 2 (checked); 0.24 is the first release that does.
     "scikit-image>=0.24",
