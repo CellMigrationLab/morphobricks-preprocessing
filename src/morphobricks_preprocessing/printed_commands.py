@@ -7,6 +7,6 @@ take it from here.
 
 from __future__ import annotations
 
-from .shell_words import by_hand_lines, by_hand_text, quote_word
+from .shell_words import by_hand_lines, by_hand_text, placeholder_refusal, quote_word
 
-__all__ = ["by_hand_lines", "by_hand_text", "quote_word"]
+__all__ = ["by_hand_lines", "by_hand_text", "placeholder_refusal", "quote_word"]

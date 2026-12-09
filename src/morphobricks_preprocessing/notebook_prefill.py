@@ -124,7 +124,16 @@ class _Prefill:
                 # #519: the earlier run's confirmations are scoped by the experiment folder;
                 # another one, with the same output folder, never inherits them. The inputs
                 # shown (the output folder's settings, and the user's edits) are kept.
+                shown = self._recorded_generation
                 self._read_recorded(output, root)
+                if self._recorded_generation != shown:
+                    # Review cb, blocker B2: another route published in the output folder since
+                    # the values shown were read. The press is bound to the run now recorded,
+                    # so every setting the user did not choose shows it (per key, as at
+                    # another output folder), never the older run's values under its binding.
+                    self._show_inputs()
+                    self._prefill_bins()
+                    self._prefilled = self._prefill_values()
             self._prefill_root = root
             return
         self._prefill_for, self._prefill_root = output, root
