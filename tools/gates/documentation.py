@@ -70,7 +70,7 @@ PLACEHOLDER_START = re.compile(r"^(?:[-+*>]\s*|\d+[.)]\s*)?(?:(?:TODO|TBD|FIXME|
 # ``[TODO]``, `` `TBD` ``), or holds a bracketed or bold marker (``[TODO]``, ``(TBD)``, ``**FIXME**``), is not content.
 PLACEHOLDER_LEAD = re.compile(r"^(?:[-+*>]\s*|\d+[.)]\s*)?[\s*_`\[(]*(?:TODO|TBD|FIXME)(?![^\W_])", re.I)
 PLACEHOLDER_MARK = re.compile(r"(?:\[|\(|\*\*|__)\s*(?:TODO|TBD|FIXME)\s*:?\s*(?:\]|\)|\*\*|__)", re.I)
-QUOTE = re.compile(r"^[ ]{0,3}>[ ]?")
+QUOTE = re.compile(r"^(?:[ ]{0,3}>[ ]?)+")  # every level of a nested blockquote (``>> ```bash``)
 LIST_ITEM = re.compile(r"^[ ]{0,3}(?:[-+*]|\d+[.)])(?:[ \t]|$)")
 # Raw HTML containers whose content is literal text, never Markdown: fences inside are not fences.
 LITERAL_RAW = frozenset({"pre", "script", "style", "textarea"})
@@ -193,15 +193,16 @@ def parse_page(text: str) -> Page:
     previous = ""
     in_list = False
     indented_code = False
-    quoted = False
+    quoted = 0
     for number, line in enumerate(text.splitlines(), 1):
         before, previous = previous, line
         if html:
             html = bool(line.strip())
             continue
         quote = QUOTE.match(line)
-        if fence is not None and quoted and quote is None:
-            # A fence inside a blockquote ends with the blockquote.
+        level = quote[0].count(">") if quote else 0
+        if fence is not None and quoted and level < quoted:
+            # A fence inside a blockquote ends with the blockquote (the level that holds it).
             fence = None
             if block is not None:
                 page.blocks.append(block)
@@ -209,7 +210,7 @@ def parse_page(text: str) -> Page:
         if fence is not None:
             char, length, _ = fence
             if quoted:
-                line = line[quote.end():]
+                line = line[re.match(rf"^(?:[ ]{{0,3}}>[ ]?){{{quoted}}}", line).end():]
             if re.fullmatch(rf"[ \t]*{re.escape(char)}{{{length},}}[ \t]*", line):
                 fence = None
                 if block is not None:
@@ -225,7 +226,7 @@ def parse_page(text: str) -> Page:
             # Markdown inside <details>, <div>...: its fences are fences (S3, shell restriction), never prose.
             match = FENCE.fullmatch(line) if tag.lower() not in LITERAL_RAW else None
             if match and (match[1][0] == "~" or "`" not in match[2]):
-                fence, quoted = (match[1][0], len(match[1]), number), False
+                fence, quoted = (match[1][0], len(match[1]), number), 0
                 indent = len(line) - len(line.lstrip(" "))
                 language = match[2].strip().split(maxsplit=1)
                 marked = before.strip() == documentation_usage.EXAMPLE_MARKER
@@ -242,7 +243,7 @@ def parse_page(text: str) -> Page:
             comment_line = number
         # Opening a fence inside a comment is not a fence.
         # A fence inside a blockquote (``> ```bash``) is a fence too (S3, shell restriction).
-        quoted = quote is not None and not comment and not was_comment
+        quoted = level if quote is not None and not comment and not was_comment else 0
         match = FENCE.fullmatch(clean[quote.end():] if quoted else clean)
         if match and not comment:
             token, info = match.groups()

@@ -281,6 +281,25 @@ def _test_functions(tests: Sequence[Unit]) -> dict[str, ast.FunctionDef | ast.As
     return found
 
 
+SET_UPS = frozenset({"setUp", "asyncSetUp", "setUpClass", "setup_method", "setup_class"})
+
+
+def _class_context(unit: Unit, key: str) -> list[ast.AST]:
+    """G14: for a test method, its class's attribute assignments (as a class without methods) and its set-up
+    methods, where a context such as ``self.cm = pytest.raises(...)`` is bound (Spec issue 112)."""
+    parts = key.split("::")
+    if len(parts) != 3:
+        return []
+    for node in unit.tree.body:
+        if isinstance(node, ast.ClassDef) and node.name == parts[1]:
+            body = [s for s in node.body if isinstance(s, (ast.Assign, ast.AnnAssign))]
+            shell = ast.ClassDef(name=node.name, bases=[], keywords=[], body=body or [ast.Pass()],
+                                 decorator_list=[])
+            return [shell, *(s for s in node.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))
+                             and s.name in SET_UPS)]
+    return []
+
+
 def _test_units(tests: Sequence[Unit]) -> dict[str, Unit]:
     """Return each test file by its name."""
     return {unit.name: unit for unit in tests}
@@ -587,7 +606,7 @@ def entry_findings(brick: Brick) -> list[Finding]:
     reached = {}
     for key, node in functions.items():
         unit = units[key.split("::")[0]]
-        reached[key] = (_reach(node, unit, brick.package)[2], scan.import_aliases(unit))
+        reached[key] = (_reach(node, unit, brick.package)[2], scan.import_aliases(unit), _class_context(unit, key))
     return merged([*entry_gates.default_findings(declarations), *entry_gates.shared_key_findings(declarations),
                    *entry_gates.refusal_code_findings(brick.units, brick.register, brick.register_name),
                    *entry_gates.comparison_findings(brick.register.get("routes", []), brick.register, brick.register_name,
