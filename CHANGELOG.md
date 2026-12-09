@@ -54,6 +54,16 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Added
 
+- **`CANONICAL_ID_COLUMNS` and `canonical_ids(fov)`** (owner decision 114 of 9 December 2026;
+  `fov_identity.py`, exported from the package root). The names under which every brick writes
+  the canonical IDs right after `position_id` in its FOV-level and object-level tables
+  (`repeat_group`, `condition_id`, `technical_repeat_id`: experiment-v1 §3.4, Spec ADR 0001
+  SQ8), so one brick's table reaches MorphoCoverage, which pairs repeats by `repeat_group`.
+  `canonical_ids` gives them for a `Fov` or a `FovSelection`, in that order, as the published
+  description gives them, and raises `RunInputsError` naming the image when one is missing (a
+  `Fov` built by hand); nothing is taken from a folder label. `RunInputs` already gave the IDs
+  (`Fov.repeat_group`, `FovSelection.condition_id`, ...): nothing read changes. Contract
+  "RunInputs" section; `tests/test_canonical_id_columns.py` (Spec `v03`, `v33`).
 - **The dataset workflow from Python** (plan §12 question 96; `docs/python.md`). The step
   functions `scan_dataset`, `describe_dataset`, `register_dataset` (with `FastStatements`, or
   the strict `DraftAnswers` the notebook saves), `validate_dataset`, `plan_preprocessing` and
