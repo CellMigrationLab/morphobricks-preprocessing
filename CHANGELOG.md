@@ -6,7 +6,7 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
-## Unreleased (v0.10.1)
+## v0.10.1 (10 December 2026)
 
 Patch release: the gaps a new user met before reaching the next brick in the clean-environment
 test of the v0.10.0 wave (3 December 2026): reuse of entry outputs in conda environments, the
