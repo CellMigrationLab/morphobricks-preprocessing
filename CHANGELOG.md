@@ -19,6 +19,13 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Fixed
 
+- **Reading a JPEG image stays within its memory estimate on Python 3.13** (#652). glibc keeps
+  a freed buffer inside its heap resident, and successive JPEG pieces do not always reuse the
+  previous piece's place, so the heap holds the encoded bytes of two pieces and three decoded
+  pieces at once. The estimate counted one and two: a whole-plane read of progressive RGB JPEG
+  tiles measured up to 5.1 MB against an estimate of 4.9 MB on CI. JPEG reads are now planned
+  with the new terms (`JPEG_ENCODED_PIECES`, `JPEG_DECODE_COPIES` 3), so their blocks are
+  somewhat smaller. No output value changes; other compressions are unchanged.
 - **The notebook keeps each setting you chose, key by key** (review bw, blocker B1). A setting
   you edited or loaded (also one equal to the value shown) is kept when the values shown are
   worked out again: another output folder, one without an earlier run, or a press refused
