@@ -39,9 +39,10 @@ fresh process, and their native parts alone as the peak of the C heap during one
   same for blank, smooth and noisy pieces).
 - JPEG (libjpeg-turbo alone, imagecodecs' compiled decoder called directly: :mod:`.jpeg_piece`,
   never retried with LJPEG) decodes a piece into one new array
-  (:data:`JPEG_DECODE_COPIES`: it, the previous piece still referenced, and the one before,
-  freed but still resident in the C heap; :data:`JPEG_ENCODED_PIECES` likewise for the encoded
-  bytes). libjpeg's own
+  (:data:`JPEG_DECODE_COPIES`: it, the previous piece still referenced, and a freed piece's
+  buffer still resident in the C heap, where the first pieces landed before later pieces settled
+  into two alternating addresses; :data:`JPEG_ENCODED_PIECES` likewise for the encoded bytes).
+  libjpeg's own
   memory is its state (pools, Huffman and quantisation tables: :data:`CODEC_STATE`) and, per
   piece (:func:`native_piece_work`), its row buffers (:data:`JPEG_ROWS` rows of the piece's
   width: the main buffer's row groups with the upsampler's context rows, and the upsampler's
@@ -102,7 +103,9 @@ decompressor, memory pools and tables (about 27 KiB measured), deflate's window 
 LZMA's dictionary (at most 64 MiB for the presets 0 to 9) and its tables."""
 JPEG_DECODE_COPIES = 3
 """Decoded JPEG pieces resident at once: the one decoded, the previous one, still referenced,
-and the one before it, freed but still in the C heap (:data:`JPEG_ENCODED_PIECES`)."""
+and a freed one still in the C heap. In the traced whole-plane read the first pieces landed at
+their own addresses and later pieces alternated between two others, so the first pieces' freed
+buffers stayed resident beside them (:data:`JPEG_ENCODED_PIECES`)."""
 JPEG_ENCODED_PIECES = 2
 """Encoded JPEG pieces resident at once: the one decoded and the previous one's, freed.
 
