@@ -693,6 +693,8 @@ src/morphobricks_preprocessing/
                             request resolver, run_request.py) (_RunSettingsFile)
   notebook_results.py       step 4: pooled statistics per group and channel (_ResultsStep)
   notebook_plots.py         the PNG plots and IntensityPanel (the intensity checks card)
+  notebook_intensity_findings.py  HTML of the intensity card: issue tables, what to do, the plain Notes
+                            (normalization's info notes; fewer than 4 biological repeats)
   run_labels.py             RunLabels: channel and replicate IDs of a described run's plots, from the
                     published description when it is the file the manifest recorded (else C<n>, folder labels)
   notebook_render.py        HTML helpers: issues, balance, labels, role effect, captions, tiles

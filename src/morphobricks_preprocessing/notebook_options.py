@@ -165,6 +165,9 @@ _CHECK_LABELS = {
     "saturated_image": "Saturated",
     "no_intensity_spread": "No spread",
     "channel_without_finite_pixels": "Not checked",
+    "image_outlier_not_assessable": "Outlier not assessable",
+    "repeat_shift_not_assessable": "Shift not assessable",
+    "saturation_not_assessable": "Saturation not assessable",
 }
 _PACKAGE_LOGGER = "morphobricks_preprocessing"
 _WIDE = {"width": "99%"}

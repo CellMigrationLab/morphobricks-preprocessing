@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import io
 import math
 from collections.abc import Sequence
@@ -27,6 +26,7 @@ from . import notebook_style as ui
 from .intensity import (
     CHECK_TITLES,
     INTENSITY_CODES,
+    NOTE_CODES,
     IntensityReport,
     RepeatBox,
     check_intensities,
@@ -37,7 +37,8 @@ from .intensity import (
     repeat_distributions,
 )
 from .notebook_channel_identity import ChannelIdentityView
-from .notebook_options import _CHECK_LABELS, _MAX_PLOTTED_GROUPS, INTENSITY_DEFAULTS
+from .notebook_intensity_findings import actions_html, issues_table_html, notes_html
+from .notebook_options import _MAX_PLOTTED_GROUPS, INTENSITY_DEFAULTS
 from .notebook_render import _label
 from .notebook_values import display_range
 from .planes import Plane
@@ -75,6 +76,7 @@ class IntensityPanel:
         self.status = widgets.HTML()
         self.tiles = widgets.HTML()
         self.findings = widgets.HTML()
+        self.notes = widgets.HTML()
         self._build_plots()
         self.identity = ChannelIdentityView()
         self.card = ui.card(
@@ -84,6 +86,7 @@ class IntensityPanel:
                 self.status,
                 self.tiles,
                 self.findings,
+                self.notes,
                 self.settings_box,
                 self.plots,
                 self.identity.box,
@@ -238,7 +241,7 @@ class IntensityPanel:
     def clear(self) -> None:
         """Hide the panel and forget the table."""
         self.records, self.report, self.labels = [], None, NO_LABELS
-        self.status.value = self.tiles.value = self.findings.value = ""
+        self.status.value = self.tiles.value = self.findings.value = self.notes.value = ""
         self.boxes.value = self.curves.value = b""
         self.identity.clear()
         ui.set_visible(self.card, False)
@@ -266,16 +269,16 @@ class IntensityPanel:
             intensity_summary(report),
             f"Limits: {describe_settings(report.settings)} (change them under Check settings).",
         ]
-        if report.issues:
+        if report.warnings:
             self.status.value = ui.status(
                 "warn",
-                f"{plural(len(report.issues), 'intensity warning')} to read.",
+                f"{plural(len(report.warnings), 'intensity warning')} to read.",
                 lines,
             )
         else:
             self.status.value = ui.status("ok", "No intensity warnings.", lines)
         counts = {code: 0 for code in INTENSITY_CODES}
-        for issue in report.issues:
+        for issue in report.warnings:
             counts[issue.code] += 1
         self.tiles.value = ui.tiles(
             [
@@ -288,6 +291,7 @@ class IntensityPanel:
             ]
         )
         self.findings.value = intensity_findings_html(report, self.labels)
+        self.notes.value = intensity_notes_html(report, self.labels)
         ui.set_visible(self.plots, bool(report.summaries))
         self.identity.show(report.summaries, self.labels)
         self._draw()
@@ -321,27 +325,27 @@ class IntensityPanel:
 
 
 def intensity_findings_html(report: IntensityReport, labels: RunLabels = NO_LABELS) -> str:
-    """Render the intensity warnings as a table, then what to do about each kind."""
-    if not report.issues:
+    """Render the intensity warnings as a table, then what to do about each kind.
+
+    The notes (checks that could not be made) are not warnings: :func:`intensity_notes_html`.
+    """
+    if not report.warnings:
         return ""
-    rows = [["Check", "Channel", "Image or biological repeat", "What was found"]]
-    for issue in report.issues:
-        rows.append(
-            [
-                _CHECK_LABELS[issue.code],
-                labels.channel(issue.channel),
-                ", ".join(issue.items),
-                issue.message,
-            ]
-        )
-    actions = []
-    for code in INTENSITY_CODES:
-        found = [issue for issue in report.issues if issue.code == code]
-        if found:
-            actions.append(
-                f"<b>{html.escape(CHECK_TITLES[code])}</b>: {html.escape(found[0].action)}"
-            )
-    return ui.table(rows) + ui.status("info", "What to do", actions, raw=True)
+    titles = {code: CHECK_TITLES[code] for code in INTENSITY_CODES}
+    actions = actions_html(report.warnings, titles)
+    table = issues_table_html(report.warnings, labels.channel)
+    return table + ui.status("info", "What to do", actions, raw=True)
+
+
+def intensity_notes_html(report: IntensityReport, labels: RunLabels = NO_LABELS) -> str:
+    """Render the plain "Notes" section: the checks that could not be made.
+
+    Normalization's notes, and the conditions with fewer than 4 biological repeats, whose
+    shifted repeats were not checked (owner decision 138).
+    """
+    titles = {code: CHECK_TITLES[code] for code in NOTE_CODES}
+    few = report.conditions_with_few_repeats()
+    return notes_html(report.notes, few, titles, labels.channel)
 
 
 def intensity_boxes_png(

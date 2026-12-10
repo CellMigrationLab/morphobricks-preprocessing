@@ -78,6 +78,7 @@ from .notebook_plots import (
     distribution_png,
     intensity_boxes_png,
     intensity_findings_html,
+    intensity_notes_html,
     plane_png,
     repeat_curves_png,
 )
@@ -118,6 +119,7 @@ __all__ = [
     "distribution_png",
     "intensity_boxes_png",
     "intensity_findings_html",
+    "intensity_notes_html",
     "issue_count_chips",
     "issues_html",
     "labels_html",

@@ -404,7 +404,7 @@ def test_a_normal_channel_near_a_failed_one_is_not_half_of_a_swap():
     # A and B are 1.5 times apart. In one unit A's stain failed (3 times weaker, so it now
     # looks like B) and its B happens to lie a little towards A: B is nearer A's reference
     # than its own, but not twice nearer, so no swap is claimed.
-    pair = {"A": (300.0, 50.0, 1500.0), "B": (200.0, 33.0, 1000.0), "C": (2000.0, 200.0, 8000.0)}
+    pair = {"A": (300.0, 50.0, 1500.0), "B": (200.0, 33.0, 1000.0), "Cy": (2000.0, 200.0, 8000.0)}
 
     def failed(unit, stains):
         found = dict(pair)

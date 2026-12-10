@@ -392,7 +392,7 @@ def _report(run: RunState, outcome: RunOutcome, checks: _Checks | None = None) -
     """Build the run's report, with the intensity and channel checks once the table is checked."""
     found = []
     if checks is not None:
-        found = [*map(_as_warning, checks[0].issues), *checks[1].validation_issues()]
+        found = [*map(_as_warning, checks[0].warnings), *checks[1].validation_issues()]
     return build_report(
         run.pre,
         run.output,
