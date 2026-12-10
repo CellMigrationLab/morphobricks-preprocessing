@@ -1,18 +1,18 @@
 """Step 3 of the notebook: **Describe the masks**, the optional mask step (plan §10, PP-10d).
 
-When the output folder of step 1 holds a run that recorded masks (a run of this session, or
-an earlier one in a reopened notebook), the button runs the command line's ``masks`` step
-with the same functions (:func:`.run.mask_step.prepare_mask_step`,
-:func:`.run.mask_step.describe_masks`) and the inputs the run recorded: the experiment
-folder, the masks folder, the mask axes and the exclusions; the help line names the run it
-describes. It reads the masks and writes ``mask_relationships.json`` to the output folder
-holding its lock, and shows each mask type, the relationships between the types and their
-hierarchy, as suggestions to check (contract §15). The thresholds are the defaults; the
-command line's ``masks`` can change them. A refusal is shown on the card (the locked output
-folder with :class:`.notebook_output._LockCard`), and an embedding brick that hides the
-output folder (``show_output=False``) does not get the card. Masks that changed while they
-were read (``mask_changed_during_scan``, issue #165) get their error card, which says to wait
-until nothing writes to them, not to correct them.
+When the output folder of step 1 holds a run that recorded masks (a run of this session, or an
+earlier one in a reopened notebook), the button runs the command line's ``masks`` step with the
+same functions (:func:`.run.mask_step.prepare_mask_step`, then
+:func:`.dataset_masks.check_mask_step`, the sequence ``masks`` and Python run) and the inputs
+the run recorded: the experiment folder, the masks folder, the mask axes and the exclusions; the
+help line names the run it describes. It reads the masks and writes ``mask_relationships.json``
+to the output folder holding its lock, and shows each mask type, the relationships between the
+types and their hierarchy, as suggestions to check (contract §15). The thresholds are the
+defaults; the command line's ``masks`` can change them. A refusal is shown on the card (the
+locked output folder with :class:`.notebook_output._LockCard`), and an embedding brick that
+hides the output folder (``show_output=False``) does not get the card. Masks that changed while
+they were read (``mask_changed_during_scan``, issue #165) get their error card, which says to
+wait until nothing writes to them, not to correct them.
 """
 
 from __future__ import annotations
@@ -24,10 +24,10 @@ from pathlib import Path
 import ipywidgets as widgets
 
 from . import notebook_style as ui
+from .dataset_masks import CHANGED, LOCKED, NO_DESCRIPTION, UNUSABLE, check_mask_step
 from .discovery import default_output_folder
 from .fingerprint import current_fingerprint
 from .manifest import MANIFEST_FILENAME
-from .mask_binding import MaskChangedError
 from .mask_scan import MASK_REPORT_FILENAME
 from .mask_text import (
     mask_ambiguous_lines,
@@ -36,6 +36,7 @@ from .mask_text import (
     mask_thresholds_used,
     mask_type_rows,
 )
+from .notebook_folder_inputs import has_default_output
 from .notebook_mask_conversion import MaskConversionCard
 from .notebook_output import _LockCard
 from .notebook_progress import Wait
@@ -139,7 +140,9 @@ class _MaskStepCard:
         folder = ui.clean_path(self.folder.value)
         if output:
             return Path(output).resolve()
-        return default_output_folder(Path(folder).resolve()).resolve() if folder else None
+        if not folder or not has_default_output(folder):  # none, or a drive or root (C:\)
+            return None
+        return default_output_folder(Path(folder).resolve()).resolve()
 
     def _mask_step_stale(self) -> None:
         """Clear the step and disable it while a run replaces the results it describes."""
@@ -191,22 +194,23 @@ class _MaskStepCard:
             return None
         ui.set_visible(self.mask_step_progress, True)
         self.mask_step_progress.value, self.mask_step_progress.bar_style = 0, "info"
-        try:
-            result = mask_step.describe_masks(step, progress=self._mask_step_progressed)
-        except MaskChangedError as exc:  # still being written: wait, nothing to correct
+        # The one sequence of the mask step (dataset_masks.check_mask_step), shown in cards.
+        checked = check_mask_step(step, progress=self._mask_step_progressed)
+        result = checked.result
+        if checked.failure == CHANGED:  # still being written: wait, nothing to correct
             self._mask_step_failed(
                 "The masks changed while they were read: no report was written.",
                 ["Read the message below; it names the masks and what to do."],
             )
-            self.mask_step_result.value = issues_html([exc.issue])
+            self.mask_step_result.value = issues_html(list(checked.failure_issues))
             return None
-        except ValueError as exc:  # masks whose pixels cannot be used (planes, labels)
+        if checked.failure == UNUSABLE:  # masks whose pixels cannot be used (planes, labels)
             self._mask_step_failed(
                 "The masks cannot be used.",
-                [str(exc), "Correct or replace the mask named, run again, then retry."],
+                [checked.detail, "Correct or replace the mask named, run again, then retry."],
             )
             return None
-        if result.refusal is not None:
+        if checked.failure == LOCKED:
             self.mask_step_progress.bar_style = "danger"
             self.mask_step_status.value = ui.status(
                 "error",
@@ -215,7 +219,7 @@ class _MaskStepCard:
             )
             self.mask_step_lock.show(step.output_folder)
             return None
-        if result.report is None:  # the description is gone or unreadable (#418)
+        if checked.failure == NO_DESCRIPTION:  # the description is gone or unreadable (#418)
             self._mask_step_failed(
                 "The masks were not read: the experiment description cannot be read.",
                 ["No mask was read. Read the message below; it says what to do."],

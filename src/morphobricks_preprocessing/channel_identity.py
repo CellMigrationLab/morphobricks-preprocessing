@@ -1,4 +1,6 @@
-"""Channel-identity check: does each tagged channel look like itself? (``docs/contract.md`` §14.1).
+"""Channel-identity check: does each tagged channel look like itself? (contract §14.1).
+
+The contract is ``docs/advanced/contract.md``.
 
 After the run, every imaging unit's channels are compared with the same channels of the other
 units, from the image summaries the intensity checks already made

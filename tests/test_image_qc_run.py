@@ -37,6 +37,7 @@ from morphobricks_preprocessing.run.staging import STAGING_FOLDER
 from qc_tree import (
     CTYX,
     IMAGES,
+    SERIAL,
     interrupt_at_second_file,
     make_experiment,
     run,
@@ -159,7 +160,7 @@ def test_an_interrupted_run_resumes_the_staged_rows(tmp_path, experiment, monkey
     run(experiment, reference)
     read = interrupt_at_second_file(monkeypatch)
     with pytest.raises(RuntimeError, match="stopped"):
-        run_described(experiment, CTYX, output_folder=out)
+        run_described(experiment, CTYX, output_folder=out, mode=SERIAL)
     staged = sorted(p.name for p in (out / STAGING_FOLDER).iterdir())
     assert len(staged) == 3 and sum(name.endswith(".qc.csv") for name in staged) == 1
     monkeypatch.setattr(run_module.resume, "_read_file", read)

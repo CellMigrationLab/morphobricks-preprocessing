@@ -462,7 +462,7 @@ def test_the_calibrate_command_keeps_an_unreadable_file(tmp_path, capsys):
 def test_the_calibrate_command_states_shows_and_removes(tmp_path, capsys):
     output = tmp_path / "out"
     assert main(["calibrate", "--output", str(output)]) == 0
-    assert "No pixel size is stated" in capsys.readouterr().out
+    assert "No pixel sizes have been stated" in capsys.readouterr().out
     assert not (output / CALIBRATION_FILENAME).exists()
     args = ["calibrate", "--output", str(output), "--size", ".", "YX", "0.65", "um"]
     assert main_described([*args, "--pixels", "ctrl/rep1", "Z"]) == 0

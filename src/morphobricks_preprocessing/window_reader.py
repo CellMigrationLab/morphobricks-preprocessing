@@ -57,8 +57,10 @@ from .windows import (
     _Source,
     _source,
     check_level,
+    chunk_note,
     plane_position,
 )
+from .zarr_input import is_zarr_store
 
 
 @dataclass(frozen=True)
@@ -162,7 +164,10 @@ class WindowReader:
     ValueError
         If ``cache_bytes`` is not a whole number above 0.
     WindowMemoryError
-        If ``cache_bytes`` leaves no room under ``memory_limit``.
+        If ``cache_bytes`` leaves no room under ``memory_limit``, or for an OME-Zarr image
+        whose chunks are too large for even a window of one pixel to be read within
+        ``memory_limit`` with this cache (:func:`.windows.chunk_note`: a store written in one
+        chunk per plane; the message names the chunks and what to do).
     WindowSourceChangedError
         If the image is missing, or its fingerprint is not ``fingerprint``.
     """
@@ -188,6 +193,8 @@ class WindowReader:
         self.fingerprint = self._now() if fingerprint is None else fingerprint
         self._check()
         self._identity = os.path.realpath(self.path)
+        if is_zarr_store(self.path):
+            self._check_chunks()
 
     def window_plan(
         self,
@@ -300,6 +307,25 @@ class WindowReader:
         """Close the reader (:meth:`close`)."""
         self.close()
 
+    def _check_chunks(self) -> None:
+        """Refuse an OME-Zarr image no window of which fits the limit with this cache.
+
+        From the header: a chunk is decoded whole for any window, so a store in chunks too
+        large (one chunk per plane of a slide) is refused when the reader is opened, naming its
+        chunks and what to do, rather than on its first window.
+        """
+        with _source(self.path, self.mapping, self.memory_limit) as source:
+            note = chunk_note(
+                source, self.path, self.memory_limit, cache_bytes=self.cache.max_bytes
+            )
+        if note:
+            self.close()
+            raise WindowMemoryError(
+                f"No window of {self.path.name} can be read within the memory limit of "
+                f"{format_bytes(self.memory_limit)} with a window cache of "
+                f"{format_bytes(self.cache.max_bytes)}." + note
+            )
+
     def _check_open(self) -> None:
         """Refuse a window asked after :meth:`close`."""
         if self._closed:
@@ -325,7 +351,10 @@ class WindowReader:
         plan = _plan(source, bounds, channels, self.memory_limit, position)
         plan = _with_cache(plan, self.cache.max_bytes)
         if plan.memory_estimate > self.memory_limit:
-            raise WindowMemoryError(_memory_text(plan, self.path) + _CACHE_NOTE)
+            note = chunk_note(
+                source, self.path, self.memory_limit, cache_bytes=self.cache.max_bytes
+            )
+            raise WindowMemoryError(_memory_text(plan, self.path) + _CACHE_NOTE + note)
         return plan
 
     def _cached(self, key: Hashable, decode: Callable[[], np.ndarray | None]) -> np.ndarray | None:

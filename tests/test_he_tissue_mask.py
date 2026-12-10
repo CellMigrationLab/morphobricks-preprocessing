@@ -194,7 +194,7 @@ def test_a_hand_built_rgb_fov_of_a_channels_position_is_refused(tmp_path, monkey
     run = channels_run(tmp_path)
     (own,) = run.fovs()
     no_reads(monkeypatch)
-    with pytest.raises(ValueError, match="is declared channels; the H&E tissue mask takes a unit"):
+    with pytest.raises(ValueError, match="was described as separate channels rather than RGB"):
         run.he_tissue_mask(dataclasses.replace(own, image_type="rgb"), output_mask_id="HETissue")
 
 
@@ -291,10 +291,10 @@ def test_other_refusals_before_any_read(run, monkeypatch, tmp_path):
     no_reads(monkeypatch)
     with pytest.raises(RunInputsError, match="CTRL/rep1/z.tif is not an image of this run"):
         run.he_tissue_mask(f"{UNIT}/z.tif", output_mask_id="HETissue")
-    with pytest.raises(ValueError, match="known rules are he_tissue_v1"):
-        run.he_tissue_mask(IMAGE, output_mask_id="HETissue", rule="he_tissue_v2")
+    with pytest.raises(ValueError, match="known rules are he_tissue_v1, he_tissue_v2"):
+        run.he_tissue_mask(IMAGE, output_mask_id="HETissue", rule="he_tissue_v3")
     # A list of rules is a clear TypeError, not an unhashable one (issue #345).
-    with pytest.raises(TypeError, match="The rule is one ID, a str such as he_tissue_v1; got list"):
+    with pytest.raises(TypeError, match="a str such as he_tissue_v1, he_tissue_v2; got list"):
         run.he_tissue_mask(IMAGE, output_mask_id="HETissue", rule=["he_tissue_v1"])
     with pytest.raises(TypeError, match="The rule is one ID, a str"):
         run.preview_he_tissue_mask(IMAGE, rule=["he_tissue_v1"])
@@ -324,7 +324,9 @@ def test_a_foreign_file_and_an_existing_file_are_refused_before_any_read(run, mo
     no_reads(monkeypatch)
     with pytest.raises(ValueError, match="holds masks of the type 'Other' that this helper"):
         run.he_tissue_mask(IMAGE, output_mask_id="Other")
-    with pytest.raises(ValueError, match=f"{OUT} exists .* unverified code identity"):
+    with pytest.raises(
+        ValueError, match=f"A different mask already exists at {OUT} .* unverified code identity"
+    ):
         run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
     assert tree(run.masks_root) == before
 
@@ -422,7 +424,7 @@ def test_freezing_makes_a_new_mask_under_a_new_id_never_a_relabelled_one(
 ):
     provisional = run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
     before = tree(run.masks_root)
-    monkeypatch.setitem(helper.RULES, "he_tissue_v1", "frozen")
+    monkeypatch.setitem(helper.RULES, "he_tissue_v2", "frozen")
     with pytest.raises(ValueError) as refused:
         run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
     assert "differs in: rule, rule_sha256" in str(refused.value)

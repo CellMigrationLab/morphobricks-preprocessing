@@ -36,9 +36,10 @@ otherwise; argparse exits with 2 on options it cannot read.
 from __future__ import annotations
 
 import argparse
+import functools
 import logging
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from .cli_calibrate import add_calibrate_parser, calibrate_command, calibration_summary
@@ -48,24 +49,22 @@ from .cli_declare_masks import add_declare_masks_parser, declare_masks_command
 from .cli_describe import add_describe_parser, describe_command
 from .cli_masks import add_masks_arguments, masks_command
 from .cli_run import (
+    REUSED_MISSING,
     add_missing_as_singleton,
     add_run_arguments,
-    command_preflight,
     description_refusal,
-    missing_as_singleton,
     parse_size,
-    recorded_run,
-    reused_missing_as_singleton,
     run_command,
     use_recorded_experiment,
 )
 from .cli_settings import add_settings_parser, settings_command
 from .cli_tissue_mask import add_tissue_mask_parser, tissue_mask_command
-from .discovery import default_output_folder
-from .image_type import review_image_type
+from .dataset_check import DatasetCheck, validate_dataset
+from .discovery import OutputFolderNeeded, default_output_folder
 from .log_target import log_refusal, run_log_refusal
 from .mask_text import mask_summary
 from .masks import mask_axes_option
+from .printed_commands import by_hand_text, placeholder_refusal, quote_word
 from .report import (
     axis_check_summary,
     balance_summary,
@@ -76,11 +75,52 @@ from .report import (
 from .run import (
     OutputLockedError,
     remove_stale_lock,
-    write_check_report,
 )
-from .run.check_step import suggested_review
+from .run.preflight import Preflight
 
 __all__ = ["build_parser", "main", "parse_size"]
+
+_CHECK_DESCRIPTION = """\
+Check a described experiment without measuring image pixels: the folders, the
+image headers and any masks folder you give. Write a report and suggest the
+image axis roles.
+
+Requires: a published experiment description (describe --publish).
+Like run, check reuses the --exclude, --masks and --mask-axes choices the
+earlier run in the output folder recorded, unless you give them, and says so.
+check does not perform every validation of the description that run performs."""
+
+_CHECK_EXAMPLE = """\
+Example:
+  morphobricks-preprocessing check my_experiment
+
+If the check passes, run preprocessing next (run)."""
+
+_RUN_DESCRIPTION = """\
+Process a described experiment: validate the description and the axis roles,
+then compute one intensity histogram per channel of every image plane
+(plane_histograms.parquet). A rerun reads only new or changed images and reuses
+the recorded exclusions and masks folder.
+
+Requires: a published experiment description (describe --publish)."""
+
+_RUN_EXAMPLE = """\
+Example:
+  morphobricks-preprocessing run my_experiment
+
+Then, if your analysis uses masks, check them (masks). Give the output folder
+(my_experiment_MorphoBricks_Preprocessing) to the next MorphoBricks tool."""
+
+_MASKS_DESCRIPTION = """\
+Check the mask pixels of a preprocessing run against their declared
+representation, and report how the mask types relate. Run it after run when
+your analysis uses masks; skip it otherwise.
+
+Requires: a preprocessing run whose masks are declared (declare-masks)."""
+
+_MASKS_EXAMPLE = """\
+Example:
+  morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessing"""
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -94,18 +134,31 @@ def build_parser() -> argparse.ArgumentParser:
 
     check = commands.add_parser(
         "check",
-        help="check the folder and image headers, suggest axis roles and write the report",
+        help="check a described experiment without measuring image pixels; write a report "
+        "and suggest the image axis roles",
+        description=_CHECK_DESCRIPTION,
+        epilog=_CHECK_EXAMPLE,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     _common(check)
     add_missing_as_singleton(check)
 
-    run = commands.add_parser("run", help="compute or update the histogram table")
+    run = commands.add_parser(
+        "run",
+        help="process a described experiment: compute or update the histogram table",
+        description=_RUN_DESCRIPTION,
+        epilog=_RUN_EXAMPLE,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     _common(run, recorded=True)
     add_run_arguments(run)
 
     masks = commands.add_parser(
         "masks",
-        help="find every image's masks, describe them and how they relate (reads the masks)",
+        help="check the mask pixels of a preprocessing run and how the mask types relate",
+        description=_MASKS_DESCRIPTION,
+        epilog=_MASKS_EXAMPLE,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     _common(masks, recorded=True)
     add_masks_arguments(masks)
@@ -129,6 +182,30 @@ _STANDALONE = {
 """The commands that open what they need themselves (no log, lock or recorded experiment)."""
 
 
+def _refusing_a_root(run: Callable[[Sequence[str] | None], int]) -> Callable[..., int]:
+    """Print :class:`.OutputFolderNeeded` (a drive or root, no ``--output``) as a refusal.
+
+    A command line still holding the placeholder ``<type the path by hand>`` of a printed
+    Windows command is refused first, before anything is read or written (review cb, blocker
+    B1: an ``--exclude`` placeholder only warned, and the excluded image was analysed).
+    """
+
+    @functools.wraps(run)
+    def refusing(argv: Sequence[str] | None = None) -> int:
+        refused = placeholder_refusal(sys.argv[1:] if argv is None else argv)
+        if refused is not None:
+            print(refused)
+            return 1
+        try:
+            return run(argv)
+        except OutputFolderNeeded as exc:
+            print(f"{exc} ({exc.code})")
+            return 1
+
+    return refusing
+
+
+@_refusing_a_root
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command line; return the exit status."""
     _safe_output()
@@ -190,11 +267,16 @@ def _common(parser: argparse.ArgumentParser, *, recorded: bool = False) -> None:
             help="the experiment folder (default: the one the run in --output recorded)",
         )
     else:
-        parser.add_argument("experiment", help="the experiment folder")
+        parser.add_argument(
+            "experiment",
+            help="folder containing your original experiment images, organised by condition "
+            "and repeat",
+        )
     parser.add_argument(
         "--output",
         metavar="FOLDER",
-        help="output folder (default: next to the experiment, <name>_MorphoBricks_Preprocessing)",
+        help="folder containing the published experiment description and preprocessing "
+        "results (default: EXPERIMENT_MorphoBricks_Preprocessing beside the images folder)",
     )
     parser.add_argument(
         "--exclude",
@@ -206,8 +288,9 @@ def _common(parser: argparse.ArgumentParser, *, recorded: bool = False) -> None:
     parser.add_argument(
         "--masks",
         metavar="FOLDER",
-        help="masks folder: one subfolder per mask type, each mirroring the experiment's "
-        "folders, outside the experiment; the label images of OME-Zarr images are added",
+        help="external masks folder, separate from the experiment folder: one subfolder per "
+        "mask type, or the mask type as an ending of each file name (image_01_cp_masks.tif); "
+        "OME-Zarr label images are also found automatically",
     )
     _mask_axes_option(parser)
     _remove_stale_lock_option(parser)
@@ -260,62 +343,127 @@ def _remove_stale_lock(args: argparse.Namespace) -> bool:
 
 
 def _check(args: argparse.Namespace) -> int:
-    """Print what the preflight found and the suggested roles, and write the report."""
-    refusal = description_refusal(args)
-    if refusal is not None:  # every run is described: nothing is read or written
-        print(format_issues([refusal]))
+    """Print what the shared check found and the suggested roles (:func:`.validate_dataset`)."""
+    found = validate_dataset(
+        args.experiment,
+        args.output,
+        exclude=args.exclude or None,  # none given: the earlier run's, as 'run' takes them
+        masks_folder=args.masks,
+        mask_axes=args.mask_axes,
+        missing_as_singleton=args.missing_as_singleton,
+    )
+    if found.refusal is not None:  # every run is described: nothing is read or written
+        print(format_issues([found.refusal]))
         return 1
-    # As 'run' reads images lacking some axes (F10); no Z or T size without the axis.
-    recorded = recorded_run(args)
-    missing = missing_as_singleton(args, recorded)
-    pre, review = suggested_review(command_preflight(args), missing_as_singleton=missing)
+    args.exclude = list(found.exclude)  # the run command printed last keeps what was checked
+    args.masks = None if found.masks_folder is None else str(found.masks_folder)
+    pre, review = found.preflight, found.axis_review
+    if found.taken_over:
+        print(
+            "Checking with what the earlier run used, as the next run will: "
+            f"{' and '.join(found.taken_over)}.",
+            end="\n\n",
+        )
     print(preflight_summary(pre))
     if pre.discovery.leaves:
         print()
         print(label_tree(pre.discovery))
-    if pre.masks is not None:
-        print()
-        print(mask_summary(pre.masks))
-    if pre.dataset.balance.cells:
-        print()
-        print(balance_summary(pre.dataset.balance))
-    if pre.calibration.calibration is not None:
-        print()
-        print(calibration_summary(pre.calibration.calibration))
+    _print_found(pre)
     if pre.issues:
         print()
         print(format_issues(pre.issues))
-    axis_errors = ()
+    if found.description_issues:  # as 'run' refuses them, with its words
+        print()
+        print(format_issues(found.description_issues))
     if review is not None:
-        # The suggested roles are the header's own, so they never contradict it; 'run'
-        # checks the roles given with --axes.
-        axis_errors = review.axis_errors
-        print()
-        print(axis_check_summary(review))
-        reused = reused_missing_as_singleton(args, recorded)
-        if reused:
-            print(reused)
-        if review.axis_check:
-            print()
-            print(format_issues(review.axis_check))
-        print()
-        # Suggested only where an image lacks some of the axes and is read with one plane.
-        lacking = any(found.singleton_roles for found in review.file_mappings.values())
-        singleton = " --missing-as-singleton" if missing and lacking else ""
-        print(
-            f"Suggested option for 'run': --axes {pre.suggested_mapping.roles_string}"
-            f"{singleton} (axes in the files: {pre.suggested_mapping.axes})"
-        )
-        type_review = review_image_type(pre.metadata, review)
-        print(
-            f"Suggested image type: {type_review.suggested}, because {type_review.reason}. "
-            "'run' uses it unless you give --image-type."
-        )
-    path, refusal = write_check_report(pre, args.output, review)
+        _print_review(args, found)
+    if found.report_refusal is not None:
+        print("\n" + format_issues([found.report_refusal]))
+    roles = None if review is None else pre.suggested_mapping.roles_string
+    missing = found.missing_as_singleton
+    status = check_status(args, found.report, blocked=not found.ok, roles=roles, missing=missing)
+    print("\n" + status)
+    return 0 if found.ok else 1  # every error printed exits with 1, as 'run' does
+
+
+def _print_review(args: argparse.Namespace, found: DatasetCheck) -> None:
+    """Print the review of the suggested roles, the suggested --axes and the image type."""
+    pre, review = found.preflight, found.axis_review
+    # The suggested roles are the header's own, so they never contradict it; 'run'
+    # checks the roles given with --axes.
     print()
-    print(format_issues([refusal]) if refusal else f"Report written to {path}" if path else "")
-    blocked = not pre.ok or axis_errors or refusal is not None
-    return 1 if blocked else 0  # every error printed exits with 1, as 'run' does
+    print(axis_check_summary(review))
+    if found.missing_reused:
+        print(REUSED_MISSING)
+    if review.axis_check:
+        print()
+        print(format_issues(review.axis_check))
+    if found.window_issues:
+        print()
+        print(format_issues(found.window_issues))
+    print()
+    # Suggested only where an image lacks some of the axes and is read with one plane.
+    lacking = any(f.singleton_roles for f in review.file_mappings.values())
+    singleton = " --missing-as-singleton" if found.missing_as_singleton and lacking else ""
+    print(
+        f"Suggested option for 'run': --axes {pre.suggested_mapping.roles_string}"
+        f"{singleton} (axes in the files: {pre.suggested_mapping.axes})"
+    )
+    type_review = found.image_type
+    print(
+        f"Suggested image type: {type_review.suggested}, because {type_review.reason}. "
+        "Confirm that it agrees with the published experiment description."
+    )
+
+
+def check_status(
+    args: argparse.Namespace,
+    path: Path | None,
+    *,
+    blocked: bool,
+    roles: str | None,
+    missing: bool,
+) -> str:
+    """Return the final line of ``check``: passed (with the run command) or failed (P1.8).
+
+    The run command keeps the experiment, ``--output``, ``--exclude``, ``--masks`` and
+    ``--mask-axes`` given to ``check``, and adds the suggested ``--axes``; paths are quoted.
+    """
+    saved = f" Report saved to {path}." if path else ""
+    if blocked:
+        return f"Header check failed.{saved} Correct the errors above, then repeat the check."
+    words = ["morphobricks-preprocessing run", quote_word(args.experiment)]
+    if args.output:
+        words.append(f"--output {quote_word(args.output)}")
+    words += [f"--exclude {quote_word(item)}" for item in args.exclude]
+    if args.masks:
+        words.append(f"--masks {quote_word(args.masks)}")
+    stated = args.mask_axes or {}  # read by main into {type: roles}
+    words += [f"--mask-axes {quote_word(f'{kind}={value}')}" for kind, value in stated.items()]
+    if roles:
+        words.append(f"--axes {roles}")
+    if missing:
+        words.append("--missing-as-singleton")
+    return (
+        f"Header check passed.{saved} Review the warnings and axis roles above, then run "
+        f"preprocessing:\n  {' '.join(words)}"
+    ) + by_hand_text(
+        args.experiment,
+        args.output or "",
+        *args.exclude,
+        args.masks or "",
+        *(f"{kind}={value}" for kind, value in stated.items()),  # review cb B1
+    )
+
+
+def _print_found(pre: Preflight) -> None:
+    """Print the masks, the balance of the design and the calibration the preflight found."""
+    if pre.masks is not None:
+        print(f"\n{mask_summary(pre.masks)}")
+    if pre.dataset.balance.cells:
+        print(f"\n{balance_summary(pre.dataset.balance)}")
+    if pre.calibration.calibration is not None:
+        print(f"\n{calibration_summary(pre.calibration.calibration)}")
 
 
 def _log_refusal(args: argparse.Namespace) -> str | None:

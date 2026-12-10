@@ -6,9 +6,13 @@ import sys
 
 from morphobricks_preprocessing.check_record import CHECK_RECORD_FILENAME
 from morphobricks_preprocessing.discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
+from morphobricks_preprocessing.run.execution import EXECUTION_FILENAME
 from morphobricks_preprocessing.run.staging import STAGING_FOLDER
 
 REPORT_FILES = {REPORT_FILENAME, REPORT_TEXT_FILENAME}
+OPERATIONAL_FILES = {*REPORT_FILES, EXECUTION_FILENAME}
+"""Rewritten by every run: the report files and the execution record (decision 51), whose
+workers, cap and memory figure differ between runs that publish the same bytes."""
 DESCRIPTION_FILES = {"morphobricks.toml"}
 """The published description a run needs (Spec ADR 0002 AR10): there before the run."""
 
@@ -37,8 +41,12 @@ def check_outputs(folder, *, notebook=False):
 
 
 def without_report(files):
-    """Leave the report files out of ``{name: content}``: every run rewrites them."""
-    return {name: content for name, content in files.items() if name not in REPORT_FILES}
+    """Leave the report files and the execution record out of ``{name: content}``.
+
+    Every run rewrites them (:data:`OPERATIONAL_FILES`); the execution record is checked by
+    ``tests/test_default_workers.py``.
+    """
+    return {name: content for name, content in files.items() if name not in OPERATIONAL_FILES}
 
 
 def outputs(folder):

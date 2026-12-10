@@ -7,17 +7,35 @@ that ``run --masks`` accepts the masks folder: ``instances`` (each object has it
 is no default: the command never guesses what a mask is. The ID is the mask type's folder name
 unless ``:ID`` is given (needed when the folder name is not a valid mask ID). ``--masks`` also
 checks each mask type against the masks folder. The command prints what it declared and the two
-commands that follow (``run --masks``, then ``masks``). Exit status 1 for a refusal, with
-nothing written, else 0 (also when every mask type was declared as asked already).
+commands that follow (``run``, then ``masks``): with ``--masks`` they name that folder; without
+it they name none, because OME-Zarr label images are found without a masks folder (other masks are
+always in a separate masks folder), and say when to add one. The experiment folder is
+named only when no run of the output folder records it. ``--ignore TYPE`` (repeatable; owner,
+4 December 2026) lists a mask type or OME-Zarr label image the runs do not use in
+``ignored_masks.toml`` (:mod:`.ignored_masks`): ``check`` and ``run`` skip it instead of
+refusing it as undeclared. Exit status 1 for a refusal, with nothing written, else 0 (also when
+every mask type was declared as asked already).
 """
 
 from __future__ import annotations
 
 import argparse
-import shlex
+from pathlib import Path
 
+from .dataset_masks import MasksNotRegistered, register_masks
 from .description_rules import REPRESENTATIONS
-from .mask_declare import MaskDeclaration, MaskDeclarationRefused, declare_masks
+from .ignored_masks import IGNORED_FILENAME
+from .mask_declare import (
+    MaskDeclaration,
+)
+from .printed_commands import by_hand_lines, quote_word
+from .run.reuse import recorded_experiment_root
+
+NO_MASKS_FOLDER = (
+    "OME-Zarr label images are discovered automatically. External TIFF masks must be stored "
+    "in a separate masks folder: add --masks FOLDER to both commands, unless an earlier "
+    "preprocessing run already recorded it."
+)
 
 
 def add_declare_masks_parser(commands: argparse._SubParsersAction) -> argparse.ArgumentParser:
@@ -35,25 +53,63 @@ def add_declare_masks_parser(commands: argparse._SubParsersAction) -> argparse.A
     """
     declare = commands.add_parser(
         "declare-masks",
-        help="declare mask types (added after preprocessing) in the published description, "
-        "so run --masks accepts them",
+        help="declare mask types (existing masks, or masks added later) in the published "
+        "description, so preprocessing accepts them",
+        description="""\
+Declare each mask type before running preprocessing with those masks: right
+after publishing the experiment description, or later for masks added to an
+existing preprocessing run. Then run preprocessing, and check the mask pixels
+with the masks command.
+
+Mask representations:
+  instances      one positive label per object (for example a Cellpose mask)
+  binary         foreground and background (a region)
+  parent_labels  one label per group of objects""",
+        epilog="""\
+Examples:
+  morphobricks-preprocessing declare-masks \\
+      --output my_experiment_MorphoBricks_Preprocessing \\
+      --masks my_masks --type Cells=instances
+  morphobricks-preprocessing declare-masks \\
+      --output my_experiment_MorphoBricks_Preprocessing \\
+      --masks my_masks --type cp_masks=instances:Cells
+
+The second declares masks named like image_01_cp_masks.tif (the mask type as a
+file-name ending) with the mask ID Cells. Do not declare and ignore the same
+mask type.""",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     declare.add_argument(
-        "--output", metavar="FOLDER", required=True, help="the output folder of the run"
+        "--output",
+        metavar="FOLDER",
+        required=True,
+        help="the preprocessing output folder containing morphobricks.toml",
     )
     declare.add_argument(
         "--type",
         dest="types",
         action="append",
-        required=True,
+        default=[],
         metavar="TYPE=REPRESENTATION[:ID]",
-        help=f"a mask type (its folder name) and what it is: {', '.join(REPRESENTATIONS)}; "
-        "optionally its ID (default: the folder name). Repeatable",
+        help="mask type and representation: instances (one positive label per object), "
+        "binary (foreground and background) or parent_labels (one label per group of "
+        "objects); optionally a different mask ID after a colon. Example: Cells=instances "
+        f"(representations: {', '.join(REPRESENTATIONS)}; repeatable)",
+    )
+    declare.add_argument(
+        "--ignore",
+        action="append",
+        default=[],
+        metavar="TYPE",
+        help="skip a mask type you do not want to analyse: give its exact folder name, "
+        "file-name ending or OME-Zarr label name (repeatable). A declared type cannot be "
+        "ignored; declaring an ignored type with --type uses it again",
     )
     declare.add_argument(
         "--masks",
         metavar="FOLDER",
-        help="the masks folder: each mask type is also checked against it",
+        help="external masks folder, used to check the mask-type names; the mask pixels are "
+        "checked later by the masks command",
     )
     return declare
 
@@ -77,22 +133,76 @@ def parse_type(text: str) -> MaskDeclaration:
 
 
 def declare_masks_command(args: argparse.Namespace) -> int:
-    """Declare the mask types; print what was declared and the next commands."""
+    """Declare the mask types and the ignored ones (:func:`.register_masks`); print the outcome."""
+    if not args.types and not args.ignore:
+        print("Give at least one --type TYPE=REPRESENTATION or --ignore TYPE. Nothing was written.")
+        return 1
     try:
         declarations = [parse_type(text) for text in args.types]
-        done = declare_masks(args.output, declarations, masks_folder=args.masks)
-    except (ValueError, MaskDeclarationRefused) as exc:
-        codes = f" ({', '.join(exc.codes)})" if getattr(exc, "codes", ()) else ""
-        print(f"Not declared{codes}: {exc}")
-        print("Nothing was written.")
-        return 1
-    if done.publication is None:
+    except ValueError as exc:
+        return _refused(exc, "Nothing was written.")
+    try:
+        done = register_masks(
+            args.output, declarations, masks_folder=args.masks, ignore=args.ignore
+        )
+    except MasksNotRegistered as exc:
+        if exc.stage == "declare":
+            return _refused(exc.cause, "Nothing was written.")
+        if exc.declared is not None and exc.declared.publication is not None:
+            saved = (
+                f"Mask declarations saved to {exc.declared.publication.path}: "
+                f"{', '.join(exc.declared.added)}. The ignore list was not updated. The saved "
+                "declarations remain in place."
+            )
+        else:
+            saved = "No mask declaration changed. The ignore list was not updated."
+        return _refused(exc.cause, saved, ignore=True)
+    declared = done.declared
+    if declared is not None and declared.publication is None:
         print("Every mask type is declared as asked already; nothing was written.")
-    else:
-        print(f"Declared in {done.publication.path}: {', '.join(done.added)}.")
-    output = shlex.quote(str(args.output))
-    masks = shlex.quote(str(args.masks)) if args.masks else "MASKS"
-    print("Next, run preprocessing with the masks folder, then describe the masks:")
-    print(f"  morphobricks-preprocessing run --output {output} --masks {masks}")
-    print(f"  morphobricks-preprocessing masks --output {output} --masks {masks}")
+    elif declared is not None:
+        print(f"Declared in {declared.publication.path}: {', '.join(declared.added)}.")
+    if done.ignore_changed:
+        listed = ", ".join(done.ignored) if done.ignored else "none (the file was removed)"
+        print(f"Mask types the runs skip ({IGNORED_FILENAME}): {listed}.")
+    elif args.ignore:
+        print(
+            f"Already skipped ({IGNORED_FILENAME}): {', '.join(done.ignored)}; nothing was written."
+        )
+    for line in next_commands(args.output, args.masks):
+        print(line)
     return 0
+
+
+def _refused(exc: Exception, written: str, *, ignore: bool = False) -> int:
+    """Print a refusal with its codes and what was (not) written; return exit status 1."""
+    codes = f" ({', '.join(exc.codes)})" if getattr(exc, "codes", ()) else ""
+    print(f"{'Mask settings not updated' if ignore else 'Not declared'}{codes}: {exc}")
+    print(written[0].upper() + written[1:])
+    return 1
+
+
+def next_commands(output: str, masks: str | None) -> list[str]:
+    """Return the lines naming the commands that follow a declaration.
+
+    ``masks`` is the masks folder given, or None: the masks may then be OME-Zarr label images
+    or a masks folder the run already records, which ``run`` finds without ``--masks``, so no
+    placeholder folder is named. The experiment folder is named (``EXPERIMENT``) unless a run
+    of the output folder records it, and the text then says to replace it.
+    """
+    recorded, _ = recorded_experiment_root(Path(output).resolve())
+    target = ("" if recorded is not None else "EXPERIMENT ") + f"--output {quote_word(output)}"
+    if masks is not None:
+        option = f" --masks {quote_word(masks)}"
+        lines = ["Next, run preprocessing with the masks folder, then check the masks:"]
+    else:
+        option = ""
+        lines = ["Next, run preprocessing again, then check the masks:"]
+    if recorded is None:
+        lines.append("Replace EXPERIMENT below with the folder containing your original images.")
+    lines += [
+        f"  morphobricks-preprocessing run {target}{option}",
+        f"  morphobricks-preprocessing masks {target}{option}",
+    ]
+    lines += by_hand_lines(output, masks or "")  # review bw B3: never in a command
+    return lines if masks is not None else [*lines, NO_MASKS_FOLDER]

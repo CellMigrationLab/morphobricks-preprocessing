@@ -38,7 +38,7 @@ from ..validation import ValidationIssue, error, plural
 
 NOT_SEGMENTED = "source_not_segmented"
 """The error of a run whose images are not the generation its masks were segmented from."""
-SHOWN = 3
+IMAGES_NAMED = 3
 """How many images the message names; the issue lists all of them."""
 
 
@@ -153,7 +153,7 @@ def _content(entries: Mapping[str, FileEntry] | None, rel: str, expected: Expect
 
 def _named(paths: list[str]) -> str:
     """Return the first images of ``paths``, joined, with "…" when there are more."""
-    return ", ".join(paths[:SHOWN]) + (", …" if len(paths) > SHOWN else "")
+    return ", ".join(paths[:IMAGES_NAMED]) + (", …" if len(paths) > IMAGES_NAMED else "")
 
 
 __all__ = ["NOT_SEGMENTED", "ExpectedSources", "expected_issues"]

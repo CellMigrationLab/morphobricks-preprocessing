@@ -1,31 +1,36 @@
 """The command line's ``tissue-mask``: the opt-in H&E tissue mask helper (Spec ADR 0005 BM15).
 
-``tissue-mask --output FOLDER --to NEW_ID`` writes, for every image of the run in ``--output``
-whose unit is declared ``rgb`` (or only the ``--image`` paths given, repeatable), its H&E tissue
-mask as the new ``binary`` region mask ``NEW_ID`` (``RunInputs.he_tissue_mask``, rule
-``he_tissue_v1``, provisional): nuclei, red blood cells and empty space left out, sizes in
-pixels. The outputs go to the run's masks folder, each with its line of ``mask_lineage.jsonl``;
-the image is never changed and nothing is overwritten. A same call again is a no-op, unless a
-code identity is unverified: such a mask is written but never reused, so a retry is refused.
-The command prints what it wrote, the kept share, and the next steps (declare the mask
-``binary``, run preprocessing and the masks step again, use it as a region). It stops at the
-first refusal (exit status 1), naming it; the images written before it stay written. Without
-scikit-image it names the extra to install and writes nothing (exit status 1).
+``tissue-mask --output FOLDER --to NEW_ID`` writes, for every image of the run in ``--output`` whose
+unit is declared ``rgb`` (or only the ``--image`` paths given, repeatable), its H&E tissue mask as
+the new ``binary`` region mask ``NEW_ID`` (``RunInputs.he_tissue_mask``, rule ``he_tissue_v2`` by
+default, provisional): nuclei, red blood cells and empty space left out, sizes in pixels. The
+outputs go to the run's masks folder, each with its line of ``mask_lineage.jsonl``; the image is
+never changed and nothing is overwritten. A same call again is a no-op, unless a code identity is
+unverified: such a mask is written but never reused, so a retry is refused. The command prints what
+it wrote, the kept share, and the next steps (declare the mask ``binary``, run preprocessing and the
+masks step again, use it as a region: ``region_mask`` in the next brick's settings). A run with
+no masks folder gets one first (``<experiment>_masks`` beside the experiment, or ``--masks
+FOLDER``), recorded as ``run --masks`` records it (:mod:`.tissue_masks_folder`), said in one
+line. It stops at the first refusal (exit status 1), naming it; the
+images written before it stay written. Without scikit-image it names the extra to install and writes
+nothing (exit status 1).
 """
 
 from __future__ import annotations
 
 import argparse
 
-from .plane_errors import PlaneReadError
-from .run_inputs import RunInputs
-from .run_inputs_tissue import (
-    HE_TISSUE_V1,
-    NOT_REUSED,
-    PROVISIONAL_NOTE,
-    rgb_positions,
-    tissue_next_steps,
+from .dataset_tissue import (
+    DEFAULT_RULE,
+    MASKS_FOLDER_RECORDED,
+    NO_RGB,
+    TissueMasks,
+    TissueMasksRefused,
+    generate_tissue_masks,
 )
+from .printed_commands import by_hand_text, quote_word
+from .run_inputs import RunInputs
+from .run_inputs_tissue import NOT_REUSED, provisional_note, tissue_next_steps
 from .validation import plural
 
 
@@ -44,63 +49,161 @@ def add_tissue_mask_parser(commands: argparse._SubParsersAction) -> argparse.Arg
     """
     tissue = commands.add_parser(
         "tissue-mask",
-        help="write an H&E tissue mask (nuclei, red blood cells and empty space left out) of "
-        "each RGB image as a new binary region mask (needs the he-mask extra)",
+        help="create a binary H&E tissue mask for each 8-bit RGB image of a preprocessing run "
+        "(provisional rule; needs the he-mask extra)",
+        description="""\
+Create a binary region mask for each selected 8-bit RGB H&E image in a
+completed preprocessing run. A provisional fixed rule attempts to exclude
+nuclei, red blood cells and empty background. Inspect the masks before you use
+them.
+
+Requires:
+  8-bit RGB images (three colour channels), one depth plane and one time point
+  the he-mask installation extra""",
+        epilog="""\
+Example:
+  morphobricks-preprocessing tissue-mask \\
+      --output he_MorphoBricks_Preprocessing --to HETissue
+
+Inspect the generated masks, then declare them as binary. The command prints
+the next commands to run.""",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     tissue.add_argument(
-        "--output", metavar="FOLDER", required=True, help="the output folder of the run"
+        "--output",
+        metavar="FOLDER",
+        required=True,
+        help="the preprocessing output folder containing morphobricks.toml",
     )
     tissue.add_argument(
         "--to",
         metavar="NEW_ID",
         required=True,
-        help="the new mask ID; declare it binary afterwards",
+        help="new, unused mask identifier, for example HETissue; declare it as binary after "
+        "checking the generated masks",
     )
     tissue.add_argument(
         "--image",
         action="append",
         default=[],
         metavar="PATH",
-        help="only this image, relative to the experiment folder (repeatable; default: every "
-        "image of a unit declared rgb)",
+        help="create masks only for this image, relative to the experiment folder "
+        "(repeatable). By default, every RGB image; other images do not receive this mask",
+    )
+    tissue.add_argument(
+        "--masks",
+        metavar="FOLDER",
+        help="only when the run has no masks folder: the new, empty masks folder to create "
+        "and record (default: <experiment>_masks beside the experiment folder)",
     )
     tissue.add_argument(
         "--rule",
-        default=HE_TISSUE_V1,
-        help=f"the fixed rule (default and only rule: {HE_TISSUE_V1}, provisional)",
+        default=DEFAULT_RULE,
+        help=f"the fixed rule (default {DEFAULT_RULE}, the white estimated from each image; or "
+        "he_tissue_v1, the white fixed at 255; both provisional)",
     )
     return tissue
 
 
+_OWN_WORDS = {
+    NO_RGB: (
+        "No images in this preprocessing run are declared RGB; tissue-mask requires RGB "
+        "H&E images. Nothing was written."
+    ),
+    MASKS_FOLDER_RECORDED: (
+        "--masks creates a masks folder for a run without one; this run records "
+        "{masks}, where the tissue masks go. Nothing was written."
+    ),
+}
+"""The command's words for the refusals that name an option."""
+
+
 def tissue_mask_command(args: argparse.Namespace) -> int:
-    """Write the tissue mask of each image; print the outputs and the next steps."""
+    """Write the tissue mask of each image (:func:`.generate_tissue_masks`); print the outcome.
+
+    The masks folder line and the rule's note come before the first image, and each image's
+    line as soon as its mask is written (before the next image is read), as before the Python
+    API shared this loop.
+    """
+    shown: list[int] = []  # the image lines printed; [] until the opening lines are
+
+    def show(so_far: TissueMasks) -> None:
+        if not shown:
+            _opening(args, so_far)
+            shown.append(0)
+        for index in range(shown[0], len(so_far.written)):
+            print(_image_line(so_far.images[index], so_far.written[index]), flush=True)
+        shown[0] = len(so_far.written)
+
     try:
-        run = RunInputs.open(args.output)
-    except ValueError as exc:
+        made = generate_tissue_masks(
+            args.output,
+            mask_id=args.to,
+            rule=args.rule,
+            images=tuple(args.image) or None,
+            masks_folder=args.masks,
+            before_each=show,
+        )
+    except TissueMasksRefused as exc:
+        text = _OWN_WORDS.get(exc.code, str(exc))
+        print(text.format(masks=_recorded_masks(args.output)) if "{masks}" in text else text)
+        return 1
+    except ValueError as exc:  # the run cannot be opened (RunInputsError, ManifestFormatError)
         print(f"The run cannot be used: {exc}")
         return 1
-    images = tuple(args.image) or rgb_positions(run)
-    if not images:
-        print("The run has no image of a unit declared rgb; nothing was written.")
+    show(made)  # the last image's line (the opening lines, if no image was reached)
+    if made.failed is not None:
+        print(made.failed[1])
+        if made.created_masks_folder is not None:
+            print(f"The registered masks folder {made.masks_folder} remains in place.")
+        if made.written:
+            print(
+                f"The masks of {plural(len(made.written), 'earlier image')} remain available. "
+                "Complete the required masks before declaring this mask type."
+            )
         return 1
-    print(PROVISIONAL_NOTE)
-    written = []
-    for image in images:
-        try:
-            result = run.he_tissue_mask(image, output_mask_id=args.to, rule=args.rule)
-        # Every refusal: RunInputsError, a missing extra, and a plane that cannot be read (#469).
-        except (ValueError, ImportError, PlaneReadError, OSError) as exc:
-            print(f"{image}: no tissue mask written. {exc}")
-            if written:
-                print(f"{plural(len(written), 'image')} before it stay written.")
-            return 1
-        written.append(result)
-        state = "written" if result.published else "already written"
-        kept = 100 * result.fractions["kept"]
-        line = f"{image}: {result.path} ({state}), kept {kept:.1f} %"
-        if kept == 0:
-            line += " (nothing kept: an empty region)"
-        print(line if result.reusable else f"{line}; {NOT_REUSED}")
     print()
-    print(tissue_next_steps((r.mask_id for r in written), run.masks_root))
+    ids = sorted({r.mask_id for r in made.written})
+    commands = _commands(args.output, ids, made.masks_folder)
+    print(
+        tissue_next_steps(ids, made.masks_folder, commands)
+        + by_hand_text(args.output, str(made.masks_folder), *ids)
+    )
     return 0
+
+
+def _opening(args: argparse.Namespace, made: TissueMasks) -> None:
+    """Print the masks folder created (if any) and the rule's note, before any image line."""
+    if made.created_masks_folder is not None:
+        print(
+            f"Masks folder created and registered: {made.masks_folder}. The preprocessing run "
+            "now records this folder."
+        )
+    print(provisional_note(args.rule))
+
+
+def _image_line(image: str, result: object) -> str:
+    """Return one image's line: where its mask is and the share of the image it keeps."""
+    state = "saved" if result.published else "already saved"
+    kept = 100 * result.fractions["kept"]
+    line = f"{image}: mask {state} to {result.path}; retained area: {kept:.1f} % of the image"
+    if kept == 0:
+        line += " (empty region: no tissue pixels retained; inspect this image)"
+    return line if result.reusable else f"{line}; {NOT_REUSED}"
+
+
+def _recorded_masks(output: str) -> object:
+    """Return the masks folder the run in ``output`` records (for a refusal's words)."""
+    return RunInputs.open(output).masks_root
+
+
+def _commands(output: str, ids: list[str], masks_root: object) -> list[str]:
+    """Return the commands that declare the masks binary and check them (run, then masks)."""
+    types = " ".join(f"--type {quote_word(i)}=binary" for i in ids)
+    target = f"--output {quote_word(output)}"
+    return [
+        f"morphobricks-preprocessing declare-masks {target} {types} "
+        f"--masks {quote_word(str(masks_root))}",
+        f"morphobricks-preprocessing run {target}",
+        f"morphobricks-preprocessing masks {target}",
+    ]

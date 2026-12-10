@@ -8,7 +8,9 @@ date the day of the click). Then the short names that never change once saved, w
 reader and the run's checks say about the exact bytes (:mod:`.description_candidate`), the
 change of the derived ``experiment_design.csv``, and one **Yes, save the experiment
 description** click: it adopts every short name, publishes ``morphobricks.toml`` under the lock
-and writes ``experiment_design.csv`` (:func:`.run.draft_file.publish_draft`). Run waits for it.
+and writes ``experiment_design.csv`` through the description service Python's
+``register_dataset`` uses too (:mod:`.description_service`: the candidate, its check and
+:func:`~.description_service.publish_saved_draft`). Run waits for it.
 
 On reopening, a published file whose folders did not change folds every screen behind one green
 line ("Saved on …, nothing changed. [Run] [Change…]"); new or removed folders are listed in
@@ -28,20 +30,21 @@ from . import notebook_style as ui
 from .axes import AxisReview
 from .axis_review import review_axes
 from .description import DescriptionError
-from .description_candidate import CandidateCheck, check_candidate
-from .description_removal import Removal, reconfirmations
+from .description_candidate import CandidateCheck, refused_names, unanswered_references
+from .description_removal import Removal
 from .description_review import comparisons, short_names
-from .draft import DraftError
-from .draft_answers import (
-    RepeatAnswer,
-    apply_answers,
-    description_from_draft,
-    missing_confirmations,
+from .description_service import (
+    NO_DRAFT,
+    build_candidate,
+    confirmations_for,
+    publish_saved_draft,
+    review_candidate,
 )
+from .draft import DraftError
+from .draft_answers import RepeatAnswer, apply_answers, missing_confirmations
 from .draft_format import DraftFileError
 from .fingerprint import changed_since_check
 from .mask_answers import masks_unanswered
-from .name_issues import NAME_CODES
 from .notebook_check_view import (
     blocked_html,
     changes_html,
@@ -60,7 +63,6 @@ from .notebook_replicates import _ReplicateBoxes
 from .published_answers import kept_date
 from .run import OutputLockedError
 from .run.description_file import PublicationRefused
-from .run.draft_file import NO_DRAFT, publish_draft
 from .validation import plural
 
 INTRO = (
@@ -173,9 +175,9 @@ class _CheckSaveScreen(_ReplicateBoxes):
         key = (id(state), id(self.confirmed_mapping))
         if getattr(self, "_published_check_key", None) != key:
             self._published_check_key = key
-            self._published_checked = check_candidate(
-                state.description, self.preflight, roles, state.description
-            )
+            self._published_checked = review_candidate(  # the description service's check
+                state.description, self.preflight, roles, published=state.description
+            ).check
         return self._published_checked
 
     def _review(self) -> AxisReview:
@@ -301,13 +303,10 @@ class _CheckSaveScreen(_ReplicateBoxes):
         extra = [problem] if problem else []
         left = masks_unanswered(answers, self._mask_types())
         extra += [f"mask {m}: separate objects, regions or grouped labels? (Masks)" for m in left]
-        if len(applied.conditions) > 1:
-            extra += [
-                f"what {folder} is compared against (choose, or no comparison)"
-                for folder in sorted(applied.conditions)
-                if folder not in applied.references
-                and getattr(answers.conditions.get(folder), "reference", None) is None
-            ]
+        extra += [  # the shared rule (description_candidate), in the notebook's words
+            f"what {folder} is compared against (choose, or no comparison)"
+            for folder in unanswered_references(applied, answers)
+        ]
         state = self._published()
         if state is not None:
             extra += [
@@ -319,18 +318,17 @@ class _CheckSaveScreen(_ReplicateBoxes):
             extra.append("an output folder that can be written (step 1)")
         # Spec experiment-v1 section 3.3 and AQ11: names refused at discovery block the save.
         found = () if self.preflight is None else self.preflight.issues
-        refused = {i.code for i in found if i.code in NAME_CODES}
         extra += [
             f"the folder or mask type names that step 1 refuses ({code}): rename them on disk "
             "and check the folder again"
-            for code in sorted(refused)
+            for code in refused_names(found)
         ]
         return questions, extra
 
     def _candidate_check(self, answers: object) -> CandidateCheck | None:
         """Build the candidate from the answers and check its exact bytes; None if refused."""
-        try:
-            candidate = description_from_draft(
+        try:  # the description service (also Python's register_dataset): candidate, check
+            candidate = build_candidate(
                 self._draft_base, answers, channel_counts=self._channel_counts()
             )
         except DraftError as exc:
@@ -338,9 +336,17 @@ class _CheckSaveScreen(_ReplicateBoxes):
             return None
         roles = None if self.confirmed_mapping is None else self._review().file_mappings
         state = self._published()
-        published = state.description if state is not None else None
-        removals, confirmations = self._publication_terms(state, candidate)
-        return check_candidate(candidate, self.preflight, roles, published, confirmations, removals)
+        if state is None:
+            return review_candidate(candidate, self.preflight, roles).check
+        return review_candidate(
+            candidate,
+            self.preflight,
+            roles,
+            published=state.description,
+            reconciliation=state.reconciliation,
+            removals=self._removals_given(state),
+            confirmed=self._confirmed(),
+        ).check
 
     def _folder_cell(self, key: tuple[str, str], text: str) -> widgets.Widget:
         """Return a folder of the pairing card, with its picture."""
@@ -493,42 +499,41 @@ class _CheckSaveScreen(_ReplicateBoxes):
         return changed_since_check(Path(pre.discovery.root), pre.header_fingerprints, analysed)
 
     def _publication_terms(self, state: object, candidate: object) -> tuple[tuple, tuple]:
-        """Return the removals the user confirmed and the re-confirmations they give publication.
+        """Return the removals the user confirmed and the re-confirmations publication is given.
 
-        The same terms go to publication (:meth:`_publish`) and to the pre-save check, so Save
-        is enabled only for what publication accepts (with the moves and header-name changes
-        confirmed on Channels, #258 and #281).
+        The description service's rule (:func:`.description_service.confirmations_for`, also
+        Python's): the same terms go to publication and to the pre-save check, so Save is
+        enabled only for what publication accepts (the moves and header-name changes confirmed
+        on Channels).
         """
-        removals, accepted = self._removal_terms(state, candidate)
-        return removals, accepted + self._move_terms(state, candidate)
-
-    def _removal_terms(self, state: object, candidate: object) -> tuple[tuple, tuple]:
-        """Return the removals the user confirmed and their (and the renames') re-confirmations."""
         if state is None:
             return (), ()
-        removals = tuple(
+        removals = self._removals_given(state)
+        terms = confirmations_for(
+            candidate, state.description, state.reconciliation, removals, self._confirmed()
+        )
+        return removals, terms
+
+    def _removals_given(self, state: object) -> tuple:
+        """Return the removals the user confirmed (Yes, remove), each with its day."""
+        return tuple(
             Removal(q.units, self._removals[q.condition_id])
             for q in state.removals
             if q.condition_id in self._removals
         )
-        names = self._names_confirmed(state, candidate)
-        confirmations = reconfirmations(
-            state.description, candidate, state.reconciliation, removals, names
-        ).accepted
-        return removals, confirmations
 
     def _publish(self) -> object:
-        """Publish the saved draft with the removals the user confirmed."""
+        """Publish the saved draft with the removals the user confirmed (description service)."""
         state, today = self._published(), date.today().isoformat()
         removals, confirmations, recorded = (), (), None
         if state is not None:
-            candidate = description_from_draft(
+            candidate = build_candidate(
                 self._draft_base, self.draft_answers, channel_counts=self._channel_counts()
             )
             removals, confirmations = self._publication_terms(state, candidate)
             recorded = today if state.reconciliation.counts else None
         output = self._design_folder()
-        publication = publish_draft(
+        publication = publish_saved_draft(
             output,
             self._draft_base,
             channel_counts=self._channel_counts(),

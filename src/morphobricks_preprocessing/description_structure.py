@@ -146,7 +146,7 @@ def _date(table: Mapping[str, object], key: str, path: str, out: Issues) -> None
     value = table[key]
     if not _is_text(value):
         out.add(Code.E_TYPE, key_path(path, key), value)
-    elif not _real_date(value):
+    elif not valid_day(value):
         out.add(Code.E_DATE_FORMAT, key_path(path, key), value)
 
 
@@ -160,12 +160,15 @@ def _image_type(table: Mapping[str, object], path: str, out: Issues) -> None:
             out.add(Code.E_ENUM, f"{path}.image_type", value)
 
 
-def _real_date(value: str) -> bool:
-    """Return True for a real calendar day written ``YYYY-MM-DD`` (no other spelling)."""
-    if not DATE.fullmatch(value):
+def valid_day(text: str) -> bool:
+    """Return True for a real calendar day written ``YYYY-MM-DD`` (no other spelling).
+
+    The one day check of descriptions, drafts and records (ADR 0014 S2).
+    """
+    if not DATE.fullmatch(text):
         return False
     try:
-        date.fromisoformat(value)
+        date.fromisoformat(text)
     except ValueError:
         return False
     return True

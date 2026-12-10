@@ -32,6 +32,7 @@ from .channel_labels import UnitLayout, proposal_for, tags_of
 from .channel_matrix import apart_reason
 from .draft_answers import DraftAnswers, UnitAnswer, UnitKey
 from .notebook_values import natural_key
+from .repeat_tags import repeat_shown
 
 WHOLE = "whole"
 """The order is the same for the whole dataset: one row per channel count."""
@@ -142,11 +143,7 @@ def broader(row: FormRow) -> list[RowKey]:
 
 def shared_saved(row: FormRow, answers: DraftAnswers) -> tuple[str, ...] | None:
     """Return the tags every unit of the row has saved, when they are the same and complete."""
-    found = {tags_of(u, answers.units.get(u.key)) for u in row.units}
-    if len(found) != 1:
-        return None
-    (tags,) = found
-    return None if None in tags else tuple(t for t in tags if t is not None)
+    return repeat_shown(answers, row.units)  # the one rule (repeat_tags)
 
 
 def shared_proposal(row: FormRow, labels: Collection[str]) -> tuple[str, ...] | None:

@@ -518,8 +518,9 @@ def _pressed(
 ) -> Iterator[None]:
     """Give the app's run and its opening after it the press's ``memo`` while the block runs.
 
-    Read by the app as ``_press_memo`` (:meth:`.notebook_run._RunStep._run_mode`, the tissue
-    mask card's opening) and ``_press_expected`` (the generation the run must be of,
+    Read by the app as ``_press_memo`` (the run request,
+    :meth:`.notebook_run_settings._RunSettingsFile._run_request`, and the tissue mask card's
+    opening) and ``_press_expected`` (the generation the run must be of,
     :class:`.run.expected.ExpectedSources`); removed when the block ends, so no later click of
     cell 3 uses them. A press never runs inside another: a memo already given is refused, not
     replaced (review bc F5).

@@ -124,7 +124,7 @@ def test_run_summaries(experiment):
 
 def test_run_summary_when_blocked(experiment):
     result = run_described(experiment, prefill_mapping("TYX"), bin_count=0)
-    assert run_summary(result).startswith("The run stopped (1 error")
+    assert run_summary(result).startswith("Preprocessing stopped (1 error")
 
 
 def test_group_summaries_pool_the_planes(experiment):

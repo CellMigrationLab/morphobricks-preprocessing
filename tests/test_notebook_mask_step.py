@@ -161,7 +161,10 @@ def test_a_child_equally_in_two_parents_is_shown_with_no_parent(tmp_path):
     nb.mask_step_button.click()
     shown = nb.mask_step_result.value
     assert "<b>Objects given no parent (a tie, to check)</b>" in shown
-    assert "<li>nuclei in cells: 4 objects of 4 equally in two or more cells</li>" in shown
+    assert (
+        "<li>nuclei in cells: 4 of 4 nuclei labels overlap two or more cells labels equally; "
+        "no parent was assigned</li>" in shown
+    )
 
 
 def test_a_locked_output_folder_shows_the_lock_card_and_writes_nothing(tmp_path):

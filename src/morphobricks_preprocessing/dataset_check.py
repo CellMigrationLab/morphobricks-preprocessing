@@ -1,0 +1,348 @@
+"""Validate a described dataset before preprocessing: the command line's ``check``, for Python.
+
+:func:`validate_dataset` runs exactly what ``morphobricks-preprocessing check`` runs, and the
+command prints its result:
+
+1. a published description is required (``A_DESCRIPTION_REQUIRED``, before anything is read);
+2. the earlier run's exclusions, masks folder and ``missing_as_singleton`` answer are taken
+   over where none is given, so the check covers what the next run will read;
+3. the folder and header check (:func:`.run.preflight.preflight`, no pixel read), with the
+   axis roles the headers **suggest** reviewed (:func:`.run.check_step.suggested_review`):
+   they are a suggestion, never confirmed here, and the run needs them confirmed;
+4. mask types found that the description does not declare (``R_MASK_TYPE_NOT_DECLARED``, as
+   the run refuses them), OME-Zarr stores whose chunks leave no window within the memory limit,
+   and the image type the headers (or the description) suggest;
+5. optionally the report (``discovery_report.json`` and ``.txt``, status ``stopped``) in the
+   output folder, under its lock (:func:`.run.check_step.write_check_report`). It is the only
+   file written; ``write_report=False`` writes nothing.
+
+Omitted inputs and explicit ones differ: ``exclude=None`` takes the earlier run's exclusions,
+``exclude=()`` checks every image; ``masks_folder=None`` takes the earlier run's masks folder,
+``masks_folder=False`` checks without one.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
+from functools import cached_property
+from pathlib import Path
+from typing import Literal
+
+from .axes import AxisMapping, AxisReview
+from .dataset_scan import path_list
+from .description_run_text import physical_issues
+from .discovery import default_output_folder
+from .image_type import ImageTypeReview, review_image_type
+from .manifest import RunManifest
+from .physical_check import undeclared_mask_types
+from .required_description import description_required_issue, is_published
+from .run.check_step import suggested_review, write_check_report
+from .run.description_run import (
+    check_description,
+    described_preflight,
+    load_description,
+    published_image_type,
+)
+from .run.preflight import Preflight, preflight
+from .run.recorded import GivenInputs, recorded_masks_folder, resolve_inputs, usable
+from .run.reuse import read_previous
+from .unit_consistency import unit_checked
+from .validation import ValidationIssue, has_errors
+from .window_chunks import check_window_chunks
+
+
+@dataclass(frozen=True)
+class DatasetCheck:
+    """What validating a dataset found; nothing in it is confirmed for the user.
+
+    ``refusal`` is ``A_DESCRIPTION_REQUIRED`` when the output folder holds no published
+    description (then nothing else ran). ``preflight`` is the folder and header check;
+    ``axis_review`` reviews the **suggested** roles ``suggested_axes`` (pass them to the run only
+    once you confirmed them). ``taken_over`` names the earlier run's inputs reused. ``report``
+    is the report written (None when not asked, or refused with ``report_refusal``).
+    """
+
+    experiment: Path
+    output_folder: Path
+    refusal: ValidationIssue | None = None
+    preflight: Preflight | None = None
+    axis_review: AxisReview | None = None
+    image_type: ImageTypeReview | None = None
+    description_issues: tuple[ValidationIssue, ...] = ()
+    """The run's refusals from the description: layouts, image types, undeclared masks."""
+    window_issues: tuple[ValidationIssue, ...] = ()
+    exclude: tuple[str, ...] = ()
+    masks_folder: Path | None = None
+    missing_as_singleton: bool = False
+    missing_reused: bool = False
+    """True when ``missing_as_singleton`` is the earlier run's yes, not given now."""
+    taken_over: tuple[str, ...] = ()
+    report: Path | None = None
+    report_refusal: ValidationIssue | None = None
+
+    @property
+    def suggested_axes(self) -> AxisMapping | None:
+        """The roles the headers suggest (None when none can be suggested); not confirmed."""
+        return None if self.preflight is None else self.preflight.suggested_mapping
+
+    @property
+    def issues(self) -> tuple[ValidationIssue, ...]:
+        """Every issue found, errors first within each part, in the order ``check`` prints."""
+        if self.refusal is not None:
+            return (self.refusal,)
+        out = [*self.preflight.issues, *self.description_issues]
+        if self.axis_review is not None:
+            out += [*self.axis_review.axis_errors, *self.axis_review.axis_check]
+        out += self.window_issues
+        if self.report_refusal is not None:
+            out.append(self.report_refusal)
+        return tuple(dict.fromkeys(out))
+
+    @property
+    def ok(self) -> bool:
+        """True when nothing stops preprocessing (warnings may remain: read them)."""
+        if self.refusal is not None or self.report_refusal is not None:
+            return False
+        axis_errors = () if self.axis_review is None else self.axis_review.axis_errors
+        return self.preflight.ok and not axis_errors and not has_errors(self.description_issues)
+
+    @property
+    def errors(self) -> tuple[ValidationIssue, ...]:
+        """The issues that stop preprocessing."""
+        return tuple(issue for issue in self.issues if issue.is_error)
+
+
+@dataclass(frozen=True)
+class RunInputsUsed:
+    """The inputs the next run uses, each given or else the earlier run's (the run's own rule).
+
+    ``taken_over`` names, in words, what was taken from the earlier run (for the message that
+    says so); ``missing_reused`` is True when the earlier run's yes to
+    ``missing_as_singleton`` is reused.
+    """
+
+    exclude: tuple[str, ...]
+    masks_folder: Path | None
+    mask_axes: dict[str, str]
+    missing_as_singleton: bool
+    missing_reused: bool
+    taken_over: tuple[str, ...]
+
+
+def taken_over(
+    recorded: RunManifest | None,
+    exclude: Iterable[str] | None,
+    masks_folder: str | os.PathLike | Literal[False] | None,
+    mask_axes: Mapping[str, str] | None = None,
+    missing_as_singleton: bool | None = None,
+) -> RunInputsUsed:
+    """Return the inputs the run will use: :func:`.run.recorded.resolve_inputs`, the run's rule.
+
+    ``None`` is the earlier run's (exclusions, masks folder and its mask axes,
+    ``missing_as_singleton``); ``exclude=()`` and ``masks_folder=False`` clear them. ``check``,
+    ``run``, :func:`validate_dataset` and :func:`.dataset_run.plan_preprocessing` all take their
+    inputs from here, as the run itself and the notebook's defaults do.
+    """
+    given_exclude = path_list("exclude", exclude)
+    folder = masks_folder if masks_folder in (None, False) else Path(masks_folder)
+    given = GivenInputs(
+        exclude=given_exclude,
+        masks_folder=folder,
+        mask_axes=None if mask_axes is None else dict(mask_axes),
+        missing_as_singleton=missing_as_singleton,
+    )
+    resolved = resolve_inputs(given, recorded)
+    taken = []
+    if given_exclude is None and recorded is not None and recorded.settings.exclude:
+        taken.append(f"{len(resolved.exclude)} excluded image(s)")
+    recorded_folder = None if recorded is None else recorded_masks_folder(recorded)
+    if masks_folder is None and recorded_folder is not None:
+        taken.append(f"the masks folder {(recorded.masks or {}).get('folder')}")
+    return RunInputsUsed(
+        exclude=tuple(resolved.exclude),
+        masks_folder=None if resolved.masks_folder is None else Path(resolved.masks_folder),
+        mask_axes=dict(resolved.mask_axes or {}),
+        missing_as_singleton=bool(resolved.missing_as_singleton),
+        missing_reused=missing_as_singleton is None and bool(resolved.missing_as_singleton),
+        taken_over=tuple(taken),
+    )
+
+
+def undeclared_masks(pre: Preflight, output: Path) -> list[ValidationIssue]:
+    """Return the run's refusal of every mask type found that the description does not declare.
+
+    The mask types are names only, so they are reported exactly as the run refuses them
+    (``R_MASK_TYPE_NOT_DECLARED``), OME-Zarr label images included; no pixel is read.
+    """
+    if pre.masks is None or not pre.masks.types:
+        return []
+    found, _ = load_description(output.resolve())
+    if found is None:  # an unreadable description is refused by the run with its own words
+        return []
+    return physical_issues(undeclared_mask_types(found.description, pre.masks.types))
+
+
+def described(pre: Preflight, output: Path) -> tuple[Preflight, tuple[ValidationIssue, ...]]:
+    """Return the preflight as the run judges a described experiment, and the layout refusals.
+
+    The experiment-wide channel, pixel-type and dimension checks are replaced by the
+    description's own per unit (:func:`.run.description_run.described_preflight`), as in the
+    run; the description's layout and per-type checks are added. The physical checks need
+    confirmed axis roles, which ``check`` never has, so they are left to the run.
+    """
+    found, problems = load_description(output)
+    if found is None:  # unreadable: the run refuses it with these words
+        return pre, tuple(problems)
+    return described_preflight(pre), tuple(check_description(found, pre, None)[1])
+
+
+@dataclass(frozen=True)
+class FolderCheck:
+    """The folder and header check (pass 1, no pixel read) of an experiment.
+
+    ``found`` is :func:`.run.preflight.preflight`'s result, the check ``check`` judges and
+    reports (:func:`check_findings`); :attr:`checked` the same check with its
+    whole-experiment comparisons made inside each unit, as a described run (the notebook's
+    folder check, strict answers) reads it.
+    """
+
+    found: Preflight
+
+    @cached_property
+    def checked(self) -> Preflight:
+        """The check compared within each unit (:func:`.unit_consistency.unit_checked`)."""
+        return unit_checked(self.found)
+
+
+def check_folder(
+    experiment: str | os.PathLike, output_folder: str | os.PathLike | None, **options: object
+) -> FolderCheck:
+    """Check the folders and the image headers (no pixel): the first step of every route.
+
+    :func:`validate_dataset` (``check``), the notebook's *Check folder* and the strict answers
+    of :func:`.dataset_describe.describe_dataset` start here, then judge the result with
+    :func:`check_findings` or read :attr:`FolderCheck.checked`.
+
+    Parameters
+    ----------
+    experiment, output_folder
+        The experiment folder (never written to) and the output folder.
+    **options
+        The keywords of :func:`.run.preflight.preflight`, as given: ``exclude``,
+        ``masks_folder``, ``mask_axes`` (no earlier run's input is taken over here:
+        :func:`taken_over`), ``bind_headers`` (each header read between two fingerprints that
+        must agree, so later pictures and the save are of the images as this check read them),
+        ``progress`` and ``recorded`` (an earlier check's headers, reused where unchanged).
+    """
+    return FolderCheck(preflight(experiment, output_folder, **options))
+
+
+def check_findings(
+    found: Preflight, output: Path, *, missing_as_singleton: bool = False, write: bool = True
+) -> DatasetCheck:
+    """Judge a folder check as the next run will and write its report: ``check``'s one sequence.
+
+    Called by :func:`validate_dataset` and by the notebook's folder check (the same report).
+    Raises ``OSError`` when the report cannot be written.
+    """
+    pre, review = suggested_review(found, missing_as_singleton=missing_as_singleton)
+    undeclared: tuple[ValidationIssue, ...] = ()
+    if is_published(output):
+        pre, layout = described(pre, output)
+        undeclared = (*layout, *undeclared_masks(pre, output))
+    chunks, kind, path, refused = (), None, None, None
+    if review is not None:
+        chunks = tuple(check_window_chunks(pre.discovery.root, review))
+        kind = review_image_type(pre.metadata, review, declared=published_image_type(output))
+    if write:
+        path, refused = write_check_report(pre, output, review, extra=[*undeclared, *chunks])
+    return DatasetCheck(
+        pre.discovery.root,
+        output,
+        None,
+        pre,
+        review,
+        kind,
+        undeclared,
+        chunks,
+        missing_as_singleton=missing_as_singleton,
+        report=path,
+        report_refusal=refused,
+    )
+
+
+def validate_dataset(
+    experiment: str | os.PathLike,
+    output_folder: str | os.PathLike | None = None,
+    *,
+    exclude: Iterable[str] | None = None,
+    masks_folder: str | os.PathLike | Literal[False] | None = None,
+    mask_axes: Mapping[str, str] | None = None,
+    missing_as_singleton: bool | None = None,
+    write_report: bool = True,
+) -> DatasetCheck:
+    """Check a described dataset as the next run will read it (headers only, no pixel).
+
+    Parameters
+    ----------
+    experiment
+        The experiment folder (never written to).
+    output_folder
+        The folder holding the published description; default
+        :func:`.discovery.default_output_folder`.
+    exclude
+        Images to leave out; None: the earlier run's exclusions; ``()``: none.
+    masks_folder
+        A masks folder; None: the earlier run's; False: none.
+    mask_axes
+        Stated axes of mask types (``{"cells": "TYX"}``), as the run takes them.
+    missing_as_singleton
+        Your answer that images lacking some axes have one plane along them; None: the
+        earlier run's answer, else no.
+    write_report
+        Write ``discovery_report.json`` and ``.txt`` to the output folder (as ``check``).
+
+    Returns
+    -------
+    DatasetCheck
+        Read :attr:`DatasetCheck.ok`, :attr:`~DatasetCheck.issues` (each with its ``code``,
+        ``message``, ``paths`` and ``action``) and :attr:`~DatasetCheck.suggested_axes`.
+    """
+    exclude = path_list("exclude", exclude)  # a string is refused before anything
+    root = Path(experiment).resolve()
+    output = Path(output_folder).resolve() if output_folder else default_output_folder(root)
+    if not is_published(output):  # every run is described: nothing is read or written
+        return DatasetCheck(root, output, refusal=description_required_issue(output))
+    recorded = usable(read_previous(output)[0])
+    used = taken_over(recorded, exclude, masks_folder, mask_axes, missing_as_singleton)
+    missing = used.missing_as_singleton
+    found = check_folder(
+        root,
+        output,
+        exclude=used.exclude,
+        masks_folder=used.masks_folder,
+        mask_axes=used.mask_axes or None,
+    ).found
+    seen = check_findings(found, output, missing_as_singleton=missing, write=write_report)
+    return replace(
+        seen,
+        experiment=root,
+        exclude=used.exclude,
+        masks_folder=used.masks_folder,
+        missing_reused=used.missing_reused,
+        taken_over=used.taken_over,
+    )
+
+
+__all__ = [
+    "DatasetCheck",
+    "FolderCheck",
+    "RunInputsUsed",
+    "check_findings",
+    "check_folder",
+    "taken_over",
+    "undeclared_masks",
+    "validate_dataset",
+]

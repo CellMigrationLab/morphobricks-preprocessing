@@ -10,10 +10,12 @@ do not say: how we work, why things are the way they are, and the traps we alrea
 
 | File | What it fixes |
 |---|---|
-| `docs/plan.md` | Goals, processing passes, milestones, open questions and their decisions (§12) |
-| `docs/contract.md` | Rules other bricks rely on: folders, axes, dtypes, binning, CSV schema, statistics, normalization, validation severities, manifest format. Changing it may need a new `schema_version` |
-| `docs/development.md` | Coding conventions |
-| `docs/user_guide.md` | Biologist-facing guide: notebook, CLI, outputs, every message code |
+| `docs/usage.md` | The entry guide (ADR 0016 D2): install, prepare, the first analysis (a tested block), settings, checks, troubleshooting |
+| `docs/advanced/README.md` | Index of the advanced and developer pages |
+| `docs/developer/plan.md` | Goals, processing passes, milestones, open questions and their decisions (§12) |
+| `docs/advanced/contract.md` | Rules other bricks rely on: folders, axes, dtypes, binning, CSV schema, statistics, normalization, validation severities, manifest format. Changing it may need a new `schema_version` |
+| `docs/developer/development.md` | Coding conventions |
+| `docs/advanced/user_guide.md` | Biologist-facing guide: notebook, CLI, outputs, every message code |
 | [morphobricks-normalization](https://github.com/CellMigrationLab/morphobricks-normalization) `docs/contract.md` | Pixel types, binning, group statistics and normalization parameters (§1.2) and the `plane_histograms.parquet` table (§6.2, schema version 6); this repo's contract §3–§7 only point there |
 
 ---
@@ -34,7 +36,8 @@ brick**.
 - **Statistics code (from the normalization brick):** the per-plane histogram, the CSV
   reader and writer, pooling (`PooledHistogram`) and normalization parameters (`min_max`,
   `percentile_range`, `z_score`, `robust_z_score`) live in the required dependency
-  `morphobricks_normalization` (pinned to its release v0.10.0; first pinned at v0.2.0, plan
+  `morphobricks_normalization` (pinned to its v0.11.0 release candidate, commit `81f6b6c`, until
+  the tag v0.11.0 replaces it; before that v0.10.0; first pinned at v0.2.0, plan
   §12 questions 27 and 28). This brick runs them over
   the experiment. Later bricks such as patch extraction use them to normalise any group of
   planes without rereading pixels. Import them from `morphobricks_normalization`; the
@@ -232,7 +235,8 @@ src/morphobricks_preprocessing/
                     0011 settings file, Q10), folder_values (no pixel), settings_template
   entry_record.py   morphobricks_entry.json: build_record, write_entry_record, check_entry_record,
                     EntryResult, reuse_or_refuse (RE10); entry_identity.py brick_identity (every
-                    file of the brick hashed against RECORD, libraries by RECORD digest);
+                    file of the brick hashed against RECORD, libraries by RECORD digest;
+                    pip, setuptools and wheel left out: INSTALL_TOOLS, v0.10.1);
                     entry_publish.py default_output, check_output_place, staging_folder, publish
                     (renameat2 RENAME_NOREPLACE, or an exclusive mkdir)
   notebook_entry_card.py the card "Run on a validated folder" of every brick (ADR 0007 Q6)
@@ -297,7 +301,10 @@ src/morphobricks_preprocessing/
                     WindowLayoutError (shared by both);
                     window_reader.py WindowReader (#304): many windows of one image through a
                     bounded, thread-safe block_cache.BlockCache of decoded pieces (opt-in),
-                    RunInputs.window_reader -> RunWindowReader by channel IDs;
+                    RunInputs.window_reader -> RunWindowReader by channel IDs; it refuses at
+                    open an OME-Zarr whose chunks leave no window within the limit (v0.10.1);
+                    window_chunks.py check_window_chunks: check/run warn about such stores
+                    (chunks_too_large_for_windows, e.g. one chunk per plane);
                     window_map.py map_plan / map_windows / iter_windows: a function over
                     windows in a bounded thread pool, results in window order, memory
                     planned and checked against a budget before any read (lazy-windows §5);
@@ -378,12 +385,20 @@ src/morphobricks_preprocessing/
   he_tissue_mask.py the opt-in H&E tissue mask (Spec ADR 0005 BM15; RunInputs.he_tissue_mask and
                     preview_he_tissue_mask through run_inputs_tissue.py's lazy mixin, the he-mask
                     extra): the FOV resolved from the run, every refusal before any read, BM15's
-                    lineage line and own retry comparator; he_tissue_rule.py the fixed rule
-                    he_tissue_v1 (provisional) as one canonical record, computed from its record
+                    lineage line and own retry comparator; he_tissue_rule.py the fixed rules
+                    he_tissue_v1 and he_tissue_v2 (the default: v1 on the plane rescaled to its
+                    white, estimate_white; both provisional) as canonical records, computed from
+                    their record; he_tissue_run_facts.py the run facts of its lineage line
+                    (the RGB header override item, the recorded pixel size)
                     (SciPy clean-up, 8-connected, disks clipped by the border); code_identity.py
                     the verified code identity (RECORD digest, PEP 610); lineage_schema.py the
                     reader's dispatch by operation and the duplicate-key refusal;
                     cli_tissue_mask.py the command tissue-mask
+  ignored_masks.py  ignored_masks.toml (v0.10.1, owner 4 Dec 2026): the mask types and OME-Zarr label
+                    images the runs skip; strict reader (read_ignored, parse_ignored), canonical text,
+                    the manifest's optional ignored_masks entry (recorded_ignored); written by
+                    mask_declare.ignore_masks (declare-masks --ignore, under the lock); preflight
+                    passes the list to find_masks(ignore=); unrecorded.py leaves them out
   mask_declare.py   declare_masks/with_declared_masks: declare mask types added after preprocessing in
                     the published description (#587), the representation stated (no default) and the
                     ID the folder name or given; published by publish_description (lock, base
@@ -436,7 +451,10 @@ src/morphobricks_preprocessing/
                     read each file between fingerprints, source_changed_during_run; files read
                     in worker threads, one per worker, the calling thread staging), workers.py
                     (RunMode(workers=, max_ram=): plan_workers, image_memory, image_over_max_ram;
-                    #107), arguments.py (run_experiment's argument checks)
+                    #107; the default and its serial reason, default_cap_read_serially,
+                    decision 36), execution.py (run_execution.json, the non-scientific execution
+                    record beside the manifest, decision 51), arguments.py (run_experiment's
+                    argument checks)
   report.py         plain-language summaries shared by CLI and notebook, group statistics tables
   mask_text.py      the masks' texts (mask_summary, mask_report_summary) and the notebook's
                     tables of the mask step (mask_type_rows, mask_relationship_rows,
@@ -444,6 +462,34 @@ src/morphobricks_preprocessing/
                     moved from report.py in PP-10d
   discovery_report.py the run report (discovery_report.json and .txt, design v0.4 §4): status,
                     manifest SHA-256, what was found, reused, recomputed and replaced
+  describe_ids.py   describe --id FOLDER=ID (v0.10.1): apply_ids through Draft.confirm_id (the
+                    notebook's rules), refusals naming the option; describe_questions.py the
+                    draft's open questions and which options answer them (moved from cli_describe)
+  workflow.py       the dataset workflow from Python (plan §12 Q96; docs/advanced/python.md): every public name
+                    of it; the step functions are also exported from the package root. The
+                    modules behind it are shared with the CLI, never a second implementation:
+                    dataset_scan.py scan_dataset (draft, or the published file reconciled);
+                    dataset_describe.py describe_dataset/register_dataset, FastStatements,
+                    describe_fast (also CLI describe); dataset_strict.py the strict answers
+                    through the notebook's folder check and check_candidate, published by
+                    publish_description in one hold of the lock (no draft file);
+                    dataset_check.py validate_dataset (CLI check; described_preflight);
+                    dataset_run.py resolve_axes (also CLI run), plan_preprocessing,
+                    preprocess_dataset (run_experiment); run_request.py
+                    resolve_run_request (the run's settings on every route: given, else
+                    recorded, else default; workers Auto); dataset_masks.py register_masks (CLI
+                    declare-masks), validate_masks/check_mask_step (CLI masks, notebook mask
+                    step); dataset_mask_convert.py convert_masks (CLI convert-mask, notebook
+                    card); dataset_tissue.py generate_tissue_masks (CLI tissue-mask, notebook
+                    H&E card); dataset_segment.py segment_dataset (the Cellpose notebook's
+                    batch). One core, thin interfaces: CLI `run` prints plan_preprocessing and
+                    runs preprocess_dataset; the rules live in the core (image_type.
+                    run_image_type, dataset_check.taken_over on run.recorded.resolve_inputs,
+                    run.recorded.settings_over_recorded, published_answers.reopen and
+                    stale_confirmations, description_candidate save gates); never re-implement
+                    one in a cli_* or notebook_* module
+  tissue_masks_folder.py create_masks_folder: tissue-mask on a run without a masks folder creates
+                    <experiment>_masks (or --masks) and records it by running preprocessing again
   cli.py, __main__  `morphobricks-preprocessing check|run|masks|calibrate|describe|convert|settings` (also `python -m morphobricks_preprocessing`);
                     cli_run.py holds `run`'s options and output; cli_calibrate.py `calibrate`;
                     cli_convert.py `convert`; log_target.py where `--log` may write (#99),
@@ -585,7 +631,8 @@ src/morphobricks_preprocessing/
                             changed right there, the proposal the Axes step starts from
   notebook_zarr_copy.py     the first screen's "Also save a copy as OME-Zarr" and the Axes step's
                             card that writes it once the roles are confirmed; ome_zarr_copy.py
-                            the writers (OME-NGFF 0.4, written directly) and the copy's name
+                            the writers (OME-NGFF 0.4, written directly, chunks of at most
+                            1 x 1024 x 1024 since v0.10.1) and the copy's name
   notebook_projection.py    the Axes step's card for Z-stacks: choose the projection, write the
                             projected copies into the output folder (convert_experiment), open
                             them as the experiment; the greyed 3-D option
@@ -642,8 +689,12 @@ src/morphobricks_preprocessing/
                             available memory, run.workers.available_memory; 1 with a note while
                             untouched when that cap cannot hold the largest image, D4b), what
                             will happen, the run (_RunStep)
+  notebook_run_settings.py  step 3: Load / Save settings (one settings file, the shared run
+                            request resolver, run_request.py) (_RunSettingsFile)
   notebook_results.py       step 4: pooled statistics per group and channel (_ResultsStep)
   notebook_plots.py         the PNG plots and IntensityPanel (the intensity checks card)
+  notebook_intensity_findings.py  HTML of the intensity card: issue tables, what to do, the plain Notes
+                            (normalization's info notes; fewer than 4 biological repeats)
   run_labels.py             RunLabels: channel and replicate IDs of a described run's plots, from the
                     published description when it is the file the manifest recorded (else C<n>, folder labels)
   notebook_render.py        HTML helpers: issues, balance, labels, role effect, captions, tiles
@@ -682,8 +733,8 @@ functions the tests use.
 
 ## 3. How we work
 
-1. **Read first.** Before coding a milestone, read `docs/plan.md`, `docs/contract.md`,
-   `docs/development.md` and the modules you will touch.
+1. **Read first.** Before coding a milestone, read `docs/developer/plan.md`, `docs/advanced/contract.md`,
+   `docs/developer/development.md` and the modules you will touch.
 2. **Ask before deciding.** Open questions in plan §12, and any choice that is genuinely
    the user's (product behaviour, UX, file formats), are asked *before* coding. Offer 2–4
    options with a recommended one first and explain the trade-off in one line each.
@@ -697,7 +748,7 @@ functions the tests use.
    *Summary* (by module), *Decisions*, *Notes for review* (limitations, what was not
    verified), *Tests* (exact counts, e.g. "455 passed, 2 skipped").
 5. **Done means:** `python tools/check.py` passes (`ruff check .`, `ruff format --check .`,
-   `pytest` and the code rules of `docs/development.md` against their baseline), docs
+   `pytest` and the code rules of `docs/developer/development.md` against their baseline), docs
    updated, and local changes ready for review. Open a PR only when the user requests it.
    **CI (owner, 24 November 2026): minimal gates, the full CI only at release.** A pull
    request and a push to `main` run `lint`, `wheel-identity` (under a minute) and one test
@@ -1033,7 +1084,9 @@ functions the tests use.
   (the normalization brick's `check_rgb`), else `rgb_not_possible` in a run.
 - **Suggestion:** `rgb` only when every analysed image is a TIFF stored as RGB colour
   (`TiffMetadata.rgb_samples`: photometric RGB, three samples per pixel, axis `S`), the
-  confirmed C role is on `S`, and RGB is possible. Never applied without confirmation.
+  confirmed C role is on `S`, and RGB is possible; in `check` and `run` also when the
+  published description declares every acquisition `rgb` (`declared_image_type`, v0.10.1:
+  OME-Zarr states no colour). Never applied without confirmation.
 - **Notebook:** step 2's "Image type" card appears once the axis roles are confirmed
   (also when embedded); radio buttons with the suggestion preselected, disabled at
   fluorescence when RGB is impossible; `ConfirmToggle` **Yes, this is the right image
@@ -1058,7 +1111,7 @@ functions the tests use.
 
 Every expected problem is a `ValidationIssue` with:
 
-- a stable snake_case `code` (e.g. `missing_axes`, `unreadable_tiff`), listed in user guide §8;
+- a stable snake_case `code` (e.g. `missing_axes`, `unreadable_tiff`), listed in the user guide, Reference G;
 - a severity: errors block processing, warnings do not;
 - a plain-language `message` saying what happened (no jargon, no stack traces);
 - `paths`: sorted relative paths of the affected files;
@@ -1074,7 +1127,7 @@ Technical details go to `logging` (shown in the notebook's "Technical details" p
 | Topic | Decision |
 |---|---|
 | Binning | Per-plane min–max, same bin count per experiment, pooled counts for groups (binning study) |
-| Core dependencies | `numpy` (2.0 or later: the image QC sums use `numpy.vecdot`), `tifffile`, `scipy` (the mask step's piece counts, Q32) and `morphobricks-normalization` (git dependency pinned to its release tag v0.10.0: `plane_histograms.parquet` schema version 6, the content digest, `pyarrow>=18`, Spec ADR 0008; before that v0.9.0 (the ADR 0011 settings and the shared scope words `biological_repeat | fov | plane | patch`, default `biological_repeat`, `image` read as `fov`: breaking for a caller relying on the default scope, none here; v0.9.0; adds the `time_series` module, contract §3.7, and an equalisation underflow fix, additive; v0.8.0; signed zero written as 0.0, NumPy per-bin work; v0.7.1), whose `regions` and `contracts` (Spec ADR 0005; v0.7.0) are not used here but pinned so that every consumer resolves one normalization, whose `stain` module (v0.6.0; `check_options` since v0.6.1), optical-density helpers and optional `histology` extra are used only by the opt-in H&E tissue mask helper (`he-mask` extra), whose reader takes the schema version 5 table (channels by canonical ID, ADR 0003; since v0.5.0), and whose CSV reader checks each row's stored `plane_id`, `image_file` and `bit_depth` (since v0.3.2), refuses a blank `position_id` and tables of schema versions 1 to 3 (v0.4.0), and whose `PlaneRecord` requires a keyword-only `position_id` and which refuses corrupt or ambiguous statistics and parameters (v0.3.3); `[tool.hatch.metadata] allow-direct-references`). `pyarrow>=18` (the table's Parquet, ADR 0008 PQ8). `ipywidgets` and `matplotlib` in the `notebook` extra; `zarr` in the `zarr` extra; `pytest` and `ruff` in `dev` |
+| Core dependencies | `numpy` (2.0 or later: the image QC sums use `numpy.vecdot`), `tifffile`, `scipy` (the mask step's piece counts, Q32) and `morphobricks-normalization` (git dependency pinned to its v0.11.0 release candidate, commit `81f6b6c`, until the tag v0.11.0 replaces it; before that the tag v0.10.0: `plane_histograms.parquet` schema version 6, the content digest, `pyarrow>=18`, Spec ADR 0008; before that v0.9.0 (the ADR 0011 settings and the shared scope words `biological_repeat | fov | plane | patch`, default `biological_repeat`, `image` read as `fov`: breaking for a caller relying on the default scope, none here; v0.9.0; adds the `time_series` module, contract §3.7, and an equalisation underflow fix, additive; v0.8.0; signed zero written as 0.0, NumPy per-bin work; v0.7.1), whose `regions` and `contracts` (Spec ADR 0005; v0.7.0) are not used here but pinned so that every consumer resolves one normalization, whose `stain` module (v0.6.0; `check_options` since v0.6.1), optical-density helpers and optional `histology` extra are used only by the opt-in H&E tissue mask helper (`he-mask` extra), whose reader takes the schema version 5 table (channels by canonical ID, ADR 0003; since v0.5.0), and whose CSV reader checks each row's stored `plane_id`, `image_file` and `bit_depth` (since v0.3.2), refuses a blank `position_id` and tables of schema versions 1 to 3 (v0.4.0), and whose `PlaneRecord` requires a keyword-only `position_id` and which refuses corrupt or ambiguous statistics and parameters (v0.3.3); `[tool.hatch.metadata] allow-direct-references`). `pyarrow>=18` (the table's Parquet, ADR 0008 PQ8). `ipywidgets` and `matplotlib` in the `notebook` extra; `zarr` in the `zarr` extra; `pytest` and `ruff` in `dev` |
 | OME-Zarr (Q12) | Input may be TIFF and/or OME-Zarr (folders ending in `.zarr`), mixed. OME-Zarr axes come from their metadata and are matched by role; level 0 of a single image only, several images per store is `multiple_series`. *Removed in v0.4.0 (plan Q46): TIFF images are always read directly; the following describes v0.3.* TIFF choice once per experiment (`convert_tiffs`): read directly (default) or convert to `<output>/ome_zarr` (OME-NGFF 0.4) and compute rows from the copies; switching recomputes TIFF rows and removes unused copies. Reads OME-NGFF 0.4 and 0.5 (0.5 needs zarr 3). In the notebook: its own step-3 card "(Optional) Image conversion" after Settings (Q13): radio buttons (read directly = recommended), a disk-space warning (amber, red when the estimate exceeds free space, never blocking), and conversion settings (chunk size, compression + level, pyramid levels) shown only when converting. CLI `--convert-tiff` with `--chunk-size`, `--compression`, `--compression-level`, `--pyramid-levels`. No overlap setting: chunks never overlap |
 | System files (Q5) | Ignored silently; `single` check and sibling uniqueness are case-insensitive |
 | Too-deep folders (Q7) | Error |
@@ -1098,7 +1151,7 @@ Technical details go to `logging` (shown in the notebook's "Technical details" p
 | Histogram range (Q34, P6) | Step 3 **Settings**: the brick's `HistogramSettings` (`minmax` default, or `robust` with adjustable quantiles); recorded in the manifest's `settings.histogram`, any change recomputes every row. Every plane binned with `histogram_with_range_check` (memory estimate with `range_check=True`, through `planes._Binning`); `narrow_histogram_range` warnings from `range_check_issues`, one per channel, with the narrow planes recorded in the manifest's `narrow_histogram_ranges` so kept rows still report them. CSV schema 4 (underflow and overflow columns, zero with `minmax`); schema 3 tables recomputed. CLI `--histogram-range`, `--robust-quantiles`. Normalization brick pinned to v0.3.1 |
 | Position identity (Q20, D02) | `position_id` = image name without extension, in every CSV row and manifest file entry; FOV key = labels + `position_id`; duplicates in one leaf folder are the error `duplicate_position_id`. CSV columns and schema 2 unchanged; manifest version 1 with an optional key |
 | Masks (Q32) | Optional masks folder outside the experiment, one subfolder per mask type mirroring the experiment's folders, or the experiment's folders with `<image>_<type>.tif` (both may be mixed; `ambiguous_mask` when a name could fit two images or both layouts), paired by leaf folder + `position_id`; OME-Zarr label images are masks too. Header-only errors (`masks_folder_not_found`, `masks_inside_experiment`, `mask_names_differ_in_case`, `duplicate_mask`, `ambiguous_mask`, `unreadable_mask`, `mask_not_2d`, `mask_size_mismatch`, `mask_pixel_type`) and warnings (`mask_missing`, `mask_without_image`, `mask_outside_type_folder`) in `check`/`run`; manifest key `masks` (optional, version 1). Optional mask step (`masks` command, `scan_masks`): kinds, relations with evidence, direct-parent hierarchy, `mask_relationships.json` (report version 1); default thresholds the user may change (`thresholds=` keyword, one CLI option each, checked by `mask_thresholds`, written in the report); suggestions only, the user names and confirms. SciPy core dependency. Confirmed by the owner: 2D masks at the image's YX, integer/bool pixels, masks folder outside the experiment. Next: notebook step and a file of the user's answers; tag v0.2.0 proposed after merge. Plane identity (issue #36): masks may have Z and/or T named in their own metadata (never guessed: unnamed axes are `mask_not_2d`); the masks of an image share their planes (`mask_planes_differ`) and `run` checks them against the image's confirmed roles (`mask_planes_mismatch`, `mask_plane_issues`), so a 2D mask is refused for a Z-stack or time-lapse; manifest mask entries gain `axes` and `shape` (optional keys, version 1); `read_mask(z=, t=)` reads one plane; `scan_masks` scans plane by plane |
-| H&E tissue mask (I1, BM15) | Opt-in only (`he-mask` extra; scikit-image, normalization's `stain` and the helper imported only when called). Fixed rule `he_tissue_v1`, provisional until its acceptance report is accepted; no per-call thresholds; sizes in pixels; colour maths from normalization only. One `uint8` region per image through BM12's publication with BM15's own line and comparator; an unverified code identity writes a mask never reused; freezing needs a new mask ID (design `docs/design/he-tissue-mask.md`, owner decisions of 16 November 2026) |
+| H&E tissue mask (I1, BM15) | Opt-in only (`he-mask` extra; scikit-image, normalization's `stain` and the helper imported only when called). Fixed rules, provisional until an acceptance report is accepted: `he_tissue_v1` (white fixed at 255) and, the default since v0.10.1, `he_tissue_v2` (v1 on the plane rescaled to its white, the median of its brightest 0.1 %; v1 kept 0 % on grey-glass scans such as Zenodo 4550300); no per-call thresholds; sizes in pixels; colour maths from normalization only. One `uint8` region per image through BM12's publication with BM15's own line and comparator; an unverified code identity writes a mask never reused; freezing needs a new mask ID (design `docs/developer/design/he-tissue-mask.md`, owner decisions of 16 November 2026) |
 | Settings (ADR 0011, Q89) | `defaults.toml` (package data) declares the run's (`common`) and Cellpose's (`cellpose`) settings with default, unit and help; `morphobricks_preprocessing.settings` loads, modifies, saves and passes them with the five shared names on the vendored `_brick_settings.py` (never edited; re-vendored from the Spec); the classes, CLI defaults and notebook widgets are copies held equal by `tests/test_settings.py`; no Cellpose CLI option |
 | Notebook style | Follow the lab's NucleiSky and LabChronicle notebooks (see §7) |
 | Widget widths | **99%**, never 100% |
@@ -1414,6 +1467,65 @@ jupyter lab notebooks/MorphoBricks_Preprocessing.ipynb
 
 ---
 
+## 10a. ADR 0014 gates (one core, one orchestration, thin routes)
+
+MorphoBricks-Spec ADR 0014 (accepted 5 December 2026) is effective for new code. Its gates are
+the Spec's shared tool (S9), vendored into `tools/gates/` and pinned in `tools/gates.PIN`:
+**never edit `tools/gates/`**; fix the Spec, then re-pin with the Spec's
+`python tools/vendor_gates.py --into <this checkout> --commit <sha>` (`tests/test_gates_pin.py`
+fails any changed byte). They run in `python tools/check.py` (and `--rules`) and in CI, where
+they are also compared with the pull request's base branch:
+
+```bash
+python tools/gates/gates.py                                   # G3-G10 against the baseline
+python tools/gates/gates.py --check-against origin/main       # G2: no entry new or grown, register not loosened
+python tools/gates/gates.py --test-report tests.xml           # G1: the route tests ran and passed
+python tools/gates/gates.py --rename OLD=NEW                  # code moved: move its entries (file::function)
+python tools/gates/gates.py --lower-baseline                  # after a fix: lower or drop entries
+pytest tests/test_route_equivalence.py                        # G10: Python, CLI, notebook
+```
+
+- **Python 3.11:** the gates run on Python 3.11 until Spec issue #103 is fixed (their G5 clone
+  sizes depend on the Python version): the CI lint job uses 3.11, the baseline is in 3.11 sizes
+  (as CellPatcher's), and `python tools/check.py` prints a warning on stderr on any other
+  version. Run `--lower-baseline` on 3.11 only.
+- **Register** `tools/gates_register.toml` (G3): each math home and its main definition, each
+  scientific constant's home and value, the primitives' homes, the wrappers, the routes and
+  refusals; add new math or constants there first. Format: `tools/gates/README.md`.
+- **Baseline** `tools/gates_baseline.json` (G2): the migration of 6 December 2026 to the shared
+  tool is the first baseline (515 entries since the re-pin to Spec `3ea85e5`, whose G14 adds
+  the two untested Cellpose notebook routes; G8 wrapper imports of core modules are most of
+  it). The five constants deferred until MorphoBricks-Spec#105 and the notebook's outlier-limit
+  bound are registered with the literal scan on (L34, decision 65). It only shrinks. Raising it,
+  or loosening the register, needs the owner's decision as an `Owner-decision: ...` trailer,
+  quoting each subject in backticks, in a commit of the pull request.
+- **Route tests** use the Spec's `tools/gates/equivalence.py` (tables bit for bit, records
+  without the run's own timestamps, refusals by code); fast variants would use
+  `tools/gates/fast_variants.py`.
+- **Code rules** are the shared `tools/gates/code_rules.py`, vendored with the gates.
+- **Still missing:** the notebooks are executed by this repository's own kernel tests
+  (`tests/test_notebook_file.py`, `tests/test_notebook_cellpose_*.py`), not yet by the shared
+  `tools/gates/notebooks.py` (their cells are rewritten from the release pins at run time);
+  `tools/gates/notebooks.py` runs in CI and checks that each is excluded with a reason; the
+  Cellpose notebooks have no route-equivalence test (two G10 and two G14 entries).
+- **Still missing (S3, one orchestration per task; audit of 6 December 2026, updated by L9):**
+  the notebook's folder check now starts from `dataset_check.check_folder` (as
+  `validate_dataset` and strict answers do) and then writes check's report with
+  `dataset_check.check_findings`; it does not call `validate_dataset` itself, which refuses an
+  undescribed folder (the notebook checks the folder before its description exists). Its
+  *Check and save* goes through `description_service` (`build_candidate`, `review_candidate`,
+  `publish_saved_draft`), the service `register_dataset`'s strict answers use too
+  (`publish_answers`); the two differ only in where the answers come from (the saved draft
+  under its expected generation, or answers held in memory). Still separate: the combined
+  notebook's mask registration (`notebook_mask_register`, cell 5, which declares the masks
+  through the app's *Check and save*) and `register_masks`; the Cellpose notebooks'
+  segmentation (`segmentation_cellpose_run`) and `segment_dataset`; the command line publishes
+  fast mode only (no strict answers file). The run options of every route go through one
+  resolver (`run_request.resolve_run_request`: given, else recorded, else default; Python's
+  `settings=`, `run --settings`, the notebook's Load settings). The run (`plan_preprocessing`,
+  `preprocess_dataset`), the mask check (`check_mask_step`), the tissue masks, the copies, the
+  mask conversion and the calibration already share one function with the command line.
+
 ## 11. Status (current state, v0.10.0)
 
 - **Released:** v0.10.0 (3 December 2026), a minor release with a breaking change of file
@@ -1446,7 +1558,7 @@ jupyter lab notebooks/MorphoBricks_Preprocessing.ipynb
   its release branch (tag `v0.9.0` = `669a1f9`, never merged into `main`).
   v0.8.0 (19 November 2026), a minor release because of its breaking entries
   (`imagecodecs` required, codecs without a measured bound refused; no format change): lazy windows (#339,
-  `docs/design/lazy-windows.md`) with `window_map` / `map_windows` (#346), the array H&E tissue
+  `docs/developer/design/lazy-windows.md`) with `window_map` / `map_windows` (#346), the array H&E tissue
   mask `he_tissue_mask_array` (#343), the `max_ram` worker planner (#341), window memory
   estimates as upper bounds (#349, #353, #355) and, from #356 (#357), windows sized from the
   decoded pages, a codec allow-list (`codec_bounds.TIFF_BOUNDED`; other codecs refused with
@@ -1486,9 +1598,9 @@ jupyter lab notebooks/MorphoBricks_Preprocessing.ipynb
   was a pin release: the normalization brick pinned at v0.6.1 (v0.5.4, the same day, brought the RGB header override (Spec RH1) and mask-only requests
   on RGB units; v0.5.3, 13 November 2026, pinned normalization at v0.6.0). The
   per-release history is in [CHANGELOG.md](CHANGELOG.md); the milestones PP-0 to PP-13 are in
-  [docs/archive/plan-milestones-v0.1-v0.4.md](docs/archive/plan-milestones-v0.1-v0.4.md); the older
+  [docs/developer/archive/plan-milestones-v0.1-v0.4.md](docs/developer/archive/plan-milestones-v0.1-v0.4.md); the older
   status log of this file is in
-  [docs/archive/agents-status-history-v0.1-v0.3.md](docs/archive/agents-status-history-v0.1-v0.3.md).
+  [docs/developer/archive/agents-status-history-v0.1-v0.3.md](docs/developer/archive/agents-status-history-v0.1-v0.3.md).
 - **Scope:** 2-D per plane (a Z-stack is refused as `z_stack_not_supported`; since v0.5.2 the
   notebook saves Z-stacks as recorded projections); acquisitions may have different channel
   lists (v0.5.2, Stage 3 S3.3: manifest version 5, histogram table schema version 5; units of
@@ -1501,7 +1613,7 @@ jupyter lab notebooks/MorphoBricks_Preprocessing.ipynb
 - **Command line:** `check`, `run`, `masks`, `calibrate`, `describe`, `convert` (`check`,
   `run` and `masks` need a published description, v0.5.1); `settings` (v0.10.0)
   writes the effective settings.
-- **Next:** [docs/roadmap.md](docs/roadmap.md).
+- **Next:** [docs/developer/roadmap.md](docs/developer/roadmap.md).
 - **Not yet verified:**
   - the exact look of the notebook in a real JupyterLab;
   - the optional `jl-hidecode` JupyterLab extension, which keeps code cells collapsed. It

@@ -211,6 +211,7 @@ def test_an_unchanged_strict_press_still_reads_each_image_whole_twice(tmp_path, 
 
 @pytest.mark.parametrize("how", ["refused", "raised", "disabled"])
 def test_register_is_not_complete_when_describe_the_masks_fails(tmp_path, stub, monkeypatch, how):
+    from morphobricks_preprocessing import dataset_masks
     from morphobricks_preprocessing.run import mask_step
 
     nb, step = segmented_app(tmp_path)
@@ -239,7 +240,8 @@ def test_register_is_not_complete_when_describe_the_masks_fails(tmp_path, stub, 
             nb.mask_step_button.disabled = True
 
     monkeypatch.setattr(mask_step, "prepare_mask_step", refused)
-    monkeypatch.setattr(mask_step, "describe_masks", broken)
+    # the notebook's mask step reads through dataset_masks.check_mask_step (one sequence)
+    monkeypatch.setattr(dataset_masks, "describe_masks", broken)
     monkeypatch.setattr(nb, "_refresh_mask_step", disabled)
     assert not registration.register()
     assert not registration.registered

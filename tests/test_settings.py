@@ -12,6 +12,7 @@ import json
 import tomllib
 from dataclasses import MISSING, fields
 from importlib import resources
+from types import SimpleNamespace
 
 import pytest
 from morphobricks_normalization.checks import IntensityCheckSettings
@@ -19,8 +20,11 @@ from morphobricks_normalization.ranges import HistogramSettings
 
 from morphobricks_preprocessing import _brick_settings, settings
 from morphobricks_preprocessing.cli import build_parser
+from morphobricks_preprocessing.cli_run_options import SETTING_OPTIONS
 from morphobricks_preprocessing.planes import DEFAULT_MEMORY_LIMIT
 from morphobricks_preprocessing.run import RunMode, run_experiment
+from morphobricks_preprocessing.run.modes import settings_workers
+from morphobricks_preprocessing.run_request import resolve_run_request
 from morphobricks_preprocessing.segmentation_cellpose_model import DEFAULT_MODEL
 from morphobricks_preprocessing.segmentation_cellpose_settings import Settings
 from morphobricks_preprocessing.segmentation_record import DEVICES, SegmentationError
@@ -87,8 +91,12 @@ def test_common_section_equals_the_run_and_its_settings_classes():
     assert entry_value(common["mode"]) == run_defaults["mode"].default == RunMode().name
     mode = RunMode()
     assert entry_value(common["verify_content"]) == mode.verify_content
-    assert entry_value(common["workers"]) == mode.workers
-    assert entry_value(common["max_ram"]) == mode.max_ram
+    # "auto" without max_ram is the default of every route (owner decision of 7 December 2026):
+    # RunMode's unset workers, Auto under half the available memory (run.workers.default_workers)
+    assert settings_workers(entry_value(common["workers"]), entry_value(common["max_ram"])) == (
+        mode.workers,
+        mode.max_ram,
+    )
     for cls in (HistogramSettings, IntensityCheckSettings):
         for name, default in field_defaults(cls).items():
             assert entry_value(common[name]) == default, name
@@ -98,12 +106,19 @@ def test_common_section_equals_the_run_and_its_settings_classes():
 
 
 def test_the_command_line_defaults_are_the_declared_ones():
+    # Every settings option left out is None: the run request takes the declared default (or the
+    # earlier run's value), as for Python and the notebook (owner decision of 7 December 2026).
     args = build_parser().parse_args(["run", "folder"])
+    assert all(getattr(args, dest) is None for dest, _ in SETTING_OPTIONS)
+    assert args.settings is None
     common = settings.default_settings()["common"]
-    assert args.mode == common["mode"]
-    assert args.memory_limit == common["memory_limit"]
-    assert args.workers == common["workers"]
-    assert args.verify_content is None and args.max_ram is None and args.bins is None
+    request = resolve_run_request(
+        SimpleNamespace(recorded=None, recorded_sha256=None, preflight=None)
+    )
+    mode = request.mode
+    assert mode.name == common["mode"] and request.memory_limit == common["memory_limit"]
+    assert (mode.workers, mode.max_ram) == settings_workers(common["workers"], None)
+    assert mode.verify_content is None and request.bin_count is None
 
 
 def test_the_notebook_widgets_start_at_the_declared_values():
@@ -195,7 +210,8 @@ def test_default_settings_of_one_section_holds_common_too():
         ({"cellpose": {"device": "tpu"}}, SegmentationError, "device must be one of"),
         ({"common": {"mode": "partial"}}, ValueError, "mode must be one of"),
         ({"common": {"workers": 0}}, ValueError, "workers must be"),
-        ({"common": {"max_ram": 2**30}}, ValueError, "auto"),
+        ({"common": {"workers": 2, "max_ram": 2**30}}, ValueError, "auto"),
+        ({"common": {"max_ram": -1}}, ValueError, "max_ram"),
         ({"common": {"memory_limit": 0}}, ValueError, "memory_limit"),
         ({"common": {"bin_count": True}}, ValueError, "bin_count"),
         ({"common": {"histogram_range": "wide"}}, ValueError, "Histogram range"),

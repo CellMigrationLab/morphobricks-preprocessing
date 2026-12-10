@@ -3,7 +3,7 @@
 An OME-Zarr image is a folder whose name ends in ``.zarr`` (usually
 ``.ome.zarr``). It is found by folder discovery like a TIFF file and analysed
 the same way: only the full-resolution level 0 of a single image is read, one
-2D plane at a time (``docs/contract.md`` §1 and §2).
+2D plane at a time (``docs/advanced/contract.md`` §1 and §2).
 
 The axes come from the image's OME-NGFF metadata, translated into the same
 one-letter codes ``tifffile`` uses: ``T`` for a time axis, ``C`` for a channel

@@ -21,7 +21,9 @@ from .axes import AxisMapping, AxisReview, axis_length_ranges, axis_name
 from .dataset import BalanceTable
 from .discovery import DiscoveryResult
 from .discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
-from .run import Preflight, RunResult
+from .run.preflight import Preflight
+from .run.result import RunResult
+from .run.workers import SERIAL_REASONS
 from .validation import Severity, ValidationIssue, plural
 
 LEVEL_NAMES = {
@@ -223,8 +225,13 @@ def run_summary(result: RunResult) -> str:
     ):
         if files:
             lines.append(f"{label}: {plural(len(files), 'image')}")
-    if result.workers > 1:  # operational only (issue #107): in no output file
+    if result.workers > 1:  # operational only (issue #107): in the execution record only
         lines.append(f"Read with {result.workers} workers (one image each)")
+    if result.serial_reason is not None and result.read:  # decision 36: never silent
+        lines.append(
+            f"Read one image at a time: {SERIAL_REASONS[result.serial_reason]} "
+            "(recorded in run_execution.json)"
+        )
     lines.extend(
         f"Changed {c.name}: {c.recorded} -> {c.given} ({c.effect})" for c in result.input_changes
     )
@@ -238,11 +245,12 @@ def _stopped_summary(result: RunResult) -> str:
     if result.report_written:
         written.append(f"{REPORT_FILENAME} and {REPORT_TEXT_FILENAME} (the report)")
     lines = [
-        f"The run stopped ({issue_counts(result.issues)}): no table or manifest was written.",
+        f"Preprocessing stopped ({issue_counts(result.issues)}). No new histogram table or run "
+        "manifest was published; existing results from an earlier successful run were kept.",
         f"Written to {result.output_folder}: {', '.join(written)}."
         if written
         else "Nothing was written.",
-        "Resolve the errors and run again.",
+        "Review the errors, correct the problems and run again.",
     ]
     return "\n".join(lines)
 

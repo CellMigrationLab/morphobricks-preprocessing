@@ -6,6 +6,7 @@ import numpy as np
 
 from described_tree import run_described
 from morphobricks_preprocessing import prefill_mapping
+from morphobricks_preprocessing.run import RunMode
 from tiff_tree import write_data
 
 CTYX = prefill_mapping("TCYX")
@@ -40,6 +41,11 @@ def run(root, out, **kwargs):
 
 def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# One image after another (not the default Auto workers): an interrupted run stops at a known
+# image, with the images before it staged.
+SERIAL = RunMode(workers=1)
 
 
 def interrupt_at_second_file(monkeypatch):

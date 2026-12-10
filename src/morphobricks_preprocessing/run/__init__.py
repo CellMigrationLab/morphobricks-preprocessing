@@ -5,7 +5,7 @@ without reading pixels, and suggests an axis mapping for the user to confirm.
 :func:`run_experiment` is pass 2: with the confirmed mapping it checks
 everything again, reads only the images that are new or changed since the last
 run, and writes ``plane_histograms.parquet`` and ``run_manifest.json`` to the output
-folder (``docs/plan.md`` §5–§7). Every run needs the experiment description published in
+folder (``docs/developer/plan.md`` §5–§7). Every run needs the experiment description published in
 the output folder (``morphobricks.toml``; ``A_DESCRIPTION_REQUIRED`` without it): the run
 writes the ``experiment_design.csv`` derived from it and records its hash in the manifest;
 given the confirmed image type, it records it there too. After writing, it checks the

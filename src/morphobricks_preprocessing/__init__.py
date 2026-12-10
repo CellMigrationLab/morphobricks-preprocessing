@@ -1,15 +1,13 @@
-"""MorphoBricks preprocessing brick.
+"""MorphoBricks preprocessing brick: one exact histogram per channel of every plane.
 
-Builds one intensity histogram per channel of every plane and stores them, with
-each plane's experimental labels, in a CSV table: one row per plane (an image at
-one Z and T position), the channels in columns. Later bricks pool these histograms to get
-group statistics and normalization parameters without rereading the images.
+From Python, the dataset workflow is :mod:`.workflow` (``scan_dataset`` to ``preprocess_dataset``).
 """
 
 from __future__ import annotations
 
 from importlib.metadata import PackageNotFoundError, version
 
+from . import settings, workflow
 from .axes import (
     AxisMapping,
     AxisReview,
@@ -93,18 +91,17 @@ from .discovery import (
     default_output_folder,
     discover_experiment,
 )
-from .entry_errors import (
-    ENTRY_CODES,
-    EntryError,
-)
+from .entry_errors import ENTRY_CODES, EntryError
 from .entry_record import (
     ENTRY_FILENAME,
+    EntryIdentityWarning,
     EntryResult,
     brick_identity,
     build_record,
     check_entry_record,
     check_output_place,
     default_output,
+    identity_warning,
     publish,
     reuse_or_refuse,
     staging_folder,
@@ -119,8 +116,10 @@ from .entry_settings import (
     settings_template,
 )
 from .fit_errors import FIT_CODES, FitError
+from .fov_identity import CANONICAL_ID_COLUMNS, canonical_ids
 from .he_tissue_array import TissueMaskArray, TissueMaskArrayRecord, he_tissue_mask_array
 from .image_names import position_id
+from .image_qc import histogram_metrics
 from .image_type import (
     FLUORESCENCE,
     IMAGE_TYPES,
@@ -241,10 +240,7 @@ from .run import (
     sample_planes,
     write_calibration,
 )
-from .run_folder_errors import (
-    RUN_FOLDER_CODES,
-    RunFolderError,
-)
+from .run_folder_errors import RUN_FOLDER_CODES, RunFolderError
 from .run_inputs import Fov, LazyImage, RunInputs, RunInputsError, UnrecordedFilesError
 from .run_inputs_error import (
     ChannelNotFoundError,
@@ -296,6 +292,15 @@ from .segmentation_record import (
 from .sources import check_sources
 from .unrecorded import UnrecordedFiles, unrecorded_files
 from .validation import Severity, ValidationIssue, has_errors
+from .workflow import (
+    FastStatements,
+    describe_dataset,
+    plan_preprocessing,
+    preprocess_dataset,
+    register_dataset,
+    scan_dataset,
+    validate_dataset,
+)
 from .write_target import same_file, write_target_refusal
 from .zarr_input import (
     NgffError,
@@ -317,6 +322,7 @@ __all__ = [
     "AXIS_CHECK_CODES",
     "AXIS_ERROR_CODES",
     "CALIBRATION_FILENAME",
+    "CANONICAL_ID_COLUMNS",
     "CHANNEL_IDENTITY_CODES",
     "CONSISTENCY_CODES",
     "CONVERSION_RECORD_FILENAME",
@@ -372,6 +378,7 @@ __all__ = [
     "DiscoveryResult",
     "EntryDeclaration",
     "EntryError",
+    "EntryIdentityWarning",
     "EntryResult",
     "EntrySettings",
     "FileEntry",
@@ -475,6 +482,7 @@ __all__ = [
     "balance_table",
     "biological_repeats",
     "calibration_entry",
+    "canonical_ids",
     "check_channel_identity",
     "check_dataset",
     "check_identity_case",
@@ -510,6 +518,8 @@ __all__ = [
     "he_tissue_mask_array",
     "header_axes",
     "header_axis_issue",
+    "histogram_metrics",
+    "identity_warning",
     "image_type_issues",
     "inspect_experiment",
     "inspect_image",
@@ -577,4 +587,13 @@ __all__ = [
     "write_record",
     "write_target_refusal",
     "zarr_available",
+    "FastStatements",
+    "describe_dataset",
+    "plan_preprocessing",
+    "preprocess_dataset",
+    "register_dataset",
+    "scan_dataset",
+    "settings",
+    "validate_dataset",
+    "workflow",
 ]

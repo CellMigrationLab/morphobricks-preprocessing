@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import argparse
 
-from .mask_conversion import MaskConversionResult, conversion_next_steps, images_with_mask
-from .run_inputs import RunInputs
+from .dataset_mask_convert import MaskConversion, MasksNotConverted, convert_masks
+from .mask_conversion import MaskConversionResult, conversion_next_steps
 from .validation import plural
 
 
@@ -68,33 +68,38 @@ def add_convert_mask_parser(commands: argparse._SubParsersAction) -> argparse.Ar
 
 
 def convert_mask_command(args: argparse.Namespace) -> int:
-    """Convert the mask of each image; print the outputs and the next steps."""
+    """Convert the mask of each image (:func:`.convert_masks`); print each line as it is done."""
+    shown = [0]  # the image lines printed
+
+    def show(so_far: MaskConversion) -> None:
+        for result in so_far.written[shown[0] :]:
+            print(_result_line(result), flush=True)
+        shown[0] = len(so_far.written)
+
     try:
-        run = RunInputs.open(args.output)
-    except ValueError as exc:
+        made = convert_masks(
+            args.output,
+            args.mask,
+            to_instances=args.to_instances,
+            to_classes=None if args.to_instances is not None else args.to_classes,
+            images=tuple(args.image) or None,
+            before_each=show,
+        )
+    except MasksNotConverted as exc:
+        print(f"{exc} {exc.action}")
+        return 1
+    except ValueError as exc:  # the run cannot be opened (RunInputsError, ManifestFormatError)
         print(f"The run cannot be used: {exc}")
         return 1
-    images = (
-        tuple(args.image)
-        or images_with_mask(run, args.mask)
-        or tuple(f.relative_path for f in run.files)
-    )
-    results = []
-    for image in images:
-        try:
-            if args.to_instances is not None:
-                result = run.binary_to_instances(image, args.mask, output_mask_id=args.to_instances)
-            else:
-                result = run.classes_to_binary(image, args.mask, output_prefix=args.to_classes)
-        except ValueError as exc:  # every refusal of the helpers (RunInputsError included)
-            print(f"{image}: not converted. {exc}")
-            if results:
-                print(f"{plural(len(results), 'image')} before it stay converted.")
-            return 1
-        results.append(result)
-        print(_result_line(result))
+    show(made)
+    if made.failed is not None:
+        image, why = made.failed
+        print(f"{image}: not converted. {why}")
+        if made.written:
+            print(f"{plural(len(made.written), 'image')} before it stay converted.")
+        return 1
     print()
-    print(conversion_next_steps(results, run.masks_root))
+    print(conversion_next_steps(list(made.written), made.masks_folder))
     return 0
 
 

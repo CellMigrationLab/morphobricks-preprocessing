@@ -98,7 +98,9 @@ class GroupInputs:
             ("/".join(pair), found[pair]) for pair in sorted(found) if len(found[pair]) > 1
         ]
         if conflicts:
-            raise repeat_group_conflict(conflicts, str(self.output_folder / MANIFEST_FILENAME))
+            # With "/" on every system, as the other report paths (Windows CI).
+            manifest = (self.output_folder / MANIFEST_FILENAME).as_posix()
+            raise repeat_group_conflict(conflicts, manifest)
         digests = self.section_digests()
         groups = {pair: next(iter(names)) for pair, names in sorted(found.items())}
         return RepeatGroups(groups, digests["repeats"])

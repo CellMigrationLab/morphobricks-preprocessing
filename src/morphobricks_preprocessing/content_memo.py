@@ -17,9 +17,14 @@ POSIX it moves with every write and every ``os.utime``, which a user cannot set 
 
 What the identity rule cannot catch: a file rewritten in place with every one of those five
 values the same. On POSIX the status-change time cannot be set back, so that needs a file
-system that does not keep it (some network or FUSE mounts); on Windows ``st_ctime`` is the
-creation time. Such a change is still caught by the run's check before it publishes, which
-never reuses a SHA-256 (``tests/test_content_memo.py``).
+system that does not keep it (some network or FUSE mounts). Such a change is still caught by
+the run's check before it publishes, which never reuses a SHA-256 (``tests/test_content_memo.py``).
+
+**Windows: no reuse** (:data:`REUSE`). There ``st_ctime`` is the creation time (deprecated for
+it since Python 3.12, ``st_birthtime``), and ``os.stat`` gives no change time (NTFS keeps one,
+but only the Win32 API reads it): a file rewritten in place with its size kept and its
+modification time set back keeps all five values, which Windows CI saw. Correctness comes
+before speed, so on Windows every check of a press takes the SHA-256 again, as without a memo.
 """
 
 from __future__ import annotations
@@ -27,6 +32,10 @@ from __future__ import annotations
 import os
 from collections.abc import Callable
 from pathlib import Path
+
+REUSE = os.name != "nt"
+"""Whether a SHA-256 is ever reused: not on Windows, where no status-change time proves a file
+unchanged (see the module docstring)."""
 
 Identity = tuple[int, int, int, int, int]
 """``(st_dev, st_ino, st_size, st_mtime_ns, st_ctime_ns)`` of a file."""
@@ -76,7 +85,7 @@ class ContentMemo:
         key = os.fspath(path.resolve())
         before = file_identity(path)
         kept = self._seen.get(key)
-        if before is not None and kept is not None and kept[0] == before:
+        if REUSE and before is not None and kept is not None and kept[0] == before:
             self.reused += 1
             return kept[1]
         sha = compute(path)
@@ -89,4 +98,4 @@ class ContentMemo:
         return sha
 
 
-__all__ = ["ContentMemo", "Identity", "file_identity"]
+__all__ = ["REUSE", "ContentMemo", "Identity", "file_identity"]

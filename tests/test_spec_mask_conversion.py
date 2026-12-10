@@ -396,7 +396,7 @@ def test_the_lineage_publication_is_described_as_reader_consistent_never_atomic(
     texts = {
         "mask_lineage": inspect.getdoc(mask_lineage),
         "publish_output": inspect.getdoc(mask_lineage.publish_output),
-        "contract": (root / "docs" / "contract.md").read_text(encoding="utf-8"),
+        "contract": (root / "docs" / "advanced" / "contract.md").read_text(encoding="utf-8"),
     }
     for name, text in texts.items():
         flat = " ".join(text.split())

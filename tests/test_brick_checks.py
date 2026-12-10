@@ -288,3 +288,15 @@ def test_a_given_masks_folder_that_cannot_be_listed_is_refused(tmp_path, monkeyp
     assert raised.value.code == "masks_folder_unreadable"
     assert str(raised.value).startswith("masks_folder_unreadable: ")
     assert str(locked) in str(raised.value)
+
+
+def test_the_zarr_install_line_names_the_installed_release():
+    from morphobricks_preprocessing.run_inputs_text import zarr_install_line
+
+    assert zarr_install_line("0.10.0") == (
+        'python -m pip install "morphobricks-preprocessing[zarr] @ '
+        'git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.0"'
+    )
+    for unreleased in ("0.10.1.dev3+g197b6db", None):  # no tag to name: never a made-up one
+        line = zarr_install_line(unreleased)
+        assert "@v" not in line and "the same release" in line

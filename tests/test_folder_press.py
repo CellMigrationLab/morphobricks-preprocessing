@@ -17,7 +17,10 @@ from test_notebook_check_save import FOLDERS, add_folder
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
-from morphobricks_preprocessing import notebook_folder, notebook_progress  # noqa: E402
+from morphobricks_preprocessing import (  # noqa: E402
+    dataset_check,  # noqa: E402
+    notebook_progress,
+)
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
 from morphobricks_preprocessing.run.preflight import ACQUISITION_PARTS, preflight  # noqa: E402
@@ -44,7 +47,7 @@ def nothing_read(monkeypatch):
     monkeypatch.setattr(
         "morphobricks_preprocessing.notebook_quick_scan.discover_experiment", refuse
     )
-    monkeypatch.setattr(notebook_folder, "preflight", refuse)
+    monkeypatch.setattr(dataset_check, "preflight", refuse)
     monkeypatch.setattr("morphobricks_preprocessing.notebook_restore.earlier_work", refuse)
 
 
@@ -59,6 +62,40 @@ def test_typing_a_folder_path_starts_no_scan_check_or_restore(tmp_path, monkeypa
     for typed in (str(tmp_path / "o"), str(tmp_path / "out")):
         nb.output.value = typed
     assert nb.preflight is None and not ui.is_visible(nb.restore_box)
+
+
+@pytest.mark.parametrize("stepper", [True, False])
+def test_a_drive_or_root_folder_typed_asks_for_an_output_folder(tmp_path, monkeypatch, stepper):
+    # Windows CI: typing C:\ on the way to a folder raised "WindowsPath('C:/') has an empty
+    # name" (a drive or root has no sibling for the default output folder); "/" does here.
+    root = experiment(tmp_path, "A")
+    nb = PreprocessingNotebook()
+    nb.steps() if stepper else nb.folder_step()
+    nothing_read(monkeypatch)
+    nb.folder.value = tmp_path.anchor
+    assert "Choose an output folder" in _text(nb.output_hint.value)
+    assert nb._output_file_in_the_way() is None
+    nb.output.value = str(tmp_path / "out")
+    assert str(tmp_path / "out") in _text(nb.output_hint.value)
+    nb.output.value = ""
+    nb.folder.value = str(root)
+    assert "A_MorphoBricks_Preprocessing" in _text(nb.output_hint.value)
+    assert nb.preflight is None and not ui.is_visible(nb.restore_box)
+
+
+@pytest.mark.parametrize("stepper", [True, False])
+def test_a_check_of_a_drive_or_root_folder_is_refused_with_its_code(tmp_path, stepper):
+    # Review of #640: pressed with no output folder, the check reached default_output_folder,
+    # which raised; it is now the coded refusal output_folder_needed, reported, not raised.
+    nb = PreprocessingNotebook()
+    nb.steps() if stepper else nb.folder_step()
+    nb.folder.value = tmp_path.anchor
+    if stepper:
+        nb.scan_button.click()
+    nb.check_button.click()
+    said = _text(nb.folder_status.value)
+    assert "is a drive or root folder" in said and "Choose an output folder" in said
+    assert nb.preflight is None
 
 
 def test_two_scans_of_two_folders_leave_nothing_of_the_first(tmp_path):
@@ -101,13 +138,13 @@ def test_the_folder_check_runs_with_a_ticking_time(tmp_path, monkeypatch):
 
     monkeypatch.setattr(notebook_progress.Wait, "ticking", spy)
     inside = []
-    real_preflight = notebook_folder.preflight
+    real_preflight = dataset_check.preflight
 
     def watched(*args, **kwargs):
         inside.append(list(ticking))
         return real_preflight(*args, **kwargs)
 
-    monkeypatch.setattr(notebook_folder, "preflight", watched)
+    monkeypatch.setattr(dataset_check, "preflight", watched)
     nb.check_button.click()
     assert inside == [[nb.folder_status]] and nb.preflight is not None
 

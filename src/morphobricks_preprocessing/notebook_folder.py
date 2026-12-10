@@ -12,9 +12,17 @@ from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
 from . import notebook_style as ui
 from .dataset import CONSISTENCY_CODES
+from .dataset_check import check_folder
 from .discovery import check_output_folder, default_output_folder
 from .manifest import MANIFEST_FILENAME
-from .notebook_folder_inputs import FoldersEditedError, check_inputs, expected_check_failure
+from .notebook_folder_inputs import (
+    FoldersEditedError,
+    check_inputs,
+    expected_check_failure,
+    file_in_the_way,
+    has_default_output,
+    root_folder_hint,
+)
 from .notebook_folder_previews import DRAWN_AT_ONCE, LabelPreviews
 from .notebook_options import _WIDE, EXCLUDABLE_CODES
 from .notebook_progress import Wait
@@ -26,8 +34,7 @@ from .notebook_render import (
     issues_html,
     labels_html,
 )
-from .run import Preflight, preflight
-from .unit_consistency import unit_checked
+from .run import Preflight
 from .validation import ValidationIssue, plural
 
 CHECK_LABEL = (" Check folder", "search")
@@ -263,7 +270,7 @@ class _FolderStep:
             try:
                 with self.log.attached(), wait.ticking():  # the time goes on (#579)
                     masks, mask_axes = self._check_masks_arguments(Path(folder).resolve())
-                    pre = preflight(
+                    checked_folder = check_folder(  # the first step of every route (check)
                         folder,
                         self._output_folder(),
                         exclude=self._excluded(),
@@ -275,8 +282,9 @@ class _FolderStep:
                         progress=check_progress(wait),
                         recorded=recorded,
                     )
+                    found = checked_folder.found
                     wait.phase("Comparing the images within each folder")
-                    pre = unit_checked(pre)  # a described run checks inside each unit
+                    pre = checked_folder.checked  # a described run checks inside each unit
                     self._note_edits()  # a check fills only what the user left as filled
                     self.missing_as_singleton.set(
                         self._recorded_missing_as_singleton(), notify=False
@@ -284,7 +292,8 @@ class _FolderStep:
                     # The report reads images lacking some axes by that answer, as 'check
                     # --missing-as-singleton' does (F10); step 2 asks again before the run.
                     wait.phase("Writing the check report")
-                    self._write_check(pre, self.missing_as_singleton.value)
+                    # The report is check's (dataset_check.check_findings), of the same check.
+                    self._write_check(found, self.missing_as_singleton.value)
             finally:
                 self._idle(self.check_button, *getattr(self, "_check_label", CHECK_LABEL))
             if self._check_inputs() != checked:  # edited while checked: a late result (B5)
@@ -545,6 +554,9 @@ class _FolderStep:
                 "<b>&lt;experiment&gt;_MorphoBricks_Preprocessing</b>.</div>"
             )
             return
+        if not output and not has_default_output(folder):  # C:\ typed on the way (Windows CI)
+            self.output_hint.value = root_folder_hint(folder)
+            return
         target = Path(output) if output else default_output_folder(folder)
         lines = [
             f"Results will be written to <b>{html.escape(str(target))}</b>"
@@ -566,20 +578,11 @@ class _FolderStep:
         self.output_hint.value = f"<div class='mb-help'>{'<br>'.join(lines)}</div>"
 
     def _output_file_in_the_way(self) -> Path | None:
-        """Return the file the output folder is, or is under; None if it can be a folder.
-
-        A path such as ``somefile/out`` can never be created, so the notebook says so
-        instead of failing with ``NotADirectoryError`` when it looks there.
-        """
-        folder = ui.clean_path(self.folder.value)
-        output = self._output_folder()
-        if not folder and not output:
-            return None
-        target = Path(output or default_output_folder(folder)).absolute()
-        for path in (target, *target.parents):
-            if path.exists():
-                return None if path.is_dir() else path
-        return None
+        """Return the file the output folder is, or is under (:func:`.file_in_the_way`)."""
+        folder, output = ui.clean_path(self.folder.value), self._output_folder()
+        if not output and not (folder and has_default_output(folder)):
+            return None  # no folder, or a drive or root folder: nothing to create yet
+        return file_in_the_way(Path(output or default_output_folder(folder)))
 
     def _browse(self, target: widgets.Text) -> None:
         chosen = ui.ask_directory(ui.clean_path(target.value))

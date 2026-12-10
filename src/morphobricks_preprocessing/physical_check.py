@@ -24,6 +24,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
+from .channel_plan import units_with_repeats
 from .description import Description, Unit
 from .description_identity import header_name_matches, nfc
 from .discovery import DiscoveryResult
@@ -152,16 +153,7 @@ def _name(name: str | None) -> str | None:
 
 def declared_units(description: Description) -> dict[UnitKey, tuple[str, Unit]]:
     """Return the declared units by source folders, with the repeat ID they belong to."""
-    found: dict[UnitKey, tuple[str, Unit]] = {}
-    for repeat_id, repeat in description.repeats.items():
-        for condition_id, member in repeat.members.items():
-            folder = description.conditions[condition_id].source_folder
-            for unit in member.technical_repeats.values():
-                found[UnitKey(folder, member.source_repeat, unit.source_folder)] = (
-                    repeat_id,
-                    unit,
-                )
-    return found
+    return {UnitKey(*key): found for key, found in units_with_repeats(description).items()}
 
 
 def discovered_units(
@@ -282,6 +274,22 @@ def _check_unit(
     return issues, None if issues else reference, verified, unchecked, unnamed
 
 
+def undeclared_mask_types(
+    description: Description, mask_types: Iterable[str]
+) -> list[PhysicalIssue]:
+    """Return ``R_MASK_TYPE_NOT_DECLARED`` for each mask type found that is not declared.
+
+    The one rule of ``run`` (through :func:`check_physical`) and ``check``: a mask type found
+    (a masks folder's subfolder, ``<image>_<type>.tif`` in the masks folder, or an
+    OME-Zarr label image) must be the ``source_type`` of a declared mask. Only names are compared.
+    """
+    known = {mask.source_type for mask in description.masks.values()}
+    return [
+        PhysicalIssue(MASK_TYPE_NOT_DECLARED, None, detail=name)
+        for name in sorted(set(mask_types) - known)
+    ]
+
+
 def check_physical(
     description: Description,
     discovery: DiscoveryResult,
@@ -359,11 +367,7 @@ def check_physical(
         if layout is not None:
             layouts[key] = layout
     if mask_types is not None:
-        known = {mask.source_type for mask in description.masks.values()}
-        issues += [
-            PhysicalIssue(MASK_TYPE_NOT_DECLARED, None, detail=name)
-            for name in sorted(set(mask_types) - known)
-        ]
+        issues += undeclared_mask_types(description, mask_types)
     return PhysicalReport(
         tuple(issues),
         MappingProxyType(layouts),

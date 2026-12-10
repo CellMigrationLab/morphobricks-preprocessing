@@ -1,7 +1,7 @@
 """Dataset consistency: the balance of an experiment and how alike its images are.
 
 The folder check (pass 1) gathers every consistency warning in one place
-(``docs/contract.md`` §11, normalization plan N37). The image headers are
+(``docs/advanced/contract.md`` §11, normalization plan N37). The image headers are
 compared in :mod:`.metadata` (pixel types, axes, sizes, channel and plane
 counts, channel names, pixel sizes); this module looks at the folders: how many images each
 condition and biological repeat has, and whether every biological repeat is
@@ -37,15 +37,17 @@ CONSISTENCY_CODES = (
     "invalid_physical_calibration",
     "partial_pixel_size",
     "non_square_pixels",
+    "near_square_pixels",
     "unbalanced_images",
     "repeat_missing_conditions",
 )
 """Codes of the issues shown together as the dataset consistency of an experiment."""
 
 # A condition and biological repeat is unbalanced when its number of images is
-# below LOW or above HIGH times the median of all of them (N37).
-LOW = 0.5
-HIGH = 2.0
+# below UNBALANCED_IMAGES_LOW or above UNBALANCED_IMAGES_HIGH times the median of all
+# of them (normalization plan N37).
+UNBALANCED_IMAGES_LOW = 0.5
+UNBALANCED_IMAGES_HIGH = 2.0
 
 
 @dataclass(frozen=True)
@@ -335,7 +337,7 @@ def _repeat_folder(leaf) -> str:  # noqa: ANN001
 
 
 def _unbalanced(images: int, median: float) -> bool:
-    return images < LOW * median or images > HIGH * median
+    return images < UNBALANCED_IMAGES_LOW * median or images > UNBALANCED_IMAGES_HIGH * median
 
 
 def _unbalanced_issues(balance: BalanceTable) -> list[ValidationIssue]:

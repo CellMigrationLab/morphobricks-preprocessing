@@ -74,7 +74,7 @@ def _missing_xy(mapping: AxisMapping, paths: list[str]) -> list[ValidationIssue]
 def check_mapping(
     mapping: AxisMapping, files: Iterable[TiffMetadata] = ()
 ) -> list[ValidationIssue]:
-    """Check a mapping against the axis rules of ``docs/contract.md`` §2.
+    """Check a mapping against the axis rules of ``docs/advanced/contract.md`` §2.
 
     Parameters
     ----------

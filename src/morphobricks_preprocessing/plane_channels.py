@@ -64,14 +64,8 @@ from .planes import (
 from .tiff_pieces import piece_decode
 from .zarr_input import NgffImage, is_zarr_store
 
-KIB = 2**10
-MIB = 2**20
-OPEN_BYTES = 2 * MIB
+OPEN_BYTES = 2 * window_memory.MIB
 """The open file and the reader's bookkeeping, beside the per-page and per-piece entries."""
-PAGE_BYTES = 2 * KIB
-"""tifffile's parsed page (or frame) and its tags, per page of the series."""
-PIECE_ENTRY_BYTES = 80
-"""One strip or tile's offset and byte count, as tifffile holds them (two Python integers)."""
 ZARR_COPIES = 3
 """Copies of each chunk a plane touches held at once: stored, decompressed and decoded."""
 
@@ -86,6 +80,13 @@ def xyc_plane_memory(
     memory_limit: int = DEFAULT_MEMORY_LIMIT,
 ) -> int:
     """Return the working memory :func:`read_xyc_plane` checks, from the header only.
+
+    This is the memory of reading the pixels of ``channel_count`` channels into one
+    ``(C, Y, X)`` array, with no histogram. It is not a run's measuring memory
+    (:attr:`.planes.PlaneLayout.memory_estimate`, the figure of ``planes_read_in_blocks``:
+    one channel read and its histogram and image QC computed), so the two figures differ
+    for the same plane: for the 30720 x 36864 x 3 ``uint16`` mosaic in 1024 x 1024 chunks,
+    about 14.8 GiB here and 38.0 GiB for the run (most of it the histogram's arrays).
 
     ``channel_count`` defaults to the image's channel count (1 without a channel axis). For
     TIFF the bound is of the pages holding the plane at ``z`` and ``t``, sized from their own
@@ -187,7 +188,8 @@ def _tiff_memory(
     found = [_page(series, index) for index in pages]
     check_tiff_codec(found, path, "every channel at once (RunInputs.read_plane)")
     pieces = max(len(page.databytecounts) for page in found)
-    header = OPEN_BYTES + PAGE_BYTES * len(series.pages) + PIECE_ENTRY_BYTES * pieces
+    wm = window_memory  # the page and piece entries are its estimates, defined once
+    header = OPEN_BYTES + wm.PAGE_BYTES * len(series.pages) + wm.PIECE_ENTRY_BYTES * pieces
     decode = max(_decode_memory(series.keyframe, page) for page in found)
     return count * _plane_nbytes(layout) + layout.page_nbytes + decode + header
 
@@ -248,7 +250,8 @@ def _refuse_over(memory: int, layout: PlaneLayout, count: int, path: str | os.Pa
         return
     channels = "its channel" if count == 1 else f"all {count} channels"
     raise PlaneMemoryError(
-        f"Reading one plane of {Path(path).name} whole, {channels}, needs about "
+        f"Reading one plane of {Path(path).name} whole, {channels} into one array (the "
+        f"pixels only: no histogram is computed), needs about "
         f"{format_bytes(memory)} of working memory, more than the limit of "
         f"{format_bytes(layout.memory_limit)}. Raise the memory limit if this computer "
         "has enough memory, or read the plane in windows."

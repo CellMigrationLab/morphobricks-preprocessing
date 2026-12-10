@@ -7,6 +7,8 @@ files.
 
 from __future__ import annotations
 
+import re
+from importlib.metadata import PackageNotFoundError, version
 from typing import TYPE_CHECKING
 
 from .validation import plural
@@ -30,10 +32,36 @@ def _without_axes_text(paths: list[str]) -> str:
     )
 
 
+REPOSITORY = "git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git"
+
+
+def zarr_install_line(installed: str | None) -> str:
+    """Return the install command of the ``zarr`` extra for the installed release.
+
+    A release version (``X.Y.Z``) names its tag, so the extra comes with the same release; any
+    other version (a development build, or none known) gets the unpinned extra and says so.
+    """
+    if installed is not None and re.fullmatch(r"\d+\.\d+\.\d+", installed):
+        pinned = f"morphobricks-preprocessing[zarr] @ {REPOSITORY}@v{installed}"
+        return f'python -m pip install "{pinned}"'
+    return (
+        'python -m pip install "morphobricks-preprocessing[zarr]" (install the same release '
+        "of morphobricks-preprocessing as the one you use)"
+    )
+
+
+def _installed() -> str | None:
+    """Return the installed version of this package, or None when it is not known."""
+    try:
+        return version("morphobricks-preprocessing")
+    except PackageNotFoundError:
+        return None
+
+
 _ZARR_MISSING = (
     "The run holds OME-Zarr images, and the zarr package is not installed, so their label "
     "images cannot be checked against the run (none is ever skipped). Install it with: "
-    'pip install "morphobricks-preprocessing[zarr]"'
+    f"{zarr_install_line(_installed())}"
 )
 
 

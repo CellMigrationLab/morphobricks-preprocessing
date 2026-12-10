@@ -84,11 +84,11 @@ RUN_INPUTS_METHODS = {
     "histograms": "(self) -> 'tuple[PlaneRecord, ...]'",
     # Spec ADR 0005 BM15: the opt-in H&E tissue mask helper (imported lazily, he-mask extra).
     "he_tissue_mask": (
-        "(self, fov: 'Fov | str', *, output_mask_id: 'str', rule: 'str' = 'he_tissue_v1') "
+        "(self, fov: 'Fov | str', *, output_mask_id: 'str', rule: 'str' = 'he_tissue_v2') "
         "-> 'TissueMaskResult'"
     ),
     "preview_he_tissue_mask": (
-        "(self, fov: 'Fov | str', *, rule: 'str' = 'he_tissue_v1') -> 'TissueMaskPreview'"
+        "(self, fov: 'Fov | str', *, rule: 'str' = 'he_tissue_v2') -> 'TissueMaskPreview'"
     ),
     "description": "(self) -> 'Description'",
     "section_digests": "(self) -> 'dict[str, str]'",
@@ -359,11 +359,13 @@ def test_the_run_workers_are_a_run_mode_option():
         ("name", "str", "restart"),
         ("verify_content", "bool | None", None),
         ("lab_links", "LabLinks | None", None),
-        ("workers", "int | Literal['auto']", 1),
+        # None: the default of every route, Auto memory-capped (owner decision of 7 Dec 2026)
+        ("workers", "int | Literal['auto'] | None", None),
         ("max_ram", "int | None", None),
         ("checking", "Callable[[str, int, int, str], None] | None", None),
         ("memo", "ContentMemo | None", None),  # one notebook press's SHA-256s (v0.9.1)
         ("expected", "ExpectedSources | None", None),  # Register's segmented images (bc B2)
+        ("recorded_manifest", "str | None", None),  # the earlier run resolved against (br B3)
     ]
     assert package.RunMode is RunMode
     parameters = inspect.signature(run_experiment).parameters
@@ -395,3 +397,12 @@ def test_the_conversion_results_are_pinned():
         ("published", "bool"),
     ]
     assert "MaskConversionResult" in package.__all__ and "ConvertedMask" in package.__all__
+
+
+def test_histogram_metrics_is_importable_from_the_root():
+    """The root re-exports the one Otsu implementation CellPatcher imports (ADR 0014 S8)."""
+    from morphobricks_preprocessing import histogram_metrics
+    from morphobricks_preprocessing.image_qc import histogram_metrics as home
+
+    assert histogram_metrics is home
+    assert "histogram_metrics" in package.__all__

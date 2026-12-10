@@ -82,7 +82,10 @@ def test_check_intensities_adds_the_unchecked_channels_after_the_checks():
         (("a/r/z.tif",), "C0"),
     ]
     assert all(not issue.is_error for issue in report.validation_issues())
-    assert intensity_summary(report) == "3 images checked: 2 intensity warnings."
+    # The unchecked channels are warnings. One biological repeat: normalization 0.11.0 notes per
+    # channel that no shift can be judged below 4 repeats (#134); notes are counted apart.
+    assert [i.code for i in report.notes] == ["repeat_shift_not_assessable"] * 2
+    assert intensity_summary(report) == "3 images checked: 2 intensity warnings, 2 notes."
     text = intensity_text(report)
     assert f"{CHECK_TITLES[CODE]} ({CODE}, 2):" in text
     assert "  - Image a/r/x.tif, channel C1: it has no finite pixels" in text

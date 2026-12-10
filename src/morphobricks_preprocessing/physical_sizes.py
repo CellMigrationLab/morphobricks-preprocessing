@@ -12,7 +12,7 @@ the ``scale`` of the level-0 dataset's ``coordinateTransformations``, times the
 each axis's ``unit`` (:func:`ngff_physical_sizes`, used by :mod:`.zarr_input`).
 
 They are recorded with an image's header (:func:`.metadata.inspect_image`),
-written as the scale of OME-Zarr copies (``docs/contract.md`` §2 and §10), and
+written as the scale of OME-Zarr copies (``docs/advanced/contract.md`` §2 and §10), and
 compared between the images of an experiment in the folder check (§11).
 """
 

@@ -264,10 +264,12 @@ def test_the_cli_reports_a_header_only_rewrite_as_the_notebook_does(exp, capsys)
     assert "must be confirmed again" not in printed
     assert "headers changed: ctrl / rep1 / single" in printed
     assert "the run stops until they do" in printed
-    assert main(["describe", str(root), "--output", str(out), "--publish"]) == 0
+    assert (
+        main(["describe", str(root), "--output", str(out), "--publish"]) == 1
+    )  # the headers contradict it: exit status 1
     printed = capsys.readouterr().out
     assert f"repeat {rid}: confirm it again" not in printed and "Not published" not in printed
-    assert "Nothing to publish: no answer is missing. The run stops until" in printed
+    assert "The published description no longer matches the image headers." in printed
 
 
 def test_the_cli_says_nothing_changed_when_the_headers_are_as_saved(exp, capsys):  # noqa: F811

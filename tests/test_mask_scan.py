@@ -406,7 +406,9 @@ def test_negative_labels_in_a_later_time_point_are_refused(tmp_path):
 def test_the_contract_states_the_current_report_version():
     # Review of PR #289: the version was bumped to 4 in the heading of contract section 15.1
     # but its key table still said `report_version` is 3.
-    contract = (Path(__file__).parents[1] / "docs" / "contract.md").read_text(encoding="utf-8")
+    contract = (Path(__file__).parents[1] / "docs" / "advanced" / "contract.md").read_text(
+        encoding="utf-8"
+    )
     heading = re.search(r"^### 15\.1 .*report version (\d+)\)$", contract, re.MULTILINE)
     row = re.search(r"^\| `report_version` \| `(\d+)`", contract, re.MULTILINE)
     assert heading and row

@@ -189,7 +189,7 @@ def test_a_numpy_value_is_named_with_its_module_everywhere_the_type_is_shown(
     out.mkdir()
     build_experiment(root, _v01(), images=1)
     check = check_candidate(model, preflight(root, out), None)
-    assert f"of type {found})" in check.refusals[0].message
+    assert f"of type {found}, E_TYPE)" in check.refusals[0].message
 
 
 def _non_text_keys() -> list[tuple[Description, str]]:

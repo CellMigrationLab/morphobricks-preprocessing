@@ -37,6 +37,37 @@ from .modes import FULL
 logger = logging.getLogger(__name__)
 
 
+NO_EARLIER_RUN = ""
+"""The :func:`recorded_generation` of an output folder without a manifest."""
+EARLIER_RUN_CHANGED = "earlier_run_changed"
+
+
+def recorded_generation(output: Path) -> str:
+    """Return the SHA-256 of the output folder's ``run_manifest.json``, or :data:`NO_EARLIER_RUN`.
+
+    The generation a run's settings were resolved against (review br blocker 3): taken before
+    the manifest is read for the plan, and again under the run's lock.
+    """
+    path = Path(output) / MANIFEST_FILENAME
+    try:
+        return file_sha256(path)
+    except FileNotFoundError:
+        return NO_EARLIER_RUN
+
+
+def earlier_run_changed_issue(output: Path) -> ValidationIssue:
+    """Return the error of a run whose earlier run changed after its settings were resolved."""
+    return error(
+        EARLIER_RUN_CHANGED,
+        "The earlier run in the output folder changed after this run's settings were resolved "
+        "against it (another run published there in between), so the values it would take "
+        "over may not be the recorded ones. Nothing was read or written.",
+        [Path(output).as_posix()],
+        "Plan the run again (plan_preprocessing, or run the command or press Compute "
+        "histograms again): its settings are then resolved against the run now recorded.",
+    )
+
+
 def read_previous(output: Path) -> tuple[RunManifest | None, str | None]:
     """Read the earlier run's manifest in the output folder.
 

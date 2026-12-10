@@ -30,13 +30,24 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from ._io import write_text_atomic
+from .describe_ids import reasons
 from .description import Description, DescriptionError, Mask
 from .description_rules import REPRESENTATIONS
 from .draft_ids import id_problems, propose_id
+from .ignored_masks import (
+    IGNORED_FILENAME,
+    IgnoredMasksError,
+    ignored_text,
+    name_problem,
+    read_ignored,
+    unreadable_fix,
+)
 from .run.description_file import Publication, PublicationRefused, publish_description
 from .run.description_run import load_description
-from .run.lock import OutputLockedError
+from .run.lock import OutputLockedError, output_lock
 from .segmentation_record import SegmentationError, check_mask_type_folder
+from .shell_words import by_hand_text, quote_word
 
 
 @dataclass(frozen=True)
@@ -67,15 +78,17 @@ def _mask_id(item: MaskDeclaration) -> str:
         codes = id_problems("masks", item.mask_id)
         if codes:
             raise MaskDeclarationRefused(
-                f"{item.mask_id!r} cannot be a mask ID: {', '.join(codes)}", tuple(codes)
+                f"{item.mask_id!r} cannot be a mask ID. {reasons(codes)}", tuple(codes)
             )
         return item.mask_id
     proposal = propose_id("masks", item.source_type)
     if proposal is None:
         codes = id_problems("masks", item.source_type)
+        example = quote_word(f"{item.source_type}=instances:Nuclei")
         raise MaskDeclarationRefused(
-            f"The mask type {item.source_type!r} is not a valid mask ID ({', '.join(codes)}): "
-            f"give its ID (for example --type {item.source_type}=<representation>:<ID>).",
+            f"The mask type {item.source_type!r} needs a different ID ({', '.join(codes)}). "
+            f"Keep its folder name and supply an ID, for example --type {example}, if it "
+            "contains instance labels." + by_hand_text(item.source_type),
             ("mask_id_needed",),
         )
     return proposal
@@ -223,10 +236,102 @@ def declare_masks(
     return DeclaredMasks(added, publication)
 
 
+def declared_types(output_folder: str | os.PathLike) -> tuple[str, ...]:
+    """Return the ``source_type`` of every mask the published description declares (none: ())."""
+    found, problems = load_description(Path(output_folder))
+    if problems or found is None:
+        return ()
+    return tuple(sorted({mask.source_type for mask in found.description.masks.values()}))
+
+
+def ignore_masks(
+    output_folder: str | os.PathLike,
+    add: Iterable[str] = (),
+    *,
+    declared: Iterable[str] = (),
+) -> tuple[tuple[str, ...], bool]:
+    """Add types to the ignore list and take every declared type off it; return list, changed.
+
+    ``declared`` are the ``source_type``s of the published description's masks: a type both
+    asked to be ignored and declared is refused; one declared and listed is removed (declaring
+    a type uses it again). The file is written under the output folder's lock, atomically, and
+    removed when the list becomes empty. Nothing is written when nothing changes.
+
+    Raises
+    ------
+    IgnoredMasksError
+        A refused name, a declared type asked to be ignored, or a file that cannot be read.
+    """
+    add, declared = tuple(add), set(declared)
+    folder = check_ignore(output_folder, add, declared=declared, read=False)
+    with output_lock(folder):
+        try:
+            before = read_ignored(folder).types
+        except IgnoredMasksError as exc:
+            raise IgnoredMasksError(
+                f"The ignored-mask list cannot be read: {exc}. {unreadable_fix(folder)}"
+            ) from exc
+        after = tuple(sorted((set(before) | set(add)) - declared))
+        if after == before:
+            return after, False
+        path = folder / IGNORED_FILENAME
+        if after:
+            write_text_atomic(path, ignored_text(after))
+        else:
+            path.unlink()
+    return after, True
+
+
+def check_ignore(
+    output_folder: str | os.PathLike,
+    add: Iterable[str] = (),
+    *,
+    declared: Iterable[str] = (),
+    read: bool = True,
+) -> Path:
+    """Refuse what :func:`ignore_masks` would refuse, writing nothing; return the folder.
+
+    ``declare-masks`` calls it before declaring anything, with the types about to be declared
+    in ``declared``, so ``--type`` and ``--ignore`` given together either both apply or
+    neither does (review of v0.10.1). With ``read``, the ignore list is read too, so an
+    unreadable file is refused first.
+
+    Raises
+    ------
+    IgnoredMasksError
+        A refused name, a declared type asked to be ignored, a missing output folder or (with
+        ``read``) an ignore list that cannot be read.
+    """
+    add, declared = tuple(add), set(declared)
+    for name in add:
+        if name_problem(name) is not None:
+            raise IgnoredMasksError(f"--ignore {name!r}: {name_problem(name)}")
+    both = sorted(set(add) & declared)
+    if both:
+        raise IgnoredMasksError(
+            f"--ignore {', '.join(both)}: declared in the description, so the run uses it; a "
+            "declared mask type is not ignored"
+        )
+    folder = Path(output_folder)
+    if not folder.is_dir():
+        raise IgnoredMasksError(f"The output folder {folder} does not exist.")
+    if read:
+        try:
+            read_ignored(folder)
+        except IgnoredMasksError as exc:
+            raise IgnoredMasksError(
+                f"The ignored-mask list cannot be read: {exc}. {unreadable_fix(folder)}"
+            ) from exc
+    return folder
+
+
 __all__ = [
+    "check_ignore",
     "DeclaredMasks",
     "MaskDeclaration",
     "MaskDeclarationRefused",
     "declare_masks",
+    "declared_types",
+    "ignore_masks",
     "with_declared_masks",
 ]

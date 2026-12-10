@@ -1,4 +1,4 @@
-"""Intensity checks on the histogram table (``docs/contract.md`` §14, follow-up P5).
+"""Intensity checks on the histogram table (``docs/advanced/contract.md`` §14, follow-up P5).
 
 After the histograms are computed, the normalization brick's
 :func:`~morphobricks_normalization.summaries.image_summaries` pools every image's
@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 from morphobricks_normalization.checks import (
+    MIN_REPEATS_JUDGED,
     IntensityCheckSettings,
     intensity_checks,
     unchecked_channels,
@@ -35,9 +36,13 @@ from morphobricks_normalization.checks import (
 from morphobricks_normalization.issues import (
     CHANNEL_WITHOUT_FINITE_PIXELS,
     IMAGE_INTENSITY_OUTLIER,
+    IMAGE_OUTLIER_NOT_ASSESSABLE,
+    INFO,
     NO_INTENSITY_SPREAD,
     REPEAT_INTENSITY_SHIFT,
+    REPEAT_SHIFT_NOT_ASSESSABLE,
     SATURATED_IMAGE,
+    SATURATION_NOT_ASSESSABLE,
     Issue,
 )
 from morphobricks_normalization.parquet_io import read_plane_histograms
@@ -54,6 +59,8 @@ INTENSITY_CODES = (
     NO_INTENSITY_SPREAD,
     CHANNEL_WITHOUT_FINITE_PIXELS,
 )
+# Checks that could not be made (normalization 0.11.0, severity ``info``): notes, not warnings.
+NOTE_CODES = (IMAGE_OUTLIER_NOT_ASSESSABLE, REPEAT_SHIFT_NOT_ASSESSABLE, SATURATION_NOT_ASSESSABLE)
 # Findings about one image, which the plots mark on that image.
 IMAGE_CODES = (IMAGE_INTENSITY_OUTLIER, SATURATED_IMAGE, NO_INTENSITY_SPREAD)
 
@@ -68,10 +75,12 @@ class IntensityReport:
         One per image, sorted by condition, biological repeat, technical repeat
         and path.
     issues
-        The normalization brick's warnings, in its order: image outliers, repeat
+        The normalization brick's findings, in its order: image outliers, repeat
         shifts, saturated images, images without spread; then the image channels
         without finite pixels, which were not checked. Each has the channel it is
-        about (``Issue.channel``).
+        about (``Issue.channel``). Since normalization 0.11.0 they include ``info``
+        notes, checks that could not be made (:attr:`notes`); the others are
+        :attr:`warnings`.
     settings
         The limits used.
     """
@@ -79,6 +88,32 @@ class IntensityReport:
     summaries: tuple[ImageSummary, ...] = ()
     issues: tuple[Issue, ...] = ()
     settings: IntensityCheckSettings = field(default_factory=IntensityCheckSettings)
+
+    @property
+    def warnings(self) -> tuple[Issue, ...]:
+        """The findings to read: every issue that is not an ``info`` note."""
+        return tuple(i for i in self.issues if i.severity != INFO)
+
+    @property
+    def notes(self) -> tuple[Issue, ...]:
+        """The checks that could not be made (severity ``info``); never counted as warnings."""
+        return tuple(i for i in self.issues if i.severity == INFO)
+
+    def conditions_with_few_repeats(self) -> tuple[tuple[str, int], ...]:
+        """Each condition with fewer than ``MIN_REPEATS_JUDGED`` biological repeats, and its count.
+
+        Normalization judges shifted repeats only with at least ``MIN_REPEATS_JUDGED`` (4)
+        biological repeats per condition (0.11.0, #134): the biological repeat is the unit of
+        replication, and the images (fields of view) of one repeat do not count as repeats.
+        """
+        repeats: dict[str, set[str]] = {}
+        for summary in self.summaries:
+            repeats.setdefault(summary.condition, set()).add(summary.biological_repeat)
+        return tuple(
+            (condition, len(found))
+            for condition, found in repeats.items()
+            if len(found) < MIN_REPEATS_JUDGED
+        )
 
     @property
     def channel_ids(self) -> tuple[str, ...]:
@@ -117,7 +152,7 @@ class IntensityReport:
 
     def validation_issues(self) -> list[ValidationIssue]:
         """Return the warnings as this brick's validation issues, for printing and showing."""
-        return [warning(i.code, i.message, i.items, i.action) for i in self.issues]
+        return [warning(i.code, i.message, i.items, i.action) for i in self.warnings]
 
 
 @dataclass(frozen=True)
@@ -273,6 +308,9 @@ CHECK_TITLES = {
     SATURATED_IMAGE: "Saturated images",
     NO_INTENSITY_SPREAD: "Images without intensity spread",
     CHANNEL_WITHOUT_FINITE_PIXELS: "Image channels without finite pixels, not checked",
+    IMAGE_OUTLIER_NOT_ASSESSABLE: "Images whose outlier check could not be made",
+    REPEAT_SHIFT_NOT_ASSESSABLE: "Biological repeats whose shift check could not be made",
+    SATURATION_NOT_ASSESSABLE: "Images whose saturation check could not be made",
 }
 
 
@@ -286,29 +324,48 @@ def describe_settings(settings: IntensityCheckSettings) -> str:
 
 
 def intensity_text(report: IntensityReport) -> str:
-    """Describe the checks as plain text: the summary, the limits, then each kind of warning.
+    """Describe the checks as plain text: the summary, the limits, each kind of warning, the notes.
 
     Each kind lists its findings (image or repeat, channel ID and the
     compared values, as the normalization brick words them) and says once what
-    to do.
+    to do. The notes (checks that could not be made) follow in their own
+    "Notes" section and are not warnings.
     """
     lines = [
         f"Intensity checks: {intensity_summary(report)}",
         f"  Limits: {describe_settings(report.settings)}.",
     ]
-    for code in INTENSITY_CODES:
-        found = [issue for issue in report.issues if issue.code == code]
-        if not found:
-            continue
-        lines += ["", f"{CHECK_TITLES[code]} ({code}, {len(found)}):"]
-        lines += [f"  - {issue.message}" for issue in found]
-        lines.append(f"  What to do: {found[0].action}")
+    lines += _kinds_text(report.warnings, INTENSITY_CODES, "")
+    if report.notes:
+        lines += ["", "Notes (checks that could not be made; these are not warnings):"]
+        lines += _kinds_text(report.notes, NOTE_CODES, "  ")
     return "\n".join(lines)
 
 
+def _kinds_text(issues: tuple[Issue, ...], codes: tuple[str, ...], indent: str) -> list[str]:
+    """Return the lines of ``issues``, one block per code of ``codes``, indented by ``indent``."""
+    lines: list[str] = []
+    for code in codes:
+        found = [issue for issue in issues if issue.code == code]
+        if not found:
+            continue
+        lines += ["", f"{indent}{CHECK_TITLES[code]} ({code}, {len(found)}):"]
+        lines += [f"{indent}  - {issue.message}" for issue in found]
+        lines.append(f"{indent}  What to do: {found[0].action}")
+    return lines
+
+
 def intensity_summary(report: IntensityReport) -> str:
-    """Describe the checks in one line, e.g. ``"12 images checked: 2 intensity warnings."``."""
+    """Describe the checks in one line, e.g. ``"12 images checked: 2 intensity warnings."``.
+
+    Notes, checks that could not be made, are counted apart, e.g.
+    ``"12 images checked: no intensity warnings, 1 note."``.
+    """
     images = plural(len(report.summaries), "image")
-    if not report.issues:
-        return f"{images} checked: no intensity warnings."
-    return f"{images} checked: {plural(len(report.issues), 'intensity warning')}."
+    found = (
+        plural(len(report.warnings), "intensity warning")
+        if report.warnings
+        else ("no intensity warnings")
+    )
+    notes = f", {plural(len(report.notes), 'note')}" if report.notes else ""
+    return f"{images} checked: {found}{notes}."

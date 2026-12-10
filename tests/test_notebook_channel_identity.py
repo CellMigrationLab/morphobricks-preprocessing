@@ -59,9 +59,9 @@ def test_the_section_with_a_plot_shows_the_plot():
 
 def test_an_ambiguous_swap_is_one_row_naming_every_channel():
     """#395: tied mutual pairs are one row, with their own words and what to do."""
-    ref = {"A": (800.0, 100.0, 4000.0), "B": (4000.0, 500.0, 20000.0), "C": (800.0, 100.0, 4000.0)}
-    view = shown(one_unit_off(ref, {"A": ref["B"], "B": ref["A"], "C": ref["B"]}))
+    ref = {"A": (800.0, 100.0, 4000.0), "B": (4000.0, 500.0, 20000.0), "Cy": (800.0, 100.0, 4000.0)}
+    view = shown(one_unit_off(ref, {"A": ref["B"], "B": ref["A"], "Cy": ref["B"]}))
     assert view.findings.value.count("Swap, pair unclear") == 1
-    assert "channels A, B and C look swapped in more than one way" in view.findings.value
+    assert "channels A, B and Cy look swapped in more than one way" in view.findings.value
     assert "Channels that look swapped in more than one way" in view.findings.value
     assert ui.is_visible(view.plot) and view.plot.value

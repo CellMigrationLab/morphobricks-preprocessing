@@ -461,8 +461,7 @@ def test_intensity_checks_follow_a_successful_run(tmp_path):
     nb.run()
     assert sorted(p.name for p in out.iterdir() if "report" not in p.name) == [
         *("check_headers.json", "experiment_design.csv", "image_qc.csv", "morphobricks.toml"),
-        "plane_histograms.parquet",
-        "run_manifest.json",
+        *("plane_histograms.parquet", "run_execution.json", "run_manifest.json"),
     ]
     panel = nb.run_checks
     assert ui.is_visible(panel.card) and "intensity warning" in panel.status.value
@@ -752,7 +751,7 @@ def test_plan_names_images_read_in_blocks(tmp_path, monkeypatch):
     nb.confirm_button.click()
     nb.image_type_checked.button.click()
     plan = nb.plan.value
-    assert "<b>1 image</b> has planes too large to read whole" in plan
+    assert "<b>1 image</b> has planes too large to measure whole" in plan
     assert "will be read in blocks" in plan and "exactly the same" in plan
     assert "<b>ctrl/rep1/big.tif</b>" in plan and "small.tif" not in plan
     assert "cannot be read within the memory limit" not in plan
@@ -877,7 +876,7 @@ def test_run_with_errors_shows_what_to_do(experiment, monkeypatch):
 
 
 def test_unexpected_failures_are_reported(experiment, monkeypatch):
-    import morphobricks_preprocessing.notebook_run as module
+    import morphobricks_preprocessing.dataset_run as module  # the notebook runs the plan
 
     nb = confirmed(experiment)
 

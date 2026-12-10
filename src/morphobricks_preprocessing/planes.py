@@ -28,7 +28,7 @@ encoded bytes, a copy of the plane and, for histograms only (not
 channel of the XYC plane. One decision, whole or in blocks, applies to a file.
 
 Planes above the memory limit (default 1 GiB) are read in blocks instead
-(``docs/plan.md`` §5): rectangles made of the pieces the image is stored in
+(``docs/developer/plan.md`` §5): rectangles made of the pieces the image is stored in
 (TIFF strips or tiles, OME-Zarr chunks), as large as the limit allows. Such a
 plane is never held in memory as a whole; :meth:`Plane.blocks` reads its blocks
 again each time it is called, and :meth:`Plane.histogram` reads them twice to
@@ -39,7 +39,7 @@ is reported by :func:`check_planes` and refused by the readers, like any plane
 whose smallest block would still need more memory than the limit.
 
 Only the first image (series) is read, at full-resolution level 0 for pyramidal
-files (``docs/contract.md`` §2).
+files (``docs/advanced/contract.md`` §2).
 """
 
 from __future__ import annotations
@@ -296,8 +296,8 @@ class PlaneLayout:
         Size of a page as stored in the file (compressed size, if compressed); 0
         for OME-Zarr, whose compressed chunk sizes are not known in advance.
     memory_estimate
-        Estimated working memory to read one whole plane and, except for
-        :func:`read_plane`, compute its histogram, in bytes.
+        Working memory to read one whole plane of one channel and (except for :func:`read_plane`)
+        compute its histogram and QC, in bytes; not :func:`.plane_channels.xyc_plane_memory`.
     memory_limit
         The memory limit the layout was worked out for, in bytes.
     block_shape
@@ -651,10 +651,10 @@ def check_planes(
         issues.append(
             warning(
                 "planes_read_in_blocks",
-                f"The planes of {plural(len(blocked), 'image')} are too large to read whole "
-                f"within the memory limit of {format_bytes(memory_limit)} (they would need up "
-                f"to {format_bytes(largest)}), so they will be read in blocks. The histograms "
-                "are exactly the same; reading takes longer.",
+                f"The planes of {plural(len(blocked), 'image')} are too large to measure whole "
+                f"within the limit of {format_bytes(memory_limit)}: one channel and its histogram "
+                f"would need up to {format_bytes(largest)}, so blocks are read (exactly the same "
+                "histograms). Reading all channels without a histogram needs another amount.",
                 [rel for rel, _ in blocked],
                 "Nothing needs to be done. To read the planes whole, which is faster, raise "
                 f"the memory limit to {format_bytes(largest)} or more if this computer has "

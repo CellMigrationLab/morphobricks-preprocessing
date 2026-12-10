@@ -91,7 +91,7 @@ def test_the_preview_writes_nothing_and_shows_the_shares_and_notes(tmp_path, mon
     )
     text = card.numbers.value
     assert "kept 80.4 % · nuclei 1.6 % · red cells 0.8 % · empty 17.2 %" in text
-    assert "Sizes are in pixels. Fixed rule he_tissue_v1 (provisional)" in text
+    assert "Tissue-mask rule: he_tissue_v2 (provisional" in text
     assert "this mask will not be reused on retry" in text  # an unverified identity
 
 
@@ -108,7 +108,9 @@ def test_the_write_happens_only_on_the_click(tmp_path, monkeypatch):
     card.button.click()
     assert f"HETissue/{IMAGE}" in tree(run.masks_root)
     assert "Written: 1 file(s); already written before: 0." in card.status.value
-    assert "declare the mask HETissue (source type HETissue) as binary" in card.status.value
+    assert "declare the mask HETissue as binary" in card.status.value
+    assert "source_channels" not in card.status.value
+    assert "region_mask = &quot;HETissue&quot;" in card.status.value
     assert f"HETissue/{IMAGE}: kept 80.4 %" in card.result.value
     card.button.click()  # the same click again: nothing changes
     assert "Written: 0 file(s); already written before: 1." in card.status.value

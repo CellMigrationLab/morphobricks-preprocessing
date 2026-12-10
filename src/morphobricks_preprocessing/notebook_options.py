@@ -9,6 +9,7 @@ import ipywidgets as widgets
 
 from .image_type import FLUORESCENCE, RGB
 from .run.modes import AUTO, FULL, RESTART
+from .run_request import default_max_ram
 from .settings import CELLPOSE, COMMON, default_settings, run_arguments
 
 RUN_DEFAULTS = MappingProxyType(default_settings()[COMMON])
@@ -77,8 +78,9 @@ VERIFY_CONTENT_HELP = (
     "again."
 )
 
-# Step 3's worker threads (issue #107). The notebook defaults to Auto under a memory cap of half
-# the memory available when it starts (owner, 16 November 2026); the CLI's --workers stays 1.
+# Step 3's worker threads (issue #107). Auto under a memory cap of half the memory available when
+# the notebook starts (owner, 16 November 2026), the default of every route since the owner
+# decision of 7 December 2026 (``run.workers.default_workers``).
 WORKER_OPTIONS = [
     ("1: one image after another", 1),
     ("2 images at once", 2),
@@ -86,20 +88,18 @@ WORKER_OPTIONS = [
     ("8 images at once", 8),
     ("Auto: as many as this computer's CPUs and the memory cap allow", AUTO),
 ]
-MIN_DEFAULT_CAP_GIB = 0.5
-"""Below this default cap the notebook starts serial: too little memory to share."""
 
 
 def default_max_ram_gib(available: int | None) -> float | None:
     """Return the default memory cap, in GiB: half of ``available`` bytes, or None.
 
     Rounded down to 0.1 GiB. None when the available memory is unknown or the half is below
-    :data:`MIN_DEFAULT_CAP_GIB`: the notebook then starts with one image at a time.
+    0.5 GiB: the notebook then starts with one image at a time. The rule is the run's own
+    default (:func:`.run.workers.default_max_ram`), shown in GiB.
     """
-    if available is None:
+    if default_max_ram(available) is None:
         return None
-    cap = int(available / 2 / 2**30 * 10) / 10
-    return cap if cap >= MIN_DEFAULT_CAP_GIB else None
+    return int(available / 2 / 2**30 * 10) / 10
 
 
 def cap_help(available: int | None, cap: float | None, physical: bool = False) -> str:
@@ -112,17 +112,21 @@ def cap_help(available: int | None, cap: float | None, physical: bool = False) -
         what = "physical memory" if physical else "memory this computer has available"
         return (
             f"The {what} could not be read (or is too small to share), so the notebook starts "
-            "with one image at a time."
+            "with one image at a time. Unless you choose here, the run reads its own default "
+            "when it starts, and records it in run_execution.json."
         )
     if physical:
         return (
             f"Default: {cap:g} GiB, half of the {available / 2**30:.1f} GiB of physical memory "
             "this computer has (other programs' use is not counted here). Change it if other "
-            "programs need more or less."
+            "programs need more or less. Unless you change it, the run takes its own default "
+            "when it starts, and records it in run_execution.json."
         )
     return (
         f"Default: {cap:g} GiB, half of the {available / 2**30:.1f} GiB this computer had "
-        "available when the notebook started. Change it if other programs need more or less."
+        "available when the notebook started. Change it if other programs need more or less. "
+        "Unless you change it, the run takes half of what is available when it starts, and "
+        "records it in run_execution.json."
     )
 
 
@@ -135,7 +139,9 @@ def serial_note(cap: float, need: int) -> str:
     largest = math.ceil(need / 2**30 * 10) / 10
     return (
         f"Images read at once: 1, because the default memory cap ({cap:g} GiB) is smaller than "
-        f"the largest image ({largest:.1f} GiB); outputs are identical for any number."
+        f"the largest image ({largest:.1f} GiB); outputs are identical for any number. A "
+        "preview: the run decides when it starts, from the images it still has to read and "
+        "the memory available then, and reports it (default_cap_read_serially)."
     )
 
 
@@ -159,6 +165,9 @@ _CHECK_LABELS = {
     "saturated_image": "Saturated",
     "no_intensity_spread": "No spread",
     "channel_without_finite_pixels": "Not checked",
+    "image_outlier_not_assessable": "Outlier not assessable",
+    "repeat_shift_not_assessable": "Shift not assessable",
+    "saturation_not_assessable": "Saturation not assessable",
 }
 _PACKAGE_LOGGER = "morphobricks_preprocessing"
 _WIDE = {"width": "99%"}

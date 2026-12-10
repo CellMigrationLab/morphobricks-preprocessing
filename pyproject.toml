@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "morphobricks-preprocessing"
-version = "0.10.0"
+version = "0.10.1"
 description = "MorphoBricks preprocessing brick: per-plane intensity histograms and normalization methods for microscopy TIFFs."
 readme = "README.md"
 license = "MIT"
@@ -32,8 +32,9 @@ dependencies = [
     # run time by codec_bounds.decoder_unmeasured.
     "imagecodecs>=2024.12.30",
     # Per-plane histograms, the plane-histogram table, pooling and normalization, pinned to a
-    # release tag; what each pin brought is in CHANGELOG.md.
-    "morphobricks-normalization @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@v0.10.0",
+    # release tag; what each pin brought is in CHANGELOG.md. Pinned for now to the v0.11.0
+    # release candidate's full commit (pin set P), replaced by the tag v0.11.0 once it exists.
+    "morphobricks-normalization @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@81f6b6c6ac6691c652a1973bf9474919463f7c19",
     # plane_histograms.parquet (Spec ADR 0008 PQ8): the floor normalization requires, stated
     # here too; no upper bound (the release gate runs the floor and the latest pyarrow).
     "pyarrow>=18",
@@ -51,7 +52,7 @@ zarr = [
 # BM15): scikit-image through normalization's histology extra, spelled with exactly the core
 # requirement's URL (pip refuses two direct URLs for one package).
 he-mask = [
-    "morphobricks-normalization[histology] @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@v0.10.0",
+    "morphobricks-normalization[histology] @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@81f6b6c6ac6691c652a1973bf9474919463f7c19",
     # Normalization's histology extra allows scikit-image 0.22, which does not import with
     # NumPy 2 (checked); 0.24 is the first release that does.
     "scikit-image>=0.24",
@@ -62,6 +63,10 @@ dev = [
     # Running the notebook file in a real kernel (tests/test_notebook_file.py).
     "nbclient>=0.7",
     "ipykernel>=6",
+    # The vendored Spec helpers (tools/gates/): route equivalence reads tables with pandas
+    # (tests/test_route_equivalence.py); the notebook runner needs nbformat.
+    "pandas>=2",
+    "nbformat>=5",
 ]
 
 [project.scripts]
@@ -86,7 +91,7 @@ line-length = 100
 target-version = "py311"
 src = ["src", "tests", "tools"]
 # The vendored Spec files are byte-exact copies (tests/spec_fixtures/README.md).
-extend-exclude = ["tests/guard_fixtures", "tests/spec_fixtures"]
+extend-exclude = ["tests/guard_fixtures", "tests/spec_fixtures", "tools/gates"]
 
 [tool.ruff.lint]
 select = [
@@ -120,7 +125,7 @@ max-args = 8
 max-statements = 50
 
 [tool.ruff.lint.isort]
-known-first-party = ["morphobricks_preprocessing", "code_rules", "check"]
+known-first-party = ["morphobricks_preprocessing", "code_rules", "check", "gates", "equivalence"]
 # Spec §9: annotations come with postponed evaluation (I002 enforces it).
 required-imports = ["from __future__ import annotations"]
 
@@ -132,7 +137,7 @@ required-imports = ["from __future__ import annotations"]
 "notebooks/**" = ["I002", "E402", "UP036"]
 
 [tool.morphobricks.code-rules]
-# The shared tools/code_rules.py (spec §9), configured for this repository.
+# The shared code rules (spec §9; tools/gates/code_rules.py, vendored from the Spec), configured here.
 owner = "preprocessing"
 package = "src/morphobricks_preprocessing"
 baseline = "tools/code_rules_baseline.json"
@@ -173,10 +178,24 @@ baseline = "tools/code_rules_baseline.json"
 "morphobricks_preprocessing.run_inputs_checks" = "io"
 "morphobricks_preprocessing.fit_errors" = "pure"
 "morphobricks_preprocessing.border_rule" = "pure"
+"morphobricks_preprocessing.shell_words" = "io"
+"morphobricks_preprocessing.printed_commands" = "orchestration"
 "morphobricks_preprocessing.run_inputs_groups" = "pure"
 "morphobricks_preprocessing.scaling_fit" = "orchestration"
+"morphobricks_preprocessing.dataset_scan" = "orchestration"
+"morphobricks_preprocessing.dataset_mask_convert" = "orchestration"
+"morphobricks_preprocessing.dataset_describe" = "orchestration"
+"morphobricks_preprocessing.dataset_strict" = "orchestration"
+"morphobricks_preprocessing.description_service" = "orchestration"
+"morphobricks_preprocessing.dataset_check" = "orchestration"
+"morphobricks_preprocessing.dataset_run" = "orchestration"
+"morphobricks_preprocessing.run_request" = "orchestration"
+"morphobricks_preprocessing.workflow" = "orchestration"
+"morphobricks_preprocessing.dataset_masks" = "orchestration"
+"morphobricks_preprocessing.dataset_tissue" = "orchestration"
+"morphobricks_preprocessing.dataset_segment" = "orchestration"
 "morphobricks_preprocessing.testing_spy" = "io"
-"morphobricks_preprocessing.testing_folder_states" = "io"
+"morphobricks_preprocessing.testing_folder_states" = "orchestration"
 "morphobricks_preprocessing.tiff_colour" = "io"
 "morphobricks_preprocessing.tiff_axes" = "io"
 "morphobricks_preprocessing.rgb_override" = "pure"
@@ -265,11 +284,13 @@ baseline = "tools/code_rules_baseline.json"
 "morphobricks_preprocessing.notebook_options" = "ui"
 "morphobricks_preprocessing.notebook_cellpose_install" = "ui"
 "morphobricks_preprocessing.notebook_open_progress" = "ui"
+"morphobricks_preprocessing.notebook_intensity_findings" = "ui"
 "morphobricks_preprocessing.notebook_plots" = "ui"
 "morphobricks_preprocessing.notebook_channel_identity" = "ui"
 "morphobricks_preprocessing.notebook_render" = "ui"
 "morphobricks_preprocessing.notebook_results" = "ui"
 "morphobricks_preprocessing.notebook_run" = "ui"
+"morphobricks_preprocessing.notebook_run_settings" = "ui"
 "morphobricks_preprocessing.notebook_run_plan" = "ui"
 "morphobricks_preprocessing.notebook_calibration" = "ui"
 "morphobricks_preprocessing.notebook_convert" = "ui"
@@ -283,9 +304,11 @@ baseline = "tools/code_rules_baseline.json"
 "morphobricks_preprocessing.preview_render" = "pure"
 "morphobricks_preprocessing.cli" = "ui"
 "morphobricks_preprocessing.cli_run" = "ui"
+"morphobricks_preprocessing.cli_run_options" = "ui"
 "morphobricks_preprocessing.cli_calibrate" = "ui"
 "morphobricks_preprocessing.cli_masks" = "ui"
 "morphobricks_preprocessing.cli_describe" = "ui"
+"morphobricks_preprocessing.cli_describe_options" = "ui"
 "morphobricks_preprocessing.cli_convert" = "ui"
 "morphobricks_preprocessing.cli_convert_mask" = "ui"
 "morphobricks_preprocessing.cli_declare_masks" = "ui"
@@ -334,7 +357,7 @@ baseline = "tools/code_rules_baseline.json"
 "morphobricks_preprocessing.mask_evidence" = "io"
 "morphobricks_preprocessing.published_answers" = "pure"
 "morphobricks_preprocessing.description_review" = "pure"
-"morphobricks_preprocessing.description_candidate" = "io"
+"morphobricks_preprocessing.description_candidate" = "orchestration"
 "morphobricks_preprocessing.description_reopen" = "io"
 "morphobricks_preprocessing.check_record" = "io"
 "morphobricks_preprocessing.earlier_work" = "io"
@@ -347,6 +370,8 @@ baseline = "tools/code_rules_baseline.json"
 "morphobricks_preprocessing.fast_layout" = "pure"
 "morphobricks_preprocessing.fast_statement" = "pure"
 "morphobricks_preprocessing.fast_answers" = "pure"
+"morphobricks_preprocessing.describe_ids" = "pure"
+"morphobricks_preprocessing.describe_questions" = "pure"
 "morphobricks_preprocessing.description" = "pure"
 "morphobricks_preprocessing.description_write" = "pure"
 "morphobricks_preprocessing.fov_identity" = "pure"
@@ -433,16 +458,19 @@ baseline = "tools/code_rules_baseline.json"
 "morphobricks_preprocessing.segmentation_handoff" = "io"
 "morphobricks_preprocessing.segmentation_record" = "io"
 "morphobricks_preprocessing.lock_file" = "io"
-"morphobricks_preprocessing.mask_conversion" = "orchestration"
+"morphobricks_preprocessing.mask_conversion" = "io"
 "morphobricks_preprocessing.mask_declare" = "orchestration"
+"morphobricks_preprocessing.ignored_masks" = "io"
 "morphobricks_preprocessing.mask_conversion_ids" = "pure"
 "morphobricks_preprocessing.lineage_schema" = "pure"
 "morphobricks_preprocessing.code_identity" = "io"
 "morphobricks_preprocessing.he_tissue_rule" = "pure"
-"morphobricks_preprocessing.he_tissue_mask" = "orchestration"
+"morphobricks_preprocessing.he_tissue_mask" = "io"
+"morphobricks_preprocessing.he_tissue_run_facts" = "pure"
 "morphobricks_preprocessing.he_tissue_array" = "orchestration"
-"morphobricks_preprocessing.run_inputs_tissue" = "orchestration"
+"morphobricks_preprocessing.run_inputs_tissue" = "io"
 "morphobricks_preprocessing.cli_tissue_mask" = "ui"
+"morphobricks_preprocessing.tissue_masks_folder" = "orchestration"
 "morphobricks_preprocessing.notebook_tissue_mask" = "ui"
 "morphobricks_preprocessing.mask_requests" = "pure"
 "morphobricks_preprocessing.masks.layout" = "io"
@@ -472,6 +500,7 @@ baseline = "tools/code_rules_baseline.json"
 "morphobricks_preprocessing.codec_bounds" = "io"
 "morphobricks_preprocessing.window_memory" = "pure"
 "morphobricks_preprocessing.window_reader" = "io"
+"morphobricks_preprocessing.window_chunks" = "io"
 "morphobricks_preprocessing.block_cache" = "pure"
 "morphobricks_preprocessing.window_map" = "orchestration"
 "morphobricks_preprocessing.report" = "pure"
@@ -494,13 +523,14 @@ baseline = "tools/code_rules_baseline.json"
 "morphobricks_preprocessing.run.steps" = "orchestration"
 "morphobricks_preprocessing.run.preflight" = "io"
 "morphobricks_preprocessing.run.publish" = "io"
+"morphobricks_preprocessing.run.execution" = "io"
 "morphobricks_preprocessing.run.generation" = "io"
 "morphobricks_preprocessing.run.staging" = "io"
 "morphobricks_preprocessing.run.resume" = "io"
 "morphobricks_preprocessing.run.result" = "pure"
 "morphobricks_preprocessing.run.reuse" = "io"
 "morphobricks_preprocessing.run.output_guard" = "io"
-"morphobricks_preprocessing.run.outputs" = "io"
+"morphobricks_preprocessing.run.outputs" = "orchestration"
 "morphobricks_preprocessing.run.state" = "orchestration"
 "morphobricks_preprocessing.run.rows" = "io"
 "morphobricks_preprocessing.run.workers" = "io"

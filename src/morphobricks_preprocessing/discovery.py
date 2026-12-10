@@ -6,7 +6,7 @@ its labels are the folder names on the way down, with ``single`` for the levels
 the branch does not have. A folder may itself be named ``single`` (in lower
 case) when it is the only folder in its place: like a missing level, it is a
 level with one member (the MorphoBricks convention). The rules are in
-``docs/contract.md`` §1.
+``docs/advanced/contract.md`` §1.
 
 Images are TIFF files (``.tif``, ``.tiff``) and OME-Zarr images, which are
 folders whose names end in ``.zarr`` (usually ``.ome.zarr``). An OME-Zarr folder
@@ -32,6 +32,7 @@ from pathlib import Path
 import numpy as np
 from morphobricks_normalization.records import LEVELS, SINGLE
 
+from . import validation
 from .image_names import is_system_name, is_tiff_name, position_id
 from .links import LinkGuard, relative_inside
 from .mask_names import mask_name_issues
@@ -39,6 +40,7 @@ from .validation import ValidationIssue, agree, error, has_errors, plural, warni
 from .zarr_input import is_zarr_name
 
 logger = logging.getLogger(__name__)
+OutputFolderNeeded = validation.OutputFolderNeeded  # default_output_folder's refusal
 
 OUTPUT_FOLDER_SUFFIX = "_MorphoBricks_Preprocessing"
 
@@ -191,11 +193,10 @@ def is_ome_zarr_folder(entry: os.DirEntry) -> bool:
 
 
 def default_output_folder(experiment_root: str | os.PathLike) -> Path:
-    """Return the default output folder, a sibling of the experiment folder.
-
-    For ``/data/exp1`` this is ``/data/exp1_MorphoBricks_Preprocessing``.
-    """
+    """Return ``<experiment>_MorphoBricks_Preprocessing`` beside it; refuse a drive or root."""
     root = Path(experiment_root).resolve()
+    if not root.name:  # C:\ or /: no folder beside it (Windows CI)
+        raise OutputFolderNeeded(root)
     return root.with_name(root.name + OUTPUT_FOLDER_SUFFIX)
 
 
@@ -288,7 +289,7 @@ def check_output_folder(
             "separate from the source images.",
             [below],
             f"Choose an output folder outside the experiment, for example "
-            f"{default_output_folder(root)}.",
+            f"{default_output_folder(root) if root.name else 'on another drive'}.",
         )
     ]
 

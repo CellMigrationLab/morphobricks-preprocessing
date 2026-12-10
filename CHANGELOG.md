@@ -2,9 +2,508 @@
 
 All notable changes to `morphobricks-preprocessing`. Numbers are pull requests (PR) and
 issues of [CellMigrationLab/morphobricks-preprocessing](https://github.com/CellMigrationLab/morphobricks-preprocessing).
-The design is [`docs/design-v0.4.md`](docs/design-v0.4.md), imported unchanged from MorphoFeature's archive branch `claude/restart-doc` (MorphoBricks-Spec#73). The decisions
-are in [docs/plan.md](docs/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
+The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported unchanged from MorphoFeature's archive branch `claude/restart-doc` (MorphoBricks-Spec#73). The decisions
+are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
+
+## v0.10.1 (10 December 2026)
+
+Patch release: the gaps a new user met before reaching the next brick in the clean-environment
+test of the v0.10.0 wave (3 December 2026): reuse of entry outputs in conda environments, the
+command line, and the H&E tissue mask; then the owner's follow-ups of 4 December 2026
+(`describe --id`, `tissue-mask` creating a masks folder, `declare-masks --ignore`, the
+`A_DESCRIPTION_REQUIRED` fix). The histogram table, the description and the manifest version
+are unchanged; one optional output-folder file (`ignored_masks.toml`) and one optional manifest
+key (`ignored_masks`) are new. A v0.10.0 reader of a run that uses them ignores the key and so
+refuses the skipped label images as unrecorded: refused, never silently wrong.
+
+### Fixed
+
+- **Reading a JPEG image stays within its memory estimate on Python 3.13** (#652). glibc keeps
+  a freed buffer inside its heap resident, and successive JPEG pieces do not always reuse the
+  previous piece's place, so the heap holds the encoded bytes of two pieces and three decoded
+  pieces at once. The estimate counted one and two: a whole-plane read of progressive RGB JPEG
+  tiles measured up to 5.1 MB against an estimate of 4.9 MB on CI. JPEG reads are now planned
+  with the new terms (`JPEG_ENCODED_PIECES`, `JPEG_DECODE_COPIES` 3), so their blocks are
+  somewhat smaller. No output value changes; other compressions are unchanged.
+- **The notebook keeps each setting you chose, key by key** (review bw, blocker B1). A setting
+  you edited or loaded (also one equal to the value shown) is kept when the values shown are
+  worked out again: another output folder, one without an earlier run, or a press refused
+  because another route published a run in between. Before, choosing another output folder
+  replaced edited exclusions, `verify_content` and intensity limits; an empty one left another
+  folder's histogram settings when one of them was edited; a refusal restored a whole group for
+  one edited key; and a loaded `min_central_bins` was lost. Every key you did not choose shows
+  the run now recorded, else the default, as on every route. Ticking "Use the recommended
+  settings" sets back the bin count, the histogram settings and the memory limit, and keeps them
+  so; it also resets the hidden `min_central_bins` (set only from a settings file) to its
+  default, which it did not before.
+- **A run is bound to the generation it used** (review bw, blocker B2). `RunResult` has
+  `manifest_sha256`, the manifest it published under its lock; the notebook binds its next press
+  to that run, so a run another route published after the lock was released is refused
+  (`earlier_run_changed`) instead of overwritten with the values shown. `preprocess_dataset`
+  refuses a `RunRequest` resolved against another plan (experiment, output folder or earlier run;
+  `RunRequest.plan_target`), and a `run_options` mode bound to another earlier run. A
+  `RunRequest` built by hand (its `plan_target` None) is now refused too: requests come from
+  `resolve_run_request(plan, ...)`, or give `preprocess_dataset` the settings themselves.
+- **Another experiment folder with the same output folder shows the run it is bound to** (review
+  cb, blocker B2). When another route published in the output folder after the notebook showed
+  its settings, choosing another experiment folder (same output folder) bound the next press to
+  the new run but kept showing the older run's settings, so the run wrote those values as if
+  chosen. Every setting you did not choose now shows the run the press is bound to, as for
+  another output folder; the ones you chose are kept.
+- **Loading only `min_central_bins` unticks "Use the recommended settings"** (review cb; owner
+  decision 79). The box stayed ticked over a value it does not recommend; ticking it sets the
+  default back.
+- **No printed Windows command names another folder** (review bw, blocker B3). On Windows a word
+  holding `%`, `!`, `$`, a backtick, `"` or a typographic quote, which `cmd.exe` or PowerShell
+  expand or interpret even in double quotes (PowerShell runs `$( ... )` there), is never put in a
+  command: the command says `"<type the path by hand>"`, and the word is printed on a separate
+  line that is not a command; the user guide (Reference E) says how to type it. Every command
+  refuses a word holding the placeholder before it reads or writes anything
+  (`typed_by_hand_placeholder`; review cb, blocker B1): an optional word such as an `--exclude`
+  path need not name anything, so the pasted placeholder only warned `excluded_path_not_found`
+  and the run analysed the image the user had excluded. The `check` command's note now also
+  lists a `--mask-axes` word to type by hand, which its command already replaced.
+- **A near-square pixel size is no longer said to be refused.** `non_square_pixels` warned at any
+  Y not equal to X and said the bricks measuring lengths "will refuse such an image". MorphoFeature
+  (owner decision of 27 November 2026, MorphoFeature #278) and MorphoObjects' own entry read sizes
+  within a 1e-3 relative difference as square, at their mean, and record both sizes. Above 1e-3 the
+  warning and its refusal text are unchanged; within 1e-3 a new plain note, `near_square_pixels`,
+  says so. Wording only: no recorded or measured value changes. The tolerance is the registered
+  constant `SQUARE_TOLERANCE`.
+
+### Added
+
+- **`CANONICAL_ID_COLUMNS` and `canonical_ids(fov)`** (owner decision 114 of 9 December 2026;
+  `fov_identity.py`, exported from the package root). The names under which every brick writes
+  the canonical IDs right after `position_id` in its FOV-level and object-level tables
+  (`repeat_group`, `condition_id`, `technical_repeat_id`: experiment-v1 §3.4, Spec ADR 0001
+  SQ8), so one brick's table reaches MorphoCoverage, which pairs repeats by `repeat_group`.
+  `canonical_ids` gives them for a `Fov` or a `FovSelection`, in that order, as the published
+  description gives them, and raises `RunInputsError` naming the image when one is missing (a
+  `Fov` built by hand); nothing is taken from a folder label. `RunInputs` already gave the IDs
+  (`Fov.repeat_group`, `FovSelection.condition_id`, ...): nothing read changes. Contract
+  "RunInputs" section; `tests/test_canonical_id_columns.py` (Spec `v03`, `v33`).
+- **The dataset workflow from Python** (plan §12 question 96; `docs/python.md`). The step
+  functions `scan_dataset`, `describe_dataset`, `register_dataset` (with `FastStatements`, or
+  the strict `DraftAnswers` the notebook saves), `validate_dataset`, `plan_preprocessing` and
+  `preprocess_dataset`, exported from the package root; with `register_masks`,
+  `validate_masks`, `generate_tissue_masks`, `segment_dataset` and every result, answer and
+  refusal type in `morphobricks_preprocessing.workflow`. `describe`, `check`, `run`,
+  `declare-masks`, `masks` and `tissue-mask` call them (words and exit codes unchanged, except
+  the `check` additions under Fixed). Strict answers are checked with the notebook's own folder
+  check and published by the one description writer under one hold of the lock (no draft file
+  is written); without `image_type`, `preprocess_dataset` takes the one type the description
+  declares, as the notebook does (`image_type.described_image_type`, now shared by both; the
+  command line uses the same rule: `--image-type`, the description's type, then the earlier
+  run's; the type the headers suggest is shown, never applied).
+  Statements and choices of the wrong kind are refused, never coerced: `comparable="False"`,
+  an unknown `image_type`, a plain string for a list of channels or images, an empty channel
+  ID, or `overwrite="False"` raise `TypeError` or `ValueError`.
+
+- **`histogram_metrics` from the package root (Spec ADR 0014 S8).** The Otsu threshold,
+  separation, foreground fraction and entropy of a plane histogram (`image_qc.histogram_metrics`,
+  the one implementation CellPatcher imports) is re-exported in `morphobricks_preprocessing`
+  and its `__all__`. No behaviour change.
+
+### Changed
+
+- **Normalization 0.11.0: its notes are shown as notes, not intensity warnings** (owner
+  decisions 136 to 138 of 10 December 2026). Normalization 0.11.0 says when an intensity check
+  could not be made, with `info` notes (`image_outlier_not_assessable`,
+  `repeat_shift_not_assessable`, `saturation_not_assessable`). The notebook's intensity panel
+  stopped on them with a `KeyError`, and with it the statistics step and the plots; the panel,
+  the printed checks and the run report counted them as warnings. `IntensityReport` now has
+  `.warnings` and `.notes`; the notes are listed in their own **Notes** section of the notebook
+  panel and the printed checks, in plain text, and are not counted as warnings nor written to
+  `report.json`. Normalization 0.11.0 judges shifted repeats only in a condition with at least
+  4 biological repeats (#134): for a condition with fewer, the notebook says plainly "Shifted
+  repeats were not checked: this needs at least 4 biological repeats", with the condition's
+  number of repeats. Cells are unique individuals, so only biological repeats show whether a
+  result reproduces; the images (fields of view) of one repeat do not count as repeats.
+- **Gates from MorphoBricks-Spec `spec-2026-12-08`; the five deferred constants registered (L34, owner
+  decision 65 of 8 December 2026).** `tools/gates/` is re-vendored from the Spec tag (G6 literal types, scoped
+  `Owner-decision:` trailers). Registered with the literal scan on: `mask_scan.INSIDE_PIXEL_SHARE` (0.5),
+  `mask_scan.SAME_OBJECTS_IOU` (0.5), `mask_scan.GROUPED_MEDIAN_PIECES` (2.0), and the unbalanced-images
+  warning bounds, renamed from `dataset.LOW`/`dataset.HIGH` to `dataset.UNBALANCED_IMAGES_LOW` (0.5) and
+  `dataset.UNBALANCED_IMAGES_HIGH` (2.0); the notebook's outlier-limit widget bound is the new constant
+  `notebook_plots.OUTLIER_LIMIT_MIN` (0.5). No value changes. `dataset.LOW`/`HIGH` were not public API.
+
+- **One run-request resolver on every route (owner decision 10 of 7 December 2026).** The
+  run's settings are resolved by one function, `run_request.resolve_run_request(plan,
+  settings)`, on every route: Python's `preprocess_dataset(plan, settings=...)` (a settings
+  file, a mapping of its sections, or a `RunRequest`), the command line's new
+  `run --settings FILE`, and the notebook's new **Load settings** / **Save settings** (step 3,
+  the same TOML file). Each `[common]` key is taken from the settings when they name it, else
+  from the earlier run's recorded value, else from the default; a command-line option wins over
+  the file. `[common]` and `[cellpose]` are unchanged (no key moved). **Behaviour change:** a
+  partial file changes only what it names. Before, `preprocess_dataset(settings=...)` took
+  complete settings (`load_settings` fills every key it does not name with its default), so
+
+  ```toml
+  settings_version = 1
+
+  [common]
+  outlier_limit = 4.0
+  ```
+
+  over an earlier run with a robust histogram range and `min_images = 3` reset the range to
+  `minmax` and `min_images` to 5, and so recomputed every row; it now keeps the robust range
+  and `min_images = 3` and changes only the outlier limit. Outputs for a given set of values
+  are unchanged. `tests/test_route_equivalence.py` runs one partial file on Python, the command
+  line and the notebook (identical outputs) and checks that an unnamed key keeps the recorded
+  value. `memory_limit` is recorded by the run but, as before, not taken over (given, else the
+  default).
+
+- **Images read Auto at once on every route (owner decision 11 of 7 December 2026).** The
+  command line's `--workers`, `RunMode.workers`, `preprocess_dataset` and `defaults.toml` now
+  default, as the notebook already did, to `"auto"` capped at half the memory available when
+  the run starts (rounded down to 0.1 GiB; `run.workers.default_workers`), and to one image at
+  a time when that memory cannot be read or is below 0.5 GiB. With that default cap only, a
+  dataset whose largest image does not fit is read one image at a time instead of refused
+  (`image_over_max_ram` stays the refusal of a cap you give). `--max-ram` alone now caps the
+  default Auto (it needed `--workers auto`), `--max-ram 0` / `max_ram = 0` mean no cap, and
+  `--max-ram` with a number of workers is still refused. The outputs are byte-identical for
+  any number of workers (`tests/test_run_workers_bytes.py`); only the progress lines may come
+  in the order the images finish. `RunMode.workers` is `None` by default (the Auto default);
+  `RunMode(workers=1)` reads serially as before. **`workers = "auto"` in a settings file (and
+  `--workers auto`) without `max_ram` now means the default cap** (half the memory available);
+  `max_ram = 0` is Auto without a cap. From Python, `RunMode(workers="auto")` still means Auto
+  without a cap (`RunMode()` is the default). On the command line a worker option wins over the
+  `--settings` file as one choice (owner decision 10): `--workers N` drops the file's
+  `max_ram` (before, refused), and `--max-ram` drops the file's number of workers
+  (`run_request.layered_workers`; the notebook's **Load settings** lays a file over its own
+  choice the same way). The default is planned by the run itself, under its lock, on the
+  images it still has to read (resumed and reused images are not read): the notebook shows a
+  preview and gives no workers or cap to the run until you choose them (review br blocker 1;
+  before, it gave the cap it computed when it opened, from every image, as a cap you chose).
+  An early interruption may leave fewer images to resume, as the number of images read at once
+  is larger (owner decision 35).
+
+- **The default's one-image-at-a-time read is reported and recorded (owner decisions 36, 51).**
+  When the default cap cannot hold the largest image to read, the run reads one image at a time
+  and says so: the warning `default_cap_read_serially` (the images, the cap) in
+  `discovery_report.json`/`.txt` and the command line's output, and the line "Read one image at
+  a time: ..." in its summary. Each published generation has a new **execution record**,
+  `run_execution.json`, beside the manifest: the workers chosen (`"default"` or the number),
+  the images read at once, the cap and where it comes from, the memory figure the default is
+  taken from (`available`, `physical` on macOS, or `unknown`) and why the default read one image
+  at a time (`largest_image_over_default_cap`, `memory_unknown`, `default_cap_below_minimum`). It
+  names its generation's `manifest_sha256`; it is not in `run_manifest.json`, changes no
+  manifest byte or digest, and no run or brick reads it. `RunResult.serial_reason` gives the
+  same reason.
+
+- **Route tests check every manifest digest before masking it (bm B1).** Before
+  `manifest_sha256` is masked for the comparison, each route's own `run_manifest.json` is
+  hashed and every reference to it (`discovery_report.json`, `discovery_report.txt`, the
+  records) must name that digest (`tests/manifest_digests.py`). The refusal test drives the
+  notebook's own Run (blocked until the description is saved, nothing written) and records why
+  it cannot reach `A_DESCRIPTION_REQUIRED`. New `tests/test_route_equivalence_cellpose.py`:
+  the standalone Cellpose notebook and `workflow.segment_dataset` write the same masks and
+  `segmentation_record.json` (deterministic stand-in Cellpose) and refuse a missing GPU alike;
+  the combined notebook's Cellpose cells are a listed follow-up in the register.
+
+- **CI `gates-pin` job (bm B3).** The vendored gates are checked against the Spec at
+  `tools/gates.PIN` (`spec/tools/vendor_gates.py --into . --check`), as in MorphoCoverage; the
+  3.11 gate step runs with `shell: bash` on every runner.
+
+- **ADR 0014 gates (MorphoBricks-Spec ADR 0014, accepted 5 December 2026).** The Spec's shared
+  gates (S9), vendored into `tools/gates/` and pinned in `tools/gates.PIN`, run G1-G10 in
+  `tools/check.py` and CI against `tools/gates_baseline.json` (only shrinks; compared with the
+  base branch in CI, with the register), reading the register `tools/gates_register.toml` (G3);
+  `tests/test_route_equivalence.py` runs one described experiment through Python, the command
+  line and the notebook and requires identical outputs (every file, by the Spec's
+  `equivalence.py`) and refusals (G10). The shared `code_rules.py` now comes with the gates
+  (`tools/gates/`), its SHA-256 test replaced by the pin test. Fixed on the way: the labelling connectivity and the TIFF memory
+  estimates are defined once; six modules were labelled the layer they are; the H&E rule
+  defaults to `he_tissue_v2` on every route (Python required it; owner decision).
+
+- **One description service and one folder check for the notebook and Python (L9, Spec ADR
+  0014 S3).** The notebook's *Check and save* and `register_dataset`'s strict answers now call
+  the same orchestration, `description_service`: the candidate (`build_candidate`), its check
+  with the publication's re-confirmations (`review_candidate`, `confirmations_for`) and the one
+  writer (`publish_saved_draft`, the notebook's saved draft under the generation it checked;
+  `publish_answers`, Python's answers held in memory). The notebook's *Check folder*,
+  `validate_dataset` (`check`) and strict answers start from one folder check,
+  `dataset_check.check_folder`. The route test now drives the notebook's own cards and buttons
+  from the raw folder (it no longer publishes the notebook's description with the command
+  line) and compares strict answers between Python and the notebook. No output, refusal or
+  default changes: every file each route writes is compared.
+
+- **One core, thin interfaces (owner request of 5 December 2026).** Every workflow rule now
+  lives once in the Python core; the command line and the notebooks only read options or
+  widgets and render results.
+  - `run` prints `plan_preprocessing` and runs `preprocess_dataset`; its own copies of the
+    earlier run's inputs, `--missing-as-singleton`, the settings over the recorded ones and the
+    image type are gone (`dataset_check.taken_over` is now the run's own
+    `run.recorded.resolve_inputs`, so `check` and `run` also take the earlier run's mask axes).
+  - **Image type, one rule (owner decision):** given, else the one type the description
+    declares for every acquisition, else the earlier run's (`image_type.run_image_type`); the
+    headers' suggestion is shown, never applied. `run` prints where the type comes from.
+  - The notebook's mask step calls `check_mask_step` (`MaskValidation.failure` names why no
+    report was written); `convert-mask` and the notebook's conversion card call the new
+    `workflow.convert_masks` (a declared mask with no recorded file is refused, #481, also on
+    the command line); the notebook's H&E card calls `generate_tissue_masks` (it still
+    requires a run with a masks folder, and names the rule used); the suitability of an RGB
+    position is one rule (`run_inputs_tissue.tissue_problem`).
+  - The notebook's run is `plan_preprocessing` (given step 1's folder check, so no header is
+    read again) then `preprocess_dataset`; its folder check writes `check`'s own report
+    (`dataset_check.check_findings`: with a published description it now includes the
+    description's refusals, as `check` does); *Check and save* and Python's strict
+    description take their re-confirmations from one function (`channel_moves.
+    publication_terms`).
+  - A reopened description is one rule (`published_answers.reopen`): Python's
+    `scan_dataset(...).published_answers` now takes back the date of a repeat whose layout
+    changed, as the notebook does, and a strict description is refused while such a date is
+    kept (`stale_confirmations`) or a comparison is unanswered (`description_candidate.
+    unanswered_references`, `refused_names`, shared with the notebook's *Check and save*).
+
+- **Command-line wording (independent review of v0.10.1, owner answers of 4 December 2026).**
+  Every subcommand has a description and examples in `--help`; option help is rewritten in plain
+  language. Success lines say what was saved and where, then print the next commands with the
+  user's own options, shell-quoted (`describe --publish`, `check`, `run`, `convert`,
+  `calibrate`, `declare-masks`, `tissue-mask`, `masks`). Refusals say what was refused, why and
+  what to do, with commands on their own lines (`A_DESCRIPTION_REQUIRED`, ID reasons in
+  `describe --id`, undeclared mask types with each representation's meaning, an unreadable
+  `ignored_masks.toml`, projection, conversion and tissue-mask refusals); the `zarr` install line
+  names the installed release. Issue codes, severities and paths are unchanged. README and user
+  guide follow (complete workflow, both masks-folder layouts, `plane_histograms.parquet`).
+  `cli_run_options` and `cli_describe_options` hold option definitions moved out of `cli_run`
+  and `cli_describe` (line limit); `parse_size` and `add_describe_parser` are re-exported.
+
+### Fixed
+
+- **Run settings keep the user's intent (review br blockers 2 and 3).** The settings file is
+  read once: the values checked are the values applied. The effective settings (given over the
+  earlier run's over the defaults) are checked as a whole. The run request is bound to the
+  earlier run it was resolved against (`PreprocessingPlan.recorded_sha256`,
+  `RunMode.recorded_manifest`): a run whose output folder holds another run by the time it
+  takes the lock is refused with `earlier_run_changed` before anything is read; plan again.
+  A plan therefore serves one run: running `preprocess_dataset(plan)` again after it published
+  is refused with `earlier_run_changed` (plan again). The notebook's press is bound to the
+  earlier run whose values it shows: one another route published in between is refused, and the
+  notebook then shows the run now recorded, keeping every value you edited.
+  `RunRequest.sources` says `recorded` only for a value the run takes over (not for intensity
+  limits an earlier run did not record, nor for a bin count recorded for another pixel type).
+  In the notebook, a bin count you chose (edited or loaded) is kept when the folder is checked
+  again; one the new pixel type cannot take stops the run until you choose again. **Save
+  settings** writes the bin count also when it is the pixel type's default but you chose it or
+  it resets another count the earlier run recorded (before, it was left out, so the file kept the
+  earlier count). Without overwriting, a settings file is created exclusively (never over a file
+  another program created in between), whole (a folder without hard links gets the checked file
+  renamed over an exclusive claim, never written in place). A bin count you chose is kept when
+  you change the output folder (owner decision 58). A file's `workers` or `max_ram` replacing
+  the other is said: the command line prints one line, the notebook's "Settings loaded" names
+  the value replaced (owner decision 55). A stale `run_execution.json` (of another generation
+  than the manifest's) is not read (owner decision 57).
+
+- **Cellpose on a CUDA build of PyTorch is no longer refused as "PyTorch was replaced on disk".**
+  The loaded `torch.__version__` (`2.15.0+cu132`) was compared with the installed metadata's
+  version (`2.15.0`) as exact strings; a local tag on the loaded side alone is now the same
+  release. Two different releases, or two different local tags, are still refused.
+
+- **`check` accepts a described experiment whose acquisitions list different channels, as
+  `run` does**: for a described experiment it leaves out the experiment-wide comparisons the
+  run replaces by the description's own (`channel_names_differ`, `mixed_dtypes`,
+  `inconsistent_dimensions`) and adds the checks `run` makes of the description before any
+  pixel is read: its layout checks, the declared image types against each unit
+  (`R_HETEROGENEOUS_LAYOUT_NOT_ENABLED` and the image-type issues), and a published
+  `morphobricks.toml` that cannot be read (`E_TOML_SYNTAX` and the reader's other codes; `check`
+  said nothing about it before). These are printed after the folder check, whose `Checks:` line
+  counts only its own issues. A different channel count inside one folder is still refused.
+- **`check` checks what the next `run` reads**: without `--exclude` and `--masks`, it takes the
+  earlier run's exclusions and masks folder, as `run` does, and says so. A check of an output
+  folder whose run used `--masks` checked no masks before.
+- **Without `--comparable`, `describe` says where to answer for repeats that are not comparable**:
+  the notebook's *Check and save* card (step 1); the command line has no answer for them.
+- **`tissue-mask` checks the rule, the `he-mask` extra and every image before it creates a masks
+  folder**: a refusal (scikit-image missing, an image not declared rgb or not 8-bit RGB) used to
+  come after the folder was created and recorded in the run manifest.
+- **`declare-masks --type ... --ignore ...` either applies both or neither**: the `--ignore`
+  values (names, a type also declared, a missing output folder, an unreadable
+  `ignored_masks.toml`) are checked before any type is declared (`mask_declare.check_ignore`).
+- **`describe` refuses the fast-mode options (`--channels`, `--image-type`, `--accept-ids`,
+  `--comparable`, `--confirmed-on`) for an output folder whose description is published**: they
+  were ignored, so a changed channel list looked accepted. Nothing is written; the message names
+  the options, the notebook and another output folder.
+- **`describe --publish` exits with status 1 when the image headers contradict the published
+  description** (it printed "Nothing to publish" and exited 0, so a script read it as a success).
+- **`convert` refuses axis roles that put an RGB image's colours on rows or columns**
+  (`rgb_axes_contradict_header`, independent review of v0.10.1). `--axes CYX` on an RGB TIFF
+  (stored `YXS`) was written as channels of mixed colours and rows; the conversion now stops
+  before anything is written and names `--axes YXC`.
+- **OME-Zarr copies are written in spatial chunks, so a later brick can read them in windows.**
+  `convert --store ome-zarr`, the notebook's OME-Zarr copy and `convert_experiment(...,
+  store="ome-zarr")` wrote each plane as one chunk (the whole Y and X). A windowed route
+  (fiberfeatures' `run.execution_route = "patch_window"`, through `RunInputs.window_reader`)
+  decodes a chunk whole for any window, so it refused the first patch of a large converted slide
+  (`WindowMemoryError`) after `check` had passed. Copies are now written in chunks of one plane by
+  at most 1024 x 1024 pixels (`1 x ... x min(Y, 1024) x min(X, 1024)`, bioformats2raw's default;
+  `ome_zarr_copy.CHUNK_SIDE`, `chunk_shape`), still uncompressed Zarr version 2 (OME-NGFF 0.4),
+  one level (no pyramid: the bricks read level 0 only). Each plane is written as it is read,
+  block by block within the memory limit, each block's part of each chunk written in place
+  (edge chunks at full size, zeros outside the image, as Zarr 2 stores them); a plane read in
+  blocks is never held whole. **Byte identity:** the pixels, the `.zattrs` and the conversion
+  record's other fields are unchanged, but a copy of an image larger than 1024 pixels along Y
+  or X is new bytes: its `0/.zarray` `chunks` and its chunk files (`0/<plane indices>/<row>/<col>`,
+  instead of one `0/<plane indices>/0/0` per plane), so its `copy_sha256` differs. Copies of planes of at
+  most 1024 x 1024 pixels are byte for byte as before. A conversion into a folder that already
+  holds a copy written before keeps that copy (its plan and content are unchanged): convert
+  into a new folder to get the chunked copies.
+- **`check` and `run` warn about an OME-Zarr image no window reader can serve**
+  (`chunks_too_large_for_windows`, new module `window_chunks`): from the header, the least a
+  window reader needs for a window of one pixel, through a cache of one chunk
+  (`window_chunks.window_chunk_need`, `windows.smallest_window_memory`), against the memory
+  limit; the warning names the images and says to convert the originals again into a new folder
+  (for a copy written before v0.10.1) or to save the image with chunks of at most 1024 x 1024
+  pixels. `check` uses the default limit (1 GiB); `run` its `--memory-limit`. The same store is
+  refused when `WindowReader` / `RunInputs.window_reader` is opened on it with a cache that
+  leaves no room for one window (`WindowMemoryError`, naming the chunks and the fix), instead of
+  on its first window; a window refused for its memory names the chunks too.
+  `tests/test_ome_zarr_chunks.py`.
+- **An entry output is reusable in a conda environment** (Spec ADR 0007 RE10). Conda installs
+  `setuptools` as an `.egg-info` with no `RECORD`, and `brick_identity` followed every
+  requirement of the brick, every extra included, down to it: every record written there was
+  `uncertain`, so every rerun and `check` of the output was refused with
+  `ENTRY_IDENTITY_UNCERTAIN: ... (setuptools: RECORD missing)`. The installers `pip`,
+  `setuptools` and `wheel` are now neither listed nor followed in the identity's closure
+  (`entry_identity.INSTALL_TOOLS`): no brick computes a value with them. Any other library
+  without a `RECORD`, or editable, still makes the identity uncertain (ADR 0007 (b)); a name a
+  brick passes in `libraries` is identified whatever it is. An output whose v0.10.0 record lists
+  one of them is another identity for v0.10.1 (`ENTRY_OUTPUT_EXISTS` naming it); upgrading
+  preprocessing changes every brick's identity anyway, preprocessing being one of its libraries
+  (plan §12 question 93).
+- **A first run under an uncertain identity says so.** `write_entry_record` writes the record and
+  warns with `EntryIdentityWarning` (text from the new `identity_warning`, both re-exported) that
+  the output will never be reused, naming the reason and the fix, instead of only the next run
+  failing.
+- **The refusal's fix names the actual cause.** When the brick is a released install and a
+  library is what is uncertain, the fix of `ENTRY_IDENTITY_UNCERTAIN` names that library (no
+  `RECORD`: reinstall it with `pip install --force-reinstall --no-deps "<name>==<version>"`; or
+  an editable install) and says the brick needs no change, instead of "Install a released
+  `<brick>`" (`entry_errors.uncertain_code_fix`, `entry_identity.uncertain_library`).
+- **Fast `describe` with images fewer than three folder levels deep** no longer crashes
+  (`IndexError` in `cli_describe._unit_of`): images directly in condition folders
+  (`exp/condition_x/img.tif`, a documented layout) and an image in the experiment folder itself
+  (one OME-Zarr mosaic) take their unit from the discovered leaf folder (`single` for the missing
+  levels), as the draft does.
+- **`check` reports an undeclared mask type** (an OME-Zarr label image, for example) as `run`
+  refuses it, `R_MASK_TYPE_NOT_DECLARED` with the same message and fix
+  (`physical_check.undeclared_mask_types`, shared); it exits with status 1, and the report it
+  writes records the error too. The message no
+  longer says "the masks folder" for label images, and its fix names the type found
+  (`--type cells=REPRESENTATION`, shell-quoted), never a guessed representation.
+- **`declare-masks` names the right next commands:** without `--masks` it no longer prints
+  `run --masks MASKS`; OME-Zarr label images and masks beside the images need no masks folder,
+  and the experiment folder is named (`EXPERIMENT`) only when no run of the output folder
+  records it.
+- **Fast `describe` prints "N open questions (answered by you, in the notebook)" only when
+  questions remain:** with `--accept-ids`, `--comparable` and `--confirmed-on` it says the
+  options answer them; otherwise it lists only the questions left, its heading naming only the
+  options that can answer them (owner, 4 December 2026): an ID with no proposal is answered by
+  `--id FOLDER=ID` alone, never offered `--accept-ids`. Counts use `plural`.
+- **`tissue-mask` on a run without a masks folder** (owner, 4 December 2026) no longer stops
+  with "the run has no masks folder ... Run preprocessing with a masks folder first": it
+  creates `<experiment>_masks` beside the experiment (or the new, empty folder `--masks FOLDER`
+  names), records it by running preprocessing again with it, as `run --masks` records one
+  (unchanged images are not read; `tissue_masks_folder.create_masks_folder`), and says so in one
+  line. A non-empty existing folder is never adopted. Its messages: a refusal names the image
+  once (it was repeated, "a.tif: no tissue mask written. a.tif is not an image of this run");
+  the next steps print the `declare-masks --type ID=binary`, `run` and `masks` commands with
+  the folders, no longer `source_channels` (which `declare-masks` cannot set), and name the
+  region as a brick's settings do, `region_mask = "<ID>"`, not `MaskRequest(<ID>, 'region')`
+  (the notebook card's next steps too).
+- **`A_DESCRIPTION_REQUIRED` names both routes** (owner, 4 December 2026): the notebook's
+  describe steps, and `describe ... --publish` with its fast-mode options; it named only the
+  notebook.
+- **`R_MASK_TYPE_NOT_DECLARED`'s fix names `--ignore TYPE`** beside `--type TYPE=REPRESENTATION`.
+- **The image-type suggestion of `check` and `run` follows the published description** when it
+  declares every acquisition `rgb` and RGB is possible (`image_type.declared_image_type`,
+  `review_image_type(..., declared=)`). An OME-Zarr copy written by
+  `convert_experiment(..., store="ome-zarr")` from RGB TIFFs cannot itself say it is RGB:
+  OME-NGFF 0.4 has no colour field (its `omero` colours are display only) and the conversion
+  record does not record it, so the suggestion cannot follow the converter; before, `run`
+  recorded such a run as `fluorescence` unless given `--image-type rgb`.
+- **The H&E tissue mask kept nothing on scans whose glass is not white.** On the Zenodo 4550300
+  H&E TMA cores (glass near (127, 135, 145), photometric tag MINISBLACK read with
+  `rgb_header_override = true`), `tissue-mask` printed "kept 0.0 % (nothing kept: an empty
+  region)" for every core, so fiberfeatures measured `roi_area_px = 0` and NaN features. The
+  channel order, the override and the mask's polarity were correct: rule `he_tissue_v1` fixes the
+  white at 255, so against it every pixel of these scans has an optical density of at least 0.22,
+  the background never fires, `H >= 0.05` holds everywhere and the whole plane was "nuclei".
+  New rule **`he_tissue_v2`** (provisional), the default of `RunInputs.he_tissue_mask`,
+  `RunInputs.preview_he_tissue_mask`, `he_tissue_mask_array`, `tissue-mask --rule` and the
+  notebook card: v1 on the plane rescaled to its own white, estimated per channel as the median
+  of the brightest 0.1 % of pixels (by R + G + B) and applied with normalization's
+  `rescale_to_white`. v1's thresholds and sizes are unchanged; v1 itself is unchanged and still
+  offered (`rule="he_tissue_v1"`). Kept share on cores 1B_D9 and 2B_A6: 0.0 % -> 46.8 % and
+  44.4 %; on white-glass slides (CMU-1) v2 is within 0.4 points of v1, and identical when the
+  brightest pixels are 255; blank slides keep nothing. A mask written under v1 is not reused under
+  v2 (another rule record): use a new output mask ID. `TissueMaskPreview.white` gives the white
+  used (`None` under v1). Regression fixture: a 320 x 320 crop of core 1B_D9
+  (`tests/data/he_core_1B_D9_crop.npz`, CC-BY-4.0, with its generator). Design:
+  `docs/design/he-tissue-mask.md` ("`he_tissue_v2`").
+- **The two plane memory figures are named apart** (the owner's run of the formin OME-Zarr
+  mosaic, 30720 x 36864, 3 channels, `uint16`, chunks 1 x 1024 x 1024, 4 December 2026). `run`
+  warned that its planes "would need up to 38.0 GiB" while `xyc_plane_memory`, the bound
+  `RunInputs.read_plane` enforces and the next bricks check, gave about 14.8 GiB for the same
+  plane. Both figures are right and measure different things: the run's
+  (`PlaneLayout.memory_estimate`) is **one channel** read whole *and measured*: the chunks it
+  touches (2.1 GiB), the plane (2.1 GiB) and the histogram's working arrays (33.8 GiB: the
+  normalization brick's upper estimate of 32 bytes per pixel for an integer plane) with the
+  image QC sums; `xyc_plane_memory` is the pixels of **all three channels** in one
+  `(C, Y, X)` array with no histogram (4 planes and 3 copies of the chunks). No number
+  changes; the texts now say which is which: `planes_read_in_blocks` (and the notebook's run
+  plan) says "too large to measure whole ...: one channel and its histogram would need up to ..."
+  and that reading all channels without a histogram needs another amount; `read_plane`'s `PlaneMemoryError` says "the pixels
+  only: no histogram is computed". Tested on a lazily written OME-Zarr store of the mosaic's
+  size (metadata only, `tests/zarr_tree.Unwritten`).
+- **`link_outside_folder` says why and what to do.** A link in the experiment (or masks) folder
+  to an image or OME-Zarr store kept elsewhere (`exp/ctrl/rep1/formin_mosaic.zarr ->
+  /data/formin_mosaic.zarr`) stays refused: the "contain" rule is the owner's decision of 2
+  November 2026 (#81, plan §12 question 64; a run reads, fingerprints and records only what is
+  inside the selected folder). The message now says that the images behind the links are not
+  found and why, and the fix says to move (not copy) the data into the folder, instant on the
+  same drive, or to put the experiment's folders on the drive that holds the data, instead of
+  "Copy or move the files". Whether to offer an opt-in that follows such links is asked in plan
+  §12 question 95 (proposed, not decided).
+
+### Added
+
+- **`describe --rgb-header-override [FOLDER]`** (fast mode, with `--image-type rgb`): records
+  `rgb_header_override = true` on every acquisition, or on the acquisition folders named
+  (repeatable), exactly as the notebook's Image type card does, for colour scanner TIFFs whose
+  header says *minisblack* (for example the Zenodo 4550300 cores). Refused with a channel list,
+  an unknown folder, a published description or `--strict`. Both forms
+  together are refused, and so is the option without `--channels` (the message says what is
+  missing). The fast-mode refusal of such images (`R_FAST_LAYOUT_CONTRADICTION`) names the RGB
+  header override once in its action (from a flag set when the issue is built, never a search
+  of the text), and `describe` adds a line naming the option; the shared texts that `run` also
+  prints name only the notebook, since a published description is changed there.
+- **`describe --id FOLDER=ID`** (fast mode, repeatable; owner, 4 December 2026) names the ID of
+  any condition, biological-repeat or technical-repeat folder, so a folder whose name cannot be
+  an ID (`control`, `files`: `E_FORBIDDEN_FIELD`) is no dead end on the command line. The ID is
+  adopted exactly as typed and checked with the notebook's rules (`Draft.confirm_id`:
+  forbidden names, case collisions, an ID used twice, `single`); a refusal names the option to
+  give again (`--id control=<ID>`) and nothing is written. A label used at two levels takes
+  `condition:`, `repeat:` or `technical:`. Without `--channels` it shows the draft with the IDs.
+  Refused for a published description or `--strict`. New modules `describe_ids` and
+  `describe_questions` (the question texts, moved from `cli_describe`).
+- **`declare-masks --ignore TYPE`** (repeatable; owner, 4 December 2026) lets the runs skip an
+  OME-Zarr label image or mask type they do not use, instead of refusing it as undeclared. The
+  list is `ignored_masks.toml` beside `morphobricks.toml` (version 1, keys `version` and
+  `ignore`, read strictly; the description has no field for it), written under the output
+  folder's lock. `check` and `run` leave those types out of mask discovery
+  (`find_masks(..., ignore=)`); the run records the list and the file's SHA-256 in the manifest
+  (`ignored_masks`, optional), so `RunInputs.open` does not count them as unrecorded masks and
+  refuses a list changed, added or removed since the run (`RUN_FOLDER_STALE`). A declared type
+  cannot be ignored; declaring a type takes it off the list. An unreadable file is the error
+  `ignored_masks_invalid`. `--type` is no longer required (`--type` or `--ignore`). New module
+  `ignored_masks`.
+- **`convert --store ome-zarr`** writes every image that is read as an OME-Zarr copy (OME-NGFF
+  0.4, `<image>.ome.zarr`), as `convert_experiment(..., store="ome-zarr")` and the notebook do;
+  RGB TIFFs included. Default `ome-tiff`, as before. The user guide (§5) shows the H&E route:
+  `convert --store ome-zarr`, `describe --image-type rgb`, `run`.
 
 ## v0.10.0 (3 December 2026)
 
@@ -3803,7 +4302,7 @@ v0.3.4** (it was v0.3.3 in the release candidates).
 What changed between v0.4.0rc4 and v0.4.0rc5: PRs #139 (cross-brick test of 3 November
 2026), #140 (review of rc4), #142 (round-2 audit), #143 (this release candidate), #145
 (normalization v0.3.3) and #146 (release review: strict manifests, the final content check).
-Each item is described in full under 0.4.0 below. Decisions: [plan](docs/plan.md) §12
+Each item is described in full under 0.4.0 below. Decisions: [plan](docs/developer/plan.md) §12
 questions 66, 72, 73 and 74.
 
 ### Migration notes (from rc4)
@@ -3974,7 +4473,7 @@ and the bricks' migration) and **v0.4.0rc5** (#143, after the round-2 audit fixe
 - Code standards (design v0.4 §9) enforced by `tools/check.py --rules` with a shrink-only
   baseline (PP-0, #65). The pinned embedding API for MorphoRelate (PP-9, #119).
 - Docs: the [migration guide](docs/migration-0.3-to-0.4.md), this changelog, and the
-  [Colab hand check](docs/colab-release-check.md) for the major release (PP-13). The roadmap
+  [Colab hand check](docs/developer/colab-release-check.md) for the major release (PP-13). The roadmap
   (#116).
 - Warnings `partial_pixel_size` (a pixel size along only one of X and Y) and
   `non_square_pixels` (X and Y not exactly equal in micrometres): bricks that measure
@@ -4138,4 +4637,4 @@ and the bricks' migration) and **v0.4.0rc5** (#143, after the round-2 audit fixe
 
 ## 0.3.4 and earlier
 
-See the release notes of the tags and [docs/plan.md](docs/plan.md) §12, questions 33 to 41.
+See the release notes of the tags and [docs/plan.md](docs/developer/plan.md) §12, questions 33 to 41.

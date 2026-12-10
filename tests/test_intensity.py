@@ -8,10 +8,12 @@ from morphobricks_normalization.summaries import image_summaries
 
 from morphobricks_preprocessing.intensity import (
     INTENSITY_CODES,
+    NOTE_CODES,
     check_intensities,
     check_table,
     cumulative_share,
     intensity_summary,
+    intensity_text,
     repeat_boxes,
     repeat_distributions,
 )
@@ -61,11 +63,14 @@ def codes(issues):
 def table():
     # ctrl/rep1 has an outlier image in C0; drug is brighter overall (a treatment
     # effect, never reported); ctrl/rep3 is shifted from the other repeats of ctrl.
+    # ctrl has 4 biological repeats: normalization 0.11.0 judges shifted repeats only from
+    # MIN_REPEATS_JUDGED (4) repeats of a condition (#134); drug, with 2, gets a note instead.
     return rows(
         {
             ("ctrl", "rep1"): [100, 102, 98, 101, 99, 180],
             ("ctrl", "rep2"): [100, 103, 97, 101, 99],
             ("ctrl", "rep3"): [150, 152, 148, 151, 149],
+            ("ctrl", "rep4"): [101, 99, 102, 98, 100],
             ("drug", "rep1"): [200, 202, 198, 201, 199],
             ("drug", "rep2"): [200, 203, 197, 201, 199],
         },
@@ -80,7 +85,16 @@ def test_the_checks_are_the_normalization_bricks(table):
     assert report.summaries == tuple(summaries)
     assert report.issues == tuple(intensity_checks(summaries))
     # Every channel has finite pixels, so the fifth code (normalization #57) is absent.
-    assert set(codes(report.issues)) == set(INTENSITY_CODES) - {"channel_without_finite_pixels"}
+    assert set(codes(report.warnings)) == set(INTENSITY_CODES) - {"channel_without_finite_pixels"}
+    # Normalization 0.11.0's info notes, checks that could not be made, are not warnings:
+    # drug has fewer than 4 biological repeats, and C1 is the same in every image (zero spread).
+    assert set(codes(report.notes)) == {
+        "image_outlier_not_assessable",
+        "repeat_shift_not_assessable",
+    }
+    assert set(report.warnings) | set(report.notes) == set(report.issues)
+    assert all(i.severity == "info" for i in report.notes)
+    assert all(i.severity == "warning" for i in report.warnings)
     assert report.channel_ids == ("C0", "C1") and report.high_percentile == 99.8
 
 
@@ -120,7 +134,9 @@ def test_flagged_images_and_shifted_repeats_per_channel(table):
 def test_validation_issues_are_warnings_with_paths(table):
     report = check_intensities(table)
     converted = report.validation_issues()
-    assert len(converted) == len(report.issues)
+    # Notes are not warnings, so they are not validation issues (owner decision 137).
+    assert report.notes and len(converted) == len(report.warnings)
+    assert not {i.code for i in converted} & set(NOTE_CODES)
     assert all(not issue.is_error for issue in converted)
     first = converted[0]
     assert first.code == report.issues[0].code and first.paths == report.issues[0].items
@@ -134,19 +150,21 @@ def test_repeat_boxes(table):
         "ctrl / rep1",
         "ctrl / rep2",
         "ctrl / rep3",
+        "ctrl / rep4",
         "drug / rep1",
         "drug / rep2",
     ]
     rep1 = boxes[0]
     assert len(rep1.paths) == len(rep1.medians) == len(rep1.highs) == 6
     assert rep1.flagged[5] and not any(rep1.flagged[:5])
-    assert [b.shifted for b in boxes] == [False, False, True, False, False]
+    assert [b.shifted for b in boxes] == [False, False, True, False, False, False]
     assert not any(any(b.flagged) for b in repeat_boxes(report, "C1"))
 
 
 def test_repeat_distributions_pool_one_channel_per_repeat(table):
     curves = repeat_distributions(table, "C0")
-    assert list(curves) == ["ctrl", "drug"] and list(curves["ctrl"]) == ["rep1", "rep2", "rep3"]
+    assert list(curves) == ["ctrl", "drug"]
+    assert list(curves["ctrl"]) == ["rep1", "rep2", "rep3", "rep4"]
     pooled = curves["ctrl"]["rep2"]
     # Five images, two planes each, 256 pixels per plane.
     assert pooled.pixel_count == 5 * 2 * 256
@@ -196,6 +214,28 @@ def test_check_table_reads_the_csv(table, tmp_path):
 
 
 def test_intensity_summary(table):
-    assert intensity_summary(check_intensities(table)).startswith("26 images checked: ")
+    assert intensity_summary(check_intensities(table)).startswith("31 images checked: ")
     quiet = check_intensities(rows({("a", "r"): [100, 100]}))
-    assert intensity_summary(quiet) == "2 images checked: no intensity warnings."
+    # One biological repeat: normalization 0.11.0 notes, per channel, that no shift can be
+    # judged (fewer than 4 repeats, #134). Notes are counted apart from warnings.
+    assert codes(quiet.notes) == ["repeat_shift_not_assessable"] * 2 and not quiet.warnings
+    assert intensity_summary(quiet) == "2 images checked: no intensity warnings, 2 notes."
+
+
+def test_the_text_lists_the_notes_apart_from_the_warnings(table):
+    # Normalization 0.11.0's info notes (checks that could not be made) follow the warnings in
+    # their own section and are never counted as warnings (owner decision 137).
+    report = check_intensities(table)
+    text = intensity_text(report)
+    warnings, notes = text.split("\nNotes (checks that could not be made; these are not warnings):")
+    assert "(image_intensity_outlier, " in warnings and "(repeat_intensity_shift, 1):" in warnings
+    assert not any(code in warnings for code in NOTE_CODES)
+    shifts = [i for i in report.notes if i.code == "repeat_shift_not_assessable"]
+    title = "Biological repeats whose shift check could not be made"
+    assert f"  {title} (repeat_shift_not_assessable, {len(shifts)}):" in notes
+    assert (
+        "Condition 'drug', channel C0: whether a biological repeat is shifted cannot be " in notes
+    )
+    assert "(fewer than 4 biological repeats)" in notes
+    assert f", {len(report.notes)} notes." in text.splitlines()[0]
+    assert f"{len(report.warnings)} intensity warnings" in text.splitlines()[0]

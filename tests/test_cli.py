@@ -48,7 +48,11 @@ def test_check_prints_summary_and_suggested_axes(experiment, capsys):
     assert "Suggested option for 'run': --axes TCYX (axes in the files: TCYX)" in out
     # 'check' is the run's step stopped after the report: it writes the report only.
     output = experiment.parent / "exp_MorphoBricks_Preprocessing"
-    assert check_outputs(output) and f"Report written to {output}" in out
+    assert (
+        check_outputs(output)
+        and f"Report saved to {output}" in out
+        and "Header check passed." in out
+    )
 
 
 def test_check_exits_with_1_on_errors(experiment, capsys):
@@ -61,7 +65,8 @@ def test_check_exits_with_1_on_errors(experiment, capsys):
 def test_run_writes_the_table(experiment, capsys):
     assert main_described(["run", str(experiment), "--axes", "TCYX"]) == 0
     out = capsys.readouterr().out
-    assert "[1/3] ctrl/rep1/a.tif" in out
+    # One line per image as each is read; with the default Auto workers they finish in any order.
+    assert "[1/3] " in out and "[3/3] " in out and "ctrl/rep1/a.tif" in out
     assert "Wrote 6 planes" in out
     output = experiment.parent / "exp_MorphoBricks_Preprocessing"
     records = read_plane_histograms(output / "plane_histograms.parquet")
@@ -86,12 +91,14 @@ def test_check_suggests_the_image_type(experiment, tmp_path, capsys):
     )
 
 
-def test_run_uses_and_prints_the_suggested_image_type(tmp_path, capsys):
+def test_run_uses_and_prints_the_declared_image_type(tmp_path, capsys):
+    # Owner decision of 5 December 2026: given, else the description's declared type, else the
+    # earlier run's (image_type.run_image_type, shared with Python and the notebook).
     root = rgb_experiment(tmp_path / "exp")
     assert main_described(["run", str(root), "--axes", "TYXC"]) == 0
     out = capsys.readouterr().out
-    assert "Image type: rgb\n  suggested, because the images are stored as RGB colour" in out
-    assert "Give --image-type fluorescence if these are fluorescence images." in out
+    assert "Image type: rgb\n  as the description declares it for every acquisition" in out
+    assert "headers suggest" not in out  # the suggestion agrees: not repeated
     manifest = read_manifest(default_output_folder(root) / "run_manifest.json")
     assert manifest.image_type == "rgb" and manifest.channels_from_rgb_samples
     assert main_described(["run", str(root), "--axes", "TYXC", "--image-type", "fluorescence"]) == 0
@@ -105,15 +112,17 @@ def test_run_uses_and_prints_the_suggested_image_type(tmp_path, capsys):
 def test_rgb_is_refused_for_images_that_cannot_be_rgb(experiment, capsys):
     assert main_described(["run", str(experiment), "--axes", "TCYX"]) == 0
     out = capsys.readouterr().out
-    assert "Image type: fluorescence" in out
-    assert "Give --image-type rgb if these are rgb images." in out
+    assert "Image type: fluorescence\n  as the description declares it" in out
     assert main_described(["run", str(experiment), "--axes", "TCYX", "--image-type", "rgb"]) == 0
     capsys.readouterr()
     assert main_described(["run", str(experiment), "--axes", "TYCX", "--image-type", "rgb"]) == 1
     out = capsys.readouterr().out
     assert "contradict their header" in out
     assert "RGB images need exactly three colour channels" in out
-    assert "8 channels of type uint8" in out and "no table or manifest was written" in out
+    assert (
+        "8 channels of type uint8" in out
+        and "No new histogram table or run manifest was published" in out
+    )
 
 
 def test_image_type_must_be_known(experiment):
@@ -146,12 +155,14 @@ def test_run_prints_the_intensity_checks(tmp_path, capsys):
     # drug is brighter than ctrl, but conditions are never compared.
     intensity = out.split("Intensity checks:")[1].split("Channel identity:")[0]
     assert "drug/rep1" not in intensity
-    args = ["run", str(root), "--axes", "CYX", "--outlier-limit", "50"]
+    # Normalization 0.11.0 uses the standard deviation when the median absolute deviation is 0
+    # (#22): img_5 is then 55.9 deviations from the others, so the loose limit is 100.
+    args = ["run", str(root), "--axes", "CYX", "--outlier-limit", "100"]
     args += ["--saturation-limit", "0.2", "--min-images", "3"]
     assert main_described(args) == 0
     assert "no intensity warnings" in capsys.readouterr().out
     limits = read_manifest(default_output_folder(root) / "run_manifest.json").intensity_checks
-    assert (limits.outlier_limit, limits.saturation_limit, limits.min_images) == (50, 0.2, 3)
+    assert (limits.outlier_limit, limits.saturation_limit, limits.min_images) == (100, 0.2, 3)
 
 
 def test_invalid_check_limits_are_refused(experiment, capsys):
@@ -188,7 +199,7 @@ def test_run_reports_blocking_errors(experiment, capsys):
     assert main_described(["run", str(experiment), "--axes", "Z-YX"]) == 1
     out = capsys.readouterr().out
     assert "No role is chosen for the axis C (channel)" in out
-    assert "no table or manifest was written" in out
+    assert "No new histogram table or run manifest was published" in out
 
 
 def test_run_without_readable_images(tmp_path, capsys):
@@ -217,7 +228,7 @@ def test_different_channel_counts_stop_check_and_run(tmp_path, capsys):
     assert "different numbers of channels: 3 channels (2 images), 2 channels (1 image)" in out
     assert main_described(["run", str(root), "--axes", "TCYX"]) == 1
     out = capsys.readouterr().out  # one described unit: its images are not homogeneous
-    assert "b.tif" in out and "no table or manifest was written" in out
+    assert "b.tif" in out and "No new histogram table or run manifest was published" in out
 
 
 def test_axes_are_needed_for_the_first_run_of_plain_stacks_only(tmp_path, capsys):

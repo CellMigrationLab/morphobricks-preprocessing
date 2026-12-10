@@ -176,11 +176,14 @@ def test_the_contract_declares_written_at_the_only_volatile_field():
     root = Path(__file__).resolve().parents[1]
     texts = {
         name: " ".join((root / name).read_text(encoding="utf-8").split())
-        for name in ("docs/contract.md", "docs/user_guide.md", "AGENTS.md")
+        for name in ("docs/advanced/contract.md", "docs/advanced/user_guide.md", "AGENTS.md")
     }
-    assert "`written_at` is the only field excluded from byte identity" in texts["docs/contract.md"]
+    assert (
+        "`written_at` is the only field excluded from byte identity"
+        in texts["docs/advanced/contract.md"]
+    )
     guide = "`written_at` is the only field of a run's outputs excluded from byte identity"
-    assert guide in texts["docs/user_guide.md"]
+    assert guide in texts["docs/advanced/user_guide.md"]
     assert "the only field of a run's outputs excluded from byte identity" in texts["AGENTS.md"]
     for name, text in texts.items():
         assert "only field of any output" not in text, name

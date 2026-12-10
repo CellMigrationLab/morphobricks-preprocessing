@@ -140,7 +140,9 @@ def test_the_contract_names_the_stale_message_each_reader_gives():
     from pathlib import Path
 
     text = " ".join(
-        (Path(__file__).parents[1] / "docs" / "contract.md").read_text(encoding="utf-8").split()
+        (Path(__file__).parents[1] / "docs" / "advanced" / "contract.md")
+        .read_text(encoding="utf-8")
+        .split()
     )
     helper = unchecked_refusal("TumorRegion", ["tumor_region/a.tif"], 1, stale=True).message
     assert helper == stale_check_message("TumorRegion", "for 1 of 1 files")

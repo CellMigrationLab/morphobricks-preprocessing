@@ -296,11 +296,16 @@ class LinkGuard:
                 error(
                     LINK_OUTSIDE,
                     f"{plural(len(self.outside), 'link')} in the {self.what} "
-                    f"{agree(self.outside, 'leads', 'lead')} outside it (link -> target), "
-                    "and nothing outside the selected folder is read: not followed.",
+                    f"{agree(self.outside, 'leads', 'lead')} outside it (link -> target), so "
+                    "the images or masks behind them are not found. Links are followed only "
+                    "inside the selected folder: a run reads, fingerprints and records only "
+                    "what is inside it, and a file behind such a link could be changed or "
+                    "moved through its other path without the run seeing it.",
                     self.outside,
-                    f"Copy or move the files into the {self.what}, or select a folder that "
-                    "holds them, then remove the links.",
+                    f"Move (do not copy) the data into the {self.what}: on the same drive a "
+                    "move is instant, however large the image. Or put the experiment's "
+                    "folders on the drive that holds the data, move the images into them and "
+                    f"select that folder as the {self.what}. Then remove the links.",
                 )
             )
         if self.loops:

@@ -147,37 +147,37 @@ def test_a_scan_whose_folders_were_edited_meanwhile_is_discarded(tmp_path, monke
 
 
 def test_a_folder_check_whose_folders_were_edited_meanwhile_is_discarded(tmp_path, monkeypatch):
-    from morphobricks_preprocessing import notebook_folder
+    from morphobricks_preprocessing import dataset_check
 
     nb, first, second = _scanned(tmp_path)
-    real = notebook_folder.preflight
+    real = dataset_check.preflight
 
     def edited_meanwhile(*args, **kwargs):
         found = real(*args, **kwargs)
         nb.output.value = str(tmp_path / "elsewhere")
         return found
 
-    monkeypatch.setattr(notebook_folder, "preflight", edited_meanwhile)
+    monkeypatch.setattr(dataset_check, "preflight", edited_meanwhile)
     assert nb.check_folder() is None
     assert nb.preflight is None and nb.confirmed_mapping is None
     assert "changed while they were checked" in nb.folder_status.value
 
 
 def test_the_earlier_check_is_not_current_while_a_new_check_runs(tmp_path, monkeypatch):
-    from morphobricks_preprocessing import notebook_folder
+    from morphobricks_preprocessing import dataset_check
 
     nb, first, _ = _scanned(tmp_path)
     nb.check_button.click()
     nb.quick_confirm.click()
     assert nb.preflight is not None and nb.confirmed_mapping is not None
     seen = []
-    real = notebook_folder.preflight
+    real = dataset_check.preflight
 
     def look(*args, **kwargs):
         seen.append((nb.preflight, nb.confirmed_mapping, nb.result))
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(notebook_folder, "preflight", look)
+    monkeypatch.setattr(dataset_check, "preflight", look)
     nb.check_folder()
     assert seen == [(None, None, None)]
 

@@ -88,6 +88,7 @@ def write_generation(
         experiment_description=manifest_entry(described, masks, run.output, len(rows.entries)),
         lab_links=None if run.lab_links is None else run.lab_links.to_dict(),
         image_qc=image_qc_entry(qc_sha256),
+        ignored_masks=pre.ignored.to_manifest(),
         manifest_version=MANIFEST_VERSION,
     )
     manifest = _kept_time(manifest, run.previous[0])

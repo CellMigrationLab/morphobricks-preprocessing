@@ -9,36 +9,45 @@ axes, design v0.4 §3) and for plain stacks that are new or changed;
 uses the recorded experiment folder (``experiment_not_recorded`` without one).
 ``--lab-links FILE`` gives lab-tool links, recorded in the run manifest only (never taken over
 by a later run), and ``--confirm-repeat-codes`` confirms their repeat codes (:mod:`.lab_links`).
-Also the helpers every command shares: :func:`parse_size` and :func:`command_preflight`.
+``--settings FILE`` gives the run's settings; the options win over it, and the run request
+(:func:`.run_request.resolve_run_request`, every route's) takes every key neither names from
+the earlier run, else the default.
+Every rule is the Python API's: ``run`` prints :func:`.dataset_run.plan_preprocessing` and runs
+it with :func:`.dataset_run.preprocess_dataset`. :func:`parse_size` is in
+:mod:`.cli_run_options` (re-exported here).
 """
 
 from __future__ import annotations
 
 import argparse
-import re
-from dataclasses import replace
-from fractions import Fraction
 from pathlib import Path
 from typing import Literal
 
-from morphobricks_normalization.checks import IntensityCheckSettings
-from morphobricks_normalization.ranges import (
-    DEFAULT_ROBUST_QUANTILES,
-    HISTOGRAM_RANGES,
-    HistogramSettings,
-)
-
 from .axes import AxisMapping, reference_axes
-from .axis_review import review_axes
 from .channel_identity import channel_identity_text
+from .cli_run_options import SETTING_OPTIONS, add_run_settings
+from .cli_run_options import parse_size as parse_size
+from .dataset_run import (
+    AXES_NEEDED,
+    NO_IMAGES,
+    PreprocessingPlan,
+    plan_preprocessing,
+    preprocess_dataset,
+    resolve_axes,
+)
 from .discovery import default_output_folder
-from .image_type import IMAGE_TYPES, RGB, ImageTypeReview, review_image_type
+from .image_type import (
+    DESCRIBED_TYPE,
+    GIVEN_TYPE,
+    IMAGE_TYPES,
+    RECORDED_TYPE,
+    ImageTypeReview,
+)
 from .intensity import intensity_text
 from .lab_links import INVALID, LabLinks, LabLinksError
 from .lab_links_file import read_lab_links
 from .manifest import RunManifest
-from .metadata import header_axes
-from .planes import DEFAULT_MEMORY_LIMIT
+from .printed_commands import by_hand_lines, quote_word
 from .report import (
     axis_check_summary,
     format_issues,
@@ -46,75 +55,24 @@ from .report import (
     run_summary,
 )
 from .required_description import description_required_issue, is_published
-from .run import MODES, RESTART, Preflight, RunMode, preflight, run_experiment
-from .run.recorded import usable
-from .run.reuse import read_previous, recorded_experiment_root
+from .run import MODES, Preflight
+from .run.reuse import recorded_experiment_root
+from .run_request import (
+    WORKER_KEYS,
+    RunRequest,
+    cap_text,
+    given_settings,
+    layered_workers,
+    replaced_workers,
+    resolve_run_request,
+)
 from .validation import ValidationIssue, error
 
-_UNITS = {
-    "": 1,
-    "B": 1,
-    "KIB": 2**10,
-    "MIB": 2**20,
-    "GIB": 2**30,
-    "KB": 10**3,
-    "MB": 10**6,
-    "GB": 10**9,
-}
-
-
-def parse_size(text: str) -> int:
-    """Parse a memory size such as ``"1GiB"``, ``"1.5 GiB"`` or ``"1073741824"``.
-
-    The size must be an exact whole number of bytes above 0, computed without rounding
-    (``"1.5GiB"`` is 1610612736 bytes; ``"1.5"`` and ``"0.5B"`` are refused, issue #80).
-    ``argparse`` calls it while reading the command line, so a refused size stops the
-    command before anything is read.
-
-    Raises
-    ------
-    argparse.ArgumentTypeError
-        If the text is not a whole positive number of bytes.
-    """
-    match = re.fullmatch(r"\s*([0-9]+(?:\.[0-9]+)?)\s*([A-Za-z]*)\s*", text, flags=re.ASCII)
-    unit = match.group(2).upper() if match else None
-    if not match or unit not in _UNITS:
-        raise argparse.ArgumentTypeError(
-            f"{text!r} is not a memory size; use for example 1GiB, 512MiB or a number of bytes."
-        )
-    size = Fraction(match.group(1)) * _UNITS[unit]
-    if size.denominator != 1 or size <= 0:
-        raise argparse.ArgumentTypeError(
-            f"{text!r} is not a whole number of bytes above 0; use for example 1GiB, 512MiB "
-            "or a whole number of bytes."
-        )
-    return int(size)
-
-
-def parse_workers(text: str) -> int | str:
-    """Parse ``--workers``: a whole number of at least 1, or ``auto`` (issue #107).
-
-    Raises
-    ------
-    argparse.ArgumentTypeError
-        For any other text.
-    """
-    if text == "auto":
-        return text
-    if not re.fullmatch(r"[0-9]+", text, flags=re.ASCII) or int(text) < 1:
-        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number of at least 1 or auto.")
-    return int(text)
-
-
-def command_preflight(args: argparse.Namespace) -> Preflight:
-    """Run :func:`preflight` with the options every command shares."""
-    return preflight(
-        args.experiment,
-        args.output,
-        exclude=args.exclude,
-        masks_folder=args.masks,
-        mask_axes=args.mask_axes,
-    )
+REUSED_MISSING = (
+    "Images lacking some axes: read with one plane along them, as confirmed for the "
+    "earlier run (give --no-missing-as-singleton to ask again)"
+)
+"""Said when ``check`` or ``run`` reuses the earlier run's ``--missing-as-singleton``."""
 
 
 def description_refusal(args: argparse.Namespace) -> ValidationIssue | None:
@@ -161,72 +119,10 @@ def add_missing_as_singleton(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--missing-as-singleton",
         action=argparse.BooleanOptionalAction,
-        help="confirm that images lacking some axes have one plane along them (default: as "
-        "in the earlier run, else no)",
+        help="confirm that an image without a particular dimension has size 1 along it "
+        "(default: as in the earlier run, else no). This does not enable analysis of "
+        "multi-slice Z-stacks",
     )
-
-
-def missing_as_singleton(args: argparse.Namespace, recorded: RunManifest | None) -> bool:
-    """Return the answer of ``--missing-as-singleton``: given, else the earlier run's, else no.
-
-    Parameters
-    ----------
-    args
-        The ``check`` or ``run`` command's arguments.
-    recorded
-        The earlier run in the output folder (:func:`recorded_run`), or None.
-
-    Returns
-    -------
-    bool
-        Whether images lacking some axes are read with one plane along them.
-    """
-    if args.missing_as_singleton is not None:
-        return args.missing_as_singleton
-    return recorded.settings.missing_as_singleton if recorded is not None else False
-
-
-def reused_missing_as_singleton(args: argparse.Namespace, recorded: RunManifest | None) -> str:
-    """Return the line saying that the earlier run's ``--missing-as-singleton`` is reused.
-
-    Parameters
-    ----------
-    args
-        The ``check`` or ``run`` command's arguments.
-    recorded
-        The earlier run in the output folder (:func:`recorded_run`), or None.
-
-    Returns
-    -------
-    str
-        Empty unless the option is not given and the earlier run recorded yes: then
-        ``check`` and ``run`` print it, so an answer read from the folder is never silent.
-    """
-    if args.missing_as_singleton is not None or recorded is None:
-        return ""
-    if not recorded.settings.missing_as_singleton:
-        return ""
-    return (
-        "Images lacking some axes: read with one plane along them, as confirmed for the "
-        "earlier run (give --no-missing-as-singleton to ask again)"
-    )
-
-
-def recorded_run(args: argparse.Namespace) -> RunManifest | None:
-    """Return the earlier run in the command's output folder, or None when none is usable.
-
-    Parameters
-    ----------
-    args
-        The command's arguments: ``output``, else the default next to ``experiment``.
-
-    Returns
-    -------
-    RunManifest or None
-    """
-    root = Path(args.experiment).resolve()
-    output = Path(args.output) if args.output else default_output_folder(root)
-    return usable(read_previous(output.resolve())[0])
 
 
 def add_run_arguments(run: argparse.ArgumentParser) -> None:
@@ -238,7 +134,7 @@ def add_run_arguments(run: argparse.ArgumentParser) -> None:
         The ``run`` command's parser.
     """
     _run_inputs(run)
-    _run_settings(run)
+    add_run_settings(run)
     run.add_argument("--log", metavar="FILE", help="write technical details to this file")
 
 
@@ -247,20 +143,25 @@ def _run_inputs(run: argparse.ArgumentParser) -> None:
     run.add_argument(
         "--axes",
         metavar="ROLES",
-        help="role of each axis of the images, in the order of their axes: X, Y, Z, C, T, or "
-        "- for none (for example ZCYX). 'check' prints the suggested value. Needed for the "
-        "first run unless every image names its axes, and again for plain stacks that are "
-        "new or changed",
+        help="roles of the stored dimensions, in their stored order: Y and X are image height "
+        "and width, C is channel, Z is depth, T is time, - an unused length-1 dimension (for "
+        "example CYX). 'check' prints the suggested value. Needed for the first run unless "
+        "every image names its axes, and again for plain stacks that are new or changed",
     )
     run.add_argument(
         "--image-type",
         choices=IMAGE_TYPES,
-        help="fluorescence (each channel a separate stain) or rgb (colour images with "
-        "three channels); default: the earlier run's, else the type suggested from the "
-        "image headers, printed",
+        help="fluorescence (each channel a separate stain; the description calls it "
+        "channels) or rgb (colour images with three channels); default: the type the "
+        "published description declares for every image, else the earlier run's. The type "
+        "the image headers suggest is shown, never applied. The published description is the "
+        "record of what your channels are: correct it there, not with this option",
     )
     run.add_argument(
-        "--no-masks", action="store_true", help="drop the masks folder of the earlier run"
+        "--no-masks",
+        action="store_true",
+        help="stop using the previously recorded external masks folder (does not delete mask "
+        "files)",
     )
     run.add_argument(
         "--no-exclude",
@@ -285,128 +186,52 @@ def _run_inputs(run: argparse.ArgumentParser) -> None:
     run.add_argument(
         "--mode",
         choices=MODES,
-        default=RESTART,
         help="restart (default): reuse the rows of unchanged images; full: recompute every "
         "row and check. Both keep your confirmations and replace the results only on success",
     )
     run.add_argument(
         "--verify-content",
         action=argparse.BooleanOptionalAction,
-        help="reuse rows only when each image's content SHA-256 is the one recorded with them, "
-        "not only its size and modification time (reads every image once more; changing it "
-        "recomputes every row; on by default: as in the earlier run, else yes; "
-        "--no-verify-content opts out and the manifest records that)",
+        help="verify that each image's contents are unchanged before reusing its histogram "
+        "(on by default for a new run; as in the earlier run otherwise). This reads the image "
+        "files again but avoids recomputing unchanged histograms; changing it recomputes "
+        "every row. --no-verify-content opts out, and the run manifest records that",
     )
-
-
-def _run_settings(run: argparse.ArgumentParser) -> None:
-    """Add the settings of ``run``; each one left out is the earlier run's, else the default."""
-    run.add_argument("--bins", type=int, help="bins per plane (default: depends on pixel type)")
-    run.add_argument(
-        "--histogram-range",
-        choices=HISTOGRAM_RANGES,
-        help="range of histograms that are not exact (float images, and integer images with "
-        "more values than bins): minmax (default, each plane's minimum to maximum) or robust "
-        "(between the --robust-quantiles, the pixels outside counted separately); 8- and "
-        "16-bit histograms are the same either way",
-    )
-    run.add_argument(
-        "--robust-quantiles",
-        type=float,
-        nargs=2,
-        metavar=("LOW", "HIGH"),
-        help="quantiles in percent of the robust range, also used by the range check "
-        f"(default {DEFAULT_ROBUST_QUANTILES[0]:g} {DEFAULT_ROBUST_QUANTILES[1]:g})",
-    )
-    run.add_argument(
-        "--memory-limit",
-        type=parse_size,
-        default=DEFAULT_MEMORY_LIMIT,
-        metavar="SIZE",
-        help="working-memory limit per plane, e.g. 2GiB (default: 1GiB)",
-    )
-    run.add_argument(
-        "--workers",
-        type=parse_workers,
-        default=1,
-        metavar="N|auto",
-        help="images read at once, each in its own thread (default 1: one after another); "
-        "auto: at most the CPUs and, with --max-ram, what the largest image's estimate fits. "
-        "The outputs are the same with any value",
-    )
-    run.add_argument(
-        "--max-ram",
-        type=parse_size,
-        metavar="SIZE",
-        help="with --workers auto: memory the run may use, e.g. 8GiB (an image that does not "
-        "fit stops the run before any pixel is read)",
-    )
-    checks = run.add_argument_group(
-        "intensity checks", "limits of the warnings printed after the run; the defaults suit most"
-    )
-    for name, (kind, metavar, text) in _INTENSITY_HELP.items():
-        checks.add_argument(
-            "--" + name.replace("_", "-"), dest=name, type=kind, metavar=metavar, help=text
-        )
-
-
-_INTENSITY_HELP = {
-    "outlier_limit": (
-        float,
-        "N",
-        "robust deviations beyond which an image or biological repeat is reported (default 3)",
-    ),
-    "saturation_limit": (
-        float,
-        "FRACTION",
-        "fraction of saturated pixels above which an image is reported (default 0.01, 1 %%)",
-    ),
-    "min_images": (int, "N", "fewest images a comparison needs (default 5)"),
-}
 
 
 def run_command(args: argparse.Namespace) -> int:
-    """Run pass 2 with the command's options, print what it did and return the status."""
-    if args.max_ram is not None and args.workers != "auto":
-        print("--max-ram is used only with --workers auto.")
-        return 1
-    if not use_recorded_experiment(args):
-        return 1
-    refusal = description_refusal(args)
-    if refusal is not None:
-        print(format_issues([refusal]))
+    """Print the plan of the run (:func:`.plan_preprocessing`), run it, and print what it did.
+
+    Every rule (the earlier run's inputs, the axis roles, the image type, the settings over
+    the recorded ones) is the Python API's (:mod:`.dataset_run`); this only reads the options
+    and prints.
+    """
+    plan = plan_preprocessing(
+        args.experiment,
+        args.output,
+        axes=args.axes,
+        exclude=() if args.no_exclude else (tuple(args.exclude) or None),
+        masks_folder=False if args.no_masks else args.masks,
+        mask_axes=args.mask_axes or None,
+        missing_as_singleton=args.missing_as_singleton,
+        image_type=args.image_type,
+    )
+    if plan.refusal is not None:  # no experiment recorded, or no published description
+        print(format_issues([plan.refusal]))
         return 1
     links = lab_links_option(args)
     if links is False:
         return 1
-    recorded = recorded_run(args)
-    if recorded is not None and not args.exclude and not args.no_exclude:
-        args.exclude = list(recorded.settings.exclude)  # the preflight leaves them out too
-    pre = command_preflight(args)
-    mapping = mapping_option(args, pre, recorded)
-    settings = _settings_options(args, recorded)
-    if mapping is False or settings is None:
+    if plan.axes_problem is not None:
+        print(axes_problem_text(plan.axes_problem, plan.preflight, args.axes))
+    request = _run_request(args, plan, links)
+    if plan.axes_problem is not None or request is None:
         return 1
-    image_type = _print_inputs(args, pre, mapping, recorded)
+    _print_inputs(args, plan)
     if links is not None:
         print(lab_links_text(links))
         print()
-    result = run_experiment(
-        args.experiment,
-        mapping,
-        output_folder=args.output,
-        bin_count=args.bins,
-        memory_limit=args.memory_limit,
-        missing_as_singleton=args.missing_as_singleton,
-        exclude=[] if args.no_exclude else args.exclude or None,
-        mode=RunMode(args.mode, args.verify_content, links, args.workers, args.max_ram),
-        progress=print_progress,
-        masks_folder=False if args.no_masks else args.masks,
-        mask_axes=args.mask_axes or None,
-        image_type=image_type,
-        intensity_settings=settings[0],
-        histogram_settings=settings[1],
-    )
+    result = preprocess_dataset(plan, settings=request, progress=print_progress)
     if result.issues:
         print(format_issues(result.issues))
         print()
@@ -416,7 +241,33 @@ def run_command(args: argparse.Namespace) -> int:
         print(intensity_text(result.intensity))
     if result.channel_identity is not None:
         print(f"\n{channel_identity_text(result.channel_identity)}")
+    if result.written:
+        print(f"\n{completed_text(result.output_folder)}")
     return 0 if result.written else 1
+
+
+def completed_text(output: Path) -> str:
+    """Return the hand-off of a run that wrote its outputs (review 7.1): which folder to give on.
+
+    Parameters
+    ----------
+    output
+        The run's output folder.
+
+    Returns
+    -------
+    str
+    """
+    folder = quote_word(str(output))
+    return "\n".join(
+        [
+            f"Preprocessing completed. Review the warnings above. Use {output} as the input "
+            "folder for your next MorphoBricks analysis.",
+            "If your analysis uses masks, check their pixel values and relationships first:",
+            f"  morphobricks-preprocessing masks --output {folder}",
+            *by_hand_lines(str(output)),
+        ]
+    )
 
 
 def lab_links_option(args: argparse.Namespace) -> LabLinks | None | Literal[False]:
@@ -475,119 +326,111 @@ def print_progress(done: int, total: int, path: str) -> None:
 def mapping_option(
     args: argparse.Namespace, pre: Preflight, recorded: RunManifest | None
 ) -> AxisMapping | None | Literal[False]:
-    """Return the mapping of ``--axes``, None for the recorded one, or False when refused."""
+    """Return the mapping of ``--axes``, None for the recorded one, or False when refused.
+
+    The rule is :func:`.dataset_run.resolve_axes`, shared with :func:`.plan_preprocessing`;
+    this prints its refusal in the command's words (``convert`` uses it).
+    """
+    mapping, _, problem = resolve_axes(pre, recorded, args.axes)
+    if problem is None:
+        return mapping
+    print(axes_problem_text(problem, pre, args.axes))
+    return False
+
+
+def axes_problem_text(problem: str, pre: Preflight, given: str | None) -> str:
+    """Return why no axis roles can be used (:func:`.dataset_run.resolve_axes`), in CLI words."""
     axes = reference_axes(pre.metadata.files)
-    if args.axes is None:
-        if recorded is not None:
-            return None
-        named = _named_mapping(pre)
-        if named is not None:  # design v0.4 §3: --axes is only needed for plain stacks
-            return named
-        if axes is None:  # no arrangement to give roles to: say why, not "--axes None"
-            print(format_issues(pre.issues) or "No readable images were found.")
-            return False
-        suggested = pre.suggested_mapping.roles_string if pre.suggested_mapping else axes
-        print(
+    suggested = pre.suggested_mapping.roles_string if pre.suggested_mapping else axes
+    if problem == NO_IMAGES:  # no arrangement to give roles to: say why, not "--axes None"
+        return format_issues(pre.issues) or "No readable images were found."
+    if problem == AXES_NEEDED:
+        return (
             "Give the role of each axis with --axes (for example --axes "
             f"{suggested}); 'check' prints the suggested value. Later runs in the same output "
             "folder reuse it."
         )
-        return False
-    if axes is None:
-        print(format_issues(pre.issues) or "No readable images were found.")
-        return False
-    try:
-        return AxisMapping(axes, tuple(args.axes))
-    except ValueError:
-        print(
-            f"--axes {args.axes} does not fit the images, whose axes are {axes}: give one role "
-            f"(X, Y, Z, C, T or -) for each of the {len(axes)} axes, for example "
-            f"--axes {pre.suggested_mapping.roles_string if pre.suggested_mapping else axes}."
-        )
-        return False
+    return (
+        f"--axes {given} does not fit the images, whose axes are {axes}: give one role "
+        f"(X, Y, Z, C, T or -) for each of the {len(axes)} axes, for example "
+        f"--axes {suggested}."
+    )
 
 
-def _named_mapping(pre: Preflight) -> AxisMapping | None:
-    """Return the roles every image's own metadata names, or None when any image needs them.
+def _run_request(
+    args: argparse.Namespace, plan: PreprocessingPlan, links: LabLinks | None
+) -> RunRequest | None:
+    """Return the run request of ``--settings`` and the options (which win over it).
 
-    A plain stack names no axes, so its roles must be stated (``--axes``); when every
-    readable image names all its axes (:func:`.metadata.header_axes`) and the suggested
-    mapping gives each axis a role, the roles are the headers' and nothing is guessed.
+    The rule is every route's (:func:`.run_request.resolve_run_request`): a key neither names
+    is the earlier run's, else the default. None, after printing why, when refused.
     """
-    suggested = pre.suggested_mapping
-    readable = [f for f in pre.metadata.files if f.readable]
-    if suggested is None or None in suggested.roles or not readable:
-        return None
-    return None if any(header_axes(f) is None for f in readable) else suggested
-
-
-def _settings_options(
-    args: argparse.Namespace, recorded: RunManifest | None
-) -> tuple[IntensityCheckSettings | None, HistogramSettings | None] | None:
-    """Return the intensity and histogram settings given, over the recorded ones.
-
-    Each is None when none of its options is given (the run then uses the recorded one);
-    None as a whole when a value is refused, which is printed.
-    """
-    intensity = {k: getattr(args, k) for k in _INTENSITY_HELP if getattr(args, k) is not None}
-    histogram = {
-        k: v
-        for k, v in (
-            ("histogram_range", args.histogram_range),
-            ("robust_quantiles", args.robust_quantiles and tuple(args.robust_quantiles)),
-        )
-        if v is not None
-    }
-    base_intensity = (recorded and recorded.intensity_checks) or IntensityCheckSettings()
-    base_histogram = recorded.settings.histogram if recorded else HistogramSettings()
     try:
-        return (
-            replace(base_intensity, **intensity) if intensity else None,
-            replace(base_histogram, **histogram) if histogram else None,
-        )
-    except ValueError as exc:
-        print(exc)
+        given = given_settings(args.settings)
+        options = {
+            key: getattr(args, dest)
+            for dest, key in SETTING_OPTIONS
+            if getattr(args, dest) is not None
+        }
+        # The options win, --workers and --max-ram as one choice (layered_workers): a
+        # number of workers given drops the file's max_ram, as the help says.
+        workers = layered_workers(given, options)
+        for key in replaced_workers(given, options):  # decision 55: said, never silent
+            other = "max_ram" if key == "workers" else "workers"
+            option = f"--{other.replace('_', '-')} {_shown(other, getattr(args, other))}"
+            print(f"{option}: the settings file's {key} ({_shown(key, given[key])}) is not used")
+        given = {k: v for k, v in given.items() if k not in WORKER_KEYS} | options | workers
+        if "robust_quantiles" in given:
+            given["robust_quantiles"] = tuple(given["robust_quantiles"])
+        return resolve_run_request(plan, {"common": given}, lab_links=links)
+    except (ValueError, OSError) as exc:
+        where = f" ({args.settings})" if args.settings else ""
+        print(f"Settings not used{where}: {exc}")
         return None
 
 
-def _print_inputs(
-    args: argparse.Namespace,
-    pre: Preflight,
-    mapping: AxisMapping | None,
-    recorded: RunManifest | None,
-) -> str:
-    """Print the axis roles and image type the run uses; return the image type."""
-    missing = missing_as_singleton(args, recorded)
-    review = review_axes(pre.metadata, mapping or recorded.mapping, missing_as_singleton=missing)
-    if mapping is None:
+def _print_inputs(args: argparse.Namespace, plan: PreprocessingPlan) -> None:
+    """Print the axis roles and the image type the plan uses (the run's, decided there)."""
+    recorded, review = plan.recorded, plan.axis_review
+    if plan.axes is None:
         print(f"Axis roles: as confirmed for the earlier run ({recorded.mapping.roles_string})")
     else:
-        named = args.axes is None  # mapping_option: every image names its axes
+        named = args.axes is None  # resolve_axes: every image names its axes
         print("Axis roles (as every image names them):" if named else "Axis roles:")
-        print(mapping_summary(mapping, pre.metadata.files))
+        print(mapping_summary(plan.axes, plan.preflight.metadata.files))
         print()
         print(axis_check_summary(review))
-    reused = reused_missing_as_singleton(args, recorded)
-    if reused:
-        print(reused)
+    if plan.inputs.missing_reused:
+        print(REUSED_MISSING)
     print()
-    type_review = review_image_type(pre.metadata, review)
-    given = args.image_type or (recorded.image_type if recorded else None)
-    image_type = given or type_review.suggested
-    print(f"Image type: {image_type}")
-    print(_image_type_note(type_review, given))
+    print(f"Image type: {plan.image_type_used or 'not stated'}")
+    print(image_type_note(plan.image_type_source, plan.image_type, plan.image_type_used))
     print()
-    return image_type
 
 
-def _image_type_note(review: ImageTypeReview, given: str | None) -> str:
-    """Say where the image type comes from and how to choose the other one."""
-    if given is not None:
-        return "  given with --image-type, or as in the earlier run"
-    other = "fluorescence" if review.suggested == RGB else RGB
-    lines = [f"  suggested, because {review.reason}"]
-    if other == RGB and not review.rgb_allowed:
-        lines.append(f"  rgb is not possible: {review.rgb_problem}")
+def image_type_note(
+    source: str | None, review: ImageTypeReview | None, used: str | None = None
+) -> str:
+    """Say where the run's image type comes from (:func:`.image_type.run_image_type`).
+
+    The headers' suggestion is shown when it differs from the type used, never applied (owner
+    decision of 5 December 2026).
+    """
+    if source == GIVEN_TYPE:
+        return "  given with --image-type"
+    if source == DESCRIBED_TYPE:
+        lines = ["  as the description declares it for every acquisition"]
+    elif source == RECORDED_TYPE:
+        lines = ["  as in the earlier run"]
     else:
-        lines.append(f"  Give --image-type {other} if these are {other} images.")
+        lines = ["  the description declares several types: the run reads each as declared"]
+    if review is not None and review.suggested and review.suggested != used:
+        lines.append(f"  (the headers suggest {review.suggested}: {review.reason})")
     return "\n".join(lines)
+
+
+def _shown(key: str, value: object) -> object:
+    """Show a ``max_ram`` byte count as :func:`.run_request.cap_text` does, else ``value``."""
+    if key != "max_ram" or not isinstance(value, int):
+        return value
+    return cap_text(value)

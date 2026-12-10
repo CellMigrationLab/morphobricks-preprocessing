@@ -22,6 +22,11 @@ import sys
 import morphobricks_preprocessing
 
 PACKAGE = morphobricks_preprocessing.__name__
+EAGER = ("pandas", "pandas._libs.tslibs", "pyarrow", "pyarrow.parquet")
+"""Imported before the clock is frozen (owner decision 56): pyarrow imports pandas lazily at the
+first parquet write, and pandas' compiled ``tslibs`` imported while :mod:`datetime`'s classes are
+the frozen subclasses take their size ("datetime.datetime size changed ... Expected 48, got 56")
+and crash the interpreter (``tests/test_spec_lab_links.py`` run alone)."""
 NOTEBOOK_EXTRA = frozenset({"ipywidgets", "matplotlib"})
 """The top-level packages of the ``notebook`` extra; a module needing one is skipped without it."""
 
@@ -105,6 +110,11 @@ class FrozenClock:
             def today(cls):
                 return cls.now()
 
+        for name in EAGER:  # before datetime's own classes are replaced (decision 56)
+            try:
+                importlib.import_module(name)
+            except ImportError:  # not installed: nothing will import it later either
+                pass
         self.patched: list[str] = []
         replacements = (("date", dt.date, FrozenDate), ("datetime", dt.datetime, FrozenDateTime))
         for module in [*_import_package(), dt]:

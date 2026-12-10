@@ -47,3 +47,16 @@ def test_another_missing_module_is_still_raised(monkeypatch):
         assert exc.name == "tifffile"
     else:
         raise AssertionError("a missing required dependency was skipped")
+
+
+def test_a_frozen_clock_test_file_runs_alone_in_a_fresh_interpreter(tmp_path):
+    # Owner decision 56: with the clock frozen before pandas was imported, the first parquet
+    # write imported pandas under the frozen datetime classes and the interpreter crashed
+    # (segmentation fault) when tests/test_spec_lab_links.py ran on its own.
+    tests = Path(__file__).resolve().parent
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "no:xdist",
+         "--basetemp", str(tmp_path / "t"), str(tests / "test_spec_lab_links.py")],
+        cwd=tests.parent, capture_output=True, text=True, timeout=600, check=False,
+    )  # fmt: skip
+    assert done.returncode == 0, done.stdout[-2000:] + done.stderr[-2000:]

@@ -27,8 +27,8 @@ def test_a_stopped_api_run_records_that_its_report_was_written(tmp_path):
     result = run_described(root, prefill_mapping("ZYX"), output_folder=output)  # wrong roles
     assert not result.written and result.report_written
     text = run_summary(result)
-    assert text.startswith("The run stopped (")
-    assert "no table or manifest was written" in text
+    assert text.startswith("Preprocessing stopped (")
+    assert "No new histogram table or run manifest was published" in text
     assert f"Written to {output}: discovery_report.json and discovery_report.txt" in text
     assert "experiment_design.csv" not in text
 

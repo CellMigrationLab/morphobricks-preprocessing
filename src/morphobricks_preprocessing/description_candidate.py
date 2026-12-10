@@ -15,7 +15,7 @@ AR11 (3)). Nothing is written: publication repeats the reader on the same bytes 
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from .description import Description, from_document
@@ -30,7 +30,10 @@ from .description_transition import Reconfirmation
 from .description_write import DescriptionTypeError, canonical_bytes
 from .design import DesignFormatError
 from .design_derive import derive_design
+from .draft import Draft
+from .draft_answers import DraftAnswers
 from .fast_layout import FAST_LAYOUT_CONTRADICTION
+from .name_issues import NAME_CODES
 from .physical_check import HETEROGENEOUS_LAYOUT
 from .run.description_file import transition_refusals
 from .run.description_records import folder_id_changes
@@ -207,4 +210,35 @@ def check_candidate(
     )
 
 
-__all__ = ["CandidateCheck", "check_candidate", "transition_issue"]
+def unanswered_references(draft: Draft, answers: DraftAnswers) -> tuple[str, ...]:
+    """Return the conditions whose comparison is not answered yet, when there are several.
+
+    With more than one condition, each needs its answer: a reference condition, or ``""`` for
+    no comparison (None is not answered). The notebook's *Check and save* and Python's strict
+    description both block on these; nothing is chosen for the user.
+    """
+    if len(draft.conditions) < 2:
+        return ()
+    return tuple(
+        folder
+        for folder in sorted(draft.conditions)
+        if folder not in draft.references
+        and getattr(answers.conditions.get(folder), "reference", None) is None
+    )
+
+
+def refused_names(issues: Iterable[ValidationIssue]) -> tuple[str, ...]:
+    """Return the codes of the folder and mask type names discovery refuses (Spec 3.3, AQ11).
+
+    A non-NFC folder or an invalid mask type name blocks the save until it is renamed on disk.
+    """
+    return tuple(sorted({issue.code for issue in issues if issue.code in NAME_CODES}))
+
+
+__all__ = [
+    "CandidateCheck",
+    "check_candidate",
+    "refused_names",
+    "transition_issue",
+    "unanswered_references",
+]

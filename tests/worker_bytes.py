@@ -16,6 +16,7 @@ from described_tree import run_described
 from morphobricks_preprocessing.run import RunMode
 from morphobricks_preprocessing.run import outputs as outputs_module
 from morphobricks_preprocessing.run import workers as workers_module
+from morphobricks_preprocessing.run.execution import EXECUTION_FILENAME, read_execution
 
 WRITTEN_AT = "2026-11-16T12:00:00+00:00"
 """The time every run of these tests writes: ``written_at`` under a fixed clock."""
@@ -40,11 +41,15 @@ def fixed_clock(monkeypatch):
 
 
 def every_file(out):
-    """``{relative path: raw bytes}`` of every file in the output folder, at any depth."""
+    """``{relative path: raw bytes}`` of every file in the output folder, at any depth.
+
+    But the execution record (``run_execution.json``, decision 51): it records the workers, so
+    it differs by design; :func:`fresh_run` checks it names the workers the run reports.
+    """
     return {
         path.relative_to(out).as_posix(): path.read_bytes()
         for path in sorted(out.rglob("*"))
-        if path.is_file()
+        if path.is_file() and path.name != EXECUTION_FILENAME
     }
 
 
@@ -61,6 +66,8 @@ def fresh_run(root, out, workers, mapping, *, keep=("morphobricks.toml",), **kwa
     mode = RunMode("restart", verify_content=True, workers=workers)
     result = run_described(root, mapping, output_folder=out, mode=mode, **kwargs)
     assert result.written, [(issue.code, issue.message) for issue in result.issues]
+    record = read_execution(out)
+    assert (record["workers_chosen"], record["workers"]) == (workers, result.workers)
     return result, every_file(out)
 
 

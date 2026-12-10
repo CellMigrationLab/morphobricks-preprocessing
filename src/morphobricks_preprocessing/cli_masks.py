@@ -17,18 +17,19 @@ from __future__ import annotations
 
 import argparse
 
-from .mask_binding import MaskChangedError
+from .dataset_masks import UNUSABLE, check_mask_step
 from .mask_scan import DEFAULT_THRESHOLDS, mask_thresholds
 from .mask_text import mask_report_summary, mask_summary
 from .report import format_issues
-from .run.mask_step import describe_masks, prepare_mask_step
+from .run.mask_step import MaskStepResult, prepare_mask_step
 from .validation import has_errors
 
 THRESHOLD_HELP = {
     "inside_pixel_share": "share of a child's pixels in one parent for it to be inside",
     "inside_object_share": "share of the children inside for a mask to be inside another",
     "parent_larger_share": "share of the inside children whose parent is larger",
-    "same_objects_iou": "intersection over union for two objects to match one to one",
+    "same_objects_iou": "minimum overlap of two objects, divided by their combined area, for "
+    "them to count as a match",
     "same_objects_share": "share of the objects of both masks matched for the same objects",
     "grouped_label_share": "share of a grouped mask's pixels carrying the parent's label",
     "grouped_median_pieces": "median pieces per label above which a mask is grouped",
@@ -56,7 +57,9 @@ def add_masks_arguments(masks: argparse.ArgumentParser) -> None:
         "each mask whole twice more; default: as in the earlier run, else no)",
     )
     limits = masks.add_argument_group(
-        "relationship thresholds", "change the defaults (contract §15.1); shares are 0 to 1"
+        "relationship thresholds",
+        "optional thresholds for identifying mask relationships; fractions range from 0 to 1 "
+        "(0.8 means 80 percent)",
     )
     for name, text in THRESHOLD_HELP.items():
         limits.add_argument(
@@ -96,7 +99,10 @@ def masks_command(args: argparse.Namespace) -> int:
     if has_errors(step.issues):
         return 1
     if not step.masks.types:
-        print("Give the masks folder with --masks, or use OME-Zarr images with label images.")
+        print(
+            "No masks were found. If you have external masks, give their folder with --masks. "
+            "If you do not intend to analyse masks, skip this command."
+        )
         return 1
 
     def progress(done: int, total: int, path: str) -> None:
@@ -104,13 +110,12 @@ def masks_command(args: argparse.Namespace) -> int:
             print(f"[{done + 1}/{total}] {path}", flush=True)
 
     print()
-    try:
-        result = describe_masks(step, progress=progress, thresholds=thresholds)
-    except MaskChangedError as exc:  # changed since its header was read, or while read
-        print(format_issues([exc.issue]))
-        return 1
-    except ValueError as exc:  # masks whose pixels cannot be used (planes, labels)
-        print(f"The masks cannot be used: {exc}")
+    checked = check_mask_step(step, thresholds=thresholds, progress=progress)
+    result = checked.result
+    if result is None:  # changed while read, or pixels that cannot be used: nothing written
+        (issue,) = checked.failure_issues
+        # the unusable masks keep the command's own words (no issue frame), as before
+        print(issue.message if issue.code == UNUSABLE else format_issues([issue]))
         return 1
     if result.refusal is not None:  # refused before any mask is read
         print(format_issues([result.refusal]))
@@ -118,11 +123,26 @@ def masks_command(args: argparse.Namespace) -> int:
     if result.report is None:  # the description is gone or unreadable: nothing read (#418)
         print(format_issues(result.issues))
         return 1
+    return _report(result)
+
+
+def _report(result: MaskStepResult) -> int:
+    """Print the mask report, its issues and the closing line; return the exit status."""
     print()
     print(mask_report_summary(result.report))
-    print()
-    print(f"Report written to {result.path}")
     if result.issues:
         print()
         print(format_issues(result.issues))
-    return 1 if has_errors(result.issues) else 0
+    print()
+    if has_errors(result.issues):
+        print(
+            f"Mask check failed. A report was saved to {result.path}, but some masks did not "
+            "pass validation. Correct the errors above and repeat the mask check before using "
+            "those masks."
+        )
+        return 1
+    print(
+        f"Mask check completed. Relationships saved to {result.path}. The checked masks can "
+        "now be used in the next MorphoBricks analysis."
+    )
+    return 0

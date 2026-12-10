@@ -19,6 +19,8 @@ import hashlib
 import json
 from collections.abc import Mapping
 
+from .records_file import unique_object
+
 LINEAGE_ROOT = "masks"
 """The ``root`` of every output and of BM12 sources: the run's standalone masks folder."""
 EXPERIMENT_ROOT = "experiment"
@@ -72,13 +74,10 @@ def parse_line(text: str) -> object:
 
 
 def _unique_pairs(pairs: list[tuple[str, object]]) -> dict:
-    """Build one JSON object, refusing a repeated key instead of keeping the last value."""
-    found: dict = {}
-    for key, value in pairs:
-        if key in found:
-            raise DuplicateKeyError(f"the key {key!r} appears twice in one object")
-        found[key] = value
-    return found
+    """Build one JSON object, refusing a repeated key (:func:`.records_file.unique_object`)."""
+    return unique_object(
+        pairs, lambda key: DuplicateKeyError(f"the key {key!r} appears twice in one object")
+    )
 
 
 def canonical_rule_text(rule: Mapping[str, object]) -> str:

@@ -35,6 +35,7 @@ from morphobricks_preprocessing.lab_links import (
 from morphobricks_preprocessing.run import RunMode
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.run_inputs_request import Request
+from same_memory import same_memory  # noqa: F401 (autouse: the same execution record)
 from spec_pin import fixtures
 
 VALID = {item.name.split("_")[0]: item for item in fixtures("valid")}
@@ -81,6 +82,10 @@ def _outputs(out):
     manifest = json.loads(found.pop("run_manifest.json"))
     report = json.loads(found.pop("discovery_report.json"))
     text = found.pop("discovery_report.txt").decode("utf-8").splitlines()
+    # The execution record (decision 51) names its manifest, whose lab_links differ: compared
+    # without that digest (the same memory for every run: same_memory).
+    record = json.loads(found.pop("run_execution.json"))
+    found["run_execution.json"] = {k: v for k, v in record.items() if k != "manifest_sha256"}
     return manifest, report, text, found
 
 
