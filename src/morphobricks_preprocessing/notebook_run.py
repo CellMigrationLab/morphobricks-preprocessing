@@ -574,7 +574,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             self.run_checks.fail(exc)
             return
         report = self.run_checks.report
-        if report is not None and report.issues:
+        if report is not None and report.warnings:
             self.run_next.value = ui.next_steps(
                 "Read the intensity checks above, then go to Step 4 (optional).",
                 "Each warning names the image or biological repeat, the channel and the values "

@@ -8,7 +8,8 @@ import math
 from collections.abc import Sequence
 
 import numpy as np
-from morphobricks_normalization.checks import IntensityCheckSettings
+from morphobricks_normalization.checks import MIN_REPEATS_JUDGED, IntensityCheckSettings
+from morphobricks_normalization.issues import Issue
 from morphobricks_normalization.pooling import NoValidPixelsError, PooledHistogram
 from morphobricks_normalization.records import PlaneRecord
 
@@ -27,6 +28,7 @@ from . import notebook_style as ui
 from .intensity import (
     CHECK_TITLES,
     INTENSITY_CODES,
+    NOTE_CODES,
     IntensityReport,
     RepeatBox,
     check_intensities,
@@ -75,6 +77,7 @@ class IntensityPanel:
         self.status = widgets.HTML()
         self.tiles = widgets.HTML()
         self.findings = widgets.HTML()
+        self.notes = widgets.HTML()
         self._build_plots()
         self.identity = ChannelIdentityView()
         self.card = ui.card(
@@ -84,6 +87,7 @@ class IntensityPanel:
                 self.status,
                 self.tiles,
                 self.findings,
+                self.notes,
                 self.settings_box,
                 self.plots,
                 self.identity.box,
@@ -238,7 +242,7 @@ class IntensityPanel:
     def clear(self) -> None:
         """Hide the panel and forget the table."""
         self.records, self.report, self.labels = [], None, NO_LABELS
-        self.status.value = self.tiles.value = self.findings.value = ""
+        self.status.value = self.tiles.value = self.findings.value = self.notes.value = ""
         self.boxes.value = self.curves.value = b""
         self.identity.clear()
         ui.set_visible(self.card, False)
@@ -266,16 +270,16 @@ class IntensityPanel:
             intensity_summary(report),
             f"Limits: {describe_settings(report.settings)} (change them under Check settings).",
         ]
-        if report.issues:
+        if report.warnings:
             self.status.value = ui.status(
                 "warn",
-                f"{plural(len(report.issues), 'intensity warning')} to read.",
+                f"{plural(len(report.warnings), 'intensity warning')} to read.",
                 lines,
             )
         else:
             self.status.value = ui.status("ok", "No intensity warnings.", lines)
         counts = {code: 0 for code in INTENSITY_CODES}
-        for issue in report.issues:
+        for issue in report.warnings:
             counts[issue.code] += 1
         self.tiles.value = ui.tiles(
             [
@@ -288,6 +292,7 @@ class IntensityPanel:
             ]
         )
         self.findings.value = intensity_findings_html(report, self.labels)
+        self.notes.value = intensity_notes_html(report, self.labels)
         ui.set_visible(self.plots, bool(report.summaries))
         self.identity.show(report.summaries, self.labels)
         self._draw()
@@ -321,27 +326,74 @@ class IntensityPanel:
 
 
 def intensity_findings_html(report: IntensityReport, labels: RunLabels = NO_LABELS) -> str:
-    """Render the intensity warnings as a table, then what to do about each kind."""
-    if not report.issues:
+    """Render the intensity warnings as a table, then what to do about each kind.
+
+    The notes (checks that could not be made) are not warnings: :func:`intensity_notes_html`.
+    """
+    if not report.warnings:
         return ""
-    rows = [["Check", "Channel", "Image or biological repeat", "What was found"]]
-    for issue in report.issues:
-        rows.append(
-            [
-                _CHECK_LABELS[issue.code],
-                labels.channel(issue.channel),
-                ", ".join(issue.items),
-                issue.message,
-            ]
+    return _issues_table(report.warnings, labels) + ui.status(
+        "info", "What to do", _actions(report.warnings, INTENSITY_CODES), raw=True
+    )
+
+
+def intensity_notes_html(report: IntensityReport, labels: RunLabels = NO_LABELS) -> str:
+    """Render the "Notes" section: checks that could not be made, in plain text, not as warnings.
+
+    A condition with fewer than ``MIN_REPEATS_JUDGED`` biological repeats gets one plain line
+    first: its repeats were not compared, since cells are unique individuals and only biological
+    repeats show whether a result reproduces; the images (fields of view) of one repeat do not
+    count as repeats. Then the normalization brick's notes, as a table, and what to do.
+    """
+    few = report.conditions_with_few_repeats()
+    if not (report.notes or few):
+        return ""
+    lines = [
+        html.escape(
+            "Shifted repeats were not checked: this needs at least "
+            f"{MIN_REPEATS_JUDGED} biological repeats. Condition '{condition}' has "
+            f"{plural(count, 'biological repeat')}; its images (fields of view) do not count "
+            "as repeats."
         )
+        for condition, count in few
+    ]
+    body = "".join(f"<p style='margin:4px 0'>{line}</p>" for line in lines)
+    if report.notes:
+        body += _issues_table(report.notes, labels)
+        body += "".join(
+            f"<p style='margin:4px 0'>{action}</p>" for action in _actions(report.notes, NOTE_CODES)
+        )
+    return (
+        "<div class='mb-help'><b>Notes</b> (checks that could not be made; these are not "
+        f"warnings){body}</div>"
+    )
+
+
+def _issues_table(issues: Sequence[Issue], labels: RunLabels) -> str:
+    """Return a table, one row per issue: check, channel, images or repeats, what was found."""
+    rows = [["Check", "Channel", "Image or biological repeat", "What was found"]]
+    rows += [
+        [
+            _CHECK_LABELS[issue.code],
+            labels.channel(issue.channel),
+            ", ".join(issue.items),
+            issue.message,
+        ]
+        for issue in issues
+    ]
+    return ui.table(rows)
+
+
+def _actions(issues: Sequence[Issue], codes: Sequence[str]) -> list[str]:
+    """Return what to do, once per code of ``codes`` that ``issues`` have, as HTML."""
     actions = []
-    for code in INTENSITY_CODES:
-        found = [issue for issue in report.issues if issue.code == code]
+    for code in codes:
+        found = [issue for issue in issues if issue.code == code]
         if found:
             actions.append(
                 f"<b>{html.escape(CHECK_TITLES[code])}</b>: {html.escape(found[0].action)}"
             )
-    return ui.table(rows) + ui.status("info", "What to do", actions, raw=True)
+    return actions
 
 
 def intensity_boxes_png(
