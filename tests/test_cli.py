@@ -155,12 +155,14 @@ def test_run_prints_the_intensity_checks(tmp_path, capsys):
     # drug is brighter than ctrl, but conditions are never compared.
     intensity = out.split("Intensity checks:")[1].split("Channel identity:")[0]
     assert "drug/rep1" not in intensity
-    args = ["run", str(root), "--axes", "CYX", "--outlier-limit", "50"]
+    # Normalization 0.11.0 uses the standard deviation when the median absolute deviation is 0
+    # (#22): img_5 is then 55.9 deviations from the others, so the loose limit is 100.
+    args = ["run", str(root), "--axes", "CYX", "--outlier-limit", "100"]
     args += ["--saturation-limit", "0.2", "--min-images", "3"]
     assert main_described(args) == 0
     assert "no intensity warnings" in capsys.readouterr().out
     limits = read_manifest(default_output_folder(root) / "run_manifest.json").intensity_checks
-    assert (limits.outlier_limit, limits.saturation_limit, limits.min_images) == (50, 0.2, 3)
+    assert (limits.outlier_limit, limits.saturation_limit, limits.min_images) == (100, 0.2, 3)
 
 
 def test_invalid_check_limits_are_refused(experiment, capsys):

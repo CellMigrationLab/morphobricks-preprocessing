@@ -137,7 +137,11 @@ def test_a_cached_limit_below_the_later_page_refuses_before_any_decode(blank_the
 
 def test_blocks_of_any_plane_are_sized_from_the_series_largest_piece(blank_then_noisy):
     path, _ = blank_then_noisy
-    layout = plane_layout(path, prefill_mapping(AXES), memory_limit=6 * 2**20)
+    # The limit is just below the whole plane's estimate: normalization 0.11.0's estimate is
+    # lower (#29, CHANGELOG v0.11.0), so a fixed 6 MiB no longer forces blocks.
+    whole = plane_layout(path, prefill_mapping(AXES))
+    assert not whole.in_blocks
+    layout = plane_layout(path, prefill_mapping(AXES), memory_limit=whole.memory_estimate - 1)
     assert layout.in_blocks
     assert layout.blocking.encoded_nbytes == max(_largest(path, 0), _largest(path, 1))
 
