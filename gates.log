@@ -1,0 +1,9 @@
+notebooks/MorphoBricks_Cellpose.ipynb#1. Install Cellpose and MorphoBricks preprocessing ~ notebooks/MorphoBricks_Preprocessing.ipynb#1. Install MorphoBricks preprocessing: 312 tokens repeated (baseline 283)
+notebooks/MorphoBricks_Cellpose.ipynb#1. Install Cellpose and MorphoBricks preprocessing ~ notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb#1. Install MorphoBricks preprocessing: 312 tokens repeated (baseline 283)
+notebooks/MorphoBricks_Cellpose.ipynb#2. Mount Google Drive ~ notebooks/MorphoBricks_Preprocessing.ipynb#2. Mount Google Drive: 87 tokens repeated (baseline 68)
+notebooks/MorphoBricks_Cellpose.ipynb#2. Mount Google Drive ~ notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb#2. Mount Google Drive: 87 tokens repeated (baseline 68)
+notebooks/MorphoBricks_Preprocessing.ipynb#1. Install MorphoBricks preprocessing ~ notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb#1. Install MorphoBricks preprocessing: 1862 tokens repeated (baseline 1578)
+notebooks/MorphoBricks_Preprocessing.ipynb#2. Mount Google Drive ~ notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb#2. Mount Google Drive: 110 tokens repeated (baseline 91)
+notebooks/MorphoBricks_Preprocessing.ipynb#3. Run preprocessing ~ notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb#3. Run preprocessing: 200 tokens repeated (baseline 181)
+src/morphobricks_preprocessing/ome_tiff_copy.py::write_projected_copy ~ src/morphobricks_preprocessing/ome_zarr_copy.py::write_projected_zarr: 170 tokens repeated (baseline 164)
+ADR 0014 gates: 508 findings, 8 problems

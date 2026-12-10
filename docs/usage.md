@@ -42,8 +42,6 @@ Install into a new Python virtual environment:
 python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"
 ```
 
-Upcoming release: v0.10.1 is not tagged yet.
-
 The Python functions this guide uses (`scan_dataset`, `FastStatements`, `register_dataset` and
 the others) are new in v0.10.1; the latest tagged release, v0.10.0, does not have them. The
 optional extras (OME-Zarr input, the H&E tissue mask, the notebook widgets) and the development
