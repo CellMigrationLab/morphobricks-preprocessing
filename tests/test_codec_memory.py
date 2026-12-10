@@ -19,7 +19,9 @@ pieces and the whole plane, uncached and through a cache holding the plane; ever
 plane with one and with four decoding threads; blocks of a plane over the memory limit. The
 parts measured alone make each new term matter: lowering any one to zero fails a test, except
 ``window_memory.JPEG_NATIVE_PIECES`` (2 to 1 is not reliably caught: an allocator state seen in
-about one run in four on Python 3.11's stack; see its docstring).
+about one run in four on Python 3.11's stack; see its docstring), and likewise the previous
+pieces the C heap keeps resident, ``JPEG_ENCODED_PIECES`` (2 to 0) and ``JPEG_DECODE_COPIES``'
+third copy (a heap state seen on GitHub's runner with Python 3.13, not locally).
 Set ``CODEC_PEAKS_REPORT`` to a file to append every measurement to it (JSON lines).
 """
 

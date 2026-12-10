@@ -39,7 +39,9 @@ fresh process, and their native parts alone as the peak of the C heap during one
   same for blank, smooth and noisy pieces).
 - JPEG (libjpeg-turbo alone, imagecodecs' compiled decoder called directly: :mod:`.jpeg_piece`,
   never retried with LJPEG) decodes a piece into one new array
-  (:data:`JPEG_DECODE_COPIES`: it, and the previous piece still referenced). libjpeg's own
+  (:data:`JPEG_DECODE_COPIES`: it, the previous piece still referenced, and the one before,
+  freed but still resident in the C heap; :data:`JPEG_ENCODED_PIECES` likewise for the encoded
+  bytes). libjpeg's own
   memory is its state (pools, Huffman and quantisation tables: :data:`CODEC_STATE`) and, per
   piece (:func:`native_piece_work`), its row buffers (:data:`JPEG_ROWS` rows of the piece's
   width: the main buffer's row groups with the upsampler's context rows, and the upsampler's
@@ -98,8 +100,23 @@ CODEC_STATE = {
 from imagecodecs 2026.11, about 150 KiB before: 5120 entries and a 64 KiB buffer), libjpeg's
 decompressor, memory pools and tables (about 27 KiB measured), deflate's window and tables,
 LZMA's dictionary (at most 64 MiB for the presets 0 to 9) and its tables."""
-JPEG_DECODE_COPIES = 2
-"""Decoded JPEG pieces held at once: the one decoded and the previous one, still referenced."""
+JPEG_DECODE_COPIES = 3
+"""Decoded JPEG pieces resident at once: the one decoded, the previous one, still referenced,
+and the one before it, freed but still in the C heap (:data:`JPEG_ENCODED_PIECES`)."""
+JPEG_ENCODED_PIECES = 2
+"""Encoded JPEG pieces resident at once: the one decoded and the previous one's, freed.
+
+glibc's ``free`` gives memory back to the system only from the top of its heap (past its trim
+threshold); a freed buffer inside the heap stays resident. A piece's buffers (encoded bytes,
+decoded array, libjpeg's coefficients and pools) are of other sizes than the holes the
+previous piece's left, so best fit places them partly elsewhere: the heap holds the buffers of
+two consecutive pieces, not of one (glibc 2.43, Python 3.13, a progressive RGB plane in tiles of
+256: the addresses of 16 pieces' buffers rotate between two layouts, and the pages they touch
+exceed the live peak by up to 0.42 MB, by heap state; on GitHub's runner, peak RSS 0.08 to
+0.23 MB over an estimate counting the previous piece's libjpeg buffers but not its encoded
+bytes nor the decoded piece before it, #356). :data:`JPEG_NATIVE_PIECES` counts libjpeg's
+buffers so; this counts the encoded bytes, :data:`JPEG_DECODE_COPIES` the decoded arrays.
+Not mutation-covered, as :data:`JPEG_NATIVE_PIECES`: with 0, no local test fails."""
 JPEG_NATIVE_PIECES = 2
 """libjpeg's buffers of pieces counted at once: the piece decoded and the previous one's, which
 the C allocator (glibc) may keep in its heap, where the next piece's buffers of other sizes need
@@ -166,7 +183,8 @@ def tiff_piece_work(
     state is counted apart (:func:`codec_state`), once per decoding thread.
     """
     copies = decode_copies(decode.compression) + (FROZEN_COPIES if cached else 0)
-    return encoded_nbytes + copies * piece_nbytes + JPEG_NATIVE_PIECES * native_piece_work(decode)
+    encoded = (JPEG_ENCODED_PIECES if decode.compression == JPEG else 1) * encoded_nbytes
+    return encoded + copies * piece_nbytes + JPEG_NATIVE_PIECES * native_piece_work(decode)
 
 
 def block_piece_work(piece_nbytes: int, encoded_nbytes: int, decode: PieceDecode) -> int:
