@@ -108,6 +108,19 @@ refuses the skipped label images as unrecorded: refused, never silently wrong.
 
 ### Changed
 
+- **Normalization 0.11.0: its notes are shown as notes, not intensity warnings** (owner
+  decisions 136 to 138 of 10 December 2026). Normalization 0.11.0 says when an intensity check
+  could not be made, with `info` notes (`image_outlier_not_assessable`,
+  `repeat_shift_not_assessable`, `saturation_not_assessable`). The notebook's intensity panel
+  stopped on them with a `KeyError`, and with it the statistics step and the plots; the panel,
+  the printed checks and the run report counted them as warnings. `IntensityReport` now has
+  `.warnings` and `.notes`; the notes are listed in their own **Notes** section of the notebook
+  panel and the printed checks, in plain text, and are not counted as warnings nor written to
+  `report.json`. Normalization 0.11.0 judges shifted repeats only in a condition with at least
+  4 biological repeats (#134): for a condition with fewer, the notebook says plainly "Shifted
+  repeats were not checked: this needs at least 4 biological repeats", with the condition's
+  number of repeats. Cells are unique individuals, so only biological repeats show whether a
+  result reproduces; the images (fields of view) of one repeat do not count as repeats.
 - **Gates from MorphoBricks-Spec `spec-2026-12-08`; the five deferred constants registered (L34, owner
   decision 65 of 8 December 2026).** `tools/gates/` is re-vendored from the Spec tag (G6 literal types, scoped
   `Owner-decision:` trailers). Registered with the literal scan on: `mask_scan.INSIDE_PIXEL_SHARE` (0.5),

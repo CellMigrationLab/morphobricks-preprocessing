@@ -122,7 +122,7 @@ def test_the_run_checks_the_intensities_of_its_table(tmp_path, reads):
     assert result.written and result.intensity is not None
     _, from_table = check_table(result.csv_path)
     assert result.intensity.issues == from_table.issues
-    assert {i.items for i in result.intensity.issues} == {("ctrl/rep1/img_5.tif",)}
+    assert {i.items for i in result.intensity.warnings} == {("ctrl/rep1/img_5.tif",)}
     # The checks are warnings about the table, not issues of the run.
     assert "image_intensity_outlier" not in codes(result.issues)
     manifest = read_manifest(result.manifest_path)
@@ -131,7 +131,7 @@ def test_the_run_checks_the_intensities_of_its_table(tmp_path, reads):
     reads.clear()
     loose = IntensityCheckSettings(outlier_limit=100)
     again = run_described(root, TYX, intensity_settings=loose)
-    assert reads == [] and again.intensity.issues == ()
+    assert reads == [] and again.intensity.warnings == ()
     assert read_manifest(again.manifest_path).intensity_checks == loose
 
 

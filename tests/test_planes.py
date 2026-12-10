@@ -353,8 +353,8 @@ def test_histogram_memory_estimate_grows_with_the_plane():
     small = estimate_histogram_memory(1_000, np.dtype("float32"))
     large = estimate_histogram_memory(1_000_000, np.dtype("float32"))
     assert large > small > 1_000 * 8
-    # Wide integers allow for the per-value count table of up to 2**24 values.
-    assert estimate_histogram_memory(10, np.dtype("int32")) > 2**24 * 8
+    # Wide integers: four 8-byte arrays per pixel and per bin (65,536), no 2**24 table (#29).
+    assert estimate_histogram_memory(1_000, np.dtype("int32")) == 1_000 * 4 * 8 + 4 * 8 * 65_536
     assert estimate_histogram_memory(10, np.dtype("uint8")) < 2**20
 
 
