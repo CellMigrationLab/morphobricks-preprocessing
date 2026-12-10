@@ -47,22 +47,22 @@ def roles_named(names):
 
 
 def test_the_strongest_mutual_pair_is_chosen_not_the_first_name():
-    """#395: B <-> C (distance 0 each way) is the swap; A stays a plain look-alike of B."""
-    report = check_channel_identity(roles_named("ABC")[1])
+    """#395: B <-> Cy (distance 0 each way) is the swap; A stays a plain look-alike of B."""
+    report = check_channel_identity(roles_named(("A", "B", "Cy"))[1])
     found = {f.channel: (f.code, f.nearest, f.mutual) for f in report.findings}
     assert found == {
         "A": (POSSIBLE_CHANNEL_SWAP, "B", False),
-        "B": (POSSIBLE_CHANNEL_SWAP, "C", True),
-        "C": (POSSIBLE_CHANNEL_SWAP, "B", True),
+        "B": (POSSIBLE_CHANNEL_SWAP, "Cy", True),
+        "Cy": (POSSIBLE_CHANNEL_SWAP, "B", True),
     }
     messages = sorted(issue.message for issue in report.validation_issues())
     assert len(messages) == 2
     assert "channel A does not look like A" in messages[0] and "but like B" in messages[0]
-    assert "channels B and C look swapped" in messages[1]
+    assert "channels B and Cy look swapped" in messages[1]
     assert "A and B look swapped" not in " ".join(messages)
 
 
-@pytest.mark.parametrize("names", sorted(itertools.permutations("ABC")))
+@pytest.mark.parametrize("names", sorted(itertools.permutations(("A", "B", "Cy"))))
 def test_the_chosen_pair_does_not_depend_on_channel_names(names):
     """#395: renaming the channels (and reordering the images) gives the same physical answer."""
     name, summaries = roles_named(names)
@@ -81,20 +81,20 @@ def test_the_chosen_pair_does_not_depend_on_channel_names(names):
 
 
 def test_tied_mutual_pairs_are_one_ambiguous_finding():
-    """#395: A and C look alike and B is swapped with both: no pair is picked, all are named."""
-    ref = {"A": (800.0, 100.0, 4000.0), "B": (4000.0, 500.0, 20000.0), "C": (800.0, 100.0, 4000.0)}
-    summaries = one_unit_off(ref, {"A": ref["B"], "B": ref["A"], "C": ref["B"]})
+    """#395: A and Cy look alike and B is swapped with both: no pair is picked, all are named."""
+    ref = {"A": (800.0, 100.0, 4000.0), "B": (4000.0, 500.0, 20000.0), "Cy": (800.0, 100.0, 4000.0)}
+    summaries = one_unit_off(ref, {"A": ref["B"], "B": ref["A"], "Cy": ref["B"]})
     report = check_channel_identity(summaries)
     assert {f.channel: (f.code, f.mutual) for f in report.findings} == {
-        c: (AMBIGUOUS_CHANNEL_SWAP, False) for c in "ABC"
+        c: (AMBIGUOUS_CHANNEL_SWAP, False) for c in ("A", "B", "Cy")
     }
     alternatives = {f.channel: tuple(c for c, _ in f.alternatives) for f in report.findings}
-    assert alternatives == {"A": ("B",), "B": ("A", "C"), "C": ("B",)}
+    assert alternatives == {"A": ("B",), "B": ("A", "Cy"), "Cy": ("B",)}
     (issue,) = report.validation_issues()
     assert issue.code == AMBIGUOUS_CHANNEL_SWAP and not issue.is_error
     assert issue.paths == ("ctrl/rep1/t0",)
-    assert "channels A, B and C look swapped in more than one way" in issue.message
-    assert "its B looks like A or C" in issue.message and "no pair is named" in issue.message
+    assert "channels A, B and Cy look swapped in more than one way" in issue.message
+    assert "its B looks like A or Cy" in issue.message and "no pair is named" in issue.message
     assert "every channel named" in issue.action and "names no pair" in issue.action
     assert check_channel_identity(summaries[::-1]).findings == report.findings
     text = channel_identity_text(report)
@@ -201,55 +201,55 @@ def units_off(shown_by_unit, ref, conditions=("ctrl", "treated"), per_condition=
 FOUR = {
     "A": (1000.0, 125.0, 5000.0),
     "B": (4000.0, 500.0, 20000.0),
-    "C": (300.0, 50.0, 1500.0),
+    "Cy": (300.0, 50.0, 1500.0),
     "D": (150.0, 80.0, 600.0),
 }
 
 
 def test_two_independent_swaps_are_two_warnings():
-    """#395: A <-> B and C <-> D are separate pairs, each its own warning, nothing ambiguous."""
-    shown = {"A": FOUR["B"], "B": FOUR["A"], "C": FOUR["D"], "D": FOUR["C"]}
+    """#395: A <-> B and Cy <-> D are separate pairs, each its own warning, nothing ambiguous."""
+    shown = {"A": FOUR["B"], "B": FOUR["A"], "Cy": FOUR["D"], "D": FOUR["Cy"]}
     report = check_channel_identity(one_unit_off(FOUR, shown))
     assert {f.channel: (f.code, f.nearest, f.mutual) for f in report.findings} == {
         "A": (POSSIBLE_CHANNEL_SWAP, "B", True),
         "B": (POSSIBLE_CHANNEL_SWAP, "A", True),
-        "C": (POSSIBLE_CHANNEL_SWAP, "D", True),
-        "D": (POSSIBLE_CHANNEL_SWAP, "C", True),
+        "Cy": (POSSIBLE_CHANNEL_SWAP, "D", True),
+        "D": (POSSIBLE_CHANNEL_SWAP, "Cy", True),
     }
     messages = sorted(i.message for i in report.validation_issues())
     assert len(messages) == 2
     assert "channels A and B look swapped" in messages[0]
-    assert "channels C and D look swapped" in messages[1]
+    assert "channels Cy and D look swapped" in messages[1]
 
 
 def test_an_ambiguous_group_does_not_hold_back_a_clean_swap_of_other_channels():
-    """#395: five channels: A, B, C (A and C alike) are one group; D <-> E is still a pair."""
-    ref = {"A": FOUR["A"], "B": FOUR["B"], "C": FOUR["A"], "D": FOUR["C"], "E": FOUR["D"]}
-    shown = {"A": ref["B"], "B": ref["A"], "C": ref["B"], "D": ref["E"], "E": ref["D"]}
+    """#395: five channels: A, B, Cy (A and Cy alike) are one group; D <-> E is still a pair."""
+    ref = {"A": FOUR["A"], "B": FOUR["B"], "Cy": FOUR["A"], "D": FOUR["Cy"], "E": FOUR["D"]}
+    shown = {"A": ref["B"], "B": ref["A"], "Cy": ref["B"], "D": ref["E"], "E": ref["D"]}
     report = check_channel_identity(one_unit_off(ref, shown))
     assert {f.channel: (f.code, f.mutual) for f in report.findings} == {
         "A": (AMBIGUOUS_CHANNEL_SWAP, False),
         "B": (AMBIGUOUS_CHANNEL_SWAP, False),
-        "C": (AMBIGUOUS_CHANNEL_SWAP, False),
+        "Cy": (AMBIGUOUS_CHANNEL_SWAP, False),
         "D": (POSSIBLE_CHANNEL_SWAP, True),
         "E": (POSSIBLE_CHANNEL_SWAP, True),
     }
     messages = sorted(i.message for i in report.validation_issues())
     assert len(messages) == 2
-    assert "channels A, B and C look swapped in more than one way" in messages[0]
+    assert "channels A, B and Cy look swapped in more than one way" in messages[0]
     assert "channels D and E look swapped" in messages[1]
 
 
 def test_a_three_cycle_is_three_plain_look_alikes():
-    """Current behaviour, locked: A shows B, B shows C, C shows A is no mutual pair at all."""
-    ref = {c: FOUR[c] for c in "ABC"}
+    """Current behaviour, locked: A shows B, B shows Cy, Cy shows A is no mutual pair at all."""
+    ref = {c: FOUR[c] for c in ("A", "B", "Cy")}
     report = check_channel_identity(
-        one_unit_off(ref, {"A": ref["B"], "B": ref["C"], "C": ref["A"]})
+        one_unit_off(ref, {"A": ref["B"], "B": ref["Cy"], "Cy": ref["A"]})
     )
     assert {f.channel: (f.code, f.nearest, f.mutual) for f in report.findings} == {
         "A": (POSSIBLE_CHANNEL_SWAP, "B", False),
-        "B": (POSSIBLE_CHANNEL_SWAP, "C", False),
-        "C": (POSSIBLE_CHANNEL_SWAP, "A", False),
+        "B": (POSSIBLE_CHANNEL_SWAP, "Cy", False),
+        "Cy": (POSSIBLE_CHANNEL_SWAP, "A", False),
     }
     messages = [i.message for i in report.validation_issues()]
     assert len(messages) == 3
@@ -257,7 +257,7 @@ def test_a_three_cycle_is_three_plain_look_alikes():
     assert all("does not look like" in m for m in messages)
 
 
-@pytest.mark.parametrize("names", sorted(itertools.permutations("XYZ")))
+@pytest.mark.parametrize("names", sorted(itertools.permutations(("X", "Y", "Zz"))))
 def test_the_ambiguous_group_does_not_depend_on_names_or_image_order(names):
     """#395: the tied case is the same physical answer under every naming and image order."""
     one, two, alike = names  # roles: faint-like, bright, and the channel alike to the first
@@ -284,14 +284,14 @@ def test_the_ambiguous_group_does_not_depend_on_names_or_image_order(names):
 
 def test_units_of_other_conditions_and_other_units_do_not_interact():
     """#395: a tie in one unit and a clean swap of the same channels in others stay apart."""
-    ref = {"A": FOUR["A"], "B": FOUR["B"], "C": FOUR["A"]}
+    ref = {"A": FOUR["A"], "B": FOUR["B"], "Cy": FOUR["A"]}
     tie = Unit("ctrl", "rep1", "t0")
     swap_same_condition = Unit("ctrl", "rep1", "t1")
     swap_other_condition = Unit("treated", "rep1", "t0")
-    clean = {"A": ref["B"], "B": ref["A"], "C": ref["C"]}
+    clean = {"A": ref["B"], "B": ref["A"], "Cy": ref["Cy"]}
     summaries = units_off(
         {
-            tie: {"A": ref["B"], "B": ref["A"], "C": ref["B"]},
+            tie: {"A": ref["B"], "B": ref["A"], "Cy": ref["B"]},
             swap_same_condition: clean,
             swap_other_condition: clean,
         },
@@ -301,7 +301,7 @@ def test_units_of_other_conditions_and_other_units_do_not_interact():
     by_unit = {}
     for f in report.findings:
         by_unit.setdefault(f.unit, {})[f.channel] = (f.code, f.mutual)
-    assert by_unit[tie] == {c: (AMBIGUOUS_CHANNEL_SWAP, False) for c in "ABC"}
+    assert by_unit[tie] == {c: (AMBIGUOUS_CHANNEL_SWAP, False) for c in ("A", "B", "Cy")}
     for unit in (swap_same_condition, swap_other_condition):
         assert by_unit[unit]["A"] == (POSSIBLE_CHANNEL_SWAP, True), by_unit[unit]
         assert by_unit[unit]["B"] == (POSSIBLE_CHANNEL_SWAP, True), by_unit[unit]
@@ -310,15 +310,15 @@ def test_units_of_other_conditions_and_other_units_do_not_interact():
 
 def test_the_ambiguous_message_says_what_the_tolerance_measures_and_why_no_pair():
     """#395: "within 0.5" names its unit, and look-alike references are named as the cause."""
-    ref = {"A": ROLE_REF["faint"], "B": ROLE_REF["bright"], "C": ROLE_REF["faint"]}
+    ref = {"A": ROLE_REF["faint"], "B": ROLE_REF["bright"], "Cy": ROLE_REF["faint"]}
     report = check_channel_identity(
-        one_unit_off(ref, {"A": ref["B"], "B": ref["A"], "C": ref["B"]})
+        one_unit_off(ref, {"A": ref["B"], "B": ref["A"], "Cy": ref["B"]})
     )
     (issue,) = report.validation_issues()
     assert (
         f"within {PAIR_TOLERANCE:g} robust deviations of each other in the larger of their two "
         "cross distances, so no pair is named." in issue.message
     )
-    assert "A and C look alike in the other units, which is why no pair can be chosen" in (
+    assert "A and Cy look alike in the other units, which is why no pair can be chosen" in (
         issue.message
     )
