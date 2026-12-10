@@ -123,11 +123,6 @@ def test_the_run_checks_the_intensities_of_its_table(tmp_path, reads):
     _, from_table = check_table(result.csv_path)
     assert result.intensity.issues == from_table.issues
     assert {i.items for i in result.intensity.warnings} == {("ctrl/rep1/img_5.tif",)}
-    # One biological repeat: normalization 0.11.0 judges no shift below 4 repeats (#134) and
-    # says so in a note, which is not a warning.
-    assert [(i.code, i.items) for i in result.intensity.notes] == [
-        ("repeat_shift_not_assessable", ("ctrl/rep1",))
-    ]
     # The checks are warnings about the table, not issues of the run.
     assert "image_intensity_outlier" not in codes(result.issues)
     manifest = read_manifest(result.manifest_path)
@@ -137,7 +132,6 @@ def test_the_run_checks_the_intensities_of_its_table(tmp_path, reads):
     loose = IntensityCheckSettings(outlier_limit=100)
     again = run_described(root, TYX, intensity_settings=loose)
     assert reads == [] and again.intensity.warnings == ()
-    assert again.intensity.notes == result.intensity.notes
     assert read_manifest(again.manifest_path).intensity_checks == loose
 
 

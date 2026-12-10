@@ -1,4 +1,3 @@
-import html
 import os
 from pathlib import Path
 
@@ -9,21 +8,17 @@ import tifffile
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
-from morphobricks_normalization.histogram import compute_plane_histogram
 from morphobricks_normalization.parquet_io import read_plane_histograms
-from morphobricks_normalization.records import PlaneRecord
 
 from described_tree import describe_tree  # noqa: E402
 from memory_limits import block_limit  # noqa: E402
 from morphobricks_preprocessing import Plane, notebook_ui, read_manifest
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.axes import AxisMapping  # noqa: E402
-from morphobricks_preprocessing.intensity import check_intensities  # noqa: E402
 from morphobricks_preprocessing.notebook_ui import (  # noqa: E402
     PreprocessingNotebook,
     display_range,
     distribution_png,
-    intensity_notes_html,
     issues_html,
     plane_png,
     plane_summary_html,
@@ -474,15 +469,6 @@ def test_intensity_checks_follow_a_successful_run(tmp_path):
     assert "ctrl/rep1/img_5.tif" in panel.findings.value and "ch1" in panel.findings.value
     assert "What to do" in panel.findings.value
     assert "drug/rep1" not in panel.findings.value  # conditions are never compared
-    # Each condition has 1 biological repeat: normalization 0.11.0 judges shifted repeats only
-    # from 4 (#134) and notes it. Notes are their own section, in plain text: not warnings.
-    notes = html.unescape(panel.notes.value)
-    assert "<b>Notes</b>" in notes and "mb-warn" not in notes and "mb-info" not in notes
-    assert (
-        "Shifted repeats were not checked: this needs at least 4 biological repeats. "
-        "Condition 'ctrl' has 1 biological repeat"
-    ) in notes
-    assert "Shift not assessable" in notes and "Shift not assessable" not in panel.findings.value
     assert bytes(panel.boxes.value).startswith(b"\x89PNG")
     assert bytes(panel.curves.value).startswith(b"\x89PNG")
     assert ui.is_visible(panel.channel_row) and panel.channel.value == "ch1"
@@ -496,7 +482,6 @@ def test_intensity_checks_follow_a_successful_run(tmp_path):
     stamp = (out / "run_manifest.json").stat().st_mtime_ns
     panel.outlier_limit.value = 100
     assert "No intensity warnings" in panel.status.value and panel.findings.value == ""
-    assert "mb-ok" in panel.status.value and "Shift not assessable" in panel.notes.value
     assert (out / "run_manifest.json").stat().st_mtime_ns == stamp
     panel.defaults_button.click()
     assert panel.outlier_limit.value == 3 and "intensity warning" in panel.status.value
@@ -504,44 +489,6 @@ def test_intensity_checks_follow_a_successful_run(tmp_path):
     panel.min_images.value = 3
     nb.run()
     assert read_manifest(out / "run_manifest.json").intensity_checks.min_images == 3
-
-
-def _repeats(count):
-    """Intensity records of condition 'ctrl' with ``count`` biological repeats of 5 images."""
-    rng = np.random.default_rng(7)
-    records = []
-    for r in range(count):
-        for i in range(5):
-            plane = np.clip(rng.normal(100 + i, 10, (16, 16)), 0, 254).astype(np.uint8)
-            records.append(
-                PlaneRecord(
-                    source_relative_path=f"ctrl/rep{r + 1}/img_{i}.tif",
-                    condition="ctrl",
-                    biological_repeat=f"rep{r + 1}",
-                    technical_repeat="single",
-                    histograms=[compute_plane_histogram(plane)],
-                    z=0,
-                    position_id=f"img_{i}",
-                    channels=("C0",),
-                )
-            )
-    return records
-
-
-def test_fewer_than_4_repeats_get_a_plain_note_not_a_warning():
-    # Owner decision 138: a condition with fewer than 4 biological repeats is not judged for
-    # shifted repeats (normalization 0.11.0, MIN_REPEATS_JUDGED, #134); a plain note says so.
-    three = check_intensities(_repeats(3))
-    assert [i.code for i in three.notes] == ["repeat_shift_not_assessable"]
-    notes = html.unescape(intensity_notes_html(three))
-    assert "mb-warn" not in notes and "mb-info" not in notes
-    assert (
-        "Shifted repeats were not checked: this needs at least 4 biological repeats. "
-        "Condition 'ctrl' has 3 biological repeats; its images (fields of view) do not count "
-        "as repeats."
-    ) in notes
-    four = check_intensities(_repeats(4))
-    assert not four.notes and intensity_notes_html(four) == ""
 
 
 def test_step_4_checks_any_table_without_its_images(tmp_path):

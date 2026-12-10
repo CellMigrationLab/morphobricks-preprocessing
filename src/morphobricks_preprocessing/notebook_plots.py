@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import html
 import io
 import math
 from collections.abc import Sequence
 
 import numpy as np
-from morphobricks_normalization.checks import MIN_REPEATS_JUDGED, IntensityCheckSettings
-from morphobricks_normalization.issues import Issue
+from morphobricks_normalization.checks import IntensityCheckSettings
 from morphobricks_normalization.pooling import NoValidPixelsError, PooledHistogram
 from morphobricks_normalization.records import PlaneRecord
 
@@ -39,7 +37,8 @@ from .intensity import (
     repeat_distributions,
 )
 from .notebook_channel_identity import ChannelIdentityView
-from .notebook_options import _CHECK_LABELS, _MAX_PLOTTED_GROUPS, INTENSITY_DEFAULTS
+from .notebook_intensity_findings import actions_html, issues_table_html, notes_html
+from .notebook_options import _MAX_PLOTTED_GROUPS, INTENSITY_DEFAULTS
 from .notebook_render import _label
 from .notebook_values import display_range
 from .planes import Plane
@@ -332,68 +331,21 @@ def intensity_findings_html(report: IntensityReport, labels: RunLabels = NO_LABE
     """
     if not report.warnings:
         return ""
-    return _issues_table(report.warnings, labels) + ui.status(
-        "info", "What to do", _actions(report.warnings, INTENSITY_CODES), raw=True
-    )
+    titles = {code: CHECK_TITLES[code] for code in INTENSITY_CODES}
+    actions = actions_html(report.warnings, titles)
+    table = issues_table_html(report.warnings, labels.channel)
+    return table + ui.status("info", "What to do", actions, raw=True)
 
 
 def intensity_notes_html(report: IntensityReport, labels: RunLabels = NO_LABELS) -> str:
-    """Render the "Notes" section: checks that could not be made, in plain text, not as warnings.
+    """Render the plain "Notes" section: the checks that could not be made.
 
-    A condition with fewer than ``MIN_REPEATS_JUDGED`` biological repeats gets one plain line
-    first: its repeats were not compared, since cells are unique individuals and only biological
-    repeats show whether a result reproduces; the images (fields of view) of one repeat do not
-    count as repeats. Then the normalization brick's notes, as a table, and what to do.
+    Normalization's notes, and the conditions with fewer than 4 biological repeats, whose
+    shifted repeats were not checked (owner decision 138).
     """
+    titles = {code: CHECK_TITLES[code] for code in NOTE_CODES}
     few = report.conditions_with_few_repeats()
-    if not (report.notes or few):
-        return ""
-    lines = [
-        html.escape(
-            "Shifted repeats were not checked: this needs at least "
-            f"{MIN_REPEATS_JUDGED} biological repeats. Condition '{condition}' has "
-            f"{plural(count, 'biological repeat')}; its images (fields of view) do not count "
-            "as repeats."
-        )
-        for condition, count in few
-    ]
-    body = "".join(f"<p style='margin:4px 0'>{line}</p>" for line in lines)
-    if report.notes:
-        body += _issues_table(report.notes, labels)
-        body += "".join(
-            f"<p style='margin:4px 0'>{action}</p>" for action in _actions(report.notes, NOTE_CODES)
-        )
-    return (
-        "<div class='mb-help'><b>Notes</b> (checks that could not be made; these are not "
-        f"warnings){body}</div>"
-    )
-
-
-def _issues_table(issues: Sequence[Issue], labels: RunLabels) -> str:
-    """Return a table, one row per issue: check, channel, images or repeats, what was found."""
-    rows = [["Check", "Channel", "Image or biological repeat", "What was found"]]
-    rows += [
-        [
-            _CHECK_LABELS[issue.code],
-            labels.channel(issue.channel),
-            ", ".join(issue.items),
-            issue.message,
-        ]
-        for issue in issues
-    ]
-    return ui.table(rows)
-
-
-def _actions(issues: Sequence[Issue], codes: Sequence[str]) -> list[str]:
-    """Return what to do, once per code of ``codes`` that ``issues`` have, as HTML."""
-    actions = []
-    for code in codes:
-        found = [issue for issue in issues if issue.code == code]
-        if found:
-            actions.append(
-                f"<b>{html.escape(CHECK_TITLES[code])}</b>: {html.escape(found[0].action)}"
-            )
-    return actions
+    return notes_html(report.notes, few, titles, labels.channel)
 
 
 def intensity_boxes_png(
