@@ -11,7 +11,7 @@ import os
 import shlex
 import subprocess
 import types
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pytest
 
@@ -178,7 +178,11 @@ def test_on_windows_a_printed_command_holds_nothing_a_shell_expands(windows, fol
         assert commands and all("<type the path by hand>" in line for line in commands)
         assert not any(SHELL_SPECIAL & set(line) for line in commands)
         (note,) = [line for line in text.splitlines() if "(not a command)" in line]
-        assert note.endswith(folder) and "morphobricks-preprocessing" not in note
+        # The note names the whole folder; on Windows the CLI prints it with forward slashes
+        # (C:/data/%USERNAME%), which names the same folder, so compare them as Windows paths.
+        named = note.split("(not a command): ", 1)[1]
+        assert PureWindowsPath(named) == PureWindowsPath(folder)
+        assert "morphobricks-preprocessing" not in note
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the POSIX quoting")
