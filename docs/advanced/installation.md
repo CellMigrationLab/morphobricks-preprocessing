@@ -38,7 +38,7 @@ for the opt-in H&E tissue mask (`tissue-mask`, `RunInputs.he_tissue_mask`; rule 
 by default, provisional); without it, nothing of that helper is imported. `he_tissue_mask_array(rgb)` computes
 the same mask on a `uint8` `(Y, X, 3)` array with no run and writes nothing (no lineage; for runs,
 use `tissue-mask`); see [Masks: H&E tissue masks](masks.md#he-tissue-masks) and
-[contract §15.4](contract.md#154-the-he-tissue-mask-of-an-array-with-no-run-roadmap-k3).
+[contract §15.4](contract.md#154-the-he-tissue-mask-of-an-array-with-no-run).
 
 From a terminal, follow the CLI example in [Register your dataset](../usage.md#your-first-analysis); every command and option is in the [command-line reference](cli.md).
 
