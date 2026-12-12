@@ -66,9 +66,10 @@ my_experiment/                  experiment
 **Folder names are your labels.** They are proposed as the identities every later tool uses;
 you review them before anything is recorded.
 
-**Optional levels.** You do not need to create a folder for a level with only one member.
-MorphoBricks records a missing level as `single`. In the example above,
-`ctrl/repeat_02/field_01.tif` has no technical-repeat folder. Use at most three folder levels.
+**Optional levels.** A branch can end early: any levels below it are recorded as `single`.
+For example, `ctrl/repeat_02/field_01.tif` has no technical-repeat folder. Do not skip a
+parent level when you need folders below it: one condition with several biological repeats
+still needs a condition folder. Use at most three folder levels.
 
 **Observations are not repeats.** Fields of view, and the cells, nuclei or patches measured in
 them later, are observations within a biological repeat. More fields or more cells do not add

@@ -11,6 +11,15 @@ affected operation. Warnings ask you to review the data; notes indicate checks t
 could not be performed. Do not change a declaration just to make a warning disappear.
 Never guess channel identities, axes, calibration or biological pairing.
 
+Find your problem:
+
+- [Folders and file names](#folders-and-file-names)
+- [Experimental design and channels](#experimental-design-and-channels)
+- [Image formats, axes and calibration](#image-formats-axes-and-calibration)
+- [Masks and segmentation](#masks-and-segmentation)
+- [Image quality warnings and checks not performed](#image-quality-warnings-and-checks-not-performed)
+- [Reruns and using the dataset in another tool](#reruns-and-using-the-dataset-in-another-tool)
+
 ## Folders and file names
 
 | What you see | Why it happens | How to fix it | Repeat |
@@ -81,7 +90,7 @@ an unexplained difference.
 |---|---|---|---|
 | The output is locked (`output_locked`) | A run is active or an interrupted run left its lock. | Wait for the active run to finish. Remove a stale lock only after confirming that no process is using the output folder; see [blocking errors](outputs-and-quality-control.md#blocking-errors). | Run |
 | Files changed during the run (`source_changed_during_run`, `mask_changed_during_run`) | Acquisition, copying or segmentation changed inputs during preprocessing. | Finish all writes to the input folders before rerunning. | Run |
-| I added or changed images or masks (`UnrecordedFilesError` on opening) | The registered dataset no longer describes the current inputs. | Review and [update the published description](python.md#changing-a-published-description) as needed, rerun and revalidate changed masks. | Describe as needed, validate and run |
+| I added images or masks (`UnrecordedFilesError` on opening), or changed recorded files (integrity refusal) | The registered dataset no longer describes the current inputs. | Review and [update the published description](python.md#changing-a-published-description) as needed, rerun and revalidate changed masks. | Describe as needed, validate and run |
 | Every histogram is recomputed | Inputs, histogram settings or axes changed, or a full run was requested. | This may be expected. See [settings and reruns](settings.md) before changing settings. Keep the experiment in a stable location. | Run, if needed |
 | A later tool cannot open my dataset | The original experiment folder was selected, the recorded inputs changed, or the registered folder is incomplete. | Select the registered output folder. Review the error and [handoff requirements](outputs-and-quality-control.md#handing-the-dataset-to-a-later-tool); rerun if stale or incomplete. | Open again, or validate and run |
 | A later tool reports `A_SCOPE_INCOMPLETE` or refuses an input type | Some images lack the required channel, or the analysis has more restrictive input requirements. | Select an explicit supported scope with the required channel or consult the downstream tool's supported inputs. Do not invent missing channels. | Retry the analysis on a compatible scope |
