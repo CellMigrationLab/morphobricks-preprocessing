@@ -1029,6 +1029,10 @@ every message code. The guide above links to them.
 
 ## Reference A: the experiment folder and the masks folder
 
+This is the complete folder reference. Worked examples of paired, unpaired and technical
+repeats, patient material and masks are on the shared page
+[Organise your data](../organise-your-data.md).
+
 The folder you select is the **experiment folder**. Below it, up to three levels of folders
 give each image its labels:
 

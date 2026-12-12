@@ -50,8 +50,9 @@ installs the release it was made for by itself, in its cell 1.
 
 ## Prepare your inputs
 
-The folders under the experiment folder give every image its labels. There are up to three
-levels:
+How to arrange the folders, with examples for paired, unpaired and technical repeats and for
+masks, is on the shared page [Organise your data](organise-your-data.md). The folders under the
+experiment folder give every image its labels. There are up to three levels:
 
 ```text
 my_experiment/

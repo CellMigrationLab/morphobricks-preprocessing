@@ -1,6 +1,7 @@
 # Advanced documentation
 
-The [entry guide](../usage.md) is the place to start. These pages hold the detail behind it:
+The two shared pages, [Organise your data](../organise-your-data.md) and
+[Register your dataset](../usage.md), are the place to start. These pages hold the detail behind it:
 every notebook widget, command, setting, output file and message code, and the rules other
 bricks rely on.
 

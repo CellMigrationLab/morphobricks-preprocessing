@@ -100,8 +100,13 @@ behind these choices is in [experiments/binning_study](experiments/binning_study
 
 ## Get started
 
-[Read the entry guide](docs/usage.md): it installs the package, prepares the experiment folder
-and runs a first analysis from Python, in the order of the notebook's steps.
+Two pages, shared by every MorphoBricks tool that starts from a registered dataset, take you
+from your images to a dataset ready for analysis:
+
+1. **[Organise your data](docs/organise-your-data.md)**: arrange the images in condition,
+   biological-repeat and technical-repeat folders, with their masks. No programming needed.
+2. **[Register your dataset](docs/usage.md)**: install the package, describe the experiment,
+   check it and compute the histograms, in Python or on the command line.
 
 The notebook [`notebooks/MorphoBricks_Preprocessing.ipynb`](notebooks/MorphoBricks_Preprocessing.ipynb)
 does the same in a widget app for Google Colab, JupyterLab and LabConstrictor: you run three
