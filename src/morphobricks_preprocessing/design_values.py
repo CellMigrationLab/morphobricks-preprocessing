@@ -98,9 +98,10 @@ def parse_count(value: str, column: str, where: str) -> int:
     try:
         number = int(value)
     except ValueError:
-        raise DesignFormatError(
-            f"{where}: {column} must be a whole number, not {value!r}."
-        ) from None
+        shown = (
+            repr(value) if len(value) <= 40 else f"{value[:40]!r}... ({len(value):,} characters)"
+        )
+        raise DesignFormatError(f"{where}: {column} must be a whole number, not {shown}.") from None
     if number < 0:
         raise DesignFormatError(f"{where}: {column} must not be negative.")
     return number

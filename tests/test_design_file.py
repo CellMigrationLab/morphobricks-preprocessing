@@ -137,6 +137,9 @@ def test_every_design_the_brick_writes_is_parsed_back(tmp_path):
         (HEADER + "ctrl,rep1,rep1,true,,0,true,,1\n", "image_count must be a whole number"),
         (HEADER + "ctrl,rep1,rep1,true,+2,0,true,,1\n", "image_count must be a whole number"),
         (HEADER + "ctrl,rep1,rep1,true,2,-1,true,,1\n", "technical_repeat_count must be"),
+        (HEADER + "ctrl,rep1,rep1,true,02,0,true,,1\n", "image_count must be a whole number"),
+        # #411: past Python's integer-string limit, still a design error, shown shortened
+        (HEADER + f"ctrl,rep1,rep1,true,{'9' * 5000},0,true,,1\n", r"\(5,000 characters\)"),
         (HEADER + "ctrl,rep1,rep1,true,2,0,true,,2\n", "schema_version '2'"),
         (HEADER + "NA,rep1,rep1,true,2,0,true,,1\n", "condition 'NA' reads as a missing"),
         (HEADER + "ctrl,,rep1,true,2,0,true,,1\n", "biological_repeat '' reads as a missing"),
