@@ -1,3 +1,10 @@
+> **Historical record, frozen.** This is the implementation plan of v0.1–v0.4, with its
+> decision ledger (§12). It is kept because code and other bricks cite its sections and
+> question numbers. It is **not** current guidance: the current rules are in
+> [`docs/advanced/contract.md`](../advanced/contract.md), the current structure in
+> [`architecture.md`](architecture.md), conventions in [`development.md`](development.md)
+> and unfinished work in [`roadmap.md`](roadmap.md).
+
 # MorphoBricks Preprocessing Brick — Implementation Plan
 
 **Status:** implemented through v0.4.0; the decision ledger is §12

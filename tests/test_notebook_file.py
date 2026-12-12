@@ -72,7 +72,7 @@ def test_notebook_is_an_introduction_and_three_explained_code_cells():
         assert code["outputs"] == []
         assert code["execution_count"] is None
         assert code["metadata"].get("jupyter", {}).get("source_hidden") is True
-        # A Colab form with the code hidden (AGENTS.md section 7, as ZeroCostDL4Mic).
+        # A Colab form with the code hidden (development.md, Notebook UI guidelines; as ZeroCostDL4Mic).
         assert code["metadata"].get("cellView") == "form"
     for cell in cells:
         if cell["cell_type"] == "markdown":

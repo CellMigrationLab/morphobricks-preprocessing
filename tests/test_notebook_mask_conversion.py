@@ -32,7 +32,7 @@ def test_the_card_offers_the_declared_masks_each_helper_converts(tmp_path):
 
 
 def test_every_disabled_button_shows_what_blocks_it(tmp_path):
-    # AGENTS.md "Disabled actions": a visible blocked line beside every disabled button.
+    # development.md "Disabled actions": a visible blocked line beside every disabled button.
     card = cards.MaskConversionCard()
     children = list(card.card.children)
     assert children.index(card.blocker) == children.index(card.button) + 1  # beside it

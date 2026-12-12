@@ -20,8 +20,8 @@ The answers take one of two forms, both the user's statements, never defaults:
   masks, the repeat pairing, references and confirmations. They need the axis roles the user
   confirmed (``axes``), since each unit's channel count is read through them. The candidate is
   checked on its exact bytes by the notebook's own check (:func:`.description_candidate.
-  check_candidate`), then saved and published by the notebook's own writers
-  (:func:`.run.draft_file.save_draft`, :func:`.run.draft_file.publish_draft`). This also
+  check_candidate`), then published by :func:`.description_service.publish_answers`, the writer
+  the notebook's *Check and save* also reaches (:mod:`.description_service`). This also
   changes a published description (reopening): start from
   :attr:`.dataset_scan.DatasetScan.published_answers`, and confirm each removed folder with a
   :class:`.description_removal.Removal`.
@@ -379,7 +379,7 @@ def register_dataset(
     """Check the user's answers as :func:`describe_dataset`, then publish the description.
 
     Publication goes through the one writer (:func:`.run.description_file.publish_description`,
-    or for strict answers the notebook's :func:`.run.draft_file.publish_draft`): under the output
+    or for strict answers :func:`.description_service.publish_answers`): under the output
     folder's lock, the exact bytes read back strictly, the base SHA-256 compared, the
     transitions checked, the records appended and ``experiment_design.csv`` derived, all or
     nothing. When anything is missing or refused nothing is written and

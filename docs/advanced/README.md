@@ -40,4 +40,4 @@ when you need the exact rules.
 
 The [technical contract](contract.md) states the formats and rules other MorphoBricks tools rely
 on. Everything about developing preprocessing itself is in the
-[developer documentation](../developer/development.md).
+[developer documentation](../developer/README.md).
