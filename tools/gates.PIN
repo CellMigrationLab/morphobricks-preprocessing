@@ -1,5 +1,5 @@
 # The vendored ADR 0014 gates: do not edit tools/gates/; regenerate with MorphoBricks-Spec tools/vendor_gates.py.
 repository = "https://github.com/CellMigrationLab/MorphoBricks-Spec"
-commit = "f67d9d441a3beea2dc9d4416cef5c95d45bcb97f"
+commit = "666be630a53fb7b724fb80e92a8993fec11a3418"
 source = "tools/gates"
-tree = "54ce5a629e598f8868792f7df89ad5295114af77"
+tree = "275652db2893e843a0797f7c397dfe75723ed0c6"

@@ -43,6 +43,17 @@ INSTALL = re.compile(
     r"(?:\[[A-Za-z0-9_,.-]+\])? @ git\+https://github\.com/CellMigrationLab/([A-Za-z0-9_.-]+)\.git"
     r"@v([0-9]+\.[0-9]+\.[0-9]+)\1"
 )
+# S3, owner decision of 11 December 2026: in the entry guide a shell line may also run a MorphoBricks brick's
+# console command (the brick's own ``[project.scripts]`` or one of ``BRICK_COMMANDS``), as written, with no
+# shell operator, redirection, expansion or substitution. A ``<placeholder>`` (``<run folder>``) is not one.
+# The console scripts the bricks declare, read from each brick's ``main`` on 11 December 2026
+# (``[project.scripts]``, or CellPatcher's ``setup.py`` ``console_scripts``); normalization declares none.
+BRICK_COMMANDS = frozenset({
+    "cellpatcher", "fiberfeatures", "morphobricks-preprocessing", "morphocoverage", "morphoembed",
+    "morphofeature", "morphoobjects", "morphorelate",
+})
+PLACEHOLDER = re.compile(r"<[A-Za-z][A-Za-z0-9_ .-]*>")
+SHELL_OPERATOR = re.compile(r"[;&|`$<>]")
 # S1: the exact visible line, in Installation, for a version that is not tagged yet.
 UPCOMING = re.compile(r"Upcoming release: v([0-9]+\.[0-9]+\.[0-9]+) is not tagged yet\.")
 TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
@@ -398,12 +409,43 @@ def session_commands(lines: list[str], commands: Iterable[str] = ()) -> list[str
     known = COMMANDS | BRICKS | set(commands)
     kept = []
     for line in lines:
-        if match := PROMPT.match(line):
+        if kept and kept[-1].rstrip().endswith("\\") and not PROMPT.match(line):
+            kept.append(line)  # the continuation of a command, never output
+        elif match := PROMPT.match(line):
             kept.append(line[match.end():])
         elif ((words := line.split()) and posixpath.basename(words[0]) in known
               and not (len(words) > 1 and VERSION_WORD.fullmatch(words[1]))):
             kept.append(line)
     return kept if any(PROMPT.match(line) for line in lines) else lines
+
+
+def brick_commands(lines: list[str], scripts: set[str]) -> list[str]:
+    """``lines`` without the brick console commands (S3, entry guide only), continued lines included.
+
+    A command is one whose first word, exactly as written, is in ``scripts`` and that holds no ``;``, ``&``,
+    ``|``, backtick, ``$`` (expansion, substitution), ``<`` or ``>`` (redirection, process substitution)
+    once its ``<placeholder>`` words are removed. A line ending in ``\\`` continues it.
+    """
+
+    def operator(text: str) -> bool:
+        return SHELL_OPERATOR.search(PLACEHOLDER.sub("", text)) is not None
+
+    kept, continued, joined = [], False, ""
+    for line in lines:
+        if continued:
+            joined += " " + line.rstrip().removesuffix("\\")
+            continued = line.rstrip().endswith("\\")
+            if not continued and operator(joined):
+                kept.append(joined)
+            continue
+        words = line.split()
+        if words and words[0] in scripts and not operator(line):
+            joined, continued = line.rstrip().removesuffix("\\"), line.rstrip().endswith("\\")
+            continue
+        kept.append(line)
+    if continued:
+        kept.append(joined)  # a continuation with nothing after it is refused
+    return kept
 
 
 def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str, list[str]],
@@ -421,7 +463,10 @@ def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str
     for section, language, lines, _ in blocks:
         if language not in SHELL:
             continue
-        for line in session_commands(lines, scripts) if language in SESSIONS else lines:
+        lines = session_commands(lines, scripts) if language in SESSIONS else lines
+        if file == "docs/usage.md":
+            lines = brick_commands(lines, console_scripts(root) | BRICK_COMMANDS)
+        for line in lines:
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
             found = installed_brick(line)
@@ -430,7 +475,7 @@ def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str
             elif section == "Installation" and found[0] == project:
                 versions.append(found[1])
     for section, count in sorted(bad_shell.items()):
-        problems.append((section, "shell-example", f"{count} noncanonical shell line(s): keep only tagged brick pip installs; move CLI and development commands to advanced documentation.", count))
+        problems.append((section, "shell-example", f"{count} noncanonical shell line(s): keep only tagged brick pip installs and, in docs/usage.md, the brick console commands; move development and other shell commands to advanced documentation.", count))
     mentions = own_versions(list(source), project)
     if file != "docs/usage.md":
         tags = git_tags(root) if mentions else None
@@ -446,7 +491,7 @@ def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str
             problems.append(("Installation", "install-tag", detail, 1))
     examples = [block for block in blocks if block[0] == "Your first analysis" and block[1] == "python"]
     detail = example_problem(examples[0], *public_names(root, register, project)) if examples else (
-        "Include a python fenced example; CLI examples belong in advanced documentation.")
+        "Include a python fenced example; a command-line example may follow it, never replace it.")
     if detail is not None:
         problems.append(("Your first analysis", "python-example", detail, 1))
     for rule, detail in notebook_problems(root, register, prose.get("Your first analysis", [])):
