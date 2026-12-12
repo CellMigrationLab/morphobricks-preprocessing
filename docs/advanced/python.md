@@ -364,106 +364,36 @@ argument has no code.
 
 ## Lower-level functions
 
-The workflow functions above are built on these; the command line and the notebook call the
-same code.
+The workflow functions above are built on lower-level functions, which the command line and the
+notebook also call. A script rarely needs them; they are listed here so that you can find them
+in the API. Each one's docstring gives its full signature.
 
-The lower-level functions below are available to a script:
+| Function | What it does |
+|---|---|
+| `preflight(folder, masks_folder=None, mask_axes=None)` | Reads the folders and headers. `suggested_mapping` is the headers' suggestion of axis roles, not your confirmation: edit it with `mapping.with_role(index, role)` after looking at the images. |
+| `run_experiment(folder, mapping, ...)` | The run behind `preprocess_dataset`. Without a published description it writes nothing and returns `A_DESCRIPTION_REQUIRED`. |
+| `RunMode(workers=..., max_ram=..., lab_links=...)` | How the run reads images, and the lab-tool links (from `read_lab_links("links.json", confirmed=True)`). |
+| `calibration_entry`, `write_calibration` | Write stated pixel sizes, as [`calibrate`](cli.md#stating-pixel-sizes-calibrate) does. The next run records them, and `RunInputs.pixel_sizes` gives every image's sizes with their source. |
+| `check_table(path, limits)`, `repeat_boxes(report, channel=)` | The intensity checks of any written histogram table, with `IntensityCheckSettings` limits. |
+| `review_axes`, `review_image_type` | The suggested image type and whether RGB is possible. The suggestion is never applied for you. |
+| `scan_masks(masks, folder, thresholds=)`, `write_mask_report` | Read the masks' pixels and suggest their relationships (`hierarchy`, `hierarchy_cycles`); `DEFAULT_THRESHOLDS` holds the thresholds. |
+| `read_mask`, `check_labels`, `pair_counts`, `piece_counts` | One mask's pixels and the counts behind the relationship report. A negative label or one above 2,147,483,647 (the int32 limit of every MorphoBricks brick) is refused. |
 
-```python
-from morphobricks_normalization import read_plane_histograms
-from morphobricks_preprocessing import preflight, run_experiment
+The details that matter when you use them:
 
-check = preflight("/data/exp1")  # pass 1: folders and headers
-print(check.issues)
-mapping = check.suggested_mapping  # the headers' SUGGESTION, not your confirmation yet:
-# look at the example images, edit it with mapping.with_role(index, role), and only then use it
-result = run_experiment("/data/exp1", mapping)
-records = read_plane_histograms(result.csv_path)  # the path of plane_histograms.parquet
-```
-
-The output folder must hold the published experiment description (`morphobricks.toml`,
-written by the notebook's *Check and save*); without it `run_experiment` returns
-`written=False` with the one error `A_DESCRIPTION_REQUIRED` and writes nothing. The run writes
-the `experiment_design.csv` derived from the description; `run_experiment` takes no design
-(v0.5.1). Later bricks read the pairing from the description (`RunInputs.fovs()`:
-`repeat_group`, `condition_id`, `technical_repeat_id`).
-
-Lab-tool links (v0.5.1) are given as `run_experiment(..., mode=RunMode(lab_links=links))`, with
-`links = read_lab_links("links.json", confirmed=True)` (or `LabLinks(...)`); `confirmed=True`
-is your confirmation of its repeat codes. They are recorded in the manifest's `lab_links` only.
-
-Several images can be read at once, each in its own thread (issue #107):
-`run_experiment(..., mode=RunMode(workers=4))`, or `RunMode(workers="auto", max_ram=8 * 2**30)`
-for at most the CPUs and what the largest image's estimated working memory allows in 8 GiB. The
-outputs are byte for byte those of `workers=1`; `result.workers` says how many threads read.
-`RunMode()` (workers None) is the default of every route: Auto under half the memory available
-when the run starts (`RunMode(workers="auto")` alone is Auto without a cap; a settings file's
-`workers = "auto"` without `max_ram` is the default cap). The run records its choice in
-`run_execution.json` and `result.serial_reason` says why the default read one image at a time. With more than one worker, `progress` is still called in the calling thread, as
-each image is done.
-
-Stated pixel sizes ([command-line reference](cli.md#stating-pixel-sizes-calibrate)) are built with `calibration_entry` and written with
-`write_calibration`; the next run records them, and later bricks read every image's sizes
-with their source through `RunInputs.pixel_sizes`:
-
-```python
-from morphobricks_preprocessing import Calibration, calibration_entry, write_calibration
-
-calibration = Calibration(tuple(calibration_entry(".", axis, 0.65, "um") for axis in ("X", "Y")))
-write_calibration(calibration, result.output_folder)
-result = run_experiment(output_folder=result.output_folder)  # no row is recomputed
-```
-
-The intensity checks of a written table are in `result.intensity` (summaries and the
-normalization brick's findings, each with its channel: `.warnings`, and `.notes` for the checks
-that could not be made); `check_table(path)` checks any table:
-
-```python
-from morphobricks_normalization import IntensityCheckSettings
-from morphobricks_preprocessing import check_table, repeat_boxes
-
-limits = IntensityCheckSettings(outlier_limit=4)
-result = run_experiment("/data/exp1", mapping, intensity_settings=limits)
-for issue in result.intensity.warnings:
-    print(issue.code, issue.channel, issue.items, issue.message)
-records, report = check_table(result.csv_path, limits)
-boxes = repeat_boxes(report, channel=0)  # what the notebook's box plots show
-```
-
-The image type is optional too: `run_experiment(..., image_type="rgb")` records it in the
-manifest, and without it the manifest records none. `review_image_type` gives the
-suggestion and whether RGB is possible, from the headers and the axis roles:
-
-```python
-from morphobricks_preprocessing import review_axes, review_image_type
-
-suggestion = review_image_type(check.metadata, review_axes(check.metadata, mapping))
-print(suggestion.suggested, suggestion.reason, suggestion.rgb_problem)
-# The suggestion is never applied for you. Pass the type you have confirmed
-# (the published description records it):
-result = run_experiment("/data/exp1", mapping, image_type="fluorescence")  # or "rgb"
-```
-
-Masks are found from their headers by `preflight` and read by `scan_masks`:
-
-```python
-from morphobricks_preprocessing import preflight, scan_masks, write_mask_report
-
-check = preflight("/data/exp1", masks_folder="/data/exp1_masks")
-masks = check.masks  # MaskInventory: types, files, issues
-cells = masks.for_image("control/bio_rep1/tech_rep1/img_01.tif")["Cells"]  # MaskFile
-report = scan_masks(masks, "/data/exp1")  # reads the pixels, one image at a time
-report.hierarchy  # {"Nuclei": ("Cells",), "Cells": (), ...}: direct parents
-report.hierarchy_cycles  # (): types whose direct parents form a cycle, if any
-write_mask_report(report, "/data/exp1_MorphoBricks_Preprocessing/mask_relationships.json")
-```
-
-`scan_masks(..., thresholds={"inside_object_share": 0.8})` changes a threshold (the others
-keep their defaults, `DEFAULT_THRESHOLDS`). OME-Zarr label images are discovered
-automatically, except for mask types explicitly listed in `ignored_masks.toml`; `preflight(..., mask_axes={"Cells": "TYX"})` states
-the axes of a mask type whose files do not name them; `read_mask` reads one mask's pixels
-(a `ValueError` for a negative label or a label above 2,147,483,647, the int32 limit of
-every MorphoBricks brick, as in `piece_counts`, `pair_counts` and `scan_masks`; `check_labels`
-is that check alone);
-`pair_counts` and `piece_counts` give the counts behind the report for one pair of masks or
-one mask.
+- `run_experiment` writes `experiment_design.csv` from the published description and takes no
+  design. Later bricks read the pairing from the description through `RunInputs.fovs()`.
+- Lab-tool links are recorded only in the manifest's `lab_links`; `confirmed=True` is your
+  confirmation of their repeat codes.
+- With `RunMode(workers=4)` or `RunMode(workers="auto", max_ram=8 * 2**30)` several images are
+  read at once, each in its own thread. The outputs are byte for byte those of `workers=1`.
+  `RunMode()` is the default of every route: Auto, under half the memory available when the
+  run starts. The choice is recorded in `run_execution.json`, and `result.serial_reason` says
+  why the default read one image at a time. `progress` is still called in the calling thread.
+- `result.intensity` holds the intensity summaries and findings, each with its channel:
+  `.warnings`, and `.notes` for the checks that could not be made.
+- `run_experiment(..., image_type="rgb")` records the image type; without it the manifest
+  records none.
+- OME-Zarr label images are found automatically, except for mask types listed in
+  `ignored_masks.toml`. `mask_axes={"Cells": "TYX"}` states the axes of a mask type whose files
+  do not name them.

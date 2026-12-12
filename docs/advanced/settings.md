@@ -196,25 +196,11 @@ merged onto the defaults, and `--section cellpose` writes only `[common]` and `[
 The run's settings and the Cellpose settings are declared once, with their defaults, units and
 help, in the package's `defaults.toml` (MorphoBricks-Spec ADR 0011, the same in every brick).
 The notebook's widgets start from these values. `morphobricks_preprocessing.settings` loads,
-modifies and saves them with the five functions every brick exposes under the same names:
-
-```python
-from morphobricks_preprocessing import run_experiment
-from morphobricks_preprocessing.settings import (
-    cellpose_settings,
-    load_settings,
-    run_arguments,
-    save_settings,
-    update_settings,
-)
-
-settings = load_settings()  # the defaults; or load_settings("preprocessing.toml")
-settings = update_settings(settings, {"common": {"workers": "auto", "max_ram": 8 * 2**30}})
-settings = update_settings(settings, {"cellpose": {"diameter": 30.0, "device": "cpu"}})
-save_settings(settings, "preprocessing.toml")  # every setting written out, to edit or share
-result = run_experiment("/data/exp1", mapping, **run_arguments(settings))
-cellpose = cellpose_settings(settings)  # Settings(diameter=30.0, ...) for a segmentation
-```
+modifies and saves them with five functions that every brick exposes under the same names:
+`load_settings`, `update_settings` and `save_settings` (used in the
+[complete workflow](#complete-workflow) above), `run_arguments(settings)`, which gives the
+keyword arguments of a run, and `cellpose_settings(settings)`, which gives the `[cellpose]`
+section as the settings of a segmentation.
 
 A settings file is TOML (JSON by its `.json` suffix), `settings_version = 1`, then `[common]`
 (the run: `mode`, `verify_content`, `workers`, `max_ram`, `memory_limit`, `bin_count`,
@@ -233,8 +219,8 @@ batch_size = 4
 
 `verify_content`, `max_ram`, `bin_count` and `diameter` have no default: unset, they keep
 their meaning (as the earlier run recorded; half the available memory; the pixel type's bin
-count; the model's native scale). An unknown section or key, another `settings_version`, or a value the run or
-Cellpose would refuse is refused when the settings are loaded, updated or saved, naming it.
+count; the model's native scale). An unknown section or key, another `settings_version`,
+or a value the run or Cellpose would refuse is refused when the settings are loaded, updated or saved, naming it.
 `request_parameters(settings, "cellpose")` gives the flat parameters of one request
 (`common` overlaid with the section), as MorphoFeature passes them. The experiment
 description (`morphobricks.toml`), the run manifest and the records are not settings.
