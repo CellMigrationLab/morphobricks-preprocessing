@@ -153,6 +153,7 @@ def test_a_run_mixing_rgb_and_fluorescence_units_is_refused(tmp_path):
     mixed = next(item for item in fixtures("valid") if item.name.startswith("v29_"))
     with pytest.raises(ValueError, match="mix rgb and fluorescence"):
         make_clean_run(tmp_path / "run", description=mixed.data)
+    assert not (tmp_path / "run" / "experiment").exists()  # #540: refused before writing
 
 
 def test_an_invalid_description_is_refused_with_the_readers_error(tmp_path):
