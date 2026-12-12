@@ -1656,7 +1656,7 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    notebook saves only over the draft it read or last saved. When the other one saved since,
    the change is refused with `R_DRAFT_CHANGED` ("Not saved: the draft changed"), nothing is
    written and the other notebook's listed acquisitions, confirmations and tags stay as they
-   are; press **Check folder** in step 1 to read them, then give your change again.
+   are; press **Scan the folders** in step 1 to read them, then give your change again.
    In fast mode this holds also when you correct the acquisition's image header so that it fits
    its row: it is not tagged from its header but stays listed ("a refused unit is never tagged
    from its header, even one that fits now; confirm its tags") until you confirm it. In fast
