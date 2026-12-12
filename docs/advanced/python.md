@@ -30,14 +30,17 @@ type) are returned for you to review, never applied by themselves.
 The step functions are importable from `morphobricks_preprocessing`; every name of the
 workflow (results, answer types, refusals) is in `morphobricks_preprocessing.workflow`.
 
-Where the routes still differ: the notebook's *Check and save* publishes through the same
-description service as `register_dataset` (`description_service`: candidate, check, one writer),
-but from its saved draft; the command line publishes fast mode only (strict answers are Python
-and the notebook); the Cellpose notebooks' segmentation and the combined notebook's mask
-registration do not yet call `segment_dataset` and `register_masks`. The run's settings are
-resolved by one function on every route (`run_request.resolve_run_request`: Python's
-`settings=`, the command line's `run --settings FILE`, the notebook's *Load settings*), and the
-number of workers defaults to Auto, capped at half the available memory, on every route.
+Where the routes still differ:
+
+- The notebook's *Check and save* publishes through the same description service as
+  `register_dataset`, but from its saved draft.
+- The command line publishes fast-mode descriptions only; strict answers need Python or the
+  notebook.
+- The Cellpose notebooks' segmentation and the combined notebook's mask registration do not yet
+  call `segment_dataset` and `register_masks`.
+
+The run's settings are resolved by one function on every route
+(`run_request.resolve_run_request`), and `workers` defaults to `"auto"` everywhere.
 
 ## Quick start
 
@@ -101,7 +104,7 @@ inputs = mp.RunInputs.open(result.output_folder)  # what every later brick opens
 
 The output folder is `my_experiment_MorphoBricks_Preprocessing` beside the experiment unless
 you give one (`scan_dataset("my_experiment", "elsewhere")`, and the same `output_folder` to the
-other steps). Give it to the next brick, for example
+other steps). Give it to the next tool, for example
 `fiberfeatures.run_folder(result.output_folder, settings="fibres.toml")`.
 
 ## Describing the experiment
@@ -177,52 +180,69 @@ run again: unchanged images are not read again.
 
 ## Validating and preprocessing
 
+### Validating
+
 `validate_dataset(experiment, output_folder=None, *, exclude=None, masks_folder=None,
-mask_axes=None, missing_as_singleton=None, write_report=True)` is `check`: `check.ok`,
-`check.issues`, `check.suggested_axes` (a suggestion), `check.image_type.suggested`,
-`check.report`. `write_report=False` writes nothing.
+mask_axes=None, missing_as_singleton=None, write_report=True)` is the command `check`. It returns
+`check.ok`, `check.issues`, `check.suggested_axes` (a suggestion only),
+`check.image_type.suggested` and `check.report`. With `write_report=False` it writes nothing.
+
+### Planning
 
 `plan_preprocessing` takes the same inputs plus `axes`, reads the headers only, and says where
-each input comes from: `plan.axes_source` is `"given"`, `"recorded"` (the earlier run's) or
-`"headers"` (every image names its axes); without any, `plan.problems` asks for `axes`.
-`preprocess_dataset(plan, *, settings=None, image_type=None, progress=None, run_options=None)`
-(everything after `plan` is keyword-only)
-runs it with `run_experiment`. `settings` is a settings file (TOML or JSON, ADR 0011), a
-mapping of its sections, or a `run_request.RunRequest`, resolved by
-`run_request.resolve_run_request(plan, settings)`: each `[common]` key the settings name wins,
-then the value the earlier run recorded (bins, histogram range and quantiles,
-`min_central_bins`, intensity limits, `verify_content`), then the default; a partial file
-changes only what it names. `workers` defaults to `"auto"` capped at half the memory available
-when the run starts (`max_ram = 0`: no cap), and to one image at a time when that memory
-cannot be read or the default cap cannot hold the largest image to read (the warning
-`default_cap_read_serially`, recorded in `run_execution.json` and `result.serial_reason`); a
-`max_ram` you give refuses such an image (`image_over_max_ram`). The request is bound to the
-earlier run the plan read: if another run is published in the output folder before this one
-takes its lock, the run is refused (`earlier_run_changed`); plan again. The plan states the inputs the run will use, `plan.inputs` (each given,
-else the earlier run's: exclusions, masks folder and mask axes, `missing_as_singleton`), and
-the image type, `plan.image_type_used` with `plan.image_type_source`: given (`image_type=`),
-else the one type the published description declares for every acquisition (`"described"`),
-else the earlier run's (`"recorded"`). The headers' suggestion is never applied. The command
-line's `run` prints this same plan and runs it, so both always agree.
+each input comes from:
 
-Omitted and explicit inputs differ: `exclude=None` keeps the earlier run's exclusions,
-`exclude=()` clears them; `masks_folder=None` keeps the recorded masks folder,
-`masks_folder=False` drops it.
+- `plan.axes_source` is `"given"`, `"recorded"` (from the previous run) or `"headers"` (every
+  image names its axes). Without any of these, `plan.problems` asks for `axes`.
+- `plan.inputs` lists the inputs the run will use, each given or else recorded by the previous
+  run: exclusions, masks folder and mask axes, `missing_as_singleton`.
+- `plan.image_type_used` and `plan.image_type_source`: the type you gave (`image_type=`), else
+  the one type the published description declares for every acquisition (`"described"`), else
+  the previous run's (`"recorded"`). The headers' suggestion is never applied.
+
+The command `run` prints this same plan and runs it, so both always agree. Omitted and explicit
+inputs differ: `exclude=None` keeps the previous exclusions and `exclude=()` clears them;
+`masks_folder=None` keeps the recorded masks folder and `masks_folder=False` drops it.
+
+The plan is bound to the previous run it read. If another run is published in the output folder
+before this one starts, the run is refused (`earlier_run_changed`): plan again.
+
+### Running and settings
+
+`preprocess_dataset(plan, *, settings=None, image_type=None, progress=None, run_options=None)`
+runs the plan; every argument after `plan` is keyword-only. `settings` is a settings file (TOML
+or JSON), a mapping of its sections, or a `run_request.RunRequest`. For each `[common]` key, the
+value the settings name is used; else the value the previous run recorded (bins, histogram range
+and quantiles, `min_central_bins`, intensity limits, `verify_content`); else the default. A
+partial settings file therefore changes only what it names. Details are on the
+[settings page](settings.md#precedence-partial-and-complete-files).
+
+### Memory and workers
+
+`workers` defaults to `"auto"`, capped at half the memory available when the run starts
+(`max_ram = 0`: no cap). The run reads one image at a time instead when that memory cannot be
+read or the cap cannot hold the largest image; it warns `default_cap_read_serially`, recorded in
+`run_execution.json` and `result.serial_reason`. A `max_ram` you give refuses such an image
+instead (`image_over_max_ram`). Planes larger than `memory_limit` are read in blocks, with the
+same results.
 
 ## Reusing a registered dataset
 
-A registered dataset is reused, not rebuilt. Every later brick opens the output folder with
-`RunInputs.open`, which refuses a run that was stopped or is not current, and an experiment
-holding images or masks the run did not record (`UnrecordedFilesError`). Planning and
-preprocessing again reuses every input the earlier run recorded (axis roles, masks folder,
-exclusions, image type, settings) and reads only new or changed images:
+A registered dataset is reused, not rebuilt. Every later tool opens the output folder with
+`RunInputs.open`. It refuses a run that was stopped or is not current, and an experiment holding
+images or masks the run did not record (`UnrecordedFilesError`). It reads the recorded files
+again to verify their checksums, but recomputes nothing.
+
+Planning and preprocessing again reuses every input the previous run recorded (axis roles,
+masks folder, exclusions, image type, settings) and, in the default `restart` mode, reads only
+new or changed images:
 
 <!-- example: reusing -->
 ```python
 import morphobricks_preprocessing as mp
 
 out = "my_experiment_MorphoBricks_Preprocessing"
-inputs = mp.RunInputs.open(out)  # what every later brick opens
+inputs = mp.RunInputs.open(out)  # what every later tool opens
 print(inputs.experiment_root, inputs.manifest.image_type)
 
 plan = mp.plan_preprocessing("my_experiment")  # the recorded inputs, nothing restated
@@ -232,7 +252,7 @@ print(again.read, again.unchanged)  # nothing read again: every image is unchang
 ```
 
 After images or masks are added, register the change (a new folder needs a new description,
-as above) and run again before a later brick opens the folder. Run settings for a rerun are on
+as above) and run again before a later tool opens the folder. Run settings for a rerun are on
 the [settings page](settings.md).
 
 ## Masks
@@ -252,7 +272,7 @@ codes. Complete tested examples, in Python and on the command line, are on the
 `wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v2")` writes a binary tissue
 region for each 8-bit RGB image of a run (the `he-mask` extra). The rules `he_tissue_v1` and
 `he_tissue_v2` (the default) are provisional: inspect the masks, declare them `binary`, run again
-and validate, and use them as a region in the next brick, never as cells. The complete example
+and validate, and use them as a region in the next tool, never as cells. The complete example
 is on the [masks page](masks.md#he-tissue-masks).
 
 ## Cellpose

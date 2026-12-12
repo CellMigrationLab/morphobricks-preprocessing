@@ -1,11 +1,13 @@
 # Describe your experiment
 
-The experiment description (`morphobricks.toml` in the output folder) records your scientific
-declarations: the identity of every condition, biological repeat and technical repeat, which
-folders are paired, whether each biological repeat was prepared and imaged comparably, and what
-every channel is. [Register your dataset](../usage.md#your-first-analysis) publishes it in
-*fast mode*, one channel list for every image with the proposed IDs accepted. This page is for
-the cases fast mode does not cover.
+Before MorphoBricks compares conditions, it needs to know what your folders mean: which
+condition, biological repeat and technical repeat each image belongs to, which preparations were
+matched, whether each repeat was prepared and imaged comparably, and what every channel shows.
+These scientific declarations are stored in the experiment description (`morphobricks.toml` in
+the output folder). [Register your dataset](../usage.md#your-first-analysis) states them in
+*fast mode*: one channel list for every image, with the proposed IDs accepted. Use this page when
+your experiment does not fit fast mode. You decide every answer here; nothing is filled in for
+you.
 
 ## When you need this
 
@@ -29,7 +31,7 @@ and 6 ([user guide](user_guide.md#8-step-5-design)).
 - For strict answers and pairing, the axis roles you confirm (`mp.AxisMapping`), because each
   acquisition's channel count is read through them.
 
-## What differs from the standard workflow
+## What changes
 
 Fast mode states everything at once with `FastStatements`. The cases below state more with
 `workflow.DraftAnswers`, the same answers the notebook saves: one answer per condition,
@@ -60,6 +62,11 @@ then keyed by the paired labels. A group holds at most one folder per condition
 
 ## Comparability
 
+Pairing and comparability are separate statements. Pairing says which folders come from one
+biological preparation. Comparability says that, within a repeat, the conditions were prepared
+and imaged in the same way (same staining, microscope and acquisition settings). Paired repeats
+can still be acquired differently, and comparable repeats need not be paired.
+
 `comparable=True` (`--comparable`) states that, in every biological repeat, the samples of the
 different conditions were prepared and imaged comparably, and records the day you said so
 (`confirmed_on`). With `DraftAnswers`, each `RepeatAnswer(id, confirmed_on)` states it for one
@@ -71,7 +78,7 @@ design is a design to review.
 
 When acquisitions differ (another order, an extra channel), answer each acquisition with a
 `UnitAnswer` listing its channel IDs by C position, and give each channel ID a `ChannelAnswer`
-with the header names you confirm for it. A missing channel stays missing: a later brick asking
+with the header names you confirm for it. A missing channel stays missing: a later tool asking
 for it is refused for the acquisitions that lack it, never given zeros. In fast mode, an image
 whose header contradicts the shared list stops publication and lists every such image
 (`R_FAST_LAYOUT_CONTRADICTION`).
@@ -112,7 +119,7 @@ ids_experiment/
 ```
 
 <details>
-<summary><strong>Python</strong></summary>
+<summary><strong>Python — Give explicit identities</strong></summary>
 
 <!-- example: explicit-ids -->
 ```python
@@ -137,7 +144,7 @@ print(list(mp.scan_dataset("ids_experiment").description.conditions))  # ['ctrl'
 </details>
 
 <details>
-<summary><strong>Command line (CLI)</strong></summary>
+<summary><strong>CLI — Give explicit identities</strong></summary>
 
 <!-- example: explicit-ids-cli -->
 ```bash
@@ -169,7 +176,7 @@ There is no command-line route for pairing; use Python or the notebook (step 5, 
 or pairing**).
 
 <details>
-<summary><strong>Python</strong></summary>
+<summary><strong>Python — Pair differently named repeats</strong></summary>
 
 <!-- example: explicit-pairing -->
 ```python
@@ -227,7 +234,7 @@ layouts/
 There is no command-line route for strict answers; use Python or the notebook (step 3).
 
 <details>
-<summary><strong>Python</strong></summary>
+<summary><strong>Python — Describe different channel layouts</strong></summary>
 
 <!-- example: strict-layouts -->
 ```python
@@ -277,6 +284,6 @@ if not result.written:
 
 </details>
 
-A later brick asking for `FN` is refused for `ctrl`, and one asking for `DNA` reads C0 in `ctrl`
+A later tool asking for `FN` is refused for `ctrl`, and one asking for `DNA` reads C0 in `ctrl`
 and C1 in `treated`. Without `axes`, `preview.suggested_axes` shows the roles the headers
 suggest, for you to review.

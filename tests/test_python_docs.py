@@ -36,6 +36,7 @@ PYTHON = ADVANCED / "python.md"
 DESCRIBE = ADVANCED / "describe-your-experiment.md"
 SETTINGS = ADVANCED / "settings.md"
 OUTPUTS = ADVANCED / "outputs-and-quality-control.md"
+HISTOGRAMS = ADVANCED / "histogram-table.md"
 OUT = "my_experiment_MorphoBricks_Preprocessing"
 
 # Every marked example of every advanced page, and so every test that runs it: a new example is
@@ -45,6 +46,7 @@ DOCUMENTED = {
     DESCRIBE: {"explicit-ids", "explicit-ids-cli", "explicit-pairing", "strict-layouts"},
     SETTINGS: {"settings-workflow", "settings-workflow-cli"},
     OUTPUTS: {"review-output"},
+    HISTOGRAMS: {"histogram-table"},
     ADVANCED / "masks.md": {
         "existing-masks", "existing-masks-cli", "convert-mask", "convert-mask-cli",
         "he-tissue-masks", "he-tissue-masks-cli", "cellpose",
@@ -171,3 +173,14 @@ def test_reviewing_an_output_folder_reads_its_checks_and_opens_it(tmp_path, monk
     assert len(names["qc"]) == 8  # four planes, two channels
     assert names["manifest"].image_type == "fluorescence"
     assert names["inputs"].output_folder == tmp_path / OUT
+
+
+# --- The histogram table in a later tool --------------------------------------------------
+
+
+def test_the_histogram_table_example_writes_reads_and_normalises(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    found = run_python(HISTOGRAMS, "histogram-table")
+    assert len(found["records"]) == 1 and found["records"][0].condition == "ctrl"
+    assert found["normalized"].shape == found["plane"].shape
+    assert 0 <= found["normalized"].min() and found["normalized"].max() <= 1

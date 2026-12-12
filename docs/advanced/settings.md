@@ -1,9 +1,21 @@
 # Settings
 
-This page lists every setting of preprocessing and of its Cellpose segmentation: what it
-does, its default, its unit, when to change it, and whether it changes the measurements, only
-the quality warnings, or only how the run is executed. The essential workflow (load, change,
-save, run) is in [Register your dataset](../usage.md#change-the-settings).
+Settings control how preprocessing runs and how strictly it checks your images; they never
+describe your experiment. This page helps you find the setting for what you want to do, then
+lists every setting of preprocessing and of Cellpose segmentation: what it does, its default and
+unit, when to change it, and whether it can change your measurements, only the quality warnings,
+or only how the run is carried out. The essential workflow (load, change, save, run) is in
+[Register your dataset](../usage.md#change-the-settings).
+
+## What do you want to do?
+
+| Your goal | Settings | Changes measurements? |
+|---|---|---|
+| Recompute every image | `mode` ([reuse and verification](#reuse-and-verification)) | No |
+| Run faster, or use less memory | `workers`, `max_ram`, `memory_limit` ([execution and memory](#execution-and-memory)) | No |
+| Change how histograms resolve intensities | `bin_count`, `histogram_range`, `robust_quantiles` ([histogram construction](#histogram-construction)) | Yes |
+| Get fewer or more quality warnings | `outlier_limit`, `saturation_limit`, `min_images`, `min_central_bins` ([intensity quality checks](#intensity-quality-checks)) | No |
+| Segment cells or nuclei differently | `model`, `diameter`, thresholds ([Cellpose settings](#cellpose-settings-cellpose)) | The masks, not the histograms |
 
 Every setting is declared once, with its default, unit and help, in the package's
 [`defaults.toml`](../../src/morphobricks_preprocessing/defaults.toml) (MorphoBricks-Spec
@@ -34,7 +46,7 @@ or *execution* (how the run works; the results are the same).
 
 | Setting | Default | Unit | What it does, and when to change it | Affects |
 |---|---|---|---|---|
-| `mode` | `"restart"` | | `restart` reuses the rows of unchanged images and reads new or changed ones; `full` reads every image again. Use `full` when you want a complete recomputation, for example after replacing images in place. | execution |
+| `mode` | `"restart"` | | `restart` reuses the rows of unchanged images and reads new or changed ones; rows are still recomputed when a setting that changes them (bins, range, axis roles, `verify_content`) differs from the previous run. `full` reads every image again. Use `full` when you want a complete recomputation. | execution |
 | `verify_content` | unset: as the earlier run recorded, `true` without one | | `true` reuses an earlier row only when the image's SHA-256 is the one recorded (every image is read once more to check it); `false` compares size and modification time only. Keep `true` unless reading every image again is too slow and nothing can change an image without changing its modification time. | execution |
 
 ### Execution and memory
@@ -49,9 +61,9 @@ or *execution* (how the run works; the results are the same).
 
 | Setting | Default | Unit | What it does, and when to change it | Affects |
 |---|---|---|---|---|
-| `bin_count` | unset: one bin per value for 8- and 16-bit images, 65,536 for wider integers, 10,000 for floats (or the earlier run's) | bins | Bins per plane, the same for every plane. With the defaults, 8- and 16-bit histograms are exact. Change it only when a later brick needs another resolution; every row is computed again. | measurements |
+| `bin_count` | unset: one bin per value for 8- and 16-bit images, 65,536 for wider integers, 10,000 for floats (or the earlier run's) | bins | Bins per plane, the same for every plane. With the defaults, 8- and 16-bit histograms are exact. Change it only when a later tool needs another resolution; every row is computed again. | measurements |
 | `histogram_range` | `"minmax"` | | For planes whose histogram is not exact: `minmax` bins each plane from its minimum to its maximum; `robust` bins between `robust_quantiles` and counts the pixels outside separately. Consider `robust` for floating-point or wide-integer images with rare extreme pixels. | measurements |
-| `robust_quantiles` | `[0.01, 99.99]` | % | The low and high quantiles of the robust range, `0 <= low < high <= 100`; also the bounds of the narrow-range check. | measurements (with `robust`), warnings |
+| `robust_quantiles` | `[0.01, 99.99]` | % | The low and high quantiles of the robust range, `0 <= low < high <= 100`. The narrow-range check also reports how many pixels lie outside them; its central range is a separate, fixed interval (see `min_central_bins`). | measurements (with `robust`) |
 
 ### Intensity quality checks
 
@@ -60,16 +72,16 @@ never change a value and never stop a run.
 
 | Setting | Default | Unit | What it does, and when to change it | Affects |
 |---|---|---|---|---|
-| `min_central_bins` | `100` | bins | The narrow-range check reports a channel whose central range (1st to 99.8th percentile) covers fewer bins than this. | warnings |
+| `min_central_bins` | `100` | bins | The narrow-range check reports a channel whose central range, the fixed 1st to 99.8th percentile interval, covers fewer bins than this. Only histograms that are not exact are checked. | warnings |
 | `outlier_limit` | `3.0` | robust deviations | How far an image or a biological repeat may lie from the others before it is reported. Raise it when noisy data give many false warnings. | warnings |
 | `saturation_limit` | `0.01` | fraction | The fraction of saturated pixels above which an image is reported (`0.01` is 1 %); at least 0 and below 1. | warnings |
-| `min_images` | `5` | values | The fewest values a comparison needs (images of a condition and repeat, or the other repeats); smaller groups are not compared. | warnings |
+| `min_images` | `5` | images | The fewest images of a condition and biological repeat an image-outlier comparison needs; smaller groups are not compared. It does not apply to the repeat comparison (`repeat_intensity_shift`), which always needs at least 4 biological repeats with the channel in a condition. | warnings |
 
 ## Cellpose settings (`[cellpose]`)
 
 These configure the optional Cellpose segmentation
 ([masks](user_guide.md#making-masks-with-cellpose-optional)); preprocessing itself ignores them.
-The masks Cellpose makes define the objects later bricks measure, so the model and its
+The masks Cellpose makes define the objects later tools measure, so the model and its
 thresholds are scientific choices: review the masks.
 
 | Setting | Default | Unit | What it does, and when to change it | Affects |
@@ -128,7 +140,7 @@ tolerant outlier limit, keep it beside your results, and give it to the run. The
 is the registered dataset of the first analysis of [Register your dataset](../usage.md#your-first-analysis).
 
 <details>
-<summary><strong>Python</strong></summary>
+<summary><strong>Python — Write, edit and use a settings file</strong></summary>
 
 <!-- example: settings-workflow -->
 ```python
@@ -158,7 +170,7 @@ print(cellpose_settings(load_settings("lab.toml")))  # the [cellpose] section, f
 </details>
 
 <details>
-<summary><strong>Command line (CLI)</strong></summary>
+<summary><strong>CLI — Write, edit and use a settings file</strong></summary>
 
 <!-- example: settings-workflow-cli -->
 ```bash

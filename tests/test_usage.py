@@ -97,12 +97,12 @@ def test_each_example_is_python_first_then_the_cli_each_collapsed():
         python = text.index(f"<!-- usage: {name} -->")
         cli = text.index(f"<!-- usage: {name}-cli -->")
         assert python < cli
-        for marker in (python, cli):
+        for marker, route in ((python, "Python"), (cli, "CLI")):
             opened = text.rfind("<details>", 0, marker)
             assert opened != -1 and text.rfind("</details>", 0, marker) < opened  # inside one
             assert "open" not in text[opened : text.index(">", opened)]  # collapsed by default
-        assert text.count("<summary><strong>Python</strong></summary>") >= 2
-        assert text.count("<summary><strong>Command line (CLI)</strong></summary>") >= 2
+            summary = re.search(r"<summary>(.*?)</summary>", text[opened:marker], re.S)
+            assert summary and summary.group(1).startswith(f"<strong>{route} — "), summary
 
 
 def test_the_first_analysis_is_the_python_guide_s_tested_quick_start():

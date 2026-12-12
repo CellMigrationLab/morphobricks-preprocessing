@@ -1,40 +1,28 @@
 # Register your dataset
 
-Registering a dataset turns your organised images into a reusable, validated MorphoBricks
-dataset: an output folder that records what your experiment is (conditions, biological repeats,
-channels, axes, pixel sizes, masks), the checks made on it, and one intensity histogram per
-channel of every image plane. Every compatible MorphoBricks analysis tool starts from this
-folder. Publishing the experiment description with `register_dataset` is one step of the
-process, not all of it. Your images are never changed: everything is written to the separate
-output folder.
+This page takes you from organised image folders to a registered MorphoBricks dataset: one
+output folder that records your experimental design, channels, axes, pixel sizes and masks, the
+checks made on your images, and an intensity histogram of each channel of every image plane.
+Every compatible MorphoBricks analysis tool opens this folder, so you describe and check your
+experiment once and reuse it. Your images are never changed.
 
 ## Before you start
 
-**Organise your images first**, as described in [Organise your data](organise-your-data.md).
-The folders give every image its condition and repeats.
+Organise your images first, as described in [Organise your data](organise-your-data.md): the
+folders give every image its condition and repeats.
 
-**Choose a route.** Each route registers the same dataset:
+Choose how you want to work. Each route registers the same dataset:
 
-- **The notebook** [`MorphoBricks_Preprocessing.ipynb`](../notebooks/MorphoBricks_Preprocessing.ipynb),
-  a widget app for Google Colab, JupyterLab and LabConstrictor. It is the most complete route:
-  it can also edit a published description, change the pairing of repeats and describe
-  acquisitions with different channel layouts.
-- **Python**: the functions this page shows. Everything the notebook records can be stated
-  from Python.
-- **The command line** (`morphobricks-preprocessing`): the same steps for a new experiment with
-  one channel list shared by every image. Editing a published description, explicit pairing,
-  per-acquisition channel layouts and Cellpose need Python or the notebook.
+| You prefer | Use | What it covers |
+|---|---|---|
+| Clicking through steps, no code | [The preprocessing notebook](../notebooks/MorphoBricks_Preprocessing.ipynb) in Google Colab, JupyterLab or LabConstrictor | Everything, including editing a published description, explicit pairing and different channel layouts |
+| A script you can rerun | Python, as on this page | Everything the notebook records |
+| A terminal | The command `morphobricks-preprocessing` | A new experiment with one channel list for every image; no Cellpose |
 
-**Nothing is guessed.** Every scientific statement is yours: what each channel is and its
-stored order, which folders are which condition and biological repeat, whether the repeats were
-prepared and imaged comparably, the role of each image axis, missing pixel sizes and what each
-mask is. Proposed IDs, suggested axes and the suggested image type are shown for you to review,
-never applied by themselves. The brick does not correct or normalise images; later bricks
-normalise from its histograms.
-
-**What you need.** Python 3.11 or newer, Git and an internet connection; for the notebook,
-JupyterLab or Google Colab. The output is written next to the experiment folder, as
-`<experiment>_MorphoBricks_Preprocessing`.
+Nothing is guessed: proposed identities, axes and image types are shown for you to review,
+never applied by themselves. Images are not corrected or normalised; later tools normalise from
+the recorded histograms. You need Python 3.11 or newer and Git, or Google Colab for the
+notebook.
 
 ## Installation
 
@@ -46,53 +34,57 @@ python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellM
 
 This installs the release v0.10.1 and its command `morphobricks-preprocessing`. Optional extras
 (OME-Zarr input, the H&E tissue mask, the notebook widgets), special environments and
-installation problems are on the [installation page](advanced/installation.md). The notebook
-installs its release by itself, in its cell 1.
+installation problems are covered in [installation in detail](advanced/installation.md). The
+notebook installs its release itself, in its first cell.
 
 ## Prepare your inputs
 
-Know the answers to these questions before you start. Each one is a statement you make, and the
-brick records it:
+Have the answers to these questions ready. Each is a scientific statement that is recorded with
+your dataset:
 
-| Information | What you must know | When it is not simple |
+| Information | What you must know | If it is not simple |
 |---|---|---|
 | Experiment folder | Where the organised images are. | [Organise your data](organise-your-data.md) |
-| Conditions and repeats | The actual experimental design: which folders are matched preparations. | [Explicit identities and pairing](advanced/describe-your-experiment.md#explicit-pairing) |
-| Channel identities | The biological meaning of each channel and its stored order (C0, C1, ...). | [Different channel layouts](advanced/describe-your-experiment.md#different-channel-layouts-strict-answers) |
-| Image type | Separate channels (`channels`, for example fluorescence) or colour images (`rgb`). | [Supported images](advanced/user_guide.md#reference-c-supported-images) |
-| Axes | The meaning of each image dimension (channel, time, depth, Y, X). | [Axes](advanced/calibration-and-conversion.md#what-differs-from-the-standard-workflow) |
-| Calibration | Verified pixel sizes, when the headers do not give the right ones. | [Stating pixel sizes](advanced/calibration-and-conversion.md#stating-pixel-sizes) |
-| Comparability | Whether the samples of each biological repeat were prepared and imaged comparably. | [Comparability](advanced/describe-your-experiment.md#comparability) |
-| Masks | Which masks exist, and what each represents (instance labels or binary). | [Masks](advanced/masks.md) |
+| Conditions and repeats | The actual design: which folders come from matched preparations. | [Explicit identities and pairing](advanced/describe-your-experiment.md#explicit-pairing) |
+| Channels | What each channel shows, and its stored order (C0, C1, ...). | [Different channel layouts](advanced/describe-your-experiment.md#different-channel-layouts-strict-answers) |
+| Image type | Separate channels (`channels`, such as fluorescence) or colour (`rgb`). | [Supported images](advanced/user_guide.md#reference-c-supported-images) |
+| Axes | What each image dimension is: channel, time, depth, Y or X. | [Axis roles](advanced/calibration-and-conversion.md#axis-roles) |
+| Calibration | Verified pixel sizes, if the headers lack them or are wrong. | [Stating pixel sizes](advanced/calibration-and-conversion.md#stating-pixel-sizes) |
+| Comparability | Whether the samples of each biological repeat were prepared and imaged in the same way. | [Comparability](advanced/describe-your-experiment.md#comparability) |
+| Masks | Which masks exist, and whether each is binary or instance labels. | [Masks](advanced/masks.md) |
 
-Z-stacks must be projected to 2-D copies first, and images with wrong axis metadata are
-corrected by writing copies ([calibration, axes and conversion](advanced/calibration-and-conversion.md)).
+Z-stacks must first be projected to 2-D copies, and images with wrong axis metadata corrected
+by writing copies ([calibration, axes and conversion](advanced/calibration-and-conversion.md)).
 
 ### Prepare your images with preprocessing
 
-Every MorphoBricks brick that analyses an experiment starts from a registered dataset. If you
-came here from another brick:
+Every MorphoBricks tool that analyses an experiment starts from a registered dataset. If you
+came here from another tool:
 
 1. Arrange the images as in [Organise your data](organise-your-data.md).
-2. Describe the experiment and run preprocessing: the notebook, or
-   [Your first analysis](#your-first-analysis) below.
-3. Give the output folder (`my_experiment_MorphoBricks_Preprocessing`) to the next brick.
+2. Describe the experiment and run preprocessing, in the notebook or as in
+   [Your first analysis](#your-first-analysis).
+3. Give the output folder (`my_experiment_MorphoBricks_Preprocessing`) to that tool.
 
 ## Your first analysis
 
-![The registration workflow: organise, discover and describe, review and publish, validate and plan, preprocess, the registered dataset, then downstream bricks; optional branches for conversion, calibration and masks](images/workflow.svg)
+![Registration workflow: organise your data, discover the experiment, review and publish your description, validate and plan the run, preprocess, and obtain the registered dataset used by downstream tools; optional branches for Z-stacks or wrong axes, missing pixel sizes and masks](images/workflow.svg)
+
+*Registration in five stages. The orange stage is yours: nothing is recorded until you have
+reviewed and confirmed the description. Dashed boxes are needed only in special cases and show
+where they rejoin the workflow.*
 
 | Step | Purpose | Python function |
 |---|---|---|
-| Discover | Identify the folders and propose identities for them; nothing is written. | `scan_dataset` |
-| Describe | Check your scientific statements against every image header; nothing is written. | `describe_dataset` |
-| Publish | Record the confirmed experiment description (`morphobricks.toml`). | `register_dataset` |
-| Validate | Check the folders, headers and masks against the description. | `validate_dataset` |
-| Plan | Resolve the run's inputs (axes, image type, exclusions, masks). | `plan_preprocessing` |
+| Discover | Find the folders and propose identities; nothing is written. | `scan_dataset` |
+| Describe | Check your statements against every image header; nothing is written. | `describe_dataset` |
+| Publish | Record the confirmed description (`morphobricks.toml`). | `register_dataset` |
+| Validate | Check folders, headers and masks against the description. | `validate_dataset` |
+| Plan | Resolve the run's inputs: axes, image type, exclusions, masks. | `plan_preprocessing` |
 | Preprocess | Read one 2-D plane at a time and compute the histograms. | `preprocess_dataset` |
-| Open | Verify and use the registered dataset, as every later brick does. | `RunInputs.open` |
+| Open | Open the registered dataset, as every later tool does. | `RunInputs.open` |
 
-The example experiment has two conditions and one biological repeat, every image storing
+The example experiment has two conditions and one biological repeat; every image stores
 collagen (C0) then fibronectin (C1):
 
 ```text
@@ -107,22 +99,26 @@ my_experiment/
             field_02.tif
 ```
 
-**Review before you publish.** Publishing records your statements as the description every
-later tool relies on. Before it:
+### Review before you publish
 
-1. Read the proposed identities: in Python `scan.draft.conditions` and `scan.open_questions`; on
-   the command line the output of the first `describe`, which only previews. Each condition,
-   biological repeat and technical repeat must match your actual experiment.
-2. Check your declarations against the preview: the channel list and its order, the image type,
-   and any `blockers` or `issues` the preview reports.
-3. Only then give `accept_ids=True` (`--accept-ids`), which accepts the reviewed IDs, and
-   `comparable=True` (`--comparable`), which states that every biological repeat was prepared
-   and imaged comparably. They are scientific statements, not settings to get past a question.
+Publishing records your description as the reference every later tool relies on, so review it
+first. Run the discovery and the preview (the first lines of the Python example, or the first
+`describe` command), then check:
 
-Replace the folder, the channel names and the date with your own.
+1. **Identities.** Each proposed condition and biological repeat matches your experiment, and
+   folders with the same repeat name under two conditions really are one matched preparation.
+2. **Channels and image type.** The channel list is in the order the images store it, and the
+   image type is right.
+3. **Comparability.** The samples of every biological repeat were prepared and imaged in the
+   same way.
+4. **Open problems.** The preview reports no `blockers` or `issues`.
+
+Only then confirm: `accept_ids=True` (`--accept-ids`) accepts the reviewed identities and
+`comparable=True` (`--comparable`) states comparability. These are scientific statements, not
+switches to get past a question. Replace the folder, channel names and date with your own.
 
 <details>
-<summary><strong>Python</strong></summary>
+<summary><strong>Python — Complete registration example</strong></summary>
 
 <!-- usage: first-analysis -->
 ```python
@@ -170,7 +166,7 @@ inputs = mp.RunInputs.open(result.output_folder)  # what every later brick opens
 </details>
 
 <details>
-<summary><strong>Command line (CLI)</strong></summary>
+<summary><strong>CLI — Complete registration example</strong></summary>
 
 <!-- usage: first-analysis-cli -->
 ```bash
@@ -180,42 +176,43 @@ morphobricks-preprocessing check my_experiment
 morphobricks-preprocessing run my_experiment
 ```
 
-Run the commands one at a time, in this order, and **stop at the first one that does not
-succeed**: it exits with a non-zero status and says what to fix. The first `describe` is the
-preview to review; the second publishes. `check` validates the described inputs; `run` plans,
-preprocesses and prints the output folder.
+Run the commands one at a time, in this order, and stop at the first one that does not succeed:
+it ends with a non-zero exit status and says what to fix. The first `describe` only previews;
+review its output before the second, which publishes. `check` validates the described inputs;
+`run` plans, preprocesses and prints the output folder.
 
 </details>
 
 Axis roles are read from the headers when every image names its axes; otherwise state them
 (`axes=mp.AxisMapping("CYX", ("C", "Y", "X"))` in Python, `run --axes CYX` on the command line).
 
-**In the notebook**, open
-[the preprocessing notebook](../notebooks/MorphoBricks_Preprocessing.ipynb)
-(`MorphoBricks_Preprocessing.ipynb`) and run its code cells in order. Its seven steps (Images,
-Axes, Channels, Masks, Design, Check and save, Run) are this workflow: step 6 is the review and
-publication, step 7 the plan and preprocessing. The notebook step by step is in the
-[user guide, from cell 1](advanced/user_guide.md#3-notebook-cells-1-to-3-install-drive-open-the-app).
+**In the notebook**, run the cells of
+[the preprocessing notebook](../notebooks/MorphoBricks_Preprocessing.ipynb) in order: step 6
+is the review and publication, step 7 the plan and preprocessing. Each step is described in the
+[user guide](advanced/user_guide.md#3-notebook-cells-1-to-3-install-drive-open-the-app).
 Cellpose segmentation is in [the Cellpose notebook](../notebooks/MorphoBricks_Cellpose.ipynb)
 and [the combined notebook](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
 
 ## Change the settings
 
-Settings change how the run is executed and checked, never your scientific statements. A
-settings file is TOML with a `[common]` section for the run and a `[cellpose]` section for
-segmentation. The workflow:
+Settings change how the run is carried out and checked, never your scientific statements. A
+settings file has a `[common]` section for preprocessing and a `[cellpose]` section for
+segmentation. To use one:
 
 1. Load the defaults, or an existing settings file.
 2. Change the settings you need.
-3. Save the settings file.
-4. Give it to the run.
+3. Save the file.
+4. Pass it to the run.
 
-A key the file names wins; a key it leaves out keeps the value the earlier run recorded, else
-the default. The examples below, run after the first analysis, read every image again
-(`mode = "full"`; the default `restart` reuses the rows of unchanged images):
+A setting the file names is used; a setting it leaves out keeps the value of the previous run,
+or else the default.
+
+The most common change is the run mode. By default (`restart`), a rerun reads only new or
+changed images, and recomputes rows whose bins, range, axis roles or content verification
+changed. `full` reads every image again, as in these examples:
 
 <details>
-<summary><strong>Python</strong></summary>
+<summary><strong>Python — Change preprocessing settings</strong></summary>
 
 <!-- usage: settings -->
 ```python
@@ -238,7 +235,7 @@ print(result.read)  # every image, read again
 </details>
 
 <details>
-<summary><strong>Command line (CLI)</strong></summary>
+<summary><strong>CLI — Change preprocessing settings</strong></summary>
 
 <!-- usage: settings-cli -->
 ```bash
@@ -251,8 +248,8 @@ The first command writes every setting at its default to `run.toml`. Before the 
 
 </details>
 
-Every setting, its unit, its default and what it affects are on the
-[settings page](advanced/settings.md). Special cases have their own pages:
+Every setting, with its unit, default and effect, is on the [settings page](advanced/settings.md).
+Special cases have their own pages:
 [different channel layouts](advanced/describe-your-experiment.md#different-channel-layouts-strict-answers),
 [explicit axis roles](advanced/calibration-and-conversion.md#named-axis-copies-of-images-that-do-not-name-their-axes),
 [calibration corrections](advanced/calibration-and-conversion.md#stating-pixel-sizes),
@@ -264,47 +261,50 @@ Every setting, its unit, its default and what it affects are on the
 
 ## Check that it worked
 
+Your dataset is ready when:
+
+- [ ] the run finished and reported the output folder;
+- [ ] you have read the intensity warnings and looked at the images they name;
+- [ ] if you use masks, the mask validation passed.
+
+In Python these are `result.written` and `result.output_folder`, `result.intensity` (warnings
+and checks not made) and, with masks, `workflow.validate_masks(...).ok`; on the command line,
+`run` prints the folder and warnings and `masks` validates the masks.
+`mp.RunInputs.open(result.output_folder)` opens the dataset as every later tool does: it reads
+the recorded files to verify their checksums, but recomputes no histogram.
+
 The output folder holds:
 
 | File | What it means |
 |---|---|
-| `plane_histograms.parquet` | One row per image plane, one intensity histogram per channel: the table later bricks read. |
+| `plane_histograms.parquet` | One row per image plane, with a histogram of each channel: the table later tools read. |
 | `morphobricks.toml` | Your published experiment description. |
-| `run_manifest.json` | What the run read and recorded: images, fingerprints, axes, pixel sizes, settings. |
-| `discovery_report.txt` | The checks of the folders and headers, with every warning and its action. |
+| `run_manifest.json` | What was read and recorded: images, checksums, axes, pixel sizes, settings. |
+| `discovery_report.txt` | The checks of folders and headers, with every warning and what to do. |
 
-In Python, `result.written` is True when the run wrote its output, in `result.output_folder`;
-`result.intensity` holds the intensity warnings, and
-`mp.RunInputs.open(result.output_folder)` opens the dataset as every later brick does. On the
-command line, `run` prints the output folder and the warnings.
-
-**Give the output folder, not the experiment folder, to the next brick.** A registered dataset
-can be reused by every compatible brick; a rerun reads only new or changed images.
-
-**Intensity warnings are prompts to look, not verdicts**: they never change a result and never
-stop a run. **A successful run does not prove that your samples are comparable**: whether the
-biological repeats were prepared and imaged comparably remains your scientific judgement.
-
-Every output file, warning and failure, and how a later brick opens the folder:
+Give the output folder, not the experiment folder, to the next tool. Intensity warnings are
+prompts to look, never corrections, and a successful run does not prove that your samples are
+comparable: that remains your judgement. Every file, warning and failure is explained in
 [Outputs and quality control](advanced/outputs-and-quality-control.md).
 
 ## If something does not work
 
-Each problem has a stable `code`, a message and an `action`. The most common:
+Each problem has a stable code, a message and a suggested action. The most common:
 
-| Symptom | Reason | Action |
+| Symptom | Cause | What to do |
 |---|---|---|
-| The description is not published (`blockers`) | Some answer is still open. | Give the statement each blocker names, then publish again. |
-| `A_DESCRIPTION_REQUIRED` | No published description. | Publish it (`register_dataset`, `describe --publish` or notebook step 6). |
-| `R_FAST_LAYOUT_CONTRADICTION` | Some acquisitions store other channels than your list. | [Describe each acquisition on its own](advanced/describe-your-experiment.md#different-channel-layouts-strict-answers). |
+| The description is not published (`blockers`) | A question is still unanswered. | Answer what each blocker names, then publish again. |
+| `A_DESCRIPTION_REQUIRED` | No description has been published. | Publish it (`register_dataset`, `describe --publish` or notebook step 6). |
+| `R_FAST_LAYOUT_CONTRADICTION` | Some acquisitions store other channels than your list. | [Describe each acquisition separately](advanced/describe-your-experiment.md#different-channel-layouts-strict-answers). |
 | `tiff_outside_leaf`, `folder_too_deep` | The folders do not follow the hierarchy. | Rearrange them ([Organise your data](organise-your-data.md)). |
 | `z_stack_not_supported` | An image has several depth slices. | [Project the Z-stacks](advanced/calibration-and-conversion.md#projecting-z-stacks). |
-| `axes_*`, or the plan asks for `axes` | The roles disagree with the header, or none are given. | State the roles, or [write named-axis copies](advanced/calibration-and-conversion.md#named-axis-copies-of-images-that-do-not-name-their-axes). |
-| `output_locked` | Another run holds the output folder, or a run was killed. | Wait, or remove the lock of a stopped run ([failures](advanced/outputs-and-quality-control.md#failures)). |
+| `axes_*`, or the plan asks for `axes` | The axis roles disagree with the header, or none were given. | State the roles, or [write named-axis copies](advanced/calibration-and-conversion.md#named-axis-copies-of-images-that-do-not-name-their-axes). |
+| `output_locked` | Another run is using the output folder, or a run was interrupted. | Wait, or remove the lock of an interrupted run ([failures](advanced/outputs-and-quality-control.md#blocking-errors)). |
 | `UnrecordedFilesError` | Images or masks were added after the run. | Register the change and run again. |
 
-Every code is in the [user guide, Reference G](advanced/user_guide.md#reference-g-every-message-code),
-and the full troubleshooting table in [section 14](advanced/user_guide.md#14-troubleshooting).
+Every code is listed in the [user guide, Reference G](advanced/user_guide.md#reference-g-every-message-code),
+with the full troubleshooting table in [section 14](advanced/user_guide.md#14-troubleshooting).
 The rest of the documentation is listed in the [advanced index](advanced/README.md).
 
-**Your dataset is registered and ready to be used by compatible MorphoBricks analysis tools.**
+Once the run has finished, you have reviewed the warnings and any masks have passed validation,
+**your dataset is registered and ready to be used by compatible MorphoBricks analysis tools.**

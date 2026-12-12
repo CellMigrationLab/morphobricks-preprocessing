@@ -1,6 +1,6 @@
 # Installation in detail
 
-The [Register your dataset](../usage.md#installation) shows the plain tagged install. This page adds the
+[Register your dataset](../usage.md#installation) shows the plain tagged install. This page adds the
 optional extras, the development install and how the notebooks set themselves up. Cellpose and
 PyTorch are not dependencies of the package: the Cellpose notebooks install them when you ask
 ([user guide, Reference B](user_guide.md#reference-b-cellpose-in-detail)).
@@ -69,7 +69,7 @@ LabConstrictor's
    matches the notebook.
 4. `current_version` and `notebook_name` are the variables LabConstrictor reads;
    [`notebooks/notebook_latest_versions.yaml`](../../notebooks/notebook_latest_versions.yaml) tracks
-   the published notebook version. The setup output also reports preprocessing, normalization
+   the published notebook version. The setup output also reports preprocessing, normalisation
    and ipywidgets versions and the selected source.
 5. On Colab the setup installs the `notebook` and `zarr` extras; locally it installs the
    `notebook` extra when needed. The scientific processing remains in the package:
@@ -78,7 +78,7 @@ LabConstrictor's
    JupyterLab/LabConstrictor before their release candidate is tagged; see
    [docs/developer/colab-release-check.md](../developer/colab-release-check.md).
 
-From a terminal, see the [command line](cli.md).
+From a terminal, follow the CLI example in [Register your dataset](../usage.md#your-first-analysis); every command and option is in the [command-line reference](user_guide.md#reference-e-the-command-line-in-detail).
 
 ## Upgrading
 
@@ -90,6 +90,6 @@ v0.5.1 (conversion record version 3): convert the originals again into a new fol
 converted. Since v0.6.0 (Spec ADR 0005) a mask declared `binary` must hold, in each file, only
 0 and one other value, as integers or booleans: a file that passed before with two positive
 values, or as floats, is refused at the mask step; redeclare the mask `instances` or
-`parent_labels`, or fix the file, and run the mask step again. The other bricks read resolver
+`parent_labels`, or fix the file, and run the mask step again. The other tools read resolver
 contract version 3 and an objects use with `RunInputs.read_objects`. See the
 [CHANGELOG](../../CHANGELOG.md).

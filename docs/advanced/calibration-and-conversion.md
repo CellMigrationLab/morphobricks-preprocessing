@@ -1,86 +1,109 @@
 # Calibration, axes and conversion
 
-Preprocessing reads each image's pixel sizes and axis roles from its metadata, and analyses
-2-D planes. This page is for images whose metadata lack or contradict what you know, and for
-Z-stacks: stating verified pixel sizes, correcting axis roles with named-axis copies, projecting
-Z-stacks to 2-D copies, and converting images to OME-Zarr. Nothing here is guessed: every size
-and role is your statement, and the original images are only read.
+Measurements in micrometres need verified pixel sizes, and every analysis needs to know which
+image dimension is depth, channel, time, Y or X. Preprocessing reads both from the image
+metadata. This page is for images whose metadata lack or contradict what you know, and for
+images that need new copies: Z-stacks to project, axes to name, or a different file format.
+Each operation needs your decision; nothing is guessed, and the original images are only read.
+It follows [Register your dataset](../usage.md#prepare-your-inputs).
 
 ## When you need this
 
-| Your situation | What to do | What must be renewed |
+| Your situation | Operation | Then |
 |---|---|---|
-| The headers give no pixel size, or a wrong one | State the verified sizes (`calibration.csv`) | Run preprocessing again |
-| The images do not name their axes, or name them wrongly | State the roles for the run, or write named-axis copies | Copies: describe, publish and run them |
-| The images are Z-stacks | Write 2-D projections (maximum, mean or sum) | Describe, publish and run the copies |
-| Large images, such as RGB slides, that later bricks should read in windows | Write OME-Zarr copies ([example](#ome-zarr-copies-of-rgb-images)) | Describe, publish and run the copies |
+| The headers give no pixel size, or a wrong one | Calibration: state the verified sizes | Preprocess again; no histogram changes |
+| The images do not name their axes, or name them wrongly | State the roles for the run, or write named-axis copies | Copies: describe and preprocess them |
+| The images are Z-stacks | Projection: write 2-D copies (maximum, mean or sum) | Describe and preprocess the copies |
+| Large images, such as RGB slides, that later tools should read in windows | Conversion: write OME-Zarr copies ([example](#ome-zarr-copies-of-rgb-images)) | Describe and preprocess the copies |
+
+## Axis roles
+
+![Schematic: a Z-stack stored in the order Z, C, Y, X with the role of each dimension, and four cards comparing calibration (pixel size stated, pixels unchanged, no copies), axis correction (metadata name your roles, pixels unchanged, copies), projection (depth slices combined, pixels changed, copies) and conversion (same pixels in another format, copies)](../images/image-operations.svg)
+
+*Schematic. An image file stores its dimensions in an order; the role of each is what it
+means. The four operations on this page differ in what they change.*
+
+A file stores its dimensions in an order, for example `ZCYX`: depth slices, then channels, then
+rows and columns. The roles are your statement of what each stored dimension is. They are read
+from the headers when every image names its axes. Otherwise you state them for the run
+(`plan_preprocessing(axes=...)`, `run --axes`), or write named-axis copies whose metadata name
+them, which the command line needs before it can publish a description.
+
+In Python, `AxisMapping` takes the dimensions as the file stores them (a plain stack's pages
+are `I`, an RGB TIFF's colour samples `S`) and your role for each. On the command line,
+`--axes` lists your roles in stored order.
 
 ## What you need
 
-- For calibration: a registered dataset (or at least its output folder) and pixel sizes you have
-  verified, for example from the microscope's acquisition settings or a calibration slide.
-- For copies: the actual stored order of each image's dimensions and the role of each
-  (`ZCYX`, `CYX`, `YXC` for RGB TIFFs, whose colour samples are stored last), and a new, empty
+- For calibration: a registered dataset and pixel sizes you have verified, for example from the
+  microscope's acquisition settings or a calibration slide.
+- For copies: the stored order of each image's dimensions and the role of each, and a new, empty
   folder outside the experiment for the copies.
 
-## What differs from the standard workflow
+## What changes
 
-**Calibration** changes no pixel and no histogram. Statements are written to `calibration.csv`
-in the output folder; the next run records each image's sizes with their source (`header`,
-`stated` or `pixels`) and recomputes no row. The most specific statement applies: an image's
-over its folder's, a folder's over the whole experiment's (`.`). A stated size that differs from
-the header is used and reported (`calibration_differs_from_header`). An image with neither a
-header size nor a statement is reported as uncalibrated, never given a size.
+**Calibration** changes no pixel and no histogram. Your statements are written to
+`calibration.csv` in the output folder, and the next run records each image's sizes with their
+source (`header`, `stated` or `pixels`) without recomputing any histogram. The most specific
+statement applies: an image's over its folder's, a folder's over the whole experiment's (`.`). A
+stated size that differs from the header is used and reported
+(`calibration_differs_from_header`). An image with neither a header size nor a statement is
+reported as uncalibrated, never given a size.
 
-**Axis roles** are read from the headers when every image names its axes; otherwise you state
-them for the run (`plan_preprocessing(axes=...)`, `run --axes`). Publishing from the command line
-needs images whose headers state their channel count, so images that do not name their axes are
-first written as **named-axis copies** (`convert --axes`), whose metadata name your roles.
-
-**Copies are a new experiment folder.** `convert_experiment` (`convert`) writes the copies with
+**Copies form a new experiment folder.** `convert_experiment` (`convert`) writes the copies with
 the experiment's folders and file names, and a conversion record
 (`.morphobricks-conversion.json`) listing every original and copy with their checksums. Each
-plane of a copy holds exactly the values preprocessing reads from the original: same pixel type,
-nothing rescaled. Projected copies always need their own description and output folder. A later
-run refuses a folder of copies that changed after the conversion
-(`copy_changed_after_conversion`): convert the originals again into a new folder.
+copy must be described and preprocessed as its own dataset. A folder of copies that changed after
+conversion is refused (`copy_changed_after_conversion`): convert the originals again into a new
+folder.
 
-**Projection** combines the depth slices of each channel and time point: `max`, `mean` or `sum`
-(optionally over a range of slices), with the pixel-type rules of the contract. It is a
-scientific choice: a maximum projection and a sum describe different quantities. The run
-records the projection, and later bricks can read which method made each image.
+- *Axis correction* and *conversion* keep the pixel values: each plane of a copy holds exactly
+  the values preprocessing reads from the original, with the same pixel type.
+- *Projection* combines the depth slices of each channel and time point (`max`, `mean` or
+  `sum`, optionally over a range of slices). It is a scientific choice: a maximum projection and
+  a sum describe different quantities. The run records the method, and later tools can read it.
+
+**Masks are not converted.** Your masks folder stays outside the copies, and a mask is only
+valid for a copy whose planes correspond to it pixel for pixel. After a projection, a mask made
+for one slice or for the stack is not automatically valid for the projected image; the run
+records such masks and warns (`masks_on_projected_images`). After a Y/X swap, masks of the
+original images no longer align. Make or check the masks on the copies.
 
 ## Parameters
 
-| Python | Command line | Meaning |
+| Operation | Python | Command line |
 |---|---|---|
-| `wf.calibration_entry(target, axis, size, unit)` | `calibrate EXP --size TARGET AXES SIZE UNIT` | One statement: target `.` (the whole experiment), a folder or an image, relative to the experiment; axis `X`, `Y`, `Z` or `T` (`XY` for both on the command line); a positive size; a unit (`nm`, `um`, `mm`, ...). |
-| `wf.update_calibration(out, change)` | `calibrate EXP --size ...`, `--pixels ...`, `--remove ...` | Change `calibration.csv` under the output folder's lock. |
-| `mp.AxisMapping("ZCYX", ("Z", "C", "Y", "X"))` | `--axes ZCYX` | In Python, the dimensions as the file stores them (a plain stack's pages are `I`, as `plan.axes` and `suggested_axes` show them) and your role for each; on the command line, your roles in stored order. |
-| `wf.convert_experiment(exp, axes, destination, ...)` | `convert EXP --to DESTINATION --axes ROLES` | Write copies whose metadata name your roles. |
-| `projection=wf.Projection("max")` | `--project max` | Project Z-stacks: `max`, `mean` or `sum`. |
-| `store="ome-zarr"` | `--store ome-zarr` | Write OME-Zarr copies (OME-NGFF 0.4); reading them needs the `zarr` extra. |
-| `wf.preview_conversion(exp, axes, destination, ...)` | (printed by `convert`) | What would be written, before writing it. |
+| State a pixel size | `wf.calibration_entry`, `wf.update_calibration` | `calibrate EXP --size TARGET AXES SIZE UNIT` |
+| State the roles for a run | `axes=mp.AxisMapping(...)` | `run --axes ROLES` |
+| Write named-axis copies | `wf.convert_experiment(exp, axes, destination)` | `convert EXP --to DEST --axes ROLES` |
+| Project Z-stacks | `projection=wf.Projection("max")` | `--project max` |
+| Write OME-Zarr copies | `store="ome-zarr"` | `--store ome-zarr` |
+| Preview a conversion | `wf.preview_conversion(...)` | printed by `convert` |
+
+A calibration statement has a target (`.` for the whole experiment, a folder or an image,
+relative to the experiment), an axis (`X`, `Y`, `Z` or `T`; `XY` for both on the command line), a
+positive size and a unit (`nm`, `um`, `mm`, ...). A deliberately uncalibrated image is stated
+with `--pixels`. The complete signatures are in the examples below and in the
+[user guide](user_guide.md#stating-pixel-sizes-calibrate).
 
 ## Expected output
 
-- Calibration: `calibration.csv` in the output folder, and after the next run each image's sizes
-  and their source in `run_manifest.json` (`RunInputs` gives them to later bricks).
-- Copies: the destination folder with the copies and `.morphobricks-conversion.json`; after
-  describing and running them, a registered dataset of the copies whose manifest records the
-  conversion (and the projection).
+- Calibration: `calibration.csv` in the output folder and, after the next run, each image's
+  sizes and their source in `run_manifest.json`, which `RunInputs` gives to later tools.
+- Copies: the destination folder with the copies and `.morphobricks-conversion.json`; once
+  described and preprocessed, a registered dataset whose manifest records the conversion and any
+  projection.
 
 ## Quality checks and limitations
 
-- Never state a size you have not verified. A deliberately uncalibrated image is stated with
-  `--pixels` (`unit` `pixels`), never left to look calibrated.
+- Never state a size you have not verified.
 - A Z or T size is recorded only for images that have that axis; a projection whose metadata
   still give the stack's z-step gets no Z size.
 - After a Y/X swap the copy has no X or Y size unless both were equal: state them again.
 - `convert` keeps each image's stored order of dimensions; images stored in different orders
   must be exported again in one order. A plain stack holding several dimensions interleaved
   cannot be split by roles: save it again with its dimensions named.
-- Masks are never converted: keep using your masks folder, outside the folder of copies.
+- OME-Zarr copies cannot record that an image is RGB: declare `image_type="rgb"` yourself.
 - Every option and refusal is in the user guide:
   [stating pixel sizes](user_guide.md#stating-pixel-sizes-calibrate) and
   [named-axis copies](user_guide.md#named-axis-copies-convert).
@@ -95,7 +118,7 @@ size; the microscope's settings give 0.65 µm in X and Y for the whole experimen
 that registered dataset:
 
 <details>
-<summary><strong>Python</strong></summary>
+<summary><strong>Python — State verified pixel sizes</strong></summary>
 
 <!-- example: calibration -->
 ```python
@@ -121,7 +144,7 @@ print(mp.RunInputs.open(out).manifest.files[0].pixel_sizes)  # X and Y: 0.65, st
 </details>
 
 <details>
-<summary><strong>Command line (CLI)</strong></summary>
+<summary><strong>CLI — State verified pixel sizes</strong></summary>
 
 <!-- example: calibration-cli -->
 ```bash
@@ -150,7 +173,7 @@ plain/
 ```
 
 <details>
-<summary><strong>Python</strong></summary>
+<summary><strong>Python — Write named-axis copies</strong></summary>
 
 <!-- example: named-axis-copies -->
 ```python
@@ -187,7 +210,7 @@ if not result.written:
 </details>
 
 <details>
-<summary><strong>Command line (CLI)</strong></summary>
+<summary><strong>CLI — Write named-axis copies</strong></summary>
 
 <!-- example: named-axis-copies-cli -->
 ```bash
@@ -218,7 +241,7 @@ my_zstacks/
 ```
 
 <details>
-<summary><strong>Python</strong></summary>
+<summary><strong>Python — Project Z-stacks and register the copies</strong></summary>
 
 <!-- example: projection -->
 ```python
@@ -257,7 +280,7 @@ print(mp.RunInputs.open(result.output_folder).projection.method)  # max
 </details>
 
 <details>
-<summary><strong>Command line (CLI)</strong></summary>
+<summary><strong>CLI — Project Z-stacks and register the copies</strong></summary>
 
 <!-- example: projection-cli -->
 ```bash
@@ -271,7 +294,7 @@ morphobricks-preprocessing run my_zstacks_max
 
 ### OME-Zarr copies of RGB images
 
-Large RGB slides (brightfield, H&E) are best read by later bricks in windows, which OME-Zarr
+Large RGB slides (brightfield, H&E) are best read by later tools in windows, which OME-Zarr
 copies allow: each copy is stored in chunks of one plane by at most 1024 x 1024 pixels. Here an
 organised experiment of RGB TIFF images is converted to OME-Zarr, then described, registered and
 preprocessed as its own experiment:
@@ -303,7 +326,7 @@ The copies are written to `my_experiment_zarr`, as `field_01.ome.zarr` and so on
 image keeps its position ID. The registered dataset is `my_experiment_zarr_MorphoBricks_Preprocessing`.
 
 <details>
-<summary><strong>Python</strong></summary>
+<summary><strong>Python — Convert RGB images to OME-Zarr and register them</strong></summary>
 
 <!-- example: ome-zarr-rgb -->
 ```python
@@ -340,7 +363,7 @@ print(mp.RunInputs.open(result.output_folder).manifest.image_type)  # rgb
 </details>
 
 <details>
-<summary><strong>Command line (CLI)</strong></summary>
+<summary><strong>CLI — Convert RGB images to OME-Zarr and register them</strong></summary>
 
 <!-- example: ome-zarr-rgb-cli -->
 ```bash

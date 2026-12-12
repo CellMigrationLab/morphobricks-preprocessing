@@ -1,34 +1,32 @@
 # Organise your data
 
-MorphoBricks reads the experimental design of your images from their folders: which condition
-each image belongs to, which biological preparation it comes from, which well or dish it was
-imaged in, and which masks go with it. This page shows how to arrange the folders so that this
-design is recorded correctly. It needs no programming, and it applies to every MorphoBricks tool
-that starts from a registered dataset.
+A comparison between conditions is only as good as the record of how the images were obtained.
+Before any analysis, MorphoBricks needs to know which condition each image belongs to, which
+independent preparation it comes from, which well or dish it was imaged in, and which masks go
+with it. You record this by arranging your images in folders. This page shows how, needs no
+programming, and applies to every MorphoBricks tool that starts from a registered dataset.
 
 When your folders are ready, continue with [Register your dataset](usage.md).
 
 ## What you need
 
-**Images.** MorphoBricks reads:
+| You have | Supported | Note |
+|---|---|---|
+| TIFF images | `.tif`, `.tiff`, OME-TIFF, ImageJ hyperstacks | |
+| OME-Zarr images | OME-NGFF 0.4 and 0.5, one image per `.zarr` folder | Needs the `zarr` [installation extra](advanced/installation.md) |
+| Fluorescence images | One or more separate channels | |
+| Colour images | RGB, such as brightfield or H&E slides | |
+| Time-lapses | Each time point is analysed as its own 2-D plane | |
+| Z-stacks | Only as 2-D projections | Project them first ([projecting Z-stacks](advanced/calibration-and-conversion.md#projecting-z-stacks)) |
+| Several positions, scenes or tiles in one file | Not yet | Export each position as its own file |
+| Masks (optional) | Label images of cells, nuclei, tissue or other regions | See [Organise your masks](#organise-your-masks) |
 
-- TIFF files (`.tif`, `.tiff`), including OME-TIFF and ImageJ hyperstacks;
-- OME-Zarr images (OME-NGFF 0.4 and 0.5), one image per `.zarr` folder (an optional extra of
-  the [installation](advanced/installation.md));
-- fluorescence images with one or more channels, or RGB colour images such as brightfield or
-  H&E slides;
-- time-lapse images: each time point is analysed as its own plane;
-- masks (optional): label images that mark cells, nuclei, tissue or other regions.
+Every image of one experiment has the same pixel type (integer or floating point).
 
-Every image of one experiment has the same pixel type.
-
-**File formats and analysed dimensions are different things.** A file format can store more than
-MorphoBricks analyses. MorphoBricks analyses **2-D planes**. A Z-stack (more than one depth slice)
-is refused with `z_stack_not_supported`, even in a supported format: make 2-D projected copies
-first ([projecting Z-stacks](advanced/calibration-and-conversion.md#projecting-z-stacks)). Files
-holding several positions, scenes or tiles are not supported yet: export each position as its
-own file. The complete list is in the
-[user guide, Reference C](advanced/user_guide.md#reference-c-supported-images).
+A file format can store more than MorphoBricks analyses. Analysis is of **2-D planes**: a
+time-lapse is split into one plane per time point, but a Z-stack, which has several depth
+slices, is refused with `z_stack_not_supported` even in a supported format. The complete list
+is in the [user guide, Reference C](advanced/user_guide.md#reference-c-supported-images).
 
 ## Understand the experiment hierarchy
 
@@ -45,6 +43,12 @@ own file. The complete list is in the
 
 The folders under the experiment folder have up to three levels: the condition, the biological
 repeat and, optionally, the technical repeat. The images are in the last folder of each branch.
+
+![Schematic of the experiment hierarchy: my_experiment holds the conditions ctrl and treated; each holds biological repeats repeat_01 and repeat_02; repeat_01 has the same name under both conditions and is one paired preparation; repeat_01 holds the technical repeats well_01 and well_02; a well holds the fields of view field_01.tif and field_02.tif](images/hierarchy.svg)
+
+*Schematic of the hierarchy. Conditions are what you compare; biological repeats are
+independent preparations; technical repeats are wells or dishes of one preparation; each field
+of view is one image file. The tree below is the same layout as it appears on disk.*
 
 <!-- organise: hierarchy -->
 ```text
@@ -136,9 +140,16 @@ my_experiment/
             field_01.tif
 ```
 
-**Matching biological-repeat names mean pairing.** `ctrl/repeat_01` and `treated/repeat_01` are
-recorded as two conditions of one biological repeat, and later tools may normalise and compare
-them together. Use the same name only for one matched preparation, prepared and imaged together.
+Matching biological-repeat names mean pairing: `ctrl/repeat_01` and `treated/repeat_01` are
+recorded as the two conditions of one biological preparation, and later tools may normalise and
+compare them together. Use the same name only when the folders really come from one matched
+preparation.
+
+Pairing and comparable acquisition are separate statements. Pairing, set by the folder names,
+says that two conditions share one preparation. Comparability, which you confirm when you
+register the dataset, says that the samples of each biological repeat were prepared and imaged
+in the same way (same staining, microscope and settings). Paired repeats are not automatically
+comparable, and unpaired repeats can be.
 
 ### C. Unpaired biological repeats
 
@@ -267,10 +278,13 @@ my_masks/
                 field_01.tif
 ```
 
-- **Keep masks out of the experiment folder**, and the experiment and output folders out of the
-  masks folder: everything in the experiment folder is read as images.
+- **Keep masks out of the experiment folder**, and keep the experiment and output folders out of
+  the masks folder: everything in the experiment folder is read as an image.
 - **Mask paths match image paths.** `my_masks/Cells/ctrl/repeat_01/field_01.tif` is the `Cells`
   mask of `my_experiment/ctrl/repeat_01/field_01.tif`, with the width and height of its image.
+- **A time-lapse needs one mask plane per time point.** A single 2-D mask is never applied to
+  every time point of a time-lapse: it is refused (`mask_planes_mismatch`). Save the mask with
+  the time points of its image.
 - **Each mask type has its own identity.** `Cells`, `Nuclei` and `Tissue` are declared
   separately.
 - **Binary masks and instance labels are different.** An instance-label mask gives every object

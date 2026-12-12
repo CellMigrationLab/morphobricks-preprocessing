@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="470" viewBox="0 0 760 470" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">The experiment hierarchy</title>
+  <desc id="desc">Schematic. An experiment folder holds conditions (ctrl and treated). Each condition holds biological repeats, the independent preparations; repeat_01 under ctrl and repeat_01 under treated have the same name and so are one paired preparation. A biological repeat may hold technical repeats such as wells, and each well holds fields of view, one image file each. Cells measured later in a field are observations, not further repeats.</desc>
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .lv { font-size: 13px; font-weight: bold; fill: #4a5568; letter-spacing: 0.4px; }
+      .sub { font-size: 12px; fill: #4a5568; }
+      .n { font-size: 14px; fill: #1a202c; font-family: Menlo, Consolas, monospace; }
+      .e { fill: #f1f3f5; stroke: #6b7280; stroke-width: 1.4; }
+      .c { fill: #eaf1fb; stroke: #3b6fb6; stroke-width: 1.5; }
+      .b { fill: #e6f4ea; stroke: #2e7d32; stroke-width: 1.5; }
+      .t { fill: #fdf2e9; stroke: #c05621; stroke-width: 1.4; }
+      .f { fill: #ffffff; stroke: #6b7280; stroke-width: 1.2; }
+      .line { stroke: #6b7280; stroke-width: 1.3; fill: none; }
+      .pair { stroke: #2e7d32; stroke-width: 2; fill: none; stroke-dasharray: 6 4; }
+      .pl { font-size: 13px; fill: #1f5f24; font-style: italic; }
+      .note { font-size: 13px; fill: #374151; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="760" height="470" rx="12"/>
+
+  <text class="lv" x="20" y="40">EXPERIMENT</text>
+  <text class="lv" x="20" y="112">CONDITION</text>
+  <text class="sub" x="20" y="130">what you compare</text>
+  <text class="lv" x="20" y="202">BIOLOGICAL REPEAT</text>
+  <text class="sub" x="20" y="220">independent preparation</text>
+  <text class="lv" x="20" y="292">TECHNICAL REPEAT</text>
+  <text class="sub" x="20" y="310">optional: well, dish</text>
+  <text class="lv" x="20" y="382">FIELD OF VIEW</text>
+  <text class="sub" x="20" y="400">one image file</text>
+
+  <rect class="e" x="370" y="20" width="160" height="34" rx="6"/>
+  <text class="n" x="388" y="42">my_experiment/</text>
+
+  <rect class="c" x="240" y="100" width="120" height="34" rx="6"/>
+  <text class="n" x="275" y="122">ctrl/</text>
+  <rect class="c" x="540" y="100" width="120" height="34" rx="6"/>
+  <text class="n" x="565" y="122">treated/</text>
+  <path class="line" d="M450,54 L450,74 L300,74 L300,100 M450,74 L600,74 L600,100"/>
+
+  <rect class="b" x="200" y="190" width="104" height="34" rx="6"/>
+  <text class="n" x="209" y="212">repeat_01/</text>
+  <rect class="b" x="316" y="190" width="104" height="34" rx="6"/>
+  <text class="n" x="325" y="212">repeat_02/</text>
+  <rect class="b" x="500" y="190" width="104" height="34" rx="6"/>
+  <text class="n" x="509" y="212">repeat_01/</text>
+  <rect class="b" x="616" y="190" width="104" height="34" rx="6"/>
+  <text class="n" x="625" y="212">repeat_02/</text>
+  <path class="line" d="M300,134 L300,160 L252,160 L252,190 M300,160 L368,160 L368,190 M600,134 L600,160 L552,160 L552,190 M600,160 L668,160 L668,190"/>
+  <path class="pair" d="M252,224 C252,252 552,252 552,224"/>
+  <text class="pl" x="330" y="266">same name: one paired preparation</text>
+
+  <rect class="t" x="168" y="280" width="84" height="34" rx="6"/>
+  <text class="n" x="178" y="302">well_01/</text>
+  <rect class="t" x="262" y="280" width="84" height="34" rx="6"/>
+  <text class="n" x="272" y="302">well_02/</text>
+  <path class="line" d="M252,224 L252,240 M252,240 L210,240 L210,280 M252,240 L304,240 L304,280"/>
+
+  <rect class="f" x="140" y="370" width="128" height="34" rx="4"/>
+  <text class="n" x="150" y="392">field_01.tif</text>
+  <rect class="f" x="278" y="370" width="128" height="34" rx="4"/>
+  <text class="n" x="288" y="392">field_02.tif</text>
+  <path class="line" d="M210,314 L210,370 M210,340 L342,340 L342,370"/>
+
+  <text class="note" x="430" y="380">Cells, nuclei or patches measured in a field</text>
+  <text class="note" x="430" y="398">are observations, not further repeats.</text>
+  <text class="note" x="20" y="450">Schematic: the other branches continue the same way. A missing level is recorded as “single”.</text>
+</svg>

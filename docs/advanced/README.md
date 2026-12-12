@@ -1,41 +1,29 @@
 # Advanced documentation
 
-The two shared pages, [Organise your data](../organise-your-data.md) and
-[Register your dataset](../usage.md), are the place to start. These pages hold the detail behind it:
-every notebook widget, command, setting, output file and message code, and the rules other
-bricks rely on.
+Start with the two shared pages, [Organise your data](../organise-your-data.md) and
+[Register your dataset](../usage.md). Come here when one of them sends you to a special case,
+or when you need the exact rules: every setting, command, output file and message code, and the
+contract other MorphoBricks tools rely on.
 
 ## User documentation
 
-- [User guide](user_guide.md): the detailed notebook and technical reference manual. The notebook step by step, with the Python call and the command
-  beside each step, then the reference (folders, Cellpose, supported images, every widget, every
-  command, output files, every message code, settings, installation and Google Colab).
-- [Preprocessing from Python](python.md): the dataset workflow (`scan_dataset` to
-  `preprocess_dataset`), changing a published description, reusing a registered dataset,
-  masks, H&E tissue masks, Cellpose, calibration and conversion, errors. Its examples run in
-  the tests.
-- [Describe your experiment](describe-your-experiment.md): explicit identities, pairing,
-  comparability and different channel layouts (strict answers).
-- [Masks](masks.md): existing masks, converting masks, the H&E tissue mask and Cellpose.
-- [Calibration, axes and conversion](calibration-and-conversion.md): verified pixel sizes,
-  named-axis copies, Z projections and OME-Zarr copies.
-- [Outputs and quality control](outputs-and-quality-control.md): the output files, the
-  intensity warnings and notes, failures, provenance and the handoff to a later brick.
-- [Settings](settings.md): every preprocessing and Cellpose setting, what it changes, and how
-  settings files take precedence.
-- [Command line](cli.md): a complete workflow with `morphobricks-preprocessing` and its other
-  commands.
-- [Installation in detail](installation.md): the extras, the development install, the notebook
-  setup on Google Colab and JupyterLab, and upgrading from an earlier version.
-- [The histogram table in a later brick](histogram-table.md): reading `plane_histograms.parquet`
-  and deriving normalization parameters with `morphobricks_normalization`.
-- [Contract](contract.md): the rules other bricks rely on (folders, axes, pixel types,
-  histograms, the run manifest, masks, the run-folder entry). Changing it may need a new
-  `schema_version`.
+| Page | Use it when you need to |
+|---|---|
+| [Describe your experiment](describe-your-experiment.md) | Give explicit identities, pair differently named repeats, state comparability per repeat, or describe different channel layouts |
+| [Masks](masks.md) | Declare existing masks, convert masks, make H&E tissue masks or segment with Cellpose |
+| [Calibration, axes and conversion](calibration-and-conversion.md) | State pixel sizes, correct axis roles, project Z-stacks or convert to OME-Zarr |
+| [Settings](settings.md) | Find and change any preprocessing or Cellpose setting |
+| [Outputs and quality control](outputs-and-quality-control.md) | Understand the output files, errors, warnings and checks not performed |
+| [Preprocessing from Python](python.md) | Script the whole workflow, change a published description or reuse a dataset |
+| [Command-line reference](user_guide.md#reference-e-the-command-line-in-detail) | Look up every command and option (each task page has its own CLI example) |
+| [Installation in detail](installation.md) | Install extras, set up Colab or JupyterLab, or upgrade |
+| [The histogram table in a later tool](histogram-table.md) | Understand how histograms are built and read them in another tool |
+| [User guide](user_guide.md) | Look up the detailed notebook and technical reference manual: every notebook step and widget, every command option, output file and message code |
+| [Contract](contract.md) | Check the formats and rules other MorphoBricks tools rely on |
 
 ## Developer documentation and records
 
-These pages are for contributors; they are not needed to use the brick.
+These pages are for contributors; they are not needed to use preprocessing.
 
 - [Development conventions](../developer/development.md): environment, layout, style, code
   standards, tests, benchmarks, Spec conformance tests, versioning.
@@ -67,7 +55,7 @@ Pre-alpha; the current release is v0.10.1 (what is planned next is in
 - Optional masks: pairing, header checks, and a mask step that writes `mask_relationships.json`
 - Running an experiment end to end, updating earlier output incrementally, resuming
   interrupted runs and publishing results in one crash-consistent step
-- Reading a run from another brick: `RunInputs.open(output_folder)`
+- Reading a run from another tool: `RunInputs.open(output_folder)`
 - The shared pieces of every brick's entry on a run folder (Spec ADR 0007): the `RUN_FOLDER_*`
   refusals `RunInputs.open` raises with their codes, the `ENTRY_*` refusals, the entry settings
   reader (one ADR 0011 settings file, the Spec's closed list of defaults), the run record
@@ -78,7 +66,7 @@ Pre-alpha; the current release is v0.10.1 (what is planned next is in
   (`border_labels`) ([contract §22](contract.md))
 - A Cellpose notebook ([notebooks/MorphoBricks_Cellpose.ipynb](../../notebooks/MorphoBricks_Cellpose.ipynb))
   that makes masks for a described run, channels chosen by channel ID (Cellpose 4.2.1.1; not a
-  dependency of the brick)
+  dependency of the package)
 - A combined notebook ([notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb](../../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb)):
   the Preprocessing notebook's cells, then Cellpose segmentation of the run just made
   (Cellpose and PyTorch installed only when that cell is used and ticked) and the registration

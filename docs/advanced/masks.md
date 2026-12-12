@@ -1,70 +1,84 @@
 # Masks
 
-Masks mark the objects or regions of each image: cells, nuclei, a tissue region. They are
-optional. Preprocessing never uses them to change `plane_histograms.parquet`; it checks them
-and records them in the registered dataset, so that later bricks can measure objects or keep a
-region. This page covers existing masks, converting masks, the H&E tissue mask and Cellpose
-segmentation. How to arrange the masks folder is on [Organise your data](../organise-your-data.md#organise-your-masks).
+Masks mark the objects or regions you want to measure in each image: cells, nuclei, a tissue
+region. They are optional. Preprocessing checks them and records them in the registered dataset,
+so that later tools can measure objects or restrict a measurement to a region; masks never
+change the intensity histograms. For each mask type you decide what it represents. This page
+covers existing masks, converting masks, the H&E tissue mask and Cellpose segmentation. How to
+arrange the masks folder is on [Organise your data](../organise-your-data.md#organise-your-masks).
 
 ## When you need this
 
 | Your situation | What to do |
 |---|---|
-| You have segmentation masks (cells, nuclei, ...) | Declare them, run again with the masks folder, validate them |
-| A brick needs objects, and your mask is binary; or you have a class image | Convert the mask, then declare the new mask |
-| You have 8-bit H&E (RGB) slides and need the tissue region | Generate an H&E tissue mask (provisional rule) |
+| You have segmentation masks (cells, nuclei, ...) | Declare them, preprocess again with the masks folder, validate them |
+| A later tool needs objects, but your mask is binary; or you have a class image | Convert the mask, then declare the new mask |
+| You have 8-bit RGB H&E slides and need the tissue region | Generate an H&E tissue mask (provisional rule) |
 | You have no masks and need cells or nuclei | Segment with Cellpose (Python or the notebooks) |
 
 ## What you need
 
-- A registered dataset: the output folder of [Register your dataset](../usage.md). Masks come
-  after a first run.
-- A **masks folder outside the experiment folder**, one subfolder per mask type, each mask at
-  the path of its image (`my_masks/Cells/ctrl/repeat_01/field_01.tif` for
-  `my_experiment/ctrl/repeat_01/field_01.tif`), or the mask type as the file-name ending
-  (`my_masks/ctrl/repeat_01/field_01_cp_masks.tif`, as Cellpose saves them). OME-Zarr label
-  images inside an image are found automatically.
-- For each mask type, what it represents. This is your statement; it is never inferred from a
-  file:
+- A registered dataset: the output folder of [Register your dataset](../usage.md). Masks are
+  added after a first run.
+- A masks folder outside the experiment folder, with one subfolder per mask type and each mask
+  at the path of its image (`my_masks/Cells/ctrl/repeat_01/field_01.tif` for
+  `my_experiment/ctrl/repeat_01/field_01.tif`), or with the mask type as a file-name ending
+  (`my_masks/ctrl/repeat_01/field_01_cp_masks.tif`, as Cellpose saves them). Label images inside
+  an OME-Zarr image are found automatically.
+- Each mask with the width and height of its image and, for a time-lapse, one mask plane per
+  time point: a 2-D mask is never applied to every time point.
+- For each mask type, its representation. This is your statement; it is never inferred:
+
+![Schematic, not experimental data: a binary mask where all objects have the value 1 and touching objects merge; instance labels where each object has its own number; parent labels where several pieces share the number of their parent](../images/mask-representations.svg)
+
+*The three mask representations, drawn as a schematic.*
 
 | Representation | Meaning | Example |
 |---|---|---|
-| `instances` | Every object has its own whole number; 0 is the background. | Cellpose cells or nuclei |
-| `binary` | Foreground and background only: 0 and one other value (or true/false). | a tissue region |
-| `parent_labels` | One value per parent object, whose pixels may lie in several pieces. | mitochondria labelled with their cell's number |
+| `binary` | Inside or outside: 0 and one other value (or true/false). | A tissue region |
+| `instances` | Every object has its own whole number; 0 is the background. | Cells or nuclei from Cellpose |
+| `parent_labels` | One number per parent object, whose pixels may lie in several pieces. | Mitochondria labelled with their cell's number |
 
-A mask is a TIFF label image with the width and height of its image; for a time-lapse, one mask
-plane per time point. Every layout rule is in
-[the user guide, Reference A](user_guide.md#masks-optional).
+Every layout rule is in [the user guide, Reference A](user_guide.md#masks-optional).
 
-## What differs from the standard workflow
+## What changes
 
-Masks add three steps after a first run, and each changes what must be renewed:
+Masks add three steps after a first run:
 
 1. **Declare** each mask type and its representation (`workflow.register_masks`,
-   `declare-masks`). This updates the published description (`morphobricks.toml`); a type you
-   do not use can be ignored instead (`ignore=`, `--ignore`, recorded in `ignored_masks.toml`).
-2. **Run again** with the masks folder (`plan_preprocessing(..., masks_folder=...)`,
+   `declare-masks`). This updates the published description (`morphobricks.toml`). A type you do
+   not use can be ignored instead (`ignore=`, `--ignore`).
+2. **Preprocess again** with the masks folder (`plan_preprocessing(..., masks_folder=...)`,
    `run --masks`). The run records every mask file; unchanged images are not read again, and the
    histograms do not change.
-3. **Validate** the masks (`workflow.validate_masks`, `masks`): every mask's pixels are read
-   and checked against its declared representation, and the relationships between mask types
-   (which lie inside which) are written to `mask_relationships.json`. Later bricks accept only
-   validated masks (`A_MASK_UNCHECKED`).
+3. **Validate** the masks (`workflow.validate_masks`, `masks`). Every mask's pixels are read and
+   checked against its declared representation, and the relationships between mask types (which
+   lie inside which) are written to `mask_relationships.json`. Later tools accept only validated
+   masks (`A_MASK_UNCHECKED`).
 
-Adding, changing or converting masks later repeats the three steps. A later brick opening the
-dataset refuses masks the run did not record (`UnrecordedFilesError`).
+When you add, change or convert masks later, repeat the three steps. A later tool refuses masks
+the run did not record (`UnrecordedFilesError`).
 
 ## Parameters
 
-| Python | Command line | Meaning |
+| Step | Python (`workflow`) | Command line |
 |---|---|---|
-| `register_masks(out, {"Cells": "instances"}, masks_folder=...)` | `declare-masks --output OUT --masks FOLDER --type Cells=instances` | Your statement of each mask type's representation. For the file-name style, `--type cp_masks=instances:Cells` names the ending, then the mask ID. |
-| `plan_preprocessing(..., masks_folder=..., mask_axes=...)` | `run --masks FOLDER --mask-axes Cells=TYX` | The masks folder for the run; `mask_axes` states the axes of plain mask stacks of time points. `masks_folder=False` (`--no-masks`) drops a recorded folder. |
-| `validate_masks(output_folder=out)` | `masks --output OUT` | Read and check every recorded mask. |
-| `convert_masks(out, "Tissue", to_instances=...)` or `to_classes=...` | `convert-mask --output OUT --mask Tissue --to-instances ...` or `--to-classes ...` | The 8-connected objects of a binary mask, or one binary mask per class value of a class image. |
-| `generate_tissue_masks(out, mask_id=..., rule="he_tissue_v2")` | `tissue-mask --output OUT --to ... --rule he_tissue_v2` | A binary H&E tissue region per 8-bit RGB image. |
-| `segment_dataset(out, choice, masks_folder=...)` | (notebook or Python only) | Cellpose segmentation; its settings are on the [settings page](settings.md#cellpose-settings-cellpose). |
+| Declare | `register_masks` | `declare-masks --type Cells=instances` |
+| Record | `plan_preprocessing(masks_folder=...)` | `run --masks FOLDER` |
+| Validate | `validate_masks` | `masks --output OUT` |
+| Convert | `convert_masks` | `convert-mask` |
+| H&E tissue | `generate_tissue_masks` | `tissue-mask` |
+| Cellpose | `segment_dataset` | none |
+
+- For masks named by a file-name ending, `--type cp_masks=instances:Cells` gives the ending,
+  then the mask type.
+- `mask_axes` (`--mask-axes Cells=TYX`) states the axes of plain mask stacks of time points.
+- `masks_folder=False` (`--no-masks`) drops a recorded masks folder.
+- `convert_masks` writes the 8-connected objects of a binary mask (`to_instances`), or one binary
+  mask per class value of a class image (`to_classes`).
+- Cellpose settings are on the [settings page](settings.md#cellpose-settings-cellpose).
+
+The complete calls are in the examples below.
 
 ## Expected output
 
@@ -84,13 +98,13 @@ never overwritten.
   a time-lapse.
 - `mask_missing` warns about images without a mask of a kind others have: their objects of that
   kind cannot be measured.
-- **The H&E tissue rules `he_tissue_v1` and `he_tissue_v2` are provisional.** They are fixed
+- The H&E tissue rules `he_tissue_v1` and `he_tissue_v2` are provisional. They are fixed
   colour rules, not trained segmentations, and their sizes are in pixels. Inspect the masks and
   the "kept" share before you use them, and use the result as a region (`region_mask` in the
-  next brick), never as cells.
-- **Cellpose** is not a dependency. Its model is never substituted and a GPU that is not
+  next tool), never as cells.
+- Cellpose is not a dependency. Its model is never substituted and a GPU that is not
   available is refused, never replaced by the CPU. Review the masks it makes: they define the
-  objects later bricks measure.
+  objects later tools measure.
 - Every mask refusal is in the [user guide](user_guide.md#7-step-4-masks-optional) and
   [Reference G](user_guide.md#reference-g-every-message-code).
 
@@ -127,7 +141,7 @@ my_masks/
 ```
 
 <details>
-<summary><strong>Python</strong></summary>
+<summary><strong>Python — Declare, record and validate existing masks</strong></summary>
 
 <!-- example: existing-masks -->
 ```python
@@ -154,7 +168,7 @@ print(checked.path)
 </details>
 
 <details>
-<summary><strong>Command line (CLI)</strong></summary>
+<summary><strong>CLI — Declare, record and validate existing masks</strong></summary>
 
 <!-- example: existing-masks-cli -->
 ```bash
@@ -171,7 +185,7 @@ Continuing from the previous example, the connected pieces of the binary `Tissue
 the instance mask `TissueRegions`, which is then declared, recorded and validated like any mask:
 
 <details>
-<summary><strong>Python</strong></summary>
+<summary><strong>Python — Convert a binary mask to objects</strong></summary>
 
 <!-- example: convert-mask -->
 ```python
@@ -197,7 +211,7 @@ if not checked.ok:
 </details>
 
 <details>
-<summary><strong>Command line (CLI)</strong></summary>
+<summary><strong>CLI — Convert a binary mask to objects</strong></summary>
 
 <!-- example: convert-mask-cli -->
 ```bash
@@ -225,7 +239,7 @@ The rule writes the masks to a new folder `he_masks` beside the experiment, and 
 running preprocessing again.
 
 <details>
-<summary><strong>Python</strong></summary>
+<summary><strong>Python — Make H&E tissue masks</strong></summary>
 
 <!-- example: he-tissue-masks -->
 ```python
@@ -252,7 +266,7 @@ if not checked.ok:
 </details>
 
 <details>
-<summary><strong>Command line (CLI)</strong></summary>
+<summary><strong>CLI — Make H&E tissue masks</strong></summary>
 
 <!-- example: he-tissue-masks-cli -->
 ```bash
@@ -265,7 +279,7 @@ morphobricks-preprocessing masks --output he_MorphoBricks_Preprocessing
 </details>
 
 `images=None` (the default) masks every image declared RGB; an empty list is refused, never read
-as "every image". Use `HETissue` as a region in the next brick, never as cells.
+as "every image". Use `HETissue` as a region in the next tool, never as cells.
 
 ### Cellpose
 
@@ -284,7 +298,7 @@ the model, the device and the settings ([Cellpose settings](settings.md#cellpose
 The device is never replaced: `"cuda"` without a GPU is refused, not run on the CPU.
 
 <details>
-<summary><strong>Python</strong></summary>
+<summary><strong>Python — Segment with Cellpose and register the masks</strong></summary>
 
 <!-- example: cellpose -->
 ```python

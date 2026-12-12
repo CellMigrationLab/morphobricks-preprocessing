@@ -1,100 +1,80 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="820" height="700" viewBox="0 0 820 700" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
-  <title id="title">Register your dataset: the MorphoBricks preprocessing workflow</title>
-  <desc id="desc">Seven stages from organised folders to downstream analysis bricks, with optional branches for image conversion, calibration and masks, and the stage each branch returns to.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="640" viewBox="0 0 760 640" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">Registering a dataset, from organised folders to downstream analysis</title>
+  <desc id="desc">Six stages: organise the folders; discover the experiment and propose identities; review and publish your description; validate the inputs and plan the run; preprocess, which computes histograms and leaves the images unchanged; the registered dataset, which downstream MorphoBricks tools reuse. Optional branches: Z-stacks or wrong axis metadata need new copies, which are described from the second stage; missing pixel sizes are stated and the run repeated; masks are declared, then the run is repeated and the masks validated.</desc>
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/>
-    </marker>
-    <marker id="arrow-optional" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#b7791f"/>
-    </marker>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a8650f"/></marker>
     <style>
+      .bg { fill: #ffffff; }
       .step { fill: #eaf1fb; stroke: #3b6fb6; stroke-width: 1.5; }
+      .you { fill: #fdf2e9; stroke: #c05621; stroke-width: 2; }
       .done { fill: #e6f4ea; stroke: #2e7d32; stroke-width: 2; }
       .next { fill: #f1f3f5; stroke: #6b7280; stroke-width: 1.5; }
-      .optional { fill: #fff8e6; stroke: #b7791f; stroke-width: 1.5; stroke-dasharray: 6 4; }
-      .title { font-size: 15px; font-weight: bold; fill: #1a202c; }
-      .detail { font-size: 12px; fill: #4a5568; }
-      .code { font-size: 12px; fill: #2d3748; font-family: Menlo, Consolas, monospace; }
-      .label { font-size: 11.5px; fill: #8a5a12; font-style: italic; }
+      .opt { fill: #fff8e6; stroke: #a8650f; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .t { font-size: 16px; font-weight: bold; fill: #1a202c; }
+      .d { font-size: 13px; fill: #374151; }
+      .o { font-size: 13px; fill: #6b4210; }
+      .h { font-size: 13px; font-weight: bold; fill: #4a5568; letter-spacing: 0.5px; }
       .flow { stroke: #4a5568; stroke-width: 1.6; fill: none; }
-      .branch { stroke: #b7791f; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
-      .heading { font-size: 13px; font-weight: bold; fill: #4a5568; letter-spacing: 0.5px; }
+      .br { stroke: #a8650f; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
     </style>
   </defs>
+  <rect class="bg" x="0" y="0" width="760" height="640" rx="12"/>
+  <text class="h" x="24" y="28">THE STANDARD WORKFLOW</text>
+  <text class="h" x="474" y="28">ONLY WHEN NEEDED</text>
 
-  <text class="heading" x="30" y="22">REGISTER YOUR DATASET</text>
-  <text class="heading" x="510" y="22">OPTIONAL, WHEN NEEDED</text>
+  <rect class="step" x="24" y="40" width="400" height="66" rx="8"/>
+  <text class="t" x="40" y="66">1. Organise your data</text>
+  <text class="d" x="40" y="89">Folders for conditions, repeats and masks</text>
 
-  <!-- 1. Organise -->
-  <rect class="step" x="30" y="34" width="400" height="62" rx="8"/>
-  <text class="title" x="46" y="58">Organise your data</text>
-  <text class="detail" x="46" y="80">conditions / biological repeats / technical repeats, masks</text>
+  <rect class="step" x="24" y="132" width="400" height="66" rx="8"/>
+  <text class="t" x="40" y="158">2. Discover the experiment</text>
+  <text class="d" x="40" y="181">Proposed identities; image headers read</text>
 
-  <!-- 2. Discover and describe -->
-  <rect class="step" x="30" y="126" width="400" height="62" rx="8"/>
-  <text class="title" x="46" y="150">Discover and describe the experiment</text>
-  <text class="code" x="46" y="172">scan_dataset, describe_dataset</text>
+  <rect class="you" x="24" y="224" width="400" height="66" rx="8"/>
+  <text class="t" x="40" y="250">3. Review and publish your description</text>
+  <text class="d" x="40" y="273">You confirm identities, channels, comparability</text>
 
-  <!-- 3. Review and publish -->
-  <rect class="step" x="30" y="218" width="400" height="62" rx="8"/>
-  <text class="title" x="46" y="242">Review and publish the description</text>
-  <text class="code" x="46" y="264">register_dataset → morphobricks.toml</text>
+  <rect class="step" x="24" y="316" width="400" height="66" rx="8"/>
+  <text class="t" x="40" y="342">4. Validate and plan the run</text>
+  <text class="d" x="40" y="365">Folders, headers, axes and masks checked</text>
 
-  <!-- 4. Validate and plan -->
-  <rect class="step" x="30" y="310" width="400" height="62" rx="8"/>
-  <text class="title" x="46" y="334">Validate and plan preprocessing</text>
-  <text class="code" x="46" y="356">validate_dataset, plan_preprocessing</text>
+  <rect class="step" x="24" y="408" width="400" height="66" rx="8"/>
+  <text class="t" x="40" y="434">5. Preprocess</text>
+  <text class="d" x="40" y="457">Histograms of every plane; images unchanged</text>
 
-  <!-- 5. Preprocess -->
-  <rect class="step" x="30" y="402" width="400" height="62" rx="8"/>
-  <text class="title" x="46" y="426">Preprocess and compute histograms</text>
-  <text class="code" x="46" y="448">preprocess_dataset → plane_histograms.parquet</text>
+  <rect class="done" x="24" y="500" width="400" height="66" rx="8"/>
+  <text class="t" x="40" y="526">Registered dataset</text>
+  <text class="d" x="40" y="549">One output folder, reused by later tools</text>
 
-  <!-- 6. Registered dataset -->
-  <rect class="done" x="30" y="494" width="400" height="62" rx="8"/>
-  <text class="title" x="46" y="518">Registered MorphoBricks dataset</text>
-  <text class="detail" x="46" y="540">the output folder, opened with <tspan class="code">RunInputs.open</tspan></text>
+  <rect class="next" x="24" y="588" width="400" height="40" rx="8"/>
+  <text class="d" x="40" y="613">Downstream MorphoBricks analysis tools</text>
 
-  <!-- 7. Downstream -->
-  <rect class="next" x="30" y="586" width="400" height="62" rx="8"/>
-  <text class="title" x="46" y="610">Downstream analysis bricks</text>
-  <text class="detail" x="46" y="632">normalisation, patches, features: not preprocessing</text>
+  <path class="flow" marker-end="url(#a)" d="M224,106 L224,130"/>
+  <path class="flow" marker-end="url(#a)" d="M224,198 L224,222"/>
+  <path class="flow" marker-end="url(#a)" d="M224,290 L224,314"/>
+  <path class="flow" marker-end="url(#a)" d="M224,382 L224,406"/>
+  <path class="flow" marker-end="url(#a)" d="M224,474 L224,498"/>
+  <path class="flow" marker-end="url(#a)" d="M224,566 L224,586"/>
 
-  <!-- main flow -->
-  <path class="flow" d="M230,96 L230,124" marker-end="url(#arrow)"/>
-  <path class="flow" d="M230,188 L230,216" marker-end="url(#arrow)"/>
-  <path class="flow" d="M230,280 L230,308" marker-end="url(#arrow)"/>
-  <path class="flow" d="M230,372 L230,400" marker-end="url(#arrow)"/>
-  <path class="flow" d="M230,464 L230,492" marker-end="url(#arrow)"/>
-  <path class="flow" d="M230,556 L230,584" marker-end="url(#arrow)"/>
+  <rect class="opt" x="474" y="104" width="262" height="96" rx="8"/>
+  <text class="t" x="488" y="128">Z-stacks, wrong axes</text>
+  <text class="o" x="488" y="150">Write projected or</text>
+  <text class="o" x="488" y="168">named-axis copies, then</text>
+  <text class="o" x="488" y="186">describe the copies</text>
+  <path class="br" marker-end="url(#b)" d="M474,165 L426,165"/>
 
-  <!-- Branch: conversion and projection (before describing) -->
-  <rect class="optional" x="510" y="34" width="290" height="84" rx="8"/>
-  <text class="title" x="524" y="56">Convert or project images</text>
-  <text class="detail" x="524" y="76">Z-stacks, wrong axes, OME-Zarr copies;</text>
-  <text class="detail" x="524" y="93">writes copies: a new experiment folder</text>
-  <text class="label" x="524" y="110">then: describe and publish the copies</text>
-  <path class="branch" d="M430,58 L508,58" marker-end="url(#arrow-optional)"/>
-  <path class="branch" d="M510,102 L470,102 L470,157 L432,157" marker-end="url(#arrow-optional)"/>
+  <rect class="opt" x="474" y="236" width="262" height="96" rx="8"/>
+  <text class="t" x="488" y="260">Missing pixel sizes</text>
+  <text class="o" x="488" y="282">State verified sizes,</text>
+  <text class="o" x="488" y="300">then preprocess again;</text>
+  <text class="o" x="488" y="318">no histogram changes</text>
+  <path class="br" marker-end="url(#b)" d="M605,332 L605,441 L426,441"/>
 
-  <!-- Branch: calibration (before or after a run) -->
-  <rect class="optional" x="510" y="218" width="290" height="84" rx="8"/>
-  <text class="title" x="524" y="240">State pixel sizes</text>
-  <text class="detail" x="524" y="260">verified sizes the headers lack, or</text>
-  <text class="detail" x="524" y="277">corrections of wrong header sizes</text>
-  <text class="label" x="524" y="294">then: run preprocessing again</text>
-  <path class="branch" d="M510,262 L455,262 L455,425 L432,425" marker-end="url(#arrow-optional)"/>
-
-  <!-- Branch: masks (after a first run) -->
-  <rect class="optional" x="510" y="494" width="290" height="102" rx="8"/>
-  <text class="title" x="524" y="516">Masks</text>
-  <text class="detail" x="524" y="536">declare each mask type and what it is</text>
-  <text class="detail" x="524" y="553">(this updates the description)</text>
-  <text class="label" x="524" y="571">then: run again with the masks folder,</text>
-  <text class="label" x="524" y="587">and validate the masks</text>
-  <path class="branch" d="M430,525 L508,525" marker-end="url(#arrow-optional)"/>
-  <path class="branch" d="M510,580 L485,580 L485,445 L432,445" marker-end="url(#arrow-optional)"/>
-
-  <text class="detail" x="30" y="680">Images are never modified. Preprocessing computes histograms; it does not normalise intensities, cut patches or measure features.</text>
+  <rect class="opt" x="474" y="480" width="262" height="96" rx="8"/>
+  <text class="t" x="488" y="504">Masks</text>
+  <text class="o" x="488" y="526">Declare them, preprocess</text>
+  <text class="o" x="488" y="544">again, then validate</text>
+  <text class="o" x="488" y="562">the masks</text>
+  <path class="br" marker-end="url(#b)" d="M474,528 L426,528"/>
 </svg>
