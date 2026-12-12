@@ -66,6 +66,8 @@ statements = mp.FastStatements(
 )
 preview = mp.describe_dataset(scan, statements)  # every image header checked; nothing written
 print(preview.ready, preview.blockers, preview.issues)
+if not preview.ready:
+    raise SystemExit(f"Not ready: {preview.blockers} {preview.issues}")
 
 registered = mp.register_dataset(scan, statements)  # publishes morphobricks.toml
 if not registered.published:
@@ -83,7 +85,9 @@ print(plan.axes, plan.axes_source, plan.problems)
 if not plan.ready:  # preprocess_dataset refuses a plan that is not ready
     raise SystemExit("; ".join(plan.problems))
 result = mp.preprocess_dataset(plan)
-print(result.written, result.output_folder)
+if not result.written:
+    raise SystemExit(f"Not written: {[issue.code for issue in result.issues]}")
+print(result.output_folder)
 
 inputs = mp.RunInputs.open(result.output_folder)  # what every later brick opens
 ```
