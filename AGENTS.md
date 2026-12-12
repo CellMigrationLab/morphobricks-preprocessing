@@ -274,6 +274,11 @@ src/morphobricks_preprocessing/
                     of the finite values; flat / no-finite / non-finite shown as such), stdlib PNG,
                     strip_png, mask_overlay_png (declared representation only),
                     colour_composite (an RGB image as one colour picture, display only)
+  inspection_render.py the shared inspection thumbnails (Spec ADR 0015 I1c, contract §23): area
+                    average to at most 1024 px by one whole factor, window by window (read_reduced,
+                    reduce_windows, thumbnail_windows; never a whole plane) or from an array
+                    (reduce_array); "measured" / "display_only" grey 8-bit, boolean-region overlays
+                    in a fixed palette and order; preview_render.png_bytes; Thumbnail.record()
   planes.py         plane-by-plane reader (iter_planes, read_plane, read_sample_plane), table rows as
                     XYC planes whose channels are read one at a time (iter_xyc_planes, XycPlane),
                     memory estimate (plane_binning.py Binning: the histogram and image QC terms),

@@ -1862,3 +1862,30 @@ border, after the label check `checked_labels` (2-D, at least one pixel, preproc
 **Refusals** (`fit_errors`). `FitError` (`code`, `message`, `fix`, `subjects`, `paths`), one
 constructor per code; a caller adds its provider with `with_subjects`, never by rewording.
 
+
+## 23. Inspection thumbnails (Spec ADR 0015 I1b, I1c)
+
+Preprocessing owns the rendering code every brick calls for its inspection outputs (ADR 0015
+I1c, owner answer 6): `morphobricks_preprocessing.inspection_render`, a pure module (no file is
+read or written by it). Bricks own only their scientific transforms; none keeps a copy of these
+rules (ADR 0014 S8). This section fixes the rendering; the `inspection` setting, the
+`inspection/` folder and `inspection.json` are not part of it yet.
+
+| Rule | Value (the constant, defined once in `inspection_render`) |
+|---|---|
+| Longest side | at most `MAX_SIDE` = 1024 pixels |
+| Size rounding | one whole factor `f = ceil(max(H, W) / 1024)`; the thumbnail is `ceil(H / f) × ceil(W / f)` |
+| Downsampling | area average of each `f × f` block; a block cut by the bottom or right edge averages the pixels it holds; float64 sums added in a fixed order (block offsets row by row), so windows give the bytes of the whole array |
+| Large planes (ADR 0004) | read window by window (`read_reduced`, `reduce_windows`), never whole; windows block-aligned (`thumbnail_windows`, at most `WINDOW_SIDE` = 4096 pixels per side by default); a window that splits a block, overlaps another or leaves a block unread is refused; a pyramid level is reduced as its own plane |
+| Non-finite values | refused (`RenderError`), never drawn as a number |
+| Channels | one 8-bit grey image per channel |
+| `colour_scale = "measured"` | the given limits `(low, high)`, finite, `low < high`; `round(255 × clip((v - low) / (high - low), 0, 1))`, half to even |
+| `colour_scale = "display_only"` | limits from the thumbnail's own values: of `n` sorted values, ranks `floor((n - 1) × 0.5 / 100)` and `ceil((n - 1) × 99.5 / 100)` (`LOW_PERCENTILE`, `HIGH_PERCENTILE`); if equal, the minimum and maximum; if still equal the thumbnail is flat, drawn `FLAT_GREY` = 128 with limits `(v, v)` |
+| Overlays | boolean regions only (a label image is turned into the region it marks by the brick), at most 7, in the order given: region `k` in `OVERLAY_PALETTE[k]` = (230, 159, 0), (86, 180, 233), (0, 158, 115), (240, 228, 66), (0, 114, 178), (213, 94, 0), (204, 121, 167) (Okabe and Ito, without black); each blended at `OVERLAY_OPACITY` = 0.4 times the share of the thumbnail pixel it covers, then outlined in full colour where its coverage is at least `OUTLINE_COVERAGE` = 0.5 next to a pixel where it is not; a later region is drawn over an earlier one; rounded once, half to even |
+| File | 8-bit PNG (grey, or RGB for an overlay), chunks IHDR, IDAT and IEND only, unfiltered rows, one zlib stream at level `ZLIB_LEVEL` = 6; no time, host, path or text |
+| Record | `Thumbnail.record()`: `colour_scale`, `limits`, `size`, `source_size`, `factor`, `regions` (plain data for an `inspection.json` entry) |
+
+Equal inputs give equal bytes on every run (IC2). Across machines the PNG bytes are equal while
+Python's zlib is the same deflate implementation: zlib-ng (used, for example, by some Python
+builds) compresses the same pixels to other bytes, which decode to the same pixels.
+`tests/test_inspection_render.py` pins two golden digests.

@@ -406,3 +406,71 @@ def test_histogram_metrics_is_importable_from_the_root():
 
     assert histogram_metrics is home
     assert "histogram_metrics" in package.__all__
+
+
+INSPECTION_RENDER_SIGNATURES = {
+    "thumbnail_grid": "(source_shape: 'tuple[int, int]') -> 'Grid'",
+    "thumbnail_windows": (
+        "(source_shape: 'tuple[int, int]', *, side: 'int' = 4096) -> 'tuple[Bounds, ...]'"
+    ),
+    "reduce_windows": (
+        "(source_shape: 'tuple[int, int]', windows: 'Iterable[tuple[Bounds, np.ndarray]]') "
+        "-> 'tuple[Reduced, ...]'"
+    ),
+    "reduce_array": "(pixels: 'np.ndarray') -> 'tuple[Reduced, ...]'",
+    "read_reduced": (
+        "(read: 'Callable[[Bounds], np.ndarray]', source_shape: 'tuple[int, int]', *, "
+        "side: 'int' = 4096) -> 'tuple[Reduced, ...]'"
+    ),
+    "display_limits": "(values: 'np.ndarray') -> 'tuple[float, float]'",
+    "colour_map": (
+        "(reduced: 'Reduced', colour_scale: 'str', limits: 'tuple[float, float] | None' = None) "
+        "-> 'tuple[np.ndarray, tuple[float, float]]'"
+    ),
+    "render_channel": (
+        "(reduced: 'Reduced', colour_scale: 'str', limits: 'tuple[float, float] | None' = None) "
+        "-> 'Thumbnail'"
+    ),
+    "render_overlay": (
+        "(reduced: 'Reduced', regions: 'Sequence[Reduced]', colour_scale: 'str', "
+        "limits: 'tuple[float, float] | None' = None) -> 'Thumbnail'"
+    ),
+    "png_bytes": "(pixels: 'np.ndarray') -> 'bytes'",
+}
+
+INSPECTION_RENDER_FIELDS = {
+    "Grid": [("source_shape", "tuple[int, int]"), ("factor", "int"), ("shape", "tuple[int, int]")],
+    "Reduced": [("values", "np.ndarray"), ("grid", "Grid"), ("dtype", "str")],
+    "Thumbnail": [
+        ("png", "bytes"),
+        ("colour_scale", "str"),
+        ("limits", "tuple[float, float]"),
+        ("grid", "Grid"),
+        ("regions", "int"),
+    ],
+}
+
+
+@pytest.mark.parametrize("name", sorted(INSPECTION_RENDER_SIGNATURES))
+def test_the_inspection_render_functions_are_pinned(name):
+    # Spec ADR 0015 I1c: every brick renders its inspection thumbnails through these names.
+    from morphobricks_preprocessing import inspection_render
+
+    function = getattr(inspection_render, name)
+    assert str(inspect.signature(function)) == INSPECTION_RENDER_SIGNATURES[name]
+    assert name in inspection_render.__all__
+
+
+def test_the_inspection_render_records_and_constants_are_pinned():
+    from morphobricks_preprocessing import inspection_render as render
+
+    for name, fields in INSPECTION_RENDER_FIELDS.items():
+        cls = getattr(render, name)
+        assert [(f.name, f.type) for f in dataclasses.fields(cls)] == fields, name
+        assert cls.__dataclass_params__.frozen
+    assert (render.MAX_SIDE, render.WINDOW_SIDE, render.ZLIB_LEVEL) == (1024, 4096, 6)
+    assert render.COLOUR_SCALES == ("measured", "display_only")
+    assert (render.OVERLAY_OPACITY, render.OUTLINE_COVERAGE, render.FLAT_GREY) == (0.4, 0.5, 128)
+    assert (render.LOW_PERCENTILE, render.HIGH_PERCENTILE) == (0.5, 99.5)
+    assert len(render.OVERLAY_PALETTE) == 7
+    assert issubclass(render.RenderError, ValueError)

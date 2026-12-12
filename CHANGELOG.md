@@ -6,6 +6,19 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## Unreleased
+
+### Added
+
+- **Inspection thumbnails for every brick (Spec ADR 0015 I1b, I1c; roadmap B1).** The public,
+  pure module `inspection_render` renders what a brick measured: area average to a longest side
+  of at most 1024 pixels by one whole factor, from an array or window by window through a run's
+  window reader (never a whole plane, ADR 0004), `"measured"` and `"display_only"` colour
+  scales, boolean-region overlays in a fixed palette, opacity and order, and 8-bit PNGs with no
+  metadata chunks, byte-identical across runs. Non-finite values are refused. The constants are
+  in contract §23. Nothing writes `inspection/` or `inspection.json` yet (B2), and no existing
+  output changes: `preview_render.png_bytes` names its zlib level `ZLIB_LEVEL` (6, unchanged).
+
 ## v0.10.1 (10 December 2026)
 
 Patch release: the gaps a new user met before reaching the next brick in the clean-environment
