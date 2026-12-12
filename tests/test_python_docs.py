@@ -32,6 +32,7 @@ from test_python_api import _ome
 PYTHON = ADVANCED / "python.md"
 DESCRIBE = ADVANCED / "describe-your-experiment.md"
 SETTINGS = ADVANCED / "settings.md"
+OUTPUTS = ADVANCED / "outputs-and-quality-control.md"
 OUT = "my_experiment_MorphoBricks_Preprocessing"
 
 # Every marked example of each page, and so every test below: a new example is added here.
@@ -39,6 +40,7 @@ DOCUMENTED = {
     PYTHON: {"quick-start", "changing-description", "reusing"},
     DESCRIBE: {"explicit-ids", "explicit-ids-cli", "explicit-pairing", "strict-layouts"},
     SETTINGS: {"settings-workflow", "settings-workflow-cli"},
+    OUTPUTS: {"review-output"},
 }
 
 
@@ -142,3 +144,17 @@ def test_the_settings_workflow_is_the_same_from_python_and_the_cli(tmp_path, mon
         routes[route] = written(folder / OUT, root)
     assert saved["python"] == saved["cli"]
     assert_same(routes)
+
+
+# --- Outputs and quality control ----------------------------------------------------------
+
+
+def test_reviewing_an_output_folder_reads_its_checks_and_opens_it(tmp_path, monkeypatch):
+    registered(tmp_path, monkeypatch)
+    names = run_python(OUTPUTS, "review-output")
+    result = mp.preprocess_dataset(mp.plan_preprocessing("my_experiment"))  # the run's own report
+    assert names["report"].issues == result.intensity.issues
+    assert len(names["rows"]) == len(names["histograms"]) == 4
+    assert len(names["qc"]) == 8  # four planes, two channels
+    assert names["manifest"].image_type == "fluorescence"
+    assert names["inputs"].output_folder == tmp_path / OUT

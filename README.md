@@ -76,7 +76,7 @@ report (`discovery_report.json` and `.txt`), `image_qc.csv` and the execution re
 [user guide, Reference F](docs/advanced/user_guide.md#reference-f-output-files).
 
 From the normalization brick (`morphobricks_normalization`, a required dependency, pinned
-to its release v0.10.0): per-plane histograms with the robust range and the range check
+to the full commit of its v0.11.0 release candidate, `81f6b6c`, until the tag v0.11.0 exists): per-plane histograms with the robust range and the range check
 (`histogram`, `ranges`), the histogram table (`parquet_io`, `plane_histograms.parquet` schema
 version 6: channels by canonical ID, so acquisitions may have different channels), pooled group statistics
 (`pooling`) and normalization parameters (`normalization`); import them from
@@ -120,7 +120,7 @@ The command line is described in the advanced documentation:
 
 ## Limitations
 
-- Pre-alpha; the current release is v0.10.0. Interfaces and file formats may still change
+- Pre-alpha; the current release is v0.10.1. Interfaces and file formats may still change
   between releases; there is no backward compatibility before the first pipeline release
   ([upgrading](docs/advanced/installation.md#upgrading)).
 - Only 2-D planes are analysed; Z-stacks must be projected first (see Supported inputs).
@@ -150,7 +150,7 @@ The command line is described in the advanced documentation:
 ## Contributing
 
 Coding conventions, the checks a pull request must pass and the development install are in
-[docs/developer/development.md](docs/developer/development.md). Planned work after v0.10.0 is in
+[docs/developer/development.md](docs/developer/development.md). Planned work after v0.10.1 is in
 [docs/developer/roadmap.md](docs/developer/roadmap.md).
 
 ## License

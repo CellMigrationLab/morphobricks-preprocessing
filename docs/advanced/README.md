@@ -19,6 +19,8 @@ bricks rely on.
 - [Masks](masks.md): existing masks, converting masks, the H&E tissue mask and Cellpose.
 - [Calibration, axes and conversion](calibration-and-conversion.md): verified pixel sizes,
   named-axis copies, Z projections and OME-Zarr copies.
+- [Outputs and quality control](outputs-and-quality-control.md): the output files, the
+  intensity warnings and notes, failures, provenance and the handoff to a later brick.
 - [Settings](settings.md): every preprocessing and Cellpose setting, what it changes, and how
   settings files take precedence.
 - [Command line](cli.md): a complete workflow with `morphobricks-preprocessing` and its other
@@ -54,7 +56,7 @@ These pages are for contributors; they are not needed to use the brick.
 
 ## Status
 
-Pre-alpha; the current release is v0.10.0 (what is planned next is in
+Pre-alpha; the current release is v0.10.1 (what is planned next is in
 [docs/developer/roadmap.md](../developer/roadmap.md)). Implemented and tested:
 
 - Folder discovery and validation, TIFF and OME-Zarr header inspection without reading pixels

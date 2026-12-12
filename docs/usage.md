@@ -343,8 +343,9 @@ earlier run recorded.
 records your statements; whether the biological repeats were prepared and imaged comparably
 remains your scientific judgement, helped by the intensity warnings.
 
-Every output file is described in the
-[user guide, Reference F](advanced/user_guide.md#reference-f-output-files).
+What each file and warning means, what to do when a run stops, and how a later brick opens the
+folder: [Outputs and quality control](advanced/outputs-and-quality-control.md). Every output file
+is described in the [user guide, Reference F](advanced/user_guide.md#reference-f-output-files).
 
 ## If something does not work
 
@@ -361,6 +362,7 @@ itself cannot be applied. The most common ones:
 | `z_stack_not_supported` | An image has more than one depth slice. | Make 2-D projections, then describe and run the copies ([projections](advanced/calibration-and-conversion.md#projecting-z-stacks)). |
 | `axes_*` errors, or `plan.problems` asks for `axes` | Your roles disagree with the header, or no roles are given or recorded. | Correct the roles, pass `axes=` (`--axes`), or write named-axis copies. |
 | `output_locked` | Another run holds the output folder, or a run was stopped. | Wait, or remove the lock of a stopped run when no other session uses the folder. |
+| `source_changed_during_run`, `UnrecordedFilesError` | Images or masks changed during the run, or were added after it. | Wait until nothing writes to the folders, register the change and run again ([failures](advanced/outputs-and-quality-control.md#failures)). |
 | `earlier_run_changed` | Another run was published in the output folder after you planned. | Plan again. |
 | `image_over_max_ram` | With `workers = "auto"` and a `max_ram` you gave, one image needs more memory than the cap leaves. | Raise the cap, lower `memory_limit`, or use 1 worker. |
 | `workflow.DraftExists` | The folder holds the notebook's saved answers (`morphobricks.draft.json`). | Finish them in the notebook, or remove that file deliberately. |
