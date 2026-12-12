@@ -29,7 +29,6 @@ INCOMING = [
     "docs/advanced/user_guide.md",
     "docs/advanced/python.md",
     "docs/advanced/python.md#masks",
-    "docs/advanced/cli.md",
     "docs/advanced/outputs-and-quality-control.md#failures",
 ]
 
