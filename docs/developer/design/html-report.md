@@ -300,3 +300,17 @@ the typical and large runs needed the half-size encoding.
 | Large datasets | Caps stated on the page; benchmark measured. |
 | zlib differences across machines | PNG bytes are compared on one machine, as the existing gates do. |
 | Coupling to normalization's group-size rule | Restated for counts only; tied by a test. |
+| A user's own file in the output folder | The page's file list names only files this package writes; tested. |
+| A relative folder name matched inside ordinary text | The scrubber replaces absolute roots only, on path boundaries; tested. |
+| Mask files of a type no declared mask uses | Listed as "not checked", never dropped from the masks section. |
+| Very large tables | Every table is capped at 2,000 rows with a note naming the file that holds the rest; past 8 MiB the figures are dropped, then the details. |
+
+### Known limits left after the code review
+
+- Mask refusals are matched to files by path only; two declared masks reading one file share its refusal.
+- The notebook link embeds the page (base64) in the saved `.ipynb` and shows the output folder's
+  absolute path there; the page itself stays free of absolute paths.
+- Untrusted Jupyter notebooks and some hosts strip scripts from saved outputs: the link is then
+  inactive until the cell runs again, and the path printed beside it remains.
+- The Plotly point budget can be exceeded by a very large dataset; the caption states how many
+  points each figure shows.

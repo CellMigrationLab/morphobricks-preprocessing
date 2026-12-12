@@ -138,8 +138,7 @@ def test_the_notebook_shows_it_with_the_other_intensity_warnings(tmp_path):
     for button in (nb.preview_button, nb.preview_checked.button, nb.confirm_button):
         button.click()
     nb.run()
-    panel = nb.run_checks
-    assert "1 intensity warning" in panel.status.value
-    assert "Not checked" in panel.findings.value and "ctrl/rep1/img_1.tif" in panel.findings.value
-    assert "channels not checked" in panel.tiles.value
-    assert CHECK_TITLES[CODE] in panel.findings.value
+    # The warning is on the run's report page, which the notebook links under the result.
+    assert nb.report_link.widget.outputs
+    page = (nb.result.output_folder / "report.html").read_text(encoding="utf-8")
+    assert CODE in page and "ctrl/rep1/img_1.tif" in page

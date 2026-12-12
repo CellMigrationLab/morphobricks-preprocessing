@@ -133,6 +133,16 @@ def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
             f"{MAX_PAGE_BYTES // 1024**2} MB. Their values are in the output files.</p>",
         )
         page = page_html(TITLE, header, nav, [cards[0], note, *cards[1:]], ("", ""), sha)
+    if len(page.encode("utf-8")) > MAX_PAGE_BYTES:  # still too large: the summary only
+        note = card(
+            "too-large",
+            "Details left out",
+            ("partial",),
+            "The page would pass its size limit.",
+            '<p class="note">Only the summary is shown: the sections would pass '
+            f"{MAX_PAGE_BYTES // 1024**2} MB. Every value is in the output files.</p>",
+        )
+        page = page_html(TITLE, header, nav[:1], [cards[0], note], ("", ""), sha)
     return page
 
 

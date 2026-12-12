@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
 
 import pytest
 
@@ -86,6 +87,12 @@ def _outputs(out):
     # without that digest (the same memory for every run: same_memory).
     record = json.loads(found.pop("run_execution.json"))
     found["run_execution.json"] = {k: v for k, v in record.items() if k != "manifest_sha256"}
+    # The report page names the manifest's SHA-256 too: compared with that digest masked.
+    page = found.get("report.html")
+    if page is not None:
+        meta = rb'name="morphobricks-run-manifest-sha256" content="([0-9a-f]{64})"'
+        digest = re.search(meta, page)
+        found["report.html"] = page.replace(digest.group(1), b"<manifest>") if digest else page
     return manifest, report, text, found
 
 

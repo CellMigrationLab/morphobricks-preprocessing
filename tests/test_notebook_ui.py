@@ -455,37 +455,28 @@ def bright_tree(root):
 
 
 def test_intensity_checks_follow_a_successful_run(tmp_path):
+    # The run's findings are on its report page (report.html), linked under the result; the
+    # step keeps only the limits the next run records.
     out = tmp_path / "out"
     nb = confirmed(bright_tree(tmp_path / "exp"), output_folder=str(out))
-    assert not ui.is_visible(nb.run_checks.card)
+    assert not nb.report_link.widget.outputs
     nb.run()
     assert sorted(p.name for p in out.iterdir() if "report" not in p.name) == [
         *("check_headers.json", "experiment_design.csv", "image_qc.csv", "morphobricks.toml"),
         *("plane_histograms.parquet", "run_execution.json", "run_manifest.json"),
     ]
+    link = nb.report_link.widget.outputs[0]["data"]["text/html"]
+    assert "Open the report in a new tab" in link and str(out / "report.html") in link
+    page = (out / "report.html").read_text(encoding="utf-8")
+    assert "ctrl/rep1/img_5.tif" in page and "image_intensity_outlier" in page
     panel = nb.run_checks
-    assert ui.is_visible(panel.card) and "intensity warning" in panel.status.value
-    assert "9 images checked" in panel.status.value
-    assert "ctrl/rep1/img_5.tif" in panel.findings.value and "ch1" in panel.findings.value
-    assert "What to do" in panel.findings.value
-    assert "drug/rep1" not in panel.findings.value  # conditions are never compared
-    assert bytes(panel.boxes.value).startswith(b"\x89PNG")
-    assert bytes(panel.curves.value).startswith(b"\x89PNG")
-    assert ui.is_visible(panel.channel_row) and panel.channel.value == "ch1"
-    assert "Read the intensity checks above" in nb.run_next.value
-    assert panel.report.issues == nb.result.intensity.issues
-    # Channel ch2 has no warning; its plots are drawn too.
-    first = bytes(panel.boxes.value)
-    panel.channel.value = "ch2"
-    assert bytes(panel.boxes.value) != first
-    # Changing a limit updates the warnings at once, without writing anything.
+    assert ui.is_visible(panel.card) and panel.findings not in panel.card.children
+    # The next run records the limits shown.
     stamp = (out / "run_manifest.json").stat().st_mtime_ns
     panel.outlier_limit.value = 100
-    assert "No intensity warnings" in panel.status.value and panel.findings.value == ""
-    assert (out / "run_manifest.json").stat().st_mtime_ns == stamp
+    assert (out / "run_manifest.json").stat().st_mtime_ns == stamp  # nothing written
     panel.defaults_button.click()
-    assert panel.outlier_limit.value == 3 and "intensity warning" in panel.status.value
-    # The next run records the limits shown.
+    assert panel.outlier_limit.value == 3
     panel.min_images.value = 3
     nb.run()
     assert read_manifest(out / "run_manifest.json").intensity_checks.min_images == 3

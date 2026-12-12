@@ -41,6 +41,8 @@ LONG_TABLE = 20
 """Rows shown before a long table's "Show all" button (MorphoCoverage's)."""
 
 
+MAX_ROWS = 2000
+"""The most rows a table of the page holds; a note says how many more are recorded elsewhere."""
 MANIFEST_META = "morphobricks-run-manifest-sha256"
 """The name of the ``<meta>`` element naming the SHA-256 of the run manifest the page describes."""
 
@@ -133,8 +135,12 @@ def table_html(
 
     ``rows`` hold plain values (escaped here). ``numeric`` are the columns aligned as numbers.
     ``total`` is the count of rows before a cap: when larger than ``len(rows)``, a note says
-    how many are not shown and ``where`` they are recorded.
+    how many are not shown and ``where`` they are recorded. Every table holds at most
+    :data:`MAX_ROWS` rows, whatever the caller gives.
     """
+    total = len(rows) if total is None else max(total, len(rows))
+    rows = list(rows[:MAX_ROWS])
+    where = where or "the output folder's files"
     head = "".join(f"<th>{esc(h)}</th>" for h in headers)
     body = "".join(
         "<tr>"
@@ -155,7 +161,7 @@ def table_html(
             f'data-rows="{LONG_TABLE}" aria-expanded="false">Show all {len(rows)} rows'
             "</button></div>"
         )
-    if total is not None and total > len(rows):
+    if total > len(rows):
         table += (
             f'<p class="note">{len(rows)} of {total} rows shown; the others are in '
             f"{esc(where)}.</p>"

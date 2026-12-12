@@ -532,7 +532,8 @@ image are found automatically. See
    pixels and checks them against the declared representation: a `binary` mask must hold 0
    and at most one other value. It also reports how the mask types relate (which lie inside
    which). Pixels cannot prove `instances` or `parent_labels`, so those are recorded as
-   checked once read.
+   checked once read. The step writes `report.html` again with the masks' states and
+   relationships; the notebook shows its link.
 7. **Later bricks** accept only masks that step 6 read. An unchecked mask is refused
    (`A_MASK_UNCHECKED`).
 
@@ -781,8 +782,11 @@ The run reads every image plane by plane and writes the histogram table.
   the notebook show the newer run; every other setting shows that output folder's earlier run,
   else the default.
 
-After the run you see the result, the **intensity checks and plots**, and **Compare groups**
-(pooled statistics and a distribution per condition, repeat or image; it writes nothing).
+After the run you see the result with a link, **Open the report in a new tab**, to the run's
+report page (`report.html`: the intensity checks and their plots, channel identity, image QC,
+masks and provenance; see [the report page](outputs-and-quality-control.md#the-report-page)),
+the **Intensity check limits** the next run records, and **Compare groups** (pooled statistics
+and a distribution per condition, repeat or image; it writes nothing).
 
 **Intensity warnings.** They are prompts to look, not verdicts. They report outliers, saturated
 pixels, narrow histogram ranges and channels that look alike or swapped. They never change a
@@ -1749,8 +1753,9 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    yourself are given to the run: an image that alone needs
    more than your cap stops the run before any pixel is read (`image_over_max_ram`): raise
    the cap or choose 1. The result says how many images were read at once.
-   After the run: its result, and collapsed panels for the **intensity checks and plots**,
-   **Compare groups** (pooled statistics and a distribution plot per condition, repeat or
+   After the run: its result with the link **Open the report in a new tab** (`report.html`,
+   which shows the intensity checks and plots), and collapsed panels for the **intensity
+   check limits**, **Compare groups** (pooled statistics and a distribution plot per condition, repeat or
    image, for the table this run wrote; it writes nothing) and the report (formatted, with the
    plain text of `discovery_report.txt` folded last).
 

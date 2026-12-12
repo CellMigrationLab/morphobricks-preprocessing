@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from pathlib import PurePath
+from pathlib import PurePath, PurePosixPath, PureWindowsPath
 
 from .channel_identity_model import ChannelIdentityReport
 from .description import Description
@@ -170,12 +170,20 @@ def scrub(text: str, roots: Sequence[str]) -> str:
     The longest folder first, so a folder inside another keeps its own name; both separators
     are matched, so a Windows path is scrubbed too.
     """
-    for root in sorted({r for r in roots if r}, key=len, reverse=True):
+    # A relative root would match ordinary words: callers give resolved, absolute folders.
+    found = {root for root in roots if root and _absolute(root)}
+    for root in sorted(found, key=len, reverse=True):
         name = PurePath(root).name or "folder"
         variants = {root, root.replace("\\", "/"), root.replace("/", "\\")}
         for variant in sorted(variants, key=len, reverse=True):
-            text = re.sub(re.escape(variant) + r"(?![\w.-])", f"<{name}>", text)
+            pattern = r"(?<![\w.-])" + re.escape(variant) + r"(?![\w.-])"
+            text = re.sub(pattern, f"<{name}>", text)
     return text
+
+
+def _absolute(root: str) -> bool:
+    """Return True for an absolute path, POSIX or Windows."""
+    return PurePosixPath(root).is_absolute() or PureWindowsPath(root).is_absolute()
 
 
 __all__ = [

@@ -54,7 +54,9 @@ def test_the_extra_stain_case_runs_through_the_notebook(tmp_path):
     present = {r.source_relative_path: r.channels for r in table.records}
     assert present["ctrl/rep2/a.tif"] == ("DNA", "ACTIN", "PHASE", "EXTRA")
     assert present["ctrl/rep1/a.tif"] == ("DNA", "ACTIN", "PHASE")
-    assert {label for label, _ in nb.run_checks.channel.options} == set(LABELS)
+    page = (out / "report.html").read_text(encoding="utf-8")  # the checks are on the page
+    assert all(f'data-tab="{label}"' in page or f">{label}<" in page for label in LABELS)
+    assert "Open the report in a new tab" in nb.report_link.widget.outputs[0]["data"]["text/html"]
 
 
 def test_compare_groups_asks_before_pooling_a_partly_present_stain(tmp_path):

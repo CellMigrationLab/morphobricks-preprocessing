@@ -153,7 +153,8 @@ QC_METRICS = {
             "10th percentile over the 64 tiles of each tile's variance over the squared mean.",
             "0 or more",
             "Sensitive to content coverage, especially in sparse fields: it falls with the "
-            "share of empty tiles, not with blur; not a direct measure of blur. " + OFFSET,
+            "share of empty tiles as well as with blur, so it is not a direct measure of blur. "
+            + OFFSET,
             log_scale=True,
         ),
         MetricInfo(

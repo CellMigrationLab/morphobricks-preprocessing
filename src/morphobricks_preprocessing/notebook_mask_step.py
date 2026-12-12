@@ -30,17 +30,14 @@ from .fingerprint import current_fingerprint
 from .manifest import MANIFEST_FILENAME
 from .mask_scan import MASK_REPORT_FILENAME
 from .mask_text import (
-    mask_ambiguous_lines,
-    mask_hierarchy_lines,
-    mask_relationship_rows,
     mask_thresholds_used,
-    mask_type_rows,
 )
 from .notebook_folder_inputs import has_default_output
 from .notebook_mask_conversion import MaskConversionCard
 from .notebook_output import _LockCard
 from .notebook_progress import Wait
 from .notebook_render import issues_html
+from .notebook_report_link import ReportLink
 from .notebook_tissue_mask import TissueMaskCard
 from .run import MaskStep, MaskStepResult, RecordedMasks, mask_step
 from .validation import has_errors, plural
@@ -54,11 +51,6 @@ _SUGGESTIONS = (
     "These are suggestions from the masks' pixels: check the relationships before using them. "
     "Each mask keeps the ID it was given on Masks."
 )
-
-
-def _heading(text: str) -> str:
-    """Return a bold heading inside the card, spaced from the table above it."""
-    return f"<div style='margin:12px 0 4px'><b>{html.escape(text)}</b></div>"
 
 
 class _MaskStepCard:
@@ -83,6 +75,7 @@ class _MaskStepCard:
         self.mask_step_status = widgets.HTML()
         self.mask_step_lock = _LockCard("Then click Describe the masks again.")
         self.mask_step_result = widgets.HTML()
+        self.mask_step_link = ReportLink()
         self.mask_step_card = ui.card(
             "Describe the masks (optional)",
             [
@@ -93,7 +86,8 @@ class _MaskStepCard:
                     "the types relate (inside, grouped by, the same objects) and their "
                     "hierarchy, with the counts behind each, and writes "
                     f"<b>{MASK_REPORT_FILENAME}</b> to the output folder, as the command "
-                    "line's masks step does. The relationship thresholds are the defaults; "
+                    "line's masks step does; the report page (report.html) then shows them. "
+                    "The relationship thresholds are the defaults; "
                     "the command line's masks step can change them."
                 ),
                 self.mask_step_hint,
@@ -102,6 +96,7 @@ class _MaskStepCard:
                 self.mask_step_status,
                 self.mask_step_lock.card,
                 self.mask_step_result,
+                self.mask_step_link.widget,
             ],
         )
         self.mask_step_button.on_click(lambda _: self._on_describe_masks())
@@ -154,6 +149,7 @@ class _MaskStepCard:
         """Clear the progress, status and description of an earlier click."""
         ui.set_visible(self.mask_step_progress, False)
         self.mask_step_status.value = self.mask_step_result.value = ""
+        self.mask_step_link.clear()
         self.mask_step_lock.hide()
 
     def _on_describe_masks(self) -> MaskStepResult | None:
@@ -273,41 +269,13 @@ class _MaskStepCard:
             ],
             raw=True,
         )
-        kinds = self._mask_kinds()
-        relationships = mask_relationship_rows(report)
-        same = "".join(
-            f"<li>{html.escape(first)} and {html.escape(second)}</li>"
-            for first, second in report.same_objects
-        )
-        hierarchy = html.escape("\n".join(mask_hierarchy_lines(report)))
-        parts = [
-            _heading("Mask types (suggestions to check)"),
-            ui.table(
-                mask_type_rows(report, self._mask_ids(), kinds),
-                numeric_from=2 if kinds is None else 3,  # from the Images column
-            ),
-            _heading("Relationships found (suggestions to check)"),
-            ui.table(relationships, numeric_from=3)
-            if len(relationships) > 1
-            else "<div class='mb-help'>None: no mask type is inside or grouped by another.</div>",
-        ]
-        if same:
-            parts += [
-                _heading("Two segmentations of the same objects (to check)"),
-                f"<ul>{same}</ul>",
-            ]
-        ambiguous = "".join(
-            f"<li>{html.escape(line)}</li>" for line in mask_ambiguous_lines(report)
-        )
-        if ambiguous:
-            parts += [
-                _heading("Objects given no parent (a tie, to check)"),
-                f"<ul>{ambiguous}</ul>",
-            ]
-        parts += [_heading("Hierarchy (direct parents only)"), f"<pre>{hierarchy}</pre>"]
-        if step.issues:
-            parts.append(issues_html(step.issues))
-        self.mask_step_result.value = "".join(parts)
+        # The types, relationships and hierarchy are on the report page the step writes again.
+        self.mask_step_result.value = issues_html(step.issues) if step.issues else ""
+        intro = "The mask step wrote the report page again; open it for the masks' states."
+        self.mask_step_link.show(step.output_folder, intro)
+        link = getattr(self, "report_link", None)
+        if link is not None and link.widget.outputs:  # step 3's link: the same, newer page
+            link.show(step.output_folder)
 
 
 def _recorded_hint(recorded: RecordedMasks | None) -> str:

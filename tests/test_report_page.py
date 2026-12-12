@@ -21,7 +21,7 @@ from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.image_qc import METRICS
 from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.report_page import MAX_PAGE_BYTES, failure_page
-from morphobricks_preprocessing.report_page_model import CHECKED, NO_LONGER, RECOMPUTED
+from morphobricks_preprocessing.report_page_model import CHECKED, NO_LONGER, RECOMPUTED, scrub
 from morphobricks_preprocessing.report_page_qc import QC_METRICS, metric_info
 from morphobricks_preprocessing.report_page_source import (
     RUN_NOTE,
@@ -29,7 +29,7 @@ from morphobricks_preprocessing.report_page_source import (
     recorded_page_inputs,
 )
 from morphobricks_preprocessing.report_page_vignettes import MAX_IMAGES, MAX_READS, vignettes
-from morphobricks_preprocessing.run import pipeline
+from morphobricks_preprocessing.run import pipeline, report_step
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.testing import make_clean_run
 
@@ -112,9 +112,9 @@ def test_the_run_and_the_recomputed_findings_are_equal(tmp_path, monkeypatch):
     seen = {}
     real = pipeline.write_run_page
 
-    def keep(run_state, staged, report, checks, qc):
+    def keep(run_state, staged, report, checks, qc, removes=()):
         seen["checks"] = checks
-        return real(run_state, staged, report, checks, qc)
+        return real(run_state, staged, report, checks, qc, removes)
 
     monkeypatch.setattr(pipeline, "write_run_page", keep)
     clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32))
@@ -230,3 +230,22 @@ def _copy(source: Path, target: Path) -> None:
     import shutil
 
     shutil.copytree(source, target, symlinks=True)
+
+
+def test_scrub_leaves_relative_roots_and_word_parts_alone() -> None:
+    """Only absolute roots are replaced, never a relative name inside other text."""
+    text = "data/ctrl and /lab/exp/ctrl/a.tif and /lab/expanded"
+    out = scrub(text, ("data", "/lab/exp"))
+    assert "data/ctrl" in out
+    assert "/lab/exp/" not in out
+    assert "/lab/expanded" in out
+
+
+def test_the_file_list_names_only_files_this_package_writes(tmp_path: Path) -> None:
+    """A user's own file in the output folder, or a removed file, is not listed."""
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32))
+    (clean.output / "my_notes.txt").write_text("mine", encoding="utf-8")
+    names = report_step._outputs(clean.output, removes=("discovery_report.txt",))
+    assert "my_notes.txt" not in names
+    assert "discovery_report.txt" not in names
+    assert REPORT_HTML_FILENAME in names

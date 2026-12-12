@@ -146,6 +146,13 @@ def mask_page(
     refused = {p: i for i in (refusals or ()) for p in i.paths}
     files = []
     for entry in recorded:
+        if not any(mask.source_type == entry["type"] for mask in declared.values()):
+            # Recorded but declared by no mask of the description: never shown as checked.
+            why = "no mask of the published description has this source type"
+            files.append(
+                MaskFileState(entry["type"], entry["path"], entry["image"], NOT_CHECKED, why)
+            )
+            continue
         for mask_id, mask in sorted(declared.items()):
             if mask.source_type != entry["type"]:
                 continue
@@ -224,6 +231,7 @@ def recorded_page_inputs(
     from .run_inputs import RunInputs
     from .run_inputs_semantic import check_description
 
+    output = Path(output).resolve()  # a relative folder would scrub ordinary words
     try:
         inputs = RunInputs._read(output, experiment_root, None)
         description = check_description(output, inputs.manifest)

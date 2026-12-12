@@ -333,7 +333,7 @@ class _RestoreEarlier:
             raw=True,
         )
         self.run_report.show(output, "The earlier run")
-        self._show_run_checks(table)
+        self.report_link.show(output, "The earlier run's report page.")
         self.csv_file.value = str(table)
         self.run_next.value = ui.next_steps(*RUN_NEXT)
 
@@ -449,6 +449,7 @@ class _RestoreEarlier:
             self.run_status.value = self.run_next.value = ""
             self.run_report.clear()
             self.run_checks.clear()
+            self.report_link.clear()
 
     def _start_run(self) -> None:
         super()._start_run()

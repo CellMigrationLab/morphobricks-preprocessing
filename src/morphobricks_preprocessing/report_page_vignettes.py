@@ -21,7 +21,7 @@ from .axes import AxisMapping
 from .fingerprint import Fingerprint
 from .intensity import IMAGE_CODES, IntensityReport
 from .manifest_files import FileEntry
-from .preview import PreviewRefused, read_plane
+from .preview import read_plane
 from .preview_render import display_panel, strip_png
 from .report_page_model import Vignette, Vignettes, scrub
 from .source_content import current_content
@@ -135,7 +135,7 @@ def vignettes(
             continue
         try:
             item, used = _vignette(entry, root, why, verify)
-        except (PreviewRefused, OSError, ValueError, IndexError) as exc:
+        except Exception as exc:  # noqa: BLE001 (any reader's error refuses one vignette)
             item, used = Vignette(path, why, reason=scrub(f"not readable: {exc}", roots)), cost
         reads += used
         if item.png is not None and total + len(item.png) > MAX_TOTAL_PNG:

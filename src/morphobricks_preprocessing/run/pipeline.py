@@ -466,7 +466,7 @@ def _publish(
             report = replace(report, manifest_sha256=sha256)
             write_report(report, staged)
             # The report page, from this generation only, before the final source check.
-            write_run_page(run, staged, report.to_dict(), (intensity, identity), rows.qc)
+            write_run_page(run, staged, report.to_dict(), (intensity, identity), rows.qc, removes)
     except _SourcesChangedError as exc:
         issue = (mask_changed_issue if exc.masks else changed_issue)(exc.paths, exc.compared)
         run.checked.issues.append(issue)

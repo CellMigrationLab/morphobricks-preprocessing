@@ -5,7 +5,6 @@ from __future__ import annotations
 import html
 import traceback
 from dataclasses import replace
-from pathlib import Path
 
 import ipywidgets as widgets
 from morphobricks_normalization.dtypes import (
@@ -14,7 +13,6 @@ from morphobricks_normalization.dtypes import (
     default_bin_count,
     is_integer,
 )
-from morphobricks_normalization.parquet_io import read_plane_histograms
 
 from . import notebook_style as ui
 from .axes import AxisReview
@@ -37,13 +35,13 @@ from .notebook_options import (
 from .notebook_plots import IntensityPanel
 from .notebook_progress import BUSY_NOTE, COUNTED_PHASES, PREPARING
 from .notebook_render import _bins_help, _label, blocked_line, change_lines, issues_html
+from .notebook_report_link import ReportLink
 from .notebook_run_attempt import _RunAttempt
 from .notebook_run_settings import _RunSettingsFile
 from .report import issue_counts, rebuild_line
 from .run import Preflight, RunResult
 from .run.modes import AUTO
 from .run.workers import available_memory, max_ram_needed, memory_is_physical
-from .run_labels import recorded_labels
 from .validation import has_errors, plural
 
 READING = "Reading images"
@@ -82,13 +80,14 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         )
         self.details_box = ui.accordion("Technical details (log)", [self.details])
         self.run_checks = IntensityPanel(
-            "Intensity checks",
-            "Computed from the table just written, without reading the images again. Each "
-            "image is compared only with the others of its condition, so differences between "
-            "conditions (treatment effects) are never reported. The run records the limits "
-            "below in <b>run_manifest.json</b>; changing them here updates the warnings and "
-            "plots at once and is recorded by the next run.",
+            "Intensity check limits",
+            "The limits of the intensity checks the run makes from its histogram table. The "
+            "run records them in <b>run_manifest.json</b>; a change here is used by the next "
+            "run. The checks' warnings and plots are on the report page the run writes "
+            "(<b>report.html</b>, opened with the link under the run's result).",
+            limits_only=True,
         )
+        self.report_link = ReportLink()
         self.recommended.observe(lambda _: self._recommended_ticked(), names="value")
         for control in (
             self.bins,
@@ -481,7 +480,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         if result.written:
             self._recorded_after_run(result)  # bound to the generation it wrote (bw B2)
             self._refresh_mask_step(open_run=True)  # the press opens the run it wrote (bc B4)
-            self._show_run_checks(result.csv_path)
+            self.report_link.show(result.output_folder)
         self._show_log()
         if result.written:
             # A new table, even at the same path: its earlier statistics and answers go (#524).
@@ -563,24 +562,6 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             ("⚠️" if result.issues else "✅", issue_counts(result.issues), "checks"),
         ]
         self.run_tiles.value = ui.tiles(tiles)
-
-    def _show_run_checks(self, path: Path) -> None:
-        """Show the intensity checks and plots of the table the run wrote."""
-        try:
-            with self.log.attached():
-                self.run_checks.show(read_plane_histograms(path), recorded_labels(path.parent))
-        except Exception as exc:  # the table is written; only the checks failed
-            self.log.lines.append(traceback.format_exc())
-            self.run_checks.fail(exc)
-            return
-        report = self.run_checks.report
-        if report is not None and report.warnings:
-            self.run_next.value = ui.next_steps(
-                "Read the intensity checks above, then go to Step 4 (optional).",
-                "Each warning names the image or biological repeat, the channel and the values "
-                "compared, and says what to do. The histogram table is ready for later "
-                "MorphoBricks bricks either way.",
-            )
 
     def _progress(self, done: int, total: int, path: str) -> None:
         self.progress.max = max(total, 1)

@@ -9,12 +9,27 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Sequence
+from statistics import median
 
 from .image_qc import METRICS
 from .image_qc_table import IDENTITY, QcRow
-from .mask_text import mask_report_summary
+from .mask_text import (
+    mask_ambiguous_lines,
+    mask_hierarchy_lines,
+    mask_relationship_rows,
+    mask_thresholds_used,
+    mask_type_rows,
+)
 from .report_kit import esc, table_html, tabs_html
-from .report_page_model import CHECKED, NO_LONGER, NOT_CHECKED, REFUSED, PageInputs, scrub
+from .report_page_model import (
+    CHECKED,
+    NO_LONGER,
+    NOT_CHECKED,
+    REFUSED,
+    MaskPage,
+    PageInputs,
+    scrub,
+)
 from .report_page_plots import Cluster, Point, figure_block
 from .report_page_qc import metric_info
 from .report_page_sections import Figures, Section, counts_line, findings_chips
@@ -103,8 +118,27 @@ def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures) -> str:
         if drawn < total:
             caption += f" {drawn} of {total} planes drawn (an even subset of each repeat)."
         caption += " Every value is in image_qc.csv."
-        tabs.append((channel, figure_block(figure_id, caption)))
+        tabs.append((channel, figure_block(figure_id, caption) + _qc_table(clusters)))
     return head + tabs_html(f"qc-{metric}", tabs, "Channels")
+
+
+def _qc_table(clusters: Sequence[Cluster]) -> str:
+    """Return the figure's numbers per condition and biological repeat: count, median, range."""
+    rows = []
+    for cluster in clusters:
+        values = sorted(p.value for p in cluster.points)
+        rows.append(
+            (
+                cluster.condition,
+                cluster.repeat,
+                len(values),
+                f"{median(values):.6g}",
+                f"{values[0]:.6g}",
+                f"{values[-1]:.6g}",
+            )
+        )
+    headers = ("condition", "biological repeat", "planes", "median", "lowest", "highest")
+    return table_html(headers, rows, numeric=(2, 3, 4, 5), where="image_qc.csv")
 
 
 def masks_section(inputs: PageInputs) -> Section:
@@ -145,7 +179,7 @@ def masks_section(inputs: PageInputs) -> Section:
     )
     body += "<h3>Suggested relationships</h3>"
     if masks.relationships is not None:
-        body += f"<pre>{esc(mask_report_summary(masks.relationships))}</pre>"
+        body += _relationship_tables(masks)
         body += _note(
             "Suggestions from overlap evidence, not established biological relationships."
         )
@@ -159,6 +193,39 @@ def masks_section(inputs: PageInputs) -> Section:
     headline = f"{checked} of {plural(len(masks.files), 'file')} checked"
     headline += f", {refused} refused" if refused else ""
     return Section("masks", "Masks", chips, headline, intro, body)
+
+
+def _relationship_tables(masks: MaskPage) -> str:
+    """Return the mask step's description as tables: types, relationships, ties, hierarchy."""
+    report = masks.relationships
+    ids = {source: mask_id for mask_id, source, _ in masks.declared}
+    declared = {source: representation for _, source, representation in masks.declared}
+    types = mask_type_rows(report, ids, declared)
+    body = "<h4>Mask types (suggested kinds)</h4>" + table_html(types[0], types[1:])
+    pairs = mask_relationship_rows(report)
+    body += "<h4>Relationships found</h4>" + (
+        table_html(pairs[0], pairs[1:])
+        if len(pairs) > 1
+        else _note("None: no mask type is inside or grouped by another.")
+    )
+    if report.same_objects:
+        body += (
+            "<h4>Two segmentations of the same objects</h4><ul>"
+            + "".join(
+                f"<li>{esc(first)} and {esc(second)}</li>" for first, second in report.same_objects
+            )
+            + "</ul>"
+        )
+    ties = mask_ambiguous_lines(report)
+    if ties:
+        body += (
+            "<h4>Objects given no parent (a tie)</h4><ul>"
+            + "".join(f"<li>{esc(line)}</li>" for line in ties)
+            + "</ul>"
+        )
+    hierarchy = "\n".join(mask_hierarchy_lines(report))
+    body += f"<h4>Hierarchy (direct parents only)</h4><pre>{esc(hierarchy)}</pre>"
+    return body + _note(f"Thresholds: {mask_thresholds_used(report)}.")
 
 
 def conditions_section(inputs: PageInputs) -> Section:
@@ -215,7 +282,8 @@ LIMITS = (
     "acquisition, the preparation or the biology.",
     "Image QC metrics are descriptive. The share above the Otsu threshold is not cell "
     "coverage; Otsu separation is not evidence of cells; the 10th-percentile local variance "
-    "follows content coverage, not blur; tile unevenness is content or illumination.",
+    "follows content coverage and is not a direct measure of blur; tile unevenness is "
+    "content or illumination.",
     "Mask validation checks the representation, not segmentation accuracy; relationships are "
     "suggestions from overlap.",
     "The condition overview counts; it tests nothing.",

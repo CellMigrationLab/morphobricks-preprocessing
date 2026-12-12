@@ -18,13 +18,16 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from .._io import write_text_atomic
+from ..calibration import CALIBRATION_FILENAME
 from ..channel_identity import ChannelIdentityReport
-from ..check_record import CHECK_RECORD_FILENAME
+from ..description_file import DESCRIPTION_FILENAME
 from ..fingerprint import Fingerprint
+from ..ignored_masks import IGNORED_FILENAME
 from ..image_qc_table import QcRow
 from ..intensity import IntensityReport
 from ..manifest import MANIFEST_FILENAME
-from ..mask_scan import MaskReport
+from ..mask_representation import REPRESENTATION_FILENAME
+from ..mask_scan import MASK_REPORT_FILENAME, MaskReport
 from ..masks import MaskInventory
 from ..report_page import REPORT_HTML_FILENAME, failure_page, render_page
 from ..report_page_model import RUN, Findings, scrub
@@ -36,7 +39,7 @@ from ..report_page_source import (
 )
 from ..report_page_vignettes import vignettes
 from ..validation import ValidationIssue
-from .generation import PUBLISH_FOLDER
+from .generation import MOVED_IN_ORDER, PUBLISH_FOLDER
 from .state import RunState
 
 logger = logging.getLogger(__name__)
@@ -47,13 +50,27 @@ OTHER_MASKS = (
 )
 
 
-def _outputs(output: Path, staged: Path | None = None) -> list[str]:
-    """Return the output folder's file names (and the staged generation's), page included."""
-    names = {p.name for p in output.iterdir() if p.is_file() and not p.name.startswith(".")}
+KEPT = (
+    DESCRIPTION_FILENAME,
+    CALIBRATION_FILENAME,
+    IGNORED_FILENAME,
+    MASK_REPORT_FILENAME,
+    REPRESENTATION_FILENAME,
+)
+"""Outputs a generation keeps from the folder: the inputs it records and the mask step's."""
+
+
+def _outputs(output: Path, staged: Path | None = None, removes: Sequence[str] = ()) -> list[str]:
+    """Return the generation's output files: its own and the kept ones, page included.
+
+    Only names this package writes are listed (a log or a note of the user's is not), and not
+    the files the publication removes.
+    """
+    own = (MANIFEST_FILENAME, *MOVED_IN_ORDER)
+    names = {name for name in own + KEPT if (output / name).is_file()}
     if staged is not None:
-        names |= {p.name for p in staged.iterdir() if p.is_file()}
-    # The notebook's header cache is route-specific and read by no brick: it is not listed.
-    return sorted((names | {REPORT_HTML_FILENAME}) - {"publication.json", CHECK_RECORD_FILENAME})
+        names |= {p.name for p in staged.iterdir() if p.is_file() and p.name in own}
+    return sorted((names | {REPORT_HTML_FILENAME}) - set(removes))
 
 
 def write_run_page(
@@ -62,6 +79,7 @@ def write_run_page(
     report: Mapping,
     checks: tuple[IntensityReport, ChannelIdentityReport],
     qc: Sequence[QcRow],
+    removes: Sequence[str] = (),
 ) -> Path:
     """Write the page of the generation staged in ``staged``; return its path.
 
@@ -86,7 +104,7 @@ def write_run_page(
             manifest.files, root, checks[0], bool(manifest.settings.verify_content), roots
         )
         inputs = page_inputs(manifest_path, described, report, findings, (qc, states, shown), roots)
-        page = render_page(inputs, _outputs(run.output, staged))
+        page = render_page(inputs, _outputs(run.output, staged, removes))
     except Exception as exc:  # a reading aid never stops a publication (design section 9)
         logger.warning("The report page could not be built; a short page says so", exc_info=True)
         problem = scrub(f"The report page could not be built ({type(exc).__name__}: {exc}).", roots)
@@ -108,9 +126,10 @@ def refresh_page(
     if not (output / MANIFEST_FILENAME).is_file() or (output / PUBLISH_FOLDER).exists():
         return None
     inventory, refusals, report = found
+    output, experiment_root = Path(output).resolve(), Path(experiment_root).resolve()
     roots = [str(output), str(experiment_root)]
     if inventory.folder is not None:
-        roots.append(str(inventory.folder))
+        roots.append(str(Path(inventory.folder).resolve()))
     try:
         from ..manifest import read_manifest
 
@@ -145,8 +164,9 @@ def _same_masks(recorded: Mapping | None, inventory: MaskInventory, root: Path) 
     """Return True when the step's masks are the run's: folder, paths and fingerprints."""
     if not recorded:
         return False
-    folder = None if inventory.folder is None else str(Path(inventory.folder).resolve())
-    if (recorded.get("folder") or None) != folder:
+    given = recorded.get("folder") or None
+    folder = None if inventory.folder is None else Path(inventory.folder).resolve()
+    if (given is None) != (folder is None) or (folder is not None and Path(given) != folder):
         return False
     files = {f["path"]: Fingerprint.recorded(f) for f in recorded.get("files", [])}
     try:
@@ -156,4 +176,4 @@ def _same_masks(recorded: Mapping | None, inventory: MaskInventory, root: Path) 
     return now == files
 
 
-__all__ = ["refresh_page", "write_run_page"]
+__all__ = ["REPORT_HTML_FILENAME", "refresh_page", "write_run_page"]
