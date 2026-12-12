@@ -13,7 +13,7 @@ import struct
 
 import tifffile
 
-from .length_units import _SPACE_UNITS, _decode_escapes
+from .length_units import UnsupportedUnitError, _decode_escapes, space_unit
 
 TIFF_OPEN_ERRORS = (OSError, ValueError, TypeError, struct.error)
 """What opening a file with ``tifffile.TiffFile`` raises when it cannot be read as a TIFF.
@@ -67,8 +67,17 @@ def _written(value: object) -> str | None:
 
 
 def _imagej_unit(value: object) -> str | None:
-    """Return the OME-NGFF name of an ImageJ length unit; None when not a supported one."""
-    return _SPACE_UNITS.get(_imagej_text(value))
+    """Return the OME-NGFF name of an ImageJ length unit; None when not a supported one.
+
+    The shared rule of every length reader (:func:`.length_units.space_unit`): symbols of two
+    letters or fewer match exactly, so ``Mm`` (megametre) is never read as ``mm`` and ``UM``
+    is not ``um``; longer names match in any case (#554). An unsupported unit gives None, and
+    the caller keeps the unit as written and reports it as unsupported.
+    """
+    try:
+        return space_unit(str(value or ""))
+    except UnsupportedUnitError:
+        return None
 
 
 def _imagej_text(value: object) -> str:
