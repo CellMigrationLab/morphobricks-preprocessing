@@ -178,3 +178,13 @@ def test_random_prefixes_never_hide_a_frame_from_the_check():
             continue
         assert decoded.shape[:2] == (found.rows, found.columns), (noise, at)
     assert accepted > 0
+
+
+def test_bytes_between_markers_after_a_scan_are_refused_not_read_as_scan_data():
+    """#564: the scan ends at its marker; bytes after a later segment are not entropy data."""
+    stream = _stream()
+    comment = b"\xff\xfe\x00\x04hi"
+    eoi = stream.rindex(b"\xff\xd9")
+    assert frame(stream[:eoi] + comment + stream[eoi:]).rows == SIDE
+    with pytest.raises(JpegStreamError, match="bytes where a marker is expected"):
+        frame(stream[:eoi] + comment + b"junk" + stream[eoi:])
