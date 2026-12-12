@@ -34,7 +34,7 @@ from .calibration import CALIBRATION_FILENAME
 from .check_record import CHECK_RECORD_FILENAME
 from .conversion_record import RECORD_FILENAME
 from .design import DESIGN_FILENAME
-from .discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
+from .discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
 from .image_qc_record import IMAGE_QC_FILENAME
 from .manifest import MANIFEST_FILENAME
 from .mask_scan import MASK_REPORT_FILENAME
@@ -53,6 +53,7 @@ PROTECTED_OUTPUTS = frozenset(
         MANIFEST_FILENAME,
         REPORT_FILENAME,
         REPORT_TEXT_FILENAME,
+        REPORT_HTML_FILENAME,
         DESIGN_FILENAME,
         CALIBRATION_FILENAME,
         MASK_REPORT_FILENAME,

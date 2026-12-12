@@ -1,0 +1,490 @@
+"""The HTML report's first sections (``docs/developer/design/html-report.md`` sections 3 and 11).
+
+"The data", "Channel identity", "Biological repeats" and "Images to check", each a
+:class:`Section`: its chips (findings and coverage, never one for the other), a one-line
+headline for "At a glance", what it shows and means, and its markup. Pure: everything comes
+from :class:`.report_page_model.PageInputs`; no value is computed but counts, and each check is
+the run's own (or recomputed with the recorded settings, and said so).
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+from morphobricks_normalization.checks import MIN_REPEATS_JUDGED
+from morphobricks_normalization.issues import (
+    CHANNEL_WITHOUT_FINITE_PIXELS,
+    IMAGE_OUTLIER_NOT_ASSESSABLE,
+    REPEAT_INTENSITY_SHIFT,
+    REPEAT_SHIFT_NOT_ASSESSABLE,
+    SATURATION_NOT_ASSESSABLE,
+)
+
+from .channel_identity_text import channel_identity_summary, not_compared_text
+from .channel_identity_text import describe_settings as identity_limits
+from .intensity import IMAGE_CODES, IntensityReport, describe_settings, repeat_boxes
+from .report_kit import esc, table_html, tabs_html
+from .report_page_data import (
+    calibrated,
+    calibration_table,
+    channels_table,
+    dimensions_table,
+)
+from .report_page_model import RECOMPUTED, UNAVAILABLE, PageInputs, scrub
+from .report_page_plots import Cluster, Point, curves_figure, figure_block, strip_figure
+from .report_page_pooled import pooled_panel
+from .validation import plural
+
+
+@dataclass(frozen=True)
+class Section:
+    """One card: ``chips`` are kinds of :data:`.report_kit.CHIPS`."""
+
+    key: str
+    title: str
+    chips: tuple[str, ...]
+    headline: str
+    intro: str
+    body: str
+
+
+@dataclass
+class Figures:
+    """The page's figure specifications, the image names they index and the point budget."""
+
+    names: list[str]
+    budget: int
+    specs: list[dict]
+
+    def __post_init__(self) -> None:
+        self._index = {name: i for i, name in enumerate(self.names)}
+
+    def name(self, path: str) -> int:
+        """Return the index of ``path`` in :attr:`names`, adding it when new."""
+        if path not in self._index:
+            self._index[path] = len(self.names)
+            self.names.append(path)
+        return self._index[path]
+
+    def add(
+        self, figure_id: str, ylabel: str, clusters: Sequence[Cluster], log: bool = False
+    ) -> tuple[int, int, int]:
+        """Add a strip figure within the remaining budget.
+
+        Returns ``(drawn, total, flagged left out)``; the budget never goes below 0, so the
+        page's figures together never draw more than its budget.
+        """
+        spec, drawn, total = strip_figure(figure_id, ylabel, clusters, self.budget, log)
+        self.budget = max(0, self.budget - drawn)
+        self.specs.append(spec)
+        return drawn, total, spec["flagged_left_out"]
+
+    def add_curves(
+        self,
+        figure_id: str,
+        xlabel: str,
+        curves: Sequence[tuple[str, str, tuple[float, ...], tuple[float, ...], bool]],
+    ) -> int:
+        """Add a curves figure within the remaining budget; return the curves it draws."""
+        spec, points, drawn = curves_figure(figure_id, xlabel, curves, self.budget)
+        self.budget = max(0, self.budget - points)
+        self.specs.append(spec)
+        return drawn
+
+
+def drawn_note(drawn: int, total: int, left_out: int, unit: str) -> str:
+    """Return a figure caption's note of the points it leaves out (empty when none)."""
+    if drawn >= total:
+        return ""
+    note = f" {drawn} of {total} {unit} drawn (the page's point limits)"
+    note += f"; {left_out} flagged {unit} not drawn, listed in the tables." if left_out else "."
+    return note
+
+
+def findings_chips(warnings: int, errors: int = 0, coverage: str = "full") -> tuple[str, ...]:
+    """Return a section's chips: its findings, then its coverage when not complete.
+
+    ``coverage`` is ``full``, ``partial``, ``none`` (not assessed) or ``na``. Green
+    (``ok``) only with complete coverage and nothing found: with partial coverage and nothing
+    found, only "Partly checked" is shown.
+    """
+    if coverage in ("none", "na"):
+        return ("problem",) if errors else (coverage,)
+    found = "problem" if errors else "check" if warnings else "ok"
+    if coverage == "full":
+        return (found,)
+    return ("partial",) if found == "ok" else (found, "partial")
+
+
+def counts_line(items: Iterable[tuple[str, object]]) -> str:
+    """Return a line of ``label: count`` pairs."""
+    parts = "".join(f"<span>{esc(label)}: <b>{esc(n)}</b></span>" for label, n in items)
+    return f'<div class="counts">{parts}</div>'
+
+
+def issues_table(issues: Iterable[object], roots: Sequence[str]) -> str:
+    """Return a table of issues (this brick's or normalization's): code, channel, items, message."""
+    rows = []
+    for issue in issues:
+        items = getattr(issue, "items", None) or getattr(issue, "paths", ())
+        channel = getattr(issue, "channel", None) or ""
+        message = scrub(str(issue.message), roots)
+        action = scrub(str(getattr(issue, "action", "") or ""), roots)
+        named = "; ".join(scrub(str(i), roots) for i in items[:20])
+        if len(items) > 20:
+            named += f"; and {len(items) - 20} more"
+        rows.append((issue.code, channel, named, message + (f" {action}" if action else "")))
+    return table_html(("code", "channel", "named", "message and what to do"), rows)
+
+
+def _note(text: str) -> str:
+    return f'<p class="note">{esc(text)}</p>'
+
+
+def _source_note(inputs: PageInputs) -> str:
+    """Say where the intensity and identity findings come from."""
+    findings = inputs.findings
+    if findings.source == RECOMPUTED:
+        return _note(
+            "Recomputed when this page was written, from the recorded histogram table with the "
+            "run's recorded settings and the same package versions as the run."
+        )
+    return ""
+
+
+def data_section(inputs: PageInputs) -> Section:
+    """Return "The data": design, images, dimensions, calibration, channels, completeness."""
+    m = inputs.manifest
+    files = m.files
+    units = Counter((f.labels[0], f.labels[1], f.labels[2]) for f in files)
+    repeats = {(f.labels[0], f.labels[1]) for f in files}
+    axes = sorted({f.axes for f in files})
+    channel_ids = sorted({c for f in files for c in f.channel_ids})
+    counts = counts_line(
+        (
+            ("conditions", len({f.labels[0] for f in files})),
+            ("biological repeats", len(repeats)),
+            ("technical repeats", len(units)),
+            ("images", len(files)),
+            ("planes", sum(f.plane_count for f in files)),
+            ("channels", len(channel_ids)),
+        )
+    )
+    facts = [
+        ("Pixel type", m.dtype or "mixed"),
+        ("Image type", m.image_type or "fluorescence channels (no RGB declared)"),
+        ("Stored axes", ", ".join(axes)),
+        ("Channel IDs", ", ".join(channel_ids)),
+        ("Pixel size of X and Y recorded", f"{calibrated(files)} of {plural(len(files), 'image')}"),
+        ("Calibration file", "used" if m.calibration_sha256 else "none"),
+        ("Experiment folder", _name(m.experiment_root)),
+    ]
+    body = counts + table_html(("", "recorded"), facts)
+    body += "<h3>Pixel sizes</h3>" + calibration_table(files)
+    body += "<h3>Dimensions</h3>" + dimensions_table(files)
+    body += _note(
+        "The run manifest records each image's axes and planes, not its plane size in pixels."
+    )
+    body += "<h3>Images per technical repeat</h3>" + table_html(
+        ("condition", "biological repeat", "technical repeat", "images"),
+        [(*key, n) for key, n in sorted(units.items())],
+        numeric=(3,),
+    )
+    body += _declared_counts(inputs, units)
+    warnings, chips, headline = _run_warnings(inputs, len(repeats))
+    body += warnings
+    intro = (
+        "What the run recorded about the images: the design, the sizes, the calibration and the "
+        "channels, and the warnings the run gave. Check that the counts are the experiment you "
+        "described; a missing or extra image changes every later comparison."
+    )
+    return Section("data", "The data", chips, headline, intro, body)
+
+
+def _run_warnings(inputs: PageInputs, repeats: int) -> tuple[str, tuple[str, ...], str]:
+    """Return the run's recorded warnings and left-out files, the chips and the headline."""
+    files = inputs.manifest.files
+    report = inputs.run_report
+    if report is None:
+        body = "<h3>The run's warnings</h3>" + _note(inputs.run_report_note)
+        headline = f"{plural(len(files), 'image')}; the run's own warnings are not available."
+        return body, ("partial",), headline
+    issues = report.get("issues", [])
+    errors = sum(1 for i in issues if i.get("severity") == "error")
+    body = "<h3>The run's warnings</h3>" + (
+        _report_issues(issues, inputs.roots) if issues else _note("The run recorded none.")
+    )
+    excluded = report.get("excluded", [])
+    if excluded:
+        body += "<h3>Files left out</h3>" + table_html(
+            ("file",), [(scrub(str(e), inputs.roots),) for e in excluded]
+        )
+    headline = f"{plural(len(files), 'image')} in {plural(repeats, 'biological repeat')}; " + (
+        f"{plural(len(issues), 'warning')} recorded." if issues else "no warning recorded."
+    )
+    return body, findings_chips(len(issues) - errors, errors), headline
+
+
+def _name(path: str) -> str:
+    """Return the last part of a recorded folder (never the whole path)."""
+    return path.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1] if path else "not recorded"
+
+
+def _declared_counts(inputs: PageInputs, units: Counter) -> str:
+    """Return the images each technical repeat was declared with against those recorded."""
+    described = inputs.description
+    if described is None:
+        return ""
+    rows = []
+    for repeat in described.repeats.values():
+        for condition_id, member in sorted(repeat.members.items()):
+            folder = described.conditions[condition_id].source_folder
+            found = sum(
+                n for (c, r, _), n in units.items() if c == folder and r == member.source_repeat
+            )
+            if found != member.image_count:
+                rows.append((folder, member.source_repeat, member.image_count, found))
+    if not rows:
+        return _note("Every biological repeat has the number of images the description declares.")
+    return "<h3>Not the declared number of images</h3>" + table_html(
+        ("condition", "biological repeat", "declared", "recorded"), sorted(rows), numeric=(2, 3)
+    )
+
+
+def _report_issues(issues: Sequence[dict], roots: Sequence[str]) -> str:
+    """Return the run report's issues (as data) as a table."""
+    rows = [
+        (
+            i.get("severity", ""),
+            i.get("code", ""),
+            "; ".join(scrub(str(p), roots) for p in i.get("paths", [])[:20]),
+            scrub(f"{i.get('message', '')} {i.get('action', '')}".strip(), roots),
+        )
+        for i in issues
+    ]
+    return table_html(("severity", "code", "named", "message and what to do"), rows)
+
+
+def identity_section(inputs: PageInputs) -> Section:
+    """Return "Channel identity": declared channels, header names, the consistency check."""
+    body = _declared_channels(inputs)
+    body += "<h3>Channels by acquisition</h3>" + channels_table(inputs.manifest.files)
+    identity = inputs.findings.identity
+    intro = (
+        "Whether each channel of each unit (condition, biological repeat, technical repeat) "
+        "looks like the same channel elsewhere, from its intensity signature. This is "
+        "consistency, not proof of what was imaged: a swap made the same way in every unit "
+        "is not seen. If a channel is flagged, open its images and check the acquisition."
+    )
+    if identity is None:
+        body += _note(inputs.findings.reason)
+        return Section("identity", "Channel identity", ("none",), "not available", intro, body)
+    body += _source_note(inputs) + _note("Result: " + channel_identity_summary(identity))
+    if identity.issues:
+        body += "<h3>Findings</h3>" + issues_table(identity.issues, inputs.roots)
+    if identity.not_checked:
+        body += f"<h3>Not compared ({len(identity.not_checked)})</h3>" + table_html(
+            ("condition", "biological repeat", "technical repeat", "channel", "why"),
+            [(*n.unit, n.channel, n.reason) for n in identity.not_checked],
+        )
+    other = not_compared_text(identity)
+    body += _note(other) if other else ""
+    body += _note(f"Limits: {identity_limits(identity.settings)}.")
+    coverage = "none" if not identity.compared else "partial" if identity.not_checked else "full"
+    chips = findings_chips(len(identity.issues), coverage=coverage)
+    return Section(
+        "identity", "Channel identity", chips, channel_identity_summary(identity), intro, body
+    )
+
+
+def _declared_channels(inputs: PageInputs) -> str:
+    """Return the declared channels and the header names recorded for them."""
+    names: dict[str, set[str]] = {}
+    for f in inputs.manifest.files:
+        for i, channel in enumerate(f.channel_ids):
+            if i < len(f.channel_names) and f.channel_names[i]:
+                names.setdefault(channel, set()).add(f.channel_names[i])
+    declared = inputs.description.channels if inputs.description is not None else {}
+    ids = sorted(set(declared) | {c for f in inputs.manifest.files for c in f.channel_ids})
+    rows = [
+        (
+            channel,
+            (declared[channel].display_name or "") if channel in declared else "not declared",
+            ", ".join(sorted(names.get(channel, ()))) or "none in the headers",
+        )
+        for channel in ids
+    ]
+    return table_html(("channel ID", "declared name", "names in the image headers"), rows)
+
+
+def repeats_section(inputs: PageInputs, figures: Figures) -> Section:
+    """Return "Biological repeats": the repeat check and image medians per repeat."""
+    intensity = inputs.findings.intensity
+    intro = (
+        "Each biological repeat compared with the other repeats of its condition, from its "
+        "images' median intensities. A shifted repeat is a difference to inspect: it can come "
+        "from the acquisition, the preparation or the biology. Conditions are never compared "
+        "with each other here."
+    )
+    if intensity is None:
+        body = _note(inputs.findings.reason)
+        return Section("repeats", "Biological repeats", ("none",), "not available", intro, body)
+    shifts = [i for i in intensity.warnings if i.code == REPEAT_INTENSITY_SHIFT]
+    notes = [i for i in intensity.notes if i.code == REPEAT_SHIFT_NOT_ASSESSABLE]
+    few = intensity.conditions_with_few_repeats()
+    conditions = {s.condition for s in intensity.summaries}
+    judged = len(conditions) - len(few)
+    coverage = "none" if judged == 0 else "partial" if few or notes else "full"
+    body = _source_note(inputs) + counts_line(
+        (
+            ("conditions", len(conditions)),
+            (f"with {MIN_REPEATS_JUDGED} or more repeats (judged)", judged),
+            ("repeats named as shifted", len(shifts)),
+        )
+    )
+    if few:
+        body += _note(
+            f"A repeat is judged only among at least {MIN_REPEATS_JUDGED} repeats of its "
+            "condition; not judged: "
+            + ", ".join(f"{c} ({plural(n, 'repeat')})" for c, n in sorted(few))
+            + "."
+        )
+    if shifts or notes:
+        body += issues_table([*shifts, *notes], inputs.roots)
+    body += _repeat_figures(inputs, intensity, figures)
+    headline = (
+        f"{plural(len(shifts), 'shifted repeat')} named"
+        if shifts
+        else "no shifted repeat among the conditions judged"
+        if judged
+        else f"not judged: no condition has {MIN_REPEATS_JUDGED} repeats"
+    )
+    chips = findings_chips(len(shifts), coverage=coverage)
+    return Section("repeats", "Biological repeats", chips, headline, intro, body)
+
+
+def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Figures) -> str:
+    """Return one tab per channel: image medians per repeat, and their table."""
+    panels = []
+    for index, channel in enumerate(intensity.channel_ids):
+        boxes = sorted(
+            repeat_boxes(intensity, channel),
+            key=lambda b: inputs.repeat_order(b.condition, b.biological_repeat),
+        )
+        clusters = [
+            Cluster(
+                b.condition,
+                inputs.repeat(b.condition, b.biological_repeat),
+                tuple(
+                    Point(value, figures.name(path), ", ".join(codes), bool(codes))
+                    for path, value, codes in zip(b.paths, b.medians, b.flagged, strict=True)
+                ),
+                b.shifted,
+            )
+            for b in boxes
+        ]
+        figure_id = f"repeats-{index}"
+        drawn, total, left_out = figures.add(figure_id, f"median intensity, {channel}", clusters)
+        caption = (
+            f"One point per image: its median intensity in {channel} over all its planes. "
+            "Images circled are named by a warning; a repeat marked ⚠ is named as shifted. "
+        )
+        caption += drawn_note(drawn, total, left_out, "images").lstrip()
+        rows = [
+            (
+                b.condition,
+                inputs.repeat(b.condition, b.biological_repeat),
+                path,
+                f"{value:.6g}",
+                ", ".join(codes),
+            )
+            for b in boxes
+            for path, value, codes in zip(b.paths, b.medians, b.flagged, strict=True)
+        ]
+        table = table_html(
+            ("condition", "biological repeat", "image", "median", "warnings"),
+            rows[:2000],
+            numeric=(3,),
+            total=len(rows),
+            where="plane_histograms.parquet",
+        )
+        pooled = pooled_panel(inputs, channel, index, figures, intensity.shifted_repeats(channel))
+        panels.append((channel, figure_block(figure_id, caption) + table + pooled))
+    return tabs_html("repeats", panels, "Channels")
+
+
+def images_section(inputs: PageInputs, vignettes: str) -> Section:
+    """Return "Images to check": the image-level warnings, coverage and the vignettes."""
+    intensity = inputs.findings.intensity
+    intro = (
+        "Images far from the other images of their condition and biological repeat, saturated "
+        "images, images without intensity spread, and channels without finite pixels. A flag is "
+        "a reason to open the image, not to exclude it: a rare phenotype can look like an "
+        "outlier."
+    )
+    if intensity is None:
+        body = _note(inputs.findings.reason) + vignettes
+        return Section("images", "Images to check", ("none",), "not available", intro, body)
+    codes = (*IMAGE_CODES, CHANNEL_WITHOUT_FINITE_PIXELS)
+    found = [i for i in intensity.warnings if i.code in codes]
+    notes = [
+        i
+        for i in intensity.notes
+        if i.code in (IMAGE_OUTLIER_NOT_ASSESSABLE, SATURATION_NOT_ASSESSABLE)
+    ]
+    groups, small = _outlier_groups(intensity)
+    flagged = {item for i in found for item in i.items}
+    body = _source_note(inputs) + counts_line(
+        (
+            ("groups (condition, repeat, channel)", groups),
+            (f"with fewer than {intensity.settings.min_images} images (not compared)", small),
+            ("images named by a warning", len(flagged)),
+            ("notes (checks that could not be made)", len(notes)),
+        )
+    )
+    body += _note(f"Limits: {describe_settings(intensity.settings)}.")
+    if found or notes:
+        body += issues_table([*found, *notes], inputs.roots)
+    body += vignettes
+    # Saturation and the finite-pixel checks are per image: some coverage always remains.
+    coverage = "partial" if small or notes else "full"
+    headline = (
+        f"{plural(len(flagged), 'image')} named by a warning"
+        if flagged
+        else "no image named among the comparisons made"
+    )
+    chips = findings_chips(len(found), coverage=coverage)
+    return Section("images", "Images to check", chips, headline, intro, body)
+
+
+def _outlier_groups(intensity: IntensityReport) -> tuple[int, int]:
+    """Return the groups of the image comparison and those below ``min_images``.
+
+    Normalization compares an image only within its condition, biological repeat and channel,
+    and skips a group with fewer than ``min_images`` images having a value in the channel,
+    without a note (N53); counted here for the page (design section 3), never judged here.
+    """
+    sizes: Counter = Counter()
+    for summary in intensity.summaries:
+        for index, channel in enumerate(summary.channels):
+            if summary.median[index] is not None:
+                sizes[(summary.condition, summary.biological_repeat, channel)] += 1
+    small = sum(1 for n in sizes.values() if n < intensity.settings.min_images)
+    return len(sizes), small
+
+
+__all__ = [
+    "Figures",
+    "Section",
+    "UNAVAILABLE",
+    "counts_line",
+    "data_section",
+    "drawn_note",
+    "findings_chips",
+    "identity_section",
+    "images_section",
+    "issues_table",
+    "repeats_section",
+]

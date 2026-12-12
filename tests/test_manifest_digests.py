@@ -28,6 +28,7 @@ def test_a_written_run_names_its_own_manifest_sha256(out):
         "discovery_report.json": [digest],
         "discovery_report.txt": [digest],
         "run_execution.json": [digest],  # the execution record names its generation (decision 51)
+        "report.html": [digest] * 3,  # the page's <meta>, its header and its provenance table
     }
 
 
@@ -97,4 +98,32 @@ def test_the_execution_record_must_name_its_own_manifest(out):
     data["manifest_sha256"] = FAKE
     record.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(AssertionError, match="run_execution.json"):
+        checked_manifest_digest(out)
+
+
+def _page(out):
+    return out / "report.html"
+
+
+@pytest.mark.parametrize("where", ["meta", "text"])
+def test_a_fabricated_digest_in_the_report_page_is_refused(out, where):
+    # Review B5: the page's manifest reference is checked before any masking, in its <meta>
+    # and wherever its text names it.
+    digest = checked_manifest_digest(out)
+    page = _page(out).read_text(encoding="utf-8")
+    if where == "meta":
+        page = page.replace(f'content="{digest}"', f'content="{FAKE}"', 1)
+    else:
+        page = page.replace(f"run manifest SHA-256 {digest}", f"run manifest SHA-256 {FAKE}", 1)
+    assert digest in page
+    _page(out).write_text(page, encoding="utf-8")
+    with pytest.raises(AssertionError, match="report.html"):
+        checked_manifest_digest(out)
+
+
+def test_a_report_page_without_its_reference_is_refused(out):
+    page = _page(out).read_text(encoding="utf-8")
+    digest = checked_manifest_digest(out)
+    _page(out).write_text(page.replace(digest, ""), encoding="utf-8")
+    with pytest.raises(AssertionError, match="report.html"):
         checked_manifest_digest(out)

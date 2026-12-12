@@ -237,11 +237,16 @@ def test_one_press_reads_each_image_whole_twice(tmp_path, stub, larger, reads, m
     assert registration.register(), registration.status.value
     first, *others = images
     first_mask, *other_masks = masks
+    # The report page the mask step writes again (#573) hashes each previewed image once before
+    # reading its preview (a strict run's content check): one more whole read per image here,
+    # where every image is previewed. The run's own page takes none: its last check hashes them.
     assert reads.whole == Counter(
-        {**dict.fromkeys(images, 2), first_mask: 6, **dict.fromkeys(other_masks, 5)}
+        {**dict.fromkeys(images, 3), first_mask: 6, **dict.fromkeys(other_masks, 5)}
     )
+    # The two report pages (the run's and the mask step's) open each previewed image to read
+    # its preview: 9 opens more per image here (#573).
     assert reads.opens == Counter(
-        {first: 24, **dict.fromkeys(others, 8), first_mask: 9, **dict.fromkeys(other_masks, 8)}
+        {first: 33, **dict.fromkeys(others, 17), first_mask: 9, **dict.fromkeys(other_masks, 8)}
     )
 
 

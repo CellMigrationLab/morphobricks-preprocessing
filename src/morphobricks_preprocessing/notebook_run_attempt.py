@@ -20,6 +20,7 @@ class _RunAttempt:
         self.result = None
         self.run_next.value = ""
         self.run_checks.clear()
+        self.report_link.clear()
         self.run_lock.hide()
         self.run_report.clear()
         self.run_tiles.value = self.run_issues.value = ""

@@ -45,7 +45,7 @@ The run's settings are resolved by one function on every route
 ## Quick start
 
 An experiment of two conditions, one biological repeat, every image storing collagen then
-fibronectin. Follow the [review-before-publication instructions](../usage.md#review-before-you-publish)
+fibronectin. Follow the [review-before-publication instructions](../usage.md#using-python-or-the-command-line)
 before running the publishing stage:
 
 ```text

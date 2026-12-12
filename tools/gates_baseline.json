@@ -3184,14 +3184,6 @@
    "size": 1,
    "what": "imports morphobricks_preprocessing.run.workers"
   },
-  "G8 src/morphobricks_preprocessing/notebook_run.py::<imports> imports morphobricks_preprocessing.run_labels": {
-   "file": "src/morphobricks_preprocessing/notebook_run.py",
-   "function": "<imports>",
-   "gate": "G8",
-   "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 1,
-   "what": "imports morphobricks_preprocessing.run_labels"
-  },
   "G8 src/morphobricks_preprocessing/notebook_run.py::<imports> imports morphobricks_preprocessing.validation": {
    "file": "src/morphobricks_preprocessing/notebook_run.py",
    "function": "<imports>",

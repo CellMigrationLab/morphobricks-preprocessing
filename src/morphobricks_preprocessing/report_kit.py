@@ -1,0 +1,265 @@
+"""The HTML report's generic pieces (``docs/developer/design/html-report.md`` sections 3 and 8).
+
+Adapted from MorphoCoverage ``8019a9ca3560b205012bf63bd69a80ba2e32f32d`` (MIT,
+CellMigrationLab), with its markup and class names, so the two reports look and behave alike:
+
+- ``chip`` and ``help_icon``: ``_html_render.chip`` and ``_html_cards.help_icon`` (a coloured
+  chip with an icon and a word, never colour alone; a "?" that explains a title);
+- ``tabs_html``: ``_html_tabs.tabs_html`` and its searchable picker above ``TABS_AT_MOST``
+  entries; every panel is in the page, the script hides the others (readable without
+  JavaScript);
+- ``table_html``: the sortable tables and long tables of ``_html_render`` and ``_html_script``;
+- ``json_island``: ``_html_data.json_island``;
+- ``page_html``: the frame of ``_html_page.page_markup`` (sidebar, cards, footer, scripts),
+  without its clock: the page's date is the run's.
+
+Pure: no file is read or written. Every text passed in is escaped here.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+from collections.abc import Sequence
+
+from .report_kit_script import PLOTLY_SCRIPT, SCRIPT
+from .report_kit_style import CSS
+
+# The findings and coverage words of design section 3, with MorphoCoverage's chip kinds and
+# markers (``_style.Status``).
+CHIPS = {
+    "ok": ("ok", "✅", "No warnings"),
+    "check": ("caution", "⚠️", "Please check"),
+    "problem": ("problem", "❌", "Problem"),
+    "partial": ("na", "➖", "Partly checked"),
+    "none": ("na", "➖", "Not assessed"),
+    "na": ("na", "➖", "Not applicable"),
+}
+TABS_AT_MOST = 12
+"""More entries than this: a list to search and pick from instead of tabs (MorphoCoverage's)."""
+LONG_TABLE = 20
+"""Rows shown before a long table's "Show all" button (MorphoCoverage's)."""
+
+
+MAX_ROWS = 2000
+"""The most rows a table of the page holds; a note says how many more are recorded elsewhere."""
+MANIFEST_META = "morphobricks-run-manifest-sha256"
+"""The name of the ``<meta>`` element naming the SHA-256 of the run manifest the page describes."""
+
+
+def esc(text: object) -> str:
+    """Return ``text`` escaped for HTML text and attributes."""
+    return html.escape(str(text), quote=True)
+
+
+def chip(kind: str) -> str:
+    """Return the chip of one of :data:`CHIPS`: its marker and word."""
+    style, marker, word = CHIPS[kind]
+    return f'<span class="chip {style}"><span aria-hidden="true">{marker}</span> {word}</span>'
+
+
+def help_icon(text: str) -> str:
+    """Return a "?" beside a title that shows ``text`` on hover, focus or a tap."""
+    words = esc(text)
+    return (
+        f'<span class="help" tabindex="0" role="note" aria-label="{words}" '
+        f'data-help="{words}">?</span>'
+    )
+
+
+def json_island(data: object) -> str:
+    """Return ``data`` as JSON safe inside ``<script type="application/json">``.
+
+    ``<``, ``>`` and ``&`` are written as JSON escapes, so no name can end the element; keys
+    are sorted, so the same data gives the same bytes.
+    """
+    text = json.dumps(data, separators=(",", ":"), sort_keys=True, ensure_ascii=False)
+    return text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+
+
+def tabs_html(name: str, items: Sequence[tuple[str, str]], label: str) -> str:
+    """Return tabs called ``name`` (an id prefix) from ``(title, markup)`` items.
+
+    Above :data:`TABS_AT_MOST` items, a list to search and pick from. ``label`` names the
+    list for a screen reader.
+    """
+    if len(items) > TABS_AT_MOST:
+        return _picker(name, items, label)
+    buttons = "".join(
+        f'<button type="button" role="tab" id="{name}-tab-{i}" aria-controls="{name}-panel-{i}" '
+        f'aria-selected="{str(i == 0).lower()}" tabindex="{0 if i == 0 else -1}">'
+        f"{esc(text)}</button>"
+        for i, (text, _) in enumerate(items)
+    )
+    panels = "".join(
+        f'<div class="tab-panel" role="tabpanel" id="{name}-panel-{i}" '
+        f'aria-labelledby="{name}-tab-{i}"><h4 class="panel-name">{esc(text)}</h4>{markup}</div>'
+        for i, (text, markup) in enumerate(items)
+    )
+    return (
+        f'<div class="feature-tabs"><div class="tabs" role="tablist" aria-label="{esc(label)}">'
+        f"{buttons}</div>{panels}</div>"
+    )
+
+
+def _picker(name: str, items: Sequence[tuple[str, str]], label: str) -> str:
+    """Return many items as a search box filtering a list, the picked item's panel shown."""
+    options = "".join(
+        f'<option value="{i}"{" selected" if i == 0 else ""}>{esc(text)}</option>'
+        for i, (text, _) in enumerate(items)
+    )
+    panels = "".join(
+        f'<div class="tab-panel" role="region" id="{name}-panel-{i}" aria-label="{esc(text)}">'
+        f'<h4 class="panel-name">{esc(text)}</h4>{markup}</div>'
+        for i, (text, markup) in enumerate(items)
+    )
+    find = f"Find one of {len(items)} {label.lower()}"
+    return (
+        f'<div class="feature-tabs picker"><div class="pick">'
+        f'<input type="search" id="{name}-find" placeholder="{esc(find)}" '
+        f'aria-label="{esc(find)}" autocomplete="off">'
+        f'<select id="{name}-pick" size="8" aria-label="{esc(label)}">{options}</select>'
+        f"</div>{panels}</div>"
+    )
+
+
+def table_html(
+    headers: Sequence[str],
+    rows: Sequence[Sequence[object]],
+    *,
+    numeric: Sequence[int] = (),
+    total: int | None = None,
+    where: str = "",
+) -> str:
+    """Return a sortable table; past :data:`LONG_TABLE` rows, a long table with a button.
+
+    ``rows`` hold plain values (escaped here). ``numeric`` are the columns aligned as numbers.
+    ``total`` is the count of rows before a cap: when larger than ``len(rows)``, a note says
+    how many are not shown and ``where`` they are recorded. Every table holds at most
+    :data:`MAX_ROWS` rows, whatever the caller gives.
+    """
+    total = len(rows) if total is None else max(total, len(rows))
+    rows = list(rows[:MAX_ROWS])
+    where = where or "the output folder's files"
+    head = "".join(f"<th>{esc(h)}</th>" for h in headers)
+    body = "".join(
+        "<tr>"
+        + "".join(
+            f'<td class="num">{esc(v)}</td>' if i in numeric else f"<td>{esc(v)}</td>"
+            for i, v in enumerate(row)
+        )
+        + "</tr>"
+        for row in rows
+    )
+    table = (
+        f'<div class="table-wrap"><table class="sortable"><thead><tr>{head}</tr></thead>'
+        f"<tbody>{body}</tbody></table></div>"
+    )
+    if len(rows) > LONG_TABLE:
+        table = (
+            f'<div class="long-table">{table}<button type="button" class="show-all" '
+            f'data-rows="{LONG_TABLE}" aria-expanded="false">Show all {len(rows)} rows'
+            "</button></div>"
+        )
+    if total > len(rows):
+        table += (
+            f'<p class="note">{len(rows)} of {total} rows shown; the others are in '
+            f"{esc(where)}.</p>"
+        )
+    return table
+
+
+def card(key: str, title: str, chips: Sequence[str], intro: str, body: str) -> str:
+    """Return one section's card: its title, chips and "?" help, then ``body`` (markup)."""
+    marks = " ".join(chip(kind) for kind in chips)
+    return (
+        f'<section class="card" id="{esc(key)}"><h2>{esc(title)} {marks} {help_icon(intro)}'
+        f"</h2>{body}</section>"
+    )
+
+
+def page_html(
+    title: str,
+    header: tuple[str, str],
+    nav: Sequence[tuple[str, str]],
+    cards: Sequence[str],
+    figures: tuple[str, str],
+    manifest_sha256: str | None = None,
+) -> str:
+    """Return the page: head and style, sidebar, header, cards, then the scripts.
+
+    ``header`` is the subtitle and the meta line (plain text); ``nav`` the ``(anchor,
+    title)`` of each card; ``figures`` the figures' JSON island and the plotly.js bundle (both
+    empty without figures). ``manifest_sha256``, when given, is named in a ``<meta>`` element
+    (:data:`MANIFEST_META`), the one a test checks against the manifest's bytes.
+    """
+    subtitle, meta = header
+    links = "".join(
+        f'<a href="#{esc(anchor)}"><span class="icon"></span><span>{esc(text)}</span></a>'
+        for anchor, text in nav
+    )
+    island, plotly = figures
+    scripts = f"<script>{SCRIPT}</script>"
+    if island:
+        scripts += (
+            f'<script type="application/json" id="figure-data">{island}</script>'
+            f"<script>{plotly}</script><script>{PLOTLY_SCRIPT}</script>"
+        )
+    return (
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        + (
+            f'<meta name="{MANIFEST_META}" content="{esc(manifest_sha256)}">'
+            if manifest_sha256
+            else ""
+        )
+        + f"<title>{esc(title)}</title><style>{CSS}</style></head><body>"
+        f'<div class="layout"><nav class="toc" aria-label="Sections"><h2>Report</h2>{links}'
+        "</nav><main>"
+        '<header class="top"><button type="button" class="theme-toggle">Light / dark</button>'
+        f'<h1>{esc(title)}</h1><p class="sub">{esc(subtitle)}</p>'
+        f'<p class="meta">{esc(meta)}</p></header>'
+        + "".join(cards)
+        + "</main></div>"
+        + scripts
+        + "</body></html>\n"
+    )
+
+
+PENDING_MARK = "<!-- morphobricks: mask validation in progress -->"
+"""Marks a page whose mask section may no longer apply (:func:`mark_pending`)."""
+
+
+def mark_pending(page: str) -> str:
+    """Return ``page`` with a notice that mask validation started after it was written.
+
+    The mask step marks the page before it writes any mask record, so a page left by an
+    interrupted step never presents an earlier validation as current.
+    """
+    if PENDING_MARK in page or "<main>" not in page:
+        return page
+    notice = (
+        f'{PENDING_MARK}<section class="card" role="alert"><p class="status-line">'
+        "<strong>Mask validation was started after this page was written.</strong> Its masks "
+        "section may no longer apply. The page is written again when the mask step "
+        "finishes; if this notice stays, the step stopped: run it again.</p></section>"
+    )
+    return page.replace("<main>", "<main>" + notice, 1)
+
+
+__all__ = [
+    "MANIFEST_META",
+    "PENDING_MARK",
+    "mark_pending",
+    "CHIPS",
+    "LONG_TABLE",
+    "TABS_AT_MOST",
+    "card",
+    "chip",
+    "esc",
+    "help_icon",
+    "json_island",
+    "page_html",
+    "table_html",
+    "tabs_html",
+]

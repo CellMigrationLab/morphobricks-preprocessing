@@ -40,12 +40,42 @@ require a new preprocessing run. See
 | `experiment_design.csv` | The design derived from the description, for people to read. | No |
 | `image_qc.csv` | Image quality measures, one row per plane and channel. | No |
 | `discovery_report.json`, `.txt` | Every check and message of the last run, also when it stopped. | No |
+| `report.html` | The report page: what the run recorded and checked, for people to read in a browser ([below](#the-report-page)). | No |
 | `run_execution.json` | How the images were read (images at once, memory cap). | No |
 | `calibration.csv`, `ignored_masks.toml` | Your calibration statements and skipped mask types, if any. | Through the manifest |
 
 Every file and its format is described in the
 [user guide, Reference F](user_guide.md#reference-f-output-files) and in the
 [contract](contract.md).
+
+## The report page
+
+Every completed run writes `report.html` in the output folder, whether it was started from the
+notebook, Python or the command line. Open it in any web browser; it needs no network and no
+other file, so you can send it to a colleague. The mask step writes it again with its results; while it runs, the page is marked as possibly
+outdated.
+
+It shows, in this order: a summary, the recorded data, channel identity, the biological
+repeats, images to check with a few small previews, the image QC measures, the masks, the
+conditions, what the page cannot tell, and the provenance. Each section carries two kinds of
+label: what was found (no warnings, please check, problem) and how much could be checked
+(partly checked, not assessed). A green label means every applicable check was made and found
+nothing; with too few images or repeats, the section says the check was not made.
+
+Read it as a description, not a verdict:
+
+- A warning is a reason to look at the images; it is not an error and corrects nothing.
+- Channel identity is the consistency of intensity signatures, not proof of what was imaged.
+- The QC measures, the repeats' pooled intensities and the condition overview describe; nothing
+  is tested, ranked or excluded. In the condition overview each biological repeat is one point,
+  so a condition with more images does not weigh more.
+- Mask validation checks the representation, not segmentation accuracy.
+- The previews are selected examples, not representative images.
+
+The page is a snapshot of the run whose manifest SHA-256 it names; it is not part of the
+manifest, and later tools never read it. It shows paths relative to their folders, but file and
+folder names and the previews can still identify an experiment. When the recorded outputs
+cannot be verified, the page says so instead of showing findings.
 
 ## Three kinds of message
 

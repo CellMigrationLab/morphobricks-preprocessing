@@ -164,6 +164,10 @@ def test_written_at_is_the_only_field_outside_byte_identity(tmp_path, fixed_cloc
     # The reports name the manifest's SHA-256, which follows from its bytes; nothing else moves.
     old, new = (hashlib.sha256(f["run_manifest.json"]).hexdigest().encode() for f in (first, later))
     del first["run_manifest.json"], later["run_manifest.json"]
+    # The report page shows the manifest's own written_at, the same field, and nothing else does.
+    shown = b"2027-01-02T03:04:05+00:00"
+    assert [name for name, content in later.items() if shown in content] == ["report.html"]
+    later["report.html"] = later["report.html"].replace(shown, WRITTEN_AT.encode())
     assert {name: content.replace(new, old) for name, content in later.items()} == first
 
 

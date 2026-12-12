@@ -93,7 +93,7 @@ class _CompactPages:
         """Return the run's widgets (the optional mask description is on the Masks step)."""
         self.settings_fold = ui.accordion("Settings and mode", [self.settings_card])
         self.plan_fold = ui.accordion("What will happen", [self.plan_card])
-        self.checks_fold = ui.accordion("Intensity checks and plots", [self.run_checks.card])
+        self.checks_fold = ui.accordion("Intensity check limits", [self.run_checks.card])
         self.compare_fold = ui.accordion("Compare groups", [self._compare_box()])
         self.run_report_fold = ui.accordion("Run report", [self.run_report.widget])
         self.masks_hint = ui.help_text(MASKS_HINT)  # after a run that recorded masks
@@ -109,6 +109,7 @@ class _CompactPages:
             self.run_blocker,
             self.progress,
             self.run_status,
+            self.report_link.widget,
             self.run_lock.card,
             self.run_tiles,
             self.run_issues,
@@ -170,7 +171,7 @@ class _CompactPages:
         ui.set_visible(self.report_fold, bool(self.check_report.where.value))
         ui.set_visible(self.readiness_card, self.run_button.disabled)  # only what is missing
         ui.set_visible(self.plan_fold, ui.is_visible(self.plan_card))
-        ui.set_visible(self.checks_fold, written and ui.is_visible(self.run_checks.card))
+        ui.set_visible(self.checks_fold, written)  # the limits; the findings: report.html
         ui.set_visible(self.compare_fold, written)
         ui.set_visible(self.run_report_fold, bool(self.run_report.where.value))
         ui.set_visible(self.masks_hint, written and not self.mask_step_button.disabled)

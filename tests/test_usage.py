@@ -28,7 +28,7 @@ from manifest_digests import checked_manifest_digest
 from morphobricks_preprocessing.cli import main
 from same_memory import same_memory  # noqa: F401 (autouse: every route the same memory)
 from test_python_api import _ome
-from test_route_equivalence import VOLATILE, _report_text
+from test_route_equivalence import COMPARE, VOLATILE
 
 # The Spec's shared helpers, vendored with the ADR 0014 gates (tools/gates.PIN).
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "gates"))
@@ -135,7 +135,7 @@ def test_the_cli_first_analysis_writes_what_the_python_one_writes(tmp_path, monk
         run("first-analysis" if route == "python" else "first-analysis-cli")
         assert mp.RunInputs.open(folder / OUTPUT).output_folder == folder / OUTPUT
         routes[route] = written(folder)
-    assert_routes_identical(routes, compare={"discovery_report.txt": _report_text})
+    assert_routes_identical(routes, compare=COMPARE)
 
 
 def test_the_settings_examples_save_the_same_file_and_run_the_same(tmp_path, monkeypatch):
@@ -163,4 +163,4 @@ def test_the_settings_examples_save_the_same_file_and_run_the_same(tmp_path, mon
         assert execution["images_read"] == 4  # mode = "full": every image read again
         routes[route] = written(folder)
     assert saved["python"] == saved["cli"]
-    assert_routes_identical(routes, compare={"discovery_report.txt": _report_text})
+    assert_routes_identical(routes, compare=COMPARE)

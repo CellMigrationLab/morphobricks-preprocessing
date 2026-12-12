@@ -1,0 +1,265 @@
+"""What the HTML report is built from (``docs/developer/design/html-report.md`` sections 4, 5, 7).
+
+One :class:`PageInputs` holds everything a page shows, all of one recorded generation: the
+manifest and its SHA-256, the published description, the run's discovery report when it names
+that manifest, the intensity and channel identity reports (the run's own, or recomputed from the
+verified table with the recorded settings, :class:`Findings`), the image QC rows, the masks'
+states (:class:`MaskPage`) and the vignettes (:class:`Vignettes`). :mod:`.report_page_source`
+builds it, during a run from memory and for the mask step from the verified files;
+:mod:`.report_page` renders it. Pure: nothing here reads or writes.
+
+:func:`scrub` replaces the recorded folders in any message by their names, so no absolute path
+reaches the page (design section 2).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import PurePath, PurePosixPath, PureWindowsPath
+
+from .channel_identity_model import ChannelIdentityReport
+from .description import Description
+from .image_qc_table import QcRow
+from .intensity import IntensityReport
+from .manifest import RunManifest
+from .mask_scan import MaskReport
+from .notebook_values import natural_key
+
+RUN = "run"
+"""Findings computed by the run that wrote the page's generation."""
+RECOMPUTED = "recomputed"
+"""Findings recomputed from the verified histogram table with the recorded settings."""
+UNAVAILABLE = "unavailable"
+
+CHECKED = "checked"
+NOT_CHECKED = "not yet checked"
+NO_LONGER = "validation no longer applies"
+REFUSED = "refused"
+
+
+@dataclass(frozen=True)
+class Findings:
+    """The intensity and channel identity reports, and where they come from.
+
+    ``source`` is :data:`RUN`, :data:`RECOMPUTED` or :data:`UNAVAILABLE` (then both reports
+    are None and ``reason`` says why).
+    """
+
+    source: str
+    intensity: IntensityReport | None = None
+    identity: ChannelIdentityReport | None = None
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class MaskFileState:
+    """One recorded mask file's validation state on the page."""
+
+    mask_id: str
+    path: str
+    image: str
+    state: str
+    message: str = ""
+
+
+@dataclass(frozen=True)
+class MaskPage:
+    """The masks the generation records and what their validation records say.
+
+    Attributes
+    ----------
+    declared
+        ``(mask ID, source type, representation)`` of each mask the description declares.
+    files
+        Each recorded file's state (:data:`CHECKED`, :data:`NOT_CHECKED`, :data:`NO_LONGER`,
+        :data:`REFUSED`), sorted.
+    record_sha256
+        SHA-256 of the ``mask_representation.json`` the states were read from; None without.
+    written_by_mask_step
+        True on a page the mask step wrote: its refusals are known.
+    relationships
+        The mask step's relationships, only when its inventory is the generation's.
+    relationships_note
+        Why no relationships are shown, when none are.
+    relationships_sha256
+        SHA-256 of the ``mask_relationships.json`` the relationships shown were written to.
+    """
+
+    declared: tuple[tuple[str, str, str], ...] = ()
+    files: tuple[MaskFileState, ...] = ()
+    record_sha256: str | None = None
+    written_by_mask_step: bool = False
+    relationships: MaskReport | None = None
+    relationships_note: str = ""
+    relationships_sha256: str | None = None
+
+
+@dataclass(frozen=True)
+class Vignette:
+    """One selected image's preview, or why it is not shown.
+
+    ``png`` is None when the image was not read (budget) or refused (``reason``). ``why`` is
+    why it was selected; ``plane`` names the plane shown (``"Z 3, T 0"``).
+    """
+
+    path: str
+    why: str
+    plane: str = ""
+    channels: tuple[str, ...] = ()
+    png: bytes | None = None
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class Vignettes:
+    """The page's vignettes and their counts (design section 7)."""
+
+    items: tuple[Vignette, ...] = ()
+    selected: int = 0
+    shown: int = 0
+    omitted: int = 0
+    refused: int = 0
+    limits: str = ""
+
+
+@dataclass(frozen=True)
+class Curve:
+    """One biological repeat's cumulative intensity distribution in one channel, thinned."""
+
+    condition: str
+    repeat: str
+    x: tuple[float, ...]
+    y: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class RepeatGroups:
+    """Each biological repeat's pixels pooled, per channel (review of PR #656, section 3).
+
+    ``summaries`` are :class:`.report.GroupSummary` at the biological-repeat level; ``curves``
+    the thinned cumulative distribution of each repeat, by channel ID. ``note`` says why
+    either is empty.
+    """
+
+    summaries: tuple = ()
+    curves: Mapping[str, tuple[Curve, ...]] = field(default_factory=dict)
+    note: str = "No pooled values: the page was built without the histogram rows."
+
+
+@dataclass(frozen=True)
+class PageInputs:
+    """Everything one page shows, of one generation.
+
+    Attributes
+    ----------
+    manifest, manifest_sha256
+        The generation's manifest and the SHA-256 of its bytes.
+    description
+        The published description the manifest records; None when the run records none.
+    run_report
+        ``discovery_report.json`` as data, only when it is the run's (status ``written`` and
+        the manifest's SHA-256); None otherwise, with ``run_report_note``.
+    findings
+        The intensity and channel identity reports.
+    qc_rows
+        The rows of ``image_qc.csv``; None with ``qc_note`` when not available.
+    masks
+        The masks' states.
+    vignettes
+        The vignettes.
+    written_by
+        ``"the run"`` or ``"the mask step"``.
+    roots
+        The absolute folders to replace by their names in any message (:func:`scrub`).
+    records_used
+        ``(file, SHA-256 or note)`` of every record the page was built from.
+    groups
+        Each biological repeat's pixels pooled per channel, from the histogram rows.
+    """
+
+    manifest: RunManifest
+    manifest_sha256: str
+    description: Description | None
+    run_report: Mapping | None
+    findings: Findings
+    qc_rows: tuple[QcRow, ...] | None = None
+    masks: MaskPage = field(default_factory=MaskPage)
+    vignettes: Vignettes = field(default_factory=Vignettes)
+    written_by: str = "the run"
+    run_report_note: str = ""
+    qc_note: str = ""
+    roots: tuple[str, ...] = ()
+    records_used: tuple[tuple[str, str], ...] = ()
+    groups: RepeatGroups = field(default_factory=RepeatGroups)
+
+    def repeat(self, condition: str, folder: str) -> str:
+        """Return how a biological-repeat folder is shown: its declared ID, else the folder."""
+        ids = repeat_ids(self.description) if self.description is not None else {}
+        return ids.get((condition, folder), folder)
+
+    def repeat_order(self, condition: str, folder: str) -> tuple:
+        """Return a repeat's sort key: condition, declared ID in natural order, then folder."""
+        return (condition, natural_key(self.repeat(condition, folder)), folder)
+
+
+def repeat_ids(description: Description) -> dict[tuple[str, str], str]:
+    """Return the replicate ID ``description`` declares for each (condition, repeat) folder."""
+    return {
+        (description.conditions[condition].source_folder, member.source_repeat): repeat_id
+        for repeat_id, repeat in description.repeats.items()
+        for condition, member in repeat.members.items()
+    }
+
+
+def scrub(text: str, roots: Sequence[str]) -> str:
+    """Return ``text`` with each folder of ``roots`` (absolute) written as its name.
+
+    The longest folder first, so a folder inside another keeps its own name; both separators
+    are matched, so a Windows path is scrubbed too. Any other absolute path left (a library's
+    message naming a file outside these folders, a home folder) is then written ``<path>``:
+    the known roots keep their names, an unknown location is never shown.
+    """
+    # A relative root would match ordinary words: callers give resolved, absolute folders.
+    found = {root for root in roots if root and _absolute(root)}
+    for root in sorted(found, key=len, reverse=True):
+        name = PurePath(root).name or "folder"
+        variants = {root, root.replace("\\", "/"), root.replace("/", "\\")}
+        for variant in sorted(variants, key=len, reverse=True):
+            pattern = r"(?<![\w.-])" + re.escape(variant) + r"(?![\w.-])"
+            text = re.sub(pattern, f"<{name}>", text)
+    return _OTHER_PATH.sub("<path>", text)
+
+
+_OTHER_PATH = re.compile(
+    r"(?<![\w.<>:/\\-])(?:/(?:[^\s/<>\"'`]+/)+[^\s/<>\"'`,;:)]*"
+    r"|[A-Za-z]:[\\/](?:[^\s\\/<>\"'`]+[\\/])*[^\s\\/<>\"'`,;:)]*"
+    r"|\\\\[^\s\\<>\"'`]+(?:\\[^\s\\<>\"'`,;:)]*)+)"
+)
+"""An absolute POSIX path of at least two parts, a Windows drive path or a UNC path."""
+
+
+def _absolute(root: str) -> bool:
+    """Return True for an absolute path, POSIX or Windows."""
+    return PurePosixPath(root).is_absolute() or PureWindowsPath(root).is_absolute()
+
+
+__all__ = [
+    "CHECKED",
+    "NOT_CHECKED",
+    "NO_LONGER",
+    "RECOMPUTED",
+    "REFUSED",
+    "RUN",
+    "UNAVAILABLE",
+    "Curve",
+    "Findings",
+    "MaskFileState",
+    "MaskPage",
+    "PageInputs",
+    "RepeatGroups",
+    "Vignette",
+    "Vignettes",
+    "scrub",
+]

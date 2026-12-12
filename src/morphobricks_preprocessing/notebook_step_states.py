@@ -188,7 +188,7 @@ class _StepStates:
             return StepState(False, "after the folder check")
         kinds = mask_kinds(self.draft_answers)
         text = " · ".join(f"{t} = {kinds.get(t, '?')}" for t in types)
-        if self.mask_step_result.value:
+        if self.mask_step_link.widget.outputs:  # the step wrote the report page again
             text += " · relationships described"
         done = not masks_unanswered(self.draft_answers, types)
         return StepState(done, text, self._changed(3, done))

@@ -20,7 +20,7 @@ from morphobricks_normalization.settings import PARTIAL_CHANNELS
 from .axes import AxisMapping, AxisReview, axis_length_ranges, axis_name
 from .dataset import BalanceTable
 from .discovery import DiscoveryResult
-from .discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
+from .discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
 from .run.preflight import Preflight
 from .run.result import RunResult
 from .run.workers import SERIAL_REASONS
@@ -209,6 +209,7 @@ def run_summary(result: RunResult) -> str:
     lines = [
         f"Wrote {plural(result.plane_count, 'plane')} to {result.csv_path}",
         f"Run manifest: {result.manifest_path}",
+        f"Report page: {result.output_folder / REPORT_HTML_FILENAME}",
     ]
     if result.image_type is not None:
         lines.append(f"Image type: {result.image_type}")

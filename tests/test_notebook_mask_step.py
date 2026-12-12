@@ -106,11 +106,14 @@ def test_describe_the_masks_writes_the_report_and_shows_the_cards(tmp_path, caps
     nb.mask_step_button.click()
     path = output_of(root).resolve() / MASK_REPORT_FILENAME
     assert path.is_file()
-    status, shown = nb.mask_step_status.value, nb.mask_step_result.value
+    status, shown = nb.mask_step_status.value, _page(root)
+    assert (
+        "Open the report in a new tab" in nb.mask_step_link.widget.outputs[0]["data"]["text/html"]
+    )
     assert "The masks are described: 2 mask types in 4 images." in status
     assert str(path) in status and "Thresholds: the defaults." in status
     assert "suggestions from the masks&#x27; pixels" in status
-    assert "<b>Mask types (suggestions to check)</b>" in shown
+    assert "Mask types (suggested kinds)" in shown
     assert "one object per label" in shown
     assert "<td>nuclei</td><td>inside</td><td>cells</td>" in shown
     assert "8 of 8" in shown and "0/8/0/0" in shown
@@ -137,12 +140,12 @@ def test_describe_the_masks_reuses_the_ids_of_your_masks_and_asks_no_name(tmp_pa
     assert nb.save_experiment()  # the changed answer is saved before the run
     assert nb.run().written
     nb.mask_step_button.click()
-    status, shown = nb.mask_step_status.value, nb.mask_step_result.value
+    status, shown = nb.mask_step_status.value, _page(root)
     assert "name each mask" not in status
     assert "keeps the ID it was given on Masks" in status
     assert "<th>Mask</th><th>Declared kind</th><th>Kind (suggested)</th>" in shown
-    assert "<td>Nuclei_seg (nuclei)</td><td>objects</td><td>one object per label</td>" in shown
-    assert "<td>cells</td><td>objects</td><td>" in shown  # declared when it was described
+    assert "<td>Nuclei_seg (nuclei)</td><td>instances</td><td>one object per label</td>" in shown
+    assert "<td>cells</td><td>instances</td><td>" in shown  # declared when it was described
 
 
 def test_a_child_equally_in_two_parents_is_shown_with_no_parent(tmp_path):
@@ -159,8 +162,8 @@ def test_a_child_equally_in_two_parents_is_shown_with_no_parent(tmp_path):
     nb, _ = ran(root, masks)
     assert nb.run().written
     nb.mask_step_button.click()
-    shown = nb.mask_step_result.value
-    assert "<b>Objects given no parent (a tie, to check)</b>" in shown
+    shown = _page(root)
+    assert "Objects given no parent (a tie)" in shown
     assert (
         "<li>nuclei in cells: 4 of 4 nuclei labels overlap two or more cells labels equally; "
         "no parent was assigned</li>" in shown
@@ -237,9 +240,9 @@ def test_a_new_run_clears_the_description(tmp_path):
     nb, _ = ran(root, nested_masks(tmp_path))
     assert nb.run().written
     nb.mask_step_button.click()
-    assert nb.mask_step_result.value
+    assert nb.mask_step_link.widget.outputs
     assert nb.run().written
-    assert nb.mask_step_result.value == "" and nb.mask_step_status.value == ""
+    assert not nb.mask_step_link.widget.outputs and nb.mask_step_status.value == ""
     assert not nb.mask_step_button.disabled
 
 
@@ -343,3 +346,8 @@ def test_an_embedding_brick_never_gets_the_earlier_run_described(tmp_path):
     assert nb.mask_step_button.disabled
     assert nb._on_describe_masks() is None
     assert not (output_of(root) / MASK_REPORT_FILENAME).exists()
+
+
+def _page(root):
+    """The report page the mask step wrote again: it shows what the card no longer draws."""
+    return (output_of(root) / "report.html").read_text(encoding="utf-8")

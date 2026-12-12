@@ -67,7 +67,8 @@ class IntensityPanel:
         Help line under it (HTML).
     """
 
-    def __init__(self, title: str, explanation: str):  # noqa: ANN204
+    def __init__(self, title: str, explanation: str, *, limits_only: bool = False):  # noqa: ANN204
+        self.limits_only = limits_only
         self.records: list[PlaneRecord] = []
         self.report: IntensityReport | None = None
         self.labels: RunLabels = NO_LABELS
@@ -79,10 +80,10 @@ class IntensityPanel:
         self.notes = widgets.HTML()
         self._build_plots()
         self.identity = ChannelIdentityView()
-        self.card = ui.card(
-            title,
-            [
-                ui.help_text(explanation),
+        shown = (
+            [self.settings_box]
+            if limits_only  # step 3: the findings are on the report page (report.html)
+            else [
                 self.status,
                 self.tiles,
                 self.findings,
@@ -90,9 +91,9 @@ class IntensityPanel:
                 self.settings_box,
                 self.plots,
                 self.identity.box,
-            ],
-            visible=False,
+            ]
         )
+        self.card = ui.card(title, [ui.help_text(explanation), *shown], visible=limits_only)
         for control in (self.outlier_limit, self.saturation_percent, self.min_images):
             control.observe(lambda _: self._settings_changed(), names="value")
         self.defaults_button.on_click(lambda _: self.restore_defaults())
@@ -244,7 +245,7 @@ class IntensityPanel:
         self.status.value = self.tiles.value = self.findings.value = self.notes.value = ""
         self.boxes.value = self.curves.value = b""
         self.identity.clear()
-        ui.set_visible(self.card, False)
+        ui.set_visible(self.card, self.limits_only)
 
     def fail(self, exc: Exception) -> None:
         """Show that the checks could not be made."""

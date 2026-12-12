@@ -396,6 +396,7 @@ class PreprocessingNotebook(
                 self.run_blocker,
                 self.progress,
                 self.run_status,
+                self.report_link.widget,
                 self.run_lock.card,
                 self.run_report.widget,
                 self.run_tiles,

@@ -21,7 +21,7 @@ import tifffile
 from manifest_digests import checked_manifest_digest
 from morphobricks_preprocessing.cli import main
 from test_python_api import _ome
-from test_route_equivalence import VOLATILE, _report_text
+from test_route_equivalence import COMPARE, VOLATILE
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
@@ -172,4 +172,4 @@ def same_conversion(*copies: Path) -> None:
 
 
 def assert_same(routes: dict) -> None:
-    assert_routes_identical(routes, compare={"discovery_report.txt": _report_text})
+    assert_routes_identical(routes, compare=COMPARE)

@@ -68,6 +68,7 @@ from .recorded import (
     resolve_inputs,
     usable,
 )
+from .report_step import write_run_page
 from .result import RunResult
 from .resume import changed_issue, changed_since
 from .reuse import (
@@ -462,7 +463,12 @@ def _publish(
             if changed:
                 raise _SourcesChangedError(changed, masks=True)
             report = replace(_report(run, outcome, (intensity, identity)), status=WRITTEN)
-            write_report(replace(report, manifest_sha256=sha256), staged)
+            report = replace(report, manifest_sha256=sha256)
+            write_report(report, staged)
+            # The report page, from this generation only, before the final source check.
+            write_run_page(
+                run, staged, report.to_dict(), (intensity, identity), rows.qc, removes, records
+            )
     except _SourcesChangedError as exc:
         issue = (mask_changed_issue if exc.masks else changed_issue)(exc.paths, exc.compared)
         run.checked.issues.append(issue)

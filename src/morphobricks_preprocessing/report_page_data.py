@@ -1,0 +1,76 @@
+"""The HTML report's tables of what the run recorded per image (design section 2, "The data").
+
+Presentation only: the calibration, the dimensions and the channels each acquisition was read
+with, grouped from the run manifest's file entries; nothing is computed but counts.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Sequence
+
+from .manifest_files import FileEntry
+from .report_kit import table_html
+
+MAX_ROWS = 500
+"""Rows of the channels table at most; the manifest records them all."""
+
+
+def _size(entry: FileEntry, role: str) -> tuple[str, str]:
+    """Return a role's recorded pixel size and its source, or ``("not recorded", "")``."""
+    for size in entry.pixel_sizes:
+        if size.role == role and size.value is not None:
+            return f"{size.value:g} {size.unit or ''}".strip(), size.source or ""
+    return "not recorded", ""
+
+
+def calibrated(files: Sequence[FileEntry]) -> int:
+    """Return how many images have a recorded pixel size for both X and Y."""
+    return sum(1 for f in files if "not recorded" not in (_size(f, "X")[0], _size(f, "Y")[0]))
+
+
+def calibration_table(files: Sequence[FileEntry]) -> str:
+    """Return the recorded pixel sizes and their sources, with how many images have each."""
+    found = Counter((*_size(f, "X"), *_size(f, "Y")) for f in files)
+    rows = [(x, xs or "-", y, ys or "-", n) for (x, xs, y, ys), n in sorted(found.items())]
+    return table_html(("X", "X from", "Y", "Y from", "images"), rows, numeric=(4,))
+
+
+def dimensions_table(files: Sequence[FileEntry]) -> str:
+    """Return the stored axes, their roles and the planes per image, with their counts."""
+    found = Counter(
+        (f.axes, "".join(r or "-" for r in (f.roles or ())), f.axes_from or "-", f.plane_count)
+        for f in files
+    )
+    rows = [(*key, n) for key, n in sorted(found.items())]
+    return table_html(
+        ("stored axes", "roles", "roles from", "planes per image", "images"), rows, numeric=(3, 4)
+    )
+
+
+def channels_table(files: Sequence[FileEntry]) -> str:
+    """Return the channels each technical repeat's images were read with, in stored order.
+
+    One row per technical repeat and distinct assignment (channel IDs and header names), so
+    an acquisition whose channels differ from the others' is seen, not pooled away.
+    """
+    found = Counter(
+        (
+            *f.labels,
+            ", ".join(f.channel_ids),
+            ", ".join(name or "-" for name in f.channel_names) or "-",
+        )
+        for f in files
+    )
+    rows = [(*key, n) for key, n in sorted(found.items())]
+    headers = ("condition", "biological repeat", "technical repeat", "channel IDs", "header names")
+    return table_html(
+        (*headers, "images"),
+        rows[:MAX_ROWS],
+        numeric=(5,),
+        total=len(rows),
+        where="run_manifest.json",
+    )
+
+
+__all__ = ["MAX_ROWS", "calibrated", "calibration_table", "channels_table", "dimensions_table"]

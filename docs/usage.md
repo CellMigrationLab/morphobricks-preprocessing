@@ -257,6 +257,10 @@ If your analysis requires masks, complete the [mask registration and validation 
 
 If you need to generate masks, use the [Cellpose notebook](../notebooks/MorphoBricks_Cellpose.ipynb) or the [combined preprocessing and Cellpose notebook](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
 
+To review all of this at once, open `report.html` from the output folder in a web browser:
+every route writes the same page. [The report page](advanced/outputs-and-quality-control.md#the-report-page)
+explains how to read it.
+
 ### Your registered dataset
 
 **Step 5 — Start your analysis.**

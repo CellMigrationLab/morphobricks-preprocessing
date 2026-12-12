@@ -22,6 +22,7 @@ from cellpose_stub import install
 from manifest_digests import checked_manifest_digest
 from same_memory import same_memory  # noqa: F401 (autouse: both runs plan the same workers)
 from test_mask_register_progress import answered, segmented_app
+from test_route_equivalence import masked_page
 
 pytest.importorskip("ipywidgets")
 
@@ -62,6 +63,8 @@ def _digests(folder, base):
         if rel.startswith(".") or "/." in rel:
             continue  # the lock and staging, never part of a generation
         raw = path.read_bytes()
+        if path.name == "report.html":  # its volatile digests, checked before (bm B1)
+            raw = masked_page(raw)
         if path.suffix == ".json":
             text = json.dumps(_normalised(json.loads(raw), base), sort_keys=True)
         else:

@@ -19,6 +19,7 @@ from .description import Description, DescriptionError, description_from_bytes
 from .description_file import DESCRIPTION_FILENAME, read_file_bytes, sha256_hex
 from .manifest import MANIFEST_FILENAME, ManifestFormatError, read_manifest
 from .notebook_values import natural_key
+from .report_page_model import repeat_ids
 
 
 @dataclass(frozen=True)
@@ -57,12 +58,7 @@ NO_LABELS = RunLabels()
 
 def labels_from_description(description: Description) -> RunLabels:
     """Return the replicate IDs ``description`` declares."""
-    repeats = {
-        (description.conditions[condition].source_folder, member.source_repeat): repeat_id
-        for repeat_id, repeat in description.repeats.items()
-        for condition, member in repeat.members.items()
-    }
-    return RunLabels(repeats)
+    return RunLabels(repeat_ids(description))
 
 
 def recorded_labels(output_folder: str | os.PathLike) -> RunLabels:
