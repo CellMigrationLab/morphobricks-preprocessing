@@ -73,7 +73,7 @@ def run_cli(name: str) -> None:
 
 
 def documented_experiment(folder: Path, source: Path | None = None) -> Path:
-    """The page's experiment: ctrl and treated, repeat_1, two images each.
+    """The page's experiment: ctrl and treated, repeat_01, two images each.
 
     With ``source``, a copy of that experiment, so that two routes read the same bytes.
     """
@@ -81,7 +81,7 @@ def documented_experiment(folder: Path, source: Path | None = None) -> Path:
         return Path(shutil.copytree(source, folder / "my_experiment"))
     for condition in ("ctrl", "treated"):
         for j in (1, 2):
-            _ome(folder / "my_experiment" / condition / "repeat_1" / f"image_0{j}.tif", seed=j)
+            _ome(folder / "my_experiment" / condition / "repeat_01" / f"field_0{j}.tif", seed=j)
     return folder / "my_experiment"
 
 

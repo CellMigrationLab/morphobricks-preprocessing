@@ -81,7 +81,7 @@ A run that stops publishes nothing: the earlier results stay exactly as they wer
 
 | Message | What happened | What to do |
 |---|---|---|
-| `A_DESCRIPTION_REQUIRED` | No published description. | [Publish one](../usage.md#your-first-analysis). |
+| `A_DESCRIPTION_REQUIRED` | No published description. | Publish one ([Register your dataset](../usage.md#your-first-analysis)). |
 | `source_changed_during_run`, `mask_changed_during_run` | An image or mask changed while the run read it. | Wait until nothing writes to the folders and run again; images already read resume. |
 | `output_locked` | Another run holds the output folder, or a killed run left its lock. | Wait, or remove a stale lock with `--remove-stale-lock` once no run is going on. |
 | `UnrecordedFilesError` when opening | The experiment or masks hold files the run did not record. | Register the change and run again. |

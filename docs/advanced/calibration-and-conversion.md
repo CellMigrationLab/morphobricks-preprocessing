@@ -13,7 +13,7 @@ and role is your statement, and the original images are only read.
 | The headers give no pixel size, or a wrong one | State the verified sizes (`calibration.csv`) | Run preprocessing again |
 | The images do not name their axes, or name them wrongly | State the roles for the run, or write named-axis copies | Copies: describe, publish and run them |
 | The images are Z-stacks | Write 2-D projections (maximum, mean or sum) | Describe, publish and run the copies |
-| Large images that later bricks should read in windows | Write OME-Zarr copies | Describe, publish and run the copies |
+| Large images, such as RGB slides, that later bricks should read in windows | Write OME-Zarr copies ([example](#ome-zarr-copies-of-rgb-images)) | Describe, publish and run the copies |
 
 ## What you need
 
@@ -89,7 +89,8 @@ records the projection, and later bricks can read which method made each image.
 
 ### Stating pixel sizes
 
-The headers of the [first analysis](../usage.md#your-first-analysis)'s images give no pixel
+The headers of the images of the first analysis of
+[Register your dataset](../usage.md#your-first-analysis) give no pixel
 size; the microscope's settings give 0.65 µm in X and Y for the whole experiment. Starting from
 that registered dataset:
 
@@ -138,8 +139,14 @@ each is stored channel, then Y, then X:
 
 ```text
 plain/
-    ctrl/repeat_1/image_01.tif, image_02.tif
-    treated/repeat_1/image_01.tif, image_02.tif
+    ctrl/
+        repeat_01/
+            field_01.tif
+            field_02.tif
+    treated/
+        repeat_01/
+            field_01.tif
+            field_02.tif
 ```
 
 <details>
@@ -200,8 +207,14 @@ experiment:
 
 ```text
 my_zstacks/
-    ctrl/repeat_1/image_01.tif, image_02.tif       ZCYX
-    treated/repeat_1/image_01.tif, image_02.tif    ZCYX
+    ctrl/
+        repeat_01/
+            field_01.tif        ZCYX (every image)
+            field_02.tif
+    treated/
+        repeat_01/
+            field_01.tif
+            field_02.tif
 ```
 
 <details>
@@ -256,6 +269,90 @@ morphobricks-preprocessing run my_zstacks_max
 
 </details>
 
-For OME-Zarr copies, add `store="ome-zarr"` (`--store ome-zarr`); reading them needs the
-`zarr` extra. RGB copies stored as OME-Zarr must be described with `image_type="rgb"`, since
-OME-NGFF cannot say colour itself.
+### OME-Zarr copies of RGB images
+
+Large RGB slides (brightfield, H&E) are best read by later bricks in windows, which OME-Zarr
+copies allow: each copy is stored in chunks of one plane by at most 1024 x 1024 pixels. Here an
+organised experiment of RGB TIFF images is converted to OME-Zarr, then described, registered and
+preprocessed as its own experiment:
+
+```text
+my_experiment/
+    ctrl/
+        repeat_01/
+            field_01.tif        8-bit RGB (every image)
+            field_02.tif
+    treated/
+        repeat_01/
+            field_01.tif
+            field_02.tif
+```
+
+What differs from the other copies:
+
+- An RGB TIFF stores its three colour samples last. In Python the stored order is `YXS` (`S`:
+  the samples) with the roles `Y`, `X`, `C`; on the command line the roles are `--axes YXC`. The
+  samples become the copy's channel axis.
+- OME-NGFF has no field for colour, so the copies cannot say RGB themselves. **Declare the image
+  type yourself**: `image_type="rgb"` with the channels `R`, `G`, `B` (`--image-type rgb
+  --channels R,G,B`). The run then uses the type the published description declares.
+- Writing the copies needs nothing extra; reading them needs the `zarr` extra
+  ([installation](installation.md)).
+
+The copies are written to `my_experiment_zarr`, as `field_01.ome.zarr` and so on, so each
+image keeps its position ID. The registered dataset is `my_experiment_zarr_MorphoBricks_Preprocessing`.
+
+<details>
+<summary><strong>Python</strong></summary>
+
+<!-- example: ome-zarr-rgb -->
+```python
+import morphobricks_preprocessing as mp
+from morphobricks_preprocessing import workflow as wf
+
+axes = mp.AxisMapping("YXS", ("Y", "X", "C"))  # the stored order and its roles
+copies = wf.convert_experiment("my_experiment", axes, "my_experiment_zarr", store="ome-zarr")
+if not copies.written:
+    raise SystemExit(f"Not converted: {[issue.code for issue in copies.issues]}")
+print(copies.converted)  # one .ome.zarr image per TIFF
+
+statements = mp.FastStatements(
+    channels=["R", "G", "B"],
+    image_type="rgb",  # your statement: OME-Zarr cannot say colour itself
+    accept_ids=True,  # after reviewing the proposed IDs
+    comparable=True,  # only if each biological repeat was prepared and imaged comparably
+    confirmed_on="2026-12-04",
+)
+registered = mp.register_dataset(mp.scan_dataset("my_experiment_zarr"), statements)
+if not registered.published:
+    raise SystemExit(f"Not published: {registered.blockers} {registered.issues}")
+if not mp.validate_dataset("my_experiment_zarr").ok:
+    raise SystemExit("Fix the errors of the check report, then check again.")
+plan = mp.plan_preprocessing("my_experiment_zarr")
+if not plan.ready:
+    raise SystemExit("; ".join(plan.problems))
+result = mp.preprocess_dataset(plan)
+if not result.written:
+    raise SystemExit(f"Not written: {[issue.code for issue in result.issues]}")
+print(mp.RunInputs.open(result.output_folder).manifest.image_type)  # rgb
+```
+
+</details>
+
+<details>
+<summary><strong>Command line (CLI)</strong></summary>
+
+<!-- example: ome-zarr-rgb-cli -->
+```bash
+morphobricks-preprocessing convert my_experiment --to my_experiment_zarr --axes YXC --store ome-zarr
+morphobricks-preprocessing describe my_experiment_zarr --channels R,G,B --image-type rgb --accept-ids --comparable --confirmed-on 2026-12-04 --publish
+morphobricks-preprocessing check my_experiment_zarr
+morphobricks-preprocessing run my_experiment_zarr
+```
+
+Run the commands in order and stop at the first one that does not succeed.
+
+</details>
+
+Fluorescence images are converted the same way with `store="ome-zarr"` (`--store ome-zarr`) and
+their own axes; `--project` writes OME-Zarr projections.

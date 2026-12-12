@@ -72,10 +72,10 @@ def run_cli(page: Path, name: str) -> None:
 
 
 def experiment(folder: Path, name: str = "my_experiment", conditions=("ctrl", "treated")) -> Path:
-    """The documented experiment: each condition, repeat_1, image_01 and image_02."""
+    """The documented experiment: each condition, repeat_01, field_01 and field_02."""
     for condition in conditions:
         for j in (1, 2):
-            _ome(folder / name / condition / "repeat_1" / f"image_0{j}.tif", seed=j)
+            _ome(folder / name / condition / "repeat_01" / f"field_0{j}.tif", seed=j)
     return folder / name
 
 
@@ -94,7 +94,7 @@ def layouts(folder: Path) -> Path:
     for condition in ("ctrl", "treated"):
         names = ("DAPI", "Actin") if condition == "ctrl" else ("Actin", "DAPI", "FN")
         for j in (1, 2):
-            _ome(folder / "layouts" / condition / "repeat_1" / f"i{j}.tif", names, seed=j)
+            _ome(folder / "layouts" / condition / "repeat_01" / f"field_0{j}.tif", names, seed=j)
     return folder / "layouts"
 
 
@@ -109,7 +109,8 @@ def written(output: Path, *roots: Path, run: bool = True, generated: bool = Fals
     ``roots`` are the route's own folders (the experiment, a masks folder), replaced in paths.
     ``generated``: the routes wrote input files themselves (converted masks, image copies),
     each at its own time, so the recorded modification times differ, and so do the digests of an
-    OME-TIFF copy (it holds its own UUID) and of a conversion record that lists them; the caller
+    OME-TIFF copy (it holds its own UUID), of an OME-Zarr copy's inventory (it lists file times)
+    and of a conversion record that lists them; the caller
     compares those files themselves (``same_conversion``, or their bytes).
     """
     if run:
@@ -117,7 +118,13 @@ def written(output: Path, *roots: Path, run: bool = True, generated: bool = Fals
     volatile = VOLATILE.with_roots(*roots)
     if not generated:
         return read_output(output, volatile)
-    keys = (*volatile.keys, r"^mtime_ns$", r"^content_sha256$", r"^conversion_record(_sha256)?$")
+    keys = (
+        *volatile.keys,
+        r"^mtime_ns$",
+        r"^content_sha256$",
+        r"^inventory_sha256$",
+        r"^conversion_record(_sha256)?$",
+    )
     found = read_output(output, Volatile(keys, volatile.roots, volatile.files, volatile.timestamps))
     conversion = found.get("discovery_report.json", {}).get("conversion")
     if isinstance(conversion, dict) and "sha256" in conversion:  # the conversion record's digest
@@ -125,10 +132,22 @@ def written(output: Path, *roots: Path, run: bool = True, generated: bool = Fals
     return found
 
 
+def _zarr_image(path: Path) -> tuple[str, bytes]:
+    """The axes and full-resolution pixels of an OME-Zarr copy (needs the ``zarr`` extra)."""
+    import zarr  # the caller's test skips without it
+
+    group = zarr.open_group(str(path), mode="r")
+    attributes = group.attrs.asdict()
+    multiscales = (attributes.get("ome") or attributes)["multiscales"][0]
+    axes = "".join(axis["name"].upper() for axis in multiscales["axes"])
+    return axes, group[multiscales["datasets"][0]["path"]][...].tobytes()
+
+
 def same_conversion(*copies: Path) -> None:
     """The conversion records of folders of copies agree but for their own times and roots."""
 
-    volatile = ("mtime_ns", "written_at", "copy_sha256")  # an OME-TIFF copy holds its own UUID
+    # An OME-TIFF copy holds its own UUID; an OME-Zarr inventory digest covers file times.
+    volatile = ("mtime_ns", "written_at", "copy_sha256", "inventory_sha256")
 
     def masked(value, root):
         if isinstance(value, dict):
@@ -143,8 +162,11 @@ def same_conversion(*copies: Path) -> None:
         text = (folder / ".morphobricks-conversion.json").read_text(encoding="utf-8")
         records.append(masked(json.loads(text), str(folder.parent)))
         images = sorted(folder.rglob("*.tif"))
-        pixels.append([(p.relative_to(folder), tifffile.TiffFile(p).series[0].axes,
-                        tifffile.imread(p).tobytes()) for p in images])  # fmt: skip
+        found = [(p.relative_to(folder), tifffile.TiffFile(p).series[0].axes,
+                  tifffile.imread(p).tobytes()) for p in images]  # fmt: skip
+        stores = sorted(folder.rglob("*.ome.zarr"))
+        found += [(p.relative_to(folder), *_zarr_image(p)) for p in stores]
+        pixels.append(found)
     assert pixels[0] and all(found == pixels[0] for found in pixels[1:])  # the same copies
     assert all(record == records[0] for record in records[1:])
 

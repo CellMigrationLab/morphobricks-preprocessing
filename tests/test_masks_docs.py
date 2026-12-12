@@ -22,7 +22,6 @@ import morphobricks_preprocessing as mp
 from doc_examples import (
     ADVANCED,
     assert_same,
-    examples,
     experiment,
     layouts,
     run_cli,
@@ -36,10 +35,6 @@ PAGE = ADVANCED / "masks.md"
 DESCRIBE = ADVANCED / "describe-your-experiment.md"
 PYTHON = ADVANCED / "python.md"
 OUT = "my_experiment_MorphoBricks_Preprocessing"
-NAMES = {
-    "existing-masks", "existing-masks-cli", "convert-mask", "convert-mask-cli",
-    "he-tissue-masks", "he-tissue-masks-cli", "cellpose",
-}  # fmt: skip
 
 
 def _masks(folder: Path) -> None:
@@ -66,12 +61,6 @@ def _route(source: Path, folder: Path, monkeypatch) -> Path:
     shutil.copytree(source, folder)
     monkeypatch.chdir(folder)
     return folder
-
-
-def test_every_example_of_the_page_is_tested():
-    assert set(examples(PAGE)) == NAMES
-    text = PAGE.read_text(encoding="utf-8")
-    assert text.count("```python") == sum(not name.endswith("-cli") for name in NAMES)
 
 
 def test_existing_masks_and_their_conversion_from_python_and_the_cli(tmp_path, monkeypatch):
@@ -149,4 +138,11 @@ def test_cellpose_from_python(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     layouts(tmp_path)
     run_python(DESCRIBE, "strict-layouts")  # the page's starting point
-    assert run_python(PAGE, "cellpose")["done"].counts
+    found = run_python(PAGE, "cellpose")
+    assert found["done"].complete and found["result"].written and found["checked"].ok
+    masks = sorted(p.relative_to(tmp_path / "my_masks").as_posix()
+                   for p in (tmp_path / "my_masks").rglob("*.tif"))  # fmt: skip
+    expected = [f"Cells/{c}/repeat_01/field_0{j}.tif" for c in ("ctrl", "treated") for j in (1, 2)]
+    assert masks == expected
+    inputs = mp.RunInputs.open(tmp_path / "layouts_MorphoBricks_Preprocessing")
+    assert inputs.mask_types() == ("Cells",)

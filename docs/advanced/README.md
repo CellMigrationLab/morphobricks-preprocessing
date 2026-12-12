@@ -7,7 +7,7 @@ bricks rely on.
 
 ## User documentation
 
-- [User guide](user_guide.md): the notebook step by step, with the Python call and the command
+- [User guide](user_guide.md): the detailed notebook and technical reference manual. The notebook step by step, with the Python call and the command
   beside each step, then the reference (folders, Cellpose, supported images, every widget, every
   command, output files, every message code, settings, installation and Google Colab).
 - [Preprocessing from Python](python.md): the dataset workflow (`scan_dataset` to

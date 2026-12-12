@@ -12,6 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import pytest
 import tifffile
 
 import morphobricks_preprocessing as mp
@@ -19,7 +20,6 @@ from doc_examples import (
     ADVANCED,
     assert_same,
     copy,
-    examples,
     experiment,
     run_cli,
     run_python,
@@ -31,10 +31,6 @@ from test_python_api import _plain
 
 PAGE = ADVANCED / "calibration-and-conversion.md"
 PYTHON = ADVANCED / "python.md"
-NAMES = {
-    "calibration", "calibration-cli", "named-axis-copies", "named-axis-copies-cli",
-    "projection", "projection-cli",
-}  # fmt: skip
 
 
 def _routes(tmp_path, monkeypatch, source: Path, name: str, before=None) -> dict:
@@ -52,12 +48,6 @@ def _routes(tmp_path, monkeypatch, source: Path, name: str, before=None) -> dict
             run_cli(PAGE, f"{name}-cli")
         found[route] = folder
     return found
-
-
-def test_every_example_of_the_page_is_tested():
-    assert set(examples(PAGE)) == NAMES
-    text = PAGE.read_text(encoding="utf-8")
-    assert text.count("```python") == sum(not name.endswith("-cli") for name in NAMES)
 
 
 def test_stated_pixel_sizes_from_python_and_the_cli(tmp_path, monkeypatch):
@@ -83,7 +73,7 @@ def test_named_axis_copies_from_python_and_the_cli(tmp_path, monkeypatch):
     for condition in ("ctrl", "treated"):
         for j in (1, 2):
             _plain(
-                tmp_path / "source" / "plain" / condition / "repeat_1" / f"image_0{j}.tif", seed=j
+                tmp_path / "source" / "plain" / condition / "repeat_01" / f"field_0{j}.tif", seed=j
             )
     folders = _routes(tmp_path, monkeypatch, tmp_path / "source" / "plain", "named-axis-copies")
     out = "plain_named_MorphoBricks_Preprocessing"
@@ -99,7 +89,7 @@ def test_named_axis_copies_from_python_and_the_cli(tmp_path, monkeypatch):
 def test_maximum_projections_from_python_and_the_cli(tmp_path, monkeypatch):
     for condition in ("ctrl", "treated"):
         for j in (1, 2):
-            path = tmp_path / "source" / "my_zstacks" / condition / "repeat_1" / f"image_0{j}.tif"
+            path = tmp_path / "source" / "my_zstacks" / condition / "repeat_01" / f"field_0{j}.tif"
             path.parent.mkdir(parents=True, exist_ok=True)
             data = np.random.default_rng(j).integers(0, 200, (3, 2, 16, 16), dtype=np.uint8)
             metadata = {"axes": "ZCYX", "Channel": {"Name": ["COL", "FN"]}}
@@ -111,4 +101,31 @@ def test_maximum_projections_from_python_and_the_cli(tmp_path, monkeypatch):
         assert mp.RunInputs.open(folder / out).projection.method == "max"
     same_conversion(*(f / "my_zstacks_max" for f in folders.values()))
     roots = {r: (f / "my_zstacks_max", f / "my_zstacks") for r, f in folders.items()}
+    assert_same({r: written(f / out, *roots[r], generated=True) for r, f in folders.items()})
+
+
+def test_rgb_ome_zarr_copies_from_python_and_the_cli(tmp_path, monkeypatch):
+    pytest.importorskip("zarr")  # reading the copies needs the zarr extra
+    for condition in ("ctrl", "treated"):
+        for j in (1, 2):
+            path = tmp_path / "source" / "my_experiment" / condition / "repeat_01"
+            path = path / f"field_0{j}.tif"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            data = np.random.default_rng(j).integers(0, 255, (16, 16, 3), dtype=np.uint8)
+            tifffile.imwrite(path, data, photometric="rgb")
+    source = tmp_path / "source" / "my_experiment"
+    folders = _routes(tmp_path, monkeypatch, source, "ome-zarr-rgb")
+    out = "my_experiment_zarr_MorphoBricks_Preprocessing"
+    for folder in folders.values():
+        root = folder / "my_experiment_zarr"
+        copies = sorted(p.relative_to(root).as_posix() for p in root.rglob("*.ome.zarr"))
+        units = [f"{c}/repeat_01" for c in ("ctrl", "treated")]
+        expected = [f"{unit}/field_0{j}.ome.zarr" for unit in units for j in (1, 2)]
+        assert copies == expected
+        inputs = mp.RunInputs.open(folder / out)
+        assert inputs.manifest.image_type == "rgb"
+        assert set(mp.scan_dataset(root).description.channels) == {"R", "G", "B"}
+        assert len(inputs.records) == 4
+    same_conversion(*(f / "my_experiment_zarr" for f in folders.values()))
+    roots = {r: (f / "my_experiment_zarr", f / "my_experiment") for r, f in folders.items()}
     assert_same({r: written(f / out, *roots[r], generated=True) for r, f in folders.items()})

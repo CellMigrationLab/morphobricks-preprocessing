@@ -1,6 +1,6 @@
 # Installation in detail
 
-The [entry guide](../usage.md#installation) shows the plain tagged install. This page adds the
+The [Register your dataset](../usage.md#installation) shows the plain tagged install. This page adds the
 optional extras, the development install and how the notebooks set themselves up. Cellpose and
 PyTorch are not dependencies of the package: the Cellpose notebooks install them when you ask
 ([user guide, Reference B](user_guide.md#reference-b-cellpose-in-detail)).

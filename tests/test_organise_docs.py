@@ -84,7 +84,7 @@ def test_the_hierarchy_has_optional_technical_repeats(tmp_path):
     conditions, repeats, technical = layout(tmp_path, tree("hierarchy"))
     assert conditions == {"ctrl", "treated"}
     assert repeats == {"repeat_01": ["ctrl", "treated"], "repeat_02": ["ctrl", "treated"]}
-    assert technical == {"well_A1", "well_A2", "single"}  # repeat_02 has no technical folder
+    assert technical == {"well_01", "well_02", "single"}  # repeat_02 has no technical folder
 
 
 def test_a_simple_collection_is_one_single_group(tmp_path):
@@ -110,25 +110,25 @@ def test_different_repeat_names_are_not_paired(tmp_path):
 def test_wells_are_technical_repeats_of_one_biological_repeat(tmp_path):
     _, repeats, technical = layout(tmp_path, tree("technical"))
     assert repeats == {"repeat_01": ["ctrl", "treated"], "repeat_02": ["ctrl", "treated"]}
-    assert technical == {"well_A1", "well_A2", "well_B1", "well_B2"}
+    assert technical == {"well_01", "well_02"}
 
 
 def test_patients_are_paired_biological_repeats_and_sections_technical(tmp_path):
     conditions, repeats, technical = layout(tmp_path, tree("tissue"))
-    assert conditions == {"tumour", "adjacent_normal"}
-    pair = ["adjacent_normal", "tumour"]
+    assert conditions == {"tumour", "normal"}
+    pair = ["normal", "tumour"]
     assert repeats == {"patient_01": pair, "patient_02": pair}
-    assert technical == {"section_1", "section_2"}
+    assert technical == {"section_01", "section_02"}
 
 
 def test_a_fourth_folder_level_is_refused(tmp_path):
-    _ome(tmp_path / "deep" / "ctrl" / "repeat_01" / "well_A1" / "extra" / "field_01.tif")
+    _ome(tmp_path / "deep" / "ctrl" / "repeat_01" / "well_01" / "extra" / "field_01.tif")
     assert "folder_too_deep" in [issue.code for issue in mp.scan_dataset(tmp_path / "deep").issues]
 
 
 def test_images_beside_subfolders_are_refused(tmp_path):
     _ome(tmp_path / "mixed" / "ctrl" / "repeat_01" / "field_01.tif")
-    _ome(tmp_path / "mixed" / "ctrl" / "repeat_01" / "well_A1" / "field_01.tif")
+    _ome(tmp_path / "mixed" / "ctrl" / "repeat_01" / "well_01" / "field_01.tif")
     issues = [issue.code for issue in mp.scan_dataset(tmp_path / "mixed").issues]
     assert "tiff_outside_leaf" in issues
 

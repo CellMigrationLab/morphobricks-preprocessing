@@ -137,8 +137,10 @@ The command line is described in the advanced documentation:
 
 ## Documentation
 
-- [Entry guide](docs/usage.md): install, prepare your inputs, a first analysis, settings,
-  checks and troubleshooting.
+- [Organise your data](docs/organise-your-data.md): the folder layout of an experiment and its
+  masks.
+- [Register your dataset](docs/usage.md): install, prepare your inputs, a first analysis,
+  settings, checks and troubleshooting.
 - [Advanced documentation](docs/advanced/README.md): the full user guide (every notebook
   widget, command, output file and message code), the Python workflow, the command line,
   installation in detail and the contract other bricks rely on.

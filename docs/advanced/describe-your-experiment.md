@@ -101,8 +101,14 @@ The experiment of the first analysis, with the control folder named `control` (a
 
 ```text
 ids_experiment/
-    control/repeat_1/image_01.tif, image_02.tif
-    treated/repeat_1/image_01.tif, image_02.tif
+    control/
+        repeat_01/
+            field_01.tif
+            field_02.tif
+    treated/
+        repeat_01/
+            field_01.tif
+            field_02.tif
 ```
 
 <details>
@@ -147,8 +153,16 @@ The treated sample of the first preparation was imaged a day later and filed as 
 
 ```text
 paired_later/
-    ctrl/day_1/field_01.tif        ctrl/day_3/field_01.tif
-    treated/day_2/field_01.tif     treated/day_3/field_01.tif
+    ctrl/
+        day_1/
+            field_01.tif
+        day_3/
+            field_01.tif
+    treated/
+        day_2/
+            field_01.tif
+        day_3/
+            field_01.tif
 ```
 
 There is no command-line route for pairing; use Python or the notebook (step 5, **Edit names
@@ -200,8 +214,14 @@ Control images store DAPI then actin; treated images store actin, DAPI and fibro
 
 ```text
 layouts/
-    ctrl/repeat_1/i1.tif, i2.tif       C0 = DAPI, C1 = Actin
-    treated/repeat_1/i1.tif, i2.tif    C0 = Actin, C1 = DAPI, C2 = FN
+    ctrl/                       C0 = DAPI, C1 = Actin
+        repeat_01/
+            field_01.tif
+            field_02.tif
+    treated/                    C0 = Actin, C1 = DAPI, C2 = FN
+        repeat_01/
+            field_01.tif
+            field_02.tif
 ```
 
 There is no command-line route for strict answers; use Python or the notebook (step 3).

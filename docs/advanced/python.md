@@ -46,8 +46,14 @@ fibronectin:
 
 ```text
 my_experiment/
-    ctrl/repeat_1/image_01.tif, image_02.tif
-    treated/repeat_1/image_01.tif, image_02.tif
+    ctrl/
+        repeat_01/
+            field_01.tif
+            field_02.tif
+    treated/
+        repeat_01/
+            field_01.tif
+            field_02.tif
 ```
 
 <!-- example: quick-start -->
@@ -156,10 +162,10 @@ from dataclasses import replace
 import morphobricks_preprocessing as mp
 from morphobricks_preprocessing import workflow as wf
 
-scan = mp.scan_dataset("my_experiment")  # a new repeat_2 folder was added in each condition
+scan = mp.scan_dataset("my_experiment")  # a new repeat_02 folder was added in each condition
 answers = scan.published_answers
 answers = replace(
-    answers, repeats={**answers.repeats, "repeat_2": wf.RepeatAnswer("repeat_2", "2026-12-05")}
+    answers, repeats={**answers.repeats, "repeat_02": wf.RepeatAnswer("repeat_02", "2026-12-05")}
 )
 done = mp.register_dataset(scan, answers, axes=mp.AxisMapping("CYX", ("C", "Y", "X")))
 print(done.published, done.blockers)

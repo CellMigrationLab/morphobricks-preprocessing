@@ -1,7 +1,8 @@
 # MorphoBricks preprocessing: user guide
 
-This is the full user guide of the preprocessing brick; the short [entry guide](../usage.md) is
-the place to start. It follows the notebook, step by step.
+This is the detailed notebook and technical reference manual of the preprocessing brick; the
+shared pages [Organise your data](../organise-your-data.md) and
+[Register your dataset](../usage.md) are the place to start. It follows the notebook, step by step.
 Each step says what you do in the notebook, the Python call and the command-line command that
 do the same job, what is written, and the refusals you may meet, with their codes and fixes.
 

@@ -5,11 +5,14 @@ not by its position, and runs in a fresh folder holding the inputs its page draw
 the page says so, the registered dataset of the quick start). Where a page gives the command
 line too, both routes run on copies of the same images and every file they write is compared.
 
-The masks examples are tested in ``tests/test_masks_docs.py`` and the calibration and conversion
-examples in ``tests/test_calibration_docs.py``.
+The masks examples run in ``tests/test_masks_docs.py`` and the calibration and conversion
+examples in ``tests/test_calibration_docs.py``; ``DOCUMENTED`` below lists the examples of every
+advanced page, so one test checks that each is marked and run.
 """
 
 from __future__ import annotations
+
+import pytest
 
 import morphobricks_preprocessing as mp
 from doc_examples import (
@@ -35,20 +38,30 @@ SETTINGS = ADVANCED / "settings.md"
 OUTPUTS = ADVANCED / "outputs-and-quality-control.md"
 OUT = "my_experiment_MorphoBricks_Preprocessing"
 
-# Every marked example of each page, and so every test below: a new example is added here.
+# Every marked example of every advanced page, and so every test that runs it: a new example is
+# added here. The masks and calibration examples run in their own test modules.
 DOCUMENTED = {
     PYTHON: {"quick-start", "changing-description", "reusing"},
     DESCRIBE: {"explicit-ids", "explicit-ids-cli", "explicit-pairing", "strict-layouts"},
     SETTINGS: {"settings-workflow", "settings-workflow-cli"},
     OUTPUTS: {"review-output"},
-}
+    ADVANCED / "masks.md": {
+        "existing-masks", "existing-masks-cli", "convert-mask", "convert-mask-cli",
+        "he-tissue-masks", "he-tissue-masks-cli", "cellpose",
+    },
+    ADVANCED / "calibration-and-conversion.md": {
+        "calibration", "calibration-cli", "named-axis-copies", "named-axis-copies-cli",
+        "projection", "projection-cli", "ome-zarr-rgb", "ome-zarr-rgb-cli",
+    },
+}  # fmt: skip
 
 
-def test_every_marked_example_is_tested_and_every_python_block_is_marked():
-    for page, names in DOCUMENTED.items():
-        assert set(examples(page)) == names, page.name
-        text = page.read_text(encoding="utf-8")
-        assert text.count("```python") == sum(not n.endswith("-cli") for n in names), page.name
+@pytest.mark.parametrize("page", DOCUMENTED, ids=lambda page: page.name)
+def test_every_marked_example_is_tested_and_every_python_block_is_marked(page):
+    names = DOCUMENTED[page]
+    assert set(examples(page)) == names, page.name
+    text = page.read_text(encoding="utf-8")
+    assert text.count("```python") == sum(not n.endswith("-cli") for n in names), page.name
 
 
 def test_the_quick_start_runs(tmp_path, monkeypatch):
@@ -58,12 +71,12 @@ def test_the_quick_start_runs(tmp_path, monkeypatch):
 
 def test_changing_a_published_description(tmp_path, monkeypatch):
     registered(tmp_path, monkeypatch)
-    for condition in ("ctrl", "treated"):  # "a new repeat_2 folder was added in each condition"
+    for condition in ("ctrl", "treated"):  # "a new repeat_02 folder was added in each condition"
         for j in (1, 2):
-            _ome(tmp_path / "my_experiment" / condition / "repeat_2" / f"image_0{j}.tif", seed=j)
+            _ome(tmp_path / "my_experiment" / condition / "repeat_02" / f"field_0{j}.tif", seed=j)
     run_python(PYTHON, "changing-description")
     published = mp.scan_dataset("my_experiment").description
-    assert set(published.repeats) == {"repeat_1", "repeat_2"}
+    assert set(published.repeats) == {"repeat_01", "repeat_02"}
 
 
 def test_reusing_a_registered_dataset_reads_nothing_again(tmp_path, monkeypatch):

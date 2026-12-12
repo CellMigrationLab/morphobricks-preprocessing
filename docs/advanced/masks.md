@@ -20,9 +20,9 @@ segmentation. How to arrange the masks folder is on [Organise your data](../orga
 - A registered dataset: the output folder of [Register your dataset](../usage.md). Masks come
   after a first run.
 - A **masks folder outside the experiment folder**, one subfolder per mask type, each mask at
-  the path of its image (`my_masks/Cells/ctrl/repeat_1/image_01.tif` for
-  `my_experiment/ctrl/repeat_1/image_01.tif`), or the mask type as the file-name ending
-  (`my_masks/ctrl/repeat_1/image_01_cp_masks.tif`, as Cellpose saves them). OME-Zarr label
+  the path of its image (`my_masks/Cells/ctrl/repeat_01/field_01.tif` for
+  `my_experiment/ctrl/repeat_01/field_01.tif`), or the mask type as the file-name ending
+  (`my_masks/ctrl/repeat_01/field_01_cp_masks.tif`, as Cellpose saves them). OME-Zarr label
   images inside an image are found automatically.
 - For each mask type, what it represents. This is your statement; it is never inferred from a
   file:
@@ -97,7 +97,7 @@ never overwritten.
 ## Complete examples
 
 Each example starts from the registered dataset of the
-[first analysis](../usage.md#your-first-analysis) (`my_experiment` and its output folder
+first analysis of [Register your dataset](../usage.md#your-first-analysis) (`my_experiment` and its output folder
 `my_experiment_MorphoBricks_Preprocessing`), unless it says otherwise.
 
 ### Existing masks
@@ -106,10 +106,24 @@ Each example starts from the registered dataset of the
 
 ```text
 my_masks/
-    Cells/ctrl/repeat_1/image_01.tif, image_02.tif
-    Cells/treated/repeat_1/image_01.tif, image_02.tif
-    Tissue/ctrl/repeat_1/image_01.tif, image_02.tif
-    Tissue/treated/repeat_1/image_01.tif, image_02.tif
+    Cells/
+        ctrl/
+            repeat_01/
+                field_01.tif
+                field_02.tif
+        treated/
+            repeat_01/
+                field_01.tif
+                field_02.tif
+    Tissue/
+        ctrl/
+            repeat_01/
+                field_01.tif
+                field_02.tif
+        treated/
+            repeat_01/
+                field_01.tif
+                field_02.tif
 ```
 
 <details>
@@ -258,34 +272,61 @@ as "every image". Use `HETissue` as a region in the next brick, never as cells.
 Cellpose segmentation has no command-line route: use Python, or the notebooks
 [`MorphoBricks_Cellpose.ipynb`](../../notebooks/MorphoBricks_Cellpose.ipynb) and
 [`MorphoBricks_Preprocessing_Cellpose.ipynb`](../../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
-Cellpose 4.2.1.1 must be installed (the notebook's *Install Cellpose*, or yourself). This
-example starts from the registered dataset `layouts` of
-[different channel layouts](describe-your-experiment.md#different-channel-layouts), whose
-channels include `ACTIN` and `DNA`:
+Cellpose 4.2.1.1 must be installed (the notebook's *Install Cellpose*, or yourself), and the
+model's weights are downloaded by Cellpose the first time it is used.
+
+This example starts from the registered dataset `layouts` of
+[different channel layouts](describe-your-experiment.md#different-channel-layouts-strict-answers),
+whose channels include `ACTIN` and `DNA`. It goes the whole way: segment the cells into
+`my_masks/Cells`, declare `Cells` as instance labels, run preprocessing again with the masks
+folder, and validate the masks. Every choice is yours and recorded: the channels and their roles,
+the model, the device and the settings ([Cellpose settings](settings.md#cellpose-settings-cellpose)).
+The device is never replaced: `"cuda"` without a GPU is refused, not run on the CPU.
 
 <details>
 <summary><strong>Python</strong></summary>
 
 <!-- example: cellpose -->
 ```python
+import morphobricks_preprocessing as mp
 from morphobricks_preprocessing import workflow as wf
 from morphobricks_preprocessing.segmentation_cellpose import Settings
 
+out = "layouts_MorphoBricks_Preprocessing"
+
+# 1. Segment every image of the run into my_masks/Cells.
 choice = wf.SegmentationChoice(
     mask_type="Cells",
     channels=["ACTIN", "DNA"],
     model="cpsam",
-    device="cuda",  # never replaced by the CPU
+    device="cpu",  # or "cuda" on a GPU; never replaced by the other
     settings=Settings(diameter=30.0),
     output="cells",
     channel_roles=["cell", "nuclear"],
 )
-done = wf.segment_dataset("layouts_MorphoBricks_Preprocessing", choice, masks_folder="masks")
-print(done.counts)
+done = wf.segment_dataset(out, choice, masks_folder="my_masks")
+if not done.complete:  # an image failed, or the batch stopped
+    raise SystemExit(f"Segmentation incomplete: {done.counts}")
+
+# 2. Declare what the new masks are: your statement, never inferred.
+wf.register_masks(out, {"Cells": "instances"}, masks_folder="my_masks")  # morphobricks.toml
+
+# 3. Run preprocessing again with the masks folder, so the run records the masks.
+plan = mp.plan_preprocessing("layouts", masks_folder="my_masks")
+if not plan.ready:
+    raise SystemExit("; ".join(plan.problems))
+result = mp.preprocess_dataset(plan)
+if not result.written:
+    raise SystemExit(f"Not written: {[issue.code for issue in result.issues]}")
+
+# 4. Validate the masks: their pixel values and how the mask types relate.
+checked = wf.validate_masks(output_folder=out)
+if not checked.ok:
+    raise SystemExit(f"Masks not valid: {[issue.code for issue in checked.issues]}")
+print(mp.RunInputs.open(out).mask_types())  # ('Cells',)
 ```
 
 </details>
 
-Then declare `Cells` as `instances`, run preprocessing with the masks folder and validate, as in
-[existing masks](#existing-masks). Cellpose in detail, its notebooks and its record are in the
+Cellpose in detail, its notebooks and its record are in the
 [user guide, Reference B](user_guide.md#reference-b-cellpose-in-detail).

@@ -125,7 +125,7 @@ described in the [user guide](user_guide.md#settings-load-modify-save-run).
 
 Write a complete settings file for a shared computer (two images at a time) and a more
 tolerant outlier limit, keep it beside your results, and give it to the run. The starting point
-is the registered dataset of the [first analysis](../usage.md#your-first-analysis).
+is the registered dataset of the first analysis of [Register your dataset](../usage.md#your-first-analysis).
 
 <details>
 <summary><strong>Python</strong></summary>
