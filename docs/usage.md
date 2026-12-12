@@ -72,14 +72,21 @@ If you came here from a MorphoBricks tool that accepts a registered dataset:
 The standard registration workflow is the same in the notebook, Python and CLI:
 
 1. **Discover your experiment.** Select the image folder and review the proposed identities.
-2. **Describe and confirm.** Confirm the conditions, repeats, channels, axes and comparability.
-   Publish the reviewed description.
-3. **Validate.** Check that the folders and image headers agree with your description.
+2. **Describe and confirm.** Confirm the conditions, repeats, channels, image type and
+   comparability. Publish the reviewed description.
+3. **Validate and plan.** Check that the folders and image headers agree with your description,
+   and confirm the axis roles for the run. The notebook asks for the axes in its own step;
+   in Python and on the command line they are read from the headers or given when planning
+   the run (`plan_preprocessing(axes=...)`, `run --axes`).
 4. **Preprocess.** Read the image planes, compute channel histograms and run quality checks.
 5. **Use your registered dataset.** Review the results and give the output folder to the
    next compatible tool.
 
-See the [workflow diagram](images/workflow.svg) for the standard route and optional steps.
+![Registration workflow: organise your data, discover the experiment, review and publish your description, validate and plan the run, preprocess, and obtain the registered dataset used by downstream tools; optional branches for Z-stacks or wrong axes, missing pixel sizes and masks](images/workflow.svg)
+
+*The standard registration workflow. The orange stage is where you review and confirm the
+description. Dashed boxes show optional steps and where they rejoin the workflow.
+[Open the figure at full size](images/workflow.svg) if needed.*
 
 The example experiment has two conditions and one biological repeat; every image stores
 collagen (C0) then fibronectin (C1):
