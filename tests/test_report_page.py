@@ -1,0 +1,232 @@
+"""The HTML report page (issue #573, docs/developer/design/html-report.md).
+
+What these tests hold: the page belongs to one verified generation (B1), is published with it
+(B2), shows the masks' states honestly (B3), reads its vignettes within fixed limits and never
+from a changed image (B4), recomputes the run's findings exactly (B5), and is self-contained,
+escaped and free of absolute paths (section 7).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+
+import pytest
+
+from morphobricks_preprocessing import report_kit
+from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
+from morphobricks_preprocessing.image_qc import METRICS
+from morphobricks_preprocessing.manifest import read_manifest
+from morphobricks_preprocessing.report_page import MAX_PAGE_BYTES, failure_page
+from morphobricks_preprocessing.report_page_model import CHECKED, NO_LONGER, RECOMPUTED
+from morphobricks_preprocessing.report_page_qc import QC_METRICS, metric_info
+from morphobricks_preprocessing.report_page_source import (
+    RUN_NOTE,
+    ReportSourceError,
+    recorded_page_inputs,
+)
+from morphobricks_preprocessing.report_page_vignettes import MAX_IMAGES, MAX_READS, vignettes
+from morphobricks_preprocessing.run import pipeline
+from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
+from morphobricks_preprocessing.testing import make_clean_run
+
+ASSETS = Path(report_kit.__file__).parent / "report_assets"
+BUNDLE_SHA256 = "79542150855a52c567260e3137095dbe2b744e6d702a5cabe67da246942fba7a"
+SECTIONS = (
+    "glance",
+    "data",
+    "identity",
+    "repeats",
+    "images",
+    "qc",
+    "masks",
+    "conditions",
+    "limits",
+    "provenance",
+)
+
+
+def _no_vignettes(inputs, findings):
+    return vignettes((), Path("."), None, False)
+
+
+@pytest.fixture(scope="module")
+def run(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("report")
+    return make_clean_run(folder, axes="CYX", shape=(2, 32, 32), mask_types=("Cells",))
+
+
+def _page(out: Path) -> str:
+    return (out / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
+
+
+def _before_scripts(page: str) -> str:
+    return page.split("<script", 1)[0]
+
+
+def test_the_plotly_bundle_is_morphocoverages_byte_for_byte():
+    bundle = (ASSETS / "plotly-cartesian.min.js").read_bytes()
+    assert hashlib.sha256(bundle).hexdigest() == BUNDLE_SHA256
+    assert BUNDLE_SHA256 in (ASSETS / "README.md").read_text(encoding="utf-8")
+    assert "MIT" in (ASSETS / "PLOTLY_LICENSE").read_text(encoding="utf-8")
+
+
+def test_every_recorded_qc_metric_has_a_presentation():
+    # Section 6: a metric without an entry would be shown as "No description yet.", never
+    # dropped; every metric recorded today has its own entry.
+    assert set(METRICS) <= set(QC_METRICS)
+    assert metric_info("a_future_metric").name == "a_future_metric"
+
+
+def test_a_run_writes_every_section_and_names_its_manifest(run):
+    page = _page(run.output)
+    digest = hashlib.sha256((run.output / "run_manifest.json").read_bytes()).hexdigest()
+    assert f'<meta name="{report_kit.MANIFEST_META}" content="{digest}">' in page
+    for key in SECTIONS:
+        assert f'id="{key}"' in page, key
+    assert "The full report is not available" not in page
+    assert len(page.encode("utf-8")) <= MAX_PAGE_BYTES
+
+
+def test_the_page_is_self_contained_and_leaks_no_absolute_path(run):
+    page = _page(run.output)
+    for root in (run.output, run.experiment, run.masks, run.output.parent):
+        assert str(root) not in page
+        assert str(root).replace(os.sep, "/") not in page
+    assert not re.search(r"<script[^>]+src=|<link[^>]+href=|<img[^>]+src=\"(?!data:)", page)
+    assert not re.search(r"https?://", _before_scripts(page))  # links only inside the bundle
+    assert "anonymi" not in page.lower()
+
+
+def test_the_findings_are_readable_without_javascript(run):
+    text = _before_scripts(_page(run.output))
+    assert "Images per technical repeat" in text
+    assert "ctrl/rep1/a.ome.tif" in text  # the figures' values are in tables, not only in JS
+
+
+def test_the_run_and_the_recomputed_findings_are_equal(tmp_path, monkeypatch):
+    # B5: the findings a mask-step page recomputes from the recorded table are the run's.
+    seen = {}
+    real = pipeline.write_run_page
+
+    def keep(run_state, staged, report, checks, qc):
+        seen["checks"] = checks
+        return real(run_state, staged, report, checks, qc)
+
+    monkeypatch.setattr(pipeline, "write_run_page", keep)
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32))
+    inputs = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")), _no_vignettes)
+    assert inputs.findings.source == RECOMPUTED
+    intensity, identity = seen["checks"]
+    assert inputs.findings.intensity.issues == intensity.issues
+    assert inputs.findings.intensity.summaries == intensity.summaries
+    assert inputs.findings.identity.issues == identity.issues
+    assert inputs.findings.identity.not_checked == identity.not_checked
+
+
+def test_a_later_report_of_another_generation_is_not_shown(run, tmp_path):
+    # B1: a check or a stopped run overwrites discovery_report.json; its findings are never
+    # shown as the run's.
+    out = tmp_path / "out"
+    _copy(run.output, out)
+    report = json.loads((out / "discovery_report.json").read_text(encoding="utf-8"))
+    report["manifest_sha256"] = "0" * 64
+    (out / "discovery_report.json").write_text(json.dumps(report), encoding="utf-8")
+    inputs = recorded_page_inputs(out, run.experiment, ((), (None, "")), _no_vignettes)
+    assert inputs.run_report is None
+    assert inputs.run_report_note == RUN_NOTE
+
+
+def test_an_altered_qc_table_is_refused(run, tmp_path):
+    out = tmp_path / "out"
+    _copy(run.output, out)
+    with (out / "image_qc.csv").open("a", encoding="utf-8") as table:
+        table.write("\n")
+    with pytest.raises(ReportSourceError):
+        recorded_page_inputs(out, run.experiment, ((), (None, "")), _no_vignettes)
+
+
+def test_a_mask_changed_after_validation_is_no_longer_checked(tmp_path):
+    # B3: the state follows the validation record, never the file's presence.
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32), mask_types=("Cells",))
+    inputs = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")), _no_vignettes)
+    assert {f.state for f in inputs.masks.files} == {CHECKED}
+    mask = sorted(clean.masks.rglob("*.tif"))[0]
+    os.utime(mask, ns=(1, 1))
+    inputs = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")), _no_vignettes)
+    states = {f.path: f.state for f in inputs.masks.files}
+    assert states.pop(mask.relative_to(clean.masks).as_posix()) == NO_LONGER
+    assert set(states.values()) == {CHECKED}
+
+
+def test_a_changed_representation_record_is_shown_as_no_longer_applying(tmp_path):
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32), mask_types=("Cells",))
+    record = clean.output / "mask_representation.json"
+    data = json.loads(record.read_text(encoding="utf-8"))
+    data["masks"]["Cells"]["representation"] = "binary"  # another declaration than today's
+    record.write_text(json.dumps(data), encoding="utf-8")
+    inputs = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")), _no_vignettes)
+    assert {f.state for f in inputs.masks.files} == {NO_LONGER}
+
+
+def test_the_mask_step_writes_the_page_again(tmp_path):
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32), mask_types=("Cells",))
+    (clean.output / REPORT_HTML_FILENAME).unlink()
+    step = prepare_mask_step(clean.experiment, clean.output)
+    describe_masks(step)
+    page = _page(clean.output)
+    assert "written by the mask step" in page
+    assert "4 of 4 files checked" in page
+
+
+def test_a_changed_image_gives_no_vignette(run, tmp_path):
+    manifest = read_manifest(run.output / "run_manifest.json")
+    entry = manifest.files[0]
+    image = run.experiment / entry.relative_path
+    before = image.stat()
+    try:
+        os.utime(image, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000))
+        shown = vignettes(manifest.files, run.experiment, None, False, (str(run.experiment),))
+    finally:
+        os.utime(image, ns=(before.st_atime_ns, before.st_mtime_ns))
+    refused = {v.path: v for v in shown.items}.get(entry.relative_path)
+    assert refused is not None, "the first image of a condition is always a sample"
+    assert refused.png is None and refused.reason
+    assert str(run.experiment) not in refused.reason
+
+
+def test_vignettes_stay_within_their_limits(run):
+    manifest = read_manifest(run.output / "run_manifest.json")
+    shown = vignettes(manifest.files * 20, run.experiment, None, False)
+    assert shown.shown <= MAX_IMAGES
+    assert sum(len(v.png or b"") for v in shown.items) <= 1_500_000
+    reads = sum(len(manifest.files[0].channel_ids) for v in shown.items if v.png is not None)
+    assert reads <= MAX_READS
+
+
+@pytest.mark.parametrize(
+    "text", ["</script><script>alert(1)</script>", "a\"b'c<d>&e", "Ünïcødé ✓", "<!--x-->"]
+)
+def test_text_is_escaped_everywhere_it_is_written(text):
+    page = failure_page(None, text)
+    assert text not in page or text == "Ünïcødé ✓"
+    island = report_kit.json_island({"names": [text]})
+    assert "</script" not in island.lower() and "<!--" not in island
+    assert json.loads(island) == {"names": [text]}
+    table = report_kit.table_html(("h",), [(text,)])
+    assert text not in table or text == "Ünïcødé ✓"
+
+
+def test_a_failure_page_names_its_manifest_and_no_path():
+    page = failure_page("a" * 64, "The histogram table cannot be read.")
+    assert f'content="{"a" * 64}"' in page
+    assert "The full report is not available" in page
+
+
+def _copy(source: Path, target: Path) -> None:
+    import shutil
+
+    shutil.copytree(source, target, symlinks=True)

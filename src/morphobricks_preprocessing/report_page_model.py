@@ -1,0 +1,196 @@
+"""What the HTML report is built from (``docs/developer/design/html-report.md`` sections 4, 5, 7).
+
+One :class:`PageInputs` holds everything a page shows, all of one recorded generation: the
+manifest and its SHA-256, the published description, the run's discovery report when it names
+that manifest, the intensity and channel identity reports (the run's own, or recomputed from the
+verified table with the recorded settings, :class:`Findings`), the image QC rows, the masks'
+states (:class:`MaskPage`) and the vignettes (:class:`Vignettes`). :mod:`.report_page_source`
+builds it, during a run from memory and for the mask step from the verified files;
+:mod:`.report_page` renders it. Pure: nothing here reads or writes.
+
+:func:`scrub` replaces the recorded folders in any message by their names, so no absolute path
+reaches the page (design section 2).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import PurePath
+
+from .channel_identity_model import ChannelIdentityReport
+from .description import Description
+from .image_qc_table import QcRow
+from .intensity import IntensityReport
+from .manifest import RunManifest
+from .mask_scan import MaskReport
+
+RUN = "run"
+"""Findings computed by the run that wrote the page's generation."""
+RECOMPUTED = "recomputed"
+"""Findings recomputed from the verified histogram table with the recorded settings."""
+UNAVAILABLE = "unavailable"
+
+CHECKED = "checked"
+NOT_CHECKED = "not yet checked"
+NO_LONGER = "validation no longer applies"
+REFUSED = "refused"
+
+
+@dataclass(frozen=True)
+class Findings:
+    """The intensity and channel identity reports, and where they come from.
+
+    ``source`` is :data:`RUN`, :data:`RECOMPUTED` or :data:`UNAVAILABLE` (then both reports
+    are None and ``reason`` says why).
+    """
+
+    source: str
+    intensity: IntensityReport | None = None
+    identity: ChannelIdentityReport | None = None
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class MaskFileState:
+    """One recorded mask file's validation state on the page."""
+
+    mask_id: str
+    path: str
+    image: str
+    state: str
+    message: str = ""
+
+
+@dataclass(frozen=True)
+class MaskPage:
+    """The masks the generation records and what their validation records say.
+
+    Attributes
+    ----------
+    declared
+        ``(mask ID, source type, representation)`` of each mask the description declares.
+    files
+        Each recorded file's state (:data:`CHECKED`, :data:`NOT_CHECKED`, :data:`NO_LONGER`,
+        :data:`REFUSED`), sorted.
+    record_sha256
+        SHA-256 of the ``mask_representation.json`` the states were read from; None without.
+    written_by_mask_step
+        True on a page the mask step wrote: its refusals are known.
+    relationships
+        The mask step's relationships, only when its inventory is the generation's.
+    relationships_note
+        Why no relationships are shown, when none are.
+    """
+
+    declared: tuple[tuple[str, str, str], ...] = ()
+    files: tuple[MaskFileState, ...] = ()
+    record_sha256: str | None = None
+    written_by_mask_step: bool = False
+    relationships: MaskReport | None = None
+    relationships_note: str = ""
+
+
+@dataclass(frozen=True)
+class Vignette:
+    """One selected image's preview, or why it is not shown.
+
+    ``png`` is None when the image was not read (budget) or refused (``reason``). ``why`` is
+    why it was selected; ``plane`` names the plane shown (``"Z 3, T 0"``).
+    """
+
+    path: str
+    why: str
+    plane: str = ""
+    channels: tuple[str, ...] = ()
+    png: bytes | None = None
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class Vignettes:
+    """The page's vignettes and their counts (design section 7)."""
+
+    items: tuple[Vignette, ...] = ()
+    selected: int = 0
+    shown: int = 0
+    omitted: int = 0
+    refused: int = 0
+    limits: str = ""
+
+
+@dataclass(frozen=True)
+class PageInputs:
+    """Everything one page shows, of one generation.
+
+    Attributes
+    ----------
+    manifest, manifest_sha256
+        The generation's manifest and the SHA-256 of its bytes.
+    description
+        The published description the manifest records; None when the run records none.
+    run_report
+        ``discovery_report.json`` as data, only when it is the run's (status ``written`` and
+        the manifest's SHA-256); None otherwise, with ``run_report_note``.
+    findings
+        The intensity and channel identity reports.
+    qc_rows
+        The rows of ``image_qc.csv``; None with ``qc_note`` when not available.
+    masks
+        The masks' states.
+    vignettes
+        The vignettes.
+    written_by
+        ``"the run"`` or ``"the mask step"``.
+    roots
+        The absolute folders to replace by their names in any message (:func:`scrub`).
+    records_used
+        ``(file, SHA-256 or note)`` of every record the page was built from.
+    """
+
+    manifest: RunManifest
+    manifest_sha256: str
+    description: Description | None
+    run_report: Mapping | None
+    findings: Findings
+    qc_rows: tuple[QcRow, ...] | None = None
+    masks: MaskPage = field(default_factory=MaskPage)
+    vignettes: Vignettes = field(default_factory=Vignettes)
+    written_by: str = "the run"
+    run_report_note: str = ""
+    qc_note: str = ""
+    roots: tuple[str, ...] = ()
+    records_used: tuple[tuple[str, str], ...] = ()
+
+
+def scrub(text: str, roots: Sequence[str]) -> str:
+    """Return ``text`` with each folder of ``roots`` (absolute) written as its name.
+
+    The longest folder first, so a folder inside another keeps its own name; both separators
+    are matched, so a Windows path is scrubbed too.
+    """
+    for root in sorted({r for r in roots if r}, key=len, reverse=True):
+        name = PurePath(root).name or "folder"
+        variants = {root, root.replace("\\", "/"), root.replace("/", "\\")}
+        for variant in sorted(variants, key=len, reverse=True):
+            text = re.sub(re.escape(variant) + r"(?![\w.-])", f"<{name}>", text)
+    return text
+
+
+__all__ = [
+    "CHECKED",
+    "NOT_CHECKED",
+    "NO_LONGER",
+    "RECOMPUTED",
+    "REFUSED",
+    "RUN",
+    "UNAVAILABLE",
+    "Findings",
+    "MaskFileState",
+    "MaskPage",
+    "PageInputs",
+    "Vignette",
+    "Vignettes",
+    "scrub",
+]

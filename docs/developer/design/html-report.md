@@ -123,7 +123,7 @@ Per declared mask and file, the page states one of:
 | Not yet checked | `file_status` = `not yet checked` with no record for the file |
 | Representation checked | `file_status` = `checked` (fingerprint, representation, source type and value rule still the recorded ones) |
 | Refused | the mask step's refusals in memory (`R_MASK_CONTRADICTS_REPRESENTATION`, ...), with their message; only on a page written by that mask step |
-| Validation no longer applies | a record for the file with another fingerprint, representation, source type or value rule |
+| Validation no longer applies | a record for the file with another fingerprint, representation, source type or value rule; or a mask read from a masks folder whose fingerprint on disk is no longer the recorded one when the page is written |
 | Suggested relationships | the mask step's `MaskReport`, only when the step's inventory (folder and every file's path and fingerprint) is the manifest's |
 
 Refusals are not in any record (the relationship report omits refused files), so a page written by
@@ -134,6 +134,10 @@ page says why. Mask validation is a representation and structure check, not segm
 accuracy.
 
 When the mask step runs before any completed run there is no generation: no page is written.
+
+Limitation: a label embedded in an OME-Zarr image is verified with its image, whose fingerprint
+leaves the `labels` group out; a label changed inside an unchanged image is not detected by the
+page. The page's masks section says so.
 
 ## 6. Image QC presentation registry
 
@@ -157,7 +161,9 @@ explicit plane (Z, T) named under it.
   warning order; then one image per biological repeat (the first by path), while the budget lasts.
 - **Fixed limits:** 12 images; 36 channel-plane reads (a 3-channel image costs 3); previews
   reduced to at most 256 px on the long side; 120 kB of PNG per vignette and 1.5 MB in all; the
-  whole page at most 8 MB. A planned read beyond a limit is not made.
+  whole page at most 8 MB. A planned read beyond a limit is not made. A strip over 120 kB is
+  encoded once more at half its side from the planes already read (no new read) and labelled
+  "half size"; over the limit again, it is not shown.
 - **Integrity:** the image's fingerprint is compared with the recorded one before and after the
   read; under `verify_content` the content digest too (one more read of the image, counted in the
   read budget). A changed, unreadable or unverifiable image is not shown, and the reason is.
@@ -251,6 +257,23 @@ versioned, vendored MorphoBricks report kit, like the gates); any change to Morp
 - Budgets on a large synthetic experiment, with omissions stated.
 - Offline, readable without JavaScript; existing scientific outputs unchanged.
 - Benchmark: extra time and peak memory on small, typical and large synthetic runs, measured.
+
+Measured on 12 December 2026 (one container, Python 3.13, two-channel `uint16` OME-TIFFs of
+random pixels, 65,536 bins, 2 conditions × 1 repeat × 2 images, 3 × 4 × 6 and 4 × 6 × 25;
+times from `time.perf_counter`, memory from `tracemalloc`; rounded):
+
+| Run | Run time | Page in the run (time, peak Python memory) | Page by the mask step (verify + recompute + vignettes; assembly; peak) | Page size |
+|---|---|---|---|---|
+| small: 4 images, 64 px | 0.4 s | 0.05 s, 12 MiB | 0.06 s; 0.02 s; 17 MiB | 1.5 MB |
+| typical: 72 images, 1024 px | 4.5 s | 0.42 s, 15 MiB | 0.81 s; 0.12 s; 292 MiB | 2.2 MB |
+| large: 600 images, 256 px | 17.4 s | 0.97 s, 25 MiB | 3.2 s; 0.38 s; 2.4 GiB | 2.9 MB |
+
+In the run the page reuses the findings already in memory. The mask step's page reads the
+histogram table as `RunInputs` does (680 MiB for the large run) and recomputes the intensity
+summaries with `check_intensities`, which needs the same memory as the run's own checks (about
+1.7 GiB more for the large run). That is the main cost the page adds to the mask step; streaming
+the table would lower it and is left for later. Random pixels do not compress: every vignette of
+the typical and large runs needed the half-size encoding.
 
 ## 14. Answers to the questions of the first draft
 

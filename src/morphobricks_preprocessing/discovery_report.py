@@ -40,6 +40,8 @@ if TYPE_CHECKING:
 
 REPORT_FILENAME = "discovery_report.json"
 REPORT_TEXT_FILENAME = "discovery_report.txt"
+REPORT_HTML_FILENAME = "report.html"
+"""The report page (``report_page``), written with every completed run's generation."""
 REPORT_VERSION = "1"
 STOPPED = "stopped"
 WRITTEN = "written"

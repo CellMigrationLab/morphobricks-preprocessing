@@ -17,7 +17,7 @@ from morphobricks_normalization.table_format import EARLIER_FILENAME, OUTPUT_FIL
 
 from ..channel_identity import ChannelIdentityReport
 from ..design import DESIGN_FILENAME, write_experiment_design
-from ..discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
+from ..discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
 from ..image_qc_record import IMAGE_QC_FILENAME, image_qc_entry
 from ..image_qc_table import write_image_qc
 from ..intensity import IntensityReport
@@ -126,6 +126,7 @@ def replaced_files(run: RunState, masks: dict | None) -> dict[str, str]:
         MANIFEST_FILENAME,
         REPORT_FILENAME,
         REPORT_TEXT_FILENAME,
+        REPORT_HTML_FILENAME,
     ]
     if run.checked.design is not None:
         names.append(DESIGN_FILENAME)

@@ -290,6 +290,10 @@ explains the checks, thresholds and messages. **A successful run does not establ
 comparability, correct channel identity in the absence of evidence, or segmentation accuracy.**
 These remain your scientific responsibility.
 
+To review all of this at once, open `report.html` from the output folder in a web browser:
+every route writes the same page. [The report page](advanced/outputs-and-quality-control.md#the-report-page)
+explains how to read it.
+
 ### Your registered dataset
 
 Your dataset is ready when:

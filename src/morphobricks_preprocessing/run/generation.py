@@ -49,7 +49,7 @@ from morphobricks_normalization.table_format import EARLIER_FILENAME, OUTPUT_FIL
 
 from .._io import give_output_mode, write_text_atomic
 from ..design import DESIGN_FILENAME
-from ..discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
+from ..discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
 from ..image_qc_record import IMAGE_QC_FILENAME
 from ..manifest import MANIFEST_FILENAME, file_sha256
 from ..mask_scan import MASK_REPORT_FILENAME
@@ -71,6 +71,7 @@ MOVED_IN_ORDER = (
     EXECUTION_FILENAME,
     REPORT_TEXT_FILENAME,
     REPORT_FILENAME,
+    REPORT_HTML_FILENAME,
 )
 """The files moved into place after the commit, in this order (the manifest is the commit)."""
 REMOVABLE = (MASK_REPORT_FILENAME, EARLIER_FILENAME)

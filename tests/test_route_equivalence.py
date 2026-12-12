@@ -83,6 +83,28 @@ def _report_text(first: bytes, second: bytes, name: str) -> list[str]:
     return value_differences(*masked, name)
 
 
+PAGE_META = re.compile(rb'<meta name="morphobricks-run-manifest-sha256" content="([0-9a-f]{64})">')
+WRITTEN_AT = re.compile(rb"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00")
+
+
+def _report_page(first: bytes, second: bytes, name: str) -> list[str]:
+    """Compare the report page byte for byte, but for the manifest's hash and its written_at.
+
+    Both are the manifest's own volatile values, which the page repeats: every occurrence of
+    the hash its ``<meta>`` names (checked against the route's own manifest before, _written)
+    and the run's time. Every other byte counts.
+    """
+    masked = []
+    for page in (first, second):
+        found = PAGE_META.search(page)
+        page = page.replace(found.group(1), b"<volatile>") if found else page
+        masked.append(WRITTEN_AT.sub(b"<volatile>", page))
+    return value_differences(*masked, name)
+
+
+COMPARE = {"discovery_report.txt": _report_text, "report.html": _report_page}
+
+
 DESCRIBE = ["--channels", "DNA,ACTIN", "--image-type", "channels", "--accept-ids", "--comparable"]
 TAGS = ["DNA", "ACTIN"]
 DAY = date.today().isoformat()  # the day the notebook gives every confirmation it records
@@ -165,7 +187,7 @@ def _written(tmp_path, source, routes):
 def test_every_route_writes_the_same_outputs(tmp_path):
     """Every file each route wrote, compared by the Spec's rules (tables bit for bit)."""
     written = _written(tmp_path, experiment(tmp_path / "source"), ROUTES)
-    assert_routes_identical(written, compare={"discovery_report.txt": _report_text})
+    assert_routes_identical(written, compare=COMPARE)
 
 
 # --- strict (per-acquisition) answers: Python and the notebook --------------------------------
@@ -226,7 +248,7 @@ def test_strict_answers_write_the_same_outputs_from_python_and_the_notebook(tmp_
     """
     routes = {"python": _python_strict, "notebook": _notebook_strict}
     written = _written(tmp_path, _layouts(tmp_path / "source"), routes)
-    assert_routes_identical(written, compare={"discovery_report.txt": _report_text})
+    assert_routes_identical(written, compare=COMPARE)
 
 
 def test_every_route_refuses_an_undescribed_folder_with_one_code(tmp_path):
@@ -345,7 +367,7 @@ def test_one_partial_settings_file_writes_the_same_outputs_on_every_route(tmp_pa
         "notebook": _notebook_settings(files, saved),
     }
     written = _written(tmp_path, experiment(tmp_path / "source"), routes)
-    assert_routes_identical(written, compare={"discovery_report.txt": _report_text})
+    assert_routes_identical(written, compare=COMPARE)
     # The keys the partial file does not name kept the first run's values (recorded), the
     # others are the partial file's: on every route, as the comparison above requires.
     manifest = mp.read_manifest(tmp_path / "python" / "out" / "run_manifest.json")
