@@ -88,8 +88,9 @@ class DraftChanged(DraftFileError):
         super().__init__(
             f"{folder / DRAFT_FILENAME} was changed since this notebook read or saved it "
             "(another notebook or program saved its own answers there). Nothing was saved, "
-            "so the answers saved there are kept: check the folder again (step 1, Scan the "
-            "folders) to read them, then give your change again",
+            "so the answers saved there are kept: check the folder again in step 1 (Scan the "
+            "folders; Check folder on the one-page layout) to read them, then give your change "
+            "again",
             "R_DRAFT_CHANGED",
         )
 

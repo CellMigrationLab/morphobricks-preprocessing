@@ -35,3 +35,18 @@ def test_nothing_known_is_still_written_uncalibrated():
     assert _sizes(()) == "uncalibrated"
     unknown = RecordedSize("X", None, None, None)
     assert _sizes((unknown,)) == "uncalibrated"
+
+
+def test_the_notebook_report_counts_a_pixel_size_only_with_x_and_y():
+    """The notebook's report view agrees with the text report (#559 audit)."""
+    from morphobricks_preprocessing.report_view import _plane_source
+
+    only_t = _sizes((RecordedSize("T", 2.0, "second", HEADER),))
+    only_x = _sizes((RecordedSize("X", 0.5, "micrometer", HEADER),))
+    both = _sizes(tuple(RecordedSize(r, 0.5, "micrometer", HEADER) for r in "XY"))
+    assert [_plane_source(s) for s in (only_t, only_x, "uncalibrated", both)] == [
+        "uncalibrated",
+        "uncalibrated",
+        "uncalibrated",
+        HEADER,
+    ]

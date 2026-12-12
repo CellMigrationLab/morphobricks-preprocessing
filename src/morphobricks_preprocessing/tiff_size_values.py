@@ -81,7 +81,9 @@ def _imagej_unit(value: object) -> str | None:
 
 
 def _imagej_text(value: object) -> str:
-    r"""Return an ImageJ unit in lower case, with its ``\uXXXX`` escapes decoded.
+    r"""Return an ImageJ time unit in lower case, with its ``\uXXXX`` escapes decoded.
+
+    Length units are read by ``space_unit``, with their exact short symbols (#554).
 
     ImageJ writes non-ASCII characters as ``\u00B5`` in the TIFF description, and
     tifffile returns them as written, so ``\u00B5m`` is a micrometre.

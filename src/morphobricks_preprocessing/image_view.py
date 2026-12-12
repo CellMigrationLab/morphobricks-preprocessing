@@ -170,6 +170,8 @@ def read_view(
         When the image is not the revision expected, or a plane cannot be read or shown.
     ValueError, IndexError, OSError
         When the roles do not fit the image, a coordinate is outside it, or it is gone.
+    TypeError
+        When a coordinate is not a whole number.
     """
     if mapping.index_of("Y") is None or mapping.index_of("X") is None:
         raise ValueError("no picture without a Y and an X dimension")
@@ -229,7 +231,7 @@ def read_projection_view(
     ProjectionRefused, ValueError
         When the projection cannot be made (no Z, a range outside the image, a type that
         cannot hold it exactly).
-    PreviewRefused, IndexError, OSError
+    PreviewRefused, IndexError, TypeError, OSError
         As :func:`read_view`.
     """
     if mapping.index_of("Z") is None:
