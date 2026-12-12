@@ -234,8 +234,8 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
 "kept" share) before declaring them.
 
 - It is a **fixed rule**, `he_tissue_v2` by default. The rule is provisional and may change in a
-  later version. The rule version is recorded with each mask. `he_tissue_v2` first measures each image's
-  white from its brightest pixels (the glass), so scans whose glass is grey rather than white
+  later version. The rule version is recorded with each mask. `he_tissue_v2` first measures
+  each image's white from its brightest pixels (the glass), so scans whose glass is grey rather than white
   work; `--rule he_tissue_v1` keeps the white fixed at 255 (it keeps nothing on such scans). An
   image with no glass or empty space at all takes its brightest tissue as white: check the
   "kept" share. It is not a trained segmentation. Its colour maths is
@@ -268,6 +268,15 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   these commands with your folders; the complete example follows). Use it **as a region**: in
   the next brick's settings, `region_mask = "HETissue"` (for example fiberfeatures). It is never
   a set of cells: do not pass it as cell-mode labels.
+- **In the notebook**, the card **Make an H&E tissue mask (optional)**, beside **Convert a
+  mask**, runs the same function: choose the RGB positions (or **Choose all of this unit**),
+  **Preview** one image (nuclei tinted blue, red cells orange, empty space grey, with the kept
+  share; nothing is written), type the new mask ID, then **Write the tissue mask**. It uses
+  `he_tissue_v2` and, unlike the command line and Python, needs a run that already records a
+  masks folder (it creates none).
+- **Without a run**, Python's `he_tissue_mask_array` computes the same rule on one 8-bit
+  `(Y, X, 3)` array and writes nothing: it has no lineage file and cannot be declared as a mask
+  of a run.
 
 This example needs the `he-mask` extra ([installation](installation.md)). It starts from a
 registered dataset `he` of 8-bit RGB slides, described with `image_type="rgb"` and the channels

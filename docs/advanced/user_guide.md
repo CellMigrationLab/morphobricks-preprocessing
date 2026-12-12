@@ -93,15 +93,9 @@ particular:
   the command line's `run --settings run.toml` and the notebook's **Load settings** / **Save
   settings** (in Settings). One resolver (`run_request.resolve_run_request`) reads it on each
   route: a key the file names wins, then the value the earlier run recorded, then the default. A
-  partial file changes only what it names; a command-line option wins over the file. A file
-  written by `settings -o` leaves out `bin_count`, `verify_content` and `max_ram`. One written
-  by **Save settings** always names `verify_content` and `workers` (`"auto"` unless you chose a
-  number: loading `workers = "auto"` without `max_ram` keeps the default), names `max_ram` only
-  when you changed the workers or cap and kept **Auto**, and leaves out `bin_count` only when it is the
-  pixel type's default, you did not choose it, and the earlier run did not record another count
-  for this pixel type. A key left out keeps the earlier run's value (`max_ram`: the default
-  cap); every other value, the histogram range included, is the file's, so editing one key of
-  such a file sets the rest to the file's values, not to the earlier run's. A hand-written
+  partial file changes only what it names; a command-line option wins over the file. Which keys a file
+  written by `settings -o` or by **Save settings** names, and what a key left out keeps, are
+  explained in [Settings](settings.md#settings-files-in-detail). A hand-written
   partial file is the override form. A route test runs the same partial file on the three routes
   and compares every output. The defaults are the same on every route (owner decision of 7
   December 2026): images are read **Auto** at once, capped at half the memory available when the

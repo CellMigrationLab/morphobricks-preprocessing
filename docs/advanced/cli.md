@@ -981,37 +981,9 @@ morphobricks-preprocessing tissue-mask --output my_experiment_MorphoBricks_Prepr
 | `--rule RULE` | `he_tissue_v2` (the white measured from each image) or `he_tissue_v1` (the white fixed at 255) | `he_tissue_v2` |
 
 Inspect the masks (the notebook's preview, or the printed "kept" share) before declaring them.
-
-- It is a fixed rule, not a trained segmentation, and it is provisional: it may change in a later
-  version. The rule version is recorded with each mask.
-- `he_tissue_v2` first measures each image's white from its brightest pixels (the glass), so
-  scans whose glass is grey rather than white work. `he_tissue_v1` keeps the white fixed at 255
-  and keeps nothing on such scans. An image with no glass or empty space at all takes its
-  brightest tissue as white: check the "kept" share.
-- Its colour maths is the normalization brick's (the eosin and hematoxylin maps of the
-  `he_eosin` preset and the optical density per channel), and all its sizes are in pixels: the
-  same rule on images of another magnification leaves out pieces of another physical size.
-- Images with depth slices or time points, not 8-bit or not three channels are refused. A
-  refusal names the image once, then what to do.
-- The files go to `<NEW_ID>/<the image's folders>/<image name>.tif` (1 = kept, 0 = left out) next
-  to `mask_lineage.jsonl`, which records the image, the complete rule and its digest, the exact
-  installed code that computed it and the library versions. An image where nothing is kept gives
-  an all-zero mask: a valid, empty region.
-- Before the mask ID is declared, an identical retry can reuse existing files when their
-  contents and the software identity can be verified. Once the ID is declared, `tissue-mask`
-  refuses to write under it: choose a new ID with `--to` for another version. If the command
-  says the mask will not be reused on retry, the installed code could not be verified (for
-  example a development install, `pip install -e`): the mask is written, but a second run with
-  the same ID is refused; use a new ID.
-- A run without a masks folder (scanner images often have none) gets one first: `tissue-mask`
-  creates `<experiment>_masks` beside the experiment folder (or the new, empty folder `--masks`
-  names), records it by running preprocessing again on the output folder with that masks folder,
-  exactly as `run --masks FOLDER` records one, and says so in one line. Histograms of verified
-  unchanged images are reused; content verification may still reread the source files. A folder
-  that exists and is not empty is never adopted: give another, or run preprocessing with
-  `--masks` yourself if it is your masks folder.
-- It stops at the first refusal; the masks of images written before it remain, as does a masks
-  folder it created.
+The rule, its limits, where the files go, retries and reuse, and how a run without a masks folder
+gets one are explained on [Masks](masks.md#he-tissue-masks). The command stops at the first
+refusal; the masks of images written before it remain, as does a masks folder it created.
 
 Then declare the mask as `binary`, run preprocessing and `masks` again; the command prints these
 commands with your folders. Use the mask as a region (in the next tool's settings,
@@ -1038,15 +1010,8 @@ morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessi
 three commands with your folders. If the images are OME-Zarr with label images you will not use,
 skip them first with `declare-masks --output ... --ignore LABEL`.
 
-The notebook card **Make an H&E tissue mask (optional)**, beside **Convert a mask**, does the
-same: choose the RGB positions (or **Choose all of this unit**), **Preview** one image (nuclei
-tinted blue, red cells orange, empty space grey, with the kept share; nothing is written), type
-the new mask ID, then **Write the tissue mask**. It runs the same function as `tissue-mask` and
-Python's `workflow.generate_tissue_masks`, with the rule `he_tissue_v2`; unlike them, it needs a
-run that already records a masks folder (it creates none). Without a run, Python's
-`he_tissue_mask_array` computes the same rule on one 8-bit `(Y, X, 3)` array and writes nothing:
-it has no lineage file and cannot be declared as a mask of a run (see
-[Preprocessing from Python](python.md#he-tissue-masks)).
+The notebook card **Make an H&E tissue mask (optional)** and Python's
+`workflow.generate_tissue_masks` run the same function; see [Masks](masks.md#he-tissue-masks).
 
 Exit status: 0 when every selected image has its mask; 1 at a refusal (the run cannot be opened,
 no RGB image, an ID already declared, an image of the wrong kind, a missing `he-mask` extra).
