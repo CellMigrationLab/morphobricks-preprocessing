@@ -37,13 +37,13 @@ only check that a dataset is current.
 | # | Section | Shows |
 |---|---|---|
 | 1 | At a glance | One row per section: its chips and one sentence, linking to it. |
-| 2 | The data | Conditions, repeats, images, image type, dimensions, calibration, channels, completeness; the run's metadata warnings. |
-| 3 | Channel identity | Declared channels, header names when recorded, the consistency check's findings, what it did not compare, and its limits. |
-| 4 | Biological repeats | The repeat-level intensity check; image medians per repeat (Plotly), one channel per tab. |
+| 2 | The data | Conditions, repeats, images, image type, calibration (X and Y both recorded; sizes and sources), dimensions (stored axes, roles, planes per image; the manifest records no plane size in pixels), completeness; the run's metadata warnings. |
+| 3 | Channel identity | Declared channels, header names when recorded, the channels each technical repeat was read with (channel IDs and header names, in stored order), the consistency check's findings, what it did not compare, and its limits. |
+| 4 | Biological repeats | The repeat-level intensity check; image medians per repeat; each repeat's pooled percentiles (`report.group_summaries`) and cumulative distribution (`intensity.repeat_distributions`, thinned to 128 points), one channel per tab. A channel in only some planes of a repeat is not pooled (`A_SCOPE_INCOMPLETE`), and said so. |
 | 5 | Images to check | Flagged images with their reasons and values; their vignettes. |
 | 6 | Image QC metrics | Every recorded metric, one per selector entry: values per image (Plotly), missing values with their reasons. |
 | 7 | Masks | Recorded masks, their validation state, refusals, and suggested relationships. |
-| 8 | Conditions | Descriptive overview per condition, with the aggregation unit named. |
+| 8 | Conditions | Counts per condition; one point per biological repeat (its pooled median), grouped by condition, with the unit named: a condition with more images does not weigh more, while within a repeat an image with more pixels does. No comparison or test. |
 | 9 | What it cannot tell | The limits of every section. |
 | 10 | Provenance and files | Manifest SHA-256, `written_at`, versions, settings, the records used and the output files. |
 
@@ -148,7 +148,7 @@ every metric. A recorded metric without an entry is still shown, with its identi
 description yet", and a test fails for every metric of `image_qc.METRICS` without an entry.
 
 Missing values are shown with their recorded `blank_reasons`, never as zero. Block-wise reads
-(`read_in_blocks`) are marked, since tile and focus measures then differ (contract §19). No
+(`read_in_blocks`) are drawn as squares and counted per repeat in each figure's table, since tile and focus measures then differ (contract §19). No
 outlier rule, threshold or ranking is applied.
 
 ## 7. Vignettes (B4)
@@ -158,15 +158,19 @@ reader. Each vignette is read with the recorded per-file axis mapping, canonical
 explicit plane (Z, T) named under it.
 
 - **Selection**, deterministic and deduplicated: images named by an intensity warning, in the
-  warning order; then one image per biological repeat (the first by path), while the budget lasts.
-- **Fixed limits:** 12 images; 36 channel-plane reads (a 3-channel image costs 3); previews
+  warning order; then the first image of each unit named by a channel-identity finding; then one
+  image per biological repeat (the first by path), while the budget lasts.
+- **Fixed limits:** 12 images; 40 reads (a 3-channel image costs 3, and 2 more under `verify_content`); previews
   reduced to at most 256 px on the long side; 120 kB of PNG per vignette and 1.5 MB in all; the
   whole page at most 8 MB. A planned read beyond a limit is not made. A strip over 120 kB is
   encoded once more at half its side from the planes already read (no new read) and labelled
   "half size"; over the limit again, it is not shown.
 - **Integrity:** the image's fingerprint is compared with the recorded one before and after the
-  read; under `verify_content` the content digest too (one more read of the image, counted in the
-  read budget). A changed, unreadable or unverifiable image is not shown, and the reason is.
+  read; under `verify_content` the content digest too, before and after (through a `ContentMemo`,
+  so an unchanged file is hashed once; two more reads counted in the read budget, 40 reads in
+  all). Each plane is read with the run's recorded `memory_limit`. In the run itself the content
+  check is the run's own last step before its commit (`_final_content_check`), which hashes every
+  image after the page is staged. A changed, unreadable or unverifiable image is not shown, and the reason is.
 - **Counts:** selected, shown, omitted (budget) and refused (changed, unreadable) are stated.
 - **Wording:** a vignette is a selected example. For a warning that summarises a whole image (all
   its Z and T planes), the vignette is labelled "a sample plane" with its coordinates, never
@@ -185,7 +189,7 @@ Plotly is copied as described in section 2, with MorphoCoverage's figure script 
 - No CDN, external script, font or network request. CSS, the scripts (plotly.js included) and PNG are inline.
 - Every label, file name and message is escaped; JSON islands use `json_island`'s escaping.
 - No raw manifest or record is embedded.
-- Bounds: plotted points per figure (at most 4,000; beyond, an even, deterministic subset of each cluster in proportion, flagged images always drawn, and the page says so), the plotly.js bundle once (1.5 MB), table rows (long tables show 20 rows and a button, and are capped at
+- Bounds: plotted points per figure (at most 4,000) and per page (60,000), never exceeded: past the budget the points named by a warning are kept first while they fit, the others share what is left in proportion to each cluster (largest remainders), and the caption says how many points it draws and how many flagged points it had to leave out (they stay in the tables); a curve keeps at least 16 points, and past the budget whole curves are left out, shifted repeats kept first, the plotly.js bundle once (1.5 MB), table rows (long tables show 20 rows and a button, and are capped at
   2,000 rows with the count of rows not shown and the file holding them), vignette bytes, page
   size. Where a cap applies, the page says so.
 - Without JavaScript every section is readable: tabs and pickers fall back to all panels shown, and each figure has its numbers in a table beside it; only the figures need JavaScript.
@@ -199,8 +203,12 @@ Plotly is copied as described in section 2, with MorphoCoverage's figure script 
 - **Rendering failure** during a run does not stop the publication: the generation's science is
   unaffected. The page is replaced by a minimal page naming the manifest SHA-256 and the kind of
   error, and a warning is logged. No old page from another generation is ever left.
-- **Mask-step refresh failure** leaves the earlier page (which under-reports validation) and logs a
-  warning.
+- **Mask step:** before it writes any mask record, the step marks the published page as possibly
+  outdated (`report_kit.PENDING_MARK`, an alert card at the top); the page it writes afterwards
+  has no mark. An interrupted or failed step therefore leaves a page that says it may be
+  outdated, never one that still presents an earlier validation as current. The step's three
+  outputs (representation record, relationships, page) are not one transaction; the mark is what
+  tells a reader so. A refresh failure is logged.
 - **Interrupted publication:** the existing protocol finishes or discards the page with the rest.
 
 ## 10. Determinism (B5)
@@ -293,10 +301,12 @@ the typical and large runs needed the half-size encoding.
 |---|---|
 | A `check` or stopped run leaves a discovery report of another step | Used only when it names the manifest; else an unavailable section. |
 | Recomputed findings under another version | Not shown as the run's. |
-| Mask inventory of the mask step differs from the run's | Relationships not shown as the dataset's. |
-| Interrupted mask refresh | The page under-reports; it names the status record it reflects. |
+| Mask inventory of the mask step differs from the run's | The step's scanned masks are compared with the manifest's by identity (image, type, path, source, axes) and by the fingerprint taken when each header was read (`MaskFile.bound`), not the file's current state; any difference, or a mask without a bound fingerprint, and the relationships are not shown as the dataset's. When shown, the page names `mask_relationships.json` with its SHA-256. |
+| An OME-Zarr label changed inside its image | Checked with the label's own fingerprint (`run_inputs.mask_unchanged`, shared with `RunInputs`); a change gives "no longer checked". |
+| QC rows of another histogram table | Matched on the full row identity (`QcRow.identity_of`, as the reuse of earlier rows checks it), not plane ID and channel only. |
+| Interrupted mask refresh | The page was marked as possibly outdated before any mask record was written; the mark stays until the step writes the page again. |
 | Rendering bug blocks science | Failure page; publication goes on. |
-| Absolute paths leaked by messages | Messages pass through a path scrubber that replaces the recorded roots by their names; a test scans the raw page. |
+| Absolute paths leaked by messages | Messages pass through a path scrubber: the recorded roots become their names, then any other absolute path (POSIX of two or more parts, Windows drive, UNC) becomes `<path>`; tests cover each form and a failure page naming another folder, and a test scans the raw page. A path containing a space outside the known roots is hidden only up to the space. |
 | Large datasets | Caps stated on the page; benchmark measured. |
 | zlib differences across machines | PNG bytes are compared on one machine, as the existing gates do. |
 | Coupling to normalization's group-size rule | Restated for counts only; tied by a test. |
@@ -307,10 +317,17 @@ the typical and large runs needed the half-size encoding.
 
 ### Known limits left after the code review
 
-- Mask refusals are matched to files by path only; two declared masks reading one file share its refusal.
-- The notebook link embeds the page (base64) in the saved `.ipynb` and shows the output folder's
-  absolute path there; the page itself stays free of absolute paths.
-- Untrusted Jupyter notebooks and some hosts strip scripts from saved outputs: the link is then
-  inactive until the cell runs again, and the path printed beside it remains.
-- The Plotly point budget can be exceeded by a very large dataset; the caption states how many
-  points each figure shows.
+- A mask refusal (`ValidationIssue`) names files, not mask types, so a refusal other than a
+  contradiction of the binary representation applies to every declared mask reading that file.
+- The notebook link embeds the page (as a `data:` URL, once, used by both its "Open" and
+  "Download" links) when the page is at most 4 MB, else names its path only; the saved `.ipynb`
+  shows the output folder's absolute path beside the link. The page itself stays free of
+  absolute paths.
+- Untrusted Jupyter notebooks and some hosts strip scripts from saved outputs: the "Open" link is
+  then hidden, while the download link and the path stay. Colab, JupyterLab and LabConstrictor
+  have not been checked; the notebook keeps its mask tables and shows a short warning summary
+  beside the link.
+- The mask step's page recomputes the intensity checks from the histogram table, with the same
+  peak memory as the run's own check (about 1.8 GiB for the large benchmark run, 0.7 GiB more to
+  read the table); the pooled repeat curves add about 4 MiB. Streaming the table is left for
+  later.

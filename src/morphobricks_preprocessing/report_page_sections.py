@@ -26,8 +26,15 @@ from .channel_identity_text import channel_identity_summary, not_compared_text
 from .channel_identity_text import describe_settings as identity_limits
 from .intensity import IMAGE_CODES, IntensityReport, describe_settings, repeat_boxes
 from .report_kit import esc, table_html, tabs_html
+from .report_page_data import (
+    calibrated,
+    calibration_table,
+    channels_table,
+    dimensions_table,
+)
 from .report_page_model import RECOMPUTED, UNAVAILABLE, PageInputs, scrub
-from .report_page_plots import Cluster, Point, figure_block, strip_figure
+from .report_page_plots import Cluster, Point, curves_figure, figure_block, strip_figure
+from .report_page_pooled import pooled_panel
 from .validation import plural
 
 
@@ -73,6 +80,18 @@ class Figures:
         self.budget = max(0, self.budget - drawn)
         self.specs.append(spec)
         return drawn, total, spec["flagged_left_out"]
+
+    def add_curves(
+        self,
+        figure_id: str,
+        xlabel: str,
+        curves: Sequence[tuple[str, str, tuple[float, ...], tuple[float, ...], bool]],
+    ) -> int:
+        """Add a curves figure within the remaining budget; return the curves it draws."""
+        spec, points, drawn = curves_figure(figure_id, xlabel, curves, self.budget)
+        self.budget = max(0, self.budget - points)
+        self.specs.append(spec)
+        return drawn
 
 
 def drawn_note(drawn: int, total: int, left_out: int, unit: str) -> str:
@@ -142,9 +161,6 @@ def data_section(inputs: PageInputs) -> Section:
     units = Counter((f.labels[0], f.labels[1], f.labels[2]) for f in files)
     repeats = {(f.labels[0], f.labels[1]) for f in files}
     axes = sorted({f.axes for f in files})
-    sized = sum(
-        1 for f in files if any(p.value is not None for p in f.pixel_sizes if p.role in "XY")
-    )
     channel_ids = sorted({c for f in files for c in f.channel_ids})
     counts = counts_line(
         (
@@ -161,11 +177,16 @@ def data_section(inputs: PageInputs) -> Section:
         ("Image type", m.image_type or "fluorescence channels (no RGB declared)"),
         ("Stored axes", ", ".join(axes)),
         ("Channel IDs", ", ".join(channel_ids)),
-        ("Pixel size (X, Y) recorded", f"{sized} of {plural(len(files), 'image')}"),
+        ("Pixel size of X and Y recorded", f"{calibrated(files)} of {plural(len(files), 'image')}"),
         ("Calibration file", "used" if m.calibration_sha256 else "none"),
         ("Experiment folder", _name(m.experiment_root)),
     ]
     body = counts + table_html(("", "recorded"), facts)
+    body += "<h3>Pixel sizes</h3>" + calibration_table(files)
+    body += "<h3>Dimensions</h3>" + dimensions_table(files)
+    body += _note(
+        "The run manifest records each image's axes and planes, not its plane size in pixels."
+    )
     body += "<h3>Images per technical repeat</h3>" + table_html(
         ("condition", "biological repeat", "technical repeat", "images"),
         [(*key, n) for key, n in sorted(units.items())],
@@ -249,6 +270,7 @@ def _report_issues(issues: Sequence[dict], roots: Sequence[str]) -> str:
 def identity_section(inputs: PageInputs) -> Section:
     """Return "Channel identity": declared channels, header names, the consistency check."""
     body = _declared_channels(inputs)
+    body += "<h3>Channels by acquisition</h3>" + channels_table(inputs.manifest.files)
     identity = inputs.findings.identity
     intro = (
         "Whether each channel of each unit (condition, biological repeat, technical repeat) "
@@ -388,7 +410,8 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
             total=len(rows),
             where="plane_histograms.parquet",
         )
-        panels.append((channel, figure_block(figure_id, caption) + table))
+        pooled = pooled_panel(inputs, channel, index, figures, intensity.shifted_repeats(channel))
+        panels.append((channel, figure_block(figure_id, caption) + table + pooled))
     return tabs_html("repeats", panels, "Channels")
 
 

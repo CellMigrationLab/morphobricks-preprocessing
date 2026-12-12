@@ -31,6 +31,7 @@ from .report_page_model import (
     scrub,
 )
 from .report_page_plots import Cluster, Point, figure_block
+from .report_page_pooled import conditions_overview
 from .report_page_qc import metric_info
 from .report_page_sections import Figures, Section, counts_line, drawn_note, findings_chips
 from .validation import plural
@@ -101,7 +102,9 @@ def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: 
         note = f"Z {row.identity[_Z]}, T {row.identity[_T]}" + (
             ", read in blocks" if row.read_in_blocks else ""
         )
-        point = Point(float(value), figures.name(row.relative_path), note)
+        point = Point(
+            float(value), figures.name(row.relative_path), note, in_blocks=row.read_in_blocks
+        )
         by_channel[row.key[1]].setdefault(key, []).append(point)
     if not by_channel:
         return head + _note("No plane has a value.")
@@ -119,6 +122,12 @@ def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: 
         caption = f"One point per plane of {channel}, by condition and biological repeat."
         if info.log_scale:
             caption += " Log scale: values of 0 are not drawn."
+        if any(p.in_blocks for k in clusters for p in k.points):
+            caption += (
+                " Squares are planes read in blocks: their neighbour measures leave out the "
+                "pixel pairs across block edges, so compare them only with planes read the "
+                "same way."
+            )
         caption += drawn_note(drawn, total, left_out, "planes")
         caption += " Every value is in image_qc.csv."
         tabs.append((channel, figure_block(figure_id, caption) + _qc_table(clusters)))
@@ -135,13 +144,14 @@ def _qc_table(clusters: Sequence[Cluster]) -> str:
                 cluster.condition,
                 cluster.repeat,
                 len(values),
+                sum(1 for p in cluster.points if p.in_blocks),
                 f"{median(values):.6g}",
                 f"{values[0]:.6g}",
                 f"{values[-1]:.6g}",
             )
         )
-    headers = ("condition", "biological repeat", "planes", "median", "lowest", "highest")
-    return table_html(headers, rows, numeric=(2, 3, 4, 5), where="image_qc.csv")
+    headers = ("condition", "biological repeat", "planes", "read in blocks", "median", "lowest")
+    return table_html((*headers, "highest"), rows, numeric=(2, 3, 4, 5, 6), where="image_qc.csv")
 
 
 def masks_section(inputs: PageInputs) -> Section:
@@ -257,7 +267,7 @@ def _relationship_tables(masks: MaskPage) -> str:
     return body + _note(f"Thresholds: {mask_thresholds_used(report)}.")
 
 
-def conditions_section(inputs: PageInputs) -> Section:
+def conditions_section(inputs: PageInputs, figures: object) -> Section:
     """Return "Conditions": a descriptive overview, the unit of each count named."""
     files = inputs.manifest.files
     reference = {}
@@ -292,12 +302,14 @@ def conditions_section(inputs: PageInputs) -> Section:
         numeric=(2, 3, 4, 5),
     )
     body += _note(
-        "Counts only. The biological repeat is the unit of replication: images and planes are "
-        "observations within a repeat, and a condition with more images is not better "
-        "replicated. The figures under Biological repeats show one point per image, grouped by "
-        "repeat; no condition is compared with another and no test is made."
+        "The biological repeat is the unit of replication: images and planes are observations "
+        "within a repeat, and a condition with more images is not better replicated."
     )
-    intro = "What each condition holds, as counts; nothing here compares conditions."
+    body += "<h3>Intensity of each repeat, by condition</h3>" + conditions_overview(inputs, figures)
+    intro = (
+        "What each condition holds, and each repeat's pooled intensity grouped by condition. "
+        "Descriptive only: no condition is compared with another and no test is made."
+    )
     headline = f"{plural(len(rows), 'condition')}"
     return Section("conditions", "Conditions", (), headline, intro, body)
 

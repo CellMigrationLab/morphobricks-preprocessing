@@ -61,6 +61,8 @@ class Point:
     name: int
     note: str = ""
     flagged: bool = False
+    in_blocks: bool = False
+    """True for a plane read in blocks: drawn as a square, never only named in hover text."""
 
 
 @dataclass(frozen=True)
@@ -143,7 +145,7 @@ def strip_figure(
     colours = condition_colours(conditions)
     spec: dict = {"id": figure_id, "ylabel": ylabel, "log": log, "clusters": [], "conditions": []}
     xs: dict[str, list[float]] = {c: [] for c in conditions}
-    points = {"x": [], "y": [], "cluster": [], "name": [], "note": [], "flag": []}
+    points = {"x": [], "y": [], "cluster": [], "name": [], "note": [], "flag": [], "block": []}
     x, last = 0.0, None
     for index, (found, drawn) in enumerate(zip(clusters, chosen, strict=True)):
         if last is not None:
@@ -166,6 +168,7 @@ def strip_figure(
             points["name"].append(point.name)
             points["note"].append(point.note)
             points["flag"].append(point.flagged)
+            points["block"].append(point.in_blocks)
     spec["conditions"] = [
         {"name": c, "colour": colours[c], "centre": round(sum(xs[c]) / len(xs[c]), 3)}
         for c in conditions
@@ -173,6 +176,56 @@ def strip_figure(
     spec["points"] = points
     spec["flagged_left_out"] = left_out
     return spec, len(points["x"]), total
+
+
+CURVE_LEAST = 16
+"""Points of one curve at least; past the budget whole curves are left out instead."""
+
+
+def curves_figure(
+    figure_id: str,
+    xlabel: str,
+    curves: Sequence[tuple[str, str, tuple[float, ...], tuple[float, ...], bool]],
+    cap: int,
+) -> tuple[dict, int, int]:
+    """Return a curves figure's specification, the points it draws and the curves it draws.
+
+    ``curves`` are ``(condition, label, x, y, marked)``; marked curves (shifted repeats) are
+    kept first past the budget, then the others in their order. Each curve is thinned evenly
+    so that the figure draws at most ``cap`` points (and :data:`MAX_POINTS`), at least
+    :data:`CURVE_LEAST` per curve drawn.
+    """
+    cap = max(0, min(cap, MAX_POINTS))
+    order = sorted(range(len(curves)), key=lambda i: (not curves[i][4], i))
+    lengths = [len(curves[i][2]) for i in order]
+    keep = len(order)
+    while keep and sum(min(n, max(CURVE_LEAST, cap // keep)) for n in lengths[:keep]) > cap:
+        keep -= 1
+    kept = sorted(order[:keep])
+    each = max(CURVE_LEAST, cap // keep) if keep else 0
+    conditions = list(dict.fromkeys(c[0] for c in curves))
+    colours = condition_colours(conditions)
+    drawn: list[dict] = []
+    for i in kept:
+        condition, label, x, y, marked = curves[i]
+        chosen = _even(list(range(len(x))), max(1, each))
+        drawn.append(
+            {
+                "condition": conditions.index(condition),
+                "name": label,
+                "dash": marked,
+                "x": [_number(x[j]) for j in chosen],
+                "y": [_number(y[j]) for j in chosen],
+            }
+        )
+    spec = {
+        "kind": "curves",
+        "id": figure_id,
+        "xlabel": xlabel,
+        "conditions": [{"name": c, "colour": colours[c]} for c in conditions],
+        "curves": drawn,
+    }
+    return spec, sum(len(c["x"]) for c in drawn), len(drawn)
 
 
 def figure_block(figure_id: str, caption: str) -> str:
@@ -187,6 +240,7 @@ def figure_block(figure_id: str, caption: str) -> str:
 
 __all__ = [
     "COLOURS",
+    "CURVE_LEAST",
     "GREY",
     "MAX_POINTS",
     "PAGE_POINTS",
@@ -194,6 +248,7 @@ __all__ = [
     "Point",
     "allocate",
     "condition_colours",
+    "curves_figure",
     "figure_block",
     "strip_figure",
 ]

@@ -125,6 +125,30 @@ class Vignettes:
 
 
 @dataclass(frozen=True)
+class Curve:
+    """One biological repeat's cumulative intensity distribution in one channel, thinned."""
+
+    condition: str
+    repeat: str
+    x: tuple[float, ...]
+    y: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class RepeatGroups:
+    """Each biological repeat's pixels pooled, per channel (review of PR #656, section 3).
+
+    ``summaries`` are :class:`.report.GroupSummary` at the biological-repeat level; ``curves``
+    the thinned cumulative distribution of each repeat, by channel ID. ``note`` says why
+    either is empty.
+    """
+
+    summaries: tuple = ()
+    curves: Mapping[str, tuple[Curve, ...]] = field(default_factory=dict)
+    note: str = "No pooled values: the page was built without the histogram rows."
+
+
+@dataclass(frozen=True)
 class PageInputs:
     """Everything one page shows, of one generation.
 
@@ -151,6 +175,8 @@ class PageInputs:
         The absolute folders to replace by their names in any message (:func:`scrub`).
     records_used
         ``(file, SHA-256 or note)`` of every record the page was built from.
+    groups
+        Each biological repeat's pixels pooled per channel, from the histogram rows.
     """
 
     manifest: RunManifest
@@ -166,6 +192,7 @@ class PageInputs:
     qc_note: str = ""
     roots: tuple[str, ...] = ()
     records_used: tuple[tuple[str, str], ...] = ()
+    groups: RepeatGroups = field(default_factory=RepeatGroups)
 
     def repeat(self, condition: str, folder: str) -> str:
         """Return how a biological-repeat folder is shown: its declared ID, else the folder."""
@@ -190,7 +217,9 @@ def scrub(text: str, roots: Sequence[str]) -> str:
     """Return ``text`` with each folder of ``roots`` (absolute) written as its name.
 
     The longest folder first, so a folder inside another keeps its own name; both separators
-    are matched, so a Windows path is scrubbed too.
+    are matched, so a Windows path is scrubbed too. Any other absolute path left (a library's
+    message naming a file outside these folders, a home folder) is then written ``<path>``:
+    the known roots keep their names, an unknown location is never shown.
     """
     # A relative root would match ordinary words: callers give resolved, absolute folders.
     found = {root for root in roots if root and _absolute(root)}
@@ -200,7 +229,15 @@ def scrub(text: str, roots: Sequence[str]) -> str:
         for variant in sorted(variants, key=len, reverse=True):
             pattern = r"(?<![\w.-])" + re.escape(variant) + r"(?![\w.-])"
             text = re.sub(pattern, f"<{name}>", text)
-    return text
+    return _OTHER_PATH.sub("<path>", text)
+
+
+_OTHER_PATH = re.compile(
+    r"(?<![\w.<>:/\\-])(?:/(?:[^\s/<>\"'`]+/)+[^\s/<>\"'`,;:)]*"
+    r"|[A-Za-z]:[\\/](?:[^\s\\/<>\"'`]+[\\/])*[^\s\\/<>\"'`,;:)]*"
+    r"|\\\\[^\s\\<>\"'`]+(?:\\[^\s\\<>\"'`,;:)]*)+)"
+)
+"""An absolute POSIX path of at least two parts, a Windows drive path or a UNC path."""
 
 
 def _absolute(root: str) -> bool:
@@ -216,10 +253,12 @@ __all__ = [
     "REFUSED",
     "RUN",
     "UNAVAILABLE",
+    "Curve",
     "Findings",
     "MaskFileState",
     "MaskPage",
     "PageInputs",
+    "RepeatGroups",
     "Vignette",
     "Vignettes",
     "scrub",

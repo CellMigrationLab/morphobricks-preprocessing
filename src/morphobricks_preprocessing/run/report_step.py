@@ -31,6 +31,7 @@ from ..mask_scan import MASK_REPORT_FILENAME, MaskReport
 from ..masks import MaskInventory
 from ..report_kit import mark_pending
 from ..report_page import REPORT_HTML_FILENAME, failure_page, render_page
+from ..report_page_groups import repeat_groups
 from ..report_page_model import RUN, Findings, scrub
 from ..report_page_source import (
     ReportSourceError,
@@ -81,11 +82,13 @@ def write_run_page(
     checks: tuple[IntensityReport, ChannelIdentityReport],
     qc: Sequence[QcRow],
     removes: Sequence[str] = (),
+    records: Sequence[object] = (),
 ) -> Path:
     """Write the page of the generation staged in ``staged``; return its path.
 
     ``report`` is the run's report as data, with the manifest's SHA-256; ``checks`` the
-    intensity and channel identity reports the manifest records; ``qc`` the QC rows.
+    intensity and channel identity reports the manifest records; ``qc`` the QC rows;
+    ``records`` the histogram rows, for each repeat's pooled pixels.
     """
     pre = run.pre
     root = pre.discovery.root
@@ -112,7 +115,9 @@ def write_run_page(
             identity=checks[1],
             memory_limit=manifest.settings.memory_limit,
         )
-        inputs = page_inputs(manifest_path, described, report, findings, (qc, states, shown), roots)
+        groups = repeat_groups(records)
+        rows = (qc, states, shown)
+        inputs = page_inputs(manifest_path, described, report, findings, rows, roots, groups)
         page = render_page(inputs, _outputs(run.output, staged, removes))
     except Exception as exc:  # a reading aid never stops a publication (design section 9)
         logger.warning("The report page could not be built; a short page says so", exc_info=True)

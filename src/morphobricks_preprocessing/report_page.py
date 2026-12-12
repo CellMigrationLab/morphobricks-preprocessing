@@ -106,7 +106,7 @@ def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
         images_section(inputs, vignettes_html(inputs.vignettes)),
         qc_section(inputs, figures),
         masks_section(inputs),
-        conditions_section(inputs),
+        conditions_section(inputs, figures),
         limits_section(),
         provenance_section(inputs, outputs),
     ]

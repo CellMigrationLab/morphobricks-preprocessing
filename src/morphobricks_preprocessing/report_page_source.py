@@ -39,6 +39,7 @@ from .mask_representation import (
 )
 from .mask_rules import MASK_CONTRADICTS_REPRESENTATION as BINARY_CONTRADICTION
 from .mask_scan import MASK_REPORT_FILENAME, MaskReport
+from .report_page_groups import repeat_groups
 from .report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -50,6 +51,7 @@ from .report_page_model import (
     MaskFileState,
     MaskPage,
     PageInputs,
+    RepeatGroups,
     Vignettes,
 )
 from .run.generation import published_path
@@ -86,12 +88,13 @@ def page_inputs(
     findings: Findings,
     rows: tuple[Sequence[QcRow], MaskPage, Vignettes],
     roots: Sequence[str],
+    groups: RepeatGroups | None = None,
 ) -> PageInputs:
     """Return the inputs of a page written by a run, from what it holds in memory.
 
     ``manifest_path`` is the staged manifest (read back: it is small), ``run_report`` the
     run's report as data with its manifest SHA-256, ``rows`` the QC rows, the masks' states and
-    the vignettes.
+    the vignettes; ``groups`` each repeat's pooled pixels, from the run's histogram rows.
     """
     from .manifest import read_manifest
 
@@ -110,6 +113,7 @@ def page_inputs(
         written_by="the run",
         roots=tuple(roots),
         records_used=_records_used(manifest, sha256, masks, RUN_OWN),
+        groups=groups or RepeatGroups(),
     )
 
 
@@ -292,7 +296,15 @@ def recorded_page_inputs(
         records_used=_records_used(
             manifest, sha256, mask_states, output / REPORT_FILENAME if report else None
         ),
+        groups=_groups(inputs.records, findings),
     )
+
+
+def _groups(records: Sequence[object], findings: Findings) -> RepeatGroups:
+    """Pool each repeat only when the checks could be recomputed with the recorded versions."""
+    if findings.intensity is None:
+        return RepeatGroups(note=f"No pooled values: {findings.reason}")
+    return repeat_groups(records)
 
 
 def _qc_rows(output: Path, manifest: object, records: Sequence[object]) -> tuple[QcRow, ...]:
@@ -307,11 +319,14 @@ def _qc_rows(output: Path, manifest: object, records: Sequence[object]) -> tuple
         rows = read_image_qc(path)
     except ImageQcFormatError as exc:
         raise ReportSourceError(f"{IMAGE_QC_FILENAME} cannot be read: {exc}") from exc
-    keys = sorted(r.key for r in rows)
-    expected = sorted((r.plane_id, c) for r in records for c in r.channels)
+    # The full identity (position, image, Z, T, labels, path, plane ID and channel), as the
+    # reuse of earlier rows checks it (run/reuse.py), not only plane ID and channel.
+    keys = sorted(r.identity for r in rows)
+    expected = sorted(QcRow.identity_of(r, c) for r in records for c in r.channels)
     if keys != expected:
         raise ReportSourceError(
-            f"{IMAGE_QC_FILENAME} does not hold one row per channel of each histogram row"
+            f"{IMAGE_QC_FILENAME} does not hold one row per channel of each histogram row, "
+            "with that row's identity"
         )
     return tuple(sorted(rows, key=QcRow.order))
 

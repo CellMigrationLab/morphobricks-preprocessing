@@ -1,0 +1,169 @@
+"""The report page's descriptive content (review of PR #656, section 3).
+
+What these tests hold: "The data" counts calibration only when X and Y are both recorded and
+shows the sizes, their sources and the dimensions; "Channel identity" shows each acquisition's
+channels; "Biological repeats" shows each repeat's pooled percentiles and curves, from the run's
+own functions; "Conditions" shows one point per biological repeat; and the curves stay within
+the point budget, shifted repeats first.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+from pathlib import Path
+
+import pytest
+
+from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
+from morphobricks_preprocessing.intensity import repeat_distributions
+from morphobricks_preprocessing.manifest import read_manifest
+from morphobricks_preprocessing.report import group_summaries
+from morphobricks_preprocessing.report_page_data import calibrated
+from morphobricks_preprocessing.report_page_groups import CURVE_POINTS, repeat_groups
+from morphobricks_preprocessing.report_page_plots import CURVE_LEAST, MAX_POINTS, curves_figure
+from morphobricks_preprocessing.run_inputs import RunInputs
+from morphobricks_preprocessing.testing import make_clean_run
+
+
+@pytest.fixture(scope="module")
+def run(tmp_path_factory):
+    return make_clean_run(tmp_path_factory.mktemp("content"), axes="CYX", shape=(2, 32, 32))
+
+
+def _page(out: Path) -> str:
+    return (out / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
+
+
+def _figures(page: str) -> list[dict]:
+    island = page.split('<script type="application/json" id="figure-data">', 1)[1]
+    return json.loads(html.unescape(island.split("</script>", 1)[0]))["figures"]
+
+
+def test_the_data_shows_sizes_sources_dimensions_and_acquisitions(run):
+    page = _page(run.output)
+    for heading in ("Pixel sizes", "Dimensions", "Channels by acquisition"):
+        assert f"<h3>{heading}</h3>" in page
+    assert "Pixel size of X and Y recorded" in page
+
+
+def test_calibration_is_counted_only_when_x_and_y_are_both_recorded(run):
+    files = read_manifest(run.output / "run_manifest.json").files
+    assert calibrated(files) == len(files)
+    entry = files[0]
+    only_x = tuple(s for s in entry.pixel_sizes if s.role != "Y")
+    assert len(only_x) < len(entry.pixel_sizes)
+    half = type(entry)(**{**entry.__dict__, "pixel_sizes": only_x})
+    assert calibrated([half, *files[1:]]) == len(files) - 1
+
+
+def test_the_pooled_values_are_the_runs_own_functions(run):
+    records = RunInputs.open(run.output).records
+    groups = repeat_groups(records)
+    assert groups.note == ""
+    assert groups.summaries == tuple(group_summaries(records, "biological_repeat", (1.0, 99.8)))
+    for channel, curves in groups.curves.items():
+        expected = repeat_distributions(records, channel)
+        assert [(c.condition, c.repeat) for c in curves] == [
+            (condition, repeat) for condition, found in expected.items() for repeat in found
+        ]
+        for curve in curves:
+            assert 0 < len(curve.x) <= CURVE_POINTS
+            assert list(curve.x) == sorted(curve.x)
+            assert all(0.0 <= y <= 1.0 for y in curve.y)
+
+
+def test_the_repeats_and_conditions_have_their_pooled_figures(run):
+    page = _page(run.output)
+    assert "<h3>Pooled pixels of each repeat</h3>" in page
+    assert "<h3>Intensity of each repeat, by condition</h3>" in page
+    figures = {f["id"]: f for f in _figures(page)}
+    curves = [f for f in figures.values() if f.get("kind") == "curves"]
+    assert curves and all(c["curves"] for c in curves)
+    overview = [f for i, f in figures.items() if i.startswith("conditions-")]
+    assert overview
+    for figure in overview:
+        # One point per biological repeat: make_clean_run has one repeat per condition.
+        assert len(figure["points"]["x"]) == len(figure["conditions"])
+
+
+def test_a_channel_in_only_some_planes_of_a_repeat_is_not_pooled(run):
+    records = list(RunInputs.open(run.output).records)
+    first = records[0]
+    fields = {**first.__dict__, "channels": first.channels[:1]}
+    partial = type(first)(**{**fields, "histograms": first.histograms[:1]})
+    groups = repeat_groups([partial, *records[1:]])
+    assert groups.summaries == ()
+    assert "A_SCOPE_INCOMPLETE" in groups.note
+
+
+def _curve(i: int, n: int, marked: bool = False):
+    x = tuple(float(v) for v in range(n))
+    return ("ctrl" if i % 2 else "drug", f"rep{i}", x, tuple(v / n for v in x), marked)
+
+
+@pytest.mark.parametrize(("count", "cap"), [(3, 4000), (60, 4000), (400, 4000), (10, 50), (5, 0)])
+def test_curves_never_draw_more_points_than_their_budget(count, cap):
+    curves = [_curve(i, CURVE_POINTS, marked=(i == count - 1)) for i in range(count)]
+    spec, points, drawn = curves_figure("c", "intensity", curves, cap)
+    assert points <= min(cap, MAX_POINTS)
+    assert points == sum(len(c["x"]) for c in spec["curves"])
+    assert drawn == len(spec["curves"])
+    for curve in spec["curves"]:
+        assert len(curve["x"]) >= min(CURVE_LEAST, CURVE_POINTS)
+    if drawn:
+        assert any(c["dash"] for c in spec["curves"]), "a shifted repeat is kept first"
+
+
+def test_planes_read_in_blocks_are_drawn_as_squares_and_counted():
+    from morphobricks_preprocessing.report_page_more import _qc_table
+    from morphobricks_preprocessing.report_page_plots import Cluster, Point, strip_figure
+
+    points = (Point(1.0, 0), Point(2.0, 1, in_blocks=True))
+    clusters = [Cluster("ctrl", "rep1", points)]
+    spec, _, _ = strip_figure("q", "metric", clusters, 100)
+    assert spec["points"]["block"] == [False, True]
+    table = _qc_table(clusters)
+    assert "read in blocks" in table
+    assert ">1<" in table  # one of the two planes was read in blocks
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "cannot read /home/maya/elsewhere/x.tif: truncated",
+        "cannot read C:\\Users\\maya\\elsewhere\\x.tif: truncated",
+        "cannot read D:/elsewhere/x.tif: truncated",
+        "cannot read \\\\server\\share\\x.tif: truncated",
+    ],
+)
+def test_an_absolute_path_outside_the_known_folders_is_never_shown(message):
+    from morphobricks_preprocessing.report_page_model import scrub
+
+    out = scrub(message, ("/lab/exp",))
+    assert "maya" not in out and "elsewhere" not in out and "server" not in out
+    assert out == "cannot read <path>: truncated"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["ctrl/rep1/a.tif", "1/2 of the planes", "and/or", "µm/px", "see https://example.org/a/b"],
+)
+def test_relative_paths_ratios_and_links_are_left_alone(text):
+    from morphobricks_preprocessing.report_page_model import scrub
+
+    assert scrub(text, ("/lab/exp",)) == text
+
+
+def test_a_failure_message_naming_another_folder_leaks_no_path(monkeypatch, tmp_path):
+    from morphobricks_preprocessing.run import report_step
+
+    def broken(*args, **kwargs):
+        raise OSError("cannot open /home/maya/private/other.tif")
+
+    monkeypatch.setattr(report_step, "render_page", broken)
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32))
+    page = _page(clean.output)
+    assert "could not be built" in page
+    assert "/home/maya" not in page and "private" not in page
+    assert "&lt;path&gt;" in page

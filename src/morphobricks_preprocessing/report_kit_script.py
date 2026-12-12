@@ -191,20 +191,41 @@ PLOTLY_SCRIPT = r"""
   var data = store ? JSON.parse(store.textContent) : { names: [], figures: [] };
   var byId = {}, drawn = {};
   data.figures.forEach(function (spec) { byId[spec.id] = spec; });
+  function drawCurves(spec, plot, block) {
+    var t = theme();
+    var traces = spec.curves.map(function (c) {
+      var k = spec.conditions[c.condition];
+      return { type: 'scatter', mode: 'lines', x: c.x, y: c.y, name: escape(c.name),
+        line: { color: k.colour, width: 1.6, dash: c.dash ? 'dash' : 'solid', shape: 'hv' },
+        hovertemplate: '<b>' + escape(k.name) + '</b> · ' + escape(c.name) +
+          (c.dash ? ' (shifted)' : '') + '<br>%{x}: %{y:.3f}<extra></extra>' };
+    });
+    var layout = merge(base(t), {
+      height: 400, margin: { l: 70, r: 16, t: 20, b: 60 }, hovermode: 'closest',
+      showlegend: false,
+      xaxis: { title: { text: escape(spec.xlabel) }, gridcolor: t.grid, zeroline: false },
+      yaxis: { title: { text: 'share of pixels at or below' }, range: [0, 1],
+        gridcolor: t.grid, zeroline: false }
+    });
+    Plotly.react(plot, traces, layout, config);
+    drawn[block.dataset.spec] = block;
+  }
   function draw(block) {
     var spec = byId[block.dataset.spec], plot = block.querySelector('.pl-plot');
     if (!spec || !plot) return;
+    if (spec.kind === 'curves') return drawCurves(spec, plot, block);
     var t = theme(), traces = [], p = spec.points, flagged = { x: [], y: [], text: [] };
     spec.conditions.forEach(function (c, ci) {
-      var x = [], y = [], text = [];
+      var x = [], y = [], text = [], symbol = [];
       p.cluster.forEach(function (k, i) {
         var label = escape(data.names[p.name[i]]) + (p.note[i] ? '<br>' + escape(p.note[i]) : '');
         if (p.flag[i]) { flagged.x.push(p.x[i]); flagged.y.push(p.y[i]); flagged.text.push(label); }
         if (spec.clusters[k].condition !== ci) return;
         x.push(p.x[i]); y.push(p.y[i]); text.push(label);
+        symbol.push(p.block && p.block[i] ? 'square' : 'circle');
       });
       traces.push({ type: 'scatter', mode: 'markers', x: x, y: y, text: text, name: c.name,
-        marker: { color: c.colour, size: 7, opacity: 0.6 },
+        marker: { color: c.colour, size: 7, opacity: 0.6, symbol: symbol },
         hovertemplate: '<b>' + escape(c.name) + '</b> · %{text}<br>' + escape(spec.ylabel) +
           ' %{y}<extra></extra>' });
     });

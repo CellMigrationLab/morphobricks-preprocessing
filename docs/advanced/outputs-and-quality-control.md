@@ -52,7 +52,8 @@ Every file and its format is described in the
 
 Every completed run writes `report.html` in the output folder, whether it was started from the
 notebook, Python or the command line. Open it in any web browser; it needs no network and no
-other file, so you can send it to a colleague. The mask step writes it again with its results.
+other file, so you can send it to a colleague. The mask step writes it again with its results; while it runs, the page is marked as possibly
+outdated.
 
 It shows, in this order: a summary, the recorded data, channel identity, the biological
 repeats, images to check with a few small previews, the image QC measures, the masks, the
@@ -65,7 +66,9 @@ Read it as a description, not a verdict:
 
 - A warning is a reason to look at the images; it is not an error and corrects nothing.
 - Channel identity is the consistency of intensity signatures, not proof of what was imaged.
-- The QC measures and condition counts describe; nothing is tested, ranked or excluded.
+- The QC measures, the repeats' pooled intensities and the condition overview describe; nothing
+  is tested, ranked or excluded. In the condition overview each biological repeat is one point,
+  so a condition with more images does not weigh more.
 - Mask validation checks the representation, not segmentation accuracy.
 - The previews are selected examples, not representative images.
 

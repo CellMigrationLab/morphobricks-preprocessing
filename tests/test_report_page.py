@@ -114,9 +114,9 @@ def test_the_run_and_the_recomputed_findings_are_equal(tmp_path, monkeypatch):
     seen = {}
     real = pipeline.write_run_page
 
-    def keep(run_state, staged, report, checks, qc, removes=()):
+    def keep(run_state, staged, report, checks, *rest):
         seen["checks"] = checks
-        return real(run_state, staged, report, checks, qc, removes)
+        return real(run_state, staged, report, checks, *rest)
 
     monkeypatch.setattr(pipeline, "write_run_page", keep)
     clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32))
@@ -282,12 +282,11 @@ def _copy(source: Path, target: Path) -> None:
 
 
 def test_scrub_leaves_relative_roots_and_word_parts_alone() -> None:
-    """Only absolute roots are replaced, never a relative name inside other text."""
+    """Only absolute roots are named, never a relative name inside other text; a folder that
+    only starts like a root is not named as that root, and is hidden as an unknown path."""
     text = "data/ctrl and /lab/exp/ctrl/a.tif and /lab/expanded"
     out = scrub(text, ("data", "/lab/exp"))
-    assert "data/ctrl" in out
-    assert "/lab/exp/" not in out
-    assert "/lab/expanded" in out
+    assert out == "data/ctrl and <exp>/ctrl/a.tif and <path>"
 
 
 def test_the_file_list_names_only_files_this_package_writes(tmp_path: Path) -> None:
