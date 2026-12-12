@@ -85,7 +85,7 @@ A calibration statement has a target (`.` for the whole experiment, a folder or 
 relative to the experiment), an axis (`X`, `Y`, `Z` or `T`; `XY` for both on the command line), a
 positive size and a unit (`nm`, `um`, `mm`, ...). A deliberately uncalibrated image is stated
 with `--pixels`. The complete signatures are in the examples below and in the
-[user guide](user_guide.md#stating-pixel-sizes-calibrate).
+[command-line reference](cli.md#stating-pixel-sizes-calibrate).
 
 ## Expected output
 
@@ -105,9 +105,9 @@ with `--pixels`. The complete signatures are in the examples below and in the
   must be exported again in one order. A plain stack holding several dimensions interleaved
   cannot be split by roles: save it again with its dimensions named.
 - OME-Zarr copies cannot record that an image is RGB: declare `image_type="rgb"` yourself.
-- Every option and refusal is in the user guide:
-  [stating pixel sizes](user_guide.md#stating-pixel-sizes-calibrate) and
-  [named-axis copies](user_guide.md#named-axis-copies-convert).
+- Every option and refusal is in the command-line reference:
+  [stating pixel sizes](cli.md#stating-pixel-sizes-calibrate) and
+  [named-axis copies](cli.md#named-axis-copies-convert).
 
 ## Complete examples
 
