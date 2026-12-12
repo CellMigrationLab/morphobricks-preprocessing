@@ -8,11 +8,13 @@ Preprocessing records your experimental design and image metadata, checks your i
 
 Follow [Organise your data](organise-your-data.md).
 
-This guide assumes that your images have correct metadata and the same channels in the same order. For other cases, see the [advanced documentation](advanced/README.md).
+This guide assumes that your images have correct metadata and the same channels in the same order. Special cases are covered in the [advanced documentation](advanced/README.md).
 
 ## Installation
 
-The provided notebook installs the package automatically.
+**Step 1 — Install MorphoBricks Preprocessing.**
+
+The provided notebook installs the package automatically. If you are using the notebook, skip to step 2.
 
 For standalone Python or command-line use, install into a Python 3.11 or newer environment with Git:
 
@@ -24,33 +26,50 @@ For optional dependencies, including OME-Zarr support, see [Installation in deta
 
 ## Prepare your inputs
 
+**Step 2 — Gather the information about your experiment.**
+
 Have your experiment folder ready and know:
 
-- **Experimental design:** conditions, biological repeats and pairing.
-- **Channels:** what each channel shows, in its stored order.
-- **Image metadata:** image type, axes and pixel sizes.
-- **Comparability:** whether sample preparation and imaging are sufficiently comparable for your intended analysis.
+| Information | What you need to know |
+|---|---|
+| Experimental design | Conditions, biological repeats and pairing. |
+| Channels | What each channel shows, in its stored order. |
+| Image metadata | Image type, axes and pixel sizes. |
+| Comparability | Whether sample preparation and imaging are sufficiently comparable for your intended analysis. |
 
-If your images have missing or incorrect metadata, see [Calibration, axes and conversion](advanced/calibration-and-conversion.md).
+If you already have masks, [organise them alongside your images](organise-your-data.md#organise-your-masks).
+
+For missing or incorrect metadata, see [Calibration, axes and conversion](advanced/calibration-and-conversion.md).
+
+### Prepare your images with preprocessing
+
+Continue with [step 3](#your-first-analysis) to create the registered dataset required by compatible MorphoBricks tools.
 
 ## Your first analysis
 
-The registration workflow is the same in the notebook, Python and command line:
+**Step 3 — Register your experiment.**
 
-1. **Discover:** select your experiment folder.
-2. **Describe:** review and confirm the experimental description.
-3. **Validate:** check the images against your description.
-4. **Preprocess:** compute intensity histograms and run quality checks.
+The workflow is the same whether you use the notebook, Python or the command line.
 
-[View the complete workflow diagram](images/workflow.svg).
+![Registration workflow: discover your experiment, review and publish its description, validate the inputs, run preprocessing and obtain a registered dataset](images/workflow.svg)
+
+*Registration workflow. Optional steps are shown with dashed boxes.*
 
 ### Using the notebook
 
-Recommended for your first registration.
+**Recommended for your first registration.**
 
 Open [MorphoBricks_Preprocessing.ipynb](../notebooks/MorphoBricks_Preprocessing.ipynb) in Google Colab, JupyterLab or LabConstrictor.
 
-Run the installation cell, mount Google Drive if using Colab, and open the interactive app. Follow the seven steps:
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/CellMigrationLab/morphobricks-preprocessing/blob/main/notebooks/MorphoBricks_Preprocessing.ipynb)
+
+Run the three notebook cells in order:
+
+1. Install the package.
+2. Mount Google Drive (Colab only).
+3. Open the interactive app.
+
+Follow the instructions in the app:
 
 **Images → Axes → Channels → Masks → Design → Check and save → Run**
 
@@ -58,19 +77,9 @@ Leave the optional mask step empty if you do not have masks.
 
 For more help, see the [detailed notebook instructions](advanced/user_guide.md#3-notebook-cells-1-to-3-install-drive-open-the-app).
 
-To generate masks, use the [Cellpose notebook](../notebooks/MorphoBricks_Cellpose.ipynb) or the [combined preprocessing and Cellpose notebook](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
+### Using Python or the command line
 
-### Review before you publish
-
-For the Python and CLI examples below, adapt the experiment folder, channel names and order, image type and confirmation date to your data.
-
-Review the proposed identities and description before publishing. Confirm comparability only when scientifically justified (see [Comparability](advanced/describe-your-experiment.md#comparability)).
-
-Run the examples step by step and stop if a step fails.
-
-### Complete registration examples
-
-The examples use an experiment with two conditions, one paired biological repeat and two channels: collagen (`COL`) and fibronectin (`FN`).
+The examples below use an experiment with two conditions, one paired biological repeat and two channels: collagen (`COL`) and fibronectin (`FN`).
 
 <details>
 <summary>Example input folder</summary>
@@ -88,6 +97,12 @@ my_experiment/
 ```
 
 </details>
+
+Before running an example, change the experiment folder, channel names and order, image type and confirmation date to match your data.
+
+Review the proposed identities and description before publishing. Confirm [comparability](advanced/describe-your-experiment.md#comparability) only when scientifically justified.
+
+Run the examples section by section, reviewing the results before continuing. Stop if a step fails.
 
 <details>
 <summary><strong>Python — Complete registration example</strong></summary>
@@ -164,9 +179,11 @@ morphobricks-preprocessing run my_experiment
 
 ## Change the settings
 
-Keep the default settings for your first run.
+**Optional — Keep the defaults for your first registration.**
 
-The [Settings](advanced/settings.md) page explains all available settings. The examples below show how to request a full recomputation instead of an incremental rerun.
+See [Settings](advanced/settings.md) for all available settings.
+
+The examples below show how to request a full recomputation instead of an incremental rerun.
 
 <details>
 <summary><strong>Python — Change preprocessing settings</strong></summary>
@@ -206,17 +223,19 @@ Between the two commands, open `run.toml` and change `mode = "restart"` to `mode
 
 ## Check that it worked
 
-### What is checked?
+**Step 4 — Review your results.**
 
-| Check | What is checked or recorded |
+Preprocessing checks and records the following information:
+
+| What is checked | What to look for |
 |---|---|
-| Dataset organisation | Folder structure, image identities and consistency with your description. |
-| Images | Readability, image type and pixel type. |
-| Channels and axes | Channel counts, available channel names and dimension roles. |
-| Calibration | Available or explicitly confirmed pixel sizes. |
+| Dataset organisation | Missing images or inconsistencies with your experimental description. |
+| Images | Unreadable files or incompatible image and pixel types. |
+| Channels and axes | Inconsistencies in channel counts, names and dimension roles. |
+| Calibration | Missing or inconsistent pixel sizes. |
 | Intensity | Unusual images, differences between repeats, saturation and possible channel inconsistencies. |
 | Masks | Correspondence with images and compatible dimensions. |
-| Dataset integrity | Whether the recorded inputs and outputs remain consistent. |
+| Dataset integrity | Whether the registered dataset remains consistent with its recorded inputs and outputs. |
 
 ### How to interpret the messages
 
@@ -228,21 +247,33 @@ Between the two commands, open `run.toml` and change `mode = "restart"` to `mode
 
 Review the run report. In Python, also inspect `result.intensity.warnings` and `result.intensity.notes`.
 
-See [Outputs and quality control](advanced/outputs-and-quality-control.md) for the meaning and limitations of each check.
+A successful run does not establish biological comparability, prove channel identity or guarantee segmentation accuracy. Some checks require sufficient images or biological repeats.
+
+See [Outputs and quality control](advanced/outputs-and-quality-control.md) to understand the checks and their limitations.
+
+### Working with masks
+
+If your analysis requires masks, complete the [mask registration and validation workflow](advanced/masks.md).
+
+If you need to generate masks, use the [Cellpose notebook](../notebooks/MorphoBricks_Cellpose.ipynb) or the [combined preprocessing and Cellpose notebook](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
 
 ### Your registered dataset
+
+**Step 5 — Start your analysis.**
 
 By default, preprocessing creates an output folder next to your experiment folder:
 
 ```text
+my_experiment/
 my_experiment_MorphoBricks_Preprocessing/
 ```
 
-This folder contains your registered dataset, including the experiment description, intensity histograms, manifest and check reports.
+The second folder contains your registered dataset: the experiment description, intensity histograms, manifest and check reports.
 
-If your analysis requires masks, complete the [mask registration and validation workflow](advanced/masks.md).
+> [!IMPORTANT]
+> Select `my_experiment_MorphoBricks_Preprocessing`, not the original image folder, in your next MorphoBricks tool.
 
-**Select the registered output folder, not the original image folder, in your next MorphoBricks tool.**
+You can reuse this registered dataset for multiple compatible analyses while its recorded inputs remain current.
 
 ## If something does not work
 
