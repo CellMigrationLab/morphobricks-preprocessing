@@ -30,7 +30,7 @@ one time point. A time-lapse is split into one plane per time point, so it is su
 Z-stack (more than one depth slice) is refused with the message `z_stack_not_supported`, even
 in a supported file format. Make 2-D projected copies of your Z-stacks first (maximum, mean or
 sum), then organise and use the copies: see
-[projections](advanced/user_guide.md#named-axis-copies-convert). A Z axis holding a single
+[projecting Z-stacks](advanced/calibration-and-conversion.md#projecting-z-stacks). A Z axis holding a single
 slice is fine. Files that hold several positions, scenes or tiles are not supported yet: export
 each position as its own file.
 
@@ -167,7 +167,7 @@ Each folder is then its own biological repeat. Never rename unrelated preparatio
 name to make them look paired: that records a design that did not happen. If two folders with
 different names do come from one preparation (one condition was imaged a day later, say), they
 can be paired explicitly when you describe the experiment, without renaming them: see
-[pairing in the user guide](advanced/user_guide.md#8-step-5-design).
+[explicit pairing](advanced/describe-your-experiment.md#explicit-pairing).
 
 ### D. Technical repeats
 
@@ -277,10 +277,9 @@ my_masks/
   folders, as Cellpose saves them (`my_masks/ctrl/repeat_01/field_01_cp_masks.tif`); do not
   mix the two styles for one mask.
 
-Every mask layout, the declaration of masks, their conversion between binary and instance
-labels, H&E tissue masks and Cellpose segmentation are in the
-[user guide, masks folder](advanced/user_guide.md#masks-optional) and
-[step 4](advanced/user_guide.md#7-step-4-masks-optional).
+The declaration of masks, their conversion between binary and instance labels, H&E tissue
+masks and Cellpose segmentation are on the [masks page](advanced/masks.md); every layout rule is
+in the [user guide, masks folder](advanced/user_guide.md#masks-optional).
 
 ## Check your data organisation
 

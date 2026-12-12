@@ -68,13 +68,13 @@ the brick records it:
 | Conditions and repeats | The actual experimental design: which folders are matched preparations. | [Explicit identities and pairing](advanced/describe-your-experiment.md#explicit-pairing) |
 | Channel identities | The biological meaning of each channel and the order in which it is stored (C0, C1, ...). | [Different channel layouts](advanced/describe-your-experiment.md#different-channel-layouts-strict-answers) |
 | Image type | Separate channels (`channels`, for example fluorescence) or colour images (`rgb`). | [Supported images](advanced/user_guide.md#reference-c-supported-images) |
-| Axes | The meaning of each image dimension (channel, time, depth, Y, X). | [Axes and pixel size](advanced/user_guide.md#5-step-2-axes-and-pixel-size) |
-| Calibration | Verified pixel sizes, when the headers do not give the right ones. | [Stating pixel sizes](advanced/user_guide.md#stating-pixel-sizes-calibrate) |
+| Axes | The meaning of each image dimension (channel, time, depth, Y, X). | [Axes](advanced/calibration-and-conversion.md#what-differs-from-the-standard-workflow) |
+| Calibration | Verified pixel sizes, when the headers do not give the right ones. | [Stating pixel sizes](advanced/calibration-and-conversion.md#stating-pixel-sizes) |
 | Comparability | Whether the samples of each biological repeat were prepared and imaged comparably. | [Comparability](advanced/describe-your-experiment.md#comparability) |
-| Masks | Which masks exist, and what each represents (instance labels or binary). | [Masks](advanced/python.md#masks) |
+| Masks | Which masks exist, and what each represents (instance labels or binary). | [Masks](advanced/masks.md) |
 
 Z-stacks must be projected to 2-D copies first, and images whose axis metadata are wrong are
-corrected by writing copies: see [named-axis copies and projections](advanced/user_guide.md#named-axis-copies-convert).
+corrected by writing copies: see [calibration, axes and conversion](advanced/calibration-and-conversion.md).
 
 ### Prepare your images with preprocessing
 
@@ -224,11 +224,11 @@ preprocessing**, which opens the app. Its seven steps are the same workflow:
 | 7. Run | Compute the histograms. | Plan, Preprocess |
 
 Masks and Cellpose are optional and come after a first run: declare the masks, run again with
-the masks folder, then validate them ([masks from Python](advanced/python.md#masks)). Cellpose
+the masks folder, then validate them ([masks](advanced/masks.md)). Cellpose
 segmentation is in [`MorphoBricks_Cellpose.ipynb`](../notebooks/MorphoBricks_Cellpose.ipynb),
 in the combined notebook
 [`MorphoBricks_Preprocessing_Cellpose.ipynb`](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb)
-and in Python ([Cellpose from Python](advanced/python.md#cellpose)).
+and in Python ([Cellpose](advanced/masks.md#cellpose)).
 
 ## Change the settings
 
@@ -297,12 +297,12 @@ file). Omitted and explicit inputs differ: `exclude=None` keeps the earlier run'
 Every setting, its unit, its default and what it affects are on the
 [settings page](advanced/settings.md). Special circumstances have their own pages:
 [different channel layouts](advanced/describe-your-experiment.md#different-channel-layouts-strict-answers),
-[explicit axis roles](advanced/user_guide.md#5-step-2-axes-and-pixel-size),
-[calibration corrections](advanced/user_guide.md#stating-pixel-sizes-calibrate),
-[external masks](advanced/python.md#masks),
-[Cellpose](advanced/python.md#cellpose),
-[H&E tissue masks](advanced/python.md#he-tissue-masks),
-[Z projections and image conversion](advanced/user_guide.md#named-axis-copies-convert).
+[explicit axis roles](advanced/calibration-and-conversion.md#named-axis-copies-of-images-that-do-not-name-their-axes),
+[calibration corrections](advanced/calibration-and-conversion.md#stating-pixel-sizes),
+[external masks](advanced/masks.md#existing-masks),
+[Cellpose](advanced/masks.md#cellpose),
+[H&E tissue masks](advanced/masks.md#he-tissue-masks),
+[Z projections and image conversion](advanced/calibration-and-conversion.md#projecting-z-stacks).
 
 ## Check that it worked
 
@@ -358,7 +358,7 @@ itself cannot be applied. The most common ones:
 | `registered.published` is False | Some answer is still open (`blockers`). | Give the statement each blocker names, then register again. |
 | `R_FAST_LAYOUT_CONTRADICTION` | Some acquisitions have other channels than your list. | Describe each acquisition on its own ([different channel layouts](advanced/describe-your-experiment.md#different-channel-layouts-strict-answers)). |
 | `tiff_outside_leaf`, `folder_too_deep` | The folders do not follow the hierarchy. | Rearrange them ([Organise your data](organise-your-data.md)). |
-| `z_stack_not_supported` | An image has more than one depth slice. | Make 2-D projections, then describe and run the copies ([projections](advanced/user_guide.md#named-axis-copies-convert)). |
+| `z_stack_not_supported` | An image has more than one depth slice. | Make 2-D projections, then describe and run the copies ([projections](advanced/calibration-and-conversion.md#projecting-z-stacks)). |
 | `axes_*` errors, or `plan.problems` asks for `axes` | Your roles disagree with the header, or no roles are given or recorded. | Correct the roles, pass `axes=` (`--axes`), or write named-axis copies. |
 | `output_locked` | Another run holds the output folder, or a run was stopped. | Wait, or remove the lock of a stopped run when no other session uses the folder. |
 | `earlier_run_changed` | Another run was published in the output folder after you planned. | Plan again. |

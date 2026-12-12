@@ -290,6 +290,9 @@ header check reports no error.
 
 ## 5. Step 2: Axes and pixel size
 
+Stating pixel sizes, named-axis copies and Z projections, with complete tested examples, are also
+on the page [Calibration, axes and conversion](calibration-and-conversion.md).
+
 **Prerequisite:** step 1 has read all headers.
 
 An image is cut into flat 2D planes. This step says what each stored dimension is: `X`, `Y`,
@@ -475,6 +478,9 @@ the notebook go to `morphobricks.draft.json`.
 `ready`.
 
 ## 7. Step 4: Masks (optional)
+
+The [masks page](masks.md) gives what masks change and complete tested examples, in Python and
+on the command line; this section follows the notebook.
 
 Skip this step if your analysis does not use masks. Masks never change
 `plane_histograms.parquet`: they are checked and recorded for the bricks that measure objects.

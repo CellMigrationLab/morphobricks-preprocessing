@@ -16,6 +16,9 @@ bricks rely on.
   the tests.
 - [Describe your experiment](describe-your-experiment.md): explicit identities, pairing,
   comparability and different channel layouts (strict answers).
+- [Masks](masks.md): existing masks, converting masks, the H&E tissue mask and Cellpose.
+- [Calibration, axes and conversion](calibration-and-conversion.md): verified pixel sizes,
+  named-axis copies, Z projections and OME-Zarr copies.
 - [Settings](settings.md): every preprocessing and Cellpose setting, what it changes, and how
   settings files take precedence.
 - [Command line](cli.md): a complete workflow with `morphobricks-preprocessing` and its other

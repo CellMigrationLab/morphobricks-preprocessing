@@ -231,76 +231,30 @@ the [settings page](settings.md).
 
 ## Masks
 
-Masks take four separate steps: register what each mask type is, run preprocessing again so
-the run records them, validate them, then use them.
-
-<!-- example: masks -->
-```python
-import morphobricks_preprocessing as mp
-from morphobricks_preprocessing import workflow as wf
-
-out = "my_experiment_MorphoBricks_Preprocessing"
-wf.register_masks(out, {"cells": "instances"}, masks_folder="my_masks")  # your statement
-mp.preprocess_dataset(mp.plan_preprocessing("my_experiment", masks_folder="my_masks"))
-checked = wf.validate_masks(output_folder=out)  # reads the masks; mask_relationships.json
-print(checked.ok, checked.path, [i.code for i in checked.issues])
-```
-
-The representation is `instances`, `binary` or `parent_labels`; it is never inferred from a
-file. `register_masks(out, ignore=["Unused"])` lists mask types (or OME-Zarr label images) the
-runs skip. A refusal raises `workflow.MasksNotRegistered` (`stage`, `codes`, what was written).
-
-`wf.convert_masks(out, "cells", to_instances="CellObjects")` makes instance labels from a binary
-mask, `to_classes="Tissue"` one binary mask per class of a class image (`convert-mask` and the
-notebook's conversion card run this same loop). A declared mask with no recorded file is
-refused (`MasksNotConverted`, `mask_files_not_recorded`); outputs are never overwritten.
+Masks take three steps after a first run: declare what each mask type is
+(`wf.register_masks(out, {"Cells": "instances"}, masks_folder="my_masks")`, your statement;
+the representation is `instances`, `binary` or `parent_labels`, never inferred from a file),
+run preprocessing again with the masks folder so the run records them, then validate them
+(`wf.validate_masks(output_folder=out)`, which writes `mask_relationships.json`).
+`wf.convert_masks` writes instance labels from a binary mask, or one binary mask per class of a
+class image. A refusal raises `workflow.MasksNotRegistered` or `MasksNotConverted` with its
+codes. Complete tested examples, in Python and on the command line, are on the
+[masks page](masks.md#complete-examples).
 
 ## H&E tissue masks
 
-For a run of 8-bit RGB images (the `he-mask` extra installed):
-
-<!-- example: he-tissue-masks -->
-```python
-import morphobricks_preprocessing as mp
-from morphobricks_preprocessing import workflow as wf
-
-out = "he_MorphoBricks_Preprocessing"
-made = wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v2")
-print(made.complete, made.masks_folder, [r.fractions["kept"] for r in made.written])
-wf.register_masks(out, {"HETissue": "binary"}, masks_folder=made.masks_folder)
-mp.preprocess_dataset(mp.plan_preprocessing(output_folder=out))
-assert wf.validate_masks(output_folder=out).ok
-```
-
-The rules `he_tissue_v1` and `he_tissue_v2` (the default) are provisional; inspect the masks. `images=None`
-(the default) is every image declared RGB; an empty list is refused, never read as "every
-image". A run without a masks folder gets `<experiment>_masks` (or `masks_folder=`), recorded by
-running preprocessing again. The masks are tissue regions: use them as `region_mask` in the next brick, never as
-cells.
+`wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v2")` writes a binary tissue
+region for each 8-bit RGB image of a run (the `he-mask` extra). The rules `he_tissue_v1` and
+`he_tissue_v2` (the default) are provisional: inspect the masks, declare them `binary`, run again
+and validate, and use them as a region in the next brick, never as cells. The complete example
+is on the [masks page](masks.md#he-tissue-masks).
 
 ## Cellpose
 
-With Cellpose installed (the notebook's *Install Cellpose*, or Cellpose 4.2.1.1 yourself):
-
-<!-- example: cellpose -->
-```python
-from morphobricks_preprocessing import workflow as wf
-from morphobricks_preprocessing.segmentation_cellpose import Settings
-
-choice = wf.SegmentationChoice(
-    mask_type="Cells",
-    channels=["ACTIN", "DNA"],
-    model="cpsam",
-    device="cuda",  # never replaced by the CPU
-    settings=Settings(diameter=30.0),
-    output="cells",
-    channel_roles=["cell", "nuclear"],
-)
-done = wf.segment_dataset("layouts_MorphoBricks_Preprocessing", choice, masks_folder="masks")
-print(done.counts)
-```
-
-Then register `Cells` as `instances`, run preprocessing with the masks folder, and validate.
+`wf.segment_dataset(output_folder, wf.SegmentationChoice(...), masks_folder=...)` segments a
+registered dataset with Cellpose (installed separately; never on the command line), its channels
+chosen by channel ID; the device is never replaced by the CPU. The complete example is on the
+[masks page](masks.md#cellpose), and the settings on the [settings page](settings.md).
 
 ## Calibration and conversion
 
@@ -309,8 +263,8 @@ Stated pixel sizes are `wf.calibration_entry(target, axis, size, unit)` statemen
 records them. Named-axis copies, OME-Zarr copies and Z projections are previewed with
 `wf.preview_conversion(experiment, mapping, destination, ...)` and written with
 `wf.convert_experiment(...)`, with an explicit `projection=wf.Projection("max")`; describe and
-run the copies as their own experiment. See the [user guide](user_guide.md#5-step-2-axes-and-pixel-size) for what each
-statement and option means.
+run the copies as their own experiment. Complete tested examples are on the page
+[Calibration, axes and conversion](calibration-and-conversion.md#complete-examples).
 
 ## Errors
 

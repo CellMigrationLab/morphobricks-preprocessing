@@ -9,11 +9,14 @@ inputs the page draws.
 
 from __future__ import annotations
 
+import json
 import re
 import shlex
 import shutil
 import sys
 from pathlib import Path
+
+import tifffile
 
 from manifest_digests import checked_manifest_digest
 from morphobricks_preprocessing.cli import main
@@ -28,7 +31,7 @@ MARKER = re.compile(r"<!-- example: ([a-z0-9-]+) -->\n```(\w+)\n(.*?)```", re.S)
 
 sys.path.insert(0, str(ROOT / "tools" / "gates"))  # the vendored Spec helpers (tools/gates.PIN)
 
-from equivalence import assert_routes_identical, read_output  # noqa: E402
+from equivalence import Volatile, assert_routes_identical, read_output  # noqa: E402
 
 
 def examples(page: Path) -> dict[str, tuple[str, str]]:
@@ -76,16 +79,74 @@ def experiment(folder: Path, name: str = "my_experiment", conditions=("ctrl", "t
     return folder / name
 
 
+def registered(folder: Path, monkeypatch) -> None:
+    """``folder``, made current, with the quick start's experiment registered by the quick start.
+
+    The starting point the advanced pages name: "the registered dataset of the first analysis".
+    """
+    experiment(folder)
+    monkeypatch.chdir(folder)
+    assert run_python(ADVANCED / "python.md", "quick-start")["result"].written
+
+
+def layouts(folder: Path) -> Path:
+    """The strict-answers example: ctrl stores DAPI, Actin; treated Actin, DAPI, FN."""
+    for condition in ("ctrl", "treated"):
+        names = ("DAPI", "Actin") if condition == "ctrl" else ("Actin", "DAPI", "FN")
+        for j in (1, 2):
+            _ome(folder / "layouts" / condition / "repeat_1" / f"i{j}.tif", names, seed=j)
+    return folder / "layouts"
+
+
 def copy(source: Path, folder: Path) -> Path:
     """A copy of ``source`` in ``folder``, so that two routes read the same bytes."""
     return Path(shutil.copytree(source, folder / source.name))
 
 
-def written(output: Path, experiment_root: Path, run: bool = True) -> dict:
-    """Every file of ``output``, volatile fields masked, as the route-equivalence tests read it."""
+def written(output: Path, *roots: Path, run: bool = True, generated: bool = False) -> dict:
+    """Every file of ``output``, volatile fields masked, as the route-equivalence tests read it.
+
+    ``roots`` are the route's own folders (the experiment, a masks folder), replaced in paths.
+    ``generated``: the routes wrote input files themselves (converted masks, image copies),
+    each at its own time, so the recorded modification times differ, and so do the digests of an
+    OME-TIFF copy (it holds its own UUID) and of a conversion record that lists them; the caller
+    compares those files themselves (``same_conversion``, or their bytes).
+    """
     if run:
         checked_manifest_digest(output)  # every reference is its own manifest's, then masked
-    return read_output(output, VOLATILE.with_roots(experiment_root))
+    volatile = VOLATILE.with_roots(*roots)
+    if not generated:
+        return read_output(output, volatile)
+    keys = (*volatile.keys, r"^mtime_ns$", r"^content_sha256$", r"^conversion_record(_sha256)?$")
+    found = read_output(output, Volatile(keys, volatile.roots, volatile.files, volatile.timestamps))
+    conversion = found.get("discovery_report.json", {}).get("conversion")
+    if isinstance(conversion, dict) and "sha256" in conversion:  # the conversion record's digest
+        conversion["sha256"] = "<volatile>"
+    return found
+
+
+def same_conversion(*copies: Path) -> None:
+    """The conversion records of folders of copies agree but for their own times and roots."""
+
+    volatile = ("mtime_ns", "written_at", "copy_sha256")  # an OME-TIFF copy holds its own UUID
+
+    def masked(value, root):
+        if isinstance(value, dict):
+            return {k: "<volatile>" if k in volatile else masked(v, root)
+                    for k, v in value.items()}  # fmt: skip
+        if isinstance(value, list):
+            return [masked(item, root) for item in value]
+        return value.replace(root, "<ROOT>") if isinstance(value, str) else value
+
+    records, pixels = [], []
+    for folder in copies:
+        text = (folder / ".morphobricks-conversion.json").read_text(encoding="utf-8")
+        records.append(masked(json.loads(text), str(folder.parent)))
+        images = sorted(folder.rglob("*.tif"))
+        pixels.append([(p.relative_to(folder), tifffile.TiffFile(p).series[0].axes,
+                        tifffile.imread(p).tobytes()) for p in images])  # fmt: skip
+    assert pixels[0] and all(found == pixels[0] for found in pixels[1:])  # the same copies
+    assert all(record == records[0] for record in records[1:])
 
 
 def assert_same(routes: dict) -> None:
