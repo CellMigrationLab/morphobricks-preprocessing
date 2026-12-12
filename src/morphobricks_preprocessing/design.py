@@ -34,6 +34,7 @@ from .design_values import (
     DATE_FORMAT,
     DesignFormatError,
     check_header,
+    check_strict_count,
     is_date,
     parse_bool,
     parse_count,
@@ -479,20 +480,7 @@ def _check_strict_values(record: Mapping[str, str], where: str) -> None:
                 f"{where}: {column} must be true or false, not {record[column]!r}."
             )
     for column in ("image_count", "technical_repeat_count"):
-        value = record[column]
-        # Lexical, never int(): a count of thousands of digits must be refused as a design
-        # error, not escape as Python's integer-string limit (#411).
-        if not (value.isascii() and value.isdigit() and (value == "0" or value[0] != "0")):
-            raise DesignFormatError(
-                f"{where}: {column} must be a whole number of at least 0, not {_shown(value)}."
-            )
-
-
-def _shown(value: str, limit: int = 40) -> str:
-    """Return ``value`` quoted for a message, shortened when it is very long."""
-    if len(value) <= limit:
-        return repr(value)
-    return f"{value[:limit]!r}... ({len(value):,} characters)"
+        check_strict_count(record[column], column, where)
 
 
 def _new_row(repeat: BiologicalRepeat, group: str) -> DesignRow:

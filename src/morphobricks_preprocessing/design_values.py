@@ -69,6 +69,30 @@ def _visible(text: str) -> str:
     return "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
 
 
+def shown_value(value: str, limit: int = 40) -> str:
+    """Return ``value`` quoted for a message, shortened when it is very long (#411)."""
+    if len(value) <= limit:
+        return repr(value)
+    return f"{value[:limit]!r}... ({len(value):,} characters)"
+
+
+def check_strict_count(value: str, column: str, where: str) -> None:
+    """Refuse a count that is not a whole number of at least 0, written without a leading zero.
+
+    The check is lexical, never ``int()``: a count of thousands of digits is a design error,
+    not Python's integer-string limit (#411).
+
+    Raises
+    ------
+    DesignFormatError
+        Naming the line and column (``where``, ``column``) and the value, shortened.
+    """
+    if not (value.isascii() and value.isdigit() and (value == "0" or value[0] != "0")):
+        raise DesignFormatError(
+            f"{where}: {column} must be a whole number of at least 0, not {shown_value(value)}."
+        )
+
+
 def parse_bool(value: str, column: str, where: str) -> bool:
     """Return a ``control`` or ``confirmed`` value: true/false, yes/no, 1/0 in any case.
 
@@ -98,10 +122,9 @@ def parse_count(value: str, column: str, where: str) -> int:
     try:
         number = int(value)
     except ValueError:
-        shown = (
-            repr(value) if len(value) <= 40 else f"{value[:40]!r}... ({len(value):,} characters)"
-        )
-        raise DesignFormatError(f"{where}: {column} must be a whole number, not {shown}.") from None
+        raise DesignFormatError(
+            f"{where}: {column} must be a whole number, not {shown_value(value)}."
+        ) from None
     if number < 0:
         raise DesignFormatError(f"{where}: {column} must not be negative.")
     return number
