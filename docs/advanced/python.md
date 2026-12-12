@@ -283,6 +283,39 @@ After images or masks are added, register the change (a new folder needs a new d
 as above) and run again before a later tool opens the folder. Run settings for a rerun are on
 the [settings page](settings.md).
 
+## Running again and excluding images
+
+The same rules hold for the notebook, Python (`preprocess_dataset`) and the command line
+(`run`).
+
+Run the notebook or `run` again after adding, changing or removing images:
+
+- only new and changed images are read; rows of unchanged images are kept;
+- rows of deleted or renamed images are removed (a renamed image counts as removed and
+  added);
+- everything is recomputed when the bin count, the histogram range, the axis roles or the
+  pixel type changed,
+  when the table was edited by hand or written by an earlier version of the brick, or when
+  you ask for it (`--mode full`, `mode="full"`);
+- changing only the image type reads nothing again: the histograms are the same for both
+  types, and only the manifest records the new type.
+
+To leave out images, for example a damaged file, list them under **Exclude images** (one per
+line) or pass `--exclude`. Excluded images are not read, are listed in the messages and the
+manifest, and their earlier rows are removed. Remove them from the list to analyse them
+again.
+
+A later `run` in the same output folder reuses what the earlier run recorded: the axis roles,
+the masks folder, the exclusions, the image type and the settings. An option you give that
+differs is used and reported as a change. An interrupted run resumes.
+
+**After upgrading from an earlier version.** v0.5.1 or before: its run manifest is not read, so
+the first run recomputes every row and reuses no recorded input: give the axis roles, masks and
+exclusions again. Later bricks refuse such older runs until they are run again. v0.5.2 to
+v0.9.x wrote `plane_histograms.csv`. From v0.10.0, `plane_histograms.parquet` replaces it, and
+later tools refuse the old table: run preprocessing again; every row is recomputed and the CSV
+file is removed.
+
 ## Masks
 
 Masks take three steps after a first run: declare what each mask type is
@@ -328,3 +361,39 @@ itself cannot be applied: `DescribeRefused`, `MasksNotRegistered`, `TissueMasksR
 `SegmentationError` carry a `code` or `codes`; publication refusals (`PublicationRefused`,
 `DraftExists`, `OutputLockedError`) leave everything as it was. A `ValueError` from a wrong
 argument has no code.
+
+## Lower-level functions
+
+The workflow functions above are built on lower-level functions, which the command line and the
+notebook also call. A script rarely needs them; they are listed here so that you can find them
+in the API. Each one's docstring gives its full signature.
+
+| Function | What it does |
+|---|---|
+| `preflight(folder, masks_folder=None, mask_axes=None)` | Reads the folders and headers. `suggested_mapping` is the headers' suggestion of axis roles, not your confirmation: edit it with `mapping.with_role(index, role)` after looking at the images. |
+| `run_experiment(folder, mapping, ...)` | The run behind `preprocess_dataset`. Without a published description it writes nothing and returns `A_DESCRIPTION_REQUIRED`. |
+| `RunMode(workers=..., max_ram=..., lab_links=...)` | How the run reads images, and the lab-tool links (from `read_lab_links("links.json", confirmed=True)`). |
+| `calibration_entry`, `write_calibration` | Write stated pixel sizes, as [`calibrate`](cli.md#stating-pixel-sizes-calibrate) does. The next run records them, and `RunInputs.pixel_sizes` gives every image's sizes with their source. |
+| `check_table(path, limits)`, `repeat_boxes(report, channel=)` | The intensity checks of any written histogram table, with `IntensityCheckSettings` limits. |
+| `review_axes`, `review_image_type` | The suggested image type and whether RGB is possible. The suggestion is never applied for you. |
+| `scan_masks(masks, folder, thresholds=)`, `write_mask_report` | Read the masks' pixels and suggest their relationships (`hierarchy`, `hierarchy_cycles`); `DEFAULT_THRESHOLDS` holds the thresholds. |
+| `read_mask`, `check_labels`, `pair_counts`, `piece_counts` | One mask's pixels and the counts behind the relationship report. A negative label or one above 2,147,483,647 (the int32 limit of every MorphoBricks brick) is refused. |
+
+The details that matter when you use them:
+
+- `run_experiment` writes `experiment_design.csv` from the published description and takes no
+  design. Later bricks read the pairing from the description through `RunInputs.fovs()`.
+- Lab-tool links are recorded only in the manifest's `lab_links`; `confirmed=True` is your
+  confirmation of their repeat codes.
+- With `RunMode(workers=4)` or `RunMode(workers="auto", max_ram=8 * 2**30)` several images are
+  read at once, each in its own thread. The outputs are byte for byte those of `workers=1`.
+  `RunMode()` is the default of every route: Auto, under half the memory available when the
+  run starts. The choice is recorded in `run_execution.json`, and `result.serial_reason` says
+  why the default read one image at a time. `progress` is still called in the calling thread.
+- `result.intensity` holds the intensity summaries and findings, each with its channel:
+  `.warnings`, and `.notes` for the checks that could not be made.
+- `run_experiment(..., image_type="rgb")` records the image type; without it the manifest
+  records none.
+- OME-Zarr label images are found automatically, except for mask types listed in
+  `ignored_masks.toml`. `mask_axes={"Cells": "TYX"}` states the axes of a mask type whose files
+  do not name them.

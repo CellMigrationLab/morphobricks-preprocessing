@@ -7,7 +7,7 @@ import html
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .axes import axis_length_ranges, axis_name, file_mapping_for
+from .axes import axis_length_ranges, axis_name, file_mapping_for, plane_count_range
 from .axis_check import AXIS_CHECK_CODES
 from .axis_review import review_axes
 from .description_layouts import declared_layouts, is_heterogeneous, layout_kinds
@@ -360,7 +360,8 @@ class _AxisStep:
             note.value = (
                 f"<div class='mb-help'>{role_effect(role, low, high)}</div>{marks.get(index, '')}"
             )
-        self.plane_summary.value = plane_summary_html(self.mapping, ranges)
+        counts = plane_count_range(self.mapping, self.preflight.metadata.files)
+        self.plane_summary.value = plane_summary_html(self.mapping, ranges, counts)
         review = review_axes(
             self.preflight.metadata,
             self.mapping,

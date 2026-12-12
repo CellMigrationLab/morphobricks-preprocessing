@@ -227,6 +227,57 @@ morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessi
 
 ### H&E tissue masks
 
+For H&E images (a unit declared `image_type = "rgb"`), the tissue-mask rule writes a binary region
+mask that leaves out nuclei, red blood cells and empty background, so that a tool such as
+fiberfeatures measures the tissue between them. The images must be 8-bit RGB, with three colour
+channels, one depth plane and one time point. Inspect the masks (the notebook's preview, or the
+"kept" share) before declaring them.
+
+- It is a **fixed rule**, `he_tissue_v2` by default. The rule is provisional and may change in a
+  later version. The rule version is recorded with each mask. `he_tissue_v2` first measures
+  each image's white from its brightest pixels (the glass), so scans whose glass is grey rather than white
+  work; `--rule he_tissue_v1` keeps the white fixed at 255 (it keeps nothing on such scans). An
+  image with no glass or empty space at all takes its brightest tissue as white: check the
+  "kept" share. It is not a trained segmentation. Its colour maths is
+  the normalization brick's (the eosin and hematoxylin maps of the `he_eosin` preset and the
+  optical density per channel), and all its sizes are **in pixels**: the same rule on images of
+  another magnification leaves out pieces of another physical size. Look at the preview (in the
+  notebook) or the printed "kept" share before you use it.
+- `--image PATH` (repeatable) writes only those images; by default every image of a unit
+  declared rgb. Images with depth slices or time points, not 8-bit or not three channels are
+  refused.
+- The files go to `<NEW_ID>/<the image's folders>/<image name>.tif` (1 = kept, 0 = left out) next
+  to `mask_lineage.jsonl`, which records the image, the complete rule and its digest, the exact
+  installed code that computed it and the library versions. An image where nothing is kept gives
+  an all-zero mask: a valid, empty region.
+- Before declaring the generated mask, an identical retry can reuse existing files when their
+  contents and the software identity can be verified. Once the mask ID is declared,
+  `tissue-mask` refuses to write under that ID. To generate another version, choose a new ID
+  with `--to`. If the command says the mask will not be reused on retry, the installed code
+  could not be verified (for example a development install, `pip install -e`): the mask is
+  written, but a second run with the same ID is refused; use a new ID.
+- **A run without a masks folder** (scanner images often have no masks) gets one first:
+  `tissue-mask` creates `<experiment>_masks` beside the experiment folder (or the new, empty
+  folder `--masks FOLDER` names), records it by running preprocessing again on the output folder
+  with that masks folder, exactly as `run --masks FOLDER` records one, and says so in one line.
+  Histograms of verified unchanged images are reused; content verification may still reread
+  the source files. A folder that exists and is not empty is never adopted:
+  give another, or run preprocessing with `--masks` yourself if it is your masks folder.
+- A refusal names the image once, then what to do.
+- Then declare it as `binary`, run preprocessing and the mask step again (the command prints
+  these commands with your folders; the complete example follows). Use it **as a region**: in
+  the next brick's settings, `region_mask = "HETissue"` (for example fiberfeatures). It is never
+  a set of cells: do not pass it as cell-mode labels.
+- **In the notebook**, the card **Make an H&E tissue mask (optional)**, beside **Convert a
+  mask**, runs the same function: choose the RGB positions (or **Choose all of this unit**),
+  **Preview** one image (nuclei tinted blue, red cells orange, empty space grey, with the kept
+  share; nothing is written), type the new mask ID, then **Write the tissue mask**. It uses
+  `he_tissue_v2` and, unlike the command line and Python, needs a run that already records a
+  masks folder (it creates none).
+- **Without a run**, Python's `he_tissue_mask_array` computes the same rule on one 8-bit
+  `(Y, X, 3)` array and writes nothing: it has no lineage file and cannot be declared as a mask
+  of a run.
+
 This example needs the `he-mask` extra ([installation](installation.md)). It starts from a
 registered dataset `he` of 8-bit RGB slides, described with `image_type="rgb"` and the channels
 `R`, `G`, `B` (`--image-type rgb --channels R,G,B`) and preprocessed, with no masks folder yet:

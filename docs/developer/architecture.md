@@ -1,0 +1,339 @@
+# Architecture of the preprocessing brick
+
+This page describes how `morphobricks_preprocessing` is built today: which package owns what, the
+stages from an experiment folder to a registered dataset, the principal modules of each stage, and
+how the Python, command-line and notebook routes share one core. It is for developers and coding
+agents maintaining the package.
+
+It names principal modules only. Each module's docstring is the detailed reference; the
+guarantees a consumer may rely on are in the [contract](../advanced/contract.md); the public
+Python surface is in [python.md](../advanced/python.md) and the commands in
+[cli.md](../advanced/cli.md). Work still to do is in the [roadmap](roadmap.md). MorphoBricks-Spec
+ADRs are cited by number.
+
+## 1. Overview
+
+```text
+            Python                     CLI                          Notebook
+     (workflow.py, dataset_*)   (cli.py, cli_*.py)        (notebook_ui.py, notebook_*.py)
+              |                         |                               |
+              +------------- thin routes (layer "ui") -----------------+
+                                        |
+        orchestration: dataset_scan  dataset_describe  dataset_check  dataset_run
+                       description_service  run_request  dataset_masks  dataset_tissue
+                                        |
+   +------------------------------------+---------------------------------------------+
+   | 1 scan/describe   scan_dataset, describe_dataset        nothing written           |
+   | 2 publish         register_dataset -> morphobricks.toml (+ experiment_design.csv) |
+   | 3 validate        validate_dataset -> discovery_report.json (headers only)        |
+   | 4 plan            plan_preprocessing                     nothing written          |
+   | 5 preprocess      preprocess_dataset -> run.run_experiment -> one generation      |
+   |                   (plane_histograms.parquet, image_qc.csv, run_manifest.json, ...)|
+   | 6 masks           register_masks, validate_masks -> mask_relationships.json       |
+   | 7 open            RunInputs.open  -> downstream bricks                            |
+   +----------------------------------------------------------------------------------+
+                                        |
+          core: discovery, metadata, axes, planes, windows, masks, image_qc, manifest
+                                        |
+          morphobricks_normalization: histograms, table format, pooling, intensity checks
+```
+
+Every route reaches the same orchestration function for a task, and the orchestration calls the
+same core. A route collects answers and shows results; it computes nothing of its own.
+
+## 2. What preprocessing owns, and what normalization owns
+
+`morphobricks_normalization` is a pinned dependency (see `pyproject.toml`) and owns the maths and
+formats shared with later bricks:
+
+- histogram semantics and binning (`histogram`, `dtypes`, `ranges`: `PlaneHistogram`,
+  `histogram_with_range_check`, `HistogramSettings`, default bin counts);
+- the plane-histogram table: its records (`records.PlaneRecord`), its format and schema version
+  (`table_format`) and its Parquet writer and reader (`parquet_io`, Spec ADR 0008);
+- image summaries, pooled histograms and the intensity checks with their findings and
+  statistics (`summaries.image_summaries`, `checks.intensity_checks`,
+  `IntensityCheckSettings`);
+- the colour maths the H&E tissue rules name (`stain`, the `histology` extra).
+
+Preprocessing owns everything around those: finding and describing the experiment, reading
+image headers and pixels, checking axes, calibration and masks, computing each plane's histogram
+**by calling normalization**, measuring the image QC metrics in the same pass, recording what it
+read, and publishing the run folder that every later brick opens. `intensity` and
+`channel_identity` are thin: they call normalization's summaries and checks on the table and turn
+the results into the brick's report; no histogram or intensity statistic is reimplemented here.
+
+## 3. Layers
+
+`pyproject.toml` (`[tool.morphobricks.code-rules.layers]`) assigns every module one layer, and the
+ADR 0014 gates enforce it:
+
+- **pure**: no I/O and no UI (for example `axes`, `axis_check`, `image_qc`, `projection`,
+  `mask_pairs`, `run.phases`);
+- **io**: reads or writes files (`manifest`, `entry_record`, `image_qc_table`, `settings`);
+- **orchestration**: ties the others together (`dataset_*`, `run.pipeline`, `run_request`);
+- **ui**: `cli*.py` and `notebook*.py`; they may not import `numpy`, `pandas`, `scipy`,
+  `tifffile`, `zarr` or `pyarrow` (`[wrappers]` in `tools/gates_register.toml`).
+
+Importing the package is inert: Cellpose, `torch`, scikit-image and normalization's `stain`
+module are imported only inside the functions that need them.
+
+## 4. Stages from discovery to a registered dataset
+
+`workflow` (`src/morphobricks_preprocessing/workflow.py`) gathers the public names of the
+dataset workflow in one place, and its docstring tables what each step reads and writes. The
+stages are:
+
+| Stage | Public function | Principal modules |
+|---|---|---|
+| Scan | `scan_dataset` | `dataset_scan`, `discovery`, `draft`, `description_reconcile` |
+| Describe | `describe_dataset` | `dataset_describe`, `dataset_strict`, `fast_answers` |
+| Publish | `register_dataset` | `description_service`, `run.description_file`, `design_derive` |
+| Validate | `validate_dataset` | `dataset_check`, `run.preflight`, `run.check_step` |
+| Plan | `plan_preprocessing` | `dataset_run`, `run.planned`, `run.recorded`, `run_request` |
+| Preprocess | `preprocess_dataset` | `run.pipeline`, `run.steps`, `run.rows`, `run.resume` |
+| Open | `RunInputs.open` | `run_inputs`, `run_inputs_resolve`, `sources`, `unrecorded` |
+
+`run.preflight` is pass 1 (folders and headers, no pixels) and `run.run_experiment` is pass 2;
+both live in the `run` package (`src/morphobricks_preprocessing/run/`).
+`run_experiment` is one step in a fixed order: discover, header checks, provisional report, stop
+on errors, histograms with the pixel checks, dataset-wide checks (intensity, channel identity),
+final report, publish. It holds the output folder's lock throughout.
+
+Every route refuses an output folder without a published description, with one code,
+`A_DESCRIPTION_REQUIRED` (`required_description`, Spec ADR 0002 AR10).
+
+## 5. Scientific descriptions and their publication
+
+The experiment description `morphobricks.toml` (Spec experiment-v1) is the source of every
+scientific fact a run uses: condition, repeat and channel IDs, references, pairings, image type,
+comparability and declared masks. Nothing is guessed from names.
+
+- **Draft.** `draft` holds what discovery can say before the user answers: proposed IDs, the
+  default pairing and every open question. A draft is never read as a description. The notebook
+  saves its answers in `morphobricks.draft.json` (`run/draft_file.py`, `draft_answers`,
+  `draft_format`), which records the base SHA-256 of the published file and the pinned Spec
+  commit.
+- **Answers.** A Python caller gives either `FastStatements` (fast mode, Spec ADR 0006: one
+  channel layout for the experiment) or strict per-acquisition `DraftAnswers`
+  (`dataset_strict`). Reopening a published file turns it back into answers
+  (`published_answers`); removed folders need a `Removal`, and changed image counts a
+  `recorded_on` date given by the caller. Nothing reads the clock.
+- **Candidate, confirmation, publication.** `description_service` is the one service behind the
+  notebook's *Check and save* and Python's strict answers: `build_candidate`,
+  `review_candidate` (the candidate checked on its exact bytes,
+  `description_candidate.check_candidate`), then `publish_saved_draft` (notebook) or
+  `publish_answers` (Python).
+- **The one writer.** `run.description_file.publish_description` writes the file under the
+  output folder's lock: it refuses a symbolic link, checks the base SHA-256, writes with the
+  canonical writer (`description_write`), reads the exact bytes back with the strict reader,
+  appends `morphobricks.records.jsonl` and derives `experiment_design.csv` (an output only,
+  ADR 0002 AR11). It is all or nothing.
+- **Reading.** `description_file.read_description` is every consumer's entry point; the strict
+  reader is `description_read` with its phases (`description_structure`,
+  `description_identity`, `description_semantics`, `description_warnings`), and the model is
+  `description`. Nothing is converted, defaulted or repaired.
+
+## 6. Validation, axes and calibration
+
+- **Issues.** Checks return `validation.ValidationIssue` objects: an error blocks, a warning is
+  reported (contract §8). Refusals of shared Spec rules have one constructor each
+  (`mask_rules`, `run_folder_errors`, `entry_errors`).
+- **Headers.** `metadata` inspects TIFF headers without reading pixels (`inspect_image`,
+  `inspect_images`), with `zarr_input` for OME-Zarr, `tiff_axes` and `ome_header` for the axes
+  and channel names the metadata states, and `physical_sizes` for OME, ImageJ and OME-NGFF pixel
+  sizes. `dataset` checks the folder balance and repeats (contract §11).
+- **Axes.** `axes.AxisMapping` is prefilled from the axes the metadata names and confirmed by the
+  user for the experiment; `axis_review.review_axes` resolves it per file and
+  `axis_check` reports disagreements with the header. `dataset_run.resolve_axes` decides the
+  roles a run uses: given, else recorded, else those every image's metadata names, else the user
+  must state them. Images whose axes are wrong or unnamed are copied with named axes by
+  `conversion` (`convert`), never reinterpreted in place.
+- **Image type.** `image_type` reviews fluorescence versus RGB; the declared type is the
+  description's.
+- **Calibration.** `calibration` resolves each image's pixel size per axis from its header or
+  from `calibration.csv` in the output folder, which the user writes with
+  `run.calibrate.update_calibration` (`calibrate`); a run reads it and never writes it. An axis
+  with no size stays uncalibrated, never guessed.
+- **Folders.** `folder_rules`, `links` and `mounts` refuse overlapping experiment, masks and
+  output folders, links leaving the walked folder and mount points; `run/output_guard.py`
+  applies them before anything is written.
+
+## 7. Reading images and windows
+
+- **Planes.** `planes` reads the 2-D planes of a TIFF file or an OME-Zarr image under the
+  confirmed mapping, one TIFF page or one OME-Zarr plane at a time, never a whole volume. A
+  plane whose working memory is over `memory_limit` (default 1 GiB) is read in blocks of rows
+  (TIFF strips or tiles through `tiff_pieces`), with identical histograms; `plane_binning`
+  estimates the cost.
+- **Codecs.** `codec_bounds` names the compressed TIFF codecs whose read memory is measured; the
+  bounded readers refuse any other codec from the header, before a pixel is read.
+- **Windows.** `windows.read_window` reads an exact half-open rectangle of one plane (Spec ADR
+  0004), decoding only the strips, tiles or chunks it covers (`window_tiff`, `window_source`).
+  `window_reader.WindowReader` shares decoded pieces between windows through
+  `block_cache.BlockCache`; `window_map` maps a function over windows in threads, results in
+  window order; `window_memory` bounds a read's working memory; `window_chunks` names OME-Zarr
+  stores whose chunks are too large for windowed reads. The design is
+  [lazy-windows.md](design/lazy-windows.md). Consumers reach windows only through
+  `RunInputs` (`run_inputs_window`).
+- **Workers.** `run/workers.py` decides how many images a run reads at once, each image in one
+  thread: `workers` (an integer or `"auto"`) and `max_ram`. By default it is `"auto"` under
+  half the memory available when the run starts, falling back to one image at a time; an image
+  whose estimate exceeds the cap is refused (`image_over_max_ram`). Workers are operational:
+  they enter no key, manifest or table, and `run/execution.py` records them separately in
+  `run_execution.json`.
+- **Viewing.** `image_view` and `preview` read planes for display only.
+
+## 8. Histograms and image QC
+
+`run/rows.py` computes the table's rows, one per XYC plane (every channel at one Z and T), with
+`morphobricks_normalization.histogram.histogram_with_range_check` and the bin count from
+normalization's `dtypes`. In the same pass `image_qc` measures each channel's QC metrics (Otsu
+share, entropy, focus measures, neighbour correlation, tile variation; `image_qc_sums`,
+`image_qc_moments`), written to `image_qc.csv` by `image_qc_table` and recorded in the manifest
+by `image_qc_record` (contract §19). An undefined metric is blank, never zero.
+
+After the rows, `intensity.check_intensities` and `channel_identity.check_channel_identity`
+compare images, repeats and units through normalization's summaries; they change no row.
+
+## 9. Masks
+
+Masks are optional label images in a masks folder outside the experiment, one subfolder per
+mask type mirroring the experiment's folders (contract §15). There are four separate steps:
+
+1. **Find or make them.** `masks` (package) finds and header-checks them (`find_masks`);
+   `mask_checks` compares their Y, X and planes with the image's by role.
+2. **Register them.** `dataset_masks.register_masks` (`declare-masks`) declares each mask type's
+   representation (`instances`, `binary` or `parent_labels`, never inferred) in the description
+   through `mask_declare.declare_masks`; `ignored_masks.toml` lists skipped types.
+3. **Record them.** Preprocessing runs again; the manifest records each mask's fingerprint and
+   roles (`mask_record`).
+4. **Validate them.** `dataset_masks.validate_masks` (`masks`) runs
+   `run.mask_step.prepare_mask_step` and `check_mask_step`, which reads every mask once
+   (`mask_scan.scan_masks`), checks binary representation file-wide
+   (`mask_representation`, ADR 0005 BM11), counts relationships between types (`mask_pairs`) and
+   writes `mask_relationships.json` and `mask_representation.json` under the lock.
+
+Derived masks:
+
+- **Conversion.** `dataset_mask_convert.convert_masks` (`convert-mask`) uses
+  `RunInputs.binary_to_instances` and `classes_to_binary` (`mask_conversion`), each file with its
+  line in `mask_lineage.jsonl` (`mask_lineage`). That publication is reader-consistent with
+  rollback, not atomic like a run's generation.
+- **H&E tissue masks.** `dataset_tissue.generate_tissue_masks` (`tissue-mask`) writes one `uint8`
+  region mask per RGB image with a fixed, provisional rule (`he_tissue_rule`,
+  `he_tissue_mask`; ADR 0005 BM15) and needs the `he-mask` extra; `he_tissue_array` applies the
+  rule to an array with no run. Design: [he-tissue-mask.md](design/he-tissue-mask.md).
+- **Cellpose (optional).** Cellpose is not a dependency. `segmentation_handoff` gives a
+  segmentation tool the images by channel ID and writes its masks; `segmentation_cellpose*`
+  load a pinned model on the named device with no silent substitution, and
+  `segmentation_record` keeps `segmentation_record.json`. `dataset_segment.segment_dataset` is
+  the headless batch; `cellpose_install` and the `notebook_cellpose*` modules serve the
+  Cellpose notebooks.
+
+## 10. Output publication
+
+A run's outputs (`plane_histograms.parquet`, `image_qc.csv`, `experiment_design.csv`,
+`run_manifest.json`, `run_execution.json` and the report files) are one **generation**,
+published by `run/generation.py` (contract §9.4):
+
+1. The generation is written into `.publish/` and flushed, then the publication record
+   `.publish/publication.json` names every file with its SHA-256 and the files it removes.
+2. **Commit:** the new `run_manifest.json` replaces the old one with one `os.replace`, and the
+   folder is flushed. Before this nothing in the output folder has changed.
+3. The other files are moved into place and `.publish/` is removed.
+
+A generation is committed exactly when its manifest has left `.publish/`. Whatever takes the lock
+next first finishes a committed publication or discards an uncommitted one
+(`finish_publication`). `RunInputs` reads each file by the SHA-256 the manifest names, so it never
+sees two generations mixed.
+
+- **Lock.** `run/lock.py` (on `lock_file`) creates `.morphobricks-preprocessing.lock` with
+  `O_EXCL`, naming its holder; a second writer is refused at once, and a stale lock is removed
+  only after the user confirms it.
+- **Restart and reuse.** `run/modes.py` has `restart` (the default: reuse the rows of unchanged
+  files) and `full`. `fingerprint` defines "the same file, read the same way"; `run/reuse.py`
+  decides which earlier rows are reused, and with `verify_content` (on by default) the row key
+  includes each image's content SHA-256 (`source_content`).
+- **Recorded inputs.** `run/recorded.py` takes every input a run is not given from the earlier
+  run in the same folder; `run_request.resolve_run_request` resolves the settings for every route
+  (given, else recorded, else `defaults.toml`, Spec ADR 0011, `settings`).
+- **Recovery.** `run/staging.py` stages each file's rows in `.staging/` as soon as it is read, so
+  an interrupted run resumes them (`run/resume.py`) under the same row key. A file that changes
+  during the run is never published (`source_changed_during_run`).
+- **Manifest.** `manifest` (with `manifest_files`, `manifest_fields`, `manifest_versions`) records
+  the labels, axis roles, pixel sizes and their source, settings, package versions, each file's
+  fingerprint, the description's digests and the table's digests. Version 6 is written; version
+  5 is read but its table is refused where it would be used.
+- **Report.** `discovery_report` writes `discovery_report.json` and `.txt` on every run,
+  including runs that stop; a stopped run writes only its report.
+
+## 11. `RunInputs` and the downstream handoff
+
+`run_inputs.RunInputs` is how every other brick reads a run (contract §9.1, Spec ADR 0007):
+
+- `RunInputs.open` refuses a folder without a published description, an unsupported manifest,
+  outputs whose SHA-256 differs from the manifest's, images or masks changed or gone, and files in
+  the experiment the run neither recorded nor excluded (`unrecorded`). With `verify_content` it
+  hashes every image once.
+- Every later read checks the file's fingerprint again (`sources.check_sources`).
+- `resolve_request` (`run_inputs_resolve`, `run_inputs_request`) is the one interpreter of the
+  description for an analysis run: channels by canonical ID per image, masks by declared ID and
+  role, refusals such as `A_SCOPE_INCOMPLETE`, `A_MASK_UNCHECKED` and `A_MASK_NOT_INSTANCES`.
+- Reads: `read_plane`, `read_window`, `window_reader`, `read_mask`, `read_mask_window`,
+  `read_objects`, `histograms`; repeat groups come from the description, not from
+  `experiment_design.csv`.
+- A brick's own entry output (`<run folder>__<brick_id>`) is recorded and published by
+  `entry_record` and `entry_publish` (`morphobricks_entry.json`, ADR 0007), with its settings
+  from `entry_settings`.
+
+`RunInputs` is picklable: it holds paths and the records read at open.
+
+## 12. Routes: Python, CLI and notebook
+
+Spec ADR 0014 requires one core, one orchestration per task and thin routes. Here:
+
+- **Python** calls the `dataset_*` functions exported by `workflow` (and `RunInputs`).
+- **CLI** (`cli.py`, entry point `morphobricks-preprocessing`) parses arguments and prints.
+  `describe` calls `dataset_scan.scan_dataset` and `dataset_describe.describe_fast`; `check`
+  calls `dataset_check.validate_dataset`; `run` (`cli_run`) calls `dataset_run.resolve_axes`,
+  `plan_preprocessing` and `preprocess_dataset` with the settings resolved by
+  `run_request.resolve_run_request`; `masks` calls
+  `run.mask_step.prepare_mask_step` and `dataset_masks.check_mask_step`; `declare-masks`,
+  `tissue-mask`, `convert-mask`, `calibrate`, `convert` and `settings` call
+  `register_masks`, `generate_tissue_masks`, `convert_masks`, `update_calibration`,
+  `convert_experiment` and `settings`.
+- **Notebook** (`notebooks/MorphoBricks_Preprocessing.ipynb`) calls only `notebook_ui`, whose
+  `PreprocessingNotebook` shows the seven steps of `notebook_steps` through `notebook_stepper`.
+  The folder check starts from `dataset_check.check_folder`, *Check and save* uses
+  `description_service`, the run step (`notebook_run`) calls `plan_preprocessing` and
+  `preprocess_dataset`, the mask step `check_mask_step`, and the tissue-mask card
+  `generate_tissue_masks`.
+
+Known differences remain: the notebook's folder check does not call `validate_dataset` (which
+refuses an undescribed folder); the combined Cellpose notebook registers masks through
+`notebook_mask_register` rather than `register_masks`; the command line publishes fast mode only.
+`tools/gates_register.toml` and its baseline record the open ones.
+
+The gates are the Spec's shared tool, vendored byte for byte in `tools/gates/` (never edited
+here; see its README) and pinned in `tools/gates.PIN`. `tools/gates_register.toml` names the math
+homes, constants, wrappers and routes; `tools/gates_baseline.json` holds the known exceptions and
+may only shrink. `tests/test_route_equivalence.py` (G10) checks that every route writes the same
+outputs. `python tools/check.py` runs the gates; see [development.md](development.md).
+
+## 13. The HTML report
+
+Each completed run publishes `report.html`, one self-contained page with "At a glance" and the
+sections in the design's reading order ([html-report.md](design/html-report.md), contract
+§9.5):
+
+- `run/report_step.py`: `write_run_page` writes the page into `.publish/` from what the run holds
+  in memory, so it moves with its generation; a page that cannot be built becomes
+  `report_page.failure_page` and the publication goes on. `refresh_page` rewrites it after the
+  mask step, under the lock.
+- `report_page_model.PageInputs` holds everything one page shows, all of one generation;
+  `report_page.render_page` renders it, with the sections in `report_page_*.py` and the shared
+  kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.
+- The page holds no clock, worker count, duration or absolute path, so it is deterministic.
+
+`report` and `report_view` are the plain-language and formatted summaries the CLI and the notebook
+show; they read no image and write no file.

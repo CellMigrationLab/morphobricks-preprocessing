@@ -322,8 +322,9 @@ def make_described_run(
     root = Path(folder)
     parsed, data = description_of(description)
     masks_root = root / "masks" if masks else None
+    mapping = _mapping(parsed)  # refuses mixed rgb and fluorescence before anything is written
     write_described_tree(root / "experiment", masks_root, parsed, tuple(masks), mask_images)
-    return publish_and_run(root, root / "experiment", masks_root, _mapping(parsed), data, mask_step)
+    return publish_and_run(root, root / "experiment", masks_root, mapping, data, mask_step)
 
 
 def publish_and_run(

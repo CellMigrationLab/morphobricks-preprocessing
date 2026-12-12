@@ -3,7 +3,7 @@
 [Register your dataset](../usage.md#installation) shows the plain tagged install. This page adds the
 optional extras, the development install and how the notebooks set themselves up. Cellpose and
 PyTorch are not dependencies of the package: the Cellpose notebooks install them when you ask
-([user guide, Reference B](user_guide.md#reference-b-cellpose-in-detail)).
+([Masks: Cellpose](masks.md#cellpose)).
 
 You need Python 3.11 or newer, Git and an internet connection. We recommend installing into a
 new Python virtual environment. JupyterLab is not required for command-line use.
@@ -37,12 +37,127 @@ The optional `he-mask` extra installs scikit-image (through `morphobricks-normal
 for the opt-in H&E tissue mask (`tissue-mask`, `RunInputs.he_tissue_mask`; rule `he_tissue_v2`
 by default, provisional); without it, nothing of that helper is imported. `he_tissue_mask_array(rgb)` computes
 the same mask on a `uint8` `(Y, X, 3)` array with no run and writes nothing (no lineage; for runs,
-use `tissue-mask`); see the [user guide](user_guide.md#an-he-tissue-mask-optional) and
+use `tissue-mask`); see [Masks: H&E tissue masks](masks.md#he-tissue-masks) and
 [contract §15.4](contract.md#154-the-he-tissue-mask-of-an-array-with-no-run-roadmap-k3).
 
-### Notebook: Google Colab and JupyterLab
+From a terminal, follow the CLI example in [Register your dataset](../usage.md#your-first-analysis); every command and option is in the [command-line reference](cli.md).
+
+## The notebook
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/CellMigrationLab/morphobricks-preprocessing/blob/main/notebooks/MorphoBricks_Preprocessing.ipynb)
+
+Download [`notebooks/MorphoBricks_Preprocessing.ipynb`](../../notebooks/MorphoBricks_Preprocessing.ipynb)
+(or the combined notebook with Cellpose), open it in JupyterLab or Google Colab and run its three
+code cells in order: **1. Install**, **2. Mount Google Drive** and **3. Run preprocessing**. The
+[notebook guide](user_guide.md#3-notebook-cells-1-to-3-install-drive-open-the-app) explains each
+cell and what to do when one stops.
+
+### Where cell 1 installs from
+
+Cell 1 chooses one source:
+
+1. **Nearby checkout:** when the kernel is running in this repository or one of its subfolders,
+   use that checkout's source code. The checkout must be the commit the notebook pins
+   (`RELEASE_REF`) with no uncommitted changes, and setup prints its commit and tree state. Any
+   other commit or edited tree is refused; developers set `DEVELOPMENT_OVERRIDE = True` at the
+   top of cell 1 to use it, and the printed header then says so. An editable install
+   (`pip install -e`) of a checkout elsewhere follows the same rule: used when it is the clean
+   `RELEASE_REF` commit, otherwise refused (never replaced, since a developer set it up).
+   `DEVELOPMENT_OVERRIDE` covers local checkouts only: an installed package of another commit
+   is still replaced.
+2. **Matching installed package:** otherwise, reuse an installed preprocessing package only
+   when pip recorded (its `direct_url.json`, PEP 610) that it installed `RELEASE_REF` from the
+   notebook's GitHub repository. The version number alone is never enough: the same version
+   built from another commit, another repository or no record is replaced by `RELEASE_REF`
+   (#371). pip would keep such a package (same version), so cell 1 reinstalls the package
+   alone at `RELEASE_REF` (`--force-reinstall --no-deps`) before installing what is missing.
+3. **Pinned GitHub source:** otherwise install the notebook's immutable `RELEASE_REF`, never
+   moving `main`.
+
+Missing notebook dependencies are installed into the same Python environment as the kernel.
+A local checkout is installed in editable mode when it needs dependencies. Setup prints the
+preprocessing version and commit, the normalization and ipywidgets versions, the notebook
+version and the selected source; after an installation it reads the commit again and stops if
+pip did not install `RELEASE_REF`, naming the `pip install --force-reinstall --no-deps` command
+that replaces it (a restart would not help there). Installation needs internet access, and the GitHub option needs Git. If another copy
+of the package is already loaded, restart the kernel before switching source checkouts. When
+pip replaces a preprocessing the kernel had already imported, cell 1 stops and asks for a
+restart (the loaded module stays the old copy until then); run it again after the restart: it
+installs nothing more. The Cellpose notebook's cell 1 does the same. Both also stop when the
+package the kernel imports is not the copy pip installed (for example when the working folder
+is a checkout's `src` folder): pip's record would then name a commit that is not the code
+running.
+
+To install everything manually instead, run these commands in the environment used by
+your notebook kernel:
+
+```bash
+python -m pip install "morphobricks-preprocessing[notebook] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"
+python -m pip install jupyterlab
+```
+
+To read OME-Zarr images, install the `zarr` extra too:
+`python -m pip install "morphobricks-preprocessing[notebook,zarr] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"`.
+
+Start JupyterLab with `jupyter lab` and open the notebook. **Browse…** opens your computer's
+folder dialog; where no dialog can open (Google Colab, a remote server), it says so and you
+paste the path instead.
+
+## Google Colab
+
+Open the notebook in Google Colab (**File › Open notebook › GitHub**, or upload the file) and
+run the notebook's three code cells in order (the combined notebook's cells 1 to 3 are the same). On Colab:
+
+- cell 1 installs the notebook's pinned preprocessing revision, with its notebook
+  dependencies and the `zarr` extra when needed;
+- cell 2 connects your Google Drive: allow access in the window that opens. Your Drive is then
+  the folder `/content/drive/MyDrive`. Without it cell 3 still opens the app, after one line
+  saying that only the files of the Colab runtime are visible and that they are deleted when the
+  runtime stops: keep the data and the output on Drive;
+- uses Colab's native core ipywidgets support. The notebook accepts ipywidgets 7.7 or 8 and
+  does not force a widget upgrade, runtime restart or custom-widget manager.
+
+**Where to keep the data.** A Colab runtime is a temporary computer: everything on it except
+Google Drive is wiped when it disconnects (after some idle time, or after several hours).
+
+- Put the experiment folder on Google Drive and paste its path in step 1, for example
+  `/content/drive/MyDrive/experiment_2026_10`. **Browse…** cannot open a dialog on Colab: open
+  the **Files** panel in the left bar, right-click the folder, choose **Copy path** and paste.
+- Keep the output folder on Google Drive too, outside the experiment folder. The default,
+  next to the experiment folder, is right when the experiment is on Drive.
+- Keep both there for every session. The output records where the images were read (their
+  full path) and each image's size and modification time; a later run reuses the rows only
+  when the images are read from the same place. Do not copy the experiment to the runtime's
+  own disk to read it faster: the copy is lost when the runtime disconnects, and reading it
+  from another place recomputes every row.
+
+**Limits of Google Drive** (the run behaves the same; these are things to know):
+
+- **One session per output folder.** On Google Drive the lock cannot guard an output folder
+  across machines or sessions. It only stops a second run in the same Colab runtime. Google
+  Drive copies files between computers with a delay, so a run started at the same time from
+  another Colab session, or from a computer that syncs the same Drive folder, is not
+  stopped. Use one session at a time per output folder on Drive.
+- **A lock left by a disconnected runtime.** If the runtime disconnects during a check or a
+  run, its lock stays in the output folder and the next check shows **The output folder is
+  locked**, naming the run that holds it (computer, process ID, start time). When you are
+  sure no other session uses the folder, press **Remove the lock of a stopped run**, then
+  check the folder again. The button never removes the lock of a process still running on
+  the same computer; outside the notebook, `morphobricks_preprocessing.run.lock.remove_stale_lock(output_folder)` or
+  `--remove-stale-lock` do the same.
+
+- **Unchanged images read again.** An image counts as unchanged when its size and
+  modification time are the same as at the last run. If Google Drive reports a file's
+  time differently later (for example after the file was synced again from another
+  computer), the image is read again. That costs time but never reuses wrong rows. The
+  other way round is not seen: a file rewritten with the same size and its modification
+  time set back (by a tool that restores times) counts as unchanged, and its earlier rows
+  are kept. Every run therefore compares each image's SHA-256 too (**Verify each image's
+  content**, ticked by default; CLI `--verify-content`), and every image is read once more per
+  run. Untick it (CLI `--no-verify-content`) to compare size and time only; the manifest then
+  records `verify_content: false`. An output folder keeps the choice of its earlier run.
+
+## For notebook maintainers
 
 [`notebooks/MorphoBricks_Preprocessing.ipynb`](../../notebooks/MorphoBricks_Preprocessing.ipynb)
 is one portable widget app for Google Colab, JupyterLab and LabConstrictor. It follows
@@ -77,8 +192,6 @@ LabConstrictor's
 6. Notebook/bootstrap changes must be smoke-tested in both a fresh Google Colab runtime and
    JupyterLab/LabConstrictor before their release candidate is tagged; see
    [docs/developer/colab-release-check.md](../developer/colab-release-check.md).
-
-From a terminal, follow the CLI example in [Register your dataset](../usage.md#your-first-analysis); every command and option is in the [command-line reference](user_guide.md#reference-e-the-command-line-in-detail).
 
 ## Upgrading
 

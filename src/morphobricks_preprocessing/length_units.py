@@ -20,7 +20,7 @@ _SPACE_UNITS = {
     "pm": "picometer",
     "Å": "angstrom",  # the OME symbol, LATIN CAPITAL LETTER A WITH RING ABOVE
     "\u212b": "angstrom",  # ANGSTROM SIGN
-    "å": "angstrom",  # ImageJ units are compared in lower case
+    "å": "angstrom",  # the lower-case form some files write
     "nm": "nanometer",
     "µm": "micrometer",
     "μm": "micrometer",

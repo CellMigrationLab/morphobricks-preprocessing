@@ -58,6 +58,17 @@ def _source(sizes: object, role: str) -> str:
     return str(size or "none")
 
 
+def _plane_source(sizes: object) -> str:
+    """Return where an image's pixel size comes from: X's source when X and Y are both known.
+
+    One known side does not calibrate the plane, as in the text report (#559): a report may
+    keep a Z or T step, or one of X and Y, for an image whose pixel size is unknown.
+    """
+    if isinstance(sizes, Mapping) and "X" in sizes and "Y" in sizes:
+        return _source(sizes, "X")
+    return "uncalibrated"
+
+
 def _size(sizes: object, role: str) -> str:
     """Return an image's size along ``role`` as written: value, unit and source."""
     size = sizes.get(role) if isinstance(sizes, Mapping) else sizes
@@ -120,10 +131,10 @@ def _images(data: Mapping) -> str:
     if not images:
         return ""
     axes = Counter(str(entry.get("axes_from")) for entry in images.values())
-    sources = Counter(_source(entry.get("pixel_sizes"), "X") for entry in images.values())
+    sources = Counter(_plane_source(entry.get("pixel_sizes")) for entry in images.values())
     counts = [("", "Images")]
     counts += [(f"Axes from: {name}", count) for name, count in sorted(axes.items())]
-    counts += [(f"Pixel size (X) from: {name}", count) for name, count in sorted(sources.items())]
+    counts += [(f"Pixel size (X and Y) from: {name}", n) for name, n in sorted(sources.items())]
     rows = [("Image", "Axes", "Roles", "Axes from", "X", "Y")]
     for path, entry in images.items():
         sizes = entry.get("pixel_sizes")

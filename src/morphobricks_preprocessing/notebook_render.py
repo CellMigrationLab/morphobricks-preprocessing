@@ -206,12 +206,21 @@ def role_effect(role: str | None, low: int, high: int) -> str:
     return "Length 1 in every image, so no role is needed."
 
 
-def plane_summary_html(mapping: AxisMapping, ranges: Sequence[tuple[int, int]]) -> str:
-    """Say how many planes of which size each image is split into."""
-    counts = plane_counts(mapping, ranges)
-    if counts is None:
+def plane_summary_html(
+    mapping: AxisMapping,
+    ranges: Sequence[tuple[int, int]],
+    counts: tuple[int, int] | None = None,
+) -> str:
+    """Say how many planes of which size each image is split into.
+
+    ``counts`` is the fewest and most planes of one image, each image counted alone
+    (:func:`.axes.plane_count_range`, #525); None takes the products of ``ranges``, exact
+    only when a single image is described.
+    """
+    found = plane_counts(mapping, ranges)
+    if found is None:
         return ""
-    low, high = counts
+    low, high = found if counts is None else counts
     lengths = dict(zip(mapping.roles, ranges, strict=True))
     count = f"{low:,}" if low == high else f"{low:,} to {high:,}"
     (y_low, y_high), (x_low, x_high) = lengths["Y"], lengths["X"]
