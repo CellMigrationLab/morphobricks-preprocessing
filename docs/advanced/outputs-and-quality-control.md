@@ -59,15 +59,10 @@ Every file and its format is described in the
 
 ### Blocking errors
 
-When a run stops, `discovery_report.txt` says why and what to do. The most common:
-
-| Code | What happened | What to do |
-|---|---|---|
-| `A_DESCRIPTION_REQUIRED` | No description has been published. | Publish one ([Register your dataset](../usage.md#your-first-analysis)). |
-| `source_changed_during_run`, `mask_changed_during_run` | An image or mask changed while it was being read. | Wait until nothing writes to the folders, then run again; images already read are resumed. |
-| `output_locked` | Another run is using the output folder, or an interrupted run left its lock. | Wait, or remove the lock with `--remove-stale-lock` once no run is going on. |
-| `UnrecordedFilesError` when opening | Images or masks were added after the run. | Register the change and run again. |
-| `A_MASK_UNCHECKED` in a later tool | A mask has not been validated. | Run the [mask validation](masks.md) again. |
+When a run stops, `discovery_report.txt` says why and what to do. Find common errors,
+their fixes and the step to repeat in [Common dataset problems and how to fix them](troubleshooting.md).
+An error stops the current publication; earlier published results are kept.
+For an interrupted run, use `--remove-stale-lock` only once no run is active.
 
 An interrupted run can resume from eligible intermediate results in the hidden folder
 `.staging`, without recomputing unchanged histograms. Source files may still be read for

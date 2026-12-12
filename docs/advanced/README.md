@@ -9,6 +9,7 @@ contract other MorphoBricks tools rely on.
 
 | Page | Use it when you need to |
 |---|---|
+| [Common dataset problems and how to fix them](troubleshooting.md) | Find and fix problems with folders, registration, images, masks, quality checks or downstream handoff |
 | [Describe your experiment](describe-your-experiment.md) | Give explicit identities, pair differently named repeats, state comparability per repeat, or describe different channel layouts |
 | [Masks](masks.md) | Declare existing masks, convert masks, make H&E tissue masks or segment with Cellpose |
 | [Calibration, axes and conversion](calibration-and-conversion.md) | State pixel sizes, correct axis roles, project Z-stacks or convert to OME-Zarr |

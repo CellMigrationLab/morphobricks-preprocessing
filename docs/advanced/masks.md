@@ -24,7 +24,8 @@ arrange the masks folder is on [Organise your data](../organise-your-data.md#org
   at the path of its image (`my_masks/Cells/ctrl/repeat_01/field_01.tif` for
   `my_experiment/ctrl/repeat_01/field_01.tif`), or with the mask type as a file-name ending
   (`my_masks/ctrl/repeat_01/field_01_cp_masks.tif`, as Cellpose saves them). Label images inside
-  an OME-Zarr image are found automatically.
+  an OME-Zarr image are found automatically. Do not mix the two external naming conventions
+  for the same mask.
 - Each mask with the width and height of its image and, for a time-lapse, one mask plane per
   time point: a 2-D mask is never applied to every time point.
 - For each mask type, its representation. This is your statement; it is never inferred:

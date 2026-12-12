@@ -113,6 +113,8 @@ JupyterLab or LabConstrictor and answer its seven steps.
   masks.
 - [Register your dataset](docs/usage.md): install, prepare your inputs, a first analysis,
   settings, checks and troubleshooting.
+- [Common dataset problems and how to fix them](docs/advanced/troubleshooting.md): find the
+  reported symptom, fix it and repeat the appropriate registration step.
 - [Advanced documentation](docs/advanced/README.md): the full user guide (every notebook
   widget, command, output file and message code), the Python workflow, the command line,
   installation in detail and the contract other MorphoBricks tools rely on.

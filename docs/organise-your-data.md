@@ -10,23 +10,15 @@ When your folders are ready, continue with [Register your dataset](usage.md).
 
 ## What you need
 
-| You have | Supported | Note |
-|---|---|---|
-| TIFF images | `.tif`, `.tiff`, OME-TIFF, ImageJ hyperstacks | |
-| OME-Zarr images | OME-NGFF 0.4 and 0.5, one image per `.zarr` folder | Needs the `zarr` [installation extra](advanced/installation.md) |
-| Fluorescence images | One or more separate channels | |
-| Colour images | RGB, such as brightfield or H&E slides | |
-| Time-lapses | Each time point is analysed as its own 2-D plane | |
-| Z-stacks | Only as 2-D projections | Project them first ([projecting Z-stacks](advanced/calibration-and-conversion.md#projecting-z-stacks)) |
-| Several positions, scenes or tiles in one file | Not yet | Export each position as its own file |
-| Masks (optional) | Label images of cells, nuclei, tissue or other regions | See [Organise your masks](#organise-your-masks) |
+Start with TIFF images (`.tif`, `.tiff`, including OME-TIFF and ImageJ hyperstacks),
+or OME-Zarr images (OME-NGFF 0.4 or 0.5; see the [installation extra](advanced/installation.md)).
+Fluorescence and RGB colour images are supported. Each file should contain one field of
+view, with the same pixel type throughout the experiment. Time-lapses are supported as
+individual 2-D planes.
 
-Every image of one experiment has the same pixel type (integer or floating point).
-
-A file format can store more than MorphoBricks analyses. Analysis is of **2-D planes**: a
-time-lapse is split into one plane per time point, but a Z-stack, which has several depth
-slices, is refused with `z_stack_not_supported` even in a supported format. The complete list
-is in the [user guide, Reference C](advanced/user_guide.md#reference-c-supported-images).
+If you have Z-stacks, make [2-D projections](advanced/calibration-and-conversion.md#projecting-z-stacks)
+first. If a file contains several positions, export each position separately.
+For other input requirements, see [supported images](advanced/user_guide.md#reference-c-supported-images).
 
 ## Understand the experiment hierarchy
 
@@ -74,10 +66,9 @@ my_experiment/                  experiment
 **Folder names are your labels.** They are proposed as the identities every later tool uses;
 you review them before anything is recorded.
 
-**Optional levels and `single`.** A missing level has one member, recorded with the identity
-`single`: above, `ctrl/repeat_02/field_01.tif` has the technical repeat `single`. No fourth
-folder level exists: a folder below the technical repeat is refused (`folder_too_deep`), so
-that no layer of images is lost silently.
+**Optional levels.** You do not need to create a folder for a level with only one member.
+MorphoBricks records a missing level as `single`. In the example above,
+`ctrl/repeat_02/field_01.tif` has no technical-repeat folder. Use at most three folder levels.
 
 **Observations are not repeats.** Fields of view, and the cells, nuclei or patches measured in
 them later, are observations within a biological repeat. More fields or more cells do not add
@@ -90,16 +81,15 @@ Choose the layout that matches how the experiment was actually done:
 
 | Your experiment | Layout |
 |---|---|
+| Images with no conditions or preparations to compare. | [A. Simple collection of images](#a-simple-collection-of-images) |
 | Each preparation was split between the conditions (one culture into a control and a treated dish). | [B. Paired biological repeats](#b-paired-biological-repeats) |
 | The conditions come from independent preparations (different days, animals or donors). | [C. Unpaired biological repeats](#c-unpaired-biological-repeats) |
 | Several wells, dishes, coverslips or sections come from one preparation. | [D. Technical repeats](#d-technical-repeats), inside B or C |
 | Samples from patients or donors, with several sections each. | [E. Patient-derived material and tissue sections](#e-patient-derived-material-and-tissue-sections) |
-| Images with no conditions or preparations to compare. | [A. Simple collection of images](#a-simple-collection-of-images) |
 
 ### A. Simple collection of images
 
-<details>
-<summary>Images placed directly in the experiment folder form one group.</summary>
+Images placed directly in the experiment folder form one group.
 
 <!-- organise: simple -->
 ```text
@@ -112,8 +102,6 @@ my_experiment/
 Every image has the condition, biological repeat and technical repeat `single`. This is fine
 for looking at images, making masks or measuring objects, but it records no conditions and no
 independent preparations, so it supports no statistical comparison between groups.
-
-</details>
 
 ### B. Paired biological repeats
 
@@ -141,10 +129,9 @@ my_experiment/
             field_01.tif
 ```
 
-Matching biological-repeat names mean pairing: `ctrl/repeat_01` and `treated/repeat_01` are
-recorded as the two conditions of one biological preparation, and later tools may normalise and
-compare them together. Use the same name only when the folders really come from one matched
-preparation.
+Matching biological-repeat names propose pairing: `ctrl/repeat_01` and `treated/repeat_01`
+represent two conditions of one biological preparation. Confirm that pairing when you register
+the dataset. Use the same name only for a genuinely matched preparation.
 
 Pairing and comparability are separate decisions. Pairing says which conditions share a
 biological preparation. When you register the dataset, separately confirm that sample preparation
@@ -283,40 +270,30 @@ my_masks/
   the masks folder: everything in the experiment folder is read as an image.
 - **Mask paths match image paths.** `my_masks/Cells/ctrl/repeat_01/field_01.tif` is the `Cells`
   mask of `my_experiment/ctrl/repeat_01/field_01.tif`, with the width and height of its image.
-- **A time-lapse needs one mask plane per time point.** A single 2-D mask is never applied to
-  every time point of a time-lapse: it is refused (`mask_planes_mismatch`). Save the mask with
-  the time points of its image.
 - **Each mask type has its own identity.** `Cells`, `Nuclei` and `Tissue` are declared
   separately.
-- **Binary masks and instance labels are different.** An instance-label mask gives every object
-  its own number (background 0), so touching cells stay separate; a binary mask only says inside
-  or outside. You state which one each mask type is when you register the dataset; it is never
-  guessed.
-- **Other conventions.** Label images inside an OME-Zarr image are found automatically. Masks
-  may instead carry their type as a file-name ending, as Cellpose saves them
-  (`field_01_cp_masks.tif`); do not mix the two styles for one mask.
 
-Declaring, converting and making masks (H&E tissue masks, Cellpose) is on the
-[masks page](advanced/masks.md).
+After the first image registration, [declare and validate your masks](advanced/masks.md).
+That page also explains mask representations, time-lapse masks, alternative naming conventions,
+embedded OME-Zarr labels, conversion and segmentation.
 
 ## Check your data organisation
 
 Before you register the dataset, check that:
 
-- [ ] Every condition folder is named after the condition it holds.
-- [ ] Biological-repeat names reflect the actual design: the same name under two conditions only
+- [ ] Every condition folder represents the intended experimental group.
+- [ ] Biological-repeat names reflect the design: the same name under two conditions only
       for one matched preparation.
 - [ ] Wells, dishes, coverslips or sections of one preparation are technical repeats inside its
       biological-repeat folder.
-- [ ] No folder holds both images and subfolders (`tiff_outside_leaf`), and none is deeper than
-      the technical repeat.
+- [ ] Each folder contains either images or subfolders, not both; the hierarchy has at most
+      three folder levels.
 - [ ] The images are supported files of one pixel type, with 2-D planes.
-- [ ] Each mask path repeats the path of its image, in a masks folder outside the experiment.
-- [ ] Names have no leading or trailing spaces, are not read as missing values (`NA`, `nan`,
-      `none`, `null`), use one upper/lower case everywhere, and no link leads outside the folder.
+- [ ] If you have masks, their paths match the image paths in a separate masks folder.
 
-Nothing is renamed for you: when a rule is broken, the check names the folder. Every naming rule
-and refusal is in the
+Preprocessing checks the folders during registration. If it reports a problem, see
+[Common dataset problems and how to fix them](advanced/troubleshooting.md#folders-and-file-names).
+The complete folder and naming rules are in the
 [user guide, Reference A](advanced/user_guide.md#reference-a-the-experiment-folder-and-the-masks-folder).
 
 ## Next step

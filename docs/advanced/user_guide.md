@@ -1012,23 +1012,12 @@ file is removed.
 
 ## 14. Troubleshooting
 
-Find your symptom, then the reason and the action.
+Find the symptom, error code, recommended fix and step to repeat in
+[Common dataset problems and how to fix them](troubleshooting.md). This is the shared
+troubleshooting page for MorphoBricks dataset registration.
 
-| Symptom | Reason | Action |
-|---|---|---|
-| `check`, `run` or `masks` prints `A_DESCRIPTION_REQUIRED` | The output folder has no `morphobricks.toml`. | Publish the description (step 6). |
-| `describe --publish` prints `Not published. What is missing:` | Some answer is still open. | Give the option each item names, or finish in the notebook. |
-| `R_FAST_LAYOUT_CONTRADICTION` | Some acquisitions have other channels than your list. | Tag them on their own (notebook or `DraftAnswers`). |
-| `z_stack_not_supported` | Image has more than one depth slice. | `convert --project max`, then describe and run the copies. |
-| `axes_*` errors | Your roles disagree with the header, or would transpose the image. | Correct the roles, or write named-axis copies. |
-| `output_locked` | Another run holds the folder, or a run was stopped. | Wait, or remove the lock of a stopped run when no other session uses the folder. |
-| A masks command is refused with `A_MASK_UNCHECKED` | The masks step has not read a mask. | Run `masks` (or **Describe the masks**) again. |
-| Every row is recomputed | The bins, range, roles or pixel type changed, or the images were read from another place. | Expected. Keep the experiment in one place, and on Colab on Drive. |
-| The notebook's channel step lists an acquisition | Its header names contradict your tags. | Confirm its tags on its own, or correct its header. |
-| Cellpose refuses a GPU | The device you chose is not available. | Choose another device on purpose. It is never replaced for you. |
-
-Every code is in [Reference G](#reference-g-every-message-code). The rules behind them are in
-[contract.md](contract.md).
+Every message code is still listed in [Reference G](#reference-g-every-message-code).
+The rules behind the messages are in [contract.md](contract.md).
 
 ---
 
