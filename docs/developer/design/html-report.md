@@ -1,343 +1,279 @@
 # Preprocessing report as one HTML page, design, 12 December 2026
 
-Status: **proposal for review**, not implemented. Issue
-[#573](https://github.com/CellMigrationLab/morphobricks-preprocessing/issues/573) (owner request of 26
-November 2026). Checked against `morphobricks-preprocessing` branch `claude/gifted-thompson-gwlmul`
-(`f24aea6d`), MorphoCoverage `8019a9c`, MorphoBricks-Spec `666be63` and the image QC design
-(MorphoFeature `claude/restart-doc`, `docs/restart/archive/notes-2026-10-to-11/designs/image-qc-metrics-2026-11-21.md`).
+Status: **approved with corrections** (owner review of 12 December 2026, "HTML report: design
+review and implementation instructions"); this version records those corrections and is the
+design implemented for issue
+[#573](https://github.com/CellMigrationLab/morphobricks-preprocessing/issues/573). Line
+references were checked at `3e64562f`. Visual reference: MorphoCoverage
+`8019a9ca3560b205012bf63bd69a80ba2e32f32d`.
 
 ## 1. Goal
 
 Every route (notebook, Python, command line) writes the same self-contained `report.html` into the
-output folder, with the look of MorphoCoverage's report, describing what preprocessing recorded.
-The notebook stops being the only place where the checks are drawn. The page is a reading aid: it
-adds no check, changes no value and decides nothing.
+output folder. The page answers one question: **what was recorded about my dataset, what was
+checked, and what should I inspect before analysis?** It is a reading aid. It adds no check,
+changes no value, decides nothing and is not a scientific record: the manifest and the files it
+names are.
 
-## 2. Owner decisions taken (12 December 2026)
+The page is a **snapshot of one recorded generation**. It names the manifest SHA-256 it describes.
+Opened in a browser it cannot know whether the folder changed since; `RunInputs.open` remains the
+only check that a dataset is current.
+
+## 2. Decisions
 
 | Decision | Choice |
 |---|---|
-| Paths in the page | Relative paths only: images and masks relative to the experiment folder; the experiment, output and masks folders by name only. |
-| Mask validation | In the first version: the mask step rewrites the page after it validates the masks. |
-| Images | Small vignettes of selected images, within a fixed budget. |
-| Image QC metrics | The page must take future metrics without being redesigned (section 8). |
-| Visual kit | MorphoCoverage's look: system fonts, its colour variables, light and dark, cards and status chips. |
+| Paths | Relative only: images and masks relative to their folder; the experiment, masks and output folders by name. No absolute path anywhere in the page, its attributes, embedded data or error messages. The page is not described as anonymised: names, labels and images can identify people or places. |
+| Look | MorphoCoverage's, from copied generic components (section 8). No dependency on MorphoCoverage. |
+| Plots | Plotly, from the plotly.js 4.1.1 Cartesian bundle MorphoCoverage vendors, copied byte for byte with its licence and version note (`report_assets/`, SHA-256 checked by a test). No Python Plotly package, no network. Python builds deterministic plot specifications from the recorded data (every statistic computed in Python); the page's script only draws and handles interaction, following MorphoCoverage's conventions, colours and controls (owner, 12 December 2026, superseding "SVG"). |
+| Masks | One page. The mask step refreshes it through the same renderer, under the output lock. |
+| Vignettes | Fixed limits (section 7), not a setting. No mask overlays in this version. |
+| QC metrics | Descriptive only, through a presentation registry (section 6). No new QC check. |
+| Manifest | The page is not recorded in the manifest: it is a derived presentation that the mask step may rewrite, and it names the manifest itself. It records the manifest and the other records it used. |
+| Rebuild API | None in this version. |
 
-## 3. What exists today (inventory)
+## 3. Reading order and statuses
 
-| Element | Notebook | Command line | Python | Recorded in the output folder |
-|---|---|---|---|---|
-| Run summary, counts, files written | status line and tiles | `run_summary` | `RunResult` | `discovery_report.json/.txt` |
-| Errors and warnings | issue cards | `format_issues` | `RunResult.issues` | report issues |
-| Intensity warnings | table and what to do | `intensity_text` | `result.intensity.warnings` | as report issues; limits in the manifest |
-| Intensity notes (checks not made) | Notes section | `intensity_text` | `result.intensity.notes` | **no** (contract §14 excludes them) |
-| Box plots, repeat curves | matplotlib PNG | none | none | **no** (contract §14: notebook only) |
-| Channel identity findings | table and what to do | `channel_identity_text` | `result.channel_identity` | warnings as report issues |
-| Channel identity: not checked, scatter plot | yes | text only | `.not_checked` | **no** |
-| Image QC metrics | none | none | `read_image_qc` | `image_qc.csv`, never shown |
-| Mask validation | Describe the masks | `mask_report_summary` | `MaskValidation` | `mask_relationships.json`, `mask_representation.json` |
-| Compare groups | on demand | none | `group_summaries` | no (user's choices) |
-| Provenance | partly | paths | `read_manifest` | `run_manifest.json` |
-
-`report_view.report_html` already renders `discovery_report.json` as HTML without widgets, and
-`preview_render` already turns reduced planes into PNG bytes without matplotlib (per-channel
-percentile contrast, flat and non-finite planes shown honestly, RGB composites, mask outlines).
-Both are reused.
-
-## 4. Architecture
-
-### 4.1 One renderer, fed only from recorded files
-
-`report_page.build(output_folder, staged=None) -> ReportData` reads the recorded files, and
-`report_page.render(data) -> str` turns them into HTML. Both are pure apart from the reads.
-
-- **Inputs:**
-  - `run_manifest.json` (settings, limits, versions, `written_at`, files and fingerprints);
-  - `discovery_report.json`;
-  - `plane_histograms.parquet` and `image_qc.csv`;
-  - the published `morphobricks.toml` (replicate IDs, through `run_labels`), when its SHA-256 is
-    the recorded one;
-  - `mask_relationships.json` and `mask_representation.json` when present.
-- **Recomputed checks:** the intensity notes and the channel identity details are recomputed by
-  the existing functions (`check_intensities` with the manifest's `intensity_checks`, then
-  `check_channel_identity` with its recorded settings). This is what the notebook already does
-  after a run. A test asserts that they equal `RunResult.intensity` and `RunResult.channel_identity`
-  for the same run.
-- **Version drift:** a page rebuilt under another normalization version could disagree with the
-  run. So the page states the versions it was rendered with next to those recorded. Where they
-  differ, the recomputed sections say so.
-- **No other source:** no clock and no session state. The only pixels read are the vignettes'
-  (section 6).
-
-Rendering from files rather than from the run's memory costs one read of the histogram table. In
-exchange:
-
-- the run and the mask step share one code path;
-- `write_report(output_folder)` can rebuild the page of an existing dataset;
-- the page can never show something the folder does not record.
-
-### 4.2 Where the page is written
-
-| Writer | When | How |
+| # | Section | Shows |
 |---|---|---|
-| A completed run | In the publication folder, after `discovery_report.*`, before the commit | Built from the staged files; added to `MOVED_IN_ORDER` (last) and to `replaced_files`. |
-| The mask step (`describe_masks`, CLI `masks`, notebook **Describe the masks**) | After `mask_relationships.json` and `mask_representation.json`, under the same lock | Rebuilt from the output folder, written atomically. |
-| A later run that removes `mask_relationships.json` | Its own generation | The new page has no validation section, consistent with the folder. |
-| Stopped or refused runs, `check` | Not in this version | Later (section 10). |
+| 1 | At a glance | One row per section: its chips and one sentence, linking to it. |
+| 2 | The data | Conditions, repeats, images, image type, dimensions, calibration, channels, completeness; the run's metadata warnings. |
+| 3 | Channel identity | Declared channels, header names when recorded, the consistency check's findings, what it did not compare, and its limits. |
+| 4 | Biological repeats | The repeat-level intensity check; image medians per repeat (Plotly), one channel per tab. |
+| 5 | Images to check | Flagged images with their reasons and values; their vignettes. |
+| 6 | Image QC metrics | Every recorded metric, one per selector entry: values per image (Plotly), missing values with their reasons. |
+| 7 | Masks | Recorded masks, their validation state, refusals, and suggested relationships. |
+| 8 | Conditions | Descriptive overview per condition, with the aggregation unit named. |
+| 9 | What it cannot tell | The limits of every section. |
+| 10 | Provenance and files | Manifest SHA-256, `written_at`, versions, settings, the records used and the output files. |
 
-The page is not recorded in the manifest. It names the manifest SHA-256 it was built from, so
-recording it in the manifest would be circular. Issue #573 proposed recording it; this design
-does not, and says so in the contract.
+Each section opens with what it shows, what it means and what to do when something looks unusual.
 
-### 4.3 Determinism (existing gates)
+**Two separate properties per section.** *Findings*: **No warnings**, **Please check** (findings
+to inspect) or **Problem** (a recorded validation error). *Coverage*: complete, **Partly checked**
+(some applicable checks could not be made), **Not assessed** (none was made) or **Not
+applicable**. A section can show two chips, for example *Please check* and *Partly checked*. Green
+(*No warnings*) is shown only when coverage is complete and nothing was found. Counts of
+applicable, assessed, unassessed and flagged entities are shown where they can be established
+from the records; coverage is never inferred from the absence of a warning or note. Unlike
+MorphoCoverage, an unassessed section stays on the page and says why.
 
-- **Worker byte identity** (`tests/worker_bytes.py`): every output file is compared byte for byte
-  across worker counts. The page holds no workers, timings, memory figures or current time. Its
-  date is the manifest's `written_at`. Numbers are formatted with fixed precision. Dictionaries
-  are iterated in sorted order. SVG coordinates are rounded to 0.1 px. PNGs come from
-  `preview_render.png_bytes` (zlib level 6, no timestamps): identical bytes on one machine; another
-  zlib build may compress differently, which the existing gates (same machine) accept.
-- **Route equivalence G10** (`tests/test_route_equivalence.py`, vendored gate): every route must
-  write the page. It is compared as text with roots and ISO times masked. The manifest SHA-256
-  line needs the same test hook as `discovery_report.txt` (test change only; the gate is not
-  edited).
-- **Output permissions:** the page is mode 0644 like every output; the test's expected names gain
-  `report.html`.
+Coverage of the intensity checks is counted from the summaries and the recorded settings:
 
-### 4.4 Visual kit (copied, pinned)
+- image outliers: groups (condition, biological repeat, channel) with fewer than `min_images`
+  images having the channel are not compared, without a note (normalization N53); the page
+  counts them;
+- repeat shifts: conditions with fewer than `MIN_REPEATS_JUDGED` (4) repeats, from
+  `IntensityReport.conditions_with_few_repeats` and the `repeat_shift_not_assessable` notes;
+- saturation: `saturation_not_assessable` notes;
+- channels without finite pixels: not checked, named.
 
-MorphoCoverage's report code is private and tied to its own objects. A domain-free subset is
-copied into `report_page_kit.py`, with a header naming the source commit (`8019a9c`) and files.
-Both repositories are MIT, CellMigrationLab.
+The group-size count restates normalization's documented rule for display; a test ties it to
+normalization's behaviour (no finding is possible below `min_images`).
 
-- **Taken:**
-  - the CSS variables, light and dark (`prefers-color-scheme` plus a toggle) and print rules;
-  - the system font stack;
-  - the layout (sticky contents, cards), status chips, sortable tables, long tables with a
-    show-all button, `details` folds, help tooltips and callouts;
-  - a minimal script for sorting, show-all and the theme toggle. Its `localStorage` key is
-    renamed to `mb-theme`.
-- **Not taken:** Plotly, the glossary drawer, the embedded-download store and the lightbox.
-- **Later:** a shared kit in MorphoBricks-Spec, copied like the documentation gates, once a third
-  package needs it (a cross-repository decision).
+## 4. Source of truth: one verified generation (B1)
 
-## 5. Page content (first version)
+The page is built from **one** generation and never mixes generations.
 
-The order follows #573: what would break the analysis first, then repeats, then images, then
-conditions, then the summary. Every section has a status chip with a word, not a colour only:
+**During a completed run** the page is rendered inside the staged generation
+(`staged_generation`, `run/pipeline.py`), after `discovery_report.*` is staged and before the
+final source check (`before_commit`). Its inputs are the ones the run publishes, from memory: the
+staged manifest (read back from the publication folder, small), the published description, the
+discovery report with its manifest SHA-256, the sorted records, the intensity and channel
+identity reports computed for the manifest, the image QC rows, and the mask records (section 5).
+No table is materialised twice.
 
-- **OK:** checked, nothing found;
-- **Please check:** at least one warning;
-- **Problem:** at least one error;
-- **Not assessed:** the check could not be made, or nothing was there to check.
+**When the mask step refreshes the page** there is no run in memory. The renderer then reads the
+current generation with the existing verification:
 
-A check that could not be made is never shown as OK.
+- `RunInputs._read` (manifest, histogram table SHA-256 and content digest, design, calibration,
+  description and its section digests, channel coverage, conversion, masks folder);
+- `image_qc.csv`: its SHA-256 against `manifest.image_qc`, read by `read_image_qc`, and its
+  `(plane_id, channel)` rows equal to those of the histogram records;
+- `discovery_report.json`: used only when its status is `written` and its `manifest_sha256` is
+  the manifest's. A `check` (`run/check_step.py`) or a stopped run (`_stop`) overwrites it with a
+  report of another step; the page then shows **"The run's report is no longer in the folder"**
+  in place of the run's warnings, and does not reconstruct them.
+- intensity and channel identity findings are recomputed with `check_intensities` and
+  `check_channel_identity` from the verified records and the **recorded** settings, only when the
+  preprocessing and normalization versions in use are the recorded ones. Otherwise those sections
+  say they cannot be shown as the run's and are not recomputed.
 
-0. **Header and At a glance.**
-   - The experiment folder name, the date from the manifest, the preprocessing version and the
-     manifest SHA-256.
-   - One line per section with its chip and a one-sentence answer.
-   - A sentence stating what the page is: a record of checks for review, not a decision.
-1. **Metadata and description.**
-   - Image type, and channels by ID in stored order.
-   - Where the axis roles came from.
-   - Pixel sizes with their source (header, calibration statement, missing).
-   - Projection or conversion records.
-   - The errors and warnings of the discovery report other than intensity, channel identity and
-     masks.
-2. **Do the channels look like themselves?**
-   - Findings with what to do, and what was not checked with why (not recorded today).
-   - Units of different pixel types not compared.
-   - Brightness against contrast as SVG: flagged units circled, possible swaps as arrows from
-     the reference.
-3. **Biological repeats.**
-   - Repeat-shift warnings.
-   - The conditions with fewer than four biological repeats, where the shift check could not be
-     made, with the rule.
-   - Cumulative intensity curves of each repeat, one panel per condition, one tab per channel;
-     shifted repeats dashed.
-4. **Images.**
-   - Image outliers, saturated images, images without spread, channels without finite pixels,
-     and the checks not made.
-   - Box plots of image medians and high percentiles per condition and repeat, one tab per
-     channel. Boxes come from quartiles; individual points are drawn only for flagged images, so
-     the page does not grow with the number of images.
-   - A sortable table of flagged images, with vignettes (section 6).
-5. **Image QC metrics** (section 8).
-6. **Masks.**
-   - Mask types and paired counts from the run.
-   - After validation: each type's declared representation and its verification status, the
-     relationships (parents, same objects, ambiguous parents), the hierarchy and the issues.
-   - Before validation: "Not assessed: run the mask validation", with the step to run.
-   - Vignettes with mask outlines for the sample images (section 6).
-7. **Conditions.**
-   - Descriptive only: repeats, images, and the median of image medians and high percentiles per
-     condition and channel.
-   - A visible sentence that nothing here is a statistical test, and that it should be read after
-     sections 1 to 6.
-   - No pooled comparison choices: those stay interactive in the notebook.
-8. **Run summary.** The existing `report_view` content restyled: folders, design, what the run did
-   (reused, recomputed and why, resumed, removed, excluded), unreadable planes, files written.
-9. **Provenance.** Versions (recorded and rendering), run settings, intensity, channel identity and
-   image QC settings, calibration and conversion records, every output file with its SHA-256 where
-   the manifest records one.
+A record that is missing, of another version or not the recorded one stops the refresh: the page
+is replaced by a short page naming the problem (section 9), never by a page built from another
+record. `check` and stopped runs never write `report.html`: the page left in the folder stays the
+snapshot of the last completed generation, which is still the current one.
 
-Every path is relative to its folder. Each folder is shown by its name. Absolute paths stay in
-`discovery_report.txt` and the manifest, as today.
+The page distinguishes *recorded* information (manifest, records) from *recomputed* findings
+(labelled "recomputed from the recorded table with the recorded settings").
 
-## 6. Vignettes ("within reasons")
+## 5. Masks (B3)
 
-- **Selection** (deterministic, capped):
-  - every image named by an intensity or channel-identity warning, worst code first, then path
-    order, at most 24;
-  - then one sample per condition and biological repeat (the first image in natural path order,
-    labelled "sample", never "representative"), at most 24;
-  - at most 48 images in total;
-  - the page states the caps and how many images were left out.
-- **Plane:** the image's first plane (`t = 0`); for a Z-stack, the middle slice, as
-  `read_sample_plane` does. The page states the plane.
-- **Reading:**
-  - `read_plane(..., preview=True)` reduces a plane over the memory limit (large RGB slides);
-    OME-Zarr reads use the chunks it needs.
-  - Before any read, the image's fingerprint is compared with the manifest's. A changed image
-    gets "not shown: the image changed since the run", never the new pixels.
-- **Display:**
-  - Reduced to at most 160 px on the long side.
-  - Fluorescence: one grey tile per channel, labelled by channel ID, with per-channel percentile
-    contrast from that plane (as `preview_render`).
-  - RGB: one colour picture.
-  - Flat and non-finite planes are labelled, never drawn as zeros.
-  - Contrast is for display only, and the page says so.
-- **Masks:** when the mask validation has run, the sample vignettes carry each mask type as
-  `preview_render.mask_overlay_png` draws it for the declared representation: object outlines for
-  `instances`, one colour per group for `parent_labels`, a tint of every non-zero pixel for
-  `binary`. A representation that was not declared is never drawn.
-- **Budget:** about 4 MB of embedded images. Beyond it, the later vignettes are dropped
-  deterministically, and the page says how many.
-- **Cost:** at most 48 plane reads per page, so the run reads these images a second time. The run
-  summary in the page records the count.
+The mask step writes `mask_relationships.json` and `mask_representation.json`, then (new) the
+page, last, under the same lock. The three writes are not one transaction. The order makes an
+interruption safe in one direction only: the page may *under*-report validation (it is older than
+the records), never claim validation the records do not hold. The page names the SHA-256 of the
+`mask_representation.json` it reflects; the next mask step or run brings it up to date.
 
-## 7. Notebook, command line and Python
+Per declared mask and file, the page states one of:
 
-- **Command line:** `run` and `masks` print the page's path after their existing text. Nothing else
-  changes.
-- **Python:**
-  - `RunResult.report_page` (a path, or None for stopped runs) and
-    `MaskValidation.report_page`;
-  - a new public `write_report(output_folder) -> Path` rebuilds the page;
-  - `__all__` updated.
-- **Notebook:**
-  - The Run step shows a short verdict, the page's path and an **Open the report** control. The
-    page is shown in an iframe inside a closed fold, so it is not stored in the notebook file
-    until opened.
-  - The interactive panels (Compare groups, editable limits) stay for now. They are removed only
-    after the page has been used for a release.
+| State | From |
+|---|---|
+| Recorded by preprocessing | `manifest.masks.files` |
+| Not yet checked | `file_status` = `not yet checked` with no record for the file |
+| Representation checked | `file_status` = `checked` (fingerprint, representation, source type and value rule still the recorded ones) |
+| Refused | the mask step's refusals in memory (`R_MASK_CONTRADICTS_REPRESENTATION`, ...), with their message; only on a page written by that mask step |
+| Validation no longer applies | a record for the file with another fingerprint, representation, source type or value rule |
+| Suggested relationships | the mask step's `MaskReport`, only when the step's inventory (folder and every file's path and fingerprint) is the manifest's |
 
-## 8. Room for future image QC metrics
+Refusals are not in any record (the relationship report omits refused files), so a page written by
+a run says that refusals of an earlier mask step are not recorded and the step should be run again
+to see them. Relationships from another inventory, or read from a `mask_relationships.json` whose
+inventory cannot be established (any page written by a run), are not shown as the dataset's: the
+page says why. Mask validation is a representation and structure check, not segmentation
+accuracy.
 
-The image QC design plans "a notebook card and report section listing images that are outliers
-within their condition and biological repeat on focus (`tenengrad`, `correlation_1`,
-`local_focus_p10`, PLLS), emptiness (`foreground_fraction`) or unevenness (`tile_mean_cv`), with
-thumbnails; flags only". It also lists later metrics:
+When the mask step runs before any completed run there is no generation: no page is written.
 
-- background SNR and noise;
-- stripe and banding scores;
-- bright artefacts;
-- near-duplicate and exact-duplicate detection;
-- time-lapse and Z-stack profiles;
-- PLLS.
+## 6. Image QC presentation registry
 
-So the page is built from small registries rather than fixed sections:
+`report_page_qc.QC_METRICS` holds, per recorded metric: identifier, name, definition, unit or
+range, limitations, presentation (`strip` per condition and repeat) and how missing values are
+shown. The image QC implementation and `image_qc.csv` remain authoritative. One renderer draws
+every metric. A recorded metric without an entry is still shown, with its identifier and "no
+description yet", and a test fails for every metric of `image_qc.METRICS` without an entry.
 
-- **`QC_METRIC_INFO`** in `image_qc.py`: for every name in `METRICS`, its family (focus,
-  emptiness, unevenness, structure, histogram), plain meaning, direction (higher is sharper,
-  emptier, …), unit, and the comparability caveats of contract §19 (same offset; same
-  `read_in_blocks`; memory limit).
-  - A coverage test fails when a metric has no entry, like the settings coverage test.
-  - The image QC section renders every metric of the recorded `qc_version` from this table:
-    distribution per condition and repeat (quartile boxes), blank cells with their
-    `blank_reasons`, and the comparability caveat.
-- **No flags yet.** The first version shows the QC metrics descriptively and flags nothing: no
-  QC-metric check exists today, and the page must not invent one. A future check (for example
-  robust outliers within condition and repeat) is added as a versioned check with its own codes,
-  settings recorded in the manifest and tests. Its warnings then appear through the same section
-  registry, with vignettes, without changing the page's structure.
-- **Section registry** in `report_page.py`. Each section declares:
-  - its key, title and order;
-  - the issue codes it owns, so every report issue appears in exactly one section (tested);
-  - its status rule and its renderer.
-  - A new check or metric family is a new registry entry. An issue code that belongs to no
-    section fails a test instead of disappearing.
-- **Data model:** `ReportData` is a plain, JSON-serialisable structure. Writing it beside the page
-  (`report_data.json`) for other apps is left for later; the structure allows it.
+Missing values are shown with their recorded `blank_reasons`, never as zero. Block-wise reads
+(`read_in_blocks`) are marked, since tile and focus measures then differ (contract §19). No
+outlier rule, threshold or ranking is applied.
 
-## 9. Contract, documentation and tests to change
+## 7. Vignettes (B4)
 
-- **Contract:**
-  - §9.2 (files a run writes or replaces): add `report.html`, and the mask step's rewrite of it.
-  - §14 and §14.1: the plots are no longer notebook-only; the page draws them, and records the
-    notes and what was not checked.
-  - §15 (mask step): it rewrites the page.
-  - A new section for the page: inputs, determinism, the vignette rules, relative paths, and not
-    recorded in the manifest.
-  - §19: the QC metrics are shown descriptively, without flags.
-- **Documentation:**
-  - Outputs and quality control (the output table, plus a short "Reading the report" part);
-  - the user guide's Reference F;
-  - Register your dataset ("Check that it worked" points to the page);
-  - the changelog.
-- **Tests:**
-  - the page is byte-identical across workers and across routes;
-  - it is self-contained (no `http`, no `src="/`);
-  - every value is escaped (folder and channel names with `<`, `&`, quotes);
-  - no absolute path appears;
-  - every report issue code is in one section;
-  - the chips carry words;
-  - the recomputed checks equal the run's;
-  - vignettes are capped, deterministic, and omitted for changed images;
-  - the mask step rewrites the page and a later run removes the validation section;
-  - `QC_METRIC_INFO` covers `METRICS`;
-  - the output-permission and manifest-digest lists are updated.
-- **No new dependency:** standard library and NumPy only. matplotlib stays in the notebook extra.
+Vignettes use the existing preview machinery (`preview.py`, `preview_render.py`): no second image
+reader. Each vignette is read with the recorded per-file axis mapping, canonical channel IDs and an
+explicit plane (Z, T) named under it.
 
-## 10. Later (not in this version)
+- **Selection**, deterministic and deduplicated: images named by an intensity warning, in the
+  warning order; then one image per biological repeat (the first by path), while the budget lasts.
+- **Fixed limits:** 12 images; 36 channel-plane reads (a 3-channel image costs 3); previews
+  reduced to at most 256 px on the long side; 120 kB of PNG per vignette and 1.5 MB in all; the
+  whole page at most 8 MB. A planned read beyond a limit is not made.
+- **Integrity:** the image's fingerprint is compared with the recorded one before and after the
+  read; under `verify_content` the content digest too (one more read of the image, counted in the
+  read budget). A changed, unreadable or unverifiable image is not shown, and the reason is.
+- **Counts:** selected, shown, omitted (budget) and refused (changed, unreadable) are stated.
+- **Wording:** a vignette is a selected example. For a warning that summarises a whole image (all
+  its Z and T planes), the vignette is labelled "a sample plane" with its coordinates, never
+  evidence of the cause.
+- A refused vignette is not a validation error and does not stop the run.
 
-- Pages for stopped runs, refused runs and the `check` step (the pre-run report).
-- The Cellpose segmentation record.
-- QC-metric flags (a versioned check) and the later metrics of section 8.
-- Plotly or other interactivity.
-- What changed since the previous run.
-- `report_data.json` for other apps.
-- A shared report kit in MorphoBricks-Spec.
-- Retiring the notebook's drawn panels.
+## 8. Visual kit, security and size
 
-## 11. Audit of this plan
+Generic pieces are copied from MorphoCoverage `8019a9c` (`_html_style.py`, `_html_page.py`,
+`_html_cards.py`, `_html_render.py`, `_html_tabs.py`, `_html_script.py`, `_html_data.py`) into
+`report_kit*.py`, keeping class names (`layout`, `toc`, `card`, `glance-row`, `chip ok|caution|
+problem|na`, `help`, `tabs`, `picker`, `long-table`, `sortable`) and behaviour (sorting,
+tabs, searchable picker, show-all, theme switch, enlarged figures). The theme key is `mb-theme`.
+Plotly is copied as described in section 2, with MorphoCoverage's figure script conventions (`_html_plotly_script.py`: theme colours from the CSS variables, escaped hover text, the condition palette `_palette.COLOURS`, enlarge button). Not copied: the glossary drawer, the pairwise matrices, the lasso, embedded downloads, the overflow-to-folder budget.
 
-| Risk | Finding | Handling |
-|---|---|---|
-| The page disagrees with the run | Recomputing from files could differ from the in-memory checks | One function each, the same inputs; equality test; versions shown when the renderer's differ from the recorded ones |
-| A stale page after a crash | The page is moved after the manifest commit, like the other files | Covered by the existing publication record (`publication.json` replay); the mask step writes the page after its JSON files, atomically, under the lock |
-| Vignettes show different pixels from the histograms | The source may change after the run | Fingerprint compared with the manifest before each read; refused images are listed, not drawn |
-| Large datasets | Thousands of images, many channels, 65,536-bin histograms | Quartile boxes; points only for flagged images; curves resampled to 256 points; long tables collapsed; image budget |
-| Large images (slides) | Whole-plane reads could exceed memory | `read_plane(preview=True)` reduces over the limit; at most 48 reads |
-| Privacy | Absolute paths expose user names and folders | Relative paths and folder names only (owner decision) |
-| Scientific overreach | A page can look like a verdict | Wording rules: flags only; a check not made is never OK; no tests between conditions; "sample", never "representative" |
-| Route identity | The notebook could write a different page | One writer in the run and one in the mask step; G10 compares the files |
-| Notebook size | An inline page could bloat `.ipynb` files | Shown only when opened, in an iframe |
-| Spec | ADR 0007 rejects extra files in the outputs of downstream tools, not in the preprocessing folder; `RunInputs.open` never lists the folder | No Spec change needed; checked |
-| Cost | A second read of up to 48 planes per page | Bounded; reported; measured in the PR (no claim without a benchmark) |
+- No CDN, external script, font or network request. CSS, the scripts (plotly.js included) and PNG are inline.
+- Every label, file name and message is escaped; JSON islands use `json_island`'s escaping.
+- No raw manifest or record is embedded.
+- Bounds: plotted points per figure (at most 4,000; beyond, an even, deterministic subset of each cluster in proportion, flagged images always drawn, and the page says so), the plotly.js bundle once (1.5 MB), table rows (long tables show 20 rows and a button, and are capped at
+  2,000 rows with the count of rows not shown and the file holding them), vignette bytes, page
+  size. Where a cap applies, the page says so.
+- Without JavaScript every section is readable: tabs and pickers fall back to all panels shown, and each figure has its numbers in a table beside it; only the figures need JavaScript.
 
-## 12. Questions for review
+## 9. Publication and failure (B2)
 
-1. Is rendering from the recorded files (with the recomputation equality test) preferable to
-   rendering from the run's memory?
-2. Is it right not to record the page in the manifest?
-3. Vignette selection: are flagged images plus one sample per repeat, capped at 48, a sound
-   default? Should the reviewer be able to change the caps (a setting), or should they stay
-   fixed for byte identity?
-4. Should the mask step rewrite the whole page, or should the page link to a separate mask page?
-5. Is hand-written SVG enough for the first version, or should interactive plots (Plotly, 1.5 MB)
-   come first?
-6. Should the image QC section stay descriptive until a versioned QC check exists, or should a
-   first robust-outlier check be designed now?
-7. Anything in the page that could be read as a scientific conclusion it does not support?
+- `report.html` is written into the publication folder, flushed, named in `publication.json` and
+  moved with the generation: it joins `MOVED_IN_ORDER`, `replaced_files`, the protected output
+  names and the log-target guard. Permissions follow `give_output_mode`.
+- It is rendered before `before_commit`; a source changed after it stops the run as before.
+- **Rendering failure** during a run does not stop the publication: the generation's science is
+  unaffected. The page is replaced by a minimal page naming the manifest SHA-256 and the kind of
+  error, and a warning is logged. No old page from another generation is ever left.
+- **Mask-step refresh failure** leaves the earlier page (which under-reports validation) and logs a
+  warning.
+- **Interrupted publication:** the existing protocol finishes or discards the page with the rest.
+
+## 10. Determinism (B5)
+
+The page holds no current time (only the manifest's `written_at`), no workers, durations, memory
+figures, absolute paths or route-specific details. Collections are sorted, identifiers derived
+from sorted positions, numbers formatted with fixed precision, plot specifications rounded and built without randomness, the plotly.js bundle embedded byte for byte. Worker
+byte identity (`tests/worker_bytes.py`) and route equivalence G10 cover the page as they cover
+every output file. A test checks that the page's manifest SHA-256 is the manifest's, before any
+mask step, and that the raw page holds no absolute path before G10's masking.
+
+## 11. Scientific interpretation
+
+| Information | Wording on the page |
+|---|---|
+| Channel identity | Consistency of intensity signatures, not proof of molecular identity; systematic swaps may go undetected. |
+| No warning | No warning among the comparisons actually made. |
+| Repeat shifts | Differences to inspect, from acquisition, preparation or biology. |
+| Focus measures | Descriptive, affected by structure, background, acquisition and block-wise reading. |
+| `foreground_fraction` | Share above the Otsu threshold, not cell coverage. |
+| `otsu_separation` | Histogram separability, not evidence of cells. |
+| `local_focus_p10` | Sensitive to content coverage, especially in sparse fields; not a direct measure of blur. |
+| `tile_mean_cv` | Uneven content or illumination, not illumination alone. |
+| Mask validation | Representation and structure checks, not segmentation accuracy. |
+| Mask relationships | Suggestions from geometric evidence, not biological relationships. |
+| Condition overview | Descriptive; the unit is named (one value per image, or per repeat as the mean of its images' medians); no test. |
+| Vignettes | Selected examples, not representative, not the cause of a warning. |
+
+No significance test, ranking, exclusion or recommendation to change a scientific setting.
+
+## 12. Scope
+
+In: one renderer used by all routes; the MorphoCoverage look and its vendored plotly.js; navigation; sections 1–10; channel
+and metric selectors; mask states; bounded verified vignettes; limits and provenance; the tests of
+section 13.
+
+Deferred: mask overlays; channel-swap diagrams; new QC warnings; configurable budgets;
+figure exports; a public rebuild API and data formats; a shared cross-repository kit (a later,
+versioned, vendored MorphoBricks report kit, like the gates); any change to MorphoCoverage.
+
+## 13. Tests and benchmark
+
+- Routes: notebook, Python and CLI write equivalent pages under G10, also after the mask step.
+- Workers 1, 2, 4 and `auto`: identical bytes under a fixed clock (existing `worker_bytes`).
+- Manifest reference; no absolute path in the raw page.
+- Altered table, QC file or discovery report: the refresh refuses, never shows other findings.
+- A `check` or stopped run after a completed run leaves the page; a later refresh shows the
+  unavailable run report.
+- Masks: changed, refused, full rerun and interrupted refresh never show stale validation as
+  current.
+- Images changed before or during a vignette read are refused with a reason.
+- Missing QC values, too few repeats and unassessed comparisons are shown as such.
+- Escaping of names with markup, quotes, Unicode and `</script>`.
+- Budgets on a large synthetic experiment, with omissions stated.
+- Offline, readable without JavaScript; existing scientific outputs unchanged.
+- Benchmark: extra time and peak memory on small, typical and large synthetic runs, measured.
+
+## 14. Answers to the questions of the first draft
+
+1. *Render from files or memory?* Both, one renderer: memory during the run (no double read),
+   verified files for the mask step, with an equality test between them.
+2. *Record the page in the manifest?* No (section 2); the page records the manifest.
+3. *Vignette caps?* Fixed in this version (section 7); a setting later if needed.
+4. *Separate mask page?* No: one page, refreshed by the mask step.
+5. *SVG or Plotly?* Plotly, from MorphoCoverage's vendored bundle (owner, 12 December 2026).
+6. *A first QC outlier check?* No; descriptive only.
+7. *Unsupported conclusions?* Section 11 fixes the wording; the "What it cannot tell" section
+   repeats it.
+
+## 15. Audit
+
+| Risk | Handling |
+|---|---|
+| A `check` or stopped run leaves a discovery report of another step | Used only when it names the manifest; else an unavailable section. |
+| Recomputed findings under another version | Not shown as the run's. |
+| Mask inventory of the mask step differs from the run's | Relationships not shown as the dataset's. |
+| Interrupted mask refresh | The page under-reports; it names the status record it reflects. |
+| Rendering bug blocks science | Failure page; publication goes on. |
+| Absolute paths leaked by messages | Messages pass through a path scrubber that replaces the recorded roots by their names; a test scans the raw page. |
+| Large datasets | Caps stated on the page; benchmark measured. |
+| zlib differences across machines | PNG bytes are compared on one machine, as the existing gates do. |
+| Coupling to normalization's group-size rule | Restated for counts only; tied by a test. |
