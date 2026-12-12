@@ -5,12 +5,12 @@ section: the first analysis (``<!-- usage: first-analysis -->`` and ``first-anal
 the settings workflow (``settings`` and ``settings-cli``).
 
 The first-analysis Python block is a copy of the Python guide's quick start
-(``docs/advanced/python.md``, block 1, which ``tests/test_python_docs.py`` runs too); this test
-keeps the two byte-identical, so the copy cannot drift. Every block runs on the experiment the
-page draws (two conditions, one biological repeat, two images each), in a fresh folder holding
-only those images. The command-line blocks run each line through the console script's
-``main``; the files the two routes write are compared by the Spec's equivalence rules, as in
-``tests/test_route_equivalence.py``.
+(``docs/advanced/python.md``, the example marked ``quick-start``, which
+``tests/test_python_docs.py`` runs too); this test keeps the two byte-identical, so the copy
+cannot drift. Every block runs on the experiment the page draws (two conditions, one biological
+repeat, two images each), in a fresh folder holding only those images. The command-line blocks
+run each line through the console script's ``main``; the files the two routes write are
+compared by the Spec's equivalence rules, as in ``tests/test_route_equivalence.py``.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 import morphobricks_preprocessing as mp
+from doc_examples import example
 from manifest_digests import checked_manifest_digest
 from morphobricks_preprocessing.cli import main
 from same_memory import same_memory  # noqa: F401 (autouse: every route the same memory)
@@ -105,8 +106,7 @@ def test_each_example_is_python_first_then_the_cli_each_collapsed():
 
 
 def test_the_first_analysis_is_the_python_guide_s_tested_quick_start():
-    guide = (DOCS / "advanced" / "python.md").read_text(encoding="utf-8")
-    assert first_analysis() == re.findall(r"```python\n(.*?)```", guide, re.S)[0]
+    assert first_analysis() == example(DOCS / "advanced" / "python.md", "quick-start")
 
 
 def test_the_first_analysis_runs_on_the_experiment_the_guide_draws(tmp_path, monkeypatch):

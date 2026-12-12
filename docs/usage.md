@@ -65,12 +65,12 @@ the brick records it:
 | Information | What you must know | When it is not simple |
 |---|---|---|
 | Experiment folder | Where the organised images are. | [Organise your data](organise-your-data.md) |
-| Conditions and repeats | The actual experimental design: which folders are matched preparations. | [Pairing](advanced/user_guide.md#8-step-5-design) |
-| Channel identities | The biological meaning of each channel and the order in which it is stored (C0, C1, ...). | [Different channel layouts](advanced/python.md#different-channel-layouts-strict-answers) |
+| Conditions and repeats | The actual experimental design: which folders are matched preparations. | [Explicit identities and pairing](advanced/describe-your-experiment.md#explicit-pairing) |
+| Channel identities | The biological meaning of each channel and the order in which it is stored (C0, C1, ...). | [Different channel layouts](advanced/describe-your-experiment.md#different-channel-layouts-strict-answers) |
 | Image type | Separate channels (`channels`, for example fluorescence) or colour images (`rgb`). | [Supported images](advanced/user_guide.md#reference-c-supported-images) |
 | Axes | The meaning of each image dimension (channel, time, depth, Y, X). | [Axes and pixel size](advanced/user_guide.md#5-step-2-axes-and-pixel-size) |
 | Calibration | Verified pixel sizes, when the headers do not give the right ones. | [Stating pixel sizes](advanced/user_guide.md#stating-pixel-sizes-calibrate) |
-| Comparability | Whether the samples of each biological repeat were prepared and imaged comparably. | [Design](advanced/user_guide.md#8-step-5-design) |
+| Comparability | Whether the samples of each biological repeat were prepared and imaged comparably. | [Comparability](advanced/describe-your-experiment.md#comparability) |
 | Masks | Which masks exist, and what each represents (instance labels or binary). | [Masks](advanced/python.md#masks) |
 
 Z-stacks must be projected to 2-D copies first, and images whose axis metadata are wrong are
@@ -206,7 +206,7 @@ Axis roles are read from the headers when every image names its axes (`plan.axes
 `"headers"`); otherwise state them: `axes=mp.AxisMapping("CYX", ("C", "Y", "X"))` in Python,
 `run --axes CYX` on the command line. When acquisitions store different channels or orders,
 answer each acquisition on its own
-([different channel layouts](advanced/python.md#different-channel-layouts-strict-answers)).
+([different channel layouts](advanced/describe-your-experiment.md#different-channel-layouts-strict-answers)).
 
 **In the notebook.** Open
 [the preprocessing notebook](../notebooks/MorphoBricks_Preprocessing.ipynb) and run its three
@@ -294,10 +294,9 @@ file). Omitted and explicit inputs differ: `exclude=None` keeps the earlier run'
 `exclude=()` clears them; `masks_folder=None` keeps the recorded masks folder,
 `masks_folder=False` drops it.
 
-Every setting, its unit and its default are in the
-[user guide](advanced/user_guide.md#settings-load-modify-save-run). Special circumstances have
-their own pages:
-[different channel layouts](advanced/python.md#different-channel-layouts-strict-answers),
+Every setting, its unit, its default and what it affects are on the
+[settings page](advanced/settings.md). Special circumstances have their own pages:
+[different channel layouts](advanced/describe-your-experiment.md#different-channel-layouts-strict-answers),
 [explicit axis roles](advanced/user_guide.md#5-step-2-axes-and-pixel-size),
 [calibration corrections](advanced/user_guide.md#stating-pixel-sizes-calibrate),
 [external masks](advanced/python.md#masks),
@@ -357,7 +356,7 @@ itself cannot be applied. The most common ones:
 |---|---|---|
 | `A_DESCRIPTION_REQUIRED` | The output folder has no published description (`morphobricks.toml`). | Publish it: `register_dataset`, `describe --publish` or notebook step 6. |
 | `registered.published` is False | Some answer is still open (`blockers`). | Give the statement each blocker names, then register again. |
-| `R_FAST_LAYOUT_CONTRADICTION` | Some acquisitions have other channels than your list. | Describe each acquisition on its own ([different channel layouts](advanced/python.md#different-channel-layouts-strict-answers)). |
+| `R_FAST_LAYOUT_CONTRADICTION` | Some acquisitions have other channels than your list. | Describe each acquisition on its own ([different channel layouts](advanced/describe-your-experiment.md#different-channel-layouts-strict-answers)). |
 | `tiff_outside_leaf`, `folder_too_deep` | The folders do not follow the hierarchy. | Rearrange them ([Organise your data](organise-your-data.md)). |
 | `z_stack_not_supported` | An image has more than one depth slice. | Make 2-D projections, then describe and run the copies ([projections](advanced/user_guide.md#named-axis-copies-convert)). |
 | `axes_*` errors, or `plan.problems` asks for `axes` | Your roles disagree with the header, or no roles are given or recorded. | Correct the roles, pass `axes=` (`--axes`), or write named-axis copies. |

@@ -11,8 +11,13 @@ bricks rely on.
   beside each step, then the reference (folders, Cellpose, supported images, every widget, every
   command, output files, every message code, settings, installation and Google Colab).
 - [Preprocessing from Python](python.md): the dataset workflow (`scan_dataset` to
-  `preprocess_dataset`), strict answers, masks, H&E tissue masks, Cellpose, calibration and
-  conversion, errors. Its examples run in the tests.
+  `preprocess_dataset`), changing a published description, reusing a registered dataset,
+  masks, H&E tissue masks, Cellpose, calibration and conversion, errors. Its examples run in
+  the tests.
+- [Describe your experiment](describe-your-experiment.md): explicit identities, pairing,
+  comparability and different channel layouts (strict answers).
+- [Settings](settings.md): every preprocessing and Cellpose setting, what it changes, and how
+  settings files take precedence.
 - [Command line](cli.md): a complete workflow with `morphobricks-preprocessing` and its other
   commands.
 - [Installation in detail](installation.md): the extras, the development install, the notebook

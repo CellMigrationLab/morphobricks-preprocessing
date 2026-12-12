@@ -603,6 +603,9 @@ error, and `mask_relationships.json` exists.
 
 **Prerequisite:** channels are tagged.
 
+Explicit IDs, pairing, comparability and different channel layouts, with complete tested Python
+examples, are also on the page [Describe your experiment](describe-your-experiment.md).
+
 This step says which folders are which condition and biological repeat, and what each
 condition is compared against. Later bricks normalise each biological repeat over all its
 conditions together, so folders prepared together must be the same repeat.
@@ -3087,6 +3090,9 @@ is that check alone);
 one mask.
 
 ### Settings: load, modify, save, run
+
+Every setting, grouped by what it changes, with its default and when to change it, is on the
+[settings page](settings.md). This section gives the functions and the file rules in detail.
 
 The run's settings and the Cellpose settings are declared once, with their defaults, units and
 help, in the package's `defaults.toml` (MorphoBricks-Spec ADR 0011, the same in every brick).

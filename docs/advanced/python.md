@@ -50,6 +50,7 @@ my_experiment/
     treated/repeat_1/image_01.tif, image_02.tif
 ```
 
+<!-- example: quick-start -->
 ```python
 import morphobricks_preprocessing as mp
 
@@ -99,6 +100,10 @@ other steps). Give it to the next brick, for example
 
 ## Describing the experiment
 
+This section summarises the Python calls. What each declaration means, and complete examples
+of explicit IDs, pairing and different channel layouts, are on the page
+[Describe your experiment](describe-your-experiment.md).
+
 `scan_dataset` reads the folder names only (and the image headers when a description is
 already published). A folder name that is not Unicode NFC, or any other folder error, stops it:
 `scan.ok` is False and `scan.issues` say what to rename. Nothing is renamed or normalised.
@@ -129,51 +134,12 @@ published: a published description is never overwritten.
 ### Different channel layouts (strict answers)
 
 When acquisitions differ (another order, an extra channel), answer each acquisition with
-`workflow.DraftAnswers`, the answers the notebook saves. Each `UnitAnswer` lists one
-acquisition's channel IDs by C position; each `ChannelAnswer` gives the header names you confirm
-for that ID. Strict answers need the axis roles you confirm, since each acquisition's channel
-count is read through them:
-
-```python
-import morphobricks_preprocessing as mp
-from morphobricks_preprocessing import workflow as wf
-
-scan = mp.scan_dataset("layouts")
-per_condition = {"ctrl": ("DNA", "ACTIN"), "treated": ("ACTIN", "DNA", "FN")}
-answers = wf.DraftAnswers(
-    "absent",  # no published description yet
-    wf.SPEC_COMMIT,
-    conditions={  # treated is compared against ctrl; ctrl against nothing ("")
-        "ctrl": wf.ConditionAnswer("ctrl", reference=""),
-        "treated": wf.ConditionAnswer("treated", reference="ctrl"),
-    },
-    technical_repeats={k: s.proposed for k, s in scan.draft.technical_repeats.items()},
-    repeats={
-        k: wf.RepeatAnswer(r.id.proposed, "2026-12-04") for k, r in scan.draft.repeats.items()
-    },
-    units={
-        (row.condition, row.biological_repeat, row.technical_repeat): wf.UnitAnswer(
-            per_condition[row.condition], "channels"
-        )
-        for row in scan.draft.unit_rows()
-    },
-    channels={
-        "DNA": wf.ChannelAnswer(header_names=("DAPI",)),
-        "ACTIN": wf.ChannelAnswer(header_names=("Actin",)),
-        "FN": wf.ChannelAnswer(header_names=("FN",)),
-    },
-)
-axes = mp.AxisMapping("CYX", ("C", "Y", "X"))  # your confirmation of the roles
-preview = mp.describe_dataset(scan, answers, axes=axes)
-print(preview.ready, preview.blockers, [i.code for i in preview.issues])
-mp.register_dataset(scan, answers, axes=axes)
-result = mp.preprocess_dataset(mp.plan_preprocessing("layouts", axes=axes))
-```
-
-A missing channel stays missing: a later brick asking for `FN` is refused for `ctrl`, and one
-asking for `DNA` reads C0 in `ctrl` and C1 in `treated`. Without `axes`,
-`preview.suggested_axes` shows the roles the headers suggest, for you to review. A folder that
-holds the notebook's saved answers (`morphobricks.draft.json`) is refused
+`workflow.DraftAnswers`, the answers the notebook saves: a `UnitAnswer` per acquisition lists
+its channel IDs by C position, and a `ChannelAnswer` per channel ID the header names you
+confirm. Explicit IDs, explicit pairing, per-repeat comparability and strict answers, with
+complete tested examples, are on the page
+[Describe your experiment](describe-your-experiment.md#different-channel-layouts-strict-answers).
+A folder that holds the notebook's saved answers (`morphobricks.draft.json`) is refused
 (`workflow.DraftExists`): finish them in the notebook, or remove that file deliberately.
 
 ### Changing a published description
@@ -183,6 +149,7 @@ does on reopening: `scan.changed`, `scan.reconciliation.new`, `scan.removals` (o
 condition whose folders are gone) and `scan.headers_changed`. Start from the published answers,
 answer what changed, and register again:
 
+<!-- example: changing-description -->
 ```python
 from dataclasses import replace
 
@@ -236,11 +203,38 @@ Omitted and explicit inputs differ: `exclude=None` keeps the earlier run's exclu
 `exclude=()` clears them; `masks_folder=None` keeps the recorded masks folder,
 `masks_folder=False` drops it.
 
+## Reusing a registered dataset
+
+A registered dataset is reused, not rebuilt. Every later brick opens the output folder with
+`RunInputs.open`, which refuses a run that was stopped or is not current, and an experiment
+holding images or masks the run did not record (`UnrecordedFilesError`). Planning and
+preprocessing again reuses every input the earlier run recorded (axis roles, masks folder,
+exclusions, image type, settings) and reads only new or changed images:
+
+<!-- example: reusing -->
+```python
+import morphobricks_preprocessing as mp
+
+out = "my_experiment_MorphoBricks_Preprocessing"
+inputs = mp.RunInputs.open(out)  # what every later brick opens
+print(inputs.experiment_root, inputs.manifest.image_type)
+
+plan = mp.plan_preprocessing("my_experiment")  # the recorded inputs, nothing restated
+print(plan.axes_source, plan.inputs)
+again = mp.preprocess_dataset(plan)
+print(again.read, again.unchanged)  # nothing read again: every image is unchanged
+```
+
+After images or masks are added, register the change (a new folder needs a new description,
+as above) and run again before a later brick opens the folder. Run settings for a rerun are on
+the [settings page](settings.md).
+
 ## Masks
 
 Masks take four separate steps: register what each mask type is, run preprocessing again so
 the run records them, validate them, then use them.
 
+<!-- example: masks -->
 ```python
 import morphobricks_preprocessing as mp
 from morphobricks_preprocessing import workflow as wf
@@ -265,6 +259,7 @@ refused (`MasksNotConverted`, `mask_files_not_recorded`); outputs are never over
 
 For a run of 8-bit RGB images (the `he-mask` extra installed):
 
+<!-- example: he-tissue-masks -->
 ```python
 import morphobricks_preprocessing as mp
 from morphobricks_preprocessing import workflow as wf
@@ -287,6 +282,7 @@ cells.
 
 With Cellpose installed (the notebook's *Install Cellpose*, or Cellpose 4.2.1.1 yourself):
 
+<!-- example: cellpose -->
 ```python
 from morphobricks_preprocessing import workflow as wf
 from morphobricks_preprocessing.segmentation_cellpose import Settings
