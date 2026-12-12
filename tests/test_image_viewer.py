@@ -398,3 +398,40 @@ def test_the_notebook_shows_the_run_report_formatted_in_its_one_fold(exp):  # no
     assert view.box not in view.widget.children  # no fold inside the Run report fold
     assert "mb-table" in view.text.value and ">Checks</div>" in view.text.value
     assert "The report as plain text" in view.text.value
+
+
+@pytest.mark.parametrize(
+    ("at", "error"),
+    [
+        ({"z": -1}, IndexError),
+        ({"z": 5}, IndexError),  # exactly the length
+        ({"z": 50}, IndexError),
+        ({"t": 3}, IndexError),
+        ({"z": 2.9}, TypeError),
+        ({"z": True}, TypeError),
+        ({"t": "1"}, TypeError),
+    ],
+)
+def test_a_coordinate_outside_the_image_is_refused_not_clamped(tmp_path, monkeypatch, at, error):
+    """#431: no plane is read, and no caption names a plane other than the one asked for."""
+    from morphobricks_preprocessing import image_view
+
+    shape = (3, 5, 2, 8, 9)
+    write(tmp_path / "a.tif", "TZCYX", shape)
+    reads = []
+    monkeypatch.setattr(image_view, "read_plane", lambda *a, **k: reads.append(a))
+    with pytest.raises(error):
+        read_view(
+            tmp_path / "a.tif", AxisMapping("TZCYX", tuple("TZCYX")), shape, ViewRequest(**at)
+        )
+    assert reads == []
+
+
+def test_the_last_position_and_a_numpy_integer_are_accepted(tmp_path):
+    import numpy as np
+
+    shape = (3, 5, 2, 8, 9)
+    write(tmp_path / "a.tif", "TZCYX", shape)
+    mapping = AxisMapping("TZCYX", tuple("TZCYX"))
+    view = read_view(tmp_path / "a.tif", mapping, shape, ViewRequest(z=np.int64(4), t=2))
+    assert (view.z, view.t) == (4, 2) and isinstance(view.z, int)

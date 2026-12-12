@@ -20,6 +20,8 @@ import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+import numpy as np
+
 from .axes import AxisMapping
 from .fingerprint import Fingerprint
 from .header_preview import CHANNELS_SHOWN, checked_shown
@@ -269,12 +271,28 @@ def read_projection_view(
 def _coordinate(
     mapping: AxisMapping, role: str, lengths: dict[str, int], wanted: int | None
 ) -> int | None:
-    """Return the coordinate to read along ``role``: None without that axis, else in range."""
+    """Return the coordinate to read along ``role``: None without that axis, else ``wanted``.
+
+    ``wanted`` None reads the middle Z slice or the first time point. Any other value must be a
+    whole number (an ``int`` or NumPy integer, not a bool) inside the axis: anything else is
+    refused, never clamped or truncated, so a caption never names a plane other than the one
+    shown (#431). Interactive sliders already keep their value inside the axis.
+    """
     if mapping.index_of(role) is None:
         return None
     if wanted is None:
         return middle_slice(lengths[role]) if role == "Z" else 0
-    return max(0, min(int(wanted), lengths[role] - 1))
+    if isinstance(wanted, bool) or not isinstance(wanted, int | np.integer):
+        raise TypeError(
+            f"The {role} coordinate must be a whole number from 0; {wanted!r} "
+            f"({type(wanted).__name__}) is not."
+        )
+    if not 0 <= wanted < lengths[role]:
+        raise IndexError(
+            f"The {role} coordinate {int(wanted)} is outside this image, which has "
+            f"{lengths[role]} {role} position(s) (0 to {lengths[role] - 1})."
+        )
+    return int(wanted)
 
 
 __all__ = [
