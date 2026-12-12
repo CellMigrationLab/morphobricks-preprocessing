@@ -524,7 +524,7 @@ A saved description is written under the output folder's lock, read back, and ch
 |---|---|---|
 | `A_DESCRIPTION_REQUIRED` | `check`, `run` or `masks` was given an experiment with no published description. Nothing is written. Exit status 1. | Publish it: `describe ... --publish`, or save it in the notebook. |
 | `R_DRAFT_EXISTS` | `describe --publish` found answers saved in the notebook. | Finish them in the notebook, or remove the file. |
-| `R_DRAFT_CHANGED` | Another notebook saved answers in the same output folder after yours. Nothing was saved. | Press **Scan the folders** (step 1) to read them, then give your change again. |
+| `R_DRAFT_CHANGED` | Another notebook saved answers in the same output folder after yours. Nothing was saved. | Press **Scan the folders** in step 1 (**Check folder** on the one-page layout) to read them, then give your change again. |
 | `R_FAST_LAYOUT_CONTRADICTION` | An image contradicts the published fast-mode channel list. | Tag that acquisition on its own in the notebook. |
 | `output_locked` | Another run holds the output folder. | Wait, or if it was stopped press **Remove the lock of a stopped run** (`--remove-stale-lock`). Never while another session uses the folder. |
 | `R_UNIT_NOT_HOMOGENEOUS`, `R_HEADER_CONTRADICTION` | The headers no longer fit the published description. | Correct the description (tag the channels again) and publish again. |
