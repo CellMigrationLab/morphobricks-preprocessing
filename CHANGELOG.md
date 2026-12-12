@@ -10,13 +10,16 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
-- **ImageJ length units are matched exactly** (#554, #658). Only the exact short symbols (`um`,
-  `µm`, `nm`, `mm`, `pixel`, ...) are read; a file that writes `UM`, `NM`, `MM` or `Um` is now
-  read as uncalibrated, with the usual warning, instead of being accepted in another case. A
-  rerun on an existing output folder records the new sizes for such files.
+- **ImageJ length units follow the shared case rule** (#554, #658): unit symbols of two letters
+  or fewer (`um`, `µm`, `nm`, `mm`, ...) are matched exactly, longer names (`micron`,
+  `micrometre`, ...) in any case. A file that writes `UM`, `NM`, `MM`, `Um` or `Mm` is now read as
+  uncalibrated on that axis, with the warning `unsupported_pixel_size_unit`, instead of being
+  accepted in another case. A rerun on an existing output folder records the new sizes for such
+  files.
 - **`read_view` refuses coordinates outside the image** (#431, #658): a Z or T coordinate outside
   the image raises `IndexError`, one that is not a whole number `TypeError`, instead of being
-  clamped. The notebook viewers already catch both.
+  clamped. The notebook viewers catch the `IndexError`; their sliders only give whole numbers inside
+  the axis.
 
 ### Documentation
 

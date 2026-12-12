@@ -1756,7 +1756,7 @@ named were not read." instead, since other files may have been read by then.
 | `RUN_FOLDER_STOPPED` | the run stopped (§9.1, unchanged) | `RunStoppedError` |
 | `RUN_FOLDER_REPORT_UNREADABLE` | the stopped run's report cannot be read or is malformed (§9.1) | `RunReportUnreadableError` |
 | `RUN_FOLDER_VERSION` | the run manifest, histogram table (the manifest's `schema_version`), conversion record or run report of another version; `reason` names the file kind and version | `run_folder_version` |
-| `RUN_FOLDER_STALE` | a file the run recorded changed or is gone (image, mask, table, design, calibration, description, conversion record), or `calibration.csv` added; `reason` is `fingerprint`, `content`, `added` or `touched` (below), and `reasons` maps each file to its own | `run_folder_stale` |
+| `RUN_FOLDER_STALE` | a file the run recorded changed or is gone (image, mask, table, design, calibration, `ignored_masks.toml`, description, conversion record), or `calibration.csv` or `ignored_masks.toml` added; `reason` is `fingerprint`, `content`, `added` or `touched` (below), and `reasons` maps each file to its own | `run_folder_stale` |
 | `RUN_FOLDER_MOVED` | every recorded image missing at the experiment root (or every mask at the masks root) | `run_folder_moved` |
 | `RUN_FOLDER_UNRECORDED` | images or masks added since the run (`UnrecordedFilesError`, with `files`) | `run_folder_unrecorded` |
 | `RUN_FOLDER_BUSY` | another run kept publishing while the folder was opened | `run_folder_busy` |
@@ -1770,7 +1770,7 @@ named were not read." instead, since other files may have been read by then.
 | `fingerprint` | the file's size or modification time differ, or it is gone, and whether its content changed is not known (no content SHA-256 recorded for it, the open did not verify content, or a mask) |
 | `content` | its SHA-256 differs from the recorded one |
 | `touched` | its size or modification time differ but its content SHA-256 is the recorded one (an image, when the open verifies content); still refused |
-| `added` | `calibration.csv` added since the run |
+| `added` | `calibration.csv` or `ignored_masks.toml` added since the run |
 
 **A stale image's reason.** An image whose fingerprint (size, modification
 time) is not the recorded one is `RUN_FOLDER_STALE`, always refused. When the open verifies content
