@@ -14,9 +14,11 @@ import os
 import re
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from morphobricks_preprocessing import report_kit
+from described_tree import check_masks, run_described
+from morphobricks_preprocessing import prefill_mapping, report_kit
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.image_qc import METRICS
 from morphobricks_preprocessing.manifest import read_manifest
@@ -180,6 +182,53 @@ def test_the_mask_step_writes_the_page_again(tmp_path):
     page = _page(clean.output)
     assert "written by the mask step" in page
     assert "4 of 4 files checked" in page
+    relationships = clean.output / "mask_relationships.json"
+    digest = hashlib.sha256(relationships.read_bytes()).hexdigest()
+    assert f"Written to mask_relationships.json, SHA-256 {digest}" in page
+    assert report_kit.PENDING_MARK not in page
+
+
+def test_an_interrupted_mask_step_leaves_a_page_marked_outdated(tmp_path, monkeypatch):
+    # Review B2: a page left by an interrupted mask step never presents earlier checks as current.
+    from morphobricks_preprocessing.run import mask_step
+
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32), mask_types=("Cells",))
+
+    def stop(*args, **kwargs):
+        raise RuntimeError("stopped")
+
+    monkeypatch.setattr(mask_step, "check_representation", stop)
+    step = prepare_mask_step(clean.experiment, clean.output)
+    with pytest.raises(RuntimeError, match="stopped"):
+        describe_masks(step)
+    page = _page(clean.output)
+    assert report_kit.PENDING_MARK in page
+    assert "Mask validation was started after this page was written" in page
+    monkeypatch.undo()
+    describe_masks(prepare_mask_step(clean.experiment, clean.output))
+    assert report_kit.PENDING_MARK not in _page(clean.output)
+
+
+def test_masks_of_another_inventory_give_no_relationships(tmp_path):
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32), mask_types=("Cells",))
+    mask = sorted(clean.masks.rglob("*.tif"))[0]
+    stat = mask.stat()
+    os.utime(mask, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
+    describe_masks(prepare_mask_step(clean.experiment, clean.output))
+    page = _page(clean.output)
+    assert "Written to mask_relationships.json" not in page
+
+
+def test_a_binary_refusal_concerns_only_masks_declared_binary():
+    from morphobricks_preprocessing.mask_rules import MASK_CONTRADICTS_REPRESENTATION
+    from morphobricks_preprocessing.report_page_source import _concerns
+    from morphobricks_preprocessing.validation import Severity, ValidationIssue
+
+    issue = ValidationIssue(Severity.ERROR, MASK_CONTRADICTS_REPRESENTATION, "not binary")
+    assert _concerns(issue, "binary")
+    assert not _concerns(issue, "instances")
+    other = ValidationIssue(Severity.ERROR, "R_MASK_SHAPE", "shape")
+    assert _concerns(other, "instances")
 
 
 def test_a_changed_image_gives_no_vignette(run, tmp_path):
@@ -249,3 +298,108 @@ def test_the_file_list_names_only_files_this_package_writes(tmp_path: Path) -> N
     assert "my_notes.txt" not in names
     assert "discovery_report.txt" not in names
     assert REPORT_HTML_FILENAME in names
+
+
+def test_an_ome_zarr_label_changed_inside_its_image_is_no_longer_checked(tmp_path):
+    # Review B1: an embedded label is checked with its own fingerprint, not its image's.
+    pytest.importorskip("zarr")
+    from zarr_tree import write_labels, write_ngff
+
+    image = np.random.default_rng(2).integers(0, 99, (2, 8, 8)).astype(np.uint8)
+    path = write_ngff(tmp_path / "exp/ctrl/a.ome.zarr", image, "tyx")
+    labels = np.zeros((2, 8, 8), np.uint16)
+    labels[:, 2:5, 2:5] = 1
+    write_labels(path, {"cells": labels}, "tyx")
+    result = run_described(tmp_path / "exp", prefill_mapping("TYX"))
+    assert result.written, result.issues
+    output = check_masks(result.output_folder)
+    experiment = tmp_path / "exp"
+    before = recorded_page_inputs(output, experiment, ((), (None, "")), _no_vignettes)
+    assert {f.state for f in before.masks.files} == {CHECKED}
+    labels[:, 5:7, 5:7] = 2
+    write_labels(path, {"cells": labels}, "tyx")
+    after = recorded_page_inputs(output, experiment, ((), (None, "")), _no_vignettes)
+    assert {f.state for f in after.masks.files} == {NO_LONGER}
+
+
+def test_a_content_change_during_the_read_gives_no_vignette(run, monkeypatch):
+    # Review B3: under verify_content the content digest is checked after the reads too.
+    from morphobricks_preprocessing import report_page_vignettes as module
+
+    manifest = read_manifest(run.output / "run_manifest.json")
+    entry = manifest.files[0]
+    digests = iter([entry.content_sha256, "0" * 64])
+    monkeypatch.setattr(module, "current_content", lambda path, memo=None: next(digests))
+    item, reads = module._vignette(entry, run.experiment, "a sample", (True, 1 << 26))
+    assert item.png is None and item.reason == "its content changed while it was read"
+    assert reads == len(entry.channel_ids) + 2
+
+
+def test_the_vignettes_use_the_recorded_memory_limit(run, monkeypatch):
+    from morphobricks_preprocessing import report_page_vignettes as module
+
+    seen = []
+    real = module.read_plane
+
+    def spy(*args, **kwargs):
+        seen.append(kwargs["memory_limit"])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(module, "read_plane", spy)
+    manifest = read_manifest(run.output / "run_manifest.json")
+    vignettes(manifest.files, run.experiment, None, False, memory_limit=12_345_678)
+    assert seen and set(seen) == {12_345_678}
+
+
+def test_the_point_budgets_are_never_exceeded():
+    # Review B4: neither the figure's nor the page's budget is exceeded, flagged points first.
+    from morphobricks_preprocessing.report_page_plots import MAX_POINTS, Cluster, Point
+    from morphobricks_preprocessing.report_page_sections import Figures
+
+    def clusters(n, flagged_every=0):
+        return [
+            Cluster(
+                f"c{c}",
+                f"r{r}",
+                tuple(
+                    Point(float(i), i, flagged=bool(flagged_every) and i % flagged_every == 0)
+                    for i in range(n)
+                ),
+            )
+            for c in range(3)
+            for r in range(40)
+        ]
+
+    figures = Figures([], 10_000, [])
+    drawn, total, _ = figures.add("a", "y", clusters(100, flagged_every=7))
+    assert total == 12_000 and drawn == MAX_POINTS
+    flags = figures.specs[0]["points"]["flag"]
+    assert sum(flags) == sum(1 for i in range(100) if i % 7 == 0) * 120  # every flagged kept
+    drawn, total, _ = figures.add("b", "y", clusters(100))
+    assert drawn == 4000 and figures.budget == 2000
+    drawn, total, _ = figures.add("c", "y", clusters(100))
+    assert drawn == 2000 and figures.budget == 0
+    drawn, total, _ = figures.add("d", "y", clusters(5))
+    assert drawn == 0 and total == 600
+    assert sum(len(s["points"]["x"]) for s in figures.specs) == 10_000
+
+
+def test_flagged_points_past_the_budget_are_counted_as_left_out():
+    from morphobricks_preprocessing.report_page_plots import Cluster, Point
+    from morphobricks_preprocessing.report_page_sections import Figures, drawn_note
+
+    many = [Cluster("c", "r", tuple(Point(float(i), i, flagged=True) for i in range(50)))]
+    figures = Figures([], 20, [])
+    drawn, total, left_out = figures.add("a", "y", many)
+    assert (drawn, total, left_out) == (20, 50, 30)
+    assert "30 flagged images not drawn" in drawn_note(drawn, total, left_out, "images")
+
+
+def test_a_page_too_large_for_the_notebook_is_named_by_its_path(tmp_path, monkeypatch):
+    from morphobricks_preprocessing import notebook_report_link as module
+
+    page = tmp_path / REPORT_HTML_FILENAME
+    page.write_text("<!doctype html><p>page</p>", encoding="utf-8")
+    monkeypatch.setattr(module, "MAX_EMBEDDED", 10)
+    markup = module.report_link_html(page, "Ready.")
+    assert "base64" not in markup and str(page) in markup

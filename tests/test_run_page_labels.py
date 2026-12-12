@@ -6,18 +6,16 @@ edited since keeps the folder labels. The widgets are driven headless; plots are
 figures they draw.
 """
 
+import html
+import json
 from dataclasses import replace
 
 import pytest
 
 from channel_images import write_masks
-from morphobricks_preprocessing.description_file import DESCRIPTION_FILENAME
 from morphobricks_preprocessing.notebook_values import natural_key
 from morphobricks_preprocessing.run_labels import (
-    NO_LABELS,
     RunLabels,
-    labels_from_description,
-    recorded_labels,
 )
 from morphobricks_preprocessing.validation import warning
 from test_notebook_check_save import TAGS, add_folder, answer_all, opened
@@ -71,62 +69,49 @@ def texts(figure):
     return found
 
 
-# --- 1. channel IDs on the plot tabs ----------------------------------------------------------
+# --- 1. channel IDs on the report page's tabs ------------------------------------------------
+# The run's plots moved from the notebook to the report page (report.html): the same labels.
 
 
-def test_a_described_run_names_the_plot_tabs_and_titles_by_channel_id(tmp_path, figures):
-    # Schema version 5: the table itself names the channels by canonical ID, sorted.
-    nb, _ = described(tmp_path)
-    assert nb.run().written
-    panel = nb.run_checks
-    assert [label for label, _ in panel.channel.options] == sorted(TAGS)
-    assert [value for _, value in panel.channel.options] == sorted(TAGS)
-    assert any("Channel ACTIN: one point per image" in t for t in texts(figures[-2]))
-    panel.channel.value = "DNA"
-    assert any("Channel DNA: one curve per biological repeat" in t for t in texts(figures[-1]))
+def _figures(out):
+    """Return the report page's figure specifications (its embedded JSON)."""
+    page = (out / "report.html").read_text(encoding="utf-8")
+    island = page.split('<script type="application/json" id="figure-data">', 1)[1]
+    return json.loads(html.unescape(island.split("</script>", 1)[0]))
 
 
-def test_a_description_edited_after_the_run_is_not_used(tmp_path):
+def _repeat_figures(out):
+    data = _figures(out)
+    specs = data["figures"]
+    return [s for s in specs if s["id"].startswith("repeats-")]
+
+
+def test_a_described_run_names_the_plot_tabs_and_titles_by_channel_id(tmp_path):
     nb, out = described(tmp_path)
     assert nb.run().written
-    assert recorded_labels(out).repeat("drug", "day2") == "rep2"
-    path = out / DESCRIPTION_FILENAME
-    path.write_bytes(path.read_bytes() + b"\n# edited\n")  # not the bytes the run read
-    assert recorded_labels(out) is NO_LABELS and NO_LABELS.repeat("drug", "day2") == "day2"
-    assert recorded_labels(out / "missing") is NO_LABELS
+    labels = sorted(s["ylabel"] for s in _repeat_figures(out))
+    assert labels == [f"median intensity, {tag}" for tag in sorted(TAGS)]
 
 
-def test_channels_are_shown_by_the_table_ids_whatever_their_position(tmp_path):
-    # Stage 3: units may list their channels in any order; the labels never map positions.
+# --- 2. replicate IDs on the report page -------------------------------------------------------
+
+
+def test_a_described_run_uses_the_replicate_id_not_the_folder_name(tmp_path):
     nb, out = described(tmp_path)
     assert nb.run().written
-    from morphobricks_preprocessing.description_file import read_description
-
-    labels = labels_from_description(read_description(out / DESCRIPTION_FILENAME))
-    assert [labels.channel(channel) for channel in TAGS] == TAGS
-    assert NO_LABELS.channel("PHASE") == "PHASE"
+    for spec in _repeat_figures(out):
+        repeats = [c["repeat"] for c in spec["clusters"]]
+        assert "rep2" in repeats and "day2" not in repeats
 
 
-# --- 2. replicate IDs in plots and legends ----------------------------------------------------
-
-
-def test_a_described_run_uses_the_replicate_id_not_the_folder_name(tmp_path, figures):
-    nb, _ = described(tmp_path)
-    assert nb.run().written
-    boxes, curves = texts(figures[-2]), texts(figures[-1])
-    assert "drug / rep2" in boxes and "drug / day2" not in boxes
-    assert "rep2" in curves and "day2" not in curves  # the legend of drug's panel
-    assert not any("day2" in t for t in boxes + curves)
-
-
-def test_replicates_within_a_condition_are_ordered_by_replicate_id(tmp_path, figures):
+def test_replicates_within_a_condition_are_ordered_by_replicate_id(tmp_path):
     # drug/day2 is replicate rep2: by folder name it came before drug/rep1 (PR #241 kept that).
-    nb, _ = described(tmp_path)
+    nb, out = described(tmp_path)
     assert nb.run().written
-    ticks = [t.get_text() for t in figures[-2].axes[1].get_xticklabels()]
-    assert ticks == ["ctrl / rep1", "ctrl / rep2", "drug / rep1", "drug / rep2"]
-    (drug,) = [axes for axes in figures[-1].axes if axes.get_title() == "drug"]
-    assert [t.get_text() for t in drug.get_legend().get_texts()] == ["rep1", "rep2"]
+    for spec in _repeat_figures(out):
+        names = [c["name"] for c in spec["conditions"]]
+        found = [(names[c["condition"]], c["repeat"]) for c in spec["clusters"]]
+        assert found == [("ctrl", "rep1"), ("ctrl", "rep2"), ("drug", "rep1"), ("drug", "rep2")]
 
 
 # --- 3. the no-problems icon -------------------------------------------------------------------

@@ -29,6 +29,7 @@ from ..manifest import MANIFEST_FILENAME
 from ..mask_representation import REPRESENTATION_FILENAME
 from ..mask_scan import MASK_REPORT_FILENAME, MaskReport
 from ..masks import MaskInventory
+from ..report_kit import mark_pending
 from ..report_page import REPORT_HTML_FILENAME, failure_page, render_page
 from ..report_page_model import RUN, Findings, scrub
 from ..report_page_source import (
@@ -100,8 +101,16 @@ def write_run_page(
         manifest = read_manifest(manifest_path)
         states = mask_page(manifest, described, run.output)
         findings = Findings(RUN, checks[0], checks[1])
+        # verify_content: no content check here, the run's last check before its commit
+        # (pipeline._final_content_check) hashes every image after this page is staged.
         shown = vignettes(
-            manifest.files, root, checks[0], bool(manifest.settings.verify_content), roots
+            manifest.files,
+            root,
+            checks[0],
+            False,
+            roots,
+            identity=checks[1],
+            memory_limit=manifest.settings.memory_limit,
         )
         inputs = page_inputs(manifest_path, described, report, findings, (qc, states, shown), roots)
         page = render_page(inputs, _outputs(run.output, staged, removes))
@@ -144,6 +153,8 @@ def refresh_page(
                 findings.intensity,
                 bool(inputs.manifest.settings.verify_content),
                 roots,
+                identity=findings.identity,
+                memory_limit=inputs.manifest.settings.memory_limit,
             )
 
         page_in = recorded_page_inputs(
@@ -154,26 +165,48 @@ def refresh_page(
         problem = scrub(f"The recorded outputs could not be verified: {exc}", roots)
         logger.warning("The report page shows why it could not be built: %s", problem)
         page = failure_page(None, problem)
-    except Exception:  # the earlier page stays: it can only under-report validation
+    except Exception:  # the earlier page stays, marked by mark_page_pending
         logger.warning("The report page could not be written again", exc_info=True)
         return None
     return write_text_atomic(output / REPORT_HTML_FILENAME, page)
 
 
+def mark_page_pending(output: Path) -> None:
+    """Mark the published page as possibly outdated before the mask step writes its records."""
+    path = Path(output) / REPORT_HTML_FILENAME
+    if not path.is_file() or path.is_symlink():
+        return
+    page = path.read_text(encoding="utf-8")
+    marked = mark_pending(page)
+    if marked != page:
+        write_text_atomic(path, marked)
+
+
 def _same_masks(recorded: Mapping | None, inventory: MaskInventory, root: Path) -> bool:
-    """Return True when the step's masks are the run's: folder, paths and fingerprints."""
+    """Return True when the step's masks are the run's recorded inventory.
+
+    Folder, and for every file its image, type, path, source and axes, with the fingerprint
+    bound when the step read its header (not a fingerprint taken now) equal to the recorded one.
+    """
     if not recorded:
         return False
     given = recorded.get("folder") or None
     folder = None if inventory.folder is None else Path(inventory.folder).resolve()
     if (given is None) != (folder is None) or (folder is not None and Path(given) != folder):
         return False
-    files = {f["path"]: Fingerprint.recorded(f) for f in recorded.get("files", [])}
     try:
-        now = {m.path: Fingerprint.of(m.location(inventory.folder, root)) for m in inventory.files}
-    except OSError:
+        files = {
+            (f["image"], f["type"], f["path"], f["source"], f.get("axes", "")): (
+                Fingerprint.recorded(f)
+            )
+            for f in recorded.get("files", [])
+        }
+    except (KeyError, TypeError, ValueError):
         return False
+    if any(m.bound is None for m in inventory.files):
+        return False
+    now = {(m.image, m.mask_type, m.path, m.source, m.axes): m.bound for m in inventory.files}
     return now == files
 
 
-__all__ = ["REPORT_HTML_FILENAME", "refresh_page", "write_run_page"]
+__all__ = ["REPORT_HTML_FILENAME", "mark_page_pending", "refresh_page", "write_run_page"]

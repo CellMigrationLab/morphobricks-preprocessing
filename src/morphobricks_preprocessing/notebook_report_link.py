@@ -1,10 +1,13 @@
 """The notebook's link to the run's report page: one click opens ``report.html`` in a new tab.
 
 A notebook served by Colab or Jupyter cannot link to a file of the output folder by its path,
-so the link opens a copy of the page held by the browser (a ``Blob`` URL made when the link is
-shown). The page is self-contained (design html-report.md section 8), so the copy is the page.
-The page is read once, when the run (or the mask step) has written it; the copy shown is that
-snapshot, and the path of the file on disk is shown beside it.
+so the page is embedded once, as a ``data:`` URL: a **Download report.html** link that works
+without JavaScript, and, where the notebook runs scripts, an **Open the report in a new tab**
+link made from the same bytes (a ``Blob`` URL). The page is self-contained (design html-report.md
+section 8), so the copy is the page: the snapshot written by the run or the mask step. The path
+of the file on disk is always shown, and a page over :data:`MAX_EMBEDDED` bytes is not embedded
+(the path only), so the saved notebook stays small. Above the link, a short summary of the
+run's warnings (no plots) is shown by the caller.
 """
 
 from __future__ import annotations
@@ -17,25 +20,44 @@ from pathlib import Path
 
 import ipywidgets as widgets
 
+from . import notebook_style as ui
+from .notebook_plots import intensity_findings_html
+from .run import RunResult
 from .run.report_step import REPORT_HTML_FILENAME
 
 _SHOWN = itertools.count(1)
+
+
+def _count(n: int, word: str) -> str:
+    """Return ``"1 warning"`` or ``"2 warnings"``."""
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+MAX_EMBEDDED = 4_000_000
+"""Bytes of a page embedded in the notebook at most; a larger page is named by its path only."""
 _LINK = """<div class="mb-help">{intro} <a id="{key}" href="#" target="_blank" rel="noopener"
-style="font-weight:600">Open the report in a new tab</a>
-<span style="color:#6b7280">({path})</span></div>
-<script type="application/octet-stream" id="{key}-page">{data}</script>
+style="font-weight:600;display:none">Open the report in a new tab</a>
+<a id="{key}-file" download="report.html" href="data:text/html;base64,{data}">Download
+report.html</a> (opens in any browser) <span style="color:#6b7280">· {path}</span></div>
 <script>(function () {{
   var link = document.getElementById("{key}");
-  var data = document.getElementById("{key}-page");
-  if (!link || !data) return;
-  var bytes = Uint8Array.from(atob(data.textContent), function (c) {{ return c.charCodeAt(0); }});
+  var file = document.getElementById("{key}-file");
+  if (!link || !file) return;
+  var data = file.getAttribute("href").split(",")[1];
+  var bytes = Uint8Array.from(atob(data), function (c) {{ return c.charCodeAt(0); }});
   link.href = URL.createObjectURL(new Blob([bytes], {{ type: "text/html" }}));
+  link.style.display = "inline";
+  link.insertAdjacentText("afterend", " · ");
 }})();</script>"""
+_PATH_ONLY = """<div class="mb-help">{intro} The page is too large to show here: open
+<b>{path}</b> in a browser.</div>"""
 
 
 def report_link_html(page: Path, intro: str) -> str:
-    """Return the markup of a link opening ``page`` in a new tab, with its path beside it."""
+    """Return the markup that opens or downloads ``page``, with its path beside it."""
     raw = page.read_bytes()
+    if len(raw) > MAX_EMBEDDED:
+        return _PATH_ONLY.format(intro=html.escape(intro), path=html.escape(str(page)))
     # One ID per link shown: the same page can be linked twice in one notebook.
     key = f"mb-report-{hashlib.sha256(raw).hexdigest()[:12]}-{next(_SHOWN)}"
     return _LINK.format(
@@ -56,20 +78,58 @@ class ReportLink:
         """Show nothing (a new run, or a run that wrote no page)."""
         self.widget.outputs = ()  # set, not cleared: nothing is printed outside a kernel
 
-    def show(self, output_folder: Path | None, intro: str = "The report page is ready.") -> bool:
-        """Show the link to ``output_folder``'s page; return False when there is no page."""
+    def show(
+        self,
+        output_folder: Path | None,
+        intro: str = "The report page is ready.",
+        summary: str = "",
+    ) -> bool:
+        """Show ``summary`` (HTML) and the link to ``output_folder``'s page.
+
+        Returns False when there is no page; the summary is shown either way.
+        """
         self.clear()
-        if output_folder is None:
-            return False
-        page = Path(output_folder) / REPORT_HTML_FILENAME
-        try:
-            markup = report_link_html(page, intro)
-        except OSError:
-            return False
-        self.widget.outputs = (
-            {"output_type": "display_data", "data": {"text/html": markup}, "metadata": {}},
-        )
-        return True
+        markup = ""
+        if output_folder is not None:
+            page = Path(output_folder) / REPORT_HTML_FILENAME
+            try:
+                markup = report_link_html(page, intro)
+            except OSError:
+                markup = ""
+        if summary or markup:
+            self.widget.outputs = (
+                {
+                    "output_type": "display_data",
+                    "data": {"text/html": summary + markup},
+                    "metadata": {},
+                },
+            )
+        return bool(markup)
 
 
-__all__ = ["ReportLink", "report_link_html"]
+def warnings_summary(result: RunResult) -> str:
+    """Return a short summary of a run's warnings (no plots), shown above the report link.
+
+    Never a green verdict: an empty list means no warning among the checks that were made.
+    """
+    lines = []
+    intensity = result.intensity
+    if intensity is not None:
+        made = "" if not intensity.notes else f"; {_count(len(intensity.notes), 'check')} not made"
+        lines.append(f"Intensity checks: {_count(len(intensity.warnings), 'warning')}{made}.")
+    identity = result.channel_identity
+    if identity is not None:
+        lines.append(f"Channel identity: {_count(len(identity.findings), 'finding')}.")
+    if not lines:
+        return ""
+    lines.append(
+        "No warning means none among the checks that could be made. The report page shows "
+        "what each check covered."
+    )
+    summary = ui.status("info", "What the run's checks found", lines)
+    if intensity is not None and intensity.warnings:
+        summary += intensity_findings_html(intensity)
+    return summary
+
+
+__all__ = ["MAX_EMBEDDED", "ReportLink", "report_link_html", "warnings_summary"]

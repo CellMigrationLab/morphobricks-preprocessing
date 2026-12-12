@@ -25,6 +25,7 @@ from .image_qc_table import QcRow
 from .intensity import IntensityReport
 from .manifest import RunManifest
 from .mask_scan import MaskReport
+from .notebook_values import natural_key
 
 RUN = "run"
 """Findings computed by the run that wrote the page's generation."""
@@ -82,6 +83,8 @@ class MaskPage:
         The mask step's relationships, only when its inventory is the generation's.
     relationships_note
         Why no relationships are shown, when none are.
+    relationships_sha256
+        SHA-256 of the ``mask_relationships.json`` the relationships shown were written to.
     """
 
     declared: tuple[tuple[str, str, str], ...] = ()
@@ -90,6 +93,7 @@ class MaskPage:
     written_by_mask_step: bool = False
     relationships: MaskReport | None = None
     relationships_note: str = ""
+    relationships_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -162,6 +166,24 @@ class PageInputs:
     qc_note: str = ""
     roots: tuple[str, ...] = ()
     records_used: tuple[tuple[str, str], ...] = ()
+
+    def repeat(self, condition: str, folder: str) -> str:
+        """Return how a biological-repeat folder is shown: its declared ID, else the folder."""
+        ids = repeat_ids(self.description) if self.description is not None else {}
+        return ids.get((condition, folder), folder)
+
+    def repeat_order(self, condition: str, folder: str) -> tuple:
+        """Return a repeat's sort key: condition, declared ID in natural order, then folder."""
+        return (condition, natural_key(self.repeat(condition, folder)), folder)
+
+
+def repeat_ids(description: Description) -> dict[tuple[str, str], str]:
+    """Return the replicate ID ``description`` declares for each (condition, repeat) folder."""
+    return {
+        (description.conditions[condition].source_folder, member.source_repeat): repeat_id
+        for repeat_id, repeat in description.repeats.items()
+        for condition, member in repeat.members.items()
+    }
 
 
 def scrub(text: str, roots: Sequence[str]) -> str:

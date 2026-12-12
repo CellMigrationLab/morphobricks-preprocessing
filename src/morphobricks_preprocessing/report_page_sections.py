@@ -63,12 +63,25 @@ class Figures:
 
     def add(
         self, figure_id: str, ylabel: str, clusters: Sequence[Cluster], log: bool = False
-    ) -> tuple[int, int]:
-        """Add a strip figure within the remaining budget; return ``(drawn, total)``."""
+    ) -> tuple[int, int, int]:
+        """Add a strip figure within the remaining budget.
+
+        Returns ``(drawn, total, flagged left out)``; the budget never goes below 0, so the
+        page's figures together never draw more than its budget.
+        """
         spec, drawn, total = strip_figure(figure_id, ylabel, clusters, self.budget, log)
-        self.budget = max(1, self.budget - drawn)
+        self.budget = max(0, self.budget - drawn)
         self.specs.append(spec)
-        return drawn, total
+        return drawn, total, spec["flagged_left_out"]
+
+
+def drawn_note(drawn: int, total: int, left_out: int, unit: str) -> str:
+    """Return a figure caption's note of the points it leaves out (empty when none)."""
+    if drawn >= total:
+        return ""
+    note = f" {drawn} of {total} {unit} drawn (the page's point limits)"
+    note += f"; {left_out} flagged {unit} not drawn, listed in the tables." if left_out else "."
+    return note
 
 
 def findings_chips(warnings: int, errors: int = 0, coverage: str = "full") -> tuple[str, ...]:
@@ -334,11 +347,14 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
     """Return one tab per channel: image medians per repeat, and their table."""
     panels = []
     for index, channel in enumerate(intensity.channel_ids):
-        boxes = repeat_boxes(intensity, channel)
+        boxes = sorted(
+            repeat_boxes(intensity, channel),
+            key=lambda b: inputs.repeat_order(b.condition, b.biological_repeat),
+        )
         clusters = [
             Cluster(
                 b.condition,
-                b.biological_repeat,
+                inputs.repeat(b.condition, b.biological_repeat),
                 tuple(
                     Point(value, figures.name(path), ", ".join(codes), bool(codes))
                     for path, value, codes in zip(b.paths, b.medians, b.flagged, strict=True)
@@ -348,15 +364,20 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
             for b in boxes
         ]
         figure_id = f"repeats-{index}"
-        drawn, total = figures.add(figure_id, f"median intensity, {channel}", clusters)
+        drawn, total, left_out = figures.add(figure_id, f"median intensity, {channel}", clusters)
         caption = (
             f"One point per image: its median intensity in {channel} over all its planes. "
             "Images circled are named by a warning; a repeat marked ⚠ is named as shifted. "
         )
-        if drawn < total:
-            caption += f"{drawn} of {total} images drawn (an even subset of each repeat)."
+        caption += drawn_note(drawn, total, left_out, "images").lstrip()
         rows = [
-            (b.condition, b.biological_repeat, path, f"{value:.6g}", ", ".join(codes))
+            (
+                b.condition,
+                inputs.repeat(b.condition, b.biological_repeat),
+                path,
+                f"{value:.6g}",
+                ", ".join(codes),
+            )
             for b in boxes
             for path, value, codes in zip(b.paths, b.medians, b.flagged, strict=True)
         ]
@@ -437,6 +458,7 @@ __all__ = [
     "UNAVAILABLE",
     "counts_line",
     "data_section",
+    "drawn_note",
     "findings_chips",
     "identity_section",
     "images_section",

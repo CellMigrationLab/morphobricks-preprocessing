@@ -9,9 +9,11 @@ biological repeat, as MorphoCoverage's feature figures group their observations.
 - **Colours:** MorphoCoverage's condition palette (``_palette.COLOURS``, ``8019a9c``): up to 12
   conditions each its own colour, in their sorted order; past 12, the others grey.
 - **Budget:** at most :data:`MAX_POINTS` points per figure (MorphoCoverage's), and the page's
-  figures share :data:`PAGE_POINTS`. Past it, each cluster keeps a share in proportion to its
-  size (at least one point), chosen evenly along its points, and every point named by a warning
-  is kept; the figure says how many it draws.
+  figures share :data:`PAGE_POINTS`; neither is ever exceeded. Past the budget the points named
+  by a warning are kept first (in cluster order, while they fit), then the other points share
+  what is left in proportion to each cluster's size (largest remainders, so a small cluster may
+  draw none), chosen evenly along the cluster; the figure says how many it draws and how many
+  flagged points it had to leave out.
 - **Determinism:** no randomness; a point's horizontal place in its cluster is set by its rank;
   values are written with 6 significant digits.
 """
@@ -81,12 +83,44 @@ def _number(value: float) -> float:
     return float(f"{value:.6g}")
 
 
-def _kept(points: Sequence[Point], quota: int) -> list[Point]:
-    """Return ``quota`` points chosen evenly along ``points``, with every flagged point."""
+def _even(points: Sequence[Point], quota: int) -> list[Point]:
+    """Return ``quota`` of ``points`` chosen evenly along them, in their order."""
     if quota >= len(points):
         return list(points)
+    if quota <= 0:
+        return []
     chosen = set(np.linspace(0, len(points) - 1, quota).round().astype(int).tolist())
-    return [p for i, p in enumerate(points) if i in chosen or p.flagged]
+    return [p for i, p in enumerate(points) if i in chosen]
+
+
+def allocate(usable: Sequence[Sequence[Point]], cap: int) -> tuple[list[list[Point]], int]:
+    """Return the points each cluster draws within ``cap``, and the flagged points left out.
+
+    Flagged points first, in cluster order, while they fit; the rest of the budget is shared by
+    the other points in proportion to each cluster's count, by largest remainder (ties to the
+    earlier cluster). The result never holds more than ``cap`` points.
+    """
+    cap = max(0, cap)
+    if sum(len(points) for points in usable) <= cap:
+        return [list(points) for points in usable], 0
+    flagged = [[p for p in points if p.flagged] for points in usable]
+    plain = [[p for p in points if not p.flagged] for points in usable]
+    room, kept, left_out = cap, [], 0
+    for points in flagged:
+        kept.append(points[:room])
+        left_out += max(0, len(points) - room)
+        room -= len(kept[-1])
+    total = sum(len(points) for points in plain)
+    shares = [room * len(points) / total if total else 0.0 for points in plain]
+    quotas = [int(share) for share in shares]
+    order = sorted(range(len(plain)), key=lambda i: (-(shares[i] - quotas[i]), i))
+    for i in order[: room - sum(quotas)]:
+        quotas[i] += 1
+    drawn = []
+    for mine, points, quota in zip(kept, plain, quotas, strict=True):
+        keep = {id(p) for p in mine} | {id(p) for p in _even(points, quota)}
+        drawn.append([p for p in usable[len(drawn)] if id(p) in keep])
+    return drawn, left_out
 
 
 def strip_figure(
@@ -103,14 +137,15 @@ def strip_figure(
         [p for p in k.points if np.isfinite(p.value) and (p.value > 0 or not log)] for k in clusters
     ]
     total = sum(len(points) for points in usable)
-    cap = min(cap, MAX_POINTS)
+    cap = max(0, min(cap, MAX_POINTS))
+    chosen, left_out = allocate(usable, cap)
     conditions = list(dict.fromkeys(k.condition for k in clusters))
     colours = condition_colours(conditions)
     spec: dict = {"id": figure_id, "ylabel": ylabel, "log": log, "clusters": [], "conditions": []}
     xs: dict[str, list[float]] = {c: [] for c in conditions}
     points = {"x": [], "y": [], "cluster": [], "name": [], "note": [], "flag": []}
     x, last = 0.0, None
-    for index, (found, values) in enumerate(zip(clusters, usable, strict=True)):
+    for index, (found, drawn) in enumerate(zip(clusters, chosen, strict=True)):
         if last is not None:
             x += 1.0 + (CONDITION_GAP if found.condition != last else 0.0)
         last = found.condition
@@ -123,8 +158,6 @@ def strip_figure(
                 "marked": found.marked,
             }
         )
-        quota = len(values) if total <= cap else max(1, int(cap * len(values) / total))
-        drawn = _kept(values, quota)
         for rank, point in enumerate(drawn):
             offset = 0.0 if len(drawn) == 1 else SPREAD * ((rank + 0.5) / len(drawn) - 0.5)
             points["x"].append(round(x + offset, 3))
@@ -138,6 +171,7 @@ def strip_figure(
         for c in conditions
     ]
     spec["points"] = points
+    spec["flagged_left_out"] = left_out
     return spec, len(points["x"]), total
 
 
@@ -158,6 +192,7 @@ __all__ = [
     "PAGE_POINTS",
     "Cluster",
     "Point",
+    "allocate",
     "condition_colours",
     "figure_block",
     "strip_figure",

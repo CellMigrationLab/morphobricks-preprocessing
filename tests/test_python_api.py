@@ -511,9 +511,24 @@ def test_the_steps_before_the_run_decode_no_pixel(tmp_path):
     with decoder_spy() as calls:
         assert mp.preprocess_dataset(mp.plan_preprocessing(root, out)).written
     assert calls.total > 0  # the run reads the pixels (the spy sees them)
-    with decoder_spy() as calls:
-        assert mp.preprocess_dataset(mp.plan_preprocessing(root, out)).written
-    assert calls.total == 0, calls.counts  # unchanged images are not read again
+    from morphobricks_preprocessing.run import report_step
+
+    previews, real = [], report_step.vignettes
+
+    def counted(*args, **kwargs):  # the report page's previews (#573), bounded and checked
+        before = calls.total
+        found = real(*args, **kwargs)
+        previews.append(calls.total - before)
+        return found
+
+    report_step.vignettes = counted
+    try:
+        with decoder_spy() as calls:
+            assert mp.preprocess_dataset(mp.plan_preprocessing(root, out)).written
+    finally:
+        report_step.vignettes = real
+    # Unchanged images are not read again: the only decodes are the report page's previews.
+    assert previews and calls.total == sum(previews), (calls.counts, previews)
 
 
 def test_a_publication_from_a_stale_scan_is_refused_and_changes_nothing(tmp_path):

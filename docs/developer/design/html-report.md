@@ -135,9 +135,9 @@ accuracy.
 
 When the mask step runs before any completed run there is no generation: no page is written.
 
-Limitation: a label embedded in an OME-Zarr image is verified with its image, whose fingerprint
-leaves the `labels` group out; a label changed inside an unchanged image is not detected by the
-page. The page's masks section says so.
+A mask file is checked against its recorded fingerprint with the same function `RunInputs`
+uses (`run_inputs.mask_unchanged`): a label embedded in an OME-Zarr image, or a suffix mask, with
+its own fingerprint, so a label changed inside an unchanged image is shown as no longer checked.
 
 ## 6. Image QC presentation registry
 

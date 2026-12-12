@@ -485,16 +485,25 @@ class RunInputs(
 
     def _mask_unchanged(self, recorded: Mapping) -> bool:
         """Return True when a mask's fingerprint is the one the run recorded."""
-        if recorded["source"] == FOLDER:
-            if self.masks_root is None:
-                return False
-            where = self.masks_root / recorded["path"]
-        else:
-            where = self.experiment_root / recorded["path"]
-        try:
-            return Fingerprint.of(where) == Fingerprint.recorded(recorded)
-        except FileNotFoundError:
+        return mask_unchanged(recorded, self.experiment_root, self.masks_root)
+
+
+def mask_unchanged(recorded: Mapping, experiment_root: Path, masks_root: Path | None) -> bool:
+    """Return True when a recorded mask still has the fingerprint the run recorded.
+
+    A masks-folder file is found under ``masks_root``; an embedded label or a suffix mask under
+    ``experiment_root``, with its own fingerprint (not its image's).
+    """
+    if recorded["source"] == FOLDER:
+        if masks_root is None:
             return False
+        where = masks_root / recorded["path"]
+    else:
+        where = experiment_root / recorded["path"]
+    try:
+        return Fingerprint.of(where) == Fingerprint.recorded(recorded)
+    except FileNotFoundError:
+        return False
 
 
 def open_checked(

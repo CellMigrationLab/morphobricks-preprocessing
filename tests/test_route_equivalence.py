@@ -40,7 +40,7 @@ import pytest
 
 import morphobricks_preprocessing as mp
 from channel_images import write_channels
-from manifest_digests import checked_manifest_digest
+from manifest_digests import RECORDS, checked_manifest_digest, record_digest_pattern
 from morphobricks_preprocessing import workflow as wf
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.run_request import DEFAULT, GIVEN, RECORDED, resolve_run_request
@@ -87,19 +87,27 @@ PAGE_META = re.compile(rb'<meta name="morphobricks-run-manifest-sha256" content=
 WRITTEN_AT = re.compile(rb"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00")
 
 
+def masked_page(page: bytes) -> bytes:
+    """Return a report page with its manifest's hash and written_at, and the digests of
+    ``RECORDS``, masked: each checked against its file before (``checked_manifest_digest``)."""
+    found = PAGE_META.search(page)
+    page = page.replace(found.group(1), b"<volatile>") if found else page
+    for record in RECORDS:
+        page = record_digest_pattern(record).sub(
+            lambda m: m.group(0).replace(m.group(1), b"<volatile>"), page
+        )
+    return WRITTEN_AT.sub(b"<volatile>", page)
+
+
 def _report_page(first: bytes, second: bytes, name: str) -> list[str]:
     """Compare the report page byte for byte, but for the manifest's hash and its written_at.
 
     Both are the manifest's own volatile values, which the page repeats: every occurrence of
     the hash its ``<meta>`` names (checked against the route's own manifest before, _written)
-    and the run's time. Every other byte counts.
+    and the run's time; and the digests of the records that hold them (``RECORDS``, each checked
+    against its file before). Every other byte counts.
     """
-    masked = []
-    for page in (first, second):
-        found = PAGE_META.search(page)
-        page = page.replace(found.group(1), b"<volatile>") if found else page
-        masked.append(WRITTEN_AT.sub(b"<volatile>", page))
-    return value_differences(*masked, name)
+    return value_differences(masked_page(first), masked_page(second), name)
 
 
 COMPARE = {"discovery_report.txt": _report_text, "report.html": _report_page}
@@ -388,8 +396,9 @@ def test_one_partial_settings_file_writes_the_same_outputs_on_every_route(tmp_pa
     after = read_output(out, VOLATILE.with_roots(root))
     kept = sorted(name for name in before if not name.startswith("discovery_report"))
     assert sorted(after) == sorted(before)
-    assert_routes_identical(
-        {"before": {n: before[n] for n in kept}, "saved": {n: after[n] for n in kept}}
+    assert_routes_identical(  # the page names the new discovery report's digest: masked
+        {"before": {n: before[n] for n in kept}, "saved": {n: after[n] for n in kept}},
+        compare=COMPARE,
     )
 
 

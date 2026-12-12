@@ -114,4 +114,29 @@ def checked_manifest_digest(out: Path) -> str:
     assert len(found.get(PAGE, ())) >= 2, (PAGE, found.get(PAGE))
     for name, values in found.items():
         assert values == [digest] * len(values), (name, values, digest)
+    checked_record_digests(out)
     return digest
+
+
+RECORDS = ("discovery_report.json", "mask_representation.json", "mask_relationships.json")
+"""Records whose digests the page shows and whose bytes differ by route (they hold the route's
+own manifest SHA-256 or paths): each digest is checked against the file before it is masked."""
+
+
+def record_digest_pattern(name: str) -> re.Pattern:
+    """Return the pattern of a digest the page gives for ``name`` (table cell or sentence)."""
+    return re.compile(rf"{re.escape(name)}(?:</td><td>|, SHA-256 )([0-9a-f]{{64}})".encode())
+
+
+def checked_record_digests(out: Path) -> None:
+    """Check that every digest the page gives of a :data:`RECORDS` file is that file's."""
+    page_path = out / PAGE
+    if not page_path.is_file():
+        return
+    page = page_path.read_bytes()
+    for name in RECORDS:
+        shown = {m.decode() for m in record_digest_pattern(name).findall(page)}
+        if not shown:
+            continue
+        actual = hashlib.sha256((out / name).read_bytes()).hexdigest()
+        assert shown == {actual}, (name, shown, actual)

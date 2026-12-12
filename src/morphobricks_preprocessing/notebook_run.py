@@ -35,7 +35,7 @@ from .notebook_options import (
 from .notebook_plots import IntensityPanel
 from .notebook_progress import BUSY_NOTE, COUNTED_PHASES, PREPARING
 from .notebook_render import _bins_help, _label, blocked_line, change_lines, issues_html
-from .notebook_report_link import ReportLink
+from .notebook_report_link import ReportLink, warnings_summary
 from .notebook_run_attempt import _RunAttempt
 from .notebook_run_settings import _RunSettingsFile
 from .report import issue_counts, rebuild_line
@@ -83,8 +83,8 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             "Intensity check limits",
             "The limits of the intensity checks the run makes from its histogram table. The "
             "run records them in <b>run_manifest.json</b>; a change here is used by the next "
-            "run. The checks' warnings and plots are on the report page the run writes "
-            "(<b>report.html</b>, opened with the link under the run's result).",
+            "run. A summary of the warnings is shown under the run's result; the plots and "
+            "details are on the report page the run writes (<b>report.html</b>).",
             limits_only=True,
         )
         self.report_link = ReportLink()
@@ -480,7 +480,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         if result.written:
             self._recorded_after_run(result)  # bound to the generation it wrote (bw B2)
             self._refresh_mask_step(open_run=True)  # the press opens the run it wrote (bc B4)
-            self.report_link.show(result.output_folder)
+            self.report_link.show(result.output_folder, summary=warnings_summary(result))
         self._show_log()
         if result.written:
             # A new table, even at the same path: its earlier statistics and answers go (#524).

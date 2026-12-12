@@ -226,8 +226,31 @@ def page_html(
     )
 
 
+PENDING_MARK = "<!-- morphobricks: mask validation in progress -->"
+"""Marks a page whose mask section may no longer apply (:func:`mark_pending`)."""
+
+
+def mark_pending(page: str) -> str:
+    """Return ``page`` with a notice that mask validation started after it was written.
+
+    The mask step marks the page before it writes any mask record, so a page left by an
+    interrupted step never presents an earlier validation as current.
+    """
+    if PENDING_MARK in page or "<main>" not in page:
+        return page
+    notice = (
+        f'{PENDING_MARK}<section class="card" role="alert"><p class="status-line">'
+        "<strong>Mask validation was started after this page was written.</strong> Its masks "
+        "section may no longer apply. The page is written again when the mask step "
+        "finishes; if this notice stays, the step stopped: run it again.</p></section>"
+    )
+    return page.replace("<main>", "<main>" + notice, 1)
+
+
 __all__ = [
     "MANIFEST_META",
+    "PENDING_MARK",
+    "mark_pending",
     "CHIPS",
     "LONG_TABLE",
     "TABS_AT_MOST",

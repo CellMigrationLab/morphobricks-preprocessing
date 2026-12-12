@@ -25,7 +25,6 @@ from pathlib import Path
 from .channel_identity import check_channel_identity
 from .description import Description
 from .discovery_report import REPORT_FILENAME, WRITTEN
-from .fingerprint import Fingerprint
 from .image_qc_record import IMAGE_QC_FILENAME
 from .image_qc_table import ImageQcFormatError, QcRow, read_image_qc
 from .intensity import check_intensities
@@ -38,7 +37,8 @@ from .mask_representation import (
     file_status,
     read_checked,
 )
-from .mask_scan import MaskReport
+from .mask_rules import MASK_CONTRADICTS_REPRESENTATION as BINARY_CONTRADICTION
+from .mask_scan import MASK_REPORT_FILENAME, MaskReport
 from .report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -53,6 +53,7 @@ from .report_page_model import (
     Vignettes,
 )
 from .run.generation import published_path
+from .run_inputs import mask_unchanged
 from .run_inputs_error import RunInputsError
 from .validation import ValidationIssue
 from .versions import package_versions
@@ -68,6 +69,10 @@ RELATIONSHIPS_AT_RUN = (
     "A page written by a run cannot tell which masks mask_relationships.json was computed "
     "from, so no relationship is shown as this dataset's: run the mask step to see them."
 )
+
+
+RUN_OWN = Path("<the run's own report>")
+"""Names the run's in-memory report among the records a run's page uses."""
 
 
 class ReportSourceError(RuntimeError):
@@ -104,12 +109,18 @@ def page_inputs(
         vignettes=vignettes,
         written_by="the run",
         roots=tuple(roots),
-        records_used=_records_used(manifest, sha256, masks),
+        records_used=_records_used(manifest, sha256, masks, RUN_OWN),
     )
 
 
-def _records_used(manifest: object, sha256: str, masks: MaskPage) -> tuple[tuple[str, str], ...]:
-    """Return ``(file, SHA-256)`` of every record the page is built from."""
+def _records_used(
+    manifest: object, sha256: str, masks: MaskPage, report: Path | None
+) -> tuple[tuple[str, str], ...]:
+    """Return ``(file, SHA-256)`` of every record the page is built from.
+
+    ``report`` is the discovery report file whose warnings the page shows, None when it shows
+    none, :data:`RUN_OWN` on a page the run writes (its own report, from memory).
+    """
     used = [
         ("run_manifest.json", sha256),
         ("plane_histograms.parquet", manifest.histogram_table_sha256),
@@ -120,7 +131,13 @@ def _records_used(manifest: object, sha256: str, masks: MaskPage) -> tuple[tuple
         used.append((IMAGE_QC_FILENAME, manifest.image_qc["sha256"]))
     if manifest.experiment_design_sha256:
         used.append(("experiment_design.csv", manifest.experiment_design_sha256))
+    if report == RUN_OWN:  # the run's own report, from memory, written in the same generation
+        used.append((REPORT_FILENAME, "this run's own, written with this page"))
+    elif report is not None and report.is_file() and not report.is_symlink():
+        used.append((REPORT_FILENAME, file_sha256(report)))
     used.append((REPRESENTATION_FILENAME, masks.record_sha256 or "none"))
+    if masks.relationships_sha256 is not None:
+        used.append((MASK_REPORT_FILENAME, masks.relationships_sha256))
     return tuple(used)
 
 
@@ -160,12 +177,15 @@ def mask_page(
             message = ""
             if state == CHECKED and not _unchanged(manifest, entry):
                 state, message = NO_LONGER, "the file changed after it was recorded"
-            if state != CHECKED and entry["path"] in refused:
-                state, message = REFUSED, refused[entry["path"]].message
+            issue = refused.get(entry["path"])
+            if state != CHECKED and issue is not None and _concerns(issue, mask.representation):
+                state, message = REFUSED, issue.message
             elif state != CHECKED:
                 state = NO_LONGER if _stale(table, mask_id, mask, entry["path"]) else NOT_CHECKED
             files.append(MaskFileState(mask_id, entry["path"], entry["image"], state, message))
     report, note = relationships
+    found = output / MASK_REPORT_FILENAME
+    shown = report is not None and found.is_file() and not found.is_symlink()
     return MaskPage(
         declared=tuple(
             (mask_id, m.source_type, m.representation) for mask_id, m in sorted(declared.items())
@@ -175,22 +195,32 @@ def mask_page(
         written_by_mask_step=refusals is not None,
         relationships=report,
         relationships_note="" if report is not None else note,
+        relationships_sha256=file_sha256(found) if shown else None,
     )
 
 
 def _unchanged(manifest: object, entry: Mapping) -> bool:
     """Return True when the mask file still has the fingerprint the run recorded.
 
-    Only masks read from a masks folder are fingerprinted here; an embedded label's image is
-    verified with the run's images, its labels group left out (a limitation the page states).
+    The run's own check (:func:`.run_inputs.mask_unchanged`): an embedded label or a suffix
+    mask is checked with its own fingerprint, a masks-folder file under the recorded folder.
     """
-    if entry.get("source") != "folder":
-        return True
-    folder = (manifest.masks or {}).get("folder") or manifest.experiment_root
+    folder = (manifest.masks or {}).get("folder")
     try:
-        return Fingerprint.of(Path(folder) / entry["path"]) == Fingerprint.recorded(entry)
+        return mask_unchanged(
+            entry, Path(manifest.experiment_root), Path(folder) if folder else None
+        )
     except (OSError, KeyError, TypeError, ValueError):
         return False
+
+
+def _concerns(issue: ValidationIssue, representation: str) -> bool:
+    """Return True when a refusal of the mask step applies to a mask of ``representation``.
+
+    A contradiction of the binary representation concerns only masks declared binary; another
+    mask type reading the same file is not refused by it.
+    """
+    return issue.code != BINARY_CONTRADICTION or representation == "binary"
 
 
 def _stale(table: Mapping, mask_id: str, mask: object, path: str) -> bool:
@@ -259,7 +289,9 @@ def recorded_page_inputs(
         vignettes=vignettes(inputs, findings),
         written_by="the mask step",
         roots=tuple(r for r in roots if r),
-        records_used=_records_used(manifest, sha256, mask_states),
+        records_used=_records_used(
+            manifest, sha256, mask_states, output / REPORT_FILENAME if report else None
+        ),
     )
 
 

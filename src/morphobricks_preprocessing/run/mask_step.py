@@ -45,7 +45,7 @@ from .description_run import RunDescription, load_description
 from .lock import OutputLockedError, lock_issue, output_lock
 from .preflight import Preflight, preflight
 from .recorded import GivenInputs, InputChange, resolve_inputs, usable
-from .report_step import refresh_page
+from .report_step import mark_page_pending, refresh_page
 from .reuse import read_previous, recorded_experiment_root
 
 _RECORDED = ("experiment_root", "exclude", "masks_folder", "mask_axes")
@@ -306,6 +306,8 @@ def describe_masks(
             if described is None:  # removed or unreadable since prepared: nothing read (#418)
                 return MaskStepResult(report=None, path=None, issues=tuple(problems))
             root = step.preflight.discovery.root
+            # Before any mask record changes: a page left by an interruption says so.
+            mark_page_pending(output)
             refused = binary_refusals(described.description, step.masks, root)
             report = scan_masks(
                 _without(step.masks, refused),
@@ -319,8 +321,8 @@ def describe_masks(
             )
             issues = checked.issues
             path = write_mask_report(report, output / MASK_REPORT_FILENAME)
-            # The report page last, from the verified generation: an interruption before it
-            # leaves a page that under-reports validation, never one that over-reports it.
+            # The report page last, from the verified generation; until then the page carries
+            # the notice mark_page_pending added.
             refresh_page(output, root, (step.masks, issues, report))
     except OutputLockedError as exc:
         return MaskStepResult(report=None, path=None, refusal=lock_issue(exc))

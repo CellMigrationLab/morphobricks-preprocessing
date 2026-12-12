@@ -5,7 +5,8 @@ the run's recorded per-file axis roles) and renderer (:func:`.preview_render.str
 other image reader. Selection is deterministic and deduplicated: the images named by an
 intensity warning, in the warnings' order, then the first image (by path) of each biological
 repeat, while the fixed limits last. Each image's fingerprint is compared with the recorded one
-before and after its reads, and under ``verify_content`` its content digest too: a changed,
+before and after its reads, and under ``verify_content`` its content digest too, before and
+after: a changed,
 unreadable or unverifiable image is not shown, and the page says why. A refused vignette is never
 a validation error.
 """
@@ -18,18 +19,20 @@ from pathlib import Path
 from morphobricks_normalization.issues import CHANNEL_WITHOUT_FINITE_PIXELS
 
 from .axes import AxisMapping
+from .channel_identity_model import ChannelIdentityReport
+from .content_memo import ContentMemo
 from .fingerprint import Fingerprint
 from .intensity import IMAGE_CODES, IntensityReport
 from .manifest_files import FileEntry
-from .preview import read_plane
+from .preview import DEFAULT_MEMORY_LIMIT, read_plane
 from .preview_render import display_panel, strip_png
 from .report_page_model import Vignette, Vignettes, scrub
 from .source_content import current_content
 
 MAX_IMAGES = 12
 """Images selected at most."""
-MAX_READS = 36
-"""Channel-plane reads at most (a content check of an image counts as one read)."""
+MAX_READS = 40
+"""Channel-plane reads at most (each content check of an image counts as one read)."""
 SIDE = 256
 """Pixels on the long side of a preview at most."""
 MAX_PNG = 120_000
@@ -37,15 +40,22 @@ MAX_PNG = 120_000
 MAX_TOTAL_PNG = 1_500_000
 """Bytes of all the vignettes' PNGs at most."""
 LIMITS = (
-    f"Limits: {MAX_IMAGES} images, {MAX_READS} channel-plane reads, {SIDE} pixels per side, "
+    f"Limits: {MAX_IMAGES} images, {MAX_READS} reads (channel planes and content checks), "
+    f"{SIDE} pixels per side, "
     f"{MAX_PNG // 1000} kB per vignette and {MAX_TOTAL_PNG // 1000} kB in all."
 )
 
 
 def selected(
-    entries: Sequence[FileEntry], intensity: IntensityReport | None
+    entries: Sequence[FileEntry],
+    intensity: IntensityReport | None,
+    identity: ChannelIdentityReport | None = None,
 ) -> list[tuple[str, str]]:
-    """Return ``(image, why selected)`` in order: warned images first, then one per repeat."""
+    """Return ``(image, why selected)`` in order.
+
+    Images named by an intensity warning, then the first image of each unit a channel identity
+    finding names, then the first image of each biological repeat.
+    """
     known = {e.relative_path for e in entries}
     chosen: dict[str, str] = {}
     if intensity is not None:
@@ -55,8 +65,14 @@ def selected(
             for item in issue.items:
                 if item in known and item not in chosen:
                     chosen[item] = f"named by {issue.code} ({issue.channel})"
+    ordered = sorted(entries, key=lambda e: e.relative_path)
+    for finding in () if identity is None else identity.findings:
+        unit = tuple(finding.unit)
+        path = next((e.relative_path for e in ordered if tuple(e.labels[:3]) == unit), None)
+        if path is not None and path not in chosen:
+            chosen[path] = f"a sample of a unit named by {finding.code} ({finding.channel})"
     first: dict[tuple[str, str], str] = {}
-    for entry in sorted(entries, key=lambda e: e.relative_path):
+    for entry in ordered:
         first.setdefault((entry.labels[0], entry.labels[1]), entry.relative_path)
     for (condition, repeat), path in sorted(first.items()):
         chosen.setdefault(path, f"a sample of {condition} / {repeat}")
@@ -78,8 +94,16 @@ def _plane(entry: FileEntry, mapping: AxisMapping, path: Path) -> tuple[int | No
     return z, (0 if mapping.index_of("T") is not None else None)
 
 
-def _vignette(entry: FileEntry, root: Path, why: str, verify: bool) -> tuple[Vignette, int]:
-    """Return one image's vignette (or why not) and the reads it made."""
+def _vignette(
+    entry: FileEntry, root: Path, why: str, check: tuple[bool, int]
+) -> tuple[Vignette, int]:
+    """Return one image's vignette (or why not) and the reads it made.
+
+    ``check`` is the run's recorded ``verify_content`` and ``memory_limit``.
+    """
+    verify, memory_limit = check
+    memo = ContentMemo()  # after the reads, the SHA-256 is taken again unless the file's
+    # identity (device, inode, size, times) is unchanged (:mod:`.content_memo`'s rule)
     path = root / entry.relative_path
     recorded = Fingerprint.recorded(entry)
     if Fingerprint.of(path) != recorded:
@@ -87,7 +111,7 @@ def _vignette(entry: FileEntry, root: Path, why: str, verify: bool) -> tuple[Vig
     reads = 0
     if verify:
         reads += 1
-        if current_content(path) != entry.content_sha256:
+        if current_content(path, memo) != entry.content_sha256:
             reason = "its content is not the one the run recorded"
             return Vignette(entry.relative_path, why, reason=reason), reads
     mapping = _mapping(entry)
@@ -97,10 +121,17 @@ def _vignette(entry: FileEntry, root: Path, why: str, verify: bool) -> tuple[Vig
     for c in range(len(channels) if mapping.index_of("C") is not None else 1):
         reads += 1
         channel = c if mapping.index_of("C") is not None else None
-        found = read_plane(path, mapping, max_side=SIDE, z=z, c=channel, t=t)
+        found = read_plane(
+            path, mapping, max_side=SIDE, z=z, c=channel, t=t, memory_limit=memory_limit
+        )
         planes.append(found.pixels)
     if Fingerprint.of(path) != recorded:
         return Vignette(entry.relative_path, why, reason="changed while it was read"), reads
+    if verify:
+        reads += 1
+        if current_content(path, memo) != entry.content_sha256:
+            reason = "its content changed while it was read"
+            return Vignette(entry.relative_path, why, reason=reason), reads
     png, half = strip_png([display_panel(p) for p in planes]), ""
     if len(png) > MAX_PNG:  # once more at half the side, from the planes already read
         png, half = strip_png([display_panel(p[::2, ::2]) for p in planes]), " (half size)"
@@ -118,23 +149,27 @@ def vignettes(
     intensity: IntensityReport | None,
     verify: bool,
     roots: Sequence[str] = (),
+    *,
+    identity: ChannelIdentityReport | None = None,
+    memory_limit: int = DEFAULT_MEMORY_LIMIT,
 ) -> Vignettes:
     """Return the vignettes of the selected images within the fixed limits.
 
-    ``verify`` is the run's recorded ``verify_content``. ``roots`` are scrubbed from any
-    refusal's message.
+    ``verify`` and ``memory_limit`` are the run's recorded settings: under ``verify_content``
+    each image's content digest is checked before and after its reads. ``identity`` adds the
+    units its findings name. ``roots`` are scrubbed from any refusal's message.
     """
     by_path = {e.relative_path: e for e in entries}
-    picks = selected(entries, intensity)
+    picks = selected(entries, intensity, identity)
     items, reads, total = [], 0, 0
     for path, why in picks[:MAX_IMAGES]:
         entry = by_path[path]
-        cost = len(entry.channel_ids) + (1 if verify else 0)
+        cost = len(entry.channel_ids) + (2 if verify else 0)
         if reads + cost > MAX_READS or total >= MAX_TOTAL_PNG:
             items.append(Vignette(path, why, reason="left out: over the page's read limits"))
             continue
         try:
-            item, used = _vignette(entry, root, why, verify)
+            item, used = _vignette(entry, root, why, (verify, memory_limit))
         except Exception as exc:  # noqa: BLE001 (any reader's error refuses one vignette)
             item, used = Vignette(path, why, reason=scrub(f"not readable: {exc}", roots)), cost
         reads += used

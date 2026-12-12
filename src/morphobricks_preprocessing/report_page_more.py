@@ -32,7 +32,7 @@ from .report_page_model import (
 )
 from .report_page_plots import Cluster, Point, figure_block
 from .report_page_qc import metric_info
-from .report_page_sections import Figures, Section, counts_line, findings_chips
+from .report_page_sections import Figures, Section, counts_line, drawn_note, findings_chips
 from .validation import plural
 
 _CONDITION = IDENTITY.index("condition")
@@ -69,7 +69,7 @@ def qc_section(inputs: PageInputs, figures: Figures) -> Section:
             "Some planes were read in blocks: their neighbour measures leave out the pixel pairs "
             "across block edges; compare them only with planes read the same way."
         )
-    panels = [(metric_info(m).name, _metric_panel(m, rows, figures)) for m in metrics]
+    panels = [(metric_info(m).name, _metric_panel(m, rows, figures, inputs)) for m in metrics]
     body += tabs_html("qc", panels, "Metrics")
     blank = sum(1 for r in rows if r.qc.reasons)
     headline = f"{plural(len(metrics), 'metric')} on {plural(len(rows), 'channel plane')}"
@@ -77,7 +77,7 @@ def qc_section(inputs: PageInputs, figures: Figures) -> Section:
     return Section("qc", "Image QC metrics", (), headline, intro, body)
 
 
-def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures) -> str:
+def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: PageInputs) -> str:
     """Return one metric's panel: what it is, its blanks, one figure per channel."""
     info = metric_info(metric)
     head = (
@@ -107,16 +107,19 @@ def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures) -> str:
         return head + _note("No plane has a value.")
     tabs = []
     for channel in sorted(by_channel):
+        found = by_channel[channel]
         clusters = [
-            Cluster(c, r, tuple(points)) for (c, r), points in sorted(by_channel[channel].items())
+            Cluster(c, inputs.repeat(c, r), tuple(found[(c, r)]))
+            for c, r in sorted(found, key=lambda key: inputs.repeat_order(*key))
         ]
         figure_id = f"qc-{len(figures.specs)}"
-        drawn, total = figures.add(figure_id, f"{info.name}, {channel}", clusters, info.log_scale)
+        drawn, total, left_out = figures.add(
+            figure_id, f"{info.name}, {channel}", clusters, info.log_scale
+        )
         caption = f"One point per plane of {channel}, by condition and biological repeat."
         if info.log_scale:
             caption += " Log scale: values of 0 are not drawn."
-        if drawn < total:
-            caption += f" {drawn} of {total} planes drawn (an even subset of each repeat)."
+        caption += drawn_note(drawn, total, left_out, "planes")
         caption += " Every value is in image_qc.csv."
         tabs.append((channel, figure_block(figure_id, caption) + _qc_table(clusters)))
     return head + tabs_html(f"qc-{metric}", tabs, "Channels")
@@ -153,11 +156,7 @@ def masks_section(inputs: PageInputs) -> Section:
         return Section("masks", "Masks", ("na",), "no mask recorded", intro, _note("No mask."))
     states = Counter(f.state for f in masks.files)
     body = counts_line([("files", len(masks.files)), *sorted(states.items())])
-    body += (
-        table_html(("mask", "source type", "representation"), list(masks.declared))
-        if masks.declared
-        else ""
-    )
+    body += _completeness(masks, {f.relative_path for f in inputs.manifest.files})
     body += table_html(
         ("mask", "file", "image", "state", "why"),
         [
@@ -174,17 +173,10 @@ def masks_section(inputs: PageInputs) -> Section:
     used = f"mask_representation.json, SHA-256 {record}." if record else "none."
     body += _note(
         f"Validation record used: {used} A mask file is checked again against its recorded "
-        "fingerprint when this page is written; a label stored inside an OME-Zarr image is "
-        "verified only with its image, so a change to the label alone is not seen here."
+        "fingerprint when this page is written, a label stored inside an OME-Zarr image with "
+        "its own fingerprint."
     )
-    body += "<h3>Suggested relationships</h3>"
-    if masks.relationships is not None:
-        body += _relationship_tables(masks)
-        body += _note(
-            "Suggestions from overlap evidence, not established biological relationships."
-        )
-    else:
-        body += _note(masks.relationships_note)
+    body += _relationships(masks)
     refused, stale = states.get(REFUSED, 0), states.get(NO_LONGER, 0)
     unchecked = states.get(NOT_CHECKED, 0) + stale
     checked = states.get(CHECKED, 0)
@@ -193,6 +185,43 @@ def masks_section(inputs: PageInputs) -> Section:
     headline = f"{checked} of {plural(len(masks.files), 'file')} checked"
     headline += f", {refused} refused" if refused else ""
     return Section("masks", "Masks", chips, headline, intro, body)
+
+
+def _completeness(masks: MaskPage, images: set[str]) -> str:
+    """Return each declared mask's table row: how many of the run's images have a file."""
+    if not masks.declared:
+        return ""
+    rows = []
+    for mask_id, source_type, representation in masks.declared:
+        mine = {f.image for f in masks.files if f.mask_id == mask_id}
+        rows.append(
+            (mask_id, source_type, representation, f"{len(mine & images)} of {len(images)}")
+        )
+    body = table_html(
+        ("mask", "source type", "representation", "images with a file"), rows, numeric=(3,)
+    )
+    if any(not r[3].startswith(f"{len(images)} ") for r in rows):
+        body += _note(
+            "Some images have no file of a declared mask: a later analysis that needs that "
+            "mask cannot use those images."
+        )
+    return body
+
+
+def _relationships(masks: MaskPage) -> str:
+    """Return the suggested relationships, bound to the recorded masks, or why none are shown."""
+    body = "<h3>Suggested relationships</h3>"
+    if masks.relationships is None:
+        return body + _note(masks.relationships_note)
+    body += _note(
+        "Computed by the mask step from the mask files the run recorded: the same paths, "
+        "types, images and axes, with the fingerprints bound when their headers were read. "
+        f"Written to mask_relationships.json, SHA-256 {masks.relationships_sha256 or 'none'}."
+    )
+    body += _relationship_tables(masks)
+    return body + _note(
+        "Suggestions from overlap evidence, not established biological relationships."
+    )
 
 
 def _relationship_tables(masks: MaskPage) -> str:
