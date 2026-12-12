@@ -11,7 +11,7 @@ It follows [Register your dataset](../usage.md#prepare-your-inputs).
 
 | Your situation | Operation | Then |
 |---|---|---|
-| The headers give no pixel size, or a wrong one | Calibration: state the verified sizes | Preprocess again; no histogram changes |
+| The headers give no pixel size, or a wrong one | Calibration: state the verified sizes | Preprocess again; calibration alone does not change histograms |
 | The images do not name their axes, or name them wrongly | State the roles for the run, or write named-axis copies | Copies: describe and preprocess them |
 | The images are Z-stacks | Projection: write 2-D copies (maximum, mean or sum) | Describe and preprocess the copies |
 | Large images, such as RGB slides, that later tools should read in windows | Conversion: write OME-Zarr copies ([example](#ome-zarr-copies-of-rgb-images)) | Describe and preprocess the copies |
@@ -44,8 +44,9 @@ are `I`, an RGB TIFF's colour samples `S`) and your role for each. On the comman
 
 **Calibration** changes no pixel and no histogram. Your statements are written to
 `calibration.csv` in the output folder, and the next run records each image's sizes with their
-source (`header`, `stated` or `pixels`) without recomputing any histogram. The most specific
-statement applies: an image's over its folder's, a folder's over the whole experiment's (`.`). A
+source (`header`, `stated` or `pixels`). Calibration alone does not require histogram
+recomputation in an otherwise unchanged restart run. The most specific statement applies:
+an image's over its folder's, a folder's over the whole experiment's (`.`). A
 stated size that differs from the header is used and reported
 (`calibration_differs_from_header`). An image with neither a header size nor a statement is
 reported as uncalibrated, never given a size.

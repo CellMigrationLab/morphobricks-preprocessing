@@ -3,15 +3,17 @@
 This page takes you from organised image folders to a registered MorphoBricks dataset: one
 output folder that records your experimental design, channels, axes, pixel sizes and masks, the
 checks made on your images, and an intensity histogram of each channel of every image plane.
-Every compatible MorphoBricks analysis tool opens this folder, so you describe and check your
-experiment once and reuse it. Your images are never changed.
+Compatible MorphoBricks analysis tools use this folder rather than the raw experiment folder.
+You can reuse it while its recorded inputs remain current, without repeating preprocessing for
+each downstream analysis. Your original images are never modified.
 
 ## Before you start
 
 Organise your images first, as described in [Organise your data](organise-your-data.md): the
 folders give every image its condition and repeats.
 
-Choose how you want to work. Each route registers the same dataset:
+Choose how you want to work. The three routes share the standard workflow, but differ in the
+special cases they support:
 
 | You prefer | Use | What it covers |
 |---|---|---|
@@ -26,7 +28,9 @@ notebook.
 
 ## Installation
 
-Install into a new Python virtual environment:
+If you are using the provided notebook, run its installation cell; you do not need to run the
+command below separately. For standalone Python or command-line use, install into a new Python
+virtual environment:
 
 ```bash
 python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.10.1"
@@ -50,7 +54,7 @@ your dataset:
 | Image type | Separate channels (`channels`, such as fluorescence) or colour (`rgb`). | [Supported images](advanced/user_guide.md#reference-c-supported-images) |
 | Axes | What each image dimension is: channel, time, depth, Y or X. | [Axis roles](advanced/calibration-and-conversion.md#axis-roles) |
 | Calibration | Verified pixel sizes, if the headers lack them or are wrong. | [Stating pixel sizes](advanced/calibration-and-conversion.md#stating-pixel-sizes) |
-| Comparability | Whether the samples of each biological repeat were prepared and imaged in the same way. | [Comparability](advanced/describe-your-experiment.md#comparability) |
+| Comparability | Whether preparation and acquisition are sufficiently comparable for the intended analysis. | [Comparability](advanced/describe-your-experiment.md#comparability) |
 | Masks | Which masks exist, and whether each is binary or instance labels. | [Masks](advanced/masks.md) |
 
 Z-stacks must first be projected to 2-D copies, and images with wrong axis metadata corrected
@@ -70,9 +74,8 @@ came here from another tool:
 
 ![Registration workflow: organise your data, discover the experiment, review and publish your description, validate and plan the run, preprocess, and obtain the registered dataset used by downstream tools; optional branches for Z-stacks or wrong axes, missing pixel sizes and masks](images/workflow.svg)
 
-*Registration in five stages. The orange stage is yours: nothing is recorded until you have
-reviewed and confirmed the description. Dashed boxes are needed only in special cases and show
-where they rejoin the workflow.*
+*Registration in five stages. The orange stage is where you review and confirm the description.
+Dashed boxes show optional steps. [Open the figure at full size](images/workflow.svg) if needed.*
 
 | Step | Purpose | Python function |
 |---|---|---|
@@ -101,21 +104,35 @@ my_experiment/
 
 ### Review before you publish
 
-Publishing records your description as the reference every later tool relies on, so review it
-first. Run the discovery and the preview (the first lines of the Python example, or the first
-`describe` command), then check:
+Publishing records the experimental information that downstream tools rely on. Work through
+the example in stages rather than running it blindly:
 
-1. **Identities.** Each proposed condition and biological repeat matches your experiment, and
-   folders with the same repeat name under two conditions really are one matched preparation.
-2. **Channels and image type.** The channel list is in the order the images store it, and the
-   image type is right.
-3. **Comparability.** The samples of every biological repeat were prepared and imaged in the
-   same way.
-4. **Open problems.** The preview reports no `blockers` or `issues`.
+1. **Discover and review identities.** Check the proposed condition and repeat IDs against your
+   actual experiment. Matching repeat names must represent one matched preparation.
+2. **Supply your declarations.** Confirm the stored channel order and image type, the reviewed
+   IDs (`accept_ids=True` / `--accept-ids`), and comparability (`comparable=True` /
+   `--comparable`) only when preparation and imaging are sufficiently comparable for your
+   intended analysis. Replace the example paths, channel names and confirmation date.
+3. **Review the description.** In Python, `describe_dataset` checks the proposed description
+   without writing it. Continue only when `preview.ready` is true; inspect `blockers` and
+   `issues` if not, and review non-blocking `warnings` separately. The CLI's first `describe`
+   previews the proposed identities; it validates the channel list and image headers when
+   you publish, not during that preview.
+4. **Publish and run.** After reviewing the declarations, proceed with publication, validation
+   and preprocessing. Stop if a step fails.
 
-Only then confirm: `accept_ids=True` (`--accept-ids`) accepts the reviewed identities and
-`comparable=True` (`--comparable`) states comparability. These are scientific statements, not
-switches to get past a question. Replace the folder, channel names and date with your own.
+### Using the notebook
+
+Open [the preprocessing notebook](../notebooks/MorphoBricks_Preprocessing.ipynb) and run its
+three cells in order: install, mount Google Drive (Colab only), then open the interactive app.
+Follow its seven steps: Images, Axes, Channels, Masks, Design, Check and save, Run.
+[Detailed notebook instructions](advanced/user_guide.md#3-notebook-cells-1-to-3-install-drive-open-the-app)
+explain each step. For segmentation, use [the Cellpose notebook](../notebooks/MorphoBricks_Cellpose.ipynb)
+or [the combined notebook](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
+
+### Complete registration examples
+
+The Python and CLI examples below use the same organised experiment.
 
 <details>
 <summary><strong>Python — Complete registration example</strong></summary>
@@ -124,10 +141,14 @@ switches to get past a question. Replace the folder, channel names and date with
 ```python
 import morphobricks_preprocessing as mp
 
+# 1. Discover: inspect the proposed IDs and questions before continuing.
 scan = mp.scan_dataset("my_experiment")  # nothing written
-print(scan.draft.conditions)  # the IDs proposed for each folder
-print(scan.open_questions)  # what you must answer
+if not scan.ok:
+    raise SystemExit(f"Scan failed: {scan.issues}")
+print(scan.draft.conditions)
+print(scan.open_questions)
 
+# 2. Supply your reviewed experimental declarations.
 statements = mp.FastStatements(
     channels=["COL", "FN"],  # the stored order: C0, C1
     image_type="channels",  # or "rgb" with channels=["R", "G", "B"]
@@ -135,16 +156,21 @@ statements = mp.FastStatements(
     comparable=True,  # only if each biological repeat was prepared and imaged comparably
     confirmed_on="2026-12-04",  # the day of these statements
 )
-preview = mp.describe_dataset(scan, statements)  # every image header checked; nothing written
+# 3. Preview: inspect the candidate and any warnings before publishing.
+preview = mp.describe_dataset(scan, statements)  # nothing written
 print(preview.ready, preview.blockers, preview.issues)
 if not preview.ready:
     raise SystemExit(f"Not ready: {preview.blockers} {preview.issues}")
+print(preview.description)
+print(preview.warnings)
 
+# 4. Publish only after reviewing the description above.
 registered = mp.register_dataset(scan, statements)  # publishes morphobricks.toml
 if not registered.published:
     raise SystemExit(f"Not published: {registered.blockers} {registered.issues}")
 print(registered.path)
 
+# 5. Validate, plan and preprocess.
 check = mp.validate_dataset("my_experiment")  # as `check`; writes its report
 for issue in check.issues:
     print(issue.code, issue.message, issue.action)
@@ -160,7 +186,8 @@ if not result.written:
     raise SystemExit(f"Not written: {[issue.code for issue in result.issues]}")
 print(result.output_folder)
 
-inputs = mp.RunInputs.open(result.output_folder)  # what every later brick opens
+# 6. Open the registered dataset for downstream analysis.
+inputs = mp.RunInputs.open(result.output_folder)
 ```
 
 </details>
@@ -177,21 +204,15 @@ morphobricks-preprocessing run my_experiment
 ```
 
 Run the commands one at a time, in this order, and stop at the first one that does not succeed:
-it ends with a non-zero exit status and says what to fix. The first `describe` only previews;
-review its output before the second, which publishes. `check` validates the described inputs;
-`run` plans, preprocesses and prints the output folder.
+it ends with a non-zero exit status and says what to fix. Review the proposed IDs from the
+first `describe` before supplying the confirmed declarations in the second. Publication checks
+the channel list against the image headers before writing the description. `check` validates
+the described inputs; `run` plans, preprocesses and prints the output folder.
 
 </details>
 
 Axis roles are read from the headers when every image names its axes; otherwise state them
 (`axes=mp.AxisMapping("CYX", ("C", "Y", "X"))` in Python, `run --axes CYX` on the command line).
-
-**In the notebook**, run the cells of
-[the preprocessing notebook](../notebooks/MorphoBricks_Preprocessing.ipynb) in order: step 6
-is the review and publication, step 7 the plan and preprocessing. Each step is described in the
-[user guide](advanced/user_guide.md#3-notebook-cells-1-to-3-install-drive-open-the-app).
-Cellpose segmentation is in [the Cellpose notebook](../notebooks/MorphoBricks_Cellpose.ipynb)
-and [the combined notebook](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
 
 ## Change the settings
 
@@ -204,12 +225,14 @@ segmentation. To use one:
 3. Save the file.
 4. Pass it to the run.
 
-A setting the file names is used; a setting it leaves out keeps the value of the previous run,
-or else the default.
+Explicit settings take precedence. An omitted setting inherits a previous value only when
+that setting supports inheritance; otherwise the default applies. See the
+[settings precedence rules](advanced/settings.md#precedence-partial-and-complete-files).
 
-The most common change is the run mode. By default (`restart`), a rerun reads only new or
-changed images, and recomputes rows whose bins, range, axis roles or content verification
-changed. `full` reads every image again, as in these examples:
+By default (`restart`), a rerun reuses eligible histograms and computes those for new or
+changed images. Changes to histogram settings, axes or verification can require recomputation,
+and checksum verification may still reread source files. `full` recomputes every histogram,
+as in these examples:
 
 <details>
 <summary><strong>Python — Change preprocessing settings</strong></summary>
@@ -263,15 +286,16 @@ Special cases have their own pages:
 
 Your dataset is ready when:
 
-- [ ] the run finished and reported the output folder;
-- [ ] you have read the intensity warnings and looked at the images they name;
+- [ ] preprocessing finished successfully and the registered output folder can be opened;
+- [ ] you have reviewed the intensity warnings and any checks that could not be performed;
 - [ ] if you use masks, the mask validation passed.
 
 In Python these are `result.written` and `result.output_folder`, `result.intensity` (warnings
 and checks not made) and, with masks, `workflow.validate_masks(...).ok`; on the command line,
 `run` prints the folder and warnings and `masks` validates the masks.
 `mp.RunInputs.open(result.output_folder)` opens the dataset as every later tool does: it reads
-the recorded files to verify their checksums, but recomputes no histogram.
+the recorded files needed for verification, including image contents when content verification
+is enabled, but recomputes no histogram.
 
 The output folder holds:
 
@@ -306,5 +330,6 @@ Every code is listed in the [user guide, Reference G](advanced/user_guide.md#ref
 with the full troubleshooting table in [section 14](advanced/user_guide.md#14-troubleshooting).
 The rest of the documentation is listed in the [advanced index](advanced/README.md).
 
-Once the run has finished, you have reviewed the warnings and any masks have passed validation,
+Once the run has succeeded, the output folder opens, you have reviewed warnings and unperformed
+checks, and any masks needed for analysis have passed validation,
 **your dataset is registered and ready to be used by compatible MorphoBricks analysis tools.**

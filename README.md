@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/CellMigrationLab/morphobricks-preprocessing/actions/workflows/ci.yml/badge.svg)](https://github.com/CellMigrationLab/morphobricks-preprocessing/actions/workflows/ci.yml)
 
-Microscopy images only become comparable when the analysis knows how they were made: which
-condition each image belongs to, which independent preparation it comes from, what each channel
-shows, how large a pixel is and which masks go with it. MorphoBricks preprocessing records this
-once, checks your images against it, and prepares a registered dataset that every MorphoBricks
-analysis tool can reuse without asking again.
+Quantitative microscopy needs a reliable record of how the images were obtained: which
+condition each image belongs to, which independent biological preparation it comes from, what
+each channel shows, how large a pixel is and which masks go with it. MorphoBricks Preprocessing
+records this information, checks your images and prepares a registered dataset that compatible
+MorphoBricks analysis tools can reuse. Registration does not by itself establish comparability.
 
 ## What it does
 
@@ -26,8 +26,8 @@ histograms.
 Use it whenever images from several conditions, biological repeats or acquisitions must be
 compared fairly. The recorded description tells every later tool which image belongs to which
 condition and repeat, which channel is which, and which masks go with it. The histograms let a
-later tool normalise intensities per image, per biological repeat or per condition without
-reading the pixels again, and the intensity checks point at repeats or images that may have
+later tool derive intensity normalisation parameters per image, per biological repeat or per
+condition from the histograms, without recomputing them, and the intensity checks point at repeats or images that may have
 been stained or acquired differently.
 
 ![One JUMP Cell Painting field (DNA channel) and the DNA histogram of each of 27 fields written by preprocessing](docs/images/application.png)
@@ -35,9 +35,10 @@ been stained or acquired differently.
 *Real data: 27 fields of the public JUMP Cell Painting dataset (cpg0016, source_4, CC0 1.0),
 three compounds (DMSO, BI-2536, FK-866) on three plates, the biological repeats. Left: one DMSO
 field, DNA channel, contrast stretched for display only. Right: the DNA histogram of every field,
-as preprocessing wrote it in `plane_histograms.parquet` (run from Python with this release's
-code). The run's intensity checks flagged, among others, the 2021_04_26 plate of BI-2536 in the
-DNA channel (`repeat_intensity_shift`).*
+as preprocessing wrote it in `plane_histograms.parquet` (run from Python). The distributions
+illustrate why intensity review is useful. With only three biological repeats per condition,
+the current repeat-shift check cannot assess this dataset: it requires at least four repeats
+with the channel in each condition.*
 
 ## Supported inputs
 
@@ -61,7 +62,7 @@ One output folder, next to your experiment folder, that is the registered datase
 
 - `plane_histograms.parquet`: one row per image plane, with an intensity histogram of each
   channel and the plane's experimental labels. Later tools compute normalisation parameters from
-  it without reading the images again.
+  it without recomputing the image histograms.
 - `morphobricks.toml`: your published experiment description.
 - `run_manifest.json`: what was read and with which settings, so that later tools can verify that
   the dataset is current.

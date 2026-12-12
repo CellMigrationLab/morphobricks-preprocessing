@@ -2,7 +2,9 @@
 
 Preprocessing records an intensity histogram of each channel of every image plane in
 `plane_histograms.parquet`. Later tools use it to choose and compute an intensity normalisation
-for any group (an image, a biological repeat, a condition) without reading the images again.
+for any group (an image, a biological repeat, a condition) without recomputing the histograms.
+Opening a registered dataset can still read source files for content verification; applying
+normalisation parameters to an image requires its pixel values.
 This page explains how the histograms are built and shows how a later tool reads them. It
 follows [Register your dataset](../usage.md#check-that-it-worked).
 
@@ -20,7 +22,8 @@ follows [Register your dataset](../usage.md#check-that-it-worked).
   exact.
 - With the robust range, pixels outside the robust quantiles are kept as separate underflow and
   overflow counts, never dropped.
-- Each plane is binned on its own, so adding images never changes existing rows.
+- Each plane is binned on its own, so adding images does not change eligible existing
+  histograms when the applicable binning settings remain the same.
 - Groups are combined by pooling pixel counts, never by averaging per-image statistics. Exact
   minima and maxima come from the stored extrema, and no percentile of a pooled histogram is off
   by more than half the widest bin in the group.

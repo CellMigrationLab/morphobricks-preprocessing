@@ -49,8 +49,9 @@ Masks add three steps after a first run:
    `declare-masks`). This updates the published description (`morphobricks.toml`). A type you do
    not use can be ignored instead (`ignore=`, `--ignore`).
 2. **Preprocess again** with the masks folder (`plan_preprocessing(..., masks_folder=...)`,
-   `run --masks`). The run records every mask file; unchanged images are not read again, and the
-   histograms do not change.
+   `run --masks`). The run records the mask files. With otherwise unchanged inputs and
+   settings, restart mode reuses the existing image histograms; verification can still read
+   source files.
 3. **Validate** the masks (`workflow.validate_masks`, `masks`). Every mask's pixels are read and
    checked against its declared representation, and the relationships between mask types (which
    lie inside which) are written to `mask_relationships.json`. Later tools accept only validated

@@ -20,8 +20,8 @@ import doc_links  # noqa: E402
 PAGES = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
 PAGES += sorted((ROOT / "docs" / "advanced").glob("*.md"))
 
-# Links from other MorphoBricks repositories (inventory of 12 December 2026) and the anchor
-# the register protects; each must keep resolving.
+# Incoming links (inventory of 12 December 2026), protected anchors and retained user URLs.
+# Each must keep resolving.
 INCOMING = [
     "docs/usage.md",
     "docs/usage.md#prepare-your-images-with-preprocessing",
@@ -29,6 +29,8 @@ INCOMING = [
     "docs/advanced/user_guide.md",
     "docs/advanced/python.md",
     "docs/advanced/python.md#masks",
+    "docs/advanced/cli.md",
+    "docs/advanced/outputs-and-quality-control.md#failures",
 ]
 
 

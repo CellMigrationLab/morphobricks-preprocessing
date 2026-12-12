@@ -63,9 +63,11 @@ then keyed by the paired labels. A group holds at most one folder per condition
 ## Comparability
 
 Pairing and comparability are separate statements. Pairing says which folders come from one
-biological preparation. Comparability says that, within a repeat, the conditions were prepared
-and imaged in the same way (same staining, microscope and acquisition settings). Paired repeats
-can still be acquired differently, and comparable repeats need not be paired.
+biological preparation. Comparability says that sample preparation and imaging are sufficiently
+comparable for the intended quantitative analysis, accounting for the experimental intervention.
+Consider staining, microscope and acquisition settings, and whether uncontrolled differences
+would compromise the comparison. Paired samples are not automatically comparable, and unpaired
+samples can be.
 
 `comparable=True` (`--comparable`) states that, in every biological repeat, the samples of the
 different conditions were prepared and imaged comparably, and records the day you said so

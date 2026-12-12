@@ -21,10 +21,12 @@ since the run.
 
 ## What changes
 
-Reviewing an output folder never recomputes a histogram. It reads the files the run wrote: the
-intensity checks are worked out again from the histogram table, and opening the dataset reads
-the recorded files to verify their checksums (with content verification, the images themselves). Changing anything (images, masks, the description, the calibration,
-the settings) needs a new run, as described in
+Reviewing an output folder does not recompute histograms. Intensity checks can be recalculated
+from the stored histogram table. Opening a dataset checks its recorded inputs, and may reread
+source file contents for checksum verification.
+
+Changes to recorded images, masks, the description, calibration or preprocessing settings may
+require a new preprocessing run. See
 [Register your dataset](../usage.md#change-the-settings).
 
 ## The output folder
@@ -53,6 +55,8 @@ Every file and its format is described in the
 | Quality warning | The run completes; look at the images it names. | `result.intensity.warnings`, the printed report |
 | Check not performed | The run completes; your design did not allow the check. | `result.intensity.notes`, the printed report |
 
+<a id="failures"></a>
+
 ### Blocking errors
 
 When a run stops, `discovery_report.txt` says why and what to do. The most common:
@@ -65,9 +69,10 @@ When a run stops, `discovery_report.txt` says why and what to do. The most commo
 | `UnrecordedFilesError` when opening | Images or masks were added after the run. | Register the change and run again. |
 | `A_MASK_UNCHECKED` in a later tool | A mask has not been validated. | Run the [mask validation](masks.md) again. |
 
-An interrupted run resumes: images already read are kept in the hidden folder `.staging` and are
-not read again if unchanged. Results are replaced in one step, so a later tool always reads one
-complete set. Every refusal is in the [user guide, Reference G](user_guide.md#reference-g-every-message-code).
+An interrupted run can resume from eligible intermediate results in the hidden folder
+`.staging`, without recomputing unchanged histograms. Source files may still be read for
+verification. Published results are replaced together, so a later tool reads one complete set.
+Every refusal is in the [user guide, Reference G](user_guide.md#reference-g-every-message-code).
 
 ### Quality warnings
 
@@ -120,8 +125,8 @@ Give the output folder, not the experiment folder, to the next tool. It opens th
 `RunInputs.open(output_folder)`, which refuses a folder that is incomplete or whose inputs
 changed, and reads the histogram table with `read_plane_histograms` from
 `morphobricks_normalization` ([the histogram table in a later tool](histogram-table.md)). A
-registered dataset can be reused by every compatible tool; a rerun reads only new or changed
-images.
+registered dataset can be reused by compatible tools while its recorded inputs remain current.
+In restart mode, a rerun reuses eligible histograms; verification may still read source files.
 
 ## Quality checks and limitations
 
@@ -139,9 +144,9 @@ measures, and the dataset as a later tool opens it. It starts from the folder wr
 [Register your dataset](../usage.md#your-first-analysis).
 
 On the command line there is no command that only reviews an output folder: `run` prints the
-intensity checks and writes `discovery_report.txt` (open it in a text editor), and running it
-again on unchanged images prints them again without reading pixels. Opening the dataset as a later
-brick does is a Python operation, so this example is given in Python only.
+intensity checks and writes `discovery_report.txt` (open it in a text editor). Running again
+in restart mode can reuse eligible histograms while repeating the checks. Opening the dataset
+as a downstream tool does is a Python operation, so this example is given in Python only.
 
 <details>
 <summary><strong>Python — Review an output folder</strong></summary>

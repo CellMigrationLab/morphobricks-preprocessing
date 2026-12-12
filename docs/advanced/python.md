@@ -20,7 +20,7 @@ type) are returned for you to review, never applied by themselves.
 | 2. Describe | `describe_dataset` | `describe` (preview) | image headers | nothing |
 | 3. Register | `register_dataset` | `describe --publish` | image headers | `morphobricks.toml`, `experiment_design.csv` |
 | 4. Validate | `validate_dataset` | `check` | image headers | `discovery_report.json` (optional) |
-| 5. Preprocess | `plan_preprocessing`, `preprocess_dataset` | `run` | pixels of new or changed images | the run's outputs |
+| 5. Preprocess | `plan_preprocessing`, `preprocess_dataset` | `run` | source files as required for verification and histogram computation | the run's outputs |
 | Masks | `workflow.register_masks` | `declare-masks` | the description | `morphobricks.toml`, `ignored_masks.toml` |
 | | `workflow.validate_masks` | `masks` | mask pixels | `mask_relationships.json` |
 | | `workflow.convert_masks` | `convert-mask` | mask pixels | masks, `mask_lineage.jsonl` |
@@ -45,7 +45,8 @@ The run's settings are resolved by one function on every route
 ## Quick start
 
 An experiment of two conditions, one biological repeat, every image storing collagen then
-fibronectin:
+fibronectin. Follow the [review-before-publication instructions](../usage.md#review-before-you-publish)
+before running the publishing stage:
 
 ```text
 my_experiment/
@@ -59,14 +60,21 @@ my_experiment/
             field_02.tif
 ```
 
+<details>
+<summary><strong>Python — Register a standard experiment</strong></summary>
+
 <!-- example: quick-start -->
 ```python
 import morphobricks_preprocessing as mp
 
+# 1. Discover: inspect the proposed IDs and questions before continuing.
 scan = mp.scan_dataset("my_experiment")  # nothing written
-print(scan.draft.conditions)  # the IDs proposed for each folder
-print(scan.open_questions)  # what you must answer
+if not scan.ok:
+    raise SystemExit(f"Scan failed: {scan.issues}")
+print(scan.draft.conditions)
+print(scan.open_questions)
 
+# 2. Supply your reviewed experimental declarations.
 statements = mp.FastStatements(
     channels=["COL", "FN"],  # the stored order: C0, C1
     image_type="channels",  # or "rgb" with channels=["R", "G", "B"]
@@ -74,16 +82,21 @@ statements = mp.FastStatements(
     comparable=True,  # only if each biological repeat was prepared and imaged comparably
     confirmed_on="2026-12-04",  # the day of these statements
 )
-preview = mp.describe_dataset(scan, statements)  # every image header checked; nothing written
+# 3. Preview: inspect the candidate and any warnings before publishing.
+preview = mp.describe_dataset(scan, statements)  # nothing written
 print(preview.ready, preview.blockers, preview.issues)
 if not preview.ready:
     raise SystemExit(f"Not ready: {preview.blockers} {preview.issues}")
+print(preview.description)
+print(preview.warnings)
 
+# 4. Publish only after reviewing the description above.
 registered = mp.register_dataset(scan, statements)  # publishes morphobricks.toml
 if not registered.published:
     raise SystemExit(f"Not published: {registered.blockers} {registered.issues}")
 print(registered.path)
 
+# 5. Validate, plan and preprocess.
 check = mp.validate_dataset("my_experiment")  # as `check`; writes its report
 for issue in check.issues:
     print(issue.code, issue.message, issue.action)
@@ -99,8 +112,11 @@ if not result.written:
     raise SystemExit(f"Not written: {[issue.code for issue in result.issues]}")
 print(result.output_folder)
 
-inputs = mp.RunInputs.open(result.output_folder)  # what every later brick opens
+# 6. Open the registered dataset for downstream analysis.
+inputs = mp.RunInputs.open(result.output_folder)
 ```
+
+</details>
 
 The output folder is `my_experiment_MorphoBricks_Preprocessing` beside the experiment unless
 you give one (`scan_dataset("my_experiment", "elsewhere")`, and the same `output_folder` to the
@@ -158,6 +174,9 @@ does on reopening: `scan.changed`, `scan.reconciliation.new`, `scan.removals` (o
 condition whose folders are gone) and `scan.headers_changed`. Start from the published answers,
 answer what changed, and register again:
 
+<details>
+<summary><strong>Python — Update a published description</strong></summary>
+
 <!-- example: changing-description -->
 ```python
 from dataclasses import replace
@@ -174,9 +193,11 @@ done = mp.register_dataset(scan, answers, axes=mp.AxisMapping("CYX", ("C", "Y", 
 print(done.published, done.blockers)
 ```
 
+</details>
+
 Removed folders are confirmed with `removals=(wf.Removal(question.units, "2026-12-05"),)` for
 each `question` in `scan.removals`; changed image counts need `recorded_on="YYYY-MM-DD"`. Then
-run again: unchanged images are not read again.
+run again: in restart mode, eligible histograms are reused rather than recomputed.
 
 ## Validating and preprocessing
 
@@ -212,9 +233,10 @@ before this one starts, the run is refused (`earlier_run_changed`): plan again.
 `preprocess_dataset(plan, *, settings=None, image_type=None, progress=None, run_options=None)`
 runs the plan; every argument after `plan` is keyword-only. `settings` is a settings file (TOML
 or JSON), a mapping of its sections, or a `run_request.RunRequest`. For each `[common]` key, the
-value the settings name is used; else the value the previous run recorded (bins, histogram range
-and quantiles, `min_central_bins`, intensity limits, `verify_content`); else the default. A
-partial settings file therefore changes only what it names. Details are on the
+explicit value is used first; then the previous run's value, only for settings that support
+inheritance (applicable bins, histogram range and quantiles, `min_central_bins`, intensity
+limits, `verify_content`); otherwise the default. Mode, workers and memory limits are resolved
+for each run independently. Details are on the
 [settings page](settings.md#precedence-partial-and-complete-files).
 
 ### Memory and workers
@@ -230,12 +252,16 @@ same results.
 
 A registered dataset is reused, not rebuilt. Every later tool opens the output folder with
 `RunInputs.open`. It refuses a run that was stopped or is not current, and an experiment holding
-images or masks the run did not record (`UnrecordedFilesError`). It reads the recorded files
-again to verify their checksums, but recomputes nothing.
+images or masks the run did not record or exclude (`UnrecordedFilesError`). Opening checks
+recorded inputs and may read source file contents for verification; it does not recompute
+histograms.
 
-Planning and preprocessing again reuses every input the previous run recorded (axis roles,
-masks folder, exclusions, image type, settings) and, in the default `restart` mode, reads only
-new or changed images:
+Planning again reuses eligible recorded inputs (axis roles, masks folder, exclusions, image
+type) unless explicitly changed. Settings follow the precedence rules above. In the default
+`restart` mode, preprocessing reuses eligible histograms rather than recomputing them:
+
+<details>
+<summary><strong>Python — Open and reuse a registered dataset</strong></summary>
 
 <!-- example: reusing -->
 ```python
@@ -248,8 +274,10 @@ print(inputs.experiment_root, inputs.manifest.image_type)
 plan = mp.plan_preprocessing("my_experiment")  # the recorded inputs, nothing restated
 print(plan.axes_source, plan.inputs)
 again = mp.preprocess_dataset(plan)
-print(again.read, again.unchanged)  # nothing read again: every image is unchanged
+print(again.read, again.unchanged)  # no histogram recomputed for the unchanged images
 ```
+
+</details>
 
 After images or masks are added, register the change (a new folder needs a new description,
 as above) and run again before a later tool opens the folder. Run settings for a rerun are on

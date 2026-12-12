@@ -46,7 +46,7 @@ or *execution* (how the run works; the results are the same).
 
 | Setting | Default | Unit | What it does, and when to change it | Affects |
 |---|---|---|---|---|
-| `mode` | `"restart"` | | `restart` reuses the rows of unchanged images and reads new or changed ones; rows are still recomputed when a setting that changes them (bins, range, axis roles, `verify_content`) differs from the previous run. `full` reads every image again. Use `full` when you want a complete recomputation. | execution |
+| `mode` | `"restart"` | | `restart` reuses eligible histogram rows and computes new or changed ones. Changes to bins, range, axis roles or `verify_content` can require recomputation. Verification may still read source files. `full` recomputes every histogram. | execution |
 | `verify_content` | unset: as the earlier run recorded, `true` without one | | `true` reuses an earlier row only when the image's SHA-256 is the one recorded (every image is read once more to check it); `false` compares size and modification time only. Keep `true` unless reading every image again is too slow and nothing can change an image without changing its modification time. | execution |
 
 ### Execution and memory
@@ -106,14 +106,19 @@ are loaded, updated or saved, naming it.
 1. the value the settings name (`preprocess_dataset(plan, settings=...)`, `run --settings FILE`,
    the notebook's **Load settings**); on the command line, an option such as `--workers` wins
    over the file;
-2. else the value the earlier run in the output folder recorded, for the keys a run records:
-   `bin_count`, `histogram_range`, `robust_quantiles`, `min_central_bins`, `outlier_limit`,
-   `saturation_limit`, `min_images` and `verify_content`;
-3. else the default.
+2. otherwise the previous run's value, for settings that support inheritance:
+   `bin_count` (for the pixel type it was recorded for), `histogram_range`,
+   `robust_quantiles`, `min_central_bins`, `outlier_limit`, `saturation_limit`,
+   `min_images` and `verify_content`;
+3. otherwise the default.
 
-**Partial files** name only what they change, so every other key keeps the earlier run's
-value. This one changes only the outlier limit of an output folder whose earlier run used a
-robust histogram range, which stays robust:
+The execution settings `mode`, `workers`, `max_ram` and `memory_limit` do not inherit.
+Supply them for each run if you do not want their defaults.
+
+**Partial files** override only the settings they name. Unnamed inheritable settings retain
+their applicable recorded values; other unnamed settings use their defaults. For example,
+the following file changes the outlier limit while preserving a previously recorded robust
+histogram range:
 
 ```toml
 settings_version = 1
@@ -123,12 +128,13 @@ outlier_limit = 4.0
 ```
 
 **Complete files**, written by `save_settings` or the command `settings -o`, name every setting
-that has a default, so they set those keys to the file's values, not the earlier run's.
-`bin_count`, `verify_content` and `max_ram` have no default and are left out, so they still
-follow the earlier run (or their unset meaning). A complete file is the one to keep beside the
-results or share with colleagues; a partial file is the one to change a single value. In
-Python, `load_settings(path)` reads either kind and fills every key it does not name with its
-default.
+that has a declared default, so they set those keys to the file's values rather than inheriting
+them. Unset `bin_count` and `verify_content` can still inherit; unset `max_ram` uses the
+current run's automatic memory cap, not the previous cap. Keep the settings file with the
+results, and retain the manifest and execution record to identify the resolved values.
+In Python, `load_settings(path)` reads either kind and fills unnamed keys that have declared
+defaults. Loading and saving a partial file can therefore turn inherited values into explicit
+defaults.
 
 The notebook's **Save settings** writes the values its widgets show; which keys it names is
 described in the [user guide](user_guide.md#settings-load-modify-save-run).

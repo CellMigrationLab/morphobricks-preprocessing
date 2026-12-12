@@ -48,7 +48,8 @@ repeat and, optionally, the technical repeat. The images are in the last folder 
 
 *Schematic of the hierarchy. Conditions are what you compare; biological repeats are
 independent preparations; technical repeats are wells or dishes of one preparation; each field
-of view is one image file. The tree below is the same layout as it appears on disk.*
+of view is one image file. The tree below shows the actual layout on disk. The schematic
+expands only selected branches; [open it at full size](images/hierarchy.svg) for the labels.*
 
 <!-- organise: hierarchy -->
 ```text
@@ -145,11 +146,11 @@ recorded as the two conditions of one biological preparation, and later tools ma
 compare them together. Use the same name only when the folders really come from one matched
 preparation.
 
-Pairing and comparable acquisition are separate statements. Pairing, set by the folder names,
-says that two conditions share one preparation. Comparability, which you confirm when you
-register the dataset, says that the samples of each biological repeat were prepared and imaged
-in the same way (same staining, microscope and settings). Paired repeats are not automatically
-comparable, and unpaired repeats can be.
+Pairing and comparability are separate decisions. Pairing says which conditions share a
+biological preparation. When you register the dataset, separately confirm that sample preparation
+and imaging are sufficiently comparable for the intended quantitative analysis, accounting for
+the experimental intervention. Paired samples are not automatically comparable, and unpaired
+samples can be. See [Comparability](advanced/describe-your-experiment.md#comparability).
 
 ### C. Unpaired biological repeats
 
