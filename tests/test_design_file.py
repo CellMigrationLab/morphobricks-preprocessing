@@ -10,6 +10,7 @@ was removed in SWEEP-PP.
 
 import csv
 import io
+import sys
 
 import pytest
 
@@ -137,6 +138,10 @@ def test_every_design_the_brick_writes_is_parsed_back(tmp_path):
         (HEADER + "ctrl,rep1,rep1,true,,0,true,,1\n", "image_count must be a whole number"),
         (HEADER + "ctrl,rep1,rep1,true,+2,0,true,,1\n", "image_count must be a whole number"),
         (HEADER + "ctrl,rep1,rep1,true,2,-1,true,,1\n", "technical_repeat_count must be"),
+        (HEADER + "ctrl,rep1,rep1,true,02,0,true,,1\n", "image_count must be a whole number"),
+        # #411: past Python's integer-string limit, still a design error, shown shortened
+        (HEADER + f"ctrl,rep1,rep1,true,{'9' * 5000},0,true,,1\n", r"5,000 digits; a count has"),
+        (HEADER + f"ctrl,rep1,rep1,true,{'9' * 19},0,true,,1\n", "19 digits; a count has at"),
         (HEADER + "ctrl,rep1,rep1,true,2,0,true,,2\n", "schema_version '2'"),
         (HEADER + "NA,rep1,rep1,true,2,0,true,,1\n", "condition 'NA' reads as a missing"),
         (HEADER + "ctrl,,rep1,true,2,0,true,,1\n", "biological_repeat '' reads as a missing"),
@@ -210,3 +215,15 @@ def test_a_group_with_two_folders_of_a_condition_is_refused_by_the_check():
     assert "repeat_group_conflict" in [
         i.code for i in design_issues(parse_design_bytes(text.encode()))
     ]
+
+
+def test_a_long_count_is_refused_whatever_pythons_digit_limit():
+    """#411: the bound is the design reader's own, not int()'s (unlimited here)."""
+    previous = sys.get_int_max_str_digits()
+    sys.set_int_max_str_digits(0)
+    try:
+        text = HEADER + f"ctrl,rep1,rep1,true,{'9' * 5000},0,true,,1\n"
+        with pytest.raises(DesignFormatError, match="5,000 digits"):
+            parse_design_bytes(text.encode("utf-8"))
+    finally:
+        sys.set_int_max_str_digits(previous)

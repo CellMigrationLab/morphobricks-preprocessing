@@ -75,6 +75,7 @@ def frame(data: bytes) -> Frame:
     while position < len(data):
         if scanning:
             position = _after_scan(data, position)
+            scanning = False  # the scan ends at this marker; only SOS starts another (#564)
             if position >= len(data):
                 break
         code, start, end = _marker(data, position)

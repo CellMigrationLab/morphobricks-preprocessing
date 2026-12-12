@@ -20,6 +20,8 @@ import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+import numpy as np
+
 from .axes import AxisMapping
 from .fingerprint import Fingerprint
 from .header_preview import CHANNELS_SHOWN, checked_shown
@@ -168,6 +170,8 @@ def read_view(
         When the image is not the revision expected, or a plane cannot be read or shown.
     ValueError, IndexError, OSError
         When the roles do not fit the image, a coordinate is outside it, or it is gone.
+    TypeError
+        When a coordinate is not a whole number.
     """
     if mapping.index_of("Y") is None or mapping.index_of("X") is None:
         raise ValueError("no picture without a Y and an X dimension")
@@ -227,7 +231,7 @@ def read_projection_view(
     ProjectionRefused, ValueError
         When the projection cannot be made (no Z, a range outside the image, a type that
         cannot hold it exactly).
-    PreviewRefused, IndexError, OSError
+    PreviewRefused, IndexError, TypeError, OSError
         As :func:`read_view`.
     """
     if mapping.index_of("Z") is None:
@@ -269,12 +273,28 @@ def read_projection_view(
 def _coordinate(
     mapping: AxisMapping, role: str, lengths: dict[str, int], wanted: int | None
 ) -> int | None:
-    """Return the coordinate to read along ``role``: None without that axis, else in range."""
+    """Return the coordinate to read along ``role``: None without that axis, else ``wanted``.
+
+    ``wanted`` None reads the middle Z slice or the first time point. Any other value must be a
+    whole number (an ``int`` or NumPy integer, not a bool) inside the axis: anything else is
+    refused, never clamped or truncated, so a caption never names a plane other than the one
+    shown (#431). Interactive sliders already keep their value inside the axis.
+    """
     if mapping.index_of(role) is None:
         return None
     if wanted is None:
         return middle_slice(lengths[role]) if role == "Z" else 0
-    return max(0, min(int(wanted), lengths[role] - 1))
+    if isinstance(wanted, bool) or not isinstance(wanted, int | np.integer):
+        raise TypeError(
+            f"The {role} coordinate must be a whole number from 0; {wanted!r} "
+            f"({type(wanted).__name__}) is not."
+        )
+    if not 0 <= wanted < lengths[role]:
+        raise IndexError(
+            f"The {role} coordinate {int(wanted)} is outside this image, which has "
+            f"{lengths[role]} {role} position(s) (0 to {lengths[role] - 1})."
+        )
+    return int(wanted)
 
 
 __all__ = [

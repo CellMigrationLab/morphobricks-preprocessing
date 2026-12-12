@@ -10,7 +10,8 @@ error issues from :meth:`.run_inputs.RunInputs.open` (``RunStoppedError``, issue
 It contains the experiment root (and whether it changed), the conditions, repeats and
 positions with image counts; the channels and their names; each image's axes with
 ``axes_from`` and pixel sizes with their source (``header``, ``stated`` in
-``calibration.csv``, or ``pixels``), or ``"uncalibrated"``; the calibration file; for a
+``calibration.csv``, or ``pixels``) for each role known, or ``"uncalibrated"`` when none
+is; the calibration file; for a
 tree of named-axis copies, its conversion record and the folder the copies were made from;
 the design and image type; the mask types with paired, unpaired and ambiguous masks and
 the images without masks; every warning and error with its action; and what the mode reused,
@@ -329,17 +330,18 @@ def _images(pre: Preflight, review: AxisReview | None) -> dict[str, dict]:
 
 
 def _sizes(sizes: Sequence[RecordedSize]) -> dict | str:
-    """Return the sizes given or stated, by role; ``"uncalibrated"`` without X and Y.
+    """Return the sizes given or stated, by role; ``"uncalibrated"`` when none is known.
 
-    A ``"pixels"`` statement is shown with its source and no value: deliberately
-    uncalibrated, as the user stated.
+    Every known role is kept, whether or not X and Y are both known (#559): a known Z or
+    time step is shown even when the pixel size is not. A ``"pixels"`` statement is shown
+    with its source and no value: deliberately uncalibrated, as the user stated.
     """
     found = {
         size.role: {"value": size.value, "unit": size.unit, "source": size.source}
         for size in sizes
         if size.source is not None
     }
-    return found if "X" in found and "Y" in found else "uncalibrated"
+    return found or "uncalibrated"
 
 
 def _calibration(pre: Preflight) -> dict:
@@ -474,8 +476,11 @@ def _axis_size_line(images: Iterable[Mapping], axis: str) -> str:
 
 
 def _calibration_kind(sizes: Mapping | str) -> str | None:
-    """Return how an image's pixel size (X by Y) is known: header, stated, pixels or None."""
-    if sizes == "uncalibrated":
+    """Return how an image's pixel size (X by Y) is known: header, stated, pixels or None.
+
+    None unless both X and Y are known: one known side does not calibrate the plane.
+    """
+    if not isinstance(sizes, Mapping) or "X" not in sizes or "Y" not in sizes:
         return None
     sources = {sizes["X"]["source"], sizes["Y"]["source"]}
     if PIXELS in sources:

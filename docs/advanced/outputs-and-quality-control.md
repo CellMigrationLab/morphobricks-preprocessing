@@ -44,9 +44,8 @@ require a new preprocessing run. See
 | `run_execution.json` | How the images were read (images at once, memory cap). | No |
 | `calibration.csv`, `ignored_masks.toml` | Your calibration statements and skipped mask types, if any. | Through the manifest |
 
-Every file and its format is described in the
-[user guide, Reference F](user_guide.md#reference-f-output-files) and in the
-[contract](contract.md).
+Each file is described in [every output file in detail](#every-output-file-in-detail); the
+formats are in the [contract](contract.md).
 
 ## The report page
 
@@ -161,6 +160,151 @@ In restart mode, a rerun reuses eligible histograms; verification may still read
 - No warning means only that no check found a difference beyond its limits, among the checks
   that could be made.
 - Raising a limit hides warnings; it does not make images comparable.
+
+## Every output file in detail
+
+The default output folder is next to the experiment folder:
+`/data/exp1` → `/data/exp1_MorphoBricks_Preprocessing`.
+
+- **`plane_histograms.parquet`:** the intensity histograms of every image plane, with its
+  experimental labels and channel IDs. The table contains one row per plane and stores each
+  channel's histogram as lists of bin indices and counts. Later MorphoBricks tools read this
+  file to calculate normalisation parameters without rereading the image pixels. Read it in
+  Python with `read_plane_histograms()` (from `morphobricks_normalization`). The format
+  (schema version 6) is defined in the [normalization brick's
+  contract](https://github.com/CellMigrationLab/morphobricks-normalization/blob/main/docs/advanced/contract.md).
+  From v0.10.0, this file replaces `plane_histograms.csv`. To update an older preprocessing
+  run, run preprocessing again.
+- **`image_qc.csv`:** one row per plane and channel with image QC metrics measured while the
+  histograms are computed (no extra read): the share of the plane above its Otsu threshold
+  (`foreground_fraction`; `otsu_separation` is about 0.64 for noise and for any dense field
+  with one broad histogram peak, so it does not tell an empty field from content), the
+  histogram's `entropy`, focus (`normalized_variance`, `tenengrad`, `laplacian_variance`,
+  `local_focus_median`; `local_focus_p10` shows how much of the field holds content, not focus),
+  the correlation of each pixel with its neighbours 1, 4 and 16 pixels away (structure size;
+  `correlation_1` is about 0 for an empty field of camera noise and high when there is
+  structure) and how uneven the field is (`tile_mean_cv`). They do not change when all
+  intensities are multiplied by a constant (an 8-bit and a 16-bit copy give the same values),
+  but a background offset does change the focus and unevenness values, so compare images that
+  share their camera settings. They are for review only: nothing is excluded because of them. A
+  blank value means the metric is not defined for that plane, never zero; the `blank_reasons`
+  column says why for each (for example a plane of one value, or no pixel pair that far apart).
+  Planes read in blocks are marked `read_in_blocks`; their neighbour metrics leave out the pixel
+  pairs across block edges, which can matter for an image with a seam on a block edge, and
+  another memory limit recomputes them. Definitions in [contract.md](contract.md) §19.
+- **`experiment_design.csv`:** one row per biological-repeat folder of each condition: its
+  repeat group, whether its condition is a control, its image and technical-repeat counts,
+  and whether and when the repeat group was confirmed. Derived from the saved description and
+  written by every run (and by *Check and save*); a record for people, never read back: later
+  bricks take the pairing from the description. Format in [contract.md](contract.md) §12.
+- **`run_manifest.json`:** what the run read and with which settings: labels, axis roles,
+  the image type (and whether the channels are RGB colour samples), bin count, histogram
+  range, memory limit, excluded images, the limits of the intensity checks, the planes with a
+  narrow histogram range, package versions, the
+  fingerprint of the experiment design (and of `calibration.csv`), and each image's position, size, modification time and pixel sizes with their source. Channel names and significant bits are recorded when the metadata
+  provides them, and whether the image's planes were too large to read whole and are read
+  in blocks. Format in [contract.md](contract.md) §9.
+- **`discovery_report.json`** and **`discovery_report.txt`:** the report of the last run (or
+  `check`, or the notebook's **Check folder**), written also when the run stops: its `status` (`stopped` or `written`), the
+  SHA-256 of the manifest it describes, the folders, conditions, repeats and positions, the
+  channels, each image's axes (and whether they come from the header or your
+  confirmation) and pixel sizes with their source (the metadata, `calibration.csv`, or
+  pixels as stated; or `uncalibrated`), the stated calibration, the design and image type, the masks,
+  every message with its action, and what the run reused, recomputed and replaced, and
+  why. It is for you to read; later bricks never use it.
+- **`run_execution.json`** (each run that writes results, v0.10.1): how the images were read,
+  not part of the results (owner decision 51): the number of images read at once and whether
+  it was the default or yours, the memory cap and its source, the memory figure the default cap
+  is half of (`available`, `physical` on macOS, or `unknown`), and why the default read one
+  image at a time (`serial_reason`: the images over the cap and the largest estimate). It names
+  the SHA-256 of the manifest of its run (`manifest_sha256`); it is never in the manifest, and
+  later bricks never read it.
+- **`check_headers.json`** (notebook only): the image headers the last **Check folder** read,
+  each with the fingerprint it was read at, so that reopening the output folder restores the
+  check without reading unchanged images again (Reference D, *Coming back to earlier work*). It is a
+  cache: delete it and the next restore reads every header; later bricks never read it.
+- **`calibration.csv`** (only when you state pixel sizes): your statements (Reference E, Stating
+  pixel sizes). Runs read it and never change it.
+- **`ignored_masks.toml`** (only when you skip mask types, v0.10.1): the mask types and
+  OME-Zarr label images the runs leave out (`declare-masks --ignore`, Reference E). Runs read it and
+  never change it; the manifest records it (`ignored_masks`), and a list changed after a run
+  makes that run stale for later bricks until preprocessing runs again.
+- **`ome_zarr/`**: written only by v0.3 runs that converted TIFF images to OME-Zarr. That
+  option was removed in v0.4.0; such a folder is left as it is, and may be deleted.
+
+- **`mask_representation.json`** (only from the `masks` command or the notebook's **Describe
+  the masks**, and only when the output folder holds a published `morphobricks.toml`): which
+  mask files the mask step checked against the representation the description declares, each
+  with the fingerprint it had when read. A new or changed mask file is `not yet checked` until
+  the step reads it again. A file of a `binary` mask must be stored as integers or true/false
+  (never floats, even with whole values) and hold, over all its planes together, 0 and at most
+  one other positive value; an all-zero file and a file with no 0 at all are accepted. A
+  float file, a negative value, or two different positive values (also when each time point
+  alone holds one) is reported as `R_MASK_CONTRADICTS_REPRESENTATION` (the command exits 1);
+  such a file is not recorded as checked and is left out of `mask_relationships.json`.
+  An `instances` or `parent_labels` (grouped labels) file is recorded as checked once the step
+  has read it: pixels cannot prove either.
+  A `binary` mask checked by the masks step of v0.5.6 or earlier (which allowed two different
+  values over the whole file) is `not yet checked` in this version: an analysis that reads it is
+  refused with `A_MASK_UNCHECKED`, whose message says the check predates the binary value rule;
+  run `masks` again on the output folder. `instances` and `parent_labels` masks keep their check.
+
+- **`mask_relationships.json`** (only from the `masks` command or the notebook's
+  **Describe the masks**): each kind of mask, the
+  relationship between every two kinds with its counts, and the hierarchy. The rules and
+  thresholds are in [contract.md](contract.md) §15.
+
+When masks are given, `run_manifest.json` also lists every image's masks (`masks`), with
+each mask's axes and size (for example `TYX` and 50 x 512 x 512 for a mask per time point).
+
+**Interrupted runs resume.** As soon as an image is read, its rows are kept in the
+hidden folder `.staging` in the output folder. If the run is interrupted (a crash, a
+stopped kernel, a lost Colab session, a computer switched off), run again with the same
+settings: the images already read are not read again, as long as they are unchanged (same
+size, time and, for OME-Zarr, the same files; unless the run opted out with
+`--no-verify-content`, also the same SHA-256) and the settings that change rows are the same. The report lists them as `resumed`, and lists any rows it did not reuse with the
+reason (`staged_discarded`). With Auto, several images are read at once, so an interruption
+early in a run may leave fewer images already read to resume than reading one at a time would
+(owner decision 35); the results are the same. A `full` run reuses none. After a killed run, remove its lock
+first (`--remove-stale-lock`). Once a run has written its results, `.staging` is deleted.
+
+**Results are switched in one step.** The new table, design, manifest and report are first
+written into the hidden folder `.publish`; replacing `run_manifest.json` then makes them
+the current results in one step, and the other files are moved into place. A run stopped
+before that step leaves the earlier results exactly as they were; one stopped after it is
+finished by the next run (or `check`, `masks`, `calibrate`). Later bricks always
+read one whole set of results, old or new. If a file cannot be moved into place (for
+example because another program has the table open on Windows), the run says so: close
+that program and run again. This needs temporary disk space for the new outputs.
+
+**Images that change during the run.** If an image changes or disappears while the run
+checks or reads it (an acquisition or a copy still writing into the experiment), the run
+stops with `source_changed_during_run` and publishes nothing. Wait until nothing writes to
+the experiment, then run again: the images already read resume. Masks are checked the same
+way: a mask that changes while the run checks its header, or at any time before the run
+publishes its results (a segmentation still writing it), stops the run with
+`mask_changed_during_check` or `mask_changed_during_run`, naming the mask and what changed,
+and nothing is published. With `--verify-content` the masks' content is compared too.
+
+Every output file gets the permissions a file you save yourself would get (your umask;
+usually readable by everyone, writable by you), so colleagues can open the results in a
+shared folder. A file that already exists keeps the permissions you gave it. Outputs
+written by versions before v0.4.0 are readable by their owner only: make them readable
+with `chmod a+r <output folder>/*`, or delete them before running again.
+
+Only one run at a time can use an output folder: a run holds a lock file
+(`.morphobricks-preprocessing.lock`) and a second run is refused (`output_locked`). If the
+process is forcibly stopped, its lock stays; remove it with `--remove-stale-lock` once you
+are sure no run is going on (every command takes it). When the lock was left by a process on
+this computer that is no longer running, the message says the lock looks stale; it is still
+never removed without your request. `check` holds the lock
+while it writes its report, `masks` (and **Describe the masks**) from before the first
+mask is read until `mask_relationships.json` is written (a locked folder is refused before
+any mask is read), and `calibrate` while it changes its file,
+and are refused the same way. A stopped run leaves the last good results in place;
+rerunning checks the table against the manifest and rebuilds a mismatched pair.
+`mask_relationships.json` is removed by a `full` run and when the masks changed since it
+was written; run the `masks` command (or **Describe the masks**) again.
 
 ## Complete example
 

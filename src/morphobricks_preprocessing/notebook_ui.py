@@ -1,7 +1,9 @@
 """Widgets for the biologist-facing notebook.
 
-The notebook ``notebooks/MorphoBricks_Preprocessing.ipynb`` displays the four steps of
-:class:`PreprocessingNotebook` together in one widget application:
+The notebook ``notebooks/MorphoBricks_Preprocessing.ipynb`` displays
+:class:`PreprocessingNotebook` as one widget application. The shipped notebooks show it as a
+strip of seven steps (:mod:`.notebook_steps`, :mod:`.notebook_stepper`); the four pages of the
+original layout, which group the same controls, are:
 
 1. **Folder** - choose the experiment folder, check it, confirm the labels
    taken from the folder names, and confirm the experiment design: which

@@ -19,6 +19,7 @@ Nothing here reads pixels; the preview plane is read by
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -458,6 +459,23 @@ def _embeddings(short: str, long: str) -> list[tuple[int, ...]]:
 
     walk(0, 0, ())
     return results
+
+
+def plane_count_range(mapping: AxisMapping, files: Iterable[TiffMetadata]) -> tuple[int, int]:
+    """Return the fewest and most planes one image is split into, each image counted alone.
+
+    Each fitting file's own Z × C × T product (an axis it lacks counts as length 1), never a
+    product of the per-axis extremes, which mixes images (#525). ``(0, 0)`` if no file fits.
+    """
+    planes = [i for i, role in enumerate(mapping.roles) if role in ("Z", "C", "T")]
+    counts = [
+        math.prod(sizes.get(i, 1) for i in planes)
+        for f in files
+        if f.readable
+        and (f.axes == mapping.axes or len(_embeddings(f.axes, mapping.axes)) == 1)
+        and (sizes := _sizes(f, mapping)) is not None
+    ]
+    return (min(counts), max(counts)) if counts else (0, 0)
 
 
 def _sizes(f: TiffMetadata, mapping: AxisMapping) -> dict[int, int] | None:

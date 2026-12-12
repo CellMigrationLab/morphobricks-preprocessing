@@ -199,3 +199,14 @@ def test_b_publication_is_refused_when_the_draft_changed_after_its_save(tmp_path
     assert not (exp[2] / "morphobricks.toml").exists()  # at 8a9ac63 published on B's check
     assert not saved and CHANGED in b.save_status.value
     assert _draft(exp[2]).conditions["drug"].reference == ""  # A's answer, kept as a draft
+
+
+def test_the_draft_changed_refusal_names_the_button_the_app_has():
+    """#638: the seven-step app's step 1 button is Scan the folders; Check folder is named
+    only as the one-page layout's button (the message does not know which layout is shown)."""
+    from pathlib import Path
+
+    from morphobricks_preprocessing.run.draft_file import DraftChanged
+
+    message = str(DraftChanged(Path("out")))
+    assert "step 1 (Scan the folders; Check folder on the one-page layout)" in message

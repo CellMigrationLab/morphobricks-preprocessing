@@ -1,5 +1,13 @@
 # Lazy windows of large images: one access layer for every consumer
 
+> **Current status (December 2026).** The access layer described here is implemented:
+> `WindowReader` and `RunWindowReader` with `close()` and window plans (`window_reader.py`,
+> `run_inputs_window.py`, `window_*.py`), the shared block cache, and `map_windows` /
+> `iter_windows` (`window_map.py`, section 5.5). Still unfinished: a cached mask reader
+> (masks are read through `RunInputs.read_mask_window` without a cache) and image levels,
+> which wait for a Spec amendment. Sections 1–5 describe the current design; section 7 records
+> the steps as they were planned on 17 November 2026.
+
 Status: **design note** (17 November 2026), with its first implementation step in the same pull
 request (deterministic close and a window plan on the reader). It records where lazy, windowed
 reading of a large tiled image lives, the API every consumer uses, what exists at v0.7.0 and what

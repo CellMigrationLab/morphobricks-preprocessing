@@ -1,5 +1,11 @@
 # Design: an opt-in H&E tissue mask helper
 
+> **Current status (December 2026).** Implemented as `tissue-mask`, `generate_tissue_masks` and
+> the notebook card, with the default rule `he_tissue_v2`; the rule is **provisional** and its
+> validation requirements below are still open. How to use it is in
+> [Masks](../../advanced/masks.md#he-tissue-masks). The status lines below record the design
+> as it was decided; the tiled version for whole slides is roadmap item B4.
+
 - **Status:** design (roadmap item I0, merged #312). **I1 implements it** with the rule
   `he_tissue_v1` **provisional** (not frozen); see [Implementation notes (I1)](#implementation-notes-i1)
   and the PI-1..PI-4 evaluation [he-tissue-mask-eval-pi.md](he-tissue-mask-eval-pi.md).

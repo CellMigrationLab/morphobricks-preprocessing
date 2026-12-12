@@ -137,7 +137,7 @@ defaults. Loading and saving a partial file can therefore turn inherited values 
 defaults.
 
 The notebook's **Save settings** writes the values its widgets show; which keys it names is
-described in the [user guide](user_guide.md#settings-load-modify-save-run).
+described in [settings files in detail](#settings-files-in-detail).
 
 ## Complete workflow
 
@@ -190,3 +190,85 @@ text editor and change `workers = "auto"` to `workers = 2` and `outlier_limit = 
 merged onto the defaults, and `--section cellpose` writes only `[common]` and `[cellpose]`.
 
 </details>
+
+## Settings files in detail
+
+The run's settings and the Cellpose settings are declared once, with their defaults, units and
+help, in the package's `defaults.toml` (MorphoBricks-Spec ADR 0011, the same in every brick).
+The notebook's widgets start from these values. `morphobricks_preprocessing.settings` loads,
+modifies and saves them with five functions that every brick exposes under the same names:
+`load_settings`, `update_settings` and `save_settings` (used in the
+[complete workflow](#complete-workflow) above), `run_arguments(settings)`, which gives the
+keyword arguments of a run, and `cellpose_settings(settings)`, which gives the `[cellpose]`
+section as the settings of a segmentation.
+
+A settings file is TOML (JSON by its `.json` suffix), `settings_version = 1`, then `[common]`
+(the run: `mode`, `verify_content`, `workers`, `max_ram`, `memory_limit`, `bin_count`,
+`histogram_range`, `robust_quantiles`, `min_central_bins` and the intensity checks'
+`outlier_limit`, `saturation_limit`, `min_images`) and `[cellpose]` (`model`, `device`,
+`diameter`, `flow_threshold`, `cellprob_threshold`, `normalize`, `batch_size`). It may keep
+only what it changes:
+
+```toml
+settings_version = 1
+
+[cellpose]
+diameter = 30.0
+batch_size = 4
+```
+
+`verify_content`, `max_ram`, `bin_count` and `diameter` have no default: unset, they keep
+their meaning (as the earlier run recorded; half the available memory; the pixel type's bin
+count; the model's native scale). An unknown section or key, another `settings_version`,
+or a value the run or Cellpose would refuse is refused when the settings are loaded, updated or saved, naming it.
+`request_parameters(settings, "cellpose")` gives the flat parameters of one request
+(`common` overlaid with the section), as MorphoFeature passes them. The experiment
+description (`morphobricks.toml`), the run manifest and the records are not settings.
+
+**One run request on every route.** `preprocess_dataset(plan, settings=...)`, the command
+line's `run --settings FILE` and the notebook's **Load settings** read a settings file through
+one resolver, `morphobricks_preprocessing.run_request.resolve_run_request(plan, settings)`.
+Each `[common]` key is taken from, in order: the file, when it names the key; the value the
+earlier run in the output folder recorded (the bins, the histogram range and quantiles,
+`min_central_bins`, the intensity checks' limits and `verify_content`); the default. A
+partial file therefore changes only what it names (unlike `load_settings`, which fills every
+other key with its default):
+
+```toml
+settings_version = 1
+
+[common]
+outlier_limit = 4.0
+```
+
+run on an output folder whose earlier run used a robust histogram range keeps the robust range
+and changes only the outlier limit. That is the override form. A file written by `settings -o`
+leaves out `bin_count`, `verify_content` and `max_ram`. One written by **Save settings** always
+names `verify_content` and `workers` (`"auto"` unless you chose a number: loading `workers =
+"auto"` without `max_ram` keeps the default), names `max_ram` only when you changed the workers or
+cap and kept **Auto**, and leaves out `bin_count` only when it is the pixel type's default, you did
+not choose it, and the earlier run did not record another count for this pixel type. A key left
+out keeps the earlier run's value (`max_ram`: the default cap); every other value, the histogram
+range included, is the file's, so editing one key of such a file sets the rest to the file's
+values, not to the earlier run's. **Save settings** writes the values shown in its widgets as
+above (the memory cap only as said). `workers` defaults to `"auto"`
+and `max_ram` to half the memory available when the run starts (`0`: no cap), the same on every
+route.
+
+From the command line, `settings` writes the effective settings, to start a file to edit, keep
+beside the results or share. It reads no experiment and writes nothing else:
+
+```bash
+morphobricks-preprocessing settings -o preprocessing.toml
+morphobricks-preprocessing settings --from mine.toml --section cellpose -o used.json
+morphobricks-preprocessing settings
+```
+
+The first writes every setting at its default (load); edit the file (modify); then pass it to
+`load_settings("preprocessing.toml")` and `run_arguments` or `cellpose_settings` (run), or give
+it to MorphoFeature. `--from FILE` merges a settings file (it may set only what it changes) onto
+the defaults, as `load_settings` does. `--section NAME` (repeatable) writes only `common` and
+the sections named. `-o FILE` writes TOML, or JSON for a `.json` name; without `-o` the TOML is
+printed. An existing file is never replaced unless `--overwrite` is given. An unknown section or
+key, a value the run or Cellpose would refuse, or a file that cannot be read is refused, naming
+it (`Settings not written: ...`, exit status 1), and nothing is written.

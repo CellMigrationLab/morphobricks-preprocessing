@@ -1,12 +1,9 @@
 # Preprocessing roadmap
 
-Planned work. [Stable 2](#stable-2-owner-2026-12-12) comes first: it is the version
-preprocessing should then stay at for a while. The sections after it are earlier plans, kept with
-a note on where each now stands.
-
-The v0.4.0 work itself (PP-0 to PP-13) is in
-[the archived milestones](archive/plan-milestones-v0.1-v0.4.md) and in the frozen design
-([`design-v0.4.md`](design-v0.4.md), imported unchanged from `CellMigrationLab/MorphoFeature`, branch `claude/restart-doc`, commit 574073e).
+Unfinished work only. [Stable 2](#stable-2-owner-2026-12-12) comes first: it is the version
+preprocessing should then stay at for a while. After it come the quick quality checks and the
+one open part of the experiment schema. Finished work is in the changelog; earlier plans are in
+the [history](README.md#history).
 
 ## Stable 2 (owner, 2026-12-12)
 
@@ -103,8 +100,9 @@ noted.
 - E5. Role-tag findings: orchestration code that computes (M).
 
 **F. Correctness and data integrity.** First confirm each issue still applies on `main` (S), then
-fix the confirmed ones:
-- calibration and metadata: #559, #554, #555, #388, #452, #431;
+fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, #540, #564 and
+#638 outside this list):
+- calibration and metadata: #555, #388, #452;
 - publication and drafts: #399, #442, #401;
 - protected files and paths: #536, #537, #558;
 - masks: #551, #550.
@@ -264,44 +262,21 @@ corrected or re-annotated automatically.
 - the per-FOV time budget;
 - whether MorphoFeature also offers the same checks as a "quick QC" preset.
 
-### When
+### Status
 
-After v0.4.0 and after the MorphoEmbed and MorphoObjects migrations to `RunInputs` (phase 1
-of the MorphoBricks sequence). In the phase 2 triage, the owner places it in a bucket.
+Not started: no code and no issue yet. **Dependencies:** MorphoEmbed and MorphoObjects reading
+`RunInputs`, and an entry-point protocol for optional checks. **Main unresolved decision:** the
+default model and per-FOV time budget of Q1 (it needs a benchmark), and whether the checks
+belong in preprocessing or a MorphoFeature "quick QC" preset.
 
-## P1. Explicit projection step (owner, 2026-11-05)
+## Mixed image types in one experiment (experiment schema, Stage 2)
 
-**Status (2026-12-12):** the projection step is built. Its refusal of Z-stacks without a
-projection is superseded by Spec ADR 0010 (accepted 2026-12-03): Stable 2's workstream C keeps a
-stack as a volume, with projection as an explicit choice beside it.
+**Objective:** accept an experiment whose units are of different image types (RGB beside
+fluorescence channels). **Status:** not started; the experiment schema (MorphoBricks-Spec#1) is
+implemented otherwise: the TOML description, the semantic channel API and different channel
+lists per unit. Mixed image types are refused today with `R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`.
+**Dependencies:** a dataset that needs it. **Main unresolved decision:** the owner's, whether to
+enable it at all. **Issue:** none (#172, experimental metadata expansion, is related).
 
-**Context:** v1 analyses 2-D planes only. Preprocessing refuses Z>1 and allows Z=1
-(#173, plan question 76); the stated shared 2-D mask is removed. A Z-stack can still be
-analysed in 2-D if the user projects it first, as a step of its own. 3-D analysis is a separate
-project: [MorphoFeature#157](https://github.com/CellMigrationLab/MorphoFeature/issues/157).
-
-**What it does:**
-- writes new 2-D images; the source image is never changed;
-- the user chooses the method: `max`, `mean` or `sum`, or keep one stated slice. There is no
-  default;
-- the manifest records the method and the source image's SHA-256;
-- the projected image becomes the FOV, linked to its stack;
-- a stack with 3-D masks is refused.
-
-**Acceptance:**
-- the output is deterministic: the same stack and method give the same bytes;
-- the projection is recorded and visible in the run manifest;
-- nothing is projected implicitly: a Z>1 image without a projection step is still refused.
-
-## P2. Experiment schema (MorphoBricks-Spec#1)
-
-An experiment-schema RFC is open at
-[MorphoBricks-Spec#1](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/1). Its
-feasibility audit is
-[rfc1-feasibility-2026-11-05.md](https://github.com/CellMigrationLab/MorphoBricks-Spec/blob/65283b3dbfb53e8c5d22941a1bd82cf57764d35e/docs/audits/rfc1-feasibility-2026-11-05.md).
-It recommends a reduced version after the release, in TOML or strict JSON rather than YAML.
-
-Staged plan from the audit:
-- **Stage 0:** owner decisions, then M0 (docs, schema, fixtures);
-- **Stage 1:** an additive preprocessing v0.5 with a semantic channel API;
-- **Stage 2:** mixed channel layouts, only if datasets need them.
+The explicit projection step (formerly P1) is built (`projection.py`); its open follow-ups are
+in workstream C4 and the list above.

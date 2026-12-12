@@ -69,6 +69,45 @@ def _visible(text: str) -> str:
     return "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
 
 
+def shown_value(value: str, limit: int = 40) -> str:
+    """Return ``value`` quoted for a message, shortened when it is very long (#411)."""
+    if len(value) <= limit:
+        return repr(value)
+    return f"{value[:limit]!r}... ({len(value):,} characters)"
+
+
+# The most digits a count may have: far above any image or repeat count, and checked before
+# ``int()`` is called, so no count depends on Python's integer-string limit (#411).
+MAX_COUNT_DIGITS = 18
+
+
+def _check_count_length(value: str, column: str, where: str) -> None:
+    """Refuse a count of more than :data:`MAX_COUNT_DIGITS` digits, before it is converted."""
+    digits = sum(character.isdigit() for character in value)
+    if digits > MAX_COUNT_DIGITS:
+        raise DesignFormatError(
+            f"{where}: {column} {shown_value(value)} has {digits:,} digits; a count has at "
+            f"most {MAX_COUNT_DIGITS}."
+        )
+
+
+def check_strict_count(value: str, column: str, where: str) -> None:
+    """Refuse a count that is not a whole number of at least 0, written without a leading zero.
+
+    The check is lexical and bounded (:data:`MAX_COUNT_DIGITS`), never ``int()`` (#411).
+
+    Raises
+    ------
+    DesignFormatError
+        Naming the line and column (``where``, ``column``) and the value, shortened.
+    """
+    if not (value.isascii() and value.isdigit() and (value == "0" or value[0] != "0")):
+        raise DesignFormatError(
+            f"{where}: {column} must be a whole number of at least 0, not {shown_value(value)}."
+        )
+    _check_count_length(value, column, where)
+
+
 def parse_bool(value: str, column: str, where: str) -> bool:
     """Return a ``control`` or ``confirmed`` value: true/false, yes/no, 1/0 in any case.
 
@@ -95,11 +134,12 @@ def parse_count(value: str, column: str, where: str) -> int:
     """
     if not value:
         return 0
+    _check_count_length(value, column, where)
     try:
         number = int(value)
     except ValueError:
         raise DesignFormatError(
-            f"{where}: {column} must be a whole number, not {value!r}."
+            f"{where}: {column} must be a whole number, not {shown_value(value)}."
         ) from None
     if number < 0:
         raise DesignFormatError(f"{where}: {column} must not be negative.")

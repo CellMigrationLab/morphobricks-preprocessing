@@ -34,6 +34,7 @@ from .design_values import (
     DATE_FORMAT,
     DesignFormatError,
     check_header,
+    check_strict_count,
     is_date,
     parse_bool,
     parse_count,
@@ -479,11 +480,7 @@ def _check_strict_values(record: Mapping[str, str], where: str) -> None:
                 f"{where}: {column} must be true or false, not {record[column]!r}."
             )
     for column in ("image_count", "technical_repeat_count"):
-        value = record[column]
-        if not (value.isascii() and value.isdigit() and str(int(value)) == value):
-            raise DesignFormatError(
-                f"{where}: {column} must be a whole number of at least 0, not {value!r}."
-            )
+        check_strict_count(record[column], column, where)
 
 
 def _new_row(repeat: BiologicalRepeat, group: str) -> DesignRow:

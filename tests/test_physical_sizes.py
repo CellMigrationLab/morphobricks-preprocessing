@@ -438,3 +438,41 @@ def test_pixel_size_groups_order_and_unknown_sizes():
     # every axis must link: same X, different Y are two groups
     assert pixel_size_groups({"a": (1.0, 1.0), "b": (1.0, 2.0)}) == [("a",), ("b",)]
     assert pixel_size_groups({}) == []
+
+
+@pytest.mark.parametrize("unit", ["Mm", "UM", "NM", "Cm"])
+def test_imagej_short_symbols_match_exactly_as_every_reader_does(tmp_path, unit):
+    """#554: "Mm" is a megametre, never read as millimetres; "UM" is not "um"."""
+    path = tmp_path / "a.tif"
+    tifffile.imwrite(
+        path,
+        np.zeros((8, 8), np.uint16),
+        imagej=True,
+        resolution=(2.0, 2.0),
+        metadata={"unit": unit},
+    )
+    sizes = read_physical_sizes(path)
+    assert (sizes.x, sizes.y) == (None, None)
+    assert sizes.unit("X") is None
+
+
+@pytest.mark.parametrize(
+    ("unit", "name"),
+    [
+        ("um", "micrometer"),
+        ("mm", "millimeter"),
+        ("\\u00B5m", "micrometer"),
+        ("MICRON", "micrometer"),
+    ],
+)
+def test_imagej_supported_units_still_calibrate(tmp_path, unit, name):
+    path = tmp_path / "a.tif"
+    tifffile.imwrite(
+        path,
+        np.zeros((8, 8), np.uint16),
+        imagej=True,
+        resolution=(4.0, 4.0),
+        metadata={"unit": unit},
+    )
+    sizes = read_physical_sizes(path)
+    assert sizes.x == 0.25 and sizes.unit("X") == name
