@@ -14,6 +14,7 @@ from morphobricks_preprocessing import (
     reference_axes,
     review_axes,
 )
+from morphobricks_preprocessing.axes import axis_length_ranges, plane_count_range
 from tiff_tree import write_file, write_tiff
 
 
@@ -388,3 +389,14 @@ def test_axis_length_ranges():
     mapping = prefill_mapping("ZCYX")
     assert axis_length_ranges(mapping, files) == [(2, 5), (1, 3), (8, 9), (8, 9)]
     assert axis_length_ranges(mapping, []) == [(0, 0)] * 4
+
+
+def test_plane_count_range_counts_each_image_alone():
+    """#525: T=1,C=4 and T=4,C=1 are 4 planes each, not 1 to 16."""
+    mapping = AxisMapping("TCYX", ("T", "C", "Y", "X"))
+    files = [meta("a.tif", (1, 4, 8, 8), "TCYX"), meta("b.tif", (4, 1, 8, 8), "TCYX")]
+    assert axis_length_ranges(mapping, files) == [(1, 4), (1, 4), (8, 8), (8, 8)]
+    assert plane_count_range(mapping, files) == (4, 4)
+    files.append(meta("c.tif", (2, 3, 8, 8), "TCYX"))
+    assert plane_count_range(mapping, files) == (4, 6)
+    assert plane_count_range(mapping, [TiffMetadata("bad.tif", readable=False)]) == (0, 0)
