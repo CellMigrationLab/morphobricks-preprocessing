@@ -6,6 +6,24 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## Unreleased
+
+### Changed
+
+- **ImageJ length units are matched exactly** (#554, #658). Only the exact short symbols (`um`,
+  `µm`, `nm`, `mm`, `pixel`, ...) are read; a file that writes `UM`, `NM`, `MM` or `Um` is now
+  read as uncalibrated, with the usual warning, instead of being accepted in another case. A
+  rerun on an existing output folder records the new sizes for such files.
+- **`read_view` refuses coordinates outside the image** (#431, #658): a Z or T coordinate outside
+  the image raises `IndexError`, one that is not a whole number `TypeError`, instead of being
+  clamped. The notebook viewers already catch both.
+
+### Documentation
+
+- The advanced and developer documentation are consolidated (#658), and the technical contract
+  is audited against the code, the tests and the accepted Spec ADRs, with an index of where each
+  guarantee is enforced.
+
 ## v0.10.1 (10 December 2026)
 
 Patch release: the gaps a new user met before reaching the next brick in the clean-environment
