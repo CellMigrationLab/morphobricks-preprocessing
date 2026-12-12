@@ -1,90 +1,186 @@
-"""The Python guide (``docs/advanced/python.md``) runs as written, on synthetic data.
+"""The complete examples of the advanced pages run as written, on synthetic data.
 
-Each ``python`` block is executed in order in one folder holding the datasets it names, so the
-documented examples cannot drift from the code. The Cellpose block runs only where Cellpose is
-installed (it is not a dependency); the H&E block needs scikit-image (the ``he-mask`` extra).
+Each example is found by its stable marker (``<!-- example: NAME -->``, ``tests/doc_examples.py``),
+not by its position, and runs in a fresh folder holding the inputs its page draws (and, where
+the page says so, the registered dataset of the quick start). Where a page gives the command
+line too, both routes run on copies of the same images and every file they write is compared.
+
+The masks examples run in ``tests/test_masks_docs.py`` and the calibration and conversion
+examples in ``tests/test_calibration_docs.py``; ``DOCUMENTED`` below lists the examples of every
+advanced page, so one test checks that each is marked and run.
 """
 
 from __future__ import annotations
 
-import importlib.util
-import re
-from pathlib import Path
-
-import numpy as np
 import pytest
-import tifffile
 
 import morphobricks_preprocessing as mp
-from he_tissue_tree import IDENTITY_PATCH, identities, synthetic_he
+from doc_examples import (
+    ADVANCED,
+    assert_same,
+    commands,
+    copy,
+    examples,
+    experiment,
+    layouts,
+    registered,
+    run_cli,
+    run_command,
+    run_python,
+    written,
+)
+from same_memory import same_memory  # noqa: F401 (autouse: every route the same memory)
 from test_python_api import _ome
 
-GUIDE = Path(__file__).resolve().parents[1] / "docs" / "advanced" / "python.md"
+PYTHON = ADVANCED / "python.md"
+DESCRIBE = ADVANCED / "describe-your-experiment.md"
+SETTINGS = ADVANCED / "settings.md"
+OUTPUTS = ADVANCED / "outputs-and-quality-control.md"
+HISTOGRAMS = ADVANCED / "histogram-table.md"
+OUT = "my_experiment_MorphoBricks_Preprocessing"
+
+# Every marked example of every advanced page, and so every test that runs it: a new example is
+# added here. The masks and calibration examples run in their own test modules.
+DOCUMENTED = {
+    PYTHON: {"quick-start", "changing-description", "reusing"},
+    DESCRIBE: {"explicit-ids", "explicit-ids-cli", "explicit-pairing", "strict-layouts"},
+    SETTINGS: {"settings-workflow", "settings-workflow-cli"},
+    OUTPUTS: {"review-output"},
+    HISTOGRAMS: {"histogram-table"},
+    ADVANCED / "masks.md": {
+        "existing-masks", "existing-masks-cli", "convert-mask", "convert-mask-cli",
+        "he-tissue-masks", "he-tissue-masks-cli", "cellpose",
+    },
+    ADVANCED / "calibration-and-conversion.md": {
+        "calibration", "calibration-cli", "named-axis-copies", "named-axis-copies-cli",
+        "projection", "projection-cli", "ome-zarr-rgb", "ome-zarr-rgb-cli",
+    },
+}  # fmt: skip
 
 
-def blocks() -> list[str]:
-    return re.findall(r"```python\n(.*?)```", GUIDE.read_text(encoding="utf-8"), re.S)
+@pytest.mark.parametrize("page", DOCUMENTED, ids=lambda page: page.name)
+def test_every_marked_example_is_tested_and_every_python_block_is_marked(page):
+    names = DOCUMENTED[page]
+    assert set(examples(page)) == names, page.name
+    text = page.read_text(encoding="utf-8")
+    assert text.count("```python") == sum(not n.endswith("-cli") for n in names), page.name
 
 
-def _masks(root: Path, experiment: Path) -> None:
-    for image in sorted(experiment.rglob("*.tif")):
-        data = np.zeros((16, 16), np.int32)
-        data[2:6, 2:6], data[8:12, 8:14] = 1, 2
-        path = root / "cells" / image.relative_to(experiment)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tifffile.imwrite(path, data, photometric="minisblack")
+def test_the_quick_start_runs(tmp_path, monkeypatch):
+    registered(tmp_path, monkeypatch)
+    assert mp.RunInputs.open(tmp_path / OUT).output_folder == tmp_path / OUT
 
 
-def _datasets(folder: Path) -> None:
-    for condition in ("ctrl", "treated"):
+def test_changing_a_published_description(tmp_path, monkeypatch):
+    registered(tmp_path, monkeypatch)
+    for condition in ("ctrl", "treated"):  # "a new repeat_02 folder was added in each condition"
         for j in (1, 2):
-            _ome(folder / "my_experiment" / condition / "repeat_1" / f"image_0{j}.tif", seed=j)
-            names = ("DAPI", "Actin") if condition == "ctrl" else ("Actin", "DAPI", "FN")
-            _ome(folder / "layouts" / condition / "repeat_1" / f"i{j}.tif", names, seed=j)
-    for core in ("core_a", "core_b"):
-        path = folder / "he" / core / "a.tif"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tifffile.imwrite(path, synthetic_he()[0], photometric="rgb")
-
-
-def _before(index: int, folder: Path) -> None:
-    """Change the folders as the guide's text says before a block."""
-    if index == 2:  # "a new repeat_2 folder was added in each condition"
-        for condition in ("ctrl", "treated"):
-            for j in (1, 2):
-                path = folder / "my_experiment" / condition / "repeat_2" / f"image_0{j}.tif"
-                _ome(path, seed=20 + j)
-    if index == 3:
-        _masks(folder / "my_masks", folder / "my_experiment")
-    if index == 4:  # a described and preprocessed H&E run
-        statements = mp.FastStatements(
-            channels=("R", "G", "B"),
-            image_type="rgb",
-            accept_ids=True,
-            comparable=True,
-            confirmed_on="2026-12-04",
-        )
-        assert mp.register_dataset(mp.scan_dataset("he"), statements).published
-        assert mp.preprocess_dataset(mp.plan_preprocessing("he"), image_type="rgb").written
-
-
-def test_the_guide_has_the_documented_blocks():
-    assert len(blocks()) == 6
-
-
-def test_every_block_of_the_guide_runs(tmp_path, monkeypatch):
-    pytest.importorskip("skimage")
-    monkeypatch.setattr(IDENTITY_PATCH, lambda: identities())
-    monkeypatch.chdir(tmp_path)
-    _datasets(tmp_path)
-    for index, code in enumerate(blocks()):
-        if "segment_dataset" in code and importlib.util.find_spec("cellpose") is None:
-            continue  # Cellpose is optional, never installed by the tests
-        _before(index, tmp_path)
-        exec(compile(code, f"{GUIDE.name} block {index + 1}", "exec"), {})
+            _ome(tmp_path / "my_experiment" / condition / "repeat_02" / f"field_0{j}.tif", seed=j)
+    run_python(PYTHON, "changing-description")
     published = mp.scan_dataset("my_experiment").description
-    assert set(published.repeats) == {"repeat_1", "repeat_2"}  # the reopening example published
+    assert set(published.repeats) == {"repeat_01", "repeat_02"}
+
+
+def test_reusing_a_registered_dataset_reads_nothing_again(tmp_path, monkeypatch):
+    registered(tmp_path, monkeypatch)
+    again = run_python(PYTHON, "reusing")["again"]
+    assert again.written and again.read == () and len(again.unchanged) == 4
+
+
+# --- Describe your experiment -------------------------------------------------------------
+
+
+def test_explicit_ids_are_the_same_from_python_and_the_cli(tmp_path, monkeypatch):
+    source = experiment(tmp_path / "source", "ids_experiment", ("control", "treated"))
+    routes = {}
+    for route in ("python", "cli"):
+        folder = tmp_path / route
+        root = copy(source, folder)
+        monkeypatch.chdir(folder)
+        if route == "python":
+            run_python(DESCRIBE, "explicit-ids")
+        else:
+            run_cli(DESCRIBE, "explicit-ids-cli")
+        output = folder / "ids_experiment_MorphoBricks_Preprocessing"
+        description = mp.scan_dataset("ids_experiment").description
+        assert set(description.conditions) == {"ctrl", "treated"}
+        routes[route] = written(output, root, run=False)
+    assert_same(routes)
+
+
+def test_explicit_pairing_groups_the_paired_folders(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    for condition, repeats in (("ctrl", ("day_1", "day_3")), ("treated", ("day_2", "day_3"))):
+        for repeat in repeats:
+            _ome(tmp_path / "paired_later" / condition / repeat / "field_01.tif")
+    run_python(DESCRIBE, "explicit-pairing")
+    output = tmp_path / "paired_later_MorphoBricks_Preprocessing"
+    rows = (output / "experiment_design.csv").read_text().splitlines()[1:]
+    groups = {tuple(row.split(",")[:3]) for row in rows}
+    assert ("treated", "day_2", "day_1") in groups and ("ctrl", "day_1", "day_1") in groups
+    plan = mp.plan_preprocessing("paired_later")
+    assert plan.ready and mp.preprocess_dataset(plan).written
+
+
+def test_different_channel_layouts(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    layouts(tmp_path)
+    result = run_python(DESCRIBE, "strict-layouts")["result"]
+    assert result.written
     assert (tmp_path / "layouts_MorphoBricks_Preprocessing" / "plane_histograms.parquet").exists()
-    report = tmp_path / "my_experiment_MorphoBricks_Preprocessing" / mp.MASK_REPORT_FILENAME
-    assert report.is_file()
-    assert (tmp_path / "he_masks" / "HETissue").is_dir()
+
+
+# --- Settings -----------------------------------------------------------------------------
+
+
+def test_the_settings_workflow_is_the_same_from_python_and_the_cli(tmp_path, monkeypatch):
+    source = experiment(tmp_path / "source")
+    routes, saved = {}, {}
+    for route in ("python", "cli"):
+        folder = tmp_path / route
+        root = copy(source, folder)
+        monkeypatch.chdir(folder)
+        assert run_python(PYTHON, "quick-start")["result"].written  # the registered dataset
+        if route == "python":
+            run_python(SETTINGS, "settings-workflow")
+        else:
+            first, second = commands(SETTINGS, "settings-workflow-cli")
+            run_command(first)
+            text = (folder / "lab.toml").read_text(encoding="utf-8")  # the edit the page asks for
+            for old, new in (("workers = \"auto\"", "workers = 2"),
+                             ("outlier_limit = 3.0", "outlier_limit = 4.0")):  # fmt: skip
+                assert text.count(old) == 1, old
+                text = text.replace(old, new)
+            (folder / "lab.toml").write_text(text, encoding="utf-8")
+            run_command(second)
+        saved[route] = (folder / "lab.toml").read_bytes()
+        manifest = mp.read_manifest(folder / OUT / "run_manifest.json")
+        assert manifest.intensity_checks.outlier_limit == 4.0
+        routes[route] = written(folder / OUT, root)
+    assert saved["python"] == saved["cli"]
+    assert_same(routes)
+
+
+# --- Outputs and quality control ----------------------------------------------------------
+
+
+def test_reviewing_an_output_folder_reads_its_checks_and_opens_it(tmp_path, monkeypatch):
+    registered(tmp_path, monkeypatch)
+    names = run_python(OUTPUTS, "review-output")
+    result = mp.preprocess_dataset(mp.plan_preprocessing("my_experiment"))  # the run's own report
+    assert names["report"].issues == result.intensity.issues
+    assert len(names["rows"]) == len(names["histograms"]) == 4
+    assert len(names["qc"]) == 8  # four planes, two channels
+    assert names["manifest"].image_type == "fluorescence"
+    assert names["inputs"].output_folder == tmp_path / OUT
+
+
+# --- The histogram table in a later tool --------------------------------------------------
+
+
+def test_the_histogram_table_example_writes_reads_and_normalises(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    found = run_python(HISTOGRAMS, "histogram-table")
+    assert len(found["records"]) == 1 and found["records"][0].condition == "ctrl"
+    assert found["normalized"].shape == found["plane"].shape
+    assert 0 <= found["normalized"].min() and found["normalized"].max() <= 1

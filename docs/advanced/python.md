@@ -20,7 +20,7 @@ type) are returned for you to review, never applied by themselves.
 | 2. Describe | `describe_dataset` | `describe` (preview) | image headers | nothing |
 | 3. Register | `register_dataset` | `describe --publish` | image headers | `morphobricks.toml`, `experiment_design.csv` |
 | 4. Validate | `validate_dataset` | `check` | image headers | `discovery_report.json` (optional) |
-| 5. Preprocess | `plan_preprocessing`, `preprocess_dataset` | `run` | pixels of new or changed images | the run's outputs |
+| 5. Preprocess | `plan_preprocessing`, `preprocess_dataset` | `run` | source files as required for verification and histogram computation | the run's outputs |
 | Masks | `workflow.register_masks` | `declare-masks` | the description | `morphobricks.toml`, `ignored_masks.toml` |
 | | `workflow.validate_masks` | `masks` | mask pixels | `mask_relationships.json` |
 | | `workflow.convert_masks` | `convert-mask` | mask pixels | masks, `mask_lineage.jsonl` |
@@ -30,33 +30,51 @@ type) are returned for you to review, never applied by themselves.
 The step functions are importable from `morphobricks_preprocessing`; every name of the
 workflow (results, answer types, refusals) is in `morphobricks_preprocessing.workflow`.
 
-Where the routes still differ: the notebook's *Check and save* publishes through the same
-description service as `register_dataset` (`description_service`: candidate, check, one writer),
-but from its saved draft; the command line publishes fast mode only (strict answers are Python
-and the notebook); the Cellpose notebooks' segmentation and the combined notebook's mask
-registration do not yet call `segment_dataset` and `register_masks`. The run's settings are
-resolved by one function on every route (`run_request.resolve_run_request`: Python's
-`settings=`, the command line's `run --settings FILE`, the notebook's *Load settings*), and the
-number of workers defaults to Auto, capped at half the available memory, on every route.
+Where the routes still differ:
+
+- The notebook's *Check and save* publishes through the same description service as
+  `register_dataset`, but from its saved draft.
+- The command line publishes fast-mode descriptions only; strict answers need Python or the
+  notebook.
+- The Cellpose notebooks' segmentation and the combined notebook's mask registration do not yet
+  call `segment_dataset` and `register_masks`.
+
+The run's settings are resolved by one function on every route
+(`run_request.resolve_run_request`), and `workers` defaults to `"auto"` everywhere.
 
 ## Quick start
 
 An experiment of two conditions, one biological repeat, every image storing collagen then
-fibronectin:
+fibronectin. Follow the [review-before-publication instructions](../usage.md#review-before-you-publish)
+before running the publishing stage:
 
 ```text
 my_experiment/
-    ctrl/repeat_1/image_01.tif, image_02.tif
-    treated/repeat_1/image_01.tif, image_02.tif
+    ctrl/
+        repeat_01/
+            field_01.tif
+            field_02.tif
+    treated/
+        repeat_01/
+            field_01.tif
+            field_02.tif
 ```
 
+<details>
+<summary><strong>Python — Register a standard experiment</strong></summary>
+
+<!-- example: quick-start -->
 ```python
 import morphobricks_preprocessing as mp
 
+# 1. Discover: inspect the proposed IDs and questions before continuing.
 scan = mp.scan_dataset("my_experiment")  # nothing written
-print(scan.draft.conditions)  # the IDs proposed for each folder
-print(scan.open_questions)  # what you must answer
+if not scan.ok:
+    raise SystemExit(f"Scan failed: {scan.issues}")
+print(scan.draft.conditions)
+print(scan.open_questions)
 
+# 2. Supply your reviewed experimental declarations.
 statements = mp.FastStatements(
     channels=["COL", "FN"],  # the stored order: C0, C1
     image_type="channels",  # or "rgb" with channels=["R", "G", "B"]
@@ -64,14 +82,21 @@ statements = mp.FastStatements(
     comparable=True,  # only if each biological repeat was prepared and imaged comparably
     confirmed_on="2026-12-04",  # the day of these statements
 )
-preview = mp.describe_dataset(scan, statements)  # every image header checked; nothing written
+# 3. Preview: inspect the candidate and any warnings before publishing.
+preview = mp.describe_dataset(scan, statements)  # nothing written
 print(preview.ready, preview.blockers, preview.issues)
+if not preview.ready:
+    raise SystemExit(f"Not ready: {preview.blockers} {preview.issues}")
+print(preview.description)
+print(preview.warnings)
 
+# 4. Publish only after reviewing the description above.
 registered = mp.register_dataset(scan, statements)  # publishes morphobricks.toml
 if not registered.published:
     raise SystemExit(f"Not published: {registered.blockers} {registered.issues}")
 print(registered.path)
 
+# 5. Validate, plan and preprocess.
 check = mp.validate_dataset("my_experiment")  # as `check`; writes its report
 for issue in check.issues:
     print(issue.code, issue.message, issue.action)
@@ -83,17 +108,26 @@ print(plan.axes, plan.axes_source, plan.problems)
 if not plan.ready:  # preprocess_dataset refuses a plan that is not ready
     raise SystemExit("; ".join(plan.problems))
 result = mp.preprocess_dataset(plan)
-print(result.written, result.output_folder)
+if not result.written:
+    raise SystemExit(f"Not written: {[issue.code for issue in result.issues]}")
+print(result.output_folder)
 
-inputs = mp.RunInputs.open(result.output_folder)  # what every later brick opens
+# 6. Open the registered dataset for downstream analysis.
+inputs = mp.RunInputs.open(result.output_folder)
 ```
+
+</details>
 
 The output folder is `my_experiment_MorphoBricks_Preprocessing` beside the experiment unless
 you give one (`scan_dataset("my_experiment", "elsewhere")`, and the same `output_folder` to the
-other steps). Give it to the next brick, for example
+other steps). Give it to the next tool, for example
 `fiberfeatures.run_folder(result.output_folder, settings="fibres.toml")`.
 
 ## Describing the experiment
+
+This section summarises the Python calls. What each declaration means, and complete examples
+of explicit IDs, pairing and different channel layouts, are on the page
+[Describe your experiment](describe-your-experiment.md).
 
 `scan_dataset` reads the folder names only (and the image headers when a description is
 already published). A folder name that is not Unicode NFC, or any other folder error, stops it:
@@ -125,51 +159,12 @@ published: a published description is never overwritten.
 ### Different channel layouts (strict answers)
 
 When acquisitions differ (another order, an extra channel), answer each acquisition with
-`workflow.DraftAnswers`, the answers the notebook saves. Each `UnitAnswer` lists one
-acquisition's channel IDs by C position; each `ChannelAnswer` gives the header names you confirm
-for that ID. Strict answers need the axis roles you confirm, since each acquisition's channel
-count is read through them:
-
-```python
-import morphobricks_preprocessing as mp
-from morphobricks_preprocessing import workflow as wf
-
-scan = mp.scan_dataset("layouts")
-per_condition = {"ctrl": ("DNA", "ACTIN"), "treated": ("ACTIN", "DNA", "FN")}
-answers = wf.DraftAnswers(
-    "absent",  # no published description yet
-    wf.SPEC_COMMIT,
-    conditions={  # treated is compared against ctrl; ctrl against nothing ("")
-        "ctrl": wf.ConditionAnswer("ctrl", reference=""),
-        "treated": wf.ConditionAnswer("treated", reference="ctrl"),
-    },
-    technical_repeats={k: s.proposed for k, s in scan.draft.technical_repeats.items()},
-    repeats={
-        k: wf.RepeatAnswer(r.id.proposed, "2026-12-04") for k, r in scan.draft.repeats.items()
-    },
-    units={
-        (row.condition, row.biological_repeat, row.technical_repeat): wf.UnitAnswer(
-            per_condition[row.condition], "channels"
-        )
-        for row in scan.draft.unit_rows()
-    },
-    channels={
-        "DNA": wf.ChannelAnswer(header_names=("DAPI",)),
-        "ACTIN": wf.ChannelAnswer(header_names=("Actin",)),
-        "FN": wf.ChannelAnswer(header_names=("FN",)),
-    },
-)
-axes = mp.AxisMapping("CYX", ("C", "Y", "X"))  # your confirmation of the roles
-preview = mp.describe_dataset(scan, answers, axes=axes)
-print(preview.ready, preview.blockers, [i.code for i in preview.issues])
-mp.register_dataset(scan, answers, axes=axes)
-result = mp.preprocess_dataset(mp.plan_preprocessing("layouts", axes=axes))
-```
-
-A missing channel stays missing: a later brick asking for `FN` is refused for `ctrl`, and one
-asking for `DNA` reads C0 in `ctrl` and C1 in `treated`. Without `axes`,
-`preview.suggested_axes` shows the roles the headers suggest, for you to review. A folder that
-holds the notebook's saved answers (`morphobricks.draft.json`) is refused
+`workflow.DraftAnswers`, the answers the notebook saves: a `UnitAnswer` per acquisition lists
+its channel IDs by C position, and a `ChannelAnswer` per channel ID the header names you
+confirm. Explicit IDs, explicit pairing, per-repeat comparability and strict answers, with
+complete tested examples, are on the page
+[Describe your experiment](describe-your-experiment.md#different-channel-layouts-strict-answers).
+A folder that holds the notebook's saved answers (`morphobricks.draft.json`) is refused
 (`workflow.DraftExists`): finish them in the notebook, or remove that file deliberately.
 
 ### Changing a published description
@@ -179,128 +174,141 @@ does on reopening: `scan.changed`, `scan.reconciliation.new`, `scan.removals` (o
 condition whose folders are gone) and `scan.headers_changed`. Start from the published answers,
 answer what changed, and register again:
 
+<details>
+<summary><strong>Python — Update a published description</strong></summary>
+
+<!-- example: changing-description -->
 ```python
 from dataclasses import replace
 
 import morphobricks_preprocessing as mp
 from morphobricks_preprocessing import workflow as wf
 
-scan = mp.scan_dataset("my_experiment")  # a new repeat_2 folder was added in each condition
+scan = mp.scan_dataset("my_experiment")  # a new repeat_02 folder was added in each condition
 answers = scan.published_answers
 answers = replace(
-    answers, repeats={**answers.repeats, "repeat_2": wf.RepeatAnswer("repeat_2", "2026-12-05")}
+    answers, repeats={**answers.repeats, "repeat_02": wf.RepeatAnswer("repeat_02", "2026-12-05")}
 )
 done = mp.register_dataset(scan, answers, axes=mp.AxisMapping("CYX", ("C", "Y", "X")))
 print(done.published, done.blockers)
 ```
 
+</details>
+
 Removed folders are confirmed with `removals=(wf.Removal(question.units, "2026-12-05"),)` for
 each `question` in `scan.removals`; changed image counts need `recorded_on="YYYY-MM-DD"`. Then
-run again: unchanged images are not read again.
+run again: in restart mode, eligible histograms are reused rather than recomputed.
 
 ## Validating and preprocessing
 
+### Validating
+
 `validate_dataset(experiment, output_folder=None, *, exclude=None, masks_folder=None,
-mask_axes=None, missing_as_singleton=None, write_report=True)` is `check`: `check.ok`,
-`check.issues`, `check.suggested_axes` (a suggestion), `check.image_type.suggested`,
-`check.report`. `write_report=False` writes nothing.
+mask_axes=None, missing_as_singleton=None, write_report=True)` is the command `check`. It returns
+`check.ok`, `check.issues`, `check.suggested_axes` (a suggestion only),
+`check.image_type.suggested` and `check.report`. With `write_report=False` it writes nothing.
+
+### Planning
 
 `plan_preprocessing` takes the same inputs plus `axes`, reads the headers only, and says where
-each input comes from: `plan.axes_source` is `"given"`, `"recorded"` (the earlier run's) or
-`"headers"` (every image names its axes); without any, `plan.problems` asks for `axes`.
-`preprocess_dataset(plan, *, settings=None, image_type=None, progress=None, run_options=None)`
-(everything after `plan` is keyword-only)
-runs it with `run_experiment`. `settings` is a settings file (TOML or JSON, ADR 0011), a
-mapping of its sections, or a `run_request.RunRequest`, resolved by
-`run_request.resolve_run_request(plan, settings)`: each `[common]` key the settings name wins,
-then the value the earlier run recorded (bins, histogram range and quantiles,
-`min_central_bins`, intensity limits, `verify_content`), then the default; a partial file
-changes only what it names. `workers` defaults to `"auto"` capped at half the memory available
-when the run starts (`max_ram = 0`: no cap), and to one image at a time when that memory
-cannot be read or the default cap cannot hold the largest image to read (the warning
-`default_cap_read_serially`, recorded in `run_execution.json` and `result.serial_reason`); a
-`max_ram` you give refuses such an image (`image_over_max_ram`). The request is bound to the
-earlier run the plan read: if another run is published in the output folder before this one
-takes its lock, the run is refused (`earlier_run_changed`); plan again. The plan states the inputs the run will use, `plan.inputs` (each given,
-else the earlier run's: exclusions, masks folder and mask axes, `missing_as_singleton`), and
-the image type, `plan.image_type_used` with `plan.image_type_source`: given (`image_type=`),
-else the one type the published description declares for every acquisition (`"described"`),
-else the earlier run's (`"recorded"`). The headers' suggestion is never applied. The command
-line's `run` prints this same plan and runs it, so both always agree.
+each input comes from:
 
-Omitted and explicit inputs differ: `exclude=None` keeps the earlier run's exclusions,
-`exclude=()` clears them; `masks_folder=None` keeps the recorded masks folder,
-`masks_folder=False` drops it.
+- `plan.axes_source` is `"given"`, `"recorded"` (from the previous run) or `"headers"` (every
+  image names its axes). Without any of these, `plan.problems` asks for `axes`.
+- `plan.inputs` lists the inputs the run will use, each given or else recorded by the previous
+  run: exclusions, masks folder and mask axes, `missing_as_singleton`.
+- `plan.image_type_used` and `plan.image_type_source`: the type you gave (`image_type=`), else
+  the one type the published description declares for every acquisition (`"described"`), else
+  the previous run's (`"recorded"`). The headers' suggestion is never applied.
+
+The command `run` prints this same plan and runs it, so both always agree. Omitted and explicit
+inputs differ: `exclude=None` keeps the previous exclusions and `exclude=()` clears them;
+`masks_folder=None` keeps the recorded masks folder and `masks_folder=False` drops it.
+
+The plan is bound to the previous run it read. If another run is published in the output folder
+before this one starts, the run is refused (`earlier_run_changed`): plan again.
+
+### Running and settings
+
+`preprocess_dataset(plan, *, settings=None, image_type=None, progress=None, run_options=None)`
+runs the plan; every argument after `plan` is keyword-only. `settings` is a settings file (TOML
+or JSON), a mapping of its sections, or a `run_request.RunRequest`. For each `[common]` key, the
+explicit value is used first; then the previous run's value, only for settings that support
+inheritance (applicable bins, histogram range and quantiles, `min_central_bins`, intensity
+limits, `verify_content`); otherwise the default. Mode, workers and memory limits are resolved
+for each run independently. Details are on the
+[settings page](settings.md#precedence-partial-and-complete-files).
+
+### Memory and workers
+
+`workers` defaults to `"auto"`, capped at half the memory available when the run starts
+(`max_ram = 0`: no cap). The run reads one image at a time instead when that memory cannot be
+read or the cap cannot hold the largest image; it warns `default_cap_read_serially`, recorded in
+`run_execution.json` and `result.serial_reason`. A `max_ram` you give refuses such an image
+instead (`image_over_max_ram`). Planes larger than `memory_limit` are read in blocks, with the
+same results.
+
+## Reusing a registered dataset
+
+A registered dataset is reused, not rebuilt. Every later tool opens the output folder with
+`RunInputs.open`. It refuses a run that was stopped or is not current, and an experiment holding
+images or masks the run did not record or exclude (`UnrecordedFilesError`). Opening checks
+recorded inputs and may read source file contents for verification; it does not recompute
+histograms.
+
+Planning again reuses eligible recorded inputs (axis roles, masks folder, exclusions, image
+type) unless explicitly changed. Settings follow the precedence rules above. In the default
+`restart` mode, preprocessing reuses eligible histograms rather than recomputing them:
+
+<details>
+<summary><strong>Python — Open and reuse a registered dataset</strong></summary>
+
+<!-- example: reusing -->
+```python
+import morphobricks_preprocessing as mp
+
+out = "my_experiment_MorphoBricks_Preprocessing"
+inputs = mp.RunInputs.open(out)  # what every later tool opens
+print(inputs.experiment_root, inputs.manifest.image_type)
+
+plan = mp.plan_preprocessing("my_experiment")  # the recorded inputs, nothing restated
+print(plan.axes_source, plan.inputs)
+again = mp.preprocess_dataset(plan)
+print(again.read, again.unchanged)  # no histogram recomputed for the unchanged images
+```
+
+</details>
+
+After images or masks are added, register the change (a new folder needs a new description,
+as above) and run again before a later tool opens the folder. Run settings for a rerun are on
+the [settings page](settings.md).
 
 ## Masks
 
-Masks take four separate steps: register what each mask type is, run preprocessing again so
-the run records them, validate them, then use them.
-
-```python
-import morphobricks_preprocessing as mp
-from morphobricks_preprocessing import workflow as wf
-
-out = "my_experiment_MorphoBricks_Preprocessing"
-wf.register_masks(out, {"cells": "instances"}, masks_folder="my_masks")  # your statement
-mp.preprocess_dataset(mp.plan_preprocessing("my_experiment", masks_folder="my_masks"))
-checked = wf.validate_masks(output_folder=out)  # reads the masks; mask_relationships.json
-print(checked.ok, checked.path, [i.code for i in checked.issues])
-```
-
-The representation is `instances`, `binary` or `parent_labels`; it is never inferred from a
-file. `register_masks(out, ignore=["Unused"])` lists mask types (or OME-Zarr label images) the
-runs skip. A refusal raises `workflow.MasksNotRegistered` (`stage`, `codes`, what was written).
-
-`wf.convert_masks(out, "cells", to_instances="CellObjects")` makes instance labels from a binary
-mask, `to_classes="Tissue"` one binary mask per class of a class image (`convert-mask` and the
-notebook's conversion card run this same loop). A declared mask with no recorded file is
-refused (`MasksNotConverted`, `mask_files_not_recorded`); outputs are never overwritten.
+Masks take three steps after a first run: declare what each mask type is
+(`wf.register_masks(out, {"Cells": "instances"}, masks_folder="my_masks")`, your statement;
+the representation is `instances`, `binary` or `parent_labels`, never inferred from a file),
+run preprocessing again with the masks folder so the run records them, then validate them
+(`wf.validate_masks(output_folder=out)`, which writes `mask_relationships.json`).
+`wf.convert_masks` writes instance labels from a binary mask, or one binary mask per class of a
+class image. A refusal raises `workflow.MasksNotRegistered` or `MasksNotConverted` with its
+codes. Complete tested examples, in Python and on the command line, are on the
+[masks page](masks.md#complete-examples).
 
 ## H&E tissue masks
 
-For a run of 8-bit RGB images (the `he-mask` extra installed):
-
-```python
-import morphobricks_preprocessing as mp
-from morphobricks_preprocessing import workflow as wf
-
-out = "he_MorphoBricks_Preprocessing"
-made = wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v2")
-print(made.complete, made.masks_folder, [r.fractions["kept"] for r in made.written])
-wf.register_masks(out, {"HETissue": "binary"}, masks_folder=made.masks_folder)
-mp.preprocess_dataset(mp.plan_preprocessing(output_folder=out))
-assert wf.validate_masks(output_folder=out).ok
-```
-
-The rules `he_tissue_v1` and `he_tissue_v2` (the default) are provisional; inspect the masks. `images=None`
-(the default) is every image declared RGB; an empty list is refused, never read as "every
-image". A run without a masks folder gets `<experiment>_masks` (or `masks_folder=`), recorded by
-running preprocessing again. The masks are tissue regions: use them as `region_mask` in the next brick, never as
-cells.
+`wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v2")` writes a binary tissue
+region for each 8-bit RGB image of a run (the `he-mask` extra). The rules `he_tissue_v1` and
+`he_tissue_v2` (the default) are provisional: inspect the masks, declare them `binary`, run again
+and validate, and use them as a region in the next tool, never as cells. The complete example
+is on the [masks page](masks.md#he-tissue-masks).
 
 ## Cellpose
 
-With Cellpose installed (the notebook's *Install Cellpose*, or Cellpose 4.2.1.1 yourself):
-
-```python
-from morphobricks_preprocessing import workflow as wf
-from morphobricks_preprocessing.segmentation_cellpose import Settings
-
-choice = wf.SegmentationChoice(
-    mask_type="Cells",
-    channels=["ACTIN", "DNA"],
-    model="cpsam",
-    device="cuda",  # never replaced by the CPU
-    settings=Settings(diameter=30.0),
-    output="cells",
-    channel_roles=["cell", "nuclear"],
-)
-done = wf.segment_dataset("layouts_MorphoBricks_Preprocessing", choice, masks_folder="masks")
-print(done.counts)
-```
-
-Then register `Cells` as `instances`, run preprocessing with the masks folder, and validate.
+`wf.segment_dataset(output_folder, wf.SegmentationChoice(...), masks_folder=...)` segments a
+registered dataset with Cellpose (installed separately; never on the command line), its channels
+chosen by channel ID; the device is never replaced by the CPU. The complete example is on the
+[masks page](masks.md#cellpose), and the settings on the [settings page](settings.md).
 
 ## Calibration and conversion
 
@@ -309,8 +317,8 @@ Stated pixel sizes are `wf.calibration_entry(target, axis, size, unit)` statemen
 records them. Named-axis copies, OME-Zarr copies and Z projections are previewed with
 `wf.preview_conversion(experiment, mapping, destination, ...)` and written with
 `wf.convert_experiment(...)`, with an explicit `projection=wf.Projection("max")`; describe and
-run the copies as their own experiment. See the [user guide](user_guide.md#5-step-2-axes-and-pixel-size) for what each
-statement and option means.
+run the copies as their own experiment. Complete tested examples are on the page
+[Calibration, axes and conversion](calibration-and-conversion.md#complete-examples).
 
 ## Errors
 

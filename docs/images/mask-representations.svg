@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="350" viewBox="0 0 760 350" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">Schematic of the three mask representations</title>
+  <desc id="desc">Schematic, not experimental data. Left: a binary mask, where every object pixel has the value 1 and the background 0, so touching objects merge. Middle: instance labels, where each object has its own number, 1, 2 and 3. Right: parent labels, where several separate pieces share one number because they belong to one parent, for example the mitochondria of one cell.</desc>
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .frame { fill: #f7f7f7; stroke: #6b7280; stroke-width: 1.2; }
+      .h { font-size: 16px; font-weight: bold; fill: #1a202c; }
+      .code { font-size: 13px; fill: #374151; font-family: Menlo, Consolas, monospace; }
+      .d { font-size: 13px; fill: #374151; }
+      .v { font-size: 15px; font-weight: bold; fill: #ffffff; }
+      .k { fill: #4b5563; }
+      .one { fill: #3b6fb6; } .two { fill: #c05621; } .three { fill: #2e7d32; }
+      .warn { font-size: 13px; fill: #6b7280; font-style: italic; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="760" height="350" rx="12"/>
+
+  <text class="h" x="30" y="34">Binary</text>
+  <text class="code" x="30" y="54">binary</text>
+  <rect class="frame" x="30" y="66" width="200" height="160"/>
+  <circle class="k" cx="90" cy="130" r="34"/>
+  <circle class="k" cx="140" cy="150" r="30"/>
+  <ellipse class="k" cx="185" cy="195" rx="28" ry="20"/>
+  <text class="v" x="110" y="145">1</text>
+  <text class="v" x="180" y="200">1</text>
+  <text class="d" x="30" y="250">Inside or outside: 0 and one</text>
+  <text class="d" x="30" y="268">value. Touching objects merge.</text>
+
+  <text class="h" x="280" y="34">Instance labels</text>
+  <text class="code" x="280" y="54">instances</text>
+  <rect class="frame" x="280" y="66" width="200" height="160"/>
+  <circle class="one" cx="340" cy="130" r="34"/>
+  <circle class="two" cx="390" cy="150" r="30"/>
+  <ellipse class="three" cx="435" cy="195" rx="28" ry="20"/>
+  <text class="v" x="328" y="134">1</text>
+  <text class="v" x="396" y="160">2</text>
+  <text class="v" x="430" y="200">3</text>
+  <text class="d" x="280" y="250">One number per object;</text>
+  <text class="d" x="280" y="268">background 0. Cells, nuclei.</text>
+
+  <text class="h" x="530" y="34">Parent labels</text>
+  <text class="code" x="530" y="54">parent_labels</text>
+  <rect class="frame" x="530" y="66" width="200" height="160"/>
+  <ellipse cx="590" cy="118" rx="52" ry="42" fill="none" stroke="#3b6fb6" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <ellipse cx="674" cy="181" rx="52" ry="40" fill="none" stroke="#c05621" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <rect class="one" x="550" y="90" width="30" height="12" rx="6"/>
+  <rect class="one" x="590" y="112" width="34" height="12" rx="6"/>
+  <rect class="one" x="556" y="136" width="26" height="12" rx="6"/>
+  <rect class="two" x="650" y="150" width="34" height="12" rx="6"/>
+  <rect class="two" x="668" y="176" width="40" height="12" rx="6"/>
+  <rect class="two" x="640" y="200" width="28" height="12" rx="6"/>
+  <text class="d" x="606" y="104" style="fill:#3b6fb6;font-weight:bold">1</text>
+  <text class="d" x="690" y="146" style="fill:#c05621;font-weight:bold">2</text>
+  <text class="d" x="530" y="250">Several pieces share the number</text>
+  <text class="d" x="530" y="268">of their parent (dashed), such as</text>
+  <text class="d" x="530" y="286">the mitochondria of one cell.</text>
+
+  <text class="warn" x="30" y="330">Schematic, not experimental data. You state the representation of each mask type; it is never inferred.</text>
+</svg>
