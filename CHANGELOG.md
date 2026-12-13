@@ -61,6 +61,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **A folder named `run_manifest.json` is refused, not a crash.** `run`, `masks` and `convert`
+  (with or without `--log`) stopped with a raw `IsADirectoryError` when the output folder held a
+  folder of that name. `run` (and `run_experiment`, `plan_preprocessing`) now refuses it with the
+  new error `run_manifest_not_a_file` before anything is written; the folder is kept. Readers take
+  it as an unreadable manifest, as a corrupt one: `masks` and `convert` go on without the earlier
+  run, and `read_manifest` and `RunInputs.open` raise `ManifestFormatError`.
 - **A TIFF time step in an unknown unit is named, and always validated (#555).** An OME
   `TimeIncrement` or ImageJ `finterval` given in a unit that is not a known time unit (`d`,
   `day`, a blank unit) was dropped without a word, and a `NaN`, negative or infinite value in

@@ -55,7 +55,7 @@ from .._io import give_output_mode, write_text_atomic
 from ..design import DESIGN_FILENAME
 from ..discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
 from ..image_qc_record import IMAGE_QC_FILENAME
-from ..manifest import MANIFEST_FILENAME, file_sha256
+from ..manifest import MANIFEST_FILENAME, file_sha256, manifest_bytes
 from ..mask_scan import MASK_REPORT_FILENAME
 from .execution import EXECUTION_FILENAME
 
@@ -393,9 +393,15 @@ def _discard_refused(staged: Path) -> None:
 
 
 def _manifest_bytes(output: Path) -> bytes | None:
-    """Return the manifest's bytes, or None when there is none."""
+    """Return the manifest's bytes, or None when there is none.
+
+    Raises
+    ------
+    ManifestFormatError
+        If a folder is in its place (:func:`.manifest.manifest_bytes`): an unreadable manifest.
+    """
     try:
-        return (output / MANIFEST_FILENAME).read_bytes()
+        return manifest_bytes(output / MANIFEST_FILENAME)
     except FileNotFoundError:
         return None
 
