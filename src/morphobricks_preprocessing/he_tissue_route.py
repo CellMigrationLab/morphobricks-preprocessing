@@ -1,0 +1,247 @@
+"""Which route computes an H&E tissue mask, and the tiled route's write (Spec ADR 0005 TM1-TM10).
+
+``RunInputs.he_tissue_mask`` comes here. Every refusal that needs no pixel runs first
+(:func:`.he_tissue_mask.prepared`), then the route is chosen **before any pixel is read**, from
+the request and the headers only (TM10), and recorded on the result
+(:attr:`.he_tissue_mask.TissueMaskResult.execution`), never in the lineage line (TM2):
+
+- ``route="auto"`` (the default, owner answer 1 of 13 December 2026, in force since TC1-TC10
+  pass): the whole-plane route when its plan fits ``memory_limit``, the tiled route otherwise;
+- ``route="whole_plane"``: the canonical computation; a plan over the budget is refused naming
+  the tiled route;
+- ``route="tiled"``: :mod:`.he_tissue_tiled`'s plan and :mod:`.he_tissue_tiles`' passes; a
+  refusal (TM8) names the whole-plane route.
+
+Neither route switches to the other after a refusal. Both write byte-identical pixels and an
+identical lineage line, so a mask written by one is reused by the other (BM15's comparator).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from collections.abc import Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any
+
+from .he_tissue_mask import (
+    OUTPUT_AXES,
+    SOURCE_AXES,
+    Prepared,
+    TissueMaskResult,
+    _collision,
+    _differences,
+    _result,
+    prepared,
+    published_result,
+    same_computation,
+    whole_plane_mask,
+)
+from .he_tissue_rule import COMPONENT_NAMES, DEFAULT_RULE, estimates_white
+from .he_tissue_tiled import (
+    AUTO,
+    SUB_WINDOW,
+    TILE,
+    WHOLE_PLANE,
+    TiledPlan,
+    band_rows,
+    choose_route,
+    grid,
+    refuse_tiled,
+    refuse_whole_plane,
+    tiled_halos,
+    tiled_plan,
+    whole_plane_estimate,
+)
+from .he_tissue_tiles import check_unchanged, output_digest, source_passes, write_tiles
+from .lineage_schema import BM15_LINE_KEYS, EXPERIMENT_ROOT
+from .mask_lineage import digest_record, publish_file, roll_back_pending
+from .planes import DEFAULT_MEMORY_LIMIT, PlaneReadError
+from .windows import WindowLayoutError, WindowMemoryError
+
+if TYPE_CHECKING:
+    from .run_inputs import RunInputs
+    from .run_inputs_window import RunWindowReader
+
+
+@dataclass(frozen=True)
+class TileGeometry:
+    """The tiled route's core tile and per-pixel window sides (execution, never identity).
+
+    The defaults are the owner's (13 December 2026). Smaller values are for tests, which make
+    every structure cross a tile border; the output is the same for any geometry (TC1).
+    """
+
+    tile: int = TILE
+    sub_window: int = SUB_WINDOW
+
+
+def he_tissue_mask(
+    run: RunInputs,
+    fov: object,
+    *,
+    output_mask_id: str,
+    rule: str = DEFAULT_RULE,
+    route: str = AUTO,
+    memory_limit: int = DEFAULT_MEMORY_LIMIT,
+    workers: int = 1,
+    geometry: TileGeometry | None = None,
+) -> TissueMaskResult:
+    """Write one position's tissue mask with its lineage line, on the route chosen first.
+
+    Raises
+    ------
+    ValueError
+        Every refusal of :mod:`.he_tissue_mask`; an unknown route or worker count; the tiled
+        route's ``rule_step`` and ``window_size`` refusals (:mod:`.he_tissue_tiled`).
+    PlaneMemoryError
+        The whole-plane plan over ``memory_limit`` (naming the tiled route), or the tiled plan
+        over it (``memory``, a ``WindowMemoryError``, naming the whole-plane route).
+    WindowLayoutError
+        The tiled route's ``layout`` refusal.
+    RunInputsError
+        An image that is not the run's, or that changed since the run or between passes.
+    """
+    if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
+        raise ValueError(f"workers is a whole number of at least 1; got {workers!r}")
+    choose_route(route, 0, 0)  # an unknown route is refused before anything else
+    ready = prepared(run, fov, output_mask_id, rule)
+    image = ready.found.relative_path
+    whole = whole_plane_estimate(run.plane_shape(image))
+    chosen, why = choose_route(route, whole, memory_limit)
+    if chosen == WHOLE_PLANE:
+        if whole > memory_limit:
+            raise refuse_whole_plane(image, whole, memory_limit, preview=False)
+        result = whole_plane_mask(run, ready, memory_limit)
+        execution: dict[str, Any] = {"route": WHOLE_PLANE, "memory_estimate": whole}
+        execution["memory_limit"] = memory_limit
+    else:
+        plan, reader = _planned_tiles(run, ready, memory_limit, workers, geometry or TileGeometry())
+        with reader:
+            result = _tiled_mask(run, ready, plan, reader)
+        execution = {**plan.execution(), "whole_plane_estimate": whole}
+    execution["chosen_by"] = why
+    return dataclasses.replace(result, execution=MappingProxyType(execution))
+
+
+def _planned_tiles(
+    run: RunInputs, ready: Prepared, memory_limit: int, workers: int, geometry: TileGeometry
+) -> tuple[TiledPlan, RunWindowReader]:
+    """Plan the tiled route from the rule record and the headers; refuse it before any read."""
+    found, record = ready.found, ready.record
+    image = found.relative_path
+    halos = tiled_halos(record, image=image)
+    shape = run.plane_shape(image)
+    ids = list(found.channel_ids)
+    try:
+        wanted = run.window_cache_plan(
+            image, window=(geometry.sub_window,) * 2, margin=(0, 0), channels=ids
+        ).cache_bytes
+        cache = max(1, min(wanted, memory_limit // 8))
+        reader = run.window_reader(image, cache_bytes=cache, memory_limit=memory_limit)
+        reads = _largest_reads(reader, shape, ids, geometry)
+    except WindowLayoutError as exc:
+        raise refuse_tiled("layout", image=image, detail=str(exc)) from None
+    except WindowMemoryError as exc:
+        raise refuse_tiled("memory", image=image, detail=str(exc)) from None
+    try:
+        plan = tiled_plan(
+            shape,
+            halos,
+            white=estimates_white(record),
+            tile=geometry.tile,
+            sub_window=geometry.sub_window,
+            workers=workers,
+            reads={**reads, "cache": cache, "image": image},
+            memory_limit=memory_limit,
+        )
+    except BaseException:
+        reader.close()
+        raise
+    return plan, reader
+
+
+def _largest_reads(
+    reader: RunWindowReader, shape: tuple[int, int], ids: list[str], geometry: TileGeometry
+) -> dict[str, int]:
+    """Return the largest window read of the bands and of the per-pixel grid, from the headers.
+
+    Raises
+    ------
+    WindowLayoutError, WindowMemoryError
+        As the reader's ``window_plan`` (a layout that cannot be read by window, a window over
+        the reader's limit).
+    """
+    cache = reader.stats().max_bytes
+    rows = band_rows(shape[1], geometry.sub_window)
+    bands = [(y, min(y + rows, shape[0]), 0, shape[1]) for y in range(0, shape[0], rows)]
+    found = {}
+    for name, windows in (("band", bands), ("block", grid(shape, geometry.sub_window))):
+        found[name] = max(
+            reader.window_plan(t=0, z=0, bounds=bounds, channels=ids).memory_estimate - cache
+            for bounds in windows
+        )
+    found["output"] = 2 * rows * shape[1]  # an uncompressed strip: only the rows read
+    return found
+
+
+def _tiled_mask(
+    run: RunInputs, ready: Prepared, plan: TiledPlan, reader: RunWindowReader
+) -> TissueMaskResult:
+    """Run the tiled route's passes and publish the mask, or return the existing one (TM2)."""
+    found, record, relative = ready.found, ready.record, ready.relative
+    facts = source_passes(run, found, reader, plan, white=estimates_white(record))
+    height, width = plan.shape
+    planned = ready.planned
+    source = {"root": EXPERIMENT_ROOT, "image": found.relative_path, "axes": SOURCE_AXES}
+    source |= {"shape": [3, height, width], "dtype": "|u1", "content_sha256": facts.content_sha256}
+    output = planned["output"]
+    known = {**planned, "source": source}
+    known["output"] = digest_record(
+        output["mask_id"], relative, OUTPUT_AXES, plan.shape, "|u1", None
+    )
+    existing = ready.existing
+    if existing is not None:  # BM15's comparator ignores the output digest and the fractions
+        if same_computation(existing.record, known) and _existing_digest(
+            run, relative, plan, existing.record
+        ):
+            return _result(found.relative_path, existing.text, published=False)
+        raise _collision(relative, _differences(existing.record, known))
+    totals: list = []
+
+    def write(temporary: object) -> None:
+        totals.append(write_tiles(temporary, reader, found, record, plan, facts.white))
+
+    def finish(temporary: object) -> Mapping[str, Any]:
+        check_unchanged(run, found, "while it was read")
+        digest = output_digest(temporary, plan, totals[0].tile_sha256)
+        line = {**known, "fractions": _fractions(totals[0], height * width)}
+        line["output"] = {**known["output"], "content_sha256": digest}
+        return {key: line[key] for key in BM15_LINE_KEYS}
+
+    roll_back_pending(run.masks_root, relative)
+    publish_file(run.masks_root, relative, write, finish)
+    return published_result(run, found.relative_path, relative)
+
+
+def _fractions(totals: object, pixels: int) -> dict[str, float]:
+    """Return the lineage ``fractions`` from integer counts over the plane (TM6).
+
+    ``count / pixels`` in float64 is NumPy's ``mean`` of the whole-plane boolean: its sum of
+    zeros and ones is exact below 2**53 pixels, then divided once by the pixel count.
+    """
+    found = {"kept": totals.counts["kept"] / pixels}
+    found.update({name: totals.counts[name] / pixels for name in COMPONENT_NAMES})
+    found["od_floored"] = totals.floored / pixels
+    return found
+
+
+def _existing_digest(
+    run: RunInputs, relative: str, plan: TiledPlan, record: Mapping[str, Any]
+) -> bool:
+    """Return True when an existing output still has its line's digest, read by window."""
+    try:
+        digest = output_digest(run.masks_root / relative, plan, None)
+    except (OSError, ValueError, PlaneReadError):
+        return False
+    return digest == record["output"]["content_sha256"]

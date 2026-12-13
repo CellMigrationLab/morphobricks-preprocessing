@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from .he_tissue_rule import DEFAULT_RULE
+from .planes import DEFAULT_MEMORY_LIMIT
 
 if TYPE_CHECKING:
     from .he_tissue_mask import TissueMaskPreview, TissueMaskResult
@@ -22,7 +23,14 @@ class TissueMaskInputs:
     """The H&E tissue mask helper of ``RunInputs`` (mixed into it)."""
 
     def he_tissue_mask(
-        self, fov: Fov | str, *, output_mask_id: str, rule: str = DEFAULT_RULE
+        self,
+        fov: Fov | str,
+        *,
+        output_mask_id: str,
+        rule: str = DEFAULT_RULE,
+        route: str = "auto",
+        memory_limit: int = DEFAULT_MEMORY_LIMIT,
+        workers: int = 1,
     ) -> TissueMaskResult:
         """Write one RGB position's H&E tissue mask as a new ``binary`` region mask.
 
@@ -43,12 +51,24 @@ class TissueMaskInputs:
         rule
             The rule ID: ``"he_tissue_v2"`` (the default: the white estimated from the
             plane) or ``"he_tissue_v1"`` (the white fixed at 255).
+        route
+            ``"auto"`` (the default): the whole-plane route when its memory plan fits
+            ``memory_limit``, else the tiled route, decided from the header before any read;
+            ``"whole_plane"`` or ``"tiled"`` to ask for one. Both write the same pixels and
+            the same lineage line (Spec ADR 0005 TM1); the route is recorded on the result's
+            ``execution``, never in the line. Neither switches to the other after a refusal.
+        memory_limit
+            The working-memory budget in bytes (1 GiB by default); a route whose plan is over
+            it is refused before any read.
+        workers
+            Threads of the tiled route (the output is the same for any number).
 
         Returns
         -------
         TissueMaskResult
             ``published`` False for an idempotent retry; ``reusable`` False when a code
-            identity is unverified (the mask is written but never reused on retry).
+            identity is unverified (the mask is written but never reused on retry);
+            ``execution`` the route and its geometry.
 
         Raises
         ------
@@ -58,12 +78,20 @@ class TissueMaskInputs:
         ImportError
             scikit-image is missing: ``pip install "morphobricks-preprocessing[he-mask]"``.
         """
-        from .he_tissue_mask import he_tissue_mask
+        from .he_tissue_route import he_tissue_mask
 
-        return he_tissue_mask(self, fov, output_mask_id=output_mask_id, rule=rule)
+        return he_tissue_mask(
+            self,
+            fov,
+            output_mask_id=output_mask_id,
+            rule=rule,
+            route=route,
+            memory_limit=memory_limit,
+            workers=workers,
+        )
 
     def preview_he_tissue_mask(
-        self, fov: Fov | str, *, rule: str = DEFAULT_RULE
+        self, fov: Fov | str, *, rule: str = DEFAULT_RULE, memory_limit: int = DEFAULT_MEMORY_LIMIT
     ) -> TissueMaskPreview:
         """Compute one RGB position's H&E tissue mask in memory; nothing is written.
 
@@ -77,10 +105,14 @@ class TissueMaskInputs:
         ------
         ValueError, ImportError
             As :meth:`he_tissue_mask`, without the masks folder and output checks.
+        PlaneMemoryError
+            When the whole plane's arrays need more than ``memory_limit``: a preview is
+            whole-plane only (for a whole slide, write the mask on the tiled route and look at
+            its inspection thumbnail).
         """
         from .he_tissue_mask import preview
 
-        return preview(self, fov, rule=rule)
+        return preview(self, fov, rule=rule, memory_limit=memory_limit)
 
 
 def provisional_note(rule: str) -> str:

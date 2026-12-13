@@ -74,6 +74,7 @@ from .he_tissue_rule import (
     tissue_components,
 )
 from .he_tissue_run_facts import override_record, pixel_size_record
+from .he_tissue_tiled import refuse_whole_plane, whole_plane_estimate
 from .lineage_schema import BM15_LINE_KEYS, CODE_KEYS, EXPERIMENT_ROOT, rule_sha256
 from .mask_conversion import _digest_of, output_target
 from .mask_lineage import (
@@ -85,6 +86,7 @@ from .mask_lineage import (
     published_lines,
     roll_back_pending,
 )
+from .planes import DEFAULT_MEMORY_LIMIT
 from .run_inputs_error import RunInputsError
 from .run_inputs_tissue import STACK, tissue_problem
 
@@ -125,6 +127,11 @@ class TissueMaskResult:
         False when a code identity is unverified: the mask is written but never reused.
     fractions
         The kept share, each component's share of all pixels, and ``od_floored``.
+    execution
+        How this call computed (or found) the mask, never part of its identity (Spec ADR 0005
+        TM2): ``route`` (``"whole_plane"`` or ``"tiled"``), ``chosen_by``, the memory estimate
+        and budget and, for the tiled route, the tile and per-pixel window sizes, the halos,
+        the passes and the workers.
     """
 
     image: str
@@ -134,6 +141,7 @@ class TissueMaskResult:
     published: bool
     reusable: bool
     fractions: Mapping[str, float]
+    execution: Mapping[str, Any] = MappingProxyType({})
 
     @property
     def record(self) -> dict:
@@ -315,27 +323,45 @@ def resolved_fov(run: RunInputs, fov: object) -> Fov:
     return found
 
 
-def preview(run: RunInputs, fov: object, *, rule: str = DEFAULT_RULE) -> TissueMaskPreview:
-    """Compute one position's tissue mask in memory (``RunInputs.preview_he_tissue_mask``)."""
+def preview(
+    run: RunInputs,
+    fov: object,
+    *,
+    rule: str = DEFAULT_RULE,
+    memory_limit: int = DEFAULT_MEMORY_LIMIT,
+) -> TissueMaskPreview:
+    """Compute one position's tissue mask in memory (``RunInputs.preview_he_tissue_mask``).
+
+    A preview returns whole-plane arrays, so it is whole-plane only (Spec ADR 0005 TM10): a
+    plane whose whole-plane plan is over ``memory_limit`` is refused before any read.
+    """
     found = resolved_fov(run, fov)
     record = current_rule(rule)
-    return _compute(run, found, record).preview
+    estimate = whole_plane_estimate(run.plane_shape(found.relative_path))
+    if estimate > memory_limit:
+        raise refuse_whole_plane(found.relative_path, estimate, memory_limit, preview=True)
+    return _compute(run, found, record, memory_limit).preview
 
 
-def he_tissue_mask(
-    run: RunInputs, fov: object, *, output_mask_id: str, rule: str = DEFAULT_RULE
-) -> TissueMaskResult:
-    """Write one position's tissue mask with its lineage line (``RunInputs.he_tissue_mask``).
+@dataclass(frozen=True)
+class Prepared:
+    """One call's checks done before any pixel is read: what both routes start from."""
+
+    found: Fov
+    record: Mapping[str, Any]
+    relative: str
+    planned: Mapping[str, Any]
+    existing: LineageLine | None
+
+
+def prepared(run: RunInputs, fov: object, output_mask_id: str, rule: str) -> Prepared:
+    """Run every refusal of the module docstring that needs no pixel (both routes).
 
     Raises
     ------
-    ValueError
-        Every refusal of the module docstring, before any pixel is read, and a collision found
-        once the pixels are known (nothing is written then).
-    ImportError
-        When scikit-image is missing.
-    RunInputsError
-        An image that is not the run's, or that changed since the run or while it was read.
+    ValueError, ImportError, RunInputsError
+        As :func:`resolved_fov`, :func:`current_rule`, the output checks and an existing output
+        that is not this computation as far as can be told without pixels.
     """
     found = resolved_fov(run, fov)
     if run.masks_root is None:
@@ -348,8 +374,23 @@ def he_tissue_mask(
     relative = output_target(run, found.relative_path, output_mask_id, OPERATION, "this helper")
     planned = _planned(run, found, relative, output_mask_id, record)
     existing = _existing_line(run, relative, planned, before_read=True)
-    computed = _compute(run, found, record)
-    line = _lineage_record(planned, computed)
+    return Prepared(found, record, relative, planned, existing)
+
+
+def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> TissueMaskResult:
+    """Write one position's tissue mask on the whole-plane route (the canonical computation).
+
+    Raises
+    ------
+    ValueError
+        A collision found once the pixels are known (nothing is written then).
+    RunInputsError
+        An image that changed since the run or while it was read.
+    """
+    found, relative = ready.found, ready.relative
+    computed = _compute(run, found, ready.record, memory_limit)
+    line = _lineage_record(ready.planned, computed)
+    existing = ready.existing
     if existing is not None:
         if same_computation(existing.record, line) and _digest_of(
             run.masks_root / relative, existing.record
@@ -359,12 +400,18 @@ def he_tissue_mask(
     output = computed.preview.components.keep.astype(np.uint8)
     roll_back_pending(run.masks_root, relative)
     publish_output(run.masks_root, relative, output, line)
+    return published_result(run, found.relative_path, relative)
+
+
+def published_result(run: RunInputs, image: str, relative: str) -> TissueMaskResult:
+    """Return the result of an output this call published, from its line as stored."""
+    folder = run.masks_root / relative.split("/", 1)[0]
     text = next(
         item.text
-        for item in published_lines(run.masks_root, run.masks_root / output_mask_id)
+        for item in published_lines(run.masks_root, folder)
         if item.output_path == relative
     )
-    return _result(found.relative_path, text, published=True)
+    return _result(image, text, published=True)
 
 
 def same_computation(existing: Mapping[str, Any], wanted: Mapping[str, Any]) -> bool:
@@ -437,10 +484,10 @@ def _existing_line(
     return lines[-1]
 
 
-def _compute(run: RunInputs, found: Fov, record: Mapping[str, Any]) -> _Computed:
+def _compute(run: RunInputs, found: Fov, record: Mapping[str, Any], memory_limit: int) -> _Computed:
     """Read the plane through the run and compute the rule on it."""
     skimage_module()
-    pixels = run.read_plane(found.relative_path)
+    pixels = run.read_plane(found.relative_path, memory_limit=memory_limit)
     if not run._unchanged(run._entry(found.relative_path)):
         raise RunInputsError(
             f"{found.relative_path} changed while it was read; nothing is written."
