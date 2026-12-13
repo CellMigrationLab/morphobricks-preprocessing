@@ -29,6 +29,7 @@ read **only** by window, through one ``RunInputs.window_reader`` of the source (
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import threading
 from collections import OrderedDict, deque
@@ -141,21 +142,21 @@ class _PixelCache:
         return packed
 
 
-def _grid_window(
-    reader: RunWindowReader, ids: tuple[str, ...], record: Mapping[str, Any], white: object
-) -> Callable[[Bounds], tuple[np.ndarray, int]]:
+def _grid_cell(
+    reader: RunWindowReader,
+    ids: tuple[str, ...],
+    record: Mapping[str, Any],
+    white: tuple[float, float, float] | None,
+    bounds: Bounds,
+) -> tuple[np.ndarray, int]:
     """Return the per-pixel stage of one grid window: packed components and floored count."""
-
-    def compute(bounds: Bounds) -> tuple[np.ndarray, int]:
-        pixels = reader.read_window(t=0, z=0, bounds=bounds, channels=list(ids))
-        components, floored = window_components(pixels, record, white)
-        packed = np.zeros(pixels.shape[1:], np.uint8)
-        for name, bit in BITS.items():
-            packed |= components[name].view(np.uint8) << bit
-        # normalization's fraction of this window back to its count: exact below 2**51 (TM6)
-        return packed, int(np.rint(floored * pixels.shape[1] * pixels.shape[2]))
-
-    return compute
+    pixels = reader.read_window(t=0, z=0, bounds=bounds, channels=list(ids))
+    components, floored = window_components(pixels, record, white)
+    packed = np.zeros(pixels.shape[1:], np.uint8)
+    for name, bit in BITS.items():
+        packed |= components[name].view(np.uint8) << bit
+    # normalization's fraction of this window back to its count: exact below 2**51 (TM6)
+    return packed, int(np.rint(floored * pixels.shape[1] * pixels.shape[2]))
 
 
 def _assembled(cache: _PixelCache, plan: TiledPlan, bounds: Bounds) -> np.ndarray:
@@ -243,7 +244,8 @@ def write_tiles(
     if size != height * width:  # the whole-plane route's layout: one uncompressed strip
         raise ValueError(f"{found.relative_path}: the mask file is not laid out as expected")
     cache = _PixelCache(
-        plan.block_cache_blocks, _grid_window(reader, tuple(found.channel_ids), record, white)
+        plan.block_cache_blocks,
+        functools.partial(_grid_cell, reader, tuple(found.channel_ids), record, white),
     )
     counts = dict.fromkeys(("kept", *COMPONENT_NAMES), 0)
     digests = []

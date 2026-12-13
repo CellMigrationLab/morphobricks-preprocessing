@@ -236,7 +236,7 @@ def _linear_percentile(cumulative: np.ndarray, count: int) -> float:
     low = float(_order_statistic(cumulative, below))
     high = float(_order_statistic(cumulative, below + 1))
     fraction = virtual - below
-    if fraction >= 0.5:
+    if 2 * fraction >= 1:  # NumPy's "t >= 0.5" (doubling is exact)
         return high - (high - low) * (1 - fraction)
     return low + (high - low) * fraction
 

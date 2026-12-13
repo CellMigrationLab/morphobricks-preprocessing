@@ -28,7 +28,7 @@ from pathlib import Path
 
 from .dataset_scan import path_list
 from .he_tissue_rule import DEFAULT_RULE
-from .he_tissue_tiled import AUTO, choose_route
+from .he_tissue_tiled import AUTO, ROUTES, choose_route
 from .plane_errors import PlaneReadError
 from .run_inputs import RunInputs
 from .run_inputs_tissue import rgb_positions
@@ -229,11 +229,13 @@ def generate_tissue_masks(
 
 
 __all__ = [
+    "AUTO",
     "DEFAULT_RULE",
     "MASKS_FOLDER_RECORDED",
     "MASKS_FOLDER_REFUSED",
     "NO_RGB",
     "PREREQUISITE",
+    "ROUTES",
     "TissueMasks",
     "TissueMasksRefused",
     "check_prerequisites",

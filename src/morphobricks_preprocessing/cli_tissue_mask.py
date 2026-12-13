@@ -22,14 +22,15 @@ from __future__ import annotations
 import argparse
 
 from .dataset_tissue import (
+    AUTO,
     DEFAULT_RULE,
     MASKS_FOLDER_RECORDED,
     NO_RGB,
+    ROUTES,
     TissueMasks,
     TissueMasksRefused,
     generate_tissue_masks,
 )
-from .he_tissue_tiled import AUTO, ROUTES
 from .printed_commands import by_hand_text, quote_word
 from .run_inputs import RunInputs
 from .run_inputs_tissue import NOT_REUSED, provisional_note, tissue_next_steps
@@ -104,6 +105,11 @@ the next commands to run.""",
         help=f"the fixed rule (default {DEFAULT_RULE}, the white estimated from each image; or "
         "he_tissue_v1, the white fixed at 255; both provisional)",
     )
+    return _with_route(tissue)
+
+
+def _with_route(tissue: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    """Add ``--route`` (how each mask is computed, Spec ADR 0005 TM10); return the parser."""
     tissue.add_argument(
         "--route",
         default=AUTO,
