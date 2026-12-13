@@ -6,6 +6,27 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## Unreleased
+
+### Changed
+
+- **ImageJ length units follow the shared case rule** (#554, #658): unit symbols of two letters
+  or fewer (`um`, `µm`, `nm`, `mm`, ...) are matched exactly, longer names (`micron`,
+  `micrometre`, ...) in any case. A file that writes `UM`, `NM`, `MM`, `Um` or `Mm` is now read as
+  uncalibrated on that axis, with the warning `unsupported_pixel_size_unit`, instead of being
+  accepted in another case. A rerun on an existing output folder records the new sizes for such
+  files.
+- **`read_view` refuses coordinates outside the image** (#431, #658): a Z or T coordinate outside
+  the image raises `IndexError`, one that is not a whole number `TypeError`, instead of being
+  clamped. The notebook viewers catch the `IndexError`; their sliders only give whole numbers inside
+  the axis.
+
+### Documentation
+
+- The advanced and developer documentation are consolidated (#658), and the technical contract
+  is audited against the code, the tests and the accepted Spec ADRs, with an index of where each
+  guarantee is enforced.
+
 ## v0.10.1 (10 December 2026)
 
 Patch release: the gaps a new user met before reaching the next brick in the clean-environment
