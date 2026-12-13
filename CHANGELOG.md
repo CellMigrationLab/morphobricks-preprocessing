@@ -33,8 +33,10 @@ v0.5.1: no run before v0.5.1 is read.)
   white is now taken from an exact integer joint histogram by one function both routes call
   (`he_tissue_rule.white_from_histogram`, NumPy's `linear` percentile and median reproduced on
   counts, checked against NumPy on random planes). `TissueMaskResult.execution` and the
-  command's image line name the route; nothing is written beside the mask. The slide preview is
-  the written mask's inspection thumbnail (`he_tissue_thumbnail.mask_thumbnail`). Measured on a
+  command's image line name the route; nothing is written beside the mask. `tissue-mask` takes
+  `--route`, `--memory-limit` and `--workers` (`generate_tissue_masks(route=RouteChoice(...))`).
+  An image computed by tiles has no preview: the notebook card shows the picture of the written
+  mask after writing it (`he_tissue_thumbnail.tissue_mask_thumbnail`, in Python). Measured on a
   synthetic 6000 x 6000 H&E plane: whole-plane 13.0 s, peak RSS 3.3 GiB; tiled 13.5 s, peak RSS
   0.6 GiB, the same output digest (`tools/benchmark_tissue_tiles.py`). The mask step reads such
   a mask by row bands (roadmap B5, below).
@@ -66,11 +68,17 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **H&E tissue masks of images over about 9.5 million pixels are computed by tiles.** Under the
+  default `--route auto` (1 GiB budget), such an image is now read by windows. One that cannot
+  be read by windows (a side of 1 pixel, an NDPI JPEG layout, subsampled colour other than
+  JPEG, or another layout the window reader cannot plan) is refused on the tiled route, and the
+  whole-plane route is refused over the budget too: give a larger `--memory-limit` (Python:
+  `RouteChoice(memory_limit=...)`) to compute it at once, as before.
 - **`preview_he_tissue_mask` refuses a plane whose whole-plane plan is over `memory_limit`**
-  (1 GiB by default, about 9.5 million pixels) instead of reading it, naming the tiled route and
-  the written mask's inspection thumbnail; the notebook's **Preview** of a whole slide is refused
-  the same way. `he_tissue_rule.estimate_white` is replaced by `white_from_histogram` (same
-  values).
+  (1 GiB by default, about 9.5 million pixels) instead of reading it; the notebook's **Preview**
+  of a whole slide is refused the same way, and the card shows the written mask's picture after
+  writing it instead. `he_tissue_rule.estimate_white` is replaced by `white_from_histogram`
+  (same values).
 
 - **ImageJ length units follow the shared case rule** (#554, #658): unit symbols of two letters
   or fewer (`um`, `µm`, `nm`, `mm`, ...) are matched exactly, longer names (`micron`,
@@ -82,15 +90,58 @@ v0.5.1: no run before v0.5.1 is read.)
   the image raises `IndexError`, one that is not a whole number `TypeError`, instead of being
   clamped. The notebook viewers catch the `IndexError`; their sliders only give whole numbers inside
   the axis.
+- **An OME-Zarr time step in an unknown unit is unknown, as for TIFF** (#555 follow-up, owner
+  decision of 13 December 2026). A T scale whose `unit` is not a known time unit (`day`,
+  `picosecond`, `seconds`, ...; OME-NGFF allows `day`, but this brick converts no days) was kept
+  with its value and that unit, and a run recorded it as the time step. It is now unknown (never
+  read as seconds or kept in that unit) and named by `unsupported_pixel_size_unit` with the unit as
+  written; its value is still validated (`invalid_physical_calibration`). The UDUNITS-2 names
+  `second`, `minute`, ... are read in any case (`Second`). A rerun records such a time step as
+  unknown.
+- **ImageJ time units `msec`, `µsec`, `minute` and `hr` are read** (owner decision of 13 December
+  2026). An ImageJ `finterval` with the `tunit` `msec` (ImageJ's documented spelling), `µsec`
+  (written `\u00B5sec`, ImageJ's form of a typed `usec`), `minute` or `hr` was unknown and named
+  by `unsupported_pixel_size_unit`; it is now a time step in milliseconds, microseconds, minutes
+  or hours. Exact spellings, read in lower case as the other ImageJ time units; `usec` is still
+  unknown (ImageJ does not write it), and OME `TimeIncrementUnit` does not accept these ImageJ
+  spellings. A rerun records the new time steps.
 
 ### Fixed
 
+- **`RUN_FOLDER_VERSION` of a manifest names both versions read.** The refusal of a manifest of
+  another version said "this one reads 6", although version 5 is read too (owner decision 10); it
+  now says "this one reads 6 or 5". `RunInputs.open`'s docstring no longer says a run report of
+  another version is `RUN_FOLDER_REPORT_UNREADABLE`: since v0.10.0 it is `RUN_FOLDER_VERSION`.
+- **`convert --store` help and the content-verification wording (#667).** The help said "Writing
+  and reading OME-Zarr needs the zarr extra"; writing the copies needs no extra package, only
+  reading them (and OME-Zarr originals) does. Two pages said a run compares the masks' content
+  "with `--verify-content`", which is on by default for `run`; they now say "unless turned off with
+  `--no-verify-content`". `masks --verify-content` (default: the earlier run's setting, else off) is
+  described consistently in the help, `cli.md` and the contract.
+- **`unsupported_pixel_size_unit` names the time units for a time step.** The message listed only
+  the length units ("Only pm, angstrom, nm, micrometre ... are converted") also when the axis
+  was T; it now names the time units read (nanoseconds to hours) for T, and the length units only
+  when a pixel size or z-step is named. The user guide's row no longer says a time step can be
+  stated with `calibrate` (it states only X, Y and Z).
+- **`--log` is refused in the notebook's copy folders of the output folder.** The registry of
+  what the brick writes there (`log_target.PROTECTED_OUTPUTS`) lacked the notebook's OME-Zarr copy
+  folder `ome_zarr` and its folders of projected copies (`projected_max`, `projected_mean_z2-5`,
+  ...), so a log could be written at or inside them. Both are now refused; the names come from
+  `ome_zarr_copy.NOTEBOOK_FOLDER_NAME` and `projection.COPY_FOLDER_PREFIX`, which the notebook
+  modules now use too.
+- **A folder named `run_manifest.json` is refused, not a crash.** `run`, `masks` and `convert`
+  (with or without `--log`) stopped with a raw `IsADirectoryError` when the output folder held a
+  folder of that name. `run` (and `run_experiment`, `plan_preprocessing`) now refuses it with the
+  new error `run_manifest_not_a_file` before anything is written; the folder is kept. Readers take
+  it as an unreadable manifest, as a corrupt one: `masks` and `convert` go on without the earlier
+  run, and `read_manifest` and `RunInputs.open` raise `ManifestFormatError`.
 - **A TIFF time step in an unknown unit is named, and always validated (#555).** An OME
   `TimeIncrement` or ImageJ `finterval` given in a unit that is not a known time unit (`d`,
   `day`, a blank unit) was dropped without a word, and a `NaN`, negative or infinite value in
   such a unit escaped `invalid_physical_calibration`. The value is now validated whatever its
   unit; a valid step in an unknown unit stays unknown (never read as seconds) and its unit is
-  named by `unsupported_pixel_size_unit`. OME-Zarr time units are unchanged.
+  named by `unsupported_pixel_size_unit`. OME-Zarr time steps follow the same rule (Changed,
+  above).
 - **A draft save checks the answers' base (#401).** `save_draft` replaced the draft with
   answers derived from another published `morphobricks.toml` (the base was checked only on
   resume and publication), so a stale session could overwrite a valid newer draft that then

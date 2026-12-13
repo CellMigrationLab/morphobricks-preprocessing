@@ -21,8 +21,8 @@ from the rule record and the plane's header before any pixel is read; the execut
 - **Memory (TM9)**, per worker: ``S^2 * b_pixel + A * (b_clean + 2) + 2 T^2``, where ``A`` is
   the largest context window's area, plus the windows' reads, the reader's cache, the cache of
   per-pixel results and the tiles waiting to be written. :data:`B_PIXEL` and :data:`B_CLEAN` are
-  measured (contract §15.4; ``tools/benchmark_tissue_tiles.py``). The bound does not grow with
-  the plane's area beyond one row of pixels per band.
+  measured (contract §15.3; ``tools/benchmark_tissue_tiles.py --stages``). The bound does not
+  grow with the plane's area beyond one row of pixels per band.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ from .he_tissue_rule import (
     component_halo,
     estimates_white,
 )
-from .planes import PlaneMemoryError, format_bytes
+from .planes import DEFAULT_MEMORY_LIMIT, PlaneMemoryError, format_bytes
 from .windows import WindowLayoutError, WindowMemoryError
 
 WHOLE_PLANE, TILED, AUTO = "whole_plane", "tiled", "auto"
@@ -132,9 +132,10 @@ def refuse_whole_plane(
     """Return the whole-plane route's refusal of a plan over the budget, naming the tiled one."""
     what = "previewing" if preview else "computing"
     advice = (
-        "A preview holds whole-plane arrays, so it has no tiled route: write the mask with the "
-        f'tiled route (route "{TILED}") and look at its inspection thumbnail, or allow more '
-        "memory."
+        "A preview holds whole-plane arrays, so it has no tiled route. Write the mask instead "
+        f'(route "{TILED}", or "{AUTO}"): the notebook card then shows the written mask\'s '
+        "picture, and in Python he_tissue_thumbnail.tissue_mask_thumbnail renders it. Or, in "
+        "Python, give a larger memory_limit."
         if preview
         else f'The tiled route (route "{TILED}") computes the same mask in bounded memory; the '
         "whole-plane route never switches to it by itself. Ask for it, or allow more memory."
@@ -319,6 +320,27 @@ def tiled_plan(
 def whole_plane_estimate(shape: tuple[int, int]) -> int:
     """Return the whole-plane route's peak memory, its read included: :data:`B_WHOLE` per pixel."""
     return shape[0] * shape[1] * B_WHOLE
+
+
+@dataclass(frozen=True)
+class RouteChoice:
+    """How each mask of a batch is computed: the route, the memory budget and the threads.
+
+    Execution only, never part of a mask's identity (TM2). Checked when made: an unknown
+    route, a budget or a worker count that is not a whole number of at least 1 is a
+    ``ValueError``.
+    """
+
+    route: str = AUTO
+    memory_limit: int = DEFAULT_MEMORY_LIMIT
+    workers: int = 1
+
+    def __post_init__(self) -> None:
+        choose_route(self.route, 0, 0)
+        for name in ("memory_limit", "workers"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"{name} is a whole number of at least 1; got {value!r}")
 
 
 def choose_route(requested: str, whole_estimate: int, memory_limit: int) -> tuple[str, str]:

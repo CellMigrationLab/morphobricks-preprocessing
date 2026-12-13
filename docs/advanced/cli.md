@@ -988,7 +988,9 @@ morphobricks-preprocessing tissue-mask --output my_experiment_MorphoBricks_Prepr
 | `--image PATH` | Create a mask only for this image, relative to the experiment folder (repeatable); other images receive no mask | every image of a unit declared rgb |
 | `--masks FOLDER` | Only when the run has no masks folder: the new, empty masks folder to create and record | `<experiment>_masks` beside the experiment folder |
 | `--rule RULE` | `he_tissue_v2` (the white measured from each image) or `he_tissue_v1` (the white fixed at 255) | `he_tissue_v2` |
-| `--route ROUTE` | `auto` (the whole image at once when it fits the 1 GiB memory budget, else by tiles), `whole_plane` or `tiled`; both write the same mask, and neither switches by itself after a refusal | `auto` |
+| `--route ROUTE` | `auto` (the whole image at once when it fits the memory budget, else by tiles), `whole_plane` or `tiled`; both write the same mask, and neither switches by itself after a refusal | `auto` |
+| `--memory-limit SIZE` | The working-memory budget of each mask, for example `4GiB` (read as `run --memory-limit` reads it); a route whose plan is over it is refused | `1GiB` |
+| `--workers N` | Threads computing the tiles of the tiled route; each needs its share of `--memory-limit`. The masks do not depend on it | `1` |
 
 Inspect the masks (the notebook's preview, or the printed "kept" share) before declaring them.
 The rule, its limits, where the files go, retries and reuse, and how a run without a masks folder
@@ -1066,7 +1068,7 @@ copies (`convert`), or named as one of the files the brick writes or keeps in th
 `calibration.csv`, `mask_relationships.json`, `mask_representation.json`, `ignored_masks.toml`,
 the description `morphobricks.toml`, its draft `morphobricks.draft.json` and the unused drafts
 `morphobricks.draft.unused-N.json`, `morphobricks.records.jsonl`, `morphobricks_entry.json`, the
-lock) is refused and nothing is written; so is a file that is a hard link. For `convert`, the
+lock, the notebook's copy folders `ome_zarr` and `projected_...`) is refused and nothing is written; so is a file that is a hard link. For `convert`, the
 output folder is the originals' (`--output`, or the default next to the experiment) and the masks
 folder is `--masks` or the one recorded there, as the conversion uses them. Any other name in the
 output folder is fine, for example `run.log`.

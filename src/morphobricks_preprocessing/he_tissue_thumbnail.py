@@ -2,12 +2,13 @@
 
 ``RunInputs.preview_he_tissue_mask`` returns whole-plane arrays, so it is whole-plane only and
 refuses a plane over the memory budget (TM10). For a whole slide, the preview is the ADR 0015
-inspection thumbnail of the **written** mask, not a second computation: :func:`mask_thumbnail`
-reads the mask file by row windows (never whole, ADR 0004) and reduces it with the shared
-rendering code (:mod:`.inspection_render`): one grey 8-bit PNG of at most 1024 px a side, each
-pixel the share of its block that is kept (black: excluded, white: kept), colour scale
-``"measured"`` with limits ``(0, 1)``. It is for display only: the numbers of a mask are its
-lineage line's ``fractions``.
+inspection thumbnail of the **written** mask, not a second computation:
+:func:`tissue_mask_thumbnail` reads the mask file by row windows (never whole, ADR 0004) and
+reduces it with the shared rendering code (:mod:`.inspection_render`): one grey 8-bit PNG of at
+most 1024 px a side, each pixel the share of its block that is kept (black: excluded, white:
+kept), colour scale ``"measured"`` with limits ``(0, 1)``. It is for display only: the numbers
+of a mask are its lineage line's ``fractions``. The notebook's tissue mask card shows it after
+writing an image computed by tiles; the command line shows no picture.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ LIMITS = (0.0, 1.0)
 """The mask's values drawn as black and white: excluded (0) and kept (1)."""
 
 
-def mask_thumbnail(
+def tissue_mask_thumbnail(
     run: RunInputs, result: TissueMaskResult, *, memory_limit: int = DEFAULT_MEMORY_LIMIT
 ) -> Thumbnail:
     """Return the inspection thumbnail of a tissue mask written in ``run`` (display only).

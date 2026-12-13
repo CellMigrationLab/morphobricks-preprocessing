@@ -21,12 +21,15 @@ from __future__ import annotations
 
 import argparse
 
+from .cli_run_options import parse_size, parse_workers
 from .dataset_tissue import (
     AUTO,
+    DEFAULT_MEMORY_LIMIT,
     DEFAULT_RULE,
     MASKS_FOLDER_RECORDED,
     NO_RGB,
     ROUTES,
+    RouteChoice,
     TissueMasks,
     TissueMasksRefused,
     generate_tissue_masks,
@@ -109,7 +112,7 @@ the next commands to run.""",
 
 
 def _with_route(tissue: argparse.ArgumentParser) -> argparse.ArgumentParser:
-    """Add ``--route`` (how each mask is computed, Spec ADR 0005 TM10); return the parser."""
+    """Add ``--route``, ``--memory-limit`` and ``--workers`` (Spec ADR 0005 TM10); return it."""
     tissue.add_argument(
         "--route",
         default=AUTO,
@@ -119,7 +122,30 @@ def _with_route(tissue: argparse.ArgumentParser) -> argparse.ArgumentParser:
         "slides); whole_plane or tiled to choose one. Neither switches by itself after a "
         "refusal",
     )
+    tissue.add_argument(
+        "--memory-limit",
+        type=parse_size,
+        default=DEFAULT_MEMORY_LIMIT,
+        metavar="SIZE",
+        help="working-memory budget of each mask, e.g. 4GiB (default: 1GiB); auto computes an "
+        "image at once only when it fits, and a route over it is refused",
+    )
+    tissue.add_argument(
+        "--workers",
+        type=_threads,
+        default=1,
+        metavar="N",
+        help="threads computing the tiles of the tiled route (default 1); each needs its own "
+        "share of --memory-limit. Does not change the masks",
+    )
     return tissue
+
+
+def _threads(text: str) -> int:
+    """Parse ``--workers``: a whole number of at least 1 (no ``auto`` here)."""
+    if text == "auto":
+        raise argparse.ArgumentTypeError("'auto' is not offered here; give a whole number.")
+    return parse_workers(text)
 
 
 _OWN_WORDS = {
@@ -159,7 +185,7 @@ def tissue_mask_command(args: argparse.Namespace) -> int:
             rule=args.rule,
             images=tuple(args.image) or None,
             masks_folder=args.masks,
-            route=args.route,
+            route=RouteChoice(args.route, args.memory_limit, args.workers),
             before_each=show,
         )
     except TissueMasksRefused as exc:

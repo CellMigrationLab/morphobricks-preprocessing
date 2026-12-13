@@ -56,7 +56,7 @@ from .ignored_masks import IGNORED_FILENAME, ignored_sha256
 from .links import LinkRefusedError
 from .manifest import (
     MANIFEST_FILENAME,
-    MANIFEST_VERSION,
+    READ_VERSIONS_TEXT,
     FileEntry,
     ManifestVersionError,
     RunManifest,
@@ -289,7 +289,7 @@ class RunInputs(
             them (issue #322). Raised before any image or mask is read.
         RunReportUnreadableError
             ``RUN_FOLDER_REPORT_UNREADABLE``: the folder holds no manifest and its report
-            cannot be read, or is of another report version; it names the file.
+            cannot be read; it names the file (another version: ``RUN_FOLDER_VERSION``).
         """
         return open_checked(
             output_folder, experiment_root, masks_root, verify_content=verify_content
@@ -563,7 +563,7 @@ def _manifest(output: Path) -> tuple[RunManifest, str]:
     try:
         return parse_manifest(raw, path), hashlib.sha256(raw).hexdigest()
     except ManifestVersionError as exc:
-        raise run_folder_version(path, "run manifest", exc.found, MANIFEST_VERSION) from exc
+        raise run_folder_version(path, "run manifest", exc.found, READ_VERSIONS_TEXT) from exc
 
 
 def _fov(

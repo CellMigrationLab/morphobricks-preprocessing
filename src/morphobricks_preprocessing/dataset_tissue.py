@@ -28,8 +28,9 @@ from pathlib import Path
 
 from .dataset_scan import path_list
 from .he_tissue_rule import DEFAULT_RULE
-from .he_tissue_tiled import AUTO, ROUTES, choose_route
+from .he_tissue_tiled import AUTO, ROUTES, RouteChoice
 from .plane_errors import PlaneReadError
+from .planes import DEFAULT_MEMORY_LIMIT
 from .run_inputs import RunInputs
 from .run_inputs_tissue import rgb_positions
 from .tissue_masks_folder import MasksFolderRefused, create_masks_folder
@@ -148,7 +149,7 @@ def generate_tissue_masks(
     rule: str = DEFAULT_RULE,
     images: Iterable[str] | None = None,
     masks_folder: str | os.PathLike | None = None,
-    route: str = AUTO,
+    route: str | RouteChoice = AUTO,
     progress: Callable[[int, int, str], None] | None = None,
     before_each: Callable[[TissueMasks], None] | None = None,
 ) -> TissueMasks:
@@ -175,7 +176,9 @@ def generate_tissue_masks(
         ``"auto"`` (the default on every route, ADR 0014 S4): per image, the whole-plane route
         when its memory plan fits the budget, else the tiled route, decided from the header;
         ``"whole_plane"`` or ``"tiled"`` to ask for one. Both write the same mask (Spec ADR
-        0005 TM1); each result's ``execution`` names the route used.
+        0005 TM1); each result's ``execution`` names the route used. A
+        :class:`.he_tissue_tiled.RouteChoice` also gives the memory budget (1 GiB by default)
+        and the tiled route's threads (1), as ``tissue-mask --memory-limit`` and ``--workers``.
     progress
         ``progress(done, total, image)`` before each image.
     before_each
@@ -193,8 +196,8 @@ def generate_tissue_masks(
         Before anything is written or created (no RGB image, the rule, the extra, an image the
         rule cannot take, a masks folder that cannot be created).
     """
-    try:
-        choose_route(route, 0, 0)  # an unknown route is refused before anything is written
+    try:  # an unknown route, budget or worker count is refused before anything is written
+        choice = route if isinstance(route, RouteChoice) else RouteChoice(route)
     except ValueError as exc:
         raise TissueMasksRefused(PREREQUISITE, f"No tissue mask written. {exc}") from None
     run, chosen = _opened(output_folder, images, masks_folder, rule)
@@ -217,7 +220,14 @@ def generate_tissue_masks(
             before_each(TissueMasks(**base, written=tuple(written)))
         try:
             written.append(
-                run.he_tissue_mask(image, output_mask_id=mask_id, rule=rule, route=route)
+                run.he_tissue_mask(
+                    image,
+                    output_mask_id=mask_id,
+                    rule=rule,
+                    route=choice.route,
+                    memory_limit=choice.memory_limit,
+                    workers=choice.workers,
+                )
             )
         # Every refusal: RunInputsError, a missing extra, and a plane that cannot be read (#469).
         except (ValueError, ImportError, PlaneReadError, OSError) as exc:
@@ -228,17 +238,31 @@ def generate_tissue_masks(
     return TissueMasks(**base, written=tuple(written))
 
 
+def tissue_mask_picture(run: RunInputs, result: object) -> bytes:
+    """Return the PNG of a written tissue mask's inspection thumbnail (display only).
+
+    :func:`.he_tissue_thumbnail.tissue_mask_thumbnail`, imported only when called (it needs the
+    ``he-mask`` extra): the mask read by windows, at most 1024 px a side, white kept.
+    """
+    from .he_tissue_thumbnail import tissue_mask_thumbnail
+
+    return tissue_mask_thumbnail(run, result).png
+
+
 __all__ = [
     "AUTO",
+    "DEFAULT_MEMORY_LIMIT",
     "DEFAULT_RULE",
     "MASKS_FOLDER_RECORDED",
     "MASKS_FOLDER_REFUSED",
     "NO_RGB",
     "PREREQUISITE",
     "ROUTES",
+    "RouteChoice",
     "TissueMasks",
     "TissueMasksRefused",
     "check_prerequisites",
     "generate_tissue_masks",
     "image_refusal",
+    "tissue_mask_picture",
 ]

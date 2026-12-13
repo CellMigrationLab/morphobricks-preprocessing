@@ -28,7 +28,7 @@ from .conversion import ConversionResult, convert_experiment
 from .notebook_calibration import CALIBRATION_ISSUE_CODES
 from .notebook_progress import Wait
 from .notebook_render import blocked_line, issues_brief_html
-from .ome_zarr_copy import OME_TIFF, OME_ZARR
+from .ome_zarr_copy import NOTEBOOK_FOLDER_NAME, OME_TIFF, OME_ZARR
 from .size_checks import Z_STACK_CODE
 
 OPTION_LABEL = "Also save a copy as OME-Zarr (in the output folder)"
@@ -39,7 +39,7 @@ OPTION_HELP = (
 )
 NO_ZARR = 'the zarr package is not installed: pip install "morphobricks-preprocessing[zarr]"'
 WRITE_LABEL = " Write the OME-Zarr copy and continue with it"
-FOLDER_NAME = "ome_zarr"
+FOLDER_NAME = NOTEBOOK_FOLDER_NAME
 
 
 class _ZarrCopyCard:

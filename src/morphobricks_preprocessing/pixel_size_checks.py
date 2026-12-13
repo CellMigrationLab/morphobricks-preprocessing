@@ -364,24 +364,34 @@ def _unit_issue(
     if not found:
         return []
     details = "; ".join(f"{path} ({_describe_units(units)})" for path, units in found.items())
+    axes = {axis for units in found.values() for axis, _ in units}
     return [
         warning(
             "unsupported_pixel_size_unit",
             f"{plural(len(found), 'image')} {agree(found, 'gives', 'give')} a pixel size, "
             f"z-step or time step in a unit that is not supported, or without a unit: {details}. "
-            "Only pm, angstrom, nm, micrometre (um, micron), mm, cm and m are converted. These "
-            "sizes are not converted: the images are treated as uncalibrated on those axes.",
+            + "".join(_SUPPORTED[kind] for kind in ("XYZ", "T") if axes & set(kind))
+            + "These sizes are not converted: the images are treated as uncalibrated on those "
+            "axes.",
             list(found),
             "No action needed if the physical size does not matter. Otherwise export these "
             "images again with the pixel size in a supported unit"
             + (
                 ". The time step (T) cannot be stated in calibration.csv ('calibrate' fixes "
                 "only the spatial axes): correct the T metadata and export the images again."
-                if any(axis == "T" for units in found.values() for axis, _ in units)
+                if "T" in axes
                 else ", or state it in calibration.csv (the 'calibrate' command)."
             ),
         )
     ]
+
+
+_SUPPORTED = {
+    "XYZ": "Only pm, angstrom, nm, micrometre (um, micron), mm, cm and m are converted. ",
+    "T": "A time step is read only in nanoseconds, microseconds, milliseconds, seconds, minutes "
+    "or hours. ",
+}
+"""The units read, named in ``unsupported_pixel_size_unit`` for the axes it names (ASCII)."""
 
 
 def _describe_units(units: Sequence[tuple[str, str]]) -> str:

@@ -64,13 +64,12 @@ noted.
 - B3. `tissue-mask` writes compressed registered masks with a `purpose` (I3) and their inspection
   outputs (S–M).
 - B4. A tiled H&E tissue mask for whole slides (a whole-plane read is 8.8 GiB on CMU-1) (M–L).
-  Implemented on `claude/b4-tiled-tissue` after the ADR 0005 BM15 amendment of 13 December 2026
-  (TM1-TM11): `route="auto"` (default), `"whole_plane"`, `"tiled"`; the same file and lineage
-  line on both routes (TC1-TC10 tests); awaiting review. Not yet run on a real whole slide
-  (CMU-1).
+  Implemented (PR #669) after the ADR 0005 BM15 amendment of 13 December 2026 (TM1-TM11):
+  `route="auto"` (default), `"whole_plane"`, `"tiled"`; the same file and lineage line on both
+  routes (TC1-TC10 tests). Not yet run on a real whole slide (CMU-1).
 - B5. A windowed mask step (owner answer of 13 December 2026: a separate item from B4) (M).
-  Implemented on `claude/b5-windowed-mask-step` (built on B4): `masks --memory-limit` and
-  `prepare_mask_step(memory_limit=)`; each image's masks are read whole when their plan fits,
+  Implemented on `claude/b5-windowed-mask-step` (on `main` after PR #669): `masks
+  --memory-limit` and `prepare_mask_step(memory_limit=)`; each image's masks are read whole when their plan fits,
   else by row bands with exactly the same report, status file and issues (tested against the
   whole-plane step with bands of one row up), or refused (`mask_step_memory`); measured on a
   synthetic 40,000 px tissue mask (peak 13 MiB against 4.6 GiB). Awaiting review. Not done:
@@ -137,7 +136,7 @@ fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, 
 ```text
 Now:      A1 lab datasets                      F confirm, then fix
           D1 run-through, D2 decision, D3-D5   B1 rendering, then B2, B3, A4
-          B4 review, then B5 review
+          B5 review
           C1 consumer manifest, then C2
 
 Blocked:  C0 (MorphoFeature P-2)    then C3, C4, C6, C7, A2

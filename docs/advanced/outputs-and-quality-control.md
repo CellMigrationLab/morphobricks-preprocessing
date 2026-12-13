@@ -287,7 +287,8 @@ the experiment, then run again: the images already read resume. Masks are checke
 way: a mask that changes while the run checks its header, or at any time before the run
 publishes its results (a segmentation still writing it), stops the run with
 `mask_changed_during_check` or `mask_changed_during_run`, naming the mask and what changed,
-and nothing is published. With `--verify-content` the masks' content is compared too.
+and nothing is published. Unless content verification is turned off (`--no-verify-content`),
+the masks' content is compared too.
 
 Every output file gets the permissions a file you save yourself would get (your umask;
 usually readable by everyone, writable by you), so colleagues can open the results in a

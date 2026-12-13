@@ -32,6 +32,36 @@ reads some tag values on access. The sizes are then unknown with the reason in
 ``ValueError`` or ``TypeError``, ...) is a defect and is raised, never read as uncalibrated."""
 
 
+_TIME_UNITS = {
+    "ns": "nanosecond",
+    "µs": "microsecond",
+    "μs": "microsecond",
+    "us": "microsecond",
+    "ms": "millisecond",
+    "s": "second",
+    "sec": "second",
+    "min": "minute",
+    "h": "hour",
+}
+"""The time units a step is read in, as OME-NGFF (UDUNITS-2) names, by their spellings."""
+
+# ImageJ's own spellings (tunit), never read in OME-XML: ImageJ documents "sec" and "msec"
+# (ij.measure.Calibration) and writes a typed "usec" as "\u00B5sec" (ij.plugin.filter.
+# ImageProperties), so a bare "usec" is not ImageJ's; "hr" and "minute" by owner decision of
+# 13 December 2026. Matched exactly after _imagej_text (lower case, escapes decoded).
+_IMAGEJ_TIME_UNITS = {
+    **_TIME_UNITS,
+    "msec": "millisecond",
+    "µsec": "microsecond",
+    "minute": "minute",
+    "hr": "hour",
+}
+
+_TIME_NAMES = frozenset(_TIME_UNITS.values())
+# OME-NGFF writes the UDUNITS-2 names themselves ("second"); "day" is none of them (#555).
+_NGFF_TIME_UNITS = {**_TIME_UNITS, **{name: name for name in _TIME_NAMES}}
+
+
 def _header_size(axis: str, value: object) -> tuple[float | None, str | None]:
     """Read a size given in TIFF metadata, with what is wrong when it is not usable (#93).
 
@@ -56,6 +86,40 @@ def _ngff_unit(value: object, table: dict[str, str]) -> str | None:
     text = value.strip()
     known = table.get(text) or (table.get(text.lower()) if len(text) > 2 else None)
     return known or text
+
+
+def _time_step(
+    value: object, unit: str | None, given: object
+) -> tuple[tuple[float | None, str | None], list[tuple[str, str]]]:
+    """Read a TIFF time step, always validated, and the unknown unit it is given in (#555).
+
+    A valid step in a unit that is not a known time unit is None (never read as seconds),
+    with ``("T", unit as written)`` to report as unsupported; an invalid one is named
+    whatever its unit.
+    """
+    size, problem = _header_size("T", value)
+    if size is None or unit is not None:
+        return (size, problem), []
+    return (None, None), [("T", _written(given) or "")]
+
+
+def _ngff_time_step(
+    size: float | None, unit: object
+) -> tuple[float | None, str | None, list[tuple[str, str]]]:
+    """Return an OME-NGFF time step, its unit and the unsupported unit to name (#155, #555).
+
+    ``size`` is the level-0 scale along T, already validated (:mod:`.ngff_scale`). A step
+    without a unit is kept with the unit None and named as ``""`` (the run records it as
+    unknown, #155). Without a step, the unit is kept only when it is a known time unit. A
+    step in a unit that is not a known time unit (``"day"``) is None, as
+    for TIFF: never read as seconds nor kept in that unit, and the unit is named as written.
+    """
+    name = _ngff_unit(unit, _NGFF_TIME_UNITS)
+    if size is None or name in _TIME_NAMES:  # no step: a known unit only, as for TIFF
+        return size, name if name in _TIME_NAMES else None, []
+    if name is None:
+        return size, None, [("T", "")]
+    return None, None, [("T", name)]
 
 
 def _written(value: object) -> str | None:
