@@ -791,9 +791,10 @@ images; when nothing is added the record is left as it was. It never overwrites 
 - so is a folder holding a link or mount point anywhere below it (`copy_folder_has_links`), or a
   folder below it that cannot be read (`copy_folder_unreadable`); convert into a new folder then.
 
-If it fails (`conversion_failed`), the folder is left as it was. The copies are written in a
-hidden work folder, `.mbconv` (`.morphobricks-conversion.partial` in earlier versions, still
-recognised), and moved into place together.
+If it fails (`conversion_failed`, or `conversion_record_not_written` when its record cannot be
+written), the folder is left as it was. The copies are written in a hidden work folder, `.mbconv`
+(`.morphobricks-conversion.partial` in earlier versions, still recognised), and moved into place
+together.
 
 - If a conversion is killed while it writes the copies (the computer stopped, the Colab session
   ended), the next one removes that work folder, which the conversion marked as its own, and

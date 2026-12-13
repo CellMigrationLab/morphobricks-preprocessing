@@ -52,6 +52,12 @@ v0.5.1: no run before v0.5.1 is read.)
   plane-count summaries (`axes.file_axis_lengths`). Before, such an image with one plane along
   an axis left without a role was refused as `unassigned_axis`, and the summaries left it out.
   An unassigned axis with several planes is still refused.
+- **A conversion whose record cannot be written is rolled back** (#442). When the conversion
+  record could not be written (a full drive, no permission), `convert_experiment` raised a raw
+  `OSError` and left the new copies in place without a record, so every later conversion refused
+  them (`copy_folder_not_empty`). It now removes the copies and folders it made, keeps an earlier
+  record and its copies byte for byte, and returns the error `conversion_record_not_written`; the
+  next conversion works.
 
 ### Documentation
 
