@@ -1,7 +1,8 @@
 """How the objects of two masks of one plane overlap: best parents and one-to-one matches.
 
 Pure helpers of :func:`.mask_scan.pair_counts` (``docs/advanced/contract.md`` §15.1), moved from
-:mod:`.mask_scan`: each child's parent with the largest overlap, a tie giving none
+:mod:`.mask_scan`: the counts of a pair from its sizes and overlaps (:func:`overlap_counts`, which
+the whole-plane and the windowed mask step both call, roadmap B5), each child's parent with the largest overlap, a tie giving none
 (:func:`best_parents`, plan §12 question 74), and the maximum matching of ``same_objects``
 (:func:`one_to_one_matches`, issue #67). Every count they give is independent of the
 label numbering. No files are read or written.
@@ -9,13 +10,45 @@ label numbering. No files are read or written.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import maximum_bipartite_matching
 
 from .masks.binary import STRUCTURE
 
-__all__ = ["PIECE_STRUCTURE", "best_parents", "match_counts", "one_to_one_matches"]
+__all__ = [
+    "PAIR_COUNTS",
+    "PIECE_STRUCTURE",
+    "best_parents",
+    "match_counts",
+    "one_to_one_matches",
+    "overlap_counts",
+]
+
+PAIR_COUNTS = (
+    "children",
+    "parents",
+    "inside",
+    "ambiguous_parent",
+    "inside_parent_larger",
+    "split_between_parents",
+    "outside_parents",
+    "parents_with_0_children",
+    "parents_with_1_child",
+    "parents_with_2_children",
+    "parents_with_3_or_more_children",
+    "child_pixels",
+    "child_pixels_with_parent_label",
+    "children_matched_one_to_one",
+    "parents_matched_one_to_one",
+    "children_not_matched",
+    "parents_not_matched",
+    "children_over_iou_with_several_parents",
+    "parents_over_iou_with_several_children",
+)
+"""The evidence of a pair of mask types, in the report's order (contract §15.1)."""
 
 PIECE_STRUCTURE = STRUCTURE
 """The connectivity of the mask step's pieces (:func:`.mask_scan.piece_counts`): 8-connected,
@@ -113,3 +146,66 @@ def match_counts(kid: np.ndarray, host: np.ndarray, children: int, parents: int)
             np.count_nonzero(np.bincount(host, minlength=parents) > 1)
         ),
     }
+
+
+def overlap_counts(
+    child_sizes: np.ndarray,
+    parent_sizes: np.ndarray,
+    overlaps: tuple[np.ndarray, np.ndarray, np.ndarray],
+    with_label: int,
+    limits: Mapping[str, float],
+) -> dict[str, int]:
+    """Return :func:`.mask_scan.pair_counts` from the sizes and overlaps of one plane's labels.
+
+    Parameters
+    ----------
+    child_sizes, parent_sizes
+        The pixels of every nonzero child and parent label, in label order.
+    overlaps
+        ``(kid, host, shared)``: each overlapping (child, parent) pair as indices into the
+        sizes, sorted by child then parent, each pair once, and the pixels it shares.
+    with_label
+        The child pixels whose parent pixel carries the same (nonzero) label.
+    limits
+        The thresholds (:func:`.mask_scan.mask_thresholds`): ``same_objects_iou`` and
+        ``inside_pixel_share`` are used.
+
+    Returns
+    -------
+    dict
+        The counts of :data:`PAIR_COUNTS`, by name.
+    """
+    counts = dict.fromkeys(PAIR_COUNTS, 0)
+    counts["children"], counts["parents"] = child_sizes.size, parent_sizes.size
+    counts["children_not_matched"] = child_sizes.size  # until matched below
+    counts["parents_not_matched"] = parent_sizes.size
+    if child_sizes.size == 0:
+        counts["parents_with_0_children"] = parent_sizes.size
+        return counts
+    kid, host, shared = overlaps
+    counts["child_pixels"] = int(child_sizes.sum())
+    counts["child_pixels_with_parent_label"] = with_label
+    slots = parent_sizes.size
+    if kid.size == 0:  # no child pixel lies on a parent
+        counts["outside_parents"] = child_sizes.size
+        counts["parents_with_0_children"] = slots
+        return counts
+    union = child_sizes[kid] + parent_sizes[host] - shared
+    eligible = shared / union >= limits["same_objects_iou"]
+    counts.update(match_counts(kid[eligible], host[eligible], child_sizes.size, slots))
+    best_kid, best_host, best_shared, tied = best_parents(kid, host, shared)
+    reaches = best_shared / child_sizes[best_kid] >= limits["inside_pixel_share"]
+    inside, ambiguous = reaches & ~tied, reaches & tied
+    counts["inside"] = int(inside.sum())
+    counts["ambiguous_parent"] = int(ambiguous.sum())
+    counts["inside_parent_larger"] = int(
+        np.count_nonzero(parent_sizes[best_host[inside]] > child_sizes[best_kid[inside]])
+    )
+    counts["split_between_parents"] = int(np.count_nonzero(~reaches))
+    counts["outside_parents"] = child_sizes.size - best_kid.size
+    per_parent = np.bincount(best_host[inside], minlength=slots)
+    counts["parents_with_0_children"] = int(np.count_nonzero(per_parent == 0))
+    counts["parents_with_1_child"] = int(np.count_nonzero(per_parent == 1))
+    counts["parents_with_2_children"] = int(np.count_nonzero(per_parent == 2))
+    counts["parents_with_3_or_more_children"] = int(np.count_nonzero(per_parent >= 3))
+    return counts

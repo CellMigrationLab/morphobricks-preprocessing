@@ -62,7 +62,7 @@ from ._io import write_text_atomic
 from .manifest import package_versions
 from .mask_binding import MaskChangedError as MaskChangedError  # raised by the scan
 from .mask_binding import check_scanned, refuse_unbound, scan_fingerprints
-from .mask_pairs import best_parents, match_counts
+from .mask_pairs import PAIR_COUNTS, overlap_counts
 from .mask_pairs import one_to_one_matches as one_to_one_matches  # moved there
 from .mask_pieces import piece_counts as piece_counts  # moved there (issue #69)
 from .masks import MaskFile, MaskInventory, check_labels, read_mask
@@ -103,27 +103,7 @@ DEFAULT_THRESHOLDS = MappingProxyType(
 
 _SHARES = frozenset(DEFAULT_THRESHOLDS) - {"grouped_median_pieces"}
 
-_COUNTS = (
-    "children",
-    "parents",
-    "inside",
-    "ambiguous_parent",
-    "inside_parent_larger",
-    "split_between_parents",
-    "outside_parents",
-    "parents_with_0_children",
-    "parents_with_1_child",
-    "parents_with_2_children",
-    "parents_with_3_or_more_children",
-    "child_pixels",
-    "child_pixels_with_parent_label",
-    "children_matched_one_to_one",
-    "parents_matched_one_to_one",
-    "children_not_matched",
-    "parents_not_matched",
-    "children_over_iou_with_several_parents",
-    "parents_over_iou_with_several_children",
-)
+_COUNTS = PAIR_COUNTS
 
 
 @dataclass(frozen=True)
@@ -331,50 +311,21 @@ def pair_counts(
     limits = mask_thresholds(thresholds)
     check_labels(child, "the child mask")
     check_labels(parent, "the parent mask")
-    counts = dict.fromkeys(_COUNTS, 0)
     on = child != 0
     child_labels, child_of = np.unique(child[on], return_inverse=True)
     parent_labels, parent_sizes = np.unique(parent[parent != 0], return_counts=True)
-    counts["children"], counts["parents"] = child_labels.size, parent_labels.size
-    counts["children_not_matched"] = child_labels.size  # until matched below
-    counts["parents_not_matched"] = parent_labels.size
-    if child_labels.size == 0:
-        counts["parents_with_0_children"] = parent_labels.size
-        return counts
     child_sizes = np.bincount(child_of, minlength=child_labels.size)
     under = parent[on]
-    counts["child_pixels"] = int(on.sum())
-    counts["child_pixels_with_parent_label"] = int(np.count_nonzero(child[on] == under))
+    with_label = int(np.count_nonzero(child[on] == under))
     covered = under != 0
     slots = parent_labels.size
     pairs, shared = np.unique(
         child_of[covered] * slots + np.searchsorted(parent_labels, under[covered]),
         return_counts=True,
     )
-    kid, host = pairs // slots, pairs % slots
-    if kid.size == 0:  # no child pixel lies on a parent
-        counts["outside_parents"] = child_labels.size
-        counts["parents_with_0_children"] = slots
-        return counts
-    union = child_sizes[kid] + parent_sizes[host] - shared
-    eligible = shared / union >= limits["same_objects_iou"]
-    counts.update(match_counts(kid[eligible], host[eligible], child_labels.size, slots))
-    best_kid, best_host, best_shared, tied = best_parents(kid, host, shared)
-    reaches = best_shared / child_sizes[best_kid] >= limits["inside_pixel_share"]
-    inside, ambiguous = reaches & ~tied, reaches & tied
-    counts["inside"] = int(inside.sum())
-    counts["ambiguous_parent"] = int(ambiguous.sum())
-    counts["inside_parent_larger"] = int(
-        np.count_nonzero(parent_sizes[best_host[inside]] > child_sizes[best_kid[inside]])
-    )
-    counts["split_between_parents"] = int(np.count_nonzero(~reaches))
-    counts["outside_parents"] = child_labels.size - best_kid.size
-    per_parent = np.bincount(best_host[inside], minlength=slots)
-    counts["parents_with_0_children"] = int(np.count_nonzero(per_parent == 0))
-    counts["parents_with_1_child"] = int(np.count_nonzero(per_parent == 1))
-    counts["parents_with_2_children"] = int(np.count_nonzero(per_parent == 2))
-    counts["parents_with_3_or_more_children"] = int(np.count_nonzero(per_parent >= 3))
-    return counts
+    kid, host = (pairs // slots, pairs % slots) if slots else (pairs, pairs)
+    overlaps = (kid, host, shared)
+    return overlap_counts(child_sizes, parent_sizes, overlaps, with_label, limits)
 
 
 def scan_masks(
