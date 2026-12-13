@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from morphobricks_preprocessing import AxisMapping, inspect_image, review_axes
+from morphobricks_preprocessing import AxisMapping, check_mapping, inspect_image, review_axes
 from morphobricks_preprocessing.axes import axis_length_ranges, plane_count_range
 from tiff_tree import write_data
 from zarr_tree import write_ngff
@@ -61,6 +61,21 @@ def test_a_reordered_image_with_several_unassigned_planes_is_still_refused(tmp_p
     review = review_axes([reordered], AxisMapping("TCYX", (None, "C", "Y", "X")))
     assert "ome_zarr_axes_mismatch" in codes(review.issues)
     assert "c.ome.zarr" not in review.file_mappings
+
+
+def test_check_mapping_still_refuses_an_unassigned_axis_with_several_planes(tmp_path):
+    # Review of #452: an image that does not fit is still measured by its axis letters.
+    same_order = ngff(tmp_path, "a.ome.zarr", (3, 2, 8, 8), "tcyx")
+    issues = check_mapping(AxisMapping("TCYX", (None, "C", "Y", "X")), [same_order])
+    assert codes(issues) == ["unassigned_axis"]
+    assert issues[0].paths == ("a.ome.zarr",)
+
+
+def test_roles_chosen_for_a_reordered_arrangement_still_refuse_an_unassigned_axis(tmp_path):
+    # The notebook's scan checks roles chosen for the image's own arrangement this way.
+    reordered = ngff(tmp_path, "b.ome.zarr", (2, 3, 8, 8), "ctyx")
+    issues = check_mapping(AxisMapping("CTYX", ("C", None, "Y", "X")), [reordered])
+    assert codes(issues) == ["unassigned_axis"]
 
 
 # Issue #388: the axis-length summary ------------------------------------------------------

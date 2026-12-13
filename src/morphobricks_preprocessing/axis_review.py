@@ -17,6 +17,7 @@ from .axes import (
     AxisReview,
     _axis_label,
     _embeddings,
+    _sizes,
     file_axis_lengths,
     ome_zarr_mapping,
 )
@@ -389,23 +390,33 @@ def channel_count(f: TiffMetadata, mapping: AxisMapping) -> int:
 def _dimension_lengths(mapping: AxisMapping, files: list[TiffMetadata]) -> list[int]:
     """Largest length of each mapping dimension across the files.
 
-    Each file is measured by :func:`.axes.file_axis_lengths` (an OME-Zarr image by role,
-    #452). Only when no file is given is every dimension taken as longer than 1 (2).
+    Each file is measured by :func:`_file_lengths` (an OME-Zarr image by role, #452).
+    Only when no file is given is every dimension taken as longer than 1 (2).
     """
     if not files:
         return [2] * mapping.ndim
     lengths = [1] * mapping.ndim
     for f in files:
-        for dim, n in (file_axis_lengths(f, mapping) or {}).items():
+        for dim, n in _file_lengths(f, mapping).items():
             lengths[dim] = max(lengths[dim], n)
     return lengths
+
+
+def _file_lengths(f: TiffMetadata, mapping: AxisMapping) -> dict[int, int]:
+    """Length of each mapping dimension in ``f`` for the length checks of :func:`check_mapping`.
+
+    By role when the file fits (:func:`.axes.file_axis_lengths`, #452); an OME-Zarr image
+    that does not fit, or that the roles contradict, by its axis letters as before, so an
+    unassigned axis with several planes is still ``unassigned_axis`` (review of #452).
+    """
+    return file_axis_lengths(f, mapping) or _sizes(f, mapping) or {}
 
 
 def _paths_with_long(files: list[TiffMetadata], mapping: AxisMapping, dims: list[int]) -> list[str]:
     """Paths of the files in which any of ``dims`` is longer than 1."""
     paths = []
     for f in files:
-        sizes = file_axis_lengths(f, mapping) or {}
+        sizes = _file_lengths(f, mapping)
         if any(sizes.get(d, 1) > 1 for d in dims):
             paths.append(f.relative_path)
     return paths
