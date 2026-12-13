@@ -8,6 +8,29 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ## Unreleased
 
+### Added
+
+- **Inspection thumbnails for every brick (Spec ADR 0015 I1b, I1c; roadmap B1).** The public,
+  pure module `inspection_render` (with `inspection_reduce`) renders what a brick measured: area
+  average to a longest side of at most 1024 pixels by one whole factor, from an array or window
+  by window through a run's window reader (never a whole plane, ADR 0004); a 3-D array declares
+  its axes (`"CYX"` or `"YXC"`); `"measured"` and `"display_only"` colour scales;
+  boolean-region overlays in a fixed palette, opacity and order; class images by majority (a
+  tie to the class declared first) in a fixed palette extended beyond seven classes; and 8-bit
+  PNGs with no metadata chunks, byte-identical across runs. Non-finite values are refused,
+  also after the reduction; a NaN marks an undefined pixel only when the brick asks
+  (`undefined="nan"`, a fibre map), its empty blocks drawn magenta. The constants are in
+  contract §23. Nothing writes `inspection/` or `inspection.json` yet (B2), and no existing
+  output changes: `preview_render.png_bytes` names its zlib level `ZLIB_LEVEL` (6, unchanged).
+- **Aperio SVS slides are read by their baseline image** (#294, owner decision of 12 December
+  2026). A `.svs` file that tifffile identifies as Aperio SVS is one RGB image: its
+  full-resolution baseline, read by window or block. The thumbnail, label, macro and reduced
+  levels are never decoded and are named by the new warning `svs_baseline_only`
+  (`TiffMetadata.ignored_series`). The pixel size is the slide's `MPP`; without one the slide
+  is uncalibrated. Any other multi-series file, an Aperio file renamed `.tif` included, is still
+  `multiple_series`; NDPI is unchanged (not read). `convert --store ome-zarr` copies the
+  baseline only.
+
 ### Changed
 
 - **ImageJ length units follow the shared case rule** (#554, #658): unit symbols of two letters

@@ -140,8 +140,8 @@ comparability and declared masks. Nothing is guessed from names.
   (`mask_rules`, `run_folder_errors`, `entry_errors`).
 - **Headers.** `metadata` inspects TIFF headers without reading pixels (`inspect_image`,
   `inspect_images`), with `zarr_input` for OME-Zarr, `tiff_axes` and `ome_header` for the axes
-  and channel names the metadata states, and `physical_sizes` for OME, ImageJ and OME-NGFF pixel
-  sizes. `dataset` checks the folder balance and repeats (contract §11).
+  and channel names the metadata states, `physical_sizes` for OME, ImageJ and OME-NGFF pixel
+  sizes, and `svs_slide` for the Aperio SVS baseline rule and `MPP` (contract §2). `dataset` checks the folder balance and repeats (contract §11).
 - **Axes.** `axes.AxisMapping` is prefilled from the axes the metadata names and confirmed by the
   user for the experiment; `axis_review.review_axes` resolves it per file and
   `axis_check` reports disagreements with the header. `dataset_run.resolve_axes` decides the
@@ -287,6 +287,10 @@ sees two generations mixed.
   from `entry_settings`.
 
 `RunInputs` is picklable: it holds paths and the records read at open.
+
+Bricks render their inspection thumbnails with `inspection_render` (with `inspection_reduce`),
+pure modules that reduce arrays or windows read through `window_reader` and write 8-bit PNG
+bytes (contract §23, Spec ADR 0015 I1c); they read and write no file themselves.
 
 ## 12. Routes: Python, CLI and notebook
 

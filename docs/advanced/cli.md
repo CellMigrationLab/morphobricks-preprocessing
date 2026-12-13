@@ -815,6 +815,10 @@ and refusals as the OME-TIFF copies. The notebook's **Also save a copy as OME-Za
 - RGB colour TIFFs are converted too (`--axes YXC`: their three samples become the copy's channel
   axis). OME-NGFF has no field for colour, so describe the copies with `--image-type rgb
   --channels R,G,B`; `run` then uses the type `rgb` the description declares.
+- Aperio SVS slides (`.svs`) are written as their full-resolution baseline only. The default
+  OME-TIFF store copies a slide unchanged (with its label and macro images) when its roles
+  agree with its header, and refuses to rewrite one (`svs_needs_ome_zarr_copy`): use
+  `--store ome-zarr` for slides.
 - Writing the copies needs no extra package; reading OME-Zarr images needs the `zarr` extra.
 - The copies are stored in chunks of one plane by at most 1024 x 1024 pixels (since v0.10.1;
   before, one chunk per plane), so a later tool can read a large slide in windows. Copies written

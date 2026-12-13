@@ -353,6 +353,20 @@ records them. Named-axis copies, OME-Zarr copies and Z projections are previewed
 run the copies as their own experiment. Complete tested examples are on the page
 [Calibration, axes and conversion](calibration-and-conversion.md#complete-examples).
 
+## Inspection thumbnails for other bricks
+
+Another brick renders the images, masks, regions and class images its run measured with
+`morphobricks_preprocessing.inspection_render` (Spec ADR 0015 I1c). Reduce a channel by area
+average from an array it holds (`reduce_array`, with `axes="CYX"` or `"YXC"` for a 3-D array)
+or window by window from a run's window reader (`read_reduced`, `reduce_windows`; a large plane
+is never read whole). Then call `render_channel(reduced, "measured", limits)` or
+`render_channel(reduced, "display_only")`, or `render_overlay(reduced, regions, ...)` for
+boolean regions on the input. A map that is NaN outside its region (a fibre map) is reduced
+with `undefined="nan"`, its empty blocks drawn magenta; a class image is reduced by majority
+(`reduce_class_array`, with its declared classes) and drawn by `render_classes`. Each returns a
+`Thumbnail` with its PNG bytes and `record()`. The rules and constants are in
+[contract §23](contract.md#23-inspection-thumbnails-spec-adr-0015-i1b-i1c).
+
 ## Errors
 
 Expected problems are returned, not raised: `ValidationIssue`s in `issues` (stable `code`,

@@ -118,6 +118,32 @@ TAGS = ["DNA", "ACTIN"]
 DAY = date.today().isoformat()  # the day the notebook gives every confirmation it records
 
 
+class _Day(date):
+    """``datetime.date`` whose ``today()`` is :data:`DAY`, the day every route states."""
+
+    @classmethod
+    def today(cls):
+        return cls.fromisoformat(DAY)
+
+
+@pytest.fixture(autouse=True)
+def one_day(monkeypatch):
+    """Date the notebook's clicks :data:`DAY` too, so routes run across midnight still agree.
+
+    The notebook reads the day from ``date.today()`` at each click (``from datetime import
+    date`` in its modules); the other routes state ``DAY``. Without this, a test started before
+    00:00 and finished after it compared two different days (a flaky failure, not a route
+    difference). Nothing is masked: the routes must write the same ``confirmed_on``.
+    """
+    try:  # the notebook's modules, imported now so that each of them is dated below
+        import morphobricks_preprocessing.notebook_ui  # noqa: F401
+    except ImportError:  # no notebook extra: the notebook route is skipped
+        pass
+    for name, module in list(sys.modules.items()):
+        if name.startswith("morphobricks_preprocessing") and getattr(module, "date", None) is date:
+            monkeypatch.setattr(module, "date", _Day)
+
+
 def _python(root, out):
     assert mp.register_dataset(mp.scan_dataset(root, out), fast(confirmed_on=DAY)).published
     assert mp.validate_dataset(root, out).ok  # the check every route makes before its run
@@ -190,6 +216,23 @@ def _written(tmp_path, source, routes):
         checked_manifest_digest(out)  # bm B1: every reference is its own manifest's, then masked
         written[name] = read_output(out, VOLATILE.with_roots(root))
     return written
+
+
+def test_every_module_that_reads_the_day_states_the_routes_day():
+    # The regression of the midnight flake: no package module reads another day than DAY.
+    pytest.importorskip("ipywidgets")
+    from morphobricks_preprocessing import notebook_check_save
+
+    assert notebook_check_save.date.today().isoformat() == DAY
+    dated = [
+        name
+        for name, module in sys.modules.items()
+        if name.startswith("morphobricks_preprocessing")
+        and isinstance(getattr(module, "date", None), type)
+        and issubclass(module.date, date)
+        and module.date.today().isoformat() != DAY
+    ]
+    assert not dated
 
 
 def test_every_route_writes_the_same_outputs(tmp_path):

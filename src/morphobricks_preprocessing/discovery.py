@@ -33,7 +33,7 @@ import numpy as np
 from morphobricks_normalization.records import LEVELS, SINGLE
 
 from . import validation
-from .image_names import is_system_name, is_tiff_name, position_id
+from .image_names import is_image_file_name, is_system_name, position_id
 from .links import LinkGuard, relative_inside
 from .mask_names import mask_name_issues
 from .validation import ValidationIssue, agree, error, has_errors, plural, warning
@@ -386,7 +386,7 @@ class _Walker:
                 logger.debug("Skipping system file %s", path)
             elif (real := self.links.real(entry, folder)) is None:
                 logger.debug("Link %s not followed", path)  # reported by discover_experiment
-            elif is_ome_zarr_folder(entry) or not entry.is_dir() and is_tiff_name(entry.name):
+            elif is_ome_zarr_folder(entry) or not entry.is_dir() and is_image_file_name(entry.name):
                 tiffs.append(self.links.claim(path, real))
             elif entry.is_dir():
                 if path != self.excluded:
@@ -552,7 +552,7 @@ class _Walker:
                     "non_tiff_file",
                     f"{plural(len(self.non_tiff), 'file')} "
                     f"{'is not an image' if len(self.non_tiff) == 1 else 'are not images'}"
-                    " (TIFF or OME-Zarr) and will not be analysed.",
+                    " (TIFF, Aperio SVS or OME-Zarr) and will not be analysed.",
                     self.non_tiff,
                     "No action needed if these are not images. Convert images in other "
                     "formats to TIFF or OME-Zarr to include them.",

@@ -41,6 +41,7 @@ from .conversion_issues import (
     path_too_long_issue,
     pixel_type_issue,
     rgb_axes_issue,
+    svs_ome_tiff_issue,
 )
 from .conversion_record import CONVERTED, COPIED, PROJECTED, RECORD_FILENAME, CopyEntry
 from .conversion_write import WORK_FOLDER, partial_path
@@ -57,6 +58,7 @@ from .projection_masks import projection_mask_issues
 from .projection_plan import plan_projection
 from .run.preflight import Preflight, preflight
 from .size_checks import Z_STACK_CODE
+from .svs_slide import is_svs_name
 from .validation import ValidationIssue, has_errors
 
 _NOT_IN_OME = frozenset({"int64", "uint64"})
@@ -156,6 +158,9 @@ def _plan(
     issues = [i for i in issues if not i.is_error and i.code != AXES_NOT_NAMED]
     to_convert = set(review.axis_error_files) | set(review.confirmed_files)
     headers = {meta.relative_path: meta for meta in pre.metadata.files}
+    written = set(review.file_mappings) if projection is not None else to_convert
+    if not as_zarr and (slides := sorted(rel for rel in written if is_svs_name(rel))):
+        return (), [*issues, svs_ome_tiff_issue(slides)]  # an OME-TIFF copy is no slide
     if projection is not None:
         planned, issues = _plan_projected(
             pre, review, mapping, projection, issues, (memory_limit, masks_folder)

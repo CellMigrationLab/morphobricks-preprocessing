@@ -48,6 +48,7 @@ def test_a_header_is_read_back_exactly_as_it_was_written(tmp_path):
         raw_channel_names=("DAPI ", None, " x"),
         channel_names_trimmed=True,
         axes_from_metadata=False,
+        ignored_series=("Thumbnail", "Label", "Macro"),  # an Aperio SVS slide (#294)
     )  # fmt: skip
     unreadable = TiffMetadata("c/r/b.tif", False, error="not a TIFF")
     bound = {"c/r/a.tif": Fingerprint(10, 20), "c/r/b.tif": Fingerprint(1, 2, "f" * 64)}
