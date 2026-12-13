@@ -47,6 +47,9 @@ B_BAND = 160
 """Peak bytes per pixel of one band's sums beyond its masks (measured; one run per pixel)."""
 BAND_SHARE = 2
 """The bands' plan uses at most ``memory_limit // BAND_SHARE``; the rest holds the sums."""
+SUMS_FACTOR = 3
+"""The sums are counted this many times over: merging a band into them holds a sorted copy
+(measured: about 48 bytes per label or pair of labels held in 16)."""
 MASK_STEP_MEMORY = "mask_step_memory"
 """The code of a mask step refused because a mask cannot be read within the memory limit."""
 _PAIR_LOW = (1 << PAIR_SHIFT) - 1
@@ -270,7 +273,7 @@ class WindowedPlanes:
 
     def _check_sums(self, sums: tuple) -> None:
         """Refuse sums that outgrow the half of the limit the bands' plan leaves them."""
-        held = sum(s.nbytes for s in sums)
+        held = SUMS_FACTOR * sum(s.nbytes for s in sums)
         room = self.plan.memory_limit - self.plan.estimate
         if held > room:
             raise refuse(
