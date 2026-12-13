@@ -14,7 +14,7 @@ holds the interpreter, the libraries and ``tracemalloc``'s own records), the rou
 estimate and the lineage line's ``output.content_sha256``. Routes are comparable only when their
 digests are equal (TM1).
 
-``--stages`` measures the constants of the tiled plan (contract §15.4): the peak bytes per
+``--stages`` measures the constants of the tiled plan (contract §15.3): the peak bytes per
 pixel of the per-pixel stage on a 1024 x 1024 window (``b_pixel``), of the background clean-up
 on a 4096 x 4096 map (``b_clean``) and of the whole-plane rule on a 2048 x 2048 plane, each with
 ``tracemalloc`` (its input not counted). Timings are indicative: they depend on the computer and

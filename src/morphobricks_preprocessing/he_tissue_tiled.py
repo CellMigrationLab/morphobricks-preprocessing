@@ -21,8 +21,8 @@ from the rule record and the plane's header before any pixel is read; the execut
 - **Memory (TM9)**, per worker: ``S^2 * b_pixel + A * (b_clean + 2) + 2 T^2``, where ``A`` is
   the largest context window's area, plus the windows' reads, the reader's cache, the cache of
   per-pixel results and the tiles waiting to be written. :data:`B_PIXEL` and :data:`B_CLEAN` are
-  measured (contract §15.4; ``tools/benchmark_tissue_tiles.py``). The bound does not grow with
-  the plane's area beyond one row of pixels per band.
+  measured (contract §15.3; ``tools/benchmark_tissue_tiles.py --stages``). The bound does not
+  grow with the plane's area beyond one row of pixels per band.
 """
 
 from __future__ import annotations

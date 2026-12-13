@@ -1328,8 +1328,7 @@ whole-plane route (the plane read at once, as above) and the tiled route (for wh
 route is an execution choice, never part of an identity: the rule record, `rule_sha256` and the
 lineage keys are those of either route, and a mask written on one route is reused by the same
 call on the other. `route="auto"` (the default, the command's `--route auto`) takes the
-whole-plane route when its plan (`Y * X * 112` bytes, measured with
-`tools/benchmark_tissue_tiles.py --stages`) fits `memory_limit`, else the tiled route, decided
+whole-plane route when its plan (`Y * X * 112` bytes) fits `memory_limit`, else the tiled route, decided
 from the header before any pixel is read; `"whole_plane"` and `"tiled"` choose one. A route
 whose plan is over the budget is refused naming the other route, and **no route switches to the
 other by itself** after a refusal. The tiled route reads the plane by windows (`RunInputs`
@@ -1342,10 +1341,18 @@ The mask is then computed by core tiles of 4096 px: the per-pixel stage (rescali
 `od`) on fixed 1024 px grid windows, each component's clean-up on the core tile with a halo
 taken from the rule record (nuclei 16, red cells 15, background 1003 px, clipped by the image
 border, never padded), and only the core written. A rule step whose reach is not in the reach
-table, a plan over `memory_limit`, a source layout the window reader cannot plan, or a window
-over the reader's size is refused (`TiledRuleRefused`, `TiledMemoryRefused`,
-`TiledLayoutRefused`, `reason` `rule_step`, `memory`, `layout` or `window_size`), never
-approximated; the source fingerprint is checked again before the write. The output is written
+table, a plan over `memory_limit`, a source layout the window reader cannot plan, or a context
+window, grid window or band of 2^51 pixels or more is refused (`TiledRuleRefused`,
+`TiledMemoryRefused`, `TiledLayoutRefused`, `reason` `rule_step`, `memory`, `layout` or
+`window_size`), never approximated. The source fingerprint is checked before the first pass,
+after each channel's pass, and after the write, before the mask is published; a change refuses
+the call and nothing is published. **Memory (TM9).** The tiled plan, per worker, is
+`S^2 * b_pixel + A * (b_clean + 2) + 2 T^2` (`A` the largest context window's area), plus the
+bands, the windows' reads, the reader's cache, the per-pixel cache and the tiles waiting to be
+written. The constants are measured, not guessed: `tools/benchmark_tissue_tiles.py --stages`
+measured the per-pixel stage at 89.07, the clean-up at 13.0 and the whole-plane rule at 89.02
+bytes per pixel; the plan uses `b_pixel = 96`, `b_clean = 16` and, for the whole-plane route,
+112 bytes per pixel (`he_tissue_tiled.B_PIXEL`, `B_CLEAN`, `B_WHOLE`). The output is written
 uncompressed as one strip, as the whole-plane route writes it, and read back by bands for its
 digest, each tile's digest compared with the computed one; `fractions` are integer counts over
 the plane. `workers` threads compute tiles on the tiled route; the output does not depend on

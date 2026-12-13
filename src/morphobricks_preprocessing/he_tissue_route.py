@@ -44,6 +44,7 @@ from .he_tissue_tiled import (
     TILE,
     WHOLE_PLANE,
     TiledPlan,
+    TiledRouteRefused,
     band_rows,
     choose_route,
     grid,
@@ -139,12 +140,10 @@ def _planned_tiles(
         ).cache_bytes
         cache = max(1, min(wanted, memory_limit // 8))
         reader = run.window_reader(image, cache_bytes=cache, memory_limit=memory_limit)
+    except (WindowLayoutError, WindowMemoryError) as exc:
+        raise _refused(exc, image) from None
+    try:  # the reader is closed on every refusal or error once it is open
         reads = _largest_reads(reader, shape, ids, geometry)
-    except WindowLayoutError as exc:
-        raise refuse_tiled("layout", image=image, detail=str(exc)) from None
-    except WindowMemoryError as exc:
-        raise refuse_tiled("memory", image=image, detail=str(exc)) from None
-    try:
         plan = tiled_plan(
             shape,
             halos,
@@ -155,10 +154,20 @@ def _planned_tiles(
             reads={**reads, "cache": cache, "image": image},
             memory_limit=memory_limit,
         )
-    except BaseException:
+    except BaseException as exc:
         reader.close()
+        if isinstance(exc, (WindowLayoutError, WindowMemoryError)):
+            raise _refused(exc, image) from None
         raise
     return plan, reader
+
+
+def _refused(exc: Exception, image: str) -> Exception:
+    """Return the tiled route's refusal for a window reader's layout or memory error."""
+    if isinstance(exc, TiledRouteRefused):
+        return exc  # the plan's own refusal, already named
+    reason = "layout" if isinstance(exc, WindowLayoutError) else "memory"
+    return refuse_tiled(reason, image=image, detail=str(exc))
 
 
 def _largest_reads(

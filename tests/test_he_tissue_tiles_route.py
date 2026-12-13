@@ -232,6 +232,42 @@ def test_tc8c_an_image_that_cannot_be_read_by_window_is_refused(tmp_path, monkey
     assert error.reason == "layout" and isinstance(error, WindowLayoutError)
 
 
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [(WindowMemoryError("over the reader's limit"), "memory"), (WindowLayoutError("no"), "layout")],
+)
+def test_a_refusal_while_planning_the_reads_closes_the_open_reader(
+    tmp_path, monkeypatch, error, reason
+):
+    """Review of PR #669: the reader opened for the plan is closed on every refusal."""
+    run = rgb_run(tmp_path, {"a.tif": pink((80, 90))})
+    closed = []
+
+    def failing(reader, *args):
+        real_close = reader.close
+        reader.close = lambda: (closed.append(True), real_close())[1]
+        raise error
+
+    monkeypatch.setattr(route_module, "_largest_reads", failing)
+    refused = _refused(run, monkeypatch, geometry=SMALL)
+    assert refused.reason == reason and closed == [True]
+
+
+def test_a_plan_over_the_budget_closes_the_open_reader(tmp_path, monkeypatch):
+    run = rgb_run(tmp_path, {"a.tif": pink((80, 90))})
+    closed = []
+    original = route_module._largest_reads
+
+    def spying(reader, *args):
+        real_close = reader.close
+        reader.close = lambda: (closed.append(True), real_close())[1]
+        return original(reader, *args)
+
+    monkeypatch.setattr(route_module, "_largest_reads", spying)
+    refused = _refused(run, monkeypatch, memory_limit=2 << 20)
+    assert refused.reason == "memory" and "4096 px" in str(refused) and closed == [True]
+
+
 @pytest.mark.parametrize("call", [2, 5])  # after the first pass; after the computing pass
 def test_tc8d_an_image_changed_between_passes_is_refused(tmp_path, monkeypatch, call):
     run = rgb_run(tmp_path, {"a.tif": he_like((120, 140), seed=7)})

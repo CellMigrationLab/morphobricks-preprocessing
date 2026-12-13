@@ -64,10 +64,9 @@ noted.
 - B3. `tissue-mask` writes compressed registered masks with a `purpose` (I3) and their inspection
   outputs (S–M).
 - B4. A tiled H&E tissue mask for whole slides (a whole-plane read is 8.8 GiB on CMU-1) (M–L).
-  Implemented on `claude/b4-tiled-tissue` after the ADR 0005 BM15 amendment of 13 December 2026
-  (TM1-TM11): `route="auto"` (default), `"whole_plane"`, `"tiled"`; the same file and lineage
-  line on both routes (TC1-TC10 tests); awaiting review. Not yet run on a real whole slide
-  (CMU-1).
+  Implemented (PR #669) after the ADR 0005 BM15 amendment of 13 December 2026 (TM1-TM11):
+  `route="auto"` (default), `"whole_plane"`, `"tiled"`; the same file and lineage line on both
+  routes (TC1-TC10 tests). Not yet run on a real whole slide (CMU-1).
 - B5. A windowed mask step: `masks` (validation and conversion) still reads a mask as a whole
   plane, so a whole-slide tissue mask written by B4 cannot yet pass the mask step within the
   memory budget (owner answer of 13 December 2026: a separate item from B4) (M).
