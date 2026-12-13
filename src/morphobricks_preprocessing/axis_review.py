@@ -17,7 +17,7 @@ from .axes import (
     AxisReview,
     _axis_label,
     _embeddings,
-    _sizes,
+    file_axis_lengths,
     ome_zarr_mapping,
 )
 from .axis_check import (
@@ -211,12 +211,10 @@ def review_axes(
     readable = [f for f in files if f.readable]
     found = _resolve_files(readable, mapping, missing_as_singleton)
     file_mappings, unconfirmed, misfits = found.mappings, found.unconfirmed, found.misfits
-    ambiguous, by_role = found.ambiguous, found.by_role
+    ambiguous = found.ambiguous
 
-    issues = check_mapping(
-        mapping,
-        [f for f in readable if f.relative_path not in misfits and f.relative_path not in by_role],
-    )
+    # OME-Zarr images in any arrangement are measured by role (file_axis_lengths, #452).
+    issues = check_mapping(mapping, [f for f in readable if f.relative_path not in misfits])
     if unconfirmed:
         issues.append(
             error(
@@ -279,7 +277,6 @@ class _Resolved:
     misfits: list[str] = field(default_factory=list)
     zarr_misfits: list[str] = field(default_factory=list)
     contradicted: list[TiffMetadata] = field(default_factory=list)
-    by_role: list[str] = field(default_factory=list)
 
 
 def _resolve_files(
@@ -294,8 +291,6 @@ def _resolve_files(
     for f in readable:
         path = f.relative_path
         if f.is_ome_zarr:
-            if f.axes != mapping.axes:
-                found.by_role.append(path)
             resolved, problem = ome_zarr_mapping(f, mapping)
             if problem == CONTRADICTED:
                 found.contradicted.append(f)
@@ -392,12 +387,16 @@ def channel_count(f: TiffMetadata, mapping: AxisMapping) -> int:
 
 
 def _dimension_lengths(mapping: AxisMapping, files: list[TiffMetadata]) -> list[int]:
-    """Largest length of each mapping dimension across the files (2 if unknown)."""
+    """Largest length of each mapping dimension across the files.
+
+    Each file is measured by :func:`.axes.file_axis_lengths` (an OME-Zarr image by role,
+    #452). Only when no file is given is every dimension taken as longer than 1 (2).
+    """
     if not files:
         return [2] * mapping.ndim
     lengths = [1] * mapping.ndim
     for f in files:
-        for dim, n in (_sizes(f, mapping) or {}).items():
+        for dim, n in (file_axis_lengths(f, mapping) or {}).items():
             lengths[dim] = max(lengths[dim], n)
     return lengths
 
@@ -406,7 +405,7 @@ def _paths_with_long(files: list[TiffMetadata], mapping: AxisMapping, dims: list
     """Paths of the files in which any of ``dims`` is longer than 1."""
     paths = []
     for f in files:
-        sizes = _sizes(f, mapping) or {}
+        sizes = file_axis_lengths(f, mapping) or {}
         if any(sizes.get(d, 1) > 1 for d in dims):
             paths.append(f.relative_path)
     return paths

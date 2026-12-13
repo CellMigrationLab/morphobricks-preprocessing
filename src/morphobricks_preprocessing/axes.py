@@ -423,13 +423,11 @@ def axis_length_ranges(
     """Smallest and largest length of each mapping axis across the files.
 
     Files lacking an axis count as length 1 along it; files that do not fit the
-    mapping are left out. Returns ``(0, 0)`` for every axis if no file fits.
+    mapping are left out. Each file is measured by :func:`file_axis_lengths`, so an
+    OME-Zarr image in another arrangement is matched by role (#388). Returns ``(0, 0)``
+    for every axis if no file fits.
     """
-    sizes = [
-        _sizes(f, mapping)
-        for f in files
-        if f.readable and (f.axes == mapping.axes or len(_embeddings(f.axes, mapping.axes)) == 1)
-    ]
+    sizes = [s for f in files if f.readable and (s := file_axis_lengths(f, mapping)) is not None]
     if not sizes:
         return [(0, 0)] * mapping.ndim
     return [
@@ -465,17 +463,36 @@ def plane_count_range(mapping: AxisMapping, files: Iterable[TiffMetadata]) -> tu
     """Return the fewest and most planes one image is split into, each image counted alone.
 
     Each fitting file's own Z × C × T product (an axis it lacks counts as length 1), never a
-    product of the per-axis extremes, which mixes images (#525). ``(0, 0)`` if no file fits.
+    product of the per-axis extremes, which mixes images (#525); measured by
+    :func:`file_axis_lengths` (#388). ``(0, 0)`` if no file fits.
     """
     planes = [i for i, role in enumerate(mapping.roles) if role in ("Z", "C", "T")]
     counts = [
         math.prod(sizes.get(i, 1) for i in planes)
         for f in files
-        if f.readable
-        and (f.axes == mapping.axes or len(_embeddings(f.axes, mapping.axes)) == 1)
-        and (sizes := _sizes(f, mapping)) is not None
+        if f.readable and (sizes := file_axis_lengths(f, mapping)) is not None
     ]
     return (min(counts), max(counts)) if counts else (0, 0)
+
+
+def file_axis_lengths(f: TiffMetadata, mapping: AxisMapping) -> dict[int, int] | None:
+    """Length of each experiment-mapping dimension in ``f``; None if ``f`` does not fit.
+
+    A TIFF is matched by its axis letters (:func:`_sizes`). An OME-Zarr image is matched by
+    the roles its metadata declares (:func:`ome_zarr_mapping`), whatever its arrangement
+    (#388, #452): each dimension of the mapping with a role takes the length of the image's
+    axis with that role. Dimensions the file lacks are left out (they count as length 1), and
+    so are the mapping's dimensions without a role in an OME-Zarr image, which fits only if
+    such an axis has length 1. An image that does not fit, or whose declared roles the
+    confirmed roles contradict, gives None.
+    """
+    if not f.is_ome_zarr:
+        return _sizes(f, mapping)
+    resolved, _ = ome_zarr_mapping(f, mapping)
+    if resolved is None:
+        return None
+    by_role = {role: n for role, n in zip(resolved.roles, f.shape, strict=True) if role}
+    return {d: by_role[r] for d, r in enumerate(mapping.roles) if r in by_role}
 
 
 def _sizes(f: TiffMetadata, mapping: AxisMapping) -> dict[int, int] | None:

@@ -44,6 +44,15 @@ v0.5.1: no run before v0.5.1 is read.)
   clamped. The notebook viewers catch the `IndexError`; their sliders only give whole numbers inside
   the axis.
 
+### Fixed
+
+- **OME-Zarr images in another arrangement are measured by role** (#452, #388). A store whose
+  axes are in another order than the experiment mapping (`ctyx` under `TCYX`) is now included,
+  by role, in the axis-length checks and in the notebook's and the report's axis-length and
+  plane-count summaries (`axes.file_axis_lengths`). Before, such an image with one plane along
+  an axis left without a role was refused as `unassigned_axis`, and the summaries left it out.
+  An unassigned axis with several planes is still refused.
+
 ### Documentation
 
 - The advanced and developer documentation are consolidated (#658), and the technical contract
