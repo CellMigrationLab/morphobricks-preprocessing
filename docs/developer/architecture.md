@@ -288,6 +288,10 @@ sees two generations mixed.
 
 `RunInputs` is picklable: it holds paths and the records read at open.
 
+Bricks render their inspection thumbnails with `inspection_render` (with `inspection_reduce`),
+pure modules that reduce arrays or windows read through `window_reader` and write 8-bit PNG
+bytes (contract §23, Spec ADR 0015 I1c); they read and write no file themselves.
+
 ## 12. Routes: Python, CLI and notebook
 
 Spec ADR 0014 requires one core, one orchestration per task and thin routes. Here:
