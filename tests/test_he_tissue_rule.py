@@ -152,9 +152,9 @@ def test_e_h_and_od_are_normalizations_arrays_exactly():
     rgb, _ = synthetic_he()
     pixels = np.ascontiguousarray(np.moveaxis(rgb, -1, 0))
     pixels[0, 0, 0] = 0  # a channel at 0: floored
-    from morphobricks_preprocessing.he_tissue_mask import _optical_density
+    from morphobricks_preprocessing.he_tissue_compute import optical_density_pair
 
-    od, floored = _optical_density(pixels)
+    od, floored = optical_density_pair(pixels)
     expected_od, expected_floored = optical_density(
         rgb_yxc(pixels, "CYX"), check_white((255, 255, 255))
     )
@@ -166,17 +166,17 @@ def test_e_h_and_od_are_normalizations_arrays_exactly():
 
 
 def test_optical_density_must_return_the_pair(monkeypatch):
-    from morphobricks_preprocessing import he_tissue_mask
+    from morphobricks_preprocessing import he_tissue_compute
 
     pixels = np.full((3, 4, 4), 200, np.uint8)
-    monkeypatch.setattr(he_tissue_mask, "optical_density", lambda rgb, white: rgb.astype(float))
+    monkeypatch.setattr(he_tissue_compute, "optical_density", lambda rgb, white: rgb.astype(float))
     with pytest.raises(TypeError, match="pair"):
-        he_tissue_mask._optical_density(pixels)
+        he_tissue_compute.optical_density_pair(pixels)
     monkeypatch.setattr(
-        he_tissue_mask, "optical_density", lambda rgb, white: (rgb.astype(np.float32), 0.0)
+        he_tissue_compute, "optical_density", lambda rgb, white: (rgb.astype(np.float32), 0.0)
     )
     with pytest.raises(TypeError, match="float64"):
-        he_tissue_mask._optical_density(pixels)
+        he_tissue_compute.optical_density_pair(pixels)
 
 
 @pytest.mark.parametrize("name", ["he_tissue_mask.py", "he_tissue_rule.py"])

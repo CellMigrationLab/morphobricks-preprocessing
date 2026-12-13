@@ -28,8 +28,8 @@ lineage line is not this same computation as far as it can be told without pixel
 ``stain.to_scalar(rgb, axes="CYX", preset="he_eosin")``'s ``image`` and ``exclusion``; the
 per-channel optical density is ``optical_density(rgb_yxc(rgb, "CYX"), check_white((255, 255,
 255)))``, unpacked as ``(od, od_floored)``; under ``he_tissue_v2``, of the plane rescaled to its
-white (:func:`.he_tissue_rule.white_rescaled`). The HED matrix is only looked up by the
-preset's own name for it, to hash it into the rule record.
+white (:func:`.he_tissue_rule.plane_white`, :func:`.he_tissue_rule.measured_pixels`). The
+HED matrix is only looked up by the preset's own name for it, to hash it into the rule record.
 
 **Output and publication.** The file goes to ``<masks folder>/<output mask ID>/<the image's
 folders>/<position ID>.tif`` with its line of ``mask_lineage.jsonl`` (the BM15 schema,
@@ -59,19 +59,19 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import scipy
 from morphobricks_normalization import stain
-from morphobricks_normalization.optical_density import check_white, optical_density
-from morphobricks_normalization.scalar_inputs import rgb_yxc
 
 from .code_identity import code_identity
+from .he_tissue_compute import PRESET, PRESET_VERSION, SOURCE_AXES, colour_maths
 from .he_tissue_rule import (
     DEFAULT_RULE,
     OPERATION,
     PROVISIONAL,
     RULES,
     TissueComponents,
+    measured_pixels,
+    plane_white,
     rule_record,
     tissue_components,
-    white_rescaled,
 )
 from .he_tissue_run_facts import override_record, pixel_size_record
 from .lineage_schema import BM15_LINE_KEYS, CODE_KEYS, EXPERIMENT_ROOT, rule_sha256
@@ -94,10 +94,6 @@ if TYPE_CHECKING:
 INSTALL_HINT = 'pip install "morphobricks-preprocessing[he-mask]"'
 """The command that installs what the helper needs (scikit-image, through normalization)."""
 HELPER = "morphobricks_preprocessing.RunInputs.he_tissue_mask"
-PRESET = "he_eosin"
-PRESET_VERSION = 1
-WHITE = (255, 255, 255)
-SOURCE_AXES = "CYX"
 OUTPUT_AXES = "YX"
 DISTRIBUTIONS = {"preprocessing": "morphobricks-preprocessing", "normalization": (
     "morphobricks-normalization"
@@ -462,16 +458,15 @@ def rule_on_plane(
     computation, never a copy. The caller has checked the plane and the rule
     (:func:`current_rule`). ``image`` labels the plane in the result.
     """
-    measured, white = white_rescaled(pixels, record)
-    scalar = stain.to_scalar(measured, axes=SOURCE_AXES, preset=PRESET)
-    od, od_floored = _optical_density(measured)
-    components = tissue_components(scalar.image, scalar.exclusion, od, record)
+    white = plane_white(pixels, record)
+    E, H, od, od_floored = colour_maths(measured_pixels(pixels, white))
+    components = tissue_components(E, H, od, record)
     fractions = {**components.fractions(), "od_floored": od_floored}
     return TissueMaskPreview(
         image=image,
         rgb=pixels,
-        E=scalar.image,
-        H=scalar.exclusion,
+        E=E,
+        H=H,
         od=od,
         od_floored=od_floored,
         components=components,
@@ -480,29 +475,6 @@ def rule_on_plane(
         code=code_identities(),
         white=white,
     )
-
-
-def _optical_density(pixels: np.ndarray) -> tuple[np.ndarray, float]:
-    """Return normalization's ``(od, floored_fraction)``, refusing any other result (a bug).
-
-    Raises
-    ------
-    TypeError
-        When the result is not a 2-tuple of a float64 ``(Y, X, 3)`` array and a float.
-    """
-    rgb = rgb_yxc(pixels, SOURCE_AXES)
-    result = optical_density(rgb, check_white(WHITE))
-    if not isinstance(result, tuple) or len(result) != 2:
-        raise TypeError("optical_density() did not return the pair (od, floored_fraction)")
-    od, floored = result
-    if (
-        not isinstance(od, np.ndarray)
-        or od.dtype != np.float64
-        or od.shape != rgb.shape
-        or not isinstance(floored, float)
-    ):
-        raise TypeError("optical_density() did not return a float64 (Y, X, 3) array and a float")
-    return od, floored
 
 
 def _planned(
