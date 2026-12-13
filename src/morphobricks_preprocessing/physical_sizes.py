@@ -362,6 +362,21 @@ def _unsupported(
     ]
 
 
+def _time_step(
+    value: object, unit: str | None, given: object
+) -> tuple[tuple[float | None, str | None], list[tuple[str, str]]]:
+    """Read a TIFF time step, always validated, and the unknown unit it is given in (#555).
+
+    A valid step in a unit that is not a known time unit is None (never read as seconds),
+    with ``("T", unit as written)`` to report as unsupported; an invalid one is named
+    whatever its unit.
+    """
+    size, problem = _header_size("T", value)
+    if size is None or unit is not None:
+        return (size, problem), []
+    return (None, None), [("T", _written(given) or "")]
+
+
 def read_physical_sizes(path: str | os.PathLike) -> PhysicalSizes:
     """Read pixel sizes from OME or ImageJ metadata, without reading pixels.
 
@@ -525,9 +540,10 @@ def _ome_sizes(xml: str) -> PhysicalSizes:
         return PhysicalSizes()
     given = {axis: pixels.get(f"PhysicalSize{axis}Unit", _OME_DEFAULT_SPACE_UNIT) for axis in "XYZ"}
     units = {axis: _SPACE_UNITS.get(unit) for axis, unit in given.items()}
-    time_unit = _TIME_UNITS.get(pixels.get("TimeIncrementUnit", _OME_DEFAULT_TIME_UNIT))
+    given_time = pixels.get("TimeIncrementUnit", _OME_DEFAULT_TIME_UNIT)
+    time_unit = _TIME_UNITS.get(given_time)
     read = {axis: _header_size(axis, pixels.get(f"PhysicalSize{axis}")) for axis in "XYZ"}
-    read["T"] = _header_size("T", pixels.get("TimeIncrement")) if time_unit else (None, None)
+    read["T"], step_unit = _time_step(pixels.get("TimeIncrement"), time_unit, given_time)
     sizes = {axis: size for axis, (size, _) in read.items()}
     written = {
         axis: _written(unit) if units[axis] is None else None for axis, unit in given.items()
@@ -539,7 +555,7 @@ def _ome_sizes(xml: str) -> PhysicalSizes:
         sizes["T"],
         units,
         time_unit,
-        _unsupported(sizes, written),
+        [*_unsupported(sizes, written), *step_unit],
     )
     return _with_invalid(found, [problem for _, problem in read.values()])
 
@@ -555,7 +571,8 @@ def _imagej_sizes(tif: tifffile.TiffFile) -> PhysicalSizes:
     }
     units = {axis: _imagej_unit(value) for axis, value in given.items()}
     page = tif.pages.first
-    time_unit = _TIME_UNITS.get(_imagej_text(meta.get("tunit", "sec")))
+    given_time = meta.get("tunit", "sec")
+    time_unit = _TIME_UNITS.get(_imagej_text(given_time))
     read = {axis: _resolution(axis, page.tags.get(f"{axis}Resolution")) for axis in "XY"}
     read["Z"] = _header_size("Z", meta.get("spacing"))
     given_sizes = {axis: size for axis, (size, _) in read.items()}
@@ -564,7 +581,7 @@ def _imagej_sizes(tif: tifffile.TiffFile) -> PhysicalSizes:
     written = {
         axis: _written(value) if units[axis] is None else None for axis, value in given.items()
     }
-    step = _header_size("T", meta.get("finterval")) if time_unit else (None, None)
+    step, step_unit = _time_step(meta.get("finterval"), time_unit, given_time)
     found = _sizes(
         sizes["X"],
         sizes["Y"],
@@ -572,7 +589,7 @@ def _imagej_sizes(tif: tifffile.TiffFile) -> PhysicalSizes:
         step[0],
         units,
         time_unit,
-        _unsupported(given_sizes, written),
+        [*_unsupported(given_sizes, written), *step_unit],
     )
     # A malformed tag or spacing is named when its axis has a unit, so that it is a size.
     named = [problem for axis, (_, problem) in read.items() if units[axis] or written[axis]]

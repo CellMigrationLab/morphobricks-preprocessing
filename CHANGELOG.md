@@ -44,6 +44,15 @@ v0.5.1: no run before v0.5.1 is read.)
   clamped. The notebook viewers catch the `IndexError`; their sliders only give whole numbers inside
   the axis.
 
+### Fixed
+
+- **A TIFF time step in an unknown unit is named, and always validated (#555).** An OME
+  `TimeIncrement` or ImageJ `finterval` given in a unit that is not a known time unit (`d`,
+  `day`, a blank unit) was dropped without a word, and a `NaN`, negative or infinite value in
+  such a unit escaped `invalid_physical_calibration`. The value is now validated whatever its
+  unit; a valid step in an unknown unit stays unknown (never read as seconds) and its unit is
+  named by `unsupported_pixel_size_unit`. OME-Zarr time units are unchanged.
+
 ### Documentation
 
 - The advanced and developer documentation are consolidated (#658), and the technical contract
