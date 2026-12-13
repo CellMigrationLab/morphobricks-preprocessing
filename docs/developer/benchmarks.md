@@ -130,6 +130,34 @@ cells at 2048 px, 0.38 s before, 0.041 s after. The former function's time on th
 mostly its sort of every pixel (about 2.5 s of the 4096 px case alone), not its loop of
 per-label `ndimage.label` (about 0.15 s); the loop dominates when labels are spread out.
 
+## Mask step by row bands (roadmap B5, 13 December 2026)
+
+`python tools/benchmark_mask_step.py --side N` (one fresh process per route, a synthetic
+`uint8` binary tissue mask, 255 on tissue with holes and cut lines crossing many bands, written
+as a 512 px tiled deflate TIFF) on a 4-core Linux container with 15 GiB of memory, Python 3.13,
+other jobs idle. The whole-plane route is the scan as before this change (`scan_masks` with no
+`memory_limit`); the windowed route is `memory_limit=1GiB`, whose plan chooses bands of rows
+from the headers. Both routes give the same report (SHA-256 of the report without `versions`,
+first 16 hex digits).
+
+| Side | Route | Band rows | Time | `tracemalloc` peak | Peak RSS | Report |
+|---:|---|---:|---:|---:|---:|---|
+| 12,000 | whole plane | - | 0.7 s | 412 MiB | 497 MiB | `066944478d9cae66` |
+| 12,000 | windowed | 277 | 1.6 s | 12.2 MiB | 96 MiB | `066944478d9cae66` |
+| 40,000 | whole plane | - | 8.8 s | 4,579 MiB | 4,685 MiB | `5b7776a096cb6226` |
+| 40,000 | windowed | 83 | 20.3 s | 12.7 MiB | 101 MiB | `5b7776a096cb6226` |
+
+The 40,000 px mask is 1.5 GiB of pixels, about the size of a CMU-1 tissue mask. The windowed
+route is about 2.3 times slower here: its bands (83 rows) are thinner than the file's tiles
+(512 rows), so each tile is decoded about six times; the band height comes from the plan's
+worst case (`B_BAND`, a band of distinct labels), not from this mask. Its plan (512 MiB of
+bands, half the limit) is far above its measured peak for the same reason.
+
+`--stages` (bytes per pixel, `tracemalloc`, inputs not counted, a 1000 px plane and 200-row
+bands carrying one band's sums): whole-plane scan 27.0 (binary noise), 29.0 (two alternating
+labels), 40.8 (blocks of 7 px labels), 282.1 (every pixel its own label, counted label by label);
+one band 12.0, 68.8, 25.6 and 104.0. `B_WHOLE` = 296 and `B_BAND` = 160 bound these.
+
 ## Channel identity (`check_channel_identity`, three channels)
 
 | Units | Images per unit | Time | Traced |

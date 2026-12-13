@@ -1098,6 +1098,53 @@ before any mask is read, and makes no report; it never uses such a header to cho
 depth slices and time points read. The `masks` command and the notebook bind the headers
 (`prepare_mask_step`).
 
+**Reads within the memory limit (roadmap B5; owner answer 7 of 13 December 2026, Spec ADR 0005
+BM15 amendment).** The mask step works within a memory limit (`prepare_mask_step(...,
+memory_limit=)`, bytes, None for 1 GiB; CLI `masks --memory-limit SIZE`; the notebook's memory
+setting). Each image's route is chosen **before any mask pixel is read**, from its masks' headers
+and the limit only (`mask_scan_windows.plan_reads`, called by `describe_masks` before the binary
+rule and the scan), and never changed after a refusal:
+
+- **whole plane** when the whole-plane plan fits the limit: each mask's plane twice over (the
+  decoded page and the plane taken from it) plus 296 bytes per pixel (`B_WHOLE`, measured 282.1
+  for a plane of distinct labels, counted label by label, and 27 to 41 for others); the planes
+  are read whole and computed as before;
+- **windowed** otherwise: each plane is read in full-width bands of rows, top to bottom
+  (`masks.window.open_mask_windows`, the mask windows' reader, which decodes only the TIFF
+  strips or tiles and OME-Zarr chunks a band covers), never whole. The band is the tallest whose
+  plan, every mask of the image read at once (the window reads' own estimates) plus 160 bytes per
+  pixel (`B_BAND`, measured 104 for a band of distinct labels, 12 to 69 for others;
+  `tools/benchmark_mask_step.py`), fits half the limit; the
+  other half holds the running sums.
+
+Both routes give **exactly** the same results: the same report bytes, the same
+`mask_representation.json` and the same issues, codes and messages (`mask_stream`; tested on
+many masks with bands of one row up): label sizes and the pixels each pair of labels shares are
+integer sums over the bands (`int64`, merged by sorting); the pieces of every label are counted
+by the same run-joining kernel inside each band (`mask_pieces`), and the pieces touching a band's
+top row are joined to those still open at the previous band's bottom row with the same
+8-connected reach, each join of two pieces counted apart taking one from the label's count (a
+streamed union carrying one row of runs); the pair counts are then computed from the sums by the
+one function both routes call (`mask_pairs.overlap_counts`). The label check is decided on the
+whole plane's smallest and largest values (a negative value or a label above the int32 limit is
+reported with the plane's own extreme, and the first mask in order that fails is the one named),
+and the binary rule unites the distinct values of every band of a plane before it checks them,
+so it stops after the same plane with the same values. Fingerprints and the content SHA-256
+bind the reads as before.
+
+An image whose masks cannot be read within the limit is refused with `MaskStepMemoryRefused` (a
+`ValueError`, code `mask_step_memory`), never read whole in its place: masks the window reader
+cannot read in parts (a codec whose read memory is not measured, such as Zstandard or PackBits,
+or a layout it cannot split) or a band of one row over half the limit, before any mask is read
+(`No pixel was read and nothing was written.`); and running sums that outgrow the rest of the
+limit, counted three times over for their merges (`SUMS_FACTOR`; a mask with millions of
+labels), during the read (`Nothing was written.`). The message names the image and says to allow
+more memory or to save the masks as tiled TIFF (uncompressed, deflate, LZW or LZMA) or OME-Zarr.
+`check_mask_step` turns it into the error `mask_step_memory` (failure `masks_unusable`), and
+nothing is written: an earlier `mask_relationships.json` and `mask_representation.json` are left
+as they were. `scan_masks`, `binary_refusals` and `check_representation` take the same
+keyword-only `memory_limit`; None (their default) reads every plane whole, unplanned, as before.
+
 | Kind of mask | Rule |
 |---|---|
 | `empty` | No foreground in any image. |

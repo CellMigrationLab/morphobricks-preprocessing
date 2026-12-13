@@ -36,8 +36,25 @@ v0.5.1: no run before v0.5.1 is read.)
   command's image line name the route; nothing is written beside the mask. The slide preview is
   the written mask's inspection thumbnail (`he_tissue_thumbnail.mask_thumbnail`). Measured on a
   synthetic 6000 x 6000 H&E plane: whole-plane 13.0 s, peak RSS 3.3 GiB; tiled 13.5 s, peak RSS
-  0.6 GiB, the same output digest (`tools/benchmark_tissue_tiles.py`). The mask step still reads
-  a mask whole (roadmap B5).
+  0.6 GiB, the same output digest (`tools/benchmark_tissue_tiles.py`). The mask step reads such
+  a mask by row bands (roadmap B5, below).
+- **The mask step reads a mask over the memory limit by row bands (roadmap B5; owner answer 7 of
+  13 December 2026).** `masks --memory-limit SIZE`, `prepare_mask_step(..., memory_limit=)` and
+  the notebook's memory setting (1 GiB by default) bound the mask step's reads. Each image's
+  route is chosen from the masks' headers before any pixel is read: planes read whole when their
+  plan fits (296 bytes per pixel, the worst case measured), else full-width bands of rows read by
+  window, with every quantity summed exactly over the bands (label sizes, shared pixels, and the
+  8-connected pieces joined across the bands' seams): the same `mask_relationships.json` and
+  `mask_representation.json` bytes, and the same issues and messages (the label check on the
+  whole plane's extremes; the binary rule BM11 on the same planes' values). Masks that cannot be
+  read within the limit are refused with `mask_step_memory` (a Zstandard or PackBits TIFF over
+  the limit, a band of one row over half of it, or labels whose sums outgrow it), never read
+  whole, and nothing is written. `scan_masks`, `binary_refusals` and `check_representation`
+  take the same keyword-only `memory_limit` (None, their default, reads whole planes as before).
+  On a synthetic 40,000 x 40,000 binary tissue mask (1.5 GiB of pixels, a tiled deflate TIFF):
+  whole-plane 8.8 s with a peak of 4.6 GiB; windowed (1 GiB) 20.3 s with a peak of 13 MiB
+  (`tracemalloc`; RSS 101 MiB), the same report (`tools/benchmark_mask_step.py`). Mask
+  conversion (`convert-mask`) still reads a plane whole.
 - **Aperio SVS slides are read by their baseline image** (#294, owner decision of 12 December
   2026). A `.svs` file that tifffile identifies as Aperio SVS is one RGB image: its
   full-resolution baseline, read by window or block. The thumbnail, label, macro and reduced

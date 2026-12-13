@@ -226,3 +226,15 @@ def test_the_measured_peak_is_within_the_limit_and_does_not_grow_with_the_area(t
         assert report.types["Tissue"].objects == 1
         peaks[scale] = peak
     assert peaks[2] <= peaks[1] * 1.10 + MiB  # bands of the same height: the peak stays
+
+
+def test_the_masks_command_takes_the_memory_limit(tmp_path, capsys):
+    from described_tree import main_described
+
+    out, _, _, before = _first_report(tmp_path)
+    capsys.readouterr()
+    assert main_described(["masks", "--output", str(out), "--memory-limit", "4KiB"]) == 1
+    printed = capsys.readouterr().out
+    assert MASK_STEP_MEMORY in printed and "a band of one row needs about" in printed
+    assert _outputs(out) == before
+    assert main_described(["masks", "--output", str(out), "--memory-limit", "1GiB"]) == 0

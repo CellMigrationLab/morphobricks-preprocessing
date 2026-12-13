@@ -272,7 +272,8 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   tiled reader cannot read by windows) is refused, naming the other, and never switches by
   itself. The command prints the route each image was computed on; it is not written beside the
   mask. The preview reads the whole image, so it refuses a whole slide: write the mask and look
-  at its inspection thumbnail instead. The mask step (`masks`) still reads a mask whole.
+  at its inspection thumbnail instead. The mask step (`masks`) reads a mask over its memory
+  limit, such as a whole-slide tissue mask, by bands of rows, with the same results.
 - A refusal names the image once, then what to do.
 - Then declare it as `binary`, run preprocessing and the mask step again (the command prints
   these commands with your folders; the complete example follows). Use it **as a region**: in

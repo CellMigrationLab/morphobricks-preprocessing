@@ -68,9 +68,14 @@ noted.
   (TM1-TM11): `route="auto"` (default), `"whole_plane"`, `"tiled"`; the same file and lineage
   line on both routes (TC1-TC10 tests); awaiting review. Not yet run on a real whole slide
   (CMU-1).
-- B5. A windowed mask step: `masks` (validation and conversion) still reads a mask as a whole
-  plane, so a whole-slide tissue mask written by B4 cannot yet pass the mask step within the
-  memory budget (owner answer of 13 December 2026: a separate item from B4) (M).
+- B5. A windowed mask step (owner answer of 13 December 2026: a separate item from B4) (M).
+  Implemented on `claude/b5-windowed-mask-step` (built on B4): `masks --memory-limit` and
+  `prepare_mask_step(memory_limit=)`; each image's masks are read whole when their plan fits,
+  else by row bands with exactly the same report, status file and issues (tested against the
+  whole-plane step with bands of one row up), or refused (`mask_step_memory`); measured on a
+  synthetic 40,000 px tissue mask (peak 13 MiB against 4.6 GiB). Awaiting review. Not done:
+  mask conversion (`convert-mask`, BM12) still reads a plane whole; bands thinner than the
+  file's tiles decode each tile several times (a reader cache would avoid it).
 
 **C. 3-D: tag, report and hand off (ADR 0009, ADR 0010)**
 - C0. MorphoFeature's guard against Z and mixed runs, ADR 0009 P-2 (M; **MorphoFeature**; gates
@@ -132,7 +137,7 @@ fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, 
 ```text
 Now:      A1 lab datasets                      F confirm, then fix
           D1 run-through, D2 decision, D3-D5   B1 rendering, then B2, B3, A4
-          B4 review, then B5
+          B4 review, then B5 review
           C1 consumer manifest, then C2
 
 Blocked:  C0 (MorphoFeature P-2)    then C3, C4, C6, C7, A2

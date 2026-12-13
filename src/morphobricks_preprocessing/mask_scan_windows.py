@@ -41,10 +41,11 @@ from .planes import PlaneReadError, format_bytes
 WHOLE_PLANE, WINDOWED = "whole_plane", "windowed"
 """The two routes of an image's masks."""
 B_WHOLE = 296
-"""Peak bytes per pixel of the whole-plane scan of one plane, beyond its masks (measured 282.5
-for a plane of distinct labels, whose pieces are counted label by label; 30 to 45 for others)."""
+"""Peak bytes per pixel of the whole-plane scan of one plane, beyond its masks (measured 282.1
+for a plane of distinct labels, whose pieces are counted label by label; 27 to 41 for others)."""
 B_BAND = 160
-"""Peak bytes per pixel of one band's sums beyond its masks (measured; one run per pixel)."""
+"""Peak bytes per pixel of one band's sums beyond its masks (measured 104 for a band of distinct
+labels, one run per pixel; 12 to 69 for others; ``tools/benchmark_mask_step.py --stages``)."""
 BAND_SHARE = 2
 """The bands' plan uses at most ``memory_limit // BAND_SHARE``; the rest holds the sums."""
 SUMS_FACTOR = 3

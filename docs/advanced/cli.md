@@ -554,6 +554,7 @@ Hierarchy (direct parents only):
 | `--no-exclude` | Clear the run's exclusions for this scan | off |
 | `--verify-content`, `--no-verify-content` | Also compare each mask's content SHA-256 before and after it is read (each mask is read whole twice more) | the run's setting, else off |
 | `--log FILE` | Write technical details to a file | none |
+| `--memory-limit SIZE` | Working-memory limit of the mask reads, such as `2GiB`: an image's masks are read whole when they fit, else by row bands with the same results; masks that cannot be read within it are refused (`mask_step_memory`), never read whole | `1GiB` |
 | `--remove-stale-lock` | Remove the lock of a stopped run | off |
 | `--inside-pixel-share X` | Share of a child's pixels in one parent for it to be inside | `0.5` |
 | `--inside-object-share X` | Share of the children inside for a mask type to be inside another | `0.9` |
@@ -574,7 +575,10 @@ from before the first mask is read until the report is written: when another run
 command stops with `output_locked` before reading any mask. A mask that changes after its header
 was read or while its pixels are read (a segmentation still writing it) stops the command with
 `mask_changed_during_scan`, naming the mask; no report is written and an earlier
-`mask_relationships.json` is left as it was. The command exits with 1 when an error blocks it or
+`mask_relationships.json` is left as it was. A mask too large for `--memory-limit`, such as a
+whole-slide tissue mask, is read by bands of rows with the same report; masks that cannot be read
+so (a Zstandard or PackBits TIFF over the limit) stop the command with `mask_step_memory` before
+any mask is read. The command exits with 1 when an error blocks it or
 when no masks are found, and 0 otherwise. Problems with masks are on
 [Troubleshooting](troubleshooting.md#masks-and-segmentation).
 
