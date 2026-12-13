@@ -29,6 +29,7 @@ from .discovery import default_output_folder
 from .fingerprint import current_fingerprint
 from .manifest import MANIFEST_FILENAME
 from .mask_scan import MASK_REPORT_FILENAME
+from .mask_scan_windows import MASK_STEP_MEMORY
 from .mask_text import (
     mask_ambiguous_lines,
     mask_hierarchy_lines,
@@ -211,6 +212,16 @@ class _MaskStepCard:
                 ["Read the message below; it names the masks and what to do."],
             )
             self.mask_step_result.value = issues_html(list(checked.failure_issues))
+            return None
+        if any(i.code == MASK_STEP_MEMORY for i in checked.failure_issues):  # roadmap B5
+            self._mask_step_failed(
+                "The masks are too large to read within the memory limit.",
+                [
+                    checked.detail,
+                    "Raise the memory limit (step 3: Memory limit), or save the masks as tiled "
+                    "TIFF or OME-Zarr, then retry.",
+                ],
+            )
             return None
         if checked.failure == UNUSABLE:  # masks whose pixels cannot be used (planes, labels)
             self._mask_step_failed(

@@ -15,8 +15,9 @@ import numpy as np
 import pytest
 
 from described_tree import describe_tree, main_described
-from morphobricks_preprocessing import mask_scan
+from morphobricks_preprocessing import mask_scan, mask_scan_windows
 from morphobricks_preprocessing.mask_scan import MASK_REPORT_FILENAME
+from morphobricks_preprocessing.run import mask_step
 from morphobricks_preprocessing.run.lock import output_lock
 from tiff_tree import write_data
 
@@ -207,6 +208,39 @@ def test_masks_whose_labels_cannot_be_used_get_a_red_card(tmp_path):
     assert "The masks cannot be used." in nb.mask_step_status.value
     assert "Nothing was written." in nb.mask_step_status.value
     assert nb.mask_step_progress.bar_style == "danger"
+
+
+def test_the_notebook_reads_the_masks_within_its_memory_limit(tmp_path, monkeypatch):
+    # Roadmap B5: the mask step takes the notebook's memory limit (step 3), not the default.
+    root = experiment(tmp_path)
+    nb, _ = ran(root, nested_masks(tmp_path))
+    assert nb.run().written
+    nb.memory_gib.value = 3.5
+    seen = []
+    prepare = mask_step.prepare_mask_step
+
+    def spy(*args, **kwargs):
+        seen.append(kwargs.get("memory_limit"))
+        return prepare(*args, **kwargs)
+
+    monkeypatch.setattr(mask_step, "prepare_mask_step", spy)
+    assert nb._on_describe_masks() is not None
+    assert seen == [int(3.5 * 2**30)]
+
+
+def test_masks_over_the_memory_limit_say_to_allow_more_memory(tmp_path, monkeypatch):
+    root = experiment(tmp_path)
+    nb, _ = ran(root, nested_masks(tmp_path))
+    assert nb.run().written
+    monkeypatch.setattr(mask_scan_windows, "whole_plane_estimate", lambda masks: 2**62)
+    monkeypatch.setattr(mask_scan_windows, "B_BAND", 2**50)  # a band of one row cannot fit
+    assert nb._on_describe_masks() is None
+    status = nb.mask_step_status.value
+    assert "too large to read within the memory limit" in status
+    assert "Raise the memory limit" in status and "Nothing was written." in status
+    assert "Correct or replace" not in status
+    assert nb.mask_step_progress.bar_style == "danger"
+    assert not (output_of(root) / MASK_REPORT_FILENAME).exists()
 
 
 def test_a_mask_changed_while_it_is_described_says_to_wait_not_to_correct_it(tmp_path, monkeypatch):
