@@ -26,7 +26,12 @@ from pathlib import Path
 
 from ..channel_plan import declared_channel_ids, file_channel_ids
 from ..description import Description, DescriptionError, description_from_bytes
-from ..description_file import DESCRIPTION_FILENAME, read_file_bytes, sha256_hex
+from ..description_file import (
+    DESCRIPTION_FILENAME,
+    RECORDS_FILENAME,
+    read_file_bytes,
+    sha256_hex,
+)
 from ..description_layouts import declared_layouts, is_heterogeneous
 from ..description_record import description_record, unit_records
 from ..description_run_text import (
@@ -83,9 +88,33 @@ def load_description(output: Path) -> tuple[RunDescription | None, list[Validati
         message = f"The records file of the experiment description is refused ({reasons}): {exc}."
         return None, [error(exc.code, message, (), "Fix or remove the records file.")]
     except OSError as exc:
-        message = f"The experiment description or its records file cannot be read: {exc}."
-        return None, [error("description_unreadable", message, (), "Fix or remove the file.")]
+        return None, [_unreadable_issue(output, exc)]
     return RunDescription(description, sha256_hex(data), records), []
+
+
+def _unreadable_issue(output: Path, exc: OSError) -> ValidationIssue:
+    """Return ``description_unreadable``, naming a folder at a file's path in words (#673).
+
+    A folder named ``morphobricks.toml`` or ``morphobricks.records.jsonl`` is said to be one,
+    as ``run_manifest_not_a_file`` says it of the manifest, never as ``[Errno 21]``.
+    """
+    folders = [
+        path for path in (output / DESCRIPTION_FILENAME, output / RECORDS_FILENAME) if path.is_dir()
+    ]
+    if not folders:
+        message = f"The experiment description or its records file cannot be read: {exc}."
+        return error("description_unreadable", message, (), "Fix or remove the file.")
+    names = " and ".join(path.name for path in folders)
+    what = "is a folder, not a file" if len(folders) == 1 else "are folders, not files"
+    message = f"{names} in the output folder {what}, so the experiment description cannot be read."
+    return error(
+        "description_unreadable",
+        message,
+        [path.as_posix() for path in folders],
+        f"Move or rename {'that folder' if len(folders) == 1 else 'those folders'} "
+        "(preprocessing never writes a folder of that name), or choose another output folder, "
+        "then run again.",
+    )
 
 
 def layout_refusal(found: RunDescription | None) -> ValidationIssue | None:

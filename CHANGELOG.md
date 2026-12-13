@@ -91,6 +91,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **A folder named `morphobricks.toml` or `morphobricks.records.jsonl` is named in words** (#673).
+  The refusal `description_unreadable` (unchanged code) ended "cannot be read: [Errno 21] Is a
+  directory: ..."; it now says the file "is a folder, not a file", names its path and tells the
+  user to move or rename that folder or choose another output folder, as
+  `run_manifest_not_a_file` does for the manifest.
+
 - **`entry_settings.SOURCES` holds `fitted` and `off`** (#663, Spec ADR 0007 A2 and A5). The
   two sources a brick sets itself in its run record (a fitted value beside the value as given;
   a setting off by default and left out of the settings file, `{"value": null, "source":
