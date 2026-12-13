@@ -43,6 +43,14 @@ v0.5.1: no run before v0.5.1 is read.)
   the image raises `IndexError`, one that is not a whole number `TypeError`, instead of being
   clamped. The notebook viewers catch the `IndexError`; their sliders only give whole numbers inside
   the axis.
+- **An OME-Zarr time step in an unknown unit is unknown, as for TIFF** (#555 follow-up, owner
+  decision of 13 December 2026). A T scale whose `unit` is not a known time unit (`day`,
+  `picosecond`, `seconds`, ...; OME-NGFF allows `day`, but this brick converts no days) was kept
+  with its value and that unit, and a run recorded it as the time step. It is now unknown (never
+  read as seconds or kept in that unit) and named by `unsupported_pixel_size_unit` with the unit as
+  written; its value is still validated (`invalid_physical_calibration`). The UDUNITS-2 names
+  `second`, `minute`, ... are read in any case (`Second`). A rerun records such a time step as
+  unknown.
 
 ### Fixed
 
@@ -51,7 +59,8 @@ v0.5.1: no run before v0.5.1 is read.)
   `day`, a blank unit) was dropped without a word, and a `NaN`, negative or infinite value in
   such a unit escaped `invalid_physical_calibration`. The value is now validated whatever its
   unit; a valid step in an unknown unit stays unknown (never read as seconds) and its unit is
-  named by `unsupported_pixel_size_unit`. OME-Zarr time units are unchanged.
+  named by `unsupported_pixel_size_unit`. OME-Zarr time steps follow the same rule (Changed,
+  above).
 - **A draft save checks the answers' base (#401).** `save_draft` replaced the draft with
   answers derived from another published `morphobricks.toml` (the base was checked only on
   resume and publication), so a stale session could overwrite a valid newer draft that then

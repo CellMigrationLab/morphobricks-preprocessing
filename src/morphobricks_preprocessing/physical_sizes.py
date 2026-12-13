@@ -35,33 +35,24 @@ from .length_units import space_unit as space_unit
 from .ngff_scale import read_scale
 from .svs_slide import aperio_mpp, is_svs_name
 from .tiff_size_values import (
+    _TIME_UNITS,
     METADATA_READ_ERRORS,
     TIFF_OPEN_ERRORS,
     _header_size,
     _imagej_text,
     _imagej_unit,
     _missing_resolution,
+    _ngff_time_step,
     _ngff_unit,
     _number,
     _resolution,
+    _time_step,
     _written,
 )
 
 UNKNOWN_SCALE_KEY = "unknown_scale"
 """Key, in an OME-NGFF multiscales entry's ``metadata``, listing the axes (``"x"``, ...)
 whose ``scale`` is a placeholder 1 because their size is not known (this brick's copies)."""
-
-_TIME_UNITS = {
-    "ns": "nanosecond",
-    "µs": "microsecond",
-    "μs": "microsecond",
-    "us": "microsecond",
-    "ms": "millisecond",
-    "s": "second",
-    "sec": "second",
-    "min": "minute",
-    "h": "hour",
-}
 
 # The OME schema's unit when a PhysicalSize*Unit attribute is left out.
 _OME_DEFAULT_SPACE_UNIT = "µm"
@@ -362,21 +353,6 @@ def _unsupported(
     ]
 
 
-def _time_step(
-    value: object, unit: str | None, given: object
-) -> tuple[tuple[float | None, str | None], list[tuple[str, str]]]:
-    """Read a TIFF time step, always validated, and the unknown unit it is given in (#555).
-
-    A valid step in a unit that is not a known time unit is None (never read as seconds),
-    with ``("T", unit as written)`` to report as unsupported; an invalid one is named
-    whatever its unit.
-    """
-    size, problem = _header_size("T", value)
-    if size is None or unit is not None:
-        return (size, problem), []
-    return (None, None), [("T", _written(given) or "")]
-
-
 def read_physical_sizes(path: str | os.PathLike) -> PhysicalSizes:
     """Read pixel sizes from OME or ImageJ metadata, without reading pixels.
 
@@ -415,7 +391,7 @@ def ngff_physical_sizes(multiscale: dict, axes: str) -> PhysicalSizes:
     OME-NGFF applies them in turn; translations do not change sizes. Units are
     each axis's ``unit`` as UDUNITS-2 names, the names OME-NGFF uses and
     :func:`read_physical_sizes` gives: common spellings such as ``"µm"``, ``"um"``
-    or ``"micron"`` become ``"micrometer"``, other units are kept as written.
+    or ``"micron"`` become ``"micrometer"``, other length units are kept as written.
 
     Nothing is guessed: without a level-0 scale (OME-NGFF 0.3) every size
     is None. Nothing is dropped silently either (issue #94): with a malformed
@@ -428,6 +404,8 @@ def ngff_physical_sizes(multiscale: dict, axes: str) -> PhysicalSizes:
     names it: it may be a placeholder (some writers write 1 when the size is not
     known); a run records it as unknown. This brick's copies name such axes in
     their ``metadata`` (``"unknown_scale": ["x", "y"]``); their sizes are None.
+    A time step in a unit that is not a known time unit (``"day"``) is None, as for TIFF
+    (#555), with the unit as written in ``unsupported_units``: never kept in that unit.
 
     Parameters
     ----------
@@ -467,13 +445,13 @@ def ngff_physical_sizes(multiscale: dict, axes: str) -> PhysicalSizes:
     meta = multiscale.get("metadata")
     unknown = meta.get(UNKNOWN_SCALE_KEY) if isinstance(meta, dict) else None
     unknown = {str(a).upper() for a in unknown} if isinstance(unknown, list) else set()
-    found: dict[str, tuple[float | None, str | None]] = {}
+    found: dict[str, tuple[float | None, object]] = {}
     for letter, size, unit in zip(axes, scale, units, strict=True):
         if letter in unknown:
             size = None
-        if letter in "XYZT":
-            table = _TIME_UNITS if letter == "T" else _SPACE_UNITS
-            found.setdefault(letter, (_number(size), _ngff_unit(unit, table)))
+        if letter in "XYZT":  # T's unit is read by _ngff_time_step, below
+            read = unit if letter == "T" else _ngff_unit(unit, _SPACE_UNITS)
+            found.setdefault(letter, (_number(size), read))
     sizes = {letter: found.get(letter, (None, None)) for letter in "XYZT"}
     # Units other than D-a2's are kept as written (never converted): name them, and a
     # missing unit as "" (the run records such a size as unknown, audit I3).
@@ -482,17 +460,14 @@ def ngff_physical_sizes(multiscale: dict, axes: str) -> PhysicalSizes:
         for letter, (_, unit) in sizes.items()
         if letter in "XYZ"
     }
-    # A time step without a unit is never taken as seconds (issue #155): named like the
-    # space axes, so that the folder check warns about it.
-    t_size, t_unit = sizes["T"]
+    # A time step without a unit (#155) or in an unknown unit (#555) is named.
+    t_size, t_unit, t_unsupported = _ngff_time_step(*sizes["T"])
     found = _sizes(
-        *(sizes[letter][0] for letter in "XYZT"),
+        *(sizes[letter][0] for letter in "XYZ"),
+        t_size,
         {letter: sizes[letter][1] for letter in "XYZ"},
-        sizes["T"][1],
-        [
-            *_unsupported({letter: sizes[letter][0] for letter in "XYZ"}, written),
-            *([("T", "")] if t_size is not None and t_unit is None else []),
-        ],
+        t_unit,
+        [*_unsupported({letter: sizes[letter][0] for letter in "XYZ"}, written), *t_unsupported],
     )
     return _with_invalid(found, [invalid])
 
