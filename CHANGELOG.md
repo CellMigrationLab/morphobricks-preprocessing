@@ -58,6 +58,12 @@ v0.5.1: no run before v0.5.1 is read.)
   them (`copy_folder_not_empty`). It now removes the copies and folders it made, keeps an earlier
   record and its copies byte for byte, and returns the error `conversion_record_not_written`; the
   next conversion works.
+- **A damaged publication record no longer discards a committed generation** (#399). When a run
+  had switched to its new results but stopped before moving every file into place, and the
+  record in `.publish` was then damaged, the next run took the publication for uncommitted and
+  deleted `.publish` with the only copy of the new table. A record that is there but cannot be
+  read, with no staged manifest left, is now uncertain: `PublicationIncompleteError` names the
+  folder and nothing is moved, removed or discarded.
 
 ### Documentation
 

@@ -179,7 +179,11 @@ def test_an_unfinished_uncommitted_publication_is_discarded(tmp_path):
     leftover.mkdir()
     (leftover / OUTPUT_FILENAME).write_text("not a table", encoding="utf-8")
     (leftover / PUBLICATION_RECORD).write_text(
-        json.dumps({"publication_version": "1", "files": {MANIFEST_FILENAME: "0" * 64}}),
+        # A well-formed record (#399: an unreadable one is uncertain and kept) whose
+        # manifest is not the one in place.
+        json.dumps(
+            {"publication_version": "1", "files": {MANIFEST_FILENAME: "0" * 64}, "removes": []}
+        ),
         encoding="utf-8",
     )
     consistent(out)  # readers ignore it: the manifest in place is the earlier one
