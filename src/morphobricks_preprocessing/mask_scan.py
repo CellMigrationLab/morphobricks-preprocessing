@@ -65,6 +65,7 @@ from .mask_binding import check_scanned, refuse_unbound, scan_fingerprints
 from .mask_pairs import PAIR_COUNTS, overlap_counts
 from .mask_pairs import one_to_one_matches as one_to_one_matches  # moved there
 from .mask_pieces import piece_counts as piece_counts  # moved there (issue #69)
+from .mask_scan_windows import WHOLE_PLANE, PlaneSums, plan_reads, windowed_masks
 from .masks import MaskFile, MaskInventory, check_labels, read_mask
 
 logger = logging.getLogger(__name__)
@@ -335,6 +336,7 @@ def scan_masks(
     progress: Callable[[int, int, str], None] | None = None,
     thresholds: Mapping[str, float] | None = None,
     verify_content: bool = False,
+    memory_limit: int | None = None,
 ) -> MaskReport:
     """Read every image's masks and describe the mask types and their relationships.
 
@@ -356,6 +358,10 @@ def scan_masks(
         Thresholds to change from their defaults, by name (:func:`mask_thresholds`).
     verify_content
         Also compare each mask's content SHA-256 before and after it is read.
+    memory_limit
+        The working-memory limit in bytes: each image's masks are read whole when their plan
+        fits it, else by row bands with the same results (:mod:`.mask_scan_windows`). None
+        reads every plane whole, unplanned.
 
     Returns
     -------
@@ -368,6 +374,9 @@ def scan_masks(
     MaskChangedError
         A ``ValueError`` (``mask_changed_during_scan``): for masks that changed or went
         missing before or while their image's planes were read.
+    MaskStepMemoryRefused
+        A ``ValueError`` (``mask_step_memory``): an image's masks cannot be read within
+        ``memory_limit`` (before any read, or when their labels' sums outgrow it).
     ValueError
         For an invalid threshold, before any mask is read; for an image whose masks have
         different depth slices or time points; for a mask that cannot be read as the planes
@@ -378,6 +387,7 @@ def scan_masks(
     root = Path(experiment_root).resolve()
     images = inventory.images
     refuse_unbound(m for image in images for m in inventory.for_image(image).values())
+    plans = None if memory_limit is None else plan_reads(inventory, root, memory_limit)
     pieces: dict[str, list[np.ndarray]] = {name: [] for name in inventory.types}
     single: dict[str, list[bool]] = {name: [] for name in inventory.types}
     seen: dict[str, int] = dict.fromkeys(inventory.types, 0)
@@ -398,20 +408,27 @@ def scan_masks(
             seen[name] += 1
         # A mask with depth slices or time points is scanned one plane at a time, as if
         # each plane were an image: objects are never matched across planes.
-        for z in range(counts_of["Z"]):
-            for t in range(counts_of["T"]):
-                masks = {
-                    name: read_mask(
-                        mask,
-                        inventory.folder,
-                        root,
-                        z=z if "Z" in mask.axes else None,
-                        t=t if "T" in mask.axes else None,
-                    )
-                    for name, mask in found_masks.items()
-                }
-                _refuse_no_pixels(masks, found_masks)
-                _scan_plane(masks, pieces, single, totals, limits)
+        plan = None if plans is None else plans[image]
+        if plan is None or plan.route == WHOLE_PLANE:
+            for z in range(counts_of["Z"]):
+                for t in range(counts_of["T"]):
+                    masks = {
+                        name: read_mask(
+                            mask,
+                            inventory.folder,
+                            root,
+                            z=z if "Z" in mask.axes else None,
+                            t=t if "T" in mask.axes else None,
+                        )
+                        for name, mask in found_masks.items()
+                    }
+                    _refuse_no_pixels(masks, found_masks)
+                    _add_plane(_scan_plane(masks, limits), pieces, single, totals)
+        else:  # the same sums, band by band (roadmap B5)
+            with windowed_masks(image, found_masks, inventory.folder, root, plan) as opened:
+                for z in range(counts_of["Z"]):
+                    for t in range(counts_of["T"]):
+                        _add_plane(opened.plane(z, t, limits), pieces, single, totals)
         check_scanned(found_masks.values(), inventory.folder, root, before, verify_content)
     if progress is not None:
         progress(len(images), len(images), "")
@@ -443,25 +460,32 @@ def _refuse_no_pixels(masks: Mapping[str, np.ndarray], found: Mapping[str, MaskF
             )
 
 
-def _scan_plane(
-    masks: Mapping[str, np.ndarray],
+def _scan_plane(masks: Mapping[str, np.ndarray], limits: Mapping[str, float]) -> PlaneSums:
+    """Return the pieces of every mask of one plane read whole, and the counts of every pair."""
+    found = {name: piece_counts(pixels) for name, pixels in masks.items()}
+    pairs = {
+        (child, parent): pair_counts(masks[child], masks[parent], thresholds=limits)
+        for child in masks
+        for parent in masks
+        if child != parent
+    }
+    return PlaneSums(found, pairs)
+
+
+def _add_plane(
+    plane: PlaneSums,
     pieces: dict[str, list[np.ndarray]],
     single: dict[str, list[bool]],
     totals: dict[tuple[str, str], dict[str, int]],
-    limits: Mapping[str, float],
 ) -> None:
-    """Add the pieces of every mask of one plane, and the counts of every pair, to the totals."""
-    for name, pixels in masks.items():
-        labels, counts = piece_counts(pixels)
+    """Add one plane's pieces of every mask, and counts of every pair, to the totals."""
+    for name, (labels, counts) in plane.pieces.items():
         pieces[name].append(counts)
         single[name].append(labels.size <= 1)
-    for child in masks:
-        for parent in masks:
-            if child != parent:
-                found = pair_counts(masks[child], masks[parent], thresholds=limits)
-                total = totals.setdefault((child, parent), dict.fromkeys(_COUNTS, 0))
-                for key, value in found.items():
-                    total[key] += value
+    for pair, found in plane.pairs.items():
+        total = totals.setdefault(pair, dict.fromkeys(_COUNTS, 0))
+        for key, value in found.items():
+            total[key] += value
 
 
 def _summary(

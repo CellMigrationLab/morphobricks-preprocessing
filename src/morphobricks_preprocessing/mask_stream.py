@@ -204,6 +204,11 @@ class PairStream:
         keys, counts = np.unique(keys, return_counts=True)
         self.shared.add(keys, counts)
 
+    @property
+    def nbytes(self) -> int:
+        """The bytes the sums hold."""
+        return self.shared.nbytes
+
 
 def label_sizes(band: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Return a band's nonzero labels (``int64``) and their numbers of pixels (``int64``)."""

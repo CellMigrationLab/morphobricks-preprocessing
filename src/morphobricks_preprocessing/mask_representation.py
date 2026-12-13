@@ -36,6 +36,7 @@ import json
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
+from contextlib import ExitStack
 from functools import lru_cache
 from pathlib import Path
 
@@ -51,6 +52,7 @@ from .mask_rules import (
     binary_values_broken,
     check_binary_values,
 )
+from .mask_scan_windows import WINDOWED, ImageReads, plan_file, windowed_masks
 from .masks import MaskFile, MaskInventory
 from .masks.read import read_mask_plane
 from .validation import ValidationIssue, error
@@ -76,37 +78,54 @@ class RepresentationResult:
     """Mask ID -> the mask files recorded as checked, sorted."""
 
 
-def _distinct(mask: MaskFile, folder: Path | None, root: Path) -> tuple[set[int], np.dtype]:
+def _distinct(
+    mask: MaskFile, folder: Path | None, root: Path, plan: ImageReads | None = None
+) -> tuple[set[int], np.dtype]:
     """Return the distinct values over every plane of a mask file, and its stored dtype.
 
     The planes are read as stored (no label check: a negative value is the binary rule's to
     refuse) and their values united; reading stops once the union can no longer pass (a
-    negative value or two positive ones), and no pixel of a float file is read.
+    negative value or two positive ones), and no pixel of a float file is read. With a
+    windowed ``plan`` (:mod:`.mask_scan_windows`) each plane is read by row bands, and every
+    band of a plane is read before the union is checked, so it stops after the same plane with
+    the same values.
     """
     values: set[int] = set()
     dtype = None if mask.dtype is None else np.dtype(mask.dtype)
-    for z in range(mask.planes["Z"]):
-        for t in range(mask.planes["T"]):
-            if dtype is not None and not binary_dtype(dtype):
-                return values, dtype
-            pixels = read_mask_plane(
-                mask,
-                folder,
-                root,
-                z=z if "Z" in mask.axes else None,
-                t=t if "T" in mask.axes else None,
-            )
-            dtype = pixels.dtype
-            if not binary_dtype(dtype):
-                return values, dtype
-            values.update(int(v) for v in np.unique(pixels))
-            if binary_values_broken(values):
-                return values, dtype
+    with ExitStack() as stack:
+        opened = None
+        if plan is not None and plan.route == WINDOWED:
+            found = {mask.mask_type: mask}
+            opened = stack.enter_context(windowed_masks(mask.image, found, folder, root, plan))
+        for z in range(mask.planes["Z"]):
+            for t in range(mask.planes["T"]):
+                if dtype is not None and not binary_dtype(dtype):
+                    return values, dtype
+                where = {"z": z if "Z" in mask.axes else None, "t": t if "T" in mask.axes else None}
+                if opened is None:
+                    bands = iter([_plane_values(read_mask_plane(mask, folder, root, **where))])
+                else:
+                    bands = opened.values(mask.mask_type, where["z"], where["t"])
+                for dtype, found_values in bands:
+                    if not binary_dtype(dtype):
+                        return values, dtype
+                    values.update(int(v) for v in found_values)
+                if binary_values_broken(values):
+                    return values, dtype
     return values, np.dtype(np.uint8) if dtype is None else dtype
 
 
+def _plane_values(pixels: np.ndarray) -> tuple[np.dtype, np.ndarray]:
+    """Return a plane's stored pixel type and its distinct values (none of a float plane)."""
+    return pixels.dtype, np.unique(pixels) if binary_dtype(pixels.dtype) else pixels[:0]
+
+
 def binary_refusals(
-    description: Description, inventory: MaskInventory, experiment_root: str | os.PathLike
+    description: Description,
+    inventory: MaskInventory,
+    experiment_root: str | os.PathLike,
+    *,
+    memory_limit: int | None = None,
 ) -> dict[str, ValidationIssue]:
     """Return the ``R_MASK_CONTRADICTS_REPRESENTATION`` error of every refused ``binary`` file.
 
@@ -116,6 +135,10 @@ def binary_refusals(
     with no action added. Every file of the inventory must have its header bound to a
     fingerprint (``find_masks(bind=True)``): that is checked for the whole inventory before any
     file is read (issue #480).
+
+    With ``memory_limit``, each file is read whole when its plan fits, else by row bands with
+    the same result (:mod:`.mask_scan_windows`, every file planned before any is read); None
+    reads every plane whole, unplanned.
 
     Returns
     -------
@@ -130,18 +153,26 @@ def binary_refusals(
         bound to a fingerprint; nothing is read then.
     MaskChangedError
         A mask changed before or while it was read.
+    MaskStepMemoryRefused
+        A ``ValueError`` (``mask_step_memory``): a file cannot be read within ``memory_limit``;
+        nothing is read then.
     ValueError
         For a mask whose pixels cannot be read as the 2-D planes its header gave.
     """
     refuse_unbound(inventory.files)
     root = Path(experiment_root).resolve()
     refused: dict[str, ValidationIssue] = {}
+    binary = {m.source_type for m in description.masks.values() if m.representation == BINARY}
+    plans = {}
+    if memory_limit is not None:  # every file planned before any is read
+        for found in (f for f in inventory.files if f.mask_type in binary):
+            plans[found.path] = plan_file(found, inventory.folder, root, memory_limit)
     for mask in description.masks.values():
         if mask.representation != BINARY:
             continue
         for found in (f for f in inventory.files if f.mask_type == mask.source_type):
             before = scan_fingerprints([found], inventory.folder, root, False)
-            values, dtype = _distinct(found, inventory.folder, root)
+            values, dtype = _distinct(found, inventory.folder, root, plans.get(found.path))
             check_scanned([found], inventory.folder, root, before, False)
             try:
                 check_binary_values(values, dtype=dtype, path=found.path)
@@ -157,6 +188,7 @@ def check_representation(
     output_folder: str | os.PathLike,
     *,
     refused: Mapping[str, ValidationIssue] | None = None,
+    memory_limit: int | None = None,
 ) -> RepresentationResult:
     """Check every file of every declared mask and write ``mask_representation.json``.
 
@@ -171,6 +203,8 @@ def check_representation(
     refused
         The ``binary`` files already refused by :func:`binary_refusals` on the same inventory
         (the mask step checks them before its scan); None checks them here.
+    memory_limit
+        Passed to :func:`binary_refusals` when ``refused`` is None.
 
     Returns
     -------
@@ -196,7 +230,7 @@ def check_representation(
     """
     root = Path(experiment_root).resolve()
     if refused is None:
-        refused = binary_refusals(description, inventory, root)
+        refused = binary_refusals(description, inventory, root, memory_limit=memory_limit)
     issues: list[ValidationIssue] = []
     record: dict[str, dict] = {}
     for mask_id, mask in sorted(description.masks.items()):

@@ -39,7 +39,9 @@ from ..description import Description
 from ..discovery import default_output_folder
 from ..mask_representation import BINARY, binary_refusals, check_representation
 from ..mask_scan import MASK_REPORT_FILENAME, MaskReport, scan_masks, write_mask_report
+from ..mask_scan_windows import plan_reads
 from ..masks import MaskInventory
+from ..planes import DEFAULT_MEMORY_LIMIT
 from ..required_description import description_required_issue, is_published
 from ..validation import ValidationIssue, has_errors
 from .description_run import RunDescription, load_description
@@ -74,6 +76,10 @@ class MaskStep:
     verify_content
         Compare each mask's content SHA-256 before and after it is read, not only its
         fingerprint (given, else the run's recorded setting).
+    memory_limit
+        The working-memory limit of the masks' reads, in bytes: an image's masks are read
+        whole when their plan fits it, else by row bands with the same results
+        (:mod:`..mask_scan_windows`, roadmap B5).
     """
 
     preflight: Preflight | None
@@ -82,6 +88,7 @@ class MaskStep:
     issues: tuple[ValidationIssue, ...] = ()
     refusal: ValidationIssue | None = None
     verify_content: bool = False
+    memory_limit: int = DEFAULT_MEMORY_LIMIT
 
     @property
     def masks(self) -> MaskInventory:
@@ -163,6 +170,7 @@ def prepare_mask_step(
     masks_folder: str | os.PathLike | None = None,
     mask_axes: Mapping[str, str] | None = None,
     verify_content: bool | None = None,
+    memory_limit: int = DEFAULT_MEMORY_LIMIT,
 ) -> MaskStep:
     """Pair the masks the mask step reads, with the inputs the earlier run recorded.
 
@@ -185,6 +193,9 @@ def prepare_mask_step(
     verify_content
         Also compare each mask's content SHA-256 while it is read; None takes the run's
         recorded setting (False without one).
+    memory_limit
+        The working-memory limit of the masks' reads, in bytes (:attr:`MaskStep.memory_limit`;
+        1 GiB by default, as a run's).
 
     Returns
     -------
@@ -192,7 +203,13 @@ def prepare_mask_step(
         With ``refusal`` set when no experiment folder was given or recorded, or when the
         output folder holds no published description (``A_DESCRIPTION_REQUIRED``; nothing is
         read).
+
+    Raises
+    ------
+    ValueError
+        For a ``memory_limit`` that is not a whole number of bytes above 0.
     """
+    limit = _memory_limit(memory_limit)
     if output_folder and not is_published(output_folder):  # before the recorded run is read
         refusal = description_required_issue(Path(output_folder))
         return MaskStep(preflight=None, output_folder=None, refusal=refusal)
@@ -235,6 +252,7 @@ def prepare_mask_step(
         changes=changes,
         issues=(*pre.discovery.issues, *pre.exclusion_issues, *mask_issues),
         verify_content=resolved.verify_content,
+        memory_limit=limit,
     )
 
 
@@ -295,7 +313,10 @@ def describe_masks(
     ------
     ValueError
         For a step that is not ready, and for masks whose pixels cannot be used (planes,
-        labels; :func:`.mask_scan.scan_masks`); :class:`..mask_binding.MaskChangedError`
+        labels; :func:`.mask_scan.scan_masks`), among them
+        :class:`..mask_scan_windows.MaskStepMemoryRefused` (``mask_step_memory``) for masks
+        that cannot be read within :attr:`MaskStep.memory_limit` (before any mask is read,
+        or when their labels' sums outgrow it); :class:`..mask_binding.MaskChangedError`
         (``mask_changed_during_scan``) for masks that changed since their headers were read
         or while they were read. No report is written then, and an earlier one is left as
         it was.
@@ -312,15 +333,18 @@ def describe_masks(
             if described is None:  # removed or unreadable since prepared: nothing read (#418)
                 return MaskStepResult(report=None, path=None, issues=tuple(problems))
             root = step.preflight.discovery.root
+            limit = step.memory_limit
+            plan_reads(step.masks, root, limit)  # every route chosen, or refused, before reads
             # Before any mask record changes: a page left by an interruption says so.
             mark_page_pending(output)
-            refused = binary_refusals(described.description, step.masks, root)
+            refused = binary_refusals(described.description, step.masks, root, memory_limit=limit)
             report = scan_masks(
                 _without(step.masks, refused),
                 root,
                 progress=progress,
                 thresholds=thresholds,
                 verify_content=step.verify_content,
+                memory_limit=limit,
             )
             checked = check_representation(
                 described.description, step.masks, root, output, refused=refused
@@ -333,6 +357,13 @@ def describe_masks(
     except OutputLockedError as exc:
         return MaskStepResult(report=None, path=None, refusal=lock_issue(exc))
     return MaskStepResult(report, path, issues=issues, description=described.description)
+
+
+def _memory_limit(value: int) -> int:
+    """Return a memory limit after checking it is a whole number of bytes above 0."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"memory_limit must be a whole number of bytes above 0, not {value!r}")
+    return value
 
 
 def _published(output: Path) -> tuple[RunDescription | None, list[ValidationIssue]]:
