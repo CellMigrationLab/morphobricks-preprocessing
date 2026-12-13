@@ -10,6 +10,7 @@ does not grow with the plane's area; and masks that cannot be read within the li
 
 from __future__ import annotations
 
+import math
 import tracemalloc
 from types import SimpleNamespace
 
@@ -32,6 +33,7 @@ from morphobricks_preprocessing.mask_scan_windows import (
 from morphobricks_preprocessing.masks import FOLDER, MaskFile
 from morphobricks_preprocessing.masks import read as whole_reads
 from morphobricks_preprocessing.masks import window as window_reads
+from morphobricks_preprocessing.masks.read import plane_read_pixels
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from test_mask_step_windows import forced  # noqa: F401  (a fixture)
 from test_spec_binary_masks import APART, BAD, _blobs, _v08
@@ -71,6 +73,15 @@ def no_whole_reads(monkeypatch):
     return seen
 
 
+def _whole_plan(inventory, root, image="a.tif"):
+    """The whole-plane plan of an image's masks, as the planner computes it."""
+    masks = inventory.for_image(image)
+    decoded = {
+        name: plane_read_pixels(m, inventory.folder, root.resolve()) for name, m in masks.items()
+    }
+    return mask_scan_windows.whole_plane_estimate(masks, decoded=decoded)
+
+
 def _blobs_mask(shape, seed):
     rng = np.random.default_rng(seed)
     cells = np.kron(
@@ -84,7 +95,7 @@ def test_the_route_is_chosen_from_the_headers_and_the_limit(tmp_path):
     root, inventory = _one_image(tmp_path, {"Cells": cells, "Nuclei": cells // 3})
     whole = plan_reads(inventory, root.resolve(), 1 << 30)["a.tif"]
     assert (whole.route, whole.rows) == (WHOLE_PLANE, 0)
-    assert whole.estimate == mask_scan_windows.whole_plane_estimate(inventory.for_image("a.tif"))
+    assert whole.estimate == _whole_plan(inventory, root)
     bands = plan_reads(inventory, root.resolve(), 8 * MiB)["a.tif"]
     assert bands.route == WINDOWED and 1 < bands.rows < 512
     assert bands.estimate <= 4 * MiB  # half the limit; the other half for the sums
@@ -283,7 +294,7 @@ def test_the_whole_plane_plan_bounds_the_scan_of_the_most_labels(tmp_path, dtype
     root, inventory = _one_image(
         tmp_path, {"Cells": cells, "Nuclei": np.ascontiguousarray(cells.T)}
     )
-    estimate = mask_scan_windows.whole_plane_estimate(inventory.for_image("a.tif"))
+    estimate = _whole_plan(inventory, root)
     assert plan_reads(inventory, root.resolve(), estimate)["a.tif"].route == WHOLE_PLANE
     peak, _ = _peak(inventory, root, estimate)
     assert peak <= estimate, (peak, estimate)
@@ -303,6 +314,62 @@ def test_the_whole_plane_plan_bounds_the_scan_of_the_most_labels(tmp_path, dtype
         tracemalloc.stop()
 
 
+def _stack_layout(tmp_path, layout):
+    """One mask of 16 planes of 256 x 256 noise, stored so that one plane's read decodes all."""
+    side, planes = 256, 16
+    stack = np.random.default_rng(3).integers(0, 256, (planes, side, side)).astype(np.uint8)
+    root = tmp_path / "exp"
+    if layout == "zarr":
+        pytest.importorskip("zarr")
+        from zarr_tree import write_labels, write_ngff
+
+        blank = np.zeros((1, planes, side, side), np.uint8)
+        image = write_ngff(root / "ctrl" / "a.ome.zarr", blank, "ctyx")
+        write_labels(image, {"cells": stack}, "tyx", chunks=stack.shape)
+        inventory = preflight(root, bind_headers=True).masks
+        return root, inventory, "ctrl/a.ome.zarr", planes * side * side
+    folder = tmp_path / "masks"
+    root.mkdir(parents=True)
+    (folder / "Cells").mkdir(parents=True)
+    tifffile.imwrite(root / "a.tif", np.zeros(stack.shape, np.uint8), metadata={"axes": "ZYX"})
+    path = folder / "Cells" / "a.tif"
+    depth = {"volumetric": planes, "deep_tiles": 4 * planes}.get(layout)
+    write = {} if depth is None else {"volumetric": True, "tile": (depth, 64, 64)}
+    tifffile.imwrite(path, stack, metadata={"axes": "ZYX"}, **write)
+    inventory = preflight(root, masks_folder=folder, bind_headers=True).masks
+    decoded = (depth or 1) * side * side  # volumetric tiles are decoded padded to their depth
+    return root, inventory, "a.tif", decoded
+
+
+@pytest.mark.parametrize("layout", ["pages", "volumetric", "deep_tiles", "zarr"])
+def test_the_whole_plane_plan_counts_what_one_plane_read_decodes(tmp_path, layout):
+    # Review of PR #670: a volumetric TIFF is read whole for one plane, an OME-Zarr chunk of
+    # many planes is decoded whole; the plan counts it, so at a limit equal to the plan the
+    # step stays within it (it measured 3 to 5.6 times over before).
+    root, inventory, image, decoded = _stack_layout(tmp_path, layout)
+    (found,) = inventory.files
+    assert plane_read_pixels(found, inventory.folder, root.resolve()) == decoded
+    estimate = _whole_plan(inventory, root, image)
+    assert plan_reads(inventory, root.resolve(), estimate)[image].route == WHOLE_PLANE
+    peak, report = _peak(inventory, root, estimate)
+    assert peak <= estimate, (peak, estimate)
+    assert report.images == 1
+    # below the plan, the same mask is read by window (or refused), never whole
+    seen = []
+    try:
+        seen.append(plan_reads(inventory, root.resolve(), estimate - 1)[image].route)
+    except MaskStepMemoryRefused:
+        seen.append("refused")
+    assert seen[0] != WHOLE_PLANE
+
+
+def test_a_plane_taken_from_a_tiff_read_whole_does_not_keep_the_stack(tmp_path):
+    root, inventory, _, _ = _stack_layout(tmp_path, "volumetric")
+    (found,) = inventory.files
+    plane = whole_reads.read_mask_plane(found, inventory.folder, root.resolve(), z=3)
+    assert plane.shape == (256, 256) and plane.base is None  # its own copy
+
+
 def test_camera_size_masks_are_planned_whole_at_the_default_limit(tmp_path):
     # The plan's bound, from headers: 4096 x 4096 masks of 8 or 16 bits take the whole-plane
     # route under 1 GiB (two uint8 masks: at most 255 x 255 pairs; one uint16 mask: no pairs).
@@ -313,7 +380,8 @@ def test_camera_size_masks_are_planned_whole_at_the_default_limit(tmp_path):
             )
             for name, (shape, dtype) in shapes_dtypes.items()
         }
-        return mask_scan_windows.whole_plane_estimate(masks)
+        planes = {name: math.prod(shape) for name, (shape, _) in shapes_dtypes.items()}
+        return mask_scan_windows.whole_plane_estimate(masks, decoded=planes)
 
     big = (4096, 4096)
     assert plan({"A": (big, np.uint8), "B": (big, np.uint8)}) <= 1 << 30

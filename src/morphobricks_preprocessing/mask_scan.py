@@ -359,9 +359,11 @@ def scan_masks(
     verify_content
         Also compare each mask's content SHA-256 before and after it is read.
     memory_limit
-        The working-memory limit in bytes: each image's masks are read whole when their plan
-        fits it, else by row bands with the same results (:mod:`.mask_scan_windows`). None
-        reads every plane whole, unplanned.
+        The working-memory limit in bytes of each plane's reads and scan: each image's masks
+        are read whole when their plan fits it, else by row bands with the same results
+        (:mod:`.mask_scan_windows`). The pieces per label kept across planes and images for
+        the summary are not bounded by it (contract §15.1). None reads every plane whole,
+        unplanned.
 
     Returns
     -------
@@ -424,6 +426,7 @@ def scan_masks(
                     }
                     _refuse_no_pixels(masks, found_masks)
                     _add_plane(_scan_plane(masks, limits), pieces, single, totals)
+                    del masks  # freed before the next plane is read
         else:  # the same sums, band by band (roadmap B5)
             with windowed_masks(image, found_masks, inventory.folder, root, plan) as opened:
                 for z in range(counts_of["Z"]):

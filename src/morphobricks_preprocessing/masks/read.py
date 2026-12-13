@@ -212,30 +212,93 @@ def _read_tiff_plane(
     ``roles`` gives the roles of the header's axes without their length-1 axes other than
     Y and X (the axes stated for a plain stack); by default the header's own letters. One
     page is read when the planes are stored one per page (the usual layout); otherwise the
-    whole mask is read and the plane taken from it.
+    whole mask is read and the plane copied out of it, so the rest is freed on return.
     """
     with tifffile.TiffFile(path) as tif:
         series = tif.series[0]
         refuse_lossy(series, path)
-        axes, shape = _tiff_axes(series)
-        if roles is not None:
-            axes = _stated_axes(axes, shape, roles)
-        index = _plane_index(axes, shape, wanted)
+        axes, shape, index, split = _tiff_layout(series, wanted, roles)
         kept = "".join(a for a, i in zip(axes, index, strict=True) if i == slice(None))
-        pages = len(series.pages)
-        split = next(
-            (k for k in range(len(shape) + 1) if math.prod(shape[:k]) == pages),
-            None,
-        )
-        if (
-            split is not None
-            and all(isinstance(i, int) for i in index[:split])
-            and all(n == 1 or a in "YX" for a, n in zip(axes[split:], shape[split:], strict=True))
-            and pages > 1
-        ):
+        if split is not None:
             key = int(np.ravel_multi_index(index[:split], shape[:split]))
             pixels = tif.asarray(key=key, series=0).reshape(shape[split:])
             pixels = pixels[index[split:]]
         else:
-            pixels = series.asarray().reshape(shape)[index]
+            stack = series.asarray().reshape(shape)
+            pixels = stack[index]
+            if pixels.size < stack.size:  # the same values; the stack is not kept alive
+                pixels = pixels.copy()
     return pixels, kept
+
+
+def _tiff_layout(
+    series: tifffile.TiffPageSeries, wanted: Mapping[str, int | None], roles: str | None
+) -> tuple[str, tuple[int, ...], tuple, int | None]:
+    """Return a TIFF mask's axes, shape, the plane's index, and how it is read.
+
+    The last value is the number of leading axes that number the pages when the plane is
+    one page of several (read alone); None when the whole series is read for it.
+    """
+    axes, shape = _tiff_axes(series)
+    if roles is not None:
+        axes = _stated_axes(axes, shape, roles)
+    index = _plane_index(axes, shape, wanted)
+    pages = len(series.pages)
+    split = next((k for k in range(len(shape) + 1) if math.prod(shape[:k]) == pages), None)
+    if (
+        split is not None
+        and all(isinstance(i, int) for i in index[:split])
+        and all(n == 1 or a in "YX" for a, n in zip(axes[split:], shape[split:], strict=True))
+        and pages > 1
+    ):
+        return axes, shape, index, split
+    return axes, shape, index, None
+
+
+def plane_read_pixels(mask: MaskFile, masks_folder: Path | None, experiment_root: Path) -> int:
+    """Return how many pixels a whole-plane read of this mask decodes, from its storage header.
+
+    No pixel is read. A TIFF mask stored one plane per page decodes one page; any other TIFF
+    layout decodes its whole series (:func:`_read_tiff_plane`); each page counts padded to
+    whole tiles (volumetric tiles included) or strips. An OME-Zarr label image decodes every
+    chunk the plane crosses: whole chunks along Y and X, and a chunk's extent along every
+    other axis. The mask step's whole-plane plan counts this
+    (:func:`.mask_scan_windows.whole_plane_estimate`).
+
+    Raises
+    ------
+    ValueError
+        As :func:`read_mask_plane`, for a mask that is not the planes its header gave.
+    """
+    wanted = _wanted_plane(mask, 0 if "Z" in mask.axes else None, 0 if "T" in mask.axes else None)
+    if mask.source == FOLDER:
+        with tifffile.TiffFile(Path(masks_folder) / mask.path) as tif:
+            series = tif.series[0]
+            _, _, _, split = _tiff_layout(series, wanted, _stated(mask))
+            page = _page_decoded(series.keyframe)
+            return page if split is not None else page * len(series.pages)
+    name = mask.path.rsplit("/labels/", 1)[1]
+    labels = open_ngff_labels(experiment_root / mask.path.rsplit("/labels/", 1)[0], name)
+    array = labels.array
+    return math.prod(
+        _whole(n, c) if a in "YX" else c
+        for a, n, c in zip(labels.axes, array.shape, array.chunks, strict=True)
+    )
+
+
+def _page_decoded(page: tifffile.TiffPage) -> int:
+    """Return the items one TIFF page decodes: its image padded to whole tiles or strips."""
+    depth, samples = page.imagedepth or 1, page.samplesperpixel or 1
+    if page.is_tiled:
+        rows, columns = (
+            _whole(page.imagelength, page.tilelength),
+            _whole(page.imagewidth, page.tilewidth),
+        )
+        return _whole(depth, page.tiledepth or 1) * rows * columns * samples
+    rows = _whole(page.imagelength, page.rowsperstrip or page.imagelength or 1)
+    return depth * rows * page.imagewidth * samples
+
+
+def _whole(length: int, unit: int) -> int:
+    """Return ``length`` rounded up to whole ``unit``s (tiles, strips or chunks)."""
+    return -(-length // unit) * unit if unit else length

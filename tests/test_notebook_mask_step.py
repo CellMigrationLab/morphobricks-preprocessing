@@ -232,7 +232,7 @@ def test_masks_over_the_memory_limit_say_to_allow_more_memory(tmp_path, monkeypa
     root = experiment(tmp_path)
     nb, _ = ran(root, nested_masks(tmp_path))
     assert nb.run().written
-    monkeypatch.setattr(mask_scan_windows, "whole_plane_estimate", lambda masks: 2**62)
+    monkeypatch.setattr(mask_scan_windows, "whole_plane_estimate", lambda masks, **_: 2**62)
     monkeypatch.setattr(mask_scan_windows, "B_BAND", 2**50)  # a band of one row cannot fit
     assert nb._on_describe_masks() is None
     status = nb.mask_step_status.value

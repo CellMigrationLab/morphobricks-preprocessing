@@ -6,8 +6,9 @@ does not fit in memory as a plane (a CMU-1 tissue mask is about 1.4 GiB, owner a
 December 2026), so each image's route is chosen **before any pixel is read**, from the masks'
 headers and ``memory_limit`` only, and never changed after a refusal:
 
-- **whole plane** when the whole-plane plan fits the limit (:func:`whole_plane_estimate`): the
-  planes are read whole and computed as before (the canonical computation);
+- **whole plane** when the whole-plane plan fits the limit (:func:`whole_plane_estimate`, which
+  counts what one plane's read decodes from the storage, :func:`.masks.read.plane_read_pixels`):
+  the planes are read whole and computed as before (the canonical computation);
 - **windowed** otherwise: every plane is read in full-width bands of rows, top to bottom
   (:func:`.masks.window.open_mask_windows`, only the stored pieces a band covers are decoded),
   and every quantity is summed over the bands exactly (:mod:`.mask_stream`): the same values,
@@ -20,6 +21,9 @@ A windowed image is refused with :class:`MaskStepMemoryRefused` (a ``ValueError`
 ``mask_step_memory``), never read whole in its place: when its masks cannot be read by window
 (their storage, :class:`.windows.WindowLayoutError`), when a band of one row does not fit, or
 when the running sums outgrow the limit. A refusal before any read says so.
+
+The limit bounds each plane's reads and working memory on either route, not the pieces per
+label :mod:`.mask_scan` keeps across planes and images for its summary (contract §15.1).
 """
 
 from __future__ import annotations
@@ -35,6 +39,7 @@ from .mask_pairs import overlap_counts
 from .mask_stream import PAIR_SHIFT, LabelRange, PairStream, PieceStream, Tally, label_sizes
 from .masks import LARGEST_LABEL, MaskFile, MaskInventory, check_labels
 from .masks.layout import _yx
+from .masks.read import plane_read_pixels
 from .masks.window import MaskWindows, open_mask_windows
 from .planes import PlaneReadError, format_bytes
 
@@ -43,12 +48,18 @@ WHOLE_PLANE, WINDOWED = "whole_plane", "windowed"
 B_PIXEL = 38
 """Peak bytes per pixel of the whole-plane scan of one plane, beyond its masks, whatever its
 labels, plus :data:`B_PIXEL_ITEM` per byte of the widest pixel type (measured 29.0 for
-``bool``, 34.0 ``uint8``, 34.7 16-bit, 38.0 32-bit and 50.1 64-bit labels;
+``bool``, 33.8 ``uint8``, 34.7 16-bit, 38.0 32-bit and 50.0 64-bit labels;
 ``tools/benchmark_mask_step.py --stages``)."""
 B_PIXEL_ITEM = 2
 B_FIXED = 1 << 20
 """Bytes of the whole-plane scan whatever the plane's size: its own objects and the modules it
 imports on first use (measured about 0.03 MiB, and 0.5 MiB on the first scan of a process)."""
+READ_FACTOR = 4
+"""Peak bytes of one whole-plane read per byte its storage decodes for it
+(:func:`.masks.read.plane_read_pixels`), the plane kept included: measured 1.0 for a plane per
+page, 2.5 to 3.6 for a tiled deflate page, 2.5 to 3.1 for a plane per OME-Zarr chunk, 1.0 to
+3.1 for a volumetric TIFF read whole (its tiles counted padded) and 1.5 to 2.2 for an OME-Zarr
+chunk of many planes."""
 B_PAIR = 48
 """Peak bytes per pair of labels sharing a pixel (child and parent), counted once for the
 pair of masks with the most (measured about 43)."""
@@ -88,30 +99,35 @@ class ImageReads:
     memory_limit: int
 
 
-def whole_plane_estimate(masks: Mapping[str, MaskFile]) -> int:
+def whole_plane_estimate(masks: Mapping[str, MaskFile], *, decoded: Mapping[str, int]) -> int:
     """Return the whole-plane scan's peak for one plane of these masks, from their headers.
 
-    An upper bound from header facts only: :data:`B_FIXED`; each mask's plane read twice over
-    (the decoded page and the plane taken from it); :data:`B_PIXEL` (and :data:`B_PIXEL_ITEM`
-    per byte of the widest pixel type) per pixel of the largest plane; :data:`B_LABEL` per label
-    each mask can hold (:func:`label_bound`); and :data:`B_PAIR` per pair of labels the pair of
-    masks with the most can share (at most one per pixel, and at most the product of their
-    labels).
+    An upper bound from header and storage facts only, for one plane's reads and working memory
+    (not the counts kept across planes and images, contract §15.1): :data:`B_FIXED`; every
+    mask's plane, all held at once, and the largest read of one of them, :data:`READ_FACTOR`
+    times the pixels its storage decodes for one plane (``decoded``, by mask name:
+    :func:`.masks.read.plane_read_pixels`; a whole TIFF series or an OME-Zarr chunk of many
+    planes counts whole); :data:`B_PIXEL` (and :data:`B_PIXEL_ITEM` per byte of the widest
+    pixel type) per pixel of the largest plane; :data:`B_LABEL` per label each mask can hold
+    (:func:`label_bound`); and :data:`B_PAIR` per pair of labels the pair of masks with the most
+    can share (at most one per pixel, and at most the product of their labels).
     """
-    pixels, held, widest, labels = 0, 0, 1, {}
+    pixels, held, read, widest, labels = 0, 0, 0, 1, {}
     for name, mask in masks.items():
         height, width = _yx(mask.axes, mask.shape) if mask.axes else (0, 0)
         itemsize = np.dtype(mask.dtype).itemsize if mask.dtype is not None else 8
         pixels = max(pixels, height * width)
         widest = max(widest, itemsize)
-        held += 2 * height * width * itemsize
+        held += height * width * itemsize
+        read = max(read, READ_FACTOR * max(decoded[name], height * width) * itemsize)
         labels[name] = label_bound(mask, height * width)
     pairs = max(
         (min(pixels, labels[a] * labels[b]) for a in labels for b in labels if a != b),
         default=0,
     )
     per_pixel = B_PIXEL + B_PIXEL_ITEM * widest
-    return B_FIXED + held + pixels * per_pixel + pairs * B_PAIR + sum(labels.values()) * B_LABEL
+    found = pairs * B_PAIR + sum(labels.values()) * B_LABEL
+    return B_FIXED + held + read + pixels * per_pixel + found
 
 
 def label_bound(mask: MaskFile, pixels: int) -> int:
@@ -156,7 +172,8 @@ def plan_image(
         For a windowed image whose masks cannot be read by window, or whose band of one row
         does not fit half the limit.
     """
-    whole = whole_plane_estimate(masks)
+    decoded = {name: plane_read_pixels(m, folder, root) for name, m in masks.items()}
+    whole = whole_plane_estimate(masks, decoded=decoded)
     if whole <= memory_limit:
         return ImageReads(WHOLE_PLANE, 0, whole, memory_limit)
     with _opened(image, masks, folder, root, memory_limit) as windows:
