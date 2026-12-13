@@ -1877,12 +1877,17 @@ key sets are equal, closed-list keys excepted. A value reaches an entry run only
 file (`given`), an earlier output (`record`), the Spec's closed list (`spec_default`:
 `execution_route`, `scoring_unit`, `fov_subset`, `keep_border_objects = false`), the notebook's
 device (`notebook_default`), one allowed value (`fixed`) or, for an execution setting
-(`affects_values` false) only, its brick default (`execution_default`); these six are
-`entry_settings.SOURCES`. The device has no Spec value: the closed list names it only for the
-notebook default. `defaults.toml`'s default is never applied to a value-changing setting. The
-record check (`check_entry_record`) requires each recorded setting to hold `value`, `source` and
-`affects_values`, and does not restrict `source` to `SOURCES` (ADR 0007 A2 and A5 also name the
-sources `fitted` and `off`, which `SOURCES` does not hold). The closed list here is
+(`affects_values` false) only, its brick default (`execution_default`). `entry_settings.SOURCES`
+holds these six and the two sources ADR 0007 A2 and A5 add, which a brick sets itself in its
+record (`resolve_settings` never gives them; issue #663): `fitted` (`entry_settings.FITTED`, a
+value the brick fitted, recorded under its own key beside the value as given, for example
+CellPatcher's `cell.patch_size_fitted`) and `off` (`entry_settings.OFF`, a setting off by
+default and left out of the settings file, recorded as `{"value": null, "source": "off"}`), both
+with `affects_values` true, since both are in the identity. The device has no Spec value: the
+closed list names it only for the notebook default. `defaults.toml`'s default is never applied to
+a value-changing setting. The record check (`check_entry_record`) requires each recorded setting
+to hold `value`, `source` and `affects_values`, and does not restrict `source` to `SOURCES` (ADR
+0007 lists the sources but does not say the record check refuses another). The closed list here is
 `entry_declaration.SPEC_DEFAULTS`; ADR 0007 and ADR 0015 I2 also list `inspection =
 "thumbnails"`, which it does not hold.
 

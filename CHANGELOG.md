@@ -91,6 +91,13 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **`entry_settings.SOURCES` holds `fitted` and `off`** (#663, Spec ADR 0007 A2 and A5). The
+  two sources a brick sets itself in its run record (a fitted value beside the value as given;
+  a setting off by default and left out of the settings file, `{"value": null, "source":
+  "off"}`) were missing from `SOURCES`; they are now there, with the constants
+  `entry_settings.FITTED` and `entry_settings.OFF`. `resolve_settings` never gives them, and
+  `check_entry_record` accepts them as before.
+
 - **ImageJ time units are matched in their case** (owner decision of 13 December 2026, the time
   twin of #554). An ImageJ `tunit` was lower-cased before it was matched, so `Ms` (a megasecond)
   was read as `ms` (milliseconds), and `S` (siemens) or `H` (henry) as seconds or hours. A

@@ -66,10 +66,15 @@ GIVEN, RECORD, SPEC_DEFAULT, NOTEBOOK_DEFAULT, FIXED, EXECUTION_DEFAULT = (
     "fixed",
     "execution_default",
 )
-SOURCES = (GIVEN, RECORD, SPEC_DEFAULT, NOTEBOOK_DEFAULT, FIXED, EXECUTION_DEFAULT)
+FITTED, OFF = "fitted", "off"
+SOURCES = (GIVEN, RECORD, SPEC_DEFAULT, NOTEBOOK_DEFAULT, FIXED, EXECUTION_DEFAULT, FITTED, OFF)
 """Where a recorded setting's value came from (ADR 0007 "The choice declaration");
 ``execution_default`` is only for an execution setting (``affects_values`` false), which may
-keep its brick default (RE7) and is never in the identity."""
+keep its brick default (RE7) and is never in the identity. ``fitted`` (a value the brick
+fitted, under its own key beside the value as given) and ``off`` (a setting off by default and
+left out of the settings file, recorded as ``{"value": None, "source": "off"}``) are ADR 0007
+A2 and A5: a brick records them itself (:func:`resolve_settings` never gives them), with
+``affects_values`` true, since both are in the identity."""
 
 
 def folder_values(inputs: object, source: str, representation: str | None = None) -> tuple:
