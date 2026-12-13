@@ -168,6 +168,14 @@ band, 1000 px plane and 200-row bands carrying one band's sums: 12.0 (binary noi
 alternating labels), 25.6 (blocks of 7 px labels), 104.0 (every pixel its own label);
 `B_BAND` = 160 bounds these.
 
+One plane's whole read (`read_mask_plane`, `tracemalloc`, peak per byte its storage decodes for
+it, `masks.read.plane_read_pixels`; 2048 x 2048 and 512 x 512, `uint8` and `uint16`, random
+labels): a plane per page 1.0 to 1.25; a tiled deflate page 2.6 to 3.6 (4.2 on a 512 px
+`uint8` page, within the 1 MiB fixed term); a volumetric TIFF read whole 2.3 to 3.1, and 1.0
+to 2.8 with tiles deeper than the stack (counted padded to whole tiles: without the padding,
+up to 33 times the stack); OME-Zarr chunks of one plane 2.5 to 3.1, of every plane 1.5 to 2.2.
+`READ_FACTOR` = 4 bounds these (review of PR #670).
+
 ## Channel identity (`check_channel_identity`, three channels)
 
 | Units | Images per unit | Time | Traced |

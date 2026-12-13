@@ -42,26 +42,31 @@ v0.5.1: no run before v0.5.1 is read.)
   a mask by row bands (roadmap B5, below).
 - **The mask step reads a mask over the memory limit by row bands (roadmap B5; owner answer 7 of
   13 December 2026).** `masks --memory-limit SIZE`, `prepare_mask_step(..., memory_limit=)` and
-  the notebook's memory setting (1 GiB by default) bound the mask step's reads. Each image's
-  route is chosen from the masks' headers before any pixel is read: planes read whole when their
-  plan fits (an upper bound from the headers: per pixel, per label the pixel type can hold and
-  per pair of labels that can share a pixel, each above the worst measured; so 4096 x 4096
-  `uint8` masks or a single `uint16` mask are read whole at 1 GiB as before, while two 4096 x
-  4096 `uint16` masks are windowed and, stored with Zstandard or PackBits, now refused at the
-  default limit where they were read before), else full-width bands of rows read by
-  window, with every quantity summed exactly over the bands (label sizes, shared pixels, and the
-  8-connected pieces joined across the bands' seams): the same `mask_relationships.json` and
+  the notebook's memory setting (1 GiB by default) bound the mask step's reads and its working
+  memory for each plane. Each image's route is chosen from the masks' headers and storage before
+  any pixel is read: planes read whole when their plan fits, else full-width bands of rows read
+  by window, with every quantity summed exactly over the bands (label sizes, shared pixels, and
+  the 8-connected pieces joined across the bands' seams): the same `mask_relationships.json` and
   `mask_representation.json` bytes, and the same issues and messages (the label check on the
-  whole plane's extremes; the binary rule BM11 on the same planes' values). Masks that cannot be
-  read within the limit are refused with `mask_step_memory` (a Zstandard or PackBits TIFF over
-  the limit, a band of one row over half of it, or labels whose sums outgrow it), never read
-  whole, and nothing is written. The binary rule keeps only the 11 smallest distinct values of a
-  file (all its decision and message need), so its memory no longer grows with the labels. `scan_masks`, `binary_refusals` and `check_representation`
-  take the same keyword-only `memory_limit` (None, their default, reads whole planes as before).
-  On a synthetic 40,000 x 40,000 binary tissue mask (1.5 GiB of pixels, a tiled deflate TIFF):
-  whole-plane 8.8 s with a peak of 4.6 GiB; windowed (1 GiB) 20.3 s with a peak of 13 MiB
-  (`tracemalloc`; RSS 101 MiB), the same report (`tools/benchmark_mask_step.py`). Mask
-  conversion (`convert-mask`) still reads a plane whole.
+  whole plane's extremes; the binary rule BM11 on the same planes' values). The whole-plane plan
+  is an upper bound from header and storage facts: per pixel, per label the pixel type can hold,
+  per pair of labels that can share a pixel, and what one plane's read decodes (a volumetric
+  TIFF read whole, or an OME-Zarr chunk of many planes, counts whole), each above the worst
+  measured. So two or three 4096 x 4096 `uint8` masks or one `uint16` mask are read whole at
+  1 GiB as before, while two 4096 x 4096 `uint16` masks are windowed and, stored with Zstandard
+  or PackBits, now refused at the default limit where they were read before. Masks that cannot
+  be read within the limit are refused with `mask_step_memory` (a Zstandard or PackBits TIFF
+  over the limit, a band of one row over half of it, or labels whose sums outgrow it), never
+  read whole, and nothing is written. The limit does not bound the pieces per label kept across
+  planes and images for the summary (8 bytes per label per plane, about three times that while
+  the medians are taken). The binary rule keeps only the 11 smallest distinct values of a file
+  (all its decision and message need), so its memory no longer grows with the labels. A plane
+  taken from a TIFF read whole is copied out, so the rest of the stack is freed. `scan_masks`,
+  `binary_refusals` and `check_representation` take the same keyword-only `memory_limit` (None,
+  their default, reads whole planes as before). On a synthetic 40,000 x 40,000 binary tissue
+  mask (1.5 GiB of pixels, a tiled deflate TIFF): whole-plane 8.8 s with a peak of 4.6 GiB;
+  windowed (1 GiB) 20.3 s with a peak of 13 MiB (`tracemalloc`; RSS 101 MiB), the same report
+  (`tools/benchmark_mask_step.py`). Mask conversion (`convert-mask`) still reads a plane whole.
 - **Aperio SVS slides are read by their baseline image** (#294, owner decision of 12 December
   2026). A `.svs` file that tifffile identifies as Aperio SVS is one RGB image: its
   full-resolution baseline, read by window or block. The thumbnail, label, macro and reduced

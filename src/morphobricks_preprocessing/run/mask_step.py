@@ -77,9 +77,10 @@ class MaskStep:
         Compare each mask's content SHA-256 before and after it is read, not only its
         fingerprint (given, else the run's recorded setting).
     memory_limit
-        The working-memory limit of the masks' reads, in bytes: an image's masks are read
-        whole when their plan fits it, else by row bands with the same results
-        (:mod:`..mask_scan_windows`, roadmap B5).
+        The working-memory limit of each plane's reads and scan, in bytes: an image's masks
+        are read whole when their plan fits it, else by row bands with the same results
+        (:mod:`..mask_scan_windows`, roadmap B5). The pieces per label kept across planes and
+        images for the summary are not bounded by it (contract §15.1).
     """
 
     preflight: Preflight | None

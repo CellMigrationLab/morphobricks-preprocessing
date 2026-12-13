@@ -1109,20 +1109,27 @@ and the limit only (`mask_scan_windows.plan_reads`, called by `describe_masks` b
 rule and the scan), and never changed after a refusal:
 
 - **whole plane** when the whole-plane plan fits the limit; the planes are read whole and
-  computed as before. The plan is an upper bound from header facts only
-  (`whole_plane_estimate`): 1 MiB (`B_FIXED`); each mask's plane twice over (the decoded page
-  and the plane taken from it); 38 bytes per pixel plus 2 per byte of the widest pixel type
-  (`B_PIXEL`, `B_PIXEL_ITEM`; measured 29.0 for `bool`, 33.8 `uint8`, 34.7 16-bit, 38.0 32-bit
-  and 50.0 64-bit labels); 112 bytes per label each mask can hold (`B_LABEL`, measured 91.0 on a
-  plane of distinct labels): at most one per pixel and at most the positive values of its pixel
-  type (`label_bound`: 1 for `bool`, 255 for `uint8`, 65,535 for `uint16`, up to 2,147,483,647);
-  and 48 bytes per pair of labels sharing a pixel (`B_PAIR`, measured 43.9), for the pair of
-  masks that can share the most: at most one per pixel and at most the product of their labels.
-  At the default 1 GiB, two or three 4096 x 4096 `uint8` masks (at most 255 x 255 pairs) or a
-  single `uint16` mask take this route, as do three 2048 x 2048 `uint16` masks; two 4096 x
-  4096 `uint16` masks (a pair of labels per pixel possible, about 1.5 GiB) and masks of 32-bit
-  labels from about 2500 x 2500 pixels are windowed, and refused if stored with Zstandard or
-  PackBits;
+  computed as before. The plan is an upper bound on one plane's reads and working memory, from
+  header and storage facts only (`whole_plane_estimate`, no pixel read): 1 MiB (`B_FIXED`);
+  every mask's plane, all held at once; the largest read of one of them, 4 times the bytes its
+  storage decodes for one plane (`READ_FACTOR`, measured 1.0 to 3.6;
+  `masks.read.plane_read_pixels`: one page of a TIFF stored a plane per page, the whole series
+  of any other TIFF layout, such as a volumetric TIFF, each page padded to whole tiles or
+  strips, and for an OME-Zarr label image every chunk the plane crosses, whole along Y and X
+  and its full extent along Z and T); 38 bytes per
+  pixel plus 2 per byte of the widest pixel type (`B_PIXEL`, `B_PIXEL_ITEM`; measured 29.0 for
+  `bool`, 33.8 `uint8`, 34.7 16-bit, 38.0 32-bit and 50.0 64-bit labels); 112 bytes per label
+  each mask can hold (`B_LABEL`, measured 91.0 on a plane of distinct labels): at most one per
+  pixel and at most the positive values of its pixel type (`label_bound`: 1 for `bool`, 255 for
+  `uint8`, 65,535 for `uint16`, up to 2,147,483,647); and 48 bytes per pair of labels sharing a
+  pixel (`B_PAIR`, measured 43.9), for the pair of masks that can share the most: at most one
+  per pixel and at most the product of their labels. A plane taken from a TIFF read whole is
+  copied out of it, and each plane's masks are released before the next plane is read. At the
+  default 1 GiB, two or three 4096 x 4096 `uint8` masks (at most 255 x 255 pairs) or a single
+  `uint16` mask, stored a plane per page, take this route, as do three 2048 x 2048 `uint16`
+  masks; two 4096 x 4096 `uint16` masks (a pair of labels per pixel possible, about 1.6 GiB)
+  and masks of 32-bit labels from about 2500 x 2500 pixels are windowed, and refused if stored
+  with Zstandard or PackBits;
 - **windowed** otherwise: each plane is read in full-width bands of rows, top to bottom
   (`masks.window.open_mask_windows`, the mask windows' reader, which decodes only the TIFF
   strips or tiles and OME-Zarr chunks a band covers), never whole. The band is the tallest whose
@@ -1166,6 +1173,14 @@ more memory or to save the masks as tiled TIFF (uncompressed, deflate, LZW or LZ
 nothing is written: an earlier `mask_relationships.json` and `mask_representation.json` are left
 as they were. `scan_masks`, `binary_refusals` and `check_representation` take the same
 keyword-only `memory_limit`; None (their default) reads every plane whole, unplanned, as before.
+
+What the limit bounds: each plane's reads and the working memory of its scan, on either route.
+It does not bound what the step keeps across planes and images for its summary: the pieces of
+every label of every plane of every mask (8 bytes per label per plane, from `_add_plane`), held
+until the end and about three times that while their medians are taken (`_summary`), nor the
+counts kept per pair of masks (a few integers). A time-lapse of many planes of distinct labels
+can therefore exceed the limit by that much (100 planes of 4096 labels: about 10 MiB); this is
+not planned.
 
 | Kind of mask | Rule |
 |---|---|

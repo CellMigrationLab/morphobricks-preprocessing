@@ -259,9 +259,9 @@ def validate_masks(
 
 __all__ = [
     "CHANGED",
-    "MASK_STEP_MEMORY",
     "ERRORS",
     "LOCKED",
+    "MASK_STEP_MEMORY",
     "NO_DESCRIPTION",
     "NO_MASKS",
     "REFUSED",
