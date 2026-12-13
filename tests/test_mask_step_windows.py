@@ -14,7 +14,12 @@ import pytest
 import tifffile
 
 from morphobricks_preprocessing import mask_scan_windows, pair_counts, piece_counts, preflight
-from morphobricks_preprocessing.mask_representation import _distinct
+from morphobricks_preprocessing.mask_representation import KEPT_VALUES, _distinct
+from morphobricks_preprocessing.mask_rules import (
+    MaskContradictsRepresentationError,
+    binary_values_broken,
+    check_binary_values,
+)
 from morphobricks_preprocessing.mask_scan import mask_thresholds, scan_masks, write_mask_report
 from morphobricks_preprocessing.mask_scan_windows import ImageReads, _pair_counts
 from morphobricks_preprocessing.mask_stream import (
@@ -269,6 +274,14 @@ BINARY_FILES = {
     "one_value": np.stack([np.eye(10) * 9] * 2),
     "all_zero": np.zeros((2, 10, 10)),
     "many_values": np.stack([np.arange(100).reshape(10, 10)] * 2),
+    "small_values_in_a_late_band": np.stack(
+        [np.r_[np.arange(100, 150).reshape(5, 10), np.arange(1, 51).reshape(5, 10)]] * 2
+    ),
+    "eleven_values": np.stack([np.pad(np.arange(1, 12).reshape(1, 11), ((0, 9), (0, 0)))] * 2),
+    "ten_values": np.stack([np.pad(np.arange(1, 11).reshape(1, 10), ((0, 9), (0, 0)))] * 2),
+    "many_negatives_then_positives": np.stack(
+        [np.r_[np.arange(1, 51).reshape(5, 10), -np.arange(1, 51).reshape(5, 10)]] * 2
+    ),
 }
 
 
@@ -280,15 +293,41 @@ BINARY_CASES = [
 ]
 
 
+def _every_value_outcome(pixels: np.ndarray, path: str) -> str:
+    """The binary rule's outcome on the union of every value, plane by plane (before B5)."""
+    values: set[int] = set()
+    for plane in pixels:
+        values.update(int(v) for v in np.unique(plane))
+        if binary_values_broken(values):
+            break
+    return _outcome(values, pixels.dtype, path)
+
+
+def _outcome(values: set[int], dtype: np.dtype, path: str) -> str:
+    try:
+        check_binary_values(values, dtype=dtype, path=path)
+    except MaskContradictsRepresentationError as exc:
+        return str(exc)
+    return "passes"
+
+
 @pytest.mark.parametrize(("case", "dtype"), BINARY_CASES)
-def test_the_binary_rule_unites_the_same_values_on_both_routes(tmp_path, case, dtype):
-    pixels = BINARY_FILES[case]
-    root, inventory = _stack_experiment(tmp_path, {"Region": pixels.astype(dtype)}, "TYX")
+def test_the_binary_rule_decides_and_words_the_same_on_both_routes(tmp_path, case, dtype):
+    # _distinct keeps only the smallest KEPT_VALUES values, so its set is compared on both
+    # routes, and the rule's outcome (pass, or the exact message) against the rule on every
+    # value of the file, as read before B5.
+    pixels = BINARY_FILES[case].astype(dtype)
+    root, inventory = _stack_experiment(tmp_path, {"Region": pixels}, "TYX")
     (found,) = inventory.files
+    expected = _every_value_outcome(pixels, found.path)
     whole = _distinct(found, inventory.folder, root.resolve())
+    assert len(whole[0]) <= KEPT_VALUES
+    assert _outcome(*whole, found.path) == expected
     for rows in (1, 2, 3, 10):
         plan = ImageReads(mask_scan_windows.WINDOWED, rows, 0, HUGE)
-        assert _distinct(found, inventory.folder, root.resolve(), plan) == whole, rows
+        windowed = _distinct(found, inventory.folder, root.resolve(), plan)
+        assert windowed == whole, rows
+        assert _outcome(*windowed, found.path) == expected, rows
 
 
 def test_ome_zarr_label_images_give_the_same_report_on_both_routes(tmp_path, forced):

@@ -11,6 +11,7 @@ does not grow with the plane's area; and masks that cannot be read within the li
 from __future__ import annotations
 
 import tracemalloc
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -18,13 +19,14 @@ import tifffile
 
 from morphobricks_preprocessing import mask_scan_windows, preflight
 from morphobricks_preprocessing.dataset_masks import UNUSABLE, check_mask_step, validate_masks
-from morphobricks_preprocessing.mask_representation import REPRESENTATION_FILENAME
+from morphobricks_preprocessing.mask_representation import REPRESENTATION_FILENAME, binary_refusals
 from morphobricks_preprocessing.mask_scan import MASK_REPORT_FILENAME, scan_masks
 from morphobricks_preprocessing.mask_scan_windows import (
     MASK_STEP_MEMORY,
     WHOLE_PLANE,
     WINDOWED,
     MaskStepMemoryRefused,
+    plan_file,
     plan_reads,
 )
 from morphobricks_preprocessing.masks import read as whole_reads
@@ -226,6 +228,31 @@ def test_the_measured_peak_is_within_the_limit_and_does_not_grow_with_the_area(t
         assert report.types["Tissue"].objects == 1
         peaks[scale] = peak
     assert peaks[2] <= peaks[1] * 1.10 + MiB  # bands of the same height: the peak stays
+
+
+def test_the_binary_rule_on_every_label_stays_within_the_limit(tmp_path):
+    # Before the fix every band's distinct values were united in one set: 2.25 million
+    # labels held about 200 MiB here. Only the smallest values the rule needs are kept now.
+    side, limit = 1500, 8 * MiB
+    labels = np.random.default_rng(0).permutation(side * side).astype(np.uint32) + 1
+    root, inventory = _one_image(
+        tmp_path, {"Region": labels.reshape(side, side)}, tile=(256, 256), compression="zlib"
+    )
+    del labels
+    binary = SimpleNamespace(representation="binary", source_type="Region")
+    description = SimpleNamespace(masks={"Region": binary})
+    (found,) = inventory.files
+    assert plan_file(found, inventory.folder, root.resolve(), limit).route == WINDOWED
+    tracemalloc.start()
+    try:
+        refused = binary_refusals(description, inventory, root, memory_limit=limit)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak <= limit, peak
+    (issue,) = refused.values()
+    assert "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, ...]" in issue.message
+    assert binary_refusals(description, inventory, root) == refused  # the whole-plane route
 
 
 def test_the_masks_command_takes_the_memory_limit(tmp_path, capsys):

@@ -47,6 +47,7 @@ from .description import Description
 from .fingerprint import Fingerprint
 from .mask_binding import check_scanned, refuse_unbound, scan_fingerprints
 from .mask_rules import (
+    SHOWN_VALUES,
     MaskContradictsRepresentationError,
     binary_dtype,
     binary_values_broken,
@@ -78,17 +79,27 @@ class RepresentationResult:
     """Mask ID -> the mask files recorded as checked, sorted."""
 
 
+KEPT_VALUES = SHOWN_VALUES + 1
+"""How many of a file's smallest distinct non-zero values :func:`_distinct` keeps.
+
+The binary rule needs no more: a negative value is among the smallest whenever there is one,
+two positive values are kept whenever there are two and no negative one, and the message names
+the first :data:`.mask_rules.SHOWN_VALUES` and adds "..." exactly when there are more."""
+
+
 def _distinct(
     mask: MaskFile, folder: Path | None, root: Path, plan: ImageReads | None = None
 ) -> tuple[set[int], np.dtype]:
-    """Return the distinct values over every plane of a mask file, and its stored dtype.
+    """Return the smallest distinct non-zero values over every plane of a file, and its dtype.
 
-    The planes are read as stored (no label check: a negative value is the binary rule's to
-    refuse) and their values united; reading stops once the union can no longer pass (a
-    negative value or two positive ones), and no pixel of a float file is read. With a
-    windowed ``plan`` (:mod:`.mask_scan_windows`) each plane is read by row bands, and every
-    band of a plane is read before the union is checked, so it stops after the same plane with
-    the same values.
+    At most :data:`KEPT_VALUES` values are kept, so the memory held between planes and bands
+    does not grow with the number of labels, and :func:`.mask_rules.check_binary_values`
+    decides and words its error from them exactly as from every value (0 changes neither). The
+    planes are read as stored (no label check: a negative value is the binary rule's to refuse)
+    and their values united; reading stops once the union can no longer pass (a negative value
+    or two positive ones), and no pixel of a float file is read. With a windowed ``plan``
+    (:mod:`.mask_scan_windows`) each plane is read by row bands, and every band of a plane is
+    read before the union is checked, so it stops after the same plane with the same values.
     """
     values: set[int] = set()
     dtype = None if mask.dtype is None else np.dtype(mask.dtype)
@@ -109,10 +120,20 @@ def _distinct(
                 for dtype, found_values in bands:
                     if not binary_dtype(dtype):
                         return values, dtype
-                    values.update(int(v) for v in found_values)
+                    values = _smallest(values, found_values)
                 if binary_values_broken(values):
                     return values, dtype
     return values, np.dtype(np.uint8) if dtype is None else dtype
+
+
+def _smallest(values: set[int], found: np.ndarray) -> set[int]:
+    """Return the :data:`KEPT_VALUES` smallest distinct non-zero values of both, as ints.
+
+    ``found`` is sorted ascending and distinct (``np.unique``), so only its first values that
+    are not 0 can be among the smallest.
+    """
+    head = found[found != 0][:KEPT_VALUES]
+    return set(sorted(values | {int(v) for v in head})[:KEPT_VALUES])
 
 
 def _plane_values(pixels: np.ndarray) -> tuple[np.dtype, np.ndarray]:
