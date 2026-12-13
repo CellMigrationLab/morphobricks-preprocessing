@@ -275,10 +275,10 @@ before that step leaves the earlier results exactly as they were; one stopped af
 finished by the next run (or `check`, `masks`, `calibrate`). Later bricks always
 read one whole set of results, old or new. If a file cannot be moved into place (for
 example because another program has the table open on Windows), the run says so: close
-that program and run again. If the record in `.publish` (`publication.json`) is damaged after
-the switch, nothing is discarded: the run stops with `PublicationIncompleteError`, naming the
-folder, because `.publish` may hold the only copy of the new results. This needs temporary
-disk space for the new outputs.
+that program and run again. If the record in `.publish` (`publication.json`) or
+`run_manifest.json` is damaged or changed after the switch, nothing is discarded: the run
+stops with `PublicationIncompleteError`, naming the folder, because `.publish` may hold the
+only copy of the new results. This needs temporary disk space for the new outputs.
 
 **Images that change during the run.** If an image changes or disappears while the run
 checks or reads it (an acquisition or a copy still writing into the experiment), the run

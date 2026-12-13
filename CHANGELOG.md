@@ -63,7 +63,9 @@ v0.5.1: no run before v0.5.1 is read.)
   record in `.publish` was then damaged, the next run took the publication for uncommitted and
   deleted `.publish` with the only copy of the new table. A record that is there but cannot be
   read, with no staged manifest left, is now uncertain: `PublicationIncompleteError` names the
-  folder and nothing is moved, removed or discarded.
+  folder and nothing is moved, removed or discarded. So is a well-formed record whose manifest
+  is not the one in place (removed, or re-saved after the switch), which was discarded the same
+  way.
 
 ### Documentation
 

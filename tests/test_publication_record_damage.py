@@ -118,3 +118,25 @@ def test_a_missing_record_without_a_staged_manifest_is_still_discarded(tmp_path)
     (staged / OUTPUT_FILENAME).write_text("not a table", encoding="utf-8")
     assert finish_publication(out) == "discarded"
     assert files(out) == before
+
+
+@pytest.mark.parametrize("change", ["edited", "removed"])
+def test_a_manifest_changed_after_the_commit_is_refused_and_everything_kept(
+    tmp_path, monkeypatch, change
+):
+    # Review of #399: a well-formed record without its staged manifest exists only after
+    # the commit, so a manifest in place that is not the record's (re-saved in an editor,
+    # removed) leaves the publication uncertain; .publish holds the only copy of the table.
+    out, staged = committed_unfinished(tmp_path, monkeypatch)
+    manifest = out / MANIFEST_FILENAME
+    if change == "edited":
+        manifest.write_bytes(manifest.read_bytes() + b"\n")
+    else:
+        manifest.unlink()
+    before = files(out)
+    with pytest.raises(PublicationIncompleteError, match="not the one in") as caught:
+        finish_publication(out)
+    assert str(staged) in str(caught.value)
+    with pytest.raises(PublicationIncompleteError), output_lock(out):
+        pass
+    assert files(out) == before, "nothing moved, removed or discarded"

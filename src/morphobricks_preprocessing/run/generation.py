@@ -18,11 +18,13 @@ A run's published outputs (``plane_histograms.parquet``, ``image_qc.csv``,
 
 A generation is **committed** exactly when its manifest has left the publication folder:
 the record is there, ``.publish/run_manifest.json`` is not, and the output folder's
-manifest is the one the record names. Anything else is not committed and is discarded,
-also when the output folder's manifest is byte-identical to the staged one (an identical
-rerun refused before its commit). A publication folder is discarded record first, so a
-removal that stops halfway never leaves a record without its staged manifest. A record that
-is there but cannot be read, with no staged manifest, is uncertain: nothing is discarded
+manifest is the one the record names. A folder that still holds its staged manifest, or no
+record, is not committed and is discarded, also when the output folder's manifest is
+byte-identical to the staged one (an identical rerun refused before its commit). A
+publication folder is discarded record first, so a removal that stops halfway never leaves a
+record without its staged manifest: such a record exists only after the commit. When it
+cannot be read, or the manifest in place is not the one it names (missing, or changed
+since), the publication is uncertain and nothing is discarded
 (:class:`PublicationIncompleteError`, issue #399).
 
 A run killed during step 3 leaves the new manifest with some files still in ``.publish``.
@@ -187,9 +189,10 @@ def finish_publication(output: Path) -> str | None:
     the outputs. A publication whose manifest was moved into place (committed: its record
     is there, its staged manifest is not, and the output folder's manifest is the one the
     record names) is finished: its remaining files are moved into place and the files it
-    removes removed. Any other publication folder (not committed: the run was killed or
-    refused before its manifest replaced the earlier one) is deleted, record first; the
-    earlier generation is then intact.
+    removes removed. A publication folder that still holds its staged manifest, or has no
+    record (not committed: the run was killed or refused before its manifest replaced the
+    earlier one, or a discard stopped halfway) is deleted, record first; the earlier
+    generation is then intact. Anything else is uncertain and kept (issue #399).
 
     Parameters
     ----------
@@ -206,7 +209,8 @@ def finish_publication(output: Path) -> str | None:
     PublicationIncompleteError
         If a committed generation's files cannot be moved into place, or a record that is
         there cannot be read while no staged manifest is left (the publication may have been
-        committed: everything is kept, issue #399).
+        committed: everything is kept, issue #399), or a well-formed record without its
+        staged manifest names a manifest that is not the one in place (the same).
     OSError
         If a publication that was not committed cannot be removed (its record stays
         with its staged manifest, so it is still not committed).
@@ -229,13 +233,15 @@ def _committed(output: Path, staged: Path) -> bool:
     Only the commit moves the staged manifest out of the publication folder, so a staged
     manifest still there means not committed, whatever the output folder holds: an
     identical rerun refused before its commit has a byte-identical manifest in place.
-    Without it, a missing record means not committed (a discard removes the record first),
-    but a record that is there and cannot be read leaves it uncertain (issue #399).
+    Without it, a missing record means not committed (a discard removes the record first).
+    A record left without its staged manifest exists only after the commit, so a record
+    that is there and cannot be read, or whose manifest is not the one in place (missing,
+    or changed since), leaves it uncertain (issue #399).
 
     Raises
     ------
     PublicationIncompleteError
-        For that uncertain case: nothing is moved, removed or discarded, as the folder may
+        For those uncertain cases: nothing is moved, removed or discarded, as the folder may
         hold the only copy of a committed generation's files.
     """
     if (staged / MANIFEST_FILENAME).exists():
@@ -243,22 +249,25 @@ def _committed(output: Path, staged: Path) -> bool:
     record = _record(staged)
     if record is None:
         if os.path.lexists(staged / PUBLICATION_RECORD):
-            raise PublicationIncompleteError(_damaged_record_message(output, staged))
+            raise PublicationIncompleteError(_uncertain_message(output, staged, "cannot be read"))
         return False
     manifest = output / MANIFEST_FILENAME
-    return manifest.is_file() and file_sha256(manifest) == record["files"].get(MANIFEST_FILENAME)
+    if manifest.is_file() and file_sha256(manifest) == record["files"].get(MANIFEST_FILENAME):
+        return True
+    why = f"names a {MANIFEST_FILENAME} that is not the one in {output} (missing or changed)"
+    raise PublicationIncompleteError(_uncertain_message(output, staged, why))
 
 
-def _damaged_record_message(output: Path, staged: Path) -> str:
-    """Say why a publication folder with a damaged record is kept, and what to do (#399)."""
+def _uncertain_message(output: Path, staged: Path, why: str) -> str:
+    """Say why a publication folder that may be committed is kept, and what to do (#399)."""
     return (
-        f"The publication record {staged / PUBLICATION_RECORD} cannot be read, and the "
-        f"folder holds no staged {MANIFEST_FILENAME}: the new results may already be "
-        f"published ({MANIFEST_FILENAME} in {output} may name the files still in {staged}). "
-        "Nothing was moved, removed or discarded. Look at the record and restore it if you "
-        f"have a copy, then run again; otherwise, if {MANIFEST_FILENAME} names the files in "
-        f"{staged}, move them into the output folder yourself, else delete {staged}, and run "
-        "again."
+        f"The publication record {staged / PUBLICATION_RECORD} {why}, and the folder holds "
+        f"no staged {MANIFEST_FILENAME}: the new results may already be published "
+        f"({MANIFEST_FILENAME} in {output} may name the files still in {staged}). Nothing was "
+        "moved, removed or discarded. Look at the record and the manifest and restore them "
+        f"if you have a copy, then run again; otherwise, if {MANIFEST_FILENAME} names the "
+        f"files in {staged}, move them into the output folder yourself, else delete {staged}, "
+        "and run again."
     )
 
 
