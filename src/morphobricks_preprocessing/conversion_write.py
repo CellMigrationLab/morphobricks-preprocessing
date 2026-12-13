@@ -45,7 +45,7 @@ from .conversion_issues import (
     record_not_written_issue,
     work_folder_not_removed_issue,
 )
-from .conversion_record import CopyEntry
+from .conversion_record import RECORD_FILENAME, CopyEntry
 from .fingerprint import Fingerprint, current_fingerprint
 from .links import is_link_stat
 from .lock_file import LockHolder
@@ -147,7 +147,8 @@ def write_all(
     place (each where nothing was before) and every folder the conversion made are removed,
     so the copy tree is left as it was; a failure to read or write raises
     :class:`ConversionFailed` (``conversion_record_not_written`` for the record), anything
-    else is re-raised.
+    else is re-raised. Only when the record is no longer the earlier one (an interruption
+    after its rename) are the copies kept, as the new record names them.
 
     Returns
     -------
@@ -157,7 +158,7 @@ def write_all(
     work = dest / WORK_FOLDER
     if not to_write:
         return [], _publish_only(dest, publish)
-    made, route = _missing_folders(dest, to_write), _Route(dest)
+    made, route, earlier = _missing_folders(dest, to_write), _Route(dest), _record_bytes(dest)
     written: list[Path] = []
     contents: dict[str, str] = {}
     current, mine = to_write[0].relative_path, False
@@ -170,8 +171,7 @@ def write_all(
             if progress is not None:
                 progress(done, len(to_write), current)
             route.check(partial_path(work, item))
-            found = _write_partial(root, work, item, memory_limit)
-            if found is not None:
+            if (found := _write_partial(root, work, item, memory_limit)) is not None:
                 contents[item.relative_path] = found
         if progress is not None:
             progress(len(to_write), len(to_write), "")
@@ -190,7 +190,12 @@ def write_all(
         sha256 = publish(entries)
     except BaseException as exc:
         logger.debug("Conversion of %s failed", current or "the record", exc_info=True)
-        _clean_up(route, (work, holder.token) if mine else None, written, made)
+        # A new record in place (an interruption right after its rename) names the copies:
+        # they are kept with it; only an unchanged earlier record means a roll-back.
+        kept = not current and not _record_unchanged(dest, earlier)
+        _clean_up(route, (work, holder.token) if mine else None, *_made_unless(kept, written, made))
+        if kept:
+            raise
         if not current and isinstance(exc, Exception):
             raise ConversionFailed(record_not_written_issue(dest, exc)) from exc
         if isinstance(exc, _Diverted):
@@ -204,6 +209,29 @@ def write_all(
         _WRITING.discard(holder.token)
     _remove_work_folder(work, holder.token)
     return entries, sha256
+
+
+def _made_unless(
+    kept: bool, written: list[Path], made: list[Path]
+) -> tuple[list[Path], list[Path]]:
+    """Return the copies and folders a failed conversion removes: none when ``kept``."""
+    return ([], []) if kept else (written, made)
+
+
+def _record_bytes(dest: Path) -> bytes | None:
+    """Return the conversion record's bytes, None when there is none."""
+    try:
+        return (dest / RECORD_FILENAME).read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _record_unchanged(dest: Path, earlier: bytes | None) -> bool:
+    """Return True when the record is still ``earlier`` (None: still absent); False if unsure."""
+    try:
+        return _record_bytes(dest) == earlier
+    except OSError:
+        return False
 
 
 def _publish_only(dest: Path, publish: Callable[[list[CopyEntry]], str]) -> str:

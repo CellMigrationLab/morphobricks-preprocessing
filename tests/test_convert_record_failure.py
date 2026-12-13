@@ -83,3 +83,24 @@ def test_a_failed_record_write_keeps_an_earlier_conversion_byte_for_byte(
     assert retry.written, retry.issues
     assert retry.converted == ("ctrl/r2/b.tif", "drug/r2/b.tif")
     assert set(retry.reused) == {"ctrl/r1/a.tif", "drug/r1/a.tif"}
+
+
+def test_an_interruption_once_the_record_is_in_place_keeps_the_copies(tmp_path, monkeypatch):
+    # Review of #442: the new record names the copies, so removing them would leave a record
+    # describing copies that are gone, and the next conversion would refuse the folder.
+    exp, copies = swapped_experiment(tmp_path / "exp"), tmp_path / "copies"
+    real = conversion_module.write_record
+
+    def interrupted(*args, **kwargs):
+        real(*args, **kwargs)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(conversion_module, "write_record", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        convert_experiment(exp, SWAPPED, copies)
+    monkeypatch.undo()
+    names = {p.relative_to(copies).as_posix() for p in copies.rglob("*") if p.is_file()}
+    assert names == {CONVERSION_RECORD_FILENAME, "ctrl/r1/a.tif", "ctrl/r1/b.tif", "drug/r1/a.tif"}
+    retry = convert_experiment(exp, SWAPPED, copies)
+    assert retry.written, retry.issues
+    assert retry.converted == () and len(retry.reused) == 3
