@@ -61,6 +61,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **`convert --store` help and the content-verification wording (#667).** The help said "Writing
+  and reading OME-Zarr needs the zarr extra"; writing the copies needs no extra package, only
+  reading them (and OME-Zarr originals) does. Two pages said a run compares the masks' content
+  "with `--verify-content`", which is on by default for `run`; they now say "unless turned off with
+  `--no-verify-content`". `masks --verify-content` (default: the earlier run's setting, else off) is
+  described consistently in the help, `cli.md` and the contract.
 - **`unsupported_pixel_size_unit` names the time units for a time step.** The message listed only
   the length units ("Only pm, angstrom, nm, micrometre ... are converted") also when the axis
   was T; it now names the time units read (nanoseconds to hours) for T, and the length units only
