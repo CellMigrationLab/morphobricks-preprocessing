@@ -13,7 +13,7 @@ from morphobricks_preprocessing.log_target import (
     PROTECTED_PREFIXES,
     log_refusal,
 )
-from morphobricks_preprocessing.projection import Projection
+from morphobricks_preprocessing.projection import METHODS, Projection
 
 
 @pytest.fixture
@@ -25,7 +25,8 @@ def output(tmp_path):
 
 def test_the_registry_holds_the_notebook_folder_names():
     assert notebook_zarr_copy.FOLDER_NAME in PROTECTED_OUTPUTS
-    assert notebook_projection.FOLDER_PREFIX in PROTECTED_PREFIXES
+    for method in METHODS:
+        assert notebook_projection.FOLDER_PREFIX + method in PROTECTED_PREFIXES
 
 
 @pytest.mark.parametrize("inside", [False, True], ids=["at", "inside"])
@@ -56,5 +57,12 @@ def test_a_log_at_or_inside_a_projected_copies_folder_is_refused(output, project
 
 
 def test_other_names_in_the_output_folder_are_still_fine(output):
-    for name in ("run.log", "projection.log", "ome_zarr.log", "zarr_notes.txt"):
+    for name in (
+        "run.log",
+        "projection.log",
+        "ome_zarr.log",
+        "zarr_notes.txt",
+        "projected_notes.log",
+        "projected_.log",
+    ):
         assert log_refusal(output / name, {}, output) is None
