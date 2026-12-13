@@ -21,7 +21,6 @@ from .cli_run_options import parse_size
 from .dataset_masks import UNUSABLE, check_mask_step
 from .mask_scan import DEFAULT_THRESHOLDS, mask_thresholds
 from .mask_text import mask_report_summary, mask_summary
-from .planes import DEFAULT_MEMORY_LIMIT
 from .report import format_issues
 from .run.mask_step import MaskStepResult, prepare_mask_step
 from .validation import has_errors
@@ -55,7 +54,6 @@ def add_masks_arguments(masks: argparse.ArgumentParser) -> None:
     masks.add_argument(
         "--memory-limit",
         type=parse_size,
-        default=DEFAULT_MEMORY_LIMIT,
         metavar="SIZE",
         help="working-memory limit of the mask reads, e.g. 2GiB; masks over it are read by row "
         "bands (default: 1GiB)",

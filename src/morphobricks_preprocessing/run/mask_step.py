@@ -170,7 +170,7 @@ def prepare_mask_step(
     masks_folder: str | os.PathLike | None = None,
     mask_axes: Mapping[str, str] | None = None,
     verify_content: bool | None = None,
-    memory_limit: int = DEFAULT_MEMORY_LIMIT,
+    memory_limit: int | None = None,
 ) -> MaskStep:
     """Pair the masks the mask step reads, with the inputs the earlier run recorded.
 
@@ -194,8 +194,8 @@ def prepare_mask_step(
         Also compare each mask's content SHA-256 while it is read; None takes the run's
         recorded setting (False without one).
     memory_limit
-        The working-memory limit of the masks' reads, in bytes (:attr:`MaskStep.memory_limit`;
-        1 GiB by default, as a run's).
+        The working-memory limit of the masks' reads, in bytes (:attr:`MaskStep.memory_limit`);
+        None is 1 GiB, a run's default.
 
     Returns
     -------
@@ -359,8 +359,10 @@ def describe_masks(
     return MaskStepResult(report, path, issues=issues, description=described.description)
 
 
-def _memory_limit(value: int) -> int:
-    """Return a memory limit after checking it is a whole number of bytes above 0."""
+def _memory_limit(value: int | None) -> int:
+    """Return a memory limit (None: the default) after checking it is a whole number of bytes."""
+    if value is None:
+        return DEFAULT_MEMORY_LIMIT
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise ValueError(f"memory_limit must be a whole number of bytes above 0, not {value!r}")
     return value

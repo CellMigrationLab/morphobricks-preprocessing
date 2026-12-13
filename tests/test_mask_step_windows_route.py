@@ -188,7 +188,7 @@ def test_the_step_refuses_with_its_code_and_leaves_the_earlier_report(tmp_path, 
     (issue,) = checked.failure_issues
     assert issue.code == MASK_STEP_MEMORY and "a test" in issue.message
     assert _outputs(out) == before
-    assert validate_masks(None, out, memory_limit=MiB).failure == UNUSABLE
+    assert validate_masks(None, out).failure == UNUSABLE  # 1 GiB: the test's plan refuses
 
 
 @pytest.mark.parametrize("limit", [0, -1, 1.5, True, "1GiB"])

@@ -39,7 +39,6 @@ from .mask_declare import (
 )
 from .mask_scan import MaskReport, mask_thresholds
 from .mask_scan_windows import MaskStepMemoryRefused
-from .planes import DEFAULT_MEMORY_LIMIT
 from .run.lock import OutputLockedError
 from .run.mask_step import MaskStep, MaskStepResult, describe_masks, prepare_mask_step
 from .validation import ValidationIssue, error, has_errors
@@ -226,7 +225,7 @@ def check_mask_step(
     return MaskValidation(step, result, (*step.issues, *extra, *result.issues), failure)
 
 
-def validate_masks(  # noqa: PLR0913
+def validate_masks(
     experiment: str | os.PathLike | None = None,
     output_folder: str | os.PathLike | None = None,
     *,
@@ -236,16 +235,16 @@ def validate_masks(  # noqa: PLR0913
     verify_content: bool | None = None,
     thresholds: Mapping[str, float] | None = None,
     progress: Callable[[int, int, str], None] | None = None,
-    memory_limit: int = DEFAULT_MEMORY_LIMIT,
 ) -> MaskValidation:
     """Validate the masks of a preprocessed dataset (``masks``); writes ``mask_relationships.json``.
 
     Every input left as None is the one the run in ``output_folder`` recorded (the experiment
     folder too). The masks' pixels are read, each between two fingerprints (with
-    ``verify_content`` also its content SHA-256), under the output folder's lock; an image's
-    masks are read whole when their plan fits ``memory_limit`` (bytes, 1 GiB by default), else
-    by row bands with the same results, or refused (``mask_step_memory``), never read whole
-    over it.
+    ``verify_content`` also its content SHA-256), under the output folder's lock, within 1 GiB
+    of working memory: an image's masks are read whole when their plan fits, else by row bands
+    with the same results, or refused (``mask_step_memory``). For another limit, pass
+    ``memory_limit`` to :func:`.run.mask_step.prepare_mask_step` and call
+    :func:`check_mask_step`.
     """
     step = prepare_mask_step(
         experiment,
@@ -254,7 +253,6 @@ def validate_masks(  # noqa: PLR0913
         masks_folder=masks_folder,
         mask_axes=mask_axes,
         verify_content=verify_content,
-        memory_limit=memory_limit,
     )
     return check_mask_step(step, thresholds=thresholds, progress=progress)
 
