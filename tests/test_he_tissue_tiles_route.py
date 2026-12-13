@@ -326,3 +326,45 @@ def test_white_glass_is_white(tmp_path):
     rgb[:5] = WHITE
     found = both_routes(tmp_path, rgb, "he_tissue_v2", SMALL)
     assert found["whole_plane"][1] == found["tiled"][1]
+
+
+# The command line and generate_tissue_masks take the same route (ADR 0014 S4) ------------------
+
+
+def test_the_command_line_takes_the_route_and_prints_it(tmp_path, capsys):
+    from morphobricks_preprocessing.cli import main
+
+    rgb = he_like((200, 230), seed=9)
+    run = rgb_run(tmp_path, {"a.tif": rgb})
+    args = ["tissue-mask", "--output", str(run.output_folder), "--to", "HET", "--route", "tiled"]
+    assert main(args) == 0
+    printed = capsys.readouterr().out
+    assert f"{IMAGE}: mask saved to HET/{IMAGE}; retained area:" in printed
+    assert "computed on the tiled route" in printed
+    tiled = (run.masks_root / "HET" / IMAGE).read_bytes()
+    python = he_tissue_mask(run, IMAGE, output_mask_id="HET2", route="whole_plane")
+    assert (run.masks_root / python.path).read_bytes() == tiled  # the same mask either way
+
+
+def test_the_command_line_refuses_an_unknown_route(tmp_path, capsys):
+    from morphobricks_preprocessing.cli import main
+
+    with pytest.raises(SystemExit) as stopped:
+        main(["tissue-mask", "--output", str(tmp_path), "--to", "HET", "--route", "tiles"])
+    assert stopped.value.code == 2
+
+
+def test_generate_tissue_masks_refuses_an_unknown_route_before_anything(tmp_path):
+    from morphobricks_preprocessing.dataset_tissue import (
+        PREREQUISITE,
+        TissueMasksRefused,
+        generate_tissue_masks,
+    )
+
+    run = rgb_run(tmp_path, {"a.tif": pink((20, 20))})
+    before = tree(run.masks_root)
+    with pytest.raises(TissueMasksRefused) as caught:
+        generate_tissue_masks(run, mask_id="HET", route="tiles")
+    assert caught.value.code == PREREQUISITE and tree(run.masks_root) == before
+    made = generate_tissue_masks(run, mask_id="HET", route="tiled")
+    assert made.complete and made.written[0].execution["route"] == "tiled"

@@ -28,6 +28,7 @@ from pathlib import Path
 
 from .dataset_scan import path_list
 from .he_tissue_rule import DEFAULT_RULE
+from .he_tissue_tiled import AUTO, choose_route
 from .plane_errors import PlaneReadError
 from .run_inputs import RunInputs
 from .run_inputs_tissue import rgb_positions
@@ -147,6 +148,7 @@ def generate_tissue_masks(
     rule: str = DEFAULT_RULE,
     images: Iterable[str] | None = None,
     masks_folder: str | os.PathLike | None = None,
+    route: str = AUTO,
     progress: Callable[[int, int, str], None] | None = None,
     before_each: Callable[[TissueMasks], None] | None = None,
 ) -> TissueMasks:
@@ -169,6 +171,11 @@ def generate_tissue_masks(
     masks_folder
         Only for a run without a masks folder: the new, empty folder to create and record
         (None: ``<experiment>_masks``).
+    route
+        ``"auto"`` (the default on every route, ADR 0014 S4): per image, the whole-plane route
+        when its memory plan fits the budget, else the tiled route, decided from the header;
+        ``"whole_plane"`` or ``"tiled"`` to ask for one. Both write the same mask (Spec ADR
+        0005 TM1); each result's ``execution`` names the route used.
     progress
         ``progress(done, total, image)`` before each image.
     before_each
@@ -186,6 +193,10 @@ def generate_tissue_masks(
         Before anything is written or created (no RGB image, the rule, the extra, an image the
         rule cannot take, a masks folder that cannot be created).
     """
+    try:
+        choose_route(route, 0, 0)  # an unknown route is refused before anything is written
+    except ValueError as exc:
+        raise TissueMasksRefused(PREREQUISITE, f"No tissue mask written. {exc}") from None
     run, chosen = _opened(output_folder, images, masks_folder, rule)
     created = None
     if run.masks_root is None:
@@ -205,7 +216,9 @@ def generate_tissue_masks(
         if before_each is not None:
             before_each(TissueMasks(**base, written=tuple(written)))
         try:
-            written.append(run.he_tissue_mask(image, output_mask_id=mask_id, rule=rule))
+            written.append(
+                run.he_tissue_mask(image, output_mask_id=mask_id, rule=rule, route=route)
+            )
         # Every refusal: RunInputsError, a missing extra, and a plane that cannot be read (#469).
         except (ValueError, ImportError, PlaneReadError, OSError) as exc:
             failed = (image, image_refusal(image, exc))

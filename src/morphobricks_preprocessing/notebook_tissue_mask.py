@@ -91,6 +91,12 @@ def shares_line(fractions: object) -> str:
     return " · ".join(f"{label} {100 * fractions[key]:.1f} %" for label, key in parts)
 
 
+def _route_text(result: object) -> str:
+    """Return how one mask was computed (the whole image at once, or by tiles), or nothing."""
+    route = getattr(result, "execution", {}).get("route")
+    return "" if route is None else f" ({route.replace('_', '-')} route)"
+
+
 class TissueMaskCard:
     """The optional card that writes the H&E tissue mask of chosen RGB positions.
 
@@ -390,7 +396,8 @@ class TissueMaskCard:
         lines += tissue_next_steps((r.mask_id for r in results), self._run.masks_root).splitlines()
         self.status.value = ui.status("ok", "The tissue mask is written.", lines)
         rows = "".join(
-            f"<li>{html.escape(r.path)}: kept {100 * r.fractions['kept']:.1f} %</li>"
+            f"<li>{html.escape(r.path)}: kept {100 * r.fractions['kept']:.1f} %"
+            f"{_route_text(r)}</li>"
             for r in results
         )
         self.result.value = f"<ul>{rows}</ul>"

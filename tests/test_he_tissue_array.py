@@ -137,7 +137,9 @@ def test_its_parameters_are_the_run_routes_and_nothing_more():
         str(signature)
         == "(rgb: 'np.ndarray', *, rule: 'str' = 'he_tissue_v2') -> 'TissueMaskArray'"
     )
-    run_route = inspect.signature(helper.he_tissue_mask).parameters["rule"]
+    from morphobricks_preprocessing.he_tissue_route import he_tissue_mask as run_route_function
+
+    run_route = inspect.signature(run_route_function).parameters["rule"]
     assert signature.parameters["rule"].default == run_route.default
 
 
