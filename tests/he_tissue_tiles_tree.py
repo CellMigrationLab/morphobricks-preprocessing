@@ -88,6 +88,22 @@ def background_piece(shape, top: int, left: int, size: int) -> np.ndarray:
     return _region(shape, top, left, size)
 
 
+def edge_piece(shape, size: int, edge: str, along: int) -> np.ndarray:
+    """Return a :func:`background_piece` of ``size`` px laid against one plane edge.
+
+    Built on its own canvas and cropped to its bounding box, so nothing wraps around the plane.
+    """
+    local = _region((40, 40), 3, 3, size)
+    rows, cols = np.nonzero(local)
+    piece = local[rows.min() : rows.max() + 1, cols.min() : cols.max() + 1]
+    height, width = piece.shape
+    top = {"top": 0, "bottom": shape[0] - height}.get(edge, along)
+    left = {"left": 0, "right": shape[1] - width}.get(edge, along)
+    part = np.zeros(shape, bool)
+    part[top : top + height, left : left + width] = piece
+    return part
+
+
 def bar(shape, row: int, left: int, length: int) -> np.ndarray:
     """Return a one-pixel-wide horizontal bar of ``length`` px."""
     part = np.zeros(shape, bool)

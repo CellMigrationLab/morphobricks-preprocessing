@@ -1,4 +1,4 @@
-"""The tiled route writes the whole-plane route's mask, byte for byte (Spec ADR 0005 TC1, TC5, TC10).
+"""The tiled route writes the whole-plane route's mask, byte for byte (ADR 0005 TC1, TC5, TC10).
 
 "Equal" is the amendment's: ``numpy.array_equal`` on the output pixels, equal
 ``output.content_sha256`` and the two lineage lines equal as parsed JSON in every key

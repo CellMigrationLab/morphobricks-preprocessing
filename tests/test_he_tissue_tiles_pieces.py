@@ -18,6 +18,7 @@ import io
 import numpy as np
 import pytest
 import tifffile
+from scipy import ndimage
 
 pytest.importorskip("skimage")
 
@@ -30,10 +31,12 @@ from he_tissue_tiles_tree import (  # noqa: E402
     both_routes,
     column,
     diagonal,
+    edge_piece,
     pink,
     place,
 )
 from morphobricks_preprocessing.he_tissue_route import TileGeometry  # noqa: E402
+from morphobricks_preprocessing.he_tissue_rule import disk  # noqa: E402
 
 TILE = 256
 SHAPE = (2400, 2500)  # larger than TILE + 2 * 1003 each way: the background halo is clipped
@@ -44,7 +47,8 @@ def pieces_plane():
     rgb = pink(SHAPE)
     height, width = SHAPE
     pieces = {}
-    tiles = iter([(i, j) for i in range(1, 9) for j in range(1, 9)])
+    # no piece near the long diagonal of (f), y = x - 260: tiles with j = i + 1 are left free
+    tiles = iter([(i, j) for i in range(1, 9) for j in range(1, 9) if j != i + 1])
     offsets = {"inside": (100, 100), "vertical": (100, -16), "horizontal": (-16, 100)}
     offsets["corner"] = (-16, -16)
     for kind, (dy, dx) in offsets.items():
@@ -61,22 +65,17 @@ def pieces_plane():
                 pieces[f"{name} {length} {kind}"] = (place(rgb, part, colour), length < 15)
     for index, size in enumerate((999, 1000, 1001)):  # (e) each plane edge
         left = 300 + 700 * index
-        for edge, (top, lft) in {
-            "top": (0, left), "bottom": (height - 32, left), "left": (left, 0),
-            "right": (left, width - 33),
-        }.items():  # fmt: skip
-            part = background_piece(SHAPE, top, lft, size)
+        for edge in ("top", "bottom", "left", "right"):
+            part = edge_piece(SHAPE, size, edge, left)
             pieces[f"background {size} {edge} edge"] = (place(rgb, part, WHITE), size < 1000)
         for length in (14, 15):
             part = bar(SHAPE, 0, left + 100 + 30 * (length - 14), length)
             pieces[f"nuclei {length} top edge {size}"] = (place(rgb, part, NUCLEUS), length < 15)
     # (f) lines longer than the halo: an 8-connected diagonal of nuclei, a background strip
-    pieces["nuclei long diagonal"] = (
-        place(rgb, diagonal(SHAPE, 300, 2280, 1800)[:, :], NUCLEUS),
-        False,
-    )
-    strip = np.zeros(SHAPE, bool)
-    strip[2340:2346, 200:1900] = True
+    pieces["nuclei long diagonal"] = (place(rgb, diagonal(SHAPE, 40, 300, 1800), NUCLEUS), False)
+    core = np.zeros(SHAPE, bool)
+    core[2342:2344, 200:1900] = True
+    strip = ndimage.binary_dilation(core, disk(2))  # a union of disks: the opening keeps it
     pieces["background long strip"] = (place(rgb, strip, WHITE), False)
     return rgb, pieces
 
@@ -129,4 +128,5 @@ def test_tc3_bridges_and_plane_edges_are_as_on_the_whole_plane(tmp_path, rule):
     assert found["whole_plane"][0] == found["tiled"][0]
     assert found["whole_plane"][1] == found["tiled"][1]
     whole = tifffile.imread(io.BytesIO(found["whole_plane"][0]))
-    assert not whole[:45, :45].any() and not whole[-45:, -45:].any()  # corners: background
+    # the plane's corners are background (the opening clips its disk at the plane edge)
+    assert not whole[:40, :40].any() and not whole[-1, 0] and not whole[-1, -1]
