@@ -52,6 +52,11 @@ v0.5.1: no run before v0.5.1 is read.)
   such a unit escaped `invalid_physical_calibration`. The value is now validated whatever its
   unit; a valid step in an unknown unit stays unknown (never read as seconds) and its unit is
   named by `unsupported_pixel_size_unit`. OME-Zarr time units are unchanged.
+- **A draft save checks the answers' base (#401).** `save_draft` replaced the draft with
+  answers derived from another published `morphobricks.toml` (the base was checked only on
+  resume and publication), so a stale session could overwrite a valid newer draft that then
+  could not be resumed. The base is now checked under the same hold of the output folder's
+  lock: `PublicationRefused` (`R_PUBLISHED_FILE_CHANGED`) and nothing is written or copied.
 
 ### Documentation
 
