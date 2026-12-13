@@ -62,6 +62,13 @@ v0.5.1: no run before v0.5.1 is read.)
   read, since a same-device bind mount has the folder's device. Such a link is now the error
   `mounted_folder`, as a link onto the mount point was; mounts at or above the selected folder
   are still allowed.
+- **Describe the masks names the files it refused and shows the published declarations
+  (#551, #550).** A mask file refused on its own (`R_MASK_CONTRADICTS_REPRESENTATION`: declared
+  binary but holding several labels) was left out of the report under a green "The masks are
+  described" card that named no refusal; the card is now amber, counts the refused files and
+  lists each message. The *Mask* and *Declared kind* columns came from the notebook's editable
+  answers; they now come from the published description the scan used, which
+  `MaskStepResult.description` carries.
 
 ### Documentation
 

@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import replace
 
+from .description import Description
 from .description_identity import nfc
 from .description_rules import REPRESENTATIONS
 from .draft_answers import DraftAnswers, MaskAnswer, UnitKey
@@ -58,13 +59,16 @@ KIND_WORDS = {INSTANCES: "objects", BINARY: "regions", PARENT_LABELS: "grouped l
 """The words the notebook uses for the answers: separate objects, regions, or grouped labels."""
 
 
-def mask_kinds(answers: DraftAnswers) -> dict[str, str]:
-    """Return what the user declared each mask type to be: objects, regions or grouped labels."""
+def mask_kinds(answers: DraftAnswers | Description) -> dict[str, str]:
+    """Return what each mask type is declared to be: objects, regions or grouped labels.
+
+    From the draft's answers, or from a published description (the mask step, #550).
+    """
     return {mask.source_type: KIND_WORDS[mask.representation] for mask in answers.masks.values()}
 
 
-def mask_ids(answers: DraftAnswers) -> dict[str, str]:
-    """Return the mask ID of every answered mask type, by mask type."""
+def mask_ids(answers: DraftAnswers | Description) -> dict[str, str]:
+    """Return the mask ID of every answered (or published) mask type, by mask type."""
     return {mask.source_type: key for key, mask in answers.masks.items()}
 
 

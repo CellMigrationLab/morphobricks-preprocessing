@@ -35,6 +35,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from ..description import Description
 from ..discovery import default_output_folder
 from ..mask_representation import BINARY, binary_refusals, check_representation
 from ..mask_scan import MASK_REPORT_FILENAME, MaskReport, scan_masks, write_mask_report
@@ -116,12 +117,17 @@ class MaskStepResult:
         checked`` and is left out of the report, which is written all the same), or the error
         that the description cannot be read, or ``A_DESCRIPTION_REQUIRED`` when it was removed
         since the step was prepared (then no mask is read and no report written, #418).
+    description
+        The published description the masks were checked against, as read under the lock
+        (its mask IDs and representations are what governed the scan, #550); None when no
+        mask was read.
     """
 
     report: MaskReport | None
     path: Path | None
     refusal: ValidationIssue | None = None
     issues: tuple[ValidationIssue, ...] = ()
+    description: Description | None = None
 
 
 @dataclass(frozen=True)
@@ -326,7 +332,7 @@ def describe_masks(
             refresh_page(output, root, (step.masks, issues, report))
     except OutputLockedError as exc:
         return MaskStepResult(report=None, path=None, refusal=lock_issue(exc))
-    return MaskStepResult(report=report, path=path, issues=issues)
+    return MaskStepResult(report, path, issues=issues, description=described.description)
 
 
 def _published(output: Path) -> tuple[RunDescription | None, list[ValidationIssue]]:

@@ -24,7 +24,7 @@ from test_notebook_ui import bright_tree, confirmed
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
-from morphobricks_preprocessing import notebook_plots  # noqa: E402
+from morphobricks_preprocessing import notebook_mask_step, notebook_plots  # noqa: E402
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 
 FOLDERS = ["ctrl/rep1", "ctrl/rep2", "drug/rep1", "drug/day2"]  # day2 is replicate rep2
@@ -178,16 +178,25 @@ def test_the_mask_table_has_one_mask_column_not_a_type_and_an_id(tmp_path):
     assert "<td>Nuclei</td><td>Nuclei</td>" not in shown  # the same text twice
 
 
-def test_a_mask_without_an_answer_says_so_and_a_different_id_is_kept(tmp_path):
+def test_a_mask_without_an_answer_says_so_and_a_different_id_is_kept(tmp_path, monkeypatch):
+    # The table shows the published declarations the scan used (#550), not the notebook's
+    # answers: the published description is given another Nuclei ID and no tissue mask.
     nb, _ = described(tmp_path, tissue=True)
     assert nb.run().written
-    answers = nb.draft_answers
-    renamed = {
-        ("Nuclei_seg" if key == "Nuclei" else key): mask
-        for key, mask in answers.masks.items()
-        if mask.source_type != "tissue"
-    }
-    nb.draft_answers = replace(answers, masks=renamed)
+    checked = notebook_mask_step.check_mask_step
+
+    def published_otherwise(step, **kwargs):
+        found = checked(step, **kwargs)
+        description = found.result.description
+        renamed = {
+            ("Nuclei_seg" if key == "Nuclei" else key): mask
+            for key, mask in description.masks.items()
+            if mask.source_type != "tissue"
+        }
+        published = replace(description, masks=renamed)
+        return replace(found, result=replace(found.result, description=published))
+
+    monkeypatch.setattr(notebook_mask_step, "check_mask_step", published_otherwise)
     nb.mask_step_button.click()
     shown = nb.mask_step_result.value
     assert "<td>Nuclei_seg (Nuclei)</td><td>objects</td>" in shown
