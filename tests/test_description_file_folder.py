@@ -58,3 +58,56 @@ def test_the_command_line_refuses_with_the_words(clean, capsys, name):
     out = capsys.readouterr().out
     assert "is a folder, not a file" in out and "Errno" not in out
     assert (folder / "kept.txt").read_text() == "user data"
+
+
+def _refuse_open(monkeypatch, refused_path, after=None):
+    """Make the description reader's ``os.open`` of ``refused_path`` fail with EACCES."""
+    import os
+
+    from morphobricks_preprocessing import description_file
+
+    real_open = os.open
+
+    def refused(path, *args, **kwargs):
+        if os.fspath(path) == os.fspath(refused_path):
+            if after is not None:
+                after()
+            raise PermissionError(13, "Permission denied", os.fspath(path))
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(description_file.os, "open", refused)
+
+
+def test_a_refused_stat_gives_the_refusal_not_a_crash(clean, monkeypatch):
+    """Review of PR #675: ``is_dir()`` re-raised EACCES from the error handler."""
+    from pathlib import Path
+
+    real_lstat, real_stat = Path.lstat, Path.stat
+
+    def refusing(real):
+        def call(self, *args, **kwargs):
+            if self.name in (DESCRIPTION_FILENAME, RECORDS_FILENAME):
+                raise PermissionError(13, "Permission denied", str(self))
+            return real(self, *args, **kwargs)
+
+        return call
+
+    def start_refusing():
+        monkeypatch.setattr(Path, "lstat", refusing(real_lstat))
+        monkeypatch.setattr(Path, "stat", refusing(real_stat))
+
+    _refuse_open(monkeypatch, clean.output / DESCRIPTION_FILENAME, after=start_refusing)
+    found, issues = load_description(clean.output)
+    assert found is None
+    (issue,) = issues
+    assert issue.code == "description_unreadable"
+    assert "cannot be read" in issue.message and "Permission denied" in issue.message
+
+
+def test_another_error_is_not_hidden_by_a_records_folder(clean, monkeypatch):
+    """A refused description file keeps its own error when the records file is a folder."""
+    _as_folder(clean.output / RECORDS_FILENAME)
+    _refuse_open(monkeypatch, clean.output / DESCRIPTION_FILENAME)
+    (issue,) = load_description(clean.output)[1]
+    assert issue.code == "description_unreadable"
+    assert "Permission denied" in issue.message and "is a folder" not in issue.message

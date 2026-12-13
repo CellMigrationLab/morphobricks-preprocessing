@@ -20,6 +20,7 @@ It reads no mask pixels: a mask file is ``checked`` only when the mask step reco
 
 from __future__ import annotations
 
+import stat
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import astuple, dataclass, replace
 from pathlib import Path
@@ -99,9 +100,11 @@ def _unreadable_issue(output: Path, exc: OSError) -> ValidationIssue:
     as ``run_manifest_not_a_file`` says it of the manifest, never as ``[Errno 21]``.
     """
     folders = [
-        path for path in (output / DESCRIPTION_FILENAME, output / RECORDS_FILENAME) if path.is_dir()
+        path
+        for path in (output / DESCRIPTION_FILENAME, output / RECORDS_FILENAME)
+        if _is_folder(path)
     ]
-    if not folders:
+    if not folders or not _concerns(exc, folders):
         message = f"The experiment description or its records file cannot be read: {exc}."
         return error("description_unreadable", message, (), "Fix or remove the file.")
     names = " and ".join(path.name for path in folders)
@@ -113,8 +116,23 @@ def _unreadable_issue(output: Path, exc: OSError) -> ValidationIssue:
         [path.as_posix() for path in folders],
         f"Move or rename {'that folder' if len(folders) == 1 else 'those folders'} "
         "(preprocessing never writes a folder of that name), or choose another output folder, "
-        "then run again.",
+        "then try again.",
     )
+
+
+def _is_folder(path: Path) -> bool:
+    """Return whether ``path`` itself is a folder, never raising (a refused ``stat`` is False)."""
+    try:
+        return stat.S_ISDIR(path.lstat().st_mode)
+    except OSError:
+        return False
+
+
+def _concerns(exc: OSError, folders: list[Path]) -> bool:
+    """Return whether ``exc`` is about one of ``folders``, so no other error is hidden (#673)."""
+    if not isinstance(exc.filename, str | Path):  # none, or a descriptor: a read of a folder
+        return True
+    return any(Path(exc.filename) == path for path in folders)
 
 
 def layout_refusal(found: RunDescription | None) -> ValidationIssue | None:
