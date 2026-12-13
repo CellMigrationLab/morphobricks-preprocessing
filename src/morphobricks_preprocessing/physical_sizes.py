@@ -35,6 +35,7 @@ from .length_units import space_unit as space_unit
 from .ngff_scale import read_scale
 from .svs_slide import aperio_mpp, is_svs_name
 from .tiff_size_values import (
+    _IMAGEJ_TIME_UNITS,
     _TIME_UNITS,
     METADATA_READ_ERRORS,
     TIFF_OPEN_ERRORS,
@@ -547,7 +548,7 @@ def _imagej_sizes(tif: tifffile.TiffFile) -> PhysicalSizes:
     units = {axis: _imagej_unit(value) for axis, value in given.items()}
     page = tif.pages.first
     given_time = meta.get("tunit", "sec")
-    time_unit = _TIME_UNITS.get(_imagej_text(given_time))
+    time_unit = _IMAGEJ_TIME_UNITS.get(_imagej_text(given_time))
     read = {axis: _resolution(axis, page.tags.get(f"{axis}Resolution")) for axis in "XY"}
     read["Z"] = _header_size("Z", meta.get("spacing"))
     given_sizes = {axis: size for axis, (size, _) in read.items()}

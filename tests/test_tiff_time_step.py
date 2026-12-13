@@ -79,3 +79,31 @@ def test_the_folder_check_names_the_time_unit_when_x_and_y_are_calibrated(tmp_pa
     assert found.paths == ("a.tif",)
     assert "T in 'd'" in found.message
     assert "cannot be stated in calibration.csv" in found.action
+
+
+@pytest.mark.parametrize(
+    ("tunit", "name"),
+    [
+        ("hr", "hour"),
+        ("msec", "millisecond"),
+        ("minute", "minute"),
+        ("\\u00B5sec", "microsecond"),  # as ImageJ writes a typed "usec" (ImageProperties)
+        ("HR", "hour"),  # ImageJ time units are read in lower case, as before
+    ],
+)
+def test_imagej_time_unit_spellings_are_known(tmp_path, tunit, name):
+    sizes = read_physical_sizes(write_imagej(tmp_path / "a.tif", 2, tunit))
+    assert (sizes.t, sizes.time_unit, sizes.unsupported_units) == (2.0, name, ())
+
+
+def test_usec_is_not_an_imagej_time_unit(tmp_path):
+    sizes = read_physical_sizes(write_imagej(tmp_path / "a.tif", 2, "usec"))
+    assert (sizes.t, sizes.unsupported_units) == (None, (("T", "usec"),))
+
+
+@pytest.mark.parametrize("unit", ["hr", "msec", "minute", "µsec"])
+def test_imagej_only_spellings_are_not_read_in_ome_xml(tmp_path, unit):
+    path = tmp_path / "a.tif"  # UTF-8 bytes: tifffile writes text descriptions as ASCII
+    tifffile.imwrite(path, np.zeros((3, 4, 4), np.uint8), description=ome_xml(2, unit).encode())
+    sizes = read_physical_sizes(path)
+    assert (sizes.t, sizes.unsupported_units) == (None, (("T", unit),))

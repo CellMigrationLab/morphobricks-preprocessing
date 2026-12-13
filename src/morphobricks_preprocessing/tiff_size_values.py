@@ -45,6 +45,18 @@ _TIME_UNITS = {
 }
 """The time units a step is read in, as OME-NGFF (UDUNITS-2) names, by their spellings."""
 
+# ImageJ's own spellings (tunit), never read in OME-XML: ImageJ documents "sec" and "msec"
+# (ij.measure.Calibration) and writes a typed "usec" as "\u00B5sec" (ij.plugin.filter.
+# ImageProperties), so a bare "usec" is not ImageJ's; "hr" and "minute" by owner decision of
+# 13 December 2026. Matched exactly after _imagej_text (lower case, escapes decoded).
+_IMAGEJ_TIME_UNITS = {
+    **_TIME_UNITS,
+    "msec": "millisecond",
+    "µsec": "microsecond",
+    "minute": "minute",
+    "hr": "hour",
+}
+
 _TIME_NAMES = frozenset(_TIME_UNITS.values())
 # OME-NGFF writes the UDUNITS-2 names themselves ("second"); "day" is none of them (#555).
 _NGFF_TIME_UNITS = {**_TIME_UNITS, **{name: name for name in _TIME_NAMES}}

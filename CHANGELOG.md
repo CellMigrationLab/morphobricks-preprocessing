@@ -51,6 +51,13 @@ v0.5.1: no run before v0.5.1 is read.)
   written; its value is still validated (`invalid_physical_calibration`). The UDUNITS-2 names
   `second`, `minute`, ... are read in any case (`Second`). A rerun records such a time step as
   unknown.
+- **ImageJ time units `msec`, `µsec`, `minute` and `hr` are read** (owner decision of 13 December
+  2026). An ImageJ `finterval` with the `tunit` `msec` (ImageJ's documented spelling), `µsec`
+  (written `\u00B5sec`, ImageJ's form of a typed `usec`), `minute` or `hr` was unknown and named
+  by `unsupported_pixel_size_unit`; it is now a time step in milliseconds, microseconds, minutes
+  or hours. Exact spellings, read in lower case as the other ImageJ time units; `usec` is still
+  unknown (ImageJ does not write it), and OME `TimeIncrementUnit` does not accept these ImageJ
+  spellings. A rerun records the new time steps.
 
 ### Fixed
 
