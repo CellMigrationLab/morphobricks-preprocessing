@@ -8,7 +8,7 @@ from __future__ import annotations
 
 # Image name endings removed to give the position identifier, longest first, so
 # that "img_01.ome.tif" and "img_01.ome.zarr" both give "img_01".
-IMAGE_SUFFIXES = (".ome.tiff", ".ome.tif", ".ome.zarr", ".tiff", ".tif", ".zarr")
+IMAGE_SUFFIXES = (".ome.tiff", ".ome.tif", ".ome.zarr", ".tiff", ".tif", ".zarr", ".svs")
 
 
 # The extensions position_id removes: the images this brick reads, then the other formats
@@ -26,8 +26,8 @@ def position_id(image: str) -> str:
     position within its technical repeat. The full position (field of view) key
     is ``condition``, ``biological_repeat``, ``technical_repeat`` and this
     identifier (contract §1). The extension is ``.tif``, ``.tiff`` or ``.zarr``
-    (any case), together with a preceding ``.ome``, or one of the other image
-    formats MorphoBricks bricks read (``.png``, ``.jpg``, ``.jpeg``, ``.bmp``,
+    (any case), together with a preceding ``.ome``, or ``.svs`` (an Aperio slide), or one
+    of the other image formats MorphoBricks bricks read (``.png``, ``.jpg``, ``.jpeg``, ``.bmp``,
     ``.gif``, ``.npy``; :data:`NAME_SUFFIXES`), so every brick names a position
     with this one function (MorphoBricks D85).
 
@@ -61,6 +61,9 @@ def position_id(image: str) -> str:
 
 
 TIFF_SUFFIXES = (".tif", ".tiff")
+# The TIFF files discovery takes as images: TIFF, and Aperio SVS slides (a TIFF variant whose
+# baseline alone is read, :mod:`.svs_slide`, issue #294). Masks are TIFF only.
+IMAGE_FILE_SUFFIXES = (*TIFF_SUFFIXES, ".svs")
 
 # Files and folders created by operating systems and tools, not by users. They
 # are skipped without a warning so that copying an experiment from a Mac or
@@ -80,3 +83,8 @@ def is_system_name(name: str) -> bool:
 def is_tiff_name(name: str) -> bool:
     """Return True if ``name`` has a TIFF extension (``.tif`` or ``.tiff``, any case)."""
     return name.lower().endswith(TIFF_SUFFIXES)
+
+
+def is_image_file_name(name: str) -> bool:
+    """Return True if discovery takes the file ``name`` as an image: TIFF or Aperio SVS."""
+    return name.lower().endswith(IMAGE_FILE_SUFFIXES)

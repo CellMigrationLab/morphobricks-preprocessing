@@ -33,6 +33,7 @@ from .length_units import SPACE_UNITS as SPACE_UNITS
 from .length_units import UnsupportedUnitError as UnsupportedUnitError
 from .length_units import space_unit as space_unit
 from .ngff_scale import read_scale
+from .svs_slide import aperio_mpp
 from .tiff_size_values import (
     METADATA_READ_ERRORS,
     TIFF_OPEN_ERRORS,
@@ -65,6 +66,7 @@ _TIME_UNITS = {
 # The OME schema's unit when a PhysicalSize*Unit attribute is left out.
 _OME_DEFAULT_SPACE_UNIT = "µm"
 _OME_DEFAULT_TIME_UNIT = "s"
+_MPP_UNITS = {"X": "micrometer", "Y": "micrometer", "Z": None}  # Aperio MPP: µm per pixel
 
 
 @dataclass(frozen=True, eq=False)
@@ -492,7 +494,7 @@ def _tiff_sizes(tif: tifffile.TiffFile) -> PhysicalSizes:
     (:data:`.tiff_size_values.METADATA_READ_ERRORS`), gives no sizes, with what is wrong in
     ``invalid`` (audits m6 and A-m6, the TIFF twin of issue #94): never read as merely
     uncalibrated. So does a file without pages (rc5), which tifffile opens with a log
-    message only.
+    message only. An Aperio SVS file's X and Y are its ``MPP`` (:func:`.svs_slide.aperio_mpp`).
     """
     try:
         if not tif.pages:  # tifffile opens it, but there is no image to have a size
@@ -502,6 +504,9 @@ def _tiff_sizes(tif: tifffile.TiffFile) -> PhysicalSizes:
                 return _ome_sizes(tif.ome_metadata)
             except ElementTree.ParseError as exc:
                 return PhysicalSizes(invalid=f"the OME-XML metadata cannot be read ({exc})")
+        if tif.is_svs:  # the baseline's Aperio MPP, X and Y in micrometres (.svs_slide)
+            mpp, problem = aperio_mpp(tif)
+            return _with_invalid(_sizes(mpp, mpp, None, None, _MPP_UNITS, None), [problem])
         return _imagej_sizes(tif) if tif.is_imagej else PhysicalSizes()
     except METADATA_READ_ERRORS as exc:
         return PhysicalSizes(invalid=f"the TIFF metadata cannot be read ({_error(exc)})")

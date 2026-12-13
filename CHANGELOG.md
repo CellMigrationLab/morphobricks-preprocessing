@@ -6,6 +6,19 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## Unreleased
+
+### Added
+
+- **Aperio SVS slides are read by their baseline image** (#294, owner decision of 12 December
+  2026). A `.svs` file that tifffile identifies as Aperio SVS is one RGB image: its
+  full-resolution baseline, read by window or block. The thumbnail, label, macro and reduced
+  levels are never decoded and are named by the new warning `svs_baseline_only`
+  (`TiffMetadata.ignored_series`). The pixel size is the slide's `MPP`; without one the slide
+  is uncalibrated. Any other multi-series file, an Aperio file renamed `.tif` included, is still
+  `multiple_series`; NDPI is unchanged (not read). `convert --store ome-zarr` copies the
+  baseline only.
+
 ## v0.10.1 (10 December 2026)
 
 Patch release: the gaps a new user met before reaching the next brick in the clean-environment

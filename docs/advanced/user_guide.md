@@ -1056,6 +1056,15 @@ run the experiment in the app of cell 3. Then:
   The axis roles must agree with the axes their metadata names (Reference D step 2); a file whose
   axes you know better than its header is saved as a named-axis copy first. A plain stack
   of pages without axis metadata is read with the roles you confirm (a warning).
+- **Aperio SVS slides:** `.svs` (any case) files are read as RGB images (axes `YXS`, three colour
+  samples). Only the full-resolution baseline image is analysed: the reduced resolution levels
+  and the thumbnail, label and macro images are never read, and the warning
+  `svs_baseline_only` says so. The pixel size is the slide's `MPP` (micrometres per pixel)
+  when its description gives one; otherwise the slide is uncalibrated (state the size with
+  `calibrate` if you know it). A large slide is read in windows or blocks, never whole. An SVS
+  file with other images in it, or renamed `.tif`, is refused (`multiple_series`). Other
+  scanner formats (for example Hamamatsu `.ndpi`) are not read yet: export the full-resolution
+  image as TIFF or OME-Zarr first. `convert --store ome-zarr` writes the baseline only.
 - **OME-Zarr images:** OME-NGFF 0.4 and 0.5 (needs the `zarr` extra; 0.5 needs Python 3.11
   or newer). Their axes (time, channel, z, y, x) come from their metadata, and they are
   read only with those roles: roles that give an axis another role (its depth as time,
@@ -1093,8 +1102,9 @@ run the experiment in the app of cell 3. Then:
   older name `fluorescence` for separate-channel images. In the normal described workflow, use
   the published description as the authoritative record of what your channels represent.
 - **Pyramidal images:** only the full-resolution level is read.
-- **Not supported yet:** files with several positions or scenes (several image series),
-  and position or tile axes. Export each position as its own file.
+- **Not supported yet:** files with several positions or scenes (several image series; an
+  Aperio SVS slide's associated images aside), and position or tile axes. Export each
+  position as its own file.
 
 ## Reference D: the notebook app, widget by widget
 
@@ -1559,7 +1569,8 @@ continues.
 | `unreadable_tiff` | Error | A TIFF file cannot be opened. Export it again, or exclude it. |
 | `unreadable_ome_zarr` | Error | A `.zarr` folder is not an OME-Zarr image that can be read; the message says why. That includes an image whose metadata do not name its axes (OME-NGFF 0.3 to 0.5 require them), and every OME-NGFF 0.1 or 0.2 store (their metadata never name the axes): the axes are never guessed. Re-save an 0.1 or 0.2 store as OME-NGFF 0.4 or later. Export it again as OME-Zarr (OME-NGFF 0.4 or 0.5) with its axes, or exclude it. |
 | `ome_zarr_axes_mismatch` | Error | An OME-Zarr image declares an axis with several planes that the experiment has no role for (or has no X/Y), or the confirmed roles give one of its axes another role than its metadata declares (for example its depth `z` confirmed as time `T`); the message names each image with its declared axes and the confirmed roles. An OME-Zarr image is read only with the roles it declares. Check the axis roles, or process it separately. |
-| `multiple_series` | Error | A file or OME-Zarr folder holds several images (positions, scenes, series, wells or fields). Export them separately, or exclude it. |
+| `multiple_series` | Error | A file or OME-Zarr folder holds several images (positions, scenes, series, wells or fields). Export them separately, or exclude it. An Aperio SVS slide (`.svs`) is not refused for its thumbnail, label and macro images (see `svs_baseline_only`). |
+| `svs_baseline_only` | Warning | Aperio SVS slides: only the full-resolution baseline image is analysed; the reduced resolution levels and the associated images (thumbnail, label, macro) are not read. No action needed if the baseline is the image to analyse. |
 | `unsupported_dtype` | Error | Unsupported pixel type (e.g. float16). Convert, or exclude it. |
 | `mixed_dtypes` | Error | Images have different pixel types. Process them separately or convert. With a saved experiment description the images are compared within each unit (and, in the run, among units of the same image type): colour (RGB) and fluorescence units in one description are not reported here but stop the run with `R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`. |
 | `different_channel_counts` | Error | Images of one folder have different numbers of channels (an image without a channel dimension has one). Folders may differ; the images of one folder (one acquisition) must not: move the others into a folder of their own, or exclude them. If a dimension got the channel role by mistake, correct the axis roles. |
