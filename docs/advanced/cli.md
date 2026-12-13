@@ -984,6 +984,7 @@ morphobricks-preprocessing tissue-mask --output my_experiment_MorphoBricks_Prepr
 | `--image PATH` | Create a mask only for this image, relative to the experiment folder (repeatable); other images receive no mask | every image of a unit declared rgb |
 | `--masks FOLDER` | Only when the run has no masks folder: the new, empty masks folder to create and record | `<experiment>_masks` beside the experiment folder |
 | `--rule RULE` | `he_tissue_v2` (the white measured from each image) or `he_tissue_v1` (the white fixed at 255) | `he_tissue_v2` |
+| `--route ROUTE` | `auto` (the whole image at once when it fits the 1 GiB memory budget, else by tiles), `whole_plane` or `tiled`; both write the same mask, and neither switches by itself after a refusal | `auto` |
 
 Inspect the masks (the notebook's preview, or the printed "kept" share) before declaring them.
 The rule, its limits, where the files go, retries and reuse, and how a run without a masks folder

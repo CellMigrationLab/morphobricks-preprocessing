@@ -4,7 +4,9 @@
 > the notebook card, with the default rule `he_tissue_v2`; the rule is **provisional** and its
 > validation requirements below are still open. How to use it is in
 > [Masks](../../advanced/masks.md#he-tissue-masks). The status lines below record the design
-> as it was decided; the tiled version for whole slides is roadmap item B4.
+> as it was decided. The tiled route for whole slides (roadmap B4, Spec ADR 0005 BM15 amendment
+> of 13 December 2026) is implemented: same file and lineage line as the whole-plane route,
+> chosen by `route="auto"` from the memory plan (contract §15.3).
 
 - **Status:** design (roadmap item I0, merged #312). **I1 implements it** with the rule
   `he_tissue_v1` **provisional** (not frozen); see [Implementation notes (I1)](#implementation-notes-i1)
@@ -205,7 +207,9 @@ background (`max(OD) < 0.08`) never fires and `H >= 0.05` holds everywhere: the 
 
 1. the white, per channel: the median of the pixels whose `R + G + B` is at or above the 99.9th
    percentile of `R + G + B` (NumPy `percentile`, method `linear`), raised to at least 1
-   (`he_tissue_rule.estimate_white`; counting only, no colour maths);
+   (`he_tissue_rule.white_from_histogram`, computed from the exact integer joint histogram of
+   `R + G + B` and each channel so that the whole-plane and tiled routes share it; counting
+   only, no colour maths);
 2. the plane rescaled with normalization's `rescale_to_white` (N69:
    `clip(rint(I * 255 / white), 0, 255)` as `uint8`, `rint` half to even);
 3. v1's components, thresholds and clean-up, unchanged, on the rescaled plane (`E` and `H` from
