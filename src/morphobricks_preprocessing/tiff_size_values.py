@@ -48,7 +48,8 @@ _TIME_UNITS = {
 # ImageJ's own spellings (tunit), never read in OME-XML: ImageJ documents "sec" and "msec"
 # (ij.measure.Calibration) and writes a typed "usec" as "\u00B5sec" (ij.plugin.filter.
 # ImageProperties), so a bare "usec" is not ImageJ's; "hr" and "minute" by owner decision of
-# 13 December 2026. Matched exactly after _imagej_text (lower case, escapes decoded).
+# 13 December 2026. Matched exactly after _imagej_text (escapes decoded), except the names in
+# _ANY_CASE_TIME_UNITS.
 _IMAGEJ_TIME_UNITS = {
     **_TIME_UNITS,
     "msec": "millisecond",
@@ -56,6 +57,14 @@ _IMAGEJ_TIME_UNITS = {
     "minute": "minute",
     "hr": "hour",
 }
+
+# The ImageJ spellings read in any case (owner decision of 13 December 2026, the time twin of
+# #554): those no case variant of which means another unit. Every other spelling is a symbol
+# or carries an SI prefix, and its case is its meaning: "ms" is a millisecond and "Ms" a
+# megasecond, "msec" and "Msec" likewise, "s" a second and "S" a siemens, "h" an hour and "H"
+# a henry, "us", "µs" and "µsec" against the microsiemens "uS" and "µS", "ns" against "Ns"
+# (a newton second). Those are matched exactly, so "MSEC" (milli or mega) is not read.
+_ANY_CASE_TIME_UNITS = frozenset({"sec", "min", "minute", "hr"})
 
 _TIME_NAMES = frozenset(_TIME_UNITS.values())
 # OME-NGFF writes the UDUNITS-2 names themselves ("second"); "day" is none of them (#555).
@@ -145,14 +154,29 @@ def _imagej_unit(value: object) -> str | None:
 
 
 def _imagej_text(value: object) -> str:
-    r"""Return an ImageJ time unit in lower case, with its ``\uXXXX`` escapes decoded.
+    r"""Return an ImageJ time unit with its ``\uXXXX`` escapes decoded, in its own case.
 
     Length units are read by ``space_unit``, with their exact short symbols (#554).
 
     ImageJ writes non-ASCII characters as ``\u00B5`` in the TIFF description, and
-    tifffile returns them as written, so ``\u00B5m`` is a micrometre.
+    tifffile returns them as written, so ``\u00B5sec`` is a microsecond.
     """
-    return _decode_escapes(str(value or "")).strip().lower()
+    return _decode_escapes(str(value or "")).strip()
+
+
+def _imagej_time_unit(value: object) -> str | None:
+    """Return the OME-NGFF name of an ImageJ time unit; None when not a known one.
+
+    Matched exactly (``Ms`` is a megasecond, never read as ``ms``), except the names of
+    :data:`_ANY_CASE_TIME_UNITS` (``SEC``, ``Min``, ``HR``), which no other unit is spelled
+    as in another case. An unknown unit gives None, and the caller names it as written
+    (``unsupported_pixel_size_unit``).
+    """
+    text = _imagej_text(value)
+    known = _IMAGEJ_TIME_UNITS.get(text)
+    if known is None and text.lower() in _ANY_CASE_TIME_UNITS:
+        known = _IMAGEJ_TIME_UNITS[text.lower()]
+    return known
 
 
 def _resolution(axis: str, tag: tifffile.TiffTag | None) -> tuple[float | None, str | None]:
