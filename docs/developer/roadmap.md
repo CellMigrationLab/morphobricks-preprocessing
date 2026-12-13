@@ -63,8 +63,13 @@ noted.
   `inspection/` folder and `inspection.json` (M).
 - B3. `tissue-mask` writes compressed registered masks with a `purpose` (I3) and their inspection
   outputs (S–M).
-- B4. A tiled H&E tissue mask for whole slides (a whole-plane read is 8.8 GiB on CMU-1) (M–L;
-  needs the ADR 0005 BM15 amendment).
+- B4. A tiled H&E tissue mask for whole slides (a whole-plane read is 8.8 GiB on CMU-1) (M–L).
+  Implemented (PR #669) after the ADR 0005 BM15 amendment of 13 December 2026 (TM1-TM11):
+  `route="auto"` (default), `"whole_plane"`, `"tiled"`; the same file and lineage line on both
+  routes (TC1-TC10 tests). Not yet run on a real whole slide (CMU-1).
+- B5. A windowed mask step: `masks` (validation and conversion) still reads a mask as a whole
+  plane, so a whole-slide tissue mask written by B4 cannot yet pass the mask step within the
+  memory budget (owner answer of 13 December 2026: a separate item from B4) (M).
 
 **C. 3-D: tag, report and hand off (ADR 0009, ADR 0010)**
 - C0. MorphoFeature's guard against Z and mixed runs, ADR 0009 P-2 (M; **MorphoFeature**; gates
@@ -126,10 +131,10 @@ fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, 
 ```text
 Now:      A1 lab datasets                      F confirm, then fix
           D1 run-through, D2 decision, D3-D5   B1 rendering, then B2, B3, A4
+          B4 review, then B5
           C1 consumer manifest, then C2
 
 Blocked:  C0 (MorphoFeature P-2)    then C3, C4, C6, C7, A2
-          ADR 0005 BM15 amendment   then B4
           Spec adopts #118          then E1-E5
 
 Last:     H1-H4, after every other item
@@ -140,7 +145,7 @@ Last:     H1-H4, after every other item
 1. Step 4 (Compare groups): keep, or remove its intensity checks (D2).
 2. Large slides in Stable 2: G1-G4 and A3 now, or after?
 3. Reopen #294 for the SVS baseline step? (Decided 12 December 2026: yes, `.svs` only.)
-4. The ADR 0005 BM15 amendment for the tiled tissue mask (B4).
+4. The ADR 0005 BM15 amendment for the tiled tissue mask (B4). (Accepted 13 December 2026.)
 5. Spec #118: accept it, and before or after Stable 2?
 6. Blocking documentation gates at the release (H3)?
 7. Whether the 0.10.2 tag ships first, with Stable 2 as the next minor after it.

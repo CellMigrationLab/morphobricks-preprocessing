@@ -88,14 +88,6 @@
    "size": 181,
    "what": "clone ~ notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb#3. Run preprocessing"
   },
-  "G5 src/morphobricks_preprocessing/cli_convert.py::add_convert_parser body ~ src/morphobricks_preprocessing/cli_tissue_mask.py::add_tissue_mask_parser": {
-   "file": "src/morphobricks_preprocessing/cli_convert.py",
-   "function": "add_convert_parser",
-   "gate": "G5",
-   "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 7,
-   "what": "body ~ src/morphobricks_preprocessing/cli_tissue_mask.py::add_tissue_mask_parser"
-  },
   "G5 src/morphobricks_preprocessing/cli_describe_options.py::add_describe_parser body ~ src/morphobricks_preprocessing/cli_tissue_mask.py::add_tissue_mask_parser": {
    "file": "src/morphobricks_preprocessing/cli_describe_options.py",
    "function": "add_describe_parser",

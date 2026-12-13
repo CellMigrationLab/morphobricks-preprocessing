@@ -14,6 +14,8 @@ least one unit declared ``rgb``. It calls the same functions as the command line
 3. **New mask ID:** typed by the user, never proposed.
 4. **Write** every chosen position, only on this click; then the files written, the retries that
    changed nothing, and the next steps (declare the mask binary, run again, Describe the masks).
+   An image computed by tiles (too large for a preview) is shown as the picture of its written
+   mask (:func:`.he_tissue_thumbnail.tissue_mask_thumbnail`, read by windows).
 
 A disabled button names what blocks it; a refusal during the write is a red card naming the
 position. Nothing is computed until the user clicks.
@@ -37,7 +39,12 @@ import numpy as np
 
 from . import notebook_style as ui
 from .content_memo import ContentMemo
-from .dataset_tissue import DEFAULT_RULE, TissueMasksRefused, generate_tissue_masks
+from .dataset_tissue import (
+    DEFAULT_RULE,
+    TissueMasksRefused,
+    generate_tissue_masks,
+    tissue_mask_picture,
+)
 from .fingerprint import current_fingerprint
 from .manifest import MANIFEST_FILENAME
 from .mask_conversion import _check_case_collision, _check_output_id
@@ -89,6 +96,12 @@ def shares_line(fractions: object) -> str:
         ("empty", "background"),
     ]
     return " · ".join(f"{label} {100 * fractions[key]:.1f} %" for label, key in parts)
+
+
+def _route_text(result: object) -> str:
+    """Return how one mask was computed (the whole image at once, or by tiles), or nothing."""
+    route = getattr(result, "execution", {}).get("route")
+    return "" if route is None else f" ({route.replace('_', '-')} route)"
 
 
 class TissueMaskCard:
@@ -390,7 +403,27 @@ class TissueMaskCard:
         lines += tissue_next_steps((r.mask_id for r in results), self._run.masks_root).splitlines()
         self.status.value = ui.status("ok", "The tissue mask is written.", lines)
         rows = "".join(
-            f"<li>{html.escape(r.path)}: kept {100 * r.fractions['kept']:.1f} %</li>"
+            f"<li>{html.escape(r.path)}: kept {100 * r.fractions['kept']:.1f} %"
+            f"{_route_text(r)}</li>"
             for r in results
         )
         self.result.value = f"<ul>{rows}</ul>"
+        self._show_thumbnail(results)
+
+    def _show_thumbnail(self, results: list) -> None:
+        """Show the written mask of the first image computed by tiles (it has no preview)."""
+        tiled = [r for r in results if getattr(r, "execution", {}).get("route") == "tiled"]
+        ui.set_visible(self.picture, False)
+        if not tiled:
+            return
+        try:
+            picture = tissue_mask_picture(self._run, tiled[0])
+        except REFUSALS as exc:  # the mask is written; only its picture is missing
+            self.result.value += ui.status("warn", "No picture of the written mask.", [str(exc)])
+            return
+        self.picture.value = picture
+        ui.set_visible(self.picture, True)
+        self.result.value += (
+            f"<p>The picture shows the written mask of {html.escape(tiled[0].path)} "
+            "(white: kept, black: left out), reduced to at most 1024 pixels a side.</p>"
+        )

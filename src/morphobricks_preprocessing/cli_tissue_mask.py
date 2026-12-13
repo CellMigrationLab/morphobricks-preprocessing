@@ -1,29 +1,35 @@
 """The command line's ``tissue-mask``: the opt-in H&E tissue mask helper (Spec ADR 0005 BM15).
 
-``tissue-mask --output FOLDER --to NEW_ID`` writes, for every image of the run in ``--output`` whose
-unit is declared ``rgb`` (or only the ``--image`` paths given, repeatable), its H&E tissue mask as
-the new ``binary`` region mask ``NEW_ID`` (``RunInputs.he_tissue_mask``, rule ``he_tissue_v2`` by
-default, provisional): nuclei, red blood cells and empty space left out, sizes in pixels. The
-outputs go to the run's masks folder, each with its line of ``mask_lineage.jsonl``; the image is
-never changed and nothing is overwritten. A same call again is a no-op, unless a code identity is
-unverified: such a mask is written but never reused, so a retry is refused. The command prints what
-it wrote, the kept share, and the next steps (declare the mask ``binary``, run preprocessing and the
-masks step again, use it as a region: ``region_mask`` in the next brick's settings). A run with
-no masks folder gets one first (``<experiment>_masks`` beside the experiment, or ``--masks
-FOLDER``), recorded as ``run --masks`` records it (:mod:`.tissue_masks_folder`), said in one
-line. It stops at the first refusal (exit status 1), naming it; the
-images written before it stay written. Without scikit-image it names the extra to install and writes
-nothing (exit status 1).
+``tissue-mask --output FOLDER --to NEW_ID`` writes, for every image of the run in ``--output``
+whose unit is declared ``rgb`` (or only the ``--image`` paths given, repeatable), its H&E tissue
+mask as the new ``binary`` region mask ``NEW_ID`` (``RunInputs.he_tissue_mask``, rule
+``he_tissue_v2`` by default, provisional; ``--route`` auto by default: the whole image at once when
+it fits the memory budget, else by tiles, the same mask either way, and the route printed per
+image): nuclei, red blood cells and empty space left out, sizes in pixels. The outputs go to the
+run's masks folder, each with its line of ``mask_lineage.jsonl``; the image is never changed and
+nothing is overwritten. A same call again is a no-op, unless a code identity is unverified: such a
+mask is written but never reused, so a retry is refused. The command prints what it wrote, the kept
+share, and the next steps (declare the mask ``binary``, run preprocessing and the masks step again,
+use it as a region: ``region_mask`` in the next brick's settings). A run with no masks folder gets
+one first (``<experiment>_masks`` beside the experiment, or ``--masks FOLDER``), recorded as ``run
+--masks`` records it (:mod:`.tissue_masks_folder`), said in one line. It stops at the first refusal
+(exit status 1), naming it; the images written before it stay written. Without scikit-image it
+names the extra to install and writes nothing (exit status 1).
 """
 
 from __future__ import annotations
 
 import argparse
 
+from .cli_run_options import parse_size, parse_workers
 from .dataset_tissue import (
+    AUTO,
+    DEFAULT_MEMORY_LIMIT,
     DEFAULT_RULE,
     MASKS_FOLDER_RECORDED,
     NO_RGB,
+    ROUTES,
+    RouteChoice,
     TissueMasks,
     TissueMasksRefused,
     generate_tissue_masks,
@@ -102,7 +108,44 @@ the next commands to run.""",
         help=f"the fixed rule (default {DEFAULT_RULE}, the white estimated from each image; or "
         "he_tissue_v1, the white fixed at 255; both provisional)",
     )
+    return _with_route(tissue)
+
+
+def _with_route(tissue: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    """Add ``--route``, ``--memory-limit`` and ``--workers`` (Spec ADR 0005 TM10); return it."""
+    tissue.add_argument(
+        "--route",
+        default=AUTO,
+        choices=(AUTO, *ROUTES),
+        help="how each mask is computed; both routes write the same mask. auto (default): the "
+        "whole image at once when it fits the memory budget (1 GiB), else by tiles (whole "
+        "slides); whole_plane or tiled to choose one. Neither switches by itself after a "
+        "refusal",
+    )
+    tissue.add_argument(
+        "--memory-limit",
+        type=parse_size,
+        default=DEFAULT_MEMORY_LIMIT,
+        metavar="SIZE",
+        help="working-memory budget of each mask, e.g. 4GiB (default: 1GiB); auto computes an "
+        "image at once only when it fits, and a route over it is refused",
+    )
+    tissue.add_argument(
+        "--workers",
+        type=_threads,
+        default=1,
+        metavar="N",
+        help="threads computing the tiles of the tiled route (default 1); each needs its own "
+        "share of --memory-limit. Does not change the masks",
+    )
     return tissue
+
+
+def _threads(text: str) -> int:
+    """Parse ``--workers``: a whole number of at least 1 (no ``auto`` here)."""
+    if text == "auto":
+        raise argparse.ArgumentTypeError("'auto' is not offered here; give a whole number.")
+    return parse_workers(text)
 
 
 _OWN_WORDS = {
@@ -142,6 +185,7 @@ def tissue_mask_command(args: argparse.Namespace) -> int:
             rule=args.rule,
             images=tuple(args.image) or None,
             masks_folder=args.masks,
+            route=RouteChoice(args.route, args.memory_limit, args.workers),
             before_each=show,
         )
     except TissueMasksRefused as exc:
@@ -189,6 +233,9 @@ def _image_line(image: str, result: object) -> str:
     line = f"{image}: mask {state} to {result.path}; retained area: {kept:.1f} % of the image"
     if kept == 0:
         line += " (empty region: no tissue pixels retained; inspect this image)"
+    route = result.execution.get("route")
+    if route is not None:
+        line += f"; computed on the {route.replace('_', '-')} route"
     return line if result.reusable else f"{line}; {NOT_REUSED}"
 
 

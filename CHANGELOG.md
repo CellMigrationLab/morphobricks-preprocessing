@@ -22,6 +22,24 @@ v0.5.1: no run before v0.5.1 is read.)
   (`undefined="nan"`, a fibre map), its empty blocks drawn magenta. The constants are in
   contract §23. Nothing writes `inspection/` or `inspection.json` yet (B2), and no existing
   output changes: `preview_render.png_bytes` names its zlib level `ZLIB_LEVEL` (6, unchanged).
+- **The H&E tissue mask of a whole slide, by tiles (Spec ADR 0005 BM15 amendment of 13 December
+  2026, TM1-TM11; roadmap B4).** `RunInputs.he_tissue_mask`, `generate_tissue_masks` and
+  `tissue-mask` take a route: `"auto"` (the default, `--route auto`) computes the whole plane at
+  once when its plan (112 bytes per pixel) fits the memory budget (1 GiB), else by tiles of
+  4096 px read by windows, with each clean-up step's halo taken from the rule record; `"whole_plane"`
+  and `"tiled"` choose one. Both routes write the same file, byte for byte, and the same lineage
+  line (rule record, `rule_sha256` and keys unchanged), so a mask is reused across routes; a
+  route that cannot run is refused naming the other, never switched or approximated. The v2
+  white is now taken from an exact integer joint histogram by one function both routes call
+  (`he_tissue_rule.white_from_histogram`, NumPy's `linear` percentile and median reproduced on
+  counts, checked against NumPy on random planes). `TissueMaskResult.execution` and the
+  command's image line name the route; nothing is written beside the mask. `tissue-mask` takes
+  `--route`, `--memory-limit` and `--workers` (`generate_tissue_masks(route=RouteChoice(...))`).
+  An image computed by tiles has no preview: the notebook card shows the picture of the written
+  mask after writing it (`he_tissue_thumbnail.tissue_mask_thumbnail`, in Python). Measured on a
+  synthetic 6000 x 6000 H&E plane: whole-plane 13.0 s, peak RSS 3.3 GiB; tiled 13.5 s, peak RSS
+  0.6 GiB, the same output digest (`tools/benchmark_tissue_tiles.py`). The mask step still reads
+  a mask whole (roadmap B5).
 - **Aperio SVS slides are read by their baseline image** (#294, owner decision of 12 December
   2026). A `.svs` file that tifffile identifies as Aperio SVS is one RGB image: its
   full-resolution baseline, read by window or block. The thumbnail, label, macro and reduced
@@ -32,6 +50,18 @@ v0.5.1: no run before v0.5.1 is read.)
   baseline only.
 
 ### Changed
+
+- **H&E tissue masks of images over about 9.5 million pixels are computed by tiles.** Under the
+  default `--route auto` (1 GiB budget), such an image is now read by windows. One that cannot
+  be read by windows (a side of 1 pixel, an NDPI JPEG layout, subsampled colour other than
+  JPEG, or another layout the window reader cannot plan) is refused on the tiled route, and the
+  whole-plane route is refused over the budget too: give a larger `--memory-limit` (Python:
+  `RouteChoice(memory_limit=...)`) to compute it at once, as before.
+- **`preview_he_tissue_mask` refuses a plane whose whole-plane plan is over `memory_limit`**
+  (1 GiB by default, about 9.5 million pixels) instead of reading it; the notebook's **Preview**
+  of a whole slide is refused the same way, and the card shows the written mask's picture after
+  writing it instead. `he_tissue_rule.estimate_white` is replaced by `white_from_histogram`
+  (same values).
 
 - **ImageJ length units follow the shared case rule** (#554, #658): unit symbols of two letters
   or fewer (`um`, `µm`, `nm`, `mm`, ...) are matched exactly, longer names (`micron`,

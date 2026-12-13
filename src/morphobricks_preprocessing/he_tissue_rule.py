@@ -21,11 +21,12 @@ plane rescaled to its own white: v1 fixes the white at 255, so a scan whose glas
 Zenodo 4550300 cores, glass near (127, 135, 145)) read as stained everywhere and v1 kept 0 %.
 v2 estimates the white per channel as the **median of the pixels whose R + G + B is at or above
 the 99.9th percentile of R + G + B** (NumPy ``percentile``, method ``linear``), raised to at
-least 1 (:func:`estimate_white`), rescales the plane with normalization's
-``rescale_to_white`` (``clip(rint(I * 255 / white), 0, 255)`` as uint8, N69) and then applies
-v1's components unchanged to the rescaled plane. On a plane whose brightest pixels are white
-(255) the rescaling is the identity and v2 equals v1. The white is read from the plane, so a
-plane with no glass or empty space takes its brightest tissue as white (recorded in the design).
+least 1 (:func:`white_from_histogram`, from the exact joint histogram of the plane), rescales
+the plane with normalization's ``rescale_to_white`` (``clip(rint(I * 255 / white), 0, 255)``
+as uint8, N69) and then applies v1's components unchanged to the rescaled plane. On a plane
+whose brightest pixels are white (255) the rescaling is the identity and v2 equals v1. The
+white is read from the plane, so a plane with no glass or empty space takes its brightest
+tissue as white (recorded in the design).
 
 ``E`` and ``H`` are normalization's
 ``to_scalar(..., preset="he_eosin")`` ``image`` and ``exclusion`` (float32), ``OD`` its
@@ -44,6 +45,7 @@ from the border side.
 from __future__ import annotations
 
 import copy
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -188,33 +190,112 @@ def estimates_white(rule: Mapping[str, object]) -> bool:
     return "white" in rule
 
 
-def estimate_white(rgb: np.ndarray) -> tuple[float, float, float]:
-    """Return a plane's white as v2 estimates it, from its ``uint8`` ``(Y, X, 3)`` pixels.
+SUMS = 3 * 255 + 1
+"""The values ``R + G + B`` takes on ``uint8`` pixels (0 to 765)."""
+LEVELS = 256
+"""The values one ``uint8`` channel takes."""
+
+
+def joint_histogram(pixels: np.ndarray) -> np.ndarray:
+    """Return the exact joint counts ``J[c, s, v]`` of a ``uint8`` ``(3, Y, X)`` plane or window.
+
+    ``J[c, s, v]`` counts the pixels whose ``R + G + B`` is ``s`` (0 to 765) and whose channel
+    ``c`` is ``v`` (0 to 255), as ``int64`` (Spec ADR 0005 TM3). Counts of disjoint windows add
+    up exactly to the plane's, so the tiled route sums its windows' and the whole-plane route
+    takes the plane's; both then call :func:`white_from_histogram`. Pure counting.
+    """
+    sums = pixels[0].astype(np.intp)
+    sums += pixels[1]
+    sums += pixels[2]
+    sums *= LEVELS
+    joint = np.empty((3, SUMS, LEVELS), np.int64)
+    for channel in range(3):
+        index = sums + pixels[channel]
+        joint[channel] = np.bincount(index.ravel(), minlength=SUMS * LEVELS).reshape(SUMS, LEVELS)
+    return joint
+
+
+def _order_statistic(cumulative: np.ndarray, rank: int) -> int:
+    """Return the value of 0-based ``rank`` among sorted values, from their cumulative counts."""
+    return int(np.searchsorted(cumulative, rank, side="right"))
+
+
+def _linear_percentile(cumulative: np.ndarray, count: int) -> float:
+    """Return NumPy's ``percentile(values, 99.9, method="linear")`` from cumulative counts.
+
+    NumPy's own arithmetic, step by step (``numpy.lib._function_base_impl._quantile`` and
+    ``_lerp``): the virtual index ``(n - 1) * (99.9 / 100)`` in float64; at or past the last
+    index, the largest value; otherwise ``a + (b - a) * g``, or ``b - (b - a) * (1 - g)`` when
+    ``g >= 0.5``, with ``a``, ``b`` the order statistics at the index's floor and the next one
+    and ``g`` its fraction. The values are integers, so only those two order statistics matter.
+    """
+    virtual = (count - 1) * (WHITE_PERCENTILE / 100)
+    if virtual >= count - 1:
+        return float(_order_statistic(cumulative, count - 1))
+    below = math.floor(virtual)
+    low = float(_order_statistic(cumulative, below))
+    high = float(_order_statistic(cumulative, below + 1))
+    fraction = virtual - below
+    if 2 * fraction >= 1:  # NumPy's "t >= 0.5" (doubling is exact)
+        return high - (high - low) * (1 - fraction)
+    return low + (high - low) * fraction
+
+
+def _median(counts: np.ndarray) -> float:
+    """Return NumPy's ``median`` of values given by their counts (the middle one or two, halved)."""
+    cumulative = np.cumsum(counts)
+    total = int(cumulative[-1])
+    low = _order_statistic(cumulative, (total - 1) // 2)
+    high = _order_statistic(cumulative, total // 2)
+    return (float(low) + float(high)) / 2
+
+
+def white_from_histogram(joint: np.ndarray, count: int) -> tuple[float, float, float]:
+    """Return a plane's white as v2 estimates it, from its exact joint histogram (TM3).
 
     Per channel, the median of the pixels whose ``R + G + B`` is at or above the 99.9th
     percentile of ``R + G + B`` (NumPy ``percentile``, method ``linear``), raised to at least 1
-    so that normalization accepts it as a white. Pure counting: no colour maths.
+    so that normalization accepts it as a white. ``joint`` is :func:`joint_histogram` of the
+    whole plane (or the sum of its windows'), ``count`` the plane's pixels. The one
+    implementation of the statistic: both routes call it, and the tests compare it with NumPy's
+    ``percentile`` and ``median`` on the pixels. Pure counting: no colour maths.
+
+    Raises
+    ------
+    ValueError
+        When ``joint`` is not ``(3, 766, 256)`` integer counts of ``count`` pixels, or
+        ``count`` is below 1.
     """
-    total = rgb.astype(np.int32).sum(axis=-1)
-    bright = total >= np.percentile(total, WHITE_PERCENTILE, method="linear")
-    white = np.maximum(np.median(rgb[bright], axis=0), 1.0)
-    return tuple(float(value) for value in white)
+    if joint.shape != (3, SUMS, LEVELS) or joint.dtype.kind not in "iu" or count < 1:
+        raise ValueError("the white needs the (3, 766, 256) joint counts of at least one pixel")
+    sums = joint[0].sum(axis=1)
+    if any(int(joint[c].sum()) != count for c in range(3)):
+        raise ValueError(f"the joint counts do not hold {count} pixels")
+    threshold = _linear_percentile(np.cumsum(sums), count)
+    first = math.ceil(threshold)  # R + G + B is an integer: >= threshold is >= its ceiling
+    white = (max(_median(joint[c, first:].sum(axis=0)), 1.0) for c in range(3))
+    return tuple(white)
 
 
-def white_rescaled(
+def plane_white(
     pixels: np.ndarray, rule: Mapping[str, object]
-) -> tuple[np.ndarray, tuple[float, float, float] | None]:
-    """Return the ``uint8`` ``(3, Y, X)`` plane a rule measures, and the white it rescaled to.
-
-    A rule that estimates the white (v2) rescales the plane to :func:`estimate_white` with
-    normalization's ``rescale_to_white``; any other returns ``pixels`` itself and ``None``.
-    """
+) -> tuple[float, float, float] | None:
+    """Return the white a rule measures a whole ``(3, Y, X)`` plane against, or None (v1: 255)."""
     if not estimates_white(rule):
-        return pixels, None
-    rgb = np.moveaxis(pixels, 0, -1)
-    white = estimate_white(rgb)
-    rescaled, _clipped = rescale_to_white(rgb, check_white(white))
-    return np.ascontiguousarray(np.moveaxis(rescaled, -1, 0)), white
+        return None
+    return white_from_histogram(joint_histogram(pixels), pixels.shape[1] * pixels.shape[2])
+
+
+def measured_pixels(pixels: np.ndarray, white: tuple[float, float, float] | None) -> np.ndarray:
+    """Return the ``uint8`` ``(3, Y, X)`` pixels a rule measures, given its white.
+
+    With a white (v2), the pixels rescaled to it with normalization's ``rescale_to_white``,
+    per pixel; with None (v1), ``pixels`` itself. A plane and a window take the same path.
+    """
+    if white is None:
+        return pixels
+    rescaled, _clipped = rescale_to_white(np.moveaxis(pixels, 0, -1), check_white(white))
+    return np.ascontiguousarray(np.moveaxis(rescaled, -1, 0))
 
 
 def disk(radius: int) -> np.ndarray:
@@ -310,6 +391,48 @@ def clean_up(mask: np.ndarray, steps: list) -> np.ndarray:
         else:
             raise ValueError(f"unknown clean-up step {name!r} in the rule record")
     return mask
+
+
+REACHES = {
+    "remove_pieces_smaller_than_px": ("pieces of fewer than N px", lambda size: size - 1),
+    "dilate_disk_radius_px": ("dilation by a disk of radius r", lambda radius: radius),
+    "open_disk_radius_px": ("opening by a disk of radius r", lambda radius: 2 * radius),
+}
+"""Each clean-up step's reach in pixels (Chebyshev distance), from its value (Spec ADR 0005 TM5).
+
+Removing pieces of fewer than ``N`` px reaches ``N - 1``: a piece reaching that far holds at
+least ``N`` pixels on an 8-connected path. A dilation by a disk of radius ``r`` reaches ``r``,
+an opening (an erosion then a dilation) ``2 r``. A step not listed here has no stated reach, so
+the tiled route refuses it (TM8 a)."""
+
+
+def step_reach(step: object) -> int:
+    """Return one clean-up step's reach in pixels (:data:`REACHES`).
+
+    Raises
+    ------
+    ValueError
+        For a step without a stated reach, or a value that is not a whole number of at least 1.
+    """
+    name, value = step
+    if name not in REACHES:
+        raise ValueError(f"the clean-up step {name!r} has no stated reach on tiles")
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"the clean-up step {name!r} has the value {value!r}, not a whole number")
+    return REACHES[name][1](value)
+
+
+def component_halo(component: Mapping[str, object]) -> int:
+    """Return a component's halo: the sum of its clean-up steps' reaches, in order (TM5).
+
+    ``he_tissue`` v1 and v2 give nuclei 16, red cells 15 and background 1003.
+
+    Raises
+    ------
+    ValueError
+        As :func:`step_reach`.
+    """
+    return sum(step_reach(step) for step in component["cleanup"])
 
 
 def tissue_components(

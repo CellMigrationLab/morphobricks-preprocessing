@@ -29,7 +29,7 @@ import hashlib
 import json
 import os
 import tempfile
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -109,26 +109,43 @@ def content_sha256(pixels: np.ndarray, *, axes: str) -> str:
     if len(axes) != pixels.ndim:
         raise ValueError(f"the axes {axes!r} do not name the {pixels.ndim} dimensions")
     dtype = little_endian(pixels.dtype)
-    header = json.dumps(
-        {"axes": axes, "dtype": dtype, "shape": list(pixels.shape)},
-        sort_keys=True,
-        separators=(",", ":"),
-    )
-    digest = hashlib.sha256(header.encode("utf-8") + b"\n")
+    digest = digest_start(axes, dtype, pixels.shape)
     digest.update(np.ascontiguousarray(pixels, dtype=np.dtype(dtype)).tobytes())
     return digest.hexdigest()
 
 
+def digest_start(axes: str, dtype: str, shape: Iterable[int]) -> hashlib._Hash:
+    """Return the SHA-256 of :func:`content_sha256` fed its canonical header only.
+
+    A caller that cannot hold the pixels feeds the rest itself, in stored axis order, C order
+    and little-endian dtype (the tiled tissue mask's streamed digests, Spec ADR 0005 TM7).
+    """
+    header = json.dumps(
+        {"axes": axes, "dtype": dtype, "shape": [int(n) for n in shape]},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(header.encode("utf-8") + b"\n")
+
+
 def file_record(mask_id: str, path: str, axes: str, pixels: np.ndarray) -> dict:
     """Return the ``source`` or ``output`` object of a lineage line, keys in order."""
+    digest = content_sha256(pixels, axes=axes)
+    return digest_record(mask_id, path, axes, pixels.shape, little_endian(pixels.dtype), digest)
+
+
+def digest_record(
+    mask_id: str, path: str, axes: str, shape: Iterable[int], dtype: str, digest: str
+) -> dict:
+    """Return a ``source`` or ``output`` object from its shape, dtype and digest, keys in order."""
     return {
         "root": LINEAGE_ROOT,
         "mask_id": mask_id,
         "path": path,
         "axes": axes,
-        "shape": [int(n) for n in pixels.shape],
-        "dtype": little_endian(pixels.dtype),
-        "content_sha256": content_sha256(pixels, axes=axes),
+        "shape": [int(n) for n in shape],
+        "dtype": dtype,
+        "content_sha256": digest,
     }
 
 
@@ -282,19 +299,48 @@ def publish_output(
     OSError
         From the file system; nothing is left published.
     """
-    target = masks_root / relative
-    lineage = masks_root / relative.split("/", 1)[0] / LINEAGE_FILENAME
     axes = str(record["output"]["axes"])
-    created = _make_folders(target.parent, masks_root)
-    previous = lineage.read_text(encoding="utf-8") if lineage.is_file() else None
-    temporary = None
-    try:
-        temporary = _write_temporary(target, pixels, axes)  # (1)
+
+    def write(temporary: Path) -> None:
+        tifffile.imwrite(temporary, pixels, photometric="minisblack", metadata={"axes": axes})
+
+    def finish(temporary: Path) -> Mapping[str, object]:
         if (
             content_sha256(read_written(temporary, axes), axes=axes)
             != (record["output"]["content_sha256"])
         ):
             raise ValueError(f"{relative} did not re-read as written; nothing was published")
+        return record
+
+    publish_file(masks_root, relative, write, finish)
+
+
+def publish_file(
+    masks_root: Path,
+    relative: str,
+    write: Callable[[Path], None],
+    finish: Callable[[Path], Mapping[str, object]],
+) -> Mapping[str, object]:
+    """Publish one output file written by ``write`` and the line ``finish`` returns for it.
+
+    :func:`publish_output`'s three steps for a writer that streams the file: (1) ``write``
+    fills a synced temporary file in the target folder and ``finish`` re-reads it, checks it
+    and returns its lineage record (raising ``ValueError`` when it is not as written); (2) the
+    line; (3) the rename. A failure raised in any step leaves nothing published.
+
+    Returns
+    -------
+    Mapping
+        The record published.
+    """
+    target = masks_root / relative
+    lineage = masks_root / relative.split("/", 1)[0] / LINEAGE_FILENAME
+    created = _make_folders(target.parent, masks_root)
+    previous = lineage.read_text(encoding="utf-8") if lineage.is_file() else None
+    temporary = None
+    try:
+        temporary = _write_temporary(target, write)  # (1)
+        record = finish(temporary)
         _write_lines(lineage, (previous or "") + line_text(record))  # (2)
         try:
             if target.exists():
@@ -309,16 +355,17 @@ def publish_output(
         for folder in reversed(created):
             _remove_empty(folder)
         raise
+    return record
 
 
-def _write_temporary(target: Path, pixels: np.ndarray, axes: str) -> Path:
-    """Write the pixels to a synced temporary file next to ``target``; return its path."""
+def _write_temporary(target: Path, write: Callable[[Path], None]) -> Path:
+    """Let ``write`` fill a synced temporary file next to ``target``; return its path."""
     handle, name = tempfile.mkstemp(
         prefix=f".{target.name}.", suffix=TEMP_SUFFIX, dir=target.parent
     )
     os.close(handle)
     try:
-        tifffile.imwrite(name, pixels, photometric="minisblack", metadata={"axes": axes})
+        write(Path(name))
         with open(name, "r+b") as stream:
             os.fsync(stream.fileno())
         give_output_mode(name, target)

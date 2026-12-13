@@ -40,8 +40,9 @@ from morphobricks_preprocessing import he_tissue_mask as helper  # noqa: E402
 from morphobricks_preprocessing import he_tissue_mask_array  # noqa: E402
 from morphobricks_preprocessing.he_tissue_rule import (  # noqa: E402
     DEFAULT_RULE,
-    estimate_white,
+    joint_histogram,
     rule_record,
+    white_from_histogram,
 )
 
 CROP = Path(__file__).parent / "data" / "he_core_1B_D9_crop.npz"
@@ -50,6 +51,12 @@ CROP_SHA256 = "1d6f85da792938f00b9d64f61016e9a4fbc0cd5981240bf37d6de3f6353dfd14"
 
 def record(rule):
     return rule_record(rule, hed_source="skimage.color.hed_from_rgb", hed_sha256="0" * 64)
+
+
+def estimate_white(rgb):
+    """The white of a ``(Y, X, 3)`` array through the one implementation (TM3)."""
+    pixels = np.ascontiguousarray(np.moveaxis(rgb, -1, 0))
+    return white_from_histogram(joint_histogram(pixels), rgb.shape[0] * rgb.shape[1])
 
 
 def core_crop():

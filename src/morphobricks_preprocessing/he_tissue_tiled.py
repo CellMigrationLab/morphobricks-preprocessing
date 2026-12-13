@@ -1,0 +1,364 @@
+"""The tiled exact route of the H&E tissue mask: its refusals, geometry and memory plan.
+
+Spec ADR 0005, amendment of 12 December 2026 (accepted 13 December 2026), TM1-TM11. The tiled
+route is a bounded-memory re-route of the same computation as the whole-plane route, not a new
+rule: it writes byte-identical pixels and an identical lineage line. Everything here is decided
+from the rule record and the plane's header before any pixel is read; the execution is in
+:mod:`.he_tissue_tiles`.
+
+- **Refusals (TM8).** One constructor, :func:`refuse_tiled`, with the closed reasons
+  :data:`REASONS`: a rule step without a stated exact tiled method (``rule_step``), a plan over
+  the memory budget (``memory``, a :class:`.windows.WindowMemoryError`), a source that cannot
+  be read by window (``layout``, a :class:`.windows.WindowLayoutError`) and a window of
+  ``2**51`` pixels or more (``window_size``). Each says that nothing was read or written and
+  names the whole-plane route; neither route switches to the other by itself (TM10).
+- **Halos (TM5)** come from the rule record (:func:`.he_tissue_rule.component_halo`), never
+  from a constant: nuclei 16, red cells 15 and background 1003 px for ``he_tissue`` v1 and v2.
+- **Geometry.** Core tiles of :data:`TILE` px in row-major order, each computed on its context
+  window (the tile grown by a halo and clipped at the plane edge, ADR 0004 EW5's formula); the
+  per-pixel stage on the windows of a fixed grid of :data:`SUB_WINDOW` px (each read as its own
+  C-contiguous array, TM4); full-width row bands for the source digest and the histogram.
+- **Memory (TM9)**, per worker: ``S^2 * b_pixel + A * (b_clean + 2) + 2 T^2``, where ``A`` is
+  the largest context window's area, plus the windows' reads, the reader's cache, the cache of
+  per-pixel results and the tiles waiting to be written. :data:`B_PIXEL` and :data:`B_CLEAN` are
+  measured (contract §15.3; ``tools/benchmark_tissue_tiles.py --stages``). The bound does not
+  grow with the plane's area beyond one row of pixels per band.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+from .he_tissue_rule import (
+    COMPONENT_NAMES,
+    OPERATORS,
+    QUANTITIES,
+    SUMS,
+    component_halo,
+    estimates_white,
+)
+from .planes import DEFAULT_MEMORY_LIMIT, PlaneMemoryError, format_bytes
+from .windows import WindowLayoutError, WindowMemoryError
+
+WHOLE_PLANE, TILED, AUTO = "whole_plane", "tiled", "auto"
+ROUTES = (WHOLE_PLANE, TILED)
+"""The two routes; :data:`AUTO` lets the fixed rule of :func:`choose_route` decide."""
+TILE = 4096
+"""The core tile's side in pixels (owner answer 2 of 13 December 2026; execution, not identity)."""
+SUB_WINDOW = 1024
+"""The side of a per-pixel window in pixels (owner answer 2; execution, not identity)."""
+B_PIXEL = 96
+"""Peak bytes per pixel of the per-pixel stage on one window (measured 89.3, uint8 input not
+counted; normalization's float64 OD and the quantities)."""
+B_CLEAN = 16
+"""Peak bytes per pixel of one component's clean-up on its context window (measured 13.0: the
+boolean maps, SciPy's int32 labels and the opening's scratch)."""
+B_WHOLE = 112
+"""Peak bytes per pixel of the whole-plane route after its read (measured 89.1 for the rule;
+with the plane, its digest copy and the output)."""
+B_HISTOGRAM = 24
+"""Peak bytes per pixel of one window's joint histogram (index arrays in ``intp``)."""
+JOINT_BYTES = 3 * SUMS * 256 * 8
+"""The joint histogram of v2's first pass, whatever the plane's size (about 4.7 MB)."""
+MAX_WINDOW_PIXELS = 2**51
+"""A window holding this many pixels or more is refused: a fraction back to its count is exact
+below it (TM6)."""
+REASONS = ("rule_step", "memory", "layout", "window_size")
+"""The closed reasons of :func:`refuse_tiled` (Spec ADR 0005 TM8)."""
+_KNOWN_KEYS = {"id", "version", "status", "input", "colour", "connectivity", "disk"}
+_KNOWN_KEYS |= {"components", "combine", "white"}
+_COMBINE = "keep = not (nuclei or red_cells or background)"
+_WHITE_ESTIMATE = (
+    "per channel: median of the pixels whose R+G+B >= percentile(R+G+B, 99.9, "
+    "method='linear'), at least 1"
+)
+_WHY = {
+    "rule_step": "the rule holds a step without an exact method on tiles",
+    "memory": "the tiled plan needs more memory than the budget",
+    "layout": "the image cannot be read by window",
+    "window_size": "a window would hold 2**51 pixels or more",
+}
+
+
+class TiledRouteRefused(Exception):
+    """A refusal of the tiled route (TM8); ``reason`` is one of :data:`REASONS`."""
+
+    reason: str
+
+
+class TiledRuleRefused(TiledRouteRefused, ValueError):
+    """The tiled route refuses the rule record or the window size; nothing was read."""
+
+
+class TiledMemoryRefused(TiledRouteRefused, WindowMemoryError):
+    """The tiled plan is over the memory budget; nothing was read."""
+
+
+class TiledLayoutRefused(TiledRouteRefused, WindowLayoutError):
+    """The image cannot be read by window; nothing was read."""
+
+
+class WholePlaneMemoryRefused(PlaneMemoryError):
+    """The whole-plane plan is over the memory budget; nothing was read (TM10)."""
+
+
+def refuse_tiled(reason: str, *, image: str, detail: str) -> TiledRouteRefused:
+    """Return the tiled route's refusal for ``reason``: the one constructor (TM8, BM9's rule).
+
+    Raises
+    ------
+    ValueError
+        For a reason that is not one of :data:`REASONS` (a bug).
+    """
+    if reason not in REASONS:
+        raise ValueError(f"unknown tiled refusal reason {reason!r}")
+    cls = {"memory": TiledMemoryRefused, "layout": TiledLayoutRefused}.get(reason, TiledRuleRefused)
+    error = cls(
+        f"{image}: the tiled route of the H&E tissue mask is refused: {_WHY[reason]} "
+        f"({detail}). Nothing was read or written. The whole-plane route (route "
+        f'"{WHOLE_PLANE}") computes the same mask when the plane fits in memory; the tiled '
+        "route never switches to it by itself."
+    )
+    error.reason = reason
+    return error
+
+
+def refuse_whole_plane(
+    image: str, estimate: int, budget: int, *, preview: bool
+) -> PlaneMemoryError:
+    """Return the whole-plane route's refusal of a plan over the budget, naming the tiled one."""
+    what = "previewing" if preview else "computing"
+    advice = (
+        "A preview holds whole-plane arrays, so it has no tiled route. Write the mask instead "
+        f'(route "{TILED}", or "{AUTO}"): the notebook card then shows the written mask\'s '
+        "picture, and in Python he_tissue_thumbnail.tissue_mask_thumbnail renders it. Or, in "
+        "Python, give a larger memory_limit."
+        if preview
+        else f'The tiled route (route "{TILED}") computes the same mask in bounded memory; the '
+        "whole-plane route never switches to it by itself. Ask for it, or allow more memory."
+    )
+    return WholePlaneMemoryRefused(
+        f"{image}: {what} the H&E tissue mask on the whole plane needs about "
+        f"{format_bytes(estimate)}, over the memory budget of {format_bytes(budget)}. Nothing "
+        f"was read or written. {advice}"
+    )
+
+
+def tiled_halos(record: Mapping[str, Any], *, image: str) -> dict[str, int]:
+    """Return each component's halo, refusing a record the tiled route cannot compute exactly.
+
+    Every key, quantity, operator, clean-up step and the combination must be ones with a
+    stated exact method on tiles (TM3-TM6); the white estimate must be v2's, whose exact
+    method is the joint histogram. Anything else is refused (``rule_step``) before any read.
+
+    Raises
+    ------
+    TiledRuleRefused
+        ``rule_step``.
+    """
+    extra = sorted(set(record) - _KNOWN_KEYS)
+    problem = f"unknown rule keys {extra}" if extra else None
+    names = tuple(component.get("name") for component in record.get("components", ()))
+    if problem is None and names != COMPONENT_NAMES:
+        problem = f"the components {names}"
+    if problem is None and record.get("combine") != _COMBINE:
+        problem = f"the combination {record.get('combine')!r}"
+    if problem is None and estimates_white(record):
+        if record["white"].get("estimate") != _WHITE_ESTIMATE:
+            problem = f"the white estimate {record['white'].get('estimate')!r}"
+    halos = {}
+    for component in record.get("components", ()) if problem is None else ():
+        for quantity, operator, _threshold in component["pixel"]:
+            if quantity not in QUANTITIES or operator not in OPERATORS:
+                problem = f"the comparison {quantity} {operator}"
+        try:
+            halos[component["name"]] = component_halo(component)
+        except ValueError as exc:
+            problem = str(exc)
+    if problem is not None:
+        raise refuse_tiled("rule_step", image=image, detail=problem)
+    return halos
+
+
+Bounds = tuple[int, int, int, int]
+
+
+def grid(shape: tuple[int, int], side: int) -> tuple[Bounds, ...]:
+    """Return the ``side`` px windows covering a plane, row-major (the last ones smaller)."""
+    height, width = shape
+    return tuple(
+        (y, min(y + side, height), x, min(x + side, width))
+        for y in range(0, height, side)
+        for x in range(0, width, side)
+    )
+
+
+def context_bounds(bounds: Bounds, halo: int, shape: tuple[int, int]) -> Bounds:
+    """Return a tile grown by ``halo`` on every side and clipped at the plane (ADR 0004 EW5)."""
+    y0, y1, x0, x1 = bounds
+    return (
+        max(0, y0 - halo),
+        min(shape[0], y1 + halo),
+        max(0, x0 - halo),
+        min(shape[1], x1 + halo),
+    )
+
+
+def band_rows(width: int, sub_window: int) -> int:
+    """Return the rows of one full-width band: about ``sub_window**2`` pixels, at least one row."""
+    return max(1, sub_window * sub_window // width)
+
+
+@dataclass(frozen=True)
+class TiledPlan:
+    """What the tiled route holds at most, worked out before any pixel is read (TM9).
+
+    ``parts`` names each term of ``memory_estimate`` in bytes (for the refusal and the record).
+    """
+
+    shape: tuple[int, int]
+    tile: int
+    sub_window: int
+    halos: Mapping[str, int]
+    workers: int
+    passes: int
+    band_rows: int
+    block_cache_blocks: int
+    memory_estimate: int
+    memory_limit: int
+    parts: Mapping[str, int] = field(default_factory=dict)
+
+    def execution(self) -> dict[str, Any]:
+        """Return the execution record of this plan (never part of an identity, TM2)."""
+        return {
+            "route": TILED,
+            "tile": self.tile,
+            "sub_window": self.sub_window,
+            "halos": dict(self.halos),
+            "passes": self.passes,
+            "workers": self.workers,
+            "memory_estimate": self.memory_estimate,
+            "memory_limit": self.memory_limit,
+        }
+
+
+def tiled_plan(
+    shape: tuple[int, int],
+    halos: Mapping[str, int],
+    *,
+    white: bool,
+    tile: int,
+    sub_window: int,
+    workers: int,
+    reads: Mapping[str, int],
+    memory_limit: int,
+) -> TiledPlan:
+    """Return the tiled route's memory plan, refusing it over ``memory_limit`` (TM8 b, d).
+
+    ``reads`` holds, from the headers, the largest working memory of one window read for the
+    bands (``"band"``), the per-pixel windows (``"block"``) and the written output's bands
+    (``"output"``), and the reader's cache (``"cache"``). ``white`` is True for a rule with a
+    first pass (v2).
+
+    Raises
+    ------
+    TiledRuleRefused
+        ``window_size``, for a window of :data:`MAX_WINDOW_PIXELS` or more.
+    TiledMemoryRefused
+        ``memory``, for a plan over ``memory_limit``.
+    """
+    image = reads.get("image", "the image")
+    height, width = shape
+    halo = max(halos.values())
+    context = min(tile + 2 * halo, height) * min(tile + 2 * halo, width)
+    rows = band_rows(width, sub_window)
+    if max(context, sub_window * sub_window, rows * width) >= MAX_WINDOW_PIXELS:
+        raise refuse_tiled("window_size", image=image, detail=f"a context of {context} pixels")
+    per_side = math.ceil(min(tile + 2 * halo, max(height, width)) / sub_window) + 1
+    blocks = per_side * per_side + workers * per_side
+    core = min(tile, height) * min(tile, width)
+    per_worker = max(
+        context * 1 + sub_window**2 * (B_PIXEL + 3) + reads["block"],  # per-pixel stage
+        context * (B_CLEAN + 2) + core * 2,  # clean-up of the largest context, the core kept
+    )
+    parts = {
+        "first passes": rows * width * (3 + (B_HISTOGRAM if white else 0)) + reads["band"],
+        "joint histogram": JOINT_BYTES if white else 0,
+        "workers": workers * per_worker,
+        "per-pixel cache": blocks * sub_window * sub_window,
+        "tiles waiting": (2 * workers + 1) * core,
+        "output re-read": rows * width * 2 + reads["output"],
+        "reader cache": reads["cache"],
+    }
+    compute = parts["workers"] + parts["per-pixel cache"] + parts["tiles waiting"]
+    estimate = (
+        max(parts["first passes"], compute, parts["output re-read"])
+        + parts["joint histogram"]
+        + parts["reader cache"]
+    )
+    # Three ordered passes for the source digest (the first also counts v2's histogram), then
+    # the computing pass; the written output is re-read once more.
+    plan = TiledPlan(
+        shape, tile, sub_window, dict(halos), workers, 4, rows, blocks, estimate, memory_limit,
+        parts,
+    )  # fmt: skip
+    if estimate > memory_limit:
+        terms = ", ".join(f"{name} {format_bytes(size)}" for name, size in parts.items() if size)
+        raise refuse_tiled(
+            "memory",
+            image=image,
+            detail=f"about {format_bytes(estimate)} with {workers} worker(s), tiles of {tile} px "
+            f"and halos up to {halo} px ({terms}), over the budget of "
+            f"{format_bytes(memory_limit)}; the tile size is never lowered to fit",
+        )
+    return plan
+
+
+def whole_plane_estimate(shape: tuple[int, int]) -> int:
+    """Return the whole-plane route's peak memory, its read included: :data:`B_WHOLE` per pixel."""
+    return shape[0] * shape[1] * B_WHOLE
+
+
+@dataclass(frozen=True)
+class RouteChoice:
+    """How each mask of a batch is computed: the route, the memory budget and the threads.
+
+    Execution only, never part of a mask's identity (TM2). Checked when made: an unknown
+    route, a budget or a worker count that is not a whole number of at least 1 is a
+    ``ValueError``.
+    """
+
+    route: str = AUTO
+    memory_limit: int = DEFAULT_MEMORY_LIMIT
+    workers: int = 1
+
+    def __post_init__(self) -> None:
+        choose_route(self.route, 0, 0)
+        for name in ("memory_limit", "workers"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"{name} is a whole number of at least 1; got {value!r}")
+
+
+def choose_route(requested: str, whole_estimate: int, memory_limit: int) -> tuple[str, str]:
+    """Return the route and why: as requested, or by the fixed rule from the headers (TM10).
+
+    With :data:`AUTO` (owner answer 1, in force once TC1-TC10 pass): the whole-plane route when
+    its plan fits ``memory_limit``, the tiled route otherwise. Never changed after a refusal.
+
+    Raises
+    ------
+    ValueError
+        For a route that is not :data:`AUTO` or one of :data:`ROUTES`.
+    """
+    if requested == AUTO:
+        route = WHOLE_PLANE if whole_estimate <= memory_limit else TILED
+        return route, "the whole-plane plan is over the memory budget" if route == TILED else (
+            "the whole-plane plan fits the memory budget"
+        )
+    if requested not in ROUTES:
+        raise ValueError(f'The route is "{AUTO}", "{WHOLE_PLANE}" or "{TILED}"; got {requested!r}.')
+    return requested, "requested"

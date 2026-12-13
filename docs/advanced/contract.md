@@ -1264,9 +1264,10 @@ time.
 An opt-in helper, never run by default, computes a `binary` **region** mask from one declared
 RGB image with a named, versioned, fixed rule whose colour maths is normalization's
 (`docs/developer/design/he-tissue-mask.md`). `RunInputs.he_tissue_mask(fov, *, output_mask_id,
-rule="he_tissue_v2")` writes it and returns `TissueMaskResult` (`image`, `mask_id`, `path`,
-`line`, `published`, `reusable`, `fractions`); `RunInputs.preview_he_tissue_mask(fov, *,
-rule="he_tissue_v2")` computes it in memory and returns `TissueMaskPreview` (`E`, `H`, `od`,
+rule="he_tissue_v2", route="auto", memory_limit=1 GiB, workers=1)` writes it and returns
+`TissueMaskResult` (`image`, `mask_id`, `path`, `line`, `published`, `reusable`, `fractions`,
+`execution`); `RunInputs.preview_he_tissue_mask(fov, *, rule="he_tissue_v2", memory_limit=1 GiB)`
+computes it in memory and returns `TissueMaskPreview` (`E`, `H`, `od`,
 `od_floored` exactly as normalization returns them, the components, `fractions`, the rule record,
 the code identities and `white`, the white the plane was rescaled to, `None` under v1); it writes nothing. The command `tissue-mask` and the notebook card
 **Make an H&E tissue mask** call them. scikit-image (the `he-mask` extra:
@@ -1320,6 +1321,53 @@ image's folders>/<position ID>.tif` in the masks folder, published with its line
 Declare it `representation = "binary"`, run preprocessing and the mask step again, and request
 it as a region; it is never an object set (as objects it is `A_MASK_NOT_INSTANCES`). In memory,
 never pass it as cell-mode labels: a `uint8` 0/1 array is one object there.
+
+**Routes (Spec ADR 0005 BM15 amendment of 13 December 2026, TM1-TM11).** The mask is computed
+on one of two routes that write **the same file, byte for byte, and the same lineage line**: the
+whole-plane route (the plane read at once, as above) and the tiled route (for whole slides). The
+route is an execution choice, never part of an identity: the rule record, `rule_sha256` and the
+lineage keys are those of either route, and a mask written on one route is reused by the same
+call on the other. `generate_tissue_masks(..., route=...)` takes a route or a
+`RouteChoice(route, memory_limit, workers)` (the command's `--route`, `--memory-limit`, read as
+`run`'s, and `--workers`; an unknown route or a budget or worker count that is not a whole number
+of at least 1 is refused before anything is written). `route="auto"` (the default) takes the
+whole-plane route when its plan (`Y * X * 112` bytes) fits `memory_limit`, else the tiled route, decided
+from the header before any pixel is read; `"whole_plane"` and `"tiled"` choose one. A route
+whose plan is over the budget is refused naming the other route, and **no route switches to the
+other by itself** after a refusal. The tiled route reads the plane by windows (`RunInputs`
+window reads, ADR 0013): three row-band passes, one per channel, give the source
+`content_sha256` (C order over `CYX`, as the whole-plane digest) and, under v2, one exact
+integer joint histogram of `R + G + B` and each channel, from which the white is taken by the
+one function both routes call (`he_tissue_rule.white_from_histogram`, NumPy's `linear`
+percentile and median reproduced on counts); the existing output is compared after these passes.
+The mask is then computed by core tiles of 4096 px: the per-pixel stage (rescaling, `E`, `H`,
+`od`) on fixed 1024 px grid windows, each component's clean-up on the core tile with a halo
+taken from the rule record (nuclei 16, red cells 15, background 1003 px, clipped by the image
+border, never padded), and only the core written. A rule step whose reach is not in the reach
+table, a plan over `memory_limit`, a source layout the window reader cannot plan, or a context
+window, grid window or band of 2^51 pixels or more is refused (`TiledRuleRefused`,
+`TiledMemoryRefused`, `TiledLayoutRefused`, `reason` `rule_step`, `memory`, `layout` or
+`window_size`), never approximated. The source fingerprint is checked before the first pass,
+after each channel's pass, and after the write, before the mask is published; a change refuses
+the call and nothing is published. **Memory (TM9).** The tiled plan, per worker, is
+`S^2 * b_pixel + A * (b_clean + 2) + 2 T^2` (`A` the largest context window's area), plus the
+bands, the windows' reads, the reader's cache, the per-pixel cache and the tiles waiting to be
+written. The constants are measured, not guessed: `tools/benchmark_tissue_tiles.py --stages`
+measured the per-pixel stage at 89.07, the clean-up at 13.0 and the whole-plane rule at 89.02
+bytes per pixel; the plan uses `b_pixel = 96`, `b_clean = 16` and, for the whole-plane route,
+112 bytes per pixel (`he_tissue_tiled.B_PIXEL`, `B_CLEAN`, `B_WHOLE`). The output is written
+uncompressed as one strip, as the whole-plane route writes it, and read back by bands for its
+digest, each tile's digest compared with the computed one; `fractions` are integer counts over
+the plane. `workers` threads compute tiles on the tiled route; the output does not depend on
+them. `TissueMaskResult.execution` records the route (`route`, `chosen_by`, `memory_estimate`,
+`memory_limit`; on the tiled route also `tile`, `sub_window`, `halos`, `passes`, `workers` and
+`whole_plane_estimate`); nothing about the route is written beside the mask. The preview is
+whole-plane only and refuses a plane whose whole-plane plan is over `memory_limit`, naming the
+written mask's inspection thumbnail (`he_tissue_thumbnail.tissue_mask_thumbnail(run, result)`,
+the ADR 0015 rendering of the mask read by windows, a `Thumbnail` whose `png` is the picture) as
+the way to look at a whole slide; the notebook card **Make an H&E tissue mask** shows it after
+writing an image computed by tiles. The command line shows no picture. The mask step
+(`masks`) still reads a mask as a whole plane; a windowed mask step is a separate roadmap item.
 
 **Lineage line** (BM15 schema, same `mask_lineage.jsonl`), keys in this order: `source`
 (`root` `"experiment"`, `image`, `axes` `"CYX"`, `shape` `[3, Y, X]`, `dtype` `"|u1"`,
@@ -1969,7 +2017,7 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Channel-identity check (offsets, limits, pairs) | — | §9, §14.1 | `test_channel_identity.py`, `test_channel_identity_pairs.py`, `test_channel_identity_run.py`, `test_notebook_channel_identity.py`; gates G3, G6 (`OFFSET_FRACTION`, `PAIR_TOLERANCE`); Review: the simulation rates | `channel_identity.py`, `channel_identity_model.py`, `channel_identity_text.py` |
 | Masks: discovery, headers, strict binary, scan & relationships | ADR 0005 BM11 | §15, §15.1 | `test_masks.py`, `test_masks_v040.py`, `test_mask_lossy_codec.py`, `test_binary_check_rule.py`, `test_spec_binary_masks.py`, `test_mask_scan.py`, `test_mask_ties.py`, `test_mask_hierarchy_cycles.py`, `test_ignored_masks.py`; gates G3, G6 (`INSIDE_*`, `SAME_OBJECTS_*`, `GROUPED_*`, `CONNECTIVITY`) | `masks/`, `mask_checks.py`, `mask_rules.py`, `mask_scan.py`, `mask_pairs.py`, `mask_pieces.py` |
 | Mask conversion helpers & lineage | ADR 0005 BM12 | §15.2, §16 | `test_spec_mask_conversion.py`, `test_spec_class_conversion.py`, `test_lineage_reader_dispatch.py`, `test_cli_convert_mask.py`, `test_notebook_mask_conversion.py` | `mask_conversion.py`, `mask_lineage.py`, `lineage_schema.py`, `dataset_mask_convert.py` |
-| H&E tissue mask (run and array routes) | ADR 0005 BM15; ADR 0015 | §15.3, §15.4 | `test_he_tissue_rule.py`, `test_he_tissue_mask.py`, `test_he_tissue_v2.py`, `test_he_tissue_array.py`, `test_he_tissue_core_only.py`, `test_he_tissue_consumer_gate.py`, `test_code_identity.py`; gate G6 (`WHITE_PERCENTILE`); Review: ADR 0015 compression and `purpose` (not implemented) | `he_tissue_rule.py`, `he_tissue_mask.py`, `he_tissue_array.py`, `run_inputs_tissue.py`, `code_identity.py` |
+| H&E tissue mask (run and array routes) | ADR 0005 BM15; ADR 0015 | §15.3, §15.4 | `test_he_tissue_rule.py`, `test_he_tissue_mask.py`, `test_he_tissue_v2.py`, `test_he_tissue_array.py`, `test_he_tissue_core_only.py`, `test_he_tissue_consumer_gate.py`, `test_he_tissue_white.py`, `test_he_tissue_tiles_exact.py`, `test_he_tissue_tiles_pieces.py`, `test_he_tissue_tiles_route.py`, `test_code_identity.py`; gate G6 (`WHITE_PERCENTILE`); Review: ADR 0015 compression and `purpose` (not implemented) | `he_tissue_rule.py`, `he_tissue_compute.py`, `he_tissue_mask.py`, `he_tissue_tiled.py`, `he_tissue_tiles.py`, `he_tissue_route.py`, `he_tissue_thumbnail.py`, `he_tissue_array.py`, `run_inputs_tissue.py`, `code_identity.py` |
 | Segmentation hand-off & Cellpose | ADR 0015 | §15.5 | `test_segmentation_handoff.py`, `test_segmentation_record.py`, `test_segmentation_case_folder.py`, `test_segmentation_cellpose*.py` (stubbed); Review: real-Cellpose behaviour (not run by default) | `segmentation_handoff.py`, `segmentation_record.py`, `segmentation_cellpose*.py` |
 | Shared rules for other bricks (owned here, not copied) | ADR 0014; ADR 0005 | §16, §20 | Ownership rule `RESERVED_NAMES` (`tools/check.py --rules`), `test_brick_api_surface.py`, `test_header_axes.py`, `test_check_sources.py`, `test_label_binary.py`; Review: names not in `RESERVED_NAMES` (`label_binary`, `border_labels`, `fit_scaling`, `mask_name_issues`) | `physical_sizes.py`, `masks/labels.py`, `masks/binary.py`, `metadata.py`, `sources.py`, `run_inputs_error.py` |
 | Named-axis copies (`convert`, record v4, projection) | — | §17 | `test_convert.py`, `test_convert_integrity.py`, `test_convert_links.py`, `test_convert_partials.py`, `test_conversion_record_v4.py`, `test_ome_zarr_copy.py`, `test_projection_record_strict.py`, `test_run_projection.py`; Review: Windows long paths and non-POSIX liveness | `conversion*.py`, `copy_axes.py`, `ome_zarr_copy.py`, `projection*.py`, `run_inputs_projection.py` |
