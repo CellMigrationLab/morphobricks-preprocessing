@@ -289,3 +289,20 @@ def test_the_binary_rule_unites_the_same_values_on_both_routes(tmp_path, case, d
     for rows in (1, 2, 3, 10):
         plan = ImageReads(mask_scan_windows.WINDOWED, rows, 0, HUGE)
         assert _distinct(found, inventory.folder, root.resolve(), plan) == whole, rows
+
+
+def test_ome_zarr_label_images_give_the_same_report_on_both_routes(tmp_path, forced):
+    from zarr_tree import write_labels, write_ngff
+
+    rng = np.random.default_rng(11)
+    cells = np.kron(rng.integers(0, 6, (8, 9)), np.ones((5, 4), np.uint16)).astype(np.uint16)
+    nuclei = np.where(rng.random(cells.shape) < 0.6, cells, 0).astype(np.uint16)
+    root = tmp_path / "exp"
+    image = write_ngff(root / "ctrl" / "a.ome.zarr", np.zeros((1, *cells.shape), np.uint8), "cyx")
+    write_labels(image, {"cells": cells, "nuclei": nuclei}, "yx", chunks=(7, 6))
+    inventory = preflight(root, bind_headers=True).masks
+    assert inventory.ok and inventory.types == ("cells", "nuclei"), inventory.issues
+    whole = scan_masks(inventory, root).to_dict()
+    for rows in (1, 6, 13):
+        forced(rows)
+        assert scan_masks(inventory, root, memory_limit=1).to_dict() == whole, rows
