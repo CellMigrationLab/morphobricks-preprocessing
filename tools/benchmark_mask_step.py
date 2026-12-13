@@ -163,7 +163,7 @@ def _peak(function: Callable[..., object], *args: object) -> int:
         tracemalloc.stop()
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     """Build the experiment once and scan it on each route in a fresh process; or ``--stages``."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--folder", type=Path, default=Path("mask_step_benchmark"))
@@ -172,7 +172,7 @@ def main() -> int:
     parser.add_argument("--memory-limit", default="1GiB")
     parser.add_argument("--stages", action="store_true")
     parser.add_argument("--one", help=argparse.SUPPRESS)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.stages:
         print(json.dumps(stages(), indent=2))
         return 0
