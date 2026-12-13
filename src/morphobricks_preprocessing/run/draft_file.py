@@ -219,6 +219,9 @@ def save_draft(
         carry a ``spec_commit`` other than the pinned one (``spec_commit_mismatch``).
     DraftChanged
         ``R_DRAFT_CHANGED``: the file is not the ``expected`` generation.
+    PublicationRefused
+        ``R_PUBLISHED_FILE_CHANGED``: the answers' base is not the published file as it is now,
+        read under the same hold of the lock (#401); nothing is written or copied.
     UnusedDraftNotKept
         With ``keep_previous``, when the copy cannot be written; the draft is not replaced.
     """
@@ -232,6 +235,7 @@ def save_draft(
         # a symbolic link is refused, never replaced; another generation is never replaced
         current = _read_draft_bytes(folder)
         _require_generation(folder, current, expected)
+        _require_base(folder, answers)  # never answers of another published file (#401)
         if keep_previous and current is not None:
             _keep_aside(folder, current)
         return write_text_atomic(folder / DRAFT_FILENAME, data.decode("utf-8"))
@@ -260,6 +264,14 @@ def _keep_aside(folder: Path, data: bytes) -> Path:
         return copy
 
 
+def _require_base(folder: Path, answers: DraftAnswers) -> None:
+    """Refuse answers whose base is not the published file as it is now (under the lock)."""
+    try:
+        check_base(answers.base_sha256, read_file_bytes(folder / DESCRIPTION_FILENAME))
+    except DescriptionError as error:
+        raise PublicationRefused(error.issues) from error
+
+
 def _read_answers(folder: Path) -> DraftAnswers:
     """Read the saved answers strictly and check the Spec commit and the base; apply nothing."""
     data = _read_draft_bytes(folder)
@@ -267,10 +279,7 @@ def _read_answers(folder: Path) -> DraftAnswers:
         raise DraftFileError(f"{folder / DRAFT_FILENAME} does not exist", "no_draft")
     answers = answers_from_bytes(data)
     require_current_spec(answers)
-    try:
-        check_base(answers.base_sha256, read_file_bytes(folder / DESCRIPTION_FILENAME))
-    except DescriptionError as error:
-        raise PublicationRefused(error.issues) from error
+    _require_base(folder, answers)
     return answers
 
 

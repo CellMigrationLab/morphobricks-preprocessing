@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from .description import Description
+from .mask_answers import mask_ids, mask_kinds
 from .mask_scan import (
     DEFAULT_THRESHOLDS,
     MaskReport,
@@ -95,6 +97,19 @@ def mask_thresholds_used(report: MaskReport) -> str:
 
 NOT_DESCRIBED = "not described yet"
 """What the declared-kind column says for a mask type the description does not declare."""
+
+
+def published_columns(
+    description: Description | None,
+) -> tuple[dict[str, str] | None, dict[str, str] | None]:
+    """Return the mask IDs and declared kinds of a published description, by mask type.
+
+    The ``ids`` and ``declared`` of :func:`mask_type_rows` from the description a mask scan
+    was checked against (#550); ``(None, None)`` without one.
+    """
+    if description is None:
+        return None, None
+    return mask_ids(description), mask_kinds(description)
 
 
 def _mask_cell(name: str, ids: Mapping[str, str] | None) -> str:

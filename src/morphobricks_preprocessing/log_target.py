@@ -33,11 +33,17 @@ from morphobricks_normalization.table_format import OUTPUT_FILENAME
 from .calibration import CALIBRATION_FILENAME
 from .check_record import CHECK_RECORD_FILENAME
 from .conversion_record import RECORD_FILENAME
+from .description_file import DESCRIPTION_FILENAME, DRAFT_FILENAME, RECORDS_FILENAME
 from .design import DESIGN_FILENAME
 from .discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
+from .entry_publish import ENTRY_FILENAME
+from .ignored_masks import IGNORED_FILENAME
 from .image_qc_record import IMAGE_QC_FILENAME
+from .links import parts_below
 from .manifest import MANIFEST_FILENAME
+from .mask_representation import REPRESENTATION_FILENAME
 from .mask_scan import MASK_REPORT_FILENAME
+from .run.draft_file import UNUSED_PREFIX
 from .run.execution import EXECUTION_FILENAME
 from .run.generation import PUBLISH_FOLDER
 from .run.lock import LOCK_FILENAME
@@ -63,9 +69,19 @@ PROTECTED_OUTPUTS = frozenset(
         EXECUTION_FILENAME,
         PUBLISH_FOLDER,
         STAGING_FOLDER,
+        DESCRIPTION_FILENAME,
+        DRAFT_FILENAME,
+        RECORDS_FILENAME,
+        REPRESENTATION_FILENAME,
+        IGNORED_FILENAME,
+        ENTRY_FILENAME,
     }
 )
-"""Names in an output folder a log may not be written to, or inside."""
+"""Names in an output folder a log may not be written to, or inside: the one registry of the
+files and folders this brick writes or keeps there (#536), compared ignoring case."""
+PROTECTED_PREFIXES = (UNUSED_PREFIX,)
+"""Beginnings of names in an output folder a log may not have: the unused drafts kept aside
+(``morphobricks.draft.unused-N.json``), compared ignoring case."""
 
 
 def log_refusal(
@@ -103,9 +119,23 @@ def log_refusal(
         protected_folders=folders,
         protected_files=files or {},
         output=output,
-        output_names=PROTECTED_OUTPUTS,
+        output_names=PROTECTED_OUTPUTS | _prefixed(log, output),
     )
     return None if why is None else _refused(log, why)
+
+
+def _prefixed(log: str | os.PathLike, output: str | os.PathLike | None) -> frozenset[str]:
+    """Return the name in ``output`` that ``log`` is (or is inside) when it has a protected prefix.
+
+    The names of :data:`PROTECTED_PREFIXES` are numbered (``-1``, ``-2``...), so they are
+    matched by their beginning, ignoring case; an empty set otherwise.
+    """
+    parts = None if output is None else parts_below(Path(log).resolve(), Path(output))
+    if not parts:
+        return frozenset()
+    folded = parts[0].casefold()
+    protected = any(folded.startswith(prefix.casefold()) for prefix in PROTECTED_PREFIXES)
+    return frozenset({parts[0]}) if protected else frozenset()
 
 
 def run_log_refusal(
@@ -113,8 +143,10 @@ def run_log_refusal(
     experiment: str | os.PathLike,
     output: str | os.PathLike,
     masks: str | os.PathLike | None,
+    *,
+    also: Mapping[str, str | os.PathLike | None] | None = None,
 ) -> str | None:
-    """Return why the log of ``run`` or ``masks`` cannot be written, or None.
+    """Return why the log of ``run``, ``masks`` or ``convert`` cannot be written, or None.
 
     The experiment and masks folders recorded by the earlier run in ``output`` are refused
     too, as the given ones (the manifest is only read).
@@ -129,6 +161,8 @@ def run_log_refusal(
         The output folder.
     masks
         The masks folder given, or None.
+    also
+        Other folders the log may not be in, by what they are (``convert``'s copies).
 
     Returns
     -------
@@ -136,7 +170,7 @@ def run_log_refusal(
         As :func:`log_refusal`.
     """
     recorded = usable(read_previous(Path(output).resolve())[0])
-    folders = {"experiment folder": experiment, "masks folder": masks}
+    folders = {"experiment folder": experiment, "masks folder": masks, **(also or {})}
     if recorded is not None:
         folders["experiment folder of the earlier run"] = recorded.experiment_root
         folders["masks folder of the earlier run"] = recorded_masks_folder(recorded)

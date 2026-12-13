@@ -17,6 +17,10 @@ A path below the selected folder is a mount point (:class:`MountCheck`) when
   folder's: another file system (on Windows, another volume), or a Btrfs subvolume, which
   is refused too.
 
+A link whose real path is a mount point below the selected folder, or a folder or file
+inside one, is refused the same way (#558): the walk never enters a mount point, so only a
+link can reach a path inside it.
+
 What is not seen: a mount made after the walk started (the table is read once per walk);
 and where ``/proc/self/mountinfo`` cannot be read (macOS, BSD, Windows, a Linux without
 ``/proc``), a mount of the same device (a BSD ``nullfs`` mount) and a single file mounted
@@ -97,8 +101,22 @@ class MountCheck:
             self.device = None
         self.below = frozenset(point for point in mount_points() if real_root in point.parents)
 
+    def in_mount(self, real: Path) -> bool:
+        """Return True when ``real`` is a mount point below the folder, or a path inside one.
+
+        A link resolved to a folder or file inside a same-device bind mount has the folder's
+        device, so only the mount table tells it (#558). Mounts at or above the selected
+        folder are not in :attr:`below` and are allowed.
+        """
+        return bool(self.below) and (
+            real in self.below or any(parent in self.below for parent in real.parents)
+        )
+
     def is_mount(self, real: Path, entry: os.DirEntry) -> bool:
         """Return True when an entry of the walk, at real path ``real``, is a mount point.
+
+        A real path inside a mount point below the folder counts as one (:meth:`in_mount`):
+        it is what a link onto a part of a mounted folder resolves to (#558).
 
         Parameters
         ----------
@@ -113,7 +131,7 @@ class MountCheck:
         -------
         bool
         """
-        if real in self.below:
+        if self.in_mount(real):
             return True
         if self.device is None or not entry.is_dir():
             return False
@@ -138,7 +156,7 @@ class MountCheck:
         -------
         bool
         """
-        if real in self.below:
+        if self.in_mount(real):
             return True
         return (
             self.device is not None and stat.S_ISDIR(found.st_mode) and found.st_dev != self.device

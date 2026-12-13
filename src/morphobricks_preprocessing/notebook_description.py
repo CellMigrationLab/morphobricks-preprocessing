@@ -26,7 +26,7 @@ from pathlib import Path
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .description_file import DRAFT_FILENAME
+from .description_file import DESCRIPTION_FILENAME, DRAFT_FILENAME
 from .draft import Draft, DraftError, draft_from_discovery
 from .draft_answers import (
     ConditionAnswer,
@@ -51,6 +51,7 @@ from .run.draft_file import (
     NO_DRAFT,
     UNREAD,
     DraftChanged,
+    PublicationRefused,
     UnusedDraftNotKept,
     answers_generation,
     draft_generation,
@@ -66,6 +67,15 @@ IDS_EXPLANATION = (
     "there is none, type one (letters and digits, no space at the start or end). "
     "The <i>Shown as</i> name is only for plots and tables, and can be changed at any time."
 )
+
+
+STALE_BASE = (
+    "{} was published again since this notebook read it, so these answers belong to the file "
+    "published before. Nothing was saved, so the draft saved there is kept: check the folder "
+    "again in step 1 (Scan the folders; Check folder on the one-page layout) to start from the "
+    "file published now, then give your change again"
+)
+"""The refusal of a save whose answers are based on another published file (#401)."""
 
 
 class AnswerNotSaved(DraftError):
@@ -306,6 +316,15 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
             except (OutputInsideMasksError, DraftFileError, DraftError) as exc:
                 self._save_problem = str(exc)
                 self._names_refusal = ui.status("error", "Not saved.", [str(exc)])
+                return False
+            except PublicationRefused as exc:  # answers of another published file (#401)
+                if {c.value for c in exc.codes} == {"R_PUBLISHED_FILE_CHANGED"}:
+                    self._save_problem = STALE_BASE.format(output / DESCRIPTION_FILENAME)
+                    title = "Not saved: the description was published again."
+                else:  # e.g. R_FILE_SYMLINK: checking the folder again would not help
+                    self._save_problem = str(exc)
+                    title = "Not saved."
+                self._names_refusal = ui.status("error", title, [self._save_problem])
                 return False
             except UnusedDraftNotKept as exc:
                 self._save_problem = "the unused draft could not be kept"

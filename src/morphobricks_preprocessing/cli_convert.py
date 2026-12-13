@@ -219,12 +219,7 @@ def convert_command(args: argparse.Namespace) -> int:
     mapping = mapping_option(args, pre, None)
     if mapping is None or mapping is False:
         return 1
-    given = args.output is not None
-    output = (
-        Path(args.output).resolve()
-        if given
-        else default_output_folder(Path(args.experiment).resolve())
-    )
+    output, given, masks = originals_scope(args)
     result = convert_experiment(
         args.experiment,
         mapping,
@@ -233,7 +228,7 @@ def convert_command(args: argparse.Namespace) -> int:
         missing_as_singleton=args.missing_as_singleton,
         memory_limit=args.memory_limit,
         progress=print_progress,
-        masks_folder=args.masks or recorded_masks_of(output),
+        masks_folder=masks,
         projection=None if args.project is None else Projection(args.project, args.z_range),
         store=args.store,
     )
@@ -245,6 +240,22 @@ def convert_command(args: argparse.Namespace) -> int:
     after = _NextOptions(tuple(args.exclude), args.missing_as_singleton)
     print(conversion_text(result, output, given=given, store=args.store, after=after))
     return 0 if result.written else 1
+
+
+def originals_scope(args: argparse.Namespace) -> tuple[Path, bool, str | Path | None]:
+    """Return the originals' output folder, whether ``--output`` gave it, and the masks folder.
+
+    The masks folder is ``--masks``, else the one the run in that output folder recorded. The
+    command and its ``--log`` check both use this, so the log is never opened in a folder the
+    conversion reads (#537).
+    """
+    given = args.output is not None
+    output = (
+        Path(args.output).resolve()
+        if given
+        else default_output_folder(Path(args.experiment).resolve())
+    )
+    return output, given, args.masks or recorded_masks_of(output)
 
 
 @dataclass(frozen=True)

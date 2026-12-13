@@ -276,6 +276,19 @@ def failed_issue(path: str, exc: Exception) -> ValidationIssue:
     )
 
 
+def record_not_written_issue(dest: Path, exc: Exception) -> ValidationIssue:
+    """Say that the conversion record could not be written, and that nothing was kept (#442)."""
+    return error(
+        "conversion_record_not_written",
+        f"The conversion record in {dest} could not be written ({exc}). The copies written "
+        "in this conversion were removed; the folder is as it was, an earlier record and the "
+        "copies it names included.",
+        [RECORD_FILENAME],
+        "Check that the folder can be written and that its drive has free space, then "
+        "convert again.",
+    )
+
+
 def lock_issue(exc: OutputLockedError) -> ValidationIssue:
     """Refuse a conversion while another one writes into the same folder.
 

@@ -35,6 +35,7 @@ from .mask_text import (
     mask_relationship_rows,
     mask_thresholds_used,
     mask_type_rows,
+    published_columns,
 )
 from .notebook_folder_inputs import has_default_output
 from .notebook_mask_conversion import MaskConversionCard
@@ -44,7 +45,7 @@ from .notebook_render import issues_html
 from .notebook_report_link import ReportLink
 from .notebook_tissue_mask import TissueMaskCard
 from .run import MaskStep, MaskStepResult, RecordedMasks, mask_step
-from .validation import has_errors, plural
+from .validation import agree, has_errors, plural
 
 _STALE = object()
 """Marks the step as describing no run (a run is going on): the next refresh reads it again."""
@@ -267,18 +268,9 @@ class _MaskStepCard:
     def _show_mask_description(self, step: MaskStep, result: MaskStepResult) -> None:
         """Show the mask types, relationships and hierarchy, and where the report is."""
         report = result.report
-        self.mask_step_status.value = ui.status(
-            "ok",
-            f"The masks are described: {plural(len(report.types), 'mask type')} in "
-            f"{plural(report.images, 'image')}.",
-            [
-                f"Written: <b>{html.escape(str(result.path))}</b>",
-                f"Thresholds: {html.escape(mask_thresholds_used(report))}.",
-                f"<b>{html.escape(_SUGGESTIONS)}</b>",
-            ],
-            raw=True,
-        )
-        kinds = self._mask_kinds()
+        self.mask_step_status.value = _described_status(result)
+        # The declarations the scan was checked against, never the editable draft (#550).
+        ids, kinds = published_columns(result.description)
         relationships = mask_relationship_rows(report)
         same = "".join(
             f"<li>{html.escape(first)} and {html.escape(second)}</li>"
@@ -288,7 +280,7 @@ class _MaskStepCard:
         parts = [
             _heading("Mask types (suggestions to check)"),
             ui.table(
-                mask_type_rows(report, self._mask_ids(), kinds),
+                mask_type_rows(report, ids, kinds),
                 numeric_from=2 if kinds is None else 3,  # from the Images column
             ),
             _heading("Relationships found (suggestions to check)"),
@@ -310,14 +302,41 @@ class _MaskStepCard:
                 f"<ul>{ambiguous}</ul>",
             ]
         parts += [_heading("Hierarchy (direct parents only)"), f"<pre>{hierarchy}</pre>"]
-        if step.issues:
-            parts.append(issues_html(step.issues))
+        if step.issues or result.issues:
+            parts.append(issues_html([*step.issues, *result.issues]))
         self.mask_step_result.value = "".join(parts)
         intro = "The mask step wrote the report page again, with each mask file's state."
         self.mask_step_link.show(step.output_folder, intro)
         link = getattr(self, "report_link", None)
         if link is not None and link.widget.outputs:  # step 3's link: the same, newer page
             link.show(step.output_folder)
+
+
+def _described_status(result: MaskStepResult) -> str:
+    """Return the card of a written report: amber when files were refused one by one (#551)."""
+    report = result.report
+    refused = sorted({path for issue in result.issues if issue.is_error for path in issue.paths})
+    partial = (  # the report is written without them; they stay "not yet checked"
+        [
+            f"But {plural(len(refused), 'mask file')} {agree(refused, 'was', 'were')} refused: "
+            "they stay not yet checked and are left out of the report. Read the messages "
+            "below; each says what to do."
+        ]
+        if has_errors(result.issues)
+        else []
+    )
+    return ui.status(
+        "warn" if partial else "ok",
+        f"The masks are described: {plural(len(report.types), 'mask type')} in "
+        f"{plural(report.images, 'image')}.",
+        [
+            *map(html.escape, partial),
+            f"Written: <b>{html.escape(str(result.path))}</b>",
+            f"Thresholds: {html.escape(mask_thresholds_used(report))}.",
+            f"<b>{html.escape(_SUGGESTIONS)}</b>",
+        ],
+        raw=True,
+    )
 
 
 def _recorded_hint(recorded: RecordedMasks | None) -> str:

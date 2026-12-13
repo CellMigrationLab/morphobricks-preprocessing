@@ -44,6 +44,59 @@ v0.5.1: no run before v0.5.1 is read.)
   clamped. The notebook viewers catch the `IndexError`; their sliders only give whole numbers inside
   the axis.
 
+### Fixed
+
+- **A TIFF time step in an unknown unit is named, and always validated (#555).** An OME
+  `TimeIncrement` or ImageJ `finterval` given in a unit that is not a known time unit (`d`,
+  `day`, a blank unit) was dropped without a word, and a `NaN`, negative or infinite value in
+  such a unit escaped `invalid_physical_calibration`. The value is now validated whatever its
+  unit; a valid step in an unknown unit stays unknown (never read as seconds) and its unit is
+  named by `unsupported_pixel_size_unit`. OME-Zarr time units are unchanged.
+- **A draft save checks the answers' base (#401).** `save_draft` replaced the draft with
+  answers derived from another published `morphobricks.toml` (the base was checked only on
+  resume and publication), so a stale session could overwrite a valid newer draft that then
+  could not be resumed. The base is now checked under the same hold of the output folder's
+  lock: `PublicationRefused` (`R_PUBLISHED_FILE_CHANGED`) and nothing is written or copied.
+- **A link into a mounted folder is refused (#558).** A folder or file link whose target was
+  inside a mount point below the experiment or masks folder (not the mount point itself) was
+  read, since a same-device bind mount has the folder's device. Such a link is now the error
+  `mounted_folder`, as a link onto the mount point was; mounts at or above the selected folder
+  are still allowed.
+- **Describe the masks names the files it refused and shows the published declarations
+  (#551, #550).** A mask file refused on its own (`R_MASK_CONTRADICTS_REPRESENTATION`: declared
+  binary but holding several labels) was left out of the report under a green "The masks are
+  described" card that named no refusal; the card is now amber, counts the refused files and
+  lists each message. The *Mask* and *Declared kind* columns came from the notebook's editable
+  answers; they now come from the published description the scan used, which
+  `MaskStepResult.description` carries.
+- **`--log` never writes over a managed file or into convert's inputs (#536, #537).** The
+  log was allowed as the published description, the draft and its unused copies, the records,
+  `mask_representation.json`, `ignored_masks.toml` and `morphobricks_entry.json` in the output
+  folder, and `convert --log` as a mask (given or recorded) or a file of the originals' output
+  folder. `log_target.PROTECTED_OUTPUTS` is now the one registry of those names (with the
+  prefix of the unused drafts), and `convert` checks its log against the output and masks
+  folders it resolves (`cli_convert.originals_scope`).
+- **OME-Zarr images in another arrangement are measured by role** (#452, #388). A store whose
+  axes are in another order than the experiment mapping (`ctyx` under `TCYX`) is now included,
+  by role, in the axis-length checks and in the notebook's and the report's axis-length and
+  plane-count summaries (`axes.file_axis_lengths`). Before, such an image with one plane along
+  an axis left without a role was refused as `unassigned_axis`, and the summaries left it out.
+  An unassigned axis with several planes is still refused.
+- **A conversion whose record cannot be written is rolled back** (#442). When the conversion
+  record could not be written (a full drive, no permission), `convert_experiment` raised a raw
+  `OSError` and left the new copies in place without a record, so every later conversion refused
+  them (`copy_folder_not_empty`). It now removes the copies and folders it made, keeps an earlier
+  record and its copies byte for byte, and returns the error `conversion_record_not_written`; the
+  next conversion works.
+- **A damaged publication record no longer discards a committed generation** (#399). When a run
+  had switched to its new results but stopped before moving every file into place, and the
+  record in `.publish` was then damaged, the next run took the publication for uncommitted and
+  deleted `.publish` with the only copy of the new table. A record that is there but cannot be
+  read, with no staged manifest left, is now uncertain: `PublicationIncompleteError` names the
+  folder and nothing is moved, removed or discarded. So is a well-formed record whose manifest
+  is not the one in place (removed, or re-saved after the switch), which was discarded the same
+  way.
+
 ### Documentation
 
 - The advanced and developer documentation are consolidated (#658), and the technical contract
