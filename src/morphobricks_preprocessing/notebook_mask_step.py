@@ -24,12 +24,18 @@ from pathlib import Path
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .dataset_masks import CHANGED, LOCKED, NO_DESCRIPTION, UNUSABLE, check_mask_step
+from .dataset_masks import (
+    CHANGED,
+    LOCKED,
+    MASK_STEP_MEMORY,
+    NO_DESCRIPTION,
+    UNUSABLE,
+    check_mask_step,
+)
 from .discovery import default_output_folder
 from .fingerprint import current_fingerprint
 from .manifest import MANIFEST_FILENAME
 from .mask_scan import MASK_REPORT_FILENAME
-from .mask_scan_windows import MASK_STEP_MEMORY
 from .mask_text import (
     mask_ambiguous_lines,
     mask_hierarchy_lines,

@@ -38,7 +38,7 @@ from .mask_declare import (
     ignore_masks,
 )
 from .mask_scan import MaskReport, mask_thresholds
-from .mask_scan_windows import MaskStepMemoryRefused
+from .mask_scan_windows import MASK_STEP_MEMORY, MaskStepMemoryRefused
 from .run.lock import OutputLockedError
 from .run.mask_step import MaskStep, MaskStepResult, describe_masks, prepare_mask_step
 from .validation import ValidationIssue, error, has_errors
@@ -259,6 +259,7 @@ def validate_masks(
 
 __all__ = [
     "CHANGED",
+    "MASK_STEP_MEMORY",
     "ERRORS",
     "LOCKED",
     "NO_DESCRIPTION",
