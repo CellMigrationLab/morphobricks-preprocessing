@@ -178,8 +178,17 @@ def test_an_unfinished_uncommitted_publication_is_discarded(tmp_path):
     leftover = out / PUBLISH_FOLDER
     leftover.mkdir()
     (leftover / OUTPUT_FILENAME).write_text("not a table", encoding="utf-8")
+    # Killed before its commit: the staged manifest is still there (#399: a record without
+    # one exists only after the commit, and is never discarded).
+    (leftover / MANIFEST_FILENAME).write_text("{}\n", encoding="utf-8")
     (leftover / PUBLICATION_RECORD).write_text(
-        json.dumps({"publication_version": "1", "files": {MANIFEST_FILENAME: "0" * 64}}),
+        json.dumps(
+            {
+                "publication_version": "1",
+                "files": {MANIFEST_FILENAME: file_sha256(leftover / MANIFEST_FILENAME)},
+                "removes": [],
+            }
+        ),
         encoding="utf-8",
     )
     consistent(out)  # readers ignore it: the manifest in place is the earlier one

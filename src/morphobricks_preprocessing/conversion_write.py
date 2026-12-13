@@ -39,8 +39,13 @@ from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 
 from .content_hash import content_sha256
-from .conversion_issues import failed_issue, links_issue, work_folder_not_removed_issue
-from .conversion_record import CopyEntry
+from .conversion_issues import (
+    failed_issue,
+    links_issue,
+    record_not_written_issue,
+    work_folder_not_removed_issue,
+)
+from .conversion_record import RECORD_FILENAME, CopyEntry
 from .fingerprint import Fingerprint, current_fingerprint
 from .links import is_link_stat
 from .lock_file import LockHolder
@@ -129,21 +134,31 @@ def write_all(
     memory_limit: int,
     progress: Callable[[int, int, str], None] | None,
     holder: LockHolder,
-) -> list[CopyEntry]:
-    """Write every copy in the work folder, then move them all into place.
+    publish: Callable[[list[CopyEntry]], str],
+) -> tuple[list[CopyEntry], str]:
+    """Write every copy in the work folder, move them all into place, then publish the record.
 
     The caller removed an earlier conversion's work folder (:func:`remove_leftover`, before
     the space check) and refused anything else under its name; one found here all the same
-    (it appeared meanwhile) makes the conversion fail, removing nothing of it. On any
-    failure, an interruption included, the work folder, every copy already moved into place
-    (each where nothing was before) and every folder the conversion made are removed, so the
-    copy tree is left as it was; a failure to read or write raises
-    :class:`ConversionFailed`, anything else is re-raised.
+    (it appeared meanwhile) makes the conversion fail, removing nothing of it. ``publish``
+    writes the conversion record for the entries written and returns its SHA-256; it is the
+    last step, so it must leave the earlier record in place when it fails (issue #442). On
+    any failure, an interruption included, the work folder, every copy already moved into
+    place (each where nothing was before) and every folder the conversion made are removed,
+    so the copy tree is left as it was; a failure to read or write raises
+    :class:`ConversionFailed` (``conversion_record_not_written`` for the record), anything
+    else is re-raised. Only when the record is no longer the earlier one (an interruption
+    after its rename) are the copies kept, as the new record names them.
+
+    Returns
+    -------
+    tuple
+        The entries written and the record's SHA-256.
     """
     work = dest / WORK_FOLDER
     if not to_write:
-        return []
-    made, route = _missing_folders(dest, to_write), _Route(dest)
+        return [], _publish_only(dest, publish)
+    made, route, earlier = _missing_folders(dest, to_write), _Route(dest), _record_bytes(dest)
     written: list[Path] = []
     contents: dict[str, str] = {}
     current, mine = to_write[0].relative_path, False
@@ -156,8 +171,7 @@ def write_all(
             if progress is not None:
                 progress(done, len(to_write), current)
             route.check(partial_path(work, item))
-            found = _write_partial(root, work, item, memory_limit)
-            if found is not None:
+            if (found := _write_partial(root, work, item, memory_limit)) is not None:
                 contents[item.relative_path] = found
         if progress is not None:
             progress(len(to_write), len(to_write), "")
@@ -171,15 +185,19 @@ def write_all(
                 raise FileExistsError(f"{current} appeared during the conversion")
             os.replace(partial_path(work, item), target)
             written.append(target)
-            copy, sha256 = Fingerprint.of(target), content_sha256(target)
-            entry = replace(item.entry, copy=copy, copy_sha256=sha256)
-            if item.relative_path in contents:
-                done = entry.projection.with_content(contents[item.relative_path])
-                entry = replace(entry, projection=done)
-            entries.append(entry)
+            entries.append(_placed_entry(item, target, contents.get(item.relative_path)))
+        current = ""  # the copies are in place: what fails now is the record
+        sha256 = publish(entries)
     except BaseException as exc:
-        logger.debug("Conversion of %s failed", current, exc_info=True)
-        _clean_up(route, (work, holder.token) if mine else None, written, made)
+        logger.debug("Conversion of %s failed", current or "the record", exc_info=True)
+        # A new record in place (an interruption right after its rename) names the copies:
+        # they are kept with it; only an unchanged earlier record means a roll-back.
+        kept = not current and not _record_unchanged(dest, earlier)
+        _clean_up(route, (work, holder.token) if mine else None, *_made_unless(kept, written, made))
+        if kept:
+            raise
+        if not current and isinstance(exc, Exception):
+            raise ConversionFailed(record_not_written_issue(dest, exc)) from exc
         if isinstance(exc, _Diverted):
             raise ConversionFailed(links_issue([exc.name])) from exc
         if isinstance(exc, ProjectionRefused):
@@ -190,7 +208,49 @@ def write_all(
     finally:
         _WRITING.discard(holder.token)
     _remove_work_folder(work, holder.token)
-    return entries
+    return entries, sha256
+
+
+def _made_unless(
+    kept: bool, written: list[Path], made: list[Path]
+) -> tuple[list[Path], list[Path]]:
+    """Return the copies and folders a failed conversion removes: none when ``kept``."""
+    return ([], []) if kept else (written, made)
+
+
+def _record_bytes(dest: Path) -> bytes | None:
+    """Return the conversion record's bytes, None when there is none."""
+    try:
+        return (dest / RECORD_FILENAME).read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _record_unchanged(dest: Path, earlier: bytes | None) -> bool:
+    """Return True when the record is still ``earlier`` (None: still absent); False if unsure."""
+    try:
+        return _record_bytes(dest) == earlier
+    except OSError:
+        return False
+
+
+def _publish_only(dest: Path, publish: Callable[[list[CopyEntry]], str]) -> str:
+    """Publish the record of a conversion that writes no copy; nothing to roll back."""
+    try:
+        return publish([])
+    except Exception as exc:
+        raise ConversionFailed(record_not_written_issue(dest, exc)) from exc
+
+
+def _placed_entry(item: PlannedCopy, target: Path, content: str | None) -> CopyEntry:
+    """Return the record entry of a copy moved into place: its fingerprint and SHA-256.
+
+    ``content`` is the source's content SHA-256 of a projected copy (:func:`_write_partial`).
+    """
+    entry = replace(item.entry, copy=Fingerprint.of(target), copy_sha256=content_sha256(target))
+    if content is not None:
+        entry = replace(entry, projection=entry.projection.with_content(content))
+    return entry
 
 
 def leftover_work_folders(dest: Path) -> list[WorkFolder]:

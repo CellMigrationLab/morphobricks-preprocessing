@@ -318,12 +318,18 @@ def _locked_conversion(
     refusal = refusal or _space_issue(dest, to_write)
     if refusal is not None:
         return ConversionResult(dest, False, (refusal, *issues))
+
+    def publish(written: list[CopyEntry]) -> str:
+        files = sorted([*reused, *written], key=lambda entry: entry.relative_path)
+        return _publish_record(root, dest, files, options, earlier)
+
     try:
-        written = write_all(root, dest, to_write, options.memory_limit, progress, options.holder)
+        written, sha256 = write_all(
+            root, dest, to_write, options.memory_limit, progress, options.holder, publish
+        )
     except ConversionFailed as failed:
         return ConversionResult(dest, False, (failed.issue, *issues))
     files = sorted([*reused, *written], key=lambda entry: entry.relative_path)
-    sha256 = _publish_record(root, dest, files, options, earlier)
     logger.info("Converted %d images into %s", len(written), dest)
     return ConversionResult(
         destination=dest,

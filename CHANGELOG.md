@@ -76,6 +76,26 @@ v0.5.1: no run before v0.5.1 is read.)
   folder. `log_target.PROTECTED_OUTPUTS` is now the one registry of those names (with the
   prefix of the unused drafts), and `convert` checks its log against the output and masks
   folders it resolves (`cli_convert.originals_scope`).
+- **OME-Zarr images in another arrangement are measured by role** (#452, #388). A store whose
+  axes are in another order than the experiment mapping (`ctyx` under `TCYX`) is now included,
+  by role, in the axis-length checks and in the notebook's and the report's axis-length and
+  plane-count summaries (`axes.file_axis_lengths`). Before, such an image with one plane along
+  an axis left without a role was refused as `unassigned_axis`, and the summaries left it out.
+  An unassigned axis with several planes is still refused.
+- **A conversion whose record cannot be written is rolled back** (#442). When the conversion
+  record could not be written (a full drive, no permission), `convert_experiment` raised a raw
+  `OSError` and left the new copies in place without a record, so every later conversion refused
+  them (`copy_folder_not_empty`). It now removes the copies and folders it made, keeps an earlier
+  record and its copies byte for byte, and returns the error `conversion_record_not_written`; the
+  next conversion works.
+- **A damaged publication record no longer discards a committed generation** (#399). When a run
+  had switched to its new results but stopped before moving every file into place, and the
+  record in `.publish` was then damaged, the next run took the publication for uncommitted and
+  deleted `.publish` with the only copy of the new table. A record that is there but cannot be
+  read, with no staged manifest left, is now uncertain: `PublicationIncompleteError` names the
+  folder and nothing is moved, removed or discarded. So is a well-formed record whose manifest
+  is not the one in place (removed, or re-saved after the switch), which was discarded the same
+  way.
 
 ### Documentation
 

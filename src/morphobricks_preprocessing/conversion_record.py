@@ -17,6 +17,7 @@ fix, convert the originals again into a new folder; nothing is converted (Spec A
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from collections.abc import Iterable, Mapping
@@ -362,7 +363,9 @@ def write_record(record: ConversionRecord, folder: str | os.PathLike) -> str:
         The SHA-256 of the file written.
     """
     text = json.dumps(record.to_dict(), indent=2, ensure_ascii=False) + "\n"
-    return file_sha256(write_text_atomic(Path(folder) / RECORD_FILENAME, text))
+    write_text_atomic(Path(folder) / RECORD_FILENAME, text)
+    # The bytes written, not read back: nothing can fail once the record is in place (#442).
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def read_record(folder: str | os.PathLike) -> tuple[ConversionRecord, str] | None:
