@@ -368,3 +368,20 @@ def test_generate_tissue_masks_refuses_an_unknown_route_before_anything(tmp_path
     assert caught.value.code == PREREQUISITE and tree(run.masks_root) == before
     made = generate_tissue_masks(run, mask_id="HET", route="tiled")
     assert made.complete and made.written[0].execution["route"] == "tiled"
+
+
+def test_the_slide_preview_is_the_inspection_thumbnail_of_the_written_mask(tmp_path, monkeypatch):
+    from morphobricks_preprocessing.he_tissue_thumbnail import mask_thumbnail
+    from morphobricks_preprocessing.inspection_render import reduce_array, render_channel
+
+    run = rgb_run(tmp_path, {"a.tif": he_like((1300, 2100), seed=10)})
+    result = he_tissue_mask(run, IMAGE, output_mask_id="HET", route="tiled")
+    no_whole_reads(monkeypatch)
+    thumbnail = mask_thumbnail(run, result)
+    assert thumbnail.grid.shape == (434, 700) and thumbnail.grid.factor == 3  # at most 1024 px
+    assert thumbnail.limits == (0.0, 1.0) and thumbnail.colour_scale == "measured"
+    import tifffile
+
+    whole = tifffile.imread(run.masks_root / result.path)  # the same bytes as one array
+    (reduced,) = reduce_array(whole)
+    assert thumbnail.png == render_channel(reduced, "measured", (0.0, 1.0)).png

@@ -9,9 +9,10 @@ Usage::
 The first form writes (once, into ``--folder``) a described run of one H&E-like RGB plane of
 ``side`` x ``side`` px (the tests' ``he_tissue_tiles_tree.he_like``), then computes its mask on
 each route in a **fresh process** and prints, as JSON per route: the wall time, the peak memory
-NumPy allocated (``tracemalloc``), the process's peak resident memory (Linux ``VmHWM``, which
-also holds the interpreter, the libraries and ``tracemalloc``'s own records), the route's planned estimate and the lineage line's
-``output.content_sha256``. Routes are comparable only when their digests are equal (TM1).
+NumPy allocated (``tracemalloc``), the process's peak resident memory (Linux ``VmHWM``, which also
+holds the interpreter, the libraries and ``tracemalloc``'s own records), the route's planned
+estimate and the lineage line's ``output.content_sha256``. Routes are comparable only when their
+digests are equal (TM1).
 
 ``--stages`` measures the constants of the tiled plan (contract §15.4): the peak bytes per
 pixel of the per-pixel stage on a 1024 x 1024 window (``b_pixel``), of the background clean-up
@@ -142,7 +143,9 @@ def main() -> None:
         done = subprocess.run(command, capture_output=True, text=True, check=True)
         results.append(json.loads(done.stdout.strip().splitlines()[-1]))
     digests = {r["output_sha256"] for r in results}
-    print(json.dumps({"side": args.side, "same_output": len(digests) == 1, "runs": results}, indent=2))
+    print(
+        json.dumps({"side": args.side, "same_output": len(digests) == 1, "runs": results}, indent=2)
+    )
 
 
 if __name__ == "__main__":
