@@ -107,3 +107,26 @@ def test_imagej_only_spellings_are_not_read_in_ome_xml(tmp_path, unit):
     tifffile.imwrite(path, np.zeros((3, 4, 4), np.uint8), description=ome_xml(2, unit).encode())
     sizes = read_physical_sizes(path)
     assert (sizes.t, sizes.unsupported_units) == (None, (("T", unit),))
+
+
+def _unit_message(tmp_path, xml):
+    tifffile.imwrite(tmp_path / "a.tif", np.zeros((3, 4, 4), np.uint8), description=xml)
+    report = inspect_images(tmp_path, ["a.tif"])
+    (found,) = [i for i in report.issues if i.code == "unsupported_pixel_size_unit"]
+    return found.message
+
+
+def test_the_message_names_the_time_units_for_a_time_step(tmp_path):
+    message = _unit_message(tmp_path, ome_xml(2, "d"))
+    assert "nanoseconds, microseconds, milliseconds, seconds, minutes or hours" in message
+    assert "Only pm" not in message  # no length units for a time step
+    assert message.isascii()
+
+
+def test_the_message_names_the_length_units_for_a_pixel_size(tmp_path):
+    xml = ome_xml(2, "s").replace(
+        'PhysicalSizeY="0.5"', 'PhysicalSizeY="0.5" PhysicalSizeXUnit="in"'
+    )
+    message = _unit_message(tmp_path, xml)
+    assert "Only pm, angstrom, nm, micrometre (um, micron), mm, cm and m" in message
+    assert "minutes or hours" not in message

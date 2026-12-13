@@ -61,6 +61,11 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **`unsupported_pixel_size_unit` names the time units for a time step.** The message listed only
+  the length units ("Only pm, angstrom, nm, micrometre ... are converted") also when the axis
+  was T; it now names the time units read (nanoseconds to hours) for T, and the length units only
+  when a pixel size or z-step is named. The user guide's row no longer says a time step can be
+  stated with `calibrate` (it states only X, Y and Z).
 - **`--log` is refused in the notebook's copy folders of the output folder.** The registry of
   what the brick writes there (`log_target.PROTECTED_OUTPUTS`) lacked the notebook's OME-Zarr copy
   folder `ome_zarr` and its folders of projected copies (`projected_max`, `projected_mean_z2-5`,
