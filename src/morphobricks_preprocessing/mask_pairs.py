@@ -2,10 +2,10 @@
 
 Pure helpers of :func:`.mask_scan.pair_counts` (``docs/advanced/contract.md`` §15.1), moved from
 :mod:`.mask_scan`: the counts of a pair from its sizes and overlaps (:func:`overlap_counts`, which
-the whole-plane and the windowed mask step both call, roadmap B5), each child's parent with the largest overlap, a tie giving none
-(:func:`best_parents`, plan §12 question 74), and the maximum matching of ``same_objects``
-(:func:`one_to_one_matches`, issue #67). Every count they give is independent of the
-label numbering. No files are read or written.
+the whole-plane and the windowed mask step both call, roadmap B5), each child's parent with the
+largest overlap, a tie giving none (:func:`best_parents`, plan §12 question 74), and the maximum
+matching of ``same_objects`` (:func:`one_to_one_matches`, issue #67). Every count they give is
+independent of the label numbering. No files are read or written.
 """
 
 from __future__ import annotations

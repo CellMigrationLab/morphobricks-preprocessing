@@ -141,9 +141,7 @@ def plan_image(
         return ImageReads(WINDOWED, low, estimate(low), memory_limit)
 
 
-def plan_reads(
-    inventory: MaskInventory, root: Path, memory_limit: int
-) -> dict[str, ImageReads]:
+def plan_reads(inventory: MaskInventory, root: Path, memory_limit: int) -> dict[str, ImageReads]:
     """Return how every image's masks are read, refusing before any pixel is read."""
     return {
         image: plan_image(image, inventory.for_image(image), inventory.folder, root, memory_limit)

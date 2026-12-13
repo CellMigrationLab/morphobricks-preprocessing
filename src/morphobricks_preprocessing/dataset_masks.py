@@ -38,6 +38,8 @@ from .mask_declare import (
     ignore_masks,
 )
 from .mask_scan import MaskReport, mask_thresholds
+from .mask_scan_windows import MaskStepMemoryRefused
+from .planes import DEFAULT_MEMORY_LIMIT
 from .run.lock import OutputLockedError
 from .run.mask_step import MaskStep, MaskStepResult, describe_masks, prepare_mask_step
 from .validation import ValidationIssue, error, has_errors
@@ -208,6 +210,11 @@ def check_mask_step(
         result = describe_masks(step, progress=progress, thresholds=limits)
     except MaskChangedError as exc:  # changed since its header was read, or while read
         return MaskValidation(step, issues=(*step.issues, exc.issue), failure=CHANGED)
+    except MaskStepMemoryRefused as exc:  # not within the memory limit (roadmap B5)
+        action = "Allow more memory, or save the masks as tiled TIFF or OME-Zarr."
+        refused = error(exc.code, str(exc), (), action)
+        issues = (*step.issues, refused)
+        return MaskValidation(step, issues=issues, failure=UNUSABLE, detail=str(exc))
     except ValueError as exc:  # masks whose pixels cannot be used (planes, labels)
         unusable = error(UNUSABLE, f"The masks cannot be used: {exc}", (), "Correct the masks.")
         issues = (*step.issues, unusable)
@@ -219,7 +226,7 @@ def check_mask_step(
     return MaskValidation(step, result, (*step.issues, *extra, *result.issues), failure)
 
 
-def validate_masks(
+def validate_masks(  # noqa: PLR0913
     experiment: str | os.PathLike | None = None,
     output_folder: str | os.PathLike | None = None,
     *,
@@ -229,12 +236,16 @@ def validate_masks(
     verify_content: bool | None = None,
     thresholds: Mapping[str, float] | None = None,
     progress: Callable[[int, int, str], None] | None = None,
+    memory_limit: int = DEFAULT_MEMORY_LIMIT,
 ) -> MaskValidation:
     """Validate the masks of a preprocessed dataset (``masks``); writes ``mask_relationships.json``.
 
     Every input left as None is the one the run in ``output_folder`` recorded (the experiment
     folder too). The masks' pixels are read, each between two fingerprints (with
-    ``verify_content`` also its content SHA-256), under the output folder's lock.
+    ``verify_content`` also its content SHA-256), under the output folder's lock; an image's
+    masks are read whole when their plan fits ``memory_limit`` (bytes, 1 GiB by default), else
+    by row bands with the same results, or refused (``mask_step_memory``), never read whole
+    over it.
     """
     step = prepare_mask_step(
         experiment,
@@ -243,6 +254,7 @@ def validate_masks(
         masks_folder=masks_folder,
         mask_axes=mask_axes,
         verify_content=verify_content,
+        memory_limit=memory_limit,
     )
     return check_mask_step(step, thresholds=thresholds, progress=progress)
 

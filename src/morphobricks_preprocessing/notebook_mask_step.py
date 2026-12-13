@@ -194,7 +194,9 @@ class _MaskStepCard:
 
     def _describe_recorded_masks(self) -> MaskStepResult | None:
         """Pair, read and describe the masks with the run's recorded inputs; show the result."""
-        step = mask_step.prepare_mask_step(None, self._mask_step_recorded.output_folder)
+        step = mask_step.prepare_mask_step(
+            None, self._mask_step_recorded.output_folder, memory_limit=self._memory_limit()
+        )
         if not step.ready:
             self._show_mask_step_refused(step)
             return None

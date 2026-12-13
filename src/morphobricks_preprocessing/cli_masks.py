@@ -17,9 +17,11 @@ from __future__ import annotations
 
 import argparse
 
+from .cli_run_options import parse_size
 from .dataset_masks import UNUSABLE, check_mask_step
 from .mask_scan import DEFAULT_THRESHOLDS, mask_thresholds
 from .mask_text import mask_report_summary, mask_summary
+from .planes import DEFAULT_MEMORY_LIMIT
 from .report import format_issues
 from .run.mask_step import MaskStepResult, prepare_mask_step
 from .validation import has_errors
@@ -50,6 +52,14 @@ def add_masks_arguments(masks: argparse.ArgumentParser) -> None:
         help="clear the exclusions of the earlier run for this scan (not with --exclude)",
     )
     masks.add_argument("--log", metavar="FILE", help="write technical details to this file")
+    masks.add_argument(
+        "--memory-limit",
+        type=parse_size,
+        default=DEFAULT_MEMORY_LIMIT,
+        metavar="SIZE",
+        help="working-memory limit of the mask reads, e.g. 2GiB; masks over it are read by row "
+        "bands (default: 1GiB)",
+    )
     masks.add_argument(
         "--verify-content",
         action=argparse.BooleanOptionalAction,
@@ -86,6 +96,7 @@ def masks_command(args: argparse.Namespace) -> int:
         masks_folder=args.masks,
         mask_axes=args.mask_axes or None,
         verify_content=args.verify_content,
+        memory_limit=args.memory_limit,
     )
     if step.refusal is not None:
         print(format_issues([step.refusal]))

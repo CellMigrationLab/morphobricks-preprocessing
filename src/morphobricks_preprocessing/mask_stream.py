@@ -88,7 +88,7 @@ class LabelRange:
         return np.array([self.low, self.high], dtype=dtype)
 
     def valid(self) -> bool:
-        """True while the values seen are labels (integers or booleans from 0 to 2**31 - 1)."""
+        """Return True while the values seen are labels (integers or booleans, 0 to 2**31 - 1)."""
         if self.dtype is not None and self.dtype.kind not in "biu":
             return False
         if self.low is None or self.dtype.kind == "b":
@@ -185,8 +185,11 @@ class PieceStream:
 
 
 class PairStream:
-    """For two masks of one plane: the pixels each pair of nonzero labels shares, and the pixels
-    where both carry the same nonzero label."""
+    """The overlaps of two masks of one plane, fed by the same bands of both.
+
+    The pixels each pair of nonzero labels shares, and the pixels where both carry the same
+    nonzero label.
+    """
 
     def __init__(self) -> None:
         self.shared = Tally()
