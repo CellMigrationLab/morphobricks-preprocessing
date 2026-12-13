@@ -1132,8 +1132,16 @@ one function both routes call (`mask_pairs.overlap_counts`). The label check is 
 whole plane's smallest and largest values (a negative value or a label above the int32 limit is
 reported with the plane's own extreme, and the first mask in order that fails is the one named),
 and the binary rule unites the distinct values of every band of a plane before it checks them,
-so it stops after the same plane with the same values. Fingerprints and the content SHA-256
-bind the reads as before.
+so it stops after the same plane with the same values. On both routes the binary rule keeps only
+the 11 smallest distinct non-zero values of a file (`KEPT_VALUES`): they decide the rule exactly
+(a negative value is among them whenever there is one; two positive values are whenever there are
+two and no negative one) and are all its message names (10 and "..."), so its memory does not grow
+with the number of labels. Fingerprints and the content SHA-256 bind the reads as before. One
+order differs: the windowed route reads every band of every mask of a plane before the label
+check, so a mask whose stored pieces cannot be decoded is reported even when an earlier mask, in
+order, holds a value that is not a label (the whole-plane route reads and checks one mask after
+another, and reports the label); a read error's wording comes from the reader used. Either way
+the image is refused and nothing is written.
 
 An image whose masks cannot be read within the limit is refused with `MaskStepMemoryRefused` (a
 `ValueError`, code `mask_step_memory`), never read whole in its place: masks the window reader

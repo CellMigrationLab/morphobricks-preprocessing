@@ -242,7 +242,10 @@ class WindowedPlanes:
         ------
         ValueError
             The label check of the first mask, in order, whose plane holds a value that is not
-            a label: the message of :func:`.masks.check_labels` on the whole plane.
+            a label: the message of :func:`.masks.check_labels` on the whole plane. Every band
+            of every mask is read first, so a band that cannot be decoded is raised before an
+            earlier mask's label check (the whole-plane route reads and checks mask by mask;
+            contract §15.1 documents the difference).
         MaskStepMemoryRefused
             When the running sums outgrow the half of the limit kept for them.
         """
