@@ -26,3 +26,27 @@ def test_a_save_after_another_publication_is_refused_and_keeps_the_draft(exp):  
     assert PUBLISHED_AGAIN in str(nb._refusal)
     assert PUBLISHED_AGAIN in nb.references_status.value
     assert (out / DRAFT_FILENAME).read_bytes() == draft
+
+
+def test_another_refusal_of_the_save_is_not_called_a_new_publication(exp, monkeypatch):  # noqa: F811
+    """Only R_PUBLISHED_FILE_CHANGED is shown as "published again"; other refusals keep theirs."""
+    from morphobricks_preprocessing import notebook_description
+    from morphobricks_preprocessing.description_report import DescriptionIssue
+    from morphobricks_preprocessing.description_rules import Refusal
+    from morphobricks_preprocessing.run.draft_file import PublicationRefused
+
+    nb = opened(*exp)
+    out = exp[2]
+    draft = (out / DRAFT_FILENAME).read_bytes() if (out / DRAFT_FILENAME).exists() else None
+
+    def refuse(*_a, **_k):
+        raise PublicationRefused(
+            (DescriptionIssue(Refusal.R_FILE_SYMLINK, DESCRIPTION_FILENAME, None),)
+        )
+
+    monkeypatch.setattr(notebook_description, "save_draft", refuse)
+    nb.reference_boxes["drug"].value = "ctrl"
+    assert PUBLISHED_AGAIN not in str(nb._refusal)
+    assert "R_FILE_SYMLINK" in str(nb._refusal)
+    after = (out / DRAFT_FILENAME).read_bytes() if (out / DRAFT_FILENAME).exists() else None
+    assert after == draft

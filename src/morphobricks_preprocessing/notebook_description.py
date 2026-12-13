@@ -317,11 +317,14 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
                 self._save_problem = str(exc)
                 self._names_refusal = ui.status("error", "Not saved.", [str(exc)])
                 return False
-            except PublicationRefused:  # answers of another published file (#401)
-                self._save_problem = STALE_BASE.format(output / DESCRIPTION_FILENAME)
-                self._names_refusal = ui.status(
-                    "error", "Not saved: the description was published again.", [self._save_problem]
-                )
+            except PublicationRefused as exc:  # answers of another published file (#401)
+                if {c.value for c in exc.codes} == {"R_PUBLISHED_FILE_CHANGED"}:
+                    self._save_problem = STALE_BASE.format(output / DESCRIPTION_FILENAME)
+                    title = "Not saved: the description was published again."
+                else:  # e.g. R_FILE_SYMLINK: checking the folder again would not help
+                    self._save_problem = str(exc)
+                    title = "Not saved."
+                self._names_refusal = ui.status("error", title, [self._save_problem])
                 return False
             except UnusedDraftNotKept as exc:
                 self._save_problem = "the unused draft could not be kept"
