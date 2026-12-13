@@ -29,6 +29,7 @@ import subprocess
 import sys
 import time
 import tracemalloc
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -132,7 +133,7 @@ def stages() -> dict:
         warm[2].add(band, other_band)
         band_peak = max(
             _peak(warm[0].add, band),
-            _peak(lambda: warm[1].add(*label_sizes(band))),
+            _peak(_add_sizes, warm[1], band),
             _peak(warm[2].add, band, other_band),
         )
         found[name] = {
@@ -142,7 +143,18 @@ def stages() -> dict:
     return found
 
 
-def _peak(function, *args) -> int:
+def _add_sizes(tally: object, band: np.ndarray) -> None:
+    tally.add(*label_sizes_of(band))
+
+
+def label_sizes_of(band: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Return a band's labels and sizes (``mask_stream.label_sizes``)."""
+    from morphobricks_preprocessing.mask_stream import label_sizes
+
+    return label_sizes(band)
+
+
+def _peak(function: Callable[..., object], *args: object) -> int:
     tracemalloc.start()
     try:
         function(*args)
@@ -152,6 +164,7 @@ def _peak(function, *args) -> int:
 
 
 def main() -> int:
+    """Build the experiment once and scan it on each route in a fresh process; or ``--stages``."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--folder", type=Path, default=Path("mask_step_benchmark"))
     parser.add_argument("--side", type=int, default=40_000)
