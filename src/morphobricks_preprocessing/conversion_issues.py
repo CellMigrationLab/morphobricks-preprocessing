@@ -319,3 +319,16 @@ def rgb_axes_issue(paths: list[str]) -> ValidationIssue:
         "Give the stored order of these images with the colour samples as C: an RGB TIFF "
         "stores its colours last, so --axes YXC.",
     )
+
+
+def svs_ome_tiff_issue(paths: list[str]) -> ValidationIssue:
+    """Refuse an OME-TIFF copy of an Aperio SVS slide: the copy is no slide (issue #294)."""
+    return error(
+        "svs_needs_ome_zarr_copy",
+        f"{plural(len(paths), 'Aperio SVS slide')} would be written as OME-TIFF "
+        f"{agree(paths, 'copy', 'copies')}. Such a copy is not an Aperio SVS file, so the "
+        "folder of copies could not be read. Nothing was written.",
+        paths,
+        'Convert with --store ome-zarr (store="ome-zarr" in Python), which writes the '
+        "full-resolution baseline image of each slide only, or exclude these slides.",
+    )

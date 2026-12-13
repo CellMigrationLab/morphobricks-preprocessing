@@ -13,13 +13,14 @@ import tifffile
 from imagecodecs import DeflateError
 
 from described_tree import run_described
-from morphobricks_preprocessing import prefill_mapping, read_physical_sizes
+from morphobricks_preprocessing import AxisMapping, prefill_mapping, read_physical_sizes
 from morphobricks_preprocessing.conversion import convert_experiment
 from morphobricks_preprocessing.discovery import discover_experiment
 from morphobricks_preprocessing.image_names import position_id
 from morphobricks_preprocessing.metadata import check_metadata, inspect_image
 from morphobricks_preprocessing.ome_zarr_copy import zarr_copy_name
 from morphobricks_preprocessing.planes import plane_layout
+from morphobricks_preprocessing.projection import Projection
 from morphobricks_preprocessing.run.modes import RunMode
 from morphobricks_preprocessing.run_inputs import RunInputs
 from morphobricks_preprocessing.windows import WindowLevelError
@@ -30,7 +31,7 @@ CALIBRATED = DESCRIPTION.format(mpp="0.4990")
 SHAPE = (48, 64)
 
 
-def write_svs(path, seed=0, description=CALIBRATED, extra_page=False):
+def write_svs(path, seed=0, description=CALIBRATED, extra_page=False, focal_planes=1):
     """Write an SVS-like slide; return its baseline (Y, X, RGB) and the associated pages."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -39,7 +40,10 @@ def write_svs(path, seed=0, description=CALIBRATED, extra_page=False):
     with tifffile.TiffWriter(path) as tif:
         tif.write(base, tile=(16, 16), description=description, **rgb)
         tif.write(base[::4, ::4].copy(), description="Aperio thumbnail", **rgb)
-        tif.write(base[::2, ::2].copy(), tile=(16, 16), description="Aperio level", **rgb)
+        for _ in range(focal_planes - 1):  # more baseline pages: a Z axis (ZYXS)
+            tif.write(base, tile=(16, 16), description="Aperio plane", **rgb)
+        for _ in range(focal_planes):  # the reduced level has the same focal planes
+            tif.write(base[::2, ::2].copy(), tile=(16, 16), description="Aperio level", **rgb)
         tif.write(base[:8, :8].copy(), subfiletype=1, description="Aperio label", **rgb)
         tif.write(base[:8, :16].copy(), subfiletype=9, description="Aperio macro", **rgb)
         if extra_page:  # a page tifffile places in no series
@@ -245,3 +249,45 @@ def test_an_ome_tiff_conversion_copies_a_slide_as_it_is(slide_run):
     assert result.copied == ("ctrl/rep1/s1.svs", "drug/rep1/s1.svs")
     for rel in result.copied:
         assert (root.parent / "copies" / rel).read_bytes() == (root / rel).read_bytes()
+
+
+def test_an_aperio_tiff_named_tif_has_no_mpp_size(tmp_path):
+    path = tmp_path / "single.tif"  # one series: read as a plain TIFF, uncalibrated as before
+    with tifffile.TiffWriter(path) as tif:
+        tif.write(np.zeros((32, 32, 3), np.uint8), tile=(16, 16), photometric="rgb",
+                  description=CALIBRATED, metadata=None)  # fmt: skip
+    meta = inspect_image(path, "single.tif")
+    assert meta.series_count == 1 and meta.ignored_series == ()
+    sizes = read_physical_sizes(path)
+    assert (sizes.x, sizes.y, sizes.invalid) == (None, None, None)
+    assert meta.physical_sizes == sizes
+
+
+def nothing_written(copies):
+    return not copies.exists() or not any(copies.iterdir())
+
+
+def test_a_slide_to_convert_to_ome_tiff_is_refused_before_writing(tmp_path):
+    root, copies = tmp_path / "exp", tmp_path / "copies"
+    write_svs(root / "ctrl" / "s1.svs")
+    swapped = AxisMapping("YXS", ("X", "Y", "C"))  # an axis error: the slide would be converted
+    result = convert_experiment(root, swapped, copies)
+    assert not result.written and nothing_written(copies)
+    refused = [i for i in result.issues if i.is_error]
+    assert [(i.code, i.paths) for i in refused] == [("svs_needs_ome_zarr_copy", ("ctrl/s1.svs",))]
+    assert "--store ome-zarr" in refused[0].action
+
+
+def test_a_slide_to_project_to_ome_tiff_is_refused_before_writing(tmp_path):
+    root, copies = tmp_path / "exp", tmp_path / "copies"
+    write_svs(root / "ctrl" / "s1.svs", focal_planes=2)
+    assert inspect_image(root / "ctrl" / "s1.svs").axes == "ZYXS"
+    mapping = AxisMapping("ZYXS", ("Z", "Y", "X", "C"))
+    result = convert_experiment(root, mapping, copies, projection=Projection("max"))
+    assert not result.written and nothing_written(copies)
+    codes = [i.code for i in result.issues if i.is_error]
+    assert codes == ["svs_needs_ome_zarr_copy"]
+    as_zarr = convert_experiment(
+        root, mapping, tmp_path / "zarr", projection=Projection("max"), store="ome-zarr"
+    )
+    assert as_zarr.written and as_zarr.projected == ("ctrl/s1.ome.zarr",)

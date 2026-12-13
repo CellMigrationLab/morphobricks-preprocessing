@@ -1064,7 +1064,16 @@ run the experiment in the app of cell 3. Then:
   `calibrate` if you know it). A large slide is read in windows or blocks, never whole. An SVS
   file with other images in it, or renamed `.tif`, is refused (`multiple_series`). Other
   scanner formats (for example Hamamatsu `.ndpi`) are not read yet: export the full-resolution
-  image as TIFF or OME-Zarr first. `convert --store ome-zarr` writes the baseline only.
+  image as TIFF or OME-Zarr first. A slide compressed with JPEG 2000 (TIFF compression 33003
+  or 33005, used by some Aperio scanners) cannot be read in windows or blocks, as its decoding
+  memory is not measured: a slide too large to read whole is refused
+  (`compression_not_bounded`); export it again with JPEG or without compression.
+- **Converting slides:** `convert --store ome-zarr` writes the baseline image only. With the
+  default OME-TIFF store a slide whose roles agree with its header is copied byte for byte,
+  so the copy keeps its label and macro images, which may show patient identifiers, and its
+  Aperio description: use `--store ome-zarr` for a baseline-only copy to share. A slide that
+  would be rewritten as OME-TIFF (an axis correction or a Z projection) is refused before
+  anything is written (`svs_needs_ome_zarr_copy`): such a copy would no longer be a slide.
 - **OME-Zarr images:** OME-NGFF 0.4 and 0.5 (needs the `zarr` extra; 0.5 needs Python 3.11
   or newer). Their axes (time, channel, z, y, x) come from their metadata, and they are
   read only with those roles: roles that give an axis another role (its depth as time,
@@ -1570,6 +1579,7 @@ continues.
 | `unreadable_ome_zarr` | Error | A `.zarr` folder is not an OME-Zarr image that can be read; the message says why. That includes an image whose metadata do not name its axes (OME-NGFF 0.3 to 0.5 require them), and every OME-NGFF 0.1 or 0.2 store (their metadata never name the axes): the axes are never guessed. Re-save an 0.1 or 0.2 store as OME-NGFF 0.4 or later. Export it again as OME-Zarr (OME-NGFF 0.4 or 0.5) with its axes, or exclude it. |
 | `ome_zarr_axes_mismatch` | Error | An OME-Zarr image declares an axis with several planes that the experiment has no role for (or has no X/Y), or the confirmed roles give one of its axes another role than its metadata declares (for example its depth `z` confirmed as time `T`); the message names each image with its declared axes and the confirmed roles. An OME-Zarr image is read only with the roles it declares. Check the axis roles, or process it separately. |
 | `multiple_series` | Error | A file or OME-Zarr folder holds several images (positions, scenes, series, wells or fields). Export them separately, or exclude it. An Aperio SVS slide (`.svs`) is not refused for its thumbnail, label and macro images (see `svs_baseline_only`). |
+| `svs_needs_ome_zarr_copy` | Error | `convert`: an Aperio SVS slide would be rewritten as an OME-TIFF copy (an axis correction or a Z projection), which is no longer an SVS file, so the copies could not be read. Nothing is written. Convert with `--store ome-zarr` (baseline only), or exclude the slide. |
 | `svs_baseline_only` | Warning | Aperio SVS slides: only the full-resolution baseline image is analysed; the reduced resolution levels and the associated images (thumbnail, label, macro) are not read. No action needed if the baseline is the image to analyse. |
 | `unsupported_dtype` | Error | Unsupported pixel type (e.g. float16). Convert, or exclude it. |
 | `mixed_dtypes` | Error | Images have different pixel types. Process them separately or convert. With a saved experiment description the images are compared within each unit (and, in the run, among units of the same image type): colour (RGB) and fluorescence units in one description are not reported here but stop the run with `R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`. |

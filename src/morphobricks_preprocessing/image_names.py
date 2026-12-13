@@ -14,7 +14,7 @@ IMAGE_SUFFIXES = (".ome.tiff", ".ome.tif", ".ome.zarr", ".tiff", ".tif", ".zarr"
 # The extensions position_id removes: the images this brick reads, then the other formats
 # MorphoBricks bricks read (CellPatcher: PNG, JPEG, BMP, GIF, NumPy), so every brick names a
 # position by this one function (MorphoBricks decision D85, 2026-10-29). Naming only: the
-# images discovery accepts are still IMAGE_SUFFIXES.
+# files discovery accepts are IMAGE_FILE_SUFFIXES and OME-Zarr folders.
 NAME_SUFFIXES = (*IMAGE_SUFFIXES, ".png", ".jpeg", ".jpg", ".bmp", ".gif", ".npy")
 
 
