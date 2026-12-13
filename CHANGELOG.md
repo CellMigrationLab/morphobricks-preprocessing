@@ -61,6 +61,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **`--log` is refused in the notebook's copy folders of the output folder.** The registry of
+  what the brick writes there (`log_target.PROTECTED_OUTPUTS`) lacked the notebook's OME-Zarr copy
+  folder `ome_zarr` and its folders of projected copies (`projected_max`, `projected_mean_z2-5`,
+  ...), so a log could be written at or inside them. Both are now refused; the names come from
+  `ome_zarr_copy.NOTEBOOK_FOLDER_NAME` and `projection.COPY_FOLDER_PREFIX`, which the notebook
+  modules now use too.
 - **A folder named `run_manifest.json` is refused, not a crash.** `run`, `masks` and `convert`
   (with or without `--log`) stopped with a raw `IsADirectoryError` when the output folder held a
   folder of that name. `run` (and `run_experiment`, `plan_preprocessing`) now refuses it with the

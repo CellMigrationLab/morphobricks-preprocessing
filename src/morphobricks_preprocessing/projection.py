@@ -36,6 +36,11 @@ from typing import Literal
 
 import numpy as np
 
+COPY_FOLDER_PREFIX = "projected_"
+"""The beginning of the name of a folder of projected copies the notebook writes in the output
+folder (``projected_max``, ``projected_mean_z2-5_zarr``: ``notebook_projection.copies_folder``).
+Here, outside the notebook, so that :mod:`.log_target` protects it without a UI import."""
+
 METHODS = ("max", "mean", "sum")
 """The projection methods, in the order they are listed to the user."""
 

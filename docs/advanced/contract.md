@@ -222,9 +222,10 @@ and as or inside a file or folder the brick writes or keeps in the output folder
 `mask_relationships.json`, `mask_representation.json`, `ignored_masks.toml`, the description
 `morphobricks.toml`, `morphobricks.draft.json`, `morphobricks.records.jsonl`,
 `morphobricks_entry.json`, the lock, `.morphobricks-conversion.json`, the publication and
-staging folders `.publish` and `.staging` (§9.4): the one registry
-`log_target.PROTECTED_OUTPUTS`, issue #536), or with a name that begins
-`morphobricks.draft.unused-` (`log_target.PROTECTED_PREFIXES`, the unused drafts). For
+staging folders `.publish` and `.staging` (§9.4), the notebook's folder of OME-Zarr copies
+`ome_zarr`: the one registry `log_target.PROTECTED_OUTPUTS`, issue #536), or with a name that
+begins `morphobricks.draft.unused-` or `projected_` (`log_target.PROTECTED_PREFIXES`, the
+unused drafts and the notebook's folders of projected copies, `projected_max`, ...). For
 `convert`, the output folder and masks folder are the ones the conversion resolves
 (`cli_convert.originals_scope`: `--output` or the default output folder of the originals, and
 `--masks` or the masks folder recorded there, with the experiment and masks folders recorded
