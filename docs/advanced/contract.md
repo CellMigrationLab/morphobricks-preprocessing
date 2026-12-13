@@ -1940,7 +1940,14 @@ key is a `ValueError`. `ScalingFit.by_repeat_name(clip)` and
 (normalization's `to_settings()["common"]`), `inputs` (the channels), `n_fovs`, `n_planes`,
 `histogram_source`, `plane_histograms` (table route) and `repeat_groups` (`biological_repeat`
 scope); it holds no `scope_digest`. Normalization's warnings are in `ScalingFit.issues`, never
-dropped.
+dropped. Two differences from Spec ADR 0012's record (#665): ADR 0012 names `settings` as
+`NormalizationSettings.to_dict()`, which normalization v0.10.0 removed; `to_settings()["common"]`
+is what MorphoFeature's own scaling record and CellPatcher's `normalization_settings` write and
+what MorphoEmbed's record is compared with, so it is kept. ADR 0012 also lists "the
+`scope_digest` of `fovs`" (ADR 0002 AR12), but that digest covers the request's `fov_subset`
+mode (`all` or `explicit`) and its `z_indices`, which `fit_scaling` is not given (its `fovs` is a
+list of keys either way, and the resolver here is contract version 3, without `fov_subset`), so
+it is not recorded rather than recorded with a guessed mode.
 
 **Border rule** (`border_labels`, `border_rule`). The non-zero labels with a pixel on the image
 border, after the label check `checked_labels` (2-D, at least one pixel, preprocessing's
