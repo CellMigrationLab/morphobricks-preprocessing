@@ -1862,3 +1862,35 @@ border, after the label check `checked_labels` (2-D, at least one pixel, preproc
 **Refusals** (`fit_errors`). `FitError` (`code`, `message`, `fix`, `subjects`, `paths`), one
 constructor per code; a caller adds its provider with `with_subjects`, never by rewording.
 
+
+## 23. Inspection thumbnails (Spec ADR 0015 I1b, I1c)
+
+Preprocessing owns the rendering code every brick calls for its inspection outputs (ADR 0015
+I1c, owner answer 6): `morphobricks_preprocessing.inspection_render` (with its reduction step
+`inspection_reduce`, whose names it re-exports), pure modules that read and write no file.
+Bricks own only their scientific transforms; none keeps a copy of these rules (ADR 0014 S8).
+This section fixes the rendering; the `inspection` setting, the `inspection/` folder and
+`inspection.json` are not part of it yet.
+
+| Rule | Value (the constant, defined once in the modules) |
+|---|---|
+| Longest side | at most `MAX_SIDE` = 1024 pixels |
+| Size rounding | one whole factor `f = ceil(max(H, W) / 1024)`; the thumbnail is `ceil(H / f) × ceil(W / f)` |
+| Downsampling | area average of each `f × f` block; a block cut by the bottom or right edge averages the pixels it holds; float64 sums added in a fixed order (block offsets row by row), so windows give the bytes of the whole array |
+| Axes | a 2-D array is `YX`; a 3-D array declares `axes`, `"CYX"` or `"YXC"` (`AXES`), never guessed |
+| Large planes (ADR 0004) | read window by window (`read_reduced`, `reduce_windows`), never whole; windows are block-aligned (multiples of `f`, or the plane's edge) and do not overlap, together covering every block once (`thumbnail_windows`, at most `WINDOW_SIDE` = 4096 pixels per side by default); a brick's windows with halos are cropped to their cores; anything else is refused; a pyramid level is reduced as its own plane |
+| Non-finite values | refused (`RenderError`) by default, in the source and again in the reduced values before colour (an overflowing sum) |
+| Undefined pixels (opt-in) | with `undefined="nan"` (`UNDEFINED_MODES`), a NaN pixel is undefined (an infinity is still refused): a block holding at least one defined pixel is the mean of its defined pixels (`Reduced.defined` is their share); a block with none is drawn `UNDEFINED_COLOUR` = (255, 0, 255) and the picture is RGB; `display_only` limits come from the drawn blocks only, none when no block is drawn |
+| Channels | one 8-bit image per channel (grey; RGB with undefined blocks) |
+| `colour_scale = "measured"` | the given limits `(low, high)`, finite, `low < high`; `round(255 × clip((v - low) / (high - low), 0, 1))`, half to even |
+| `colour_scale = "display_only"` | limits from the thumbnail's own values: of `n` sorted values, ranks `floor((n - 1) × 0.5 / 100)` and `ceil((n - 1) × 99.5 / 100)` (`LOW_PERCENTILE`, `HIGH_PERCENTILE`); if equal, the minimum and maximum; if still equal the thumbnail is flat, drawn `FLAT_GREY` = 128 with limits `(v, v)` |
+| Overlays | boolean regions only (a label image is turned into the region it marks by the brick), at most 7, in the order given: region `k` in `OVERLAY_PALETTE[k]` = (230, 159, 0), (86, 180, 233), (0, 158, 115), (240, 228, 66), (0, 114, 178), (213, 94, 0), (204, 121, 167) (Okabe and Ito, without black); each blended at `OVERLAY_OPACITY` = 0.4 times the share of the thumbnail pixel it covers, then outlined in full colour where its coverage is at least `OUTLINE_COVERAGE` = 0.5 next to a pixel where it is not; a later region is drawn over an earlier one; rounded once, half to even |
+| Class images | 2-D integer images with 2 to `MAX_CLASSES` = 256 declared, distinct classes (more, or a value not declared, is refused: a label image of object IDs is never drawn as classes); each block takes the class with the most pixels, a tie going to the class declared first; declared class `k` is coloured `OVERLAY_PALETTE[k]` for `k < 7`, then HSV hue `((k - 7) × CLASS_HUE_STEP) mod 1` (`CLASS_HUE_STEP` = 0.618033988749895), saturation `CLASS_SATURATION` = 0.65, value `CLASS_VALUE` = 0.9, each channel `round(255 × c)`; the record's `colour_scale` is `display_only` with no limits and its `classes` |
+| File | 8-bit PNG (grey or RGB), chunks IHDR, IDAT and IEND only, unfiltered rows, one zlib stream at level `ZLIB_LEVEL` = 6; no time, host, path or text |
+| Record | `Thumbnail.record()`: `colour_scale`, `limits` (or null), `size`, `source_size`, `factor`, `regions`, `undefined` (thumbnail pixels drawn undefined), `classes` (or null): plain data for an `inspection.json` entry |
+
+Equal inputs give equal bytes on every run (IC2). Across machines the decoded pixels are equal;
+the PNG bytes are equal while Python's zlib is the same deflate implementation: zlib-ng (used,
+for example, by some Python builds) compresses the same pixels to other bytes.
+`tests/test_inspection_render.py` pins golden digests of the decoded pixels, and of the bytes
+with the reference zlib.

@@ -42,6 +42,8 @@ _TINT_SHARE = 0.4
 FLAT, NO_FINITE, NORMAL = "flat", "no_finite", "normal"
 COMPOSITE = "composite"
 COLOURS = ("red", "green", "blue")
+ZLIB_LEVEL = 6
+"""The zlib level of every PNG :func:`png_bytes` writes (previews and inspection thumbnails)."""
 
 
 class OverlayRefused(ValueError):
@@ -169,6 +171,10 @@ def _chunk(kind: bytes, data: bytes) -> bytes:
 def png_bytes(pixels: np.ndarray) -> bytes:
     """Encode (Y, X) grey or (Y, X, 3) colour 8-bit pixels as a PNG (stdlib only).
 
+    The file holds only the IHDR, IDAT and IEND chunks (no time, text or gamma), unfiltered
+    rows (filter type 0) and one zlib stream at :data:`ZLIB_LEVEL`, so equal pixels give equal
+    bytes with the same zlib.
+
     Raises
     ------
     ValueError
@@ -184,7 +190,7 @@ def png_bytes(pixels: np.ndarray) -> bytes:
     return (
         b"\x89PNG\r\n\x1a\n"
         + _chunk(b"IHDR", header)
-        + _chunk(b"IDAT", zlib.compress(raw, 6))
+        + _chunk(b"IDAT", zlib.compress(raw, ZLIB_LEVEL))
         + _chunk(b"IEND", b"")
     )
 
