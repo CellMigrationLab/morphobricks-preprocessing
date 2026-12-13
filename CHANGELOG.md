@@ -57,6 +57,11 @@ v0.5.1: no run before v0.5.1 is read.)
   resume and publication), so a stale session could overwrite a valid newer draft that then
   could not be resumed. The base is now checked under the same hold of the output folder's
   lock: `PublicationRefused` (`R_PUBLISHED_FILE_CHANGED`) and nothing is written or copied.
+- **A link into a mounted folder is refused (#558).** A folder or file link whose target was
+  inside a mount point below the experiment or masks folder (not the mount point itself) was
+  read, since a same-device bind mount has the folder's device. Such a link is now the error
+  `mounted_folder`, as a link onto the mount point was; mounts at or above the selected folder
+  are still allowed.
 
 ### Documentation
 
