@@ -139,7 +139,8 @@ def _add_store_options(convert: argparse.ArgumentParser) -> None:
         default=OME_TIFF,
         help="ome-tiff (default): correct the axis metadata where needed and copy the other "
         "images unchanged; ome-zarr: convert every selected image to OME-Zarr (OME-NGFF 0.4), "
-        "RGB images included. Writing and reading OME-Zarr needs the zarr extra",
+        "RGB images included. Writing the copies needs no extra package; reading them (and "
+        "OME-Zarr originals) needs the zarr extra",
     )
     convert.add_argument("--log", metavar="FILE", help="write technical details to this file")
 

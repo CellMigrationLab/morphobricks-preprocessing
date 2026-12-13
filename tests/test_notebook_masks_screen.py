@@ -12,6 +12,7 @@ import tifffile
 from channel_images import write_channels, write_masks
 from morphobricks_preprocessing.description_file import DRAFT_FILENAME
 from morphobricks_preprocessing.draft_format import answers_from_bytes
+from morphobricks_preprocessing.mask_answers import mask_kinds
 
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
@@ -210,4 +211,4 @@ def test_grouped_labels_are_offered_in_plain_words_and_never_preselected(tmp_pat
     mito.choice.value = "parent_labels"
     assert saved(out).masks["mito"].representation == "parent_labels"
     assert "each group outlined in its own colour" in mito.facts.value
-    assert nb._mask_kinds()["mito"] == "grouped labels"
+    assert mask_kinds(saved(out))["mito"] == "grouped labels"  # what the saved draft declares

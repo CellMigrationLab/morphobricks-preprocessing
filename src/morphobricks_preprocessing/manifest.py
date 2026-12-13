@@ -62,6 +62,7 @@ from .manifest_files import (
     file_entry_with as file_entry_with,  # re-exported (moved)
 )
 from .manifest_versions import MANIFEST_VERSION as MANIFEST_VERSION
+from .manifest_versions import READ_VERSIONS_TEXT as READ_VERSIONS_TEXT
 from .manifest_versions import (
     RERUN,
     TABLE_DIGESTS,
@@ -471,9 +472,24 @@ def read_manifest(path: str | os.PathLike) -> RunManifest:
     Raises
     ------
     ManifestFormatError
-        If the file is not valid JSON or not a manifest of this version.
+        If the file is not valid JSON or not a manifest of this version, or the path is a
+        folder (read as an unreadable manifest, never a raw ``IsADirectoryError``).
     """
-    return parse_manifest(Path(path).read_bytes(), path)
+    return parse_manifest(manifest_bytes(path), path)
+
+
+def manifest_bytes(path: str | os.PathLike) -> bytes:
+    """Return the bytes of the manifest at ``path``.
+
+    Raises
+    ------
+    ManifestFormatError
+        If the path is a folder: an unreadable manifest, never a raw ``IsADirectoryError``
+        (on Windows a folder raises ``PermissionError``, so it is checked first).
+    """
+    if Path(path).is_dir():
+        raise ManifestFormatError(f"{path} is not a valid manifest: it is a folder")
+    return Path(path).read_bytes()
 
 
 def parse_manifest(raw: bytes, path: str | os.PathLike) -> RunManifest:

@@ -43,7 +43,12 @@ from .run.description_run import load_description, published_image_type
 from .run.modes import run_mode
 from .run.recorded import usable
 from .run.reuse import EARLIER_RUN_CHANGED as EARLIER_RUN_CHANGED  # for the notebook (G8)
-from .run.reuse import read_previous, recorded_experiment_root, recorded_generation
+from .run.reuse import (
+    manifest_not_a_file_issues,
+    read_previous,
+    recorded_experiment_root,
+    recorded_generation,
+)
 from .run_request import RunRequest, plan_target, resolve_run_request
 from .validation import ValidationIssue
 
@@ -202,6 +207,8 @@ def plan_preprocessing(
         return PreprocessingPlan(None, output, refusal=missing)
     if not is_published(output):  # every run is described: nothing is read
         return PreprocessingPlan(root, output, refusal=description_required_issue(output))
+    if blocked := manifest_not_a_file_issues(output):  # a folder: no run can be published
+        return PreprocessingPlan(root, output, refusal=blocked[0])
     generation = recorded_generation(output)  # before it is read: a later one is refused
     recorded = usable(read_previous(output)[0])
     used = taken_over(recorded, exclude, masks_folder, mask_axes, missing_as_singleton)
