@@ -1055,10 +1055,15 @@ running on this computer, the lock is kept and the command stops (exit 1).
 Logs. `--log FILE` (`run`, `masks`, `convert`) writes technical details to a file. It is checked
 before anything is written and opened only once the other options are checked. A file inside the
 experiment or masks folder (given, or recorded by the earlier run), inside the folder of the
-copies (`convert`), or named as one of the run's files in the output folder
+copies (`convert`), or named as one of the files the brick writes or keeps in the output folder
 (`plane_histograms.parquet`, `run_manifest.json`, the reports, `experiment_design.csv`,
-`calibration.csv`, `mask_relationships.json`, the lock) is refused and nothing is written; so is
-a file that is a hard link. Any other name in the output folder is fine, for example `run.log`.
+`calibration.csv`, `mask_relationships.json`, `mask_representation.json`, `ignored_masks.toml`,
+the description `morphobricks.toml`, its draft `morphobricks.draft.json` and the unused drafts
+`morphobricks.draft.unused-N.json`, `morphobricks.records.jsonl`, `morphobricks_entry.json`, the
+lock) is refused and nothing is written; so is a file that is a hard link. For `convert`, the
+output folder is the originals' (`--output`, or the default next to the experiment) and the masks
+folder is `--masks` or the one recorded there, as the conversion uses them. Any other name in the
+output folder is fine, for example `run.log`.
 
 Commands printed for you. When a step prints the next command to run, each folder or name in it
 is quoted for the shell of your system: POSIX single quotes on Linux and macOS (bash, zsh); on

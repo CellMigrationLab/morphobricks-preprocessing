@@ -69,6 +69,13 @@ v0.5.1: no run before v0.5.1 is read.)
   lists each message. The *Mask* and *Declared kind* columns came from the notebook's editable
   answers; they now come from the published description the scan used, which
   `MaskStepResult.description` carries.
+- **`--log` never writes over a managed file or into convert's inputs (#536, #537).** The
+  log was allowed as the published description, the draft and its unused copies, the records,
+  `mask_representation.json`, `ignored_masks.toml` and `morphobricks_entry.json` in the output
+  folder, and `convert --log` as a mask (given or recorded) or a file of the originals' output
+  folder. `log_target.PROTECTED_OUTPUTS` is now the one registry of those names (with the
+  prefix of the unused drafts), and `convert` checks its log against the output and masks
+  folders it resolves (`cli_convert.originals_scope`).
 
 ### Documentation
 

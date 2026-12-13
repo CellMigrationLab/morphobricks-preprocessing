@@ -216,11 +216,19 @@ action. Technical details go to the diagnostic log. The command line's log (`--l
 #99) is checked before it is opened, and opened only after the other arguments: it is refused
 inside the experiment or masks folder (given, or recorded by the earlier run in the output
 folder), inside `convert`'s folder of copies, as a folder or in a folder that does not exist,
-and as or inside an output artefact (`plane_histograms.parquet`, `run_manifest.json`,
-`image_qc.csv`, the report files, `run_execution.json`, `check_headers.json`,
-`experiment_design.csv`, `calibration.csv`, `mask_relationships.json`, the lock,
-`.morphobricks-conversion.json`, the publication and staging folders `.publish` and `.staging`
-(§9.4); `log_target.PROTECTED_OUTPUTS`). Paths are compared resolved and, for the folders that
+and as or inside a file or folder the brick writes or keeps in the output folder
+(`plane_histograms.parquet`, `run_manifest.json`, `image_qc.csv`, the report files,
+`run_execution.json`, `check_headers.json`, `experiment_design.csv`, `calibration.csv`,
+`mask_relationships.json`, `mask_representation.json`, `ignored_masks.toml`, the description
+`morphobricks.toml`, `morphobricks.draft.json`, `morphobricks.records.jsonl`,
+`morphobricks_entry.json`, the lock, `.morphobricks-conversion.json`, the publication and
+staging folders `.publish` and `.staging` (§9.4): the one registry
+`log_target.PROTECTED_OUTPUTS`, issue #536), or with a name that begins
+`morphobricks.draft.unused-` (`log_target.PROTECTED_PREFIXES`, the unused drafts). For
+`convert`, the output folder and masks folder are the ones the conversion resolves
+(`cli_convert.originals_scope`: `--output` or the default output folder of the originals, and
+`--masks` or the masks folder recorded there, with the experiment and masks folders recorded
+by the run in it; issue #537). Paths are compared resolved and, for the folders that
 exist, by device and inode (another spelling of a folder on a file system that ignores case);
 output names ignore case; an existing file with a second name (a hard link) is refused. Any
 other name in the output folder is allowed.

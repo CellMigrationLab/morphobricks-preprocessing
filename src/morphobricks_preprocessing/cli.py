@@ -43,7 +43,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from .cli_calibrate import add_calibrate_parser, calibrate_command, calibration_summary
-from .cli_convert import add_convert_parser, convert_command
+from .cli_convert import add_convert_parser, convert_command, originals_scope
 from .cli_convert_mask import add_convert_mask_parser, convert_mask_command
 from .cli_declare_masks import add_declare_masks_parser, declare_masks_command
 from .cli_describe import add_describe_parser, describe_command
@@ -61,7 +61,7 @@ from .cli_settings import add_settings_parser, settings_command
 from .cli_tissue_mask import add_tissue_mask_parser, tissue_mask_command
 from .dataset_check import DatasetCheck, validate_dataset
 from .discovery import OutputFolderNeeded, default_output_folder
-from .log_target import log_refusal, run_log_refusal
+from .log_target import run_log_refusal
 from .mask_text import mask_summary
 from .masks import mask_axes_option
 from .printed_commands import by_hand_text, placeholder_refusal, quote_word
@@ -468,9 +468,10 @@ def _print_found(pre: Preflight) -> None:
 
 def _log_refusal(args: argparse.Namespace) -> str | None:
     """Return why ``--log`` may not be written for this command, or None."""
-    if args.command == "convert":
-        folders = {"experiment folder": args.experiment, "folder of the copies": args.to}
-        return log_refusal(args.log, folders)
+    if args.command == "convert":  # the scope convert_command resolves (#537)
+        output, _, masks = originals_scope(args)
+        copies = {"folder of the copies": args.to}
+        return run_log_refusal(args.log, args.experiment, output, masks, also=copies)
     experiment = Path(args.experiment).resolve()
     output = Path(args.output) if args.output else default_output_folder(experiment)
     return run_log_refusal(args.log, experiment, output, args.masks)
