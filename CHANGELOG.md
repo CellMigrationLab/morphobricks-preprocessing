@@ -61,6 +61,10 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **`RUN_FOLDER_VERSION` of a manifest names both versions read.** The refusal of a manifest of
+  another version said "this one reads 6", although version 5 is read too (owner decision 10); it
+  now says "this one reads 6 or 5". `RunInputs.open`'s docstring no longer says a run report of
+  another version is `RUN_FOLDER_REPORT_UNREADABLE`: since v0.10.0 it is `RUN_FOLDER_VERSION`.
 - **`convert --store` help and the content-verification wording (#667).** The help said "Writing
   and reading OME-Zarr needs the zarr extra"; writing the copies needs no extra package, only
   reading them (and OME-Zarr originals) does. Two pages said a run compares the masks' content

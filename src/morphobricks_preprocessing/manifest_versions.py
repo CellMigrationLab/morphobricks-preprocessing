@@ -42,6 +42,8 @@ CONTENT_KEY = "content_sha256"
 """The key of a source's content SHA-256 in a manifest entry (``verify_content`` runs)."""
 READ_VERSIONS = (MANIFEST_VERSION, EARLIER_VERSION)
 """The versions this package reads: the current one and version 5 (owner decision 10)."""
+READ_VERSIONS_TEXT = " or ".join(READ_VERSIONS)
+"""The versions read, as a manifest's ``RUN_FOLDER_VERSION`` names them (``"6 or 5"``)."""
 TABLE_DIGESTS = {
     MANIFEST_VERSION: ("histogram_table_sha256", "histogram_table_content_sha256"),
     EARLIER_VERSION: ("csv_sha256",),

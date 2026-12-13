@@ -62,6 +62,7 @@ from .manifest_files import (
     file_entry_with as file_entry_with,  # re-exported (moved)
 )
 from .manifest_versions import MANIFEST_VERSION as MANIFEST_VERSION
+from .manifest_versions import READ_VERSIONS_TEXT as READ_VERSIONS_TEXT
 from .manifest_versions import (
     RERUN,
     TABLE_DIGESTS,
