@@ -414,18 +414,29 @@ INSPECTION_RENDER_SIGNATURES = {
         "(source_shape: 'tuple[int, int]', *, side: 'int' = 4096) -> 'tuple[Bounds, ...]'"
     ),
     "reduce_windows": (
-        "(source_shape: 'tuple[int, int]', windows: 'Iterable[tuple[Bounds, np.ndarray]]') "
+        "(source_shape: 'tuple[int, int]', windows: 'Iterable[tuple[Bounds, np.ndarray]]', *, "
+        "axes: 'str | None' = None, undefined: 'str' = 'refuse') -> 'tuple[Reduced, ...]'"
+    ),
+    "reduce_array": (
+        "(pixels: 'np.ndarray', *, axes: 'str | None' = None, undefined: 'str' = 'refuse') "
         "-> 'tuple[Reduced, ...]'"
     ),
-    "reduce_array": "(pixels: 'np.ndarray') -> 'tuple[Reduced, ...]'",
     "read_reduced": (
         "(read: 'Callable[[Bounds], np.ndarray]', source_shape: 'tuple[int, int]', *, "
-        "side: 'int' = 4096) -> 'tuple[Reduced, ...]'"
+        "axes: 'str | None' = None, undefined: 'str' = 'refuse', side: 'int' = 4096) "
+        "-> 'tuple[Reduced, ...]'"
+    ),
+    "reduce_class_windows": (
+        "(source_shape: 'tuple[int, int]', windows: 'Iterable[tuple[Bounds, np.ndarray]]', *, "
+        "classes: 'Sequence[int]') -> 'ReducedClasses'"
+    ),
+    "reduce_class_array": (
+        "(pixels: 'np.ndarray', *, classes: 'Sequence[int]') -> 'ReducedClasses'"
     ),
     "display_limits": "(values: 'np.ndarray') -> 'tuple[float, float]'",
     "colour_map": (
         "(reduced: 'Reduced', colour_scale: 'str', limits: 'tuple[float, float] | None' = None) "
-        "-> 'tuple[np.ndarray, tuple[float, float]]'"
+        "-> 'tuple[np.ndarray, tuple[float, float] | None]'"
     ),
     "render_channel": (
         "(reduced: 'Reduced', colour_scale: 'str', limits: 'tuple[float, float] | None' = None) "
@@ -435,18 +446,32 @@ INSPECTION_RENDER_SIGNATURES = {
         "(reduced: 'Reduced', regions: 'Sequence[Reduced]', colour_scale: 'str', "
         "limits: 'tuple[float, float] | None' = None) -> 'Thumbnail'"
     ),
+    "class_colour": "(index: 'int') -> 'tuple[int, int, int]'",
+    "render_classes": "(reduced: 'ReducedClasses') -> 'Thumbnail'",
     "png_bytes": "(pixels: 'np.ndarray') -> 'bytes'",
 }
 
 INSPECTION_RENDER_FIELDS = {
     "Grid": [("source_shape", "tuple[int, int]"), ("factor", "int"), ("shape", "tuple[int, int]")],
-    "Reduced": [("values", "np.ndarray"), ("grid", "Grid"), ("dtype", "str")],
+    "Reduced": [
+        ("values", "np.ndarray"),
+        ("grid", "Grid"),
+        ("dtype", "str"),
+        ("defined", "np.ndarray | None"),
+    ],
+    "ReducedClasses": [
+        ("indices", "np.ndarray"),
+        ("grid", "Grid"),
+        ("classes", "tuple[int, ...]"),
+    ],
     "Thumbnail": [
         ("png", "bytes"),
         ("colour_scale", "str"),
-        ("limits", "tuple[float, float]"),
+        ("limits", "tuple[float, float] | None"),
         ("grid", "Grid"),
         ("regions", "int"),
+        ("undefined", "int"),
+        ("classes", "tuple[int, ...] | None"),
     ],
 }
 
@@ -470,6 +495,15 @@ def test_the_inspection_render_records_and_constants_are_pinned():
         assert cls.__dataclass_params__.frozen
     assert (render.MAX_SIDE, render.WINDOW_SIDE, render.ZLIB_LEVEL) == (1024, 4096, 6)
     assert render.COLOUR_SCALES == ("measured", "display_only")
+    assert render.AXES == ("CYX", "YXC")
+    assert render.UNDEFINED_MODES == ("refuse", "nan")
+    assert render.UNDEFINED_COLOUR == (255, 0, 255)
+    assert render.MAX_CLASSES == 256
+    assert (render.CLASS_HUE_STEP, render.CLASS_SATURATION, render.CLASS_VALUE) == (
+        0.618033988749895,
+        0.65,
+        0.9,
+    )
     assert (render.OVERLAY_OPACITY, render.OUTLINE_COVERAGE, render.FLAT_GREY) == (0.4, 0.5, 128)
     assert (render.LOW_PERCENTILE, render.HIGH_PERCENTILE) == (0.5, 99.5)
     assert len(render.OVERLAY_PALETTE) == 7

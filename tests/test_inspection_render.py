@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from described_tree import run_described
-from morphobricks_preprocessing import inspection_render, prefill_mapping, window_reader
+from morphobricks_preprocessing import inspection_reduce, prefill_mapping, window_reader
 from morphobricks_preprocessing.inspection_render import (
     FLAT_GREY,
     MAX_SIDE,
@@ -113,7 +113,7 @@ def test_windows_tile_the_plane_on_whole_blocks():
 
 
 def test_area_average_on_a_known_array(monkeypatch):
-    monkeypatch.setattr(inspection_render, "MAX_SIDE", 2)
+    monkeypatch.setattr(inspection_reduce, "MAX_SIDE", 2)
     pixels = np.arange(25, dtype=np.uint16).reshape(5, 5)  # factor 3: blocks 3 and 2 wide
     got = one(reduce_array(pixels))
     expected = [
@@ -140,8 +140,25 @@ def test_area_average_of_a_large_integer_plane_is_exact():
 
 def test_channels_are_reduced_one_by_one():
     pixels = np.stack([np.zeros((4, 4)), np.ones((4, 4))]).astype(np.float32)
-    zero, ones = reduce_array(pixels)
+    zero, ones = reduce_array(pixels, axes="CYX")
     assert zero.values.max() == 0 and ones.values.min() == 1
+    last = reduce_array(np.moveaxis(pixels, 0, -1), axes="YXC")
+    assert [r.values.tobytes() for r in last] == [zero.values.tobytes(), ones.values.tobytes()]
+
+
+@pytest.mark.parametrize("axes", [None, "ZYX", "XYC", "YX"])
+def test_a_3d_array_declares_its_axes_never_guessed(axes):
+    # (900, 1200, 3) is never taken as 900 channels: the axes are the brick's statement.
+    with pytest.raises(RenderError, match="3-D: declare its axes"):
+        reduce_array(np.zeros((900, 1200, 3)), axes=axes)
+    with pytest.raises(RenderError, match="3-D: declare its axes"):
+        reduce_windows((4, 4), [((0, 4, 0, 4), np.zeros((4, 4, 3)))], axes=axes)
+
+
+def test_a_2d_array_takes_no_channel_axes():
+    with pytest.raises(RenderError, match="2-D: its axes are YX"):
+        reduce_array(np.zeros((4, 4)), axes="CYX")
+    assert reduce_array(np.zeros((4, 4)), axes="YX")[0].values.shape == (4, 4)
 
 
 @pytest.mark.parametrize("value", [np.nan, np.inf, -np.inf])
@@ -164,12 +181,12 @@ def test_arrays_a_thumbnail_cannot_show_are_refused(bad):
 def test_windows_in_any_order_and_size_give_the_bytes_of_the_whole_array():
     rng = np.random.default_rng(7)
     pixels = (rng.standard_normal((2, 2100, 1300)) * 1e3).astype(np.float32)
-    whole = reduce_array(pixels)
+    whole = reduce_array(pixels, axes="CYX")
     for side in (3, 500, 1024, 5000):
         windows = list(thumbnail_windows((2100, 1300), side=side))
         rng.shuffle(windows)
         pairs = [(b, pixels[:, b[0] : b[1], b[2] : b[3]]) for b in windows]
-        parts = reduce_windows((2100, 1300), pairs)
+        parts = reduce_windows((2100, 1300), pairs, axes="CYX")
         for got, expected in zip(parts, whole, strict=True):
             assert got.values.tobytes() == expected.values.tobytes(), side
             assert (
@@ -247,11 +264,12 @@ def test_a_run_image_is_reduced_through_its_window_reader_never_read_whole(tmp_p
         reduced = read_reduced(
             lambda b: reader.read_window(t=0, z=0, bounds=b, channels=fov.channel_ids),
             shape,
+            axes="CYX",
             side=512,
         )
     assert shape == (1100, 1300) and len(seen) == 9
     assert (0, 1100, 0, 1300) not in seen
-    for got, expected in zip(reduced, reduce_array(data), strict=True):
+    for got, expected in zip(reduced, reduce_array(data, axes="CYX"), strict=True):
         assert got.values.tobytes() == expected.values.tobytes()
 
 
@@ -311,6 +329,8 @@ def test_the_png_has_no_metadata_chunks_and_decodes_to_the_pixels():
         "source_size": [40, 56],
         "factor": 1,
         "regions": 0,
+        "undefined": 0,
+        "classes": None,
     }
 
 
@@ -323,11 +343,26 @@ def test_two_renders_are_byte_identical_and_match_the_golden_digest():
     overlay = render_overlay(one(reduce_array(sample(1100, 60))), [region], "display_only")
     again = render_overlay(one(reduce_array(sample(1100, 60))), [region], "display_only")
     assert overlay.png == again.png
-    # Golden digests: a change of any rendering constant, rule or the encoder changes them.
+    # Golden pixels: a change of any rendering constant or rule changes them, on any zlib.
+    assert hashlib.sha256(decode(first.png).tobytes()).hexdigest() == GOLDEN_CHANNEL_PIXELS
+    assert hashlib.sha256(decode(overlay.png).tobytes()).hexdigest() == GOLDEN_OVERLAY_PIXELS
+
+
+def test_the_golden_png_bytes_with_the_reference_zlib():
+    # The bytes also depend on the deflate implementation: zlib-ng writes other, equally valid
+    # bytes for the same pixels (contract §23), so the byte digest is checked on zlib only.
+    versions = f"{zlib.ZLIB_VERSION} {zlib.ZLIB_RUNTIME_VERSION}".lower()
+    if "ng" in versions:
+        pytest.skip(f"zlib-ng ({versions}): the PNG bytes are pinned for the reference zlib")
+    first = render_channel(one(reduce_array(sample(1100, 60))), "display_only")
+    region = one(reduce_array(sample(1100, 60) > 25_000))
+    overlay = render_overlay(one(reduce_array(sample(1100, 60))), [region], "display_only")
     assert hashlib.sha256(first.png).hexdigest() == GOLDEN_CHANNEL
     assert hashlib.sha256(overlay.png).hexdigest() == GOLDEN_OVERLAY
 
 
+GOLDEN_CHANNEL_PIXELS = "ef44bcf71a859d66718a1cbcd822d195aa2ddc29dc7698d3724fcbade57e9947"
+GOLDEN_OVERLAY_PIXELS = "acad0a403f9dea3e6143562f522f75f86e41c2efcab903bab06e22f4cad9b1c6"
 GOLDEN_CHANNEL = "4af749b5d062193d4492fc247b66f64f1d09531c8529e9513d622f011aa54b26"
 GOLDEN_OVERLAY = "8ba489133edf27bc609d7a2d38d78feecdd00de4ce48b8a34eea3221543fd99d"
 
@@ -336,7 +371,7 @@ GOLDEN_OVERLAY = "8ba489133edf27bc609d7a2d38d78feecdd00de4ce48b8a34eea3221543fd9
 
 
 def test_regions_are_blended_by_coverage_outlined_and_drawn_in_order(monkeypatch):
-    monkeypatch.setattr(inspection_render, "MAX_SIDE", 4)
+    monkeypatch.setattr(inspection_reduce, "MAX_SIDE", 4)
     grey = np.full((8, 8), 100.0)
     first = np.zeros((8, 8), bool)
     first[:, :4] = True  # columns 0-1 of the thumbnail, whole
