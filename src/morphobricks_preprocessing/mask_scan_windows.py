@@ -35,6 +35,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .mask_binding import scan_fingerprints
 from .mask_pairs import overlap_counts
 from .mask_stream import PAIR_SHIFT, LabelRange, PairStream, PieceStream, Tally, label_sizes
 from .masks import LARGEST_LABEL, MaskFile, MaskInventory, check_labels
@@ -171,7 +172,12 @@ def plan_image(
     MaskStepMemoryRefused
         For a windowed image whose masks cannot be read by window, or whose band of one row
         does not fit half the limit.
+    MaskChangedError
+        For a mask gone or changed since its header was bound (:mod:`.mask_binding`), before
+        its storage header is read again.
     """
+    # a mask gone or changed since its header was bound is MaskChangedError, not a read error
+    scan_fingerprints(masks.values(), folder, root, False)
     decoded = {name: plane_read_pixels(m, folder, root) for name, m in masks.items()}
     whole = whole_plane_estimate(masks, decoded=decoded)
     if whole <= memory_limit:

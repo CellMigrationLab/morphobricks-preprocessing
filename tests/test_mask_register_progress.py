@@ -244,9 +244,11 @@ def test_one_press_reads_each_image_whole_twice(tmp_path, stub, larger, reads, m
         {**dict.fromkeys(images, 3), first_mask: 6, **dict.fromkeys(other_masks, 5)}
     )
     # The two report pages (the run's and the mask step's) open each previewed image to read
-    # its preview: 9 opens more per image here (#573).
+    # its preview: 9 opens more per image here (#573). The mask step's plan reads each mask's
+    # storage header twice (describe_masks and scan_masks plan before any pixel is read, review
+    # of PR #670): 2 opens more per mask, no whole read more.
     assert reads.opens == Counter(
-        {first: 33, **dict.fromkeys(others, 17), first_mask: 9, **dict.fromkeys(other_masks, 8)}
+        {first: 33, **dict.fromkeys(others, 17), first_mask: 11, **dict.fromkeys(other_masks, 10)}
     )
 
 
