@@ -29,6 +29,7 @@ from morphobricks_preprocessing.mask_scan_windows import (
     plan_file,
     plan_reads,
 )
+from morphobricks_preprocessing.masks import FOLDER, MaskFile
 from morphobricks_preprocessing.masks import read as whole_reads
 from morphobricks_preprocessing.masks import window as window_reads
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
@@ -150,7 +151,7 @@ def test_a_mask_stored_with_a_codec_of_unmeasured_memory_is_refused_not_read_who
     root, inventory = _wide(tmp_path, 4000, compression="zstd")
     seen = no_whole_reads(monkeypatch)
     with pytest.raises(MaskStepMemoryRefused) as refused:
-        scan_masks(inventory, root, memory_limit=2 * MiB)
+        scan_masks(inventory, root, memory_limit=256 << 10)
     assert seen == []
     message = str(refused.value)
     assert message.startswith("the masks of a.tif cannot be read within the memory limit")
@@ -253,6 +254,76 @@ def test_the_binary_rule_on_every_label_stays_within_the_limit(tmp_path):
     (issue,) = refused.values()
     assert "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, ...]" in issue.message
     assert binary_refusals(description, inventory, root) == refused  # the whole-plane route
+
+
+WORST_DTYPES = [bool, np.uint8, np.int8, np.uint16, np.int16, np.uint32, np.int32, np.int64]
+
+
+def _most_labels(side, dtype, spread):
+    """As many labels as the pixel type can hold (one per pixel at most), grouped or spread."""
+    pixels = side * side
+    if dtype is bool:
+        return np.random.default_rng(1).random((side, side)) < 0.5
+    top = min(pixels, mask_scan_windows.LARGEST_LABEL, int(np.iinfo(dtype).max))
+    if spread:  # every label scattered over the plane (counted in its box)
+        labels = np.random.default_rng(2).permutation(pixels) % top + 1
+    else:  # each label a short run, labels side by side
+        labels = np.arange(pixels) // -(-pixels // top) + 1
+    return labels.reshape(side, side).astype(dtype)
+
+
+@pytest.mark.parametrize("spread", [False, True], ids=["grouped", "spread"])
+@pytest.mark.parametrize("dtype", WORST_DTYPES, ids=lambda d: np.dtype(d).name)
+def test_the_whole_plane_plan_bounds_the_scan_of_the_most_labels(tmp_path, dtype, spread):
+    # The plan is read from the headers only; on masks with every label their pixel type can
+    # hold, and as many pairs of labels as pixels (one mask the other's transpose), the
+    # measured peak of the whole-plane route (reads included) stays within it.
+    side = 256 if dtype is np.uint16 else 128  # uint16: all 65,535 labels (tracemalloc is slow)
+    cells = _most_labels(side, dtype, spread)
+    root, inventory = _one_image(
+        tmp_path, {"Cells": cells, "Nuclei": np.ascontiguousarray(cells.T)}
+    )
+    estimate = mask_scan_windows.whole_plane_estimate(inventory.for_image("a.tif"))
+    assert plan_reads(inventory, root.resolve(), estimate)["a.tif"].route == WHOLE_PLANE
+    peak, _ = _peak(inventory, root, estimate)
+    assert peak <= estimate, (peak, estimate)
+    print(
+        f"whole-plane plan {np.dtype(dtype).name} spread={spread}: peak/plan {peak / estimate:.3f}"
+    )
+    description = SimpleNamespace(
+        masks={"Cells": SimpleNamespace(representation="binary", source_type="Cells")}
+    )
+    (found,) = [f for f in inventory.files if f.mask_type == "Cells"]
+    alone = plan_file(found, inventory.folder, root.resolve(), estimate).estimate
+    tracemalloc.start()
+    try:
+        binary_refusals(description, inventory, root, memory_limit=alone)
+        assert tracemalloc.get_traced_memory()[1] <= alone
+    finally:
+        tracemalloc.stop()
+
+
+def test_camera_size_masks_are_planned_whole_at_the_default_limit(tmp_path):
+    # The plan's bound, from headers: 4096 x 4096 masks of 8 or 16 bits take the whole-plane
+    # route under 1 GiB (two uint8 masks: at most 255 x 255 pairs; one uint16 mask: no pairs).
+    def plan(shapes_dtypes):
+        masks = {
+            name: MaskFile(
+                "a.tif", name, f"{name}/a.tif", FOLDER, shape, np.dtype(dtype), axes="YX"
+            )
+            for name, (shape, dtype) in shapes_dtypes.items()
+        }
+        return mask_scan_windows.whole_plane_estimate(masks)
+
+    big = (4096, 4096)
+    assert plan({"A": (big, np.uint8), "B": (big, np.uint8)}) <= 1 << 30
+    assert plan({"A": (big, np.uint16)}) <= 1 << 30
+    assert (
+        plan({"A": ((2048, 2048), np.uint16)} | {k: ((2048, 2048), np.uint16) for k in "BC"})
+        <= 1 << 30
+    )
+    # two 4096 x 4096 uint16 masks can share a pair of labels per pixel: windowed
+    assert plan({"A": (big, np.uint16), "B": (big, np.uint16)}) > 1 << 30
 
 
 def test_the_masks_command_takes_the_memory_limit(tmp_path, capsys):

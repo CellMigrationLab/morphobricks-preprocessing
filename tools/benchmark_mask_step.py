@@ -15,9 +15,11 @@ allocated (``tracemalloc``), the process's peak resident memory (Linux ``VmHWM``
 the SHA-256 of the report's bytes without its ``versions``. Routes are comparable only when the
 digests are equal.
 
-``--stages`` measures the plan's constants with ``tracemalloc`` (inputs not counted): the
-whole-plane scan's peak bytes per pixel of one plane (``B_WHOLE``) and one band's (``B_BAND``) on
-masks of several kinds, distinct labels included. Timings depend on the computer and its load.
+``--stages`` measures the plans' constants with ``tracemalloc`` (inputs not counted): the
+whole-plane scan's peak bytes per pixel of one plane with few labels, by pixel type
+(``B_PIXEL``, ``B_PIXEL_ITEM``), per pair of labels sharing a pixel (``B_PAIR``) and per label
+(``B_LABEL``, from a plane of distinct labels); and one band's bytes per pixel (``B_BAND``) on
+masks of several kinds. Timings depend on the computer and its load.
 """
 
 from __future__ import annotations
@@ -110,23 +112,44 @@ def _hwm() -> int:
 
 
 def stages() -> dict:
-    """Return the measured bytes per pixel of the whole-plane scan and of one band."""
-    from morphobricks_preprocessing.mask_scan import pair_counts, piece_counts
+    """Return the measured constants of the whole-plane plan and of one band (bytes)."""
+    from morphobricks_preprocessing.mask_scan import _scan_plane, mask_thresholds
     from morphobricks_preprocessing.mask_stream import PairStream, PieceStream, Tally, label_sizes
 
+    limits = mask_thresholds(None)
     rng = np.random.default_rng(0)
-    shape = (1000, 1000)
-    kinds = {
-        "binary": (rng.random(shape) < 0.5).astype(np.uint8),
-        "alternating": (np.indices(shape).sum(0) % 2 + 1).astype(np.uint8),
-        "blocks": (np.arange(shape[0] * shape[1]).reshape(shape) // 7 + 1).astype(np.int32),
-        "distinct": rng.integers(1, 2**31 - 1, shape).astype(np.uint32),
+    side = 512
+    shape, pixels = (side, side), side * side
+    alternating = np.indices(shape).sum(0) % 2 + 1
+    few = {  # per pixel, whatever the labels: 2 to 255 labels, as few pairs
+        np.dtype(t).name: max(
+            _peak(_scan_plane, {"A": m, "B": np.ascontiguousarray(m[::-1])}, limits)
+            for m in (alternating.astype(t), rng.integers(0, 256, shape).astype(t))
+        )
+        / pixels
+        for t in (np.uint8, np.uint16, np.uint32, np.int64)
     }
-    found = {}
+    noise = rng.integers(0, 4097, shape).astype(np.uint16)  # a pair of labels per pixel
+    other = rng.permutation(noise.ravel()).reshape(shape)
+    per_pair = _peak(_scan_plane, {"A": noise, "B": other}, limits) - few["uint16"] * pixels
+    per_pair /= _pairs(noise, other)
+    distinct = (rng.permutation(pixels) + 1).reshape(shape).astype(np.uint32)
+    per_label = _peak(_scan_plane, {"A": distinct, "B": np.ascontiguousarray(distinct.T)}, limits)
+    per_label -= few["uint32"] * pixels + per_pair * _pairs(distinct, distinct.T)
+    per_label /= 2 * pixels
+    found = {
+        "whole_bytes_per_pixel": {name: round(value, 1) for name, value in few.items()},
+        "whole_bytes_per_pair": round(per_pair, 1),
+        "whole_bytes_per_label": round(per_label, 1),
+    }
+    kinds = {
+        "binary": (rng.random((1000, 1000)) < 0.5).astype(np.uint8),
+        "alternating": (np.indices((1000, 1000)).sum(0) % 2 + 1).astype(np.uint8),
+        "blocks": (np.arange(10**6).reshape(1000, 1000) // 7 + 1).astype(np.int32),
+        "distinct": rng.integers(1, 2**31 - 1, (1000, 1000)).astype(np.uint32),
+    }
     for name, mask in kinds.items():
-        other = mask[::-1].copy()
-        whole = max(_peak(piece_counts, mask), _peak(pair_counts, mask, other))
-        band, other_band = mask[:200], other[:200]
+        band, other_band = mask[:200], mask[::-1][:200].copy()
         warm = (PieceStream(), Tally(), PairStream())  # carrying one band's state
         warm[0].add(band)
         warm[1].add(*label_sizes(band))
@@ -136,11 +159,15 @@ def stages() -> dict:
             _peak(_add_sizes, warm[1], band),
             _peak(warm[2].add, band, other_band),
         )
-        found[name] = {
-            "whole_bytes_per_pixel": round(whole / mask.size, 1),
-            "band_bytes_per_pixel": round(band_peak / band.size, 1),
-        }
+        found[f"band_bytes_per_pixel_{name}"] = round(band_peak / band.size, 1)
     return found
+
+
+def _pairs(child: np.ndarray, parent: np.ndarray) -> int:
+    """Return how many pairs of labels share a pixel."""
+    both = (child != 0) & (parent != 0)
+    keys = child[both].astype(np.int64) << 32 | parent[both].astype(np.int64)
+    return int(np.unique(keys).size)
 
 
 def _add_sizes(tally: object, band: np.ndarray) -> None:

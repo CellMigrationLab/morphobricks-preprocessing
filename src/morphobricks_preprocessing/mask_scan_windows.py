@@ -33,16 +33,28 @@ import numpy as np
 
 from .mask_pairs import overlap_counts
 from .mask_stream import PAIR_SHIFT, LabelRange, PairStream, PieceStream, Tally, label_sizes
-from .masks import MaskFile, MaskInventory, check_labels
+from .masks import LARGEST_LABEL, MaskFile, MaskInventory, check_labels
 from .masks.layout import _yx
 from .masks.window import MaskWindows, open_mask_windows
 from .planes import PlaneReadError, format_bytes
 
 WHOLE_PLANE, WINDOWED = "whole_plane", "windowed"
 """The two routes of an image's masks."""
-B_WHOLE = 296
-"""Peak bytes per pixel of the whole-plane scan of one plane, beyond its masks (measured 282.1
-for a plane of distinct labels, whose pieces are counted label by label; 27 to 41 for others)."""
+B_PIXEL = 38
+"""Peak bytes per pixel of the whole-plane scan of one plane, beyond its masks, whatever its
+labels, plus :data:`B_PIXEL_ITEM` per byte of the widest pixel type (measured 29.0 for
+``bool``, 34.0 ``uint8``, 34.7 16-bit, 38.0 32-bit and 50.1 64-bit labels;
+``tools/benchmark_mask_step.py --stages``)."""
+B_PIXEL_ITEM = 2
+B_FIXED = 1 << 20
+"""Bytes of the whole-plane scan whatever the plane's size: its own objects and the modules it
+imports on first use (measured about 0.03 MiB, and 0.5 MiB on the first scan of a process)."""
+B_PAIR = 48
+"""Peak bytes per pair of labels sharing a pixel (child and parent), counted once for the
+pair of masks with the most (measured about 43)."""
+B_LABEL = 112
+"""Peak bytes per label of each mask (measured up to 91 for a plane of distinct labels, whose
+pieces are counted label by label)."""
 B_BAND = 160
 """Peak bytes per pixel of one band's sums beyond its masks (measured 104 for a band of distinct
 labels, one run per pixel; 12 to 69 for others; ``tools/benchmark_mask_step.py --stages``)."""
@@ -79,16 +91,43 @@ class ImageReads:
 def whole_plane_estimate(masks: Mapping[str, MaskFile]) -> int:
     """Return the whole-plane scan's peak for one plane of these masks, from their headers.
 
-    Each mask's plane read twice over (the decoded page and the plane taken from it) and
-    :data:`B_WHOLE` per pixel of the largest plane.
+    An upper bound from header facts only: :data:`B_FIXED`; each mask's plane read twice over
+    (the decoded page and the plane taken from it); :data:`B_PIXEL` (and :data:`B_PIXEL_ITEM`
+    per byte of the widest pixel type) per pixel of the largest plane; :data:`B_LABEL` per label
+    each mask can hold (:func:`label_bound`); and :data:`B_PAIR` per pair of labels the pair of
+    masks with the most can share (at most one per pixel, and at most the product of their
+    labels).
     """
-    pixels, held = 0, 0
-    for mask in masks.values():
+    pixels, held, widest, labels = 0, 0, 1, {}
+    for name, mask in masks.items():
         height, width = _yx(mask.axes, mask.shape) if mask.axes else (0, 0)
         itemsize = np.dtype(mask.dtype).itemsize if mask.dtype is not None else 8
         pixels = max(pixels, height * width)
+        widest = max(widest, itemsize)
         held += 2 * height * width * itemsize
-    return held + pixels * B_WHOLE
+        labels[name] = label_bound(mask, height * width)
+    pairs = max(
+        (min(pixels, labels[a] * labels[b]) for a in labels for b in labels if a != b),
+        default=0,
+    )
+    per_pixel = B_PIXEL + B_PIXEL_ITEM * widest
+    return B_FIXED + held + pixels * per_pixel + pairs * B_PAIR + sum(labels.values()) * B_LABEL
+
+
+def label_bound(mask: MaskFile, pixels: int) -> int:
+    """Return how many labels (values above 0) a plane of ``pixels`` of this mask can hold.
+
+    At most one per pixel, and at most the positive values of its pixel type up to
+    :data:`.masks.LARGEST_LABEL` (a negative value or a larger label is refused when the plane
+    is read, before it is scanned): 1 for ``bool``, 255 for ``uint8``, 32,767 for ``int16``.
+    """
+    dtype = None if mask.dtype is None else np.dtype(mask.dtype)
+    if dtype is None or dtype.kind not in "biu":
+        return pixels
+    if dtype.kind == "b":
+        return min(pixels, 1)
+    largest = 2 ** (8 * dtype.itemsize - (dtype.kind == "i")) - 1
+    return min(pixels, largest, LARGEST_LABEL)
 
 
 def refuse(image: str, why: str, *, read: bool = False) -> MaskStepMemoryRefused:

@@ -44,14 +44,19 @@ v0.5.1: no run before v0.5.1 is read.)
   13 December 2026).** `masks --memory-limit SIZE`, `prepare_mask_step(..., memory_limit=)` and
   the notebook's memory setting (1 GiB by default) bound the mask step's reads. Each image's
   route is chosen from the masks' headers before any pixel is read: planes read whole when their
-  plan fits (296 bytes per pixel, the worst case measured), else full-width bands of rows read by
+  plan fits (an upper bound from the headers: per pixel, per label the pixel type can hold and
+  per pair of labels that can share a pixel, each above the worst measured; so 4096 x 4096
+  `uint8` masks or a single `uint16` mask are read whole at 1 GiB as before, while two 4096 x
+  4096 `uint16` masks are windowed and, stored with Zstandard or PackBits, now refused at the
+  default limit where they were read before), else full-width bands of rows read by
   window, with every quantity summed exactly over the bands (label sizes, shared pixels, and the
   8-connected pieces joined across the bands' seams): the same `mask_relationships.json` and
   `mask_representation.json` bytes, and the same issues and messages (the label check on the
   whole plane's extremes; the binary rule BM11 on the same planes' values). Masks that cannot be
   read within the limit are refused with `mask_step_memory` (a Zstandard or PackBits TIFF over
   the limit, a band of one row over half of it, or labels whose sums outgrow it), never read
-  whole, and nothing is written. `scan_masks`, `binary_refusals` and `check_representation`
+  whole, and nothing is written. The binary rule keeps only the 11 smallest distinct values of a
+  file (all its decision and message need), so its memory no longer grows with the labels. `scan_masks`, `binary_refusals` and `check_representation`
   take the same keyword-only `memory_limit` (None, their default, reads whole planes as before).
   On a synthetic 40,000 x 40,000 binary tissue mask (1.5 GiB of pixels, a tiled deflate TIFF):
   whole-plane 8.8 s with a peak of 4.6 GiB; windowed (1 GiB) 20.3 s with a peak of 13 MiB

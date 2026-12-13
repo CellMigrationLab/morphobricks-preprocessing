@@ -153,10 +153,20 @@ route is about 2.3 times slower here: its bands (83 rows) are thinner than the f
 worst case (`B_BAND`, a band of distinct labels), not from this mask. Its plan (512 MiB of
 bands, half the limit) is far above its measured peak for the same reason.
 
-`--stages` (bytes per pixel, `tracemalloc`, inputs not counted, a 1000 px plane and 200-row
-bands carrying one band's sums): whole-plane scan 27.0 (binary noise), 29.0 (two alternating
-labels), 40.8 (blocks of 7 px labels), 282.1 (every pixel its own label, counted label by label);
-one band 12.0, 68.8, 25.6 and 104.0. `B_WHOLE` = 296 and `B_BAND` = 160 bound these.
+`--stages` (`tracemalloc`, inputs not counted; review of PR #670). Whole-plane scan of two
+512 x 512 masks: per pixel with few labels 33.8 (`uint8`), 34.7 (`uint16`), 38.0 (`uint32`)
+and 50.0 (`int64`); 43.9 per pair of labels sharing a pixel (`uint16` noise of 4096 labels
+against a shuffled copy); 91.0 per label (every pixel its own `uint32` label, counted label by
+label). The plan takes 38 + 2 per byte of the pixel type per pixel, 48 per pair, 112 per label
+and 1 MiB fixed (`B_PIXEL`, `B_PIXEL_ITEM`, `B_PAIR`, `B_LABEL`, `B_FIXED`), with the labels and
+pairs bounded from the headers (`label_bound`). Checked on 228 masks (9 pixel types, 512 and
+1024 px, few labels, noise, runs at the runs-route limit, one label per pixel, mirrored,
+transposed and shuffled partners): every measured peak is at most 0.93 of that bound with the
+actual labels and pairs; `tests/test_mask_step_windows_route.py` checks the plan bounds the
+whole-plane step's peak (reads included) on masks holding every label their type can hold. One
+band, 1000 px plane and 200-row bands carrying one band's sums: 12.0 (binary noise), 68.8 (two
+alternating labels), 25.6 (blocks of 7 px labels), 104.0 (every pixel its own label);
+`B_BAND` = 160 bounds these.
 
 ## Channel identity (`check_channel_identity`, three channels)
 
