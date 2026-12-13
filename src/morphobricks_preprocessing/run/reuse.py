@@ -40,6 +40,31 @@ logger = logging.getLogger(__name__)
 NO_EARLIER_RUN = ""
 """The :func:`recorded_generation` of an output folder without a manifest."""
 EARLIER_RUN_CHANGED = "earlier_run_changed"
+MANIFEST_NOT_A_FILE = "run_manifest_not_a_file"
+_NOT_A_FILE = "not a file"
+"""The :func:`recorded_generation` of a folder at the manifest's path: never a SHA-256."""
+
+
+def manifest_not_a_file_issues(output: Path) -> list[ValidationIssue]:
+    """Refuse an output folder whose ``run_manifest.json`` is a folder, before anything is written.
+
+    A run publishes its generation by replacing that file (:mod:`.generation`), which cannot
+    replace a folder; the folder is never removed (it is not one this brick writes). Readers
+    take it as an unreadable manifest (:func:`.manifest.read_manifest`), as a corrupt one.
+    """
+    path = Path(output) / MANIFEST_FILENAME
+    if not path.is_dir():
+        return []
+    return [
+        error(
+            MANIFEST_NOT_A_FILE,
+            f"The output folder holds a folder named {MANIFEST_FILENAME}, where a run records "
+            "its manifest, so no run can be published there. Nothing was read or written.",
+            [path.as_posix()],
+            "Move or rename that folder (preprocessing never writes a folder of that name), "
+            "or choose another output folder, then run again.",
+        )
+    ]
 
 
 def recorded_generation(output: Path) -> str:
@@ -49,6 +74,8 @@ def recorded_generation(output: Path) -> str:
     the manifest is read for the plan, and again under the run's lock.
     """
     path = Path(output) / MANIFEST_FILENAME
+    if path.is_dir():  # never equal to a SHA-256, so a run bound to one is refused
+        return _NOT_A_FILE
     try:
         return file_sha256(path)
     except FileNotFoundError:

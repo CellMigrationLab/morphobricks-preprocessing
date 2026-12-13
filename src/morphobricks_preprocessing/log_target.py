@@ -43,6 +43,8 @@ from .links import parts_below
 from .manifest import MANIFEST_FILENAME
 from .mask_representation import REPRESENTATION_FILENAME
 from .mask_scan import MASK_REPORT_FILENAME
+from .ome_zarr_copy import NOTEBOOK_FOLDER_NAME
+from .projection import COPY_FOLDER_PREFIX, METHODS
 from .run.draft_file import UNUSED_PREFIX
 from .run.execution import EXECUTION_FILENAME
 from .run.generation import PUBLISH_FOLDER
@@ -75,13 +77,16 @@ PROTECTED_OUTPUTS = frozenset(
         REPRESENTATION_FILENAME,
         IGNORED_FILENAME,
         ENTRY_FILENAME,
+        NOTEBOOK_FOLDER_NAME,
     }
 )
 """Names in an output folder a log may not be written to, or inside: the one registry of the
 files and folders this brick writes or keeps there (#536), compared ignoring case."""
-PROTECTED_PREFIXES = (UNUSED_PREFIX,)
-"""Beginnings of names in an output folder a log may not have: the unused drafts kept aside
-(``morphobricks.draft.unused-N.json``), compared ignoring case."""
+PROTECTED_PREFIXES = (UNUSED_PREFIX, *(COPY_FOLDER_PREFIX + method for method in METHODS))
+"""Beginnings of names in an output folder a log may not have, or be inside: the unused drafts
+kept aside (``morphobricks.draft.unused-N.json``) and the notebook's folders of projected copies
+(``projected_max``, ``projected_mean_z2-5_zarr``, ...: the prefix and a projection method, so a
+user's own ``projected_notes.log`` stays allowed), compared ignoring case."""
 
 
 def log_refusal(
@@ -127,8 +132,9 @@ def log_refusal(
 def _prefixed(log: str | os.PathLike, output: str | os.PathLike | None) -> frozenset[str]:
     """Return the name in ``output`` that ``log`` is (or is inside) when it has a protected prefix.
 
-    The names of :data:`PROTECTED_PREFIXES` are numbered (``-1``, ``-2``...), so they are
-    matched by their beginning, ignoring case; an empty set otherwise.
+    The names of :data:`PROTECTED_PREFIXES` vary (numbered ``-1``, ``-2``...; a projection's
+    method and range), so they are matched by their beginning, ignoring case; an empty set
+    otherwise.
     """
     parts = None if output is None else parts_below(Path(log).resolve(), Path(output))
     if not parts:

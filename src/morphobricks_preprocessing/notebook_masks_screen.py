@@ -27,7 +27,6 @@ from .fingerprint import changed_since_check, current_fingerprint
 from .mask_answers import (
     drawn_on,
     dropped_channels,
-    mask_kinds,
     masks_unanswered,
     masks_without_files,
     without_mask,
@@ -271,11 +270,6 @@ class _MasksScreen:
         layouts = getattr(self, "_channel_layouts", None) or ()
         layout = next((u for u in layouts if u.key == unit), None)
         return layout is not None and self.channel_types.shown(layout) == "rgb"
-
-    def _mask_kinds(self) -> dict[str, str] | None:
-        """Return what the user declared each mask type to be (objects, regions, grouped labels)."""
-        answers = getattr(self, "draft_answers", None)
-        return None if answers is None else mask_kinds(answers)
 
     def _masks_answered(self) -> None:
         """Take *Check and save* into account after a mask answer."""

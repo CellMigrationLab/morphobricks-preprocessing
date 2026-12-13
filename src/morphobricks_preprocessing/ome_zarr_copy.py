@@ -52,6 +52,11 @@ from .planned_copy import PlannedCopy
 from .projection import PlaneAccumulator
 from .projection_record import ProjectionEntry, projection_description
 
+NOTEBOOK_FOLDER_NAME = "ome_zarr"
+"""The folder of OME-Zarr copies the notebook writes in the output folder (*Images*: a copy as
+OME-Zarr, :mod:`.notebook_zarr_copy`). Here, outside the notebook, so that :mod:`.log_target`
+protects it without importing a UI module."""
+
 OME_TIFF = "ome-tiff"
 """The store of a named-axis copy written as OME-TIFF (the default)."""
 OME_ZARR = "ome-zarr"

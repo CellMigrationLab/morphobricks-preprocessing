@@ -97,7 +97,9 @@ def test_an_older_manifest_version_is_refused(clean):
     for entry in data["files"]:
         del entry["content_sha256"]
     path.write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(RunInputsError, match="run manifest version 1; this one reads 6") as raised:
+    # Both versions read are named (5 is still read, owner decision 10), never "reads 6" alone.
+    reads = r"run manifest version 1; this one reads 6 or 5\)"
+    with pytest.raises(RunInputsError, match=reads) as raised:
         RunInputs.open(clean.output)
     assert raised.value.code == "RUN_FOLDER_VERSION"  # Spec ADR 0007
     assert isinstance(raised.value.__cause__, ManifestFormatError)

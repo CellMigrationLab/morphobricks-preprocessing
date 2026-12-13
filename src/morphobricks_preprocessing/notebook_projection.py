@@ -46,7 +46,7 @@ from .notebook_progress import Wait
 from .notebook_render import blocked_line, issues_brief_html
 from .notebook_viewer import READ_ERRORS
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, ZARR_COPY_SUFFIX
-from .projection import METHODS, Projection
+from .projection import COPY_FOLDER_PREFIX, METHODS, Projection
 from .size_checks import Z_STACK_CODE
 from .validation import plural
 
@@ -60,7 +60,7 @@ METHOD_OPTIONS = [
 WRITE_LABEL = " Write the projected copies and continue with them"
 KEEP_3D = "Keep the 3-D stacks for 3-D-capable tools (fiberfeatures)"
 NOT_ENABLED = "3-D analysis is not enabled yet"
-FOLDER_PREFIX = "projected_"
+FOLDER_PREFIX = COPY_FOLDER_PREFIX
 INTRO = (
     "MorphoBricks analyses 2-D planes, and these images are Z-stacks. Look at the stack in "
     "the example above (the <b>z</b> slider), then choose how each stack becomes one plane. "
