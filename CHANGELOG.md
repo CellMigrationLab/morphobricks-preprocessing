@@ -23,6 +23,15 @@ v0.5.1: no run before v0.5.1 is read.)
   contract §23. Nothing writes `inspection/` or `inspection.json` yet (B2), and no existing
   output changes: `preview_render.png_bytes` names its zlib level `ZLIB_LEVEL` (6, unchanged).
 
+- **Aperio SVS slides are read by their baseline image** (#294, owner decision of 12 December
+  2026). A `.svs` file that tifffile identifies as Aperio SVS is one RGB image: its
+  full-resolution baseline, read by window or block. The thumbnail, label, macro and reduced
+  levels are never decoded and are named by the new warning `svs_baseline_only`
+  (`TiffMetadata.ignored_series`). The pixel size is the slide's `MPP`; without one the slide
+  is uncalibrated. Any other multi-series file, an Aperio file renamed `.tif` included, is still
+  `multiple_series`; NDPI is unchanged (not read). `convert --store ome-zarr` copies the
+  baseline only.
+
 ## v0.10.1 (10 December 2026)
 
 Patch release: the gaps a new user met before reaching the next brick in the clean-environment

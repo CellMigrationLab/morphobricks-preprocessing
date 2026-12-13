@@ -493,6 +493,9 @@ it saying what blocks it; a tooltip alone is a hidden refusal (owner, 10 Novembe
   - `volumetric=True` with `tile=(z, y, x)` stores a whole Z stack in one page.
 - **Series:** `tif.series[0]` is level 0; OME pyramids have `series[0].levels`. Non-OME
   SubIFD writes create a second series.
+- **Aperio SVS:** `is_svs` needs a tiled first page whose description starts `Aperio `; the
+  series are `Baseline` (reduced levels in its `levels`), `Thumbnail`, `Label`, `Macro`.
+  tifffile drops pages it cannot place, so `svs_slide` counts every page.
 - **Planes as pages:** `series.pages[i]` may be a `TiffFrame` (OME, compressed) and may be
   None for missing OME IFDs. `page.asarray()` decodes one page.
 - **Splitting a series into pages:** the shape is page-selecting leading axes followed by

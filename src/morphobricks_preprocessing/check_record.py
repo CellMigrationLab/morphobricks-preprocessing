@@ -201,6 +201,7 @@ def _header(data: dict) -> TiffMetadata:
     values["dtype"] = None if data["dtype"] is None else np.dtype(data["dtype"])
     values["channel_names"] = tuple(data["channel_names"])
     values["raw_channel_names"] = tuple(data["raw_channel_names"])
+    values["ignored_series"] = tuple(str(name) for name in data["ignored_series"])
     values["physical_sizes"] = PhysicalSizes(**sizes)
     return TiffMetadata(**values)
 

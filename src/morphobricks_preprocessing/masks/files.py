@@ -15,10 +15,9 @@ from ..discovery import (
     IdentityError,
     check_identity_text,
     is_system_name,
-    is_tiff_name,
 )
 from ..folder_rules import masks_folder_issues
-from ..image_names import position_id
+from ..image_names import is_tiff_name, position_id
 from ..links import LinkGuard
 from ..mask_lineage import is_conversion_file
 from ..metadata import TiffMetadata

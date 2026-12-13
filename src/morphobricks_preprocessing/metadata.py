@@ -41,6 +41,7 @@ from .size_checks import (
     role_size,
     z_stack_issues,
 )
+from .svs_slide import associated_images, series_issues
 from .tiff_axes import series_axes_from_metadata
 from .tiff_colour import colour_header
 from .validation import ValidationIssue, error, has_errors, plural
@@ -81,6 +82,10 @@ class TiffMetadata:
         by :func:`.zarr_input.ngff_axes`.
     series_count
         Number of image series in the file, or images in the OME-Zarr store.
+    ignored_series
+        The associated images of an Aperio SVS slide (``"Thumbnail"``, ``"Label"``,
+        ``"Macro"``), series the file holds besides its baseline that are never read
+        (:func:`.svs_slide.associated_images`); empty for every other image.
     page_count
         Number of TIFF pages (IFDs) in the file; 0 for OME-Zarr.
     error
@@ -144,6 +149,7 @@ class TiffMetadata:
     channel_names_trimmed: bool = False
     axes_from_metadata: bool = True
     raw_channel_names: tuple[str | None, ...] = ()
+    ignored_series: tuple[str, ...] = ()
 
     def length(self, axis: str) -> int:
         """Return the length of the dimension labelled ``axis``, 1 if there is none."""
@@ -284,7 +290,7 @@ def inspect_tiff(path: str | os.PathLike, relative_path: str | None = None) -> T
             series = tif.series
             if not series:
                 raise ValueError("the file contains no image data")
-            first = series[0]
+            first, ignored = series[0], associated_images(tif, path.name)
             return TiffMetadata(
                 relative_path=relative_path,
                 readable=True,
@@ -297,6 +303,7 @@ def inspect_tiff(path: str | os.PathLike, relative_path: str | None = None) -> T
                 physical_sizes=_tiff_sizes(tif),
                 **colour_header(first),
                 axes_from_metadata=series_axes_from_metadata(first),
+                ignored_series=ignored,
             )
     except Exception as exc:  # any failure to parse means the file cannot be used
         logger.debug("Cannot read the TIFF header of %s", path, exc_info=True)
@@ -395,15 +402,17 @@ def check_metadata(
 
     Reports, as errors: images that do not open (``unreadable_tiff``,
     ``unreadable_ome_zarr``, or ``zarr_not_installed`` for OME-Zarr images
-    without the ``zarr`` package), files or stores with more than one image,
-    unsupported pixel types, more than one pixel type, TIFF files whose
-    dimensions are arranged differently, and images with different numbers of
-    channels (``different_channel_counts``; the C axis, or the RGB samples
-    without one, until the axis roles are confirmed), and channel names that differ at the
-    same channel (``channel_names_differ``), and images whose header names a Z axis of
-    more than one depth slice (``z_stack_not_supported``: MorphoBricks v1 analyses 2-D
-    planes; a plain stack is checked once its roles are confirmed). OME-Zarr images declare
-    their axes, so their arrangement is checked by role during the axis review instead.
+    without the ``zarr`` package), files or stores with more than one image
+    (``multiple_series``; an Aperio SVS slide's associated images aside, which are not read and
+    are named by the warning ``svs_baseline_only``, :mod:`.svs_slide`), unsupported pixel
+    types, more than one pixel type, TIFF files whose dimensions are arranged differently,
+    and images with different numbers of channels (``different_channel_counts``; the C axis,
+    or the RGB samples without one, until the axis roles are confirmed), and channel names
+    that differ at the same channel (``channel_names_differ``), and images whose header names
+    a Z axis of more than one depth slice (``z_stack_not_supported``: MorphoBricks v1
+    analyses 2-D planes; a plain stack is checked once its roles are confirmed). OME-Zarr
+    images declare their axes, so their arrangement is checked by role during the axis
+    review instead.
 
     Reports, as warnings: images of different widths or heights
     (``different_sizes``), different numbers of depth slices, time points
@@ -480,21 +489,7 @@ def check_metadata(
             )
         )
 
-    multi_series = [f.relative_path for f in readable if f.series_count > 1]
-    if multi_series:
-        issues.append(
-            error(
-                "multiple_series",
-                f"{plural(len(multi_series), 'image')} contain more than one image, for "
-                "example several positions or scenes in one TIFF file, or several series, "
-                "wells or fields in one OME-Zarr folder. Such images are not supported "
-                "yet. (Resolution levels of a pyramidal image are not separate images; "
-                "only the full-resolution level is read.)",
-                multi_series,
-                "Export each position, scene or field as a separate image, or exclude these "
-                "images.",
-            )
-        )
+    issues.extend(series_issues(readable))
 
     unsupported = [f for f in readable if not f.dtype_supported]
     if unsupported:

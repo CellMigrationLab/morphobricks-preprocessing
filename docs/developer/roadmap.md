@@ -111,7 +111,8 @@ fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, 
 - G1. #569: reads exceed `memory_limit` on real OME-Zarr (M).
 - G2. #529: lazy OME-Zarr loading tested on real data (M).
 - G3. #570: more workers make OME-Zarr reads slower (M).
-- G4. #294: the SVS baseline step, if the owner reopens it (S–M).
+- G4. #294: the SVS baseline step (reopened by the owner on 12 December 2026, narrowed to
+  `.svs`; implemented on `claude/svs-baseline`, awaiting review). NDPI stays separate (S–M).
 
 **H. Release**
 - H1. One commit for the tag, the notebooks' `RELEASE_REF` and the README (#597) (S).
@@ -138,7 +139,7 @@ Last:     H1-H4, after every other item
 
 1. Step 4 (Compare groups): keep, or remove its intensity checks (D2).
 2. Large slides in Stable 2: G1-G4 and A3 now, or after?
-3. Reopen #294 for the SVS baseline step?
+3. Reopen #294 for the SVS baseline step? (Decided 12 December 2026: yes, `.svs` only.)
 4. The ADR 0005 BM15 amendment for the tiled tissue mask (B4).
 5. Spec #118: accept it, and before or after Stable 2?
 6. Blocking documentation gates at the release (H3)?
