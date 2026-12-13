@@ -270,9 +270,13 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   written one way is reused by the same call the other way. `--route whole_plane` or
   `--route tiled` chooses one; a route that cannot run (over the memory budget, or a file the
   tiled reader cannot read by windows) is refused, naming the other, and never switches by
-  itself. The command prints the route each image was computed on; it is not written beside the
-  mask. The preview reads the whole image, so it refuses a whole slide: write the mask and look
-  at its inspection thumbnail instead. The mask step (`masks`) still reads a mask whole.
+  itself. `--memory-limit SIZE` (for example `4GiB`) raises the budget, for example to compute
+  at once a large image that cannot be read by windows; `--workers N` computes tiles in `N`
+  threads (in Python, `route=RouteChoice(...)` of `dataset_tissue`). The command prints the route each image was computed on; it is not written beside the
+  mask. The preview reads the whole image, so it refuses a whole slide: write the mask instead.
+  The notebook card then shows a picture of the written mask (white kept, black left out, at
+  most 1024 pixels a side); in Python, `he_tissue_thumbnail.tissue_mask_thumbnail(run, result)`
+  returns it; the command line shows no picture. The mask step (`masks`) still reads a mask whole.
 - A refusal names the image once, then what to do.
 - Then declare it as `binary`, run preprocessing and the mask step again (the command prints
   these commands with your folders; the complete example follows). Use it **as a region**: in

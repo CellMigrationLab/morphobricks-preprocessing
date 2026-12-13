@@ -43,6 +43,7 @@ from .he_tissue_tiled import (
     SUB_WINDOW,
     TILE,
     WHOLE_PLANE,
+    RouteChoice,
     TiledPlan,
     TiledRouteRefused,
     band_rows,
@@ -93,7 +94,8 @@ def he_tissue_mask(
     Raises
     ------
     ValueError
-        Every refusal of :mod:`.he_tissue_mask`; an unknown route or worker count; the tiled
+        Every refusal of :mod:`.he_tissue_mask`; an unknown route, memory budget or worker
+        count (:class:`.he_tissue_tiled.RouteChoice`); the tiled
         route's ``rule_step`` and ``window_size`` refusals (:mod:`.he_tissue_tiled`).
     PlaneMemoryError
         The whole-plane plan over ``memory_limit`` (naming the tiled route), or the tiled plan
@@ -103,9 +105,7 @@ def he_tissue_mask(
     RunInputsError
         An image that is not the run's, or that changed since the run or between passes.
     """
-    if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
-        raise ValueError(f"workers is a whole number of at least 1; got {workers!r}")
-    choose_route(route, 0, 0)  # an unknown route is refused before anything else
+    RouteChoice(route, memory_limit, workers)  # refused before anything else when unknown
     ready = prepared(run, fov, output_mask_id, rule)
     image = ready.found.relative_path
     whole = whole_plane_estimate(run.plane_shape(image))

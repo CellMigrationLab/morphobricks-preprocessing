@@ -107,8 +107,8 @@ class TissueMaskInputs:
             As :meth:`he_tissue_mask`, without the masks folder and output checks.
         PlaneMemoryError
             When the whole plane's arrays need more than ``memory_limit``: a preview is
-            whole-plane only (for a whole slide, write the mask on the tiled route and look at
-            its inspection thumbnail).
+            whole-plane only (for a whole slide, write the mask and look at its picture:
+            :func:`.he_tissue_thumbnail.tissue_mask_thumbnail`, shown by the notebook card).
         """
         from .he_tissue_mask import preview
 

@@ -33,8 +33,10 @@ v0.5.1: no run before v0.5.1 is read.)
   white is now taken from an exact integer joint histogram by one function both routes call
   (`he_tissue_rule.white_from_histogram`, NumPy's `linear` percentile and median reproduced on
   counts, checked against NumPy on random planes). `TissueMaskResult.execution` and the
-  command's image line name the route; nothing is written beside the mask. The slide preview is
-  the written mask's inspection thumbnail (`he_tissue_thumbnail.mask_thumbnail`). Measured on a
+  command's image line name the route; nothing is written beside the mask. `tissue-mask` takes
+  `--route`, `--memory-limit` and `--workers` (`generate_tissue_masks(route=RouteChoice(...))`).
+  An image computed by tiles has no preview: the notebook card shows the picture of the written
+  mask after writing it (`he_tissue_thumbnail.tissue_mask_thumbnail`, in Python). Measured on a
   synthetic 6000 x 6000 H&E plane: whole-plane 13.0 s, peak RSS 3.3 GiB; tiled 13.5 s, peak RSS
   0.6 GiB, the same output digest (`tools/benchmark_tissue_tiles.py`). The mask step still reads
   a mask whole (roadmap B5).
@@ -49,11 +51,17 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **H&E tissue masks of images over about 9.5 million pixels are computed by tiles.** Under the
+  default `--route auto` (1 GiB budget), such an image is now read by windows. One that cannot
+  be read by windows (a side of 1 pixel, an NDPI JPEG layout, subsampled colour other than
+  JPEG, or another layout the window reader cannot plan) is refused on the tiled route, and the
+  whole-plane route is refused over the budget too: give a larger `--memory-limit` (Python:
+  `RouteChoice(memory_limit=...)`) to compute it at once, as before.
 - **`preview_he_tissue_mask` refuses a plane whose whole-plane plan is over `memory_limit`**
-  (1 GiB by default, about 9.5 million pixels) instead of reading it, naming the tiled route and
-  the written mask's inspection thumbnail; the notebook's **Preview** of a whole slide is refused
-  the same way. `he_tissue_rule.estimate_white` is replaced by `white_from_histogram` (same
-  values).
+  (1 GiB by default, about 9.5 million pixels) instead of reading it; the notebook's **Preview**
+  of a whole slide is refused the same way, and the card shows the written mask's picture after
+  writing it instead. `he_tissue_rule.estimate_white` is replaced by `white_from_histogram`
+  (same values).
 
 - **ImageJ length units follow the shared case rule** (#554, #658): unit symbols of two letters
   or fewer (`um`, `µm`, `nm`, `mm`, ...) are matched exactly, longer names (`micron`,

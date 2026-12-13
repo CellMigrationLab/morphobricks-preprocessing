@@ -195,3 +195,39 @@ def test_a_plane_that_cannot_be_read_is_a_refusal_not_a_working_status(tmp_path,
     assert f"No tissue mask was written for {IMAGE}." in card.status.value
     assert "9 GiB" in card.status.value and "unexpected" not in card.status.value
     assert tree(run.masks_root) == before
+
+
+def test_a_mask_computed_by_tiles_is_shown_as_the_picture_of_the_written_mask(
+    tmp_path, monkeypatch
+):
+    """Review of PR #669: an image too large for a preview is shown once written (answer 5)."""
+    pytest.importorskip("skimage")
+    from morphobricks_preprocessing import he_tissue_route
+    from morphobricks_preprocessing.he_tissue_thumbnail import tissue_mask_thumbnail
+
+    monkeypatch.setattr(IDENTITY_PATCH, lambda: identities())
+    monkeypatch.setattr(he_tissue_route, "whole_plane_estimate", lambda shape: 2**40)  # a slide
+    run = rgb_run(tmp_path)
+    card = cards.TissueMaskCard()
+    card.refresh(run.output_folder)
+    card.positions.value = (IMAGE,)
+    card.name.value = "HETissue"
+    card.button.click()
+    assert f"HETissue/{IMAGE}: kept 80.4 % (tiled route)" in card.result.value
+    assert f"The picture shows the written mask of HETissue/{IMAGE}" in card.result.value
+    assert card.picture.layout.display != "none"
+    result = run.he_tissue_mask(IMAGE, output_mask_id="HETissue", route="tiled")  # reused
+    assert card.picture.value == tissue_mask_thumbnail(run, result).png
+
+
+def test_a_mask_computed_at_once_shows_no_picture(tmp_path, monkeypatch):
+    pytest.importorskip("skimage")
+    monkeypatch.setattr(IDENTITY_PATCH, lambda: identities())
+    run = rgb_run(tmp_path)
+    card = cards.TissueMaskCard()
+    card.refresh(run.output_folder)
+    card.positions.value = (IMAGE,)
+    card.name.value = "HETissue"
+    card.button.click()
+    assert "(whole-plane route)" in card.result.value and "picture" not in card.result.value
+    assert card.picture.layout.display == "none"

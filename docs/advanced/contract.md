@@ -1327,7 +1327,10 @@ on one of two routes that write **the same file, byte for byte, and the same lin
 whole-plane route (the plane read at once, as above) and the tiled route (for whole slides). The
 route is an execution choice, never part of an identity: the rule record, `rule_sha256` and the
 lineage keys are those of either route, and a mask written on one route is reused by the same
-call on the other. `route="auto"` (the default, the command's `--route auto`) takes the
+call on the other. `generate_tissue_masks(..., route=...)` takes a route or a
+`RouteChoice(route, memory_limit, workers)` (the command's `--route`, `--memory-limit`, read as
+`run`'s, and `--workers`; an unknown route or a budget or worker count that is not a whole number
+of at least 1 is refused before anything is written). `route="auto"` (the default) takes the
 whole-plane route when its plan (`Y * X * 112` bytes) fits `memory_limit`, else the tiled route, decided
 from the header before any pixel is read; `"whole_plane"` and `"tiled"` choose one. A route
 whose plan is over the budget is refused naming the other route, and **no route switches to the
@@ -1360,8 +1363,10 @@ them. `TissueMaskResult.execution` records the route (`route`, `chosen_by`, `mem
 `memory_limit`; on the tiled route also `tile`, `sub_window`, `halos`, `passes`, `workers` and
 `whole_plane_estimate`); nothing about the route is written beside the mask. The preview is
 whole-plane only and refuses a plane whose whole-plane plan is over `memory_limit`, naming the
-written mask's inspection thumbnail (`he_tissue_thumbnail.mask_thumbnail`, the ADR 0015
-rendering of the mask read by windows) as the way to look at a whole slide. The mask step
+written mask's inspection thumbnail (`he_tissue_thumbnail.tissue_mask_thumbnail(run, result)`,
+the ADR 0015 rendering of the mask read by windows, a `Thumbnail` whose `png` is the picture) as
+the way to look at a whole slide; the notebook card **Make an H&E tissue mask** shows it after
+writing an image computed by tiles. The command line shows no picture. The mask step
 (`masks`) still reads a mask as a whole plane; a windowed mask step is a separate roadmap item.
 
 **Lineage line** (BM15 schema, same `mask_lineage.jsonl`), keys in this order: `source`

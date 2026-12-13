@@ -353,7 +353,7 @@ def test_an_unknown_route_or_worker_count_is_refused_before_anything(tmp_path):
 def test_the_preview_is_whole_plane_and_refuses_a_plane_over_the_budget(tmp_path, monkeypatch):
     run = rgb_run(tmp_path, {"a.tif": pink((80, 90))})
     no_whole_reads(monkeypatch)
-    with pytest.raises(WholePlaneMemoryRefused, match="inspection thumbnail"):
+    with pytest.raises(WholePlaneMemoryRefused, match="tissue_mask_thumbnail"):
         run.preview_he_tissue_mask(IMAGE, memory_limit=80 * 90 * B_WHOLE - 1)
 
 
@@ -390,6 +390,59 @@ def test_the_command_line_refuses_an_unknown_route(tmp_path, capsys):
     assert stopped.value.code == 2
 
 
+def test_the_command_line_takes_a_memory_budget_and_workers(tmp_path, capsys, monkeypatch):
+    """Review of PR #669: ``--memory-limit`` and ``--workers`` reach every mask."""
+    from morphobricks_preprocessing.cli import main
+
+    run = rgb_run(tmp_path, {"a.tif": he_like((200, 230), seed=9)})
+    args = ["tissue-mask", "--output", str(run.output_folder), "--to"]
+    budget = 200 * 230 * B_WHOLE - 1  # the whole-plane plan is just over it
+    assert main([*args, "HET", "--route", "whole_plane", "--memory-limit", str(budget)]) == 1
+    assert 'route "tiled"' in capsys.readouterr().out
+    assert not (run.masks_root / "HET").exists()
+    monkeypatch.setattr(route_module, "whole_plane_estimate", lambda shape: 2**40)  # a slide
+    assert main([*args, "HET", "--memory-limit", "2GiB", "--workers", "2"]) == 0
+    assert "computed on the tiled route" in capsys.readouterr().out
+    monkeypatch.undo()
+    python = he_tissue_mask(run, IMAGE, output_mask_id="HET2", route="whole_plane")
+    tiled = (run.masks_root / "HET" / IMAGE).read_bytes()
+    assert (run.masks_root / python.path).read_bytes() == tiled  # the same mask either way
+
+
+@pytest.mark.parametrize(
+    ("option", "value"),
+    [("--memory-limit", "1.5"), ("--memory-limit", "0"), ("--workers", "auto"), ("--workers", "0")],
+)
+def test_the_command_line_refuses_a_budget_or_workers_it_cannot_use(tmp_path, option, value):
+    from morphobricks_preprocessing.cli import main
+
+    with pytest.raises(SystemExit) as stopped:
+        main(["tissue-mask", "--output", str(tmp_path), "--to", "HET", option, value])
+    assert stopped.value.code == 2  # as run's own --memory-limit and --workers
+
+
+def test_a_route_choice_checks_its_budget_and_workers():
+    from morphobricks_preprocessing.dataset_tissue import RouteChoice
+
+    assert RouteChoice() == RouteChoice("auto", 2**30, 1)
+    for bad in ({"memory_limit": 0}, {"memory_limit": True}, {"workers": 0}, {"workers": 1.0}):
+        with pytest.raises(ValueError, match="whole number of at least 1"):
+            RouteChoice(**bad)
+    with pytest.raises(ValueError, match='"auto", "whole_plane" or "tiled"'):
+        RouteChoice("tiles")
+
+
+def test_generate_tissue_masks_takes_a_route_choice(tmp_path):
+    from morphobricks_preprocessing.dataset_tissue import RouteChoice, generate_tissue_masks
+
+    run = rgb_run(tmp_path, {"a.tif": pink((20, 20))})
+    choice = RouteChoice("tiled", memory_limit=3 * 2**30, workers=2)
+    made = generate_tissue_masks(run, mask_id="HET", route=choice)
+    execution = made.written[0].execution
+    assert made.complete and execution["route"] == "tiled" and execution["workers"] == 2
+    assert execution["memory_limit"] == 3 * 2**30
+
+
 def test_generate_tissue_masks_refuses_an_unknown_route_before_anything(tmp_path):
     from morphobricks_preprocessing.dataset_tissue import (
         PREREQUISITE,
@@ -407,13 +460,13 @@ def test_generate_tissue_masks_refuses_an_unknown_route_before_anything(tmp_path
 
 
 def test_the_slide_preview_is_the_inspection_thumbnail_of_the_written_mask(tmp_path, monkeypatch):
-    from morphobricks_preprocessing.he_tissue_thumbnail import mask_thumbnail
+    from morphobricks_preprocessing.he_tissue_thumbnail import tissue_mask_thumbnail
     from morphobricks_preprocessing.inspection_render import reduce_array, render_channel
 
     run = rgb_run(tmp_path, {"a.tif": he_like((1300, 2100), seed=10)})
     result = he_tissue_mask(run, IMAGE, output_mask_id="HET", route="tiled")
     no_whole_reads(monkeypatch)
-    thumbnail = mask_thumbnail(run, result)
+    thumbnail = tissue_mask_thumbnail(run, result)
     assert thumbnail.grid.shape == (434, 700) and thumbnail.grid.factor == 3  # at most 1024 px
     assert thumbnail.limits == (0.0, 1.0) and thumbnail.colour_scale == "measured"
     import tifffile

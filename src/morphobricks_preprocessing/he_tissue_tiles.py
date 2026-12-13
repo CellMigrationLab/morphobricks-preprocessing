@@ -205,7 +205,11 @@ def _tile(
 def _in_order(
     cores: tuple[Bounds, ...], work: Callable[[Bounds], tuple], workers: int
 ) -> Iterator[tuple]:
-    """Yield ``work(core)`` in the cores' order, ``workers`` threads, ``2 * workers`` in flight."""
+    """Yield ``work(core)`` in the cores' order, ``workers`` threads, ``2 * workers`` in flight.
+
+    Not :func:`.window_map.map_windows`: it hands each call one window read by the reader, while
+    a tile reads its context from the shared cache of per-pixel grid windows (:class:`_PixelCache`).
+    """
     if workers == 1:
         yield from (work(core) for core in cores)
         return
