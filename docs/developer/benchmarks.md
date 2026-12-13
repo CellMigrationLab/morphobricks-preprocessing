@@ -159,8 +159,8 @@ and 50.0 (`int64`); 43.9 per pair of labels sharing a pixel (`uint16` noise of 4
 against a shuffled copy); 91.0 per label (every pixel its own `uint32` label, counted label by
 label). The plan takes 38 + 2 per byte of the pixel type per pixel, 48 per pair, 112 per label
 and 1 MiB fixed (`B_PIXEL`, `B_PIXEL_ITEM`, `B_PAIR`, `B_LABEL`, `B_FIXED`), with the labels and
-pairs bounded from the headers (`label_bound`). Checked on 228 masks (9 pixel types, 512 and
-1024 px, few labels, noise, runs at the runs-route limit, one label per pixel, mirrored,
+pairs bounded from the headers (`label_bound`). Checked on 234 pairs of masks (9 pixel types at
+512 px, 8- and 16-bit and some 32-bit at 1024 px; few labels, noise, runs at the runs-route limit, one label per pixel, mirrored,
 transposed and shuffled partners): every measured peak is at most 0.93 of that bound with the
 actual labels and pairs; `tests/test_mask_step_windows_route.py` checks the plan bounds the
 whole-plane step's peak (reads included) on masks holding every label their type can hold. One
