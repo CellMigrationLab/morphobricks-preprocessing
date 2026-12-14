@@ -1,7 +1,8 @@
-"""Run manifest version "7" is written; "7", "6" and "5" are read (Spec ADR 0008, 0009; decision 10).
+"""Manifest version "7" is written; "7", "6" and "5" are read (Spec ADR 0008, 0009; decision 10).
 
 Version 7 is version 6 with the required ``consumer_check`` record (Spec ADR 0009); a version 6
-manifest is read as written, without it, and never holds one. Version 6 records the histogram table's two digests, ``histogram_table_sha256`` (file bytes) and
+manifest is read as written, without it, and never holds one. Version 6 records the histogram
+table's two digests, ``histogram_table_sha256`` (file bytes) and
 ``histogram_table_content_sha256`` (content, PQ6), both mandatory, and never ``csv_sha256``.
 Version 5 (a ``plane_histograms.csv`` schema version 5 run) stays readable; its table is refused
 where it would be read (``RunInputs.open``: ``RUN_FOLDER_VERSION`` with the fix), and the next run
@@ -112,6 +113,11 @@ def test_a_refused_older_manifest_is_replaced_by_the_next_run(experiment):
     ],
 )
 def test_a_version_7_manifest_needs_both_digests_and_no_csv_sha256(experiment, change, match):
+    _refused_when_changed(experiment, change, match)
+
+
+def _refused_when_changed(experiment, change, match):
+    """Run, change the manifest's keys (``...`` deletes one), and expect ``match`` on read."""
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
     data = _data(out)
@@ -134,6 +140,7 @@ def as_version_5(out):
     table.unlink()
     data["manifest_version"] = data["schema_version"] = "5"
     del data["histogram_table_sha256"], data["histogram_table_content_sha256"]
+    del data["consumer_check"]  # Spec ADR 0009: added in version 7
     data["csv_sha256"] = file_sha256(old)
     _write(out, data)
     return old
@@ -238,14 +245,4 @@ def test_a_version_6_manifest_is_read_as_written_without_a_consumer_check(experi
     ],
 )
 def test_the_consumer_check_is_read_strictly(experiment, change, match):
-    root, out = experiment
-    assert run_described(root, TYX, output_folder=out).written
-    data = _data(out)
-    for key, value in change.items():
-        if value is ...:
-            del data[key]
-        else:
-            data[key] = value
-    _write(out, data)
-    with pytest.raises(ManifestFormatError, match=match):
-        read_manifest(out / "run_manifest.json")
+    _refused_when_changed(experiment, change, match)
