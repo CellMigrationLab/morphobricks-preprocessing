@@ -88,12 +88,36 @@ def test_the_folder_check_names_the_time_unit_when_x_and_y_are_calibrated(tmp_pa
         ("msec", "millisecond"),
         ("minute", "minute"),
         ("\\u00B5sec", "microsecond"),  # as ImageJ writes a typed "usec" (ImageProperties)
-        ("HR", "hour"),  # ImageJ time units are read in lower case, as before
+        ("HR", "hour"),  # names no other unit is spelled as are read in any case
+        ("Hr", "hour"),
+        ("SEC", "second"),
+        ("Sec", "second"),
+        ("MIN", "minute"),
+        ("Minute", "minute"),
     ],
 )
 def test_imagej_time_unit_spellings_are_known(tmp_path, tunit, name):
     sizes = read_physical_sizes(write_imagej(tmp_path / "a.tif", 2, tunit))
     assert (sizes.t, sizes.time_unit, sizes.unsupported_units) == (2.0, name, ())
+
+
+@pytest.mark.parametrize(
+    "tunit",
+    # Ms and Msec: megasecond; S: siemens; H: henry; uS, \u00B5S: microsiemens; Ns: newton
+    # second; MS and MSEC: milli or mega. Never read as the lower-case unit (owner, 13 Dec 2026).
+    ["Ms", "MS", "Msec", "MSEC", "S", "H", "US", "uS", "\\u00B5S", "\\u00B5SEC", "Ns", "NS"],
+)
+def test_imagej_time_units_whose_case_is_their_meaning_are_matched_exactly(tmp_path, tunit):
+    sizes = read_physical_sizes(write_imagej(tmp_path / "a.tif", 2, tunit))
+    written = tunit.replace("\\u00B5", "\u00b5")
+    assert (sizes.t, sizes.time_unit, sizes.unsupported_units) == (None, None, (("T", written),))
+
+
+def test_an_imagej_megasecond_is_named_not_read_as_milliseconds(tmp_path):
+    write_imagej(tmp_path / "a.tif", 2, "Ms")
+    report = inspect_images(tmp_path, ["a.tif"])
+    (found,) = [i for i in report.issues if i.code == "unsupported_pixel_size_unit"]
+    assert "T in 'Ms'" in found.message
 
 
 def test_usec_is_not_an_imagej_time_unit(tmp_path):

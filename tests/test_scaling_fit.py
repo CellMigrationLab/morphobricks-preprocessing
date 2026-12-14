@@ -103,6 +103,20 @@ def test_the_record_names_the_table_and_the_groups(run):
     assert table["file_sha256"] == inputs.manifest.histogram_table_sha256
     assert record["n_fovs"] == len(inputs.fovs()) and "repeat_groups" not in record
     assert record["settings"]["scope"] == "fov"
+    # #665: the record's settings are normalization's to_settings()["common"], which
+    # MorphoFeature's own record and CellPatcher's run_config.json write too, and it holds no
+    # scope_digest (the fit is not given the request's fov_subset mode or z_indices).
+    settings = NormalizationSettings(scope="fov")
+    assert record["settings"] == dict(settings.to_settings()["common"])
+    assert set(record) == {
+        "fit",
+        "settings",
+        "inputs",
+        "n_fovs",
+        "n_planes",
+        "histogram_source",
+        "plane_histograms",
+    }
     grouped = fit_scaling(inputs, NormalizationSettings(), reference["channels"], source="images")
     assert grouped.record()["repeat_groups"] == inputs.repeat_groups().record()
     assert "plane_histograms" not in grouped.record()
