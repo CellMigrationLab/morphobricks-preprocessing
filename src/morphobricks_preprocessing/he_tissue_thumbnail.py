@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .he_tissue_tiles import OUTPUT_CACHE, OUTPUT_MAPPING
+from .he_tissue_tiles import OUTPUT_CACHE, OUTPUT_MAPPING, check_written
 from .inspection_render import MEASURED, Thumbnail, read_reduced, render_channel
 from .planes import DEFAULT_MEMORY_LIMIT
 from .window_reader import WindowReader
@@ -44,11 +44,15 @@ def tissue_mask_thumbnail(
 
     Raises
     ------
+    ValueError
+        When the stored file is not laid out as written (another shape, dtype or layout):
+        a crop is never shown as the whole mask.
     RenderError, WindowError, OSError
         As the rendering code and the window reader (a missing or changed file included).
     """
     shape = tuple(result.record["output"]["shape"])
     path = run.masks_root / result.path
+    check_written(path, shape)
     with WindowReader(
         path, OUTPUT_MAPPING, cache_bytes=OUTPUT_CACHE, memory_limit=memory_limit
     ) as reader:

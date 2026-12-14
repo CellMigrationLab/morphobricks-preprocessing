@@ -271,9 +271,13 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   `--route tiled` chooses one; a route that cannot run (over the memory budget, or a file the
   tiled reader cannot read by windows) is refused, naming the other, and never switches by
   itself. `--memory-limit SIZE` (for example `4GiB`) raises the budget, for example to compute
-  at once a large image that cannot be read by windows; `--workers N` computes tiles in `N`
-  threads (in Python, `route=RouteChoice(...)` of `dataset_tissue`). The command prints the route each image was computed on; it is not written beside the
-  mask. The preview reads the whole image, so it refuses a whole slide: write the mask instead.
+  at once a large image that cannot be read by windows. The budget bounds the computation's
+  working memory, not the whole process: Python and its libraries (about 300 MiB) come on top.
+  `--workers N` computes tiles in `N`
+  threads (in Python, `route=RouteChoice(...)` of `dataset_tissue`). The command prints the route each image was computed on (for a mask already saved
+  and reused, the route it was checked on); it is not written beside the mask. A saved mask
+  whose file is not laid out as written (another size, dtype, compression or tiling) is not
+  reused on either route: the command refuses it as a different mask. The preview reads the whole image, so it refuses a whole slide: write the mask instead.
   The notebook card then shows a picture of the written mask (white kept, black left out, at
   most 1024 pixels a side); in Python, `he_tissue_thumbnail.tissue_mask_thumbnail(run, result)`
   returns it; the command line shows no picture. The mask step (`masks`) reads a mask over its

@@ -2,17 +2,19 @@ name: CI
 
 # Owner decision (24 November 2026): the full CI runs only at release; otherwise minimal gates.
 #
-# - A pull request and a push to main run lint, wheel-identity and one test job (ubuntu-latest,
-#   Python 3.13). The notebooks' RELEASE_REF freshness test skips ("release-only").
+# - A pull request and a push to main run lint, wheel-identity and two test jobs (ubuntu-latest,
+#   Python 3.11 and 3.13; owner, 14 December 2026: 3.11 is the minimum Python, and a 3.12+
+#   construct had broken it unseen). The notebooks' RELEASE_REF freshness test skips
+#   ("release-only").
 # - A release run runs the full matrix (ubuntu, windows, macos x Python 3.11, 3.13) with
 #   MORPHOBRICKS_RELEASE_RUN=1, so the freshness test runs and a missing history fails it. A
 #   release run is: a manual run (Actions > CI > Run workflow), a push of a v* tag, or a pull
 #   request labelled "release" (every push to it while the label is on; the release PR moves
 #   the notebooks' RELEASE_REF).
 #
-# The release condition is written five times below (env, the concurrency group and its
-# cancel-in-progress, and the two matrix lists: none of these but env can read env); keep the
-# five copies identical.
+# The release condition is written four times below (env, the concurrency group and its
+# cancel-in-progress, and the OS matrix list: none of these but env can read env); keep the
+# four copies identical. The Python list is the same on every run (3.11 and 3.13).
 on:
   push:
     branches: [main]
@@ -134,10 +136,7 @@ jobs:
           ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
           || contains(github.event.pull_request.labels.*.name, 'release'))
           && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
-        python-version: >-
-          ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
-          || contains(github.event.pull_request.labels.*.name, 'release'))
-          && '["3.11", "3.13"]' || '["3.13"]') }}
+        python-version: ["3.11", "3.13"]
     steps:
       # Full history: in a release run the Cellpose notebook's pin check compares its
       # RELEASE_REF commit with HEAD and fails when that commit is missing (issue #421). The

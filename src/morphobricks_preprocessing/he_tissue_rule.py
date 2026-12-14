@@ -215,6 +215,14 @@ def joint_histogram(pixels: np.ndarray) -> np.ndarray:
     return joint
 
 
+_EXACT_COUNTS = 2**53
+# a pixel count must stay below it, where a float64 fraction of it is exact (Spec ADR 0005 TM6)
+_S, _V = np.meshgrid(np.arange(SUMS), np.arange(LEVELS), indexing="ij")
+_IMPOSSIBLE = (_V > _S) | (_S > _V + 2 * 255)
+# the (R + G + B, channel value) pairs no pixel has: the other two channels add 0 to 510
+del _S, _V
+
+
 def _order_statistic(cumulative: np.ndarray, rank: int) -> int:
     """Return the value of 0-based ``rank`` among sorted values, from their cumulative counts."""
     return int(np.searchsorted(cumulative, rank, side="right"))
@@ -260,20 +268,49 @@ def white_from_histogram(joint: np.ndarray, count: int) -> tuple[float, float, f
     implementation of the statistic: both routes call it, and the tests compare it with NumPy's
     ``percentile`` and ``median`` on the pixels. Pure counting: no colour maths.
 
+    The counts must be ones an RGB plane can have (what :func:`joint_histogram` returns, or a
+    sum of its windows'): ``count`` a whole number from 1 to below ``2**53`` (where a float64
+    fraction of it is exact, TM6), no negative count, each channel holding ``count`` pixels
+    with the same counts of each ``R + G + B``, and no channel value that sum cannot hold
+    (``v <= s <= v + 510``). Anything else is refused before any statistic is taken.
+
     Raises
     ------
     ValueError
-        When ``joint`` is not ``(3, 766, 256)`` integer counts of ``count`` pixels, or
-        ``count`` is below 1.
+        When ``joint`` or ``count`` is not as above.
     """
-    if joint.shape != (3, SUMS, LEVELS) or joint.dtype.kind not in "iu" or count < 1:
-        raise ValueError("the white needs the (3, 766, 256) joint counts of at least one pixel")
-    sums = joint[0].sum(axis=1)
-    if any(int(joint[c].sum()) != count for c in range(3)):
+    if (
+        isinstance(count, bool)
+        or not isinstance(count, (int, np.integer))
+        or not 1 <= count < _EXACT_COUNTS
+    ):
+        raise ValueError(
+            "the joint counts must be of a whole number of pixels from 1 to below 2**53; "
+            f"got {count!r}"
+        )
+    if joint.shape != (3, SUMS, LEVELS) or joint.dtype.kind not in "iu":
+        raise ValueError("the white needs the (3, 766, 256) integer joint counts")
+    if joint.dtype.kind == "i" and bool((joint < 0).any()):
+        raise ValueError("the joint counts hold a negative count")
+    if int(joint.max()) >= _EXACT_COUNTS:
+        raise ValueError("the joint counts hold a count of 2**53 or more")
+    joint = joint.astype(np.int64, copy=False)  # no sum below can overflow now
+    by_sum = joint.sum(axis=2, dtype=np.int64)
+    if any(int(by_sum[c].sum()) != count for c in range(3)):
         raise ValueError(f"the joint counts do not hold {count} pixels")
+    if not (np.array_equal(by_sum[0], by_sum[1]) and np.array_equal(by_sum[0], by_sum[2])):
+        raise ValueError(
+            "the channels' joint counts disagree on how many pixels each R + G + B has"
+        )
+    if bool(joint[:, _IMPOSSIBLE].any()):
+        raise ValueError("the joint counts hold a channel value its R + G + B cannot hold")
+    sums = by_sum[0]
     threshold = _linear_percentile(np.cumsum(sums), count)
     first = math.ceil(threshold)  # R + G + B is an integer: >= threshold is >= its ceiling
-    white = (max(_median(joint[c, first:].sum(axis=0)), 1.0) for c in range(3))
+    bright = joint[:, first:].sum(axis=1, dtype=np.int64)
+    if int(bright[0].sum()) < 1:  # cannot happen for valid counts: the maximum is >= threshold
+        raise ValueError("the joint counts hold no pixel at or above the percentile")
+    white = (max(_median(bright[c]), 1.0) for c in range(3))
     return tuple(white)
 
 

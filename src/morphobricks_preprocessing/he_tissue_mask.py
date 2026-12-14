@@ -52,7 +52,7 @@ import functools
 import hashlib
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType, ModuleType
 from typing import TYPE_CHECKING, Any
 
@@ -68,6 +68,7 @@ from .he_tissue_rule import (
     PROVISIONAL,
     RULES,
     TissueComponents,
+    estimates_white,
     measured_pixels,
     plane_white,
     rule_record,
@@ -75,6 +76,7 @@ from .he_tissue_rule import (
 )
 from .he_tissue_run_facts import override_record, pixel_size_record
 from .he_tissue_tiled import refuse_whole_plane, whole_plane_estimate
+from .he_tissue_tiles import check_written
 from .lineage_schema import BM15_LINE_KEYS, CODE_KEYS, EXPERIMENT_ROOT, rule_sha256
 from .mask_conversion import _digest_of, output_target
 from .mask_lineage import (
@@ -141,7 +143,8 @@ class TissueMaskResult:
     published: bool
     reusable: bool
     fractions: Mapping[str, float]
-    execution: Mapping[str, Any] = MappingProxyType({})
+    # a factory: mappingproxy has no hash before Python 3.12, which 3.11's dataclasses refuse
+    execution: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
 
     @property
     def record(self) -> dict:
@@ -337,7 +340,9 @@ def preview(
     """
     found = resolved_fov(run, fov)
     record = current_rule(rule)
-    estimate = whole_plane_estimate(run.plane_shape(found.relative_path))
+    estimate = whole_plane_estimate(
+        run.plane_shape(found.relative_path), white=estimates_white(record)
+    )
     if estimate > memory_limit:
         raise refuse_whole_plane(found.relative_path, estimate, memory_limit, preview=True)
     return _compute(run, found, record, memory_limit).preview
@@ -392,11 +397,17 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
     line = _lineage_record(ready.planned, computed)
     existing = ready.existing
     if existing is not None:
-        if same_computation(existing.record, line) and _digest_of(
-            run.masks_root / relative, existing.record
-        ):
-            return _result(found.relative_path, existing.text, published=False)
-        raise _collision(relative, _differences(existing.record, line))
+        differences = _differences(existing.record, line)
+        if not differences:
+            target = run.masks_root / relative
+            try:  # the written layout first, from the headers, before any whole read
+                check_written(target, tuple(line["output"]["shape"]))
+            except (OSError, ValueError) as exc:
+                raise _collision(relative, [f"the stored file ({exc})"]) from None
+            if _digest_of(target, existing.record):
+                return _result(found.relative_path, existing.text, published=False)
+            differences = ["the stored file's pixels (output content_sha256)"]
+        raise _collision(relative, differences)
     output = computed.preview.components.keep.astype(np.uint8)
     roll_back_pending(run.masks_root, relative)
     publish_output(run.masks_root, relative, output, line)

@@ -1419,7 +1419,8 @@ call on the other. `generate_tissue_masks(..., route=...)` takes a route or a
 `RouteChoice(route, memory_limit, workers)` (the command's `--route`, `--memory-limit`, read as
 `run`'s, and `--workers`; an unknown route or a budget or worker count that is not a whole number
 of at least 1 is refused before anything is written). `route="auto"` (the default) takes the
-whole-plane route when its plan (`Y * X * 112` bytes) fits `memory_limit`, else the tiled route, decided
+whole-plane route when its plan (`Y * X * 112` bytes, plus about 6.3 MB under v2 for the joint
+histogram and its counting buffer, whatever the plane's size) fits `memory_limit`, else the tiled route, decided
 from the header before any pixel is read; `"whole_plane"` and `"tiled"` choose one. A route
 whose plan is over the budget is refused naming the other route, and **no route switches to the
 other by itself** after a refusal. The tiled route reads the plane by windows (`RunInputs`
@@ -1437,16 +1438,31 @@ window, grid window or band of 2^51 pixels or more is refused (`TiledRuleRefused
 `TiledMemoryRefused`, `TiledLayoutRefused`, `reason` `rule_step`, `memory`, `layout` or
 `window_size`), never approximated. The source fingerprint is checked before the first pass,
 after each channel's pass, and after the write, before the mask is published; a change refuses
-the call and nothing is published. **Memory (TM9).** The tiled plan, per worker, is
-`S^2 * b_pixel + A * (b_clean + 2) + 2 T^2` (`A` the largest context window's area), plus the
-bands, the windows' reads, the reader's cache, the per-pixel cache and the tiles waiting to be
-written. The constants are measured, not guessed: `tools/benchmark_tissue_tiles.py --stages`
-measured the per-pixel stage at 89.07, the clean-up at 13.0 and the whole-plane rule at 89.02
-bytes per pixel; the plan uses `b_pixel = 96`, `b_clean = 16` and, for the whole-plane route,
-112 bytes per pixel (`he_tissue_tiled.B_PIXEL`, `B_CLEAN`, `B_WHOLE`). The output is written
+the call and nothing is published. **Memory (TM9).** Per worker, the tiled plan takes the larger
+of two stages that never overlap within one worker: the per-pixel stage `A + S^2 * (b_pixel + 3)`
+plus one window's read, and the clean-up `A * (b_clean + 2) + 2 T^2` (`A` the largest context
+window's area, `T` the tile; a tile keeps copies of its cores, never their contexts). The plan is
+then the largest of the passes' own terms (the bands, two live at once, with v2's per-pixel
+histogram buffers; the workers, the per-pixel cache and the tiles waiting to be written; the
+output re-read with its 1 MiB cache), plus what lives through every pass: under v2 two joint
+histograms (the sum and one band's) and their counting buffer, the source reader's cache, and
+the bookkeeping, a fixed 1 KiB for each grid window, core tile and band (their bounds, floored
+counts and digests). The bookkeeping grows with the plane's area, so the plan does too, slowly
+(about 12 MB for a 120 000 x 90 000 px plane); it is counted from the header, never left out.
+The constants are measured, not guessed: `tools/benchmark_tissue_tiles.py --stages` measured
+the per-pixel stage at 89.07, the clean-up at 13.0 and the whole-plane rule at 89.02 bytes per
+pixel; the plan uses `b_pixel = 96`, `b_clean = 16` and, for the whole-plane route, 112 bytes per
+pixel (`he_tissue_tiled.B_PIXEL`, `B_CLEAN`, `B_WHOLE`). The clean-up's piece sizes are at most
+one `int64` per 2 x 2 pixels (the most 8-connected pieces a map can hold), within `b_clean`. A
+plan bounds the working memory of the route's arrays and records, not the process's resident
+memory: the interpreter, the libraries and the allocator come on top. The output is written
 uncompressed as one strip, as the whole-plane route writes it, and read back by bands for its
 digest, each tile's digest compared with the computed one; `fractions` are integer counts over
-the plane. `workers` threads compute tiles on the tiled route; the output does not depend on
+the plane. Before an existing mask is reused on either route (on the whole-plane route before it is
+read whole), or a tiled one is published, its stored header is checked against the plan (one page, `(Y, X)`, `uint8`, uncompressed, in
+strips) and only then its digest compared: a file that is larger, of another dtype or of another
+layout is not the mask, even when its planned rectangle holds the same bytes. The inspection
+thumbnail makes the same check. `workers` threads compute tiles on the tiled route; the output does not depend on
 them. `TissueMaskResult.execution` records the route (`route`, `chosen_by`, `memory_estimate`,
 `memory_limit`; on the tiled route also `tile`, `sub_window`, `halos`, `passes`, `workers` and
 `whole_plane_estimate`); nothing about the route is written beside the mask. The preview is
@@ -2117,7 +2133,7 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Channel-identity check (offsets, limits, pairs) | — | §9, §14.1 | `test_channel_identity.py`, `test_channel_identity_pairs.py`, `test_channel_identity_run.py`, `test_notebook_channel_identity.py`; gates G3, G6 (`OFFSET_FRACTION`, `PAIR_TOLERANCE`); Review: the simulation rates | `channel_identity.py`, `channel_identity_model.py`, `channel_identity_text.py` |
 | Masks: discovery, headers, strict binary, scan & relationships | ADR 0005 BM11 | §15, §15.1 | `test_masks.py`, `test_masks_v040.py`, `test_mask_lossy_codec.py`, `test_binary_check_rule.py`, `test_spec_binary_masks.py`, `test_mask_scan.py`, `test_mask_ties.py`, `test_mask_hierarchy_cycles.py`, `test_ignored_masks.py`; gates G3, G6 (`INSIDE_*`, `SAME_OBJECTS_*`, `GROUPED_*`, `CONNECTIVITY`) | `masks/`, `mask_checks.py`, `mask_rules.py`, `mask_scan.py`, `mask_pairs.py`, `mask_pieces.py` |
 | Mask conversion helpers & lineage | ADR 0005 BM12 | §15.2, §16 | `test_spec_mask_conversion.py`, `test_spec_class_conversion.py`, `test_lineage_reader_dispatch.py`, `test_cli_convert_mask.py`, `test_notebook_mask_conversion.py` | `mask_conversion.py`, `mask_lineage.py`, `lineage_schema.py`, `dataset_mask_convert.py` |
-| H&E tissue mask (run and array routes) | ADR 0005 BM15; ADR 0015 | §15.3, §15.4 | `test_he_tissue_rule.py`, `test_he_tissue_mask.py`, `test_he_tissue_v2.py`, `test_he_tissue_array.py`, `test_he_tissue_core_only.py`, `test_he_tissue_consumer_gate.py`, `test_he_tissue_white.py`, `test_he_tissue_tiles_exact.py`, `test_he_tissue_tiles_pieces.py`, `test_he_tissue_tiles_route.py`, `test_code_identity.py`; gate G6 (`WHITE_PERCENTILE`); Review: ADR 0015 compression and `purpose` (not implemented) | `he_tissue_rule.py`, `he_tissue_compute.py`, `he_tissue_mask.py`, `he_tissue_tiled.py`, `he_tissue_tiles.py`, `he_tissue_route.py`, `he_tissue_thumbnail.py`, `he_tissue_array.py`, `run_inputs_tissue.py`, `code_identity.py` |
+| H&E tissue mask (run and array routes) | ADR 0005 BM15; ADR 0015 | §15.3, §15.4 | `test_he_tissue_rule.py`, `test_he_tissue_mask.py`, `test_he_tissue_v2.py`, `test_he_tissue_array.py`, `test_he_tissue_core_only.py`, `test_he_tissue_consumer_gate.py`, `test_he_tissue_white.py`, `test_he_tissue_tiles_exact.py`, `test_he_tissue_tiles_pieces.py`, `test_he_tissue_tiles_route.py`, `test_he_tissue_tiles_integrity.py`, `test_code_identity.py`; gate G6 (`WHITE_PERCENTILE`); Review: ADR 0015 compression and `purpose` (not implemented) | `he_tissue_rule.py`, `he_tissue_compute.py`, `he_tissue_mask.py`, `he_tissue_tiled.py`, `he_tissue_tiles.py`, `he_tissue_route.py`, `he_tissue_thumbnail.py`, `he_tissue_array.py`, `run_inputs_tissue.py`, `code_identity.py` |
 | Segmentation hand-off & Cellpose | ADR 0015 | §15.5 | `test_segmentation_handoff.py`, `test_segmentation_record.py`, `test_segmentation_case_folder.py`, `test_segmentation_cellpose*.py` (stubbed); Review: real-Cellpose behaviour (not run by default) | `segmentation_handoff.py`, `segmentation_record.py`, `segmentation_cellpose*.py` |
 | Shared rules for other bricks (owned here, not copied) | ADR 0014; ADR 0005 | §16, §20 | Ownership rule `RESERVED_NAMES` (`tools/check.py --rules`), `test_brick_api_surface.py`, `test_header_axes.py`, `test_check_sources.py`, `test_label_binary.py`; Review: names not in `RESERVED_NAMES` (`label_binary`, `border_labels`, `fit_scaling`, `mask_name_issues`) | `physical_sizes.py`, `masks/labels.py`, `masks/binary.py`, `metadata.py`, `sources.py`, `run_inputs_error.py` |
 | Named-axis copies (`convert`, record v4, projection) | — | §17 | `test_convert.py`, `test_convert_integrity.py`, `test_convert_links.py`, `test_convert_partials.py`, `test_conversion_record_v4.py`, `test_ome_zarr_copy.py`, `test_projection_record_strict.py`, `test_run_projection.py`; Review: Windows long paths and non-POSIX liveness | `conversion*.py`, `copy_axes.py`, `ome_zarr_copy.py`, `projection*.py`, `run_inputs_projection.py` |

@@ -18,11 +18,22 @@ from the rule record and the plane's header before any pixel is read; the execut
   window (the tile grown by a halo and clipped at the plane edge, ADR 0004 EW5's formula); the
   per-pixel stage on the windows of a fixed grid of :data:`SUB_WINDOW` px (each read as its own
   C-contiguous array, TM4); full-width row bands for the source digest and the histogram.
-- **Memory (TM9)**, per worker: ``S^2 * b_pixel + A * (b_clean + 2) + 2 T^2``, where ``A`` is
-  the largest context window's area, plus the windows' reads, the reader's cache, the cache of
-  per-pixel results and the tiles waiting to be written. :data:`B_PIXEL` and :data:`B_CLEAN` are
-  measured (contract §15.3; ``tools/benchmark_tissue_tiles.py --stages``). The bound does not
-  grow with the plane's area beyond one row of pixels per band.
+- **Memory (TM9).** :func:`tiled_plan` adds up the terms of :attr:`TiledPlan.parts`. Per
+  worker, the larger of its two stages, which never overlap within one worker: the per-pixel
+  stage ``A + S^2 * (b_pixel + 3)`` plus one window's read, and the clean-up
+  ``A * (b_clean + 2) + 2 T^2`` (``A`` the largest context window's area, ``T`` the tile: a tile
+  keeps only copies of its cores, never their contexts). Then the larger of the three passes'
+  own terms (the bands, two live at once, with v2's per-pixel histogram buffers; the workers,
+  the per-pixel cache and the tiles waiting; the output re-read and its cache), plus, counted
+  for every pass (an upper bound): v2's two joint histograms and their counting buffer, the
+  source reader's cache and the bookkeeping. :data:`B_PIXEL` and :data:`B_CLEAN` are measured
+  (contract §15.3; ``tools/benchmark_tissue_tiles.py --stages``); the clean-up's labels are
+  ``int32`` and its piece sizes at most one ``int64`` per 2 x 2 pixels (the most 8-connected
+  pieces a map holds), within :data:`B_CLEAN`. The bookkeeping (each grid window's bounds and
+  floored count, each core's bounds and digests) grows with the number of windows, so with the
+  plane's area; it is counted from the header at a fixed 1 KiB an entry, never left out. The
+  plan bounds the working memory of the route's arrays and records, not the process's resident
+  memory (the interpreter, the libraries and the allocator's own overhead come on top).
 """
 
 from __future__ import annotations
@@ -63,6 +74,13 @@ B_HISTOGRAM = 24
 """Peak bytes per pixel of one window's joint histogram (index arrays in ``intp``)."""
 JOINT_BYTES = 3 * SUMS * 256 * 8
 """The joint histogram of v2's first pass, whatever the plane's size (about 4.7 MB)."""
+OUTPUT_CACHE = 1 << 20
+"""The output re-read's cache: an uncompressed file is read from the file, not cached."""
+_COUNTING_BYTES = SUMS * 256 * 8
+# one channel's np.bincount output, live while a joint histogram is counted (about 1.6 MB)
+_ENTRY_BYTES = 1024
+# the bookkeeping of one grid window, core tile or band: its bounds, floored count, digests and
+# the sets that check them (test_he_tissue_tiles_integrity measures what they hold)
 MAX_WINDOW_PIXELS = 2**51
 """A window holding this many pixels or more is refused: a fraction back to its count is exact
 below it (TM6)."""
@@ -277,6 +295,8 @@ def tiled_plan(
     rows = band_rows(width, sub_window)
     if max(context, sub_window * sub_window, rows * width) >= MAX_WINDOW_PIXELS:
         raise refuse_tiled("window_size", image=image, detail=f"a context of {context} pixels")
+    tiles = math.ceil(height / tile) * math.ceil(width / tile)
+    windows = math.ceil(height / sub_window) * math.ceil(width / sub_window)
     per_side = math.ceil(min(tile + 2 * halo, max(height, width)) / sub_window) + 1
     blocks = per_side * per_side + workers * per_side
     core = min(tile, height) * min(tile, width)
@@ -285,19 +305,23 @@ def tiled_plan(
         context * (B_CLEAN + 2) + core * 2,  # clean-up of the largest context, the core kept
     )
     parts = {
-        "first passes": rows * width * (3 + (B_HISTOGRAM if white else 0)) + reads["band"],
-        "joint histogram": JOINT_BYTES if white else 0,
+        # two bands live at once: the next is read while the last is still held
+        "first passes": rows * width * (2 * 3 + (B_HISTOGRAM if white else 0)) + reads["band"],
+        # the sum, one band's own and its counting buffer
+        "joint histogram": 2 * JOINT_BYTES + _COUNTING_BYTES if white else 0,
         "workers": workers * per_worker,
         "per-pixel cache": blocks * sub_window * sub_window,
         "tiles waiting": (2 * workers + 1) * core,
-        "output re-read": rows * width * 2 + reads["output"],
+        "output re-read": rows * width * 2 + reads["output"] + OUTPUT_CACHE,
         "reader cache": reads["cache"],
+        "bookkeeping": _ENTRY_BYTES * (windows + 2 * tiles + math.ceil(height / rows)),
     }
     compute = parts["workers"] + parts["per-pixel cache"] + parts["tiles waiting"]
     estimate = (
         max(parts["first passes"], compute, parts["output re-read"])
         + parts["joint histogram"]
         + parts["reader cache"]
+        + parts["bookkeeping"]
     )
     # Three ordered passes for the source digest (the first also counts v2's histogram), then
     # the computing pass; the written output is re-read once more.
@@ -317,9 +341,13 @@ def tiled_plan(
     return plan
 
 
-def whole_plane_estimate(shape: tuple[int, int]) -> int:
-    """Return the whole-plane route's peak memory, its read included: :data:`B_WHOLE` per pixel."""
-    return shape[0] * shape[1] * B_WHOLE
+def whole_plane_estimate(shape: tuple[int, int], *, white: bool) -> int:
+    """Return the whole-plane route's peak memory, its read included.
+
+    :data:`B_WHOLE` per pixel, plus, for a rule that estimates its white (``white``, v2), the
+    joint histogram and its counting buffer, whatever the plane's size (about 6.3 MB).
+    """
+    return shape[0] * shape[1] * B_WHOLE + (JOINT_BYTES + _COUNTING_BYTES if white else 0)
 
 
 @dataclass(frozen=True)
