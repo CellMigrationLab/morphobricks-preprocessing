@@ -6,13 +6,17 @@ the copies stayed without a record, and every later conversion refused them as
 """
 
 import errno
+import os
+from pathlib import Path
 
 import pytest
 
 import morphobricks_preprocessing._io as io_module
 import morphobricks_preprocessing.conversion as conversion_module
+import morphobricks_preprocessing.conversion_write as write_module
 from morphobricks_preprocessing import CONVERSION_RECORD_FILENAME, convert_experiment
 from morphobricks_preprocessing.conversion_record import ConversionRecord
+from morphobricks_preprocessing.conversion_write import WORK_FOLDER
 from test_convert_run import SWAPPED, swapped_experiment
 
 
@@ -104,3 +108,49 @@ def test_an_interruption_once_the_record_is_in_place_keeps_the_copies(tmp_path, 
     retry = convert_experiment(exp, SWAPPED, copies)
     assert retry.written, retry.issues
     assert retry.converted == () and len(retry.reused) == 3
+
+
+@pytest.mark.parametrize("which", [1, 2])
+def test_an_interruption_right_after_a_copy_is_moved_leaves_no_unrecorded_copy(
+    tmp_path, monkeypatch, which
+):
+    # Review pa I3: the copy was renamed into place, then added to the roll-back list; an
+    # interruption in between left it in the copy tree, named by no record.
+    exp, copies = swapped_experiment(tmp_path / "exp"), tmp_path / "copies"
+    real, moved = os.replace, []
+
+    def interrupted(source, destination, *args, **kwargs):
+        real(source, destination, *args, **kwargs)
+        if WORK_FOLDER in Path(source).parts:
+            moved.append(destination)
+            if len(moved) == which:
+                raise KeyboardInterrupt
+
+    monkeypatch.setattr(write_module.os, "replace", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        convert_experiment(exp, SWAPPED, copies)
+    monkeypatch.undo()
+    assert len(moved) == which and not any(Path(p).exists() for p in moved)
+    assert tree(copies) == {}, "no copy, no record, no work folder"
+    retry = convert_experiment(exp, SWAPPED, copies)
+    assert retry.written, retry.issues
+    assert len(retry.converted) == 3
+
+
+def test_a_file_that_is_not_the_moved_copy_is_never_rolled_back(tmp_path, monkeypatch):
+    # The roll-back removes a final path only when it is the copy this conversion moved
+    # there: interrupted before the move, the path holds whatever else is there.
+    exp, copies = swapped_experiment(tmp_path / "exp"), tmp_path / "copies"
+    real = os.replace
+
+    def interrupted(source, destination, *args, **kwargs):
+        if WORK_FOLDER in Path(source).parts:
+            Path(destination).write_bytes(b"someone else's file")
+            raise KeyboardInterrupt
+        return real(source, destination, *args, **kwargs)
+
+    monkeypatch.setattr(write_module.os, "replace", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        convert_experiment(exp, SWAPPED, copies)
+    monkeypatch.undo()
+    assert list(tree(copies).values()) == [b"someone else's file"]

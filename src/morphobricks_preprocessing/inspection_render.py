@@ -245,12 +245,25 @@ def colour_map(
     if used is not None and used[0] != used[1]:
         low, high = used
         values = np.where(drawn, reduced.values, low)
-        grey = np.rint(np.clip((values - low) / (high - low), 0.0, 1.0) * 255.0).astype(np.uint8)
+        grey = np.rint(np.clip(_scaled(values, low, high), 0.0, 1.0) * 255.0).astype(np.uint8)
     if reduced.defined is None:
         return grey, used
     picture = np.repeat(grey[..., None], 3, axis=2)
     picture[~drawn] = UNDEFINED_COLOUR
     return picture, used
+
+
+def _scaled(values: np.ndarray, low: float, high: float) -> np.ndarray:
+    """Return ``(values - low) / (high - low)``, never NaN for finite values and limits.
+
+    When ``high - low`` overflows (limits near the largest float64, review pc R1), every term
+    is halved first: the same ratio, with differences that stay finite. A value far outside
+    the limits may still give an infinity, which the clip to [0, 1] draws as 0 or 255.
+    """
+    with np.errstate(over="ignore"):
+        if math.isfinite(high - low):
+            return (values - low) / (high - low)
+        return (values * 0.5 - low * 0.5) / (high * 0.5 - low * 0.5)
 
 
 def _undefined(reduced: Reduced) -> int:
@@ -327,6 +340,8 @@ def render_overlay(
     picture = (shown if shown.ndim == 3 else np.repeat(shown[..., None], 3, axis=2)).astype(float)
     for region, colour in zip(regions, OVERLAY_PALETTE, strict=False):
         _blend(picture, region, colour)
+    if shown.ndim == 3:  # an undefined block stays undefined under every region (review pc R2)
+        picture[~_drawn(reduced)] = UNDEFINED_COLOUR
     pixels = np.rint(picture).astype(np.uint8)
     undefined = _undefined(reduced)
     return Thumbnail(

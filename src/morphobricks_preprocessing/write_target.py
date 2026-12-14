@@ -14,8 +14,10 @@ output. :func:`write_target_refusal` refuses a path
   output under that name).
 
 Paths are compared resolved, so a link to a protected file or folder is refused as it; a
-folder that exists also by device and inode (another spelling of it on a file system that
-ignores case, macOS and Windows); a protected file by :func:`os.path.samefile`. The rule
+name in the output folder also as written, so a protected name that is itself a link out of
+the output folder is refused as the name; a folder that exists also by device and inode
+(another spelling of it on a file system that ignores case, macOS and Windows); a protected
+file by :func:`os.path.samefile`. The rule
 reads the file system (``stat``) and writes nothing. It is a check made before the caller
 opens the file, not a lock: what changes in between is not seen (a file or hard link
 created at the path, the path or a folder above it replaced by a link into a protected
@@ -86,9 +88,8 @@ def write_target_refusal(
     for what, folder in protected_folders.items():
         if folder is not None and parts_below(target, Path(folder)) is not None:
             return f"it is inside the {what} ({Path(folder).resolve()})"
-    parts = None if output is None else parts_below(target, Path(output))
-    if parts is not None:
-        folded = {name.casefold() for name in output_names}
+    folded = {name.casefold() for name in output_names}
+    for parts in () if output is None else output_parts(path, Path(output)):
         if not parts or parts[0].casefold() in folded:
             return f"it would write over the run's {parts[0] if parts else 'folder'}"
     if target.is_dir():
@@ -98,6 +99,33 @@ def write_target_refusal(
     if target.is_file() and target.stat().st_nlink > 1:
         return "it is a file that has another name too (a hard link)"
     return None
+
+
+def output_parts(path: str | os.PathLike, output: Path) -> list[tuple[str, ...]]:
+    """Return the names of ``path`` below ``output``: resolved, then as written.
+
+    As written (absolute, no link followed) catches a protected name in the output folder
+    that is itself a link out of it, directly or through other links (review pb L2): resolved,
+    it is a path outside the output folder. Either may be missing (not inside).
+
+    Parameters
+    ----------
+    path
+        The file asked for; it need not exist.
+    output
+        The output folder.
+
+    Returns
+    -------
+    list of tuple of str
+        The names from ``output`` down to ``path``, resolved first; empty when neither is
+        inside.
+    """
+    found = (
+        parts_below(Path(path).resolve(), output),
+        parts_below(Path(os.path.abspath(path)), output),
+    )
+    return [parts for parts in found if parts is not None]
 
 
 def same_file(one: str | os.PathLike, other: str | os.PathLike) -> bool:

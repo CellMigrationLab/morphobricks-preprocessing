@@ -45,6 +45,7 @@ from .conversion_issues import (
     record_not_written_issue,
     work_folder_not_removed_issue,
 )
+from .conversion_placed import PlacedCopies
 from .conversion_record import RECORD_FILENAME, CopyEntry
 from .fingerprint import Fingerprint, current_fingerprint
 from .links import is_link_stat
@@ -159,7 +160,7 @@ def write_all(
     if not to_write:
         return [], _publish_only(dest, publish)
     made, route, earlier = _missing_folders(dest, to_write), _Route(dest), _record_bytes(dest)
-    written: list[Path] = []
+    written = PlacedCopies()
     contents: dict[str, str] = {}
     current, mine = to_write[0].relative_path, False
     _WRITING.add(holder.token)
@@ -183,8 +184,7 @@ def write_all(
             route.check(target)
             if os.path.lexists(target):
                 raise FileExistsError(f"{current} appeared during the conversion")
-            os.replace(partial_path(work, item), target)
-            written.append(target)
+            written.move(partial_path(work, item), target)
             entries.append(_placed_entry(item, target, contents.get(item.relative_path)))
         current = ""  # the copies are in place: what fails now is the record
         sha256 = publish(entries)
@@ -193,6 +193,7 @@ def write_all(
         # A new record in place (an interruption right after its rename) names the copies:
         # they are kept with it; only an unchanged earlier record means a roll-back.
         kept = not current and not _record_unchanged(dest, earlier)
+        written.claim_interrupted()
         _clean_up(route, (work, holder.token) if mine else None, *_made_unless(kept, written, made))
         if kept:
             raise

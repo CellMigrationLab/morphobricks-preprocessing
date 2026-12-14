@@ -51,6 +51,28 @@ def test_a_hand_made_reduced_with_nan_is_refused():
         render_overlay(Reduced(values, good.grid, "float64", None), [], "measured", (0, 1))
 
 
+def test_limits_whose_range_overflows_still_draw_0_128_255():
+    # Review pc R1: finite values and limits, but high - low overflows to infinity, so the
+    # last value was inf / inf = NaN before the 8-bit cast (not the promised 255).
+    good = one(reduce_array(np.zeros((1, 3))))
+    values = np.array([[-1e308, 0.0, 1e308]])
+    reduced = Reduced(values, good.grid, "float64", None)
+    for scale, limits in (("measured", (-1e308, 1e308)), ("display_only", None)):
+        shown, used = colour_map(reduced, scale, limits)
+        assert used == (-1e308, 1e308)
+        assert shown.tolist() == [[0, 128, 255]]
+    wide = Reduced(np.array([[-1.7e308, 0.0, 1.7e308]]), good.grid, "float64", None)
+    shown, _ = colour_map(wide, "measured", (-1e308, 1e308))  # outliers clipped, not NaN
+    assert shown.tolist() == [[0, 128, 255]]
+
+
+def test_normal_limits_keep_their_pixels():
+    good = one(reduce_array(np.zeros((1, 5))))
+    reduced = Reduced(np.array([[0.0, 1.0, 2.0, 3.0, 4.0]]), good.grid, "float64", None)
+    assert colour_map(reduced, "measured", (0, 4))[0].tolist() == [[0, 64, 128, 191, 255]]
+    assert colour_map(reduced, "measured", (1, 3))[0].tolist() == [[0, 0, 128, 255, 255]]
+
+
 # Undefined pixels ----------------------------------------------------------------------------
 
 
@@ -141,6 +163,27 @@ def test_an_overlay_keeps_the_undefined_colour_under_no_region():
     assert shown[2, 2].tolist() == [FLAT_GREY] * 3
     with pytest.raises(RenderError, match="not a boolean mask"):
         render_overlay(reduced, [reduced], "display_only")
+
+
+def test_an_overlay_keeps_the_undefined_colour_under_a_region():
+    # Review pc R2: the region was blended over undefined blocks while the record still said
+    # they were drawn undefined.
+    pixels = np.full((4, 4), 0.5)
+    pixels[:, 0] = np.nan
+    reduced = one(reduce_array(pixels, undefined="nan"))
+    region = one(reduce_array(np.ones((4, 4), bool)))  # covers everything
+    thumb = render_overlay(reduced, [region], "display_only")
+    shown = decode(thumb.png)
+    assert (shown[:, 0] == UNDEFINED_COLOUR).all() and thumb.undefined == 4
+    assert np.count_nonzero((shown == UNDEFINED_COLOUR).all(axis=2)) == thumb.undefined
+    assert shown[1, 2].tolist() != [FLAT_GREY] * 3, "the defined pixels are still overlaid"
+
+
+def test_an_all_undefined_map_under_a_full_region_stays_undefined():
+    reduced = one(reduce_array(np.full((3, 5), np.nan), undefined="nan"))
+    region = one(reduce_array(np.ones((3, 5), bool)))
+    thumb = render_overlay(reduced, [region], "measured", (0, 1))
+    assert (decode(thumb.png) == UNDEFINED_COLOUR).all() and thumb.undefined == 15
 
 
 # Class images --------------------------------------------------------------------------------

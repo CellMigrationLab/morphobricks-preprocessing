@@ -25,7 +25,9 @@ publication folder is discarded record first, so a removal that stops halfway ne
 record without its staged manifest: such a record exists only after the commit. When it
 cannot be read, or the manifest in place is not the one it names (missing, or changed
 since), the publication is uncertain and nothing is discarded
-(:class:`PublicationIncompleteError`, issue #399).
+(:class:`PublicationIncompleteError`, issue #399). So is a folder without record whose staged
+file may be the only copy of one the manifest in place names (a lost record, review pa I1),
+and a committed one whose files are not those its record names (review pa I2).
 
 A run killed during step 3 leaves the new manifest with some files still in ``.publish``.
 The next run, ``check``, ``masks`` or ``calibrate`` (whatever takes the output
@@ -222,6 +224,7 @@ def finish_publication(output: Path) -> str | None:
         _discard(staged)
         return "discarded"
     logger.info("Finishing the publication an earlier run left in %s", staged)
+    _check_payload(output, staged)
     _flush_folder(output)  # the earlier commit on the disk before any move
     _finish_committed(output, staged)
     return "finished"
@@ -250,12 +253,57 @@ def _committed(output: Path, staged: Path) -> bool:
     if record is None:
         if os.path.lexists(staged / PUBLICATION_RECORD):
             raise PublicationIncompleteError(_uncertain_message(output, staged, "cannot be read"))
+        if _only_copies(output, staged):
+            raise PublicationIncompleteError(_uncertain_message(output, staged, "is missing"))
         return False
     manifest = output / MANIFEST_FILENAME
     if manifest.is_file() and file_sha256(manifest) == record["files"].get(MANIFEST_FILENAME):
         return True
     why = f"names a {MANIFEST_FILENAME} that is not the one in {output} (missing or changed)"
     raise PublicationIncompleteError(_uncertain_message(output, staged, why))
+
+
+def _only_copies(output: Path, staged: Path) -> bool:
+    """Return True when a folder without record or staged manifest may hold committed files (I1).
+
+    A discard stopped after removing the record leaves such a folder, and so does a committed
+    publication whose record was lost: then a staged file may be the only copy of one the
+    manifest in place names (review pa I1). A committed generation always holds its report
+    page, written after its staged manifest and moved last, so only a folder that still holds
+    ``report.html`` can be one: a run interrupted while it staged its files, before its
+    manifest (a Ctrl-C), never is, and is discarded (review of #677, F1). Such a folder is
+    kept when a staged file's SHA-256 is one the manifest in place records while the output
+    folder's file of that name is another, or when that manifest is there but cannot be read
+    (nothing tells the two apart). With no manifest in place nothing names the staged files,
+    and they are discarded.
+    """
+    staged_files = [staged / name for name in MOVED_IN_ORDER if (staged / name).is_file()]
+    manifest = output / MANIFEST_FILENAME
+    if not (staged / REPORT_HTML_FILENAME).is_file() or not os.path.lexists(manifest):
+        return False
+    try:
+        named = _recorded_digests(json.loads(manifest_bytes(manifest).decode("utf-8")))
+    except (OSError, ValueError):  # a folder, unreadable or not JSON: uncertain
+        return True
+    for path in staged_files:
+        digest = file_sha256(path)
+        if digest in named and not _has_sha(output / path.name, digest):
+            return True
+    return False
+
+
+def _recorded_digests(data: object) -> set[str]:
+    """Return every SHA-256 (64 hexadecimal characters) recorded anywhere in a manifest."""
+    if isinstance(data, dict):
+        return set().union(*(_recorded_digests(v) for v in data.values()))
+    if isinstance(data, list):
+        return set().union(*(_recorded_digests(v) for v in data))
+    if isinstance(data, str) and len(data) == 64 and all(c in _HEX for c in data):
+        return {data}
+    return set()
+
+
+_HEX = frozenset("0123456789abcdef")
 
 
 def _uncertain_message(output: Path, staged: Path, why: str) -> str:
@@ -276,7 +324,9 @@ def _finish_committed(output: Path, staged: Path) -> None:
 
     A record that removes anything but :data:`REMOVABLE` is refused before anything moves.
     """
-    record = _record(staged) or {"removes": []}
+    record = _record(staged)
+    if record is None:  # never read as "removes nothing": nothing is moved without it
+        raise PublicationIncompleteError(_uncertain_message(output, staged, "cannot be read"))
     wrong = _not_removable(record["removes"])
     if wrong:
         raise PublicationIncompleteError(
@@ -305,6 +355,48 @@ def _finish_committed(output: Path, staged: Path) -> None:
     except OSError:
         # Every file is in place: a leftover folder is removed by the next run.
         logger.warning("Cannot remove the publication folder %s", staged, exc_info=True)
+
+
+def _check_payload(output: Path, staged: Path) -> None:
+    """Refuse to finish a committed publication whose files are not the ones its record names.
+
+    Before anything is moved or removed (review pa I2): every file the record names is in
+    the publication folder with its recorded SHA-256, or, already moved, in the output
+    folder with it; the publication folder holds no output file the record does not name.
+
+    Raises
+    ------
+    PublicationIncompleteError
+        Naming the files that do not match; nothing is moved, removed or discarded.
+    """
+    record = _record(staged)
+    if record is None:
+        raise PublicationIncompleteError(_uncertain_message(output, staged, "cannot be read"))
+    files = record["files"]
+    wrong = []
+    for name, digest in files.items():
+        if name == MANIFEST_FILENAME:  # its place in the output folder was checked (_committed)
+            continue
+        if name not in MOVED_IN_ORDER or not isinstance(digest, str):
+            wrong.append(f"{name!r} is not a file a run publishes")
+        elif os.path.lexists(staged / name):
+            if not _has_sha(staged / name, digest):
+                wrong.append(f"{name} in {staged} is not the file the record names")
+        elif not _has_sha(output / name, digest):
+            wrong.append(f"{name} is neither in {staged} nor in place as the record names it")
+    wrong += [
+        f"{name} in {staged} is not named by the record"
+        for name in MOVED_IN_ORDER
+        if name not in files and os.path.lexists(staged / name)
+    ]
+    if wrong:
+        raise PublicationIncompleteError(
+            f"The new results are published ({MANIFEST_FILENAME} names them), but the files "
+            f"left in {staged} do not match its record {staged / PUBLICATION_RECORD}: "
+            f"{'; '.join(wrong)}. Nothing was moved or removed. A file was changed or removed "
+            "after the run: restore it from a copy if you have one, then run again; otherwise "
+            f"delete {staged} and run again (the run computes the results again)."
+        )
 
 
 def published_path(output: Path, name: str, sha256: str) -> Path:
