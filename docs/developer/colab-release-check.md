@@ -174,8 +174,8 @@ the [release checklist](release-checklist.md#ci-and-notebook-pins). This page is
       naming the figure (on a runtime with little memory: 1, with the one-line reason). The
       run's result says how many images were read at once.
     - [ ] **Compute histograms** finishes with progress; run messages are short cards with the
-      whole message one click away. The intensity checks, **Compare groups** and the report are
-      collapsed panels and open.
+      whole message one click away. The intensity check limits, **Compare groups** and the report
+      are collapsed panels and open.
     - [ ] **Compare groups** on the extra stain asks *Summarise only the planes that have it?*
       (No by default) and calculates only after **Yes**.
     - [ ] The output folder holds `plane_histograms.csv`, `run_manifest.json`,

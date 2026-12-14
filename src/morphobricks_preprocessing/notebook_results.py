@@ -1,4 +1,4 @@
-"""Step 4 of the notebook: pooled statistics per group."""
+"""Step 4 of the notebook: pooled statistics and intensity distributions per group."""
 
 from __future__ import annotations
 
@@ -14,13 +14,13 @@ from morphobricks_normalization.table_format import PlaneHistogramsError
 
 from . import notebook_style as ui
 from .notebook_options import _WIDE, LEVEL_OPTIONS
-from .notebook_plots import IntensityPanel, distribution_png
+from .notebook_plots import distribution_png
 from .notebook_progress import Wait
 from .report import LEVEL_NAMES, group_summaries, group_table
 from .validation import plural
 
-STAGES = 4
-"""The parts of the statistics: read the table, pool, plot, check."""
+STAGES = 3
+"""The parts of the statistics: read the table, pool, plot."""
 
 REFUSE, SUBSET = "refuse", "planes_with_channel"
 PARTIAL_OPTIONS = [
@@ -36,17 +36,10 @@ class _ResultsStep:
     # Step 4 ------------------------------------------------------------------------------
 
     def _build_results_step(self) -> None:
-        """Build step 4: the table, the grouping, the statistics, plots and checks."""
-        self._compare_only = False  # the shipped notebook's Compare groups repeats no checks
+        """Build step 4: the table, the grouping, the statistics and the plot."""
         self._build_csv_card()
         self._build_grouping_card()
         self._build_statistics_cards()
-        self.table_checks = IntensityPanel(
-            "Intensity checks",
-            "The same checks as after the run, for the chosen table. Each image is compared only "
-            "with the others of its condition, so differences between conditions are never "
-            "reported. Nothing is written.",
-        )
         self.statistics_button.on_click(lambda _: self.show_statistics())
         self.csv_browse.on_click(lambda _: self._browse_csv())
         self.csv_file.observe(lambda _: self._csv_changed(), names="value")
@@ -180,14 +173,13 @@ class _ResultsStep:
         self._forget_comparison()
 
     def _forget_comparison(self) -> None:
-        """Clear the statistics, checks and partial-presence answer of the table shown before.
+        """Clear the statistics and partial-presence answer of the table shown before.
 
         Called when another table is chosen and after a run wrote its table, even to the same
         path (#524): the table is new either way.
         """
         self.stats_status.value = self.stats_next.value = ""
         self._hide_statistics()
-        self.table_checks.clear()
         # A choice about one table's planes is never carried over to another table. The
         # question is hidden first, so resetting the answer calculates nothing.
         ui.set_visible(self.partial_box, False)
@@ -325,9 +317,6 @@ class _ResultsStep:
         png = distribution_png(groups)
         self.distribution.value = png or b""
         ui.set_visible(self.distribution_card, bool(png))
-        if not self._compare_only:
-            wait.phase("Checking the intensities of every image", STAGES, 3)
-            self.table_checks.show(records)
         self.stats_status.value = ui.status(
             "ok",
             f"Statistics of {plural(len(groups), LEVEL_NAMES[level])} calculated.",
@@ -342,7 +331,7 @@ class _ResultsStep:
             ),
         )
         self.stats_next.value = ui.next_steps(
-            "Review the group statistics, intensity distributions and intensity checks above.",
+            "Review the group statistics and intensity distributions above.",
             "Choose another grouping to compare repeats or images. The histogram table "
             "is ready for later MorphoBricks bricks; this optional step writes no files.",
         )

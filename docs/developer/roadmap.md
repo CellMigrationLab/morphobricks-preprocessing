@@ -97,8 +97,8 @@ noted.
 
 **D. Notebook**
 - D1. The owner's run-through on Colab, JupyterLab and LabConstrictor, including the report link.
-- D2. Step 4 (Compare groups): keep it, or remove its intensity checks and their plotting code,
-  about 300 lines (owner decision, then S).
+- D2. Step 4 (Compare groups): remove its intensity checks and their plotting code, about 300
+  lines (decided 14 December 2026: remove; done in this change, *Compare groups* itself stays).
 - D3. Notebook state: #579, #574, #516, #513, #510, #507 (S each).
 - D4. Notebook tests never pip-install into the running environment (#614) (S).
 - D5. Notebook setup integrity: #532, #533 (S–M).
@@ -119,7 +119,7 @@ fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, 
 - protected files and paths: #536, #537, #558;
 - masks: #551, #550.
 
-**G. OME-Zarr and large images** (in Stable 2 if large RGB slides are a target)
+**G. OME-Zarr and large images** (in Stable 2: owner decision of 14 December 2026, with A3)
 - G1. #569: reads exceed `memory_limit` on real OME-Zarr (M).
 - G2. #529: lazy OME-Zarr loading tested on real data (M).
 - G3. #570: more workers make OME-Zarr reads slower (M).
@@ -149,8 +149,8 @@ Last:     H1-H4, after every other item
 
 ### Owner decisions
 
-1. Step 4 (Compare groups): keep, or remove its intensity checks (D2).
-2. Large slides in Stable 2: G1-G4 and A3 now, or after?
+1. Step 4 (Compare groups): keep, or remove its intensity checks (D2). (14 Dec 2026: remove)
+2. Large slides in Stable 2: G1-G4 and A3 now, or after? (14 Dec 2026: G1–G4 and A3 are in Stable 2)
 3. Reopen #294 for the SVS baseline step? (Decided 12 December 2026: yes, `.svs` only.)
 4. The ADR 0005 BM15 amendment for the tiled tissue mask (B4). (Accepted 13 December 2026.)
 5. Spec #118: accept it, and before or after Stable 2?

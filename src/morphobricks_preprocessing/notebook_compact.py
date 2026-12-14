@@ -133,10 +133,8 @@ class _CompactPages:
     def _compare_box(self) -> widgets.Widget:
         """Return *Compare groups*: the grouping, the pooled statistics and the plot.
 
-        The table is the one this run wrote: there is no table to choose, and the intensity
-        checks are not repeated here (they are in their own panel above).
+        The table is the one this run wrote: there is no table to choose.
         """
-        self._compare_only = True
         percentiles = widgets.HBox(
             [widgets.HTML("<b>Percentiles</b>&nbsp;"), self.percentiles],
             layout=widgets.Layout(align_items="center"),

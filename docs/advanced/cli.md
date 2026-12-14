@@ -470,8 +470,8 @@ at least 3 other units). It gives these warnings, and lists the channels it coul
   no pair.
 
 A cycle of three channels (A shows B, B shows C, C shows A) is not a swap and gives three "does
-not look like" warnings. A swap made in every unit of a condition is not found. The notebook
-shows the same check under **Do the channels look like themselves?**. These are warnings only:
+not look like" warnings. A swap made in every unit of a condition is not found. The report page
+shows the same check. These are warnings only:
 nothing is changed or blocked, and the exit status does not change.
 
 The channel check's limits, `pair_tolerance` included, are recorded in `run_manifest.json`

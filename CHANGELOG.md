@@ -76,6 +76,20 @@ v0.5.1: no run before v0.5.1 is read.)
   `multiple_series`; NDPI is unchanged (not read). `convert --store ome-zarr` copies the
   baseline only.
 
+### Removed
+
+- **The notebook's intensity checks of a chosen histogram table, and their plotting code
+  (owner decision of 14 December 2026; roadmap D2).** *Compare groups* (step 4, the pooled
+  statistics and the distribution plot per group) stays, and so do the run's **Intensity check
+  limits**; what goes is the second, older copy of the checks that step 4 could make for any
+  table: `IntensityPanel` shows only the three limits now (the findings and plots of a run are
+  on `report.html`), `notebook_plots.intensity_boxes_png`, `repeat_curves_png` and
+  `intensity_notes_html` are removed (also from `notebook_ui`), and so is the notebook's
+  channel-identity view (`notebook_channel_identity`), which only that panel used. The shipped
+  notebook never ran them (its *Compare groups* repeated no checks); the library's checks
+  (`check_intensities`, `repeat_boxes`, `repeat_distributions`) and the report page are
+  unchanged, and no output file changes.
+
 ### Changed
 
 - **H&E tissue masks of images over about 9.5 million pixels are computed by tiles.** Under the

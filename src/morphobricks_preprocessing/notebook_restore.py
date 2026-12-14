@@ -448,7 +448,6 @@ class _RestoreEarlier:
             self.restored_run = None
             self.run_status.value = self.run_next.value = ""
             self.run_report.clear()
-            self.run_checks.clear()
             self.report_link.clear()
 
     def _start_run(self) -> None:
