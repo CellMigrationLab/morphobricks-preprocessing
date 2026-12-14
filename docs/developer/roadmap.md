@@ -52,7 +52,7 @@ noted.
   consumer check when a consumer was chosen (M; a new section of
   [`html-report.md`](design/html-report.md)).
 - A3. The mask step's rewrite reads the histogram table in parts (about 2.5 GiB at 600 images
-  today) (M; only if large datasets are a Stable 2 target).
+  today) (M; in Stable 2, owner decision of 14 December 2026).
 - A4. Previews through the shared rendering code once B1 exists (S).
 
 **B. Inspection outputs and shared rendering (ADR 0015)**
@@ -137,7 +137,7 @@ fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, 
 
 ```text
 Now:      A1 lab datasets                      F confirm, then fix
-          D1 run-through, D2 decision, D3-D5   B1 rendering, then B2, B3, A4
+          D1 run-through, D3-D5   B1 rendering, then B2, B3, A4
           B5 review
           C1 consumer manifest, then C2
 
@@ -150,7 +150,7 @@ Last:     H1-H4, after every other item
 ### Owner decisions
 
 1. Step 4 (Compare groups): keep, or remove its intensity checks (D2). (14 Dec 2026: remove)
-2. Large slides in Stable 2: G1-G4 and A3 now, or after? (14 Dec 2026: G1–G4 and A3 are in Stable 2)
+2. Large slides in Stable 2: G1-G4 and A3 now, or after? (14 Dec 2026: G1-G4 and A3 are in Stable 2)
 3. Reopen #294 for the SVS baseline step? (Decided 12 December 2026: yes, `.svs` only.)
 4. The ADR 0005 BM15 amendment for the tiled tissue mask (B4). (Accepted 13 December 2026.)
 5. Spec #118: accept it, and before or after Stable 2?

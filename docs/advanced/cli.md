@@ -457,7 +457,7 @@ After writing, `run` prints the intensity checks of the table, grouped by kind, 
 channel, the image or biological repeat and the values compared, and what to do once per kind.
 Under **Notes** it lists the checks that could not be made (for example the repeat shift check
 of a condition with fewer than 4 biological repeats); these are not warnings. It draws no plots
-(the notebook does).
+(the report page, `report.html`, does).
 
 Then it prints the channel check: each imaging unit's channels compared with the same channels
 of the other units of its condition (a treatment effect is not reported when the condition has
