@@ -6,19 +6,25 @@ guards of ``no_pip``: pip refused in the tests' process and in every test kernel
 installed distributions the same after the notebook tests as before them.
 """
 
+import json
 import subprocess
 import sys
+from importlib.metadata import distribution
 
 import pytest
 
 import no_pip
+from installed_record import forced_then_installed
+from notebook_pin import install_setting
 from test_notebook_file import (
     INSTALL,
+    NOTEBOOK,
     RUN,
     _errors,
     _execute,
     _kernel_modules,
     _kernel_notebook,
+    _setting,
     _text,
 )
 
@@ -98,3 +104,48 @@ def test_cell_1_in_a_kernel_leaves_the_environment_as_it_was(override):
         (error,) = _errors(install)
         assert error.ename == "CellStop"
         assert "is not the release this notebook pins" in error.evalue
+
+
+def _pip_freeze():
+    return subprocess.check_output([sys.executable, "-m", "pip", "freeze"], text=True)
+
+
+def _installed_preprocessing():
+    """Return pip's record of the preprocessing this environment has installed (PEP 610)."""
+    record = distribution("morphobricks-preprocessing").read_text("direct_url.json")
+    return json.loads(record or "{}")
+
+
+def test_cell_1_as_shipped_with_this_checkout_ahead_of_its_pin_installs_nothing(tmp_path):
+    # #614: the checkout's version ahead of the notebook's (between releases) made cell 1
+    # install the release into the environment running the tests. Cell 1 runs as shipped here,
+    # but for its version, set behind the checkout's; its pip commands are recorded and replaced
+    # by a Python that does nothing, so the cell's own logic runs to its end.
+    nbformat = _kernel_modules()
+    notebook = nbformat.read(NOTEBOOK, as_version=4)
+    install = next(cell for cell in notebook.cells if cell.cell_type == "code")
+    shipped = f'current_version = "{install_setting(install.source, "current_version")}"'
+    assert install.source.count(shipped) == 1
+    install.source = install.source.replace(shipped, 'current_version = "0.0.0"')
+    notebook.cells = [install]
+    record = tmp_path / "pip.jsonl"
+    before, freeze = no_pip.snapshot(), _pip_freeze()
+    _execute(notebook, allow_errors=True, pip_guard=no_pip.kernel_stub(record))
+
+    assert _pip_freeze() == freeze
+    assert no_pip.differences(before, no_pip.snapshot()) == []
+    commands, errors = no_pip.stubbed_commands(record), _errors(install)
+    installed = _installed_preprocessing()
+    if installed.get("dir_info", {}).get("editable"):  # the checkout: refused, never replaced
+        assert commands == []
+        assert "is not the release this notebook pins" in errors[0].evalue
+    elif installed.get("vcs_info", {}).get("commit_id") == _setting("RELEASE_REF"):
+        assert commands == [] and errors == []
+    else:  # another commit: cell 1 installs the release, which the stub left out
+        ref, repository = _setting("RELEASE_REF"), _setting("REPOSITORY")
+        target = f"morphobricks-preprocessing[notebook] @ git+{repository}@{ref}"
+        forced_then_installed(commands, target)
+        assert "Installing notebook requirements" in _text(install)
+        (error,) = errors
+        assert error.ename == "CellStop"
+        assert "pip kept another MorphoBricks preprocessing" in error.evalue

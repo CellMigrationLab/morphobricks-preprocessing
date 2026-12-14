@@ -8,8 +8,12 @@ changes them as real pip does.
 
 import importlib.metadata
 import json
+import re
+import tomllib
+from pathlib import Path
 
 DISTRIBUTION = "morphobricks-preprocessing"
+NORMALIZATION = "morphobricks-normalization"
 PINNED_VERSION = "0.10.1"
 """The version both notebooks' RELEASE_REF commits hold."""
 
@@ -27,17 +31,24 @@ def editable_record(folder):
 def install_record_double(monkeypatch, state):
     """Answer ``distribution(name).read_text("direct_url.json")`` from ``state.direct_url``.
 
-    ``state.direct_url`` is the file's text, None for no file, or an exception to raise; a
-    package missing from ``state.versions`` is not installed. ``locate_file`` answers from
-    ``state.site``, the folder pip installed into.
+    ``state.direct_url`` is preprocessing's file's text, None for no file, or an exception to
+    raise; another package's is ``state.direct_urls[name]`` when the test sets it (no file
+    otherwise). A package missing from ``state.versions`` is not installed. ``locate_file``
+    answers from ``state.site``, the folder pip installed into.
     """
 
     class Distribution:
+        def __init__(self, name):
+            self.name = name
+
         def read_text(self, filename):
             assert filename == "direct_url.json"
-            if isinstance(state.direct_url, Exception):
-                raise state.direct_url
-            return state.direct_url
+            record = state.direct_url
+            if self.name != DISTRIBUTION:
+                record = getattr(state, "direct_urls", {}).get(self.name)
+            if isinstance(record, Exception):
+                raise record
+            return record
 
         def locate_file(self, path):
             return state.site / path
@@ -45,7 +56,7 @@ def install_record_double(monkeypatch, state):
     def distribution(name):
         if name not in state.versions:
             raise importlib.metadata.PackageNotFoundError(name)
-        return Distribution()
+        return Distribution(name)
 
     monkeypatch.setattr(importlib.metadata, "distribution", distribution)
 
@@ -58,6 +69,7 @@ def pip_install(state, command):
     review, with pip 24.1.2 and 26.3). A forced reinstall must not reinstall the dependencies
     (numpy, loaded by a running kernel), so it always comes with ``--no-deps``.
     """
+    _meet_ranges(state, command)
     target = next((word for word in command if " @ git+" in word), None)
     if target is None:
         return
@@ -80,3 +92,80 @@ def forced_then_installed(commands, target):
     assert force[1:3] == ["-m", "pip"] and force[3:] == [*FORCED, target]
     assert install[-1] == target and "--force-reinstall" not in install
     return install
+
+
+def release_requirements(root):
+    """Return the requirements ``root``'s ``pyproject.toml`` declares, as pip's metadata lists
+    them (``Requires-Dist``): the dependencies, then each extra's with its ``extra`` marker."""
+    project = tomllib.loads((Path(root) / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    extras = project["optional-dependencies"]
+    return [
+        *project["dependencies"],
+        *(f"{text} ; extra == '{extra}'" for extra in extras for text in extras[extra]),
+    ]
+
+
+def floor(text):
+    """Return the lowest version a requirement ``text`` allows (its ``>=``), or ``1.0``."""
+    from packaging.requirements import Requirement
+
+    found = [spec.version for spec in Requirement(text).specifier if spec.operator == ">="]
+    return found[0] if found else "1.0"
+
+
+def requirements_double(monkeypatch, state, root):
+    """Answer ``importlib.metadata.requires`` for preprocessing from ``state.requires``.
+
+    ``state.requires`` starts as ``root``'s requirements (:func:`release_requirements`), each
+    requirement installed at its floor version (kept where the test set one) and normalization
+    (``state.pinned_normalization``, the version of its pin) recorded by pip at the commit its
+    direct reference pins (``state.normalization``: its URL and commit; #533).
+    """
+    from packaging.requirements import Requirement
+
+    state.requires = release_requirements(root)
+    state.direct_urls = getattr(state, "direct_urls", {})
+    state.pinned_normalization = state.versions.setdefault(NORMALIZATION, "0.11.0")
+    for text in state.requires:
+        wanted = Requirement(text)
+        state.versions.setdefault(wanted.name, floor(text))
+        if wanted.url and wanted.name == NORMALIZATION:
+            url, commit = wanted.url.removeprefix("git+").rsplit("@", 1)
+            state.normalization = (url, commit)
+            state.direct_urls[NORMALIZATION] = git_record(commit, url)
+
+    def requires(name):
+        if name not in state.versions:
+            raise importlib.metadata.PackageNotFoundError(name)
+        return list(state.requires) if name == DISTRIBUTION else []
+
+    monkeypatch.setattr(importlib.metadata, "requires", requires)
+
+
+def _meet_ranges(state, command):
+    """Do what pip's resolver does to the release's requirements an install names (#533).
+
+    Without ``--no-deps``, each requirement of the extras the command's last word names that
+    is installed outside its range, or not installed, is installed at its floor; normalization
+    of another version than the pinned one is installed at the pinned commit. Normalization of
+    the pinned version from another commit is kept, as pip keeps it (only a forced reinstall
+    replaces it).
+    """
+    from packaging.requirements import Requirement
+
+    if "--no-deps" in command:
+        return
+    extras = re.findall(r"\[([^\]]*)\]", command[-1])
+    selected = ("", *(extras[0].split(",") if extras else ()))
+    for text in getattr(state, "requires", ()):
+        wanted = Requirement(text)
+        if wanted.marker and not any(wanted.marker.evaluate({"extra": e}) for e in selected):
+            continue
+        installed = state.versions.get(wanted.name)
+        if wanted.url:
+            if installed != state.pinned_normalization:
+                state.versions[wanted.name] = state.pinned_normalization
+                url, commit = state.normalization
+                state.direct_urls[wanted.name] = git_record(commit, url)
+        elif installed is None or not wanted.specifier.contains(installed, prereleases=True):
+            state.versions[wanted.name] = floor(text)

@@ -21,6 +21,7 @@ from installed_record import editable_record, forced_then_installed, git_record
 from notebook_pin import code_sources
 from test_notebook_setup import (
     INSTALL,
+    KERNEL_STATE,
     RELEASE_REF,
     REPOSITORY,
     checkout_at,
@@ -173,7 +174,8 @@ def test_setup_asks_for_a_restart_when_pip_replaced_a_loaded_copy(
         state.start(INSTALL)
     forced_then_installed(state.installs, PINNED)
     assert state.imports == [] and state.namespace["SETUP_RECORD"] == {}
-    monkeypatch.delitem(sys.modules, "morphobricks_preprocessing")  # the restart
+    monkeypatch.delitem(sys.modules, "morphobricks_preprocessing")  # the restart: nothing
+    getattr(sys, KERNEL_STATE).clear()  # loaded, and the kernel's setup state gone (#532)
     state.start(INSTALL)
     assert len(state.installs) == 2  # pip has nothing more to do
     assert state.namespace["SETUP_RECORD"]["preprocessing_commit"] == RELEASE_REF
