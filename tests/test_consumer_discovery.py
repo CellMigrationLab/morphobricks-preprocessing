@@ -138,3 +138,127 @@ def test_bundles_are_a_list_of_pairs_never_a_mapping():
         ConsumerRequest(manifests={"toolx": "a.toml"})
     with pytest.raises(ValueError, match="not both"):
         ConsumerRequest("toolx", no_consumer=True)
+
+
+# --- review fixes of PR #684 ---------------------------------------------------------------
+
+
+@pytest.mark.skipif(
+    not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root enters every folder"
+)
+def test_a_root_the_user_cannot_enter_is_an_unknown_source_never_an_error(tmp_path):
+    # Python 3.11's Path.exists raises PermissionError for it: discovery runs for every run,
+    # with or without a pick, so it must never fail on sys.path.
+    closed = tmp_path / "closed"
+    (closed / "site").mkdir(parents=True)
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    closed.chmod(0)
+    try:
+        found = discover(path_entries=[str(closed / "site"), str(site)])
+    finally:
+        closed.chmod(0o755)
+    assert len(found.unknown) == 1 and str(closed / "site") in found.unknown[0]
+    assert found.consumers["toolx"].outcome == INVALID  # the search is incomplete
+    assert "candidate completeness unknown" in found.consumers["toolx"].text()
+
+
+@pytest.mark.parametrize("version", ["1.0", "2.0"])
+def test_one_distribution_in_two_roots_is_ambiguous(tmp_path, version):
+    first, second = tmp_path / "a", tmp_path / "b"
+    install_package(first, manifest_text())
+    install_package(second, manifest_text(), version=version)
+    chosen = discover(path_entries=[str(first), str(second)]).consumers["toolx"]
+    assert chosen.outcome == INVALID
+    assert "E_CONSUMER_SOURCE_UNSAFE: ambiguous distribution tool-x" in chosen.text()
+    assert str(first) in chosen.text() and str(second) in chosen.text()
+
+
+def test_one_root_reached_twice_is_one_distribution(tmp_path):
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    found = discover(path_entries=[str(site), str(site) + "/.", str(site)])
+    assert found.consumers["toolx"].outcome == AVAILABLE
+
+
+def test_two_distributions_declaring_one_id_are_a_conflict(tmp_path):
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    install_package(site, manifest_text(), distribution="other_tool", package="othertool")
+    chosen = discover(path_entries=[str(site)]).consumers["toolx"]
+    assert chosen.outcome == CONFLICT
+    assert "declared by more than one distribution: other-tool, tool-x" in chosen.text()
+
+
+def test_a_bundle_over_one_mebibyte_is_unsafe(tmp_path):
+    text = manifest_text() + "#" * (1024 * 1024) + "\n"
+    bundle = write_bundle(tmp_path, text)
+    chosen = discover([("toolx", str(bundle))], path_entries=[]).consumers["toolx"]
+    assert chosen.outcome == INVALID and "too large (more than 1048576 bytes)" in chosen.text()
+    exact = write_bundle(tmp_path, manifest_text().ljust(1024 * 1024 - 1) + "\n", "exact.toml")
+    assert exact.stat().st_size == 1024 * 1024
+    found = discover([("toolx", str(exact))], path_entries=[]).consumers["toolx"]
+    assert found.outcome == AVAILABLE
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no named pipes")
+def test_a_bundle_that_is_not_a_regular_file_is_unsafe_and_never_waited_on(tmp_path):
+    pipe = tmp_path / "pipe.toml"
+    os.mkfifo(pipe)
+    chosen = discover([("toolx", str(pipe))], path_entries=[]).consumers["toolx"]
+    assert chosen.outcome == INVALID and "is not a regular file" in chosen.text()
+
+
+@pytest.mark.skipif(not hasattr(os, "symlink"), reason="no symbolic links")
+def test_a_linked_package_folder_is_unsafe(tmp_path):
+    # The files themselves are regular: only the per-component check sees the link.
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    real = tmp_path / "real_toolx"
+    (site / "toolx").rename(real)
+    (site / "toolx").symlink_to(real, target_is_directory=True)
+    chosen = discover(path_entries=[str(site)]).consumers["toolx"]
+    assert chosen.outcome == INVALID
+    assert f"{site / 'toolx'} is a symbolic link" in chosen.text()
+
+
+@pytest.mark.parametrize("value", ["toolx.sub", "toolx:main", "tool-x", "töolx"])
+def test_an_entry_point_value_must_be_one_top_level_package(tmp_path, value):
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    points = next(site.glob("*.dist-info")) / "entry_points.txt"
+    points.write_text(f"[morphobricks.consumers]\ntoolx = {value}\n", encoding="utf-8")
+    chosen = discover(path_entries=[str(site)]).consumers["toolx"]
+    assert chosen.outcome == INVALID
+    assert f"E_CONSUMER_ENTRY_POINT: {value!r} is not one top-level package name" in chosen.text()
+
+
+@pytest.mark.parametrize(
+    "rows, missing",
+    [
+        (["toolx/morphobricks_consumer.toml,,"], "toolx/__init__.py"),
+        (["toolx/__init__.py,,"], "toolx/morphobricks_consumer.toml"),
+        (
+            ["toolx/__init__.py,,", "toolx/morphobricks_consumer.toml,,"] * 2,
+            "toolx/morphobricks_consumer.toml, toolx/__init__.py",
+        ),
+    ],
+)
+def test_the_inventory_lists_both_files_exactly_once(tmp_path, rows, missing):
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    record = next(site.glob("*.dist-info")) / "RECORD"
+    record.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    chosen = discover(path_entries=[str(site)]).consumers["toolx"]
+    assert chosen.outcome == INVALID
+    assert f"{missing} not listed exactly once" in chosen.text()
+
+
+def test_a_valid_snapshot_makes_the_consumer_unavailable_until_it_can_be_verified(tmp_path):
+    from test_consumer_manifest import SNAPSHOT
+
+    text = manifest_text() + SNAPSHOT.format(sha="a" * 64)
+    bundle = write_bundle(tmp_path, text)
+    chosen = discover([("toolx", str(bundle))], path_entries=[]).consumers["toolx"]
+    assert chosen.candidates[0].reading.ok  # the file itself is valid
+    assert chosen.outcome == INVALID and "E_CONSUMER_SNAPSHOT_STALE" in chosen.text()

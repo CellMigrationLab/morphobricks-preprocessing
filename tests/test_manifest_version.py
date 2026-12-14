@@ -246,3 +246,35 @@ def test_a_version_6_manifest_is_read_as_written_without_a_consumer_check(experi
 )
 def test_the_consumer_check_is_read_strictly(experiment, change, match):
     _refused_when_changed(experiment, change, match)
+
+
+def test_a_version_5_manifest_never_holds_a_consumer_check(experiment):
+    root, out = experiment
+    assert run_described(root, TYX, output_folder=out).written
+    as_version_5(out)
+    data = _data(out)
+    data["consumer_check"] = {"consumer": None, "available": []}
+    _write(out, data)
+    with pytest.raises(ManifestFormatError, match="version 5 but holds consumer_check"):
+        read_manifest(out / "run_manifest.json")
+
+
+def test_a_version_7_manifest_is_never_written_without_its_consumer_check(experiment, tmp_path):
+    root, out = experiment
+    assert run_described(root, TYX, output_folder=out).written
+    manifest = read_manifest(out / "run_manifest.json")
+    with pytest.raises(ValueError, match="and its consumer_check is written"):
+        write_manifest(replace(manifest, consumer_check=None), tmp_path / "m.json")
+    assert not (tmp_path / "m.json").exists()
+
+
+@pytest.mark.parametrize("digest", ["histogram_table_sha256", "histogram_table_content_sha256"])
+def test_a_version_6_manifest_needs_both_digests(experiment, digest):
+    root, out = experiment
+    assert run_described(root, TYX, output_folder=out).written
+    data = _data(out)
+    del data["consumer_check"], data[digest]
+    data["manifest_version"] = "6"
+    _write(out, data)
+    with pytest.raises(ManifestFormatError, match=f"has no '{digest}'"):
+        read_manifest(out / "run_manifest.json")

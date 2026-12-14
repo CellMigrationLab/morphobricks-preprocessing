@@ -51,6 +51,7 @@ from .consumer_manifest import (
     read_manifest_bytes,
     token_issues,
 )
+from .consumer_record import normalized_distribution
 from .consumer_request import bundle_declarations
 
 GROUP = "morphobricks.consumers"
@@ -284,16 +285,22 @@ def safe_read(path: Path, bound: int) -> bytes:
 
 
 def package_candidates(roots: Iterable[object]) -> tuple[list[Candidate], list[str]]:
-    """Return the candidates every installed distribution declares, and the unknown sources."""
-    candidates, unknown, done = [], [], set()
+    """Return the candidates every installed distribution declares, and the unknown sources.
+
+    A root that cannot be examined (not even whether it exists: a folder the user cannot
+    enter) is an unknown source, never an error: discovery runs for every run, with or without
+    a pick. A distribution found more than once (in two roots, or twice in one) is
+    ``E_CONSUMER_SOURCE_UNSAFE``, "ambiguous distribution" (ADR 0009, metadata reader step 3).
+    """
+    candidates, unknown, done, seen = [], [], set(), {}
     for index, entry in enumerate(roots):
         if type(entry) is not str:
             unknown.append(f"unsupported sys.path entry {index} ({type(entry).__name__})")
             continue
-        path = Path(entry or ".")
-        if not path.exists():
-            continue
         try:
+            path = Path(entry or ".")
+            if not path.exists():
+                continue
             root = path.resolve()
             if root in done:
                 continue
@@ -301,20 +308,36 @@ def package_candidates(roots: Iterable[object]) -> tuple[list[Candidate], list[s
             if root.is_file():
                 unknown.append(f"a zip root this version does not read: {entry}")
                 continue
-            children = sorted(root.iterdir())
+            for child in sorted(root.iterdir()):
+                candidates += _distribution_candidates(root, child, unknown, seen)
         except OSError as exc:
             unknown.append(f"unreadable root {entry}: {exc.strerror or exc}")
-            continue
-        for child in children:
-            candidates += _distribution_candidates(root, child, unknown)
-    return candidates, unknown
+    return [_unambiguous(candidate, seen) for candidate in candidates], unknown
 
 
-def _distribution_candidates(root: Path, child: Path, unknown: list[str]) -> list[Candidate]:
-    """Return the consumer candidates one metadata folder of a root declares."""
+def _unambiguous(candidate: Candidate, seen: Mapping[str, list[Path]]) -> Candidate:
+    """Return a package candidate of a distribution found more than once as unsafe."""
+    places = seen.get(candidate.source.key, []) if candidate.source.rank == 0 else []
+    if len(places) < 2:
+        return candidate
+    where = ", ".join(str(place) for place in places)
+    why = f"{UNSAFE_SOURCE}: ambiguous distribution {candidate.source.key}: {where}"
+    return Candidate(candidate.consumer, candidate.source, UNSAFE, reasons=(why,))
+
+
+def _distribution_candidates(
+    root: Path, child: Path, unknown: list[str], seen: dict[str, list[Path]]
+) -> list[Candidate]:
+    """Return the consumer candidates one metadata folder of a root declares.
+
+    Every ``*.dist-info`` folder is noted in ``seen`` under its normalized name.
+    """
     name = child.name.lower()
     if not name.endswith((".dist-info", ".egg-info")):
         return []
+    if name.endswith(".dist-info"):
+        stem = child.name[: -len(".dist-info")].partition("-")[0]
+        seen.setdefault(normalized_distribution(stem), []).append(child)
     try:
         declared = _declarations(child / "entry_points.txt")
     except (UnicodeDecodeError, OSError, ValueError):
@@ -324,7 +347,9 @@ def _distribution_candidates(root: Path, child: Path, unknown: list[str]) -> lis
         return []
     if name.endswith(".egg-info") or child.is_symlink():
         why = f"{UNSAFE_SOURCE}: unsupported metadata source {child}"
-        source = Source.package(_normalized(child.name.rsplit("-", 1)[0].split(".")[0]), "")
+        source = Source.package(
+            normalized_distribution(child.name.rsplit("-", 1)[0].split(".")[0]), ""
+        )
         return [Candidate(consumer, source, UNSAFE, reasons=(why,)) for consumer, _ in declared]
     return _located(root, child, declared)
 
@@ -377,7 +402,7 @@ def _identity(info: Path) -> tuple[str, str, str | None]:
     try:
         text = safe_read(info / "METADATA", MAX_BYTES).decode("utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        return _normalized(dir_name), dir_version, f"unreadable metadata {info}: {exc}"
+        return normalized_distribution(dir_name), dir_version, f"unreadable metadata {info}: {exc}"
     headers = {}
     for line in text.splitlines():
         if not line.strip():
@@ -385,24 +410,10 @@ def _identity(info: Path) -> tuple[str, str, str | None]:
         key, colon, value = line.partition(":")
         if colon and key in ("Name", "Version") and key not in headers:
             headers[key] = value.strip()
-    name, version = _normalized(headers.get("Name", "")), headers.get("Version", "")
-    if name != _normalized(dir_name) or version != dir_version:
-        return name or _normalized(dir_name), version, f"ambiguous distribution {info}"
+    name, version = normalized_distribution(headers.get("Name", "")), headers.get("Version", "")
+    if name != normalized_distribution(dir_name) or version != dir_version:
+        return name or normalized_distribution(dir_name), version, f"ambiguous distribution {info}"
     return name, version, None
-
-
-def _normalized(name: str) -> str:
-    """Return a distribution name in normalized form: lower case, runs of ``-_.`` as ``-``."""
-    out, dash = [], False
-    for char in name.lower():
-        if char in "-_.":
-            dash = True
-            continue
-        if dash and out:
-            out.append("-")
-        dash = False
-        out.append(char)
-    return "".join(out)
 
 
 def _package_file(root: Path, info: Path, consumer: str, value: str, source: Source) -> Candidate:

@@ -37,7 +37,7 @@ from pathlib import Path
 
 from .axes import AxisMapping
 from .consumer_describe import describe_gate, gated, rechecked
-from .consumer_request import ConsumerRequest, request_from
+from .consumer_request import BundledManifests, ConsumerRequest, request_from
 from .dataset_scan import DatasetScan, id_list, require_bool
 from .describe_ids import apply_ids
 from .description import Description
@@ -265,7 +265,7 @@ def describe_fast(
     publish: bool,
     draft: Draft | None = None,
     consumer: ConsumerRequest | str | None = None,
-    consumer_manifests: Sequence[tuple[str, object]] = (),
+    consumer_manifests: BundledManifests = (),
     no_consumer: bool = False,
 ) -> DatasetDescription:
     """Check fast-mode statements against the dataset; publish them only with ``publish``.
@@ -353,7 +353,7 @@ def describe_dataset(
     removals: tuple = (),
     recorded_on: str | None = None,
     consumer: str | None = None,
-    consumer_manifests: Sequence[tuple[str, object]] = (),
+    consumer_manifests: BundledManifests = (),
 ) -> DatasetDescription:
     """Apply the user's answers to a scanned dataset and check them; nothing is written.
 
@@ -402,8 +402,8 @@ def register_dataset(
     missing_as_singleton: bool = False,
     removals: tuple = (),
     recorded_on: str | None = None,
-    consumer_manifests: Sequence[tuple[str, object]] = (),
     consumer: str | None = None,
+    consumer_manifests: BundledManifests = (),
 ) -> DatasetDescription:
     """Check the user's answers as :func:`describe_dataset`, then publish the description.
 

@@ -13,6 +13,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import PurePath
 
+BundledManifests = Sequence[tuple[str, object]]
+"""A LabConstrictor app's bundled consumer manifests: ``(ID, path)`` pairs, never a mapping."""
+
 
 @dataclass(frozen=True)
 class ConsumerRequest:
@@ -71,7 +74,7 @@ def bundle_declarations(bundles: object) -> list[tuple[str, str]]:
 
 def request_from(
     consumer: str | None = None,
-    consumer_manifests: Sequence[tuple[str, object]] = (),
+    consumer_manifests: BundledManifests = (),
     *,
     no_consumer: bool = False,
 ) -> ConsumerRequest | None:
@@ -81,4 +84,4 @@ def request_from(
     return ConsumerRequest(consumer, no_consumer, tuple(consumer_manifests))
 
 
-__all__ = ["ConsumerRequest", "bundle_declarations", "request_from"]
+__all__ = ["BundledManifests", "ConsumerRequest", "bundle_declarations", "request_from"]

@@ -24,6 +24,7 @@ manifest's ``consumer_check`` holds, and the pick is not an ADR 0011 setting.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -41,12 +42,30 @@ from .consumer_discovery import (
 from .consumer_record import checked_record, state_sha256, unchecked_record
 from .consumer_request import ConsumerRequest
 from .consumer_rules import CHANNEL, RGB, ImageFacts, dimensions_issue, offences
+from .fast_layout import FAST_LAYOUT_CONTRADICTION
 from .image_names import position_id
 from .validation import ValidationIssue, error
 
 CHANGED = "E_CONSUMER_CHANGED_SINCE_CHECK"
 TYPE_UNSETTLED = frozenset({"R_IMAGE_TYPE_CONTRADICTS_HEADER", "R_RGB_OVERRIDE_NOT_THREE_SAMPLES"})
 """Refusals that leave a unit's image type unestablished: phase 2 is not computed (ADR 0009)."""
+_TYPE_CONTRADICTION = re.compile(r"(?:\): |; )image_type: expected")
+"""An ``image_type`` contradiction in ``R_FAST_LAYOUT_CONTRADICTION``'s list (one per line)."""
+
+
+def type_unsettled(issues: Sequence[ValidationIssue]) -> bool:
+    """Return whether a refusal leaves the image type unestablished (ADR 0009, precedence).
+
+    ``R_IMAGE_TYPE_CONTRADICTS_HEADER``, ``R_RGB_OVERRIDE_NOT_THREE_SAMPLES``, or an
+    ``image_type`` contradiction listed by ``R_FAST_LAYOUT_CONTRADICTION``.
+    """
+    return any(
+        issue.code in TYPE_UNSETTLED
+        or (issue.code == FAST_LAYOUT_CONTRADICTION and _TYPE_CONTRADICTION.search(issue.message))
+        for issue in issues
+    )
+
+
 CHECK_AGAIN = (
     "Check again with the consumer (run or describe again): a pin is valid only for the state "
     "it was checked for."
@@ -230,16 +249,16 @@ def recheck(
     changed = [f"{CHANGED}: checked with SHA-256 {pin.manifest_sha256}, now {sorted(current)}"]
     if chosen.outcome == CONFLICT:
         return [unavailable_issue(chosen, changed)]
-    said = []
+    said = []  # every reason found, each on its own (never only the first)
     if chosen.outcome == INVALID:
         said.append(f"{CHANGED}: the source verified at the check no longer validates")
-    elif chosen.sha256 != pin.manifest_sha256:
+    if current != {pin.manifest_sha256}:
         said += changed
-    elif chosen.sources != pin.sources:
+    if chosen.sources != pin.sources:
         before = ", ".join(s.text() for s in pin.sources)
         now = ", ".join(s.text() for s in chosen.sources)
         said.append(f"{CHANGED}: checked with the sources {before}, now {now}")
-    elif _state(chosen.sha256, chosen.sources, state, pin.consumer) != pin.state:
+    if _state(pin.manifest_sha256, pin.sources, state, pin.consumer) != pin.state:
         said.append(f"{CHANGED}: the images, their roles, type, exclusions or calibration changed")
     if not said:
         return []
@@ -267,9 +286,9 @@ def run_state(
         The run's confirmed image type, ``"rgb"`` or ``"fluorescence"`` (one per run: units of
         different image types are refused before any check); None: not established.
     issues
-        The issues found so far: a refusal in :data:`TYPE_UNSETTLED` leaves phase 2 pending.
+        The issues found so far: a refusal :func:`type_unsettled` names leaves phase 2 pending.
     """
-    unsettled = image_type is None or any(i.code in TYPE_UNSETTLED for i in issues)
+    unsettled = image_type is None or type_unsettled(issues)
     kind = None if unsettled else (RGB if image_type == RGB else CHANNEL)
     headers = {meta.relative_path: meta for meta in pre.metadata.files if meta.readable}
     sizes = pre.calibration.sizes
@@ -315,4 +334,5 @@ __all__ = [
     "pick_issue",
     "recheck",
     "run_state",
+    "type_unsettled",
 ]

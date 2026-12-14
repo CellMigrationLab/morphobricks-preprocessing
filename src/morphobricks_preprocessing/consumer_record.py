@@ -55,6 +55,20 @@ PASSED = "passed"
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
+def normalized_distribution(name: str) -> str:
+    """Return a distribution name in normalized form: lower case, runs of ``-_.`` as ``-``."""
+    out, dash = [], False
+    for char in name.lower():
+        if char in "-_.":
+            dash = True
+            continue
+        if dash and out:
+            out.append("-")
+        dash = False
+        out.append(char)
+    return "".join(out)
+
+
 class ConsumerRecordError(ValueError):
     """A ``consumer_check`` that is not one of the two exact forms."""
 
@@ -176,8 +190,9 @@ def _checked(value: Mapping[str, object]) -> None:
     consumer = value["consumer"]
     if type(consumer) is not str or token_issues(consumer, "consumer"):
         raise ConsumerRecordError(f"consumer_check.consumer is not a Token: {consumer!r}")
-    if type(value["display_name"]) is not str or not value["display_name"]:
-        raise ConsumerRecordError("consumer_check.display_name is non-empty text")
+    name = value["display_name"]
+    if type(name) is not str or not name.strip():
+        raise ConsumerRecordError("consumer_check.display_name is text, not empty or only spaces")
     if type(value["schema_version"]) is not int or value["schema_version"] != 1:
         raise ConsumerRecordError("consumer_check.schema_version is the integer 1")
     for key in ("manifest_sha256", "state_sha256"):
@@ -213,6 +228,10 @@ def _sources(sources: object) -> None:
             raise ConsumerRecordError(f"not a consumer_check source: {source!r}")
         if any(type(text) is not str or not text for text in texts):
             raise ConsumerRecordError(f"a consumer_check source holds empty text: {source!r}")
+        if key[0] == 0 and texts[0] != normalized_distribution(texts[0]):
+            raise ConsumerRecordError(
+                f"a consumer_check package source names its normalized distribution: {source!r}"
+            )
         keys.append((key, texts))
     if keys != sorted(set(keys)):
         raise ConsumerRecordError("consumer_check.sources are unique, package before bundled")
@@ -260,6 +279,7 @@ __all__ = [
     "canonical_sha256",
     "checked_record",
     "image_object",
+    "normalized_distribution",
     "recorded_consumer_check",
     "state_sha256",
     "unchecked_record",

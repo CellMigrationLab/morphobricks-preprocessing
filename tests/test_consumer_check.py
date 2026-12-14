@@ -209,3 +209,170 @@ def test_a_malformed_bundle_option_is_a_usage_error(experiment, capsys):
     with pytest.raises(SystemExit) as stopped:
         main(["run", str(root), "--consumer-manifest", "no-equals-sign"])
     assert stopped.value.code == 2
+
+
+# --- the pinned re-check, each reason on its own (review of PR #684) -----------------------
+
+
+def _pinned(tmp_path, text=None):
+    from morphobricks_preprocessing.consumer_check import CheckState, first_check
+    from morphobricks_preprocessing.consumer_rules import ImageFacts
+
+    bundle = write_bundle(tmp_path / "app", text or manifest_text())
+    request = ConsumerRequest("toolx", False, (("toolx", str(bundle)),))
+    state = CheckState((ImageFacts("c/b/t/a", "c/a.tif", {"T": 2}, "channel"),))
+    outcome = first_check(request, state, path_entries=[])
+    assert outcome.pin is not None
+    return bundle, request, state, outcome.pin
+
+
+def _again(request, pin, state, entries=()):
+    from morphobricks_preprocessing.consumer_check import recheck
+
+    refused = recheck(request, pin, state, path_entries=list(entries))
+    return [(i.code, i.message) for i in refused]
+
+
+def test_an_unchanged_pin_passes_the_recheck(tmp_path):
+    bundle, request, state, pin = _pinned(tmp_path)
+    assert _again(request, pin, state) == []
+
+
+def test_a_consumer_gone_at_the_recheck_is_not_found(tmp_path):
+    _, _, state, pin = _pinned(tmp_path)
+    ((code, message),) = _again(ConsumerRequest("toolx"), pin, state)
+    assert code == "R_CONSUMER_NOT_FOUND" and pin.manifest_sha256 in message
+
+
+def test_a_conflict_at_the_recheck_is_a_conflict(tmp_path):
+    bundle, request, state, pin = _pinned(tmp_path)
+    other = write_bundle(tmp_path / "other", manifest_text(display_name="Tool X 2"))
+    two = ConsumerRequest("toolx", False, (*request.manifests, ("toolx", str(other))))
+    ((code, message),) = _again(two, pin, state)
+    assert code == "R_CONSUMER_MANIFEST_CONFLICT" and "E_CONSUMER_CHANGED_SINCE_CHECK" in message
+
+
+def test_a_search_incomplete_at_the_recheck_is_invalid_for_that_reason_only(tmp_path):
+    _, request, state, pin = _pinned(tmp_path)
+    ((code, message),) = _again(request, pin, state, [b"not text"])
+    assert code == "R_CONSUMER_MANIFEST_INVALID"
+    assert message.count("E_CONSUMER_CHANGED_SINCE_CHECK") == 1
+    assert "no longer validates" in message and "candidate completeness unknown" in message
+
+
+def test_other_valid_bytes_at_the_recheck_are_named(tmp_path):
+    bundle, request, state, pin = _pinned(tmp_path)
+    bundle.write_bytes(manifest_text(display_name="Tool X 2").encode())
+    ((code, message),) = _again(request, pin, state)
+    assert code == "R_CONSUMER_MANIFEST_INVALID"
+    assert message.count("E_CONSUMER_CHANGED_SINCE_CHECK") == 1
+    assert f"checked with SHA-256 {pin.manifest_sha256}, now" in message
+
+
+def test_the_same_bytes_from_another_source_at_the_recheck_are_named(tmp_path):
+    bundle, _, state, pin = _pinned(tmp_path)
+    moved = write_bundle(tmp_path / "moved", bundle.read_text())
+    ((code, message),) = _again(
+        ConsumerRequest("toolx", False, (("toolx", str(moved)),)), pin, state
+    )
+    assert code == "R_CONSUMER_MANIFEST_INVALID"
+    assert message.count("E_CONSUMER_CHANGED_SINCE_CHECK") == 1
+    assert f"now bundled file {moved}" in message
+
+
+def test_another_state_at_the_recheck_is_named(tmp_path):
+    from dataclasses import replace
+
+    _, request, state, pin = _pinned(tmp_path)
+    ((code, message),) = _again(request, pin, replace(state, excluded=("c/b.tif",)))
+    assert code == "R_CONSUMER_MANIFEST_INVALID"
+    assert message.count("E_CONSUMER_CHANGED_SINCE_CHECK") == 1
+    assert "exclusions or calibration changed" in message
+
+
+def test_the_recheck_lists_every_reason_found(tmp_path):
+    from dataclasses import replace
+
+    bundle, request, state, pin = _pinned(tmp_path)
+    bundle.write_bytes(manifest_text(display_name="Tool X 2").encode())
+    ((code, message),) = _again(request, pin, replace(state, excluded=("c/b.tif",)))
+    assert code == "R_CONSUMER_MANIFEST_INVALID"
+    assert message.count("E_CONSUMER_CHANGED_SINCE_CHECK") == 2
+    assert "now [" in message and "exclusions or calibration changed" in message
+
+
+# --- the describe re-check, fast and strict ------------------------------------------------
+
+
+def _changing_recheck(monkeypatch, bundle):
+    """Change the bundle's bytes just before the describe re-check runs."""
+    from morphobricks_preprocessing import consumer_describe
+
+    real = consumer_describe.recheck
+
+    def changed(*args, **kwargs):
+        bundle.write_bytes(manifest_text(display_name="Tool X 2").encode())
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(consumer_describe, "recheck", changed)
+
+
+def _refused_at_recheck(found, out):
+    assert not found.published and not (out / "morphobricks.toml").exists()
+    codes = [i.code for i in found.issues]
+    assert codes == ["R_CONSUMER_MANIFEST_INVALID"], found.issues
+    assert "E_CONSUMER_CHANGED_SINCE_CHECK" in found.issues[0].message
+
+
+def test_a_fast_description_is_rechecked_before_it_is_written(experiment, tmp_path, monkeypatch):
+    from morphobricks_preprocessing import FastStatements, register_dataset, scan_dataset
+
+    root, out = experiment
+    bundle = write_bundle(tmp_path / "app", manifest_text())
+    _changing_recheck(monkeypatch, bundle)
+    statements = FastStatements(
+        channels=("ch0",),
+        image_type="channels",
+        accept_ids=True,
+        comparable=True,
+        confirmed_on="2026-01-01",
+    )
+    found = register_dataset(
+        scan_dataset(root, out),
+        statements,
+        consumer="toolx",
+        consumer_manifests=[("toolx", bundle)],
+    )
+    _refused_at_recheck(found, out)
+
+
+def test_a_strict_description_is_rechecked_before_it_is_written(tmp_path, monkeypatch):
+    import morphobricks_preprocessing as mp
+    from test_python_api import _ome, _strict_answers
+
+    root, out = tmp_path / "experiment", tmp_path / "out"
+    for j in (1, 2):
+        _ome(root / "ctrl" / "repeat_1" / f"i{j}.tif", ("DAPI", "Actin"), seed=j)
+    scan = mp.scan_dataset(root, out)
+    answers = _strict_answers(scan, {"ctrl": ("DNA", "ACTIN")})
+    axes = mp.AxisMapping("CYX", ("C", "Y", "X"))
+    bundle = write_bundle(tmp_path / "app", manifest_text())
+    passed = mp.describe_dataset(
+        scan, answers, axes=axes, consumer="toolx", consumer_manifests=[("toolx", bundle)]
+    )
+    assert passed.ready, (passed.blockers, passed.issues)
+    _changing_recheck(monkeypatch, bundle)
+    found = mp.register_dataset(
+        scan, answers, axes=axes, consumer="toolx", consumer_manifests=[("toolx", bundle)]
+    )
+    _refused_at_recheck(found, out)
+
+
+def test_describe_and_register_take_the_same_arguments_in_the_same_order():
+    import inspect
+
+    from morphobricks_preprocessing import describe_dataset, register_dataset
+
+    assert list(inspect.signature(describe_dataset).parameters) == list(
+        inspect.signature(register_dataset).parameters
+    )
