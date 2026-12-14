@@ -52,7 +52,7 @@ import functools
 import hashlib
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType, ModuleType
 from typing import TYPE_CHECKING, Any
 
@@ -141,7 +141,9 @@ class TissueMaskResult:
     published: bool
     reusable: bool
     fractions: Mapping[str, float]
-    execution: Mapping[str, Any] = MappingProxyType({})
+    # a factory: Python 3.11's dataclasses refuse an unhashable default (mappingproxy has no
+    # hash before 3.12), so the module did not import there
+    execution: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
 
     @property
     def record(self) -> dict:
