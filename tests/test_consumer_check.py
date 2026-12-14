@@ -182,3 +182,30 @@ def test_describe_tree_and_run_with_no_consumer_option(experiment):
     mode = _mode(no_consumer=True)
     assert run_described(root, TYX, output_folder=out, mode=mode).written
     assert _record(out)[1] == {"consumer": None, "available": []}
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["--consumer", "toolx", "--no-consumer"],
+        ["--consumer", "toolx", "--consumer", "other"],
+    ],
+)
+@pytest.mark.parametrize("command", ["run", "describe"])
+def test_conflicting_picks_are_a_usage_error(experiment, command, options, capsys):
+    from morphobricks_preprocessing.cli import main
+
+    root, _ = experiment
+    with pytest.raises(SystemExit) as stopped:
+        main([command, str(root), *options])
+    assert stopped.value.code == 2
+    assert "--consumer" in capsys.readouterr().err
+
+
+def test_a_malformed_bundle_option_is_a_usage_error(experiment, capsys):
+    from morphobricks_preprocessing.cli import main
+
+    root, _ = experiment
+    with pytest.raises(SystemExit) as stopped:
+        main(["run", str(root), "--consumer-manifest", "no-equals-sign"])
+    assert stopped.value.code == 2
