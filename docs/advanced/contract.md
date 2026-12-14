@@ -1101,6 +1101,87 @@ before any mask is read, and makes no report; it never uses such a header to cho
 depth slices and time points read. The `masks` command and the notebook bind the headers
 (`prepare_mask_step`).
 
+**Reads within the memory limit (roadmap B5; owner answer 7 of 13 December 2026, Spec ADR 0005
+BM15 amendment).** The mask step works within a memory limit (`prepare_mask_step(...,
+memory_limit=)`, bytes, None for 1 GiB; CLI `masks --memory-limit SIZE`; the notebook's memory
+setting). Each image's route is chosen **before any mask pixel is read**, from its masks' headers
+and the limit only (`mask_scan_windows.plan_reads`, called by `describe_masks` before the binary
+rule and the scan), and never changed after a refusal:
+
+- **whole plane** when the whole-plane plan fits the limit; the planes are read whole and
+  computed as before. The plan is an upper bound on one plane's reads and working memory, from
+  header and storage facts only (`whole_plane_estimate`, no pixel read): 1 MiB (`B_FIXED`);
+  every mask's plane, all held at once; the largest read of one of them, 4 times the bytes its
+  storage decodes for one plane (`READ_FACTOR`, measured 1.0 to 3.6;
+  `masks.read.plane_read_pixels`: one page of a TIFF stored a plane per page, the whole series
+  of any other TIFF layout, such as a volumetric TIFF, each page padded to whole tiles or
+  strips, and for an OME-Zarr label image every chunk the plane crosses, whole along Y and X
+  and its full extent along Z and T); 38 bytes per
+  pixel plus 2 per byte of the widest pixel type (`B_PIXEL`, `B_PIXEL_ITEM`; measured 29.0 for
+  `bool`, 33.8 `uint8`, 34.7 16-bit, 38.0 32-bit and 50.0 64-bit labels); 112 bytes per label
+  each mask can hold (`B_LABEL`, measured 91.0 on a plane of distinct labels): at most one per
+  pixel and at most the positive values of its pixel type (`label_bound`: 1 for `bool`, 255 for
+  `uint8`, 65,535 for `uint16`, up to 2,147,483,647); and 48 bytes per pair of labels sharing a
+  pixel (`B_PAIR`, measured 43.9), for the pair of masks that can share the most: at most one
+  per pixel and at most the product of their labels. A plane taken from a TIFF read whole is
+  copied out of it, and each plane's masks are released before the next plane is read. At the
+  default 1 GiB, two or three 4096 x 4096 `uint8` masks (at most 255 x 255 pairs) or a single
+  `uint16` mask, stored a plane per page, take this route, as do three 2048 x 2048 `uint16`
+  masks; two 4096 x 4096 `uint16` masks (a pair of labels per pixel possible, about 1.6 GiB)
+  and masks of 32-bit labels from about 2500 x 2500 pixels are windowed, and refused if stored
+  with Zstandard or PackBits;
+- **windowed** otherwise: each plane is read in full-width bands of rows, top to bottom
+  (`masks.window.open_mask_windows`, the mask windows' reader, which decodes only the TIFF
+  strips or tiles and OME-Zarr chunks a band covers), never whole. The band is the tallest whose
+  plan, every mask of the image read at once (the window reads' own estimates) plus 160 bytes per
+  pixel (`B_BAND`, measured 104 for a band of distinct labels, 12 to 69 for others;
+  `tools/benchmark_mask_step.py`), fits half the limit; the
+  other half holds the running sums.
+
+Both routes give **exactly** the same results: the same report bytes, the same
+`mask_representation.json` and the same issues, codes and messages (`mask_stream`; tested on
+many masks with bands of one row up): label sizes and the pixels each pair of labels shares are
+integer sums over the bands (`int64`, merged by sorting); the pieces of every label are counted
+by the same run-joining kernel inside each band (`mask_pieces`), and the pieces touching a band's
+top row are joined to those still open at the previous band's bottom row with the same
+8-connected reach, each join of two pieces counted apart taking one from the label's count (a
+streamed union carrying one row of runs); the pair counts are then computed from the sums by the
+one function both routes call (`mask_pairs.overlap_counts`). The label check is decided on the
+whole plane's smallest and largest values (a negative value or a label above the int32 limit is
+reported with the plane's own extreme, and the first mask in order that fails is the one named),
+and the binary rule unites the distinct values of every band of a plane before it checks them,
+so it stops after the same plane with the same values. On both routes the binary rule keeps only
+the 11 smallest distinct non-zero values of a file (`KEPT_VALUES`): they decide the rule exactly
+(a negative value is among them whenever there is one; two positive values are whenever there are
+two and no negative one) and are all its message names (10 and "..."), so its memory does not grow
+with the number of labels. Fingerprints and the content SHA-256 bind the reads as before. One
+order differs: the windowed route reads every band of every mask of a plane before the label
+check, so a mask whose stored pieces cannot be decoded is reported even when an earlier mask, in
+order, holds a value that is not a label (the whole-plane route reads and checks one mask after
+another, and reports the label); a read error's wording comes from the reader used. Either way
+the image is refused and nothing is written.
+
+An image whose masks cannot be read within the limit is refused with `MaskStepMemoryRefused` (a
+`ValueError`, code `mask_step_memory`), never read whole in its place: masks the window reader
+cannot read in parts (a codec whose read memory is not measured, such as Zstandard or PackBits,
+or a layout it cannot split) or a band of one row over half the limit, before any mask is read
+(`No pixel was read and nothing was written.`); and running sums that outgrow the rest of the
+limit, counted three times over for their merges (`SUMS_FACTOR`; a mask with millions of
+labels), during the read (`Nothing was written.`). The message names the image and says to allow
+more memory or to save the masks as tiled TIFF (uncompressed, deflate, LZW or LZMA) or OME-Zarr.
+`check_mask_step` turns it into the error `mask_step_memory` (failure `masks_unusable`), and
+nothing is written: an earlier `mask_relationships.json` and `mask_representation.json` are left
+as they were. `scan_masks`, `binary_refusals` and `check_representation` take the same
+keyword-only `memory_limit`; None (their default) reads every plane whole, unplanned, as before.
+
+What the limit bounds: each plane's reads and the working memory of its scan, on either route.
+It does not bound what the step keeps across planes and images for its summary: the pieces of
+every label of every plane of every mask (8 bytes per label per plane, from `_add_plane`), held
+until the end and about three times that while their medians are taken (`_summary`), nor the
+counts kept per pair of masks (a few integers). A time-lapse of many planes of distinct labels
+can therefore exceed the limit by that much (100 planes of 4096 labels: about 10 MiB); this is
+not planned.
+
 | Kind of mask | Rule |
 |---|---|
 | `empty` | No foreground in any image. |
@@ -1383,7 +1464,7 @@ written mask's inspection thumbnail (`he_tissue_thumbnail.tissue_mask_thumbnail(
 the ADR 0015 rendering of the mask read by windows, a `Thumbnail` whose `png` is the picture) as
 the way to look at a whole slide; the notebook card **Make an H&E tissue mask** shows it after
 writing an image computed by tiles. The command line shows no picture. The mask step
-(`masks`) still reads a mask as a whole plane; a windowed mask step is a separate roadmap item.
+(`masks`) reads a mask over its memory limit by row bands, with the same results (§15.1).
 
 **Lineage line** (BM15 schema, same `mask_lineage.jsonl`), keys in this order: `source`
 (`root` `"experiment"`, `image`, `axes` `"CYX"`, `shape` `[3, Y, X]`, `dtype` `"|u1"`,

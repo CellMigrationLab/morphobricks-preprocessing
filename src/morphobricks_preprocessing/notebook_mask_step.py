@@ -24,7 +24,14 @@ from pathlib import Path
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .dataset_masks import CHANGED, LOCKED, NO_DESCRIPTION, UNUSABLE, check_mask_step
+from .dataset_masks import (
+    CHANGED,
+    LOCKED,
+    MASK_STEP_MEMORY,
+    NO_DESCRIPTION,
+    UNUSABLE,
+    check_mask_step,
+)
 from .discovery import default_output_folder
 from .fingerprint import current_fingerprint
 from .manifest import MANIFEST_FILENAME
@@ -194,7 +201,9 @@ class _MaskStepCard:
 
     def _describe_recorded_masks(self) -> MaskStepResult | None:
         """Pair, read and describe the masks with the run's recorded inputs; show the result."""
-        step = mask_step.prepare_mask_step(None, self._mask_step_recorded.output_folder)
+        step = mask_step.prepare_mask_step(
+            None, self._mask_step_recorded.output_folder, memory_limit=self._memory_limit()
+        )
         if not step.ready:
             self._show_mask_step_refused(step)
             return None
@@ -209,6 +218,16 @@ class _MaskStepCard:
                 ["Read the message below; it names the masks and what to do."],
             )
             self.mask_step_result.value = issues_html(list(checked.failure_issues))
+            return None
+        if any(i.code == MASK_STEP_MEMORY for i in checked.failure_issues):  # roadmap B5
+            self._mask_step_failed(
+                "The masks are too large to read within the memory limit.",
+                [
+                    checked.detail,
+                    "Raise the memory limit (step 3: Memory limit), or save the masks as tiled "
+                    "TIFF or OME-Zarr, then retry.",
+                ],
+            )
             return None
         if checked.failure == UNUSABLE:  # masks whose pixels cannot be used (planes, labels)
             self._mask_step_failed(

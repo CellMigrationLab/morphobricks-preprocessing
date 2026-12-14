@@ -278,7 +278,8 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   command refuses it as a different mask. The preview reads the whole image, so it refuses a whole slide: write the mask instead.
   The notebook card then shows a picture of the written mask (white kept, black left out, at
   most 1024 pixels a side); in Python, `he_tissue_thumbnail.tissue_mask_thumbnail(run, result)`
-  returns it; the command line shows no picture. The mask step (`masks`) still reads a mask whole.
+  returns it; the command line shows no picture. The mask step (`masks`) reads a mask over its
+  memory limit, such as a whole-slide tissue mask, by bands of rows, with the same results.
 - A refusal names the image once, then what to do.
 - Then declare it as `binary`, run preprocessing and the mask step again (the command prints
   these commands with your folders; the complete example follows). Use it **as a region**: in
