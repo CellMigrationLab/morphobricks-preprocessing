@@ -38,7 +38,7 @@ Preprocessing at Stable 2:
 | HTML report (#573) | Merged (#656); to be tested on the lab's datasets and in the notebook hosts |
 | Volumes (ADR 0010, accepted 2026-12-03) | Draft #617, in conflict with `main`; may land only after MorphoFeature's guard against Z and mixed runs (ADR 0009 P-2) |
 | Consumer manifest (ADR 0009, accepted 2026-12-03) | Not implemented; two PRs planned by the ADR |
-| Inspection outputs (ADR 0015, accepted 2026-12-06) | Rendering code (B1) merged (#660), contract §23; `inspection = "thumbnails"` in `SPEC_DEFAULTS` (#664); the `inspection/` folder (B2) not implemented |
+| Inspection outputs (ADR 0015, accepted 2026-12-06) | Rendering code (B1) merged (#660), contract §23; `inspection = "thumbnails"` in `SPEC_DEFAULTS` (#664); the setting, inventory, folder and `inspection.json` (B2) on `claude/b2-inspection-setting` |
 | Data-flow gate (Spec #118) | Proposal; after the coordinated release |
 
 ### Workstreams
@@ -64,6 +64,10 @@ noted.
   closed-list default `inspection = "thumbnails"` was added to `SPEC_DEFAULTS` separately (#664).
 - B2. The `inspection` setting, the `entry_settings.json` inventory block (I1a), the
   `inspection/` folder and `inspection.json` (M).
+  Done on `claude/b2-inspection-setting`: `inspection_inventory` and `inspection_output`
+  ([contract §24](../advanced/contract.md#24-inspection-outputs-the-setting-the-inventory-the-folder-spec-adr-0015-i1-i1a-i2)).
+  Not done: `"full"` on an OME-Zarr run (refused); preprocessing's own run writes no
+  `inspection/`.
 - B3. `tissue-mask` writes compressed registered masks with a `purpose` (I3) and their inspection
   outputs (S–M).
 - B4. A tiled H&E tissue mask for whole slides (a whole-plane read is 8.8 GiB on CMU-1) (M–L).
@@ -140,7 +144,7 @@ fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, 
 
 ```text
 Now:      A1 lab datasets                      F confirm, then fix
-          D1 run-through, D2 decision, D3-D5   B2, B3, A4 (B1 done, #660)
+          D1 run-through, D2 decision, D3-D5   B3, A4 (B1 done, #660; B2 in review)
           B5 review
           C1 consumer manifest, then C2
 

@@ -2013,8 +2013,9 @@ closed list names it only for the notebook default. `defaults.toml`'s default is
 a value-changing setting. The record check (`check_entry_record`) requires each recorded setting
 to hold `value`, `source` and `affects_values`, and does not restrict `source` to `SOURCES` (ADR
 0007 lists the sources but does not say the record check refuses another). The closed list here is
-`entry_declaration.SPEC_DEFAULTS`; ADR 0007 and ADR 0015 I2 also list `inspection =
-"thumbnails"`, which it does not hold.
+`entry_declaration.SPEC_DEFAULTS`. Beside the `<section>.<key>` settings, `entry_settings.json`
+holds one more key, the `inspection` inventory, declared with the `common.inspection` setting
+(§24).
 
 **21.4 The record** (`entry_record`, `entry_identity`, `entry_publish`). `morphobricks_entry.json`
 (sorted keys, UTF-8, LF, one-space indent, final newline), written last and never over an
@@ -2094,7 +2095,7 @@ I1c, owner answer 6): `morphobricks_preprocessing.inspection_render` (with its r
 `inspection_reduce`, whose names it re-exports), pure modules that read and write no file.
 Bricks own only their scientific transforms; none keeps a copy of these rules (ADR 0014 S8).
 This section fixes the rendering; the `inspection` setting, the `inspection/` folder and
-`inspection.json` are not part of it yet.
+`inspection.json` are §24.
 
 | Rule | Value (the constant, defined once in the modules) |
 |---|---|
@@ -2118,6 +2119,77 @@ the PNG bytes are equal while Python's zlib is the same deflate implementation: 
 for example, by some Python builds) compresses the same pixels to other bytes.
 `tests/test_inspection_render.py` pins golden digests of the decoded pixels, and of the bytes
 with the reference zlib.
+
+## 24. Inspection outputs: the setting, the inventory, the folder (Spec ADR 0015 I1, I1a, I2)
+
+Preprocessing holds the pieces every brick's orchestration shares (it has no entry of its own,
+§21, and its own run writes no `inspection/`; `tissue-mask`'s inspection outputs are roadmap B3).
+
+**The setting** (`inspection_inventory`). `[common] inspection = "thumbnails" | "none" |
+"full"`, the same in every brick: a brick declares `common.inspection` in `entry_settings.json`
+exactly as `inspection_inventory.SETTING_DECLARATION` (`type` `string`, `allowed` the three
+values in that order, `affects_values` false, `default` `"thumbnails"` with `spec` `"ADR 0015
+I2"`; its own `help` and `unit`), or `read_declaration` refuses it (`DeclarationError`). It is a
+Spec default (§21.3) and outside the identity: inspection files are auxiliary (ADR 0007 RE7 as
+amended), so the files outside `inspection/` and the record's `identity` are the same for every
+value. Another value is `ENTRY_SETTING_INVALID`.
+
+**The inventory** (I1a, owner answer 4). The `inspection` key of `entry_settings.json`, read
+statically with the declaration (`EntryDeclaration.inspection`), declared together with the
+setting (one without the other is refused). One entry per picture, keyed by the brick's name for
+it (lower-case letters, digits, `_`):
+
+| Field | Meaning |
+|---|---|
+| `kind` | `input` (the input as read), `transform` (a transformed image the brick measured), `region` (a mask or derived region, drawn over the input), `classes` (a class image) |
+| `settings` | the declared settings it depends on (optional; their values go into `inspection.json`) |
+| `when` | the condition under which it is written (optional), as a setting's `required`: `{"setting": k, "equals": v}` or `{"folder": source}` |
+| `channels` | one picture per channel (optional): `{"setting": k}` (a string or a list of strings) or `{"from_folder": "channel_ids"}` (the image's own channel IDs) |
+| `full` | whether `"full"` also writes it at full resolution (optional, false; never on an `input`) |
+
+**The folder** (`inspection_output.InspectionWriter`). The brick names it (`<staging>/inspection`,
+or MorphoFeature's `<run>/inspection/<provider>`). One folder per image key
+(`ImageKey(fov, t=None, z=None).path`: the four FOV key parts, then `t<t>` and `z<z>` when the
+brick measures planes), holding `<item>[.<channel>].png` (rendered by §23) and, with `"full"`,
+`full/<item>[.<channel>].ome.tif`: the measured 2-D array, not cast (a boolean region as `uint8`
+0 and 1), as OME-TIFF compressed with deflate at level 6 (`TIFF_DEFLATE_LEVEL`), its OME-XML
+UUID a name-based UUID of its path, its OME-XML `Creator` and TIFF `Software` the fixed text
+`TIFF_CREATOR` (no library version), no time. As for the PNGs (§23), the decoded pixels are equal
+everywhere, but the compressed bytes depend on the deflate build tifffile uses (zlib or zlib-ng).
+A name part is letters, digits and `._+-`, starting with a letter or digit, not ending with a
+dot, not a Windows device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`, with
+any extension, in any case) and at most 255 UTF-8 bytes; anything else is refused. The setting's
+value must be one of the three, or the writer refuses it. A picture not declared, of another
+kind, whose `when` does not hold, of a channel not expected, or at full resolution when not
+declared `full` is refused when it is given. A file is never overwritten and never written
+through a link: each file is created exclusively (`open(..., "xb")`, which also refuses a
+dangling link), and the inspection folder, an image key's folders and `full/` must be real
+folders, never links. `"none"` renders and writes nothing (no folder). `"full"` on an OME-Zarr run (`image_format="ome-zarr"`) is refused
+before any picture: its OME-Zarr writer is not implemented.
+
+**`inspection.json`**, at the folder's root, written by `InspectionWriter.finish(image_keys)`:
+canonical JSON (sorted keys, compact, UTF-8) and one final LF. `inspection_version` (1), `brick`,
+`inspection` (the value) and `files`: for each file, by its path in the folder, `image_key`
+(`fov`, `t`, `z`), `item`, `kind`, `channel` (or null), `source` (the brick's, naming the `image`
+or `mask` it shows and its plane), `transform` (`name`, and `settings`: the value of each setting
+the item depends on), then the thumbnail's `Thumbnail.record()` (§23) or, for a full-resolution
+file, `colour_scale` `"measured"`, `limits` null, `size`, `dtype`, `format` `"ome-tiff"` and
+`compression` `"deflate"`.
+
+**The check** (`check_inspection`, ADR 0015 IC1). The folder's files are exactly the expected
+inventory for the settings and the measured image keys (`expected_inventory`) plus
+`inspection.json`, nothing missing and nothing extra, and its folders are exactly those the files
+lie in (an empty or unexpected folder is extra); a link anywhere in it is refused; `inspection.json` names exactly those
+files, each with `source`, `transform` and `colour_scale`; every thumbnail is at most 1024 pixels
+a side; with the record's `outputs`, each file is listed there under `inspection/`. With
+`"none"` the folder must not exist (not even a link). `finish` runs it without the outputs; the
+brick then calls `check_inspection(..., outputs=record["outputs"])` once more after
+`build_record`, so the record is checked to list every inspection file. Equal inputs and settings write
+byte-identical folders (IC2).
+
+**Reuse** (owner answer 3). The identity leaves `inspection` out, so an output written with one
+value is reused for a request with another and keeps its inspection; `reuse_note(recorded
+settings, requested)` is the sentence a brick prints then.
 
 ## Where each guarantee is enforced
 
@@ -2169,3 +2241,4 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Thin routes & route equivalence | ADR 0014 | §0, §9.2 | `test_route_equivalence.py`, `test_notebook_*.py` (headless); gates G9, G10, G14; Review: notebook text and layout | `workflow.py`, `cli*.py`, `notebook*.py` |
 | Documentation links & examples | — | all | `test_doc_links.py`, `tools/gates/doc_links.py`, `tools/gates/documentation.py`; Review: prose correctness, provenance labels and dates | — |
 | Inspection thumbnails (geometry, area average, colour, overlays, classes, PNG, windows) | ADR 0015 I1b, I1c, IC2, IC3 | §23 | `test_inspection_render.py`, `test_inspection_classes.py`, `test_brick_api_surface.py` | `inspection_render.py`, `inspection_reduce.py`, `preview_render.py` |
+| Inspection outputs (the setting, the inventory, the folder, `inspection.json`, the IC1 check) | ADR 0015 I1, I1a, I2, IC1, IC2, IC4 | §24 | `test_inspection_output.py` | `inspection_inventory.py`, `inspection_output.py`, `entry_declaration.py` |
