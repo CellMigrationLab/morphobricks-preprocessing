@@ -38,6 +38,7 @@ from morphobricks_preprocessing.he_tissue_tiled import (  # noqa: E402
     TiledRouteRefused,
     WholePlaneMemoryRefused,
     refuse_tiled,
+    whole_plane_estimate,
 )
 from morphobricks_preprocessing.run_inputs_window import RunWindowReader  # noqa: E402
 from morphobricks_preprocessing.windows import WindowLayoutError, WindowMemoryError  # noqa: E402
@@ -332,7 +333,9 @@ def test_auto_takes_the_tiled_route_over_the_budget_decided_from_the_header(tmp_
     rgb = he_like((300, 310), seed=8)
     run = rgb_run(tmp_path, {"a.tif": rgb})
     no_whole_reads(monkeypatch)
-    budget = 300 * 310 * B_WHOLE - 1  # the whole-plane plan is just over it
+    budget = (
+        whole_plane_estimate((300, 310), white=True) - 1
+    )  # the whole-plane plan is just over it
     result = he_tissue_mask(run, IMAGE, output_mask_id="HET", memory_limit=budget, geometry=SMALL)
     execution = result.execution
     assert execution["route"] == "tiled" and execution["memory_limit"] == budget
@@ -400,7 +403,7 @@ def test_the_command_line_takes_a_memory_budget_and_workers(tmp_path, capsys, mo
     assert main([*args, "HET", "--route", "whole_plane", "--memory-limit", str(budget)]) == 1
     assert 'route "tiled"' in capsys.readouterr().out
     assert not (run.masks_root / "HET").exists()
-    monkeypatch.setattr(route_module, "whole_plane_estimate", lambda shape: 2**40)  # a slide
+    monkeypatch.setattr(route_module, "whole_plane_estimate", lambda shape, **_: 2**40)  # a slide
     assert main([*args, "HET", "--memory-limit", "2GiB", "--workers", "2"]) == 0
     assert "computed on the tiled route" in capsys.readouterr().out
     monkeypatch.undo()

@@ -206,7 +206,9 @@ def test_a_mask_computed_by_tiles_is_shown_as_the_picture_of_the_written_mask(
     from morphobricks_preprocessing.he_tissue_thumbnail import tissue_mask_thumbnail
 
     monkeypatch.setattr(IDENTITY_PATCH, lambda: identities())
-    monkeypatch.setattr(he_tissue_route, "whole_plane_estimate", lambda shape: 2**40)  # a slide
+    monkeypatch.setattr(
+        he_tissue_route, "whole_plane_estimate", lambda shape, **_: 2**40
+    )  # a slide
     run = rgb_run(tmp_path)
     card = cards.TissueMaskCard()
     card.refresh(run.output_folder)

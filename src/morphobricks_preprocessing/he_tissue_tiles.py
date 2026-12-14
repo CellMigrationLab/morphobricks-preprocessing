@@ -24,7 +24,12 @@ read **only** by window, through one ``RunInputs.window_reader`` of the source (
    exactly as the whole-plane route writes it (the same bytes for the same pixels). The file is
    then re-read by row bands through a window reader: its digest is computed in C order and
    every core's digest is compared with the one computed in memory, so a file that does not
-   hold what was computed is never published.
+   hold what was computed is never published. Before any read, the stored file's header is
+   checked to be the one the plan writes (:func:`check_written`): one page of the planned
+   ``(Y, X)``, ``uint8``, uncompressed, in strips. The digest is seeded from the planned shape
+   and dtype only once the file is known to hold them, so a file that is larger, of another
+   dtype or of another layout is never taken for the mask, even when its planned rectangle
+   holds the same bytes (an existing mask is then not reused).
 """
 
 from __future__ import annotations
@@ -45,7 +50,7 @@ import tifffile
 from .axes import AxisMapping
 from .he_tissue_compute import window_components
 from .he_tissue_rule import COMPONENT_NAMES, clean_up, joint_histogram, white_from_histogram
-from .he_tissue_tiled import Bounds, TiledPlan, context_bounds, grid
+from .he_tissue_tiled import OUTPUT_CACHE, Bounds, TiledPlan, context_bounds, grid
 from .mask_lineage import digest_start
 from .run_inputs_error import RunInputsError
 from .window_reader import WindowReader
@@ -56,8 +61,6 @@ if TYPE_CHECKING:
 
 OUTPUT_MAPPING = AxisMapping("YX", "YX")
 """How the written ``(Y, X)`` mask is read back by window."""
-OUTPUT_CACHE = 1 << 20
-"""The output re-read's cache: an uncompressed file is read from the file, not cached."""
 BITS = {name: bit for bit, name in enumerate(COMPONENT_NAMES)}
 """Each component's bit in the per-pixel cache's packed bytes."""
 
@@ -180,10 +183,14 @@ def _assembled(cache: _PixelCache, plan: TiledPlan, bounds: Bounds) -> np.ndarra
     return out
 
 
-def _tile(
+def _cores(
     cache: _PixelCache, plan: TiledPlan, record: Mapping[str, Any], core: Bounds
-) -> tuple[np.ndarray, dict[str, int], str]:
-    """Compute one core tile: the ``uint8`` kept pixels, its counts and the core's digest."""
+) -> dict[str, np.ndarray]:
+    """Return each component cleaned on its context window, cropped to the core (a copy).
+
+    The copy lets each context's result be freed as soon as its core is taken: a view would keep
+    the whole context alive until the tile ends, which the memory plan does not count.
+    """
     widest = context_bounds(core, max(plan.halos.values()), plan.shape)
     packed = _assembled(cache, plan, widest)
     y0, y1, x0, x1 = core
@@ -194,7 +201,16 @@ def _tile(
         window = packed[cy0 - widest[0] : cy1 - widest[0], cx0 - widest[2] : cx1 - widest[2]]
         mask = np.ascontiguousarray((window >> BITS[name]) & 1).view(bool)
         result = clean_up(mask, component["cleanup"])
-        cleaned[name] = result[y0 - cy0 : y1 - cy0, x0 - cx0 : x1 - cx0]
+        cleaned[name] = result[y0 - cy0 : y1 - cy0, x0 - cx0 : x1 - cx0].copy()
+        del mask, result
+    return cleaned
+
+
+def _tile(
+    cache: _PixelCache, plan: TiledPlan, record: Mapping[str, Any], core: Bounds
+) -> tuple[np.ndarray, dict[str, int], str]:
+    """Compute one core tile: the ``uint8`` kept pixels, its counts and the core's digest."""
+    cleaned = _cores(cache, plan, record, core)
     keep = ~(cleaned["nuclei"] | cleaned["red_cells"] | cleaned["background"])
     counts = {"kept": int(keep.sum())}
     counts.update({name: int(cleaned[name].sum()) for name in COMPONENT_NAMES})
@@ -272,14 +288,63 @@ def write_tiles(
     return TileTotals(counts, sum(cache.floored.values()), tuple(digests))
 
 
-def output_digest(path: Path, plan: TiledPlan, tile_sha256: tuple[str, ...] | None) -> str:
-    """Re-read a written mask by row bands: its digest, every core's checked when given.
+def check_written(path: Path, shape: tuple[int, int]) -> None:
+    """Refuse a stored mask file that is not laid out as the plan writes it (headers only).
+
+    The plan writes one page of ``shape``, ``uint8``, one sample per pixel, uncompressed and in
+    strips, its bytes in one contiguous run: the whole-plane route's ``tifffile.imwrite`` layout.
+    Only the TIFF headers are read.
 
     Raises
     ------
     ValueError
-        When a core does not re-read as computed (the file is not published).
+        Naming what differs (a missing or unreadable file is an ``OSError`` or ``ValueError``).
     """
+    with tifffile.TiffFile(path) as tif:
+        pages = len(tif.pages)
+        page = tif.pages[0]
+        found = {
+            "pages": pages,
+            "shape": tuple(int(n) for n in page.shape),
+            "dtype": np.dtype(page.dtype).str if page.dtype is not None else None,
+            "samples": int(page.samplesperpixel),
+            "compression": int(page.compression),
+            "tiled": bool(page.is_tiled),
+            "bytes": int(sum(page.databytecounts)),
+            "contiguous": page.is_contiguous,
+        }
+    wanted = {
+        "pages": 1,
+        "shape": tuple(shape),
+        "dtype": "|u1",
+        "samples": 1,
+        "compression": 1,
+        "tiled": False,
+        "bytes": shape[0] * shape[1],
+    }
+    problems = [f"{key} {found[key]!r}, not {value!r}" for key, value in wanted.items()
+                if found[key] != value]  # fmt: skip
+    if not problems and not found["contiguous"]:
+        problems.append("its strips are not one contiguous run")
+    if problems:
+        raise ValueError(
+            f"{path.name} is not the mask the plan writes (its header has {'; '.join(problems)})"
+        )
+
+
+def output_digest(path: Path, plan: TiledPlan, tile_sha256: tuple[str, ...] | None) -> str:
+    """Re-read a written mask by row bands: its digest, every core's checked when given.
+
+    The stored header is checked first (:func:`check_written`), so the digest's header, seeded
+    from the planned shape and dtype, is the file's own.
+
+    Raises
+    ------
+    ValueError
+        When the stored file is not laid out as planned, or a core does not re-read as
+        computed (the file is not published).
+    """
+    check_written(path, plan.shape)
     height, width = plan.shape
     digest = digest_start("YX", "|u1", (height, width))
     cores = grid(plan.shape, plan.tile)

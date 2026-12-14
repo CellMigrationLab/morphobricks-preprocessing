@@ -34,7 +34,6 @@ from .he_tissue_mask import (
     _result,
     prepared,
     published_result,
-    same_computation,
     whole_plane_mask,
 )
 from .he_tissue_rule import COMPONENT_NAMES, DEFAULT_RULE, estimates_white
@@ -48,7 +47,6 @@ from .he_tissue_tiled import (
     TiledRouteRefused,
     band_rows,
     choose_route,
-    grid,
     refuse_tiled,
     refuse_whole_plane,
     tiled_halos,
@@ -108,7 +106,7 @@ def he_tissue_mask(
     RouteChoice(route, memory_limit, workers)  # refused before anything else when unknown
     ready = prepared(run, fov, output_mask_id, rule)
     image = ready.found.relative_path
-    whole = whole_plane_estimate(run.plane_shape(image))
+    whole = whole_plane_estimate(run.plane_shape(image), white=estimates_white(ready.record))
     chosen, why = choose_route(route, whole, memory_limit)
     if chosen == WHOLE_PLANE:
         if whole > memory_limit:
@@ -183,9 +181,15 @@ def _largest_reads(
     """
     cache = reader.stats().max_bytes
     rows = band_rows(shape[1], geometry.sub_window)
-    bands = [(y, min(y + rows, shape[0]), 0, shape[1]) for y in range(0, shape[0], rows)]
+    side = geometry.sub_window
+    bands = ((y, min(y + rows, shape[0]), 0, shape[1]) for y in range(0, shape[0], rows))
+    blocks = (
+        (y, min(y + side, shape[0]), x, min(x + side, shape[1]))
+        for y in range(0, shape[0], side)
+        for x in range(0, shape[1], side)
+    )  # generators: nothing that grows with the plane is built before the budget is checked
     found = {}
-    for name, windows in (("band", bands), ("block", grid(shape, geometry.sub_window))):
+    for name, windows in (("band", bands), ("block", blocks)):
         found[name] = max(
             reader.window_plan(t=0, z=0, bounds=bounds, channels=ids).memory_estimate - cache
             for bounds in windows
@@ -211,11 +215,13 @@ def _tiled_mask(
     )
     existing = ready.existing
     if existing is not None:  # BM15's comparator ignores the output digest and the fractions
-        if same_computation(existing.record, known) and _existing_digest(
-            run, relative, plan, existing.record
-        ):
-            return _result(found.relative_path, existing.text, published=False)
-        raise _collision(relative, _differences(existing.record, known))
+        differences = _differences(existing.record, known)
+        if not differences:
+            stored = _stored_file_difference(run, relative, plan, existing.record)
+            if stored is None:
+                return _result(found.relative_path, existing.text, published=False)
+            differences = [stored]
+        raise _collision(relative, differences)
     totals: list = []
 
     def write(temporary: object) -> None:
@@ -245,12 +251,19 @@ def _fractions(totals: object, pixels: int) -> dict[str, float]:
     return found
 
 
-def _existing_digest(
+def _stored_file_difference(
     run: RunInputs, relative: str, plan: TiledPlan, record: Mapping[str, Any]
-) -> bool:
-    """Return True when an existing output still has its line's digest, read by window."""
+) -> str | None:
+    """Return what keeps an existing output from being reused, or None when nothing does.
+
+    The stored file's header must be the planned one (:func:`.he_tissue_tiles.check_written`:
+    one page, the planned shape, ``uint8``, uncompressed, in strips) before its digest, read by
+    window, is compared with its line's.
+    """
     try:
         digest = output_digest(run.masks_root / relative, plan, None)
-    except (OSError, ValueError, PlaneReadError):
-        return False
-    return digest == record["output"]["content_sha256"]
+    except (OSError, ValueError, PlaneReadError) as exc:
+        return f"the stored file ({exc})"
+    if digest != record["output"]["content_sha256"]:
+        return "the stored file's pixels (output content_sha256)"
+    return None

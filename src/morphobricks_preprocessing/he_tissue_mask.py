@@ -68,6 +68,7 @@ from .he_tissue_rule import (
     PROVISIONAL,
     RULES,
     TissueComponents,
+    estimates_white,
     measured_pixels,
     plane_white,
     rule_record,
@@ -339,7 +340,9 @@ def preview(
     """
     found = resolved_fov(run, fov)
     record = current_rule(rule)
-    estimate = whole_plane_estimate(run.plane_shape(found.relative_path))
+    estimate = whole_plane_estimate(
+        run.plane_shape(found.relative_path), white=estimates_white(record)
+    )
     if estimate > memory_limit:
         raise refuse_whole_plane(found.relative_path, estimate, memory_limit, preview=True)
     return _compute(run, found, record, memory_limit).preview
@@ -394,11 +397,12 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
     line = _lineage_record(ready.planned, computed)
     existing = ready.existing
     if existing is not None:
-        if same_computation(existing.record, line) and _digest_of(
-            run.masks_root / relative, existing.record
-        ):
-            return _result(found.relative_path, existing.text, published=False)
-        raise _collision(relative, _differences(existing.record, line))
+        differences = _differences(existing.record, line)
+        if not differences:
+            if _digest_of(run.masks_root / relative, existing.record):
+                return _result(found.relative_path, existing.text, published=False)
+            differences = ["the stored file's pixels (output content_sha256)"]
+        raise _collision(relative, differences)
     output = computed.preview.components.keep.astype(np.uint8)
     roll_back_pending(run.masks_root, relative)
     publish_output(run.masks_root, relative, output, line)

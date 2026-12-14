@@ -235,7 +235,12 @@ def _image_line(image: str, result: object) -> str:
         line += " (empty region: no tissue pixels retained; inspect this image)"
     route = result.execution.get("route")
     if route is not None:
-        line += f"; computed on the {route.replace('_', '-')} route"
+        route = route.replace("_", "-")
+        line += (
+            f"; computed on the {route} route"
+            if result.published
+            else f"; reused; checked on the {route} route"
+        )
     return line if result.reusable else f"{line}; {NOT_REUSED}"
 
 

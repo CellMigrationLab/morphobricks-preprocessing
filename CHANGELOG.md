@@ -25,7 +25,7 @@ v0.5.1: no run before v0.5.1 is read.)
 - **The H&E tissue mask of a whole slide, by tiles (Spec ADR 0005 BM15 amendment of 13 December
   2026, TM1-TM11; roadmap B4).** `RunInputs.he_tissue_mask`, `generate_tissue_masks` and
   `tissue-mask` take a route: `"auto"` (the default, `--route auto`) computes the whole plane at
-  once when its plan (112 bytes per pixel) fits the memory budget (1 GiB), else by tiles of
+  once when its plan (112 bytes per pixel, plus v2's 6.3 MB histogram) fits the memory budget (1 GiB), else by tiles of
   4096 px read by windows, with each clean-up step's halo taken from the rule record; `"whole_plane"`
   and `"tiled"` choose one. Both routes write the same file, byte for byte, and the same lineage
   line (rule record, `rule_sha256` and keys unchanged), so a mask is reused across routes; a
@@ -90,6 +90,21 @@ v0.5.1: no run before v0.5.1 is read.)
   spellings. A rerun records the new time steps.
 
 ### Fixed
+
+- **The tiled H&E tissue mask: reuse checks the stored file, and the memory plans count what is
+  live (review of PR #669).** An existing mask is reused on the tiled route only when its stored
+  header is the planned one (one page, `(Y, X)`, `uint8`, uncompressed, in strips): a file one
+  row or column larger, of another dtype or compressed was reused when its planned rectangle held
+  the same bytes, and is now refused as a different mask, naming the stored file (on both routes
+  a refusal no longer says "it differs in:" with nothing after it). The inspection thumbnail
+  checks the header too. The whole-plane plan counts v2's joint histogram (about 6.3 MB, whatever
+  the plane's size), so `auto` no longer takes the whole-plane route for a small plane on a tight
+  budget the histogram alone exceeds. The tiled plan counts both joint histograms and their
+  counting buffer, two bands live at once, the output re-read's cache and the bookkeeping that
+  grows with the number of windows; a tile keeps copies of its cores, not their contexts. The
+  white refuses counts no RGB plane has (negative counts, channels that disagree on the R + G + B
+  counts, impossible values, a pixel count of 2**53 or more). `tissue-mask` says "reused; checked
+  on the ... route" for a mask it did not compute. `he_tissue_mask` imports again on Python 3.11.
 
 - **A folder named `morphobricks.toml` or `morphobricks.records.jsonl` is named in words** (#673).
   The refusal `description_unreadable` (unchanged code) ended "cannot be read: [Errno 21] Is a
