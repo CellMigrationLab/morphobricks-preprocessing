@@ -10,6 +10,20 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The consumer manifest, part 1 (Spec ADR 0009; roadmap C1).** An app that reads a run
+  declares in `morphobricks_consumer.toml` the image dimensions it admits; the file is read in
+  five phases with the ADR's error codes (`consumer_manifest`). Installed consumers are found
+  through the `morphobricks.consumers` entry point and their distribution's `RECORD`, read as
+  data, never imported; a bundled manifest is given as `(ID, path)` pairs
+  (`consumer_manifests=`, `--consumer-manifest ID=PATH`). The user picks one with
+  `run --consumer ID`, `describe --consumer ID` (fast mode), `preprocess_dataset(consumer=)`,
+  `register_dataset(consumer=)` or `RunMode(consumer=ConsumerRequest(...))`; `--no-consumer`
+  checks none. A pick is checked from the headers before any pixel is read and refused early,
+  naming the consumer (`R_CONSUMER_NOT_FOUND`, `R_CONSUMER_MANIFEST_INVALID`,
+  `R_CONSUMER_MANIFEST_CONFLICT`, `R_CONSUMER_DIMENSIONS_NOT_ALLOWED`), and re-checked against
+  its pin just before the description or the run's generation is written
+  (`E_CONSUMER_CHANGED_SINCE_CHECK`). Without a pick nothing is checked or refused. Contract §9.6.
+
 - **Inspection thumbnails for every brick (Spec ADR 0015 I1b, I1c; roadmap B1).** The public,
   pure module `inspection_render` (with `inspection_reduce`) renders what a brick measured: area
   average to a longest side of at most 1024 pixels by one whole factor, from an array or window
@@ -77,6 +91,12 @@ v0.5.1: no run before v0.5.1 is read.)
   baseline only.
 
 ### Changed
+
+- **Run manifest version 7 (Spec ADR 0009).** Every run writes `consumer_check`: `{"consumer":
+  null, "available": [...]}` without a pick, the checked record with one. Versions 7, 6 and 5
+  are read; a version 6 run's rows are reused (same table version) and the next run writes
+  version 7. A run with no consumer writes the same files as before apart from
+  `run_manifest.json`'s version and this key (so its SHA-256 changes once).
 
 - **H&E tissue masks of images over about 9.5 million pixels are computed by tiles.** Under the
   default `--route auto` (1 GiB budget), such an image is now read by windows. One that cannot

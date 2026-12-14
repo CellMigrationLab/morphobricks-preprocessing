@@ -48,6 +48,7 @@ from ..source_content import content_changed
 from ..validation import ValidationIssue, has_errors, warning
 from .arguments import check_arguments as _check_arguments
 from .arguments import masks_argument as _masks_argument
+from .consumer_step import consumer_recheck, with_consumer
 from .description_run import (
     load_description,
     run_checks,
@@ -60,7 +61,7 @@ from .lock import OutputLockedError, lock_issue, output_lock
 from .modes import RESTART, RunMode, run_mode
 from .output_guard import output_masks_issues
 from .outputs import replaced_files, write_generation
-from .preflight import fit_calibration, preflight
+from .preflight import Preflight, fit_calibration, preflight
 from .publish import write_report
 from .recorded import (
     GivenInputs,
@@ -82,6 +83,7 @@ from .rows import _pixel_issues, _range_issues, _row_order
 from .staging import clear_staging
 from .state import RunOptions, RunState
 from .steps import (
+    Checked,
     Reporting,
     Rows,
     compute_rows,
@@ -245,6 +247,7 @@ def run_experiment(  # noqa: PLR0913
                 chosen.memo,
                 chosen.expected,
                 chosen.recorded_manifest,
+                chosen.consumer,
             )
             return _earlier_run_changed(output, options) or _locked_run(given, output, options)
     except OutputLockedError as exc:
@@ -283,13 +286,12 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     links = options.lab_links  # provenance only (experiment-v1 9.3): checked, never a key
     header = partial(header_checks, pre, inputs, memory_limit=options.memory_limit)
     checked, described = run_checks(output, pre, loaded, header, links)
-    if checked.review is not None:
-        pre, absent = fit_calibration(pre, checked.review)
-        checked.issues.extend(absent)
+    pre = _fitted(pre, checked)
     calibrated = calibration_change(usable(previous[0]), pre.calibration)
     inputs = replace(inputs, changes=(*inputs.changes, *calibrated))
-    run = RunState(
-        output, pre, inputs, options.mode, checked, previous, found, {}, described, links
+    run = with_consumer(  # Spec ADR 0009: before any pixel is read (no pick: nothing refused)
+        RunState(output, pre, inputs, options.mode, checked, previous, found, {}, described, links),
+        options.consumer,
     )
     recorded = usable(previous[0])
     base = RunOutcome(
@@ -327,6 +329,15 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     if has_errors(checked.issues):
         return _stop(run, base, rows)
     return _publish(run, base, rows, (settings, options.workers))
+
+
+def _fitted(pre: Preflight, checked: Checked) -> Preflight:
+    """Return the preflight with its calibration fitted to the confirmed roles, if any."""
+    if checked.review is None:
+        return pre
+    pre, absent = fit_calibration(pre, checked.review)
+    checked.issues.extend(absent)
+    return pre
 
 
 def _not_expected(
@@ -452,6 +463,9 @@ def _publish(
     outcome = replace(outcome_of(rows, base), replaced=replaced_files(run, masks))
     removes = [name for name in REMOVABLE if name in outcome.replaced]
     final_check = _final_content_check(run, rows, settings)
+    if refused := consumer_recheck(run):  # the pinned consumer, just before the commit
+        run.checked.issues.extend(refused)
+        return _stop(run, base, rows)
     try:
         with staged_generation(output, removes, final_check) as staged:
             sha256 = write_generation(

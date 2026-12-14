@@ -47,6 +47,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from .cli_consumer import consumer_keywords, consumer_options_given
 from .cli_describe_options import add_describe_parser as add_describe_parser
 from .dataset_describe import DatasetDescription, FastStatements, tagged_headers
 from .dataset_describe import describe_fast as describe_fast_dataset
@@ -89,6 +90,11 @@ OVERRIDE_ONLY_FAST = (
     "--rgb-header-override is a statement of a new fast-mode description (with --channels "
     "R,G,B --image-type rgb); a published description, or the strict mode, records it in the "
     "notebook (Channels, Image type). Nothing was written."
+)
+CONSUMER_ONLY_FAST = (
+    "Nothing was written: {options} check the fast-mode publication of a new description "
+    "(with --channels). Check a run with run --consumer ID; strict answers are checked with "
+    "register_dataset(..., consumer=ID) in Python."
 )
 ID_ONLY_NEW = (
     "--id names the IDs of a new fast-mode description; a published description, or the "
@@ -209,6 +215,8 @@ def _ignored_options(args: argparse.Namespace, *, published: bool, output: Path)
     if args.rgb_header_override:
         new_fast = not published and not args.strict
         return OVERRIDE_NEEDS_CHANNELS if new_fast else OVERRIDE_ONLY_FAST
+    if consumer_options_given(args):  # reached only outside the fast-mode publication
+        return CONSUMER_ONLY_FAST.format(options=", ".join(consumer_options_given(args)))
     return None
 
 
@@ -248,7 +256,9 @@ def describe_fast(
     )
     result, refused = None, None
     try:
-        result = describe_fast_dataset(scan, statements, publish=args.publish, draft=draft)
+        result = describe_fast_dataset(
+            scan, statements, publish=args.publish, draft=draft, **consumer_keywords(args)
+        )
     except (PublicationRefused, DescriptionError, ValueError) as exc:
         if not args.publish:  # only the publication's refusals are expected: never hidden
             raise
