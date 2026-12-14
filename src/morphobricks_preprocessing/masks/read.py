@@ -276,7 +276,11 @@ def plane_read_pixels(mask: MaskFile, masks_folder: Path | None, experiment_root
             series = tif.series[0]
             _, _, _, split = _tiff_layout(series, wanted, _stated(mask))
             page = _page_decoded(series.keyframe)
-            return page if split is not None else page * len(series.pages)
+            if split is not None:
+                return page
+            # A truncated series (tifffile truncate=True, a Fiji hyperstack over 4 GiB) lists
+            # one page for the whole contiguous, uncompressed stack: count the whole series.
+            return max(page * len(series.pages), math.prod(series.shape))
     name = mask.path.rsplit("/labels/", 1)[1]
     labels = open_ngff_labels(experiment_root / mask.path.rsplit("/labels/", 1)[0], name)
     array = labels.array

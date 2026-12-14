@@ -335,13 +335,23 @@ def _stack_layout(tmp_path, layout):
     path = folder / "Cells" / "a.tif"
     depth = {"volumetric": planes, "deep_tiles": 4 * planes}.get(layout)
     write = {} if depth is None else {"volumetric": True, "tile": (depth, 64, 64)}
-    tifffile.imwrite(path, stack, metadata={"axes": "ZYX"}, **write)
+    if layout == "truncated":  # one IFD for the whole contiguous stack
+        write = {"truncate": True}
+    if layout == "truncated_imagej":
+        tifffile.imwrite(path, stack, imagej=True, truncate=True, metadata={"axes": "ZYX"})
+    else:
+        tifffile.imwrite(path, stack, metadata={"axes": "ZYX"}, **write)
     inventory = preflight(root, masks_folder=folder, bind_headers=True).masks
+    if layout.startswith("truncated"):
+        depth = planes  # the one IFD stands for the whole stack, decoded whole
     decoded = (depth or 1) * side * side  # volumetric tiles are decoded padded to their depth
     return root, inventory, "a.tif", decoded
 
 
-@pytest.mark.parametrize("layout", ["pages", "volumetric", "deep_tiles", "zarr"])
+@pytest.mark.parametrize(
+    "layout",
+    ["pages", "volumetric", "deep_tiles", "truncated", "truncated_imagej", "zarr"],
+)
 def test_the_whole_plane_plan_counts_what_one_plane_read_decodes(tmp_path, layout):
     # Review of PR #670: a volumetric TIFF is read whole for one plane, an OME-Zarr chunk of
     # many planes is decoded whole; the plan counts it, so at a limit equal to the plan the
