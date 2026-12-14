@@ -1999,7 +1999,8 @@ ADR 0011 `defaults.toml` plus a static `entry_settings.json` keyed `<section>.<k
 `allowed` as a list or `{"from_folder": ...}`, `required`, `affects_values`, `recorded_fact`); the
 key sets are equal, closed-list keys excepted. A value reaches an entry run only from the settings
 file (`given`), an earlier output (`record`), the Spec's closed list (`spec_default`:
-`execution_route`, `scoring_unit`, `fov_subset`, `keep_border_objects = false`), the notebook's
+`execution_route`, `scoring_unit`, `fov_subset`, `keep_border_objects = false`,
+`inspection = "thumbnails"`), the notebook's
 device (`notebook_default`), one allowed value (`fixed`) or, for an execution setting
 (`affects_values` false) only, its brick default (`execution_default`). `entry_settings.SOURCES`
 holds these six and the two sources ADR 0007 A2 and A5 add, which a brick sets itself in its

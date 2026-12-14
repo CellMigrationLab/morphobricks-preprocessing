@@ -138,6 +138,13 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **The Spec default `inspection = "thumbnails"` is in the closed list (#664).** ADR 0015 I2 added
+  it to ADR 0007's closed list of Spec defaults on 6 December 2026, and the vendored gate file
+  `tools/gates/spec_defaults.toml` already held it, but `SPEC_DEFAULTS` did not, so a brick's
+  `entry_settings.json` declaring `common.inspection` with its Spec default was refused. A test
+  now compares `SPEC_DEFAULTS` with the vendored gate file. Preprocessing itself declares no
+  `inspection` setting yet (roadmap B2).
+
 - **The tiled H&E tissue mask: reuse checks the stored file, and the memory plans count what is
   live (review of PR #669).** An existing mask is reused on the tiled route only when its stored
   header is the planned one (one page, `(Y, X)`, `uint8`, uncompressed, in strips): a file one

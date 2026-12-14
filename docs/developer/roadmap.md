@@ -38,7 +38,7 @@ Preprocessing at Stable 2:
 | HTML report (#573) | Merged (#656); to be tested on the lab's datasets and in the notebook hosts |
 | Volumes (ADR 0010, accepted 2026-12-03) | Draft #617, in conflict with `main`; may land only after MorphoFeature's guard against Z and mixed runs (ADR 0009 P-2) |
 | Consumer manifest (ADR 0009, accepted 2026-12-03) | Not implemented; two PRs planned by the ADR |
-| Inspection outputs (ADR 0015, accepted 2026-12-06) | Not implemented; fiberfeatures #308 waits on the rendering code |
+| Inspection outputs (ADR 0015, accepted 2026-12-06) | Rendering code (B1) merged (#660), contract §23; `inspection = "thumbnails"` in `SPEC_DEFAULTS` (#664); the `inspection/` folder (B2) not implemented |
 | Data-flow gate (Spec #118) | Proposal; after the coordinated release |
 
 ### Workstreams
@@ -59,6 +59,9 @@ noted.
 - B1. Public rendering code (I1c): 8-bit PNG, longest side at most 1024 px, area-average
   downsampling, one image per channel, a fixed overlay palette, no metadata chunks,
   deterministic (M). Unblocks fiberfeatures #308.
+  Done: `inspection_render` (with `inspection_reduce`), merged in PR #660; constants and rules in
+  [contract §23](../advanced/contract.md#23-inspection-thumbnails-spec-adr-0015-i1b-i1c). The
+  closed-list default `inspection = "thumbnails"` was added to `SPEC_DEFAULTS` separately (#664).
 - B2. The `inspection` setting, the `entry_settings.json` inventory block (I1a), the
   `inspection/` folder and `inspection.json` (M).
 - B3. `tissue-mask` writes compressed registered masks with a `purpose` (I3) and their inspection
@@ -137,7 +140,7 @@ fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, 
 
 ```text
 Now:      A1 lab datasets                      F confirm, then fix
-          D1 run-through, D2 decision, D3-D5   B1 rendering, then B2, B3, A4
+          D1 run-through, D2 decision, D3-D5   B2, B3, A4 (B1 done, #660)
           B5 review
           C1 consumer manifest, then C2
 
