@@ -28,7 +28,7 @@ import os
 from collections.abc import Mapping
 from pathlib import Path
 
-from morphobricks_normalization.table_format import OUTPUT_FILENAME
+from morphobricks_normalization.table_format import EARLIER_FILENAME, OUTPUT_FILENAME
 
 from .calibration import CALIBRATION_FILENAME
 from .check_record import CHECK_RECORD_FILENAME
@@ -52,11 +52,12 @@ from .run.lock import LOCK_FILENAME
 from .run.recorded import recorded_masks_folder, usable
 from .run.reuse import read_previous
 from .run.staging import STAGING_FOLDER
-from .write_target import write_target_refusal
+from .write_target import output_parts, write_target_refusal
 
 PROTECTED_OUTPUTS = frozenset(
     {
         OUTPUT_FILENAME,
+        EARLIER_FILENAME,
         IMAGE_QC_FILENAME,
         MANIFEST_FILENAME,
         REPORT_FILENAME,
@@ -81,7 +82,8 @@ PROTECTED_OUTPUTS = frozenset(
     }
 )
 """Names in an output folder a log may not be written to, or inside: the one registry of the
-files and folders this brick writes or keeps there (#536), compared ignoring case."""
+files and folders this brick writes or keeps there (#536), compared ignoring case. The table of
+an earlier schema (``plane_histograms.csv``) is one: a run removes it (review pb L2)."""
 PROTECTED_PREFIXES = (UNUSED_PREFIX, *(COPY_FOLDER_PREFIX + method for method in METHODS))
 """Beginnings of names in an output folder a log may not have, or be inside: the unused drafts
 kept aside (``morphobricks.draft.unused-N.json``) and the notebook's folders of projected copies
@@ -133,15 +135,14 @@ def _prefixed(log: str | os.PathLike, output: str | os.PathLike | None) -> froze
     """Return the name in ``output`` that ``log`` is (or is inside) when it has a protected prefix.
 
     The names of :data:`PROTECTED_PREFIXES` vary (numbered ``-1``, ``-2``...; a projection's
-    method and range), so they are matched by their beginning, ignoring case; an empty set
-    otherwise.
+    method and range), so they are matched by their beginning, ignoring case, resolved and as
+    written (:func:`.write_target.output_parts`); an empty set otherwise.
     """
-    parts = None if output is None else parts_below(Path(log).resolve(), Path(output))
-    if not parts:
-        return frozenset()
-    folded = parts[0].casefold()
-    protected = any(folded.startswith(prefix.casefold()) for prefix in PROTECTED_PREFIXES)
-    return frozenset({parts[0]}) if protected else frozenset()
+    found = () if output is None else output_parts(log, Path(output))
+    prefixes = tuple(prefix.casefold() for prefix in PROTECTED_PREFIXES)
+    return frozenset(
+        parts[0] for parts in found if parts and parts[0].casefold().startswith(prefixes)
+    )
 
 
 def run_log_refusal(
@@ -155,7 +156,8 @@ def run_log_refusal(
     """Return why the log of ``run``, ``masks`` or ``convert`` cannot be written, or None.
 
     The experiment and masks folders recorded by the earlier run in ``output`` are refused
-    too, as the given ones (the manifest is only read).
+    too, as the given ones (the manifest is only read). When that manifest is there but cannot
+    be read, they are not known: only a log directly in the output folder is allowed.
 
     Parameters
     ----------
@@ -180,7 +182,23 @@ def run_log_refusal(
     if recorded is not None:
         folders["experiment folder of the earlier run"] = recorded.experiment_root
         folders["masks folder of the earlier run"] = recorded_masks_folder(recorded)
+    elif os.path.lexists(Path(output) / MANIFEST_FILENAME) and not _at_top(log, output):
+        # The folders it recorded are unknown, so never assumed safe (review pb L3).
+        return _refused(
+            log,
+            f"it is not directly in the output folder, and the earlier run's {MANIFEST_FILENAME} "
+            "there cannot be read, so the experiment and masks folders it recorded are not known",
+        )
     return log_refusal(log, folders, output)
+
+
+def _at_top(log: str | os.PathLike, output: str | os.PathLike) -> bool:
+    """Return True when ``log`` (resolved) is a file directly in ``output``, not in a folder.
+
+    No experiment or masks folder can be the output folder itself (contract §15), so such a
+    log is in neither, whatever an unreadable manifest recorded.
+    """
+    return len(parts_below(Path(log).resolve(), Path(output)) or ()) == 1
 
 
 def _refused(log: str | os.PathLike, why: str) -> str:

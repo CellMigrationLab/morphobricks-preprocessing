@@ -80,7 +80,8 @@ def test_run_refuses_a_folder_at_the_manifest_and_writes_nothing(clean, tmp_path
 def test_masks_and_convert_read_a_folder_as_an_unreadable_manifest(
     clean, tmp_path, capsys, command, log
 ):
-    more = ["--log", str(tmp_path / "out.log")] if log else []
+    # In the output folder: the only log place when the manifest cannot be read (pb L3).
+    more = ["--log", str(clean.output / "out.log")] if log else []
     _replace_manifest(clean, "corrupt")
     corrupt = main_described(command(clean, tmp_path / "a", *more))
     _replace_manifest(clean, "folder")

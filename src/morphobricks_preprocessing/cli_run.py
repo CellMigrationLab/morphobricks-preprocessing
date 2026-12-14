@@ -56,7 +56,7 @@ from .report import (
 )
 from .required_description import description_required_issue, is_published
 from .run import MODES, Preflight
-from .run.reuse import recorded_experiment_root
+from .run.reuse import manifest_not_a_file_issues, recorded_experiment_root
 from .run_request import (
     WORKER_KEYS,
     RunRequest,
@@ -79,10 +79,16 @@ def description_refusal(args: argparse.Namespace) -> ValidationIssue | None:
     """Return ``A_DESCRIPTION_REQUIRED`` when the output folder holds no published description.
 
     ``check``, ``run`` and ``masks`` refuse such a folder before anything is read: every run
-    needs a published ``morphobricks.toml`` (Spec ADR 0002 AR10).
+    needs a published ``morphobricks.toml`` (Spec ADR 0002 AR10). ``run`` also refuses a
+    folder at ``run_manifest.json`` here (``run_manifest_not_a_file``: "Nothing was read or
+    written"), before the log is opened or a stale lock removed (review pb M1); the plan and
+    the Python run refuse it too.
     """
     output = Path(args.output) if args.output else default_output_folder(Path(args.experiment))
-    return None if is_published(output) else description_required_issue(output.resolve())
+    if not is_published(output):
+        return description_required_issue(output.resolve())
+    blocked = manifest_not_a_file_issues(output) if args.command == "run" else []
+    return blocked[0] if blocked else None
 
 
 def use_recorded_experiment(args: argparse.Namespace) -> bool:
