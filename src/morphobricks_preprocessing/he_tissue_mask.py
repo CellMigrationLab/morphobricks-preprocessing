@@ -143,8 +143,7 @@ class TissueMaskResult:
     published: bool
     reusable: bool
     fractions: Mapping[str, float]
-    # a factory: Python 3.11's dataclasses refuse an unhashable default (mappingproxy has no
-    # hash before 3.12), so the module did not import there
+    # a factory: mappingproxy has no hash before Python 3.12, which 3.11's dataclasses refuse
     execution: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
 
     @property
@@ -404,11 +403,10 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
             try:  # the written layout first, from the headers, before any whole read
                 check_written(target, tuple(line["output"]["shape"]))
             except (OSError, ValueError) as exc:
-                differences = [f"the stored file ({exc})"]
-            else:
-                if _digest_of(target, existing.record):
-                    return _result(found.relative_path, existing.text, published=False)
-                differences = ["the stored file's pixels (output content_sha256)"]
+                raise _collision(relative, [f"the stored file ({exc})"]) from None
+            if _digest_of(target, existing.record):
+                return _result(found.relative_path, existing.text, published=False)
+            differences = ["the stored file's pixels (output content_sha256)"]
         raise _collision(relative, differences)
     output = computed.preview.components.keep.astype(np.uint8)
     roll_back_pending(run.masks_root, relative)
