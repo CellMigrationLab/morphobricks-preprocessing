@@ -12,6 +12,7 @@ OME-TIFF equal to what was measured).
 from __future__ import annotations
 
 import json
+import re
 
 import numpy as np
 import pytest
@@ -471,7 +472,8 @@ def test_a_missing_or_extra_file_fails_the_inventory_check(run, tmp_path):
     _, _, keys, done = _brick(run, tmp_path / "out")
     folder = tmp_path / "out" / "inspection"
     check_inspection(folder, _declaration(), done, keys, inputs)
-    with pytest.raises(InspectionError, match="extra"):
+    last = re.escape(keys[-1].path)
+    with pytest.raises(InspectionError, match=rf"missing \[\], extra \['{last}'"):
         check_inspection(folder, _declaration(), done, keys[:-1], inputs)
     with pytest.raises(InspectionError, match="the record's outputs do not list"):
         check_inspection(folder, _declaration(), done, keys, inputs, outputs={})

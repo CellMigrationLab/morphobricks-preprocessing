@@ -21,7 +21,8 @@ run measured, reduced by :mod:`.inspection_render` (never re-read or recomputed 
 - **``"none"``** writes nothing: no folder, no ``inspection.json``, and nothing is rendered.
 - **Deterministic.** Equal inputs and settings write byte-identical files (IC2): PNGs as
   :mod:`.inspection_render` fixes them; a full-resolution file is deflate-compressed OME-TIFF
-  with a name-based UUID and no time. A file is never overwritten.
+  with a name-based UUID, a fixed ``Creator`` and ``Software`` and no time. A file is never
+  overwritten nor written through a link, and no folder of it may be a link.
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ from .inspection_inventory import (
     FULL_FOLDER,
     FULL_SUFFIX,
     INPUT,
+    MODES,
     NONE,
     REGION,
     SETTING_KEY,
@@ -73,6 +75,11 @@ INSPECTION_VERSION = 1
 """The version of ``inspection.json``."""
 UUID_NAMESPACE = UUID("6d6f7270-686f-4269-6e73-706563743031")
 """The namespace of a full-resolution file's OME-XML UUID (a name-based UUID of its path)."""
+TIFF_CREATOR = "morphobricks_preprocessing inspection"
+"""The OME-XML ``Creator`` and TIFF ``Software`` of a full-resolution file: fixed, never a version,
+so another install of the same code writes the same bytes."""
+TIFF_DEFLATE_LEVEL = 6
+"""The deflate level of a full-resolution file (as ``ZLIB_LEVEL`` for the PNGs)."""
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -116,7 +123,10 @@ def _mode(declaration: EntryDeclaration, values: Mapping[str, object]) -> str:
         raise InspectionError(
             f"{declaration.brick} declares no inspection inventory (ADR 0015 I1a)"
         )
-    return values[SETTING_KEY]
+    mode = values.get(SETTING_KEY)
+    if not isinstance(mode, str) or mode not in MODES:
+        raise InspectionError(f"{SETTING_KEY} is one of {MODES}, not {mode!r}")
+    return mode
 
 
 def _folder_values(inputs: object | None) -> Callable[[str], tuple]:
@@ -262,25 +272,39 @@ class InspectionWriter:
             "transform": {"name": item, "settings": _plain(settings, "settings")},
         }
 
+    def _folder(self, relative: str) -> Path:
+        """Create the folders of ``relative`` inside the inspection folder, refusing a link.
+
+        The inspection folder and each folder under it must be a real folder (never a link,
+        never a file): a link would write outside the output.
+        """
+        current = self.folder
+        for part in ("", *relative.split("/")[:-1]):
+            current = current / part if part else current
+            if current.is_symlink():
+                raise InspectionError(f"{current} is a link: an inspection folder is never one")
+            if current.exists() and not current.is_dir():
+                raise InspectionError(f"{current} is not a folder")
+            current.mkdir(parents=not part, exist_ok=True)
+        return current
+
     def _write(
         self, relative: str, data: bytes | None, entry: dict, array: np.ndarray | None = None
     ) -> None:
-        """Write one new file (never over another) and keep its entry."""
+        """Write one new file (never over another, nor through a link) and keep its entry."""
         if relative in self._files:
             raise InspectionError(f"inspection file {relative} was given twice")
-        path = self.folder / relative
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if array is None:
-            with open(path, "xb") as handle:
+        path = self._folder(relative) / relative.rsplit("/", 1)[-1]
+        with open(path, "xb") as handle:  # refuses any existing name, a dangling link too
+            if array is None:
                 handle.write(data)
-        else:
-            if path.exists():
-                raise FileExistsError(path)
-            uuid = uuid5(UUID_NAMESPACE, relative)
-            tifffile.imwrite(
-                path, array, ome=True, compression="zlib", photometric="minisblack",
-                metadata={"axes": "YX", "UUID": f"urn:uuid:{uuid}"},
-            )  # fmt: skip
+            else:
+                uuid = uuid5(UUID_NAMESPACE, relative)
+                tifffile.imwrite(
+                    handle, array, ome=True, photometric="minisblack", software=TIFF_CREATOR,
+                    compression="zlib", compressionargs={"level": TIFF_DEFLATE_LEVEL},
+                    metadata={"axes": "YX", "UUID": f"urn:uuid:{uuid}", "Creator": TIFF_CREATOR},
+                )  # fmt: skip
         self._files[relative] = entry
 
     def _thumbnail(
@@ -386,8 +410,7 @@ class InspectionWriter:
         """
         if not self.enabled:
             return ()
-        self.folder.mkdir(parents=True, exist_ok=True)
-        with open(self.folder / FILE, "x", encoding="utf-8", newline="\n") as handle:
+        with open(self._folder(FILE) / FILE, "x", encoding="utf-8", newline="\n") as handle:
             handle.write(canonical_json(self.record()) + "\n")
         check_inspection(self.folder, self._declaration, self._values, image_keys, self._inputs)
         return (*sorted(self._files), FILE)
@@ -403,13 +426,36 @@ def png_size(path: str | os.PathLike) -> tuple[int, int]:
     return height, width
 
 
-def _written(folder: Path) -> set[str]:
-    """Return every file under ``folder``, relative, with ``/``."""
-    return {
-        (Path(current) / name).relative_to(folder).as_posix()
-        for current, _, files in os.walk(folder)
-        for name in files
-    }
+def _entries(folder: Path) -> tuple[set[str], set[str]]:
+    """Return every file and every folder under ``folder``, relative, with ``/``.
+
+    Raises
+    ------
+    InspectionError
+        For a link (to a file or a folder), or anything that is neither a file nor a folder.
+    """
+    if folder.is_symlink():
+        raise InspectionError(f"{folder} is a link: an inspection folder is never one")
+    files: set[str] = set()
+    folders: set[str] = set()
+    for current, names, found in os.walk(folder, followlinks=False):
+        for name in (*names, *found):
+            path = Path(current) / name
+            relative = path.relative_to(folder).as_posix()
+            if path.is_symlink():
+                raise InspectionError(f"{relative} is a link: an inspection folder holds none")
+            if name in names:
+                folders.add(relative)
+            elif path.is_file():
+                files.add(relative)
+            else:
+                raise InspectionError(f"{relative} is not a regular file")
+    return files, folders
+
+
+def _parents(names: set[str]) -> set[str]:
+    """Return every folder the relative paths ``names`` lie in."""
+    return {"/".join(n.split("/")[:i]) for n in names for i in range(1, n.count("/") + 1)}
 
 
 def check_inspection(
@@ -426,7 +472,8 @@ def check_inspection(
 
     With ``"none"`` the folder must not exist. Otherwise its files are exactly the expected
     inventory (:func:`expected_inventory`) and ``inspection.json``, nothing missing and nothing
-    extra; ``inspection.json`` names each with ``source``, ``transform`` and ``colour_scale``;
+    extra, its folders exactly those the files lie in, and no link in it; ``inspection.json``
+    names each with ``source``, ``transform`` and ``colour_scale``;
     every thumbnail is at most ``MAX_SIDE`` pixels a side; and, when the record's ``outputs``
     are given, each file is listed there under ``prefix``.
 
@@ -439,12 +486,12 @@ def check_inspection(
     values = _values_of(settings)
     expected = expected_inventory(declaration, values, image_keys, inputs)
     if _mode(declaration, values) == NONE:
-        if root.exists():
+        if os.path.lexists(root):
             raise InspectionError(f'{root} exists, but inspection = "none" writes nothing')
         return
-    written = _written(root) if root.is_dir() else set()
+    written, folders = _entries(root) if os.path.lexists(root) else (set(), set())
     missing = sorted({*expected, FILE} - written)
-    extra = sorted(written - {*expected, FILE})
+    extra = sorted((written - {*expected, FILE}) | (folders - _parents(set(expected))))
     if missing or extra:
         raise InspectionError(
             f"{root} is not the declared inventory: missing {missing[:5]}, extra {extra[:5]}"

@@ -2132,11 +2132,19 @@ or MorphoFeature's `<run>/inspection/<provider>`). One folder per image key
 (`ImageKey(fov, t=None, z=None).path`: the four FOV key parts, then `t<t>` and `z<z>` when the
 brick measures planes), holding `<item>[.<channel>].png` (rendered by §23) and, with `"full"`,
 `full/<item>[.<channel>].ome.tif`: the measured 2-D array, not cast (a boolean region as `uint8`
-0 and 1), as OME-TIFF compressed with deflate, its OME-XML UUID a name-based UUID of its path, no
-time. A name part is letters, digits and `._+-`, starting with a letter or digit; anything else
-is refused. A picture not declared, of another kind, whose `when` does not hold or of a channel
-not expected is refused when it is given; a file is never overwritten. `"none"` renders and
-writes nothing (no folder). `"full"` on an OME-Zarr run (`image_format="ome-zarr"`) is refused
+0 and 1), as OME-TIFF compressed with deflate at level 6 (`TIFF_DEFLATE_LEVEL`), its OME-XML
+UUID a name-based UUID of its path, its OME-XML `Creator` and TIFF `Software` the fixed text
+`TIFF_CREATOR` (no library version), no time. As for the PNGs (§23), the decoded pixels are equal
+everywhere, but the compressed bytes depend on the deflate build tifffile uses (zlib or zlib-ng).
+A name part is letters, digits and `._+-`, starting with a letter or digit, not ending with a
+dot, not a Windows device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`, with
+any extension, in any case) and at most 255 UTF-8 bytes; anything else is refused. The setting's
+value must be one of the three, or the writer refuses it. A picture not declared, of another
+kind, whose `when` does not hold, of a channel not expected, or at full resolution when not
+declared `full` is refused when it is given. A file is never overwritten and never written
+through a link: each file is created exclusively (`open(..., "xb")`, which also refuses a
+dangling link), and the inspection folder, an image key's folders and `full/` must be real
+folders, never links. `"none"` renders and writes nothing (no folder). `"full"` on an OME-Zarr run (`image_format="ome-zarr"`) is refused
 before any picture: its OME-Zarr writer is not implemented.
 
 **`inspection.json`**, at the folder's root, written by `InspectionWriter.finish(image_keys)`:
@@ -2150,10 +2158,13 @@ file, `colour_scale` `"measured"`, `limits` null, `size`, `dtype`, `format` `"om
 
 **The check** (`check_inspection`, ADR 0015 IC1). The folder's files are exactly the expected
 inventory for the settings and the measured image keys (`expected_inventory`) plus
-`inspection.json`, nothing missing and nothing extra; `inspection.json` names exactly those
+`inspection.json`, nothing missing and nothing extra, and its folders are exactly those the files
+lie in (an empty or unexpected folder is extra); a link anywhere in it is refused; `inspection.json` names exactly those
 files, each with `source`, `transform` and `colour_scale`; every thumbnail is at most 1024 pixels
 a side; with the record's `outputs`, each file is listed there under `inspection/`. With
-`"none"` the folder must not exist. `finish` runs it. Equal inputs and settings write
+`"none"` the folder must not exist (not even a link). `finish` runs it without the outputs; the
+brick then calls `check_inspection(..., outputs=record["outputs"])` once more after
+`build_record`, so the record is checked to list every inspection file. Equal inputs and settings write
 byte-identical folders (IC2).
 
 **Reuse** (owner answer 3). The identity leaves `inspection` out, so an output written with one
