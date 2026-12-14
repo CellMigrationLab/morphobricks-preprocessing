@@ -5,7 +5,6 @@ import json
 
 import numpy as np
 import pytest
-from morphobricks_normalization.parquet_io import read_plane_histograms
 
 from described_tree import tree_description
 from morphobricks_preprocessing import prefill_mapping, read_manifest, run_experiment
@@ -98,25 +97,6 @@ def test_the_command_line_prints_the_channel_warnings(swapped_run, capsys):
     assert "(possible_channel_swap, 1):" in out
     assert "In unit ctrl/rep1/t3, channels ch1 and ch2 look swapped" in out
     out.encode("ascii")  # Windows consoles
-
-
-def test_the_notebook_shows_the_plot_and_findings(swapped_run):
-    pytest.importorskip("ipywidgets")
-    pytest.importorskip("matplotlib")
-    from morphobricks_preprocessing import notebook_style as ui
-    from morphobricks_preprocessing.notebook_plots import IntensityPanel
-
-    _, result = swapped_run
-    panel = IntensityPanel("Intensity checks", "")
-    panel.show(read_plane_histograms(result.csv_path))
-    view = panel.identity
-    assert ui.is_visible(view.box) and "Some channels do not look like themselves" in (
-        view.status.value
-    )
-    assert "ctrl/rep1/t3" in view.findings.value and "Possible swap" in view.findings.value
-    assert bytes(view.plot.value).startswith(b"\x89PNG")
-    panel.clear()
-    assert not ui.is_visible(view.box) and view.plot.value == b""
 
 
 def test_the_manifest_records_pair_tolerance_and_reads_older_limits(swapped_run):

@@ -274,7 +274,7 @@ def test_compare_groups_appears_collapsed_after_a_run_for_that_run_s_table(exp):
     )  # it plans a next run; shown again when a setting changes
     assert _holds(page, nb.compare_fold) and _holds(nb.compare_fold, nb.statistics_button)
     assert not _holds(page, nb.csv_card) and not _holds(page, nb.csv_file)  # no table to choose
-    assert not _holds(page, nb.table_checks.card) and not _holds(page, nb.stats_next)
+    assert not _holds(page, nb.stats_next)
     assert nb.statistics.value == ""  # nothing is calculated before the click
     nb.statistics_button.click()
     assert (
@@ -282,7 +282,6 @@ def test_compare_groups_appears_collapsed_after_a_run_for_that_run_s_table(exp):
     )
     assert ui.is_visible(nb.statistics_card) and ui.is_visible(nb.distribution_card)
     assert nb.distribution.value[:4] == b"\x89PNG"
-    assert nb.table_checks.report is None  # the intensity checks are not run a second time
     before = nb.statistics.value
     nb.level.value = "biological_repeat"  # another grouping recalculates at once
     assert nb.statistics.value != before
@@ -298,4 +297,3 @@ def test_compare_groups_gives_the_same_statistics_as_the_old_page(exp):  # noqa:
     old.statistics_button.click()
     assert old.statistics.value == nb.statistics.value
     assert old.distribution.value == nb.distribution.value
-    assert old.table_checks.report is not None  # the old page still checks any table

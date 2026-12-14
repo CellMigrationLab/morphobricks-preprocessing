@@ -13,8 +13,8 @@ or those of the earlier run in the same output folder; roles are never taken fro
 without being stated. It writes the ``experiment_design.csv`` derived from the description.
 The image type (fluorescence or RGB) is given with ``--image-type``, or the
 suggestion from the image headers is used and printed. After writing, ``run``
-prints the intensity checks of the table (warnings only; plots are drawn in the
-notebook only).
+prints the intensity checks of the table (warnings only; plots are drawn on the
+report page, ``report.html``).
 ``masks`` is the optional mask step: it pairs every image with its masks (``--masks``, and the
 label images of OME-Zarr images), reads them, and writes ``mask_relationships.json`` with each
 mask type and the relationships between them (contract §15).

@@ -560,7 +560,8 @@ After the run you see the result with a link, **Open the report in a new tab**, 
 report page (`report.html`: the intensity checks and their plots, channel identity, image QC,
 masks and provenance; see [the report page](outputs-and-quality-control.md#the-report-page)),
 the **Intensity check limits** the next run records, and **Compare groups** (pooled statistics
-and a distribution per condition, repeat or image; it writes nothing).
+and a distribution per condition, repeat or image; it writes nothing and makes no intensity
+checks).
 
 **Intensity warnings.** They are prompts to look, not verdicts. They report outliers, saturated
 pixels, narrow histogram ranges and channels that look alike or swapped. They never change a

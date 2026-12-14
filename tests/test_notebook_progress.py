@@ -235,7 +235,7 @@ def test_check_the_masks_shows_the_mask_headers_read(exp):  # noqa: F811
     assert nb.preflight.masks is not None and nb.preflight.masks.files
 
 
-def test_the_statistics_show_their_stage_of_four(exp):  # noqa: F811
+def test_the_statistics_show_their_stage_of_three(exp):  # noqa: F811
     nb = stepper(*exp)
     nb.quick_confirm.click()
     answer_all(nb)
@@ -247,5 +247,5 @@ def test_the_statistics_show_their_stage_of_four(exp):  # noqa: F811
     for stage, label in enumerate(
         ("Pooling the planes of each group", "Drawing the intensity distributions"), start=1
     ):
-        assert any(line.startswith(f"{label} · {stage} of 4") for line in seen)
+        assert any(line.startswith(f"{label} · {stage} of 3") for line in seen)
     assert "calculated." in seen[-1]

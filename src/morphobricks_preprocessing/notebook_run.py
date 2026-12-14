@@ -85,7 +85,6 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             "run records them in <b>run_manifest.json</b>; a change here is used by the next "
             "run. A summary of the warnings is shown under the run's result; the plots and "
             "details are on the report page the run writes (<b>report.html</b>).",
-            limits_only=True,
         )
         self.report_link = ReportLink()
         self.recommended.observe(lambda _: self._recommended_ticked(), names="value")

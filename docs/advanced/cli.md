@@ -457,7 +457,7 @@ After writing, `run` prints the intensity checks of the table, grouped by kind, 
 channel, the image or biological repeat and the values compared, and what to do once per kind.
 Under **Notes** it lists the checks that could not be made (for example the repeat shift check
 of a condition with fewer than 4 biological repeats); these are not warnings. It draws no plots
-(the notebook does).
+(the report page, `report.html`, does).
 
 Then it prints the channel check: each imaging unit's channels compared with the same channels
 of the other units of its condition (a treatment effect is not reported when the condition has
@@ -470,8 +470,8 @@ at least 3 other units). It gives these warnings, and lists the channels it coul
   no pair.
 
 A cycle of three channels (A shows B, B shows C, C shows A) is not a swap and gives three "does
-not look like" warnings. A swap made in every unit of a condition is not found. The notebook
-shows the same check under **Do the channels look like themselves?**. These are warnings only:
+not look like" warnings. A swap made in every unit of a condition is not found. The report page
+shows the same check. These are warnings only:
 nothing is changed or blocked, and the exit status does not change.
 
 The channel check's limits, `pair_tolerance` included, are recorded in `run_manifest.json`
