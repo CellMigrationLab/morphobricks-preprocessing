@@ -1451,8 +1451,8 @@ plan bounds the working memory of the route's arrays and records, not the proces
 memory: the interpreter, the libraries and the allocator come on top. The output is written
 uncompressed as one strip, as the whole-plane route writes it, and read back by bands for its
 digest, each tile's digest compared with the computed one; `fractions` are integer counts over
-the plane. Before an existing mask is reused on the tiled route, or a written one is published,
-its stored header is checked against the plan (one page, `(Y, X)`, `uint8`, uncompressed, in
+the plane. Before an existing mask is reused on either route (on the whole-plane route before it is
+read whole), or a tiled one is published, its stored header is checked against the plan (one page, `(Y, X)`, `uint8`, uncompressed, in
 strips) and only then its digest compared: a file that is larger, of another dtype or of another
 layout is not the mask, even when its planned rectangle holds the same bytes. The inspection
 thumbnail makes the same check. `workers` threads compute tiles on the tiled route; the output does not depend on

@@ -107,10 +107,11 @@ REPLACED = {
 }
 
 
+@pytest.mark.parametrize("second", ["tiled", "whole_plane"])
 @pytest.mark.parametrize("first", ["whole_plane", "tiled"])
 @pytest.mark.parametrize("case", list(REPLACED))
-def test_r1_a_stored_file_not_as_planned_is_never_reused_by_the_tiled_route(
-    tmp_path, monkeypatch, case, first
+def test_r1_a_stored_file_not_as_planned_is_never_reused_by_either_route(
+    tmp_path, monkeypatch, case, first, second
 ):
     monkeypatch.setattr(helper, "code_identities", identities)
     run = rgb_run(tmp_path, {"a.tif": he_like((260, 300), seed=5)})
@@ -118,9 +119,10 @@ def test_r1_a_stored_file_not_as_planned_is_never_reused_by_the_tiled_route(
     path = run.masks_root / made.path
     REPLACED[case](path, tifffile.imread(path))
     before = tree(run.masks_root)
-    no_whole_reads(monkeypatch)
+    if second == "tiled":
+        no_whole_reads(monkeypatch)
     with pytest.raises(ValueError, match="A different mask already exists") as caught:
-        he_tissue_mask(run, IMAGE, output_mask_id="HET", route="tiled", geometry=SMALL)
+        he_tissue_mask(run, IMAGE, output_mask_id="HET", route=second, geometry=SMALL)
     assert "it differs in: )" not in str(caught.value)  # the reason is named
     assert tree(run.masks_root) == before  # nothing written, the file left as it is
 

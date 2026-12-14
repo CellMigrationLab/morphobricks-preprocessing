@@ -122,7 +122,8 @@ v0.5.1: no run before v0.5.1 is read.)
   live (review of PR #669).** An existing mask is reused on the tiled route only when its stored
   header is the planned one (one page, `(Y, X)`, `uint8`, uncompressed, in strips): a file one
   row or column larger, of another dtype or compressed was reused when its planned rectangle held
-  the same bytes, and is now refused as a different mask, naming the stored file (on both routes
+  the same bytes, and is now refused as a different mask on both routes (the whole-plane route
+  checks the header too, before reading the file whole), naming the stored file (on both routes
   a refusal no longer says "it differs in:" with nothing after it). The inspection thumbnail
   checks the header too. The whole-plane plan counts v2's joint histogram (about 6.3 MB, whatever
   the plane's size), so `auto` no longer takes the whole-plane route for a small plane on a tight

@@ -76,6 +76,7 @@ from .he_tissue_rule import (
 )
 from .he_tissue_run_facts import override_record, pixel_size_record
 from .he_tissue_tiled import refuse_whole_plane, whole_plane_estimate
+from .he_tissue_tiles import check_written
 from .lineage_schema import BM15_LINE_KEYS, CODE_KEYS, EXPERIMENT_ROOT, rule_sha256
 from .mask_conversion import _digest_of, output_target
 from .mask_lineage import (
@@ -399,9 +400,15 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
     if existing is not None:
         differences = _differences(existing.record, line)
         if not differences:
-            if _digest_of(run.masks_root / relative, existing.record):
-                return _result(found.relative_path, existing.text, published=False)
-            differences = ["the stored file's pixels (output content_sha256)"]
+            target = run.masks_root / relative
+            try:  # the written layout first, from the headers, before any whole read
+                check_written(target, tuple(line["output"]["shape"]))
+            except (OSError, ValueError) as exc:
+                differences = [f"the stored file ({exc})"]
+            else:
+                if _digest_of(target, existing.record):
+                    return _result(found.relative_path, existing.text, published=False)
+                differences = ["the stored file's pixels (output content_sha256)"]
         raise _collision(relative, differences)
     output = computed.preview.components.keep.astype(np.uint8)
     roll_back_pending(run.masks_root, relative)
