@@ -152,7 +152,8 @@ and call the functions in the steps below.
 | Message | Meaning and fix |
 |---|---|
 | Cell 3 stops and names cell 1 | Cell 1 has not run in this session. Run it, then run cell 3 again. |
-| Cell 1 asks for a restart | pip replaced a package the kernel had already loaded. Restart the kernel, then run cell 1 again: it installs nothing more. |
+| Cell 1 asks for a restart | pip replaced a package the kernel had already loaded, or the MorphoBricks preprocessing the kernel loaded changed on disk. Restart the kernel, then run cell 1 again: until the restart cell 1 keeps refusing, because the kernel still runs the old code. |
+| Cell 1 says installed requirements do not match the release | A package is installed at a version, or from a source, the release does not declare (for example another normalization), and pip did not replace it. Run the command cell 1 prints, restart the kernel, then run cell 1 again. |
 | A line says Google Drive is not mounted (Colab) | The app still opens, but only the temporary files of the Colab runtime are visible, and they are deleted when the runtime stops. Run cell 2 and keep the experiment and the output on Drive. |
 
 **Success:** cell 1 prints **Ready**, and cell 3 shows the app with its seven steps.

@@ -130,6 +130,30 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **Notebook cell 1 keeps refusing until the kernel restarts (#532).** After pip replaced a
+  package the kernel had loaded, cell 1 asked for a restart; run again without one, pip's
+  record named the release and the module's path was unchanged, so it printed **Ready** while
+  the old code ran. The restart is now kept for the kernel's life, set before pip starts and
+  cleared only when pip changed nothing the kernel had loaded (so cell 3, which needs cell 1's
+  record, refuses too). The preprocessing copy cell 1 loaded is bound to its file, commit and
+  files' sizes and modification times: replaced in place, or a checkout edited or moved to
+  another commit, a rerun asks for the restart. A copy loaded before cell 1 first ran is still
+  checked by its path only.
+
+- **Notebook cell 1 checks the installed requirements against the release's pins (#533).** It
+  ran pip only when an import name was missing, so an importable ipywidgets 9, a normalization
+  of another version or commit, or a package without its metadata was used as it was. Every
+  requirement the release declares for the installed extras is now checked (from the installed
+  release's metadata, or the checkout's `pyproject.toml`): its version in range, and
+  normalization's Git pin installed from the same URL at the same commit, as pip recorded it.
+  A mismatch is installed; one pip keeps is refused with the command that replaces it. A loaded
+  package pip changes needs a restart (#532).
+
+- **The notebook kernel tests exercise cell 1's install without installing (#614).** A kernel
+  test runs cell 1 as shipped with the checkout ahead of its pin: `no_pip.kernel_stub` records
+  each pip install or uninstall and runs nothing in its place, and the test compares
+  `pip freeze` before and after. The other kernel tests keep refusing pip.
+
 - **The Spec default `inspection = "thumbnails"` is in the closed list (#664).** ADR 0015 I2 added
   it to ADR 0007's closed list of Spec defaults on 6 December 2026, and the vendored gate file
   `tools/gates/spec_defaults.toml` already held it, but `SPEC_DEFAULTS` did not, so a brick's

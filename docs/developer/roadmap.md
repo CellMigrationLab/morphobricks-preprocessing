@@ -107,8 +107,9 @@ noted.
 - D2. Step 4 (Compare groups): keep it, or remove its intensity checks and their plotting code,
   about 300 lines (owner decision, then S).
 - D3. Notebook state: #579, #574, #516, #513, #510, #507 (S each).
-- D4. Notebook tests never pip-install into the running environment (#614) (S).
-- D5. Notebook setup integrity: #532, #533 (S–M).
+- D4. Notebook tests never pip-install into the running environment (#614) (S; done: the
+  guard earlier, the stubbed install of cell 1 as shipped in the D4/D5 change).
+- D5. Notebook setup integrity: #532, #533 (S–M; done in the D4/D5 change).
 
 **E. Data-flow gate (Spec #118, once the Spec adopts it)**
 - E1. Re-vendor the gates through the existing process (S).
