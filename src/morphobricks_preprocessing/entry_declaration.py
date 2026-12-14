@@ -59,6 +59,7 @@ SPEC_DEFAULTS = MappingProxyType(
                 False,
                 "ADR 0007 revision R1 (owner decision of 30 November 2026); ADR 0012 FP9",
             ),
+            SpecDefault("inspection", "string", "thumbnails", "ADR 0015 I2"),
         )
     }
 )

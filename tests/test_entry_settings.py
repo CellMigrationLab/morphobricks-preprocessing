@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pickle
 import tomllib
+from pathlib import Path
 
 import pytest
 
@@ -240,6 +241,16 @@ def test_the_closed_list_is_the_adrs():
         "device": ("string", None),
         "fov_subset": ("fov_subset", "all"),
         "keep_border_objects": ("boolean", False),
+        "inspection": ("string", "thumbnails"),
+    }
+
+
+def test_the_closed_list_is_the_vendored_gates():
+    # #664: a row the Spec adds to G11's list must reach SPEC_DEFAULTS (the device has no value)
+    path = Path(__file__).resolve().parents[1] / "tools" / "gates" / "spec_defaults.toml"
+    rows = tomllib.loads(path.read_text(encoding="utf-8"))["defaults"]
+    assert {name: (row["type"], row.get("value")) for name, row in rows.items()} == {
+        name: (row.type, row.value) for name, row in SPEC_DEFAULTS.items()
     }
 
 
