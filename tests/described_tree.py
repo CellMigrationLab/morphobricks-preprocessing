@@ -221,8 +221,12 @@ def describe_tree(
         pre, mapping, missing_as_singleton=missing_as_singleton, representation=representation
     )
     path = out / DESCRIPTION_FILENAME
-    if path.is_symlink() or (path.exists() and not path.read_bytes().startswith(MARK)):
-        return None  # the test's own description is kept
+    if (
+        path.is_symlink()
+        or path.is_dir()
+        or (path.exists() and not path.read_bytes().startswith(MARK))
+    ):
+        return None  # the test's own description (or folder, #673) is kept
     out.mkdir(parents=True, exist_ok=True)
     path.write_bytes(MARK + canonical_bytes(description))
     return path

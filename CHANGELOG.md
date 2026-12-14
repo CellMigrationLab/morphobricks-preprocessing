@@ -112,11 +112,34 @@ v0.5.1: no run before v0.5.1 is read.)
   2026). An ImageJ `finterval` with the `tunit` `msec` (ImageJ's documented spelling), `µsec`
   (written `\u00B5sec`, ImageJ's form of a typed `usec`), `minute` or `hr` was unknown and named
   by `unsupported_pixel_size_unit`; it is now a time step in milliseconds, microseconds, minutes
-  or hours. Exact spellings, read in lower case as the other ImageJ time units; `usec` is still
+  or hours. Exact spellings (`minute` and `hr` also in any case, as `sec` and `min`); `usec` is still
   unknown (ImageJ does not write it), and OME `TimeIncrementUnit` does not accept these ImageJ
   spellings. A rerun records the new time steps.
 
 ### Fixed
+
+- **A folder named `morphobricks.toml` or `morphobricks.records.jsonl` is named in words** (#673).
+  The refusal `description_unreadable` (unchanged code) ended "cannot be read: [Errno 21] Is a
+  directory: ..."; it now says the file "is a folder, not a file", names its path and tells the
+  user to move or rename that folder or choose another output folder, as
+  `run_manifest_not_a_file` does for the manifest.
+
+- **`entry_settings.SOURCES` holds `fitted` and `off`** (#663, Spec ADR 0007 A2 and A5). The
+  two sources a brick sets itself in its run record (a fitted value beside the value as given;
+  a setting off by default and left out of the settings file, `{"value": null, "source":
+  "off"}`) were missing from `SOURCES`; they are now there, with the constants
+  `entry_settings.FITTED` and `entry_settings.OFF`. `resolve_settings` never gives them, and
+  `check_entry_record` accepts them as before.
+
+- **ImageJ time units are matched in their case** (owner decision of 13 December 2026, the time
+  twin of #554). An ImageJ `tunit` was lower-cased before it was matched, so `Ms` (a megasecond)
+  was read as `ms` (milliseconds), and `S` (siemens) or `H` (henry) as seconds or hours. A
+  symbol or a spelling with an SI prefix (`ns`, `µs`, `us`, `ms`, `s`, `h`, `msec`, `µsec`) is now
+  matched exactly; the names no other unit is spelled as in another case (`sec`, `min`, `minute`,
+  `hr`) are still read in any case (`SEC`, `HR`). A file that writes `Ms`, `MS`, `Msec`, `MSEC`,
+  `S`, `H`, `US`, `NS`, ... has an unknown time step, named by `unsupported_pixel_size_unit` with
+  the unit as written, instead of one in another unit. A rerun on an existing output folder
+  records the new time steps for such files.
 
 - **`RUN_FOLDER_VERSION` of a manifest names both versions read.** The refusal of a manifest of
   another version said "this one reads 6", although version 5 is read too (owner decision 10); it

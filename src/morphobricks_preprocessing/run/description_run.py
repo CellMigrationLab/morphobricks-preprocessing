@@ -20,13 +20,19 @@ It reads no mask pixels: a mask file is ``checked`` only when the mask step reco
 
 from __future__ import annotations
 
+import stat
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import astuple, dataclass, replace
 from pathlib import Path
 
 from ..channel_plan import declared_channel_ids, file_channel_ids
 from ..description import Description, DescriptionError, description_from_bytes
-from ..description_file import DESCRIPTION_FILENAME, read_file_bytes, sha256_hex
+from ..description_file import (
+    DESCRIPTION_FILENAME,
+    RECORDS_FILENAME,
+    read_file_bytes,
+    sha256_hex,
+)
 from ..description_layouts import declared_layouts, is_heterogeneous
 from ..description_record import description_record, unit_records
 from ..description_run_text import (
@@ -83,9 +89,50 @@ def load_description(output: Path) -> tuple[RunDescription | None, list[Validati
         message = f"The records file of the experiment description is refused ({reasons}): {exc}."
         return None, [error(exc.code, message, (), "Fix or remove the records file.")]
     except OSError as exc:
-        message = f"The experiment description or its records file cannot be read: {exc}."
-        return None, [error("description_unreadable", message, (), "Fix or remove the file.")]
+        return None, [_unreadable_issue(output, exc)]
     return RunDescription(description, sha256_hex(data), records), []
+
+
+def _unreadable_issue(output: Path, exc: OSError) -> ValidationIssue:
+    """Return ``description_unreadable``, naming a folder at a file's path in words (#673).
+
+    A folder named ``morphobricks.toml`` or ``morphobricks.records.jsonl`` is said to be one,
+    as ``run_manifest_not_a_file`` says it of the manifest, never as ``[Errno 21]``.
+    """
+    folders = [
+        path
+        for path in (output / DESCRIPTION_FILENAME, output / RECORDS_FILENAME)
+        if _is_folder(path)
+    ]
+    if not folders or not _concerns(exc, folders):
+        message = f"The experiment description or its records file cannot be read: {exc}."
+        return error("description_unreadable", message, (), "Fix or remove the file.")
+    names = " and ".join(path.name for path in folders)
+    what = "is a folder, not a file" if len(folders) == 1 else "are folders, not files"
+    message = f"{names} in the output folder {what}, so the experiment description cannot be read."
+    return error(
+        "description_unreadable",
+        message,
+        [path.as_posix() for path in folders],
+        f"Move or rename {'that folder' if len(folders) == 1 else 'those folders'} "
+        "(preprocessing never writes a folder of that name), or choose another output folder, "
+        "then try again.",
+    )
+
+
+def _is_folder(path: Path) -> bool:
+    """Return whether ``path`` itself is a folder, never raising (a refused ``stat`` is False)."""
+    try:
+        return stat.S_ISDIR(path.lstat().st_mode)
+    except OSError:
+        return False
+
+
+def _concerns(exc: OSError, folders: list[Path]) -> bool:
+    """Return whether ``exc`` is about one of ``folders``, so no other error is hidden (#673)."""
+    if not isinstance(exc.filename, str | Path):  # none, or a descriptor: a read of a folder
+        return True
+    return any(Path(exc.filename) == path for path in folders)
 
 
 def layout_refusal(found: RunDescription | None) -> ValidationIssue | None:

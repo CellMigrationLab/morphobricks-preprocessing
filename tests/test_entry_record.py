@@ -18,7 +18,7 @@ import pytest
 from morphobricks_normalization.contracts import ResolverVersionError
 
 from code_identity_tree import install
-from morphobricks_preprocessing import RunInputs
+from morphobricks_preprocessing import RunInputs, entry_settings
 from morphobricks_preprocessing import entry_record as entry
 from morphobricks_preprocessing.entry_errors import EntryError
 from morphobricks_preprocessing.entry_settings import read_declaration, resolve_settings
@@ -342,3 +342,40 @@ def test_a_refusal_is_one_json_object():
         "fix": "fix",
         "subjects": ["/o"],
     }
+
+
+def test_the_sources_fitted_and_off_are_recorded_and_accepted(run, tmp_path):
+    """ADR 0007 A2 and A5 (#663): a brick records a fitted value and a left-out setting itself;
+    both sources are in ``SOURCES``, the record check accepts them and they are in the identity."""
+    assert (entry_settings.FITTED, entry_settings.OFF) == ("fitted", "off")
+    assert {"fitted", "off"} <= set(entry_settings.SOURCES)
+    record = _record(run)
+    settings = dict(
+        record["settings"],
+        **{
+            "common.patch_size_fitted": {
+                "value": 96,
+                "source": entry_settings.FITTED,
+                "affects_values": True,
+            },
+            "common.features": {
+                "value": None,
+                "source": entry_settings.OFF,
+                "affects_values": True,
+            },
+        },
+    )
+    fitted = entry.build_record(
+        **{k: record[k] for k in ("brick", "run_folder", "source", "resolver", "outputs")},
+        locations=record["locations"],
+        settings=settings,
+    )
+    entry.write_entry_record(tmp_path, fitted)
+    checked = entry.check_entry_record(tmp_path / entry.ENTRY_FILENAME)
+    assert checked["settings"]["common.patch_size_fitted"]["source"] == "fitted"
+    assert checked["settings"]["common.features"] == {
+        "value": None,
+        "source": "off",
+        "affects_values": True,
+    }
+    assert checked["identity"] != record["identity"]  # both are in the identity
