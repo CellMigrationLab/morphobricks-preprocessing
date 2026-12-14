@@ -13,8 +13,11 @@ from morphobricks_preprocessing import inspection_reduce, prefill_mapping, windo
 from morphobricks_preprocessing.inspection_render import (
     FLAT_GREY,
     MAX_SIDE,
+    OUTLINE_COVERAGE,
     OVERLAY_OPACITY,
     OVERLAY_PALETTE,
+    UNDEFINED_COLOUR,
+    ZLIB_LEVEL,
     RenderError,
     colour_map,
     display_limits,
@@ -409,3 +412,18 @@ def test_overlays_refuse_labels_other_grids_and_too_many_regions():
     region = one(reduce_array(np.ones((4, 4), bool)))
     with pytest.raises(RenderError, match="at most 7"):
         render_overlay(reduced, [region] * (len(OVERLAY_PALETTE) + 1), "display_only")
+
+
+def test_the_palette_and_overlay_constants_are_the_contracts():
+    # contract §23: every brick draws a region in these colours, at this opacity and outline rule
+    assert OVERLAY_PALETTE == (
+        (230, 159, 0),
+        (86, 180, 233),
+        (0, 158, 115),
+        (240, 228, 66),
+        (0, 114, 178),
+        (213, 94, 0),
+        (204, 121, 167),
+    )
+    assert (OVERLAY_OPACITY, OUTLINE_COVERAGE, UNDEFINED_COLOUR) == (0.4, 0.5, (255, 0, 255))
+    assert (FLAT_GREY, MAX_SIDE, ZLIB_LEVEL) == (128, 1024, 6)
