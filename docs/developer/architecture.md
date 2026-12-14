@@ -290,7 +290,10 @@ sees two generations mixed.
 
 Bricks render their inspection thumbnails with `inspection_render` (with `inspection_reduce`),
 pure modules that reduce arrays or windows read through `window_reader` and write 8-bit PNG
-bytes (contract §23, Spec ADR 0015 I1c); they read and write no file themselves.
+bytes (contract §23, Spec ADR 0015 I1c); they read and write no file themselves. Their orchestration
+writes the `inspection/` folder and `inspection.json` with `inspection_output.InspectionWriter`,
+against the inventory `entry_declaration` reads from their `entry_settings.json`
+(`inspection_inventory`; contract §24).
 
 ## 12. Routes: Python, CLI and notebook
 

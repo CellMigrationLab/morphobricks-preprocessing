@@ -10,6 +10,18 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **Inspection outputs for every brick (Spec ADR 0015 I1, I1a, I2; roadmap B2).** The setting
+  `[common] inspection = "thumbnails" | "none" | "full"` is declared the same in every brick
+  (`inspection_inventory.SETTING_DECLARATION`: a Spec default, outside the identity), and
+  `entry_settings.json` gains an `inspection` inventory, read with the declaration
+  (`EntryDeclaration.inspection`): each picture the brick shows, its kind, the settings it
+  depends on, when it is written, its channels and whether `"full"` writes it at full
+  resolution. `inspection_output.InspectionWriter` writes a brick's `inspection/` folder (one
+  folder per image key) through `inspection_render`, and `inspection.json` (canonical JSON:
+  each file's image key, source, transform with its settings, and colour scale); `"none"`
+  writes nothing, `"full"` adds deflate-compressed OME-TIFF (refused on an OME-Zarr run, not
+  implemented). `check_inspection` checks a folder against the declared inventory (IC1).
+  Contract §24. Preprocessing's own run and outputs are unchanged.
 - **Inspection thumbnails for every brick (Spec ADR 0015 I1b, I1c; roadmap B1).** The public,
   pure module `inspection_render` (with `inspection_reduce`) renders what a brick measured: area
   average to a longest side of at most 1024 pixels by one whole factor, from an array or window
