@@ -142,7 +142,7 @@ def setup_environment(tmp_path, monkeypatch):
     monkeypatch.setattr(importlib.metadata, "version", package_version)
 
     install_record_double(monkeypatch, state)
-    requirements_double(monkeypatch, state, NOTEBOOK.parents[1])  # the release's pins (#533)
+    requirements_double(state, NOTEBOOK.parents[1])  # the release's pins (#533)
     monkeypatch.setattr(sys, KERNEL_STATE, {}, raising=False)  # each test is a fresh kernel
 
     def install(command, *, check):

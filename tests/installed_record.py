@@ -53,6 +53,10 @@ def install_record_double(monkeypatch, state):
         def locate_file(self, path):
             return state.site / path
 
+        @property
+        def requires(self):  # the Requires-Dist pip wrote (requirements_double)
+            return list(getattr(state, "requires", [])) if self.name == DISTRIBUTION else []
+
     def distribution(name):
         if name not in state.versions:
             raise importlib.metadata.PackageNotFoundError(name)
@@ -113,8 +117,8 @@ def floor(text):
     return found[0] if found else "1.0"
 
 
-def requirements_double(monkeypatch, state, root):
-    """Answer ``importlib.metadata.requires`` for preprocessing from ``state.requires``.
+def requirements_double(state, root):
+    """Give preprocessing's metadata (``distribution(...).requires``) ``state.requires``.
 
     ``state.requires`` starts as ``root``'s requirements (:func:`release_requirements`), each
     requirement installed at its floor version (kept where the test set one) and normalization
@@ -133,13 +137,6 @@ def requirements_double(monkeypatch, state, root):
             url, commit = wanted.url.removeprefix("git+").rsplit("@", 1)
             state.normalization = (url, commit)
             state.direct_urls[NORMALIZATION] = git_record(commit, url)
-
-    def requires(name):
-        if name not in state.versions:
-            raise importlib.metadata.PackageNotFoundError(name)
-        return list(state.requires) if name == DISTRIBUTION else []
-
-    monkeypatch.setattr(importlib.metadata, "requires", requires)
 
 
 def _meet_ranges(state, command):
