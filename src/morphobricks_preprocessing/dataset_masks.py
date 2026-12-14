@@ -38,6 +38,7 @@ from .mask_declare import (
     ignore_masks,
 )
 from .mask_scan import MaskReport, mask_thresholds
+from .mask_scan_windows import MASK_STEP_MEMORY, MaskStepMemoryRefused
 from .run.lock import OutputLockedError
 from .run.mask_step import MaskStep, MaskStepResult, describe_masks, prepare_mask_step
 from .validation import ValidationIssue, error, has_errors
@@ -208,6 +209,11 @@ def check_mask_step(
         result = describe_masks(step, progress=progress, thresholds=limits)
     except MaskChangedError as exc:  # changed since its header was read, or while read
         return MaskValidation(step, issues=(*step.issues, exc.issue), failure=CHANGED)
+    except MaskStepMemoryRefused as exc:  # not within the memory limit (roadmap B5)
+        action = "Allow more memory, or save the masks as tiled TIFF or OME-Zarr."
+        refused = error(exc.code, str(exc), (), action)
+        issues = (*step.issues, refused)
+        return MaskValidation(step, issues=issues, failure=UNUSABLE, detail=str(exc))
     except ValueError as exc:  # masks whose pixels cannot be used (planes, labels)
         unusable = error(UNUSABLE, f"The masks cannot be used: {exc}", (), "Correct the masks.")
         issues = (*step.issues, unusable)
@@ -234,7 +240,11 @@ def validate_masks(
 
     Every input left as None is the one the run in ``output_folder`` recorded (the experiment
     folder too). The masks' pixels are read, each between two fingerprints (with
-    ``verify_content`` also its content SHA-256), under the output folder's lock.
+    ``verify_content`` also its content SHA-256), under the output folder's lock, within 1 GiB
+    of working memory: an image's masks are read whole when their plan fits, else by row bands
+    with the same results, or refused (``mask_step_memory``). For another limit, pass
+    ``memory_limit`` to :func:`.run.mask_step.prepare_mask_step` and call
+    :func:`check_mask_step`.
     """
     step = prepare_mask_step(
         experiment,
@@ -251,6 +261,7 @@ __all__ = [
     "CHANGED",
     "ERRORS",
     "LOCKED",
+    "MASK_STEP_MEMORY",
     "NO_DESCRIPTION",
     "NO_MASKS",
     "REFUSED",

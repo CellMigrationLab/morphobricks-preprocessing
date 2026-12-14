@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -143,6 +143,59 @@ def mask_window_plan(
     with _mask_source(mask, masks_folder, experiment_root, memory_limit) as (source, _, _):
         plan = _plan(source, bounds, (0,), memory_limit)
     return replace(plan, channels=(), shape=plan.shape[1:])
+
+
+@dataclass(frozen=True)
+class MaskWindows:
+    """One mask held open for several window reads (the windowed mask step, roadmap B5).
+
+    :meth:`plan` and :meth:`read` are :func:`mask_window_plan` and :func:`read_mask_window` on
+    the open file, except that :meth:`read` returns the stored values unchecked, as
+    :func:`.read.read_mask_plane` does: the caller checks the labels of the whole plane.
+    """
+
+    mask: MaskFile
+    source: _Source
+    mapping: AxisMapping
+    path: Path
+    memory_limit: int
+
+    def plan(self, bounds: Bounds) -> WindowPlan:
+        """Return the plan of a window read of any plane, from the header (no pixel is read)."""
+        plan = _plan(self.source, bounds, (0,), self.memory_limit)
+        return replace(plan, channels=(), shape=plan.shape[1:])
+
+    def read(self, bounds: Bounds, *, z: int | None = None, t: int | None = None) -> np.ndarray:
+        """Return the window of the plane at ``z`` and ``t`` as stored, without a label check.
+
+        Raises
+        ------
+        WindowBoundsError, WindowMemoryError, ValueError
+            As :func:`read_mask_window`, for bounds, memory and planes.
+        """
+        wanted = _wanted_plane(self.mask, z, t)
+        z, t = (wanted[r] if self.mapping.index_of(r) is not None else None for r in ("Z", "T"))
+        source, mapping, path = self.source, self.mapping, self.path
+        return _read_source(source, mapping, path, bounds, (0,), z, t, self.memory_limit)[0]
+
+
+@contextmanager
+def open_mask_windows(
+    mask: MaskFile, masks_folder: Path | None, experiment_root: Path, *, memory_limit: int
+) -> Iterator[MaskWindows]:
+    """Open a mask for window reads; arguments as :func:`read_mask_window`.
+
+    Raises
+    ------
+    WindowLayoutError
+        If its pages cannot be read in parts (also a codec whose memory is not measured).
+    PlaneReadError
+        If the file cannot be read as an image.
+    ValueError
+        If the mask is not the 2D plane its header gave, or is stored with a lossy codec.
+    """
+    with _mask_source(mask, masks_folder, experiment_root, memory_limit) as (source, mapping, path):
+        yield MaskWindows(mask, source, mapping, path, memory_limit)
 
 
 @contextmanager

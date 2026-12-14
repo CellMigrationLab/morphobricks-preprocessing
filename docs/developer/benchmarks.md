@@ -130,6 +130,52 @@ cells at 2048 px, 0.38 s before, 0.041 s after. The former function's time on th
 mostly its sort of every pixel (about 2.5 s of the 4096 px case alone), not its loop of
 per-label `ndimage.label` (about 0.15 s); the loop dominates when labels are spread out.
 
+## Mask step by row bands (roadmap B5, 13 December 2026)
+
+`python tools/benchmark_mask_step.py --side N` (one fresh process per route, a synthetic
+`uint8` binary tissue mask, 255 on tissue with holes and cut lines crossing many bands, written
+as a 512 px tiled deflate TIFF) on a 4-core Linux container with 15 GiB of memory, Python 3.13,
+other jobs idle. The whole-plane route is the scan as before this change (`scan_masks` with no
+`memory_limit`); the windowed route is `memory_limit=1GiB`, whose plan chooses bands of rows
+from the headers. Both routes give the same report (SHA-256 of the report without `versions`,
+first 16 hex digits).
+
+| Side | Route | Band rows | Time | `tracemalloc` peak | Peak RSS | Report |
+|---:|---|---:|---:|---:|---:|---|
+| 12,000 | whole plane | - | 0.7 s | 412 MiB | 497 MiB | `066944478d9cae66` |
+| 12,000 | windowed | 277 | 1.6 s | 12.2 MiB | 96 MiB | `066944478d9cae66` |
+| 40,000 | whole plane | - | 8.8 s | 4,579 MiB | 4,685 MiB | `5b7776a096cb6226` |
+| 40,000 | windowed | 83 | 20.3 s | 12.7 MiB | 101 MiB | `5b7776a096cb6226` |
+
+The 40,000 px mask is 1.5 GiB of pixels, about the size of a CMU-1 tissue mask. The windowed
+route is about 2.3 times slower here: its bands (83 rows) are thinner than the file's tiles
+(512 rows), so each tile is decoded about six times; the band height comes from the plan's
+worst case (`B_BAND`, a band of distinct labels), not from this mask. Its plan (512 MiB of
+bands, half the limit) is far above its measured peak for the same reason.
+
+`--stages` (`tracemalloc`, inputs not counted; review of PR #670). Whole-plane scan of two
+512 x 512 masks: per pixel with few labels 33.8 (`uint8`), 34.7 (`uint16`), 38.0 (`uint32`)
+and 50.0 (`int64`); 43.9 per pair of labels sharing a pixel (`uint16` noise of 4096 labels
+against a shuffled copy); 91.0 per label (every pixel its own `uint32` label, counted label by
+label). The plan takes 38 + 2 per byte of the pixel type per pixel, 48 per pair, 112 per label
+and 1 MiB fixed (`B_PIXEL`, `B_PIXEL_ITEM`, `B_PAIR`, `B_LABEL`, `B_FIXED`), with the labels and
+pairs bounded from the headers (`label_bound`). Checked on 234 pairs of masks (9 pixel types at
+512 px, 8- and 16-bit and some 32-bit at 1024 px; few labels, noise, runs at the runs-route limit, one label per pixel, mirrored,
+transposed and shuffled partners): every measured peak is at most 0.93 of that bound with the
+actual labels and pairs; `tests/test_mask_step_windows_route.py` checks the plan bounds the
+whole-plane step's peak (reads included) on masks holding every label their type can hold. One
+band, 1000 px plane and 200-row bands carrying one band's sums: 12.0 (binary noise), 68.8 (two
+alternating labels), 25.6 (blocks of 7 px labels), 104.0 (every pixel its own label);
+`B_BAND` = 160 bounds these.
+
+One plane's whole read (`read_mask_plane`, `tracemalloc`, peak per byte its storage decodes for
+it, `masks.read.plane_read_pixels`; 2048 x 2048 and 512 x 512, `uint8` and `uint16`, random
+labels): a plane per page 1.0 to 1.25; a tiled deflate page 2.6 to 3.6 (4.2 on a 512 px
+`uint8` page, within the 1 MiB fixed term); a volumetric TIFF read whole 2.3 to 3.1, and 1.0
+to 2.8 with tiles deeper than the stack (counted padded to whole tiles: without the padding,
+up to 33 times the stack); OME-Zarr chunks of one plane 2.5 to 3.1, of every plane 1.5 to 2.2.
+`READ_FACTOR` = 4 bounds these (review of PR #670).
+
 ## Channel identity (`check_channel_identity`, three channels)
 
 | Units | Images per unit | Time | Traced |

@@ -98,3 +98,18 @@ def test_measure_reports_a_call_that_does_not_repeat_itself():
     found = harness.measure(lambda: next(calls), 2, warmup=0, trace=False)
     assert not found["digest_stable"] and found["peak_traced_bytes"] is None
     assert len(found["wall_seconds"]["values"]) == 2
+
+
+def test_the_mask_step_benchmark_scans_both_routes_to_the_same_report(tmp_path, capsys):
+    # Roadmap B5: a tiny side, each route in its own process; the digests must agree.
+    mask_step = importlib.import_module("benchmark_mask_step")
+    folder = tmp_path / "bench"
+    assert (
+        mask_step.main(["--folder", str(folder), "--side", "1100", "--memory-limit", "4MiB"]) == 0
+    )
+    routes = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [r["route"] for r in routes] == ["whole_plane", "windowed"]
+    assert routes[0]["memory_limit"] is None and routes[1]["memory_limit"] == 4 << 20
+    assert {r["planned"]["route"] for r in routes} == {"windowed"}
+    assert routes[0]["report_sha256"] == routes[1]["report_sha256"]
+    assert SHA256.fullmatch(routes[0]["report_sha256"])

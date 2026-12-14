@@ -30,7 +30,7 @@ shown to give identical outputs. The groups (``--group``, all by default):
   units of three channels.
 
 Private names used on purpose (this repository's, not public API; update the tool when they
-change): ``mask_scan._scan_plane`` and, through ``benchmark_reads``,
+change): ``mask_scan._scan_plane`` with ``mask_scan._add_plane`` and, through ``benchmark_reads``,
 ``benchmark_run_workers.write_zarr``.
 
 ``object_sides()`` and its region helpers are MorphoFeature's, not this repository's, and are
@@ -106,6 +106,7 @@ def histogram_cases(sides: tuple[int, ...]) -> Iterator[Case]:
 def mask_cases(sides: tuple[int, ...]) -> Iterator[Case]:
     """Yield the mask step's kernels on the cells and nuclei masks of one plane, per side."""
     from morphobricks_preprocessing.mask_scan import (
+        _add_plane,
         _scan_plane,
         mask_thresholds,
         pair_counts,
@@ -136,7 +137,7 @@ def mask_cases(sides: tuple[int, ...]) -> Iterator[Case]:
             pieces: dict = {name: [] for name in masks}
             single: dict = {name: [] for name in masks}
             totals: dict = {}
-            _scan_plane(masks, pieces, single, totals, limits)
+            _add_plane(_scan_plane(masks, limits), pieces, single, totals)
             return pieces, single, totals
 
         yield Case("masks", f"check_labels_{side}", params, labels)
