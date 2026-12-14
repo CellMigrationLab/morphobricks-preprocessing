@@ -268,14 +268,18 @@ def _only_copies(output: Path, staged: Path) -> bool:
 
     A discard stopped after removing the record leaves such a folder, and so does a committed
     publication whose record was lost: then a staged file may be the only copy of one the
-    manifest in place names (review pa I1). It is kept when a staged file's SHA-256 is one
-    the manifest in place records while the output folder's file of that name is another,
-    or when that manifest is there but cannot be read (nothing tells the two apart). With no
-    manifest in place nothing names the staged files, and they are discarded.
+    manifest in place names (review pa I1). A committed generation always holds its report
+    page, written after its staged manifest and moved last, so only a folder that still holds
+    ``report.html`` can be one: a run interrupted while it staged its files, before its
+    manifest (a Ctrl-C), never is, and is discarded (review of #677, F1). Such a folder is
+    kept when a staged file's SHA-256 is one the manifest in place records while the output
+    folder's file of that name is another, or when that manifest is there but cannot be read
+    (nothing tells the two apart). With no manifest in place nothing names the staged files,
+    and they are discarded.
     """
     staged_files = [staged / name for name in MOVED_IN_ORDER if (staged / name).is_file()]
     manifest = output / MANIFEST_FILENAME
-    if not staged_files or not os.path.lexists(manifest):
+    if not (staged / REPORT_HTML_FILENAME).is_file() or not os.path.lexists(manifest):
         return False
     try:
         named = _recorded_digests(json.loads(manifest_bytes(manifest).decode("utf-8")))

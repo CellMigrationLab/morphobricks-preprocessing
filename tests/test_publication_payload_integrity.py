@@ -15,14 +15,19 @@ import json
 import pytest
 from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
+import morphobricks_preprocessing.run.generation as generation_module
+import morphobricks_preprocessing.run.outputs as outputs_module
+from described_tree import run_described
 from morphobricks_preprocessing import MANIFEST_FILENAME, read_manifest
 from morphobricks_preprocessing.image_qc_record import IMAGE_QC_FILENAME
 from morphobricks_preprocessing.manifest import file_sha256
 from morphobricks_preprocessing.run.generation import (
     PUBLICATION_RECORD,
+    PUBLISH_FOLDER,
     PublicationIncompleteError,
     finish_publication,
 )
+from test_publication import TYX, first_generation
 from test_publication_record_damage import committed_unfinished, files
 
 
@@ -64,6 +69,37 @@ def test_a_lost_record_whose_table_is_also_in_place_is_discarded(tmp_path, monke
     (staged / OUTPUT_FILENAME).write_bytes((out / OUTPUT_FILENAME).read_bytes())
     assert finish_publication(out) == "discarded"
     assert not staged.exists() and file_sha256(out / OUTPUT_FILENAME) == _table_sha(out)
+
+
+@pytest.mark.parametrize("change", ["qc_edited", "table_removed", "manifest_corrupt"])
+def test_a_run_interrupted_before_its_manifest_is_still_discarded(tmp_path, monkeypatch, change):
+    # Review of #677, F1: a Ctrl-C while a run stages its files, before its manifest, leaves
+    # no record and no staged manifest either; it was never committed (no report page is
+    # staged yet), so it is discarded and the next run works, whatever the output holds.
+    root, out = first_generation(tmp_path)
+    if change == "qc_edited":  # the staged QC table is then the manifest's, the one in place not
+        (out / IMAGE_QC_FILENAME).write_text("edited\n", encoding="utf-8")
+    elif change == "table_removed":
+        (out / OUTPUT_FILENAME).unlink()
+    else:  # a run to repair it: the manifest in place cannot be read
+        (out / MANIFEST_FILENAME).write_text("{trunc", encoding="utf-8")
+    mode = {"mode": "full"} if change == "manifest_corrupt" else {}
+
+    def interrupted(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(outputs_module, "write_manifest", interrupted)
+        # Killed before its own clean-up: the folder is left for the next run to judge.
+        patch.setattr(generation_module, "finish_publication", lambda output: None)
+        with pytest.raises(KeyboardInterrupt):
+            run_described(root, TYX, output_folder=out, **mode)
+    staged = out / PUBLISH_FOLDER
+    left = {p.name for p in staged.iterdir()}
+    assert left and MANIFEST_FILENAME not in left and PUBLICATION_RECORD not in left
+    assert finish_publication(out) == "discarded"
+    assert not staged.exists()
+    assert run_described(root, TYX, output_folder=out, **mode).written
 
 
 # I2: a readable matching record, staged files that do not match it ---------------------------

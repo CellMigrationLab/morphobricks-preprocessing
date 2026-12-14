@@ -188,6 +188,7 @@ def run_log_refusal(
             log,
             f"it is not directly in the output folder, and the earlier run's {MANIFEST_FILENAME} "
             "there cannot be read, so the experiment and masks folders it recorded are not known",
+            f"directly in the output folder {Path(output).resolve()}, for example run.log there",
         )
     return log_refusal(log, folders, output)
 
@@ -201,9 +202,14 @@ def _at_top(log: str | os.PathLike, output: str | os.PathLike) -> bool:
     return len(parts_below(Path(log).resolve(), Path(output)) or ()) == 1
 
 
-def _refused(log: str | os.PathLike, why: str) -> str:
-    """Say that the log is not opened, why, and what to do."""
+def _refused(
+    log: str | os.PathLike,
+    why: str,
+    where: str = "outside the experiment and masks folders, for example run.log in the output "
+    "folder",
+) -> str:
+    """Say that the log is not opened, why, and where to give it instead."""
     return (
         f"The log {log} was not opened: {why}. Nothing was written. Give --log another file, "
-        "outside the experiment and masks folders, for example run.log in the output folder."
+        f"{where}."
     )

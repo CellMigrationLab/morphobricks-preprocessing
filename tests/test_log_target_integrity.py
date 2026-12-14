@@ -150,6 +150,7 @@ def test_an_unreadable_manifest_refuses_a_log_it_may_have_protected(
     assert main_described(_convert(clean, tmp_path, "--log", str(log))) == 1
     out = _refused(capsys, log)
     assert MANIFEST_FILENAME in out
+    assert "Give --log another file, directly in the output folder" in out
     assert _tree(clean.masks) == before
     assert not (tmp_path / "copies").exists()
 
