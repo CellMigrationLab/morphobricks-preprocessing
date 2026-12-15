@@ -106,7 +106,7 @@ def test_the_folder_does_not_depend_on_the_order_the_routes_or_the_runs(run):
             complete(run, *order[: number + 1])
         found.append(files(run.masks_root / FOLDER))
         shutil.rmtree(run.masks_root / "HET")
-    assert found[0] == found[1] and len(found[0]) == 3 * 6 + 1
+    assert found[0] == found[1] and len(found[0]) == 3 * 9 + 1
 
 
 def test_the_folder_is_the_one_the_shared_writer_gives_for_every_image_at_once(run, tmp_path):
@@ -226,7 +226,7 @@ def test_a_process_stopped_while_it_adds_pictures_harms_no_other_image(run, monk
         with pytest.raises(Stopped):
             make(run, B, route)
     named = json.loads((run.masks_root / FOLDER / "inspection.json").read_text("utf-8"))["files"]
-    assert len(named) == (6 if at == 1 else 12)  # the entries of B are pending at 2
+    assert len(named) == (9 if at == 1 else 18)  # the entries of B are pending at 2
     held = inspection_append.read_folder(run.masks_root / FOLDER, "tissue-mask")
     assert set(held.images) == {KEYS[A].path} and len(held.pending) == at - 1
     # another image goes on from there; then B, whose mask was published, is reused as it is

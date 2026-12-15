@@ -256,9 +256,24 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   `HETissue/inspection/CTRL/rep1/single/a/`) of small
   pictures (at most 1024 pixels a side) of each colour channel as read (`input.R.png`, ...) and
   of the mask drawn over it (`tissue.R.png`, ...), and one `inspection.json` for all of
-  them, which says what each picture shows. `--inspection none` (Python `RouteChoice(..., inspection="none")`) writes
-  only the mask; `full` writes the same pictures, as the mask itself is the full-resolution
-  region. The mask step never takes this folder for masks. Each image adds its own
+  them, which says what each picture shows. Three more, each with a legend and a caption, say
+  why a pixel is left out:
+  - `stain_hematoxylin.png` and `stain_eosin.png`: how much of each stain the rule measured
+    (brighter = more), with the rule's limit as an orange mark on the grey scale. Nuclei are
+    found where hematoxylin reaches its limit; red blood cells where eosin reaches its limit
+    and the colour is strongly red. Empty space is found from how dark the image is, not from
+    these maps. The scale is set for each image, so do not compare brightness between images;
+    each point is an average, so a nucleus smaller than a point looks dimmer than it is.
+  - `excluded.png`: what the mask leaves out, as it was left out: nuclei (light blue), red blood
+    cells (dark orange) and empty space (yellow) over the green channel. Very small spots are
+    ignored by the rule, so they stay in the mask. Where areas overlap, the last of the three
+    is on top.
+
+  That is nine pictures an image, usually 3 to 6 MB together. `--inspection none` (Python
+  `RouteChoice(..., inspection="none")`) writes
+  only the mask; `full` writes the same nine pictures, as the mask itself is the full-resolution
+  region (the stain maps are not written at full resolution). A mask written before these three
+  pictures existed keeps its six; for all nine, write it under another mask ID. The mask step never takes this folder for masks. Each image adds its own
   pictures, so you can write the images in several runs. Do not add or remove single files there:
   `tissue-mask` then refuses to add to the folder and says what to do. To remove one image's
   pictures, delete its whole folder. A picture you edit under its own name is replaced when its

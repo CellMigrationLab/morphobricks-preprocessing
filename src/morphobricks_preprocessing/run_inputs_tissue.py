@@ -66,9 +66,10 @@ class TissueMaskInputs:
         inspection
             ``"thumbnails"`` (the default, Spec ADR 0015 I2), ``"none"`` or ``"full"``: the
             pictures written with the mask, in ``<output mask ID>/inspection/`` (the input as
-            read and the mask over it, one per channel; ``"full"`` adds nothing, the mask file
-            being the full-resolution region); ``"none"`` writes nothing but the mask. Outside
-            the identity: a reused mask keeps the inspection it was written with.
+            read and the mask over it, one per channel, the two stain maps and what the mask
+            leaves out; ``"full"`` adds nothing, the mask file being the full-resolution region);
+            ``"none"`` writes nothing but the mask. Outside the identity: a reused mask keeps
+            the inspection it was written with.
 
         Returns
         -------

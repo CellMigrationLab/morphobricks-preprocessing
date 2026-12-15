@@ -52,6 +52,7 @@ from .he_tissue_rule import (
     estimates_white,
 )
 from .inspection_inventory import MODES, THUMBNAILS
+from .inspection_key import keyed_grid
 from .inspection_reduce import thumbnail_grid
 from .planes import DEFAULT_MEMORY_LIMIT, PlaneMemoryError, format_bytes
 from .windows import WindowLayoutError, WindowMemoryError
@@ -82,6 +83,10 @@ B_INSPECTION = 128
 """Peak bytes per thumbnail pixel of a mask's inspection pictures (reducing the three channels
 and the mask, then drawing them; measured 113-117, ``he_tissue_inspection``): at most 128 MiB,
 whatever the plane's size, as a thumbnail has at most 1024 x 1024 pixels."""
+B_SHOWN = 48
+"""More bytes per pixel of :func:`.inspection_key.keyed_grid` for the stain maps and the regions
+left out: six ``int64`` sums (``he_tissue_shown``), held from the first pass; with
+:data:`B_INSPECTION` the two cover the peak while they are drawn (measured 145 of 176)."""
 _COUNTING_BYTES = SUMS * 256 * 8
 # one channel's np.bincount output, live while a joint histogram is counted (about 1.6 MB)
 _ENTRY_BYTES = 1024
@@ -353,12 +358,14 @@ def tiled_plan(
 def inspection_bytes(shape: tuple[int, int], *, inspection: bool) -> int:
     """Return the memory of a mask's inspection pictures, 0 when they are not written.
 
-    :data:`B_INSPECTION` per pixel of the thumbnail grid (contract §23).
+    :data:`B_INSPECTION` per pixel of the thumbnail grid, :data:`B_SHOWN` per pixel of the grid
+    of the pictures with a legend (contract §23).
     """
     if not inspection:
         return 0
     rows, cols = thumbnail_grid(shape).shape
-    return rows * cols * B_INSPECTION
+    shown = keyed_grid(shape).shape
+    return rows * cols * B_INSPECTION + shown[0] * shown[1] * B_SHOWN
 
 
 def whole_plane_estimate(shape: tuple[int, int], *, white: bool, inspection: bool = False) -> int:
