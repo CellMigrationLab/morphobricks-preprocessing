@@ -138,8 +138,9 @@ class MaskInventory:
     issues
         Errors and warnings about the masks.
     ambiguous_excluded
-        The masks named by the error ``ambiguous_mask`` that could belong to excluded images
-        only (paths, sorted): no image in use is among the images each could be a mask of.
+        The masks whose pairing is ambiguous only between excluded images (paths, sorted): no
+        image in use is among the images each could be a mask of. They are not the error
+        ``ambiguous_mask``; they are listed with the warning ``mask_of_excluded_image``.
     """
 
     folder: Path | None
