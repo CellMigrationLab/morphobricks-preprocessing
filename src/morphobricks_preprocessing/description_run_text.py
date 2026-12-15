@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import PurePath
 
-from .channel_plan import channel_coverage, partial_repeats
+from .channel_plan import channel_coverage, missing_from_repeats, partial_repeats
 from .description import Description
 from .description_layouts import (
     DeclaredLayout,
@@ -266,9 +266,16 @@ def heterogeneous_issue(layouts: tuple[DeclaredLayout, ...]) -> ValidationIssue:
 PARTIAL_COVERAGE = "partial_channel_coverage"
 """The run's warning naming each biological repeat with a channel in only some imaging units."""
 
+MISSING_FROM_REPEATS = "channel_missing_from_repeats"
+"""The run's warning naming each channel that whole biological repeats do not have."""
+
 
 def coverage_issues(description: Description) -> list[ValidationIssue]:
-    """Return the warning listing every partially represented repeat and channel, or nothing.
+    """Return the warnings about channels that not every imaging unit has, or nothing.
+
+    ``partial_channel_coverage`` lists every repeat that has a channel in only some imaging
+    units; ``channel_missing_from_repeats`` every channel that some repeats have and others do
+    not have at all (owner decision of 15 December 2026).
 
     Never a refusal: the table holds what was acquired (an absent channel is blank, never zero)
     and the coverage is recorded in the manifest. A brick asked to compare or normalize such a
@@ -276,18 +283,29 @@ def coverage_issues(description: Description) -> list[ValidationIssue]:
     records the imaging units that have it. The warning counts imaging units, the refusal
     images (issue #321).
     """
-    partial = partial_repeats(channel_coverage(description))
-    if not partial:
-        return []
-    return [
-        warning(
-            PARTIAL_COVERAGE,
+    coverage = channel_coverage(description)
+    found = []
+    if partial := partial_repeats(coverage):
+        text = (
             "Some biological repeats have a channel in only some of their imaging units (partial "
             "presence). Their images are measured as acquired: the missing channel is blank in "
-            "the histogram table, never zero.",
-            partial,
+            "the histogram table, never zero."
+        )
+        action = (
             "No action needed for this run. Later analyses that pool such a channel over a "
             "whole repeat refuse it (A_SCOPE_INCOMPLETE) unless you choose to use only the "
-            "imaging units that have it; that choice is recorded.",
+            "imaging units that have it; that choice is recorded."
         )
-    ]
+        found.append(warning(PARTIAL_COVERAGE, text, partial, action))
+    if missing := missing_from_repeats(coverage):
+        text = (
+            "Some channels were not imaged in every biological repeat. The images are measured "
+            "as acquired: the missing channel is blank in the histogram table, never zero."
+        )
+        action = (
+            "Check that the channels of each folder are declared correctly. If they are, no "
+            "action is needed for this run: a result about such a channel rests only on the "
+            "biological repeats that have it."
+        )
+        found.append(warning(MISSING_FROM_REPEATS, text, missing, action))
+    return found
