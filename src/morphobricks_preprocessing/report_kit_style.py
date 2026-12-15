@@ -300,7 +300,8 @@ section.action h2 { font-size: 20px; margin: 4px 0 6px; }
 figure.shown { background: none; border: 2px solid transparent; border-radius: 8px;
   min-width: 0; padding: 0; }
 figure.shown.hot { border-color: var(--hot); }
-figure.shown figcaption { color: var(--text-2); font-size: 12.5px; overflow-wrap: anywhere; padding: 4px 2px; }
+figure.shown figcaption { color: var(--text-2); font-size: 12.5px;
+  overflow-wrap: anywhere; padding: 4px 2px; }
 .pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 18px; margin-top: 14px; }
 .pair p { margin: 0; font-size: 13.5px; overflow-wrap: anywhere; }
