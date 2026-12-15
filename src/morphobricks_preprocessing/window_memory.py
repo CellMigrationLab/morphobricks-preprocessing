@@ -222,11 +222,13 @@ def zarr_read_work(result_nbytes: int, chunks_nbytes: int, measured: bool) -> in
     histogram (a run's planes and blocks), the chunks are counted once, as before #569: those
     estimates also count the binning's arrays, which are not alive during the read and are larger
     than what the read holds beyond that term (measured 0.29 to 0.59 of the estimate, #529), and
-    their block shapes set the image QC values (contract §19).
+    their block shapes set the image QC values (contract §19). A read only also counts
+    :data:`OPEN_BYTES`, as a window does: what any zarr read holds whatever its size (its peak
+    was up to 5 times a plan of 100 KiB without it, #569).
     """
     if measured:
         return chunks_nbytes
-    return result_nbytes + (1 + ZARR_DECODE_COPIES) * chunks_nbytes
+    return OPEN_BYTES + result_nbytes + (1 + ZARR_DECODE_COPIES) * chunks_nbytes
 
 
 def grid_cache_bytes(

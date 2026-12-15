@@ -573,12 +573,13 @@ It gives:
   output per shard, or a copy to native byte order or to Y before X), and for a preview's block
   also the block before it, still held while the block is read. Such a read fetches only the
   chunks it decodes (zarr's merging of a shard's byte ranges across gaps is turned off for it,
-  `zarr_input.without_coalescing`). That plan bounds the read's traced peak
-  (`tests/test_zarr_plane_memory.py`), and the plane is read whole only when it fits the
-  limit. A run's plan, with a histogram, is unchanged. Not covered: whole planes
-  read within the memory limit (`planes.read_plane` of one plane, the run's histograms, the
-  conversion), whose estimate is not stated as an upper bound for any codec: they read every
-  codec tifffile decodes;
+  `zarr_input.without_coalescing`), and the plan adds what any zarr read holds whatever its
+  size (`window_memory.OPEN_BYTES`, as a window's does, so it holds under 1 MiB too). That plan
+  bounds the read's traced peak (`tests/test_zarr_plane_memory.py`), and the plane is read
+  whole only when it fits the limit. A run's plan, with a histogram, is unchanged. Not
+  covered: whole TIFF planes read within the memory limit (`planes.read_plane` of a TIFF
+  plane), and every read with a histogram (the run's histograms, the conversion, of TIFF or
+  OME-Zarr planes), whose estimates are not stated as an upper bound for any codec;
 - `read_mask_window(fov, mask_type, *, t, z, bounds, level=0, memory_limit=...)`: an exact window
   of one mask plane as a `(h, w)` array, bitwise the same as that slice of `read_mask`, in the
   mask's stored integer (or boolean) pixel type: labels are unchanged, never relabelled, cast or

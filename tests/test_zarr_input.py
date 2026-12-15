@@ -31,6 +31,7 @@ from morphobricks_preprocessing import (
     zarr_input,
 )
 from morphobricks_preprocessing import run as run_module
+from morphobricks_preprocessing.window_memory import OPEN_BYTES
 from morphobricks_preprocessing.zarr_input import ngff_axes
 from tiff_tree import write_data, write_file
 from zarr_tree import write_bioformats2raw, write_ngff, write_plate, zarr_major
@@ -556,8 +557,7 @@ def test_memory_limit_applies_to_stores(tmp_path):
 
 
 def smallest_limit(path, mapping, bin_count=None):
-    layout = plane_layout(path, mapping, memory_limit=1, bin_count=bin_count)
-    return layout.block_memory_estimate
+    return plane_layout(path, mapping, memory_limit=1, bin_count=bin_count).block_memory_estimate
 
 
 @pytest.mark.parametrize(
@@ -612,13 +612,13 @@ def test_store_planes_in_blocks_give_the_same_histograms(tmp_path, dtype):
 
 
 def test_large_chunks_are_read_a_few_rows_at_a_time(tmp_path):
-    # One chunk per plane, larger than the limit allows for the whole plane (5 chunks, #569).
-    data = random_data((1, 64, 48), "uint16")
+    data = random_data((1, 64, 48), "uint16")  # one chunk per plane, over the limit
     path = write_ngff(tmp_path / "a.ome.zarr", data, "zyx")
     mapping = prefill_mapping("ZYX")
     layout = plane_layout(path, mapping, memory_limit=smallest_limit(path, mapping))
     assert layout.block_shape[0] < 64
-    preview = read_plane(path, mapping, memory_limit=layout.page_nbytes * 5 - 1, preview=True)
+    whole = layout.page_nbytes * 5 + OPEN_BYTES  # the whole read's plan (#569)
+    preview = read_plane(path, mapping, memory_limit=whole - 1, preview=True)
     assert preview.step >= 2
     np.testing.assert_array_equal(preview.pixels, data[0, :: preview.step, :: preview.step])
 

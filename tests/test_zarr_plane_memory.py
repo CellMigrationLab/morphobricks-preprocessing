@@ -5,7 +5,8 @@ else (``preview=True``) reads it in blocks into a reduced preview. On real store
 went over the limit (#569, measured in #529): the estimate counted every chunk once, but zarr
 holds a chunk's compressed and decoded buffers too, a sharded array fills an output buffer per
 shard before copying it into the result, and zarr 3.4 fetched the stored bytes between the
-chunks of a shard it decodes (the read now turns that off). The layouts below reproduce those
+chunks of a shard it decodes (the read now turns that off); under 1 MiB, what any zarr read
+holds whatever its size went over a tight plan too. The layouts below reproduce those
 stores in small: a plane in one chunk inside one shard of the whole array (SSBD ``71df7f94``),
 the same unsharded, an RGB plane in four chunks in one shard (SSBD ``0620364b``) and small
 chunks in larger shards (EBI S-BIAD1083). The peak is measured with ``tracemalloc`` in a fresh
@@ -66,6 +67,7 @@ READS = [  # store, limit, preview: whole reads, then reduced previews read in b
     ("rgb in four chunks in one shard", 4 * MIB, True),
     ("small chunks in shards", 4 * MIB, True),
     ("small chunks in shards", 8 * MIB, True),
+    ("small chunks in shards", 640 * 2**10, True),  # tight: zarr's own state counts
 ]
 
 
