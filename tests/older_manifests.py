@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+RUN_KEYS = ("consumer_check", "checks", "statistics_artifacts", "z_handling")
 ENTRY_KEYS = (
     "shape",
     "z_count",
@@ -20,7 +21,8 @@ def as_version_6(data: dict) -> dict:
     a size, and no ``reason``. ``plane_count`` was the image's rows, the same number.
     """
     data["manifest_version"] = "6"
-    data.pop("consumer_check")
+    for key in RUN_KEYS:
+        data.pop(key)
     for entry in data["files"]:
         for key in ENTRY_KEYS:
             entry.pop(key)

@@ -1,8 +1,9 @@
 """Spec ADR 0010 on real runs of plane images: the version 7 record, and what refuses it.
 
-Every run writes the acquisition sizes of every image, plane images included, and its version 7
-pixel sizes; ``RunInputs`` takes the sizes from the manifest, never from histogram rows, and
-refuses a record that was changed. A Z-stack is refused by the run exactly as before.
+Every run writes the acquisition sizes of every image, plane images included, its version 7
+pixel sizes, and the derived ``checks``, ``statistics_artifacts`` and ``z_handling``;
+``RunInputs`` takes the sizes from the manifest, never from histogram rows, and refuses a record
+that was changed. A Z-stack is refused by the run exactly as before.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from morphobricks_preprocessing import (
     AxisMapping,
     RunInputs,
     RunInputsError,
+    fov_identity,
     preflight,
     run_inputs,
 )
@@ -71,9 +73,13 @@ def test_p67_every_plane_image_records_its_sizes(plane_run):
     # The z-step its header holds is of an axis it does not have: unknown, and no warning.
     nothing = {"value": None, "unit": None, "source": "unknown", "reason": None}
     assert size(found, "Z") == {"role": "Z", **nothing}
+    assert data["statistics_artifacts"] == {"state": "computed"} and data["z_handling"] is None
 
 
-def test_p60e_a_plane_image_without_a_size_carries_the_reason(plane_run):
+def test_p60e_the_run_records_one_warning_for_the_images_without_a_size(plane_run):
+    (warning,) = manifest_data(plane_run)["checks"]
+    assert (warning["code"], warning["counts"]) == (WARNING, {"x": 1, "y": 1})
+    assert [i["path"] for i in warning["images"]] == [B]
     sizes = RunInputs.open(plane_run).pixel_sizes(B)
     assert [(sizes[r].source, sizes[r].reason) for r in "XYZ"] == [
         ("unknown", WARNING),
@@ -86,6 +92,19 @@ def test_p60e_a_plane_image_without_a_size_carries_the_reason(plane_run):
 @pytest.mark.parametrize(
     "edit",
     [
+        lambda d: d.pop("checks"),
+        lambda d: d.update(checks={}),
+        lambda d: d["checks"].append({"code": WARNING, "axis": "x"}),
+        lambda d: d["checks"][0].update(extra=1),
+        lambda d: d["checks"][0].update(code="W_OTHER"),
+        lambda d: d["checks"][0]["images"][0].pop("source"),
+        lambda d: d.pop("statistics_artifacts"),
+        lambda d: d.update(statistics_artifacts={"state": "not_computed"}),
+        lambda d: d.pop("z_handling"),
+        lambda d: d.update(z_handling="kept"),
+        lambda d: d.pop("image_qc"),
+        lambda d: d.update(image_qc=None),
+        lambda d: d.update(histogram_table_sha256=None, histogram_table_content_sha256=None),
         lambda d: size(d["files"][0], "Z").update(reason=WARNING),
         lambda d: size(d["files"][0], "X").pop("reason"),
         lambda d: d["files"][0].pop("shape"),
@@ -98,6 +117,46 @@ def test_p68_p88_a_manifest_breaking_a_version_7_rule_is_refused(plane_run, edit
         read_manifest(plane_run / "run_manifest.json")
     with pytest.raises(ManifestFormatError, match="Run preprocessing again"):
         RunInputs.open(plane_run)
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda d: d.update(checks=[]),
+        lambda d: d["checks"].append(d["checks"][0]),
+        lambda d: d["checks"][0]["counts"].update(x=2),
+        lambda d: d["checks"][0]["images"].pop(),
+        lambda d: d["checks"][0].update(axis="x"),
+        lambda d: d["checks"][0]["places"].append({"level": "run", "key": []}),
+        # Equal in Python, another value in the file.
+        lambda d: d["checks"][0]["counts"].update(x=1.0),
+        lambda d: d["checks"][0]["images"][0].update(z_count=True),
+        lambda d: d["checks"][0]["images"][0].update(z_count=1.0),
+    ],
+)
+def test_p91_checks_that_the_images_do_not_give_are_refused(plane_run, edit):
+    edited(plane_run, edit)
+    with pytest.raises(ManifestFormatError, match="checks are not the ones its images give"):
+        RunInputs.open(plane_run)
+
+
+def test_vc3_a_run_record_that_contradicts_its_images_is_never_written(plane_run):
+    manifest = read_manifest(plane_run / "run_manifest.json")
+    assert manifest.to_dict()["z_handling"] is None
+    with pytest.raises(ValueError, match="z_handling is 'kept'"):
+        replace(manifest, z_handling="kept").to_dict()
+
+
+def test_vc5_the_unit_of_a_folder_is_looked_up_once(plane_run, monkeypatch):
+    inputs = RunInputs.open(plane_run)
+    asked = []
+    real = fov_identity.fov_identity
+    monkeypatch.setattr(
+        fov_identity, "fov_identity", lambda d, labels: asked.append(labels) or real(d, labels)
+    )
+    found = fov_identity.checked_images(inputs.description(), inputs.files * 50)
+    assert len(found) == 100 and len(asked) == 2
+    assert found[:2] == fov_identity.checked_images(inputs.description(), inputs.files)
 
 
 def test_vc2_run_inputs_never_takes_a_size_from_the_rows(plane_run):
@@ -162,9 +221,17 @@ def test_a_version_6_run_is_opened_with_the_sizes_its_version_gives(plane_run):
     inputs = RunInputs.open(plane_run)
     found = {f.key[0]: (f.z_count, f.t_count, f.c_count) for f in inputs.fovs()}
     assert found == {"ctrl": (1, 3, 1), "drug": (1, 2, 1)}
-    assert inputs.manifest.files[0].shape is None
+    assert inputs.manifest.files[0].shape is None and inputs.manifest.checks is None
     sizes = inputs.pixel_sizes(B)  # as written: nothing is added to it
     assert (sizes["X"].source, sizes["X"].reason) == (None, None)
+
+
+@pytest.mark.parametrize("key", ["checks", "statistics_artifacts", "z_handling"])
+def test_a_version_6_manifest_never_holds_a_version_7_key(plane_run, key):
+    value = manifest_data(plane_run)[key]
+    edited(plane_run, lambda d: as_version_6(d).update({key: value}))
+    with pytest.raises(ManifestFormatError, match=f"version 6 but holds {key}"):
+        read_manifest(plane_run / "run_manifest.json")
 
 
 def test_a_version_6_run_counts_its_channels_by_their_ids(plane_run):
@@ -207,6 +274,9 @@ def test_a_recorded_volume_is_refused_before_anything_is_served(plane_run):
             found.update(image_kind="volume", plane_statistics="not_computed_volume")
             found.update(statistics_rows=0)
             size(found, "Z").update(reason=WARNING)
+        data.update(statistics_artifacts={"state": "not_computed", "reason": "all_volumes"})
+        data.update(histogram_table_sha256=None, histogram_table_content_sha256=None)
+        data.update(image_qc=None, z_handling="kept")
 
     edited(plane_run, volumes)
     assert read_manifest(plane_run / "run_manifest.json").files[0].image_kind == "volume"

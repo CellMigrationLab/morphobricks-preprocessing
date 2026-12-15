@@ -42,10 +42,12 @@ from .image_qc_record import KEY as IMAGE_QC_KEY
 from .image_qc_record import recorded_image_qc
 from .lab_links import KEY as LAB_LINKS_KEY
 from .lab_links import recorded_lab_links
+from .manifest_checks import recorded_checks
 from .manifest_fields import (
     optional_text,
     recorded_flag,
     recorded_masks,
+    with_universal_newlines,
 )
 from .manifest_files import (
     AXES_FROM as AXES_FROM,  # re-exported (moved)
@@ -69,10 +71,12 @@ from .manifest_versions import (
     TABLE_DIGESTS,
     UnsupportedVersionError,
     check_version,
+    recorded_or_current,
     recorded_version,
 )
 from .manifest_versions import MANIFEST_VERSION as MANIFEST_VERSION
 from .manifest_versions import READ_VERSIONS_TEXT as READ_VERSIONS_TEXT
+from .manifest_volume import check_run_record
 from .narrow_ranges import NarrowRange
 from .projection_run import KEY as PROJECTION_KEY
 from .projection_run import recorded_projection
@@ -183,7 +187,8 @@ class RunManifest:
         SHA-256 of the bytes of the histogram table written with this manifest
         (``plane_histograms.parquet``): its integrity, so a table changed or replaced
         afterwards is detected. In a version 5 manifest, its ``csv_sha256`` (of
-        ``plane_histograms.csv``).
+        ``plane_histograms.csv``). None, as the next one, when every image is a volume: no
+        table is written (Spec ADR 0010 VC1).
     histogram_table_content_sha256
         The table's content digest (Spec ADR 0008 PQ6): its identity, the same whatever
         ``pyarrow`` version or platform wrote the bytes; what consumers record as provenance.
@@ -231,7 +236,8 @@ class RunManifest:
         (key left out) if none.
     image_qc
         The image QC table written with the run (:mod:`.image_qc_record`: file, SHA-256,
-        metric version and settings); None (key left out) in manifests written before it.
+        metric version and settings). Null in version 7 when every image is a volume; None in
+        an older manifest without the key.
     ignored_masks
         The mask types the run skipped and the SHA-256 of ``ignored_masks.toml``
         (:mod:`.ignored_masks`, v0.10.1); None (key left out) when the run skipped none.
@@ -239,6 +245,10 @@ class RunManifest:
         The consumer check (Spec ADR 0009, :mod:`.consumer_record`): the checked form when the
         run was checked for a consumer, else ``{"consumer": None, "available": [...]}``.
         Required in a version 7 manifest; None only in a version 6 or 5 manifest read back.
+    checks, statistics_artifacts, z_handling
+        The recorded warnings (:mod:`.manifest_checks`), whether the tables were computed, and
+        whether Z-stacks were kept or projected (:mod:`.manifest_volume`): Spec ADR 0010 VC5,
+        VC1, VZ32. Required in version 7 and derived from the entries; None before it.
     schema_version
         Version of the histogram table format, as text: ``"6"`` (``"5"`` in a version 5
         manifest).
@@ -252,7 +262,7 @@ class RunManifest:
     settings: RunSettings
     mapping: AxisMapping
     files: tuple[FileEntry, ...]
-    histogram_table_sha256: str
+    histogram_table_sha256: str | None
     histogram_table_content_sha256: str | None = None
     versions: dict[str, str] = field(default_factory=dict)
     written_at: str = ""
@@ -271,6 +281,9 @@ class RunManifest:
     image_qc: dict | None = None
     ignored_masks: dict | None = None
     consumer_check: dict | None = None
+    checks: tuple[dict, ...] | None = None
+    statistics_artifacts: dict | None = None
+    z_handling: str | dict | None = None
     schema_version: str = str(SCHEMA_VERSION)
     manifest_version: str = MANIFEST_VERSION
 
@@ -292,10 +305,11 @@ class RunManifest:
         Raises
         ------
         ValueError
-            If it is not a version 7 manifest with both table digests and its
-            ``consumer_check`` (only version 7 is written), or its version does not match its
-            content verification
-            (:func:`.manifest_versions.check_version`): the reader would refuse it.
+            If it is not a version 7 manifest (the only one written) with its
+            ``consumer_check`` and ``checks``, its tables and Z record do not agree with its
+            entries (:func:`.manifest_volume.check_run_record`), or its version does not match
+            its content verification (:func:`.manifest_versions.check_version`): the reader
+            would refuse it.
         """
         self._check_written()
         data = {
@@ -342,30 +356,38 @@ class RunManifest:
         optional = {"masks": self.masks, DESCRIPTION_KEY: self.experiment_description}
         optional[PROJECTION_KEY] = self.projection
         optional[LAB_LINKS_KEY] = recorded_lab_links(self.lab_links)
-        optional[IMAGE_QC_KEY] = recorded_image_qc(self.image_qc)
         optional[IGNORED_KEY] = recorded_ignored(self.ignored_masks)
         data.update({key: value for key, value in optional.items() if value is not None})
         data[CONSUMER_KEY] = recorded_consumer_check(self.consumer_check)  # required (ADR 0009)
+        data[IMAGE_QC_KEY] = recorded_image_qc(self.image_qc)  # null without a table (VC1)
+        data["checks"] = list(recorded_checks(self.checks))
+        data["statistics_artifacts"] = self.statistics_artifacts
+        data["z_handling"] = self.z_handling
         return data
 
     def _check_written(self) -> None:
         """Refuse a manifest the writer does not write: the reader would refuse it."""
-        if (
-            self.manifest_version != MANIFEST_VERSION
-            or not self.histogram_table_content_sha256
-            or self.consumer_check is None
-        ):
+        if self.manifest_version != MANIFEST_VERSION or self.consumer_check is None:
             raise ValueError(
-                f"only a version {MANIFEST_VERSION} manifest with both histogram table digests "
-                f"and its consumer_check is written; this one is version "
-                f"{self.manifest_version!r}"
+                f"only a version {MANIFEST_VERSION} manifest with its checks and its "
+                f"consumer_check is written; this one is version {self.manifest_version!r}"
             )
+        self._agreeing()
         check_version(
             self.manifest_version,
             recorded_flag(self.settings.verify_content, "verify_content"),
             [(f.relative_path, f.content_sha256) for f in self.files],
             self.experiment_description is not None,
         )
+
+    def _agreeing(self) -> RunManifest:
+        """Return the manifest, refusing a version 7 one whose images contradict its record."""
+        if self.manifest_version != MANIFEST_VERSION:
+            return self
+        tables = (self.histogram_table_sha256, self.histogram_table_content_sha256, self.image_qc)
+        recorded = (self.statistics_artifacts, self.z_handling)
+        check_run_record(self.files, recorded, self.projection, tables)
+        return self
 
     @classmethod
     def from_dict(cls, data: dict) -> RunManifest:
@@ -378,6 +400,7 @@ class RunManifest:
         """
         try:
             version = recorded_version(data)
+            of_version_7 = _version_7_fields(data, version)
             settings = data["settings"]
             mapping = data["axis_mapping"]
             return cls(
@@ -392,8 +415,6 @@ class RunManifest:
                     verify_content=recorded_flag(settings["verify_content"], "verify_content"),
                 ),
                 mapping=AxisMapping(str(mapping["axes"]), tuple(mapping["roles"])),
-                # Before the entries: a key of another version is named first.
-                consumer_check=_recorded_consumer(data, version),
                 files=tuple(file_from_data(f, version) for f in data["files"]),
                 **_table_digests(data, version),
                 versions={str(k): str(v) for k, v in data.get("versions", {}).items()},
@@ -421,11 +442,11 @@ class RunManifest:
                 experiment_description=_recorded_description(data.get(DESCRIPTION_KEY)),
                 projection=recorded_projection(data.get(PROJECTION_KEY)),
                 lab_links=recorded_lab_links(data.get(LAB_LINKS_KEY)),
-                image_qc=recorded_image_qc(data.get(IMAGE_QC_KEY)),
                 ignored_masks=recorded_ignored(data.get(IGNORED_KEY)),
+                **of_version_7,
                 schema_version=str(data["schema_version"]),
                 manifest_version=str(version),
-            )
+            )._agreeing()
         except ManifestFormatError:
             raise
         except UnsupportedVersionError as exc:  # a later version's manifest: plainly refused
@@ -445,18 +466,13 @@ def _malformed(exc: Exception) -> ManifestFormatError:
     return ManifestFormatError(f"The manifest is incomplete or malformed: {said}. {RERUN}")
 
 
-def recorded_or_current(data: dict) -> str:
-    """Return the manifest data's version when it is one this package reads, else the current."""
-    version = data.get("manifest_version")
-    return version if version in TABLE_DIGESTS else MANIFEST_VERSION
-
-
 def _table_digests(data: dict, version: str) -> dict[str, str | None]:
     """Return the histogram table's digests a manifest of ``version`` records.
 
-    Version 6: ``histogram_table_sha256`` and ``histogram_table_content_sha256``, both
+    Versions 7 and 6: ``histogram_table_sha256`` and ``histogram_table_content_sha256``, both
     required, and no ``csv_sha256`` (ADR 0008: a manifest holding it, or missing either digest,
-    is a manifest of another version). Version 5: its ``csv_sha256`` (no content digest).
+    is a manifest of another version). Version 7: both null when no table was written (VC1).
+    Version 5: its ``csv_sha256`` (no content digest).
     """
     keys = TABLE_DIGESTS[version]
     others = {key for held in TABLE_DIGESTS.values() for key in held if key not in keys}
@@ -467,6 +483,8 @@ def _table_digests(data: dict, version: str) -> dict[str, str | None]:
             f"{version} manifest never records: it is a manifest of another version. {RERUN}"
         )
     values = [data[key] for key in keys]  # a missing digest: KeyError, refused as incomplete
+    if version == MANIFEST_VERSION and values == [None, None]:
+        return dict.fromkeys(keys)
     if any(not isinstance(value, str) or len(value) != 64 for value in values):
         raise ManifestFormatError(
             f"The manifest's {', '.join(keys)} must be SHA-256 digests (64 hexadecimal "
@@ -477,24 +495,33 @@ def _table_digests(data: dict, version: str) -> dict[str, str | None]:
     return {"histogram_table_sha256": values[0], "histogram_table_content_sha256": None}
 
 
-def _recorded_consumer(data: dict, version: str) -> dict | None:
-    """Return a manifest's ``consumer_check``: required in version 7, absent in 6 and 5.
+VERSION_7_KEYS = (CONSUMER_KEY, "checks", "statistics_artifacts", "z_handling")
+"""The keys version 7 requires and versions 6 and 5 never hold (Spec ADR 0009, ADR 0010)."""
 
-    Read strictly (:func:`.consumer_record.recorded_consumer_check`), never dropped or added.
+
+def _version_7_fields(data: dict, version: str) -> dict[str, object]:
+    """Return :data:`VERSION_7_KEYS` and ``image_qc``: read strictly, never dropped or added.
+
+    Version 7 requires ``image_qc`` too (null without a table); an older manifest may lack it.
     """
     if version != MANIFEST_VERSION:
-        if CONSUMER_KEY in data:
+        stray = [key for key in VERSION_7_KEYS if key in data]
+        if stray:
             raise ManifestFormatError(
-                f"The manifest says version {version} but holds {CONSUMER_KEY}, which a version "
-                f"{version} manifest never records: it is a manifest of another version. {RERUN}"
+                f"The manifest says version {version} but holds {', '.join(stray)}, which a "
+                f"version {version} manifest never records: it is a manifest of another version. "
+                f"{RERUN}"
             )
-        return None
+        return {IMAGE_QC_KEY: recorded_image_qc(data.get(IMAGE_QC_KEY))}
+    found = {key: data[key] for key in VERSION_7_KEYS}  # missing: KeyError, incomplete
     try:
-        return recorded_consumer_check(data[CONSUMER_KEY])  # missing: KeyError, incomplete
+        found[CONSUMER_KEY] = recorded_consumer_check(found[CONSUMER_KEY])
     except ConsumerRecordError as exc:
         raise ManifestFormatError(
             f"The manifest's {CONSUMER_KEY} is malformed: {exc}. {RERUN}"
         ) from exc
+    found["checks"] = recorded_checks(found["checks"])
+    return {**found, IMAGE_QC_KEY: recorded_image_qc(data[IMAGE_QC_KEY])}
 
 
 def _recorded_description(value: object) -> dict | None:
@@ -558,25 +585,12 @@ def parse_manifest(raw: bytes, path: str | os.PathLike) -> RunManifest:
         try:
             data = json.loads(text)
         except json.JSONDecodeError as exc:
-            raise _with_universal_newlines(text, exc) from exc
+            raise with_universal_newlines(text, exc) from exc
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ManifestFormatError(f"{path} is not a valid manifest: {exc}") from exc
     if not isinstance(data, dict):
         raise ManifestFormatError(f"{path} is not a valid manifest.")
     return RunManifest.from_dict(data)
-
-
-def _with_universal_newlines(text: str, error: json.JSONDecodeError) -> json.JSONDecodeError:
-    """Return the error as the text with CR LF and CR read as LF reports it (position only).
-
-    Only the error's position is taken from the normalised text; it is never parsed for its
-    value. When it does not fail there, the original error stands.
-    """
-    try:
-        json.loads(text.replace("\r\n", "\n").replace("\r", "\n"))
-    except json.JSONDecodeError as normalised:
-        return normalised
-    return error
 
 
 def _parent(relative_path: str) -> str:

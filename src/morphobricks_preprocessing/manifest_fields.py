@@ -13,6 +13,8 @@ Pure: no I/O.
 
 from __future__ import annotations
 
+import json
+
 from morphobricks_normalization.channels import check_channel_ids
 
 from .axes import AxisMapping
@@ -189,3 +191,16 @@ def recorded_masks(data: object) -> dict | None:
     if not isinstance(data, dict) or not isinstance(data.get("files"), list):
         raise ValueError("its masks entry is not a mask list")
     return data
+
+
+def with_universal_newlines(text: str, error: json.JSONDecodeError) -> json.JSONDecodeError:
+    """Return the error as the text with CR LF and CR read as LF reports it (position only).
+
+    Only the error's position is taken from the normalised text; it is never parsed for its
+    value. When it does not fail there, the original error stands.
+    """
+    try:
+        json.loads(text.replace("\r\n", "\n").replace("\r", "\n"))
+    except json.JSONDecodeError as normalised:
+        return normalised
+    return error

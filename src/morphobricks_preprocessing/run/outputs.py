@@ -20,6 +20,7 @@ from morphobricks_normalization.table_format import EARLIER_FILENAME, OUTPUT_FIL
 from ..channel_identity import ChannelIdentityReport
 from ..design import DESIGN_FILENAME, write_experiment_design
 from ..discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
+from ..fov_identity import checked_images
 from ..image_qc_record import IMAGE_QC_FILENAME, image_qc_entry
 from ..image_qc_table import write_image_qc
 from ..intensity import IntensityReport
@@ -32,7 +33,9 @@ from ..manifest import (
     package_versions,
     write_manifest,
 )
+from ..manifest_checks import compute_checks
 from ..manifest_versions import MANIFEST_VERSION
+from ..manifest_volume import artifacts_state, z_handling
 from ..mask_scan import MASK_REPORT_FILENAME
 from .description_run import manifest_entry
 from .modes import FULL
@@ -59,6 +62,8 @@ def write_generation(
     masks, intensity, identity = checks
     described = run.description
     entries = _counted(rows.entries, records)
+    kinds = [entry.image_kind for entry in entries]
+    projection = _projection(pre)
     table = write_plane_histograms(records, staged / OUTPUT_FILENAME, channel_ids=ids)
     qc_sha256 = file_sha256(write_image_qc(rows.qc, staged / IMAGE_QC_FILENAME))
     design_sha256 = None
@@ -85,12 +90,15 @@ def write_generation(
         narrow_ranges=tuple(rows.narrow),
         calibration_sha256=pre.calibration.sha256,
         conversion_record_sha256=None if pre.conversion is None else pre.conversion.sha256,
-        projection=_projection(pre),
+        projection=projection,
         experiment_description=manifest_entry(described, masks, run.output, len(rows.entries)),
         lab_links=None if run.lab_links is None else run.lab_links.to_dict(),
         image_qc=image_qc_entry(qc_sha256),
         ignored_masks=pre.ignored.to_manifest(),
         consumer_check=run.consumer.record,  # Spec ADR 0009; the unchecked form without a pick
+        checks=tuple(compute_checks(checked_images(described.description, entries))),
+        statistics_artifacts=artifacts_state(kinds),
+        z_handling=z_handling(kinds, None if projection is None else projection["method"]),
         manifest_version=MANIFEST_VERSION,
     )
     manifest = _kept_time(manifest, run.previous[0])

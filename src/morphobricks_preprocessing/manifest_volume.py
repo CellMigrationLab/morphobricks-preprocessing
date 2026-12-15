@@ -15,8 +15,9 @@ records, besides ``axes`` and ``roles``:
   size, and the derived ``reason`` ``W_AXIS_UNCALIBRATED``. The conversion and projection records
   keep their own codec (:mod:`.recorded_sizes`), byte for byte.
 
-The writer and the reader check every field against the others (VC3) and refuse, never repair.
-Pure: no I/O.
+The top-level ``statistics_artifacts`` (VC1) and ``z_handling`` (VZ32) are derived from the
+entries and the projection; ``checks`` is :mod:`.manifest_checks`. The writer and the reader
+check every field against the others (VC3) and refuse, never repair. Pure: no I/O.
 
 This module is the record. The run still refuses every Z-stack before it reads a pixel
 (``z_stack_not_supported``), so every run published today holds plane images only.
@@ -38,6 +39,10 @@ NOT_COMPUTED_VOLUME = "not_computed_volume"
 UNKNOWN = "unknown"
 """The version 7 source of a size nothing gives (a ``null`` source is refused in version 7)."""
 AXIS_UNCALIBRATED = "W_AXIS_UNCALIBRATED"
+ARTIFACTS_COMPUTED = {"state": COMPUTED}
+ARTIFACTS_NOT_COMPUTED = {"state": "not_computed", "reason": "all_volumes"}
+KEPT = "kept"
+PROJECTED = "projected"
 SIZE_KEYS = ("role", "value", "unit", "source", "reason")
 DERIVED_KEYS = (
     "z_count",
@@ -239,3 +244,66 @@ def size_view(sizes: Iterable[RecordedSize], volume: bool) -> dict[str, Recorded
         s.role: replace(s, source=s.source or UNKNOWN, reason=size_reason(s.role, s.source, volume))
         for s in sizes
     }
+
+
+# What the run did with its images (VC1, VZ32) ------------------------------------------------
+
+
+def artifacts_state(kinds: Iterable[str]) -> dict:
+    """Return ``statistics_artifacts`` for the included images' kinds (VC1, VZ29)."""
+    kinds = list(kinds)
+    every = bool(kinds) and all(kind == VOLUME for kind in kinds)
+    return dict(ARTIFACTS_NOT_COMPUTED if every else ARTIFACTS_COMPUTED)
+
+
+def z_handling(kinds: Iterable[str], projection_method: str | None) -> str | dict | None:
+    """Return the run's ``z_handling`` (VZ32).
+
+    ``{"projected": method}`` for a run on projected copies, ``"kept"`` for a run holding
+    volumes, None when there was no Z-stack to choose for.
+
+    Raises
+    ------
+    ValueError
+        For a volume in a run on projected copies: every projected copy is a plane image.
+    """
+    volumes = VOLUME in set(kinds)
+    if projection_method is not None:
+        if volumes:
+            raise ValueError("the run is recorded as projected, but one of its images is a Z-stack")
+        return {PROJECTED: projection_method}
+    return KEPT if volumes else None
+
+
+def check_run_record(
+    files: Iterable[object],
+    recorded: tuple[object, object],
+    projection: Mapping | None,
+    tables: tuple[object, object, object],
+) -> None:
+    """Refuse a run record that disagrees with the entries, the projection or the tables (VC3).
+
+    Parameters
+    ----------
+    files
+        The manifest's file entries (their ``image_kind``).
+    recorded
+        ``(statistics_artifacts, z_handling)`` as recorded.
+    projection
+        The manifest's ``projection``, or None.
+    tables
+        The two histogram table digests and ``image_qc``: all recorded when the statistics are
+        ``computed``, all null when every image is a volume (no table is written, VC1).
+    """
+    kinds = [entry.image_kind for entry in files]
+    expected = (artifacts_state(kinds), z_handling(kinds, (projection or {}).get("method")))
+    for key, given, value in zip(
+        ("statistics_artifacts", "z_handling"), recorded, expected, strict=True
+    ):
+        if given != value:
+            raise ValueError(f"{key} is {given!r}, but the recorded images give {value!r}")
+    if [table is None for table in tables] != [expected[0] != ARTIFACTS_COMPUTED] * 3:
+        raise ValueError(
+            f"statistics_artifacts is {expected[0]!r}, so both histogram table digests and "
+            f"image_qc must be {'recorded' if expected[0] == ARTIFACTS_COMPUTED else 'null'}"
+        )

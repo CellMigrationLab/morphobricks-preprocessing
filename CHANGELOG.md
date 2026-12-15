@@ -263,7 +263,7 @@ v0.5.1: no run before v0.5.1 is read.)
   0010; roadmap C3, part 1).** Every entry of `files` has `shape`, `z_count`, `t_count`,
   `c_count`, `image_kind`, `plane_statistics` and `statistics_rows`; its `pixel_sizes` say
   `unknown` instead of null where nothing gives a size, with the reason `W_AXIS_UNCALIBRATED`
-  for an X or Y without a length.
+  for an X or Y without a length. `checks`, `statistics_artifacts` and `z_handling` are new.
   `RunInputs` takes the Z, T and C counts from these fields, never from histogram rows, and
   refuses a run whose fields or table rows disagree. **`RunInputs.pixel_sizes` gives the source
   `"unknown"` where it gave None**: a brick that checks the source against a list must accept it.
