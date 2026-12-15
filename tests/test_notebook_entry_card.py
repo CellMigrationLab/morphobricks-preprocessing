@@ -123,7 +123,13 @@ def test_a_default_cuda_is_shown_and_only_a_chosen_device_is_given(tmp_path):
     row = BRICK_DEFAULTS["fiberfeatures", "device"]
     device = {**DECLARED["common.device"], "default": row.value, "spec": row.citation}
     declaration = read_declaration("fiberfeatures", DEFAULTS, {**DECLARED, "common.device": device})
-    found = EntryCard(declaration, lambda *_: None, notebook_device="cpu")
+    replaced = {"execution": {"device_default": {"declared": "cuda", "reason": "no <GPU> here"}}}
+    records = [replaced, replaced, {"execution": {}}]
+    found = EntryCard(
+        declaration,
+        lambda _, output, *__: EntryResult(output, False, records.pop(0)),
+        notebook_device="cpu",
+    )
     found.folder.value = str(run.output)
     found.open_button.click()
     control = found.controls["common.device"]
@@ -135,3 +141,9 @@ def test_a_default_cuda_is_shown_and_only_a_chosen_device_is_given(tmp_path):
     assert control.label == control.options[0][0] and "device" not in found.settings()["common"]
     control.value = "cuda"
     assert found.settings()["common"]["device"] == "cuda"
+    said = "so the CPU is used: no &lt;GPU&gt; here"
+    assert found.check() and said in found.result.value  # before the run starts
+    found.run()
+    assert said in found.result.value
+    found.run()
+    assert "the CPU is used" not in found.result.value

@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import json
 import os
+import warnings
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -219,6 +220,9 @@ class EntrySettings:
     def __post_init__(self) -> None:
         object.__setattr__(self, "values", MappingProxyType(dict(self.values)))
         object.__setattr__(self, "sources", MappingProxyType(dict(self.sources)))
+        if self.device_default is not None:
+            frozen = MappingProxyType(dict(self.device_default))
+            object.__setattr__(self, "device_default", frozen)
 
     def record(self) -> dict[str, dict[str, object]]:
         """Return the run record's ``settings`` part: every key's value and source.
@@ -355,7 +359,7 @@ def resolve_settings(
         Returns why the brick's library (or this route) cannot compute on the GPU, None when it
         can. Needed by a brick whose default device is ``cuda``, and called, once, only when
         nobody named a device: ``cpu`` is then used where the GPU is not usable, with
-        :attr:`EntrySettings.device_default`; the brick warns before it runs. A device that was
+        :attr:`EntrySettings.device_default` and an :class:`EntryDeviceWarning`. A device that was
         named is never replaced: the brick refuses a ``cuda`` it cannot use.
 
     Raises
@@ -399,6 +403,7 @@ def resolve_settings(
             pending.append(declared)
     if problems:
         raise entry_setting_invalid(problems)
+    replaced = _settle_device(declaration, values, sources, cuda_problem)  # conditions read it
     _fix_conditional(pending, given, values, sources, inputs)
     missing = [
         MissingSetting(d.key, _allowed_text(d, inputs), d.help)
@@ -407,8 +412,16 @@ def resolve_settings(
     ]
     if missing:
         raise entry_setting_missing(declaration.brick, missing)
-    replaced = _settle_device(declaration, values, sources, cuda_problem)
     return EntrySettings(declaration.brick, values, sources, declaration, replaced)
+
+
+class EntryDeviceWarning(UserWarning):
+    """Nobody named a device, and the CPU is used in place of the default GPU."""
+
+
+def device_line(reason: str) -> str:
+    """Return the sentence that says the CPU is used in place of a default ``cuda``."""
+    return f"No device was chosen and the GPU cannot be used, so the CPU is used: {reason}"
 
 
 def _settle_device(
@@ -428,6 +441,7 @@ def _settle_device(
         if reason is None:
             return None
         values[key] = "cpu"
+        warnings.warn(device_line(reason), EntryDeviceWarning, stacklevel=3)
         return {"declared": "cuda", "reason": reason}
     return None
 

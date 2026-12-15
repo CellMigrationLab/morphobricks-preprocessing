@@ -2113,16 +2113,18 @@ closed list names it only for the notebook default, except in fiberfeatures, who
 is `cuda` (`entry_declaration.BRICK_DEFAULTS`; Spec ADR 0002 AR9, owner decision of 15 December
 2026). There, when nobody named a device, `resolve_settings` asks the brick's `cuda_problem` once:
 where the GPU is not usable the value is `cpu`, its source stays `spec_default`, and
-`EntrySettings.device_default` holds the declared default and the reason, for the brick's record
-(`execution.device_default`, outside the identity) and its warning. A named device, one from an
-earlier output's record included, is never replaced. The notebook card shows this default and gives
-no device while it is left there; the settings file to fill holds it as a comment. `defaults.toml`'s default is never applied to
-a value-changing setting. The record check (`check_entry_record`) requires each recorded setting
-to hold `value`, `source` and `affects_values`, and does not restrict `source` to `SOURCES` (ADR
-0007 lists the sources but does not say the record check refuses another). The closed list here is
-`entry_declaration.SPEC_DEFAULTS`, with `BRICK_DEFAULTS`. Beside the `<section>.<key>` settings, `entry_settings.json`
-holds one more key, the `inspection` inventory, declared with the `common.inspection` setting
-(§24).
+`EntrySettings.device_default` holds the declared default and the reason, and an
+`EntryDeviceWarning` says so. `build_record` writes it to `execution.device_default`, outside the
+identity, and the notebook card shows it after *Check* and after *Run*. Such a device declares
+`allowed` `["cpu", "cuda"]`. A named device, one from an earlier output's record included, is never
+replaced. The notebook card shows this default and gives no device while it is left there; the
+settings file to fill holds it as a comment. `defaults.toml`'s default is never applied to a
+value-changing setting. The record check (`check_entry_record`) requires each recorded setting to
+hold `value`, `source` and `affects_values`, and does not restrict `source` to `SOURCES` (ADR 0007
+lists the sources but does not say the record check refuses another). The closed list here is
+`entry_declaration.SPEC_DEFAULTS`, with `BRICK_DEFAULTS`. Beside the `<section>.<key>` settings,
+`entry_settings.json` holds one more key, the `inspection` inventory, declared with the
+`common.inspection` setting (§24).
 
 **21.4 The record** (`entry_record`, `entry_identity`, `entry_publish`). `morphobricks_entry.json`
 (sorted keys, UTF-8, LF, one-space indent, final newline), written last and never over an

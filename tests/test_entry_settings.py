@@ -10,10 +10,12 @@ import pytest
 
 from morphobricks_preprocessing import RunInputs
 from morphobricks_preprocessing import entry_errors as errors
+from morphobricks_preprocessing.entry_record import build_record
 from morphobricks_preprocessing.entry_settings import (
     BRICK_DEFAULTS,
     SPEC_DEFAULTS,
     DeclarationError,
+    EntryDeviceWarning,
     folder_values,
     read_declaration,
     resolve_settings,
@@ -295,10 +297,22 @@ def test_only_fiberfeatures_has_a_default_device_and_it_is_cuda():
             _with_device(brick, **changes)
 
 
+def _no_gpu(declaration, *args, **changes):
+    """Resolve where the GPU cannot be used: the CPU replaces a default, with its warning."""
+    asked = []
+    with pytest.warns(EntryDeviceWarning, match="the CPU is used: no GPU here"):
+        found = resolve_settings(
+            declaration, *args, cuda_problem=lambda: asked.append(1) or "no GPU here", **changes
+        )
+    assert asked == [1]
+    return found
+
+
 def test_a_default_cuda_is_the_gpu_or_else_the_cpu_with_its_reason():
-    used = resolve_settings(_with_device(), cuda_problem=lambda: None)
+    used = resolve_settings(_with_device(), notebook_device="cpu", cuda_problem=lambda: None)
     assert (used.values["common.device"], used.device_default) == ("cuda", None)
-    found = resolve_settings(_with_device(), cuda_problem=lambda: "no GPU here")
+    assert used.sources["common.device"] == "spec_default"  # not the notebook's device
+    found = _no_gpu(_with_device())
     assert found.device_default == {"declared": "cuda", "reason": "no GPU here"}
     record = found.record()["common.device"]
     assert (record["value"], record["source"]) == ("cpu", "spec_default")
@@ -321,12 +335,62 @@ def test_a_named_device_is_never_replaced(route, device):
     assert found.device_default is None
 
 
+@pytest.mark.parametrize("allowed", [["cuda"], ["cpu"], None])
+def test_a_default_cuda_needs_both_devices(allowed):
+    with pytest.raises(DeclarationError, match="needs allowed"):
+        _with_device(allowed=allowed)
+
+
+@pytest.mark.parametrize(("device", "missing"), [("cuda", False), ("cpu", True)])
+def test_a_setting_required_with_a_device_follows_the_device_used(device, missing):
+    """The device is settled before the conditions on it are read."""
+    defaults = {
+        "settings_version": 1,
+        "common": {
+            "device": {"unit": "", "help": "Device."},
+            "batch": {"unit": "", "help": "Batch."},
+        },
+    }
+    when = {"when": {"setting": "common.device", "equals": device}}
+    declared = {"common.device": DEVICE, "common.batch": {"type": "integer", "required": when}}
+    declaration = read_declaration("fiberfeatures", defaults, declared)
+    if missing:
+        with (
+            pytest.raises(errors.EntryError, match="common.batch"),
+            pytest.warns(EntryDeviceWarning),
+        ):
+            resolve_settings(declaration, cuda_problem=lambda: "no GPU here")
+    else:
+        assert _no_gpu(declaration).values["common.device"] == "cpu"
+
+
+def test_the_record_holds_the_replaced_default_whatever_the_brick_passes():
+    parts = {
+        "brick": {},
+        "run_folder": {"plane_histograms": {}},
+        "source": {},
+        "resolver": {},
+        "outputs": {},
+    }
+    replaced = build_record(**parts, settings=_no_gpu(_with_device()), execution={"threads": 1})
+    assert replaced["execution"] == {
+        "threads": 1,
+        "device_default": {"declared": "cuda", "reason": "no GPU here"},
+    }
+    used = resolve_settings(_with_device(), cuda_problem=lambda: None)
+    assert build_record(**parts, settings=used)["execution"] == {}
+    named = resolve_settings(_with_device(), {"settings_version": 1, "common": {"device": "cpu"}})
+    assert build_record(**parts, settings=named)["identity"] == replaced["identity"]
+
+
 def test_a_settings_template_holds_a_default_device_as_a_comment(tmp_path):
     text = settings_template(_with_device())
+    border = settings_template(_declaration())
+    assert f"keep_border_objects = false  # Spec default: {CITED}" in border.splitlines()
     assert f'# device = "cuda"  # Spec default: {CUDA.citation}' in text.splitlines()
     path = tmp_path / "settings.toml"
     path.write_text(text, encoding="utf-8")
-    found = resolve_settings(_with_device(), path, cuda_problem=lambda: "no GPU here")
+    found = _no_gpu(_with_device(), path)
     assert found.values["common.device"] == "cpu"  # nobody named it
     named = settings_template(_with_device(), given={"common.device": "cuda"})
     assert tomllib.loads(named)["common"]["device"] == "cuda"

@@ -34,7 +34,7 @@ import ipywidgets as widgets
 from . import _brick_settings as brick_settings
 from . import notebook_style as ui
 from .entry_record import EntryResult, default_output
-from .entry_settings import EntryDeclaration, SettingDeclaration, folder_values
+from .entry_settings import EntryDeclaration, SettingDeclaration, device_line, folder_values
 from .notebook_render import blocked_line
 
 Runner = Callable[[Path, Path, Mapping, bool], EntryResult]
@@ -226,7 +226,7 @@ class EntryCard:
             return False
         self._checked = self.settings()
         done = "Already computed with the same inputs: reused." if found.reused else "Ready to run."
-        self.result.value = ui.status("ok", "Check passed", [done])
+        self.result.value = ui.status("ok", "Check passed", [done, *_device_line(found)])
         self._changed()
         return True
 
@@ -241,7 +241,8 @@ class EntryCard:
             text = "Already computed with the same inputs: reused."
         else:
             text = "Done."
-        self.result.value = ui.status("ok", text, [html.escape(str(found.output))])
+        lines = [str(found.output), *_device_line(found)]  # ui.status escapes them
+        self.result.value = ui.status("ok", text, lines)
         return found
 
     def save(self) -> Path | None:
@@ -270,6 +271,13 @@ def _default_cuda(declared: SettingDeclaration) -> bool:
     """Return whether the setting is a device whose default is ``cuda``."""
     default = declared.spec_default
     return declared.name == "device" and default is not None and default.value == "cuda"
+
+
+def _device_line(found: EntryResult | None) -> list[str]:
+    """Return the line that says the CPU replaced a default ``cuda``, from the record, if it did."""
+    record = getattr(found, "record", None) or {}
+    replaced = record.get("execution", {}).get("device_default")
+    return [device_line(replaced["reason"])] if replaced else []
 
 
 def _wide() -> widgets.Layout:

@@ -244,6 +244,8 @@ def _declared(brick: str, key: str, item: Mapping, entry: object) -> SettingDecl
     if not isinstance(affects, bool):
         raise DeclarationError(f"{key}: affects_values is not true or false")
     spec = _spec_default(brick, key, item, kind)
+    if spec is not None and spec.value == "cuda" and set(allowed or ()) != {"cpu", "cuda"}:
+        raise DeclarationError(f"{key}: a default cuda needs allowed ['cpu', 'cuda']")
     fact = item.get("recorded_fact")
     if fact is not None and not isinstance(fact, str):
         raise DeclarationError(f"{key}: recorded_fact is not where the run records it")
