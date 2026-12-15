@@ -167,7 +167,7 @@ v0.5.1: no run before v0.5.1 is read.)
     unit is tagged is kept when the folder is checked again in the same notebook (#688).
   - Before an app's manifest is trusted, every file listed by every installed package is looked
     at, so a link under another name is found too. This happens only when such an app is
-    installed, and takes about half a second more for 56,000 files (#689).
+    installed, and takes about half a second for 56,000 files (#689).
   - An import finder is ignored only when its classes come from a real `.py` file. Any other one
     makes the installed apps unavailable, naming it; a run without an app is unaffected (#689).
 - **The report page says what the design allows, and no longer overstates it.** Biological
