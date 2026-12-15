@@ -124,6 +124,26 @@ def masks_axes_unknown_issue(paths: Sequence[str]) -> ValidationIssue:
     )
 
 
+def masks_unverified_issue(by_code: Mapping[str, Sequence[str]]) -> ValidationIssue:
+    """Refuse a projection while masks of the images could not be looked at (issue #563)."""
+    paths = sorted({p for found in by_code.values() for p in found})
+    why = "; ".join(
+        code + (f": {_few(sorted(set(found)))}" if found else "")
+        for code, found in sorted(by_code.items())
+    )
+    return error(
+        "projection_masks_unverified",
+        "The masks folder was given, but not every mask of the images to project could be "
+        "looked at, so it is not known whether they have depth slices (Z). Masks are never "
+        f"projected, and a mask that was not looked at is not taken for 2-D ({why}). Nothing "
+        "was written.",
+        paths,
+        "Fix the masks folder first (the mask check names each problem): select the folder "
+        "that exists and holds one subfolder per mask type, and rename, re-save or remove the "
+        "masks named. Or convert without a masks folder if these images have no masks.",
+    )
+
+
 def projection_failed_issue(path: str, refused: ProjectionRefused) -> ValidationIssue:
     """Refuse a projection that the pixels made impossible (overflow, undefined sum)."""
     return error(

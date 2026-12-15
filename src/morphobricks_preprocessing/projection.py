@@ -50,6 +50,18 @@ EXACT_FLOAT_INTEGER = 2**53
 _SPECIAL_NAN = 1
 _SPECIAL_INF = 2
 
+FLAG_BLOCK_PIXELS = 2**15
+"""The most pixels whose special-value flags are worked out at once (issue #435).
+
+The NaN and infinity flags of a float sum or mean are set, and checked, block by block, so
+their temporary masks are bounded by this size and not by the plane's."""
+
+SCRATCH_BYTES = 2**18
+"""The bytes one projection may use besides its whole planes (issue #435): the flag masks of
+one block (at most 4 bytes per pixel of :data:`FLAG_BLOCK_PIXELS`, 128 KiB), NumPy's casting
+buffer of an addition into a wider type (8192 items of at most 8 bytes, 64 KiB) and the
+array headers. :meth:`ProjectionDtype.working_nbytes` counts it for every projection."""
+
 _INTEGER_SUM_OUTPUT = {
     "uint8": "uint32",
     "uint16": "uint32",
@@ -164,7 +176,9 @@ class ProjectionDtype:
         """Return the bytes one projection holds at its peak.
 
         That is one input plane, the running plane, the output plane when it is another
-        type than the running one, and a one-byte flag per pixel for floats added up.
+        type than the running one, a one-byte flag per pixel for floats added up, and
+        :data:`SCRATCH_BYTES` for the temporaries of the arithmetic (issue #435: the flags'
+        masks are made block by block, never for the whole plane at once).
         """
         pixels = int(plane_shape[0]) * int(plane_shape[1])
         total = np.dtype(self.source_dtype).itemsize + self.accumulator_dtype.itemsize
@@ -172,7 +186,7 @@ class ProjectionDtype:
             total += self.output_dtype.itemsize
         if self.source_dtype in _FLOAT_INPUTS and self.method != "max":
             total += 1
-        return pixels * total
+        return pixels * total + SCRATCH_BYTES
 
 
 def _slice_bound(dtype: np.dtype, low: int, high: int) -> int:
@@ -340,8 +354,10 @@ class PlaneAccumulator:
         if self._count >= self.rule.slices:
             raise ValueError(f"more than the declared {self.rule.slices} slices were added")
         if self._special is not None:
-            self._special |= np.isnan(plane).astype(np.uint8) * _SPECIAL_NAN
-            self._special |= np.isinf(plane).astype(np.uint8) * _SPECIAL_INF
+            for block in _blocks(self._shape):
+                special, piece = self._special[block], plane[block]
+                special |= np.isnan(piece).astype(np.uint8) * _SPECIAL_NAN
+                special |= np.isinf(piece).astype(np.uint8) * _SPECIAL_INF
         if self._running is None:
             self._running = np.zeros(self._shape, dtype=self.rule.accumulator_dtype)
             if self.rule.method == "max":
@@ -388,17 +404,31 @@ class PlaneAccumulator:
 
     def _check_floats(self, running: np.ndarray) -> None:
         """Refuse a float sum that is infinite or undefined without an input to explain it."""
-        special = self._special
-        overflow = int(np.count_nonzero(np.isinf(running) & ((special & _SPECIAL_INF) == 0)))
+        overflow = undefined = 0
+        for block in _blocks(self._shape):
+            special, total = self._special[block], running[block]
+            overflow += int(np.count_nonzero(np.isinf(total) & ((special & _SPECIAL_INF) == 0)))
+            undefined += int(np.count_nonzero(np.isnan(total) & ((special & _SPECIAL_NAN) == 0)))
         if overflow:
             raise ProjectionRefused(
                 "projection_overflow",
                 f"The sum overflows to infinity (float64) at {overflow} pixels.",
             )
-        undefined = int(np.count_nonzero(np.isnan(running) & ((special & _SPECIAL_NAN) == 0)))
         if undefined:
             raise ProjectionRefused(
                 "projection_undefined",
                 f"The sum adds an infinity to its opposite at {undefined} pixels, "
                 "which is undefined.",
             )
+
+
+def _blocks(shape: tuple[int, int]) -> list[tuple[slice, slice]]:
+    """Return the blocks of a plane, in order, each of at most :data:`FLAG_BLOCK_PIXELS`."""
+    rows, columns = shape
+    width = max(1, min(columns, FLAG_BLOCK_PIXELS))
+    height = max(1, FLAG_BLOCK_PIXELS // width)
+    return [
+        (slice(y, y + height), slice(x, x + width))
+        for y in range(0, rows, height)
+        for x in range(0, columns, width)
+    ]

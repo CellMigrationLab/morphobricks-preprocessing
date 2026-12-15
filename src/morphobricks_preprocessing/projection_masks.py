@@ -6,6 +6,14 @@ masks folder is scanned for the masks of the images to project, from their heade
 (:func:`.masks.find_masks`, no pixels). A mask with more than one depth slice (Z), or with
 axes that are not named although it has more than Y and X (it might be 3-D, and no axis is
 guessed), refuses the whole projection. 2-D masks are left where they are.
+
+A scan that could not look at every mask of the images to project is no proof that they
+are 2-D (issue #563): the masks folder missing or refused (:data:`UNSCANNED_CODES`), masks
+that could not be paired with one image or were not followed (:data:`UNPAIRED_CODES`), or a
+mask of an image to project whose header could not be read (unreadable, or stored with a
+lossy codec) refuse the projection too (``projection_masks_unverified``). Other mask
+problems (a size that differs from the image, missing masks, masks of other images) are
+left to the run that uses the masks.
 """
 
 from __future__ import annotations
@@ -14,10 +22,23 @@ import os
 from collections.abc import Collection, Iterable
 
 from .discovery import DiscoveryResult
-from .masks import find_masks
+from .folder_rules import FOLDER_RULE_CODES
+from .links import LINK_CODES
+from .masks import MaskInventory, find_masks
 from .metadata import TiffMetadata
-from .projection_issues import masks_3d_issue, masks_axes_unknown_issue
+from .projection_issues import (
+    masks_3d_issue,
+    masks_axes_unknown_issue,
+    masks_unverified_issue,
+)
 from .validation import ValidationIssue
+
+UNSCANNED_CODES = frozenset({"masks_folder_not_found", *FOLDER_RULE_CODES})
+"""The masks-folder errors after which no mask of the folder is looked at."""
+
+UNPAIRED_CODES = frozenset({"ambiguous_mask", *LINK_CODES})
+"""The errors about mask files that are not paired with one image, or not followed: any of
+them could be a mask of an image to project."""
 
 
 def projection_mask_issues(
@@ -43,11 +64,13 @@ def projection_mask_issues(
     Returns
     -------
     list of ValidationIssue
-        ``projection_masks_3d`` and ``projection_masks_axes_unknown``, or nothing.
+        ``projection_masks_unverified``, ``projection_masks_3d`` and
+        ``projection_masks_axes_unknown``, or nothing.
     """
     if masks_folder is None:
         return []
     inventory = find_masks(masks_folder, discovery, headers)
+    unverified = _unverified(inventory, images)
     deep: dict[str, list[str]] = {}
     unknown: list[str] = []
     for mask in inventory.files:
@@ -58,8 +81,32 @@ def projection_mask_issues(
         elif not mask.axes and len(mask.shape) > 2:
             unknown.append(mask.path)
     issues = []
+    if unverified:
+        issues.append(masks_unverified_issue(unverified))
     if deep:
         issues.append(masks_3d_issue(deep))
     if unknown:
         issues.append(masks_axes_unknown_issue(sorted(unknown)))
     return issues
+
+
+def _unverified(inventory: MaskInventory, images: Collection[str]) -> dict[str, list[str]]:
+    """Return why masks of the images to project could not be looked at: paths by code.
+
+    A mask of another image (an excluded one, or one not projected) is not counted. A mask
+    whose header was not read is listed under the inventory's error that names it
+    (``unreadable_mask``, ``mask_lossy_codec``).
+    """
+    unread = {m.path for m in inventory.files if m.image in images and not m.shape}
+    found: dict[str, list[str]] = {}
+    for issue in inventory.issues:
+        if not issue.is_error:
+            continue
+        if issue.code in UNSCANNED_CODES | UNPAIRED_CODES:
+            found.setdefault(issue.code, []).extend(issue.paths)
+        elif unread.intersection(issue.paths):
+            found.setdefault(issue.code, []).extend(sorted(unread.intersection(issue.paths)))
+            unread.difference_update(issue.paths)
+    if unread:  # never expected: every header not read has its error
+        found.setdefault("mask_header_not_read", []).extend(sorted(unread))
+    return found
