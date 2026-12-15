@@ -111,7 +111,10 @@ noted.
   component-by-component reads and the `[snapshot]` verification.
 - C3. Volumes: #617 rebased or rebuilt on current `main`: volumes described, tagged and
   calibrated (`W_AXIS_UNCALIBRATED`, `W_MIXED_PLANES_AND_VOLUMES`), no histogram rows for them,
-  explicit Z requests, `RunInputs.check_consumer` (L).
+  explicit Z requests, `RunInputs.check_consumer` (L). In parts: each image's size and
+  calibration in the run record (`claude/volumes-1`), the rest of the record
+  (`claude/volumes-2`), calibration in effect, hand-off reads, resolver contract 5, the Z gate
+  opened, the notebook's choice (C6).
 - C4. Related issues, fixed with or before C3: #563, #436, #435, #71 (S each).
   Done on `claude/c4-projection-mask-fixes`: #563 (masks not looked at stop a projection,
   `projection_masks_unverified`), #436 (the notebook offers the slices every image has under its

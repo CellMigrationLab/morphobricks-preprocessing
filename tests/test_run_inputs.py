@@ -54,7 +54,7 @@ def test_planes_and_images_are_the_stored_values(clean):
 def test_pixel_sizes_carry_their_unit_and_source(clean):
     sizes = RunInputs.open(clean.output).pixel_sizes("ctrl/rep1/a.ome.tif")
     assert (sizes["X"].value, sizes["X"].unit, sizes["X"].source) == (0.5, "micrometer", "header")
-    assert sizes["Z"].value is None and sizes["Z"].source is None
+    assert sizes["Z"].value is None and sizes["Z"].source == "unknown"
 
 
 def test_masks_by_the_recorded_pairing(clean):
