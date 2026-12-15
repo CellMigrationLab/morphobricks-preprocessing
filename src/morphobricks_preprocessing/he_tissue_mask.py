@@ -437,9 +437,8 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
             found_differences = ["the stored file's pixels (output content_sha256)"]
         raise collision(relative, found_differences)
     keep = computed.preview.components.keep
-    rule = f"{ready.record['id']}_v{ready.record['version']}"
     roll_back_pending(run.masks_root, relative)  # before staging: it removes staged leftovers
-    staged = [stage(run, found, relative, rule, ready.inspection,
+    staged = [stage(run, found, line, ready.inspection,
                     lambda: whole_plane_pictures(computed.pixels, keep))]  # fmt: skip
     output = keep.astype(np.uint8)
     published(run, found, relative, staged,

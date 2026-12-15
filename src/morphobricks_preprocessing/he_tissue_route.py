@@ -148,7 +148,7 @@ def he_tissue_mask(
         inspection=pictures_of(ready.found, ready.relative) if written else None,
         inspection_note=None
         if result.published
-        else kept_note(run, ready.found, ready.relative, inspection),
+        else kept_note(run, ready.found, result.record, inspection),
     )
 
 
@@ -265,12 +265,12 @@ def _tiled_mask(
             totals.append(write_tiles(scratch, reader, found, record, plan, facts.white))
             totals.append(output_digest(scratch, plan, totals[0].tile_sha256, scratch=True))
             compress(scratch, temporary, plan)
+            line = {**known, "output": {**known["output"], "content_sha256": totals[1]}}
             staged.append(
                 stage(
                     run,
                     found,
-                    relative,
-                    _rule_name(record),
+                    line,
                     ready.inspection,
                     lambda: Pictures(facts.channels, mask_reduced(scratch, plan)),
                 )
@@ -291,11 +291,6 @@ def _tiled_mask(
     published(run, found, relative, staged,
               lambda: publish_file(run.masks_root, relative, write, finish))  # fmt: skip
     return published_result(run, found.relative_path, relative)
-
-
-def _rule_name(record: Mapping[str, Any]) -> str:
-    """Return a rule record's ID as the helper takes it (``he_tissue_v2``)."""
-    return f"{record['id']}_v{record['version']}"
 
 
 def _fractions(totals: object, pixels: int) -> dict[str, float]:

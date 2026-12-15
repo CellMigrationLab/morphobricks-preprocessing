@@ -38,10 +38,10 @@ import functools
 import os
 import secrets
 import shutil
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 import numpy as np
 
@@ -186,7 +186,7 @@ def _check_none(folder: Path, found: Fov, relative: str, *, new: bool) -> None:
             "there. Write it under another output mask ID, or rename the folder."
         )
     _settled(folder)
-    if _kept(folder, found) != NONE:
+    if _pictured(folder, found):  # in a folder that is not exactly tissue-mask's too
         raise ValueError(
             f"{pictures_of(found, relative)} holds the pictures of an earlier mask of "
             f'{found.relative_path}, and inspection = "none" writes no new ones. Remove that '
@@ -245,43 +245,58 @@ def reduced_channel(shape: tuple[int, int], bands: Iterable[tuple[int, np.ndarra
 
 
 def stage(
-    run: RunInputs,
-    found: Fov,
-    relative: str,
-    rule: str,
-    mode: str,
-    pictures: Callable[[], Pictures],
+    run: RunInputs, found: Fov, line: Mapping[str, Any], mode: str, pictures: Callable[[], Pictures]
 ) -> Path | None:
     """Write and check (IC1) a mask's inspection folder under a hidden temporary name.
 
-    ``pictures`` is called only when something is written. Returns the temporary folder, or
-    None with ``"none"``; on any failure it is removed.
+    ``line`` is the lineage record the mask is published with, its digests known: each picture's
+    ``source`` is taken from it (:func:`sources`). ``pictures`` is called only when something is
+    written. Returns the temporary folder, or None with ``"none"``; on any failure it is removed.
     """
     if mode == NONE:
         return None
-    name = f"{staging_prefix(relative)}{secrets.token_hex(8)}{TEMP_SUFFIX}"
-    staged = run.masks_root / name
+    prefix = staging_prefix(line["output"]["path"])
+    staged = run.masks_root / f"{prefix}{secrets.token_hex(8)}{TEMP_SUFFIX}"
     os.mkdir(staged)  # hidden: discovery skips it; the umask's mode, as the masks folder's files
     try:
-        _write(InspectionWriter(staged, declaration(), {SETTING_KEY: mode}, inputs=run), found,
-               relative, rule, pictures())  # fmt: skip
+        writer = InspectionWriter(staged, declaration(), {SETTING_KEY: mode}, inputs=run)
+        _write(writer, found, sources(line), pictures())
     except BaseException:
         shutil.rmtree(staged, ignore_errors=True)
         raise
     return staged
 
 
+def sources(line: Mapping[str, Any]) -> dict[str, dict[str, object]]:
+    """Return the ``source`` of each item's pictures, from the mask's lineage line.
+
+    The digests say which pixels they show: a reused mask's pictures are its own only when their
+    sources are those of its line (:func:`kept_note`).
+    """
+    source, output, rule = line["source"], line["output"], line["rule"]
+    image = {
+        "image": source["image"],
+        "plane": {"t": 0, "z": 0},
+        "image_sha256": source["content_sha256"],
+    }
+    mask = {
+        "mask": output["mask_id"],
+        "path": output["path"],
+        "rule": f"{rule['id']}_v{rule['version']}",
+        "mask_sha256": output["content_sha256"],
+    }
+    return {"input": image, "tissue": {**mask, **image}}
+
+
 def _write(
-    writer: InspectionWriter, found: Fov, relative: str, rule: str, pictures: Pictures
+    writer: InspectionWriter, found: Fov, source: Mapping[str, dict], pictures: Pictures
 ) -> None:
     """Write the ``input`` and ``tissue`` pictures of each channel, then ``inspection.json``."""
     key = ImageKey(found.key)
-    image = {"image": found.relative_path, "plane": {"t": 0, "z": 0}}
-    mask = {"mask": relative.split("/", 1)[0], "path": relative, "rule": rule, **image}
     for channel, reduced in zip(found.channel_ids, pictures.channels, strict=True):
-        writer.channel(key, "input", reduced, source=image, colour_scale=MEASURED,
+        writer.channel(key, "input", reduced, source=source["input"], colour_scale=MEASURED,
                        limits=LIMITS, channel=channel)  # fmt: skip
-        writer.overlay(key, "tissue", reduced, [pictures.mask], source=mask,
+        writer.overlay(key, "tissue", reduced, [pictures.mask], source=source["tissue"],
                        colour_scale=MEASURED, limits=LIMITS, channel=channel)  # fmt: skip
     writer.finish([key])
 
@@ -322,31 +337,56 @@ def published(
     return result
 
 
-def kept_note(run: RunInputs, found: Fov, relative: str, requested: str) -> str | None:
-    """Return what a reused mask says when it was written with another ``inspection``.
+def kept_note(run: RunInputs, found: Fov, line: Mapping[str, Any], requested: str) -> str | None:
+    """Return what a reused mask says of its pictures, None when they are those asked for.
 
-    The mask keeps the inspection it was written with (owner answer 3 of ADR 0015).
+    The mask keeps the inspection it was written with (owner answer 3 of ADR 0015). ``line`` is
+    its lineage record: pictures that are not of this mask (its publication stopped before they
+    replaced an earlier mask's) are said to be so, whatever was asked.
     """
-    kept = _kept(run.masks_root / folder_of(relative), found)
-    if kept == requested:
-        return None
-    if kept == NONE:  # "none", or pictures removed or never put in place: unknown
+    relative = line["output"]["path"]
+    folder = run.masks_root / folder_of(relative)
+    if not _pictured(folder, found):  # "none", or pictures removed or never put in place: unknown
+        if requested == NONE:
+            return None
         return (
             f"{relative} is reused as it is and has no inspection pictures in "
             f'{folder_of(relative)} (written with inspection = "none", or its pictures were '
             f'removed or never put in place); for inspection = "{requested}", write the mask '
             "under another output mask ID."
         )
+    where = pictures_of(found, relative)
+    try:
+        held = read_folder(folder, BRICK)
+    except InspectionError as exc:
+        return (
+            f"{relative} is reused as it is. {where} holds pictures, but whether they are of this "
+            f"mask cannot be checked: {folder_of(relative)} is not exactly an inspection folder "
+            f"tissue-mask wrote ({exc})."
+        )
+    expected = sources(line)
+    if any(
+        entry["source"] != expected.get(entry["item"])
+        for name, entry in held.record["files"].items()
+        if name in held.images.get(ImageKey(found.key).path, ())
+    ):
+        return (
+            f"{relative} is reused as it is, but the pictures in {where} are of an earlier mask, "
+            "not of this one (it was published, and its pictures were not put in place). Remove "
+            "that folder; for pictures of this mask, write it under another output mask ID."
+        )
+    kept = held.record["inspection"]
+    if kept == requested:
+        return None
     return (
         f'{relative} was written with inspection = "{kept}" and is reused as it is; for '
         f'inspection = "{requested}", write the mask under another output mask ID.'
     )
 
 
-def _kept(folder: Path, found: Fov) -> str:
-    """Return the ``inspection`` the folder records for an image, ``"none"`` without pictures."""
+def _pictured(folder: Path, found: Fov) -> bool:
+    """Return True when a picture of the image is in the folder, whoever the folder is."""
     try:
-        held, key = read_folder(folder, BRICK), ImageKey(found.key).path
-    except InspectionError:  # another's folder, or an image whose pictures cannot be named
-        return NONE
-    return str(held.record["inspection"]) if held is not None and key in held.images else NONE
+        return any(os.path.lexists(folder / name) for name in _pictures_names(found))
+    except InspectionError:  # an image whose pictures cannot be named has none
+        return False

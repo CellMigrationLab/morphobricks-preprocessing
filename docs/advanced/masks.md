@@ -261,8 +261,14 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   region. The mask step never takes this folder for masks. Each image adds its own
   pictures, so you can write the images in several runs. Do not add or remove single files there:
   `tissue-mask` then refuses to add to the folder and says what to do. To remove one image's
-  pictures, delete its whole folder. A mask already saved and reused
-  keeps the pictures it was written with; the command says so when you asked for others.
+  pictures, delete its whole folder. A picture you edit under its own name is replaced when its
+  mask is written again: keep edits elsewhere.
+- **One `tissue-mask` at a time per mask ID.** Two commands writing the same mask ID at once can
+  lose lines of `mask_lineage.jsonl`, and a mask without its line is refused later. Run them one
+  after the other, or give each its own `--to`.
+- **Masks already saved.** A mask already saved and reused keeps the pictures it was written
+  with; the command says so when you asked for others, or when the pictures there are of an
+  earlier mask.
 - **Masks written by an earlier version** (uncompressed, without a recorded purpose) are not
   reused, overwritten or added to: `tissue-mask` refuses their mask ID before reading anything
   and says how to rebuild: write the masks under a new ID with `--to` (then declare that one),

@@ -1067,7 +1067,7 @@ masks/                         masks folder, outside the experiment folder
 | Lossy codecs | A TIFF mask stored with a lossy codec (TIFF compression 6, 7, 33007 or 34892: JPEG; 33003, 33004, 33005 or 34712: JPEG 2000; 50001: WebP; 50002 or 52546: JPEG XL; 22610 or 34934: JPEG XR) is `mask_lossy_codec` (error), naming each mask and its codec (`Cells/a.tif: JPEG`): such a codec changes pixel values, so the labels read may not be the ones written (#360, owner decision of 24 November 2026). It is refused from the header, before any pixel is read, by the inventory (`check`, `run`, `preflight`, the mask step) and by the direct reads (`read_mask`, `read_mask_file`, the mask windows: `MaskLossyCodecError`, a `ValueError` whose message starts with the code). The mask is never decoded, repaired or converted: save it again uncompressed or with a lossless codec (zlib, LZW, Zstandard). |
 | Planes | A mask belongs to the image's planes (issue #36): its Z and T lengths (1 for an axis it lacks) must equal the image's under the confirmed axis roles, checked by `run` (`mask_planes_mismatch`, error; `mask_plane_issues`; not for an image with an axis error, §2). So a 2D mask belongs only to an image with one plane, and is refused for a time-lapse (Z-stacks are refused themselves, §2): the masks of an image with T > 1 must have the same T, one mask plane per time point, named in the mask's metadata (`TYX`) or stated for its type (`--mask-axes Cells=TYX`). A 2-D mask is never shared by several planes, whatever its metadata names (owner decision of 5 November 2026; a statement `YX` is `shared_mask_not_supported`). A mask's plane at index `i` along Z or T belongs to the image's rows with `z = i` or `t = i`. `read_mask(..., z=, t=)` reads one plane and requires `z` and `t` for a mask with those axes. `check` and the `masks` command have no confirmed roles and do not compare with the image. |
 | Folder | The masks folder must exist (`masks_folder_not_found`) and be outside the experiment folder (`masks_inside_experiment`), where its folders would be read as labels. The experiment may not be inside the masks folder (`experiment_inside_masks`), where its images would be read as masks of a type named after its folder, and the masks folder may not hold named-axis copies (`copies_inside_masks`: a conversion record, §17, anywhere in its tree, OME-Zarr stores not entered). The output folder may not be inside it (`output_inside_masks`), where the run's files would be read as masks; `check`, `run`, `masks` and `calibrate`, and the writers of the draft and of the description (`run.draft_file.save_draft`, `description_service.publish_answers`), check this against the masks folder given or recorded by the run in the output folder before they create the output folder, take its lock or write anything (`calibrate` and the description writers raise `OutputInsideMasksError`). Paths are compared resolved, every link followed (the rule of §1's links), and, for the folders that exist, by device and inode (another spelling of a folder on a file system that ignores case); the output folder against the experiment (`output_inside_experiment`) and the copy tree against the experiment (`copy_folder_overlaps_experiment`, §17) are compared the same way, with one helper, `links.relative_inside`. `check` given no `--masks` exits with 1 and the error when the recorded masks folder holds the output folder. An output folder that holds both the experiment and the masks folder (their parent) is allowed: the run writes only its named files and folders at its top level, and neither the experiment nor the masks walk enters it. `RunInputs.open` refuses a recorded run that breaks these rules (§9.1). All errors. |
-| Warnings | `mask_missing` (images without a mask of a type that other images have: their objects of that type cannot be measured), `mask_without_image` (files matching no image of the experiment), `mask_of_excluded_image` (masks of excluded images, not used), `mask_outside_type_folder` (files directly in the masks folder that are not TIFF masks). |
+| Warnings | `mask_missing` (images without a mask of a type that other images have: their objects of that type cannot be measured), `mask_without_image` (files matching no image of the experiment), `mask_of_excluded_image` (masks of excluded images, not used), `mask_outside_type_folder` (files directly in the masks folder that are not TIFF masks), `mask_in_inspection_folder` (TIFF files in `<mask type>/inspection/` that are not `tissue-mask`'s pictures, §15.3: never read as masks). |
 | Run | `run_experiment(..., masks_folder=..., mask_axes=...)` stops on a mask error and records the masks in the manifest's `masks` key (§9). Without masks, the run and its outputs are unchanged. |
 
 ### 15.1 The mask step (`mask_relationships.json`, report version 4)
@@ -1565,12 +1565,15 @@ collision ("stored uncompressed").
 mask-type folder. It is never the preprocessing run folder: a generated mask leaves "the run
 folder [...] unchanged" (ADR 0015 IC5), and ADR 0007 RE9 keeps every output out of it. It is not
 the root of the masks folder either, where each folder is a mask type and two mask IDs would
-share one image key. One `inspection/`, with one `inspection.json` (`brick` `"tissue-mask"`)
+share one image key. `tissue-mask` is not an ADR 0007 entry (it writes no run record, and an entry
+may not write into the masks folder); that its pictures go into the masks folder is the owner's
+decision (15 December 2026). One `inspection/`, with one `inspection.json` (`brick` `"tissue-mask"`)
 at its root, serves every image of the mask ID. Written through §24's writer, it holds for each
 of an image's channel IDs `<image key>/input.<channel>.png` (the RGB plane as read,
 `colour_scale` `"measured"`, limits 0 and 255) and `<image key>/tissue.<channel>.png` (the mask,
 a boolean region, over that channel). That is the declared inventory
-(`he_tissue_inspection.declaration()`; IC1 checks an image's pictures before its mask is
+(`he_tissue_inspection.declaration()`, declared in the code: with no entry there is no
+`entry_settings.json` to hold it, ADR 0015 I1a; IC1 checks an image's pictures before its mask is
 published); the stain maps and the regions the rule leaves out are not in it yet. Neither picture
 is declared `full`: the mask file is the full-resolution region, so `"full"` writes the same
 pictures (`inspection.json` records `"full"`). `"none"` renders and writes nothing but the mask.
@@ -1594,14 +1597,22 @@ names (a file or folder added, a picture missing, no record, another brick's, a 
 written with another `inspection` (its one record names one value); or when what it holds for this
 image is not exactly the pictures `tissue-mask` writes for it. Those, left by a mask no longer
 there, are replaced when the mask is written again, and refused with `"none"`, which writes none
-in their place. Nothing else is ever removed or overwritten. With pictures, an image in a
+in their place. So a picture edited under its own name is
+replaced too: keep edits elsewhere. Nothing else is ever removed or overwritten. A new mask with
+`"none"` is refused beside this image's pictures whatever else the folder holds. With pictures, an image in a
 condition folder named `inspection` is refused too: its mask would be in that folder.
 
 A reused mask keeps the inspection it was written with (owner answer 3):
 `TissueMaskResult.inspection_note` and the command say so when another was asked (a reused mask
-without pictures is said to have none, without guessing why); `TissueMaskResult.inspection` names
+without pictures is said to have none, without guessing why). Each picture's `source` names the
+mask's path, its rule and the digests of the image and the mask it shows (`image_sha256`,
+`mask_sha256`, its lineage line's `content_sha256`); when they are not those of the reused mask's
+line, the note says that the pictures are of an earlier mask (a process stopped before they were
+replaced). `TissueMaskResult.inspection` names
 the folder of the pictures a call wrote. Mask discovery skips `<mask type>/inspection/` when it
-holds `inspection.json`, so the mask step never takes the pictures for masks. The pictures are in
+holds `inspection.json`, so the mask step never takes the pictures for masks; a TIFF file there
+that the record does not name is the warning `mask_in_inspection_folder`. One process at a time
+writes a mask type: two at once can lose lines of `mask_lineage.jsonl` and pictures. The pictures are in
 no run record: `tissue-mask` writes none. Memory: both plans count the pictures,
 `B_INSPECTION` = 128 bytes per thumbnail pixel (measured 113-117; at most 128 MiB).
 
@@ -2285,8 +2296,8 @@ writes each image's pictures with `InspectionWriter` into a staged folder of the
 `put_image(staged, folder, brick, key)` moves them into the one `inspection/`, merging their
 entries into its `inspection.json`: the result is, byte for byte, the folder the writer gives for
 all its images at once, in whatever order they came. `read_folder` refuses a folder that is not
-exactly what its `inspection.json` (of that `brick`) names; system files (`.DS_Store`) are
-ignored. The first image's staged folder becomes `inspection/` by one rename; for the next ones
+exactly what its `inspection.json` (of that `brick`) names; system files (`.DS_Store`), and a
+folder they alone are left in, are ignored. The first image's staged folder becomes `inspection/` by one rename; for the next ones
 the record names the pictures first, then their folder is renamed into place. An image named with
 none of its pictures there is *pending* (a stopped process): it is ignored, and `drop_pending`
 removes its entries. One process at a time writes a folder.

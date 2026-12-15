@@ -249,7 +249,14 @@ def test_a_process_stopped_while_it_replaces_pictures_is_repaired(run, monkeypat
         stop(patched, at)
         with pytest.raises(Stopped):
             make(run, B)
-    (run.masks_root / made.path).unlink()  # published before the stop; asked for again
+    again = make(run, B)  # the plain second run: B was published before the stop
+    assert not again.published
+    if at == 1:  # the same rule on the same image: the pictures there are this mask's too
+        assert again.inspection_note is None
+    else:
+        assert "has no inspection pictures" in again.inspection_note
+    complete(run, *((A, B) if at == 1 else (A,)))
+    (run.masks_root / made.path).unlink()  # asked for again
     assert make(run, B).published
     complete(run, A, B)
     assert files(run.masks_root / FOLDER) == both
@@ -383,10 +390,11 @@ def test_none_never_leaves_an_earlier_masks_pictures_with_a_new_mask(run, monkey
     complete(run, B)
 
 
-def test_an_image_in_a_folder_named_inspection_is_refused(run):
-    found = SimpleNamespace(key=("inspection", "rep1", "single", "a"), channel_ids=("R",),
-                            relative_path="inspection/rep1/a.tif")  # fmt: skip
-    relative = "HET/inspection/rep1/a.tif"
+@pytest.mark.parametrize("name", ("inspection", "Inspection", "INSPECTION"))
+def test_an_image_in_a_folder_named_inspection_is_refused(run, name):
+    found = SimpleNamespace(key=(name, "rep1", "single", "a"), channel_ids=("R",),
+                            relative_path=f"{name}/rep1/a.tif")  # fmt: skip
+    relative = f"HET/{name}/rep1/a.tif"
     with pytest.raises(ValueError, match="is in a folder named inspection"):
         pictures.check_ready(run, found, relative, "thumbnails", new=True)
     pictures.check_ready(run, found, relative, "none", new=True)  # no pictures there
@@ -405,8 +413,130 @@ def test_discovery_skips_the_folder_only_with_its_record(run):
         discovery = discover_experiment(run.experiment_root, run.output_folder)
         found, issues = _folder_masks(run.masks_root, discovery, set(KEYS))
         listed = [mask.path for mask in found if mask.path.startswith("HET/")]
-        return listed, [str(issue) for issue in issues if "inspection" in str(issue)]
+        return listed, {issue.code: issue.paths for issue in issues}
 
-    assert scanned() == ([f"HET/{A}"], [])
+    hidden = "HET/inspection/rep1/a.tif"
+    deeper = "HET/CTRL/inspection/a.tif"  # below a condition: an ordinary folder
+    (run.masks_root / deeper).parent.mkdir()
+    (run.masks_root / deeper).write_bytes(b"")
+    listed, issues = scanned()
+    assert listed == [f"HET/{A}"]
+    assert issues == {"mask_in_inspection_folder": (hidden,), "mask_without_image": (deeper,)}
     (folder / "inspection.json").unlink()  # an ordinary folder of that name: never hidden
-    assert scanned()[1]
+    listed, issues = scanned()
+    assert {hidden, deeper} <= set(issues["mask_without_image"]) and len(issues) == 1
+
+
+# Whose pictures they are ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("route", ROUTES)
+def test_each_pictures_source_is_that_of_the_masks_line(run, route):
+    made = make(run, A, route, rule="he_tissue_v1")
+    files_of = json.loads((run.masks_root / FOLDER / "inspection.json").read_text("utf-8"))["files"]
+    line = made.record
+    image = {
+        "image": A,
+        "plane": {"t": 0, "z": 0},
+        "image_sha256": line["source"]["content_sha256"],
+    }
+    mask = {"mask": "HET", "path": f"HET/{A}", "rule": "he_tissue_v1",
+            "mask_sha256": line["output"]["content_sha256"]}  # fmt: skip
+    expected = {"input": image, "tissue": {**mask, **image}}
+    assert [e["source"] for e in files_of.values()] == [
+        expected[e["item"]] for e in files_of.values()
+    ]
+
+
+@pytest.mark.parametrize("route", ROUTES)
+@pytest.mark.parametrize("failure", (Stopped, OSError("disk")))
+def test_a_reused_mask_says_that_the_pictures_are_an_earlier_masks(
+    run, monkeypatch, route, failure
+):
+    made = make(run, A, rule="he_tissue_v1")
+    (run.masks_root / made.path).unlink()
+
+    def put(*args):
+        raise failure
+
+    with monkeypatch.context() as patched:
+        patched.setattr(pictures, "put_image", put)
+        with pytest.raises((Stopped, OSError)):
+            make(run, A, route, rule="he_tissue_v2")
+    for inspection in ("thumbnails", "none"):
+        again = make(run, A, route, rule="he_tissue_v2", inspection=inspection)
+        assert not again.published
+        assert "are of an earlier mask, not of this one" in again.inspection_note
+        assert made.inspection in again.inspection_note
+    shutil.rmtree(run.masks_root / made.inspection)  # as the note says
+    again = make(run, A, route, rule="he_tissue_v2")
+    assert "has no inspection pictures" in again.inspection_note
+
+
+def test_none_is_refused_beside_earlier_pictures_in_a_folder_that_is_not_exact(run, monkeypatch):
+    made = make(run, A)
+    (run.masks_root / FOLDER / "note.txt").write_text("mine", encoding="utf-8")
+    assert "cannot be checked" in make(run, A).inspection_note  # reused, and nothing claimed
+    (run.masks_root / made.path).unlink()
+    refused_before_any_read(
+        run, monkeypatch, "holds the pictures of an earlier mask", image=A, inspection="none"
+    )
+
+
+def test_system_files_in_a_folder_no_image_uses_do_not_keep_missing_pictures_named(run):
+    make(run, A)
+    make(run, B)
+    folder = run.masks_root / FOLDER
+    for image in (A, B):
+        shutil.rmtree(folder / KEYS[image].path)  # the user's, as the guide says
+    seen = folder / "CTRL" / "rep1" / ".DS_Store"
+    seen.write_bytes(b"x")
+    make(run, A)  # reused: cleans
+    assert json.loads((folder / "inspection.json").read_text("utf-8"))["files"] == {}
+    assert seen.is_file() and make(run, C).published
+    held = inspection_append.read_folder(folder, "tissue-mask")
+    assert set(held.images) == {KEYS[C].path} and not held.pending
+
+
+def test_a_folder_that_cannot_be_removed_keeps_its_entries(run, monkeypatch):
+    make(run, A)
+    make(run, B)
+    folder = run.masks_root / FOLDER
+    for path in (folder / KEYS[B].path).iterdir():
+        path.unlink()
+    before = files(folder)
+
+    def refused(path, *args, **kwargs):
+        raise PermissionError("not yours")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(inspection_append.Path, "rmdir", refused)
+        held = inspection_append.drop_pending(folder, "tissue-mask")
+    assert files(folder) == before and set(held.pending) == {KEYS[B].path}
+    assert not inspection_append.drop_pending(folder, "tissue-mask").pending  # once it can be
+
+
+def test_a_folder_named_as_a_temporary_record_is_ignored(run):
+    make(run, A)
+    mine = run.masks_root / FOLDER / ".inspection.json.mine.tmp"
+    mine.mkdir()
+    (mine / "x").write_text("1", encoding="utf-8")
+    left = run.masks_root / FOLDER / ".inspection.json.abcd1234.tmp"
+    left.write_text("{", encoding="utf-8")  # write_text_atomic's, stopped
+    assert make(run, B).published
+    assert (mine / "x").is_file() and not left.exists()
+
+
+def test_the_room_is_checked_again_just_before_the_pictures_are_moved(run, monkeypatch):
+    made = make(run, A)
+    (run.masks_root / made.path).unlink()
+    seen, real = run.masks_root / made.inspection / ".DS_Store", helper.publish_mask
+
+    def publish(*args):
+        seen.write_bytes(b"x")  # a user browses the old pictures meanwhile
+        return real(*args)
+
+    monkeypatch.setattr(helper, "publish_mask", publish)
+    with pytest.raises(OSError, match="does not hold exactly the pictures of this image"):
+        make(run, A)
+    assert seen.read_bytes() == b"x"

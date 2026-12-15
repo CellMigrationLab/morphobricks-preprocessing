@@ -1022,6 +1022,7 @@ Inspect the masks (the notebook's preview, or the printed "kept" share) before d
 The rule, its limits, where the files go, retries and reuse, and how a run without a masks folder
 gets one are explained on [Masks](masks.md#he-tissue-masks). The command stops at the first
 refusal; the masks of images written before it remain, as does a masks folder it created.
+Run one `tissue-mask` at a time for a mask ID: two at once can lose lines of `mask_lineage.jsonl`.
 
 Then declare the mask as `binary`, run preprocessing and `masks` again; the command prints these
 commands with your folders. Use the mask as a region (in the next tool's settings,

@@ -32,6 +32,7 @@ from he_tissue_tiles_tree import IMAGE, he_like  # noqa: E402
 from he_tissue_tree import declared, description, identities, rgb_run, tree  # noqa: E402
 from morphobricks_preprocessing import (  # noqa: E402
     RunInputs,
+    he_tissue_route,
     he_tissue_tiles,
     mask_lineage,
     prefill_mapping,
@@ -188,6 +189,35 @@ def test_a_reader_refuses_a_purpose_other_than_the_operations(tmp_path, verified
     lineage.write_text(made.line.replace('"tissue_region"', '"cells"'), encoding="utf-8")
     with pytest.raises(ValueError, match="purpose 'cells'"):
         read_lineage(run.masks_root / "HET")
+
+
+def test_a_compressed_file_unlike_the_checked_working_file_is_not_published(tmp_path, monkeypatch):
+    run = rgb_run(tmp_path, {"a.tif": he_like((120, 130), seed=1)})
+    before, real = tree(run.masks_root), he_tissue_route.compress
+
+    def wrong(scratch, target, plan):
+        real(scratch, target, plan)
+        pixels = tifffile.imread(target)
+        pixels[0, 0] ^= 1
+        mask_file.write_mask(target, pixels.shape, mask_file.array_bands(pixels))
+
+    monkeypatch.setattr(he_tissue_route, "compress", wrong)
+    with pytest.raises(ValueError, match="did not re-read as computed; nothing was published"):
+        make(run, "tiled", geometry=SMALL)
+    assert tree(run.masks_root) == before
+
+
+def test_a_file_of_another_layout_is_not_published(tmp_path, monkeypatch):
+    run = rgb_run(tmp_path, {"a.tif": he_like((120, 130), seed=1)})
+    before = tree(run.masks_root)
+
+    def uncompressed(path, shape, bands):  # the same pixels, so the digest alone would pass
+        tifffile.imwrite(path, np.concatenate(list(bands)), metadata={"axes": "YX"})
+
+    monkeypatch.setattr(mask_file, "write_mask", uncompressed)
+    with pytest.raises(mask_file.EarlierLayoutError):
+        make(run, "whole_plane")
+    assert tree(run.masks_root) == before
 
 
 # I1/I2: the inspection outputs ----------------------------------------------------------------

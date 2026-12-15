@@ -11,7 +11,8 @@ the order they were added in.
 **What is in the folder is what its ``inspection.json`` names.** :func:`read_folder` refuses
 (:class:`.inspection_output.InspectionError`) any other file or folder, a missing picture, a link
 and another brick's record, so nothing is added to a folder that is not the brick's own.
-System files (``.DS_Store``, ``Thumbs.db``: a user browses these pictures) are ignored.
+System files (``.DS_Store``, ``Thumbs.db``: a user browses these pictures) are ignored, and so is
+a folder nothing else is left in.
 
 **Order, and a stopped process.** The first image's staged folder becomes ``inspection/`` by one
 rename. For the next ones, ``inspection.json`` first names the new pictures, then their folder is
@@ -111,7 +112,9 @@ def read_folder(folder: Path, brick: str) -> HeldFolder | None:
         return None
     if not folder.is_symlink() and not folder.is_dir():
         raise InspectionError("it is not a folder")
-    files, folders = map(_users, folder_entries(folder))
+    files, folders = folder_entries(folder)
+    system = (files | folders) - _users(files | folders)
+    files, folders = _users(files), _users(folders) - parent_folders(system)
     record = _record(folder, brick)
     named = _by_image(record)
     pending = {key for key, names in named.items() if not names & files}
@@ -136,11 +139,15 @@ def _write_record(folder: Path, record: Mapping[str, object], files: Mapping) ->
 
 
 def _gone(folder: Path) -> bool:
-    """Remove a folder if it is empty (never forced); return True when it is not there now."""
+    """Remove a pending image's folder if it is empty (never forced).
+
+    Returns True when it is not there now, or only system files keep it (:func:`read_folder`
+    ignores it then).
+    """
     try:
         folder.rmdir()
     except OSError:
-        return not os.path.lexists(folder)
+        return not os.path.lexists(folder) or any(is_system_name(p.name) for p in folder.rglob("*"))
     return True
 
 
@@ -148,7 +155,8 @@ def drop_pending(folder: Path, brick: str) -> HeldFolder | None:
     """Remove what a stopped :func:`put_image` left, and return what the folder holds.
 
     The entries of the pending images, their empty folders and the temporary files of
-    ``inspection.json`` are removed; a folder that is not empty stays, with its entries.
+    ``inspection.json`` are removed. A folder only system files are left in stays, without its
+    entries; one that cannot be removed stays with them, so that the folder is still the brick's.
 
     Raises
     ------
@@ -159,7 +167,8 @@ def drop_pending(folder: Path, brick: str) -> HeldFolder | None:
     if held is None:
         return None
     for leftover in folder.glob(f".{FILE}.*.tmp"):  # write_text_atomic's
-        leftover.unlink(missing_ok=True)
+        if not leftover.is_dir():  # a folder named so is not ours: ignored as a system one
+            leftover.unlink(missing_ok=True)
     if not held.pending:
         return held
     kept_folders = parent_folders(set().union(*held.images.values()))
