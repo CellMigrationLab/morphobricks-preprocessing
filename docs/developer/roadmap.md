@@ -90,7 +90,9 @@ noted.
   C3).
 - C1. Consumer manifest, part 1: the file and its validator, the user's choice of consumer, the
   early checks at `describe` and at the hand-off, the `consumer_check` record (M–L).
-- C2. Consumer manifest, part 2: discovery hardening (M).
+- C2. Consumer manifest, part 2: discovery hardening (M): the metadata reader (zip and
+  `pathlib` roots, `sys.meta_path` finders), the `RECORD` hash and ownership checks, the
+  component-by-component reads and the `[snapshot]` verification.
 - C3. Volumes: #617 rebased or rebuilt on current `main`: volumes described, tagged and
   calibrated (`W_AXIS_UNCALIBRATED`, `W_MIXED_PLANES_AND_VOLUMES`), no histogram rows for them,
   explicit Z requests, `RunInputs.check_consumer` (L).
