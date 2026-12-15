@@ -545,7 +545,8 @@ def test_masks_of_the_batch_pass_preprocessings_own_mask_checks_on_a_rerun(run, 
     (run.out / "morphobricks.toml").write_bytes(run.data + MASKS_SECTION)
     again = run_described(run.experiment, MAPPING, output_folder=run.out, masks_folder=run.masks)
     assert again.written, [(i.code, i.message) for i in again.issues]
-    assert sorted(i.code for i in again.issues) == []
+    # Nothing about the masks; the example has a stain that two of its repeats lack.
+    assert [i.code for i in again.issues] == ["channel_missing_from_repeats"]
     reopened = RunInputs.open(check_masks(run.out))
     assert reopened.mask_types() == ("Cells",)
     mask = reopened.read_mask(fovs[0].relative_path, "Cells")
