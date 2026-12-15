@@ -436,10 +436,13 @@ class RunManifest:
                 f"{recorded_or_current(data)} manifest records. {RERUN}"
             ) from exc
         except (TypeError, ValueError, AttributeError) as exc:
-            said = str(exc).rstrip(".")
-            raise ManifestFormatError(
-                f"The manifest is incomplete or malformed: {said}. {RERUN}"
-            ) from exc
+            raise _malformed(exc) from exc
+
+
+def _malformed(exc: Exception) -> ManifestFormatError:
+    """Return the refusal of manifest data that cannot be read, with the fix."""
+    said = str(exc).rstrip(".")
+    return ManifestFormatError(f"The manifest is incomplete or malformed: {said}. {RERUN}")
 
 
 def recorded_or_current(data: dict) -> str:
