@@ -3,11 +3,13 @@
 A manifest's ``manifest_version`` says what its rows were checked against, so that a reader
 that does not know a rule refuses the manifest rather than read it under a weaker one.
 
-- **Version 7** (Spec ADR 0009) is the one written: version 6 with the required
+- **Version 7** (Spec ADR 0009 and ADR 0010) is the one written: version 6 with the required
   ``consumer_check`` record (:mod:`.consumer_record`): the consumer the run was checked for, or
-  ``{"consumer": null, "available": [...]}`` when none was named. The key is read strictly in
-  version 7 and refused in versions 6 and 5, which never hold it (nothing adds one when they are
-  read).
+  ``{"consumer": null, "available": [...]}`` when none was named; and with each image's sizes
+  and the ``pixel_sizes`` codec of planes and volumes (:mod:`.manifest_volume`). The key is read
+  strictly in version 7 and refused in versions 6 and 5, which never hold it; nothing is added
+  to an older manifest when it is read. One released version is one schema (ADR 0010 VC15):
+  every field comes in the release that first writes version 7.
 - **Version 6** (Spec ADR 0008, v0.10.0) stays **readable**: a described run's manifest whose
   table is ``plane_histograms.parquet`` schema version 6. It records the table's two digests,
   ``histogram_table_sha256`` (the file's bytes: integrity) and
@@ -40,9 +42,9 @@ from .description_record import KEY as DESCRIPTION_KEY
 from .manifest_fields import recorded_flag
 
 MANIFEST_VERSION = "7"
-"""The version of every run manifest this package writes (schema 6 table, ``consumer_check``)."""
+"""The version of every run manifest this package writes (its table is schema version 6)."""
 TABLE_VERSION = "6"
-"""The earlier version with the same table and digests, without ``consumer_check`` (ADR 0008)."""
+"""The earlier version with the same table and digests, without version 7's fields (ADR 0008)."""
 EARLIER_VERSION = "5"
 """The earlier version this package still reads (owner decision 10): its table is version 5."""
 CONTENT_KEY = "content_sha256"

@@ -66,9 +66,10 @@ _IMAGEJ_TIME_UNITS = {
 # (a newton second). Those are matched exactly, so "MSEC" (milli or mega) is not read.
 _ANY_CASE_TIME_UNITS = frozenset({"sec", "min", "minute", "hr"})
 
-_TIME_NAMES = frozenset(_TIME_UNITS.values())
+TIME_NAMES = frozenset(_TIME_UNITS.values())
+"""The names a time step's unit is recorded by."""
 # OME-NGFF writes the UDUNITS-2 names themselves ("second"); "day" is none of them (#555).
-_NGFF_TIME_UNITS = {**_TIME_UNITS, **{name: name for name in _TIME_NAMES}}
+_NGFF_TIME_UNITS = {**_TIME_UNITS, **{name: name for name in TIME_NAMES}}
 
 
 def _header_size(axis: str, value: object) -> tuple[float | None, str | None]:
@@ -124,8 +125,8 @@ def _ngff_time_step(
     for TIFF: never read as seconds nor kept in that unit, and the unit is named as written.
     """
     name = _ngff_unit(unit, _NGFF_TIME_UNITS)
-    if size is None or name in _TIME_NAMES:  # no step: a known unit only, as for TIFF
-        return size, name if name in _TIME_NAMES else None, []
+    if size is None or name in TIME_NAMES:  # no step: a known unit only, as for TIFF
+        return size, name if name in TIME_NAMES else None, []
     if name is None:
         return size, None, [("T", "")]
     return None, None, [("T", name)]

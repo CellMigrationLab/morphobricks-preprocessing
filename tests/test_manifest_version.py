@@ -1,7 +1,8 @@
-"""Manifest version "7" is written; "7", "6" and "5" are read (Spec ADR 0008, 0009; decision 10).
+"""Manifest version "7" is written; "7", "6" and "5" are read (Spec ADR 0008-0010; decision 10).
 
-Version 7 is version 6 with the required ``consumer_check`` record (Spec ADR 0009); a version 6
-manifest is read as written, without it, and never holds one. Version 6 records the histogram
+Version 7 is version 6 with the required ``consumer_check`` record (Spec ADR 0009) and the
+fields of planes and volumes (Spec ADR 0010: ``test_volume_record_runs.py``); a version 6
+manifest is read as written, without them, and never holds one. Version 6 records the histogram
 table's two digests, ``histogram_table_sha256`` (file bytes) and
 ``histogram_table_content_sha256`` (content, PQ6), both mandatory, and never ``csv_sha256``.
 Version 5 (a ``plane_histograms.csv`` schema version 5 run) stays readable; its table is refused
@@ -31,6 +32,7 @@ from morphobricks_preprocessing import (
 )
 from morphobricks_preprocessing.manifest import ManifestFormatError, file_sha256
 from morphobricks_preprocessing.manifest_versions import MANIFEST_VERSION, check_version
+from older_manifests import as_version_6
 from strict_tree import IMAGES, STRICT, TYX, write_experiment
 
 
@@ -133,14 +135,13 @@ def _refused_when_changed(experiment, change, match):
 
 def as_version_5(out):
     """Rewrite a run folder as a version 5 run: its manifest and a plane_histograms.csv."""
-    data = _data(out)
+    data = as_version_6(_data(out))
     table = out / "plane_histograms.parquet"
     old = out / "plane_histograms.csv"
     old.write_bytes((DATA / "golden_float32.csv").read_bytes())
     table.unlink()
     data["manifest_version"] = data["schema_version"] = "5"
     del data["histogram_table_sha256"], data["histogram_table_content_sha256"]
-    del data["consumer_check"]  # Spec ADR 0009: added in version 7
     data["csv_sha256"] = file_sha256(old)
     _write(out, data)
     return old
@@ -222,9 +223,7 @@ def test_a_version_6_manifest_is_read_as_written_without_a_consumer_check(experi
     # Spec ADR 0009: version 6 stays readable; nothing adds a consumer_check to it.
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
-    data = _data(out)
-    del data["consumer_check"]
-    data["manifest_version"] = "6"
+    data = as_version_6(_data(out))
     _write(out, data)
     manifest = read_manifest(out / "run_manifest.json")
     assert (manifest.manifest_version, manifest.consumer_check) == ("6", None)
@@ -272,9 +271,8 @@ def test_a_version_7_manifest_is_never_written_without_its_consumer_check(experi
 def test_a_version_6_manifest_needs_both_digests(experiment, digest):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
-    data = _data(out)
-    del data["consumer_check"], data[digest]
-    data["manifest_version"] = "6"
+    data = as_version_6(_data(out))
+    del data[digest]
     _write(out, data)
     with pytest.raises(ManifestFormatError, match=f"has no '{digest}'"):
         read_manifest(out / "run_manifest.json")

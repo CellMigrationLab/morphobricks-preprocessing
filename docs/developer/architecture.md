@@ -262,10 +262,11 @@ sees two generations mixed.
 - **Recovery.** `run/staging.py` stages each file's rows in `.staging/` as soon as it is read, so
   an interrupted run resumes them (`run/resume.py`) under the same row key. A file that changes
   during the run is never published (`source_changed_during_run`).
-- **Manifest.** `manifest` (with `manifest_files`, `manifest_fields`, `manifest_versions`) records
-  the labels, axis roles, pixel sizes and their source, settings, package versions, each file's
-  fingerprint, the description's digests and the table's digests. Version 6 is written; version
-  5 is read but its table is refused where it would be used.
+- **Manifest.** `manifest` (with `manifest_files`, `manifest_fields`, `manifest_versions`,
+  `manifest_volume`) records the labels, axis roles, each image's size, pixel
+  sizes and their source, settings, package versions, each file's fingerprint, the description's
+  digests and the table's digests. Version 7 is written; version 6 is read,
+  and version 5 too, but its table is refused where it would be used.
 - **Report.** `discovery_report` writes `discovery_report.json` and `.txt` on every run,
   including runs that stop; a stopped run writes only its report.
 

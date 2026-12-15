@@ -86,8 +86,10 @@ from .run_inputs_checks import (
     check_sha,
     check_table_version,
     read_records,
+    recorded_extent,
     refuse_moved,
     refuse_stale_images,
+    refuse_volumes,
     verifying,
 )
 from .run_inputs_error import DescriptionRequiredError, ZarrNotInstalledError
@@ -166,7 +168,7 @@ class Fov:
     significant_bits
         Significant bits from the metadata, or None.
     z_count, t_count, c_count
-        Depth slices, time points and channels.
+        Depth slices, time points and channels, as the manifest records them.
     repeat_group, condition_id, technical_repeat_id
         The canonical repeat, condition and technical repeat IDs of the position, added
         beside the unchanged ``key`` (experiment-v1 §3.4), from the run's published
@@ -302,6 +304,7 @@ class RunInputs(
     ) -> RunInputs:
         """Read the manifest and the files it names, checking their SHA-256 (the table last)."""
         manifest, digest = _manifest(output)
+        refuse_volumes(manifest)  # recorded, not handed to a brick yet (Spec ADR 0010)
         check_table_version(output, manifest)  # a version 5 run: refused with the fix
         table = published_path(output, OUTPUT_FILENAME, manifest.histogram_table_sha256)
         check_sha(table, manifest.histogram_table_sha256)
@@ -355,10 +358,11 @@ class RunInputs(
 
         Each has its value, unit and source: ``"header"`` (the image's metadata),
         ``"stated"`` (``calibration.csv``) or ``"pixels"`` (stated as deliberately
-        uncalibrated, no value). A size nothing gives has no value and no source
-        (uncalibrated). Nothing is guessed.
+        uncalibrated, no value). A size nothing gives has no value and the source ``"unknown"``;
+        ``reason`` is ``"W_AXIS_UNCALIBRATED"`` for an X or Y without a length (Spec ADR 0010
+        VC4). A version 6 run is given as written: None for both. Nothing is guessed.
         """
-        return {size.role: size for size in self._entry(fov).pixel_sizes}
+        return self._entry(fov).sizes_by_role()
 
     def read_plane(
         self, fov: Fov | str, z: int = 0, t: int = 0, *, memory_limit: int = DEFAULT_MEMORY_LIMIT
@@ -572,12 +576,9 @@ def _fov(
 ) -> Fov:
     """Describe one position from its manifest entry and its table rows.
 
-    With the published ``description`` the canonical identity is added beside the key; the
-    unit's channels must be the image's channels (nothing is guessed when they are not).
+    The rows give ``plane_ids`` only, never a size. With the published ``description`` the
+    canonical identity is added beside the key; the unit's channels must be the image's.
     """
-    zs = {r.z for r in rows} or {0}
-    ts = {r.t for r in rows} or {0}
-    channels = rows[0].channel_count if rows else len(entry.channel_names) or 1
     if entry.position_id is None:  # never an empty name in the key (round-2 audit A-m5)
         raise RunInputsError(f"The run records no position_id for {entry.relative_path}.")
     fov = Fov(
@@ -590,9 +591,7 @@ def _fov(
         channel_names=entry.channel_names,
         dtype=manifest.dtype,
         significant_bits=entry.significant_bits,
-        z_count=max(zs) + 1,
-        t_count=max(ts) + 1,
-        c_count=channels,
+        **recorded_extent(entry),
     )
     # Without one, only the shape (internal reads); fovs() always gives the identity.
     return fov if description is None else with_identity(fov, entry, description)

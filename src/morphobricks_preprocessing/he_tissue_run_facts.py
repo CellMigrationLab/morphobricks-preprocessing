@@ -30,7 +30,9 @@ def override_record(run: RunInputs, found: Fov) -> dict[str, object]:
 
 def pixel_size_record(run: RunInputs, image: str) -> dict | None:
     """Return the recorded X and Y sizes (information only), or None when neither has one."""
-    sizes = run.pixel_sizes(image)
+    # As the headers and calibration.csv gave them: the mask's line keeps a null source for an
+    # unknown size (only the run manifest writes "unknown", Spec ADR 0010 VC4).
+    sizes = {size.role: size for size in run._entry(image).pixel_sizes}
     found = {role: sizes.get(role) for role in ("X", "Y")}
     if all(size is None or size.value is None for size in found.values()):
         return None
