@@ -179,3 +179,85 @@ def test_a_new_bytecode_cache_is_not_a_change(cell_1, tmp_path, monkeypatch):  #
     cache.mkdir()
     (cache / "notebook_ui.cpython-311.pyc").write_bytes(b"\0")
     assert run_cell_with_override(state)["SETUP_RECORD"]["checkout_commit"] == OTHER_COMMIT
+
+
+@pytest.mark.parametrize("installed", ["nothing", "an older release"])
+def test_every_loaded_package_pip_changes_needs_a_restart(cell_1, monkeypatch, installed):  # noqa: F811
+    # What the release requires is not known before pip installs it: no preprocessing, or an
+    # older one that did not require scipy. pip upgraded scipy under the kernel that had it.
+    state = cell_1
+    release = list(state.requires)
+    state.requires = []
+    if installed == "nothing":
+        del state.versions["morphobricks-preprocessing"]
+        state.direct_url = None
+    else:
+        state.versions["morphobricks-preprocessing"] = "0.3.4"
+        state.direct_url = git_record(MAIN, REPOSITORY)
+    monkeypatch.setitem(sys.modules, "scipy", SimpleNamespace(__version__="1.10.0"))
+    state.versions["scipy"] = "1.10.0"
+    install = subprocess.run  # the fixture's double
+
+    def install_release(command, *, check):
+        state.requires = release
+        install(command, check=check)
+
+    monkeypatch.setattr(subprocess, "run", install_release)
+    with pytest.raises(RuntimeError, match="pip changed scipy while this kernel had") as stop:
+        state.start(INSTALL)
+    assert "Restart the kernel" in str(stop.value)
+    assert state.versions["scipy"] == "1.13"
+    with pytest.raises(RuntimeError, match="Restart the kernel"):
+        state.start(INSTALL, fresh=False)
+    assert state.namespace["SETUP_RECORD"] == {}
+
+
+def test_a_package_loaded_under_another_module_name_is_watched(cell_1, monkeypatch):  # noqa: F811
+    state = cell_1
+    state.available.remove("matplotlib")
+    state.versions["pillow"] = "8.0"
+    state.modules["pillow"] = "PIL"
+    monkeypatch.setitem(sys.modules, "PIL", SimpleNamespace())
+    install = subprocess.run  # the fixture's double
+
+    def upgrade_pillow(command, *, check):
+        install(command, check=check)
+        state.versions["pillow"] = "11.0"
+
+    monkeypatch.setattr(subprocess, "run", upgrade_pillow)
+    with pytest.raises(RuntimeError, match="pip changed pillow while this kernel had"):
+        state.start(INSTALL)
+
+
+@pytest.mark.parametrize("name", ["ipywidgets", "scipy", "morphobricks_normalization"])
+def test_a_loaded_version_other_than_the_installed_one_needs_a_restart(cell_1, monkeypatch, name):  # noqa: F811
+    # pip run by hand in another cell, after the kernel loaded the package.
+    state = cell_1
+    old = SimpleNamespace(__version__="0.1", __file__=str(state.site / name / "__init__.py"))
+    monkeypatch.setitem(sys.modules, name, old)
+    with pytest.raises(RuntimeError, match="Restart the kernel") as stop:
+        state.start(INSTALL)
+    assert f"{name.replace('_', '-')} 0.1" in str(stop.value)
+    assert state.installs == [] and state.namespace["SETUP_RECORD"] == {}
+
+
+def test_normalization_loaded_from_outside_the_install_is_refused(cell_1, monkeypatch, tmp_path):  # noqa: F811
+    state = cell_1
+    local = tmp_path / "src/morphobricks_normalization/__init__.py"
+    module = SimpleNamespace(__version__="0.11.0", __file__=str(local))
+    monkeypatch.setitem(sys.modules, "morphobricks_normalization", module)
+    with pytest.raises(RuntimeError, match="imports morphobricks-normalization from") as stop:
+        state.start(INSTALL)
+    assert str(local) in str(stop.value)
+    assert state.namespace["SETUP_RECORD"] == {}
+
+
+def test_saving_another_file_of_the_checkout_is_not_a_change(cell_1, tmp_path, monkeypatch):  # noqa: F811
+    # JupyterLab saves the open notebook: the tree has changes, the loaded package has none.
+    state = cell_1
+    monkeypatch.chdir(checkout_at(tmp_path / "checkout"))
+    _imports_into_sys_modules(monkeypatch, tmp_path / "checkout/src" / PACKAGE / "__init__.py")
+    run_cell_with_override(state)
+    state.git.dirty = True
+    record = run_cell_with_override(state)["SETUP_RECORD"]
+    assert record["checkout_has_uncommitted_changes"] is True

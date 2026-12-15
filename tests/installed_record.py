@@ -9,6 +9,7 @@ changes them as real pip does.
 import importlib.metadata
 import json
 import re
+import sys
 import tomllib
 from pathlib import Path
 
@@ -63,6 +64,26 @@ def install_record_double(monkeypatch, state):
         return Distribution(name)
 
     monkeypatch.setattr(importlib.metadata, "distribution", distribution)
+
+
+def loaded_packages_double(monkeypatch, state):
+    """Map modules to the packages of ``state.versions``, and load the installed versions.
+
+    ``packages_distributions()`` gives each package under its own name, or under the module
+    ``state.modules`` gives it (Pillow's ``PIL``). The kernel has loaded the installed versions:
+    normalization's module is hidden (a test that needs it loaded sets it), and ipywidgets,
+    which every run of the cells imports, reports the installed version.
+    """
+    import ipywidgets
+
+    state.modules = {}
+
+    def packages_distributions():
+        return {state.modules.get(name, name.replace("-", "_")): [name] for name in state.versions}
+
+    monkeypatch.setattr(importlib.metadata, "packages_distributions", packages_distributions)
+    monkeypatch.delitem(sys.modules, "morphobricks_normalization", raising=False)
+    monkeypatch.setattr(ipywidgets, "__version__", state.versions["ipywidgets"])
 
 
 def pip_install(state, command):
@@ -121,7 +142,8 @@ def requirements_double(state, root):
     """Give preprocessing's metadata (``distribution(...).requires``) ``state.requires``.
 
     ``state.requires`` starts as ``root``'s requirements (:func:`release_requirements`), each
-    requirement installed at its floor version (kept where the test set one) and normalization
+    requirement installed at the version this process loaded, else at its floor (kept where the
+    test set one), and normalization
     (``state.pinned_normalization``, the version of its pin) recorded by pip at the commit its
     direct reference pins (``state.normalization``: its URL and commit; #533).
     """
@@ -132,7 +154,8 @@ def requirements_double(state, root):
     state.pinned_normalization = state.versions.setdefault(NORMALIZATION, "0.11.0")
     for text in state.requires:
         wanted = Requirement(text)
-        state.versions.setdefault(wanted.name, floor(text))
+        module = sys.modules.get(wanted.name.replace("-", "_"))
+        state.versions.setdefault(wanted.name, getattr(module, "__version__", floor(text)))
         if wanted.url and wanted.name == NORMALIZATION:
             url, commit = wanted.url.removeprefix("git+").rsplit("@", 1)
             state.normalization = (url, commit)

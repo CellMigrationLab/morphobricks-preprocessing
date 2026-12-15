@@ -23,6 +23,7 @@ import pytest
 from installed_record import (
     git_record,
     install_record_double,
+    loaded_packages_double,
     pip_install,
     requirements_double,
 )
@@ -142,6 +143,7 @@ def setup_environment(tmp_path, monkeypatch):
     monkeypatch.setattr(importlib.metadata, "version", package_version)
 
     install_record_double(monkeypatch, state)
+    loaded_packages_double(monkeypatch, state)
     requirements_double(state, NOTEBOOK.parents[1])  # the release's pins (#533)
     monkeypatch.setattr(sys, KERNEL_STATE, {}, raising=False)  # each test is a fresh kernel
 

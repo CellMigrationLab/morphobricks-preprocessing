@@ -186,19 +186,28 @@ v0.5.1: no run before v0.5.1 is read.)
   record named the release and the module's path was unchanged, so it printed **Ready** while
   the old code ran. The restart is now kept for the kernel's life, set before pip starts and
   cleared only when pip changed nothing the kernel had loaded (so cell 3, which needs cell 1's
-  record, refuses too). The preprocessing copy cell 1 loaded is bound to its file, commit and
-  files' sizes and modification times: replaced in place, or a checkout edited or moved to
-  another commit, a rerun asks for the restart. A copy loaded before cell 1 first ran is still
-  checked by its path only.
+  record, refuses too). Every installed package the kernel has loaded is watched while pip runs,
+  by the modules it installs, so one that only the new release requires (scipy, pyarrow) counts
+  too. The preprocessing copy cell 1 loaded is bound to its file, commit and files' sizes and
+  modification times: replaced in place, or a checkout whose package was edited or moved to
+  another commit, a rerun asks for the restart (saving another file of the checkout, such as
+  the notebook, does not). A package changed outside cell 1 after the kernel loaded it is
+  refused when its loaded and installed versions differ, and normalization also when it was
+  loaded from outside the installed copy. Limit: a package replaced outside cell 1 by the same
+  version is not seen, nor is a preprocessing loaded before cell 1 first ran and then replaced
+  at the same path.
 
 - **Notebook cell 1 checks the installed requirements against the release's pins (#533).** It
   ran pip only when an import name was missing, so an importable ipywidgets 9, a normalization
   of another version or commit, or a package without its metadata was used as it was. Every
   requirement the release declares for the installed extras is now checked (from the installed
   release's metadata, or the checkout's `pyproject.toml`): its version in range, and
-  normalization's Git pin installed from the same URL at the same commit, as pip recorded it.
-  A mismatch is installed; one pip keeps is refused with the command that replaces it. A loaded
-  package pip changes needs a restart (#532).
+  normalization's Git pin installed from the same URL (with or without `.git`) at the same
+  commit or tag, as pip recorded it. A mismatch is installed; one pip keeps is refused with the
+  command that replaces it alone (`--force-reinstall --no-deps`, so numpy and pyarrow are never
+  reinstalled) and where to run it. The next run of cell 1 checks the requirements again;
+  preprocessing's cover all that normalization requires (tested). A loaded package pip changes
+  needs a restart (#532).
 
 - **The notebook kernel tests exercise cell 1's install without installing (#614).** A kernel
   test runs cell 1 as shipped with the checkout ahead of its pin: `no_pip.kernel_stub` records

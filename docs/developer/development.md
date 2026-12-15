@@ -377,7 +377,10 @@ plainer version "not interactive enough". Descriptive, guided and forgiving is t
     checkout's `pyproject.toml`) declares for the extras installed: a version outside its range,
     no metadata, or a direct reference (normalization's Git pin) that pip's record does not
     name at that URL and commit (#533; `_unmet_requirements`); one pip leaves is refused with
-    the command that replaces it. When pip changes a package the kernel has loaded, cell 1
+    the command that replaces it (`--force-reinstall --no-deps`; preprocessing's requirements
+    must therefore cover normalization's, tested). When pip changes a package the kernel has
+    loaded (any installed one: `_loaded_distributions`), or the loaded version is not the
+    installed one, cell 1
     stops and keeps refusing until the kernel restarts (`KERNEL_SETUP`, kept on `sys`); the
     preprocessing copy it loaded is bound to its file, commit and files' sizes and times, so a
     rerun after an in-place replacement or a checkout edit is refused too (#532). Colab-only code

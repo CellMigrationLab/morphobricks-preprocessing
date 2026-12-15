@@ -69,7 +69,7 @@
    "function": "#1. Install MorphoBricks preprocessing",
    "gate": "G5",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 2876,
+   "size": 2817,
    "what": "clone ~ notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb#1. Install MorphoBricks preprocessing"
   },
   "G5 notebooks/MorphoBricks_Preprocessing.ipynb::#2. Mount Google Drive clone ~ notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb#2. Mount Google Drive": {
@@ -3653,7 +3653,7 @@
    "function": "#1. Install MorphoBricks preprocessing",
    "gate": "G9",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 11,
+   "size": 10,
    "what": "comprehension"
   },
   "G9 notebooks/MorphoBricks_Preprocessing.ipynb::#1. Install MorphoBricks preprocessing def": {
@@ -3669,7 +3669,7 @@
    "function": "#1. Install MorphoBricks preprocessing",
    "gate": "G9",
    "reason": "Owner decision of 15 December 2026 (PR #686): the notebook install cell checks the installed release before the package can be trusted, so its growth is accepted",
-   "size": 2,
+   "size": 1,
    "what": "imports packaging.requirements"
   },
   "G9 notebooks/MorphoBricks_Preprocessing.ipynb::#1. Install MorphoBricks preprocessing lines": {
@@ -3677,7 +3677,7 @@
    "function": "#1. Install MorphoBricks preprocessing",
    "gate": "G9",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 541,
+   "size": 537,
    "what": "lines"
   },
   "G9 notebooks/MorphoBricks_Preprocessing.ipynb::#1. Install MorphoBricks preprocessing loop": {
@@ -3685,7 +3685,7 @@
    "function": "#1. Install MorphoBricks preprocessing",
    "gate": "G9",
    "reason": "Owner decision of 15 December 2026 (PR #686): the notebook install cell checks the installed release before the package can be trusted, so its growth is accepted",
-   "size": 4,
+   "size": 3,
    "what": "loop"
   },
   "G9 notebooks/MorphoBricks_Preprocessing.ipynb::#1. Install MorphoBricks preprocessing own refusal (raise)": {
@@ -3773,7 +3773,7 @@
    "function": "#1. Install MorphoBricks preprocessing",
    "gate": "G9",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 11,
+   "size": 10,
    "what": "comprehension"
   },
   "G9 notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb::#1. Install MorphoBricks preprocessing def": {
@@ -3789,7 +3789,7 @@
    "function": "#1. Install MorphoBricks preprocessing",
    "gate": "G9",
    "reason": "Owner decision of 15 December 2026 (PR #686): the notebook install cell checks the installed release before the package can be trusted, so its growth is accepted",
-   "size": 2,
+   "size": 1,
    "what": "imports packaging.requirements"
   },
   "G9 notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb::#1. Install MorphoBricks preprocessing lines": {
@@ -3797,7 +3797,7 @@
    "function": "#1. Install MorphoBricks preprocessing",
    "gate": "G9",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 541,
+   "size": 537,
    "what": "lines"
   },
   "G9 notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb::#1. Install MorphoBricks preprocessing loop": {
@@ -3805,7 +3805,7 @@
    "function": "#1. Install MorphoBricks preprocessing",
    "gate": "G9",
    "reason": "Owner decision of 15 December 2026 (PR #686): the notebook install cell checks the installed release before the package can be trusted, so its growth is accepted",
-   "size": 4,
+   "size": 3,
    "what": "loop"
   },
   "G9 notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb::#1. Install MorphoBricks preprocessing own refusal (raise)": {

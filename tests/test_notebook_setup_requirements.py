@@ -8,12 +8,16 @@ the extras cell 1 installs is checked: its version in its range, and a direct re
 A mismatch is installed; one pip leaves is refused with the command that replaces it.
 """
 
+import importlib.metadata
+import json
 import sys
+from types import SimpleNamespace
 
 import pytest
+from packaging.requirements import Requirement
 
-from installed_record import NORMALIZATION, git_record
-from test_notebook_setup import INSTALL, KERNEL_STATE, RELEASE_REF, checkout_at
+from installed_record import NORMALIZATION, git_record, release_requirements
+from test_notebook_setup import INSTALL, KERNEL_STATE, NOTEBOOK, RELEASE_REF, checkout_at
 from test_notebook_setup import setup_environment as cell_1  # noqa: F401
 
 PINNED = "morphobricks-preprocessing[notebook] @ git+"
@@ -44,11 +48,15 @@ def test_normalization_of_another_version_is_installed_at_the_pin(cell_1, monkey
     assert state.direct_urls[NORMALIZATION] == git_record(commit, url)
 
 
+FORK = "https://github.com/someone/fork.git"
 WRONG_SOURCE = {
-    "another commit": lambda url: git_record("3" * 40, url),
-    "another repository": lambda url: git_record("3" * 40, "https://github.com/someone/fork.git"),
-    "no pip record (a local or editable copy)": lambda url: None,
+    "another commit": lambda url, commit: git_record("3" * 40, url),
+    "another repository": lambda url, commit: git_record("3" * 40, FORK),
+    "another repository at the same commit": lambda url, commit: git_record(commit, FORK),
+    "no pip record (a local or editable copy)": lambda url, commit: None,
 }
+REPAIR = f'"{sys.executable}" -m pip install --force-reinstall --no-deps '
+"""The command cell 1 prints: never numpy or pyarrow under the kernel that loaded them."""
 
 
 @pytest.mark.parametrize("record", WRONG_SOURCE.values(), ids=WRONG_SOURCE)
@@ -56,13 +64,14 @@ def test_normalization_of_the_pinned_version_from_another_source_is_refused(cell
     # pip keeps an installed package of the version it builds: the install changes nothing.
     state = cell_1
     url, commit = state.normalization
-    state.direct_urls[NORMALIZATION] = record(url)
+    state.direct_urls[NORMALIZATION] = record(url, commit)
     with pytest.raises(RuntimeError, match="do not match the release") as stop:
         state.start(INSTALL)
     _installed_target(state)
     message = str(stop.value)
     assert f"{NORMALIZATION} needs git+{url}@{commit}" in message
-    assert f'-m pip install --force-reinstall "{NORMALIZATION} @ git+{url}@{commit}"' in message
+    assert f'{REPAIR}"{NORMALIZATION} @ git+{url}@{commit}"' in message
+    assert "in a terminal, or in a new notebook cell with ! in front of it" in message
     assert "restart the kernel, then run this cell again" in message
     assert "\n" not in message
     assert state.namespace["SETUP_RECORD"] == {}
@@ -101,7 +110,8 @@ def test_a_loaded_dependency_pip_replaces_needs_a_restart(cell_1, monkeypatch): 
     with pytest.raises(RuntimeError, match="Restart the kernel"):
         state.start(INSTALL, fresh=False)
     assert len(state.installs) == 1
-    getattr(sys, KERNEL_STATE).clear()  # the restart
+    getattr(sys, KERNEL_STATE).clear()  # the restart: the installed version is loaded
+    monkeypatch.setattr(ipywidgets, "__version__", state.versions["ipywidgets"])
     state.start(INSTALL)
     assert len(state.installs) == 1
     assert state.namespace["SETUP_RECORD"]["preprocessing_commit"] == RELEASE_REF
@@ -126,3 +136,92 @@ def test_a_checkout_is_checked_against_its_own_pyproject(cell_1, tmp_path, monke
         state.start(INSTALL)
     assert state.installs[0][-2:] == ["-e", f"{checkout}[notebook]"]  # tried first
     assert "do not match this checkout" in str(stop.value)
+
+
+def test_a_pin_to_a_tag_is_met_by_the_tag_pip_was_asked_for(cell_1):  # noqa: F811
+    # A release pins normalization by its tag; pip then records the tag and the commit it found.
+    state = cell_1
+    url, commit = state.normalization
+    state.requires = [text.replace(f"@{commit}", "@v0.11.0") for text in state.requires]
+    record = {"vcs": "git", "requested_revision": "v0.11.0", "commit_id": commit}
+    state.direct_urls[NORMALIZATION] = json.dumps({"url": url, "vcs_info": record})
+    state.start(INSTALL)
+    assert state.installs == []
+
+
+@pytest.mark.parametrize("pinned", [True, False], ids=["pin has .git", "record has .git"])
+def test_the_same_repository_with_and_without_dot_git_is_the_same(cell_1, pinned):  # noqa: F811
+    state = cell_1
+    url, commit = state.normalization
+    bare = url.removesuffix(".git")
+    assert bare != url
+    if pinned:
+        state.direct_urls[NORMALIZATION] = git_record(commit, bare)
+    else:
+        state.requires = [text.replace(url, bare) for text in state.requires]
+    state.start(INSTALL)
+    assert state.installs == []
+
+
+@pytest.mark.parametrize("loaded", [True, False], ids=["loaded", "not loaded"])
+def test_a_refused_requirement_needs_a_restart_only_when_the_kernel_loaded_it(
+    cell_1,  # noqa: F811
+    monkeypatch,
+    loaded,
+):
+    state = cell_1
+    url, commit = state.normalization
+    state.direct_urls[NORMALIZATION] = git_record("3" * 40, url)
+    module = SimpleNamespace(__file__=str(state.site / "morphobricks_normalization/__init__.py"))
+    if loaded:
+        monkeypatch.setitem(sys.modules, "morphobricks_normalization", module)
+    with pytest.raises(RuntimeError, match="do not match the release"):
+        state.start(INSTALL)
+    assert bool(getattr(sys, KERNEL_STATE).get("restart")) is loaded
+    state.direct_urls[NORMALIZATION] = git_record(commit, url)  # the printed command was run
+    if loaded:
+        with pytest.raises(RuntimeError, match=f"old {NORMALIZATION} loaded. Restart the kernel"):
+            state.start(INSTALL, fresh=False)
+        assert state.namespace["SETUP_RECORD"] == {}
+    else:
+        state.start(INSTALL, fresh=False)
+        assert state.namespace["SETUP_RECORD"]["preprocessing_commit"] == RELEASE_REF
+
+
+def test_a_package_folder_without_metadata_is_not_installed(cell_1, monkeypatch, capsys):  # noqa: F811
+    # An interrupted pip leaves a .dist-info folder without METADATA: version() returns None.
+    state = cell_1
+    monkeypatch.delitem(sys.modules, "tifffile", raising=False)
+    versions = importlib.metadata.version  # the fixture's double
+    monkeypatch.setattr(
+        importlib.metadata,
+        "version",
+        lambda name: None if name == "tifffile" and not state.installs else versions(name),
+    )
+    state.start(INSTALL)
+    _installed_target(state)
+    assert "tifffile needs >=2023.7.10, it is not installed" in capsys.readouterr().out
+    assert state.namespace["SETUP_RECORD"]["preprocessing_commit"] == RELEASE_REF
+
+
+def test_after_the_repair_what_normalization_requires_is_still_checked(cell_1, monkeypatch):  # noqa: F811
+    # The printed command installs no dependency: the rerun finds one normalization cannot use.
+    state = cell_1
+    monkeypatch.delitem(sys.modules, "pyarrow", raising=False)
+    state.versions["pyarrow"] = "17.0.0"
+    state.start(INSTALL)
+    _installed_target(state)
+    assert state.versions["pyarrow"] == "18"
+
+
+def test_preprocessing_requires_at_least_what_normalization_requires():
+    # Cell 1 checks only preprocessing's requirements: they must cover normalization's own.
+    own = [Requirement(text) for text in release_requirements(NOTEBOOK.parents[1])]
+    declared = {wanted.name: wanted.specifier for wanted in own if wanted.marker is None}
+    needed = [Requirement(text) for text in importlib.metadata.requires(NORMALIZATION)]
+    core = [wanted for wanted in needed if wanted.marker is None]
+    assert {wanted.name for wanted in core} >= {"numpy", "pyarrow"}
+    for wanted in core:
+        (lowest,) = declared[wanted.name]  # one ">=" each: its floor is the lowest accepted
+        assert lowest.operator == ">=" and {spec.operator for spec in wanted.specifier} == {">="}
+        assert wanted.specifier.contains(lowest.version), wanted

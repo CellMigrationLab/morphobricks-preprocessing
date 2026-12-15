@@ -136,8 +136,8 @@ def test_setup_stops_when_the_install_leaves_another_commit(cell_1, monkeypatch)
     # A restart would not help (pip kept the files): the stop gives the command that does.
     assert f"recorded {'2' * 40}, not v0.10.1 ({RELEASE_REF})" in str(stop.value)
     assert "Restart" not in str(stop.value)
-    command = f'{sys.executable} -m pip install --force-reinstall --no-deps "{PINNED}"'
-    assert f"Replace it with: {command}, then run this cell again." in str(stop.value)
+    command = f'"{sys.executable}" -m pip install --force-reinstall --no-deps "{PINNED}"'
+    assert str(stop.value).endswith(f"in front of it; then run this cell again: {command}")
 
 
 def test_setup_replaces_the_same_version_from_another_commit_that_pip_keeps(cell_1, capsys):  # noqa: F811
