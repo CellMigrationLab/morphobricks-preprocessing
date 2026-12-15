@@ -20,9 +20,21 @@ v0.5.1: no run before v0.5.1 is read.)
   the mask ID (`--inspection`, `RouteChoice(..., inspection)`, default `"thumbnails"`; `"none"`
   writes only the mask). Each image's pictures are added when its mask is published
   (`inspection_append`), over any number of runs; a folder that is not exactly `tissue-mask`'s is
-  refused before any read. A reused mask keeps its pictures and says so. Mask discovery skips the
-  folder.
+  refused before any read. A reused mask keeps its pictures and says so, or says that the pictures
+  there are of an earlier mask. Mask discovery skips the folder; a TIFF file put among the
+  pictures is the new warning `mask_in_inspection_folder`.
   Contract §15.3.
+- **Biological repeats are compared from two repeats on (owner decision of 15 December 2026).**
+  With normalization's new rule, `repeat_intensity_shift` is given when the brightest repeat of a
+  condition is 1.5 times the dimmest or more, in the images' medians or 99.8th percentiles; it
+  needed 4 repeats before, so most experiments were not checked. The limit is a new setting,
+  `repeat_fold_limit` (settings file, `--repeat-fold-limit`, the notebook's **Check settings**),
+  recorded with the others; runs recorded without it read as 1.5, so a run made before shows the
+  new warnings when its report page is made again. `outlier_limit` now concerns images only. The
+  report page's "Biological repeats" says per channel how far repeats differ, in how many
+  conditions, and whether the same repeat is the dimmest each time; it lists every comparison and
+  draws the 99.8th percentile where a difference is named in it. No pixel value, histogram or
+  table changes.
 - **A channel missing from whole biological repeats is now a warning**
   (`channel_missing_from_repeats`; owner decision of 15 December 2026). The run names each
   channel that some repeats have and others do not, for example `PHASE: in 1 of 3 biological

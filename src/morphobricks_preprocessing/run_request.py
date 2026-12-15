@@ -13,8 +13,9 @@ earlier run's recorded value, then the default. A partial file changes only what
 - recorded by the earlier run, and taken over when not given: ``verify_content``,
   ``bin_count`` (for the pixel type it was recorded for), the histogram settings
   (``histogram_range``, ``robust_quantiles``, ``min_central_bins``) and the intensity limits
-  (``outlier_limit``, ``saturation_limit``, ``min_images``). A field given replaces only itself
-  (:func:`.run.recorded.settings_over_recorded`); the rest is the run's own rule
+  (``outlier_limit``, ``saturation_limit``, ``min_images``, ``repeat_fold_limit``). A field
+  given replaces only itself (:func:`.run.recorded.settings_over_recorded`); the rest is the
+  run's own rule
   (:func:`.run.recorded.resolve_inputs`).
 - not taken over (each run's own choice): ``mode``, ``workers``, ``max_ram`` and
   ``memory_limit``; not given, they are the defaults of ``defaults.toml``.

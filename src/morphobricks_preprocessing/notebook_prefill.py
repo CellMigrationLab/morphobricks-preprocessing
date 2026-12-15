@@ -82,11 +82,12 @@ class _Prefill:
             "outlier_limit": (checks.outlier_limit,),
             "saturation_limit": (checks.saturation_percent,),
             "min_images": (checks.min_images,),
+            "repeat_fold_limit": (checks.repeat_fold_limit,),
         }
         for key, widgets_of_key in controls.items():
             for control in widgets_of_key:
                 control.observe(lambda _, key=key: self._note_intent(key), names="value")
-        # "Restore the defaults" sets back all three limits, also those already at default.
+        # "Restore the defaults" sets back all four limits, also those already at default.
         checks.defaults_button.on_click(lambda _: self._note_intent(*INTENSITY_KEYS))
 
     def _note_intent(self, *keys: str) -> None:

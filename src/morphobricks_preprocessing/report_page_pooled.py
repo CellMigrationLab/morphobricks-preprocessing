@@ -84,7 +84,8 @@ def pooled_panel(
     caption = (
         f"One curve per biological repeat: the share of its pooled pixels in {channel} at or below "
         "each intensity, between the 0.1th and 99.9th percentiles. Curves of one condition share a "
-        "colour; a dashed curve is a repeat named as shifted. Curves far apart are a difference to "
+        "colour; a dashed curve is the dimmest or the brightest "
+        "repeat where a difference is named. Curves far apart are a difference to "
         "inspect, not a test."
     )
     if drawn < len(curves):

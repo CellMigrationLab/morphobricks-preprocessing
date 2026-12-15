@@ -36,9 +36,9 @@ been stained or acquired differently.
 three compounds (DMSO, BI-2536, FK-866) on three plates, the biological repeats. Left: one DMSO
 field, DNA channel, contrast stretched for display only. Right: the DNA histogram of every field,
 as preprocessing wrote it in `plane_histograms.parquet` (run from Python). The distributions
-illustrate why intensity review is useful. With only three biological repeats per condition,
-the current repeat-shift check cannot assess this dataset: it requires at least four repeats
-with the channel in each condition.*
+illustrate why intensity review is useful. The run also compares
+the biological repeats of each condition with each other and names those that differ 1.5-fold or
+more.*
 
 ## Supported inputs
 

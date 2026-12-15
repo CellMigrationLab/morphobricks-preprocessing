@@ -52,7 +52,7 @@ help = "The narrow-range check reports a channel whose central range (1st to 99.
 [common.outlier_limit]
 default = 3.0
 unit = "1"
-help = "Intensity checks: robust deviations beyond which an image or biological repeat is reported."
+help = "Intensity checks: robust deviations beyond which an image is reported."
 
 [common.saturation_limit]
 default = 0.01
@@ -62,7 +62,12 @@ help = "Intensity checks: fraction of saturated pixels above which an image is r
 [common.min_images]
 default = 5
 unit = "1"
-help = "Intensity checks: fewest values a comparison needs (images of a condition and biological repeat, or of the other repeats)."
+help = "Intensity checks: fewest images of a condition and biological repeat the image comparison needs."
+
+[common.repeat_fold_limit]
+default = 1.5
+unit = "1"
+help = "Intensity checks: the brightest biological repeat of a condition divided by the dimmest, from which the two are reported; above 1. Compared from 2 repeats on."
 
 [cellpose.model]
 default = "cpsam_v2"

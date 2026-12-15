@@ -24,7 +24,7 @@ from morphobricks_normalization.issues import (
 
 from .channel_identity_text import channel_identity_summary, not_compared_text
 from .channel_identity_text import describe_settings as identity_limits
-from .intensity import IMAGE_CODES, IntensityReport, describe_settings, repeat_boxes
+from .intensity import IMAGE_CODES, IntensityReport, RepeatBox, describe_settings, repeat_boxes
 from .report_kit import esc, table_html, tabs_html
 from .report_page_data import (
     calibrated,
@@ -43,6 +43,15 @@ from .report_page_design import (
 from .report_page_model import RECOMPUTED, UNAVAILABLE, PageInputs, scrub
 from .report_page_plots import Cluster, Point, curves_figure, figure_block, strip_figure
 from .report_page_pooled import pooled_panel
+from .report_page_repeats import (
+    HIGH,
+    MEDIAN,
+    comparisons_table,
+    differences_html,
+    found_everywhere,
+    measure_name,
+    named_repeats,
+)
 from .validation import plural
 
 
@@ -342,13 +351,13 @@ def _declared_channels(inputs: PageInputs) -> str:
 
 
 def repeats_section(inputs: PageInputs, figures: Figures) -> Section:
-    """Return "Biological repeats": the repeat check and image medians per repeat."""
+    """Return "Biological repeats": how far the repeats of each condition differ."""
     intensity = inputs.findings.intensity
     intro = (
-        "Each biological repeat compared with the other repeats of its condition, from its "
-        "images' median intensities. A shifted repeat is a difference to inspect: it can come "
-        "from the acquisition, the preparation or the biology. Conditions are never compared "
-        "with each other here."
+        "The biological repeats of each condition compared with each other: the brightest divided "
+        "by the dimmest. A difference is something to inspect: it can come from the acquisition, "
+        "the staining or the biology, and this does not say which repeat is unusual. Conditions "
+        "are never compared with each other here."
     )
     if intensity is None:
         body = _note(inputs.findings.reason)
@@ -357,84 +366,126 @@ def repeats_section(inputs: PageInputs, figures: Figures) -> Section:
     notes = [i for i in intensity.notes if i.code == REPEAT_SHIFT_NOT_ASSESSABLE]
     few = intensity.conditions_with_few_repeats()
     conditions = {s.condition for s in intensity.summaries}
-    judged = len(conditions) - len(few)
-    coverage = "none" if judged == 0 else "partial" if few or notes else "full"
+    compared = len(conditions) - len(few)
+    coverage = "none" if compared == 0 else "partial" if few or notes else "full"
     body = _source_note(inputs) + counts_line(
         (
             ("conditions", len(conditions)),
-            (f"with {MIN_REPEATS_JUDGED} or more repeats (judged)", judged),
-            ("repeats named as shifted", len(shifts)),
+            (f"with {MIN_REPEATS_JUDGED} or more repeats (compared)", compared),
+            ("differences named", len(shifts)),
         )
+    )
+    body += _note(
+        f"Each repeat's value is the mean of its images' values, for the median and for the "
+        f"{measure_name(intensity, HIGH)} (the bright pixels, for a stain that covers less than "
+        f"half of an image). Named from {intensity.settings.repeat_fold_limit:g}-fold. The "
+        "values include the camera's offset and the background."
     )
     if few:
         body += _note(
-            f"A repeat is judged only among at least {MIN_REPEATS_JUDGED} repeats of its "
-            "condition; not judged: "
-            + ", ".join(f"{c} ({plural(n, 'repeat')})" for c, n in sorted(few))
+            "Not compared, with one biological repeat: "
+            + ", ".join(sorted(c for c, _ in few))
             + "."
         )
-    if shifts or notes:
-        body += issues_table([*shifts, *notes], inputs.roots)
+    body += differences_html(inputs, intensity) + comparisons_table(inputs, intensity)
+    if notes:
+        body += issues_table(notes, inputs.roots)
     body += _repeat_figures(inputs, intensity, figures)
     headline = (
-        f"{plural(len(shifts), 'shifted repeat')} named"
+        f"{plural(len(shifts), 'difference')} between repeats named"
         if shifts
-        else "no shifted repeat among the conditions judged"
-        if judged
-        else f"not judged: no condition has {MIN_REPEATS_JUDGED} repeats"
+        else "no difference named among the conditions compared"
+        if compared
+        else "not compared: each condition has one biological repeat"
     )
+    if everywhere := found_everywhere(inputs, intensity):
+        headline += "; in every condition compared: " + ", ".join(everywhere)
     chips = findings_chips(len(shifts), coverage=coverage)
     return Section("repeats", "Biological repeats", chips, headline, intro, body)
 
 
 def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Figures) -> str:
-    """Return one tab per channel: image medians per repeat, and their table."""
+    """Return one tab per channel: the images' values per repeat, and their table.
+
+    The median is always drawn; the high percentile too where a difference is named in it.
+    """
     panels = []
     for index, channel in enumerate(intensity.channel_ids):
         boxes = sorted(
             repeat_boxes(intensity, channel),
             key=lambda b: inputs.repeat_order(b.condition, b.biological_repeat),
         )
-        clusters = [
-            Cluster(
-                b.condition,
-                inputs.repeat(b.condition, b.biological_repeat),
-                tuple(
-                    Point(value, figures.name(path), ", ".join(codes), bool(codes))
-                    for path, value, codes in zip(b.paths, b.medians, b.flagged, strict=True)
-                ),
-                b.shifted,
-            )
-            for b in boxes
-        ]
-        figure_id = f"repeats-{index}"
-        drawn, total, left_out = figures.add(figure_id, f"median intensity, {channel}", clusters)
-        caption = (
-            f"One point per image: its median intensity in {channel} over all its planes. "
-            "Images circled are named by a warning; a repeat marked ⚠ is named as shifted. "
-        )
-        caption += drawn_note(drawn, total, left_out, "images").lstrip()
+        body = ""
+        for statistic in (MEDIAN, HIGH):
+            named = named_repeats(intensity, channel, statistic)
+            if statistic == MEDIAN or named:
+                figure = (f"repeats-{index}" + ("" if statistic == MEDIAN else "-high"), statistic)
+                name = measure_name(intensity, statistic)
+                body += _repeat_figure(inputs, figures, figure, (channel, name), (boxes, named))
         rows = [
             (
                 b.condition,
                 inputs.repeat(b.condition, b.biological_repeat),
                 path,
-                f"{value:.6g}",
+                f"{median:.6g}",
+                f"{high:.6g}",
                 ", ".join(codes),
             )
             for b in boxes
-            for path, value, codes in zip(b.paths, b.medians, b.flagged, strict=True)
+            for path, median, high, codes in zip(
+                b.paths, b.medians, b.highs, b.flagged, strict=True
+            )
         ]
         table = table_html(
-            ("condition", "biological repeat", "image", "median", "warnings"),
+            (
+                "condition",
+                "biological repeat",
+                "image",
+                "median",
+                measure_name(intensity, HIGH),
+                "warnings",
+            ),
             rows[:2000],
-            numeric=(3,),
+            numeric=(3, 4),
             total=len(rows),
             where="plane_histograms.parquet",
         )
         pooled = pooled_panel(inputs, channel, index, figures, intensity.shifted_repeats(channel))
-        panels.append((channel, figure_block(figure_id, caption) + table + pooled))
+        panels.append((channel, body + table + pooled))
     return tabs_html("repeats", panels, "Channels")
+
+
+def _repeat_figure(
+    inputs: PageInputs,
+    figures: Figures,
+    figure: tuple[str, str],
+    shown: tuple[str, str],
+    data: tuple[Sequence[RepeatBox], set[tuple[str, str]]],
+) -> str:
+    """Return one strip figure: ``figure`` its ID and statistic, ``shown`` channel and measure."""
+    (figure_id, statistic), (channel, name), (boxes, named) = figure, shown, data
+    clusters = [
+        Cluster(
+            b.condition,
+            inputs.repeat(b.condition, b.biological_repeat),
+            tuple(
+                Point(value, figures.name(path), ", ".join(codes), bool(codes))
+                for path, value, codes in zip(
+                    b.paths, b.medians if statistic == MEDIAN else b.highs, b.flagged, strict=True
+                )
+            ),
+            (b.condition, b.biological_repeat) in named,
+        )
+        for b in boxes
+    ]
+    drawn, total, left_out = figures.add(figure_id, f"{name} intensity, {channel}", clusters)
+    caption = (
+        f"One point per image: its {name} intensity in {channel} over all its planes. Images "
+        "circled are named by a warning; ⚠ marks the dimmest and the brightest repeat of a "
+        "condition where the difference is named. "
+    )
+    caption += drawn_note(drawn, total, left_out, "images").lstrip()
+    return figure_block(figure_id, caption)
 
 
 def images_section(inputs: PageInputs, vignettes: str) -> Section:

@@ -5,8 +5,8 @@ After the histograms are computed, the normalization brick's
 Z and T planes per channel, and
 :func:`~morphobricks_normalization.checks.intensity_checks` compares the images
 (normalization contract §7, N38): images far from the others of their condition
-and biological repeat, biological repeats shifted from the other repeats of their
-condition, saturated images and images without intensity spread. Its
+and biological repeat, biological repeats of a condition that differ, saturated
+images and images without intensity spread. Its
 :func:`~morphobricks_normalization.checks.unchecked_channels` names each image
 channel without finite pixels, which those checks cannot see (normalization
 issue #57). Comparisons stay within a condition, so a treatment effect is never
@@ -25,6 +25,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import numpy as np
 from morphobricks_normalization.checks import (
@@ -48,6 +49,7 @@ from morphobricks_normalization.issues import (
 from morphobricks_normalization.parquet_io import read_plane_histograms
 from morphobricks_normalization.pooling import NoValidPixelsError, PooledHistogram
 from morphobricks_normalization.records import PlaneRecord
+from morphobricks_normalization.repeat_comparison import RepeatComparison, compare_repeats
 from morphobricks_normalization.summaries import ImageSummary, image_summaries
 
 from .validation import ValidationIssue, plural, warning
@@ -102,9 +104,9 @@ class IntensityReport:
     def conditions_with_few_repeats(self) -> tuple[tuple[str, int], ...]:
         """Each condition with fewer than ``MIN_REPEATS_JUDGED`` biological repeats, and its count.
 
-        Normalization judges shifted repeats only with at least ``MIN_REPEATS_JUDGED`` (4)
-        biological repeats per condition (0.11.0, #134): the biological repeat is the unit of
-        replication, and the images (fields of view) of one repeat do not count as repeats.
+        Normalization compares repeats from ``MIN_REPEATS_JUDGED`` (2) on: the biological repeat
+        is the unit of replication, and the images (fields of view) of one repeat do not count
+        as repeats.
         """
         repeats: dict[str, set[str]] = {}
         for summary in self.summaries:
@@ -141,7 +143,11 @@ class IntensityReport:
         return {path: tuple(codes) for path, codes in found.items()}
 
     def shifted_repeats(self, channel: str) -> set[tuple[str, str]]:
-        """Return the ``(condition, biological_repeat)`` reported as shifted in ``channel``."""
+        """Return the ``(condition, biological_repeat)`` named as different in ``channel``.
+
+        The dimmest and the brightest repeat of each condition reported; which of the two is
+        unusual is not known.
+        """
         shifted = set()
         for issue in self.issues:
             if issue.channel == channel and issue.code == REPEAT_INTENSITY_SHIFT:
@@ -149,6 +155,15 @@ class IntensityReport:
                     condition, _, repeat = item.partition("/")
                     shifted.add((condition, repeat))
         return shifted
+
+    @cached_property
+    def comparisons(self) -> tuple[RepeatComparison, ...]:
+        """Every comparison of the biological repeats of a condition, reported or not."""
+        return tuple(compare_repeats(self.summaries))
+
+    def is_named(self, comparison: RepeatComparison) -> bool:
+        """Return whether ``comparison`` reaches the limit, so a warning names it."""
+        return comparison.reaches(self.settings.repeat_fold_limit)
 
     def validation_issues(self) -> list[ValidationIssue]:
         """Return the warnings as this brick's validation issues, for printing and showing."""
@@ -170,7 +185,7 @@ class RepeatBox:
     flagged
         For each image, the codes of the warnings about it in the channel.
     shifted
-        True when the biological repeat is reported as shifted in the channel.
+        True when the biological repeat is one of two reported as different in the channel.
     """
 
     condition: str
@@ -204,7 +219,8 @@ def check_intensities(
         Rows of ``plane_histograms.parquet``.
     settings
         The limits; None uses the defaults (``outlier_limit`` 3.0,
-        ``saturation_limit`` 0.01, ``min_images`` 5).
+        ``saturation_limit`` 0.01, ``min_images`` 5,
+        ``repeat_fold_limit`` 1.5).
 
     Returns
     -------
@@ -316,12 +332,12 @@ def cumulative_share(pooled: PooledHistogram) -> np.ndarray:
 
 CHECK_TITLES = {
     IMAGE_INTENSITY_OUTLIER: "Images far from the others of their biological repeat",
-    REPEAT_INTENSITY_SHIFT: "Biological repeats shifted from the others of their condition",
+    REPEAT_INTENSITY_SHIFT: "Biological repeats of one condition that differ",
     SATURATED_IMAGE: "Saturated images",
     NO_INTENSITY_SPREAD: "Images without intensity spread",
     CHANNEL_WITHOUT_FINITE_PIXELS: "Image channels without finite pixels, not checked",
     IMAGE_OUTLIER_NOT_ASSESSABLE: "Images whose outlier check could not be made",
-    REPEAT_SHIFT_NOT_ASSESSABLE: "Biological repeats whose shift check could not be made",
+    REPEAT_SHIFT_NOT_ASSESSABLE: "Biological repeats that could not be compared",
     SATURATION_NOT_ASSESSABLE: "Images whose saturation check could not be made",
 }
 
@@ -331,7 +347,8 @@ def describe_settings(settings: IntensityCheckSettings) -> str:
     return (
         f"more than {settings.outlier_limit:g} robust deviations from the others, more than "
         f"{100 * settings.saturation_limit:g} % saturated pixels, comparisons with at least "
-        f"{settings.min_images} images"
+        f"{settings.min_images} images, biological repeats "
+        f"{settings.repeat_fold_limit:g}-fold apart or more"
     )
 
 
