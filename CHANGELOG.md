@@ -37,7 +37,10 @@ v0.5.1: no run before v0.5.1 is read.)
   verified against the installed members of its group (`consumer_snapshot`): a current one makes
   the consumer available, and the record's `snapshot_members_sha256` and the check's
   `state_sha256` bind its members; a stale one is `E_CONSUMER_SNAPSHOT_STALE`, naming every
-  added, removed and changed member. Without a pick nothing changes. Contract §9.6.
+  added, removed and changed member. `entry_points.txt` is parsed exactly as `importlib.metadata`
+  parses it, a `RECORD` size over 16 MiB is refused as too large, and any failure inside
+  discovery makes every consumer unavailable instead of failing the run. Without a pick nothing
+  changes. Contract §9.6.
 - **Inspection outputs for every brick (Spec ADR 0015 I1, I1a, I2; roadmap B2).** The setting
   `[common] inspection = "thumbnails" | "none" | "full"` is declared the same in every brick
   (`inspection_inventory.SETTING_DECLARATION`: a Spec default, outside the identity), and

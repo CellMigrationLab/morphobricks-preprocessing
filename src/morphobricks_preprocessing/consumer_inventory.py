@@ -45,6 +45,9 @@ RECORD_BYTES = 16 * 1024 * 1024
 """The largest ``RECORD`` read (ADR 0009, *Safe file reading*)."""
 DEFAULT_BOUND = 1024 * 1024
 """The bound of a protected file whose row records no size (1 MiB)."""
+MAX_PROTECTED = 16 * 1024 * 1024
+"""The largest size a ``RECORD`` row may record for a protected file (16 MiB): a larger one
+is refused as too large before the number is converted or anything is read."""
 _HASH = re.compile(r"([A-Za-z0-9_]+)=([A-Za-z0-9_\-]*)")
 _SIZE = re.compile(r"[0-9]+")
 
@@ -228,9 +231,15 @@ def _same_file(root: Path, listed: str, protected: str, target: os.stat_result |
 
 def _verified(owner: Distribution, row: Row, bound: int | None) -> bytes:
     """Read one protected file below the root; compare it with its row's hash and size."""
+    path = owner.root / row.path
+    if row.size and (len(row.size) > len(str(MAX_PROTECTED)) or int(row.size) > MAX_PROTECTED):
+        shown = row.size if len(row.size) <= 20 else f"a {len(row.size)}-digit number of"
+        raise InventoryRefusal(
+            f"{path} is too large: {owner.path}/RECORD records {shown} bytes, more than "
+            f"{MAX_PROTECTED}"
+        )
     limit = bound if bound is not None else int(row.size) if row.size else DEFAULT_BOUND
     data = read_below(owner.root, row.path, limit)
-    path = owner.root / row.path
     if row.digest:
         written = row.digest.partition("=")[2]
         digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=")
@@ -243,6 +252,7 @@ def _verified(owner: Distribution, row: Row, bound: int | None) -> bytes:
 
 __all__ = [
     "DEFAULT_BOUND",
+    "MAX_PROTECTED",
     "RECORD_BYTES",
     "InventoryRefusal",
     "Inventories",

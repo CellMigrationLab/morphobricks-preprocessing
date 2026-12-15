@@ -49,7 +49,15 @@ METADATA_BYTES = 1024 * 1024
 _PATH_CLASSES = (pathlib.PosixPath, pathlib.WindowsPath)
 _ENTRIES = (".dist-info", ".egg-info")
 _QUALNAME = type.__dict__["__qualname__"]
-_ROOT_ERRORS = (OSError, ValueError, RuntimeError, NotImplementedError, EOFError, zlib.error)
+_ROOT_ERRORS = (
+    OSError,
+    ValueError,
+    RuntimeError,
+    NotImplementedError,
+    EOFError,
+    zlib.error,
+    zipfile.BadZipFile,
+)
 """What reading one root may raise (a damaged or encrypted zip archive included)."""
 
 
@@ -166,7 +174,7 @@ def _is_entry(name: str, root_name: str) -> bool:
     """Return whether a root's child is metadata Python's search indexes."""
     if name.lower().endswith(_ENTRIES):
         return True
-    return name == "EGG-INFO" and root_name.lower().endswith(".egg")
+    return name.lower() == "egg-info" and root_name.lower().endswith(".egg")
 
 
 def _entry(
@@ -174,7 +182,12 @@ def _entry(
 ) -> None:
     """Classify one metadata child of a folder root: read, not read, or unknown."""
     child = root / name
-    if _readable_dist_info(child):
+    try:
+        readable = _readable_dist_info(child)
+    except OSError as exc:
+        unknown.append(f"unreadable metadata {child}: {_why(exc)}")
+        return
+    if readable:
         try:
             found.append(_distribution(root, name))
         except (OSError, UnicodeDecodeError, ValueError) as exc:
@@ -199,18 +212,26 @@ def _not_read(path: str, data: bytes, not_read: list[NotRead], unknown: list[str
 
 
 def _readable_dist_info(child: Path) -> bool:
-    """Return whether a child is a ``*.dist-info`` read as a distribution (step 2)."""
+    """Return whether a child is a ``*.dist-info`` read as a distribution (step 2).
+
+    A link or a regular file named ``*.dist-info`` is not read (its relevance is judged).
+
+    Raises
+    ------
+    OSError
+        When the folder or its files cannot be examined (``unreadable metadata``).
+    """
     if not child.name.lower().endswith(".dist-info"):
         return False
+    if not stat.S_ISDIR(os.lstat(child).st_mode):
+        return False  # a link (lstat) or a file
     kinds = []
-    for part in ("", "METADATA", "entry_points.txt"):
+    for part in ("METADATA", "entry_points.txt"):
         try:
-            kinds.append(os.lstat(child / part if part else child).st_mode)
+            kinds.append(os.lstat(child / part).st_mode)
         except FileNotFoundError:
             kinds.append(None)
-    folder, metadata, points = kinds
-    if folder is None or not stat.S_ISDIR(folder):
-        return False  # a link (lstat) or a file
+    metadata, points = kinds
     regular = metadata is not None and stat.S_ISREG(metadata)
     return regular and (points is None or stat.S_ISREG(points))
 
@@ -265,29 +286,33 @@ def metadata_headers(data: bytes) -> dict[str, str]:
 
 
 def entry_points(text: str) -> tuple[Declaration, ...]:
-    """Parse an ``entry_points.txt``: ``[group]`` sections of ``name = value`` lines.
+    """Parse an ``entry_points.txt`` exactly as Python's ``importlib.metadata`` does.
 
-    Comment lines (``#``, ``;``) and empty lines are skipped; lines before any section are
-    ignored, as Python's parser does. Every declaration is kept, duplicates included.
+    CPython 3.11 ``Sectioned``: every line is stripped; empty lines and lines starting with
+    ``#`` are skipped (``;`` is not a comment); a line starting with ``[`` and ending with
+    ``]`` names a section, ``value.strip("[]")`` (so ``[[group]]`` is ``group``); lines before
+    the first section are ignored; any other line is ``name = value``, split at the first
+    ``=``, both sides stripped. Every declaration is kept, duplicates included.
 
     Raises
     ------
     ValueError
-        For a line in a section that is not ``name = value``.
+        For a line in a section without ``=`` (Python's parser fails on it too).
     """
     group, out = None, []
     for number, raw in enumerate(text.splitlines(), start=1):
         line = raw.strip()
-        if not line or line.startswith(("#", ";")):
+        if not line or line.startswith("#"):
             continue
         if line.startswith("[") and line.endswith("]"):
-            group = line[1:-1].strip()
+            group = line.strip("[]")
+            continue
+        if group is None:
             continue
         name, equals, value = line.partition("=")
         if not equals:
             raise ValueError(f"line {number} is not an entry point: {line!r}")
-        if group is not None:
-            out.append(Declaration(group, name.strip(), value.strip(), number))
+        out.append(Declaration(group, name.strip(), value.strip(), number))
     return tuple(out)
 
 

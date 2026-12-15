@@ -366,14 +366,19 @@ def test_discovery_calls_no_importlib_metadata(tmp_path, monkeypatch):
     assert _found(site, meta_path=[_SpecOnly(), *sys.meta_path]).available == ("toolx",)
 
 
-def test_a_failure_of_the_reader_is_an_unknown_source_never_an_error(monkeypatch):
+@pytest.mark.parametrize("stage", ["scan", "package_candidates", "Inventories", "classify"])
+def test_a_failure_anywhere_in_discovery_is_an_unknown_source_never_an_error(
+    tmp_path, monkeypatch, stage
+):
     from morphobricks_preprocessing import consumer_discovery
     from morphobricks_preprocessing.consumer_check import first_check
 
-    def broken(*args):
+    def broken(*args, **kwargs):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(consumer_discovery, "scan", broken)
-    outcome = first_check(None, None)
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    monkeypatch.setattr(consumer_discovery, stage, broken)
+    outcome = first_check(None, None, path_entries=[str(site)], meta_path=[])
     assert outcome.issues == () and outcome.record == {"consumer": None, "available": []}
-    assert discover().unknown == ("the metadata reader failed: RuntimeError: boom",)
+    assert discover(path_entries=[str(site)]).unknown == ("discovery failed: RuntimeError: boom",)

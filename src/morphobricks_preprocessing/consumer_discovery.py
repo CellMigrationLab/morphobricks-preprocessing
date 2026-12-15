@@ -213,10 +213,24 @@ def discover(
         For bundle declarations that are not a sequence of ``(ID, path)`` pairs.
     """
     declared = bundle_declarations(bundles)
-    found = _scanned(
-        sys.path if path_entries is None else path_entries,
-        sys.meta_path if meta_path is None else meta_path,
-    )
+    try:
+        return _discovered(
+            declared,
+            sys.path if path_entries is None else path_entries,
+            sys.meta_path if meta_path is None else meta_path,
+        )
+    except Exception as exc:  # noqa: BLE001 (fail closed: every consumer unavailable)
+        # Discovery runs for every run, with or without a pick: a run with no consumer named
+        # must never fail because of it (owner answer O1).
+        why = f"discovery failed: {type(exc).__name__}: {str(exc)[:200]}"
+        return Discovery(unknown=(why,))
+
+
+def _discovered(
+    declared: Sequence[tuple[str, str]], path_entries: object, meta_path: object
+) -> Discovery:
+    """Find and classify every candidate: the metadata reader's, then the bundles."""
+    found = scan(path_entries, meta_path)
     inventories = Inventories(found.distributions)
     ambiguous = _ambiguous(found.distributions)
     candidates = package_candidates(found, inventories, ambiguous)
@@ -231,18 +245,6 @@ def discover(
     notes += _irrelevant(found, candidates)
     unknown = list(found.unknown)
     return Discovery(classify(candidates, unknown), tuple(unknown), tuple(notes))
-
-
-def _scanned(path_entries: object, meta_path: object) -> Scan:
-    """Run the metadata reader; an unexpected failure is an unknown source, never an error.
-
-    Discovery runs for every run, with or without a pick: a run with no consumer named must
-    never fail because of it (owner answer O1).
-    """
-    try:
-        return scan(path_entries, meta_path)
-    except Exception as exc:  # noqa: BLE001 (fail closed: every consumer unavailable)
-        return Scan(unknown=(f"the metadata reader failed: {type(exc).__name__}: {exc}",))
 
 
 def bundle_candidate(consumer: str, path: str) -> Candidate:
