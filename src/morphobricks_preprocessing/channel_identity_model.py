@@ -309,10 +309,6 @@ class ChannelIdentityReport:
         """Every unit with a signature, sorted."""
         return tuple(sorted({s.unit for s in self.signatures}))
 
-    def finding(self, unit: Unit, channel: str) -> ChannelFinding | None:
-        """Return the finding about ``channel`` of ``unit``, or None."""
-        return next((f for f in self.findings if f.unit == unit and f.channel == channel), None)
-
     def validation_issues(self) -> list[ValidationIssue]:
         """Return the findings as warnings (:attr:`issues`)."""
         return list(self.issues)

@@ -249,16 +249,6 @@ class AxisReview:
         """Images with one of the three axis errors (:data:`AXIS_ERROR_CODES`), sorted."""
         return tuple(sorted({path for issue in self.axis_errors for path in issue.paths}))
 
-    @property
-    def only_axis_errors(self) -> bool:
-        """True if there are axis errors and no other error.
-
-        The confirmed mapping then fits every file, so the images can be saved again as
-        named-axis copies with it.
-        """
-        errors = [i for i in self.issues if i.is_error]
-        return bool(errors) and all(i.code in AXIS_ERROR_CODES for i in errors)
-
     def combined_issues(self, metadata: MetadataReport) -> tuple[ValidationIssue, ...]:
         """Merge the metadata issues with this review's, errors first.
 

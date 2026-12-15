@@ -504,13 +504,6 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
         """Return what the dropdown shows: the saved choice (the stepper shows a proposal)."""
         return self._chosen_reference(condition)
 
-    def _references_answered(self) -> bool:
-        """Return True once any condition was answered (including "no comparison")."""
-        answers = self.draft_answers
-        return answers is not None and any(
-            a.reference is not None for a in answers.conditions.values()
-        )
-
     def _reference_label(self, condition: str) -> str:
         """Return ``ID (folder name)`` with the ID entered or confirmed now, else the folder."""
         box = self.id_inputs.get(("conditions", condition))

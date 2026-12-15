@@ -10,6 +10,14 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The tissue-mask card has a closed "Advanced" section (#680; owner decision 18 of 15 December
+  2026).** **Make an H&E tissue mask** offers the command line's route (`auto` by default),
+  memory budget (1 GiB), workers (1) and inspection pictures (`thumbnails`), from the same
+  `RouteChoice`, `parse_size` and a now shared `parse_threads`. The budget also reaches the
+  preview. A wrong value is refused in the card before anything is read, and a refusal that asks
+  for a route or a budget names the card's control, not a flag. Untouched, the call and every
+  output file are the same as before (hashes compared on the test images). Contract TM10 note.
+
 - **A default device `cuda` for fiberfeatures in the shared entry (Spec ADR 0002 AR9; owner
   decision of 15 December 2026).** When nobody named a device, `resolve_settings` uses the GPU, or
   `cpu` where the brick's new `cuda_problem` says why it cannot: an `EntryDeviceWarning` and the
@@ -201,6 +209,17 @@ v0.5.1: no run before v0.5.1 is read.)
     colour while the draft still says separate channels do not drop the answer, and Submit
     accepts it (the image type is the draft's). A submitted answer is no longer kept as
     unsubmitted.
+
+- **Ten unused functions are removed (owner decision 9 of 15 December 2026; Spec #118
+  evidence).** Nothing in the package, the tests, the notebooks, the documentation, the entry points or
+  the other bricks used them; no behaviour changes: `AxisReview.only_axis_errors`,
+  `consumer_discovery.with_reason`, `ChannelPicker.current_plan`,
+  `_DescriptionCard._references_answered`, `Plane.histogram_with_check`,
+  `XycPlane.histograms_with_checks`, `run_labels.recorded_labels`,
+  `run_labels.labels_from_description`, `segmentation_cellpose_model.weights_file` (also
+  re-exported by `segmentation_cellpose`) and `ChannelIdentityReport.finding`. The other five
+  listed there are kept: `window_map.map_windows`, `RunLabels.order`, `Layout.named`,
+  `RunInputs.images_without_header_channel_names` and `RemovalQuestion.answer` are used.
 
 - **Four small follow-ups (owner decisions of 15 December 2026).**
   - A Z projection is no longer stopped by a mask that could only belong to excluded images. A
