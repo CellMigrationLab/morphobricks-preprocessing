@@ -9,7 +9,8 @@ shows the same four steps.
    and what to do. The output path (``<run folder>__<brick_id>`` next to it) is shown, editable.
 2. **Settings.** One control per declared setting, its allowed values from the folder. No
    control is filled in, except a Spec default (shown with its citation) and the device, which
-   takes the notebook's default (ADR 0002 AR9). Facts the run records are not shown.
+   takes the notebook's default (ADR 0002 AR9) or, in a brick whose default device is ``cuda``,
+   says so and gives none while it is left there. Facts the run records are not shown.
 3. **Check, then Run.** *Check* calls the brick's entry with ``check=True``; *Run* stays
    disabled, with the reason beside it, until a check passes for the settings as they are. A
    reused output says "Already computed with the same inputs: reused".
@@ -38,6 +39,9 @@ from .notebook_render import blocked_line
 
 Runner = Callable[[Path, Path, Mapping, bool], EntryResult]
 _UNSET = "(choose)"
+DEFAULT_CUDA = "default (cuda, or cpu without a usable GPU)"
+"""The device control left at a default ``cuda``: the card then gives no device, so the default
+is not taken for a named one (ADR 0002 AR9)."""
 
 
 def _summary(inputs: object) -> str:
@@ -164,8 +168,10 @@ class EntryCard:
         allowed = declared.allowed
         if allowed is None and declared.from_folder is not None:
             allowed = folder_values(self._inputs, declared.from_folder, declared.representation)
-        start = _UNSET
-        if declared.spec_default is not None and declared.spec_default.value is not None:
+        start, unset = _UNSET, _UNSET
+        if _default_cuda(declared):
+            unset = DEFAULT_CUDA
+        elif declared.spec_default is not None and declared.spec_default.value is not None:
             start = declared.spec_default.value
         elif declared.name == "device" and self.notebook_device is not None:
             start = self.notebook_device
@@ -177,7 +183,7 @@ class EntryCard:
         if declared.type == "boolean":
             allowed = (False, True)
         if allowed is not None and declared.type != "fov_subset":
-            options = [(_UNSET, _UNSET)] + [
+            options = [(unset, _UNSET)] + [
                 (json.dumps(v) if not isinstance(v, str) else v, v) for v in allowed
             ]
             return widgets.Dropdown(options=options, value=start, layout=_wide())
@@ -258,6 +264,12 @@ class EntryCard:
         self.run_button.disabled = bool(reasons)
         self.check_button.disabled = self._inputs is None
         self.run_blocked.value = blocked_line(reasons)
+
+
+def _default_cuda(declared: SettingDeclaration) -> bool:
+    """Return whether the setting is a device whose default is ``cuda``."""
+    default = declared.spec_default
+    return declared.name == "device" and default is not None and default.value == "cuda"
 
 
 def _wide() -> widgets.Layout:
