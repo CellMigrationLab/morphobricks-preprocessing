@@ -19,6 +19,7 @@ A record that is missing, of another version or not the recorded one raises
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -56,13 +57,18 @@ from .report_page_model import (
     RepeatGroups,
     Vignettes,
 )
-from .report_page_table import scan_table
 from .run.generation import published_path
 from .run_inputs import mask_unchanged
 from .run_inputs_error import RunInputsError
 from .validation import ValidationIssue
 from .versions import package_versions
 
+logger = logging.getLogger(__name__)
+
+PARTS_ERRORS = (PartsUnusable, AttributeError, TypeError, ImportError)
+"""What sends the table to the whole read: a table the parts cannot give, or a normalization
+internal the parts use that was renamed or changed (``AttributeError``, ``TypeError``,
+``ImportError``)."""
 COMPARED_VERSIONS = ("morphobricks-preprocessing", "morphobricks-normalization")
 """The packages whose versions must be the recorded ones to recompute the run's findings."""
 RUN_NOTE = (
@@ -272,26 +278,39 @@ def recorded_page_inputs(
     output = Path(output).resolve()  # a relative folder would scrub ordinary words
     try:
         return _page_from(output, experiment_root, masks, vignettes, _in_parts)
-    except PartsUnusable:
+    except PartsUnusable as exc:
+        logger.warning("The mask step reads %s whole, not in parts: %s", output.name, exc)
         return _page_from(output, experiment_root, masks, vignettes, _whole)
 
 
 def _in_parts(output: Path, experiment_root: Path | None) -> tuple[object, _Rows]:
-    """Verify the generation, reading the table in parts; return the inputs and its rows."""
+    """Verify the generation, reading the table in parts; return the inputs and its rows.
+
+    Everything that reads the parts or pools them runs here, the repeats' pools included: any of
+    :data:`PARTS_ERRORS`, or any error while pooling, is :class:`.histogram_parts.PartsUnusable`
+    (the whole read, which then says it where it says it).
+    """
     from .run_inputs import RunInputs
 
     found = {}
 
     def reader(table: Path, manifest: object) -> tuple:
+        from .report_page_table import scan_table
+
         wanted = None if _unavailable(manifest) else manifest.intensity_checks
         found["scan"] = scan_table(table, manifest, wanted)
         return ()  # the rows stay in the scan; the inputs carry none
 
-    inputs = RunInputs._read(output, experiment_root, None, reader)
+    try:
+        inputs = RunInputs._read(output, experiment_root, None, reader)
+    except PARTS_ERRORS[1:] as exc:
+        raise PartsUnusable(f"{type(exc).__name__}: {exc}") from exc
     scan = found["scan"]
-    return inputs, _Rows(
-        scan.identities, lambda _: scan.intensity, lambda: pooled_groups(scan.pools)
-    )
+    try:
+        groups = None if scan.pools is None else pooled_groups(scan.pools)
+    except Exception as exc:  # the whole read's pooling says it, where it says it
+        raise PartsUnusable(f"{type(exc).__name__}: {exc}") from exc
+    return inputs, _Rows(scan.identities, lambda _: scan.intensity, lambda: groups)
 
 
 def _whole(output: Path, experiment_root: Path | None) -> tuple[object, _Rows]:

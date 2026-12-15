@@ -3,8 +3,9 @@
 Normalization's reader (:func:`morphobricks_normalization.parquet_io.read_with_content_sha256`)
 returns every row of the table at once, each channel as a dense histogram (65,536 counts and
 their representative values for 16-bit images, about 1 MiB per channel and plane): about
-2.5 GiB for 600 three-channel images. The mask step's page needs every row only once, in file
-order, so it reads them here in parts:
+3.6 GiB for 600 three-channel 16-bit images, measured
+(``tools/benchmark_histogram_parts.py``). The mask step's page needs every row only once, in
+file order, so it reads them here in parts:
 
 - :func:`record_parts` yields the rows as :class:`~morphobricks_normalization.records.PlaneRecord`
   lists of at most :func:`part_rows` rows, each part checked by normalization's own row checks
@@ -17,6 +18,14 @@ Only a table that passes every check is digested. Any error is :class:`PartsUnus
 caller reads the table whole instead, so a refusal names the row and rule normalization's
 reader names (the order in which a table breaking several rules is refused depends on its
 parts). Nothing is written.
+
+Both functions use normalization's private row checks and serialisers, reviewed for the version
+:data:`REVIEWED_NORMALIZATION` only: with any other installed version (a new whole-table rule
+would be missed here) they raise :class:`PartsUnusable` and the table is read whole. A pin bump
+fails ``tests/test_histogram_parts.py`` until this module is reviewed again and the constant
+moved. A renamed or changed internal (``AttributeError``, ``TypeError``) is
+:class:`PartsUnusable` too. Only modules are imported from normalization here, so a removed name
+never breaks importing this module.
 """
 
 from __future__ import annotations
@@ -24,12 +33,14 @@ from __future__ import annotations
 import hashlib
 import struct
 from collections.abc import Iterator
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from morphobricks_normalization import content_digest, table_rows
-from morphobricks_normalization.parquet_io import PARQUET_MAGIC, pyarrow_modules
-from morphobricks_normalization.records import PlaneRecord
-from morphobricks_normalization.table_format import PlaneHistogramsError
+from morphobricks_normalization import content_digest, parquet_io, table_format, table_rows
+
+REVIEWED_NORMALIZATION = "0.11.0"
+"""The morphobricks-normalization version whose private row checks, digest serialisers and
+merging (``pooling._merge``) this module and :mod:`.histogram_pools` were reviewed against."""
 
 PART_BYTES = 64 * 2**20
 """The dense histograms of one part at most, in bytes: the counts and their representative
@@ -47,9 +58,22 @@ def part_rows(channels: int, bin_count: int, budget: int) -> int:
     return max(1, budget // per_row)
 
 
+def check_reviewed() -> None:
+    """Raise :class:`PartsUnusable` unless the installed normalization is the reviewed one."""
+    try:
+        found = version("morphobricks-normalization")
+    except PackageNotFoundError:
+        found = "not installed as a distribution"
+    if found != REVIEWED_NORMALIZATION:
+        raise PartsUnusable(
+            f"morphobricks-normalization {found} is not the version this reader was reviewed "
+            f"against ({REVIEWED_NORMALIZATION})"
+        )
+
+
 def record_parts(
     path: str | Path, budget: int | None = None
-) -> Iterator[tuple[tuple[str, ...], list[PlaneRecord]]]:
+) -> Iterator[tuple[tuple[str, ...], list[object]]]:
     """Yield the header's channel IDs and the checked rows of each part, in file order.
 
     ``budget`` bounds the dense histograms of one part, in bytes (None: :data:`PART_BYTES`).
@@ -60,10 +84,11 @@ def record_parts(
         For a file that is not Parquet, cannot be read, or breaks a rule of the table: no
         row after the part that breaks it is yielded.
     """
+    check_reviewed()
     file = _open(path)
     try:
         first = next(file.iter_batches(batch_size=1), None)
-        pa, _ = pyarrow_modules()
+        pa, _ = parquet_io.pyarrow_modules()
         head = pa.Table.from_batches([first] if first is not None else [], schema=file.schema_arrow)
         ids, _ = table_rows.check_table(head, path)  # the header, and the first row's version
         bins = int(head.column("bin_count")[0].as_py())
@@ -73,8 +98,10 @@ def record_parts(
             records = table_rows._batch_records(batch, ids, path, start, state)
             start += batch.num_rows
             yield ids, records
-    except (PlaneHistogramsError, *_arrow_errors()) as exc:
-        raise PartsUnusable(str(exc)) from exc
+    except (table_format.PlaneHistogramsError, *_errors()) as exc:
+        raise PartsUnusable(f"{type(exc).__name__}: {exc}") from exc
+    finally:
+        file.close()
 
 
 def content_sha256_in_parts(path: str | Path, rows: int) -> str:
@@ -89,11 +116,12 @@ def content_sha256_in_parts(path: str | Path, rows: int) -> str:
     PartsUnusable
         For a file that cannot be read.
     """
+    check_reviewed()
     file = _open(path)
-    schema = file.schema_arrow
-    digest = hashlib.sha256(content_digest.CONTENT_PREAMBLE)
-    digest.update(struct.pack("<QQ", file.metadata.num_rows, len(schema.names)))
     try:
+        schema = file.schema_arrow
+        digest = hashlib.sha256(content_digest.CONTENT_PREAMBLE)
+        digest.update(struct.pack("<QQ", file.metadata.num_rows, len(schema.names)))
         for column in schema:
             kind = table_rows.type_name(column.type)
             name = column.name.encode("utf-8")
@@ -101,8 +129,10 @@ def content_sha256_in_parts(path: str | Path, rows: int) -> str:
             digest.update(struct.pack("<Q", len(name)) + name + struct.pack("<B", code))
             for batch in file.iter_batches(batch_size=max(1, rows), columns=[column.name]):
                 digest.update(_column_bytes(batch.column(0), kind))
-    except _arrow_errors() as exc:
-        raise PartsUnusable(str(exc)) from exc
+    except (KeyError, *_errors()) as exc:
+        raise PartsUnusable(f"{type(exc).__name__}: {exc}") from exc
+    finally:
+        file.close()
     return digest.hexdigest()
 
 
@@ -119,18 +149,30 @@ def _open(path: str | Path) -> object:
     """Return the file as a ``pyarrow.parquet.ParquetFile``; refuse one that is not Parquet."""
     try:
         with open(path, "rb") as handle:
-            if handle.read(len(PARQUET_MAGIC)) != PARQUET_MAGIC:
+            if handle.read(len(parquet_io.PARQUET_MAGIC)) != parquet_io.PARQUET_MAGIC:
                 raise PartsUnusable(f"{path} is not a Parquet file")
-        _, pq = pyarrow_modules()
+        _, pq = parquet_io.pyarrow_modules()
         return pq.ParquetFile(path)
-    except (OSError, *_arrow_errors()) as exc:
-        raise PartsUnusable(str(exc)) from exc
+    except _errors() as exc:
+        raise PartsUnusable(f"{type(exc).__name__}: {exc}") from exc
 
 
-def _arrow_errors() -> tuple[type[BaseException], ...]:
-    """Return the errors a damaged Parquet file raises while it is read (as normalization's)."""
-    pa, _ = pyarrow_modules()
-    return (pa.ArrowException, OSError, ValueError)
+def _errors() -> tuple[type[BaseException], ...]:
+    """Return the errors that send the table to the whole read.
+
+    Those a damaged Parquet file raises while it is read (as normalization's reader), and those
+    of a normalization internal renamed or changed since it was reviewed.
+    """
+    pa, _ = parquet_io.pyarrow_modules()
+    return (pa.ArrowException, OSError, ValueError, AttributeError, TypeError, ImportError)
 
 
-__all__ = ["PART_BYTES", "PartsUnusable", "content_sha256_in_parts", "part_rows", "record_parts"]
+__all__ = [
+    "PART_BYTES",
+    "REVIEWED_NORMALIZATION",
+    "PartsUnusable",
+    "check_reviewed",
+    "content_sha256_in_parts",
+    "part_rows",
+    "record_parts",
+]

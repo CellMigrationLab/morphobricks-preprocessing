@@ -28,26 +28,34 @@ from morphobricks_preprocessing.description import (
 from morphobricks_preprocessing.testing_described import publish_and_run
 
 CONDITIONS = ("ctrl", "drug")
-REPEATS = ("rep1", "rep2", "rep3", "rep4")
 SIDE = 64
 
 
-def build(folder: Path, images: int, channels: int) -> Path:
-    """Write the experiment and run preprocessing (once); return the output folder."""
+def build(
+    folder: Path, images: int, channels: int, *, repeats: int = 4, wide: bool = False
+) -> Path:
+    """Write the experiment and run preprocessing (once); return the output folder.
+
+    ``repeats`` biological repeats per condition (``rep1`` ...). ``wide``: 256 x 256 images of
+    pixels from 0 to 60,000, so each channel histogram has about 40,000 occupied bins (a real
+    16-bit image's width), instead of 64 x 64 images from 0 to 4,000.
+    """
     output = folder / "output"
     if (output / "run_manifest.json").is_file():
         return output
-    per_member = images // (len(CONDITIONS) * len(REPEATS))
+    names = tuple(f"rep{index + 1}" for index in range(repeats))
+    side, high = (256, 60000) if wide else (SIDE, 4000)
+    per_member = images // (len(CONDITIONS) * len(names))
     rng = np.random.default_rng(0)
     for condition in CONDITIONS:
-        for repeat in REPEATS:
+        for repeat in names:
             for index in range(per_member):
                 name = f"img{index:04d}.tif"
                 path = folder / "experiment" / condition / repeat / name
                 path.parent.mkdir(parents=True, exist_ok=True)
-                pixels = rng.integers(0, 4000, (channels, SIDE, SIDE), dtype=np.uint16)
+                pixels = rng.integers(0, high, (channels, side, side), dtype=np.uint16)
                 tifffile.imwrite(path, pixels, photometric="minisblack", metadata={"axes": "CYX"})
-                labels = np.zeros((SIDE, SIDE), np.uint16)
+                labels = np.zeros((side, side), np.uint16)
                 labels[2:9, 2:9], labels[-9:-2, -9:-2] = 1, 2
                 mask = folder / "masks" / "Cells" / condition / repeat / name
                 mask.parent.mkdir(parents=True, exist_ok=True)
@@ -59,12 +67,12 @@ def build(folder: Path, images: int, channels: int) -> Path:
         channels={channel: Channel() for channel in ids},
         repeats={
             r: Repeat(True, "2026-01-01", {c: Member(r, per_member, unit) for c in CONDITIONS})
-            for r in REPEATS
+            for r in names
         },
         used_ids={
             "conditions": CONDITIONS,
             "channels": ids,
-            "repeats": REPEATS,
+            "repeats": names,
             "technical_repeats": ("single",),
         },
         masks={"Cells": Mask("Cells", "instances")},

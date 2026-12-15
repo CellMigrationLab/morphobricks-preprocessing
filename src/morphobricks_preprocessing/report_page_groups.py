@@ -13,14 +13,17 @@ then left out, and said so.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 import numpy as np
 from morphobricks_normalization.fitting import ChannelScopeIncompleteError
 
-from .histogram_pools import RepeatPools
 from .intensity import cumulative_share, repeat_distributions
 from .report import group_summaries, pooled_summary
 from .report_page_model import Curve, RepeatGroups
+
+if TYPE_CHECKING:
+    from .histogram_pools import RepeatPools
 
 CURVE_POINTS = 128
 """Points kept of one repeat's curve at most."""

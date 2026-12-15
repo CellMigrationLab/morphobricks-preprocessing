@@ -83,7 +83,7 @@ def test_a_damaged_table_is_left_to_the_whole_read(many, tmp_path):
 
 def _histograms(seed: int) -> list:
     rng = np.random.default_rng(seed)
-    robust = HistogramSettings("robust")
+    robust = HistogramSettings("robust", robust_quantiles=(5.0, 95.0))
     found = []
     for index in range(40):
         if index % 3 == 0:
@@ -104,6 +104,8 @@ def test_pooling_one_at_a_time_is_pooledhistogram_bit_for_bit(monkeypatch, flush
     hists = _histograms(7)
     if kind != "mixed":
         hists = [h for h in hists if (h.dtype.kind == "u") == (kind == "integer")]
+    tails = sum(not t.is_empty for h in hists for t in (h.underflow, h.overflow))
+    assert (tails > 0) == (kind != "integer"), tails  # M7: the float planes do have tails
     builder = PoolBuilder()
     for hist in hists:
         builder.add(hist)

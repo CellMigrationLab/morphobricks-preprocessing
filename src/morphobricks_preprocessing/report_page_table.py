@@ -6,8 +6,14 @@ from ``plane_histograms.parquet``: the identity of every row's channels (checked
 checks) and each biological repeat's pooled pixels per channel (the "Biological repeats" and
 "Conditions" sections). :func:`scan_table` makes them in one pass over the table's parts
 (:mod:`.histogram_parts`), holding the histograms of one part, one image and one pool per
-repeat and channel at a time, never the whole table, so the memory needed no longer grows
-with the number of images (it held about 2.5 GiB at 600 images).
+repeat and channel at a time, never the whole table. The histograms' memory then grows with
+the repeats and channels (each pool's distinct values), not with the planes; a whole read held
+about 3.6 GiB for 600 three-channel 16-bit images. Small per-image records (the QC identities,
+the image summaries, the checked plane IDs) still grow with the images.
+
+Normalization's ``iter_image_summaries`` (public, the same summaries from rows grouped by image)
+could later replace :class:`_Images`; it is not used yet because it raises for rows apart, where
+this module must send the table to the whole read instead.
 
 It checks what :func:`.run_inputs_checks.read_records` checks, in the same order and with the
 same refusals: every rule of the table (PQ4), its content digest (PQ6), then each row's

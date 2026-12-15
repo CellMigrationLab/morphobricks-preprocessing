@@ -3,12 +3,14 @@
 Usage::
 
     python tools/benchmark_histogram_parts.py build FOLDER [--images 600] [--channels 3]
+        [--repeats 4] [--wide]
     python tools/benchmark_histogram_parts.py measure OUTPUT
 
 ``build`` writes (once) an experiment of ``--images`` ``uint16`` images (random pixels from 0 to
-4000, so each channel histogram has 65,536 bins), two conditions of four biological repeats, one
-``instances`` mask per image, publishes its description and runs preprocessing into
-``FOLDER/output`` without the mask step.
+4000, so each channel histogram has 65,536 bins), two conditions of ``--repeats`` biological
+repeats, one ``instances`` mask per image, publishes its description and runs preprocessing into
+``FOLDER/output`` without the mask step. ``--wide``: 256 x 256 images from 0 to 60,000, about
+40,000 occupied bins per channel histogram, as a real 16-bit image's (``tests/many_images_tree``).
 
 ``measure`` runs the mask step (``prepare_mask_step`` then ``describe_masks``, which writes
 ``mask_relationships.json`` and the report page again from the recorded histogram table) on
@@ -79,13 +81,15 @@ def main(argv: list[str] | None = None) -> int:
     making.add_argument("folder", type=Path)
     making.add_argument("--images", type=int, default=600)
     making.add_argument("--channels", type=int, default=3)
+    making.add_argument("--repeats", type=int, default=4)
+    making.add_argument("--wide", action="store_true")
     measuring = commands.add_parser("measure")
     measuring.add_argument("output", type=Path)
     args = parser.parse_args(argv)
     if args.command == "build":
         from many_images_tree import build
 
-        print(build(args.folder, args.images, args.channels))
+        print(build(args.folder, args.images, args.channels, repeats=args.repeats, wide=args.wide))
     else:
         print(json.dumps(measure(args.output), indent=1))
     return 0
