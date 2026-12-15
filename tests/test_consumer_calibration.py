@@ -119,6 +119,7 @@ def test_p72e_vz20_vz30_without_a_check_the_run_is_published_with_one_warning(tr
     (issue,) = [i for i in result.issues if i.code == WARNING]
     assert not issue.is_error and issue.paths == (B,)
     assert "1 image has no pixel size" in issue.message and "X: 1, Y: 1" in issue.message
+    assert "lengths and areas in these images can only be given in pixels" in issue.message
     assert "calibration.csv" in issue.action and "run preprocessing again" in issue.action
     report = json.loads((tree[1] / "discovery_report.json").read_text(encoding="utf-8"))
     assert [i["paths"] for i in report["issues"] if i["code"] == WARNING] == [[B]]

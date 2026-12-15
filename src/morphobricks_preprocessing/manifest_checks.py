@@ -104,14 +104,14 @@ def uncalibrated_text(check: dict) -> tuple[str, str]:
     """Return the message and the fix of a ``W_AXIS_UNCALIBRATED`` object, for the run report."""
     count = len(check["images"])
     axes = ", ".join(f"{axis.upper()}: {n}" for axis, n in check["counts"].items())
+    has = agree(check["images"], "has", "have")
     return (
-        f"{plural(count, 'image')} {agree(check['images'], 'has', 'have')} no pixel size in a "
-        f"length unit (images per axis: {axes}), so nothing can be measured in micrometres along "
-        "those axes. The run records the size as unknown, or as pixels if you stated that; it is "
-        "never guessed.",
-        "If you know the size, state it in calibration.csv (the notebook's pixel size card, or "
-        "the calibrate command) and run preprocessing again. Nothing is needed for images you "
-        "want to measure in pixels.",
+        f"{plural(count, 'image')} {has} no pixel size in a length unit such as micrometres "
+        f"(images per axis: {axes}). The run is complete and intensities are not affected, but "
+        "lengths and areas in these images can only be given in pixels.",
+        "If you know the size, state it on the notebook's pixel size card, with the calibrate "
+        "command or in calibration.csv, then run preprocessing again. If pixels are enough, "
+        "there is nothing to do.",
     )
 
 

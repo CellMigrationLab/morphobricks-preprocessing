@@ -881,7 +881,8 @@ When an image has no X or Y size in a length unit (none known, or stated in pixe
 report has one warning, `W_AXIS_UNCALIBRATED` (Spec ADR 0010 VZ30): how many images lack each axis,
 every such image, and the fix (state the size in `calibration.csv` and run again). It is the
 `checks` object of the run manifest (§9) in words, and it blocks nothing. The report page shows it
-as its card *Give the pixel size*.
+as its card *Give the pixel size*; the notebook, when there is nothing else, as *no problems found,
+pixel size not known*.
 
 ### 9.4 Staging, resume and publication
 
