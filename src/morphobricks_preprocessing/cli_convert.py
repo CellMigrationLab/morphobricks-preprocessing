@@ -236,11 +236,22 @@ def convert_command(args: argparse.Namespace) -> int:
     if result.issues:
         print(format_issues(result.issues))
         print()
+    if args.masks is None and masks is not None and _masks_unverified(result):
+        print(
+            f"The masks folder {masks} was not given with --masks: it is the one the runs in "
+            f"{output} recorded. If it has moved, give its current place with --masks."
+        )
+        print()
     if result.projection is not None:
         output, given = default_output_folder(Path(args.to).resolve()), True
     after = _NextOptions(tuple(args.exclude), args.missing_as_singleton)
     print(conversion_text(result, output, given=given, store=args.store, after=after))
     return 0 if result.written else 1
+
+
+def _masks_unverified(result: ConversionResult) -> bool:
+    """Return whether the masks to project could not be looked at (issue #563)."""
+    return any(issue.code == "projection_masks_unverified" for issue in result.issues)
 
 
 def originals_scope(args: argparse.Namespace) -> tuple[Path, bool, str | Path | None]:

@@ -10,8 +10,12 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from .folder_rules import FOLDER_RULE_CODES
 from .projection import Projection, ProjectionRefused
 from .validation import ValidationIssue, error, plural
+
+FOLDER_CODES = frozenset({"masks_folder_not_found", *FOLDER_RULE_CODES})
+"""The masks-folder errors after which no mask of the folder is looked at (issue #563)."""
 
 _METHODS_HINT = "Use max or mean, or a shorter slice range."
 
@@ -121,6 +125,34 @@ def masks_axes_unknown_issue(paths: Sequence[str]) -> ValidationIssue:
         paths,
         "Check and export the mask axes correctly. If these masks belong to the original 3-D "
         "images, keep them separate from the projected experiment.",
+    )
+
+
+def masks_unverified_issue(
+    by_code: Mapping[str, Sequence[str]], folder_messages: Sequence[str] = ()
+) -> ValidationIssue:
+    """Refuse a projection while masks of the images could not be looked at (issue #563).
+
+    ``folder_messages`` are the inventory's own messages about the masks folder (they name
+    it); the other problems are named by their code and paths.
+    """
+    paths = sorted({p for found in by_code.values() for p in found})
+    named = [
+        code + (f": {_few(sorted(set(found)))}" if found else "")
+        for code, found in sorted(by_code.items())
+        if code not in FOLDER_CODES
+    ]
+    why = " ".join(
+        [*folder_messages, *([f"Masks not looked at: {'; '.join(named)}."] if named else [])]
+    )
+    return error(
+        "projection_masks_unverified",
+        "Not every mask of the images to project could be looked at, so it is not known "
+        "whether they have depth slices (Z); masks are never projected, and a mask that was "
+        f"not looked at is not taken for 2-D. {why} Nothing was written.",
+        paths,
+        "If the masks folder has moved, give its current place with --masks. Otherwise rename, "
+        "re-save or remove the masks named, so that each one opens and names one image.",
     )
 
 

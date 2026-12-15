@@ -117,3 +117,21 @@ def test_another_method_into_the_same_folder_is_refused_naming_both(tmp_path, ca
     assert convert(exp, copies, "--project", "max") == 0
     assert "already there and unchanged: 1 image" in capsys.readouterr().out
     assert np.issubdtype(tifffile.imread(copies / "a.tif").dtype, np.uint16)
+
+
+def test_a_recorded_masks_folder_that_has_moved_is_named_with_how_to_fix_it(
+    tmp_path, capsys, monkeypatch
+):
+    """Issue #563: the masks folder the runs recorded is gone; the message says which and how."""
+    from morphobricks_preprocessing import cli_convert
+
+    exp, gone = tmp_path / "exp", tmp_path / "old_masks"
+    stack_experiment(exp, names=("ctrl/r1/a.tif",))
+    monkeypatch.setattr(cli_convert, "recorded_masks_of", lambda output: gone)
+    assert convert(exp, tmp_path / "c", "--project", "max") == 1
+    text = " ".join(capsys.readouterr().out.split())
+    assert "Not every mask of the images to project" in text
+    assert str(gone.resolve()) in text and "--masks" in text
+    assert "not given with --masks" in text and "recorded" in text
+    assert "was given" not in text and "without a masks folder" not in text
+    assert not (tmp_path / "c").exists() or not any((tmp_path / "c").rglob("*.tif"))

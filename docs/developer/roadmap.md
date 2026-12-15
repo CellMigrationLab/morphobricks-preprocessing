@@ -97,6 +97,11 @@ noted.
   calibrated (`W_AXIS_UNCALIBRATED`, `W_MIXED_PLANES_AND_VOLUMES`), no histogram rows for them,
   explicit Z requests, `RunInputs.check_consumer` (L).
 - C4. Related issues, fixed with or before C3: #563, #436, #435, #71 (S each).
+  Done on `claude/c4-projection-mask-fixes`: #563 (masks not looked at stop a projection,
+  `projection_masks_unverified`), #436 (the notebook offers the slices every image has under its
+  own mapping), #435 (the flags made in blocks, 256 KiB of scratch in the estimate). Not done:
+  #71 (a whole-series read of a one-page volumetric mask outside the mask step) waits for the
+  owner's choice of a limit or a lazy read; the mask step itself is bounded since B5.
 - C5. Consumer manifests in the other bricks: fiberfeatures `volumes`, every other brick what it
   accepts (S each; **other repositories**).
 - C6. Notebook: keep the stack or project it as an explicit choice; the chosen consumer and its
