@@ -52,7 +52,7 @@ Each section opens with what it shows, what it means and what to do when somethi
 **Two separate properties per section.** *Findings*: **No warnings**, **Please check** (findings
 to inspect) or **Problem** (a recorded validation error). *Coverage*: complete, **Partly checked**
 (some applicable checks could not be made), **Not assessed** (none was made) or **Not
-applicable**. A section can show two chips, for example *Please check* and *Partly checked*. Green
+applicable**; masks show **Format checked** (§3a). A section can show two chips, for example *Please check* and *Partly checked*. Green
 (*No warnings*) is shown only when coverage is complete and nothing was found. Counts of
 applicable, assessed, unassessed and flagged entities are shown where they can be established
 from the records; coverage is never inferred from the absence of a warning or note. Unlike
