@@ -11,7 +11,7 @@ import os
 import pytest
 
 from consumer_tree import install_package, manifest_text, record_row
-from morphobricks_preprocessing import consumer_files
+from morphobricks_preprocessing import consumer_files, consumer_inventory
 from morphobricks_preprocessing.consumer_discovery import AVAILABLE, INVALID, discover
 
 needs_links = pytest.mark.skipif(not hasattr(os, "symlink"), reason="no symbolic links")
@@ -157,6 +157,55 @@ def test_another_distribution_reaching_the_same_file_through_a_link_is_unsafe(tm
     chosen = _chosen(site, other)
     assert chosen.outcome == INVALID
     assert "is listed by another distribution: alias-dist 1.0" in chosen.text()
+
+
+@needs_links
+def test_another_distribution_listing_a_file_link_under_another_name_is_unsafe(tmp_path):
+    """Owner decision 27 of 15 December 2026: every row is examined, whatever its name."""
+    site, other = tmp_path / "site", tmp_path / "other"
+    install_package(site, manifest_text())
+    info = other / "alias_dist-1.0.dist-info"
+    info.mkdir(parents=True)
+    (other / "renamed.txt").symlink_to(site / "toolx" / "__init__.py")  # one hard link only
+    (info / "METADATA").write_text("Name: alias_dist\nVersion: 1.0\n\n", encoding="utf-8")
+    (info / "RECORD").write_text("unrelated.txt,,\nrenamed.txt,,\n", encoding="utf-8")
+    chosen = _chosen(site, other)
+    assert chosen.outcome == INVALID
+    assert f"{site / 'toolx/__init__.py'} is listed by another distribution: alias-dist 1.0" in (
+        chosen.text()
+    )
+
+
+@needs_links
+def test_a_row_of_the_same_distribution_linking_to_a_protected_file_is_ambiguous(tmp_path):
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    (site / "toolx" / "renamed.txt").symlink_to(site / "toolx" / "morphobricks_consumer.toml")
+    _record(
+        site,
+        ["toolx/__init__.py,,", "toolx/morphobricks_consumer.toml,,", "toolx/renamed.txt,,"],
+    )
+    chosen = _chosen(site)
+    assert chosen.outcome == INVALID
+    assert "toolx/morphobricks_consumer.toml and toolx/renamed.txt" in chosen.text()
+
+
+def test_every_row_is_examined_once_for_all_the_protected_files(tmp_path, monkeypatch):
+    """Exhaustive, and not once per protected file: the cost stays one look per row."""
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    info = site / "big-1.0.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text("Name: big\nVersion: 1.0\n\n", encoding="utf-8")
+    names = [f"big/{n}.py" for n in range(20)]  # most need not exist: each is still looked at
+    (info / "RECORD").write_text("".join(f"{n},,\n" for n in names), encoding="utf-8")
+    seen = []
+    real = consumer_inventory._identity
+    monkeypatch.setattr(
+        consumer_inventory, "_identity", lambda path: (seen.append(path), real(path))[1]
+    )
+    assert _chosen(site).outcome == AVAILABLE
+    assert sorted(p for p in seen if "big" in p.parts) == sorted(site / n for n in names)
 
 
 @pytest.mark.skipif(not hasattr(os, "link"), reason="no hard links")

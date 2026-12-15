@@ -892,6 +892,7 @@ morphobricks-preprocessing convert my_experiment --to my_experiment_max --axes Z
   `--masks`, masks of the images to project that could not be looked at (a masks folder that is
   missing, a mask that could belong to two images or whose header cannot be read) stop the
   projection too (`projection_masks_unverified`): a mask not looked at is not taken for 2-D.
+  A mask that could only belong to excluded images is ignored.
 - OME-Zarr source images are not projected in this release (`projection_zarr_not_supported`):
   export TIFF copies of them first, or process the TIFF images separately.
 - One folder holds one method and one slice range (`copy_differs` otherwise).

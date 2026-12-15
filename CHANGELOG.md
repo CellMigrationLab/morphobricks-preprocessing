@@ -178,6 +178,16 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **Four small follow-ups (owner decisions of 15 December 2026).**
+  - A Z projection is no longer stopped by a mask that could only belong to excluded images. A
+    mask that could belong to an image in use still stops it (#694).
+  - In the per-unit tag grid, ticking fast mode on a published strict description before its first
+    unit is tagged is kept when the folder is checked again in the same notebook (#688).
+  - Before an app's manifest is trusted, every file listed by every installed package is looked
+    at, so a link under another name is found too. This happens only when such an app is
+    installed, and takes about half a second for 56,000 files (#689).
+  - An import finder is ignored only when its classes come from a real `.py` file. Any other one
+    makes the installed apps unavailable, naming it; a run without an app is unaffected (#689).
 - **Tissue masks written by an earlier version are not reused (B3).** A mask type holding them
   (uncompressed, a line without `purpose`) is refused before any read, naming the rebuild: write
   the masks under a new ID with `--to`, or remove the old folder and its declaration. Their lines
