@@ -471,9 +471,12 @@ class RepeatRows(ReviewMemory):
         return ok
 
     @staticmethod
-    def _row_error(tags: Sequence[str | None], labels: Sequence[str]) -> str | None:
-        """Return why tags cannot be saved (a channel untagged, a label twice or gone), or None."""
-        named = [t for t in tags if t in labels]
+    def _row_error(tags: Sequence[str | None], labels: Sequence[str] | None = None) -> str | None:
+        """Return why tags cannot be saved (a channel untagged, a label twice or gone), or None.
+
+        ``labels``: the confirmed labels; a tag not among them counts as untagged (#510).
+        """
+        named = [t for t in tags if t and (labels is None or t in labels)]
         if not tags or len(named) != len(tags) or len(set(named)) != len(named):
             return "Tag every channel of the row, each label once."
         return None
