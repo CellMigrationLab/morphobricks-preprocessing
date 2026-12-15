@@ -69,7 +69,8 @@ def comparison_text(inputs: PageInputs) -> str:
     if not found:
         return "Not known: the run records no declared biological repeats."
     if len(found) == 1:
-        return "This run has one condition, so there is nothing to compare it with."
+        text = "This run has one condition, so there is nothing to compare it with."
+        return " ".join([text, *channel_gaps(inputs, found)])
     single = [condition for condition, repeats in found.items() if len(repeats) == 1]
     if len(single) == len(found):
         text = (
@@ -100,25 +101,36 @@ def channel_gaps(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[str]
             having[channel][entry.labels[0]].add(repeat)
     lines = []
     for channel, conditions in sorted(having.items()):
-        gaps = {
-            condition: (len(conditions.get(condition, ())), len(repeats))
-            for condition, repeats in found.items()
-            if len(conditions.get(condition, ())) < len(repeats)
-        }
-        if not gaps:
-            continue
-        if len(gaps) == len(found) and len(set(gaps.values())) == 1:
-            n, total = next(iter(gaps.values()))
+        counts = {c: (len(conditions.get(c, ())), len(repeats)) for c, repeats in found.items()}
+        absent = [c for c, (n, _) in counts.items() if n == 0]
+        fewer = {c: (n, total) for c, (n, total) in counts.items() if 0 < n < total}
+        if absent:
             lines.append(
-                f"Channel {channel} was imaged in only {n} of the "
-                f"{plural(total, 'biological repeat')} of each condition."
+                f"Channel {channel} was not imaged in {_named(absent)}, so it cannot be compared "
+                "between that and the other conditions."
+                if len(absent) == 1
+                else f"Channel {channel} was not imaged in {_named(absent)}, so it cannot be "
+                "compared between those and the other conditions."
             )
-        else:
-            where = [f"{condition} ({n} of {total})" for condition, (n, total) in gaps.items()]
-            lines.append(
-                f"Channel {channel} was not imaged in every biological repeat of {_named(where)}."
-            )
+        if fewer:
+            lines.append(_fewer_repeats(channel, fewer, len(found)))
     return lines
+
+
+def _fewer_repeats(channel: str, fewer: Mapping[str, tuple[int, int]], conditions: int) -> str:
+    """Return where ``channel`` was imaged in some repeats only, and what one repeat allows."""
+    if len(fewer) == conditions and len(set(fewer.values())) == 1:
+        n, total = next(iter(fewer.values()))
+        text = (
+            f"Channel {channel} was imaged in only {n} of the "
+            f"{plural(total, 'biological repeat')} of each condition."
+        )
+    else:
+        where = [f"{condition} ({n} of {total})" for condition, (n, total) in fewer.items()]
+        text = f"Channel {channel} was not imaged in every biological repeat of {_named(where)}."
+    if any(n == 1 for n, _ in fewer.values()):
+        text += " With one repeat, a difference in this channel can be described only."
+    return text
 
 
 def _named(names: Sequence[str]) -> str:
@@ -147,12 +159,33 @@ def projection_text(inputs: PageInputs) -> str:
     if not record:
         return ""
     method = {"max": "maximum"}.get(record["method"], record["method"])
-    planes = sorted({i["z_range"][1] - i["z_range"][0] for i in record["images"]})
+    counts = _planes_projected(record)
+    planes = sorted(n for n in counts if n > 1)
+    if not planes:
+        return "every image had one plane, so none was projected"
     used = f"{planes[0]}" if len(planes) == 1 else f"{planes[0]} to {planes[-1]}"
-    return (
+    text = (
         f"{method} projections along Z, each made from {used} planes before this run; the "
         "stacks themselves were not analysed"
     )
+    single = sum(n == 1 for n in counts)
+    return text + (f". {plural(single, 'image')} had one plane" if single else "")
+
+
+def projection_headline(inputs: PageInputs) -> str:
+    """Return the projection in one sentence for a headline, with a leading space, or nothing."""
+    counts = _planes_projected(inputs.manifest.projection or {"images": []})
+    projected = sum(n > 1 for n in counts)
+    if not projected:
+        return ""
+    if projected == len(counts):
+        return " The images are Z projections."
+    return f" {projected} of {plural(len(counts), 'image')} are Z projections."
+
+
+def _planes_projected(record: Mapping) -> list[int]:
+    """Return how many planes each image of the projection record was made from."""
+    return [image["z_range"][1] - image["z_range"][0] for image in record["images"]]
 
 
 def sort_issues(issues: Sequence[Mapping]) -> tuple[list[Mapping], list[Mapping]]:
@@ -170,6 +203,7 @@ __all__ = [
     "comparison_text",
     "design_text",
     "pixel_size_text",
+    "projection_headline",
     "projection_text",
     "repeat_count",
     "repeats_by_condition",

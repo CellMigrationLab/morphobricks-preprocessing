@@ -35,6 +35,7 @@ from .report_page_data import (
 from .report_page_design import (
     design_text,
     pixel_size_text,
+    projection_headline,
     projection_text,
     repeat_count,
     sort_issues,
@@ -221,7 +222,7 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
     missing = len(files) - calibrated(files)
     unsized = f" Pixel size missing for {plural(missing, 'image')}." if missing else ""
     if inputs.manifest.projection:
-        unsized += " The images are Z projections."
+        unsized += projection_headline(inputs)
     if report is None:
         body = "<h3>The run's warnings</h3>" + _note(inputs.run_report_note)
         chips = findings_chips(missing, coverage="partial")
@@ -229,10 +230,14 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
     issues, notes = sort_issues(report.get("issues", []))
     errors = sum(1 for i in issues if i.get("severity") == "error")
     body = "<h3>The run's warnings</h3>" + (
-        _report_issues(issues, inputs.roots) if issues else _note("The run recorded none.")
+        _report_issues(issues, inputs.roots)
+        if issues
+        else _note("None besides the notes below." if notes else "The run recorded none.")
     )
     if notes:
-        body += "<h3>Notes</h3>" + _note("How some files were read. Nothing is wrong with them.")
+        body += "<h3>Notes</h3>" + _note(
+            "How some files were read. Usually nothing has to be done."
+        )
         body += _report_issues([{**i, "severity": "note"} for i in notes], inputs.roots)
     excluded = report.get("excluded", [])
     if excluded:

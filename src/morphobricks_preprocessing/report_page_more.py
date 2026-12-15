@@ -196,12 +196,20 @@ def masks_section(inputs: PageInputs) -> Section:
     chips = (
         ("format",) if coverage == "full" and not refused else findings_chips(0, refused, coverage)
     )
-    headline = f"{checked} of {plural(len(masks.files), 'file')} have the declared format"
-    headline += f", {refused} refused" if refused else ""
-    headline += "; whether they fit the images was not checked"
+    headline = _checked_headline(len(masks.files), checked, refused, unchecked)
     empty = mask_content_lines(masks)
     headline += f". {empty[0]}" if empty else ""
     return Section("masks", "Masks", chips, headline, intro, body)
+
+
+def _checked_headline(files: int, checked: int, refused: int, unchecked: int) -> str:
+    """Return how many mask files were checked, and what that check does not say."""
+    if not checked and not refused:
+        return f"none of {plural(files, 'file')} checked yet"
+    parts = [f"{checked} of {plural(files, 'file')} checked and as declared in format"]
+    parts += [f"{refused} refused"] if refused else []
+    parts += [f"{unchecked} not checked yet"] if unchecked else []
+    return ", ".join(parts) + "; whether they fit the images was not checked"
 
 
 def _completeness(masks: MaskPage, images: set[str]) -> str:
@@ -273,8 +281,10 @@ def mask_content_lines(masks: MaskPage) -> list[str]:
 
 
 def _share(n: int, of: int) -> str:
-    """Return ``n`` of ``of`` as a whole percentage, never 0 % for a count above 0."""
+    """Return ``n`` of ``of`` as a whole percentage, 0 and 100 % only when exact."""
     share = 100 * n / of
+    if n < of and share > 99:
+        return "more than 99 %"
     return "less than 1 %" if share < 1 else f"{share:.0f} %"
 
 
