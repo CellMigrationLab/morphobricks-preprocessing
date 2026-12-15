@@ -162,7 +162,7 @@ def test_an_item_not_declared_full_is_never_written_at_full_resolution(run, tmp_
 @pytest.mark.parametrize(
     "channel",
     ["../x", "a/b", ".hidden", "CON", "nul.txt", "Com1", "dna.", "a" * 256, "", " dna", "dna ",
-     "CON .txt", "a\tb", "a\nb", "a\u00a0b", "a:b", "a#b", "d\u00e9", ")a"],
+     "CON .txt", "a\tb", "a\nb", "dna\n", "a\u00a0b", "a:b", "a#b", "d\u00e9", ")a"],
 )  # fmt: skip
 def test_an_unsafe_channel_id_is_refused(channel):
     item = inventory.InventoryItem("x", "input", channels={"setting": "common.c"})
@@ -178,7 +178,7 @@ def test_a_safe_name_up_to_255_bytes_is_kept():
     assert inventory.safe_part("CONTROL.v2", "x") == "CONTROL.v2"
 
 
-@pytest.mark.parametrize("name", ["Image (1)", "(1) image", "a b", "CON (1)", "a  b (2).v2"])
+@pytest.mark.parametrize("name", ["Image (1)", "(1) image", "a b", "CON (1)", "a  b (2).v2", "a+b"])
 def test_a_name_with_spaces_and_parentheses_is_kept(name):
     """Owner decision of 15 December 2026: microscopes and Windows copies name files so."""
     assert inventory.safe_part(name, "x") == name
