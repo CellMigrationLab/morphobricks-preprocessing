@@ -22,6 +22,7 @@ from morphobricks_preprocessing import (
     read_conversion_record,
 )
 from morphobricks_preprocessing.conversion_record import PROJECTED
+from morphobricks_preprocessing.projection import SCRATCH_BYTES
 from test_convert_run import codes
 from tiff_tree import write_plain
 from zarr_tree import write_ngff
@@ -307,7 +308,7 @@ def test_a_sum_that_could_not_be_exact_is_refused_at_the_plan(tmp_path, monkeypa
 def test_a_plane_and_its_running_total_over_the_memory_limit_is_refused(tmp_path):
     exp = tmp_path / "exp"
     write_stack(exp / "a.tif", np.zeros((3, 40, 50), np.uint16), "ZYX")
-    need = 40 * 50 * (2 + 4)  # input plane + uint32 running plane
+    need = 40 * 50 * (2 + 4) + SCRATCH_BYTES  # input + uint32 running plane + scratch (#435)
     ok = convert_experiment(exp, ZYX, tmp_path / "ok", projection=Projection("sum"),
                             memory_limit=need)  # fmt: skip
     assert ok.written
@@ -378,6 +379,98 @@ def test_2d_masks_pair_with_the_projected_images(tmp_path):
                          masks_folder=masks)  # fmt: skip
     assert run.written, run.issues
     assert mask.read_bytes() == before
+
+
+# Masks that could not be looked at (issue #563) ---------------------------------------------
+
+
+def _project_with_masks(tmp_path, masks, **kwargs):
+    copies = tmp_path / "copies"
+    result = convert_experiment(tmp_path / "exp", ZCYX, copies, projection=Projection("max"),
+                                masks_folder=masks, **kwargs)  # fmt: skip
+    return result, copies
+
+
+def _unverified(result, copies):
+    """The refusal of #563, with nothing written."""
+    assert not result.written and codes(result.issues) == ["projection_masks_unverified"]
+    assert "never projected" in result.issues[0].message
+    assert not copies.exists() or not tree_files(copies)
+    return result.issues[0]
+
+
+def test_a_masks_folder_that_does_not_exist_stops_the_projection(tmp_path):
+    stack_experiment(tmp_path / "exp", names=NAMES[:1])
+    result, copies = _project_with_masks(tmp_path, tmp_path / "no_such_masks")
+    issue = _unverified(result, copies)
+    assert str((tmp_path / "no_such_masks").resolve()) in issue.message  # the folder is named
+    assert "does not exist" in issue.message and "--masks" in issue.action
+
+
+def test_a_masks_folder_the_folder_rules_refuse_stops_the_projection(tmp_path):
+    """A masks folder holding the experiment is not scanned: no mask in it was looked at."""
+    masks = tmp_path / "masks"
+    stack_experiment(masks / "exp", names=NAMES[:1])
+    write_mask(masks / "Nuclei" / "ctrl" / "r1" / "a.tif", (5, 8, 9), "ZYX")
+    copies = tmp_path / "copies"
+    result = convert_experiment(masks / "exp", ZCYX, copies, projection=Projection("max"),
+                                masks_folder=masks)  # fmt: skip
+    issue = _unverified(result, copies)
+    assert "experiment folder is inside the masks folder" in issue.message
+
+
+def test_a_mask_whose_header_cannot_be_read_stops_the_projection(tmp_path):
+    stack_experiment(tmp_path / "exp", names=NAMES[:1])
+    path = tmp_path / "masks" / "Nuclei" / "ctrl" / "r1" / "a.tif"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"not a TIFF at all")  # refused by tifffile: its header is not read
+    result, copies = _project_with_masks(tmp_path, tmp_path / "masks")
+    issue = _unverified(result, copies)
+    assert "unreadable_mask" in issue.message and issue.paths == ("Nuclei/ctrl/r1/a.tif",)
+
+
+def test_a_lossy_mask_stops_the_projection(tmp_path):
+    stack_experiment(tmp_path / "exp", names=NAMES[:1])
+    path = tmp_path / "masks" / "Nuclei" / "ctrl" / "r1" / "a.tif"
+    path.parent.mkdir(parents=True)
+    tifffile.imwrite(path, np.zeros((3, 8, 9), np.uint8), compression="jpeg")  # 3 slices, unread
+    result, copies = _project_with_masks(tmp_path, tmp_path / "masks")
+    assert "mask_lossy_codec" in _unverified(result, copies).message
+
+
+def test_a_mask_that_could_belong_to_two_images_stops_the_projection(tmp_path):
+    stack_experiment(tmp_path / "exp", names=("ctrl/r1/a.tif", "ctrl/r1/a_b.tif"))
+    write_mask(tmp_path / "masks" / "ctrl" / "r1" / "a_b_cells.tif", (5, 8, 9), "ZYX")
+    result, copies = _project_with_masks(tmp_path, tmp_path / "masks")
+    issue = _unverified(result, copies)
+    assert "ambiguous_mask" in issue.message and issue.paths == ("ctrl/r1/a_b_cells.tif",)
+
+
+def test_a_mask_behind_a_link_out_of_the_folder_stops_the_projection(tmp_path):
+    stack_experiment(tmp_path / "exp", names=NAMES[:1])
+    outside = tmp_path / "elsewhere" / "a.tif"
+    write_mask(outside, (5, 8, 9), "ZYX")
+    link = tmp_path / "masks" / "Nuclei" / "ctrl" / "r1" / "a.tif"
+    link.parent.mkdir(parents=True)
+    try:
+        link.symlink_to(outside)
+    except OSError:
+        pytest.skip("symbolic links are not available here")
+    result, copies = _project_with_masks(tmp_path, tmp_path / "masks")
+    assert "link_outside_folder" in _unverified(result, copies).message
+
+
+def test_masks_of_other_images_and_missing_masks_do_not_stop_the_projection(tmp_path):
+    """Only the masks of the images to project count: an excluded image's, or none at all."""
+    stack_experiment(tmp_path / "exp")
+    masks = tmp_path / "masks"
+    write_mask(masks / "Nuclei" / "ctrl" / "r1" / "a.tif", (8, 9), "YX")  # drug's is missing
+    bad = masks / "Cells" / "drug" / "r1" / "a.tif"
+    bad.parent.mkdir(parents=True)
+    bad.write_bytes(b"not a TIFF at all")  # the mask of an excluded image is never read
+    result, copies = _project_with_masks(tmp_path, masks, exclude=[NAMES[1]])
+    assert result.written, result.issues
+    assert result.projected == (NAMES[0],)
 
 
 def test_the_source_content_is_checked_again_after_the_projection(tmp_path, monkeypatch):

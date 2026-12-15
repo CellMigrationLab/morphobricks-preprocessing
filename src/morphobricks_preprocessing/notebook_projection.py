@@ -232,7 +232,7 @@ class _ProjectionCard:
         self.preview_checked.confirmed_text = TICKED_STACKS if offered else TICKED
         if not offered:
             return
-        slices = self._stack_slices()
+        slices = self._stack_slices(review)
         if slices != self._z_slices:
             self._z_slices = slices
             for box, value in ((self.projection_first, 0), (self.projection_last, slices - 1)):
@@ -255,14 +255,23 @@ class _ProjectionCard:
         self.projection_method.value = ""
         self._z_slices = 0  # the slices are set again to the whole stack below
 
-    def _stack_slices(self) -> int:
-        """Return the smallest number of depth slices among the images, under the roles shown."""
-        dim = self.mapping.index_of("Z")
-        sizes = [
-            f.shape[dim]
-            for f in self.preflight.metadata.files
-            if f.readable and len(f.shape) == len(self.mapping.axes)
-        ]
+    def _stack_slices(self, review: object) -> int:
+        """Return the smallest number of depth slices among the images, under the roles shown.
+
+        Each image is counted under its own mapping (``review.file_mappings``), the one the
+        conversion projects it with (issue #436): an image that leaves out a length-1 axis
+        (``ZYX`` beside ``ZCYX``) counts its own Z, and an image without a Z role counts one
+        slice. Excluded images are not among the headers. An image the roles do not fit has
+        no mapping; the axis check names it, and the conversion refuses it.
+        """
+        mappings = getattr(review, "file_mappings", None) or {}
+        sizes = []
+        for f in self.preflight.metadata.files:
+            mapping = mappings.get(f.relative_path)
+            if mapping is None:
+                continue
+            dim = mapping.index_of("Z")
+            sizes.append(1 if dim is None else int(f.shape[dim]))
         return min(sizes, default=1)
 
     def _projection_changed(self) -> None:

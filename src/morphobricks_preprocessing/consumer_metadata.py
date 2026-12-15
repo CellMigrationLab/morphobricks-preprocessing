@@ -1,0 +1,355 @@
+"""The filesystem-only metadata reader of consumer discovery (Spec ADR 0009, steps 1-4).
+
+``importlib.metadata`` consults every ``sys.meta_path`` finder and calls methods of objects it
+did not create, so discovery reads Python's metadata as data instead. Every place Python's own
+metadata search could find a distribution is **accounted for**: read, found irrelevant by
+reading it as data, or recorded as an **unknown source** with a named reason.
+
+1. **Roots.** ``sys.path`` and ``sys.meta_path`` are read once; either not exactly a ``list``
+   is an unknown source. A ``sys.path`` entry that is exactly ``str`` or exactly the standard
+   library's concrete ``pathlib`` path class is a path; any other entry is an unknown source
+   ("unsupported sys.path entry"). A path that does not exist, or a regular file that is not a
+   zip archive, contributes nothing; a folder is a **folder root**, a zip archive a **zip
+   root**; a path that cannot be examined or read is an unknown source ("unreadable root").
+   A root is resolved once (links at or above it are the interpreter's configuration); one
+   physical folder reached twice is one root.
+2. **Metadata entries.** Each root's children whose name ends, ignoring case, in
+   ``.dist-info`` or ``.egg-info`` (and the ``EGG-INFO`` of a root named ``*.egg``). A
+   ``*.dist-info`` folder that is not a link, with a regular ``METADATA`` and, when present,
+   a regular ``entry_points.txt``, is **read** (:class:`Distribution`). Anything else (an
+   ``*.egg-info``, ``EGG-INFO``, a linked ``*.dist-info``, any entry of a zip root) is **not
+   read as a distribution** (:class:`NotRead`): its ``entry_points.txt`` is read once as
+   bytes, only to decide its relevance. Metadata whose relevance cannot be decided, and a
+   read ``*.dist-info`` with an unreadable or malformed ``METADATA`` or ``entry_points.txt``,
+   is an unknown source ("unreadable metadata").
+3. Ambiguous distributions are judged by discovery, from :attr:`Scan.distributions`.
+4. ``sys.meta_path``: :mod:`.consumer_finders`.
+
+No finder, path hook, loader, ``EntryPoint`` or ``Distribution`` method is called. The
+trusted-interpreter boundary (owner answer O11): audit hooks, tracers and patched standard
+library objects already installed are not detected.
+"""
+
+from __future__ import annotations
+
+import os
+import pathlib
+import stat
+import zipfile
+import zlib
+from dataclasses import dataclass
+from pathlib import Path
+
+from .consumer_files import UnsafeFile, read_below, read_followed
+from .consumer_finders import unknown_finders
+from .consumer_record import normalized_distribution
+
+METADATA_BYTES = 1024 * 1024
+"""The most bytes read of an ``entry_points.txt`` or a ``METADATA`` header block (1 MiB)."""
+_PATH_CLASSES = (pathlib.PosixPath, pathlib.WindowsPath)
+_ENTRIES = (".dist-info", ".egg-info")
+_QUALNAME = type.__dict__["__qualname__"]
+_ROOT_ERRORS = (
+    OSError,
+    ValueError,
+    RuntimeError,
+    NotImplementedError,
+    EOFError,
+    zlib.error,
+    zipfile.BadZipFile,
+)
+"""What reading one root may raise (a damaged or encrypted zip archive included)."""
+
+
+@dataclass(frozen=True)
+class Declaration:
+    """One entry point as its ``entry_points.txt`` states it: group, name, value and line."""
+
+    group: str
+    name: str
+    value: str
+    line: int
+
+
+@dataclass(frozen=True)
+class Distribution:
+    """A read ``*.dist-info``: its root, folder, normalized name, version and entry points.
+
+    ``problem`` is "ambiguous distribution" when ``METADATA`` disagrees with the folder name.
+    """
+
+    root: Path
+    folder: str
+    name: str
+    version: str
+    declarations: tuple[Declaration, ...]
+    problem: str | None = None
+
+    @property
+    def path(self) -> Path:
+        """The ``*.dist-info`` folder."""
+        return self.root / self.folder
+
+    def declared(self, group: str) -> tuple[Declaration, ...]:
+        """Return the entry points of one group, in file order."""
+        return tuple(item for item in self.declarations if item.group == group)
+
+
+@dataclass(frozen=True)
+class NotRead:
+    """A metadata entry not read as a distribution, and the groups its bytes declare."""
+
+    path: str
+    declarations: tuple[Declaration, ...]
+
+
+@dataclass(frozen=True)
+class Scan:
+    """What the reader found: read distributions, other metadata entries, unknown sources."""
+
+    distributions: tuple[Distribution, ...] = ()
+    not_read: tuple[NotRead, ...] = ()
+    unknown: tuple[str, ...] = ()
+
+
+def scan(path_entries: object, meta_path: object) -> Scan:
+    """Read every metadata source of ``sys.path`` and classify ``sys.meta_path``, as data.
+
+    Parameters
+    ----------
+    path_entries
+        ``sys.path`` as read once (not exactly a ``list``: an unknown source).
+    meta_path
+        ``sys.meta_path`` as read once.
+
+    Returns
+    -------
+    Scan
+        Never raises for what it finds: whatever it cannot read is an unknown source.
+    """
+    unknown = unknown_finders(meta_path)
+    if type(path_entries) is not list:
+        unknown.append("sys.path is not a list: its roots cannot be accounted for")
+        return Scan(unknown=tuple(unknown))
+    found, not_read, done = [], [], set()
+    for index, entry in enumerate(path_entries):
+        if type(entry) is str:
+            text = entry
+        elif type(entry) in _PATH_CLASSES:
+            text = str(entry)
+        else:
+            kind = _QUALNAME.__get__(type(entry))
+            unknown.append(f"unsupported sys.path entry {index} ({kind})")
+            continue
+        try:
+            _root(Path(text or "."), done, found, not_read, unknown)
+        except _ROOT_ERRORS as exc:
+            unknown.append(f"unreadable root {text}: {getattr(exc, 'strerror', None) or exc}")
+    return Scan(tuple(found), tuple(not_read), tuple(unknown))
+
+
+def _root(
+    path: Path, done: set, found: list[Distribution], not_read: list[NotRead], unknown: list[str]
+) -> None:
+    """Read one root: a folder or a zip archive; a missing path contributes nothing."""
+    try:
+        info = os.stat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return
+    root = Path(os.path.realpath(path))
+    if (info.st_dev, info.st_ino) in done or root in done:
+        return
+    done.update({(info.st_dev, info.st_ino), root})
+    if stat.S_ISDIR(info.st_mode):
+        for name in sorted(os.listdir(root)):
+            if _is_entry(name, root.name):
+                _entry(root, name, found, not_read, unknown)
+    elif stat.S_ISREG(info.st_mode):
+        with open(root, "rb") as stream:
+            if zipfile.is_zipfile(stream):
+                _zip_root(root, stream, not_read, unknown)
+
+
+def _is_entry(name: str, root_name: str) -> bool:
+    """Return whether a root's child is metadata Python's search indexes."""
+    if name.lower().endswith(_ENTRIES):
+        return True
+    return name.lower() == "egg-info" and root_name.lower().endswith(".egg")
+
+
+def _entry(
+    root: Path, name: str, found: list[Distribution], not_read: list[NotRead], unknown: list[str]
+) -> None:
+    """Classify one metadata child of a folder root: read, not read, or unknown."""
+    child = root / name
+    try:
+        readable = _readable_dist_info(child)
+    except OSError as exc:
+        unknown.append(f"unreadable metadata {child}: {_why(exc)}")
+        return
+    if readable:
+        try:
+            found.append(_distribution(root, name))
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
+            unknown.append(f"unreadable metadata {child}: {_why(exc)}")
+        return
+    try:
+        data = read_followed(child / "entry_points.txt", METADATA_BYTES)
+    except (FileNotFoundError, NotADirectoryError):
+        data = b""  # an *.egg-info file, or no entry points: it declares nothing
+    except OSError as exc:
+        unknown.append(f"unreadable metadata {child}: {_why(exc)}")
+        return
+    _not_read(str(child), data, not_read, unknown)
+
+
+def _not_read(path: str, data: bytes, not_read: list[NotRead], unknown: list[str]) -> None:
+    """Record a metadata entry not read as a distribution, with what its bytes declare."""
+    try:
+        not_read.append(NotRead(path, entry_points(data.decode("utf-8"))))
+    except (UnicodeDecodeError, ValueError) as exc:
+        unknown.append(f"unreadable metadata {path}: {_why(exc)}")
+
+
+def _readable_dist_info(child: Path) -> bool:
+    """Return whether a child is a ``*.dist-info`` read as a distribution (step 2).
+
+    A link or a regular file named ``*.dist-info`` is not read (its relevance is judged).
+
+    Raises
+    ------
+    OSError
+        When the folder or its files cannot be examined (``unreadable metadata``).
+    """
+    if not child.name.lower().endswith(".dist-info"):
+        return False
+    if not stat.S_ISDIR(os.lstat(child).st_mode):
+        return False  # a link (lstat) or a file
+    kinds = []
+    for part in ("METADATA", "entry_points.txt"):
+        try:
+            kinds.append(os.lstat(child / part).st_mode)
+        except FileNotFoundError:
+            kinds.append(None)
+    metadata, points = kinds
+    regular = metadata is not None and stat.S_ISREG(metadata)
+    return regular and (points is None or stat.S_ISREG(points))
+
+
+def _distribution(root: Path, name: str) -> Distribution:
+    """Read one ``*.dist-info``: ``METADATA``'s name and version, then its entry points."""
+    header = read_below(root, f"{name}/METADATA", METADATA_BYTES, prefix=True)
+    headers = metadata_headers(header)
+    try:
+        points = read_below(root, f"{name}/entry_points.txt", METADATA_BYTES)
+    except FileNotFoundError:
+        points = b""
+    declarations = entry_points(points.decode("utf-8"))
+    stem = name[: -len(".dist-info")]
+    folder_name, _, folder_version = stem.partition("-")
+    meta_name = normalized_distribution(headers.get("Name", ""))
+    version = headers.get("Version", "")
+    problem = None
+    if meta_name != normalized_distribution(folder_name) or version != folder_version:
+        problem = f"ambiguous distribution {root / name}"
+    distribution = meta_name or normalized_distribution(folder_name)
+    return Distribution(root, name, distribution, version, declarations, problem)
+
+
+def metadata_headers(data: bytes) -> dict[str, str]:
+    """Return the first ``Name`` and ``Version`` of a ``METADATA`` header block.
+
+    Only the header block is decoded (it ends at the first empty line), so a long description
+    cut at the bound is never decoded.
+
+    Raises
+    ------
+    ValueError
+        When the header block does not end within the bytes read (longer than 1 MiB), or is
+        not UTF-8.
+    """
+    lines = data.splitlines(keepends=True)
+    block = []
+    for line in lines:
+        if not line.strip():
+            break  # the header block ends at the first empty line
+        block.append(line)
+    else:
+        if len(data) >= METADATA_BYTES:
+            raise ValueError("the METADATA header block is longer than 1 MiB")
+    headers = {}
+    for line in b"".join(block).decode("utf-8").splitlines():
+        key, colon, value = line.partition(":")
+        if colon and key in ("Name", "Version") and key not in headers:
+            headers[key] = value.strip()
+    return headers
+
+
+def entry_points(text: str) -> tuple[Declaration, ...]:
+    """Parse an ``entry_points.txt`` exactly as Python's ``importlib.metadata`` does.
+
+    CPython 3.11 ``Sectioned``: every line is stripped; empty lines and lines starting with
+    ``#`` are skipped (``;`` is not a comment); a line starting with ``[`` and ending with
+    ``]`` names a section, ``value.strip("[]")`` (so ``[[group]]`` is ``group``); lines before
+    the first section are ignored; any other line is ``name = value``, split at the first
+    ``=``, both sides stripped. Every declaration is kept, duplicates included.
+
+    Raises
+    ------
+    ValueError
+        For a line in a section without ``=`` (Python's parser fails on it too).
+    """
+    group, out = None, []
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            group = line.strip("[]")
+            continue
+        if group is None:
+            continue
+        name, equals, value = line.partition("=")
+        if not equals:
+            raise ValueError(f"line {number} is not an entry point: {line!r}")
+        out.append(Declaration(group, name.strip(), value.strip(), number))
+    return tuple(out)
+
+
+def _zip_root(root: Path, stream: object, not_read: list[NotRead], unknown: list[str]) -> None:
+    """Read a zip root's metadata entries: none is read as a distribution (relevance only)."""
+    with zipfile.ZipFile(stream) as archive:
+        members = {info.filename: info for info in archive.infolist()}
+        children = sorted({name.split("/", 1)[0] for name in members})
+        for child in children:
+            if not _is_entry(child, root.name):
+                continue
+            info = members.get(f"{child}/entry_points.txt")
+            if info is None:
+                data = b""
+            else:
+                with archive.open(info) as member:
+                    data = member.read(METADATA_BYTES + 1)
+                if len(data) > METADATA_BYTES:
+                    unknown.append(f"unreadable metadata {root}/{child}: too large")
+                    continue
+            _not_read(f"{root}/{child}", data, not_read, unknown)
+
+
+def _why(exc: BaseException) -> str:
+    """Return an error in words: its message (an :class:`UnsafeFile`) or its ``strerror``."""
+    if isinstance(exc, UnsafeFile) or not isinstance(exc, OSError):
+        return str(exc)
+    return exc.strerror or str(exc)
+
+
+__all__ = [
+    "METADATA_BYTES",
+    "Declaration",
+    "Distribution",
+    "NotRead",
+    "Scan",
+    "entry_points",
+    "metadata_headers",
+    "scan",
+]

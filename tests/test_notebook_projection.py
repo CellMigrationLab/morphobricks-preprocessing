@@ -124,6 +124,54 @@ def test_a_z_stack_offers_the_projection_and_chooses_nothing(tmp_path):
     assert not list(out.glob("projected_*")) and digests(root)  # nothing written so far
 
 
+def test_the_slices_offered_are_those_every_image_has_under_its_own_roles(tmp_path):
+    """Issue #436: a ZYX image beside ZCYX ones (C confirmed as one plane) has its own Z."""
+    root, out = tmp_path / "exp", tmp_path / "out"
+    for i, folder in enumerate(FOLDERS):
+        path = root / folder / "a.tif"
+        path.parent.mkdir(parents=True)
+        shape, axes = ((5, 3, 16, 16), "ZCYX") if i else ((2, 16, 16), "ZYX")
+        data = np.random.default_rng(i).integers(100, 4000, shape, dtype=np.uint16)
+        meta = {"axes": axes, "PhysicalSizeX": 0.3, "PhysicalSizeY": 0.3}
+        tifffile.imwrite(path, data, ome=True, photometric="minisblack", metadata=meta)
+    nb = PreprocessingNotebook(str(root), output_folder=str(out))
+    nb.steps()
+    nb.scan_button.click()
+    nb.check_button.click()
+    assert nb.mapping.axes == "ZCYX" and ui.is_visible(nb.projection_card)
+    nb.missing_as_singleton.button.click()  # the ZYX image is read with one channel
+    assert ui.is_visible(nb.projection_card)
+    # Slices 2 to 4 are never offered: the ZYX image has 2.
+    assert (nb.projection_first.value, nb.projection_last.value) == (0, 1)
+    assert nb.projection_first.max == nb.projection_last.max == 1
+    nb.projection_method.value = "max"
+    nb.preview_checked.button.click()
+    result = nb._write_projection()
+    assert result is not None and result.written, result and result.issues
+    assert len(result.projected) == len(FOLDERS)
+
+
+def test_an_image_without_z_beside_stacks_offers_one_slice(tmp_path):
+    """Issue #436: a CYX image (Z confirmed as one slice) beside ZCYX stacks has one slice."""
+    root, out = tmp_path / "exp", tmp_path / "out"
+    for i, folder in enumerate(FOLDERS):
+        path = root / folder / "a.tif"
+        path.parent.mkdir(parents=True)
+        shape, axes = ((5, 3, 16, 16), "ZCYX") if i else ((3, 16, 16), "CYX")
+        data = np.random.default_rng(i).integers(100, 4000, shape, dtype=np.uint16)
+        meta = {"axes": axes, "PhysicalSizeX": 0.3, "PhysicalSizeY": 0.3}
+        tifffile.imwrite(path, data, ome=True, photometric="minisblack", metadata=meta)
+    nb = PreprocessingNotebook(str(root), output_folder=str(out))
+    nb.steps()
+    nb.scan_button.click()
+    nb.check_button.click()
+    assert nb.mapping.axes == "ZCYX"
+    nb.missing_as_singleton.button.click()  # the CYX image is read with one slice
+    assert ui.is_visible(nb.projection_card)
+    assert (nb.projection_first.value, nb.projection_last.value) == (0, 0)
+    assert nb.projection_first.max == nb.projection_last.max == 0
+
+
 def _all(widget):
     yield widget
     for child in getattr(widget, "children", ()):
