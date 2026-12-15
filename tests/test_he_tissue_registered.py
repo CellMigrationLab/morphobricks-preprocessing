@@ -45,6 +45,7 @@ from morphobricks_preprocessing.entry_declaration import read_declaration  # noq
 from morphobricks_preprocessing.he_tissue_route import TileGeometry, he_tissue_mask  # noqa: E402
 from morphobricks_preprocessing.he_tissue_tiled import (  # noqa: E402
     B_INSPECTION,
+    B_SHOWN,
     whole_plane_estimate,
 )
 from morphobricks_preprocessing.inspection_inventory import (  # noqa: E402
@@ -73,9 +74,12 @@ BIG = 8 << 30
 ROUTES = ("whole_plane", "tiled")
 FOLDER = "HET/inspection"
 PICTURES = sorted(
-    f"CTRL/rep1/single/a/{item}.{channel}.png"
-    for item in ("input", "tissue")
-    for channel in ("R", "G", "B")
+    [
+        f"CTRL/rep1/single/a/{item}.{channel}.png"
+        for item in ("input", "tissue")
+        for channel in ("R", "G", "B")
+    ]
+    + [f"CTRL/rep1/single/a/{n}.png" for n in ("excluded", "stain_eosin", "stain_hematoxylin")]
 )
 
 
@@ -227,7 +231,7 @@ def test_a_file_of_another_layout_is_not_published(tmp_path, monkeypatch):
 def test_both_plans_count_the_pictures_and_the_measured_peak_stays_within(tmp_path, route):
     shape = (300, 310)
     run = rgb_run(tmp_path, {"a.tif": he_like(shape, seed=2)})
-    pictures_bytes = 300 * 310 * B_INSPECTION  # a factor of 1: one thumbnail pixel a pixel
+    pictures_bytes = 300 * 310 * (B_INSPECTION + B_SHOWN)  # a factor of 1: a pixel each
     whole = whole_plane_estimate(shape, white=True)
     assert whole_plane_estimate(shape, white=True, inspection=True) == whole + pictures_bytes
     tracemalloc.start()
@@ -266,7 +270,8 @@ def test_thumbnails_write_the_declared_inventory_in_the_mask_type_s_folder(tmp_p
 def test_none_writes_nothing_beside_the_mask(tmp_path, monkeypatch, route):
     run = rgb_run(tmp_path, {"a.tif": he_like((260, 300), seed=5)})
     for module, name in ((pictures, "reduce_windows"), (pictures, "reduce_array"),
-                         (he_tissue_tiles, "read_reduced")):  # fmt: skip
+                         (he_tissue_tiles, "read_reduced"), (pictures, "plane_shown"),
+                         (he_tissue_route, "shown_sums")):  # fmt: skip
         monkeypatch.setattr(module, name, None)  # nothing is reduced either
     made = make(run, route, geometry=SMALL, inspection="none")
     assert made.inspection is None

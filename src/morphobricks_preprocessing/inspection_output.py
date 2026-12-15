@@ -355,6 +355,15 @@ class InspectionWriter:
         render = partial(render_classes, reduced)
         return self._thumbnail(key, item, (CLASSES,), channel, source, render)
 
+    def keyed(
+        self, key: ImageKey, item: str, render: Callable[[], Thumbnail], *, source: Mapping
+    ) -> Thumbnail | None:
+        """Write a transform or region drawn with its legend (:mod:`.inspection_key`).
+
+        ``render`` is called only when the run writes inspection outputs.
+        """
+        return self._thumbnail(key, item, (TRANSFORM, REGION), None, source, render)
+
     def full(
         self, key: ImageKey, item: str, array: np.ndarray, *, source: Mapping,
         channel: str | None = None,
