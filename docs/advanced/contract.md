@@ -1458,8 +1458,11 @@ route is an execution choice, never part of an identity: the rule record, `rule_
 lineage keys are those of either route, and a mask written on one route is reused by the same
 call on the other. `generate_tissue_masks(..., route=...)` takes a route or a
 `RouteChoice(route, memory_limit, workers, inspection)` (the command's `--route`, `--memory-limit`, read as
-`run`'s, and `--workers`; an unknown route or a budget or worker count that is not a whole number
-of at least 1 is refused before anything is written). `route="auto"` (the default) takes the
+`run`'s, and `--workers`). The notebook card offers the same four in a closed **Advanced** section
+(issue #680: **Route**, **Memory budget**, **Workers**, **Inspection pictures**), built from the
+same `RouteChoice` values, `parse_size` and `parse_threads` and refusing a wrong value in the card
+before anything is read, its refusals naming those controls; untouched, its call is the defaults'. An unknown route or a budget or worker count that is not a whole number
+of at least 1 is refused before anything is written. `route="auto"` (the default) takes the
 whole-plane route when its plan (`Y * X * 112` bytes, plus about 6.3 MB under v2 for the joint
 histogram and its counting buffer, whatever the plane's size) fits `memory_limit`, else the tiled route, decided
 from the header before any pixel is read; `"whole_plane"` and `"tiled"` choose one. A route

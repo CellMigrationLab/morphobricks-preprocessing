@@ -315,7 +315,14 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   **Preview** one image (nuclei tinted blue, red cells orange, empty space grey, with the kept
   share; nothing is written), type the new mask ID, then **Write the tissue mask**. It uses
   `he_tissue_v2` and, unlike the command line and Python, needs a run that already records a
-  masks folder (it creates none).
+  masks folder (it creates none). Its closed **Advanced** section offers the command line's
+  choices, with the same values and defaults: **Route** (`auto`, `whole_plane`
+  or `tiled`), **Memory budget** (1 GiB; a size such as `2 GiB`, read like `--memory-limit`),
+  **Workers** (1; a whole number of at least 1) and **Inspection pictures** (`thumbnails`, `none`
+  or `full`, as `--inspection`). A wrong value is named in the card and nothing is read; the
+  card's refusals name these controls, not a flag. Untouched, it writes exactly what it always
+  wrote, and so does any value of the route, the budget and the workers (the masks are the
+  same).
 - **Without a run**, Python's `he_tissue_mask_array` computes the same rule on one 8-bit
   `(Y, X, 3)` array and writes nothing: it has no lineage file and cannot be declared as a mask
   of a run.
