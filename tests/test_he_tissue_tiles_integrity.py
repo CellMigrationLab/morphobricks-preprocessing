@@ -3,8 +3,9 @@
 Review of PR #669 (preprocessing, 13 December 2026), each found on main first:
 
 - R1: an existing mask is reused by the tiled route only when the stored file is the one the
-  plan writes: one page, ``(Y, X)``, ``uint8``, uncompressed, in strips. A file of another
-  shape, dtype or layout whose planned rectangle holds the same bytes is not reused.
+  plan writes: one page, ``(Y, X)``, ``uint8``, in deflate strips of the planned height (Spec
+  ADR 0015 I3, roadmap B3; uncompressed, in one strip, before). A file of another shape, dtype
+  or layout whose planned rectangle holds the same bytes is not reused.
 - M1: the whole-plane plan counts v2's joint histogram, a fixed allocation of about 6 MB.
 - M2: the tiled plan counts the source passes' two joint histograms and their counting buffer,
   two bands live at once, the output re-read's cache and the bookkeeping that grows with the
@@ -78,8 +79,15 @@ def _int8(path, stored):
     tifffile.imwrite(path, stored.astype(np.int8), photometric="minisblack")
 
 
-def _compressed(path, stored):
-    tifffile.imwrite(path, stored, photometric="minisblack", compression="zlib")
+def _uncompressed(path, stored):  # the layout tissue-mask wrote before compression (B3)
+    tifffile.imwrite(path, stored, photometric="minisblack", metadata={"axes": "YX"})
+
+
+def _other_strips(path, stored):
+    tifffile.imwrite(
+        path, stored, photometric="minisblack", compression="zlib", rowsperstrip=7,
+        metadata={"axes": "YX"},
+    )  # fmt: skip
 
 
 def _tiled_tiff(path, stored):
@@ -100,7 +108,8 @@ REPLACED = {
     "one more row": _taller,
     "one more column": _wider,
     "int8": _int8,
-    "compressed": _compressed,
+    "uncompressed": _uncompressed,
+    "other strips": _other_strips,
     "tiled TIFF": _tiled_tiff,
     "two pages": _two_pages,
     "one pixel changed": _one_pixel_changed,
@@ -173,15 +182,25 @@ def test_m1_the_whole_plane_plan_counts_v2s_fixed_histogram(tmp_path, monkeypatc
     for budget in (per_pixel, per_pixel + (1 << 20), estimate - 1):  # once accepted by main
         with pytest.raises(WholePlaneMemoryRefused):
             he_tissue_mask(
-                run, IMAGE, output_mask_id="HET", route="whole_plane", memory_limit=budget
-            )
+                run,
+                IMAGE,
+                output_mask_id="HET",
+                route="whole_plane",
+                memory_limit=budget,
+                inspection="none",
+            )  # fmt: skip  (the pictures' memory: test_he_tissue_registered.py)
         with pytest.raises(WholePlaneMemoryRefused):
             run.preview_he_tissue_mask(IMAGE, memory_limit=budget)
     assert not (run.masks_root / "HET").exists()
     monkeypatch.undo()
     result = he_tissue_mask(
-        run, IMAGE, output_mask_id="HET", route="whole_plane", memory_limit=estimate
-    )  # the exact threshold fits
+        run,
+        IMAGE,
+        output_mask_id="HET",
+        route="whole_plane",
+        memory_limit=estimate,
+        inspection="none",
+    )  # fmt: skip  (the exact threshold fits)
     assert result.published and result.execution["memory_estimate"] == estimate
 
 
@@ -218,7 +237,7 @@ def test_m1_the_measured_peak_of_a_small_v2_plane_is_within_its_plan(tmp_path):
 
 def _plan(run, geometry, white=True):
     ready = helper.prepared(run, IMAGE, "HET", "he_tissue_v2" if white else "he_tissue_v1")
-    plan, reader = route_module._planned_tiles(run, ready, BIG, 1, geometry)
+    plan, reader = route_module._planned_tiles(run, ready, BIG, geometry)
     return ready, plan, reader
 
 

@@ -246,10 +246,22 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
 - `--image PATH` (repeatable) writes only those images; by default every image of a unit
   declared rgb. Images with depth slices or time points, not 8-bit or not three channels are
   refused.
-- The files go to `<NEW_ID>/<the image's folders>/<image name>.tif` (1 = kept, 0 = left out) next
-  to `mask_lineage.jsonl`, which records the image, the complete rule and its digest, the exact
-  installed code that computed it and the library versions. An image where nothing is kept gives
-  an all-zero mask: a valid, empty region.
+- The files go to `<NEW_ID>/<the image's folders>/<image name>.tif` (1 = kept, 0 = left out),
+  compressed without loss (deflate), next to `mask_lineage.jsonl`, which records the image, the
+  complete rule and its digest, the exact installed code that computed it, the library versions
+  and the mask's purpose, `tissue_region`. An image where nothing is kept gives an all-zero
+  mask: a valid, empty region.
+- **Pictures to check each mask.** Beside each mask, `<image name>.inspection/` holds small
+  pictures (at most 1024 pixels a side) of each colour channel as read (`input.R.png`, ...) and
+  of the mask drawn over it (`tissue.R.png`, ...), with `inspection.json`, which says what each
+  picture shows. `--inspection none` (Python `RouteChoice(..., inspection="none")`) writes
+  only the mask; `full` writes the same pictures, as the mask itself is the full-resolution
+  region. The mask step never takes these folders for masks. A mask already saved and reused
+  keeps the pictures it was written with; the command says so when you asked for others.
+- **Masks written by an earlier version** (uncompressed, without a recorded purpose) are not
+  reused, overwritten or added to: `tissue-mask` refuses their mask ID before reading anything
+  and says how to rebuild: write the masks under a new ID with `--to` (then declare that one),
+  or remove the old folder and its declaration and run the command again.
 - Before declaring the generated mask, an identical retry can reuse existing files when their
   contents and the software identity can be verified. Once the mask ID is declared,
   `tissue-mask` refuses to write under that ID. To generate another version, choose a new ID
@@ -276,7 +288,7 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   `--workers N` computes tiles in `N`
   threads (in Python, `route=RouteChoice(...)` of `dataset_tissue`). The command prints the route each image was computed on (for a mask already saved
   and reused, the route it was checked on); it is not written beside the mask. A saved mask
-  whose file is not laid out as written (another size, dtype, compression or tiling) is not
+  whose file is not laid out as written (another size, dtype, compression, strips or tiling) is not
   reused on either route: the command refuses it as a different mask. The preview reads the whole image, so it refuses a whole slide: write the mask instead.
   The notebook card then shows a picture of the written mask (white kept, black left out, at
   most 1024 pixels a side); in Python, `he_tissue_thumbnail.tissue_mask_thumbnail(run, result)`

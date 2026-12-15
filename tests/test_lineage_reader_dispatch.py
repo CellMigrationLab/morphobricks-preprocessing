@@ -75,6 +75,7 @@ def bm15():
         },
         "helper": "morphobricks_preprocessing.RunInputs.he_tissue_mask",
         "helper_version": "0.6.1",
+        "purpose": "tissue_region",
     }
     return {key: values[key] for key in BM15_LINE_KEYS}
 

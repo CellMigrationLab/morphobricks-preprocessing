@@ -51,6 +51,9 @@ LINEAGE_FILENAME = "mask_lineage.jsonl"
 """The lineage file of one mask-type folder: one JSON line per output file."""
 TEMP_SUFFIX = ".conversion.tmp"
 """The ending of the helpers' temporary files (their names also start with a dot)."""
+INSPECTION_SUFFIX = ".inspection"
+"""A tissue mask's inspection folder, ``<position ID>.inspection`` beside the mask, marked by its
+``inspection.json`` (Spec ADR 0015 I1; :mod:`.he_tissue_inspection`): mask discovery skips it."""
 LINE_KEYS = (
     "source",
     "output",

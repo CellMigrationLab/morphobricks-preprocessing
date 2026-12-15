@@ -10,6 +10,7 @@ byte for byte.
 from __future__ import annotations
 
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -61,15 +62,20 @@ def he_like(shape: tuple[int, int], seed: int = 1, *, grey: bool = False) -> np.
     return np.clip(np.rint(rgb), 0, 255).astype(np.uint8)
 
 
-def both_routes(tmp_path: Path, rgb: np.ndarray, rule: str, geometry: TileGeometry, **tiled):
-    """Return ``{route: (file bytes, line, result)}`` of the same mask on each route of one run."""
+def both_routes(
+    tmp_path: Path, rgb: np.ndarray, rule: str, geometry: TileGeometry, workers: int = 1
+):
+    """Return ``{route: (file bytes, line, result)}`` of the same mask on each route of one run.
+
+    ``workers`` computes the tiled route's tiles (``TileGeometry.workers``).
+    """
     run = rgb_run(tmp_path, {"a.tif": rgb})
     found = {}
     for route in ("whole_plane", "tiled"):
-        options = tiled if route == "tiled" else {}
+        chosen = replace(geometry, workers=workers) if route == "tiled" else geometry
         result = he_tissue_mask(
             run, IMAGE, output_mask_id="HET", rule=rule, route=route, memory_limit=BIG,
-            geometry=geometry, **options,
+            geometry=chosen,
         )  # fmt: skip
         folder = run.masks_root / "HET"
         found[route] = ((run.masks_root / result.path).read_bytes(), result.line, result)

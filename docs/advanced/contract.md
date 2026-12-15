@@ -1399,13 +1399,22 @@ or dtype are ignored; an image that is not the run's (`RunInputsError`); a unit 
 than 3; a run without a masks folder (not for the preview); an unknown rule; scikit-image missing
 (`ImportError` naming the extra); an output mask ID refused as in §15.2 (experiment-v1 §3.2, a
 declared ID, a case collision with a declared mask ID or source type, a mask type holding files
-without a published `he_tissue_mask` line); an existing output whose line differs from this call
-in anything known before the read. The plane is read with `RunInputs.read_plane` and its
+without a published `he_tissue_mask` line); a mask type holding a tissue mask written before
+compression and `purpose` (below); an existing output whose line differs from this call
+in anything known before the read; an `inspection` other than the three values, an image key
+the inspection writer cannot name (§24) or something other than a leftover inspection folder
+where the new mask's goes (below). The plane is read with `RunInputs.read_plane` and its
 fingerprint checked again after the read.
 
-**Output.** One `uint8` `(Y, X)` file, `1` kept and `0` excluded, at `<output mask ID>/<the
-image's folders>/<position ID>.tif` in the masks folder, published with its lineage line as in
-§15.2 (`publish_output`, the pending-line rollback). An all-zero mask is written as computed.
+**Output (Spec ADR 0015 I3: a registered mask).** One `uint8` `(Y, X)` file, `1` kept and `0`
+excluded, at `<output mask ID>/<the image's folders>/<position ID>.tif` in the masks folder,
+published with its lineage line as in §15.2 (`publish_file`, the pending-line rollback). The file
+is **compressed** (`he_tissue_file.write_mask`): one page, the axes named `YX`, strips of
+`rows_per_strip(X) = max(1, 262144 // X)` rows (at most the image's height), each compressed on
+its own with deflate at level 6 (TIFF compression 8, no predictor), the same bytes from either
+route; it is re-read, its header checked and its pixels' digest compared before the line is
+written. Compression changes the file's bytes, not the pixels `output.content_sha256` covers.
+An all-zero mask is written as computed.
 Declare it `representation = "binary"`, run preprocessing and the mask step again, and request
 it as a region; it is never an object set (as objects it is `A_MASK_NOT_INSTANCES`). In memory,
 never pass it as cell-mode labels: a `uint8` 0/1 array is one object there.
@@ -1416,7 +1425,7 @@ whole-plane route (the plane read at once, as above) and the tiled route (for wh
 route is an execution choice, never part of an identity: the rule record, `rule_sha256` and the
 lineage keys are those of either route, and a mask written on one route is reused by the same
 call on the other. `generate_tissue_masks(..., route=...)` takes a route or a
-`RouteChoice(route, memory_limit, workers)` (the command's `--route`, `--memory-limit`, read as
+`RouteChoice(route, memory_limit, workers, inspection)` (the command's `--route`, `--memory-limit`, read as
 `run`'s, and `--workers`; an unknown route or a budget or worker count that is not a whole number
 of at least 1 is refused before anything is written). `route="auto"` (the default) takes the
 whole-plane route when its plan (`Y * X * 112` bytes, plus about 6.3 MB under v2 for the joint
@@ -1455,12 +1464,15 @@ pixel; the plan uses `b_pixel = 96`, `b_clean = 16` and, for the whole-plane rou
 pixel (`he_tissue_tiled.B_PIXEL`, `B_CLEAN`, `B_WHOLE`). The clean-up's piece sizes are at most
 one `int64` per 2 x 2 pixels (the most 8-connected pieces a map can hold), within `b_clean`. A
 plan bounds the working memory of the route's arrays and records, not the process's resident
-memory: the interpreter, the libraries and the allocator come on top. The output is written
-uncompressed as one strip, as the whole-plane route writes it, and read back by bands for its
-digest, each tile's digest compared with the computed one; `fractions` are integer counts over
-the plane. Before an existing mask is reused on either route (on the whole-plane route before it is
-read whole), or a tiled one is published, its stored header is checked against the plan (one page, `(Y, X)`, `uint8`, uncompressed, in
-strips) and only then its digest compared: a file that is larger, of another dtype or of another
+memory: the interpreter, the libraries and the allocator come on top. The tiles are written in
+place into an uncompressed working file (one strip, beside the output, never published), read
+back by bands for its digest, each tile's digest compared with the computed one, then compressed
+band by band into the mask file (the whole-plane route's strips and bytes), whose digest, read
+back by bands, must equal the working file's; `fractions` are integer counts over the plane. The
+working file needs the mask's uncompressed size on disk while the mask is written. Before an
+existing mask is reused on either route (on the whole-plane route before it is read whole), or a
+tiled one is published, its stored header is checked against the plan (one page, `(Y, X)`,
+`uint8`, deflate strips of the planned height) and only then its digest compared: a file that is larger, of another dtype or of another
 layout is not the mask, even when its planned rectangle holds the same bytes. The inspection
 thumbnail makes the same check. `workers` threads compute tiles on the tiled route; the output does not depend on
 them. `TissueMaskResult.execution` records the route (`route`, `chosen_by`, `memory_estimate`,
@@ -1485,7 +1497,9 @@ writing an image computed by tiles. The command line shows no picture. The mask 
 recorded override item, or null), `pixel_size` (the recorded X and Y size, unit and source, or
 null; information only), `fractions` (`kept`, `nuclei`, `red_cells`, `background` of all pixels,
 and `od_floored`), `helper` `morphobricks_preprocessing.RunInputs.he_tissue_mask`,
-`helper_version`. A code identity is verified only for a non-editable install whose `RECORD` is
+`helper_version`, `purpose` `"tissue_region"` (Spec ADR 0015 I3: one of `tissue_region`,
+`cells`, `nuclei`, `fibres`, in the producer record only; a reader refuses another value under
+`he_tissue_mask`). A code identity is verified only for a non-editable install whose `RECORD` is
 readable (its exact bytes hashed), every hashed file unchanged, at least one import package
 placed by its `RECORD`, every `.py` or extension module of its import packages listed with a
 hash, and every imported module of them loaded from a hashed `RECORD` entry; otherwise `verified` is false and `reason` names the first failed check.
@@ -1496,6 +1510,43 @@ except `output.content_sha256` and `fractions`, and the file still has its diges
 is refused, never overwritten: another source (equal pixels included), code identity (the same
 commit with another `RECORD` included), library version or rule record (provisional and frozen
 included), and every line with `reusable` false. An unverified mask is written but never reused.
+The stored file must also be laid out as written (one page, the planned shape, `uint8`, deflate
+strips of the planned height) before its digest is compared.
+
+**Masks written before compression and `purpose`** (preprocessing up to this release:
+uncompressed, one strip, a line without `purpose`; Spec ADR 0015 F3). Their lines are still read
+(ADR 0005, owner decision 13: a version set applies to requests and reuse, not to reading old
+records). Neither ADR nor this contract migrates them, so they are **never reused and never mixed
+with new masks**: a call on a mask type whose `mask_lineage.jsonl` holds such a line is refused
+for every image, before any pixel is read, naming the masks and the rebuild (another output mask
+ID, declared `binary` and checked by the mask step; or the old mask type removed and the command
+run again). Nothing is converted in place. An uncompressed file under a line with `purpose` is a
+collision ("stored uncompressed").
+
+**Inspection outputs (Spec ADR 0015 I1, I2; `he_tissue_inspection`).** `inspection =
+"thumbnails"` (the default; the command's `--inspection`, `RouteChoice(..., inspection)`),
+`"none"` or `"full"`, outside the identity (§24). Beside each mask it publishes, the helper
+writes `<output mask ID>/<the image's folders>/<position ID>.inspection/`, one inspection
+folder per mask (masks of one ID are written image by image), through §24's writer: its
+`inspection.json` (`brick` `"tissue-mask"`) and `<image key>/input.<channel>.png` (the RGB plane
+as read, `colour_scale` `"measured"`, limits 0 and 255) and `<image key>/tissue.<channel>.png`
+(the mask, a boolean region, over that channel), for each of the image's channel IDs. That is
+the declared inventory (`he_tissue_inspection.declaration()`; IC1 checks the folder before the
+mask is published). Neither picture is declared `full`: the mask file is the full-resolution
+region, so `"full"` writes the same pictures (`inspection.json` records `"full"`). `"none"`
+renders and writes nothing beside the mask. The pictures come from what the run measured: the
+whole-plane route reduces the plane and the mask it holds; the tiled route reduces each
+channel's row bands as its source passes read them (regrouped on the thumbnail's blocks) and the
+mask by windows of its working file, once checked; both give the same bytes (§23). The folder is
+written under a hidden temporary name in the masks folder, then renamed into place once the mask
+is published; a failure before that leaves nothing. A leftover inspection folder of a mask no
+longer there (its `inspection.json` written by `tissue-mask`) is replaced when the mask is
+written again; anything else there is refused before any read. A reused mask keeps the inspection
+it was written with (owner answer 3): `TissueMaskResult.inspection_note` and the command say so
+when another was asked; `TissueMaskResult.inspection` names the folder a call wrote. Mask
+discovery skips a folder named `*.inspection` holding `inspection.json` below a type folder, so
+the mask step never takes the pictures for masks. Memory: both plans count the pictures,
+`B_INSPECTION` = 128 bytes per thumbnail pixel (measured 113-117; at most 128 MiB).
 
 **Reading.** `mask_lineage.read_lineage` selects the schema by `operation`: BM12's two operations
 select §15.2's keys, `he_tissue_mask` selects these; a line of neither operation is refused, as
@@ -2103,7 +2154,8 @@ with the reference zlib.
 ## 24. Inspection outputs: the setting, the inventory, the folder (Spec ADR 0015 I1, I1a, I2)
 
 Preprocessing holds the pieces every brick's orchestration shares (it has no entry of its own,
-§21, and its own run writes no `inspection/`; `tissue-mask`'s inspection outputs are roadmap B3).
+§21, and its own run writes no `inspection/`; `tissue-mask` writes one inspection folder beside
+each mask it publishes, §15.3).
 
 **The setting** (`inspection_inventory`). `[common] inspection = "thumbnails" | "none" |
 "full"`, the same in every brick: a brick declares `common.inspection` in `entry_settings.json`
@@ -2206,7 +2258,7 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Channel-identity check (offsets, limits, pairs) | — | §9, §14.1 | `test_channel_identity.py`, `test_channel_identity_pairs.py`, `test_channel_identity_run.py`, `test_notebook_channel_identity.py`; gates G3, G6 (`OFFSET_FRACTION`, `PAIR_TOLERANCE`); Review: the simulation rates | `channel_identity.py`, `channel_identity_model.py`, `channel_identity_text.py` |
 | Masks: discovery, headers, strict binary, scan & relationships | ADR 0005 BM11 | §15, §15.1 | `test_masks.py`, `test_masks_v040.py`, `test_mask_lossy_codec.py`, `test_binary_check_rule.py`, `test_spec_binary_masks.py`, `test_mask_scan.py`, `test_mask_ties.py`, `test_mask_hierarchy_cycles.py`, `test_ignored_masks.py`; gates G3, G6 (`INSIDE_*`, `SAME_OBJECTS_*`, `GROUPED_*`, `CONNECTIVITY`) | `masks/`, `mask_checks.py`, `mask_rules.py`, `mask_scan.py`, `mask_pairs.py`, `mask_pieces.py` |
 | Mask conversion helpers & lineage | ADR 0005 BM12 | §15.2, §16 | `test_spec_mask_conversion.py`, `test_spec_class_conversion.py`, `test_lineage_reader_dispatch.py`, `test_cli_convert_mask.py`, `test_notebook_mask_conversion.py` | `mask_conversion.py`, `mask_lineage.py`, `lineage_schema.py`, `dataset_mask_convert.py` |
-| H&E tissue mask (run and array routes) | ADR 0005 BM15; ADR 0015 | §15.3, §15.4 | `test_he_tissue_rule.py`, `test_he_tissue_mask.py`, `test_he_tissue_v2.py`, `test_he_tissue_array.py`, `test_he_tissue_core_only.py`, `test_he_tissue_consumer_gate.py`, `test_he_tissue_white.py`, `test_he_tissue_tiles_exact.py`, `test_he_tissue_tiles_pieces.py`, `test_he_tissue_tiles_route.py`, `test_he_tissue_tiles_integrity.py`, `test_code_identity.py`; gate G6 (`WHITE_PERCENTILE`); Review: ADR 0015 compression and `purpose` (not implemented) | `he_tissue_rule.py`, `he_tissue_compute.py`, `he_tissue_mask.py`, `he_tissue_tiled.py`, `he_tissue_tiles.py`, `he_tissue_route.py`, `he_tissue_thumbnail.py`, `he_tissue_array.py`, `run_inputs_tissue.py`, `code_identity.py` |
+| H&E tissue mask (run and array routes) | ADR 0005 BM15; ADR 0015 | §15.3, §15.4 | `test_he_tissue_rule.py`, `test_he_tissue_mask.py`, `test_he_tissue_v2.py`, `test_he_tissue_array.py`, `test_he_tissue_core_only.py`, `test_he_tissue_consumer_gate.py`, `test_he_tissue_white.py`, `test_he_tissue_tiles_exact.py`, `test_he_tissue_tiles_pieces.py`, `test_he_tissue_tiles_route.py`, `test_he_tissue_tiles_integrity.py`, `test_he_tissue_registered.py` (ADR 0015 I1-I3: compression, `purpose`, inspection, earlier masks), `test_code_identity.py`; gate G6 (`WHITE_PERCENTILE`) | `he_tissue_rule.py`, `he_tissue_compute.py`, `he_tissue_mask.py`, `he_tissue_reuse.py`, `he_tissue_file.py`, `he_tissue_inspection.py`, `he_tissue_tiled.py`, `he_tissue_tiles.py`, `he_tissue_route.py`, `he_tissue_thumbnail.py`, `he_tissue_array.py`, `run_inputs_tissue.py`, `code_identity.py` |
 | Segmentation hand-off & Cellpose | ADR 0015 | §15.5 | `test_segmentation_handoff.py`, `test_segmentation_record.py`, `test_segmentation_case_folder.py`, `test_segmentation_cellpose*.py` (stubbed); Review: real-Cellpose behaviour (not run by default) | `segmentation_handoff.py`, `segmentation_record.py`, `segmentation_cellpose*.py` |
 | Shared rules for other bricks (owned here, not copied) | ADR 0014; ADR 0005 | §16, §20 | Ownership rule `RESERVED_NAMES` (`tools/check.py --rules`), `test_brick_api_surface.py`, `test_header_axes.py`, `test_check_sources.py`, `test_label_binary.py`; Review: names not in `RESERVED_NAMES` (`label_binary`, `border_labels`, `fit_scaling`, `mask_name_issues`) | `physical_sizes.py`, `masks/labels.py`, `masks/binary.py`, `metadata.py`, `sources.py`, `run_inputs_error.py` |
 | Named-axis copies (`convert`, record v4, projection) | — | §17 | `test_convert.py`, `test_convert_integrity.py`, `test_convert_links.py`, `test_convert_partials.py`, `test_conversion_record_v4.py`, `test_ome_zarr_copy.py`, `test_projection_record_strict.py`, `test_run_projection.py`; Review: Windows long paths and non-POSIX liveness | `conversion*.py`, `copy_axes.py`, `ome_zarr_copy.py`, `projection*.py`, `run_inputs_projection.py` |

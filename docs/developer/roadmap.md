@@ -70,6 +70,9 @@ noted.
   `inspection/`.
 - B3. `tissue-mask` writes compressed registered masks with a `purpose` (I3) and their inspection
   outputs (S–M).
+  Done on `claude/b3-tissue-mask-i3`: deflate strips, `purpose` `"tissue_region"`, one
+  `<position>.inspection/` folder beside each mask; masks written before are refused, naming a
+  rebuild ([contract §15.3](../advanced/contract.md#153-derived-region-masks-the-he-tissue-mask-spec-adr-0005-bm15)).
 - B4. A tiled H&E tissue mask for whole slides (a whole-plane read is 8.8 GiB on CMU-1) (M–L).
   Implemented (PR #669) after the ADR 0005 BM15 amendment of 13 December 2026 (TM1-TM11):
   `route="auto"` (default), `"whole_plane"`, `"tiled"`; the same file and lineage line on both
@@ -144,7 +147,7 @@ fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, 
 
 ```text
 Now:      A1 lab datasets                      F confirm, then fix
-          D1 run-through, D2 decision, D3-D5   B3, A4 (B1 done, #660; B2 in review)
+          D1 run-through, D2 decision, D3-D5   A4 (B1 done, #660; B2 done, #683; B3 in review)
           B5 review
           C1 consumer manifest, then C2
 

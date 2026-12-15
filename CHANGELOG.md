@@ -10,6 +10,17 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **`tissue-mask` writes registered masks and their inspection outputs (Spec ADR 0015 I1, I2,
+  I3; roadmap B3).** The mask file is compressed (deflate strips of `max(1, 262144 // X)` rows,
+  level 6, no predictor; the same pixels), and its
+  `mask_lineage.jsonl` line ends with `purpose` `"tissue_region"`; both routes still write the
+  same bytes (the tiled route compresses a checked working file, which needs the mask's
+  uncompressed size on disk meanwhile). Beside each mask, `<position>.inspection/` holds the
+  input and the mask over it, per channel, with `inspection.json` (`--inspection`,
+  `RouteChoice(..., inspection)`, default `"thumbnails"`; `"none"` writes nothing beside the
+  mask). A reused mask keeps its pictures and says so. Mask discovery skips these folders.
+  Contract §15.3.
+
 - **Inspection outputs for every brick (Spec ADR 0015 I1, I1a, I2; roadmap B2).** The setting
   `[common] inspection = "thumbnails" | "none" | "full"` is declared the same in every brick
   (`inspection_inventory.SETTING_DECLARATION`: a Spec default, outside the identity), and
@@ -90,6 +101,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **Tissue masks written by an earlier version are not reused (B3).** A mask type holding them
+  (uncompressed, a line without `purpose`) is refused before any read, naming the rebuild: write
+  the masks under a new ID with `--to`, or remove the old folder and its declaration. Their lines
+  are still read. `TileGeometry` holds the tiled route's `workers` (Python
+  `he_tissue_route.he_tissue_mask(..., geometry=TileGeometry(workers=N))`); `RunInputs`,
+  `RouteChoice` and the command are unchanged apart from the new `inspection`.
 - **H&E tissue masks of images over about 9.5 million pixels are computed by tiles.** Under the
   default `--route auto` (1 GiB budget), such an image is now read by windows. One that cannot
   be read by windows (a side of 1 pixel, an NDPI JPEG layout, subsampled colour other than

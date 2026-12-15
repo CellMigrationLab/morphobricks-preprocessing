@@ -62,6 +62,14 @@ from morphobricks_normalization import stain
 
 from .code_identity import code_identity
 from .he_tissue_compute import PRESET, PRESET_VERSION, SOURCE_AXES, colour_maths
+from .he_tissue_file import check_written, publish_mask
+from .he_tissue_inspection import check_ready, published, stage, whole_plane_pictures
+from .he_tissue_reuse import (
+    collision,
+    differences,
+    existing_line,
+    refuse_earlier,
+)
 from .he_tissue_rule import (
     DEFAULT_RULE,
     OPERATION,
@@ -76,15 +84,20 @@ from .he_tissue_rule import (
 )
 from .he_tissue_run_facts import override_record, pixel_size_record
 from .he_tissue_tiled import refuse_whole_plane, whole_plane_estimate
-from .he_tissue_tiles import check_written
-from .lineage_schema import BM15_LINE_KEYS, CODE_KEYS, EXPERIMENT_ROOT, rule_sha256
+from .inspection_inventory import THUMBNAILS
+from .lineage_schema import (
+    BM15_LINE_KEYS,
+    CODE_KEYS,
+    EXPERIMENT_ROOT,
+    PURPOSE_OF,
+    rule_sha256,
+)
 from .mask_conversion import _digest_of, output_target
 from .mask_lineage import (
     LineageLine,
     content_sha256,
     file_record,
     little_endian,
-    publish_output,
     published_lines,
     roll_back_pending,
 )
@@ -105,8 +118,6 @@ DISTRIBUTIONS = {"preprocessing": "morphobricks-preprocessing", "normalization":
 REGION_ONLY = (
     "Use this mask as a region (declare it binary); in memory, never pass it as cell-mode labels."
 )
-_PRE_READ_IGNORED = {"source": ("shape", "content_sha256"), "output": ("shape", "content_sha256")}
-"""What only the pixels decide: compared after the read, by :func:`same_computation`."""
 
 
 @dataclass(frozen=True)
@@ -134,6 +145,12 @@ class TissueMaskResult:
         TM2): ``route`` (``"whole_plane"`` or ``"tiled"``), ``chosen_by``, the memory estimate
         and budget and, for the tiled route, the tile and per-pixel window sizes, the halos,
         the passes and the workers.
+    inspection
+        The inspection folder this call wrote beside the mask, relative to the masks folder
+        (Spec ADR 0015 I1; :mod:`.he_tissue_inspection`), or None (``"none"``, or a reused mask).
+    inspection_note
+        For a reused mask written with another ``inspection``: the sentence that says it keeps
+        the inspection it was written with; else None.
     """
 
     image: str
@@ -145,6 +162,8 @@ class TissueMaskResult:
     fractions: Mapping[str, float]
     # a factory: mappingproxy has no hash before Python 3.12, which 3.11's dataclasses refuse
     execution: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
+    inspection: str | None = None
+    inspection_note: str | None = None
 
     @property
     def record(self) -> dict:
@@ -357,16 +376,21 @@ class Prepared:
     relative: str
     planned: Mapping[str, Any]
     existing: LineageLine | None
+    inspection: str = THUMBNAILS
 
 
-def prepared(run: RunInputs, fov: object, output_mask_id: str, rule: str) -> Prepared:
+def prepared(
+    run: RunInputs, fov: object, output_mask_id: str, rule: str, inspection: str = THUMBNAILS
+) -> Prepared:
     """Run every refusal of the module docstring that needs no pixel (both routes).
 
     Raises
     ------
     ValueError, ImportError, RunInputsError
-        As :func:`resolved_fov`, :func:`current_rule`, the output checks and an existing output
-        that is not this computation as far as can be told without pixels.
+        As :func:`resolved_fov`, :func:`current_rule`, the output checks, a mask type holding
+        masks of the earlier layout (:func:`.he_tissue_reuse.refuse_earlier`), an inspection
+        that cannot be written (:func:`.he_tissue_inspection.check_ready`) and an existing
+        output that is not this computation as far as can be told without pixels.
     """
     found = resolved_fov(run, fov)
     if run.masks_root is None:
@@ -377,9 +401,11 @@ def prepared(run: RunInputs, fov: object, output_mask_id: str, rule: str) -> Pre
         )
     record = current_rule(rule)
     relative = output_target(run, found.relative_path, output_mask_id, OPERATION, "this helper")
+    refuse_earlier(run, output_mask_id)
     planned = _planned(run, found, relative, output_mask_id, record)
-    existing = _existing_line(run, relative, planned, before_read=True)
-    return Prepared(found, record, relative, planned, existing)
+    existing = existing_line(run, relative, planned, before_read=True)
+    check_ready(run, found, relative, inspection, new=existing is None)
+    return Prepared(found, record, relative, planned, existing, inspection)
 
 
 def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> TissueMaskResult:
@@ -397,20 +423,24 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
     line = _lineage_record(ready.planned, computed)
     existing = ready.existing
     if existing is not None:
-        differences = _differences(existing.record, line)
-        if not differences:
+        found_differences = differences(existing.record, line)
+        if not found_differences:
             target = run.masks_root / relative
             try:  # the written layout first, from the headers, before any whole read
                 check_written(target, tuple(line["output"]["shape"]))
             except (OSError, ValueError) as exc:
-                raise _collision(relative, [f"the stored file ({exc})"]) from None
+                raise collision(relative, [f"the stored file ({exc})"]) from None
             if _digest_of(target, existing.record):
                 return _result(found.relative_path, existing.text, published=False)
-            differences = ["the stored file's pixels (output content_sha256)"]
-        raise _collision(relative, differences)
-    output = computed.preview.components.keep.astype(np.uint8)
+            found_differences = ["the stored file's pixels (output content_sha256)"]
+        raise collision(relative, found_differences)
+    keep = computed.preview.components.keep
+    rule = f"{ready.record['id']}_v{ready.record['version']}"
+    staged = [stage(run, found, relative, rule, ready.inspection,
+                    lambda: whole_plane_pictures(computed.pixels, keep))]  # fmt: skip
     roll_back_pending(run.masks_root, relative)
-    publish_output(run.masks_root, relative, output, line)
+    output = keep.astype(np.uint8)
+    published(run, relative, staged, lambda: publish_mask(run.masks_root, relative, output, line))
     return published_result(run, found.relative_path, relative)
 
 
@@ -423,76 +453,6 @@ def published_result(run: RunInputs, image: str, relative: str) -> TissueMaskRes
         if item.output_path == relative
     )
     return _result(image, text, published=True)
-
-
-def same_computation(existing: Mapping[str, Any], wanted: Mapping[str, Any]) -> bool:
-    """Return True when two BM15 lines record the same computation (BM15's own comparator).
-
-    Both must be ``reusable``, and equal in every key except ``output.content_sha256`` and
-    ``fractions``; the caller checks the existing file's digest.
-    """
-    return not _differences(existing, wanted)
-
-
-def _differences(
-    existing: Mapping[str, Any], wanted: Mapping[str, Any], ignored: Mapping = MappingProxyType({})
-) -> list[str]:
-    """Return what keeps two lines from being the same computation (empty when nothing)."""
-    found = []
-    if existing.get("reusable") is not True or wanted.get("reusable") is not True:
-        found.append("an unverified code identity (never reused)")
-    skipped = {"output": ("content_sha256",), **ignored}
-    for key in BM15_LINE_KEYS:
-        if key == "fractions" or key == "reusable":
-            continue
-        left, right = existing.get(key), wanted.get(key)
-        if key in skipped and isinstance(left, dict) and isinstance(right, dict):
-            left = {k: v for k, v in left.items() if k not in skipped[key]}
-            right = {k: v for k, v in right.items() if k not in skipped[key]}
-        if left != right:
-            found.append(key)
-    return found
-
-
-def _collision(relative: str, differences: list[str]) -> ValueError:
-    """Return the refusal of an existing output that is not this computation's."""
-    text = (
-        f"A different mask already exists at {relative} in the masks folder (it differs in: "
-        f"{', '.join(differences)}). It will not be overwritten. Choose another output mask ID "
-        "(--to on the command line), for example HETissue_v2."
-    )
-    if "rule" in differences or "rule_sha256" in differences:
-        text += (
-            " A rule with another record (a frozen rule included) makes a new mask under a new "
-            "output mask ID, declared binary, with the masks step run again."
-        )
-    return ValueError(text)
-
-
-def _existing_line(
-    run: RunInputs, relative: str, planned: Mapping[str, Any], *, before_read: bool
-) -> LineageLine | None:
-    """Return the published line of an existing output, refusing one that cannot be reused.
-
-    Before the read only what is known without pixels is compared (the digests and shapes are
-    compared after it).
-    """
-    target = run.masks_root / relative
-    if not target.exists():
-        return None
-    folder = run.masks_root / relative.split("/", 1)[0]
-    lines = [
-        line
-        for line in published_lines(run.masks_root, folder)
-        if line.output_path == relative and line.record["operation"] == OPERATION
-    ]
-    if not lines:
-        raise _collision(relative, ["no lineage line of this helper names it"])
-    ignored = _PRE_READ_IGNORED if before_read else {}
-    differences = _differences(lines[-1].record, planned, ignored)
-    if differences:
-        raise _collision(relative, differences)
-    return lines[-1]
 
 
 def _compute(run: RunInputs, found: Fov, record: Mapping[str, Any], memory_limit: int) -> _Computed:
@@ -559,6 +519,7 @@ def _planned(
         "fractions": None,
         "helper": HELPER,
         "helper_version": __version__,
+        "purpose": PURPOSE_OF[OPERATION],
     }
     for side in ("source", "output"):
         values[side]["dtype"] = little_endian(np.uint8)

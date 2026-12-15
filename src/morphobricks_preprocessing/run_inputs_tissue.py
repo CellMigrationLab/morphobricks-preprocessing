@@ -31,6 +31,7 @@ class TissueMaskInputs:
         route: str = "auto",
         memory_limit: int = DEFAULT_MEMORY_LIMIT,
         workers: int = 1,
+        inspection: str = "thumbnails",
     ) -> TissueMaskResult:
         """Write one RGB position's H&E tissue mask as a new ``binary`` region mask.
 
@@ -62,13 +63,19 @@ class TissueMaskInputs:
             it is refused before any read.
         workers
             Threads of the tiled route (the output is the same for any number).
+        inspection
+            ``"thumbnails"`` (the default, Spec ADR 0015 I2), ``"none"`` or ``"full"``: the
+            pictures written beside the mask, in ``<position ID>.inspection/`` (the input as
+            read and the mask over it, one per channel; ``"full"`` adds nothing, the mask file
+            being the full-resolution region); ``"none"`` writes nothing but the mask. Outside
+            the identity: a reused mask keeps the inspection it was written with.
 
         Returns
         -------
         TissueMaskResult
             ``published`` False for an idempotent retry; ``reusable`` False when a code
             identity is unverified (the mask is written but never reused on retry);
-            ``execution`` the route and its geometry.
+            ``execution`` the route and its geometry; ``inspection`` the folder written.
 
         Raises
         ------
@@ -78,7 +85,7 @@ class TissueMaskInputs:
         ImportError
             scikit-image is missing: ``pip install "morphobricks-preprocessing[he-mask]"``.
         """
-        from .he_tissue_route import he_tissue_mask
+        from .he_tissue_route import TileGeometry, he_tissue_mask
 
         return he_tissue_mask(
             self,
@@ -87,7 +94,8 @@ class TissueMaskInputs:
             rule=rule,
             route=route,
             memory_limit=memory_limit,
-            workers=workers,
+            geometry=TileGeometry(workers=workers),
+            inspection=inspection,
         )
 
     def preview_he_tissue_mask(

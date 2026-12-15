@@ -21,21 +21,23 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
+from .he_tissue_file import STRIP_BYTES
+from .he_tissue_inspection import Pictures, check_mode, folder_of, kept_note, published, stage
 from .he_tissue_mask import (
     OUTPUT_AXES,
     SOURCE_AXES,
     Prepared,
     TissueMaskResult,
-    _collision,
-    _differences,
     _result,
     prepared,
     published_result,
     whole_plane_mask,
 )
+from .he_tissue_reuse import collision, differences
 from .he_tissue_rule import COMPONENT_NAMES, DEFAULT_RULE, estimates_white
 from .he_tissue_tiled import (
     AUTO,
@@ -47,15 +49,24 @@ from .he_tissue_tiled import (
     TiledRouteRefused,
     band_rows,
     choose_route,
+    inspection_bytes,
     refuse_tiled,
     refuse_whole_plane,
     tiled_halos,
     tiled_plan,
     whole_plane_estimate,
 )
-from .he_tissue_tiles import check_unchanged, output_digest, source_passes, write_tiles
+from .he_tissue_tiles import (
+    check_unchanged,
+    compress,
+    mask_reduced,
+    output_digest,
+    source_passes,
+    write_tiles,
+)
+from .inspection_inventory import NONE, THUMBNAILS
 from .lineage_schema import BM15_LINE_KEYS, EXPERIMENT_ROOT
-from .mask_lineage import digest_record, publish_file, roll_back_pending
+from .mask_lineage import TEMP_SUFFIX, digest_record, publish_file, roll_back_pending
 from .planes import DEFAULT_MEMORY_LIMIT, PlaneReadError
 from .windows import WindowLayoutError, WindowMemoryError
 
@@ -66,14 +77,16 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class TileGeometry:
-    """The tiled route's core tile and per-pixel window sides (execution, never identity).
+    """The tiled route's core tile, per-pixel window sides and threads (execution, never identity).
 
-    The defaults are the owner's (13 December 2026). Smaller values are for tests, which make
-    every structure cross a tile border; the output is the same for any geometry (TC1).
+    The sides' defaults are the owner's (13 December 2026). Smaller values are for tests, which
+    make every structure cross a tile border; the output is the same for any geometry (TC1) and
+    any number of ``workers`` (threads computing tiles).
     """
 
     tile: int = TILE
     sub_window: int = SUB_WINDOW
+    workers: int = 1
 
 
 def he_tissue_mask(
@@ -84,10 +97,13 @@ def he_tissue_mask(
     rule: str = DEFAULT_RULE,
     route: str = AUTO,
     memory_limit: int = DEFAULT_MEMORY_LIMIT,
-    workers: int = 1,
     geometry: TileGeometry | None = None,
+    inspection: str = THUMBNAILS,
 ) -> TissueMaskResult:
     """Write one position's tissue mask with its lineage line, on the route chosen first.
+
+    With ``inspection`` other than ``"none"``, its inspection pictures are written beside it
+    (:mod:`.he_tissue_inspection`); a reused mask keeps the inspection it was written with.
 
     Raises
     ------
@@ -103,10 +119,14 @@ def he_tissue_mask(
     RunInputsError
         An image that is not the run's, or that changed since the run or between passes.
     """
-    RouteChoice(route, memory_limit, workers)  # refused before anything else when unknown
-    ready = prepared(run, fov, output_mask_id, rule)
+    geometry = geometry or TileGeometry()
+    RouteChoice(route, memory_limit, geometry.workers)  # refused first when unknown
+    ready = prepared(run, fov, output_mask_id, rule, check_mode(inspection))
     image = ready.found.relative_path
-    whole = whole_plane_estimate(run.plane_shape(image), white=estimates_white(ready.record))
+    inspect = ready.existing is None and ready.inspection != NONE
+    whole = whole_plane_estimate(
+        run.plane_shape(image), white=estimates_white(ready.record), inspection=inspect
+    )
     chosen, why = choose_route(route, whole, memory_limit)
     if chosen == WHOLE_PLANE:
         if whole > memory_limit:
@@ -115,16 +135,22 @@ def he_tissue_mask(
         execution: dict[str, Any] = {"route": WHOLE_PLANE, "memory_estimate": whole}
         execution["memory_limit"] = memory_limit
     else:
-        plan, reader = _planned_tiles(run, ready, memory_limit, workers, geometry or TileGeometry())
+        plan, reader = _planned_tiles(run, ready, memory_limit, geometry)
         with reader:
             result = _tiled_mask(run, ready, plan, reader)
         execution = {**plan.execution(), "whole_plane_estimate": whole}
     execution["chosen_by"] = why
-    return dataclasses.replace(result, execution=MappingProxyType(execution))
+    written = result.published and inspection != NONE
+    return dataclasses.replace(
+        result,
+        execution=MappingProxyType(execution),
+        inspection=folder_of(ready.relative) if written else None,
+        inspection_note=None if result.published else kept_note(run, ready.relative, inspection),
+    )
 
 
 def _planned_tiles(
-    run: RunInputs, ready: Prepared, memory_limit: int, workers: int, geometry: TileGeometry
+    run: RunInputs, ready: Prepared, memory_limit: int, geometry: TileGeometry
 ) -> tuple[TiledPlan, RunWindowReader]:
     """Plan the tiled route from the rule record and the headers; refuse it before any read."""
     found, record = ready.found, ready.record
@@ -140,6 +166,8 @@ def _planned_tiles(
         reader = run.window_reader(image, cache_bytes=cache, memory_limit=memory_limit)
     except (WindowLayoutError, WindowMemoryError) as exc:
         raise _refused(exc, image) from None
+    inspect = ready.existing is None and ready.inspection != NONE
+    pictures = inspection_bytes(shape, inspection=inspect)
     try:  # the reader is closed on every refusal or error once it is open
         reads = _largest_reads(reader, shape, ids, geometry)
         plan = tiled_plan(
@@ -148,8 +176,8 @@ def _planned_tiles(
             white=estimates_white(record),
             tile=geometry.tile,
             sub_window=geometry.sub_window,
-            workers=workers,
-            reads={**reads, "cache": cache, "image": image},
+            workers=geometry.workers,
+            reads={**reads, "cache": cache, "image": image, "inspection": pictures},
             memory_limit=memory_limit,
         )
     except BaseException as exc:
@@ -194,7 +222,8 @@ def _largest_reads(
             reader.window_plan(t=0, z=0, bounds=bounds, channels=ids).memory_estimate - cache
             for bounds in windows
         )
-    found["output"] = 2 * rows * shape[1]  # an uncompressed strip: only the rows read
+    # the working file's bands and the strips made of them (its compression), or the mask's
+    found["output"] = 2 * rows * shape[1] + 3 * max(STRIP_BYTES, shape[1])
     return found
 
 
@@ -203,7 +232,8 @@ def _tiled_mask(
 ) -> TissueMaskResult:
     """Run the tiled route's passes and publish the mask, or return the existing one (TM2)."""
     found, record, relative = ready.found, ready.record, ready.relative
-    facts = source_passes(run, found, reader, plan, white=estimates_white(record))
+    inspect = ready.existing is None and ready.inspection != NONE
+    facts = source_passes(run, found, reader, plan, white=estimates_white(record), reduce=inspect)
     height, width = plan.shape
     planned = ready.planned
     source = {"root": EXPERIMENT_ROOT, "image": found.relative_path, "axes": SOURCE_AXES}
@@ -215,28 +245,53 @@ def _tiled_mask(
     )
     existing = ready.existing
     if existing is not None:  # BM15's comparator ignores the output digest and the fractions
-        differences = _differences(existing.record, known)
-        if not differences:
+        found_differences = differences(existing.record, known)
+        if not found_differences:
             stored = _stored_file_difference(run, relative, plan, existing.record)
             if stored is None:
                 return _result(found.relative_path, existing.text, published=False)
-            differences = [stored]
-        raise _collision(relative, differences)
+            found_differences = [stored]
+        raise collision(relative, found_differences)
     totals: list = []
+    staged: list = []
 
-    def write(temporary: object) -> None:
-        totals.append(write_tiles(temporary, reader, found, record, plan, facts.white))
+    def write(temporary: Path) -> None:
+        # the tiles go in place into an uncompressed working file, checked, then compressed
+        scratch = temporary.with_name(temporary.name[: -len(TEMP_SUFFIX)] + ".work" + TEMP_SUFFIX)
+        try:
+            totals.append(write_tiles(scratch, reader, found, record, plan, facts.white))
+            totals.append(output_digest(scratch, plan, totals[0].tile_sha256, scratch=True))
+            compress(scratch, temporary, plan)
+            staged.append(
+                stage(
+                    run,
+                    found,
+                    relative,
+                    _rule_name(record),
+                    ready.inspection,
+                    lambda: Pictures(facts.channels, mask_reduced(scratch, plan)),
+                )
+            )
+        finally:  # fmt: skip
+            scratch.unlink(missing_ok=True)
 
-    def finish(temporary: object) -> Mapping[str, Any]:
+    def finish(temporary: Path) -> Mapping[str, Any]:
         check_unchanged(run, found, "while it was read")
-        digest = output_digest(temporary, plan, totals[0].tile_sha256)
+        digest = output_digest(temporary, plan, None)
+        if digest != totals[1]:
+            raise ValueError(f"{relative} did not re-read as computed; nothing was published")
         line = {**known, "fractions": _fractions(totals[0], height * width)}
         line["output"] = {**known["output"], "content_sha256": digest}
         return {key: line[key] for key in BM15_LINE_KEYS}
 
     roll_back_pending(run.masks_root, relative)
-    publish_file(run.masks_root, relative, write, finish)
+    published(run, relative, staged, lambda: publish_file(run.masks_root, relative, write, finish))
     return published_result(run, found.relative_path, relative)
+
+
+def _rule_name(record: Mapping[str, Any]) -> str:
+    """Return a rule record's ID as the helper takes it (``he_tissue_v2``)."""
+    return f"{record['id']}_v{record['version']}"
 
 
 def _fractions(totals: object, pixels: int) -> dict[str, float]:
@@ -256,9 +311,9 @@ def _stored_file_difference(
 ) -> str | None:
     """Return what keeps an existing output from being reused, or None when nothing does.
 
-    The stored file's header must be the planned one (:func:`.he_tissue_tiles.check_written`:
-    one page, the planned shape, ``uint8``, uncompressed, in strips) before its digest, read by
-    window, is compared with its line's.
+    The stored file's header must be the planned one (:func:`.he_tissue_file.check_written`:
+    one page, the planned shape, ``uint8``, deflate strips) before its digest, read by window, is
+    compared with its line's; a mask of the earlier, uncompressed layout is never reused.
     """
     try:
         digest = output_digest(run.masks_root / relative, plan, None)

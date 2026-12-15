@@ -26,9 +26,11 @@ from .dataset_tissue import (
     AUTO,
     DEFAULT_MEMORY_LIMIT,
     DEFAULT_RULE,
+    INSPECTION_MODES,
     MASKS_FOLDER_RECORDED,
     NO_RGB,
     ROUTES,
+    THUMBNAILS,
     RouteChoice,
     TissueMasks,
     TissueMasksRefused,
@@ -112,7 +114,7 @@ the next commands to run.""",
 
 
 def _with_route(tissue: argparse.ArgumentParser) -> argparse.ArgumentParser:
-    """Add ``--route``, ``--memory-limit`` and ``--workers`` (Spec ADR 0005 TM10); return it."""
+    """Add ``--route``, ``--memory-limit``, ``--workers`` (TM10) and ``--inspection``; return it."""
     tissue.add_argument(
         "--route",
         default=AUTO,
@@ -137,6 +139,15 @@ def _with_route(tissue: argparse.ArgumentParser) -> argparse.ArgumentParser:
         metavar="N",
         help="threads computing the tiles of the tiled route (default 1); each needs its own "
         "share of --memory-limit. Does not change the masks",
+    )
+    tissue.add_argument(
+        "--inspection",
+        default=THUMBNAILS,
+        choices=INSPECTION_MODES,
+        help="the pictures written beside each mask, in <image>.inspection: thumbnails "
+        "(default) of the image as read and of the mask over it; none for the mask only; full "
+        "writes the thumbnails too (the mask is the full-resolution region). A mask already "
+        "written keeps its pictures. Does not change the masks",
     )
     return tissue
 
@@ -185,7 +196,7 @@ def tissue_mask_command(args: argparse.Namespace) -> int:
             rule=args.rule,
             images=tuple(args.image) or None,
             masks_folder=args.masks,
-            route=RouteChoice(args.route, args.memory_limit, args.workers),
+            route=RouteChoice(args.route, args.memory_limit, args.workers, args.inspection),
             before_each=show,
         )
     except TissueMasksRefused as exc:
@@ -241,7 +252,15 @@ def _image_line(image: str, result: object) -> str:
             if result.published
             else f"; reused; checked on the {route} route"
         )
+    line += _pictures(result)
     return line if result.reusable else f"{line}; {NOT_REUSED}"
+
+
+def _pictures(result: object) -> str:
+    """Return what an image's line says of the inspection pictures beside its mask."""
+    if result.inspection is not None:
+        return f"; pictures in {result.inspection}"
+    return "" if result.inspection_note is None else f". {result.inspection_note}"
 
 
 def _recorded_masks(output: str) -> object:
