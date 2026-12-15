@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from morphobricks_normalization.fitting import ChannelScopeIncompleteError
 from morphobricks_normalization.histogram import PlaneHistogram
@@ -22,10 +22,11 @@ from .dataset import BalanceTable
 from .discovery import DiscoveryResult
 from .discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
 from .manifest_volume import AXIS_UNCALIBRATED
+from .recorded_sizes import RecordedSize
 from .run.preflight import Preflight
 from .run.result import RunResult
 from .run.workers import SERIAL_REASONS
-from .validation import Severity, ValidationIssue, plural
+from .validation import Severity, ValidationIssue, agree, plural
 
 LEVEL_NAMES = {
     "condition": "condition",
@@ -41,10 +42,44 @@ _SKIPPED_CODES = {
 }
 
 
+NAMED_IMAGES = 3
+"""The images without a pixel size the terminal names; the reports name every one."""
+
+
 def format_issues(issues: Iterable[ValidationIssue]) -> str:
-    """Format issues as plain text, errors first, separated by blank lines."""
-    issues = sorted(issues, key=lambda issue: not issue.is_error)
-    return "\n\n".join(str(issue) for issue in issues)
+    """Format issues as plain text for the terminal, separated by blank lines.
+
+    Images without a pixel size come first, only the first ones named: they may be every image
+    of the run, and the errors, then the warnings, that follow stay in view.
+    """
+    issues = sorted(issues, key=lambda i: (i.code != AXIS_UNCALIBRATED, not i.is_error))
+    return "\n\n".join(_terminal_text(issue) for issue in issues)
+
+
+def _terminal_text(issue: ValidationIssue) -> str:
+    """Return an issue's text, a long list of images without a pixel size cut short."""
+    left = len(issue.paths) - NAMED_IMAGES
+    if issue.code != AXIS_UNCALIBRATED or left <= 0:
+        return str(issue)
+    head, *lines = str(replace(issue, paths=issue.paths[:NAMED_IMAGES])).split("\n")
+    lines.insert(NAMED_IMAGES, f"  and {left:,} more: see the report")
+    return "\n".join([head, *lines])
+
+
+def without_pixel_size(sizes: Mapping[str, Sequence[RecordedSize]]) -> str:
+    """Say how many images have no X or Y size in a length unit; empty when none lacks one."""
+    lacking = [
+        path
+        for path, found in sizes.items()
+        if any(s.role in ("X", "Y") and s.micrometers() is None for s in found)
+    ]
+    if not lacking:
+        return ""
+    return (
+        f"Pixel size: {len(lacking):,} of {plural(len(sizes), 'image')} "
+        f"{agree(lacking, 'has', 'have')} none in micrometres along X, Y or both. If you know "
+        "it, state it with the calibrate command before the run."
+    )
 
 
 def issue_counts(issues: Iterable[ValidationIssue]) -> str:
@@ -63,7 +98,7 @@ def issue_counts(issues: Iterable[ValidationIssue]) -> str:
 def checks_found(issues: Sequence[ValidationIssue]) -> tuple[str, str]:
     """Return a run's icon and counts; a missing pixel size alone does not look like a problem."""
     if issues and {issue.code for issue in issues} == {AXIS_UNCALIBRATED}:
-        return "ℹ️", "no problems found, pixel size not known"
+        return "ℹ️", "no problems found, no pixel size in micrometres"
     return "⚠️" if issues else "✅", issue_counts(issues)
 
 

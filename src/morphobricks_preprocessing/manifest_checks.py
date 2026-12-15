@@ -101,13 +101,18 @@ def _mixed_places(images: Sequence[CheckedImage]) -> list[dict]:
 
 
 def uncalibrated_text(check: dict) -> tuple[str, str]:
-    """Return the message and the fix of a ``W_AXIS_UNCALIBRATED`` object, for the run report."""
-    count = len(check["images"])
-    axes = ", ".join(f"{axis.upper()}: {n}" for axis, n in check["counts"].items())
-    has = agree(check["images"], "has", "have")
+    """Return the message and the fix of a ``W_AXIS_UNCALIBRATED`` object, for the run report.
+
+    It says nothing of how the run ended: a run stopped by a later check reports it too.
+    """
+    images, counts = check["images"], {a.upper(): n for a, n in check["counts"].items()}
+    axes = " and ".join(", ".join(counts).rsplit(", ", 1))
+    if set(counts.values()) != {len(images)}:  # some images lack one axis only
+        axes = f"at least one of {axes}"
+    each = ", ".join(f"{axis}: {plural(n, 'image')}" for axis, n in counts.items())
     return (
-        f"{plural(count, 'image')} {has} no pixel size in a length unit such as micrometres "
-        f"(images per axis: {axes}). The run is complete and intensities are not affected, but "
+        f"{plural(len(images), 'image')} {agree(images, 'has', 'have')} no pixel size in a length "
+        f"unit such as micrometres along {axes} ({each}). Intensities are not affected, but "
         "lengths and areas in these images can only be given in pixels.",
         "If you know the size, state it on the notebook's pixel size card, with the calibrate "
         "command or in calibration.csv, then run preprocessing again. If pixels are enough, "

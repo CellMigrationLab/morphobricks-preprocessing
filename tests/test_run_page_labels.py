@@ -132,7 +132,7 @@ def test_vz30_a_missing_pixel_size_alone_does_not_look_like_a_problem(tmp_path):
     nb, _ = described(tmp_path)
     result = nb.run()
     assert [i.code for i in result.issues] == ["W_AXIS_UNCALIBRATED"]
-    assert "ℹ️ no problems found, pixel size not known" in nb.run_tiles.value
+    assert "ℹ️ no problems found, no pixel size in micrometres" in nb.run_tiles.value
     assert "⚠" not in nb.run_tiles.value
     nb._show_run_tiles(replace(result, issues=(*result.issues, warning("odd", "Read this."))))
     assert "⚠️ 2 warnings" in nb.run_tiles.value

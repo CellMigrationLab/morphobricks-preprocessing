@@ -882,7 +882,9 @@ report has one warning, `W_AXIS_UNCALIBRATED` (Spec ADR 0010 VZ30): how many ima
 every such image, and the fix (state the size in `calibration.csv` and run again). It is the
 `checks` object of the run manifest (§9) in words, and it blocks nothing. The report page shows it
 as its card *Give the pixel size*; the notebook, when there is nothing else, as *no problems found,
-pixel size not known*.
+no pixel size in micrometres*. The terminal shows it before the other messages and names the first
+three images only; the reports name every one. `check` says in one line how many images have no size
+in micrometres, so that it can be stated before the run.
 
 ### 9.4 Staging, resume and publication
 

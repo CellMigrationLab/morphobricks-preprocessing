@@ -7,6 +7,7 @@ VZ30, VZ35). Each test names the rows it covers.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -26,10 +27,15 @@ from morphobricks_preprocessing import (
     register_dataset,
     scan_dataset,
 )
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.consumer_check import _spatial
 from morphobricks_preprocessing.consumer_request import ConsumerRequest
 from morphobricks_preprocessing.consumer_rules import ImageFacts, offences
+from morphobricks_preprocessing.manifest_checks import uncalibrated_text
 from morphobricks_preprocessing.recorded_sizes import RecordedSize
+from morphobricks_preprocessing.report import format_issues
+from morphobricks_preprocessing.run import pipeline
+from morphobricks_preprocessing.validation import error, warning
 from older_manifests import as_version_6
 from volume_tree import CALIBRATED, manifest_data, stack, write_manifest_data, write_ome
 
@@ -118,13 +124,78 @@ def test_p72e_vz20_vz30_without_a_check_the_run_is_published_with_one_warning(tr
     assert result.written
     (issue,) = [i for i in result.issues if i.code == WARNING]
     assert not issue.is_error and issue.paths == (B,)
-    assert "1 image has no pixel size" in issue.message and "X: 1, Y: 1" in issue.message
+    assert "1 image has no pixel size in a length unit such as micrometres along X and Y (X: 1" in (
+        issue.message
+    )
     assert "lengths and areas in these images can only be given in pixels" in issue.message
     assert "calibration.csv" in issue.action and "run preprocessing again" in issue.action
     report = json.loads((tree[1] / "discovery_report.json").read_text(encoding="utf-8"))
     assert [i["paths"] for i in report["issues"] if i["code"] == WARNING] == [[B]]
     with pytest.raises(ConsumerDimensionsNotAllowedError, match="x step unknown"):
         RunInputs.open(tree[1]).check_consumer("toolx", **{**PLAIN, "requires_calibration": ["x"]})
+
+
+def test_vz30_a_run_stopped_by_a_changed_image_is_not_said_to_be_complete(tree, monkeypatch):
+    real = pipeline.write_execution
+
+    def then_changed(*args):
+        real(*args)
+        write_ome(tree[0] / A, stack(start=50), "YX", **CALIBRATED)  # while the run publishes
+
+    monkeypatch.setattr(pipeline, "write_execution", then_changed)
+    result = run(tree)
+    found = {i.code: i.message for i in result.issues}
+    assert not result.written and "Nothing was published" in found["source_changed_during_run"]
+    assert "Intensities are not affected" in found[WARNING] and "complete" not in found[WARNING]
+
+
+def test_vz30_an_image_that_lacks_one_axis_is_not_said_to_have_no_size(tree):
+    tree[1].mkdir()
+    line = f"target,axis,size,unit\n{B},X,0.5,um\n"
+    (tree[1] / "calibration.csv").write_text(line, encoding="utf-8")
+    (issue,) = [i for i in run(tree).issues if i.code == WARNING]
+    assert issue.message.startswith(
+        "1 image has no pixel size in a length unit such as micrometres along Y (Y: 1 image)."
+    )
+
+
+def test_vz30_the_counts_say_how_many_images_lack_each_axis():
+    check = {"images": [{}, {}, {}], "counts": {"x": 3, "y": 2}}
+    message, _ = uncalibrated_text(check)
+    assert "along at least one of X and Y (X: 3 images, Y: 2 images)" in message
+
+
+def test_the_terminal_names_a_few_images_first_and_keeps_the_serious_ones_in_view():
+    paths = [f"c/r/i{n:02}.tif" for n in range(40)]
+    missing = warning(WARNING, "40 images have no pixel size.", paths, "State it.")
+    shown = format_issues([error("bad", "Stopped."), warning("odd", "Read this."), missing])
+    first, *others = shown.split("\n\n")
+    assert first.splitlines() == [
+        "Warning: 40 images have no pixel size.",
+        *(f"  - {path}" for path in paths[:3]),
+        "  and 37 more: see the report",
+        "  Suggested action: State it.",
+    ]
+    assert others == ["Error: Stopped.", "Warning: Read this."]
+    assert format_issues([replace(missing, paths=missing.paths[:3])]).count("c/r/") == 3
+
+
+def test_images_with_and_without_a_size_get_one_advice(tree):
+    actions = {i.code: i.action for i in run(tree).issues}
+    for code in (WARNING, "missing_pixel_size"):
+        assert actions[code].startswith("If you know the size")
+        assert actions[code].endswith("If pixels are enough, there is nothing to do.")
+
+
+def test_check_says_how_many_images_have_no_pixel_size(tree, capsys):
+    run(tree)  # described
+    capsys.readouterr()
+    main(["check", str(tree[0]), "--output", str(tree[1])])
+    said = "Pixel size: 1 of 2 images has none in micrometres along X, Y or both."
+    assert said in capsys.readouterr().out
+    state_the_size(tree)
+    main(["check", str(tree[0]), "--output", str(tree[1])])
+    assert "Pixel size: " not in capsys.readouterr().out
 
 
 def test_vz30_a_calibrated_run_has_no_warning(tree):
