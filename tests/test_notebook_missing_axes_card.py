@@ -86,9 +86,33 @@ def test_an_answer_is_asked_again_when_the_roles_lacked_change(tmp_path):
 
 
 def test_the_card_is_hidden_and_its_text_cleared_when_nothing_is_lacking(tmp_path):
-    root = tmp_path / "exp"
-    write_data(root / "a/a.tif", np.zeros((2, 8, 8), np.uint8), axes="QYX")
-    write_data(root / "b/b.tif", np.zeros((3, 8, 8), np.uint8), axes="QYX")
-    nb = _checked(root)
+    nb = _checked(_tree(tmp_path / "exp"))
+    nb.role_dropdowns[0].value = "T"
+    assert is_visible(nb.missing_card) and "b/b.tif" in nb.missing_note.value
+    other = tmp_path / "other"
+    write_data(other / "a/a.tif", np.zeros((2, 8, 8), np.uint8), axes="QYX")
+    write_data(other / "b/b.tif", np.zeros((3, 8, 8), np.uint8), axes="QYX")
+    nb.folder.value = str(other)
+    nb.check_button.click()  # another folder, where no image lacks an axis
     nb.role_dropdowns[0].value = "T"
     assert not is_visible(nb.missing_card) and nb.missing_note.value == ""
+
+
+def test_a_new_check_keeps_the_recorded_answer_for_its_roles(tmp_path):
+    from described_tree import run_described
+    from morphobricks_preprocessing import prefill_mapping
+
+    recorded = tmp_path / "recorded"
+    write_data(recorded / "a/a.tif", np.zeros((2, 1, 8, 8), np.uint8), axes="TCYX")
+    write_data(recorded / "b/b.tif", np.zeros((2, 8, 8), np.uint8), axes="TYX")  # lacks C
+    assert run_described(recorded, prefill_mapping("TCYX"), missing_as_singleton=True).written
+    nb = PreprocessingNotebook(str(_tree(tmp_path / "exp")))
+    for step in (nb.welcome, nb.folder_step, nb.axis_step, nb.run_step, nb.results_step):
+        step()
+    nb.check_button.click()
+    nb.role_dropdowns[0].value = "T"  # asked about b.tif lacking T, not answered
+    assert not nb.missing_as_singleton.value
+    nb.folder.value = str(recorded)
+    nb.check_button.click()  # the earlier run's answer, for its images lacking C
+    assert nb.mapping.roles == ("T", "C", "Y", "X")
+    assert nb.missing_as_singleton.value

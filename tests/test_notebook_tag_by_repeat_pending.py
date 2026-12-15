@@ -83,3 +83,38 @@ def test_a_choice_that_differs_from_the_saved_tags_is_not_called_saved(tmp_path)
     assert all(nb.draft_answers.units[k].channels == TAGS for k in REP1)
     nb.channel_grid.refresh()
     assert HOLDS in _row_text(rows)
+
+
+def test_a_choice_is_kept_only_for_the_units_it_was_made_for(tmp_path):
+    root, masks, out = _experiment(tmp_path)
+    nb = opened(root, masks, out)
+    set_labels(nb, list(TAGS))
+    rows = nb.channel_grid.by_repeat
+    for drop, tag in zip(rows.drops[ROW], TAGS, strict=True):
+        drop.value = tag  # chosen for every rep1 unit, not saved
+    group = next(g for k, g in rows._rows().items() if k == ROW)
+    assert rows.visible(ROW, group) == list(TAGS)
+    fewer = group[:-1]  # the row now has other units: the choice was not made for them
+    assert rows.visible(ROW, fewer) == [None, None, None]
+    assert ROW not in rows.pending and ROW not in rows.edited
+    assert rows.visible(ROW, group) == [None, None, None]  # dropped, not hidden
+
+
+def test_after_a_save_that_fills_every_unit_the_row_follows_the_saved_tags(tmp_path):
+    root, masks, out = _experiment(tmp_path)
+    nb = opened(root, masks, out)
+    set_labels(nb, list(TAGS))
+    rows = nb.channel_grid.by_repeat
+    for drop, tag in zip(rows.drops[ROW], TAGS, strict=True):
+        drop.value = tag
+    rows.buttons[ROW].click()  # fills every rep1 unit
+    assert all(nb.draft_answers.units[k].channels == TAGS for k in REP1)
+    assert ROW not in rows.pending
+    other = ("ACTIN", "DNA", "PHASE")
+    for unit in REP1:  # every unit then tagged otherwise, on its own
+        _tag(nb, unit, (None, None, None))
+        _tag(nb, unit, other)
+    assert all(nb.draft_answers.units[k].channels == other for k in REP1)
+    nb.channel_grid.refresh()
+    assert [d.value for d in rows.drops[ROW]] == list(other)
+    assert HOLDS in _row_text(rows)

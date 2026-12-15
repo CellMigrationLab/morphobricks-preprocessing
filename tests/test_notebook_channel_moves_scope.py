@@ -64,3 +64,32 @@ def test_a_refresh_of_the_same_file_keeps_the_confirmation(exp, monkeypatch):  #
     nb._forget_published()  # read again: the same file, the same folders
     nb._refresh_channel_moves()
     assert nb.moves_confirm.value and nb._confirmed() and not nb._moves.open()
+
+
+def test_another_experiment_folder_with_the_same_output_drops_the_confirmation(exp, monkeypatch):  # noqa: F811
+    root = exp[0]
+    nb = _retag_swapped(exp, monkeypatch)
+    copy = root.parent / "exp_copy"
+    shutil.copytree(root, copy)
+    nb.moves_confirm.button.click()
+    assert nb._confirmed()
+    nb.folder.value = str(copy)  # the same output folder, typed explicitly
+    assert not nb._confirmed()  # no re-check needed
+    nb.check_button.click()
+    nb.quick_confirm.click()
+    _retag(nb)
+    assert not nb._confirmed() and not nb.moves_confirm.value
+
+
+def test_the_scope_names_the_checked_experiment_folder(exp, monkeypatch):  # noqa: F811
+    """The folder is part of the scope, also where no step clears the check in between.
+
+    In the notebook, editing the experiment folder clears the check, so the clicks are dropped
+    on the way (the test above). The scope itself must still name the folder checked: a
+    check of another folder with the same output and the same published file is another scope.
+    """
+    nb = _retag_swapped(exp, monkeypatch)
+    nb.moves_confirm.button.click()
+    assert nb._confirmed()
+    nb._checked_folder = str(exp[0].parent / "another_experiment")  # as a check of it sets it
+    assert not nb._confirmed()
