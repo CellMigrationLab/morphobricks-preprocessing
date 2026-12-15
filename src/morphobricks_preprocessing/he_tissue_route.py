@@ -39,6 +39,7 @@ from .he_tissue_mask import (
 )
 from .he_tissue_reuse import collision, differences
 from .he_tissue_rule import COMPONENT_NAMES, DEFAULT_RULE, estimates_white
+from .he_tissue_shown import shown_sums
 from .he_tissue_tiled import (
     AUTO,
     SUB_WINDOW,
@@ -236,7 +237,8 @@ def _tiled_mask(
     """Run the tiled route's passes and publish the mask, or return the existing one (TM2)."""
     found, record, relative = ready.found, ready.record, ready.relative
     inspect = ready.existing is None and ready.inspection != NONE
-    facts = source_passes(run, found, reader, plan, white=estimates_white(record), reduce=inspect)
+    sums = shown_sums(plan.shape) if inspect else None
+    facts = source_passes(run, found, reader, plan, white=estimates_white(record), sums=sums)
     height, width = plan.shape
     planned = ready.planned
     source = {"root": EXPERIMENT_ROOT, "image": found.relative_path, "axes": SOURCE_AXES}
@@ -262,7 +264,7 @@ def _tiled_mask(
         # the tiles go in place into an uncompressed working file, checked, then compressed
         scratch = temporary.with_name(temporary.name[: -len(TEMP_SUFFIX)] + ".work" + TEMP_SUFFIX)
         try:
-            totals.append(write_tiles(scratch, reader, found, record, plan, facts.white))
+            totals.append(write_tiles(scratch, reader, found, record, plan, facts.white, sums))
             totals.append(output_digest(scratch, plan, totals[0].tile_sha256, scratch=True))
             compress(scratch, temporary, plan)
             line = {**known, "output": {**known["output"], "content_sha256": totals[1]}}
@@ -272,7 +274,7 @@ def _tiled_mask(
                     found,
                     line,
                     ready.inspection,
-                    lambda: Pictures(facts.channels, mask_reduced(scratch, plan)),
+                    lambda: Pictures(facts.channels, mask_reduced(scratch, plan), sums),
                 )
             )
         finally:  # fmt: skip

@@ -18,6 +18,7 @@ public module bricks import; the names here are re-exported there):
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 
@@ -95,8 +96,13 @@ def thumbnail_grid(source_shape: tuple[int, int]) -> Grid:
     RenderError
         When ``source_shape`` is not two positive whole numbers.
     """
+    return grid_within(source_shape, (MAX_SIDE, MAX_SIDE))
+
+
+def grid_within(source_shape: tuple[int, int], limit: tuple[int, int]) -> Grid:
+    """Return the reduction by the smallest whole factor to at most ``limit`` (rows, columns)."""
     height, width = _shape(source_shape)
-    factor = -(-max(height, width) // MAX_SIDE)
+    factor = max(-(-height // limit[0]), -(-width // limit[1]))
     return Grid((height, width), factor, (-(-height // factor), -(-width // factor)))
 
 
@@ -229,6 +235,67 @@ def _block_pixels(grid: Grid) -> np.ndarray:
     rows = np.minimum(f, height - f * np.arange(out_h))
     cols = np.minimum(f, width - f * np.arange(out_w))
     return np.outer(rows, cols).astype(np.float64)
+
+
+class BlockSums:
+    """The area average of one channel from windows with any bounds, in any order.
+
+    For what a run computes window by window on its own grid, whose windows split the blocks
+    :func:`reduce_windows` needs whole. The sums are whole numbers (a float is first rounded to
+    a multiple of ``1 / FIXED_POINT``, about 1e-9), so the order of the windows never changes a
+    bit of the result. A window given again (computed twice) counts once. Thread-safe.
+    """
+
+    FIXED_POINT = 2**30
+
+    def __init__(self, grid: Grid) -> None:
+        self._grid, self._lock = grid, threading.Lock()
+        self._sums = np.zeros(grid.shape, np.int64)
+        self._added: set[Bounds] = set()
+        self._dtype = ""
+
+    def add(self, bounds: Bounds, pixels: np.ndarray) -> None:
+        """Add the ``(h, w)`` pixels of one window, a few rows at a time.
+
+        Raises
+        ------
+        RenderError
+            For a value that is not finite, or too large for an exact sum.
+        """
+        y0, y1, x0, x1 = bounds
+        f = self._grid.factor
+        most = 2**32 / (f * f)
+        if pixels.dtype.kind == "f" and not bool((np.abs(pixels) < most).all()):
+            raise RenderError(f"a value of the window {bounds!r} cannot be drawn (not finite)")
+        columns = np.maximum(np.arange(x0 // f, -(-x1 // f)) * f, x0) - x0
+        part = np.zeros((-(-y1 // f) - y0 // f, len(columns)), np.int64)
+        for start in range(y0 - y0 % f, y1, f):
+            rows = pixels[max(start, y0) - y0 : min(start + f, y1) - y0]
+            if pixels.dtype.kind == "f":
+                rows = np.rint(rows.astype(np.float64) * self.FIXED_POINT).astype(np.int64)
+            line = rows.sum(axis=0, dtype=np.int64)
+            part[start // f - y0 // f] = np.add.reduceat(line, columns)
+        with self._lock:
+            if bounds not in self._added:
+                self._added.add(bounds)
+                self._dtype = str(pixels.dtype)
+                self._sums[y0 // f : -(-y1 // f), x0 // f : -(-x1 // f)] += part
+
+    def reduced(self) -> Reduced:
+        """Return the block means once every pixel of the plane was added.
+
+        Raises
+        ------
+        RenderError
+            When the windows do not hold as many pixels as the plane.
+        """
+        height, width = self._grid.source_shape
+        if sum((y1 - y0) * (x1 - x0) for y0, y1, x0, x1 in self._added) != height * width:
+            raise RenderError("the windows added do not cover the plane exactly once")
+        scale = self.FIXED_POINT if np.dtype(self._dtype).kind == "f" else 1
+        means = self._sums / (_block_pixels(self._grid) * scale)
+        means.setflags(write=False)
+        return Reduced(means, self._grid, self._dtype, None)
 
 
 def reduce_windows(

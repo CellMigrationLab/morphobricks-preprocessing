@@ -52,6 +52,7 @@ from .he_tissue_rule import (
     estimates_white,
 )
 from .inspection_inventory import MODES, THUMBNAILS
+from .inspection_key import keyed_grid
 from .inspection_reduce import thumbnail_grid
 from .planes import DEFAULT_MEMORY_LIMIT, PlaneMemoryError, format_bytes
 from .windows import WindowLayoutError, WindowMemoryError
@@ -82,6 +83,10 @@ B_INSPECTION = 128
 """Peak bytes per thumbnail pixel of a mask's inspection pictures (reducing the three channels
 and the mask, then drawing them; measured 113-117, ``he_tissue_inspection``): at most 128 MiB,
 whatever the plane's size, as a thumbnail has at most 1024 x 1024 pixels."""
+B_SHOWN = 48
+"""More bytes per pixel of :func:`.inspection_key.keyed_grid` for the stain maps and the regions
+left out: six ``int64`` sums (``he_tissue_shown``), held from the first pass; with
+:data:`B_INSPECTION` the two cover the peak while they are drawn (measured 145 of 176)."""
 _COUNTING_BYTES = SUMS * 256 * 8
 # one channel's np.bincount output, live while a joint histogram is counted (about 1.6 MB)
 _ENTRY_BYTES = 1024
@@ -129,8 +134,12 @@ class WholePlaneMemoryRefused(PlaneMemoryError):
     """The whole-plane plan is over the memory budget; nothing was read (TM10)."""
 
 
-def refuse_tiled(reason: str, *, image: str, detail: str) -> TiledRouteRefused:
+def refuse_tiled(
+    reason: str, *, image: str, detail: str, pictures: bool = False
+) -> TiledRouteRefused:
     """Return the tiled route's refusal for ``reason``: the one constructor (TM8, BM9's rule).
+
+    A ``memory`` refusal says how to need less: ``pictures`` is True when some were planned.
 
     Raises
     ------
@@ -145,9 +154,19 @@ def refuse_tiled(reason: str, *, image: str, detail: str) -> TiledRouteRefused:
         f"({detail}). Nothing was read or written. The whole-plane route (route "
         f'"{WHOLE_PLANE}") computes the same mask when the plane fits in memory; the tiled '
         "route never switches to it by itself."
+        + (_less_memory(pictures) if reason == "memory" else "")
     )
     error.reason = reason
     return error
+
+
+def _less_memory(pictures: bool) -> str:
+    """Return what else lets a tiled plan fit the budget (the mask is the same with each)."""
+    without = ', or write no pictures: inspection = "none" (--inspection none)' if pictures else ""
+    return (
+        " Or allow more memory (memory_limit, or --memory-limit), use fewer workers if you asked "
+        f"for more than one{without}. The mask is the same."
+    )
 
 
 def refuse_whole_plane(
@@ -346,6 +365,7 @@ def tiled_plan(
             detail=f"about {format_bytes(estimate)} with {workers} worker(s), tiles of {tile} px "
             f"and halos up to {halo} px ({terms}), over the budget of "
             f"{format_bytes(memory_limit)}; the tile size is never lowered to fit",
+            pictures=bool(parts["inspection"]),
         )
     return plan
 
@@ -353,12 +373,14 @@ def tiled_plan(
 def inspection_bytes(shape: tuple[int, int], *, inspection: bool) -> int:
     """Return the memory of a mask's inspection pictures, 0 when they are not written.
 
-    :data:`B_INSPECTION` per pixel of the thumbnail grid (contract §23).
+    :data:`B_INSPECTION` per pixel of the thumbnail grid, :data:`B_SHOWN` per pixel of the grid
+    of the pictures with a legend (contract §23).
     """
     if not inspection:
         return 0
     rows, cols = thumbnail_grid(shape).shape
-    return rows * cols * B_INSPECTION
+    shown = keyed_grid(shape).shape
+    return rows * cols * B_INSPECTION + shown[0] * shown[1] * B_SHOWN
 
 
 def whole_plane_estimate(shape: tuple[int, int], *, white: bool, inspection: bool = False) -> int:
