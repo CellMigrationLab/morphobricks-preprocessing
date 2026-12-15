@@ -75,10 +75,14 @@ def _limit(rule: Mapping[str, Any], name: str, quantity: str) -> float:
     return next(float(value) for compared, _operator, value in tests if compared == quantity)
 
 
-def _stain(reduced: Reduced, title: str, limit: str, mark: float, more: str) -> KeyedThumbnail:
-    """Return a stain map with the rule's limit marked (or said to be off the scale)."""
+def _stain(reduced: Reduced, title: str, mark: float, words: tuple[str, ...]) -> KeyedThumbnail:
+    """Return a stain map; ``{where}`` in ``words`` says if the limit ``mark`` is on the scale."""
+    more = (
+        "Limits are for single pixels; points are averages.",
+        "Brighter = more stain. Scale set for this image.",
+    )
     on, off = (
-        Key(title, (f"{limit} {mark:g} or more ({where})", more))
+        Key(title, (*(line.format(where=where) for line in words), *more))
         for where in ("orange mark", "off this scale")
     )
     return render_signal(reduced, DISPLAY_ONLY, on, mark, off_scale=off)
@@ -89,11 +93,17 @@ def _excluded(sums: Sums) -> KeyedThumbnail:
     words = Key(
         "What the mask leaves out",
         (
-            "Coloured areas are not analysed; the rest is kept.",
-            "Image: green channel. Very small spots are kept.",
+            "Outlined: mostly left out, so not analysed.",
+            "Paler tint, no outline: at least partly left out.",
+            "Overlaps: empty space on top, then red blood cells.",
+            "Green channel. Specks the rule ignores are kept.",
         ),
     )
-    regions = [(label, colour, sums.pop(name).reduced()) for name, label, colour in _REGIONS]
+    regions = []
+    for name, label, colour in _REGIONS:
+        region = sums.pop(name).reduced()
+        none = name == "red_cells" and not region.values.any()
+        regions.append((f"{label} (none)" if none else label, colour, region))
     return render_named_regions(sums.pop("green").reduced(), regions, MEASURED, (0.0, 255.0), words)
 
 
@@ -103,14 +113,16 @@ def shown_pictures(sums: Sums, rule: Mapping[str, Any]) -> dict[str, Callable[[]
     Each call takes the sums it draws out of ``sums``, so that their memory is freed.
     """
     nuclei, red_cells = _limit(rule, "nuclei", "H"), _limit(rule, "red_cells", "E")
+    little = _limit(rule, "red_cells", "H")
     return {
         HEMATOXYLIN: lambda: _stain(
-            sums.pop("H").reduced(), "Hematoxylin signal (blue-purple stain)", "Nuclei:", nuclei,
-            "Brighter = more stain. Scale set for this image.",
+            sums.pop("H").reduced(), "Hematoxylin signal (blue-purple stain)", nuclei,
+            (f"Nuclei: {nuclei:g} or more ({{where}}).",),
         ),
         EOSIN: lambda: _stain(
-            sums.pop("E").reduced(), "Eosin signal (pink stain)", "Red blood cells need", red_cells,
-            "and a strong red colour. Brighter = more stain.",
+            sums.pop("E").reduced(), "Eosin signal (pink stain)", red_cells,
+            (f"Red blood cells: {red_cells:g} or more ({{where}}),",
+             f"strongly red, little hematoxylin (under {little:g})."),
         ),
         EXCLUDED: partial(_excluded, sums),
     }  # fmt: skip

@@ -134,8 +134,12 @@ class WholePlaneMemoryRefused(PlaneMemoryError):
     """The whole-plane plan is over the memory budget; nothing was read (TM10)."""
 
 
-def refuse_tiled(reason: str, *, image: str, detail: str) -> TiledRouteRefused:
+def refuse_tiled(
+    reason: str, *, image: str, detail: str, pictures: bool = False
+) -> TiledRouteRefused:
     """Return the tiled route's refusal for ``reason``: the one constructor (TM8, BM9's rule).
+
+    A ``memory`` refusal says how to need less: ``pictures`` is True when some were planned.
 
     Raises
     ------
@@ -150,9 +154,19 @@ def refuse_tiled(reason: str, *, image: str, detail: str) -> TiledRouteRefused:
         f"({detail}). Nothing was read or written. The whole-plane route (route "
         f'"{WHOLE_PLANE}") computes the same mask when the plane fits in memory; the tiled '
         "route never switches to it by itself."
+        + (_less_memory(pictures) if reason == "memory" else "")
     )
     error.reason = reason
     return error
+
+
+def _less_memory(pictures: bool) -> str:
+    """Return what else lets a tiled plan fit the budget (the mask is the same with each)."""
+    without = ', or write no pictures: inspection = "none" (--inspection none)' if pictures else ""
+    return (
+        " Or allow more memory (memory_limit, or --memory-limit), use fewer workers if you asked "
+        f"for more than one{without}. The mask is the same."
+    )
 
 
 def refuse_whole_plane(
@@ -351,6 +365,7 @@ def tiled_plan(
             detail=f"about {format_bytes(estimate)} with {workers} worker(s), tiles of {tile} px "
             f"and halos up to {halo} px ({terms}), over the budget of "
             f"{format_bytes(memory_limit)}; the tile size is never lowered to fit",
+            pictures=bool(parts["inspection"]),
         )
     return plan
 

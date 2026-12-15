@@ -1590,7 +1590,7 @@ said to be off it) and `excluded.png` (kind `region`: nuclei, red cells and back
 clean-up, together exactly the mask's 0, in `OVERLAY_PALETTE` 1, 5 and 3 over the green channel;
 `source` names the `regions` in drawing order and the `channel_index`). So an image has nine
 pictures. None is declared `full`: the mask file is the full-resolution region, and full-resolution
-stain maps (ADR 0015 I2) are not written yet, so `"full"` writes the same
+stain maps and regions, which ADR 0015 I2 and IC4 require, are missing (#714), so `"full"` writes the same
 pictures (`inspection.json` records `"full"`). `"none"` renders and writes nothing but the mask.
 The pictures come from what the run measured: the
 whole-plane route reduces the plane and the mask it holds; the tiled route reduces each
@@ -1632,7 +1632,7 @@ that the record does not name is the warning `mask_in_inspection_folder`. One pr
 writes a mask type: two at once can lose lines of `mask_lineage.jsonl` and pictures. The pictures are in
 no run record: `tissue-mask` writes none. Memory: both plans count the pictures,
 `B_INSPECTION` = 128 bytes per thumbnail pixel (at most 128 MiB) and `B_SHOWN` = 48 per pixel of
-the pictures with a legend (at most 44 MiB); measured 145 of 176 together.
+the pictures with a legend (at most 42 MiB); measured 145 of 176 together.
 
 **Reading.** `mask_lineage.read_lineage` selects the schema by `operation`: BM12's two operations
 select §15.2's keys, `he_tissue_mask` selects these; a line of neither operation is refused, as
@@ -2238,7 +2238,7 @@ This section fixes the rendering; the `inspection` setting, the `inspection/` fo
 | `colour_scale = "display_only"` | limits from the thumbnail's own values: of `n` sorted values, ranks `floor((n - 1) × 0.5 / 100)` and `ceil((n - 1) × 99.5 / 100)` (`LOW_PERCENTILE`, `HIGH_PERCENTILE`); if equal, the minimum and maximum; if still equal the thumbnail is flat, drawn `FLAT_GREY` = 128 with limits `(v, v)` |
 | Overlays | boolean regions only (a label image is turned into the region it marks by the brick), at most 7, in the order given: region `k` in `OVERLAY_PALETTE[k]` = (230, 159, 0), (86, 180, 233), (0, 158, 115), (240, 228, 66), (0, 114, 178), (213, 94, 0), (204, 121, 167) (Okabe and Ito, without black); each blended at `OVERLAY_OPACITY` = 0.4 times the share of the thumbnail pixel it covers, then outlined in full colour where its coverage is at least `OUTLINE_COVERAGE` = 0.5 next to a pixel where it is not; a later region is drawn over an earlier one; rounded once, half to even; a block drawn `UNDEFINED_COLOUR` keeps it under every region, so the record's `undefined` counts what the picture shows |
 | Class images | 2-D integer images with 2 to `MAX_CLASSES` = 256 declared, distinct classes (more, or a value not declared, is refused: a label image of object IDs is never drawn as classes); each block takes the class with the most pixels, a tie going to the class declared first; declared class `k` is coloured `OVERLAY_PALETTE[k]` for `k < 7`, then HSV hue `((k - 7) × CLASS_HUE_STEP) mod 1` (`CLASS_HUE_STEP` = 0.618033988749895), saturation `CLASS_SATURATION` = 0.65, value `CLASS_VALUE` = 0.9, each channel `round(255 × c)`; the record's `colour_scale` is `display_only` with no limits and its `classes` |
-| Pictures with a legend (`inspection_key`, opt-in: `InspectionWriter.keyed`) | the same geometry, colours and encoder, then a white band of `KEY_ROWS` = 100 rows (at least `KEY_WIDTH` = 624 wide) with a title, a legend and two lines of text in fixed 5 × 7 dot letters, never a system font; the file stays within 1024 pixels a side, so `f = ceil(max(H / 924, W / 1024))` (`keyed_grid`) |
+| Pictures with a legend (`inspection_key`, opt-in: `InspectionWriter.keyed`) | the same geometry, colours and encoder, then a white band of `KEY_ROWS` = 144 rows (at least `KEY_WIDTH` = 624 wide) with a title, a legend and up to four lines of text in fixed 5 × 7 dot letters, never a system font; the file stays within 1024 pixels a side, so `f = ceil(max(H / 880, W / 1024))` (`keyed_grid`) |
 | Windows that split blocks (`BlockSums`) | whole-number sums (a float first rounded to a multiple of 2⁻³⁰), so any windows in any order and from any thread give the same bytes; a window given twice counts once |
 | File | 8-bit PNG (grey or RGB), chunks IHDR, IDAT and IEND only, unfiltered rows, one zlib stream at level `ZLIB_LEVEL` = 6; no time, host, path or text |
 | Record | `Thumbnail.record()`: `colour_scale`, `limits` (or null), `size`, `source_size`, `factor`, `regions`, `undefined` (thumbnail pixels drawn undefined), `classes` (or null): plain data for an `inspection.json` entry; with a legend also `key` (the file's `size`, `title`, `lines`; `size` outside it stays the picture's) |
@@ -2384,4 +2384,4 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Thin routes & route equivalence | ADR 0014 | §0, §9.2 | `test_route_equivalence.py`, `test_notebook_*.py` (headless); gates G9, G10, G14; Review: notebook text and layout | `workflow.py`, `cli*.py`, `notebook*.py` |
 | Documentation links & examples | — | all | `test_doc_links.py`, `tools/gates/doc_links.py`, `tools/gates/documentation.py`; Review: prose correctness, provenance labels and dates | — |
 | Inspection thumbnails (geometry, area average, colour, overlays, classes, PNG, windows) | ADR 0015 I1b, I1c, IC2, IC3 | §23 | `test_inspection_render.py`, `test_inspection_classes.py`, `test_brick_api_surface.py` | `inspection_render.py`, `inspection_reduce.py`, `preview_render.py` |
-| Inspection outputs (the setting, the inventory, the folder, `inspection.json`, the IC1 check) | ADR 0015 I1, I1a, I2, IC1, IC2, IC4 | §24 | `test_inspection_output.py`, `test_he_tissue_inspection_folder.py` | `inspection_inventory.py`, `inspection_output.py`, `inspection_append.py`, `entry_declaration.py` |
+| Inspection outputs (the setting, the inventory, the folder, `inspection.json`, the IC1 check) | ADR 0015 I1, I1a, I2, IC1, IC2, IC4 (the `"full"` part of I2 and IC4 is not met by `tissue-mask`: #714) | §24 | `test_inspection_output.py`, `test_he_tissue_inspection_folder.py` | `inspection_inventory.py`, `inspection_output.py`, `inspection_append.py`, `entry_declaration.py` |

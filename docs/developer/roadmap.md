@@ -85,8 +85,8 @@ noted.
   for every image (`inspection_append`; owner decision of 15 December 2026);
   masks written before are refused, naming a rebuild ([contract §15.3](../advanced/contract.md#153-derived-region-masks-the-he-tissue-mask-spec-adr-0005-bm15)).
   The stain maps and the excluded regions were added to the pictures in a follow-up (owner
-  decision of 15 December 2026). Not done: full-resolution stain maps and regions with `"full"`
-  (ADR 0015 I2).
+  decision of 15 December 2026). Not met: ADR 0015 I2 and IC4, full-resolution stain maps and
+  regions with `"full"` (#714).
 - B4. A tiled H&E tissue mask for whole slides (a whole-plane read is 8.8 GiB on CMU-1) (M–L).
   Implemented (PR #669) after the ADR 0005 BM15 amendment of 13 December 2026 (TM1-TM11):
   `route="auto"` (default), `"whole_plane"`, `"tiled"`; the same file and lineage line on both

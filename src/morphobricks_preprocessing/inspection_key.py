@@ -2,7 +2,7 @@
 
 An addition to :mod:`.inspection_render` for pictures whose colours or limits need words (Spec
 ADR 0015 I1b; contract §23): the same geometry, colours and PNG encoder, then a white band of
-:data:`KEY_ROWS` rows under the picture with a title, a legend and two lines of text. The whole
+:data:`KEY_ROWS` rows under the picture with a title, a legend and up to four lines. The whole
 file stays within ``MAX_SIDE`` pixels a side, so the picture itself has the rows left
 (:func:`keyed_grid`). The text is drawn with the fixed 5 x 7 dot letters below, never a system
 font, so equal inputs give equal bytes on every computer.
@@ -27,8 +27,8 @@ from .inspection_render import (
     png_bytes,
 )
 
-KEY_ROWS = 100
-"""Rows of the band under the picture: a title, a legend and two lines of text."""
+KEY_ROWS = 144
+"""Rows of the band under the picture: a title, a legend and four lines of text."""
 KEY_WIDTH = 624
 """The band's least width; a narrower picture is put at its left, closed by a black line."""
 MARK_COLOUR = OVERLAY_PALETTE[0]
@@ -53,7 +53,7 @@ _INK, _PAPER = 0, 255
 
 @dataclass(frozen=True)
 class Key:
-    """The words under a picture: its ``title`` and at most two ``lines``."""
+    """The words under a picture: its ``title`` and at most four ``lines``."""
 
     title: str
     lines: tuple[str, ...]
@@ -101,8 +101,8 @@ def _text(canvas: np.ndarray, top: int, left: int, text: str) -> int:
 
 def _banded(pixels: np.ndarray, key: Key) -> tuple[np.ndarray, int]:
     """Return the picture on its canvas with the key's words, and the legend's first row."""
-    if len(key.lines) > 2:
-        raise RenderError("a picture's key has at most two lines under its legend")
+    if len(key.lines) > 4:
+        raise RenderError("a picture's key has at most four lines under its legend")
     height, width = pixels.shape[:2]
     canvas = np.full((height + KEY_ROWS, max(width, KEY_WIDTH), 3), _PAPER, np.uint8)
     canvas[:height, width : width + _SIZE] = _INK  # the edge of a picture narrower than its band
