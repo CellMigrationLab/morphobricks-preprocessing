@@ -37,6 +37,15 @@ def named_repeats(intensity: IntensityReport, channel: str, statistic: str) -> s
     }
 
 
+def _by_measurement(intensity: IntensityReport) -> dict[tuple[str, str], list[RepeatComparison]]:
+    """Return the comparisons with a ratio by ``(channel, statistic)``, one per condition."""
+    groups: dict[tuple[str, str], list[RepeatComparison]] = {}
+    for found in intensity.comparisons:
+        if found.fold is not None:
+            groups.setdefault((found.channel, found.statistic), []).append(found)
+    return groups
+
+
 def shared_differences(inputs: PageInputs, intensity: IntensityReport) -> list[str]:
     """Return one sentence per channel and measurement with a named difference.
 
@@ -44,12 +53,8 @@ def shared_differences(inputs: PageInputs, intensity: IntensityReport) -> list[s
     difference found in one condition only, or not always with the same repeat, says so by its
     counts; no cause is named as certain.
     """
-    groups: dict[tuple[str, str], list[RepeatComparison]] = {}
-    for found in intensity.comparisons:
-        if found.fold is not None:
-            groups.setdefault((found.channel, found.statistic), []).append(found)
     lines = []
-    for (channel, statistic), compared in groups.items():
+    for (channel, statistic), compared in _by_measurement(intensity).items():
         named = [c for c in compared if intensity.is_named(c)]
         if named:
             lines.append(
@@ -64,12 +69,8 @@ def found_everywhere(inputs: PageInputs, intensity: IntensityReport) -> list[str
 
     Only with two or more conditions compared: one condition shows nothing shared.
     """
-    groups: dict[tuple[str, str], list[RepeatComparison]] = {}
-    for found in intensity.comparisons:
-        if found.fold is not None:
-            groups.setdefault((found.channel, found.statistic), []).append(found)
     shared = {}
-    for (channel, _), compared in groups.items():
+    for (channel, _), compared in _by_measurement(intensity).items():
         dimmest = {inputs.repeat(c.condition, c.lowest) for c in compared if c.lowest is not None}
         if len(compared) > 1 and len(dimmest) == 1 and all(map(intensity.is_named, compared)):
             shared[f"{channel} ({next(iter(dimmest))} the dimmest)"] = None
