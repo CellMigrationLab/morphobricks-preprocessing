@@ -7,6 +7,8 @@ refuses a record that was changed. A Z-stack is refused by the run exactly as be
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from described_tree import run_described
@@ -19,6 +21,7 @@ from morphobricks_preprocessing import (
 )
 from morphobricks_preprocessing.manifest import ManifestFormatError, read_manifest
 from morphobricks_preprocessing.run import outputs
+from morphobricks_preprocessing.run_inputs_checks import check_row_planes, recorded_extent
 from older_manifests import as_version_6
 from volume_tree import (
     CALIBRATED,
@@ -93,7 +96,7 @@ def test_p68_p88_a_manifest_breaking_a_version_7_rule_is_refused(plane_run, edit
     edited(plane_run, edit)
     with pytest.raises(ManifestFormatError):
         read_manifest(plane_run / "run_manifest.json")
-    with pytest.raises(ManifestFormatError):
+    with pytest.raises(ManifestFormatError, match="Run preprocessing again"):
         RunInputs.open(plane_run)
 
 
@@ -112,6 +115,26 @@ def five_frames(data):
 
 def test_p89_an_image_without_a_row_for_each_time_point_is_refused(plane_run):
     refused(plane_run, five_frames, "exactly one per time point")
+
+
+ROWS = [(A, 0, 0), (A, 1, 0), (A, 2, 0), (B, 0, 0), (B, 1, 0)]
+
+
+@pytest.mark.parametrize(
+    ("rows", "match"),
+    [
+        ([*ROWS, (A, 1, 0)], "rows of ctrl.* exactly one per time point"),  # a duplicate
+        ([*ROWS[:4], (B, 2, 0)], "rows of drug.* exactly one per time point"),  # no t = 1
+        ([*ROWS[:4], (B, 1, 1)], "rows of drug.* exactly one per time point"),  # another slice
+        ([*ROWS, ("drug/rep1/c.ome.tif", 0, 0)], "rows of drug/rep1/c.* is not an image"),
+        (ROWS[:3], "rows of drug.* exactly one per time point"),  # no row at all
+    ],
+)
+def test_p89_any_row_but_one_per_time_point_is_refused(plane_run, rows, match):
+    manifest = read_manifest(plane_run / "run_manifest.json")
+    check_row_planes(reversed(ROWS), manifest)
+    with pytest.raises(RunInputsError, match=match):
+        check_row_planes(rows, manifest)
 
 
 def test_p89_the_report_reader_refuses_the_same_rows(plane_run):
@@ -142,6 +165,14 @@ def test_a_version_6_run_is_opened_with_the_sizes_its_version_gives(plane_run):
     assert inputs.manifest.files[0].shape is None
     sizes = inputs.pixel_sizes(B)  # as written: nothing is added to it
     assert (sizes["X"].source, sizes["X"].reason) == (None, None)
+
+
+def test_a_version_6_run_counts_its_channels_by_their_ids(plane_run):
+    edited(plane_run, as_version_6)
+    edited(plane_run, lambda d: entry(d, B).update(channel_names=[]))  # none in the header
+    assert [f.c_count for f in RunInputs.open(plane_run).fovs()] == [1, 1]
+    two = replace(read_manifest(plane_run / "run_manifest.json").files[1], channel_ids=("a", "b"))
+    assert two.channel_names == () and recorded_extent(two)["c_count"] == 2
 
 
 def test_a_masks_line_keeps_a_null_source_for_an_unknown_size(tmp_path):

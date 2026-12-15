@@ -59,6 +59,7 @@ def test_vc2_the_sizes_come_from_the_shape_and_the_roles(shape, roles, counts, k
     data = file_dict(made(shape, tuple(roles), channel_ids=ids))
     keys = ("z_count", "t_count", "c_count", "plane_count", "statistics_rows")
     assert tuple(data[key] for key in keys) == counts
+    assert file_from_data(data).rows_expected == counts[-1]  # none in the table for a volume
     assert (data["image_kind"], data["plane_statistics"]) == kind
     assert data["shape"] == list(shape)
     assert file_from_data(data) == made(shape, tuple(roles), channel_ids=ids)
@@ -92,6 +93,16 @@ def test_p88_an_entry_that_contradicts_its_shape_is_refused(change):
     changes = {k: tuple(v) if k == "shape" else v for k, v in change.items()}
     with pytest.raises(ValueError, match="its shape and roles give"):
         file_dict(replace(made(), **changes))  # never written either
+
+
+def test_vc2_the_channels_of_the_shape_are_the_recorded_channel_ids():
+    roles, two = ("C", "Y", "X"), ("DNA", "ACTIN")
+    data = file_dict(made((2, 6, 8), roles, RecordedSize("Z"), channel_ids=two))
+    false = {**data, "shape": [3, 6, 8], "c_count": 3}  # consistent, but not this image
+    with pytest.raises(ValueError, match=r"has 3 channels .* 2 channel IDs \(DNA, ACTIN\)"):
+        file_from_data(false)
+    with pytest.raises(ValueError, match="has 3 channels"):
+        file_dict(made((3, 6, 8), roles, RecordedSize("Z"), channel_ids=two))
 
 
 @pytest.mark.parametrize("key", ["shape", "z_count", "image_kind", "statistics_rows"])
