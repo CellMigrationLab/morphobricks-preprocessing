@@ -336,7 +336,9 @@ def test_auto_takes_the_tiled_route_over_the_budget_decided_from_the_header(tmp_
     budget = (
         whole_plane_estimate((300, 310), white=True) - 1
     )  # the whole-plane plan is just over it
-    result = he_tissue_mask(run, IMAGE, output_mask_id="HET", memory_limit=budget, geometry=SMALL)
+    result = he_tissue_mask(
+        run, IMAGE, output_mask_id="HET", memory_limit=budget, geometry=SMALL, inspection="none"
+    )  # the pictures' memory: test_he_tissue_registered.py
     execution = result.execution
     assert execution["route"] == "tiled" and execution["memory_limit"] == budget
     assert execution["chosen_by"] == "the whole-plane plan is over the memory budget"

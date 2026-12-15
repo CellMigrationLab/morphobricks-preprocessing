@@ -85,8 +85,8 @@ RUN_INPUTS_METHODS = {
     # Spec ADR 0005 BM15: the opt-in H&E tissue mask helper (imported lazily, he-mask extra).
     "he_tissue_mask": (
         "(self, fov: 'Fov | str', *, output_mask_id: 'str', rule: 'str' = 'he_tissue_v2', "
-        "route: 'str' = 'auto', memory_limit: 'int' = 1073741824, workers: 'int' = 1) "
-        "-> 'TissueMaskResult'"
+        "route: 'str' = 'auto', memory_limit: 'int' = 1073741824, workers: 'int' = 1, "
+        "inspection: 'str' = 'thumbnails') -> 'TissueMaskResult'"
     ),
     "preview_he_tissue_mask": (
         "(self, fov: 'Fov | str', *, rule: 'str' = 'he_tissue_v2', "

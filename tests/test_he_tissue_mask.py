@@ -50,6 +50,7 @@ from morphobricks_preprocessing import (  # noqa: E402
     prefill_mapping,
 )
 from morphobricks_preprocessing import he_tissue_mask as helper  # noqa: E402
+from morphobricks_preprocessing import he_tissue_reuse as reuse  # noqa: E402
 from morphobricks_preprocessing.he_tissue_rule import tissue_components  # noqa: E402
 from morphobricks_preprocessing.lineage_schema import BM15_LINE_KEYS, rule_sha256  # noqa: E402
 from morphobricks_preprocessing.mask_lineage import LINEAGE_FILENAME, read_lineage  # noqa: E402
@@ -407,13 +408,13 @@ def test_a_changed_image_is_refused_and_another_source_is_never_the_same(tmp_pat
     # The comparator itself: equal pixels never stand in for the same source.
     other = json.loads(first.line)
     other["source"]["content_sha256"] = "0" * 64
-    assert helper.same_computation(first.record, first.record)
-    assert not helper.same_computation(first.record, other)
-    assert helper._differences(first.record, other) == ["source"]
+    assert reuse.same_computation(first.record, first.record)
+    assert not reuse.same_computation(first.record, other)
+    assert reuse.differences(first.record, other) == ["source"]
     results = json.loads(first.line)
     results["fractions"]["kept"] = 0.0
     results["output"]["content_sha256"] = "0" * 64
-    assert helper.same_computation(first.record, results)  # results are not compared
+    assert reuse.same_computation(first.record, results)  # results are not compared
 
 
 # Freezing needs a new mask ID (review w2 N3) -----------------------------------------------------

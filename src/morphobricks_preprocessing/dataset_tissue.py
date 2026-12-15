@@ -29,6 +29,8 @@ from pathlib import Path
 from .dataset_scan import path_list
 from .he_tissue_rule import DEFAULT_RULE
 from .he_tissue_tiled import AUTO, ROUTES, RouteChoice
+from .inspection_inventory import MODES as INSPECTION_MODES
+from .inspection_inventory import THUMBNAILS
 from .plane_errors import PlaneReadError
 from .planes import DEFAULT_MEMORY_LIMIT
 from .run_inputs import RunInputs
@@ -177,8 +179,10 @@ def generate_tissue_masks(
         when its memory plan fits the budget, else the tiled route, decided from the header;
         ``"whole_plane"`` or ``"tiled"`` to ask for one. Both write the same mask (Spec ADR
         0005 TM1); each result's ``execution`` names the route used. A
-        :class:`.he_tissue_tiled.RouteChoice` also gives the memory budget (1 GiB by default)
-        and the tiled route's threads (1), as ``tissue-mask --memory-limit`` and ``--workers``.
+        :class:`.he_tissue_tiled.RouteChoice` also gives the memory budget (1 GiB by default),
+        the tiled route's threads (1) and the pictures written with each mask (``inspection``,
+        ``"thumbnails"`` by default: :mod:`.he_tissue_inspection`), as ``tissue-mask
+        --memory-limit``, ``--workers`` and ``--inspection``.
     progress
         ``progress(done, total, image)`` before each image.
     before_each
@@ -227,6 +231,7 @@ def generate_tissue_masks(
                     route=choice.route,
                     memory_limit=choice.memory_limit,
                     workers=choice.workers,
+                    inspection=choice.inspection,
                 )
             )
         # Every refusal: RunInputsError, a missing extra, and a plane that cannot be read (#469).
@@ -253,11 +258,13 @@ __all__ = [
     "AUTO",
     "DEFAULT_MEMORY_LIMIT",
     "DEFAULT_RULE",
+    "INSPECTION_MODES",
     "MASKS_FOLDER_RECORDED",
     "MASKS_FOLDER_REFUSED",
     "NO_RGB",
     "PREREQUISITE",
     "ROUTES",
+    "THUMBNAILS",
     "RouteChoice",
     "TissueMasks",
     "TissueMasksRefused",

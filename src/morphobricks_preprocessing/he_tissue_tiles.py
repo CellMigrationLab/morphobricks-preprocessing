@@ -20,13 +20,16 @@ read **only** by window, through one ``RunInputs.window_reader`` of the source (
    summed over the cores, and normalization's floored fraction of each grid window is turned
    back into its count once per window. Tiles may run in threads; their results are written
    in tile order, so the output is the same for any number of workers.
-3. **Output (TM7).** The cores are written at their place in an uncompressed TIFF laid out
-   exactly as the whole-plane route writes it (the same bytes for the same pixels). The file is
-   then re-read by row bands through a window reader: its digest is computed in C order and
-   every core's digest is compared with the one computed in memory, so a file that does not
-   hold what was computed is never published. Before any read, the stored file's header is
-   checked to be the one the plan writes (:func:`check_written`): one page of the planned
-   ``(Y, X)``, ``uint8``, uncompressed, in strips. The digest is seeded from the planned shape
+3. **Output (TM7, Spec ADR 0015 I3).** The cores are written at their place in an
+   uncompressed working file (one strip, never published). It is re-read by row bands through
+   a window reader: its digest is computed in C order and every core's digest is compared with
+   the one computed in memory, so a file that does not hold what was computed is never
+   published. It is then compressed band by band (:func:`compress`) into the mask file, laid
+   out exactly as the whole-plane route writes it (``he_tissue_file``: the same bytes for the
+   same pixels), whose digest must equal the working file's. Before any read, the stored
+   file's header is checked to be the one the plan writes (:func:`check_written` for the mask:
+   one page of the planned ``(Y, X)``, ``uint8``, deflate strips of the planned height;
+   :func:`check_scratch` for the working file). The digest is seeded from the planned shape
    and dtype only once the file is known to hold them, so a file that is larger, of another
    dtype or of another layout is never taken for the mask, even when its planned rectangle
    holds the same bytes (an existing mask is then not reused).
@@ -49,8 +52,11 @@ import tifffile
 
 from .axes import AxisMapping
 from .he_tissue_compute import window_components
+from .he_tissue_file import check_scratch, check_written, write_mask
+from .he_tissue_inspection import reduced_channel
 from .he_tissue_rule import COMPONENT_NAMES, clean_up, joint_histogram, white_from_histogram
 from .he_tissue_tiled import OUTPUT_CACHE, Bounds, TiledPlan, context_bounds, grid
+from .inspection_reduce import Reduced, read_reduced
 from .mask_lineage import digest_start
 from .run_inputs_error import RunInputsError
 from .window_reader import WindowReader
@@ -67,10 +73,14 @@ BITS = {name: bit for bit, name in enumerate(COMPONENT_NAMES)}
 
 @dataclass(frozen=True)
 class SourceFacts:
-    """What the source passes give: the source digest and v2's white (None for v1)."""
+    """What the source passes give: the source digest, v2's white and each channel reduced.
+
+    ``white`` is None for v1; ``channels`` None unless the run writes inspection pictures.
+    """
 
     content_sha256: str
     white: tuple[float, float, float] | None
+    channels: tuple[Reduced, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -95,25 +105,45 @@ def check_unchanged(run: RunInputs, found: Fov, when: str) -> None:
 
 
 def source_passes(
-    run: RunInputs, found: Fov, reader: RunWindowReader, plan: TiledPlan, *, white: bool
+    run: RunInputs,
+    found: Fov,
+    reader: RunWindowReader,
+    plan: TiledPlan,
+    *,
+    white: bool,
+    reduce: bool = False,
 ) -> SourceFacts:
-    """Read the source by full-width row bands once per channel: its digest and v2's white."""
+    """Read the source by full-width row bands once per channel: its digest and v2's white.
+
+    With ``reduce``, each channel's bands are also reduced for its inspection thumbnail as they
+    are read (never read again).
+    """
     height, width = plan.shape
     ids = tuple(found.channel_ids)
     digest = digest_start("CYX", "|u1", (3, height, width))
     joint = np.zeros((3, 766, 256), np.int64) if white else None
+    reduced = []
     check_unchanged(run, found, "since the run")
-    for channel in range(3):
+
+    def bands(channel: int) -> Iterator[tuple[int, np.ndarray]]:
         asked = list(ids) if channel == 0 and white else [ids[channel]]
         for y0 in range(0, height, plan.band_rows):
             bounds = (y0, min(y0 + plan.band_rows, height), 0, width)
             band = reader.read_window(t=0, z=0, bounds=bounds, channels=asked)
             digest.update(band[0].tobytes())
             if joint is not None and channel == 0:
-                joint += joint_histogram(band)
+                joint[...] += joint_histogram(band)
+            yield y0, band[0]
+
+    for channel in range(3):
+        if reduce:
+            reduced.append(reduced_channel(plan.shape, bands(channel)))
+        else:
+            for _ in bands(channel):
+                pass
         check_unchanged(run, found, "while it was read")
     found_white = None if joint is None else white_from_histogram(joint, height * width)
-    return SourceFacts(digest.hexdigest(), found_white)
+    return SourceFacts(digest.hexdigest(), found_white, tuple(reduced) if reduce else None)
 
 
 class _PixelCache:
@@ -251,7 +281,11 @@ def write_tiles(
     plan: TiledPlan,
     white: tuple[float, float, float] | None,
 ) -> TileTotals:
-    """Compute every core tile and write it in place in ``temporary`` (the computing pass)."""
+    """Compute every core tile and write it in place in ``temporary`` (the computing pass).
+
+    ``temporary`` is the route's uncompressed working file (:func:`compress` makes the mask of
+    it): each core's rows are written at their place, so no row band is ever held whole.
+    """
     height, width = plan.shape
     offset, size = tifffile.imwrite(
         temporary,
@@ -261,7 +295,7 @@ def write_tiles(
         metadata={"axes": "YX"},
         returnoffset=True,
     )
-    if size != height * width:  # the whole-plane route's layout: one uncompressed strip
+    if size != height * width:  # one uncompressed strip, written in place
         raise ValueError(f"{found.relative_path}: the mask file is not laid out as expected")
     cache = _PixelCache(
         plan.block_cache_blocks,
@@ -288,54 +322,13 @@ def write_tiles(
     return TileTotals(counts, sum(cache.floored.values()), tuple(digests))
 
 
-def check_written(path: Path, shape: tuple[int, int]) -> None:
-    """Refuse a stored mask file that is not laid out as the plan writes it (headers only).
-
-    The plan writes one page of ``shape``, ``uint8``, one sample per pixel, uncompressed and in
-    strips, its bytes in one contiguous run: the whole-plane route's ``tifffile.imwrite`` layout.
-    Only the TIFF headers are read.
-
-    Raises
-    ------
-    ValueError
-        Naming what differs (a missing or unreadable file is an ``OSError`` or ``ValueError``).
-    """
-    with tifffile.TiffFile(path) as tif:
-        pages = len(tif.pages)
-        page = tif.pages[0]
-        found = {
-            "pages": pages,
-            "shape": tuple(int(n) for n in page.shape),
-            "dtype": np.dtype(page.dtype).str if page.dtype is not None else None,
-            "samples": int(page.samplesperpixel),
-            "compression": int(page.compression),
-            "tiled": bool(page.is_tiled),
-            "bytes": int(sum(page.databytecounts)),
-            "contiguous": page.is_contiguous,
-        }
-    wanted = {
-        "pages": 1,
-        "shape": tuple(shape),
-        "dtype": "|u1",
-        "samples": 1,
-        "compression": 1,
-        "tiled": False,
-        "bytes": shape[0] * shape[1],
-    }
-    problems = [f"{key} {found[key]!r}, not {value!r}" for key, value in wanted.items()
-                if found[key] != value]  # fmt: skip
-    if not problems and not found["contiguous"]:
-        problems.append("its strips are not one contiguous run")
-    if problems:
-        raise ValueError(
-            f"{path.name} is not the mask the plan writes (its header has {'; '.join(problems)})"
-        )
-
-
-def output_digest(path: Path, plan: TiledPlan, tile_sha256: tuple[str, ...] | None) -> str:
+def output_digest(
+    path: Path, plan: TiledPlan, tile_sha256: tuple[str, ...] | None, *, scratch: bool = False
+) -> str:
     """Re-read a written mask by row bands: its digest, every core's checked when given.
 
-    The stored header is checked first (:func:`check_written`), so the digest's header, seeded
+    The stored header is checked first (:func:`.he_tissue_file.check_written`, or
+    :func:`.he_tissue_file.check_scratch` for the working file), so the digest's header, seeded
     from the planned shape and dtype, is the file's own.
 
     Raises
@@ -344,7 +337,7 @@ def output_digest(path: Path, plan: TiledPlan, tile_sha256: tuple[str, ...] | No
         When the stored file is not laid out as planned, or a core does not re-read as
         computed (the file is not published).
     """
-    check_written(path, plan.shape)
+    (check_scratch if scratch else check_written)(path, plan.shape)
     height, width = plan.shape
     digest = digest_start("YX", "|u1", (height, width))
     cores = grid(plan.shape, plan.tile)
@@ -370,3 +363,36 @@ def output_digest(path: Path, plan: TiledPlan, tile_sha256: tuple[str, ...] | No
             f"the tile at {cores[wrong]} did not re-read as computed; nothing was published"
         )
     return digest.hexdigest()
+
+
+def _reader(path: Path, plan: TiledPlan) -> WindowReader:
+    """Return a window reader of a written mask (or working file), its cache the plan's."""
+    return WindowReader(
+        path, OUTPUT_MAPPING, cache_bytes=OUTPUT_CACHE, memory_limit=plan.memory_limit
+    )
+
+
+def compress(scratch: Path, temporary: Path, plan: TiledPlan) -> None:
+    """Write the mask file (:func:`.he_tissue_file.write_mask`) from the working file's bands.
+
+    The working file is read by full-width row bands, top to bottom, through a window reader:
+    the same strips, so the same bytes, as the whole-plane route writes from the mask it holds.
+    """
+    height, width = plan.shape
+    with _reader(scratch, plan) as reader:
+        bands = (
+            reader.read_window(bounds=(y0, min(y0 + plan.band_rows, height), 0, width),
+                               channels=(0,))[0]
+            for y0 in range(0, height, plan.band_rows)
+        )  # fmt: skip
+        write_mask(temporary, plan.shape, bands)
+
+
+def mask_reduced(scratch: Path, plan: TiledPlan) -> Reduced:
+    """Reduce the checked working file for the mask's inspection thumbnail, by windows."""
+    with _reader(scratch, plan) as reader:
+        (reduced,) = read_reduced(
+            lambda bounds: reader.read_window(bounds=bounds, channels=(0,))[0].astype(bool),
+            plan.shape,
+        )
+    return reduced

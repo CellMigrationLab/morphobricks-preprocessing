@@ -10,6 +10,20 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **`tissue-mask` writes registered masks and their inspection outputs (Spec ADR 0015 I1, I2,
+  I3; roadmap B3).** The mask file is compressed (deflate strips of `max(1, 262144 // X)` rows,
+  level 6, no predictor; the same pixels), and its
+  `mask_lineage.jsonl` line ends with `purpose` `"tissue_region"`; both routes still write the
+  same bytes (the tiled route compresses a checked working file, which needs the mask's
+  uncompressed size on disk meanwhile). `<mask ID>/inspection/<image key>/` in the masks folder
+  holds the input and the mask over it, per channel, with one `inspection.json` for every image of
+  the mask ID (`--inspection`, `RouteChoice(..., inspection)`, default `"thumbnails"`; `"none"`
+  writes only the mask). Each image's pictures are added when its mask is published
+  (`inspection_append`), over any number of runs; a folder that is not exactly `tissue-mask`'s is
+  refused before any read. A reused mask keeps its pictures and says so, or says that the pictures
+  there are of an earlier mask. Mask discovery skips the folder; a TIFF file put among the
+  pictures is the new warning `mask_in_inspection_folder`.
+  Contract §15.3.
 - **The report page opens with what to do (owner decision of 15 December 2026).** "Before you
   analyse" lists the things to look at, each with a card: what was found, what to do, and the
   plot or pictures that show it. Warnings with one cause share a card (a repeat dimmest in every
@@ -160,6 +174,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **Tissue masks written by an earlier version are not reused (B3).** A mask type holding them
+  (uncompressed, a line without `purpose`) is refused before any read, naming the rebuild: write
+  the masks under a new ID with `--to`, or remove the old folder and its declaration. Their lines
+  are still read. `TileGeometry` holds the tiled route's `workers` (Python
+  `he_tissue_route.he_tissue_mask(..., geometry=TileGeometry(workers=N))`); `RunInputs`,
+  `RouteChoice` and the command are unchanged apart from the new `inspection`.
 - **The report page says what the design allows, and no longer overstates it.** Biological
   repeats are the declared repeat groups (9 conditions of 3 repeats are 3 biological repeats, not
   27). "At a glance" starts with whether conditions can be compared. A missing pixel size asks to

@@ -5,6 +5,7 @@ Moved from ``masks.py`` (PP-5).
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from collections.abc import Callable, Collection, Iterable, Mapping
@@ -18,8 +19,9 @@ from ..discovery import (
 )
 from ..folder_rules import masks_folder_issues
 from ..image_names import is_tiff_name, position_id
+from ..inspection_inventory import FILE as INSPECTION_FILE
 from ..links import LinkGuard
-from ..mask_lineage import is_conversion_file
+from ..mask_lineage import INSPECTION_FOLDER, is_conversion_file
 from ..metadata import TiffMetadata
 from ..name_issues import (
     invalid_mask_types_issue,
@@ -157,7 +159,9 @@ def _folder_masks(
     conversion helpers' ``mask_lineage.jsonl`` and temporary files are skipped silently, like
     system files (:func:`..mask_lineage.is_conversion_file`, Spec ADR 0005 BM12), and so is a
     segmentation tool's ``segmentation_record.json`` directly in a type folder (contract
-    §15.5); the same name anywhere else is an unpaired file and warns.
+    §15.5); the same name anywhere else is an unpaired file and warns. ``tissue-mask``'s pictures
+    (``<type>/inspection/``) are skipped; a TIFF file among them that is not one of them is the
+    warning ``mask_in_inspection_folder``.
     """
     by_key, by_leaf = {}, {}
     for leaf in discovery.leaves:
@@ -169,10 +173,17 @@ def _folder_masks(
             by_leaf.setdefault(prefix.casefold(), []).append((stem, image))
     files, unpaired, loose, ambiguous, excluded = [], [], [], [], []
     links = LinkGuard(folder, "masks folder")
+    pictures: dict[str, Collection | None] = {}
+    hidden: list[str] = []
     for path, real in links.files(folder, _skipped):
         relative = path.relative_to(folder)  # a broken link is kept: its reader names it
         if len(relative.parts) == 2 and relative.name == RECORD_FILENAME:
             continue  # a segmentation tool's provenance, at the type folder's root only (§15.5)
+        if _in_inspection_folder(folder, relative, pictures):
+            named = pictures[relative.parts[0]]
+            if is_tiff_name(path.name) and Path(*relative.parts[2:]).as_posix() not in named:
+                hidden.append(relative.as_posix())
+            continue  # the pictures of tissue-mask's masks (§15.3), never a mask
         if not is_tiff_name(path.name):
             (loose if len(relative.parts) == 1 else unpaired).append(relative.as_posix())
             continue
@@ -189,6 +200,7 @@ def _folder_masks(
         else:
             (ambiguous if found else unpaired).append(mask_path)
     issues = [*links.issues(), *_layout_issues(loose, unpaired), *_excluded_issues(excluded)]
+    issues += _hidden_issues(hidden)
     if ambiguous:
         issues.append(
             error(
@@ -201,6 +213,46 @@ def _folder_masks(
             )
         )
     return files, issues
+
+
+def _in_inspection_folder(folder: Path, relative: Path, seen: dict[str, Collection | None]) -> bool:
+    """Return True for a file in a mask type's inspection folder (§15.3).
+
+    Such a folder is ``<mask type>/inspection`` and holds ``inspection.json`` (written by
+    ``tissue-mask``); a folder named so without that file is not skipped. ``seen`` keeps, by mask
+    type, the files its ``inspection.json`` names, or None without one.
+    """
+    if len(relative.parts) < 3 or relative.parts[1] != INSPECTION_FOLDER:
+        return False
+    kind = relative.parts[0]
+    if kind not in seen:
+        record = folder / kind / INSPECTION_FOLDER / INSPECTION_FILE
+        seen[kind] = _named_pictures(record) if record.is_file() else None
+    return seen[kind] is not None
+
+
+def _named_pictures(record: Path) -> Collection[str]:
+    """Return the files an ``inspection.json`` names, none when it cannot be read."""
+    try:
+        return frozenset(json.loads(record.read_text(encoding="utf-8"))["files"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return frozenset()
+
+
+def _hidden_issues(hidden: list[str]) -> list[ValidationIssue]:
+    """Warn about TIFF files among the pictures of ``tissue-mask`` that it did not write."""
+    if not hidden:
+        return []
+    return [
+        warning(
+            "mask_in_inspection_folder",
+            f"{plural(len(hidden), 'TIFF file')} in the folder of tissue-mask's pictures "
+            f"{agree(hidden, 'is', 'are')} not one of its pictures and will not be used: nothing "
+            "in that folder is read as a mask.",
+            hidden,
+            "Move the masks to their mask type's folders: <type>/<condition>/.../<image>.tif.",
+        )
+    ]
 
 
 def _skipped(name: str) -> bool:
