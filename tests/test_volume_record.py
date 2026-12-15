@@ -242,6 +242,18 @@ def test_p61_a_mixed_run_names_every_place_that_holds_both():
     ]
 
 
+def test_p61_the_places_are_in_the_order_of_their_ids():
+    second = {"condition": "c2", "repeat": "r2", "unit": "u2"}
+    images = [image("a", z=5, **second), image("b", **second), image("c", z=5), image("d")]
+    (mixed,) = compute_checks(images)
+    assert [tuple(p["key"]) for p in mixed["places"]] == [
+        *(("c1",), ("c2",)),
+        *(("r1",), ("r2",)),
+        *(("c1", "r1", "u1"), ("c2", "r2", "u2")),
+        (),
+    ]
+
+
 # VC1, VZ32 ---------------------------------------------------------------------------------
 
 
@@ -270,6 +282,7 @@ FULL, EMPTY = ("a" * 64, "b" * 64, {"file": "image_qc.csv"}), (None, None, None)
         ((5, 6, 8), (NOT_DONE, "kept"), None, FULL, "must be null"),
         ((5, 6, 8), (NOT_DONE, "kept"), None, (None, None, FULL[2]), "must be null"),
         ((5, 6, 8), (NOT_DONE, None), None, EMPTY, "z_handling is"),
+        ((5, 6, 8), (NOT_DONE, {"projected": "max"}), {"method": "max"}, EMPTY, "is a Z-stack"),
     ],
 )
 def test_vc3_the_run_record_agrees_with_its_images(shape, recorded, projection, tables, match):

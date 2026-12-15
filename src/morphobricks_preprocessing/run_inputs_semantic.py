@@ -19,7 +19,8 @@ refuses an output folder without one (``A_DESCRIPTION_REQUIRED``).
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import json
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -34,7 +35,7 @@ from .description_unnamed import FIELD as UNNAMED_FIELD
 from .description_write import SECTIONS
 from .description_write import section_digests as published_digests
 from .fov_identity import FovIdentity, checked_images, fov_identity
-from .manifest import FileEntry, RunManifest, file_sha256
+from .manifest import FileEntry, ManifestFormatError, RunManifest, file_sha256
 from .manifest_checks import compute_checks
 from .mask_representation import CHECKED, file_status, predates_value_rule, read_checked
 from .mask_rules import stale_check_message
@@ -176,6 +177,13 @@ def check_recorded_checks(manifest: RunManifest, description: Description) -> No
     A version 7 manifest records the warnings derived from its image entries and the published
     description; any difference is refused before anything is served, never repaired. An older
     manifest has none.
+
+    Raises
+    ------
+    ManifestFormatError
+        For any difference, as VC3's other rules.
+    RunInputsError
+        When an image's folders name no unit of the description.
     """
     if manifest.checks is None:
         return
@@ -183,12 +191,17 @@ def check_recorded_checks(manifest: RunManifest, description: Description) -> No
         expected = compute_checks(checked_images(description, manifest.files))
     except LookupError as exc:
         raise _no_unit(exc) from exc
-    if list(manifest.checks) != expected:
-        raise RunInputsError(
+    if _json_text(manifest.checks) != _json_text(expected):
+        raise ManifestFormatError(
             "The run manifest's checks are not the ones its images give "
             "(W_AXIS_UNCALIBRATED, W_MIXED_PLANES_AND_VOLUMES): the manifest was changed since "
             "the run. Run preprocessing again."
         )
+
+
+def _json_text(checks: Iterable[dict]) -> str:
+    """Return ``checks`` as JSON: ``true``, ``1`` and ``1.0`` are equal in Python, not here."""
+    return json.dumps(list(checks), sort_keys=True)
 
 
 def with_identity(fov: Fov, entry: FileEntry, description: Description) -> Fov:
