@@ -23,6 +23,21 @@ v0.5.1: no run before v0.5.1 is read.)
   `R_CONSUMER_MANIFEST_CONFLICT`, `R_CONSUMER_DIMENSIONS_NOT_ALLOWED`), and re-checked against
   its pin just before the description or the run's generation is written
   (`E_CONSUMER_CHANGED_SINCE_CHECK`). Without a pick nothing is checked or refused. Contract §9.6.
+- **The consumer manifest, part 2: discovery hardening (Spec ADR 0009; roadmap C2).** Python's
+  metadata is now read by one filesystem-only reader that accounts for every place Python's own
+  search looks (`consumer_metadata`): zip archives and concrete `pathlib` entries on `sys.path`
+  are read, `*.egg-info`, linked `*.dist-info` and zip entries are read only to see whether they
+  declare a consumer or a snapshot member (then `E_CONSUMER_SOURCE_UNSAFE`, "unsupported
+  metadata source"), and every `sys.meta_path` finder is classified without being called
+  (`consumer_finders`): one that defines `find_spec` only (`_distutils_hack`, setuptools'
+  editable installs) is ignored, any other makes every consumer unavailable. A consumer's files
+  are read only when their distribution's `RECORD` vouches for them (`consumer_inventory`:
+  listed once, unambiguous, owned by no other distribution, `sha256` and size matched), below
+  the root component by component with `O_NOFOLLOW` (`consumer_files`). A `[snapshot]` is now
+  verified against the installed members of its group (`consumer_snapshot`): a current one makes
+  the consumer available, and the record's `snapshot_members_sha256` and the check's
+  `state_sha256` bind its members; a stale one is `E_CONSUMER_SNAPSHOT_STALE`, naming every
+  added, removed and changed member. Without a pick nothing changes. Contract §9.6.
 - **Inspection outputs for every brick (Spec ADR 0015 I1, I1a, I2; roadmap B2).** The setting
   `[common] inspection = "thumbnails" | "none" | "full"` is declared the same in every brick
   (`inspection_inventory.SETTING_DECLARATION`: a Spec default, outside the identity), and

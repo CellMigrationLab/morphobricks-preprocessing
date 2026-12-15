@@ -82,6 +82,8 @@ class Pin:
     sources: tuple[Source, ...]
     dimensions: Mapping[str, object]
     state: str
+    snapshot_members: tuple[dict[str, str], ...] | None = None
+    """The verified ``[snapshot]`` members checked; None without ``[snapshot]``."""
 
     def record(self) -> dict[str, object]:
         """Return the checked form of the ``consumer_check`` record."""
@@ -93,6 +95,7 @@ class Pin:
             sources,
             self.dimensions,
             self.state,
+            self.snapshot_members,
         )
 
 
@@ -121,6 +124,7 @@ def first_check(
     state: CheckState | None,
     *,
     path_entries: Sequence[object] | None = None,
+    meta_path: Sequence[object] | None = None,
 ) -> ConsumerOutcome:
     """Discover the consumers and check the pick against the state, if one is named.
 
@@ -134,6 +138,8 @@ def first_check(
         refusal is added, nothing is pinned, and nothing can be published anyway.
     path_entries
         The roots discovery searches; None: ``sys.path``.
+    meta_path
+        The finders discovery accounts for; None: ``sys.meta_path``.
 
     Returns
     -------
@@ -142,7 +148,7 @@ def first_check(
         and the checked record.
     """
     request = request or ConsumerRequest()
-    found = discover(request.manifests, path_entries=path_entries)
+    found = discover(request.manifests, path_entries=path_entries, meta_path=meta_path)
     if request.consumer is None:
         return ConsumerOutcome(record=unchecked_record(found.available), request=request)
     refused = pick_issue(found, request.consumer)
@@ -157,19 +163,27 @@ def first_check(
     refused = dimensions_issue(named, chosen.sha256, breaks, mixed)
     if refused is not None:
         return ConsumerOutcome((refused,), request=request)
+    members = chosen.snapshot_members
     pin = Pin(
         manifest.consumer,
         manifest.display_name,
         chosen.sha256,
         chosen.sources,
         manifest.dimensions,
-        _state(chosen.sha256, chosen.sources, state, request.consumer),
+        _state(chosen.sha256, chosen.sources, state, request.consumer, members),
+        members,
     )
     return ConsumerOutcome(pin=pin, record=pin.record(), request=request)
 
 
-def _state(sha256: str, sources: Sequence[Source], state: CheckState, consumer: str) -> str:
-    """Return the fingerprint of one state for one consumer's bytes and sources."""
+def _state(
+    sha256: str,
+    sources: Sequence[Source],
+    state: CheckState,
+    consumer: str,
+    members: Sequence[Mapping[str, str]] | None,
+) -> str:
+    """Return the fingerprint of one state for one consumer's bytes, sources and members."""
     return state_sha256(
         consumer,
         sha256,
@@ -177,6 +191,7 @@ def _state(sha256: str, sources: Sequence[Source], state: CheckState, consumer: 
         state.images,
         state.excluded,
         state.calibration_sha256,
+        members,
     )
 
 
@@ -235,13 +250,14 @@ def recheck(
     state: CheckState,
     *,
     path_entries: Sequence[object] | None = None,
+    meta_path: Sequence[object] | None = None,
 ) -> list[ValidationIssue]:
     """Re-discover the pinned consumer just before publishing; return its refusal, or nothing.
 
     The bytes and **every** source must be valid and equal to the pinned ones, and the
     fingerprint of the state about to be committed equal to the checked one.
     """
-    found = discover(request.manifests, path_entries=path_entries)
+    found = discover(request.manifests, path_entries=path_entries, meta_path=meta_path)
     chosen = found.consumers.get(pin.consumer)
     if chosen is None:
         return [not_found_issue(found, pin.consumer, pin.manifest_sha256)]
@@ -258,7 +274,8 @@ def recheck(
         before = ", ".join(s.text() for s in pin.sources)
         now = ", ".join(s.text() for s in chosen.sources)
         said.append(f"{CHANGED}: checked with the sources {before}, now {now}")
-    if _state(pin.manifest_sha256, pin.sources, state, pin.consumer) != pin.state:
+    pinned = _state(pin.manifest_sha256, pin.sources, state, pin.consumer, pin.snapshot_members)
+    if pinned != pin.state:
         said.append(f"{CHANGED}: the images, their roles, type, exclusions or calibration changed")
     if not said:
         return []

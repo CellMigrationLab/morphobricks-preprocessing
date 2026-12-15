@@ -120,9 +120,7 @@ def test_a_rule_not_yet_in_effect_makes_the_consumer_unavailable(tmp_path):
 
 def test_an_unread_root_makes_every_consumer_unavailable(tmp_path):
     path = write_bundle(tmp_path, manifest_text())
-    zipped = tmp_path / "packages.zip"
-    zipped.write_bytes(b"PK\x05\x06" + b"\x00" * 18)
-    found = discover([("toolx", path)], path_entries=[str(zipped), 3])
+    found = discover([("toolx", path)], path_entries=[b"packages.zip", 3])
     assert found.consumers["toolx"].outcome == INVALID
     assert len(found.unknown) == 2 and "completeness unknown" in found.consumers["toolx"].text()
 
@@ -254,7 +252,7 @@ def test_the_inventory_lists_both_files_exactly_once(tmp_path, rows, missing):
     assert f"{missing} not listed exactly once" in chosen.text()
 
 
-def test_a_valid_snapshot_makes_the_consumer_unavailable_until_it_can_be_verified(tmp_path):
+def test_a_valid_snapshot_of_members_not_installed_makes_the_consumer_unavailable(tmp_path):
     from test_consumer_manifest import SNAPSHOT
 
     text = manifest_text() + SNAPSHOT.format(sha="a" * 64)
@@ -262,3 +260,4 @@ def test_a_valid_snapshot_makes_the_consumer_unavailable_until_it_can_be_verifie
     chosen = discover([("toolx", str(bundle))], path_entries=[]).consumers["toolx"]
     assert chosen.candidates[0].reading.ok  # the file itself is valid
     assert chosen.outcome == INVALID and "E_CONSUMER_SNAPSHOT_STALE" in chosen.text()
+    assert "is stale: removed morphoobjects" in chosen.text()
