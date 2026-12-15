@@ -15,7 +15,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .he_tissue_tiles import OUTPUT_CACHE, OUTPUT_MAPPING, check_written
+from .he_tissue_file import check_written
+from .he_tissue_tiles import OUTPUT_CACHE, OUTPUT_MAPPING
 from .inspection_render import MEASURED, Thumbnail, read_reduced, render_channel
 from .planes import DEFAULT_MEMORY_LIMIT
 from .window_reader import WindowReader

@@ -1018,11 +1018,13 @@ morphobricks-preprocessing tissue-mask --output my_experiment_MorphoBricks_Prepr
 | `--route ROUTE` | `auto` (the whole image at once when it fits the memory budget, else by tiles), `whole_plane` or `tiled`; both write the same mask, and neither switches by itself after a refusal | `auto` |
 | `--memory-limit SIZE` | The working-memory budget of each mask, for example `4GiB` (read as `run --memory-limit` reads it); a route whose plan is over it is refused | `1GiB` |
 | `--workers N` | Threads computing the tiles of the tiled route; each needs its share of `--memory-limit`. The masks do not depend on it | `1` |
+| `--inspection MODE` | The pictures written for each mask, in `<mask ID>/inspection/`, one folder per image: `thumbnails` (each channel and the mask over it, at most 1024 pixels a side), `none` (only the mask) or `full` (the same pictures: the mask is the full-resolution region). A reused mask keeps its pictures | `thumbnails` |
 
 Inspect the masks (the notebook's preview, or the printed "kept" share) before declaring them.
 The rule, its limits, where the files go, retries and reuse, and how a run without a masks folder
 gets one are explained on [Masks](masks.md#he-tissue-masks). The command stops at the first
 refusal; the masks of images written before it remain, as does a masks folder it created.
+Run one `tissue-mask` at a time for a mask ID: two at once can lose lines of `mask_lineage.jsonl`.
 
 Then declare the mask as `binary`, run preprocessing and `masks` again; the command prints these
 commands with your folders. Use the mask as a region (in the next tool's settings,

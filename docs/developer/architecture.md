@@ -221,7 +221,9 @@ Derived masks:
   rollback, not atomic like a run's generation.
 - **H&E tissue masks.** `dataset_tissue.generate_tissue_masks` (`tissue-mask`) writes one `uint8`
   region mask per RGB image with a fixed, provisional rule (`he_tissue_rule`,
-  `he_tissue_mask`; ADR 0005 BM15) and needs the `he-mask` extra; `he_tissue_array` applies the
+  `he_tissue_mask`; ADR 0005 BM15), compressed with its `purpose` (`he_tissue_file`; ADR 0015
+  I3), its reuse checks in `he_tissue_reuse` and its inspection folder in
+  `he_tissue_inspection` (I1, I2), and needs the `he-mask` extra; `he_tissue_array` applies the
   rule to an array with no run. Design: [he-tissue-mask.md](design/he-tissue-mask.md).
 - **Cellpose (optional).** Cellpose is not a dependency. `segmentation_handoff` gives a
   segmentation tool the images by channel ID and writes its masks; `segmentation_cellpose*`
@@ -293,7 +295,8 @@ pure modules that reduce arrays or windows read through `window_reader` and writ
 bytes (contract §23, Spec ADR 0015 I1c); they read and write no file themselves. Their orchestration
 writes the `inspection/` folder and `inspection.json` with `inspection_output.InspectionWriter`,
 against the inventory `entry_declaration` reads from their `entry_settings.json`
-(`inspection_inventory`; contract §24).
+(`inspection_inventory`; contract §24); `inspection_append` adds one image's to a folder written
+image by image (`tissue-mask`).
 
 ## 12. Routes: Python, CLI and notebook
 

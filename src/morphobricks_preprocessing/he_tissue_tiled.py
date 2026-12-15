@@ -51,6 +51,8 @@ from .he_tissue_rule import (
     component_halo,
     estimates_white,
 )
+from .inspection_inventory import MODES, THUMBNAILS
+from .inspection_reduce import thumbnail_grid
 from .planes import DEFAULT_MEMORY_LIMIT, PlaneMemoryError, format_bytes
 from .windows import WindowLayoutError, WindowMemoryError
 
@@ -76,6 +78,10 @@ JOINT_BYTES = 3 * SUMS * 256 * 8
 """The joint histogram of v2's first pass, whatever the plane's size (about 4.7 MB)."""
 OUTPUT_CACHE = 1 << 20
 """The output re-read's cache: an uncompressed file is read from the file, not cached."""
+B_INSPECTION = 128
+"""Peak bytes per thumbnail pixel of a mask's inspection pictures (reducing the three channels
+and the mask, then drawing them; measured 113-117, ``he_tissue_inspection``): at most 128 MiB,
+whatever the plane's size, as a thumbnail has at most 1024 x 1024 pixels."""
 _COUNTING_BYTES = SUMS * 256 * 8
 # one channel's np.bincount output, live while a joint histogram is counted (about 1.6 MB)
 _ENTRY_BYTES = 1024
@@ -279,7 +285,8 @@ def tiled_plan(
     ``reads`` holds, from the headers, the largest working memory of one window read for the
     bands (``"band"``), the per-pixel windows (``"block"``) and the written output's bands
     (``"output"``), and the reader's cache (``"cache"``). ``white`` is True for a rule with a
-    first pass (v2).
+    first pass (v2). ``reads["inspection"]``, when given, is the memory of the inspection
+    pictures (:func:`inspection_bytes`), counted for every pass (an upper bound).
 
     Raises
     ------
@@ -315,6 +322,7 @@ def tiled_plan(
         "output re-read": rows * width * 2 + reads["output"] + OUTPUT_CACHE,
         "reader cache": reads["cache"],
         "bookkeeping": _ENTRY_BYTES * (windows + 2 * tiles + math.ceil(height / rows)),
+        "inspection": reads.get("inspection", 0),
     }
     compute = parts["workers"] + parts["per-pixel cache"] + parts["tiles waiting"]
     estimate = (
@@ -322,6 +330,7 @@ def tiled_plan(
         + parts["joint histogram"]
         + parts["reader cache"]
         + parts["bookkeeping"]
+        + parts["inspection"]
     )
     # Three ordered passes for the source digest (the first also counts v2's histogram), then
     # the computing pass; the written output is re-read once more.
@@ -341,30 +350,47 @@ def tiled_plan(
     return plan
 
 
-def whole_plane_estimate(shape: tuple[int, int], *, white: bool) -> int:
+def inspection_bytes(shape: tuple[int, int], *, inspection: bool) -> int:
+    """Return the memory of a mask's inspection pictures, 0 when they are not written.
+
+    :data:`B_INSPECTION` per pixel of the thumbnail grid (contract §23).
+    """
+    if not inspection:
+        return 0
+    rows, cols = thumbnail_grid(shape).shape
+    return rows * cols * B_INSPECTION
+
+
+def whole_plane_estimate(shape: tuple[int, int], *, white: bool, inspection: bool = False) -> int:
     """Return the whole-plane route's peak memory, its read included.
 
     :data:`B_WHOLE` per pixel, plus, for a rule that estimates its white (``white``, v2), the
-    joint histogram and its counting buffer, whatever the plane's size (about 6.3 MB).
+    joint histogram and its counting buffer, whatever the plane's size (about 6.3 MB), plus the
+    inspection pictures when they are written (:func:`inspection_bytes`).
     """
-    return shape[0] * shape[1] * B_WHOLE + (JOINT_BYTES + _COUNTING_BYTES if white else 0)
+    fixed = JOINT_BYTES + _COUNTING_BYTES if white else 0
+    return shape[0] * shape[1] * B_WHOLE + fixed + inspection_bytes(shape, inspection=inspection)
 
 
 @dataclass(frozen=True)
 class RouteChoice:
     """How each mask of a batch is computed: the route, the memory budget and the threads.
 
-    Execution only, never part of a mask's identity (TM2). Checked when made: an unknown
-    route, a budget or a worker count that is not a whole number of at least 1 is a
-    ``ValueError``.
+    Execution only, never part of a mask's identity (TM2); so is ``inspection``, the pictures
+    written beside each mask (Spec ADR 0015 I2, auxiliary outputs: ``"thumbnails"``, ``"none"``
+    or ``"full"``). Checked when made: an unknown route or inspection, a budget or a worker
+    count that is not a whole number of at least 1 is a ``ValueError``.
     """
 
     route: str = AUTO
     memory_limit: int = DEFAULT_MEMORY_LIMIT
     workers: int = 1
+    inspection: str = THUMBNAILS
 
     def __post_init__(self) -> None:
         choose_route(self.route, 0, 0)
+        if self.inspection not in MODES:
+            raise ValueError(f"inspection is one of {', '.join(MODES)}; got {self.inspection!r}")
         for name in ("memory_limit", "workers"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:

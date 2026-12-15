@@ -426,7 +426,7 @@ def png_size(path: str | os.PathLike) -> tuple[int, int]:
     return height, width
 
 
-def _entries(folder: Path) -> tuple[set[str], set[str]]:
+def folder_entries(folder: Path) -> tuple[set[str], set[str]]:
     """Return every file and every folder under ``folder``, relative, with ``/``.
 
     Raises
@@ -453,7 +453,7 @@ def _entries(folder: Path) -> tuple[set[str], set[str]]:
     return files, folders
 
 
-def _parents(names: set[str]) -> set[str]:
+def parent_folders(names: set[str]) -> set[str]:
     """Return every folder the relative paths ``names`` lie in."""
     return {"/".join(n.split("/")[:i]) for n in names for i in range(1, n.count("/") + 1)}
 
@@ -489,9 +489,9 @@ def check_inspection(
         if os.path.lexists(root):
             raise InspectionError(f'{root} exists, but inspection = "none" writes nothing')
         return
-    written, folders = _entries(root) if os.path.lexists(root) else (set(), set())
+    written, folders = folder_entries(root) if os.path.lexists(root) else (set(), set())
     missing = sorted({*expected, FILE} - written)
-    extra = sorted((written - {*expected, FILE}) | (folders - _parents(set(expected))))
+    extra = sorted((written - {*expected, FILE}) | (folders - parent_folders(set(expected))))
     if missing or extra:
         raise InspectionError(
             f"{root} is not the declared inventory: missing {missing[:5]}, extra {extra[:5]}"
@@ -533,6 +533,8 @@ __all__ = [
     "InspectionWriter",
     "check_inspection",
     "expected_inventory",
+    "folder_entries",
+    "parent_folders",
     "png_size",
     "reuse_note",
 ]
