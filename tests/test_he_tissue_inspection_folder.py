@@ -153,6 +153,18 @@ def test_a_run_of_some_images_then_a_run_of_all_adds_the_others_only(run):
     assert files(run.masks_root / FOLDER) == after  # a third run writes nothing
 
 
+@pytest.mark.parametrize("route", ROUTES)
+def test_an_image_name_with_spaces_and_parentheses_has_its_pictures(tmp_path, route):
+    run = rgb_run(tmp_path, {"Image (1).tif": he_like((90, 80), seed=0)})
+    image = "CTRL/rep1/Image (1).tif"
+    key = ImageKey(("CTRL", "rep1", "single", "Image (1)"))
+    made = make(run, image, route)
+    assert made.inspection == f"{FOLDER}/CTRL/rep1/single/Image (1)"
+    settings = {"common.inspection": "thumbnails"}
+    check_inspection(run.masks_root / FOLDER, pictures.declaration(), settings, [key], run)
+    assert not make(run, image, route).published  # reused, with its pictures
+
+
 def test_each_mask_id_has_its_own_folder(run):
     make(run, A)
     before = files(run.masks_root / "HET")

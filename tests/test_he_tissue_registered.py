@@ -406,10 +406,10 @@ def test_a_leftover_inspection_folder_is_replaced_and_anything_else_refused(tmp_
 
 
 def test_an_image_key_the_writer_cannot_name_is_refused_before_any_read(tmp_path, monkeypatch):
-    run = rgb_run(tmp_path, {"a b.tif": he_like((120, 130), seed=5)})
+    run = rgb_run(tmp_path, {"a#b.tif": he_like((120, 130), seed=5)})
     no_reads(monkeypatch)
     with pytest.raises(ValueError, match="--inspection none"):
-        he_tissue_mask(run, "CTRL/rep1/a b.tif", output_mask_id="HET")
+        he_tissue_mask(run, "CTRL/rep1/a#b.tif", output_mask_id="HET")
     assert not (run.masks_root / "HET").exists()
 
 

@@ -2266,8 +2266,9 @@ brick measures planes), holding `<item>[.<channel>].png` (rendered by §23) and,
 UUID a name-based UUID of its path, its OME-XML `Creator` and TIFF `Software` the fixed text
 `TIFF_CREATOR` (no library version), no time. As for the PNGs (§23), the decoded pixels are equal
 everywhere, but the compressed bytes depend on the deflate build tifffile uses (zlib or zlib-ng).
-A name part is letters, digits and `._+-`, starting with a letter or digit, not ending with a
-dot, not a Windows device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`, with
+A name part is unaccented letters, digits, `._+-`, spaces and parentheses (so `Image (1)` is one;
+owner decision of 15 December 2026), starting with a letter, a digit or `(`, not ending with a dot
+or a space, not a Windows device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`, with
 any extension, in any case) and at most 255 UTF-8 bytes; anything else is refused. The setting's
 value must be one of the three, or the writer refuses it. A picture not declared, of another
 kind, whose `when` does not hold, of a channel not expected, or at full resolution when not
