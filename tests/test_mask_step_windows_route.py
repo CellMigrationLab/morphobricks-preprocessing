@@ -342,9 +342,9 @@ def _stack_layout(tmp_path, layout):
     else:
         tifffile.imwrite(path, stack, metadata={"axes": "ZYX"}, **write)
     inventory = preflight(root, masks_folder=folder, bind_headers=True).masks
-    if layout.startswith("truncated"):
-        depth = planes  # the one IFD stands for the whole stack, decoded whole
-    decoded = (depth or 1) * side * side  # volumetric tiles are decoded padded to their depth
+    # Volumetric tiles are decoded padded to their depth; the one IFD of a truncated stack is
+    # memory-mapped, and only the plane read (issue #71).
+    decoded = (depth or 1) * side * side
     return root, inventory, "a.tif", decoded
 
 
@@ -353,8 +353,8 @@ def _stack_layout(tmp_path, layout):
     ["pages", "volumetric", "deep_tiles", "truncated", "truncated_imagej", "zarr"],
 )
 def test_the_whole_plane_plan_counts_what_one_plane_read_decodes(tmp_path, layout):
-    # Review of PR #670: a volumetric TIFF is read whole for one plane, an OME-Zarr chunk of
-    # many planes is decoded whole; the plan counts it, so at a limit equal to the plan the
+    # Review of PR #670: a volumetric TIFF's tiles and an OME-Zarr chunk of many planes are
+    # decoded whole for one plane; the plan counts it, so at a limit equal to the plan the
     # step stays within it (it measured 3 to 5.6 times over before).
     root, inventory, image, decoded = _stack_layout(tmp_path, layout)
     (found,) = inventory.files

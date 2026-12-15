@@ -176,6 +176,29 @@ to 2.8 with tiles deeper than the stack (counted padded to whole tiles: without 
 up to 33 times the stack); OME-Zarr chunks of one plane 2.5 to 3.1, of every plane 1.5 to 2.2.
 `READ_FACTOR` = 4 bounds these (review of PR #670).
 
+### One plane of a mask that keeps many planes together (#71, 15 December 2026)
+
+`read_mask_file(path, z=40)` of a synthetic 64 x 1536 x 1536 `uint16` mask (288 MiB; squares of 16
+pixels with random labels), one fresh process per read, a warm page cache, a shared Linux
+computer, Python 3.11, tifffile 2026.3.3. Memory is the growth of the process's peak RSS; every
+read returned the same bytes before and after.
+
+| File | Before: time, memory | After: time, memory |
+|---|---:|---:|
+| one page, tiles of one slice, deflate | 0.486 s, 302 MiB | 0.019 s, 10 MiB |
+| one page, tiles of 16 slices, deflate | 0.144 s, 317 MiB | 0.085 s, 10 MiB |
+| one page, strips, LZW | 0.738 s, 415 MiB | 0.032 s, 10 MiB |
+| one page, tiles of 16 slices, uncompressed | 0.870 s, 834 MiB | 0.014 s, 9 MiB |
+| Fiji stack, one page for all, uncompressed | 0.164 s, 292 MiB | 0.012 s, 9 MiB |
+| one page, one tile for all, deflate | 0.324 s, 580 MiB | refused (1.1 GiB estimated), 1 MiB |
+| OME-Zarr, chunks of 64 x 256 x 256 | 0.173 s, 97 MiB | 0.355 s, 26 MiB (chunk by chunk) |
+| one page per slice, deflate (unchanged) | 0.042 s, 11 MiB | 0.036 s, 11 MiB |
+
+The estimate is an upper bound, so the one-tile file is refused although its read measured
+580 MiB. Checked with `tracemalloc` on 110 one-page files (512 and 1024 px, 8 slices, 8, 16 and
+32-bit; uncompressed, deflate, LZW, LZMA; six tilings): at most 0.81 of what `memory_beside`
+estimates beside the plane, and at most 0.67 of `READ_FACTOR` times `plane_read_pixels`.
+
 ## Channel identity (`check_channel_identity`, three channels)
 
 | Units | Images per unit | Time | Traced |

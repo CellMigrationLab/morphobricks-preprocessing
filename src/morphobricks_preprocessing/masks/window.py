@@ -50,9 +50,8 @@ from ..windows import (
 from ..zarr_input import open_ngff_labels
 from .header import refuse_lossy
 from .labels import check_labels
-from .layout import _stated_axes, _tiff_axes, _yx
+from .layout import _stated, _stated_axes, _tiff_axes, _wanted_plane, _yx
 from .model import _YX, FOLDER, PLANE_AXES, MaskFile
-from .read import _stated, _wanted_plane
 
 
 def read_mask_window(

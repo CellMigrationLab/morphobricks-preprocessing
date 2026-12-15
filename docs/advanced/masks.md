@@ -27,7 +27,10 @@ arrange the masks folder is on [Organise your data](../organise-your-data.md#org
   an OME-Zarr image are found automatically. Do not mix the two external naming conventions
   for the same mask.
 - Each mask with the width and height of its image and, for a time-lapse, one mask plane per
-  time point: a 2-D mask is never applied to every time point.
+  time point: a 2-D mask is never applied to every time point. Save a stack of masks with one
+  page per time point, as Fiji and most programs do. A file that packs many planes into one
+  compressed block has to be opened whole to show one of them: it is refused when that needs more
+  than 1 GiB of memory, with how to save it again.
 - For each mask type, its representation. This is your statement; it is never inferred:
 
 ![Schematic, not experimental data: a binary mask where all objects have the value 1 and touching objects merge; instance labels where each object has its own number; parent labels where several pieces share the number of their parent](../images/mask-representations.svg)

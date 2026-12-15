@@ -287,6 +287,19 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **One plane of a mask that keeps many planes together no longer reads them all (#71; owner
+  decision of 15 December 2026).** A volumetric TIFF page, or the one page of a Fiji stack over
+  4 GiB, was decoded whole for each plane by `RunInputs.read_mask`, `read_objects`,
+  `read_mask_file`, the mask conversions and the notebook's mask pictures. Now only the strips,
+  tiles or OME-Zarr chunks the plane crosses are read, through the image window reader, or the
+  plane is memory-mapped; same pixels, same pixel type. A 64 x 1536 x 1536 `uint16` mask: 9 to
+  10 MiB and 0.01 to 0.09 s a plane, 292 to 834 MiB and 0.14 to 0.87 s before. Where the file does
+  not allow it (one compressed block of many planes, Zstandard, PackBits) the memory is estimated
+  first and the mask refused over the limit of image planes, 1 GiB (the mask step's own limit in
+  the mask step), naming the file, its size, the memory needed and how to save it again. A damaged
+  part is a `ValueError` naming the mask. The mask step also reads such a Fiji stack over its
+  limit, which it refused. Masks of one page per plane, or of one plane, are read as before, with
+  no limit. Contract §9.1, §15.1.
 - **Notebook cell 1 keeps refusing until the kernel restarts (#532).** After pip replaced a
   package the kernel had loaded, cell 1 asked for a restart; run again without one, pip's
   record named the release and the module's path was unchanged, so it printed **Ready** while
