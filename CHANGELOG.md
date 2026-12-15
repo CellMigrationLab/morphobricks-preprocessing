@@ -23,6 +23,12 @@ v0.5.1: no run before v0.5.1 is read.)
   refused before any read. A reused mask keeps its pictures and says so. Mask discovery skips the
   folder.
   Contract §15.3.
+- **A channel missing from whole biological repeats is now a warning**
+  (`channel_missing_from_repeats`; owner decision of 15 December 2026). The run names each
+  channel that some repeats have and others do not, for example `PHASE: in 1 of 3 biological
+  repeats (not in R1, R3)`. The manifest already recorded this (`channel_coverage`), but only a
+  repeat with the channel in *some* imaging units gave a warning. Nothing is refused and no value
+  changes.
 - **The consumer manifest, part 1 (Spec ADR 0009; roadmap C1).** An app that reads a run
   declares in `morphobricks_consumer.toml` the image dimensions it admits; the file is read in
   five phases with the ADR's error codes (`consumer_manifest`). Installed consumers are found
@@ -154,6 +160,12 @@ v0.5.1: no run before v0.5.1 is read.)
   are still read. `TileGeometry` holds the tiled route's `workers` (Python
   `he_tissue_route.he_tissue_mask(..., geometry=TileGeometry(workers=N))`); `RunInputs`,
   `RouteChoice` and the command are unchanged apart from the new `inspection`.
+- **The report page says what the design allows, and no longer overstates it.** Biological
+  repeats are the declared repeat groups (9 conditions of 3 repeats are 3 biological repeats, not
+  27). "At a glance" starts with whether conditions can be compared. A missing pixel size asks to
+  be checked; hard links, near-square pixels, block reading and the SVS baseline are notes, not
+  warnings. Masks read "Format checked", never green, and cells without a nucleus are said in
+  words. Z projections are named. Only `report.html` changes.
 - **The mask step reads the histogram table in parts (roadmap A3).** Writing the report page
   again, it held every row of `plane_histograms.parquet` as dense histograms at once (about
   3.6 GiB for 600 three-channel 16-bit images, 7.1 GiB for 1,200). It now reads the table in

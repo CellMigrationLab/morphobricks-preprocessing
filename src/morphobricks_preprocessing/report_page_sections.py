@@ -32,6 +32,14 @@ from .report_page_data import (
     channels_table,
     dimensions_table,
 )
+from .report_page_design import (
+    design_text,
+    pixel_size_text,
+    projection_headline,
+    projection_text,
+    repeat_count,
+    sort_issues,
+)
 from .report_page_model import RECOMPUTED, UNAVAILABLE, PageInputs, scrub
 from .report_page_plots import Cluster, Point, curves_figure, figure_block, strip_figure
 from .report_page_pooled import pooled_panel
@@ -159,14 +167,14 @@ def data_section(inputs: PageInputs) -> Section:
     m = inputs.manifest
     files = m.files
     units = Counter((f.labels[0], f.labels[1], f.labels[2]) for f in files)
-    repeats = {(f.labels[0], f.labels[1]) for f in files}
+    repeats = repeat_count(inputs)
     axes = sorted({f.axes for f in files})
     channel_ids = sorted({c for f in files for c in f.channel_ids})
     counts = counts_line(
         (
             ("conditions", len({f.labels[0] for f in files})),
-            ("biological repeats", len(repeats)),
-            ("technical repeats", len(units)),
+            ("biological repeats", "not declared" if repeats is None else repeats),
+            ("technical repeats, all conditions", len(units)),
             ("images", len(files)),
             ("planes", sum(f.plane_count for f in files)),
             ("channels", len(channel_ids)),
@@ -175,13 +183,16 @@ def data_section(inputs: PageInputs) -> Section:
     facts = [
         ("Pixel type", m.dtype or "mixed"),
         ("Image type", m.image_type or "fluorescence channels (no RGB declared)"),
+        ("Z projection", projection_text(inputs) or "none recorded"),
         ("Stored axes", ", ".join(axes)),
         ("Channel IDs", ", ".join(channel_ids)),
         ("Pixel size of X and Y recorded", f"{calibrated(files)} of {plural(len(files), 'image')}"),
         ("Calibration file", "used" if m.calibration_sha256 else "none"),
         ("Experiment folder", _name(m.experiment_root)),
     ]
-    body = counts + table_html(("", "recorded"), facts)
+    missing = pixel_size_text(inputs)
+    body = counts + (f"<p><strong>{esc(missing)}</strong></p>" if missing else "")
+    body += table_html(("", "recorded"), facts)
     body += "<h3>Pixel sizes</h3>" + calibration_table(files)
     body += "<h3>Dimensions</h3>" + dimensions_table(files)
     body += _note(
@@ -193,7 +204,7 @@ def data_section(inputs: PageInputs) -> Section:
         numeric=(3,),
     )
     body += _declared_counts(inputs, units)
-    warnings, chips, headline = _run_warnings(inputs, len(repeats))
+    warnings, chips, headline = _run_warnings(inputs)
     body += warnings
     intro = (
         "What the run recorded about the images: the design, the sizes, the calibration and the "
@@ -203,28 +214,39 @@ def data_section(inputs: PageInputs) -> Section:
     return Section("data", "The data", chips, headline, intro, body)
 
 
-def _run_warnings(inputs: PageInputs, repeats: int) -> tuple[str, tuple[str, ...], str]:
+def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
     """Return the run's recorded warnings and left-out files, the chips and the headline."""
     files = inputs.manifest.files
     report = inputs.run_report
+    found = f"{plural(len(files), 'image')}; {design_text(inputs)}; "
+    missing = len(files) - calibrated(files)
+    unsized = f" Pixel size missing for {plural(missing, 'image')}." if missing else ""
+    if inputs.manifest.projection:
+        unsized += projection_headline(inputs)
     if report is None:
         body = "<h3>The run's warnings</h3>" + _note(inputs.run_report_note)
-        headline = f"{plural(len(files), 'image')}; the run's own warnings are not available."
-        return body, ("partial",), headline
-    issues = report.get("issues", [])
+        chips = findings_chips(missing, coverage="partial")
+        return body, chips, f"{found}the run's own warnings are not available.{unsized}"
+    issues, notes = sort_issues(report.get("issues", []))
     errors = sum(1 for i in issues if i.get("severity") == "error")
     body = "<h3>The run's warnings</h3>" + (
-        _report_issues(issues, inputs.roots) if issues else _note("The run recorded none.")
+        _report_issues(issues, inputs.roots)
+        if issues
+        else _note("None besides the notes below." if notes else "The run recorded none.")
     )
+    if notes:
+        body += "<h3>Notes</h3>" + _note(
+            "How some files were read. Usually nothing has to be done."
+        )
+        body += _report_issues([{**i, "severity": "note"} for i in notes], inputs.roots)
     excluded = report.get("excluded", [])
     if excluded:
         body += "<h3>Files left out</h3>" + table_html(
             ("file",), [(scrub(str(e), inputs.roots),) for e in excluded]
         )
-    headline = f"{plural(len(files), 'image')} in {plural(repeats, 'biological repeat')}; " + (
-        f"{plural(len(issues), 'warning')} recorded." if issues else "no warning recorded."
-    )
-    return body, findings_chips(len(issues) - errors, errors), headline
+    headline = found + (f"{plural(len(issues), 'warning')}" if issues else "no warning")
+    headline += f" and {plural(len(notes), 'note')} recorded." if notes else " recorded."
+    return body, findings_chips(len(issues) - errors + missing, errors), headline + unsized
 
 
 def _name(path: str) -> str:
@@ -453,6 +475,9 @@ def images_section(inputs: PageInputs, vignettes: str) -> Section:
     headline = (
         f"{plural(len(flagged), 'image')} named by a warning"
         if flagged
+        else "images not compared with each other (no group has "
+        f"{intensity.settings.min_images} images or more); each was checked on its own"
+        if groups and small == groups
         else "no image named among the comparisons made"
     )
     chips = findings_chips(len(found), coverage=coverage)

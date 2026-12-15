@@ -122,6 +122,29 @@ def partial_repeats(coverage: Mapping[str, Mapping[str, Mapping[str, object]]]) 
     ]
 
 
+def missing_from_repeats(
+    coverage: Mapping[str, Mapping[str, Mapping[str, object]]],
+) -> list[str]:
+    """Return ``channel: in n of m biological repeats (not in ...)`` per channel some repeats lack.
+
+    A repeat that has the channel in only some imaging units has it (:func:`partial_repeats`
+    names it); a channel no repeat has is not listed.
+    """
+    lacking: dict[str, list[str]] = {}
+    for repeat, channels in coverage.items():
+        for channel, entry in channels.items():
+            lacking.setdefault(channel, [])
+            if entry["status"] == UNAVAILABLE:
+                lacking[channel].append(repeat)
+    total = len(coverage)
+    return [
+        f"{channel}: in {total - len(repeats)} of {total} biological repeats "
+        f"(not in {', '.join(repeats)})"
+        for channel, repeats in lacking.items()
+        if 0 < len(repeats) < total
+    ]
+
+
 __all__ = [
     "FULL",
     "PARTIAL",
@@ -129,6 +152,7 @@ __all__ = [
     "channel_coverage",
     "declared_channel_ids",
     "file_channel_ids",
+    "missing_from_repeats",
     "partial_repeats",
     "units_by_folders",
     "units_with_repeats",

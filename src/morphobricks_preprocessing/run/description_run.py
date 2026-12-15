@@ -308,9 +308,10 @@ def described_checks(
     """Check the published description and give the run each image's channel IDs.
 
     :func:`checked_description`, then (with a description) :func:`with_channels` and the
-    warning naming every partially represented repeat (``partial_channel_coverage``,
-    :func:`..description_run_text.coverage_issues`). A description whose units declare
-    different image types never gets here: the run stops on :func:`layout_refusal` first.
+    warnings about channels that not every repeat has in full (``partial_channel_coverage``,
+    ``channel_missing_from_repeats``; :func:`..description_run_text.coverage_issues`). A
+    description whose units declare different image types never gets here: the run stops on
+    :func:`layout_refusal` first.
     """
     described = checked_description(output, pre, checked, loaded)
     if described is None:

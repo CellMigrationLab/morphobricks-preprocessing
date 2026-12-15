@@ -21,6 +21,7 @@ from .mask_text import (
     mask_type_rows,
 )
 from .report_kit import esc, table_html, tabs_html
+from .report_page_design import comparison_text, design_text
 from .report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -191,10 +192,24 @@ def masks_section(inputs: PageInputs) -> Section:
     unchecked = states.get(NOT_CHECKED, 0) + stale
     checked = states.get(CHECKED, 0)
     coverage = "none" if not checked and not refused else "partial" if unchecked else "full"
-    chips = findings_chips(0, refused, coverage)
-    headline = f"{checked} of {plural(len(masks.files), 'file')} checked"
-    headline += f", {refused} refused" if refused else ""
+    # Never green: the files' format is what was checked, not whether they fit the images.
+    chips = (
+        ("format",) if coverage == "full" and not refused else findings_chips(0, refused, coverage)
+    )
+    headline = _checked_headline(len(masks.files), checked, refused, unchecked)
+    empty = mask_content_lines(masks)
+    headline += f". {empty[0]}" if empty else ""
     return Section("masks", "Masks", chips, headline, intro, body)
+
+
+def _checked_headline(files: int, checked: int, refused: int, unchecked: int) -> str:
+    """Return how many mask files were checked, and what that check does not say."""
+    if not checked and not refused:
+        return f"none of {plural(files, 'file')} checked yet"
+    parts = [f"{checked} of {plural(files, 'file')} checked and as declared in format"]
+    parts += [f"{refused} refused"] if refused else []
+    parts += [f"{unchecked} not checked yet"] if unchecked else []
+    return ", ".join(parts) + "; whether they fit the images was not checked"
 
 
 def _completeness(masks: MaskPage, images: set[str]) -> str:
@@ -234,13 +249,61 @@ def _relationships(masks: MaskPage) -> str:
     )
 
 
+def mask_content_lines(masks: MaskPage) -> list[str]:
+    """Return, in words, how many objects of a mask hold none of another, largest share first.
+
+    From the suggested relationships' own counts; no share is judged. A child outside every
+    parent is said too, after the parents.
+    """
+    if masks.relationships is None:
+        return []
+    ids = {source: mask_id for mask_id, source, _ in masks.declared}
+    empty, outside = [], []
+    for pair in masks.relationships.relationships:
+        if pair.relation == "same_objects" or not pair.direct:
+            continue
+        child, parent = ids.get(pair.child, pair.child), ids.get(pair.parent, pair.parent)
+        e = pair.evidence
+        none = e["parents_with_0_children"]
+        parents = none + sum(
+            e[f"parents_with_{n}"] for n in ("1_child", "2_children", "3_or_more_children")
+        )
+        if none:
+            text = (
+                f"{parent} without any {child}: {none:,} of {parents:,} ({_share(none, parents)})"
+            )
+            empty.append((-none / parents, text))
+        if e["outside_parents"]:
+            n, of = e["outside_parents"], e["children"]
+            text = f"{child} outside every {parent}: {n:,} of {of:,} ({_share(n, of)})"
+            outside.append((-n / of, text))
+    return [text for _, text in sorted(empty)] + [text for _, text in sorted(outside)]
+
+
+def _share(n: int, of: int) -> str:
+    """Return ``n`` of ``of`` as a whole percentage, 0 and 100 % only when exact."""
+    share = 100 * n / of
+    if n < of and share > 99:
+        return "more than 99 %"
+    return "less than 1 %" if share < 1 else f"{share:.0f} %"
+
+
 def _relationship_tables(masks: MaskPage) -> str:
     """Return the mask step's description as tables: types, relationships, ties, hierarchy."""
     report = masks.relationships
     ids = {source: mask_id for mask_id, source, _ in masks.declared}
     declared = {source: representation for _, source, representation in masks.declared}
     types = mask_type_rows(report, ids, declared)
-    body = "<h4>Mask types (suggested kinds)</h4>" + table_html(types[0], types[1:])
+    lines = mask_content_lines(masks)
+    body = ""
+    if lines:
+        body += "<h4>Objects without a partner</h4><ul>"
+        body += "".join(f"<li>{esc(line)}</li>" for line in lines) + "</ul>"
+        body += _note(
+            "Some can be real; many can mean that one of the two segmentations missed objects "
+            "or found false ones. Open a few images with their masks."
+        )
+    body += "<h4>Mask types (suggested kinds)</h4>" + table_html(types[0], types[1:])
     pairs = mask_relationship_rows(report)
     body += "<h4>Relationships found</h4>" + (
         table_html(pairs[0], pairs[1:])
@@ -288,7 +351,8 @@ def conditions_section(inputs: PageInputs, figures: object) -> Section:
                 ", ".join(sorted({c for f in mine for c in f.channel_ids})),
             )
         )
-    body = table_html(
+    body = f"<p><strong>Can conditions be compared?</strong> {esc(comparison_text(inputs))}</p>"
+    body += table_html(
         (
             "condition",
             "compared with",
@@ -310,7 +374,7 @@ def conditions_section(inputs: PageInputs, figures: object) -> Section:
         "What each condition holds, and each repeat's pooled intensity grouped by condition. "
         "Descriptive only: no condition is compared with another and no test is made."
     )
-    headline = f"{plural(len(rows), 'condition')}"
+    headline = design_text(inputs)
     return Section("conditions", "Conditions", (), headline, intro, body)
 
 
