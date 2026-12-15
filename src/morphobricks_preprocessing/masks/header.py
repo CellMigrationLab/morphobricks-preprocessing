@@ -5,6 +5,7 @@ Moved from ``masks.py`` (PP-5).
 
 from __future__ import annotations
 
+import struct
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
@@ -66,6 +67,44 @@ class MaskLossyCodecError(ValueError):
         )
 
 
+_DAMAGED = (
+    "the mask {} could not be opened: {}. The file is damaged or is not a TIFF image. Copy or "
+    "save it again"
+)
+
+
+class MaskDamagedError(ValueError):
+    """Raised for a TIFF mask whose header is damaged or whose end is missing; names the mask."""
+
+
+def open_tiff(path: Path, name: str | Path) -> tifffile.TiffFile:
+    """Open a TIFF mask, ``name`` in messages.
+
+    Raises
+    ------
+    MaskDamagedError
+        If it is not a TIFF file, or ends inside its first header.
+    """
+    try:
+        return tifffile.TiffFile(path)
+    except (struct.error, tifffile.TiffFileError) as exc:
+        raise MaskDamagedError(_DAMAGED.format(name, exc)) from exc
+
+
+def first_series(tif: tifffile.TiffFile, path: str | Path) -> tifffile.TiffPageSeries:
+    """Return the first image series of an open TIFF mask.
+
+    Raises
+    ------
+    MaskDamagedError
+        If its header cannot be read, as when the file ends inside it.
+    """
+    try:
+        return tif.series[0]
+    except (struct.error, IndexError, RuntimeError, tifffile.TiffFileError) as exc:
+        raise MaskDamagedError(_DAMAGED.format(path, exc)) from exc
+
+
 def refuse_lossy(series: tifffile.TiffPageSeries, path: str | Path) -> None:
     """Refuse a TIFF mask whose pages are stored with a lossy codec (:data:`LOSSY_CODECS`).
 
@@ -81,6 +120,51 @@ def refuse_lossy(series: tifffile.TiffPageSeries, path: str | Path) -> None:
         raise MaskLossyCodecError(path, LOSSY_CODECS[code], code)
 
 
+def refuse_incomplete(
+    tif: tifffile.TiffFile, axes: str, shape: tuple[int, ...], path: str | Path
+) -> None:
+    """Refuse a TIFF mask that opens as one plane because the rest of the file is missing.
+
+    An interrupted copy or download of an ImageJ or OME-TIFF stack can still open, as its first
+    slice alone: a 2-D mask like any other. Its header shows what is missing: the link to a next
+    page that is not in the file, or the ImageJ count of several planes over more pixels than the
+    one page holds. A complete 2-D mask whose description was copied from a stack has neither.
+
+    Raises
+    ------
+    MaskDamagedError
+        If more should follow the one plane.
+    """
+    if any(n > 1 for a, n in zip(axes, shape, strict=True) if a not in _YX):
+        return
+    if _next_page_lost(tif) or _planes_lost(tif):
+        raise MaskDamagedError(
+            f"the mask {path} is incomplete: it opens as one plane, but its header says more "
+            "follow and the end of the file is missing (an interrupted copy or download, or a "
+            "full disk). Copy or save it again"
+        )
+
+
+def _next_page_lost(tif: tifffile.TiffFile) -> bool:
+    """Return whether the last page read links to another one, which the file does not hold."""
+    size = tif.tiff.offsetsize
+    tif.filehandle.seek(tif.pages.next_page_offset)
+    link = tif.filehandle.read(size)
+    return len(link) < size or struct.unpack(tif.tiff.offsetformat, link)[0] != 0
+
+
+def _planes_lost(tif: tifffile.TiffFile) -> bool:
+    """Return whether an ImageJ file counts several planes and holds part of a second one."""
+    counts = tif.imagej_metadata
+    if not counts or max(int(counts.get(k, 1)) for k in ("slices", "frames", "channels")) < 2:
+        return False
+    page = tif.pages.first
+    ends = [o + n for o, n in zip(page.dataoffsets, page.databytecounts, strict=True)]
+    ends += [tag.valueoffset + tag.valuebytecount for tag in page.tags]
+    ends.append(tif.pages.next_page_offset + tif.tiff.offsetsize)
+    return tif.filehandle.size - max(ends) >= page.nbytes // max(page.imagelength, 1)
+
+
 def _mask_header(mask: MaskFile, folder: Path | None, root: Path) -> tuple:
     """Return a mask's axes and shape without length-1 axes other than Y and X, and its dtype.
 
@@ -90,12 +174,14 @@ def _mask_header(mask: MaskFile, folder: Path | None, root: Path) -> tuple:
     give both axes, so nothing is guessed). Only the other length-1 axes are dropped.
     """
     if mask.source == FOLDER:
-        with tifffile.TiffFile(Path(folder) / mask.path) as tif:
+        with open_tiff(Path(folder) / mask.path, mask.path) as tif:
+            series = first_series(tif, mask.path)
             if len(tif.series) != 1:
                 raise ValueError(f"{len(tif.series)} image series")
-            refuse_lossy(tif.series[0], mask.path)
-            axes, shape = _tiff_axes(tif.series[0])
-            dtype = tif.series[0].dtype
+            refuse_lossy(series, mask.path)
+            axes, shape = _tiff_axes(series)
+            refuse_incomplete(tif, axes, shape, mask.path)
+            dtype = series.dtype
     else:
         image, name = mask.path.rsplit("/labels/", 1)
         labels = open_ngff_labels(root / image, name)

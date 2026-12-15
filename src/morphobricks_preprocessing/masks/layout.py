@@ -113,3 +113,36 @@ def _stated(mask: MaskFile) -> str | None:
     A mask whose axes were stated (a plain stack) is read by those roles, as stored.
     """
     return mask.axes if mask.header_axes and mask.header_axes != mask.axes else None
+
+
+def check_recorded(mask: MaskFile, axes: str, shape: tuple[int, ...]) -> None:
+    """Refuse a mask whose stored axes or shape are no longer those its header gave.
+
+    ``axes`` and ``shape`` are the file's now. A stack that lost its end can open as one 2-D
+    image (``tifffile`` falls back to its first page), so without this check its first slice
+    would be returned for every slice. Length-1 axes other than Y and X never count.
+
+    Raises
+    ------
+    ValueError
+        Naming the mask, and what it held and holds.
+    """
+    if not mask.axes:  # its planes are not known: refused by :func:`_wanted_plane`
+        return
+    now = _long_axes(axes, shape)
+    recorded = _long_axes(mask.header_axes or mask.axes, mask.shape)
+    if now != recorded:
+        raise ValueError(
+            f"the mask {mask.path} is damaged or was changed: it now holds {_sized(now)}, not "
+            f"the {_sized(recorded)} it held when it was checked, so none of its planes is "
+            "read. Copy or save it again, then run preprocessing and the mask step again"
+        )
+
+
+def _long_axes(axes: str, shape: tuple[int, ...]) -> list[tuple[str, int]]:
+    """Return the axes and lengths a mask's header keeps: Y, X and every axis longer than 1."""
+    return [(a, int(n)) for a, n in zip(axes, shape, strict=True) if n != 1 or a in _YX]
+
+
+def _sized(axes: list[tuple[str, int]]) -> str:
+    return f"{' x '.join(str(n) for _, n in axes)} pixels ({''.join(a for a, _ in axes)})"

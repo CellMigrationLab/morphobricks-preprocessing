@@ -127,7 +127,7 @@ def no_reads(monkeypatch):
     def refuse(*args, **kwargs):
         raise AssertionError("a pixel was read")
 
-    monkeypatch.setattr(conversion, "read_mask_plane", refuse)
+    monkeypatch.setattr(conversion, "read_mask_planes", refuse)
 
 
 def independent_digest(pixels, axes):

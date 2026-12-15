@@ -78,12 +78,10 @@ def _planes(axes, data):
 
 @pytest.fixture
 def no_whole_read(monkeypatch):
-    """Fail a read that decodes a page or a series whole (a memory map decodes nothing)."""
-    whole = tifffile.TiffPageSeries.asarray
+    """Fail a read that decodes a page or a series whole, or maps the file."""
 
-    def series(self, *args, out=None, **kwargs):
-        assert out == "memmap", "every plane of the mask was read for one"
-        return whole(self, *args, out=out, **kwargs)
+    def series(self, *args, **kwargs):
+        raise AssertionError("every plane of the mask was read for one")
 
     def page(self, *args, **kwargs):
         raise AssertionError("a page holding several planes was decoded whole")
@@ -165,7 +163,9 @@ def test_planes_that_cannot_be_read_apart_are_refused_over_the_limit(tmp_path, r
     for part in ("the mask m.tif", f"a file of {size:.1f} KiB", "27.3 KiB once opened"):
         assert part in text
     assert "4 depth slices" in text and "more than the limit of" in text
-    assert "one page per slice or time point" in text and "tiles" in text
+    assert "one page per slice or time point" in text and "File > Save As > Tiff" in text
+    assert "it does not help when the mask is read afterwards" in text
+    assert text.endswith("Then run preprocessing and the mask step again")
 
 
 def test_a_run_refuses_a_mask_over_the_limit_of_image_planes(tmp_path, monkeypatch):
@@ -210,6 +210,42 @@ def test_reading_a_plane_of_a_volume_holds_a_few_planes_not_the_volume(tmp_path)
             tracemalloc.stop()
         np.testing.assert_array_equal(plane, data[20])
         assert peak < 3 * plane.nbytes < data.nbytes / 10, (name, peak / MiB)
+
+
+@pytest.mark.parametrize("axes", ["ZYX", "YTX", "TYZX", "ZYXT"])
+@pytest.mark.parametrize("byteorder", ["<", ">"])
+def test_a_stack_stored_at_any_offset_and_in_any_order_is_read_in_place(
+    tmp_path, monkeypatch, axes, byteorder
+):
+    # One page for the whole stack, its pixels starting at an odd byte: read, never mapped.
+    shape = tuple({"Y": 30, "X": 20}.get(a, 3 + i) for i, a in enumerate(axes))
+    data = np.random.default_rng(1).integers(0, 250, shape).astype(np.uint16)
+    path = tmp_path / "m.tif"
+    write_data(path, np.zeros_like(data), axes, truncate=True, byteorder=byteorder)
+    content = path.read_bytes()
+    content += bytes(1 + len(content) % 2)
+    path.write_bytes(content + data.astype(byteorder + "u2").tobytes())
+    with tifffile.TiffFile(path, mode="r+") as tif:
+        tif.pages[0].tags["StripOffsets"].overwrite([len(content)])
+    with tifffile.TiffFile(path) as tif:
+        assert tif.series[0].dataoffset % 2 == 1
+    reads = []
+    read_array = tifffile.FileHandle.read_array
+
+    def counted(self, *args, **kwargs):
+        pixels = read_array(self, *args, **kwargs)
+        reads.append(pixels.nbytes)
+        return pixels
+
+    monkeypatch.setattr(tifffile.FileHandle, "read_array", counted)
+    others = [a for a in axes if a not in "YX"]
+    moved = np.moveaxis(data, [axes.index(a) for a in (*others, "Y", "X")], range(len(axes)))
+    for index in np.ndindex(*moved.shape[:-2]):
+        reads.clear()
+        where = {a.lower(): i for a, i in zip(others, index, strict=True)}
+        np.testing.assert_array_equal(read_mask_file(path, **where), moved[index])
+        assert len(reads) == (1 if axes.endswith("YX") else 30)
+        assert sum(reads) == 2 * np.prod(shape[axes.index("Y") :])  # its rows, nothing else
 
 
 # OME-Zarr label images ---------------------------------------------------------------------

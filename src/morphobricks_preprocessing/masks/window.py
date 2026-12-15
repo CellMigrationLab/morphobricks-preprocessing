@@ -48,9 +48,9 @@ from ..windows import (
     check_level,
 )
 from ..zarr_input import open_ngff_labels
-from .header import refuse_lossy
+from .header import first_series, refuse_lossy
 from .labels import check_labels
-from .layout import _stated, _stated_axes, _tiff_axes, _wanted_plane, _yx
+from .layout import _stated, _stated_axes, _tiff_axes, _wanted_plane, _yx, check_recorded
 from .model import _YX, FOLDER, PLANE_AXES, MaskFile
 
 
@@ -205,13 +205,14 @@ def _mask_source(
     if mask.source == FOLDER:
         path = Path(masks_folder) / mask.path
         with _open(path) as tif:
-            series = tif.series[0]
+            series = first_series(tif, mask.path)
             refuse_lossy(series, path)
             mapping = _tiff_mapping(series, mask, path)
             yield _tiff_source(series, mapping, path, memory_limit), mapping, path
         return
     image, name = mask.path.rsplit("/labels/", 1)
     labels = open_ngff_labels(experiment_root / image, name)
+    check_recorded(mask, labels.axes, labels.array.shape)
     mapping = _mapping(labels.axes, labels.array.shape, labels.axes, mask)
     path = experiment_root / mask.path
     yield _zarr_source(labels, mapping, path, memory_limit), mapping, path
@@ -226,6 +227,7 @@ def _tiff_mapping(series: tifffile.TiffPageSeries, mask: MaskFile, path: Path) -
             "array stored as one page), so its pages cannot be read in parts. Save the mask "
             "again with its Y and X axes named, or read whole planes."
         )
+    check_recorded(mask, axes, shape)
     stated = _stated(mask)
     roles = _stated_axes(axes, shape, stated) if stated is not None else axes
     return _mapping(axes, shape, roles, mask)

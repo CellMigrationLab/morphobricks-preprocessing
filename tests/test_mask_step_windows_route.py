@@ -343,7 +343,7 @@ def _stack_layout(tmp_path, layout):
         tifffile.imwrite(path, stack, metadata={"axes": "ZYX"}, **write)
     inventory = preflight(root, masks_folder=folder, bind_headers=True).masks
     # Volumetric tiles are decoded padded to their depth; the one IFD of a truncated stack is
-    # memory-mapped, and only the plane read (issue #71).
+    # read at its place in the file, and only the plane (issue #71).
     decoded = (depth or 1) * side * side
     return root, inventory, "a.tif", decoded
 

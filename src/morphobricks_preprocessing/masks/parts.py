@@ -6,7 +6,9 @@ first of these its storage allows, chosen from the header:
 
 - **in parts**: only the strips, tiles or chunks the plane crosses, one at a time, through the
   window reader the images use (:mod:`..window_tiff`, :mod:`..windows`);
-- **memory-mapped**: an uncompressed contiguous TIFF series whose pages are not all listed;
+- **at its place in the file**: an uncompressed contiguous TIFF series whose pages are not all
+  listed; only the plane's own bytes are read, never mapped (a mapped file that is cut short
+  during the read would end Python);
 - **whole**: every other TIFF layout (a codec whose memory is not measured, a page whose rows
   and columns are not the plane's), as before: all its planes are decoded for one.
 
@@ -43,8 +45,8 @@ chunk of many planes."""
 
 
 PAGES = (
-    "Save the mask again with one page per slice or time point, or as tiles that each hold one "
-    "slice (uncompressed, or compressed with deflate, LZW or LZMA)"
+    "Save the mask again as an uncompressed TIFF, or with one page per slice or time point: for "
+    "an 8-bit or 16-bit mask, open it in Fiji and choose File > Save As > Tiff"
 )
 CHUNKS = "Save the label image again with chunks that each hold one slice or time point"
 """What to do about a refused TIFF mask, and about a refused OME-Zarr label image."""
@@ -136,9 +138,40 @@ def zarr_parts(labels: NgffImage, mask: MaskFile, path: Path) -> MaskParts:
     return MaskParts(_zarr_source(labels, mapping, path, 0), mapping)
 
 
-def is_mapped(series: tifffile.TiffPageSeries) -> bool:
-    """Return whether a TIFF series is uncompressed and contiguous, so it can be memory-mapped."""
-    return series.dataoffset is not None and series.keyframe.is_memmappable
+def is_contiguous(series: tifffile.TiffPageSeries) -> bool:
+    """Return whether a TIFF series is stored uncompressed, plane after plane, in one piece."""
+    return series.dataoffset is not None and series.keyframe.is_final
+
+
+def contiguous_plane(
+    series: tifffile.TiffPageSeries, axes: str, shape: tuple[int, ...], index: tuple
+) -> np.ndarray:
+    """Return the ``YX`` plane at ``index`` of a contiguous series, reading only where it is.
+
+    ``index`` has a whole number for every axis but Y and X, and Y comes before X. A plane whose
+    Y and X are the last axes is read in one piece; otherwise (time points stored inside each
+    row, ``YTX``) the part of each row that holds it is read, one row at a time.
+
+    Raises
+    ------
+    ValueError
+        If the file ends before the plane does.
+    """
+    dtype = np.dtype(series.dtype).newbyteorder(series.keyframe.parent.byteorder)
+    down = axes.index("Y")
+    row_shape, row_index = shape[down + 1 :], index[down + 1 :]
+    row = math.prod(row_shape)
+    first = int(np.ravel_multi_index(index[:down], shape[:down])) if down else 0
+    start = series.dataoffset + first * shape[down] * row * dtype.itemsize
+    file = series.keyframe.parent.filehandle
+    plane = np.empty((shape[down], shape[axes.index("X")]), dtype.newbyteorder("="))
+    if plane.shape[1] == row:  # every other axis after Y has length 1
+        file.read_array(dtype, offset=start, out=plane.view(dtype))  # swapped in place if needed
+        return plane
+    for y in range(shape[down]):
+        pixels = file.read_array(dtype, row, start + y * row * dtype.itemsize)
+        plane[y] = pixels.reshape(row_shape)[row_index]
+    return plane
 
 
 def memory_refusal(
@@ -160,5 +193,7 @@ def memory_refusal(
         f"the mask {mask.path} ({stored}; {format_bytes(opened)} once opened) keeps its {planes} "
         "together, so opening one of them means opening many: that needs about "
         f"{format_bytes(needed)} of memory, more than the limit of {format_bytes(memory_limit)}. "
-        f"No pixel was read. {fix}"
+        "No pixel was read. A higher memory limit can be given to the mask step and to the mask "
+        "conversion only: it does not help when the mask is read afterwards, here or in another "
+        f"brick. {fix}. Then run preprocessing and the mask step again"
     )

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import html
 import traceback
+from collections.abc import Callable
 from pathlib import Path
 
 import ipywidgets as widgets
@@ -32,6 +33,7 @@ from .mask_conversion import (
     conversion_next_steps,
 )
 from .notebook_render import blocked_line
+from .planes import DEFAULT_MEMORY_LIMIT
 
 _LABEL = " Convert the mask"
 _ICON = "clone"
@@ -68,7 +70,8 @@ class MaskConversionCard:
         outputs.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, memory_limit: Callable[[], int] = lambda: DEFAULT_MEMORY_LIMIT) -> None:
+        self._memory_limit = memory_limit  # the notebook's own (step 3), read at the click
         self.output_folder: Path | None = None
         self._declared: dict[str, str] = {}
         self._seen: tuple | None = None
@@ -207,6 +210,7 @@ class MaskConversionCard:
                 mask_id,
                 to_instances=name if instances else None,
                 to_classes=None if instances else name,
+                memory_limit=self._memory_limit(),
             )
         except MasksNotConverted as exc:
             self.status.value = ui.status(
