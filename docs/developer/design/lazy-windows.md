@@ -163,7 +163,9 @@ matrix either).
 **Not covered:** memory a C library allocates outside Python's allocators (the matrix's codecs
 are tifffile's and the standard library's); the whole-plane reader (`planes.read_plane` of one
 plane within the memory limit, the run's histograms, the conversion), whose estimate is not
-stated as an upper bound for any codec, so it reads every codec tifffile decodes, as before; the
+stated as an upper bound for any codec, so it reads every codec tifffile decodes, as before
+(for OME-Zarr, `planes.read_plane` and its reduced preview now count the window read's terms and
+bound the traced peak, #569; the run's histogram estimates are unchanged); the
 block reader's own estimate (`planes._tiff_piece_memory`, now sized from the series' largest
 piece) and `objects_read_plan`, not measured here. (The run's
 own worker plan, `plan_workers` and `max_ram`, is being fixed separately and is not part of this

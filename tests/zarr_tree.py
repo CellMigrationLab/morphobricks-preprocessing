@@ -157,3 +157,21 @@ def _array(group, name, data, chunks):
     if not isinstance(data, Unwritten):
         array[...] = data
     return array
+
+
+def write_sharded_ngff(path, data, axes, *, chunks, shards):
+    """Write ``data`` as :func:`write_ngff` does (OME-NGFF 0.5), its chunks in shards.
+
+    ``shards`` is the shard shape, a whole number of chunks along every axis (zarr 3 only).
+    """
+    zarr = pytest.importorskip("zarr")
+    if zarr_major() < 3:
+        pytest.skip("Shards need zarr 3")
+    data = np.asarray(data)
+    write_ngff(path, Unwritten(data.shape, data.dtype), axes, version="0.5", chunks=chunks)
+    group = zarr.open_group(str(path), mode="a")
+    array = group.create_array(
+        "0", shape=data.shape, chunks=chunks, shards=shards, dtype=data.dtype, overwrite=True
+    )
+    array[...] = data
+    return path

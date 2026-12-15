@@ -181,6 +181,25 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **OME-Zarr plane reads stay within the memory limit they are admitted under (#569; roadmap
+  G1).** `planes.read_plane` of an OME-Zarr plane, whole or as a reduced preview read in blocks,
+  counted every chunk the read touches once; zarr also holds each chunk's compressed and
+  decompressed buffers, and a sharded array fills an output buffer per shard before copying it
+  into the result, so on the real stores of #529 the traced peak reached 1.22 times the limit.
+  These reads are now planned as a window read is (`window_memory.zarr_read_work`: each chunk
+  three times, the result twice and `window_memory.OPEN_BYTES`, 256 KiB, for what any zarr read
+  holds whatever its size, without which limits under 1 MiB went up to 5 times over the plan; a
+  preview's block also counts the block before it, still held while the block is read). They
+  also no longer let zarr 3.4 merge the byte ranges of a shard's chunks across gaps
+  (`zarr_input.without_coalescing`: a partial shard read held the stored bytes of chunks it did
+  not decode, 1.4 times the plan on zarr 3.4.2); the same chunks are decoded. A
+  test measures the traced peak against the plan in a fresh process, on stores laid out like those
+  of #529 (one chunk per plane in one shard, an RGB plane in four chunks, small chunks in larger
+  shards). A plane is therefore read whole, and a preview's blocks sized, from a larger estimate:
+  some planes read whole before are now previewed, or refused without `preview`. The values are
+  unchanged (a preview is still `[::step, ::step]` of the plane). A run's plans (with a
+  histogram), `RunInputs.read_plane`, windows and every TIFF or SVS read are unchanged.
+
 - **Projection follow-ups (roadmap C4).**
   - *#563:* a projection with a masks folder went ahead when that folder was missing, when a
     mask could belong to two images or sat behind a link that is not followed, or when the header
