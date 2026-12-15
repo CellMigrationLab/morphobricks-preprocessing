@@ -144,6 +144,21 @@ def test_a_version_6_run_is_opened_with_the_sizes_its_version_gives(plane_run):
     assert (sizes["X"].source, sizes["X"].reason) == (None, None)
 
 
+def test_a_masks_line_keeps_a_null_source_for_an_unknown_size(tmp_path):
+    # VC4: only the run manifest writes "unknown"; a tissue mask's line is as before.
+    from morphobricks_preprocessing.he_tissue_run_facts import pixel_size_record
+
+    root, out = tmp_path / "exp", tmp_path / "out"
+    write_ome(root / A, stack(), "YX", PhysicalSizeX=0.5, PhysicalSizeXUnit="µm")
+    assert run_described(root, AxisMapping("YX", "YX"), output_folder=out).written
+    run = RunInputs.open(out)
+    assert run.pixel_sizes(A)["Y"].source == "unknown"
+    assert pixel_size_record(run, A) == {
+        "X": {"value": 0.5, "unit": "micrometer", "source": "header"},
+        "Y": {"value": None, "unit": None, "source": None},
+    }
+
+
 def test_a_z_stack_is_still_refused_by_the_run(tmp_path):
     root, out = tmp_path / "exp", tmp_path / "out"
     write_ome(root / A, stack(z=5), "ZYX", **CALIBRATED)

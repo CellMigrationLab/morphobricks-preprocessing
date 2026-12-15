@@ -87,5 +87,5 @@ def test_a_run_records_a_time_step_in_days_as_unknown_and_names_it(tmp_path):
     assert "T in 'day'" in found.message
     inputs = RunInputs.open(result.output_folder)
     days, seconds = inputs.pixel_sizes("c/a.ome.zarr"), inputs.pixel_sizes("c/b.ome.zarr")
-    assert (days["T"].value, days["T"].unit, days["T"].source) == (None, None, None)
+    assert (days["T"].value, days["T"].unit, days["T"].source) == (None, None, "unknown")
     assert (seconds["T"].value, seconds["T"].unit) == (2.0, "second")
