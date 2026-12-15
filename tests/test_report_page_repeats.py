@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from morphobricks_normalization.repeat_comparison import RepeatComparison
 from morphobricks_normalization.summaries import ImageSummary
 
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
@@ -68,7 +69,7 @@ def test_the_same_repeat_in_every_condition_is_said_once(inputs):
     (line,) = shared_differences(inputs, report(SAME_DAY))
     assert line == (
         "DNA, 99.8th percentile: 2.59 to 2.8-fold in 3 of 3 conditions compared; day2 is the "
-        "dimmest in each. The repeats differ in the same way in every condition compared, so "
+        "dimmest in each, so "
         "look first at what the images of one repeat share: the day, the staining or the "
         "microscope settings."
     )
@@ -140,9 +141,23 @@ def test_equally_dim_repeats_are_not_told_apart(inputs):
 
 
 def test_a_ratio_just_below_the_limit_is_never_written_as_the_limit():
-    assert [fold_text(f, 1.5) for f in (1.496, 1.4999, 1.5, 2.456, 12345.6)] == [
-        "1.496", "1.4999", "1.5", "2.46", "12346",
+    def shown(fold):
+        return fold_text(RepeatComparison("A", "DNA", "median", {}, fold=fold), 1.5)
+
+    assert [shown(f) for f in (1.496, 1.4999, 1.5, 2.456, 999.7, 12345.6)] == [
+        "1.496", "1.4999", "1.5", "2.46", "1000", "12346",
     ]  # fmt: skip
+
+
+def test_a_ratio_equal_to_the_limit_but_for_rounding_is_named_and_written_as_it(inputs):
+    found = report({"A": {"day1": (108.4, 500), "day2": (162.6, 500)}})
+    (named,) = [c for c in found.comparisons if found.is_named(c)]
+    assert named.fold < 1.5  # 1.4999999999999998
+    (line,) = shared_differences(inputs, found)
+    assert "DNA, median: 1.5-fold in 1 of 1 condition compared" in line
+    assert ">1.5<" in comparisons_table(inputs, found) and "1.4999" not in comparisons_table(
+        inputs, found
+    )
 
 
 def test_repeats_are_shown_by_their_declared_name_and_escaped(inputs):

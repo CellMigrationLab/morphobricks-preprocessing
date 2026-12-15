@@ -93,13 +93,18 @@ def found_everywhere(inputs: PageInputs, intensity: IntensityReport) -> list[str
     return list(shared)
 
 
-def fold_text(fold: float, limit: float) -> str:
-    """Return a ratio with 3 digits, or as many as show on which side of ``limit`` it is."""
-    if fold >= 1000:
+def fold_text(found: RepeatComparison, limit: float) -> str:
+    """Return a ratio with 3 digits, or as many as show that it does not reach ``limit``.
+
+    Normalization's own rule says whether it does: a ratio equal to the limit but for rounding
+    reaches it, and is written as the limit.
+    """
+    fold = found.fold or 0.0
+    if fold >= 999.5:
         return f"{fold:.0f}"
     for digits in range(3, 17):
         text = f"{fold:.{digits}g}"
-        if fold >= limit or float(text) < limit:
+        if found.reaches(limit) or float(text) < limit:
             return text
     return repr(fold)
 
@@ -108,8 +113,8 @@ def _difference(
     inputs: PageInputs, named: Sequence[RepeatComparison], compared: int, limit: float
 ) -> str:
     """Return how far the repeats differ, in how many conditions, and which repeat is dimmest."""
-    folds = sorted(c.fold for c in named if c.fold is not None)
-    low, high = fold_text(folds[0], limit), fold_text(folds[-1], limit)
+    ordered = sorted(named, key=lambda c: c.fold or 0.0)
+    low, high = fold_text(ordered[0], limit), fold_text(ordered[-1], limit)
     size = f"{low}-fold" if low == high else f"{low} to {high}-fold"
     text = f"{size} in {len(named)} of {plural(compared, 'condition')} compared"
     dimmest = _dimmest(inputs, named)
@@ -120,9 +125,8 @@ def _difference(
         text += f"; {dimmest} is the dimmest in each"
         if len(named) == compared:
             text += (
-                ". The repeats differ in the same way in every condition compared, so look first "
-                "at what the images of one repeat share: the day, the staining or the "
-                "microscope settings"
+                ", so look first at what the images of one repeat share: the day, the staining "
+                "or the microscope settings"
             )
     return f"{text}."
 
@@ -136,7 +140,7 @@ def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
             c.condition,
             c.channel,
             measure_name(intensity, c.statistic),
-            fold_text(c.fold or 0.0, intensity.settings.repeat_fold_limit),
+            fold_text(c, intensity.settings.repeat_fold_limit),
             _repeat_value(inputs, c, c.lowest),
             _repeat_value(inputs, c, c.highest),
             "yes" if intensity.is_named(c) else "",
