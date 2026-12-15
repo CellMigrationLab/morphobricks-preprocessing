@@ -198,7 +198,8 @@ PLOTLY_SCRIPT = r"""
       return { type: 'scatter', mode: 'lines', x: c.x, y: c.y, name: escape(c.name),
         line: { color: k.colour, width: 1.6, dash: c.dash ? 'dash' : 'solid', shape: 'hv' },
         hovertemplate: '<b>' + escape(k.name) + '</b> · ' + escape(c.name) +
-          (c.dash ? ' (shifted)' : '') + '<br>%{x}: %{y:.3f}<extra></extra>' };
+          (c.dash ? ' (the dimmest or the brightest repeat)' : '') +
+          '<br>%{x}: %{y:.3f}<extra></extra>' };
     });
     var layout = merge(base(t), {
       height: 400, margin: { l: 70, r: 16, t: 20, b: 60 }, hovermode: 'closest',

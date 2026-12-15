@@ -59,39 +59,70 @@ def shared_differences(inputs: PageInputs, intensity: IntensityReport) -> list[s
         if named:
             lines.append(
                 f"{channel}, {measure_name(intensity, statistic)}: "
-                + _difference(inputs, named, len(compared))
+                + _difference(inputs, named, len(compared), intensity.settings.repeat_fold_limit)
             )
     return lines
 
 
-def found_everywhere(inputs: PageInputs, intensity: IntensityReport) -> list[str]:
-    """Return ``channel (repeat)`` where that repeat is the dimmest, and named, in every condition.
+def _dimmest(inputs: PageInputs, compared: Sequence[RepeatComparison]) -> str | None:
+    """Return the repeat that is the dimmest in every one of ``compared``, by its declared ID.
 
-    Only with two or more conditions compared: one condition shows nothing shared.
+    None when it is not always the same one, or when two repeats are equally dim.
+    """
+    found = set()
+    for comparison in compared:
+        least = min(comparison.values.values())
+        equal = [repeat for repeat, value in comparison.values.items() if value == least]
+        if len(equal) != 1:
+            return None
+        found.add(inputs.repeat(comparison.condition, equal[0]))
+    return found.pop() if len(found) == 1 else None
+
+
+def found_everywhere(inputs: PageInputs, intensity: IntensityReport) -> list[str]:
+    """Return ``channel (repeat)`` where a difference is named in every condition compared.
+
+    Only where the same repeat is the dimmest in each, and with two or more conditions
+    compared: one condition shows nothing shared.
     """
     shared = {}
     for (channel, _), compared in _by_measurement(intensity).items():
-        dimmest = {inputs.repeat(c.condition, c.lowest) for c in compared if c.lowest is not None}
-        if len(compared) > 1 and len(dimmest) == 1 and all(map(intensity.is_named, compared)):
-            shared[f"{channel} ({next(iter(dimmest))} the dimmest)"] = None
+        dimmest = _dimmest(inputs, compared)
+        if len(compared) > 1 and dimmest and all(map(intensity.is_named, compared)):
+            shared[f"{channel} ({dimmest} the dimmest)"] = None
     return list(shared)
 
 
-def _difference(inputs: PageInputs, named: Sequence[RepeatComparison], compared: int) -> str:
+def fold_text(fold: float, limit: float) -> str:
+    """Return a ratio with 3 digits, or as many as show on which side of ``limit`` it is."""
+    if fold >= 1000:
+        return f"{fold:.0f}"
+    for digits in range(3, 17):
+        text = f"{fold:.{digits}g}"
+        if fold >= limit or float(text) < limit:
+            return text
+    return repr(fold)
+
+
+def _difference(
+    inputs: PageInputs, named: Sequence[RepeatComparison], compared: int, limit: float
+) -> str:
     """Return how far the repeats differ, in how many conditions, and which repeat is dimmest."""
     folds = sorted(c.fold for c in named if c.fold is not None)
-    low, high = f"{folds[0]:.3g}", f"{folds[-1]:.3g}"
+    low, high = fold_text(folds[0], limit), fold_text(folds[-1], limit)
     size = f"{low}-fold" if low == high else f"{low} to {high}-fold"
     text = f"{size} in {len(named)} of {plural(compared, 'condition')} compared"
-    dimmest = {inputs.repeat(c.condition, c.lowest) for c in named if c.lowest is not None}
+    dimmest = _dimmest(inputs, named)
     if len(named) == 1:
-        return f"{text} ({named[0].condition}; {next(iter(dimmest))} is the dimmest)."
-    if len(dimmest) == 1:
-        text += f"; {next(iter(dimmest))} is the dimmest in each"
+        where = f"; {dimmest} is the dimmest" if dimmest else ""
+        return f"{text} ({named[0].condition}{where})."
+    if dimmest:
+        text += f"; {dimmest} is the dimmest in each"
         if len(named) == compared:
             text += (
-                ". The same repeat differs in every condition, so look first at what those "
-                "images share: the day, the staining or the microscope settings"
+                ". The repeats differ in the same way in every condition compared, so look first "
+                "at what the images of one repeat share: the day, the staining or the "
+                "microscope settings"
             )
     return f"{text}."
 
@@ -105,7 +136,7 @@ def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
             c.condition,
             c.channel,
             measure_name(intensity, c.statistic),
-            f"{c.fold:.3g}",
+            fold_text(c.fold or 0.0, intensity.settings.repeat_fold_limit),
             _repeat_value(inputs, c, c.lowest),
             _repeat_value(inputs, c, c.highest),
             "yes" if intensity.is_named(c) else "",
@@ -138,6 +169,7 @@ __all__ = [
     "MEDIAN",
     "comparisons_table",
     "differences_html",
+    "fold_text",
     "found_everywhere",
     "measure_name",
     "named_repeats",

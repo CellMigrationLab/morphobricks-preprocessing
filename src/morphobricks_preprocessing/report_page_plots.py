@@ -190,8 +190,8 @@ def curves_figure(
 ) -> tuple[dict, int, int]:
     """Return a curves figure's specification, the points it draws and the curves it draws.
 
-    ``curves`` are ``(condition, label, x, y, marked)``; marked curves (shifted repeats) are
-    kept first past the budget, then the others in their order. Each curve is thinned evenly
+    ``curves`` are ``(condition, label, x, y, marked)``; marked curves (the dimmest and the
+    brightest repeats) are kept first past the budget, then the others in their order. Each curve is thinned evenly
     so that the figure draws at most ``cap`` points (and :data:`MAX_POINTS`), at least
     :data:`CURVE_LEAST` per curve drawn.
     """

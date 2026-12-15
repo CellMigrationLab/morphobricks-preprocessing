@@ -14,10 +14,13 @@ import pytest
 from morphobricks_normalization.summaries import ImageSummary
 
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
+from morphobricks_preprocessing.report_kit_script import PLOTLY_SCRIPT
 from morphobricks_preprocessing.report_page_repeats import (
     HIGH,
     MEDIAN,
     comparisons_table,
+    differences_html,
+    fold_text,
     found_everywhere,
     named_repeats,
     shared_differences,
@@ -65,8 +68,9 @@ def test_the_same_repeat_in_every_condition_is_said_once(inputs):
     (line,) = shared_differences(inputs, report(SAME_DAY))
     assert line == (
         "DNA, 99.8th percentile: 2.59 to 2.8-fold in 3 of 3 conditions compared; day2 is the "
-        "dimmest in each. The same repeat differs in every condition, so look first at what "
-        "those images share: the day, the staining or the microscope settings."
+        "dimmest in each. The repeats differ in the same way in every condition compared, so "
+        "look first at what the images of one repeat share: the day, the staining or the "
+        "microscope settings."
     )
 
 
@@ -102,7 +106,7 @@ def test_every_comparison_is_listed_with_its_values(inputs):
 def test_the_section_draws_the_measurement_in_which_a_difference_is_named(inputs):
     shown, figures = section(inputs, SAME_DAY)
     assert shown.headline == (
-        "3 differences between repeats named; in every condition: DNA (day2 the dimmest)"
+        "3 differences between repeats named; in every condition compared: DNA (day2 the dimmest)"
     )
     assert "check" in shown.chips
     assert [s["id"] for s in figures.specs][:2] == ["repeats-0", "repeats-0-high"]
@@ -125,3 +129,41 @@ def test_two_repeats_are_compared_and_no_repeat_is_called_the_unusual_one(inputs
     assert shown.headline == "1 difference between repeats named"
     assert "does not say which repeat is unusual" in shown.intro
     assert "shifted" not in shown.intro + shown.body
+
+
+def test_equally_dim_repeats_are_not_told_apart(inputs):
+    values = {c: {"a": (100, 500), "b": (100, 500), "d": (200, 500)} for c in "AB"}
+    assert shared_differences(inputs, report(values)) == [
+        "DNA, median: 2-fold in 2 of 2 conditions compared."
+    ]
+    assert found_everywhere(inputs, report(values)) == []
+
+
+def test_a_ratio_just_below_the_limit_is_never_written_as_the_limit():
+    assert [fold_text(f, 1.5) for f in (1.496, 1.4999, 1.5, 2.456, 12345.6)] == [
+        "1.496", "1.4999", "1.5", "2.46", "12346",
+    ]  # fmt: skip
+
+
+def test_repeats_are_shown_by_their_declared_name_and_escaped(inputs):
+    names = {("A", "x"): "<b>day 1</b>", ("B", "y"): "<b>day 1</b>"}
+
+    class Named:
+        def repeat(self, condition, folder):
+            return names.get((condition, folder), folder)
+
+    values = {"A": {"x": (100, 500), "z": (200, 500)}, "B": {"y": (100, 500), "z": (200, 500)}}
+    shown = differences_html(Named(), report(values))
+    assert "&lt;b&gt;day 1&lt;/b&gt; is the dimmest in each" in shown and "<b>" not in shown
+
+
+def test_the_percentile_figure_draws_percentiles_and_marks_its_own_differences(inputs):
+    _, figures = section(inputs, SAME_DAY)
+    median, high = figures.specs[0], figures.specs[1]
+    assert max(median["points"]["y"]) == 101 and max(high["points"]["y"]) == 700
+    assert not any(c["marked"] for c in median["clusters"])
+    assert [c["repeat"] for c in high["clusters"] if c["marked"]] == ["day1", "day2"] * 3
+
+
+def test_the_page_never_says_shifted():
+    assert "shifted" not in PLOTLY_SCRIPT

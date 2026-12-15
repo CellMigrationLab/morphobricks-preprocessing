@@ -399,7 +399,7 @@ def repeats_section(inputs: PageInputs, figures: Figures) -> Section:
         else "not compared: each condition has one biological repeat"
     )
     if everywhere := found_everywhere(inputs, intensity):
-        headline += "; in every condition: " + ", ".join(everywhere)
+        headline += "; in every condition compared: " + ", ".join(everywhere)
     chips = findings_chips(len(shifts), coverage=coverage)
     return Section("repeats", "Biological repeats", chips, headline, intro, body)
 

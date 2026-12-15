@@ -170,6 +170,9 @@ class IntensityPanel:
 
     def use(self, settings: IntensityCheckSettings) -> None:
         """Show ``settings`` as the limits, e.g. those an earlier run recorded."""
+        # A recorded limit below a widget's usual least value is shown as it is, not raised.
+        self.outlier_limit.min = min(OUTLIER_LIMIT_MIN, settings.outlier_limit)
+        self.repeat_fold_limit.min = min(REPEAT_FOLD_MIN, settings.repeat_fold_limit)
         self.outlier_limit.value = settings.outlier_limit
         self.saturation_percent.value = 100 * settings.saturation_limit
         self.min_images.value = settings.min_images
