@@ -35,6 +35,7 @@ from __future__ import annotations
 import os
 import pathlib
 import stat
+import sys
 import zipfile
 import zlib
 from dataclasses import dataclass
@@ -127,7 +128,7 @@ def scan(path_entries: object, meta_path: object) -> Scan:
     Scan
         Never raises for what it finds: whatever it cannot read is an unknown source.
     """
-    unknown = unknown_finders(meta_path)
+    unknown = unknown_finders(meta_path, sys.modules, os.path.isfile)
     if type(path_entries) is not list:
         unknown.append("sys.path is not a list: its roots cannot be accounted for")
         return Scan(unknown=tuple(unknown))

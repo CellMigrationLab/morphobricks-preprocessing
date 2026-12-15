@@ -11,6 +11,7 @@ import io
 import os
 import pathlib
 import sys
+import types
 import zipfile
 
 import pytest
@@ -288,6 +289,73 @@ def test_finders_with_only_find_spec_are_ignored_like_an_ordinary_venv(tmp_path)
     finders = [_SpecOnly(), _SpecOnly, *sys.meta_path]
     found = _found(site, meta_path=finders)
     assert found.unknown == () and found.consumers["toolx"].outcome == AVAILABLE
+
+
+def _finder_of(tmp_path, monkeypatch, file, *, as_class=False):
+    """A ``find_spec``-only finder whose module says it was loaded from ``file``."""
+    module = types.ModuleType("made_finder")
+    if file is not None:
+        module.__file__ = file
+    monkeypatch.setitem(sys.modules, "made_finder", module)
+    made = type("Made", (), {"__module__": "made_finder", "find_spec": lambda *a: None})
+    return made if as_class else made()
+
+
+@pytest.mark.parametrize("as_class", [False, True], ids=["instance", "class"])
+@pytest.mark.parametrize("name", ["finder.so", "finder.pyc", "missing.py", "folder.py", None])
+def test_a_finder_not_from_a_real_py_file_is_an_unknown_source(
+    tmp_path, monkeypatch, name, as_class
+):
+    """Owner decision 32 of 15 December 2026: an extension's class may hide its lookup."""
+    for made in ("finder.so", "finder.pyc"):
+        (tmp_path / made).write_bytes(b"")
+    (tmp_path / "folder.py").mkdir()
+    file = None if name is None else str(tmp_path / name)
+    finder = _finder_of(tmp_path, monkeypatch, file, as_class=as_class)
+    (unknown,) = discover(path_entries=[], meta_path=[finder]).unknown
+    assert unknown == (
+        "a finder discovery does not run: sys.meta_path[0] made_finder.Made: "
+        "does not come from a real .py file"
+    )
+
+
+@pytest.mark.parametrize("as_class", [False, True], ids=["instance", "class"])
+def test_a_finder_from_a_real_py_file_is_ignored(tmp_path, monkeypatch, as_class):
+    (tmp_path / "finder.py").write_text("", encoding="utf-8")
+    finder = _finder_of(tmp_path, monkeypatch, str(tmp_path / "finder.py"), as_class=as_class)
+    assert discover(path_entries=[], meta_path=[finder]).unknown == ()
+
+
+def test_a_finder_whose_base_is_not_from_a_real_py_file_is_unknown(tmp_path, monkeypatch):
+    base = _finder_of(tmp_path, monkeypatch, None, as_class=True)
+    finder = type("Child", (base,), {})()  # itself from this test's file
+    (unknown,) = discover(path_entries=[], meta_path=[finder]).unknown
+    assert unknown.endswith(".Child: does not come from a real .py file")
+
+
+@pytest.mark.parametrize("what", ["no module", "not a module", "path object", "trap module"])
+def test_the_file_of_a_finder_is_read_as_data(tmp_path, monkeypatch, what):
+    """No method of the module, of its ``__file__`` or of a key of ``sys.modules`` is called."""
+
+    class Trap(types.ModuleType):
+        def __getattribute__(self, name):
+            raise AssertionError("a module was asked")
+
+    (tmp_path / "finder.py").write_text("", encoding="utf-8")
+    finder = _finder_of(tmp_path, monkeypatch, str(tmp_path / "finder.py"))
+    if what == "no module":
+        monkeypatch.delitem(sys.modules, "made_finder")
+    elif what == "not a module":
+        fake = types.SimpleNamespace(__file__=str(tmp_path / "finder.py"))
+        monkeypatch.setitem(sys.modules, "made_finder", fake)
+    elif what == "path object":
+        sys.modules["made_finder"].__file__ = tmp_path / "finder.py"
+    else:
+        trap = Trap("made_finder")
+        types.ModuleType.__setattr__(trap, "__file__", str(tmp_path / "finder.py"))
+        monkeypatch.setitem(sys.modules, "made_finder", trap)
+    unknown = discover(path_entries=[], meta_path=[finder]).unknown
+    assert len(unknown) == (0 if what == "trap module" else 1)
 
 
 def test_the_running_interpreters_finders_are_accounted_for():

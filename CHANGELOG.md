@@ -168,6 +168,8 @@ v0.5.1: no run before v0.5.1 is read.)
   - Before an app's manifest is trusted, every file listed by every installed package is looked
     at, so a link under another name is found too. This happens only when such an app is
     installed, and takes about half a second more for 56,000 files (#689).
+  - An import finder is ignored only when its classes come from a real `.py` file. Any other one
+    makes the installed apps unavailable, naming it; a run without an app is unaffected (#689).
 - **The report page says what the design allows, and no longer overstates it.** Biological
   repeats are the declared repeat groups (9 conditions of 3 repeats are 3 biological repeats, not
   27). "At a glance" starts with whether conditions can be compared. A missing pixel size asks to
