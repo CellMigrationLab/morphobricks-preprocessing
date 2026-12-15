@@ -36,6 +36,7 @@ from morphobricks_normalization.table_format import channel_columns
 from described_tree import run_described
 from description_tree import MAPPING
 from morphobricks_preprocessing import Request, RunInputs
+from morphobricks_preprocessing.channel_plan import missing_from_repeats
 from morphobricks_preprocessing.description import description_from_bytes
 from morphobricks_preprocessing.report import group_summaries
 from morphobricks_preprocessing.testing_described import unit_folder
@@ -477,3 +478,14 @@ def test_v29_units_of_different_image_types_stay_refused():
     assert is_heterogeneous(declared_layouts(description_from_bytes(VALID["v29"].data)))
     for name in ("v04", "v05", "v06", "v17"):
         assert not is_heterogeneous(declared_layouts(description_from_bytes(VALID[name].data)))
+
+
+def test_only_channels_that_some_repeats_have_and_others_lack_are_missing():
+    def entry(status):
+        return {"status": status, "units_with": 0, "units": 1, "lacking": []}
+
+    coverage = {
+        "R1": {"A": entry("full"), "B": entry("partial"), "NONE": entry("unavailable")},
+        "R2": {"A": entry("full"), "B": entry("unavailable"), "NONE": entry("unavailable")},
+    }
+    assert missing_from_repeats(coverage) == ["B: in 1 of 2 biological repeats (not in R2)"]
