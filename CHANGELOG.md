@@ -352,6 +352,9 @@ v0.5.1: no run before v0.5.1 is read.)
   - your own script called `read_mask_file` without `z` or `t`, or `masks.read_mask` with a mask
     found before the file was cut: it got the first slice, for every slice asked.
 
+  These cases were tried on releases from v0.5.2 to v0.10.1. For v0.3.2 to v0.5.1 only the reader
+  itself was tried, so with those, check every mask stack.
+
   **To check your data:** open each mask stack in Fiji and compare the number of slices or time
   points with the number expected, or compare the file's size with the original's; or run `check`
   with this version, which refuses such a mask (`unreadable_mask`). If one is incomplete, copy or
