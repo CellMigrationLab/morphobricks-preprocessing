@@ -43,17 +43,12 @@ from morphobricks_preprocessing.report_page_groups import PARTIAL, pooled_groups
 from morphobricks_preprocessing.report_page_model import RECOMPUTED
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_table import scan_table
-from morphobricks_preprocessing.report_page_vignettes import vignettes
 from morphobricks_preprocessing.run_inputs_checks import read_records
 from morphobricks_preprocessing.run_inputs_error import RunInputsError
 from morphobricks_preprocessing.testing import make_clean_run
 
 TABLE = "plane_histograms.parquet"
 SETTINGS = IntensityCheckSettings()
-
-
-def _no_vignettes(inputs, findings):
-    return vignettes((), inputs.experiment_root, None, False)
 
 
 @pytest.fixture(scope="module")
@@ -222,7 +217,7 @@ def test_pools_of_many_repeats_of_wide_histograms_take_their_values_not_their_pl
 
 
 def _page(output):
-    return recorded_page_inputs(output, None, ((), (None, "")), _no_vignettes)
+    return recorded_page_inputs(output, None, ((), (None, "")))
 
 
 def _whole_page(output, monkeypatch):

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from .._io import write_text_atomic
@@ -32,14 +33,15 @@ from ..masks import MaskInventory
 from ..report_kit import mark_pending
 from ..report_page import REPORT_HTML_FILENAME, failure_page, render_page
 from ..report_page_groups import repeat_groups
-from ..report_page_model import RUN, Findings, scrub
+from ..report_page_model import RUN, Findings, PageInputs, scrub
+from ..report_page_pictures import read_pictures
+from ..report_page_shots import plan
 from ..report_page_source import (
     ReportSourceError,
     mask_page,
     page_inputs,
     recorded_page_inputs,
 )
-from ..report_page_vignettes import vignettes
 from ..validation import ValidationIssue
 from .generation import MOVED_IN_ORDER, PUBLISH_FOLDER
 from .state import RunState
@@ -75,6 +77,19 @@ def _outputs(output: Path, staged: Path | None = None, removes: Sequence[str] = 
     return sorted((names | {REPORT_HTML_FILENAME}) - set(removes))
 
 
+def _with_pictures(
+    inputs: PageInputs,
+    root: Path,
+    masks: MaskInventory | None,
+    roots: Sequence[str],
+    *,
+    verify: bool,
+) -> PageInputs:
+    """Return ``inputs`` with the pictures its page shows, read from the images and masks."""
+    pictures = read_pictures(inputs, plan(inputs), root, masks, roots, verify=verify)
+    return replace(inputs, pictures=pictures)
+
+
 def write_run_page(
     run: RunState,
     staged: Path,
@@ -106,18 +121,10 @@ def write_run_page(
         findings = Findings(RUN, checks[0], checks[1])
         # verify_content: no content check here, the run's last check before its commit
         # (pipeline._final_content_check) hashes every image after this page is staged.
-        shown = vignettes(
-            manifest.files,
-            root,
-            checks[0],
-            False,
-            roots,
-            identity=checks[1],
-            memory_limit=manifest.settings.memory_limit,
-        )
         groups = repeat_groups(records)
-        rows = (qc, states, shown)
+        rows = (qc, states)
         inputs = page_inputs(manifest_path, described, report, findings, rows, roots, groups)
+        inputs = _with_pictures(inputs, root, pre.masks, roots, verify=False)
         page = render_page(inputs, _outputs(run.output, staged, removes))
     except Exception as exc:  # a reading aid never stops a publication (design section 9)
         logger.warning("The report page could not be built; a short page says so", exc_info=True)
@@ -150,21 +157,9 @@ def refresh_page(
         manifest = read_manifest(output / MANIFEST_FILENAME)
         same = _same_masks(manifest.masks, inventory, experiment_root)
         relationships = (report, "") if same else (None, OTHER_MASKS)
-
-        def shown(inputs: object, findings: Findings) -> object:
-            return vignettes(
-                inputs.manifest.files,
-                inputs.experiment_root,
-                findings.intensity,
-                bool(inputs.manifest.settings.verify_content),
-                roots,
-                identity=findings.identity,
-                memory_limit=inputs.manifest.settings.memory_limit,
-            )
-
-        page_in = recorded_page_inputs(
-            output, experiment_root, (tuple(refusals), relationships), shown
-        )
+        page_in = recorded_page_inputs(output, experiment_root, (tuple(refusals), relationships))
+        verify = bool(manifest.settings.verify_content)
+        page_in = _with_pictures(page_in, experiment_root, inventory, roots, verify=verify)
         page = render_page(page_in, _outputs(output))
     except ReportSourceError as exc:
         problem = scrub(f"The recorded outputs could not be verified: {exc}", roots)

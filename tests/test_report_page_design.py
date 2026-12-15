@@ -16,7 +16,7 @@ from morphobricks_preprocessing import links
 from morphobricks_preprocessing.description import Repeat
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.mask_scan import PairRelation
-from morphobricks_preprocessing.report_page import _glance, render_page
+from morphobricks_preprocessing.report_page import _checked_card, render_page
 from morphobricks_preprocessing.report_page_design import (
     NOTE_CODES,
     comparison_text,
@@ -34,7 +34,6 @@ from morphobricks_preprocessing.report_page_more import (
 )
 from morphobricks_preprocessing.report_page_sections import Figures, data_section, images_section
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
-from morphobricks_preprocessing.report_page_vignettes import vignettes
 from morphobricks_preprocessing.testing import make_clean_run
 
 
@@ -43,8 +42,7 @@ def inputs(tmp_path_factory):
     run = make_clean_run(
         tmp_path_factory.mktemp("design"), axes="CYX", shape=(2, 32, 32), mask_types=("Cells",)
     )
-    none = lambda *_: vignettes((), run.experiment, None, False)  # noqa: E731
-    found = recorded_page_inputs(run.output, run.experiment, ((), (None, "")), none)
+    found = recorded_page_inputs(run.output, run.experiment, ((), (None, "")))
     page = (run.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
     assert "Can conditions be compared?" in page
     return found
@@ -176,7 +174,7 @@ def test_names_from_folders_are_escaped_in_the_first_lines_and_the_conditions(in
     name = "<b>A & co"
     found = _design(inputs, {"r1": {name: "x", "B": "x"}, "r2": {"B": "y"}})
     assert name in comparison_text(found)
-    first = _glance([], comparison_text(found))
+    first = _checked_card([], comparison_text(found))
     body = conditions_section(found, Figures([], 0, [])).body
     for html in (first, body):
         assert "Can conditions be compared?" in html
@@ -289,7 +287,7 @@ def test_checked_masks_are_never_green(inputs):
 
 
 def test_images_that_were_not_compared_are_said_so(inputs):
-    section = images_section(inputs, "")
+    section = images_section(inputs)
     assert section.headline.startswith("images not compared with each other (no group has ")
     assert section.chips == ("partial",)  # saturation was checked
 

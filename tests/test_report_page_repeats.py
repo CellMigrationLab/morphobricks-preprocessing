@@ -28,15 +28,13 @@ from morphobricks_preprocessing.report_page_repeats import (
 )
 from morphobricks_preprocessing.report_page_sections import Figures, repeats_section
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
-from morphobricks_preprocessing.report_page_vignettes import vignettes
 from morphobricks_preprocessing.testing import make_clean_run
 
 
 @pytest.fixture(scope="module")
 def inputs(tmp_path_factory):
     run = make_clean_run(tmp_path_factory.mktemp("repeats"), axes="CYX", shape=(2, 32, 32))
-    none = lambda *_: vignettes((), run.experiment, None, False)  # noqa: E731
-    found = recorded_page_inputs(run.output, run.experiment, ((), (None, "")), none)
+    found = recorded_page_inputs(run.output, run.experiment, ((), (None, "")))
     return replace(found, description=None)  # repeats are then shown by their folder
 
 

@@ -1,6 +1,6 @@
 """What the report page says first about the experiment (design ``html-report.md`` section 3a).
 
-Plain sentences from the recorded design, for "At a glance", "The data" and "Conditions": how
+Plain sentences from the recorded design, for "What was checked", "The data" and "Conditions": how
 many biological repeats there are (the declared repeat groups, never the folders), whether the
 design can show that a difference between conditions is reproducible, a missing pixel size, a Z
 projection, and which of the run's warnings are only notes. Pure: counts of what the manifest,

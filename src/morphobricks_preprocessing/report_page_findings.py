@@ -1,0 +1,187 @@
+"""What the report page puts first: findings grouped by what a reader does about them.
+
+Several warnings can have one cause: a repeat stained on another day is named once per
+condition, measurement and check. This module groups them, from the run's own checks only
+(design ``html-report.md`` section 3b): :func:`shared_shifts` the differences between
+biological repeats that go the same way in every condition compared, and :func:`standing_out`
+the images far from the others of their repeat, the strongest difference first. The only
+values computed here are ratios of recorded medians and percentiles. No check is added, and
+no cause is stated.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass
+from statistics import median
+
+from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER
+from morphobricks_normalization.repeat_comparison import RepeatComparison
+from morphobricks_normalization.summaries import ImageSummary
+
+from .channel_identity_model import ChannelFinding
+from .intensity import IntensityReport
+from .report_page_model import PageInputs
+from .report_page_repeats import HIGH, MEDIAN, by_measurement, dimmest_repeat
+
+
+def recorded_value(summary: ImageSummary, channel: str, statistic: str) -> float | None:
+    """Return an image's recorded median or high percentile in ``channel``; None without one."""
+    if channel not in summary.channels:
+        return None
+    values = summary.median if statistic == MEDIAN else summary.p_high
+    value = values[summary.channels.index(channel)]
+    return None if value is None or not math.isfinite(value) else float(value)
+
+
+@dataclass(frozen=True)
+class SharedShift:
+    """One channel whose repeats differ the same way in every condition compared.
+
+    ``repeat`` is the dimmest repeat's declared ID; ``statistic`` the measurement it differs
+    most in and ``comparisons`` its comparisons, one per condition; ``statistics`` every
+    measurement in which the same is found.
+    """
+
+    channel: str
+    repeat: str
+    statistic: str
+    comparisons: tuple[RepeatComparison, ...]
+    statistics: tuple[str, ...]
+
+    def ends(self) -> tuple[RepeatComparison, RepeatComparison]:
+        """Return the comparisons with the smallest and the largest ratio."""
+        ordered = sorted(self.comparisons, key=lambda c: c.fold or 0.0)
+        return ordered[0], ordered[-1]
+
+
+def shared_shifts(inputs: PageInputs, intensity: IntensityReport) -> list[SharedShift]:
+    """Return the differences named in every condition compared, with the same dimmest repeat.
+
+    Two or more conditions must have been compared; the largest difference first.
+    """
+    found: dict[tuple[str, str], dict[str, list[RepeatComparison]]] = {}
+    for (channel, statistic), compared in by_measurement(intensity).items():
+        repeat = dimmest_repeat(inputs, compared)
+        if len(compared) > 1 and repeat and all(map(intensity.is_named, compared)):
+            found.setdefault((channel, repeat), {})[statistic] = compared
+    shifts = []
+    for (channel, repeat), measured in found.items():
+        most = max(sorted(measured), key=lambda s: median(c.fold or 0.0 for c in measured[s]))
+        shifts.append(
+            SharedShift(channel, repeat, most, tuple(measured[most]), tuple(sorted(measured)))
+        )
+    return sorted(shifts, key=lambda s: (-(s.ends()[1].fold or 0.0), s.channel))
+
+
+def other_differences(
+    intensity: IntensityReport, shifts: Sequence[SharedShift]
+) -> list[RepeatComparison]:
+    """Return the named differences between repeats that no shared shift covers."""
+    covered = {(s.channel, statistic) for s in shifts for statistic in s.statistics}
+    return [
+        c
+        for c in intensity.comparisons
+        if intensity.is_named(c) and (c.channel, c.statistic) not in covered
+    ]
+
+
+@dataclass(frozen=True)
+class StandOut:
+    """One image named by the image check: its largest difference from the others of its repeat.
+
+    ``ratio`` is its recorded value over the median of the other images' (None when either is
+    not positive); ``channels`` every channel the check named it in.
+    """
+
+    summary: ImageSummary
+    channel: str
+    statistic: str
+    value: float
+    reference: float
+    channels: tuple[str, ...]
+
+    @property
+    def path(self) -> str:
+        """The image's path."""
+        return self.summary.source_relative_path
+
+    @property
+    def ratio(self) -> float | None:
+        """The image's value over the others'."""
+        if self.value <= 0 or self.reference <= 0:
+            return None
+        return self.value / self.reference
+
+    @property
+    def change(self) -> float:
+        """The size of the difference, brighter or dimmer, in doublings."""
+        return math.inf if self.ratio is None else abs(math.log2(self.ratio))
+
+
+def same_repeat(intensity: IntensityReport, summary: ImageSummary) -> list[ImageSummary]:
+    """Return the other images of ``summary``'s condition and biological repeat."""
+    key = (summary.condition, summary.biological_repeat)
+    return [
+        s
+        for s in intensity.summaries
+        if (s.condition, s.biological_repeat) == key
+        and s.source_relative_path != summary.source_relative_path
+    ]
+
+
+def standing_out(intensity: IntensityReport) -> list[StandOut]:
+    """Return the images the outlier check names, the largest difference first.
+
+    The order only says where to look first: the check's own limit decides what is named.
+    """
+    channels: dict[str, set[str]] = {}
+    for issue in intensity.warnings:
+        if issue.code == IMAGE_INTENSITY_OUTLIER:
+            for path in issue.items:
+                channels.setdefault(path, set()).add(issue.channel)
+    by_path = {s.source_relative_path: s for s in intensity.summaries}
+    found = []
+    for path, named in channels.items():
+        summary = by_path[path]
+        others = same_repeat(intensity, summary)
+        measured = []
+        for channel in sorted(named):
+            for statistic in (MEDIAN, HIGH):
+                value = recorded_value(summary, channel, statistic)
+                values = [
+                    v for s in others if (v := recorded_value(s, channel, statistic)) is not None
+                ]
+                if value is not None and values:
+                    measured.append(
+                        StandOut(
+                            summary, channel, statistic, value, median(values), tuple(sorted(named))
+                        )
+                    )
+        if measured:
+            found.append(max(measured, key=lambda m: m.change))
+    return sorted(found, key=lambda m: (-m.change, m.path))
+
+
+def explained_by(
+    finding: ChannelFinding, shifts: Sequence[SharedShift], inputs: PageInputs
+) -> bool:
+    """Return True when a channel-identity finding is of a shared shift's channel and repeat."""
+    condition, folder = finding.unit[0], finding.unit[1]
+    return any(
+        finding.channel == s.channel and inputs.repeat(condition, folder) == s.repeat
+        for s in shifts
+    )
+
+
+__all__ = [
+    "SharedShift",
+    "StandOut",
+    "explained_by",
+    "other_differences",
+    "recorded_value",
+    "same_repeat",
+    "shared_shifts",
+    "standing_out",
+]

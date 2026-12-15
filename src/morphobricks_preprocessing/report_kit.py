@@ -35,6 +35,8 @@ CHIPS = {
     "partial": ("na", "➖", "Partly checked"),
     "none": ("na", "➖", "Not assessed"),
     "na": ("na", "➖", "Not applicable"),
+    "look": ("na", "👁️", "Look"),
+    "know": ("na", "ℹ️", "Know this"),
 }
 TABS_AT_MOST = 12
 """More entries than this: a list to search and pick from instead of tabs (MorphoCoverage's)."""
@@ -179,6 +181,15 @@ def card(key: str, title: str, chips: Sequence[str], intro: str, body: str) -> s
     )
 
 
+def fold(key: str, title: str, chips: Sequence[str], intro: str, body: str) -> str:
+    """Return one section folded under its title: opened by a click, or by a link to it."""
+    marks = " ".join(chip(kind) for kind in chips)
+    return (
+        f'<details class="card fold" id="{esc(key)}"><summary><h2>{esc(title)}</h2> {marks}'
+        f'</summary><p class="note">{esc(intro)}</p>{body}</details>'
+    )
+
+
 def page_html(
     title: str,
     header: tuple[str, str],
@@ -258,6 +269,7 @@ __all__ = [
     "card",
     "chip",
     "esc",
+    "fold",
     "help_icon",
     "json_island",
     "page_html",
