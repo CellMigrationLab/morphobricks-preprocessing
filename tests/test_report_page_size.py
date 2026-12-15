@@ -109,7 +109,7 @@ def test_the_same_area_with_other_pixels_is_a_note(inputs):
 def test_a_larger_image_with_the_same_pixel_is_another_area(inputs):
     found = only(sized(inputs, (200, 200, 0.5), (400, 400, 0.5)))
     assert found.kind == "check"
-    assert found.title == "The images do not show the same area: 100 × 100 to 200 × 200 µm"
+    assert found.title == "The images may not show the same area: 100 × 100 to 200 × 200 µm"
     assert "but the recorded size of a pixel is the same in all of them (0.5 µm)" in found.found
     assert "does not cover the same number of pixels" not in found.found
     assert PER_PIXEL not in found.found
@@ -121,14 +121,21 @@ def test_a_larger_image_with_the_same_pixel_is_another_area(inputs):
 @pytest.mark.parametrize(
     ("width", "kind", "title"),
     [
-        (125, "check", "The images do not show the same area"),
-        (124, "know", "The images show slightly different areas"),
+        (125, "check", "The images may not show the same area"),
+        (124, "know", "The images may show slightly different areas"),
         (101, "know", "The images show about the same area, but differ in height or width"),
     ],
 )
 def test_the_limit_is_on_the_area(inputs, width, kind, title):
     found = only(sized(inputs, (100, 100, 0.3), (100, width, 0.3)))
     assert (found.kind, found.title.split(":")[0]) == (kind, title)
+
+
+def test_other_pixels_with_another_pixel_size_show_another_area(inputs):
+    found = only(sized(inputs, (200, 200, 0.5), (200, 400, 1.0)))
+    assert found.title == "The images do not show the same area: 100 × 100 to 200 × 400 µm"
+    little = only(sized(inputs, (200, 200, 0.5), (100, 110, 1.0)))
+    assert little.title == "The images show slightly different areas"
 
 
 def test_a_slightly_larger_image_with_the_same_pixel_asks_for_binning_too(inputs):

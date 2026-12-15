@@ -178,13 +178,16 @@ def _title(sizes: _Sizes, larger: bool) -> str:
     if larger:
         low, high = _ends(sizes.known, "area")
         what = (
-            "The images do not show the same area"
-            if sizes.pixels_differ
-            else "Same number of pixels, but not the same area"
+            "Same number of pixels, but not the same area"
+            if not sizes.pixels_differ
+            else "The images do not show the same area"
+            if sizes.size_differs
+            else "The images may not show the same area"  # or a binned image's size is wrong
         )
         return f"{what}: {_by(low.field)} to {_by(high.field)} µm"
     if sizes.ratio > SAME_AREA:
-        return "The images show slightly different areas"
+        show = "show" if sizes.size_differs else "may show"
+        return f"The images {show} slightly different areas"
     if sizes.size_differs:
         how = "numbers of pixels" if sizes.pixels_differ else "pixel sizes"
         return f"The images show about the same area, with different {how}"
