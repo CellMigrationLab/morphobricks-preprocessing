@@ -241,7 +241,11 @@ def test_chunks_of_many_slices_are_read_one_at_a_time_over_the_limit(tmp_path, c
             plane = read_mask(mask, None, tmp_path, z=z, memory_limit=limit)
         np.testing.assert_array_equal(plane, data[z])
         assert plane.dtype == data.dtype
-        assert len(chunk_reads) == 4 * 4 and calls.total == 0  # never all chunks at once
+        # One read per chunk, never all at once (the spy sees these reads only with zarr 2).
+        assert len(chunk_reads) == 4 * 4 and calls.total in (0, 4 * 4)
+        assert all(
+            (row.stop - row.start) <= 128 >= (col.stop - col.start) for _, row, col in chunk_reads
+        )
     chunk_reads.clear()
     with decoder_spy() as calls:
         read_mask(mask, None, tmp_path, z=1, memory_limit=limit + 1)
