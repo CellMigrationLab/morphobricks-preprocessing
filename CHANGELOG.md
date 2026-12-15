@@ -193,6 +193,23 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **Two more follow-ups (owner decisions D58 and D59 of 15 December 2026).**
+  - `check`, `run`, the mask step and the notebook ignore a mask file whose pairing is ambiguous
+    only between images that are all excluded, as `convert --project` already did (#703). The
+    file is listed with the masks of excluded images (`mask_of_excluded_image`, a warning, whose
+    message now says "or could belong only to excluded images") and is no longer in the error
+    `ambiguous_mask`. With one analysed candidate image, or any other mask problem, nothing
+    changes. Output that changes: for such a tree `check` and `run` now succeed instead of
+    stopping, the run's `masks` record is as for a run without the file, and the discovery
+    report no longer counts the file as ambiguous.
+  - In the notebook's guided channel step, an answer or rows chosen but not submitted stay when
+    the folder is checked again, as the fast tick of #688 does, for the same draft and published
+    file. They are dropped, with a line in the card, when the images read again leave no row for
+    them, have another number of channels, or lack a label that a row uses. Images that became
+    colour while the draft still says separate channels do not drop the answer, and Submit
+    accepts it (the image type is the draft's). A submitted answer is no longer kept as
+    unsubmitted.
+
 - **Ten unused functions are removed (owner decision 9 of 15 December 2026; Spec #118
   evidence).** Nothing in the package, the tests, the notebooks, the documentation, the entry points or
   the other bricks used them; no behaviour changes: `AxisReview.only_axis_errors`,
@@ -203,6 +220,7 @@ v0.5.1: no run before v0.5.1 is read.)
   re-exported by `segmentation_cellpose`) and `ChannelIdentityReport.finding`. The other five
   listed there are kept: `window_map.map_windows`, `RunLabels.order`, `Layout.named`,
   `RunInputs.images_without_header_channel_names` and `RemovalQuestion.answer` are used.
+
 - **Four small follow-ups (owner decisions of 15 December 2026).**
   - A Z projection is no longer stopped by a mask that could only belong to excluded images. A
     mask that could belong to an image in use still stops it (#694).
