@@ -654,8 +654,8 @@ It gives:
   mask saved one plane per page, or of one plane, is read by its page, with no limit. One plane of
   a mask that keeps several in one TIFF page or OME-Zarr chunk (a volumetric page; a Fiji stack
   over 4 GiB, whose one page stands for all) is read in parts: only the strips, tiles or chunks it
-  crosses, through the window reader, or memory-mapped when the stack is uncompressed and
-  contiguous. The pixels and pixel type are those of the whole read. Before any pixel is read,
+  crosses, through the window reader, or the plane alone at its place in the file when the stack is
+  uncompressed and contiguous. The pixels and pixel type are those of the whole read. Before any pixel is read,
   what is held beside the plane is estimated, and over the limit the mask is refused with
   `masks.parts.MaskMemoryError` (a `PlaneMemoryError` and a `ValueError`) naming the file, its
   size, the memory needed and how to save it again: for one compressed tile or chunk holding too
@@ -663,7 +663,16 @@ It gives:
   columns that are not the page's), which is read whole only when 4 times the bytes it decodes
   (`masks.parts.READ_FACTOR`) fit. The limit is that of image planes, 1 GiB, for `read_mask`,
   `read_objects`, `read_mask_file`, the mask conversions and the notebook's mask pictures
-  (`masks.read_mask(..., memory_limit=)` takes another), and the mask step's own in the mask step;
+  (`masks.read_mask(..., memory_limit=)` takes another, and the conversions their own
+  `memory_limit`), and the mask step's own in the mask step, which warns of a mask these reads will
+  refuse (`mask_over_read_limit`, looked for only when its limit is above 1 GiB);
+- **a mask that is not the file its header described is refused, never read as another plane (PR
+  #712).** An uncompressed ImageJ or OME-TIFF stack without its end opens as one 2-D image. Every
+  read compares the stored axes and shape with those recorded (`masks.layout.check_recorded`), and
+  the header check refuses a one-plane TIFF whose header shows that more should follow: a link to
+  a next page the file does not hold, or an ImageJ count of several planes with part of a second one
+  in the file (`masks.header.MaskDamagedError`, a `ValueError`; `unreadable_mask` in `check`, `run`
+  and the mask step);
 - `z` and `t` are whole numbers (Python or NumPy integers; `read_mask` also takes None); any
   other value, such as a `plane_id`, is a `TypeError` naming the expected arguments. A `z` or
   `t` outside the image (`Fov.z_count`, `Fov.t_count`) is an `IndexError` for both reads.
@@ -1186,7 +1195,7 @@ rule and the scan), and never changed after a refusal:
   storage decodes for one plane (`READ_FACTOR`, measured 1.0 to 3.6;
   `masks.read.plane_read_pixels`: one page of a TIFF stored a plane per page; the strips or
   tiles the plane crosses, at their full depth, of a TIFF page holding several planes; the plane
-  alone of an uncompressed stack that is memory-mapped; the whole series of any other TIFF layout;
+  alone of an uncompressed stack that is read at its place in the file; the whole series of any other TIFF layout;
   each page padded to whole tiles or strips; and for an OME-Zarr label image every chunk the plane
   crosses, whole along Y and X and its full extent along Z and T); 38 bytes per
   pixel plus 2 per byte of the widest pixel type (`B_PIXEL`, `B_PIXEL_ITEM`; measured 29.0 for
@@ -1341,8 +1350,8 @@ are read raises an error.
 ### 15.2 Mask conversion helpers (Spec ADR 0005 BM12)
 
 A mask is converted only on purpose, into **new** mask files; the source is never changed.
-`RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id)` and
-`RunInputs.classes_to_binary(fov, mask_id, *, output_prefix)` (module `mask_conversion`; the
+`RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id, memory_limit=1 GiB)` and
+`RunInputs.classes_to_binary(fov, mask_id, *, output_prefix, memory_limit=1 GiB)` (module `mask_conversion`; the
 command `convert-mask` and the notebook card **Convert a mask** call them) take the opened run,
 a position and a declared mask ID, never paths, and return a `MaskConversionResult`
 (`operation`, `image`, `mask_id`, `source_path`, `representation` to declare each output with,
@@ -1855,7 +1864,7 @@ call them instead of keeping copies (the code rules' `RESERVED_NAMES` fail a cop
 | Pixel sizes | `same_pixel_size(a, b, roles=("X", "Y"))`, `pixel_size_groups(sizes, roles=)`, `PIXEL_SIZE_TOLERANCE` (`physical_sizes`) | Two pixel sizes are the same when `|a - b| <= 1e-3 * max(a, b)` on every compared axis, in micrometres; one rule for a declared size against a header and for two headers. `same_pixel_size` takes `PhysicalSizes` (converted with `micrometers`) or sizes already in micrometres, one per role, and returns None when either is unknown (no size, or a unit that cannot be converted), never True. The rule is not transitive (1.0 ≈ 1.0009 ≈ 1.0018, but 1.0 ≠ 1.0018), so there is no per-image grouping key: `pixel_size_groups` links images by single linkage, so images of two groups always differ while the extremes of one group may drift; unknown sizes are left out; the largest group first. A size that cannot be converted to a positive finite length in micrometres (`1e308 m`) is unknown, never infinite, and an infinite or NaN value is never the same as any other. The folder check's `different_pixel_sizes` uses both (§11). |
 | Experiment design | (none: there is no design reader for bricks) | `experiment_design.csv` is an output only (Spec ADR 0002 AR11 (3)); no brick reads it for its repeat groups. A brick takes `repeat_group` from the published description through `RunInputs` (`Fov.repeat_group`, `resolve_request`, `RunInputs.repeat_groups()`, §22). `RunInputs.open` refuses a design file whose SHA-256 is not the manifest's (`RUN_FOLDER_STALE`, §21.1). |
 | Binary masks (Spec ADR 0005) | `masks.binary.label_binary(mask, *, name)` (also `label_binary`), `CONNECTIVITY`, `STRUCTURE`, `labelling_bytes(shape, dtype)` (§9.1 `objects_read_plan`); `masks.check_object_set(value, *, name)` (also `check_object_set`); `mask_rules.refuse_not_instances`, `refuse_binary_values`, `check_binary_values`, `MaskContradictsRepresentationError` | The one labeller of a `binary` mask (8-connected, 1 to n in row-major order of first pixels, `int32`, §9.1 `read_objects`) and the one constructor of each shared refusal. `check_object_set` refuses an in-memory object set that is not a plain `numpy.ndarray` of a signed or unsigned integer dtype with `A_MASK_NOT_INSTANCES`: the array message (`'cells' is a bool array, not an object set. ...`) or the non-array one (`'cells' is a list (not a plain NumPy array), not an object set. ...`); a boolean array is a region only. `check_binary_values(values, *, dtype, path)` is the binary value rule (§15.1). No other code builds these messages (a test scans the source). |
-| Mask conversion helpers (Spec ADR 0005 BM12) | `RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id)`, `RunInputs.classes_to_binary(fov, mask_id, *, output_prefix)`, `MaskConversionResult`, `ConvertedMask`; `mask_conversion.check_class_image(pixels, *, mask_id, path)`; `mask_lineage.content_sha256(pixels, *, axes)`, `read_lineage`, `LINEAGE_FILENAME` | New mask files written on purpose from a checked mask, with their `mask_lineage.jsonl` lines (§15.2); the source is never changed and nothing is overwritten. |
+| Mask conversion helpers (Spec ADR 0005 BM12) | `RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id, memory_limit=)`, `RunInputs.classes_to_binary(fov, mask_id, *, output_prefix, memory_limit=)`, `MaskConversionResult`, `ConvertedMask`; `mask_conversion.check_class_image(pixels, *, mask_id, path)`; `mask_lineage.content_sha256(pixels, *, axes)`, `read_lineage`, `LINEAGE_FILENAME` | New mask files written on purpose from a checked mask, with their `mask_lineage.jsonl` lines (§15.2); the source is never changed and nothing is overwritten. |
 | Analysis refusals | `ChannelNotFoundError` (`A_SCOPE_INCOMPLETE`), `MaskNotInstancesError` (`A_MASK_NOT_INSTANCES`), `RgbNotSupportedError` (`A_RGB_NOT_SUPPORTED`), `DraftRefusedError` (`A_DRAFT_REFUSED`), `MaskUncheckedError` (`A_MASK_UNCHECKED`), `RunInputsError.code` (`run_inputs_error`, exported at the package top level) | The Spec's analysis-layer codes (experiment-v1 §8) as one class each, all `RunInputsError` subclasses (a `ValueError`) with the code as the class attribute `code` (`None` on `RunInputsError` itself), so a brick matches the class or the code and keeps no copy. Preprocessing raises `A_DRAFT_REFUSED`, `A_MASK_UNCHECKED` and `A_SCOPE_INCOMPLETE` itself (§9.1); `A_MASK_NOT_INSTANCES` (a mask that is not `instances` used as an object set) and `A_RGB_NOT_SUPPORTED` (`rgb` units given to a brick that does not declare RGB support) are found by `resolve_request` (§9.1) against the consumer's declared capability, and a brick raises them through `ResolvedRequest.require()` (or reports its `refusals`). A brick writes the code in its message text, as preprocessing does. The classes pickle, so a worker process can raise them. `RunInputs.section_digests()` (§9.1) gives the description's section digests for cache keys. `Fov.image_type` (§9.1) is each position's declared `rgb` or `channels`; there is no run-wide image type. `RunInputs.resolve_request()` (§9.1) is the one interpreter of a described run for every route: a brick builds a `Request` and reads through the `FovSelection`s it returns, so channel-by-ID, scope, mask-representation and RGB rules have one implementation; `VolumeNotSupportedError` (`A_VOLUME_NOT_SUPPORTED`) and `DescriptionRequiredError` (`A_DESCRIPTION_REQUIRED`, raised by `RunInputs.open`) are the resolver contract's own codes (MorphoBricks-Spec ADR 0002), not experiment-v1 §8's. |
 | Experiment description | `read_description(path)` (`description_file`), `description_consume.read_published_description(path)` (the published `morphobricks.toml` only), `run.description_file.publish_description` (the only writer), `draft.draft_from_discovery`, `description_reconcile.reconcile` | A brick reads the **published** `morphobricks.toml` through `RunInputs` (§9.1) and never a draft: a draft is internal to preprocessing, is never named `morphobricks.toml` and is refused with `A_DRAFT_REFUSED` (experiment-v1 §12). The command line shows the draft (`describe`, §12) and confirms nothing: the user's answers are the only way an ID, a repeat or a removal becomes confirmed. |
 

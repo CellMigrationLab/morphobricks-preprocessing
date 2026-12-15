@@ -340,17 +340,42 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **An incomplete mask file could be read as its first slice, without an error. Releases v0.3.2 to
+  v0.10.1 are affected (PR #712).** When the end of an uncompressed ImageJ/Fiji or OME-TIFF stack
+  is missing (an interrupted copy or download, a full disk), the file still opens, but as one 2-D
+  image: its first slice or time point. Complete files were never affected, nor were results
+  without masks. A result could be wrong only if a mask file was incomplete, and:
+  - it was already incomplete before the run, and its image is a single 2-D plane: the first slice
+    was used as the mask. (With an image of several planes the run stopped: `mask_planes_mismatch`.)
+  - it became incomplete between the run and the mask step: `mask_relationships.json` counted the
+    first slice only. Measurements were not affected: reading that mask afterwards was refused.
+  - your own script called `read_mask_file` without `z` or `t`, or `masks.read_mask` with a mask
+    found before the file was cut: it got the first slice, for every slice asked.
+
+  **To check your data:** open each mask stack in Fiji and compare the number of slices or time
+  points with the number expected, or compare the file's size with the original's; or run `check`
+  with this version, which refuses such a mask (`unreadable_mask`). If one is incomplete, copy or
+  save it again and run preprocessing and the mask step again. Now a mask whose header shows that
+  more should follow is refused when it is checked and when it is read, and so is a mask that no
+  longer has the axes and shape it had when it was checked; the message names the file. Not
+  noticed: a file cut exactly after its first slice with nothing left to show it, and a file of
+  full length whose missing part was filled with zeros. Contract §15.
 - **One plane of a mask that keeps many planes together no longer reads them all (#71; owner
   decision of 15 December 2026).** A volumetric TIFF page, or the one page of a Fiji stack over
   4 GiB, was decoded whole for each plane by `RunInputs.read_mask`, `read_objects`,
   `read_mask_file`, the mask conversions and the notebook's mask pictures. Now only the strips,
   tiles or OME-Zarr chunks the plane crosses are read, through the image window reader, or the
-  plane is memory-mapped; same pixels, same pixel type. A 64 x 1536 x 1536 `uint16` mask: 9 to
+  plane alone is read at its place in the file; same pixels, same pixel type. A 64 x 1536 x 1536 `uint16` mask: 9 to
   10 MiB and 0.01 to 0.09 s a plane, 292 to 834 MiB and 0.14 to 0.87 s before. Where the file does
   not allow it (one compressed block of many planes, Zstandard, PackBits) the memory is estimated
   first and the mask refused over the limit of image planes, 1 GiB (the mask step's own limit in
-  the mask step), naming the file, its size, the memory needed and how to save it again. A damaged
-  part is a `ValueError` naming the mask. The mask step also reads such a Fiji stack over its
+  the mask step), naming the file, its size, the memory needed and how to save it again in Fiji. The
+  mask step warns (`mask_over_read_limit`) when a higher limit let it read such a mask, because
+  reading it afterwards keeps to 1 GiB. `convert-mask --memory-limit`, `convert_masks`,
+  `binary_to_instances` and `classes_to_binary` (`memory_limit=`) and the notebook's conversion card
+  (its own memory limit) take a higher one. A damaged page or part is a `ValueError` naming the
+  mask; complete slices of a one-page stack that was cut can still be read, and a tile its header gives as
+  empty (0 bytes, with an offset) is background instead of shifting the tiles after it. The mask step also reads such a Fiji stack over its
   limit, which it refused. Masks of one page per plane, or of one plane, are read as before, with
   no limit. Contract §9.1, §15.1.
 - **Notebook cell 1 keeps refusing until the kernel restarts (#532).** After pip replaced a

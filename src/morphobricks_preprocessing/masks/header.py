@@ -98,11 +98,16 @@ def first_series(tif: tifffile.TiffFile, path: str | Path) -> tifffile.TiffPageS
     ------
     MaskDamagedError
         If its header cannot be read, as when the file ends inside it.
+    ValueError
+        If it holds no image.
     """
     try:
-        return tif.series[0]
+        series = tif.series
     except (struct.error, IndexError, RuntimeError, tifffile.TiffFileError) as exc:
         raise MaskDamagedError(_DAMAGED.format(path, exc)) from exc
+    if not series:
+        raise ValueError("0 image series")
+    return series[0]
 
 
 def refuse_lossy(series: tifffile.TiffPageSeries, path: str | Path) -> None:

@@ -30,7 +30,10 @@ arrange the masks folder is on [Organise your data](../organise-your-data.md#org
   time point: a 2-D mask is never applied to every time point. Save a stack of masks with one
   page per time point, as Fiji and most programs do. A file that packs many planes into one
   compressed block has to be opened whole to show one of them: it is refused when that needs more
-  than 1 GiB of memory, with how to save it again.
+  than 1 GiB of memory, with how to save it again. A higher memory limit helps the mask step and
+  the mask conversion only; the step then warns that later steps will refuse the mask.
+- Complete files. A mask whose end is missing (an interrupted copy or download) is refused; copy it
+  again.
 - For each mask type, its representation. This is your statement; it is never inferred:
 
 ![Schematic, not experimental data: a binary mask where all objects have the value 1 and touching objects merge; instance labels where each object has its own number; parent labels where several pieces share the number of their parent](../images/mask-representations.svg)

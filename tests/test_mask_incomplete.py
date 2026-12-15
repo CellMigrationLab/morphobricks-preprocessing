@@ -208,13 +208,15 @@ def test_a_one_page_stack_cut_before_the_read_keeps_its_complete_slices(tmp_path
             read_mask_file(path, z=z)
 
 
+@pytest.mark.parametrize("tags", [("TileByteCounts", "TileOffsets"), ("TileByteCounts",)])
 @pytest.mark.parametrize("compression", [None, "zlib"])
-def test_an_empty_tile_is_background(tmp_path, compression):
-    # A tile with a byte count of 0 was never written: its pixels are 0, as before.
+def test_an_empty_tile_is_background(tmp_path, compression, tags):
+    # A tile with a byte count of 0 was never written: its pixels are 0. With an offset left in
+    # the header, reading every tile at once shifted the tiles after it, or failed.
     how = {"volumetric": True, "tile": (1, 32, 16), "compression": compression}
     path = _write(tmp_path / "m.tif", **how)
     with tifffile.TiffFile(path, mode="r+") as tif:
-        for tag in ("TileByteCounts", "TileOffsets"):
+        for tag in tags:
             values = list(tif.pages[0].tags[tag].value)
             values[0] = 0
             tif.pages[0].tags[tag].overwrite(values)
