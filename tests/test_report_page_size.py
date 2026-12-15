@@ -177,6 +177,12 @@ def test_some_pixel_sizes_missing_is_one_card_naming_the_images(inputs):
     assert other.steps[-1].endswith("some images show a larger area than others.")
 
 
+def test_a_size_along_one_axis_only_is_no_pixel_size(inputs):
+    found = only(sized(inputs, (64, 64, (0.5, None)), (64, 64, (None, 0.5)), (64, 64, 1.0)))
+    assert found.title == f"{GIVE}2 of 3 images have none"
+    assert found.body.count("<td>not known</td>") == 3  # one row: area, height × width, pixel
+
+
 @pytest.mark.parametrize(
     ("images", "told"),
     [
