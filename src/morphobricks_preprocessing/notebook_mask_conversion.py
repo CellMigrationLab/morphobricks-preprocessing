@@ -33,7 +33,6 @@ from .mask_conversion import (
     conversion_next_steps,
 )
 from .notebook_render import blocked_line
-from .planes import DEFAULT_MEMORY_LIMIT
 
 _LABEL = " Convert the mask"
 _ICON = "clone"
@@ -70,7 +69,7 @@ class MaskConversionCard:
         outputs.
     """
 
-    def __init__(self, memory_limit: Callable[[], int] = lambda: DEFAULT_MEMORY_LIMIT) -> None:
+    def __init__(self, memory_limit: Callable[[], int | None] = lambda: None) -> None:
         self._memory_limit = memory_limit  # the notebook's own (step 3), read at the click
         self.output_folder: Path | None = None
         self._declared: dict[str, str] = {}

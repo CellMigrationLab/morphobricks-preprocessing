@@ -62,7 +62,7 @@ def convert_masks(
     to_classes: str | None = None,
     images: Iterable[str] | None = None,
     before_each: Callable[[MaskConversion], None] | None = None,
-    memory_limit: int = DEFAULT_MEMORY_LIMIT,
+    memory_limit: int | None = None,
 ) -> MaskConversion:
     """Convert mask ``mask_id`` of each chosen image (one of ``to_instances``, ``to_classes``).
 
@@ -83,7 +83,8 @@ def convert_masks(
         ``before_each(so_far)`` before each image (the command line prints each line as done).
     memory_limit
         The most memory, in bytes, read beside a plane of a mask that keeps its depth slices or
-        time points together (:func:`.masks.read.read_mask`); more is refused.
+        time points together (:func:`.masks.read.read_mask`); more is refused. None is
+        1 GiB.
 
     Raises
     ------
@@ -119,7 +120,7 @@ def convert_masks(
         images=tuple(chosen),
     )
     written: list[MaskConversionResult] = []
-    limit = {"memory_limit": memory_limit}
+    limit = {"memory_limit": DEFAULT_MEMORY_LIMIT if memory_limit is None else memory_limit}
     for image in chosen:
         if before_each is not None:
             before_each(MaskConversion(**base, written=tuple(written)))

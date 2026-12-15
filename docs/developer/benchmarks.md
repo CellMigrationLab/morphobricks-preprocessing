@@ -189,7 +189,7 @@ read returned the same bytes before and after.
 | one page, tiles of 16 slices, deflate | 0.144 s, 317 MiB | 0.085 s, 10 MiB |
 | one page, strips, LZW | 0.738 s, 415 MiB | 0.032 s, 10 MiB |
 | one page, tiles of 16 slices, uncompressed | 0.870 s, 834 MiB | 0.014 s, 9 MiB |
-| Fiji stack, one page for all, uncompressed | 0.164 s, 292 MiB | 0.012 s, 9 MiB |
+| Fiji stack, one page for all, uncompressed (measured again on 16 December) | 0.189 s, 292 MiB | 0.008 s, 5 MiB |
 | one page, one tile for all, deflate | 0.324 s, 580 MiB | refused (1.1 GiB estimated), 1 MiB |
 | OME-Zarr, chunks of 64 x 256 x 256 | 0.173 s, 97 MiB | 0.355 s, 26 MiB (chunk by chunk) |
 | one page per slice, deflate (unchanged) | 0.042 s, 11 MiB | 0.036 s, 11 MiB |

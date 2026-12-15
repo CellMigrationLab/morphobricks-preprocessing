@@ -365,7 +365,7 @@ v0.5.1: no run before v0.5.1 is read.)
   4 GiB, was decoded whole for each plane by `RunInputs.read_mask`, `read_objects`,
   `read_mask_file`, the mask conversions and the notebook's mask pictures. Now only the strips,
   tiles or OME-Zarr chunks the plane crosses are read, through the image window reader, or the
-  plane alone is read at its place in the file; same pixels, same pixel type. A 64 x 1536 x 1536 `uint16` mask: 9 to
+  plane alone is read at its place in the file; same pixels, same pixel type. A 64 x 1536 x 1536 `uint16` mask: 5 to
   10 MiB and 0.01 to 0.09 s a plane, 292 to 834 MiB and 0.14 to 0.87 s before. Where the file does
   not allow it (one compressed block of many planes, Zstandard, PackBits) the memory is estimated
   first and the mask refused over the limit of image planes, 1 GiB (the mask step's own limit in

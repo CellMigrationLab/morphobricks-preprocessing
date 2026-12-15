@@ -19,7 +19,6 @@ import argparse
 from .cli_run_options import parse_size
 from .dataset_mask_convert import MaskConversion, MasksNotConverted, convert_masks
 from .mask_conversion import MaskConversionResult, conversion_next_steps
-from .planes import DEFAULT_MEMORY_LIMIT
 from .validation import plural
 
 
@@ -69,7 +68,6 @@ def add_convert_mask_parser(commands: argparse._SubParsersAction) -> argparse.Ar
     convert.add_argument(
         "--memory-limit",
         type=parse_size,
-        default=DEFAULT_MEMORY_LIMIT,
         metavar="SIZE",
         help="working memory for a mask that keeps its depth slices or time points together, "
         "e.g. 2GiB (default: 1GiB)",
