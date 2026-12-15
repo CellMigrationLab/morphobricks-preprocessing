@@ -163,6 +163,23 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **Notebook state (roadmap D3).**
+  - *#507:* ticking *same channels in the same order* on a published strict description while
+    the first unit's tags were incomplete saved a draft that read back as a published fast file,
+    so completing the tags dropped `switch_mode`. The draft now keeps the published mode until the
+    list is answered, and records the switch with the list.
+  - *#510:* a *Tag this repeat folder* row the user has not edited shows what every unit holds
+    now. A choice the user made is kept only for the same units, a label no longer in the list is
+    shown and kept as not chosen, the click saves exactly what the row shows, and the row says
+    "every unit already holds these tags" only when that is true.
+  - *#513:* a confirmation of moved channels or lost header names is for one published file, one
+    experiment folder and one output folder. It is forgotten when any of them changes, before any
+    publication terms are computed.
+  - *#516:* the *Images with fewer axes* card follows every role edit. It lists exactly the
+    images the axis check refuses without the answer (`axis_review.lacking_axes`), including
+    TIFFs whose dropped dimensions have no role. The answer is reset when the images or the roles
+    they lack change.
+
 - **The Spec default `inspection = "thumbnails"` is in the closed list (#664).** ADR 0015 I2 added
   it to ADR 0007's closed list of Spec defaults on 6 December 2026, and the vendored gate file
   `tools/gates/spec_defaults.toml` already held it, but `SPEC_DEFAULTS` did not, so a brick's
