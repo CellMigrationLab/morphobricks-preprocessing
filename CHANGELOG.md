@@ -185,6 +185,16 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **Ten unused functions are removed (owner decision 9 of 15 December 2026; Spec #118
+  evidence).** Nothing in the package, the tests, the notebooks, the documentation, the entry points or
+  the other bricks used them; no behaviour changes: `AxisReview.only_axis_errors`,
+  `consumer_discovery.with_reason`, `ChannelPicker.current_plan`,
+  `_DescriptionCard._references_answered`, `Plane.histogram_with_check`,
+  `XycPlane.histograms_with_checks`, `run_labels.recorded_labels`,
+  `run_labels.labels_from_description`, `segmentation_cellpose_model.weights_file` (also
+  re-exported by `segmentation_cellpose`) and `ChannelIdentityReport.finding`. The other five
+  listed there are kept: `window_map.map_windows`, `RunLabels.order`, `Layout.named`,
+  `RunInputs.images_without_header_channel_names` and `RemovalQuestion.answer` are used.
 - **Four small follow-ups (owner decisions of 15 December 2026).**
   - A Z projection is no longer stopped by a mask that could only belong to excluded images. A
     mask that could belong to an image in use still stops it (#694).
