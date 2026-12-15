@@ -86,11 +86,20 @@ class _Question:
     """One list of changes under the tag grid, its explicit question, and the user's clicks.
 
     ``clicked`` maps each change the user confirmed, exactly as it was shown, to the date of
-    the click; a change that differs since is not in it, so it is asked again.
+    the click; a change that differs since is not in it, so it is asked again. ``scoped`` is
+    called before a click is recorded: it drops the clicks of another published file (#513).
     """
 
-    def __init__(self, question: str, help_text: str, label: str, changed: Callable) -> None:
+    def __init__(
+        self,
+        question: str,
+        help_text: str,
+        label: str,
+        changed: Callable,
+        scoped: Callable[[], None] = lambda: None,
+    ) -> None:
         self.clicked: dict = {}
+        self._scoped = scoped
         self.shown: tuple = ()
         self.list = widgets.HTML()
         self.confirm = ui.ConfirmToggle(question, help_text, label, "", "Undo")
@@ -101,6 +110,7 @@ class _Question:
 
     def _answered(self, value: bool) -> None:
         """Record (or take back) the user's confirmation of the changes shown now."""
+        self._scoped()
         day = date.today().isoformat()
         for change in self.shown:
             if value:
@@ -129,13 +139,14 @@ class _ChannelMoves:
 
     def _build_channel_moves(self) -> None:
         """Build both questions, hidden until a saved channel moved or lost a header name."""
-        refresh = self._refresh_check_save
+        refresh, scoped = self._refresh_check_save, self._scope_clicks
         self._moves = _Question(
-            MOVED_QUESTION, MOVED_HELP, "Yes, these are the new positions", refresh
+            MOVED_QUESTION, MOVED_HELP, "Yes, these are the new positions", refresh, scoped
         )
         self._names = _Question(
-            NAMES_QUESTION, NAMES_HELP, "Yes, this header name changed", refresh
+            NAMES_QUESTION, NAMES_HELP, "Yes, this header name changed", refresh, scoped
         )
+        self._clicks_for: tuple | None = None
         self.moves_list, self.moves_confirm, self.moves_box = (
             self._moves.list,
             self._moves.confirm,
@@ -164,6 +175,28 @@ class _ChannelMoves:
         self._moves.clicked.clear()
         self._names.clicked.clear()
 
+    def _click_scope(self) -> tuple | None:
+        """Return what the clicks are about: the folders checked, the output, the published file.
+
+        None when no published file is open (then no change is shown, and none confirmed).
+        """
+        state = self._published()
+        if state is None:
+            return None
+        return (str(getattr(self, "_checked_folder", "")), str(self._design_folder()), state.sha256)
+
+    def _scope_clicks(self) -> None:
+        """Forget every click made for other folders or another published file (#513).
+
+        A click confirms the changes of one published file (its SHA-256) for one experiment
+        folder and output folder; it is never carried to another, even for equal changes. A
+        refresh within the same scope keeps them. Called before any click is read or written.
+        """
+        scope = self._click_scope()
+        if scope != self._clicks_for:
+            self._forget_channel_clicks()
+            self._clicks_for = scope
+
     def _moves_of(self, state: object, candidate: Description) -> tuple[ChannelMove, ...]:
         """Return the moves of ``candidate`` (a removal or rename answer confirms none)."""
         return () if state is None else channel_moves(state.description, candidate)
@@ -174,14 +207,17 @@ class _ChannelMoves:
 
     def _moves_open(self) -> bool:
         """Return True while a move or header-name change on Channels is not confirmed."""
+        self._scope_clicks()
         return self._moves.open() or self._names.open()
 
     def _confirmed(self) -> dict:
         """Return every move and header-name change the user confirmed, with its day."""
+        self._scope_clicks()
         return {**self._moves.clicked, **self._names.clicked}
 
     def _open_change_lines(self) -> list[str]:
         """Say which change on Channels still waits for its click (beside the Save button)."""
+        self._scope_clicks()
         lines = ["the moved channels are not confirmed: see Channels"] * self._moves.open()
         return lines + [
             f"{name_change_text(c)} is not confirmed: see Channels (Yes, this header name changed)"
@@ -216,6 +252,7 @@ class _ChannelMoves:
 
     def _refresh_channel_moves(self) -> None:
         """Show the moved channels and lost header names of the answers now, and the clicks."""
+        self._scope_clicks()
         moves: tuple[ChannelMove, ...] = ()
         names: tuple[NameChange, ...] = ()
         state = self._published() if self.draft_answers is not None else None
