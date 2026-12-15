@@ -283,6 +283,17 @@ v0.5.1: no run before v0.5.1 is read.)
   the run, with the images, what it means (lengths and areas only in pixels) and where to give
   the size; it blocks nothing. The report page keeps its one card
   *Give the pixel size*. A run where every image has a size writes the same report as before.
+- **Run manifest version 7 is closed, and its image QC table complete (Spec ADR 0010 VC3, VC15;
+  roadmap C3, part 4a).** A key this version does not know is refused wherever it is, naming it
+  ("made by a newer version of preprocessing, or the file was changed"), as is a missing key that
+  every run writes; contract §9 lists every key, whether it may be null and when it applies. The
+  new key `small_copies` is required and null, reserved for the small pictures the report keeps.
+  `RunInputs.open` refuses a version 7 run whose `image_qc.csv` is missing, changed or without
+  exactly one row per channel of each plane; running preprocessing again rebuilds it. Versions 6
+  and 5 are read as before. An
+  update of the software never makes a run unreadable: the versions a run records are checked to be
+  text, not compared. A key written twice is refused. The refusal of an unreadable manifest says that
+  the axes, exclusions, masks folder and settings must be given again. Output files change only by `small_copies` in `run_manifest.json`.
 - **Run manifest version 7 also records the size of every image and its calibration (Spec ADR
   0010; roadmap C3, part 1).** Every entry of `files` has `shape`, `z_count`, `t_count`,
   `c_count`, `image_kind`, `plane_statistics` and `statistics_rows`; its `pixel_sizes` say
