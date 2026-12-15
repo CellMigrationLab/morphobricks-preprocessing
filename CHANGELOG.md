@@ -165,6 +165,9 @@ v0.5.1: no run before v0.5.1 is read.)
     mask that could belong to an image in use still stops it (#694).
   - In the per-unit tag grid, ticking fast mode on a published strict description before its first
     unit is tagged is kept when the folder is checked again in the same notebook (#688).
+  - Before an app's manifest is trusted, every file listed by every installed package is looked
+    at, so a link under another name is found too. This happens only when such an app is
+    installed, and takes about half a second more for 56,000 files (#689).
 - **The report page says what the design allows, and no longer overstates it.** Biological
   repeats are the declared repeat groups (9 conditions of 3 repeats are 3 biological repeats, not
   27). "At a glance" starts with whether conditions can be compared. A missing pixel size asks to

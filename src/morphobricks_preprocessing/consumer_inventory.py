@@ -20,9 +20,9 @@ them (:meth:`Inventories.read`), in this order, every refusal before the file is
 
 An inventory no relevant declaration relies on is never consulted for its own validity; for
 ownership (step 5) another distribution's rows are read leniently, and one whose ``RECORD``
-cannot be read lists nothing. Physical identity is compared for the rows that end in the
-protected file's name (ignoring case), and for every row when the file has more than one hard
-link: a different name can only reach the same file through a hard link or a file link.
+cannot be read lists nothing. Physical identity is compared for **every** row, whatever its
+name (owner decision of 15 December 2026): each row's file is examined once per discovery
+(:meth:`Inventories._places`), the first time a protected file needs it.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ import io
 import os
 import posixpath
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -91,6 +91,7 @@ class Inventories:
         self._all = tuple(distributions)
         self._strict: dict[Path, tuple[Row, ...] | InventoryRefusal] = {}
         self._lenient: dict[Path, tuple[str, ...]] = {}
+        self._places_of: dict[Path, dict[tuple[int, int], set[str]]] = {}
 
     def rows(self, owner: Distribution) -> tuple[Row, ...]:
         """Return a distribution's inventory, read strictly.
@@ -154,12 +155,11 @@ class Inventories:
 
     def _unambiguous(self, owner: Distribution, row: Row, rows: Sequence[Row]) -> None:
         """Refuse another row of the owner naming the same file, by text or physically."""
-        target = _identity(owner.root / row.path)
+        same_file = self._reaching(owner, _identity(owner.root / row.path))
         for other in rows:
             if other.path == row.path:
                 continue
-            same_text = posixpath.normpath(other.path) == row.path
-            if same_text or _same_file(owner.root, other.path, row.path, target):
+            if posixpath.normpath(other.path) == row.path or other.path in same_file:
                 raise InventoryRefusal(
                     f"ambiguous inventory entry: {row.path} and {other.path} in "
                     f"{owner.path}/RECORD name the same file"
@@ -171,13 +171,34 @@ class Inventories:
         for other in self._all:
             if other.path == owner.path:
                 continue
-            for path in self._paths(other):
-                same_root = other.root == owner.root and path == row.path
-                if same_root or _same_file(other.root, path, row.path, target):
-                    raise InventoryRefusal(
-                        f"{owner.root / row.path} is listed by another distribution: "
-                        f"{other.name} {other.version} ({other.path}/RECORD)"
-                    )
+            same_path = other.root == owner.root and row.path in self._paths(other)
+            if same_path or self._reaching(other, target):
+                raise InventoryRefusal(
+                    f"{owner.root / row.path} is listed by another distribution: "
+                    f"{other.name} {other.version} ({other.path}/RECORD)"
+                )
+
+    def _reaching(self, owner: Distribution, target: os.stat_result | None) -> Collection[str]:
+        """Return the paths a distribution lists that resolve to the file ``target`` describes."""
+        if target is None:
+            return ()
+        return self._places(owner).get((target.st_dev, target.st_ino), ())
+
+    def _places(self, owner: Distribution) -> dict[tuple[int, int], set[str]]:
+        """Return every file a distribution lists, by device and file ID, with its paths.
+
+        Every row is examined (links followed), once; a row whose file cannot be examined
+        names none.
+        """
+        places = self._places_of.get(owner.path)
+        if places is None:
+            places = {}
+            for path in self._paths(owner):
+                found = _identity(Path(path) if os.path.isabs(path) else owner.root / path)
+                if found is not None:
+                    places.setdefault((found.st_dev, found.st_ino), set()).add(path)
+            self._places_of[owner.path] = places
+        return places
 
     def _paths(self, other: Distribution) -> tuple[str, ...]:
         """Return the paths another distribution lists, read leniently; none when unreadable."""
@@ -214,19 +235,6 @@ def _identity(path: Path) -> os.stat_result | None:
         return os.stat(path)
     except (OSError, ValueError):
         return None
-
-
-def _same_file(root: Path, listed: str, protected: str, target: os.stat_result | None) -> bool:
-    """Return whether a listed path resolves to the protected file (equal device and file ID)."""
-    if target is None:
-        return False
-    named = posixpath.basename(listed).casefold() == posixpath.basename(protected).casefold()
-    if not named and target.st_nlink < 2:
-        return False
-    found = _identity(Path(listed) if os.path.isabs(listed) else root / listed)
-    if found is None:
-        return False
-    return (found.st_dev, found.st_ino) == (target.st_dev, target.st_ino)
 
 
 def _verified(owner: Distribution, row: Row, bound: int | None) -> bytes:
