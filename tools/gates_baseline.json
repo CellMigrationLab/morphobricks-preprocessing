@@ -325,7 +325,7 @@
    "function": "_layout",
    "gate": "G5",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 88,
+   "size": 82,
    "what": "clone ~ src/morphobricks_preprocessing/planes.py::_zarr_layout"
   },
   "G5 src/morphobricks_preprocessing/run/description_file.py::publish_description clone ~ src/morphobricks_preprocessing/run/description_file.py::publish_locked": {

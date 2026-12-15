@@ -127,7 +127,8 @@ fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, 
 - masks: #551, #550.
 
 **G. OME-Zarr and large images** (in Stable 2: owner decision of 14 December 2026, with A3)
-- G1. #569: reads exceed `memory_limit` on real OME-Zarr (M).
+- G1. #569: reads exceed `memory_limit` on real OME-Zarr (M). Fixed on `g1-zarr-read-memory`
+  for `read_plane` and its previews, awaiting review.
 - G2. #529: lazy OME-Zarr loading tested on real data (M).
 - G3. #570: more workers make OME-Zarr reads slower (M).
 - G4. #294: the SVS baseline step (reopened by the owner on 12 December 2026, narrowed to
