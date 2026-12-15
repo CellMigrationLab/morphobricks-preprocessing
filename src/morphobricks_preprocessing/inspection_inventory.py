@@ -63,7 +63,7 @@ FULL_FOLDER = "full"
 THUMBNAIL_SUFFIX, FULL_SUFFIX = ".png", ".ome.tif"
 
 _ITEM = re.compile(r"[a-z][a-z0-9_]*\Z")
-_PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*\Z")
+_PART = re.compile(r"[A-Za-z0-9(][A-Za-z0-9._+() -]*\Z")
 _FIELDS = frozenset({"kind", "settings", "when", "channels", "full"})
 _RESERVED = frozenset(
     {"CON", "PRN", "AUX", "NUL"} | {f"{d}{n}" for d in ("COM", "LPT") for n in range(1, 10)}
@@ -206,15 +206,19 @@ def safe_part(text: object, what: str) -> str:
     Raises
     ------
     InventoryError
-        For anything but letters, digits and ``._+-``, starting with a letter or digit; a name
-        ending with a dot; a Windows device name (``CON``, ``NUL``, ``COM1``, ..., with or
-        without an extension, in any case); or a name over :data:`MAX_NAME_BYTES` bytes.
+        For anything but unaccented letters, digits, ``._+-``, spaces and parentheses, starting
+        with a letter, a digit or ``(``; a name ending with a dot or a space, which Windows drops;
+        a Windows device name (``CON``, ``NUL``, ``COM1``, ..., with or without an extension, in
+        any case); or a name over :data:`MAX_NAME_BYTES` bytes.
     """
     if not isinstance(text, str) or not _PART.match(text):
-        raise InventoryError(f"{what} {text!r} cannot be a file name: letters, digits, ._+- only")
-    if text.endswith("."):
-        raise InventoryError(f"{what} {text!r} cannot be a file name: it ends with a dot")
-    if text.split(".", 1)[0].upper() in _RESERVED:
+        raise InventoryError(
+            f"{what} {text!r} cannot be a file name: unaccented letters, digits, ._+-, spaces and "
+            "parentheses only, starting with a letter, a digit or ("
+        )
+    if text.endswith((".", " ")):
+        raise InventoryError(f"{what} {text!r} cannot be a file name: it ends with a dot or space")
+    if text.split(".", 1)[0].rstrip(" ").upper() in _RESERVED:
         raise InventoryError(f"{what} {text!r} cannot be a file name: a Windows device name")
     if len(text.encode("utf-8")) > MAX_NAME_BYTES:
         raise InventoryError(f"{what} {text[:20]!r}... is over {MAX_NAME_BYTES} bytes")

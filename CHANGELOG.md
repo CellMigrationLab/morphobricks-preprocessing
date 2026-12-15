@@ -24,6 +24,10 @@ v0.5.1: no run before v0.5.1 is read.)
   there are of an earlier mask. Mask discovery skips the folder; a TIFF file put among the
   pictures is the new warning `mask_in_inspection_folder`.
   Contract §15.3.
+- **Image names with spaces and parentheses, such as `Image (1).tif`, can have inspection pictures
+  (owner decision of 15 December 2026).** The rule for folder and file names in an inspection
+  folder allowed only unaccented letters, digits and `._+-`, so `tissue-mask` refused such an image unless
+  `--inspection none` was given. Names with accents or other signs are still refused. Contract §24.
 - **The report page opens with what to do (owner decision of 15 December 2026).** "Before you
   analyse" lists the things to look at, each with a card: what was found, what to do, and the
   plot or pictures that show it. Warnings with one cause share a card (a repeat dimmest in every
