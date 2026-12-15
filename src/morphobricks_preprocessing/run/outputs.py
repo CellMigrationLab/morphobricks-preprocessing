@@ -89,6 +89,7 @@ def write_generation(
         lab_links=None if run.lab_links is None else run.lab_links.to_dict(),
         image_qc=image_qc_entry(qc_sha256),
         ignored_masks=pre.ignored.to_manifest(),
+        consumer_check=run.consumer.record,  # Spec ADR 0009; the unchecked form without a pick
         manifest_version=MANIFEST_VERSION,
     )
     manifest = _kept_time(manifest, run.previous[0])
