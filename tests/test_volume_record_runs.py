@@ -282,3 +282,7 @@ def test_a_recorded_volume_is_refused_before_anything_is_served(plane_run):
     assert read_manifest(plane_run / "run_manifest.json").files[0].image_kind == "volume"
     with pytest.raises(RunInputsError, match="records Z-stacks"):
         RunInputs.open(plane_run)
+    # Without tables ``image_qc`` is null, so only this rule tells a key left out from that.
+    edited(plane_run, lambda data: data.pop("image_qc"))
+    with pytest.raises(ManifestFormatError, match="incomplete: it has no 'image_qc'"):
+        read_manifest(plane_run / "run_manifest.json")

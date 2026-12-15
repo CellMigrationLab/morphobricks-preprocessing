@@ -428,7 +428,8 @@ folder and settings from it: they must be given again, and the refusal says so.
 `status`. In both, `shape` is a list of whole numbers, one for each letter of `axes` and of `roles`
 (`Y`, `X`, and `T` or `Z`, each once), `source` is `folder` or `ome-zarr`, `axes_from` is `header` or
 `stated`, `status` is `checked` or `not yet checked`, and `representation` is `instances`, `binary`
-or `parent_labels`. Each of `experiment_description.records` is one record of `morphobricks.records.jsonl`.
+or `parent_labels`. A mask in `masks.files` recorded without its axes (`axes` or `roles` empty) is read, and
+`RunInputs.open` refuses it with its own advice. Each of `experiment_description.records` is one record of `morphobricks.records.jsonl`.
 
 Channel names come from a TIFF's OME metadata and an OME-Zarr image's `omero` metadata;
 significant bits from OME metadata. Significant bits are for information only; channel names

@@ -199,6 +199,8 @@ def _mask_files(files: list, keys: Mapping, where: str) -> Iterator[tuple[str, s
         label = isinstance(entry, dict) and INVENTORY_KEY in entry
         yield from _shape(entry, {**keys, INVENTORY_KEY: str} if label else keys, one)
         shape, roles = entry["shape"], entry["roles"]
+        if where == "masks.files" and not (entry["axes"] and roles):
+            continue  # recorded without axes: RunInputs.open has its own refusal and advice
         if any(type(length) is not int or length < 1 for length in shape):
             yield f"{one}.shape", _wrong(shape, "not a list of whole numbers"), RERUN
         if not {"Y", "X"} <= set(roles) <= ROLES or len(set(roles)) != len(roles):
