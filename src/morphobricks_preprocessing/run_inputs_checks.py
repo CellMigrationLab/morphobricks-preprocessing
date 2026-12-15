@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from morphobricks_normalization.parquet_io import read_with_content_sha256
@@ -163,20 +163,35 @@ def read_records(table: Path, manifest: RunManifest) -> tuple[PlaneRecord, ...]:
         read, content = read_with_content_sha256(table)
     except PlaneHistogramsError as exc:
         raise RunInputsError(f"The histogram table cannot be used: {exc}") from exc
+    check_content(table, content, manifest)
+    records = read.records
+    recorded = recorded_channels(manifest)
+    for record in records:
+        if record.channels != recorded.get(record.source_relative_path):
+            raise other_channels(record, recorded)
+    return tuple(records)
+
+
+def check_content(table: Path, content: str, manifest: RunManifest) -> None:
+    """Refuse a table whose content digest is not the one the manifest records (PQ6)."""
     if content != manifest.histogram_table_content_sha256:
         raise RunInputsError(
             f"The histogram table {table} has the file the run manifest records but another "
             f"content digest ({content}; the manifest records "
             f"{manifest.histogram_table_content_sha256}). Run preprocessing again."
         )
-    records = read.records
-    recorded = {entry.relative_path: tuple(entry.channel_ids) for entry in manifest.files}
-    for record in records:
-        if record.channels != recorded.get(record.source_relative_path):
-            raise RunInputsError(
-                f"The histogram table's row {record.plane_id} has the channels "
-                f"{', '.join(record.channels)}, but the run manifest records "
-                f"{', '.join(recorded.get(record.source_relative_path, ())) or 'none'} for its "
-                "image. Run preprocessing again."
-            )
-    return tuple(records)
+
+
+def recorded_channels(manifest: RunManifest) -> dict[str, tuple[str, ...]]:
+    """Return the channel IDs the manifest records for each image, by relative path."""
+    return {entry.relative_path: tuple(entry.channel_ids) for entry in manifest.files}
+
+
+def other_channels(record: PlaneRecord, recorded: Mapping[str, tuple[str, ...]]) -> RunInputsError:
+    """Return the refusal of a row whose channels are not the ones recorded for its image."""
+    return RunInputsError(
+        f"The histogram table's row {record.plane_id} has the channels "
+        f"{', '.join(record.channels)}, but the run manifest records "
+        f"{', '.join(recorded.get(record.source_relative_path, ())) or 'none'} for its "
+        "image. Run preprocessing again."
+    )

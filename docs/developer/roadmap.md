@@ -53,6 +53,11 @@ noted.
   [`html-report.md`](design/html-report.md)).
 - A3. The mask step's rewrite reads the histogram table in parts (about 2.5 GiB at 600 images
   today) (M; in Stable 2, owner decision of 14 December 2026).
+  Done on `claude/a3-histogram-parts`: `histogram_parts`, `histogram_pools` and
+  `report_page_table` ([contract §9.5](../advanced/contract.md#95-report-page-reporthtml)); the
+  measure is `tools/benchmark_histogram_parts.py`. Still reading the whole table, by their API:
+  the run itself (the writer takes every row), `RunInputs.open` (`records`), the notebook's
+  Compare groups step and `intensity.check_table`.
 - A4. Previews through the shared rendering code once B1 exists (S).
 
 **B. Inspection outputs and shared rendering (ADR 0015)**

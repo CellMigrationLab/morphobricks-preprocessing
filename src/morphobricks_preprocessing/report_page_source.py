@@ -19,15 +19,17 @@ A record that is missing, of another version or not the recorded one raises
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from .channel_identity import check_channel_identity
 from .description import Description
 from .discovery_report import REPORT_FILENAME, WRITTEN
+from .histogram_parts import PartsUnusable
 from .image_qc_record import IMAGE_QC_FILENAME
 from .image_qc_table import ImageQcFormatError, QcRow, read_image_qc
-from .intensity import check_intensities
+from .intensity import IntensityReport, check_intensities
 from .manifest import file_sha256
 from .mask_representation import (
     BINARY,
@@ -39,7 +41,7 @@ from .mask_representation import (
 )
 from .mask_rules import MASK_CONTRADICTS_REPRESENTATION as BINARY_CONTRADICTION
 from .mask_scan import MASK_REPORT_FILENAME, MaskReport
-from .report_page_groups import repeat_groups
+from .report_page_groups import pooled_groups, repeat_groups
 from .report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -54,6 +56,7 @@ from .report_page_model import (
     RepeatGroups,
     Vignettes,
 )
+from .report_page_table import scan_table
 from .run.generation import published_path
 from .run_inputs import mask_unchanged
 from .run_inputs_error import RunInputsError
@@ -254,7 +257,11 @@ def recorded_page_inputs(
 
     ``masks`` is the step's refusals and its relationships (or None with why not);
     ``vignettes`` is called as ``vignettes(run_inputs, findings)`` and returns
-    :class:`.report_page_model.Vignettes`.
+    :class:`.report_page_model.Vignettes` (it uses the run's manifest and experiment folder).
+
+    The histogram table is read in parts (:func:`.report_page_table.scan_table`, roadmap A3),
+    with the same checks and the same results as a whole read; a table the parts cannot give
+    (:class:`.histogram_parts.PartsUnusable`) is read whole, as before.
 
     Raises
     ------
@@ -262,20 +269,74 @@ def recorded_page_inputs(
         For a generation that cannot be verified, or an image QC table that is not the
         recorded one or does not match the histogram table's rows.
     """
-    from .run_inputs import RunInputs
-    from .run_inputs_semantic import check_description
-
     output = Path(output).resolve()  # a relative folder would scrub ordinary words
     try:
-        inputs = RunInputs._read(output, experiment_root, None)
+        return _page_from(output, experiment_root, masks, vignettes, _in_parts)
+    except PartsUnusable:
+        return _page_from(output, experiment_root, masks, vignettes, _whole)
+
+
+def _in_parts(output: Path, experiment_root: Path | None) -> tuple[object, _Rows]:
+    """Verify the generation, reading the table in parts; return the inputs and its rows."""
+    from .run_inputs import RunInputs
+
+    found = {}
+
+    def reader(table: Path, manifest: object) -> tuple:
+        wanted = None if _unavailable(manifest) else manifest.intensity_checks
+        found["scan"] = scan_table(table, manifest, wanted)
+        return ()  # the rows stay in the scan; the inputs carry none
+
+    inputs = RunInputs._read(output, experiment_root, None, reader)
+    scan = found["scan"]
+    return inputs, _Rows(
+        scan.identities, lambda _: scan.intensity, lambda: pooled_groups(scan.pools)
+    )
+
+
+def _whole(output: Path, experiment_root: Path | None) -> tuple[object, _Rows]:
+    """Verify the generation, reading the table whole; return the inputs and its rows."""
+    from .run_inputs import RunInputs
+
+    inputs = RunInputs._read(output, experiment_root, None)
+    records = inputs.records
+    identities = [QcRow.identity_of(r, c) for r in records for c in r.channels]
+    return inputs, _Rows(
+        identities,
+        lambda settings: check_intensities(records, settings),
+        lambda: repeat_groups(records),
+    )
+
+
+@dataclass(frozen=True)
+class _Rows:
+    """What the page takes from the histogram table's rows, however they were read."""
+
+    identities: list
+    intensity: Callable[[object], IntensityReport | None]
+    groups: Callable[[], RepeatGroups]
+
+
+def _page_from(
+    output: Path,
+    experiment_root: Path | None,
+    masks: tuple[Sequence[ValidationIssue], tuple[MaskReport | None, str]],
+    vignettes: object,
+    read: Callable[[Path, Path | None], tuple[object, _Rows]],
+) -> PageInputs:
+    """Return the page's inputs, the generation verified and its table read by ``read``."""
+    from .run_inputs_semantic import check_description
+
+    try:
+        inputs, rows = read(output, experiment_root)
         description = check_description(output, inputs.manifest)
     except (RunInputsError, OSError, ValueError) as exc:
         raise ReportSourceError(f"the recorded outputs cannot be verified: {exc}") from exc
     sha256 = inputs.manifest_sha256
     manifest = inputs.manifest
-    qc = _qc_rows(output, manifest, inputs.records)
+    qc = _qc_rows(output, manifest, rows.identities)
     report, note = _run_report(output, sha256)
-    findings = _findings(manifest, inputs.records)
+    findings = _findings(manifest, rows)
     refusals, relationships = masks
     mask_states = mask_page(
         manifest, description, output, refusals=refusals, relationships=relationships
@@ -296,18 +357,18 @@ def recorded_page_inputs(
         records_used=_records_used(
             manifest, sha256, mask_states, output / REPORT_FILENAME if report else None
         ),
-        groups=_groups(inputs.records, findings),
+        groups=_groups(rows, findings),
     )
 
 
-def _groups(records: Sequence[object], findings: Findings) -> RepeatGroups:
+def _groups(rows: _Rows, findings: Findings) -> RepeatGroups:
     """Pool each repeat only when the checks could be recomputed with the recorded versions."""
     if findings.intensity is None:
         return RepeatGroups(note=f"No pooled values: {findings.reason}")
-    return repeat_groups(records)
+    return rows.groups()
 
 
-def _qc_rows(output: Path, manifest: object, records: Sequence[object]) -> tuple[QcRow, ...]:
+def _qc_rows(output: Path, manifest: object, identities: list) -> tuple[QcRow, ...]:
     """Return the recorded QC rows, checked against the manifest and the histogram rows."""
     entry = manifest.image_qc
     if entry is None:
@@ -322,8 +383,7 @@ def _qc_rows(output: Path, manifest: object, records: Sequence[object]) -> tuple
     # The full identity (position, image, Z, T, labels, path, plane ID and channel), as the
     # reuse of earlier rows checks it (run/reuse.py), not only plane ID and channel.
     keys = sorted(r.identity for r in rows)
-    expected = sorted(QcRow.identity_of(r, c) for r in records for c in r.channels)
-    if keys != expected:
+    if keys != sorted(identities):
         raise ReportSourceError(
             f"{IMAGE_QC_FILENAME} does not hold one row per channel of each histogram row, "
             "with that row's identity"
@@ -344,8 +404,8 @@ def _run_report(output: Path, sha256: str) -> tuple[Mapping | None, str]:
     return data, ""
 
 
-def _findings(manifest: object, records: Sequence[object]) -> Findings:
-    """Return the findings recomputed with the recorded settings, under the recorded versions."""
+def _unavailable(manifest: object) -> Findings | None:
+    """Return why the run's findings cannot be recomputed now, or None when they can."""
     now = package_versions()
     differ = [
         f"{name} {manifest.versions.get(name, 'not recorded')} (now {now.get(name)})"
@@ -367,7 +427,15 @@ def _findings(manifest: object, records: Sequence[object]) -> Findings:
                 "to see them."
             ),
         )
-    intensity = check_intensities(records, manifest.intensity_checks)
+    return None
+
+
+def _findings(manifest: object, rows: _Rows) -> Findings:
+    """Return the findings recomputed with the recorded settings, under the recorded versions."""
+    unavailable = _unavailable(manifest)
+    if unavailable is not None:
+        return unavailable
+    intensity = rows.intensity(manifest.intensity_checks)
     identity = check_channel_identity(intensity.summaries, manifest.channel_identity)
     return Findings(RECOMPUTED, intensity, identity)
 

@@ -117,6 +117,15 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **The mask step reads the histogram table in parts (roadmap A3).** Writing the report page
+  again, it held every row of `plane_histograms.parquet` as dense histograms at once (about
+  3.6 GiB for 600 three-channel 16-bit images, 7.1 GiB for 1,200). It now reads the table in
+  parts of at most 64 MiB of histograms (`histogram_parts`), checks each part with the table's
+  own rules and the rows before it, digests it column by column, summarises each image when its
+  last plane is read and pools each repeat's pixels per channel as the rows come
+  (`histogram_pools.PoolBuilder`, equal to normalization's `PooledHistogram` bit for bit). Its
+  peak memory no longer grows with the number of images (PEAK_AFTER). Every output is
+  byte-identical; a table it cannot read so is read whole, as before. Contract §9.5.
 - **Run manifest version 7 (Spec ADR 0009).** Every run writes `consumer_check`: `{"consumer":
   null, "available": [...]}` without a pick, the checked record with one. Versions 7, 6 and 5
   are read; a version 6 run's rows are reused (same table version) and the next run writes
