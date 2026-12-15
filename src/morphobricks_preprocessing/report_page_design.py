@@ -1,6 +1,6 @@
 """What the report page says first about the experiment (design ``html-report.md`` section 3a).
 
-Plain sentences from the recorded design, for "At a glance", "The data" and "Conditions": how
+Plain sentences from the recorded design, for "What was checked", "The data" and "Conditions": how
 many biological repeats there are (the declared repeat groups, never the folders), whether the
 design can show that a difference between conditions is reproducible, a missing pixel size, a Z
 projection, and which of the run's warnings are only notes. Pure: counts of what the manifest,
@@ -79,7 +79,7 @@ def comparison_text(inputs: PageInputs) -> str:
         )
     elif single:
         text = (
-            f"Not for every condition. {_named(single)} {'has' if len(single) == 1 else 'have'} "
+            f"Not for every condition. {named(single)} {'has' if len(single) == 1 else 'have'} "
             "one biological repeat, so a difference from the other conditions cannot be shown "
             "to be reproducible."
         )
@@ -106,10 +106,10 @@ def channel_gaps(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[str]
         fewer = {c: (n, total) for c, (n, total) in counts.items() if 0 < n < total}
         if absent:
             lines.append(
-                f"Channel {channel} was not imaged in {_named(absent)}, so it cannot be compared "
+                f"Channel {channel} was not imaged in {named(absent)}, so it cannot be compared "
                 "between that and the other conditions."
                 if len(absent) == 1
-                else f"Channel {channel} was not imaged in {_named(absent)}, so it cannot be "
+                else f"Channel {channel} was not imaged in {named(absent)}, so it cannot be "
                 "compared between those and the other conditions."
             )
         if fewer:
@@ -127,13 +127,13 @@ def _fewer_repeats(channel: str, fewer: Mapping[str, tuple[int, int]], condition
         )
     else:
         where = [f"{condition} ({n} of {total})" for condition, (n, total) in fewer.items()]
-        text = f"Channel {channel} was not imaged in every biological repeat of {_named(where)}."
+        text = f"Channel {channel} was not imaged in every biological repeat of {named(where)}."
     if any(n == 1 for n, _ in fewer.values()):
         text += " With one repeat, a difference in this channel can be described only."
     return text
 
 
-def _named(names: Sequence[str]) -> str:
+def named(names: Sequence[str]) -> str:
     """Return the names as a list, at most :data:`NAMED_AT_MOST` of them."""
     shown = ", ".join(names[:NAMED_AT_MOST])
     left = len(names) - NAMED_AT_MOST
@@ -202,6 +202,7 @@ __all__ = [
     "channel_gaps",
     "comparison_text",
     "design_text",
+    "named",
     "pixel_size_text",
     "projection_headline",
     "projection_text",

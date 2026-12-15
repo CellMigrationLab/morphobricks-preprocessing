@@ -1,7 +1,8 @@
 """The preprocessing report as one HTML page (``docs/developer/design/html-report.md``).
 
-:func:`render_page` turns one :class:`.report_page_model.PageInputs` into ``report.html``: "At
-a glance", then the sections in the design's reading order, the figures' specifications and the
+:func:`render_page` turns one :class:`.report_page_model.PageInputs` into ``report.html``: what
+to look at before the analysis, what was checked, a card per thing to look at, the overview
+plots, then the sections in the design's reading order, folded, the figures' specifications and the
 plotly.js bundle MorphoCoverage vendors (``report_assets/``), all inside the page.
 :func:`failure_page` is the short page written when the full one cannot be built. Pure apart
 from reading the bundle once; the page holds no clock, worker count, duration or absolute path.
@@ -9,15 +10,16 @@ from reading the bundle once; the page holds no clock, worker count, duration or
 
 from __future__ import annotations
 
-import base64
 from collections.abc import Sequence
 from functools import cache
 from pathlib import Path
 
 from .discovery_report import REPORT_HTML_FILENAME
-from .report_kit import card, chip, esc, json_island, page_html
+from .report_kit import card, chip, esc, fold, json_island, page_html, row_html
+from .report_page_actions import action_card, actions, picture_html, todo_card
 from .report_page_design import comparison_text
-from .report_page_model import PageInputs, Vignettes
+from .report_page_findings import shared_shifts, standing_out
+from .report_page_model import PageInputs
 from .report_page_more import (
     conditions_section,
     limits_section,
@@ -34,6 +36,8 @@ from .report_page_sections import (
     images_section,
     repeats_section,
 )
+from .report_page_shots import field_shots
+from .report_page_svg import fold_map, image_map
 
 ASSET = Path(__file__).with_name("report_assets") / "plotly-cartesian.min.js"
 MAX_PAGE_BYTES = 8 * 1024 * 1024
@@ -47,54 +51,76 @@ def plotly_js() -> str:
     return ASSET.read_text(encoding="utf-8").replace("</script", "<\\/script")
 
 
-def vignettes_html(vignettes: Vignettes) -> str:
-    """Return the vignettes' block: counts, the previews, and why any is not shown."""
-    if not vignettes.selected:
-        return ""
-    head = (
-        f'<h3>Vignettes</h3><p class="note">{vignettes.selected} selected, {vignettes.shown} '
-        f"shown, {vignettes.omitted} left out by the limits, {vignettes.refused} not shown "
-        f"(see why). {esc(vignettes.limits)} Selected examples: not representative, and not the "
-        "cause of a warning.</p>"
-    )
-    figures, missing = [], []
-    for item in vignettes.items:
-        if item.png is None:
-            missing.append(f"<li>{esc(item.path)}: {esc(item.reason)}</li>")
-            continue
-        data = base64.b64encode(item.png).decode("ascii")
-        text = f"{item.path}, {item.plane}, {', '.join(item.channels)}: {item.why}"
-        figures.append(
-            f'<figure><img src="data:image/png;base64,{data}" alt="{esc(text)}" '
-            f'loading="lazy"><figcaption>{esc(item.path)}<br>{esc(item.plane)} · '
-            f"{esc(', '.join(item.channels))}<br>{esc(item.why)}</figcaption></figure>"
+def _checked_card(sections: Sequence[Section], comparison: str, linked: bool = True) -> str:
+    """Return what was checked with nothing found, and what could not be checked.
+
+    From each section's own chips: green only with complete coverage and nothing found.
+    """
+    clear = [s for s in sections if "ok" in s.chips]
+    open_ = [s for s in sections if {"partial", "none", "format"} & set(s.chips)]
+
+    def rows(found: Sequence[Section]) -> str:
+        return "".join(
+            row_html(
+                s.key if linked else "",
+                "glance-row",
+                f'<span class="q">{esc(s.title)}<br>{" ".join(chip(k) for k in s.chips)}</span>'
+                f'<span class="a">{esc(s.headline)}</span>',
+            )
+            for s in found
         )
-    body = head + (f'<div class="vignettes">{"".join(figures)}</div>' if figures else "")
-    if missing:
-        body += f'<ul class="checked">{"".join(missing)}</ul>'
-    return body
+
+    body = f"<p><strong>Can conditions be compared?</strong> {esc(comparison)}</p>"
+    if clear:
+        body += f"<h3>Checked, and nothing found</h3>{rows(clear)}"
+    if open_:
+        body += f"<h3>Not checked, or only in part</h3>{rows(open_)}"
+    return f'<section class="card" id="checked"><h2>What was checked</h2>{body}</section>'
 
 
-def _glance(sections: Sequence[Section], comparison: str) -> str:
-    """Return the "At a glance" card: ``comparison``, then each section's chips and headline."""
-    rows = []
-    for section in sections:
-        if not section.headline:
-            continue
-        marks = " ".join(chip(kind) for kind in section.chips) or (
-            '<span class="note">descriptive</span>'
-        )
-        rows.append(
-            f'<a class="glance-row" href="#{section.key}"><span class="q">{esc(section.title)}'
-            f'<br>{marks}</span><span class="a">{esc(section.headline)}</span></a>'
-        )
+def _overview(key: str, title: str, intro: str, body: str) -> str:
+    """Return one overview plot's card."""
     return (
-        '<section class="card" id="glance"><h2>At a glance</h2><p class="key">Two kinds of '
-        "chip: what was found (no warnings, please check, problem) and how much could be "
-        "checked (format checked, partly checked, not assessed). Green only when every check "
-        "could be made and found nothing.</p><p><strong>Can conditions be compared?</strong> "
-        f"{esc(comparison)}</p>{''.join(rows)}</section>"
+        f'<section class="card overview" id="{key}"><h2>{esc(title)}</h2>'
+        f'<p class="note">{esc(intro)}</p>{body}</section>'
     )
+
+
+def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
+    """Return ``(anchor, title, card)`` of the overview plots; ``shown`` when fields are."""
+    found = []
+    intensity = inputs.findings.intensity
+    if intensity is not None and intensity.summaries:
+        shifts = shared_shifts(inputs, intensity)
+        if folds := fold_map(inputs, intensity):
+            title = "How far do the repeats differ?"
+            intro = "Each square compares the biological repeats of one condition in one channel."
+            found.append(("repeat-map", title, _overview("repeat-map", title, intro, folds)))
+        measured = {s.channel: s.statistic for s in reversed(shifts)}
+        title = "Every image on one map"
+        intro = (
+            "One square per image, coloured against the middle image of its condition. A dim or "
+            "bright repeat shows as a block, a single odd image as one square. Conditions are "
+            "not compared with each other."
+        )
+        squares = image_map(inputs, intensity, measured, shifts[0].channel if shifts else None)
+        found.append(("image-map", title, _overview("image-map", title, intro, squares)))
+    if not shown:  # without masks to look at, one field per condition
+        named = set() if intensity is None else {f.path for f in standing_out(intensity)}
+        shots = field_shots(inputs, named)
+        fields = "".join(
+            picture_html(inputs.pictures.get(shot.key), condition, ", ".join(shot.channels))
+            for condition, shot in shots
+        )
+        if fields:
+            title = "One image per condition"
+            count = len({f.labels[0] for f in inputs.manifest.files})
+            intro = "One example of each condition, each with its own display range."
+            if count > len(shots):
+                intro += f" The first {len(shots)} of {count} conditions."
+            body = f'<div class="pictures">{fields}</div>'
+            found.append(("fields", title, _overview("fields", title, intro, body)))
+    return found
 
 
 def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
@@ -105,16 +131,24 @@ def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
         data_section(inputs),
         identity_section(inputs),
         repeats_section(inputs, figures),
-        images_section(inputs, vignettes_html(inputs.vignettes)),
+        images_section(inputs),
         qc_section(inputs, figures),
         masks_section(inputs),
         conditions_section(inputs, figures),
         limits_section(),
         provenance_section(inputs, outputs),
     ]
-    cards = [_glance(sections, comparison_text(inputs))]
-    cards += [card(s.key, s.title, s.chips, s.intro, s.body) for s in sections]
-    nav = [("glance", "At a glance")] + [(s.key, s.title) for s in sections]
+    found = actions(inputs, sections)
+    overviews = _overviews(inputs, any(a.kind == "look" for a in found))
+    cards = [todo_card(found), _checked_card(sections, comparison_text(inputs))]
+    cards += [action_card(a, i, len(found)) for i, a in enumerate(found, 1)]
+    cards += [markup for _, _, markup in overviews]
+    cards.append('<h2 class="details-title" id="details">All the details</h2>')
+    cards += [fold(s.key, s.title, s.chips, s.intro, s.body) for s in sections]
+    nav = [("todo", "Before you analyse"), ("checked", "What was checked")]
+    nav += [(f"action-{i}", f"{i}. {a.title}") for i, a in enumerate(found, 1)]
+    nav += [(key, title) for key, title, _ in overviews]
+    nav += [("details", "All the details")] + [(s.key, s.title) for s in sections]
     folder = inputs.manifest.experiment_root.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
     header = (
         f"Experiment folder {folder}: what preprocessing recorded, what was checked and what "
@@ -135,7 +169,7 @@ def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
             '<p class="note">The figures were left out: with them the page would pass '
             f"{MAX_PAGE_BYTES // 1024**2} MB. Their values are in the output files.</p>",
         )
-        page = page_html(TITLE, header, nav, [cards[0], note, *cards[1:]], ("", ""), sha)
+        page = page_html(TITLE, header, nav, [*cards[:2], note, *cards[2:]], ("", ""), sha)
     if len(page.encode("utf-8")) > MAX_PAGE_BYTES:  # still too large: the summary only
         note = card(
             "too-large",
@@ -145,7 +179,8 @@ def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
             '<p class="note">Only the summary is shown: the sections would pass '
             f"{MAX_PAGE_BYTES // 1024**2} MB. Every value is in the output files.</p>",
         )
-        page = page_html(TITLE, header, nav[:1], [cards[0], note], ("", ""), sha)
+        first = [todo_card(found, False), _checked_card(sections, comparison_text(inputs), False)]
+        page = page_html(TITLE, header, nav[:2], [*first, note], ("", ""), sha)
     return page
 
 
@@ -175,5 +210,4 @@ __all__ = [
     "failure_page",
     "plotly_js",
     "render_page",
-    "vignettes_html",
 ]

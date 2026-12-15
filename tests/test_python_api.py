@@ -513,7 +513,7 @@ def test_the_steps_before_the_run_decode_no_pixel(tmp_path):
     assert calls.total > 0  # the run reads the pixels (the spy sees them)
     from morphobricks_preprocessing.run import report_step
 
-    previews, real = [], report_step.vignettes
+    previews, real = [], report_step.read_pictures
 
     def counted(*args, **kwargs):  # the report page's previews (#573), bounded and checked
         before = calls.total
@@ -521,12 +521,12 @@ def test_the_steps_before_the_run_decode_no_pixel(tmp_path):
         previews.append(calls.total - before)
         return found
 
-    report_step.vignettes = counted
+    report_step.read_pictures = counted
     try:
         with decoder_spy() as calls:
             assert mp.preprocess_dataset(mp.plan_preprocessing(root, out)).written
     finally:
-        report_step.vignettes = real
+        report_step.read_pictures = real
     # Unchanged images are not read again: the only decodes are the report page's previews.
     assert previews and calls.total == sum(previews), (calls.counts, previews)
 

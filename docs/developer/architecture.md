@@ -332,8 +332,9 @@ outputs. `python tools/check.py` runs the gates; see [development.md](developmen
 
 ## 13. The HTML report
 
-Each completed run publishes `report.html`, one self-contained page with "At a glance" and the
-sections in the design's reading order ([html-report.md](design/html-report.md), contract
+Each completed run publishes `report.html`, one self-contained page that opens with
+what to look at before the analysis, then the sections in the design's reading order
+([html-report.md](design/html-report.md), contract
 §9.5):
 
 - `run/report_step.py`: `write_run_page` writes the page into `.publish/` from what the run holds
@@ -341,7 +342,9 @@ sections in the design's reading order ([html-report.md](design/html-report.md),
   `report_page.failure_page` and the publication goes on. `refresh_page` rewrites it after the
   mask step, under the lock.
 - `report_page_model.PageInputs` holds everything one page shows, all of one generation;
-  `report_page.render_page` renders it, with the sections in `report_page_*.py` and the shared
+  `report_page.render_page` renders it: the action cards (`report_page_actions`), the plots
+  (`report_page_svg`), the pictures (chosen by `report_page_shots`, read by
+  `report_page_pictures`) and the sections in `report_page_*.py` and the shared
   kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.
 - The page holds no clock, worker count, duration or absolute path, so it is deterministic.
 

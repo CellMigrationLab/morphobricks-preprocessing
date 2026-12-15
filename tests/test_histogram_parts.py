@@ -31,14 +31,9 @@ from morphobricks_preprocessing.histogram_pools import PoolBuilder, PoolOrderErr
 from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_model import RECOMPUTED
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
-from morphobricks_preprocessing.report_page_vignettes import vignettes
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 
 TABLE = "plane_histograms.parquet"
-
-
-def _no_vignettes(inputs, findings):
-    return vignettes((), inputs.experiment_root, None, False)
 
 
 @pytest.fixture(scope="module")
@@ -134,11 +129,11 @@ def test_a_negative_zero_is_left_to_the_whole_pool():
 
 
 def _pages(output, monkeypatch):
-    inputs = recorded_page_inputs(output, None, ((), (None, "")), _no_vignettes)
+    inputs = recorded_page_inputs(output, None, ((), (None, "")))
     names = ["report.html"]
     with monkeypatch.context() as patched:
         patched.setattr(report_page_source, "_in_parts", report_page_source._whole)
-        whole = recorded_page_inputs(output, None, ((), (None, "")), _no_vignettes)
+        whole = recorded_page_inputs(output, None, ((), (None, "")))
     return inputs, render_page(inputs, names), render_page(whole, names)
 
 
@@ -160,7 +155,7 @@ def test_a_refusal_while_reading_in_parts_reads_the_table_whole(many, monkeypatc
 
     monkeypatch.setattr(report_page_source, "_whole", whole)
     monkeypatch.setattr(histogram_pools.RepeatPools, "add", _refuse)
-    inputs = recorded_page_inputs(many, None, ((), (None, "")), _no_vignettes)
+    inputs = recorded_page_inputs(many, None, ((), (None, "")))
     assert calls and inputs.findings.source == RECOMPUTED
 
 
@@ -185,7 +180,7 @@ def test_the_mask_step_never_reads_the_whole_table(tmp_path, monkeypatch):
 def _peak(output) -> int:
     tracemalloc.start()
     try:
-        recorded_page_inputs(output, None, ((), (None, "")), _no_vignettes)
+        recorded_page_inputs(output, None, ((), (None, "")))
         return tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()

@@ -1,0 +1,418 @@
+"""The pictures of the report page (design html-report.md sections 3b and 7).
+
+What these tests hold: outlines lie on the pixels they belong to; a mask has one colour on the
+whole page; every limit holds; and no picture is shown of an image or a mask that is not the one
+the run recorded.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import replace
+
+import numpy as np
+import pytest
+import tifffile
+
+from morphobricks_preprocessing import report_page_pictures as pictures
+from morphobricks_preprocessing import testing
+from morphobricks_preprocessing.cli import main
+from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
+from morphobricks_preprocessing.preview_render import outline
+from morphobricks_preprocessing.report_page import render_page
+from morphobricks_preprocessing.report_page_model import (
+    CHECKED,
+    NO_LONGER,
+    REFUSED,
+    DrawnMask,
+    MaskFileState,
+    MaskPage,
+    Picture,
+    Shot,
+)
+from morphobricks_preprocessing.report_page_shots import (
+    FIELDS,
+    PAIRS,
+    field_shots,
+    plan,
+)
+from morphobricks_preprocessing.report_page_source import recorded_page_inputs
+from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
+from morphobricks_preprocessing.testing import make_clean_run
+from report_page_fixtures import SPREAD, card, intensity, with_findings
+
+
+@pytest.fixture(scope="module")
+def run(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("actions")
+    return make_clean_run(folder, axes="CYX", shape=(2, 64, 64), mask_types=("Cells",))
+
+
+@pytest.fixture(scope="module")
+def inputs(run):
+    found = recorded_page_inputs(run.output, run.experiment, ((), (None, "")))
+    return replace(found, description=None)  # repeats are then shown by their folder
+
+
+def shots_of(run, inputs):
+    """Return the planned shots and the masks with their fingerprints bound."""
+    return plan(inputs), prepare_mask_step(run.experiment, run.output).masks
+
+
+def test_each_condition_is_shown_with_its_mask_outlines(run, inputs):
+    shots, masks = shots_of(run, inputs)
+    fields = [s for s in shots if s.masks]
+    assert len(fields) == len({f.labels[0] for f in inputs.manifest.files})
+    shown = pictures.read_pictures(inputs, shots, run.experiment, masks)
+    for shot in fields:
+        found = shown[shot.key]
+        assert found.png is not None, found.reason
+        plain = pictures.read_pictures(inputs, [replace(shot, masks=())], run.experiment, masks)[
+            shot.key
+        ]
+        assert found.png != plain.png
+    page = render_page(replace(inputs, pictures=shown), ())
+    assert "See whether the masks follow the image" in page and "Yellow lines: Cells" in page
+
+
+def test_the_run_writes_the_pictures_into_its_page(run):
+    page = (run.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
+    assert page.count('<img src="data:image/png;base64,') >= 2
+    assert "Not shown" not in page
+
+
+def test_a_region_is_tinted_outside_and_objects_are_outlined():
+    plane = np.full((8, 8), 100, np.uint16)
+    plane[0, 0], plane[7, 7] = 0, 200
+    labels = np.zeros((8, 8), np.uint16)
+    labels[2:6, 2:6] = 1
+    region = Shot("k", "a", ("c",), masks=(DrawnMask("Tissue", "m", True),))
+    objects = replace(region, masks=(DrawnMask("Cells", "m", False),))
+    seen = {}
+    for shot in (region, objects):
+        calls = []
+        real, pictures.png_bytes = pictures.png_bytes, lambda p, keep=calls: keep.append(p) or b""
+        try:
+            pictures._drawn(shot, [plane], [labels], (0.0, 200.0))
+        finally:
+            pictures.png_bytes = real
+        seen[shot.masks[0].mask_id] = calls[0]
+    grey = seen["Tissue"][2:6, 2:6]
+    assert (grey[..., 0] == grey[..., 2]).all()  # inside: untouched grey
+    assert (seen["Tissue"][0:2, :, 2] > seen["Tissue"][0:2, :, 0]).all()  # outside: blue
+    assert tuple(seen["Cells"][2, 2]) == pictures.OUTLINES[0]
+
+
+def drawn_by(monkeypatch):
+    """Keep the pixels of each picture made."""
+    seen, real = [], pictures.png_bytes
+    monkeypatch.setattr(pictures, "png_bytes", lambda p: seen.append(p) or real(p))
+    return seen
+
+
+@pytest.mark.parametrize("axes", ["YX", "TYX"])
+def test_outlines_lie_exactly_on_the_plane_and_crop_shown(tmp_path, monkeypatch, axes):
+    shape = (700, 900) if axes == "YX" else (5, 700, 900)
+    labels = np.zeros(shape, np.uint16)
+    for t, plane in enumerate(labels.reshape(-1, 700, 900)):  # another place in every plane
+        plane[200 + 20 * t : 260 + 20 * t, 300 + 10 * t : 420 + 10 * t] = 1
+        plane[430:437, 500:590] = 2
+
+    def write(path, _yx):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tifffile.imwrite(path, labels, photometric="minisblack", metadata={"axes": axes})
+
+    monkeypatch.setattr(testing, "_write_mask", write)
+    wide = make_clean_run(tmp_path, axes=axes, shape=shape, mask_types=("Cells",))
+    inputs = recorded_page_inputs(wide.output, wide.experiment, ((), (None, "")))
+    shots, masks = shots_of(wide, inputs)
+    shot = next(s for s in shots if s.masks)
+    seen = drawn_by(monkeypatch)
+    shown = pictures.read_pictures(inputs, [shot], wide.experiment, masks)[shot.key]
+    assert shown.png is not None, shown.reason
+    plane = labels.reshape(-1, 700, 900)[0]  # a time series is shown at its first time
+    middle = plane[175:525, 275:625][::2, ::2]  # half of the short side, around the middle
+    yellow = (seen[0] == pictures.OUTLINES[0]).all(axis=2)
+    assert yellow.any() and np.array_equal(yellow, outline(middle))
+
+
+def test_a_mask_keeps_its_colour_in_every_condition(inputs):
+    first, second = sorted({f.labels[0] for f in inputs.manifest.files})
+    images = {f.labels[0]: f.relative_path for f in inputs.manifest.files}
+    page = MaskPage(
+        declared=(("Cells", "Cells", "instances"), ("Nuclei", "Nuclei", "instances")),
+        files=(
+            MaskFileState("Cells", "c.tif", images[first], CHECKED),
+            MaskFileState("Nuclei", "n1.tif", images[first], CHECKED),
+            MaskFileState("Nuclei", "n2.tif", images[second], CHECKED),
+        ),
+    )
+    found = replace(inputs, masks=page)
+    shots = dict(field_shots(found, set()))
+    assert [(m.mask_id, m.colour) for m in shots[first].masks] == [("Cells", 0), ("Nuclei", 1)]
+    assert [(m.mask_id, m.colour) for m in shots[second].masks] == [("Nuclei", 1)]
+    shown = {s.key: Picture(s, png=b"x") for s in shots.values()}
+    body = card(replace(found, pictures=shown), "See whether the masks").body
+    assert "Yellow lines: Cells; light blue lines: Nuclei." in body
+    only = replace(page, files=page.files[:1])
+    found = replace(inputs, masks=only, pictures=shown)
+    assert list(dict(field_shots(found, set()))) == [first]
+    assert (
+        f"No picture of {second}: none of these masks" in card(found, "See whether the masks").body
+    )
+
+
+def test_a_field_avoids_named_images_and_images_without_a_mask(inputs):
+    condition = min(f.labels[0] for f in inputs.manifest.files)
+    paths = sorted(f.relative_path for f in inputs.manifest.files if f.labels[0] == condition)
+    assert dict(field_shots(inputs, set()))[condition].path == paths[0]
+    assert dict(field_shots(inputs, {paths[0]}))[condition].path == paths[1]
+    files = tuple(f for f in inputs.masks.files if f.image != paths[0])
+    fewer = replace(inputs, masks=replace(inputs.masks, files=files))
+    assert dict(field_shots(fewer, {paths[1]}))[condition].path == paths[1]
+
+
+def test_a_replaced_mask_is_named_and_never_drawn(tmp_path):
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 64, 64), mask_types=("Cells",))
+    masks = sorted(clean.masks.rglob("*.tif"))
+    other = np.zeros((64, 64), np.uint16)
+    other[40:60, 3:20] = 7
+    tifffile.imwrite(masks[0], other)
+    describe_masks(prepare_mask_step(clean.experiment, clean.output))
+    page = (clean.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
+    assert "1 mask file no longer as recorded" in page
+    assert "run preprocessing again, then the mask step" in page
+    name = masks[0].relative_to(clean.masks).as_posix()
+    assert f"<li>{name}: the file changed, or is missing, since the run" in page
+    body = page.split("See whether the masks follow the image</h2>")[1].split("</section>")[0]
+    assert masks[0].name not in body and "data:image/png" in body  # another field is shown
+
+
+def test_every_mask_refused_for_a_condition_is_said(inputs):
+    files = tuple(
+        replace(f, state=REFUSED, message="values 1 and 3") if f.image.startswith("ctrl") else f
+        for f in inputs.masks.files
+    )
+    found = replace(inputs, masks=replace(inputs.masks, files=files))
+    assert "ctrl" not in dict(field_shots(found, set()))
+    shown = card(found, "2 mask files refused")
+    assert shown.kind == "problem" and "values 1 and 3" in shown.body
+    changed = tuple(
+        replace(f, state=NO_LONGER, message="m", changed=True) for f in inputs.masks.files
+    )
+    found = replace(inputs, masks=replace(inputs.masks, files=changed))
+    assert card(found, "4 mask files no longer as recorded")
+    assert not any(s.masks for _, s in field_shots(found, set()))
+
+
+def test_a_mask_taken_by_a_new_run_only_needs_the_mask_step(tmp_path):
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 64, 64), mask_types=("Cells",))
+    replaced = sorted((clean.masks / "Cells" / "ctrl").rglob("*.tif"))
+    for path in replaced:
+        other = np.zeros((64, 64), np.uint16)
+        other[20:40, 20:40] = 7
+        tifffile.imwrite(path, other, photometric="minisblack", metadata={"axes": "YX"})
+    places = ["--output", str(clean.output), "--masks", str(clean.masks)]
+    assert main(["run", str(clean.experiment), *places, "--axes", "CYX"]) == 0
+    page = (clean.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
+    assert "2 mask files to check again" in page and "no longer as recorded" not in page
+    assert "Run the mask step again: the files are the ones this run recorded." in page
+    assert "No picture of" not in page  # they are this run's masks, so they are shown
+    describe_masks(prepare_mask_step(clean.experiment, clean.output))
+    page = (clean.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
+    assert "to check again" not in page
+
+
+def test_a_deleted_mask_is_named_after_the_mask_step_too(tmp_path):
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 64, 64), mask_types=("Cells",))
+    gone = min((clean.masks / "Cells" / "ctrl").rglob("*.tif"))
+    gone.unlink()
+    describe_masks(prepare_mask_step(clean.experiment, clean.output))
+    page = (clean.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
+    assert "1 mask file no longer as recorded" in page and "or is missing, since" in page
+    body = page.split("See whether the masks follow the image</h2>")[1].split("</section>")[0]
+    assert "Not shown" not in body and "No picture of" not in body  # the other image is drawn
+
+
+def test_a_condition_with_only_a_mask_that_is_not_drawn_is_named(inputs):
+    images = {f.labels[0]: f.relative_path for f in inputs.manifest.files}
+    page = MaskPage(
+        declared=tuple((m, m, "instances") for m in ("Cells", "Nuclei", "Vesicles")),
+        files=(
+            MaskFileState("Cells", "c.tif", images["ctrl"], CHECKED),
+            MaskFileState("Nuclei", "n.tif", images["ctrl"], CHECKED),
+            MaskFileState("Vesicles", "v.tif", images["drug"], CHECKED),
+        ),
+    )
+    found = replace(inputs, masks=page)
+    shown = {s.key: Picture(s, png=b"x") for _, s in field_shots(found, set())}
+    body = card(replace(found, pictures=shown), "See whether the masks").body
+    assert "No picture of drug" in body and "The first" not in body
+
+
+def test_reduced_planes_do_not_keep_the_whole_plane(run, inputs):
+    shots, masks = shots_of(run, inputs)
+    shot = next(s for s in shots if s.masks)
+    reader = pictures._Reader(inputs, run.experiment, masks, False)
+    planes, labels, _ = reader.planes(shot)
+    assert planes and labels and all(p.base is None for p in (*planes, *labels))
+
+
+def test_the_pictures_of_a_group_share_their_grey_range(run, inputs):
+    paths = sorted(f.relative_path for f in inputs.manifest.files)[:2]
+    channel = inputs.manifest.files[0].channel_ids[:1]
+    alone = [Shot(f"a{i}", p, channel) for i, p in enumerate(paths)]
+    both = [replace(s, group="g") for s in alone]
+    one = pictures.read_pictures(inputs, alone, run.experiment, None)
+    two = pictures.read_pictures(inputs, both, run.experiment, None)
+    ends = {(p.low, p.high) for p in two.values()}
+    assert ends == {(min(p.low for p in one.values()), max(p.high for p in one.values()))}
+
+
+def test_a_picture_over_its_size_is_halved_then_refused(run, inputs, monkeypatch):
+    shot = Shot("a", inputs.manifest.files[0].relative_path, ("C1",))
+    shot = replace(shot, channels=inputs.manifest.files[0].channel_ids[:1])
+    seen = drawn_by(monkeypatch)
+    whole = pictures.read_pictures(inputs, [shot], run.experiment, None)["a"]
+    monkeypatch.setattr(pictures, "MAX_PNG", len(whole.png) - 1)
+    half = pictures.read_pictures(inputs, [shot], run.experiment, None)["a"]
+    assert seen[-1].shape[0] * 2 == seen[0].shape[0] and half.note == "shown at half size"
+    monkeypatch.setattr(pictures, "MAX_PNG", 10)
+    none = pictures.read_pictures(inputs, [shot], run.experiment, None)["a"]
+    assert none.png is None and none.reason == "its picture is over the size limit"
+    monkeypatch.setattr(pictures, "MAX_PNG", 120_000)
+    monkeypatch.setattr(pictures, "MAX_TOTAL_PNG", len(whole.png))
+    many = [replace(shot, key=k) for k in "ab"]
+    made = pictures.read_pictures(inputs, many, run.experiment, None)
+    assert made["a"].png and made["b"].png is None and made["b"].reason == pictures.LEFT_OUT
+
+
+def test_a_mask_other_than_the_manifest_s_is_not_drawn(run, inputs):
+    """Even when the file is unchanged since its header was read."""
+    shots, bound = shots_of(run, inputs)
+    shot = next(s for s in shots if s.masks)
+    files = [{**f, "size": f["size"] + 1} for f in inputs.manifest.masks["files"]]
+    manifest = replace(inputs.manifest, masks={**inputs.manifest.masks, "files": files})
+    other = replace(inputs, manifest=manifest)
+    shown = pictures.read_pictures(other, [shot], run.experiment, bound)[shot.key]
+    assert shown.png is None and "its mask is not the one the run recorded" in shown.reason
+
+
+@pytest.mark.parametrize("which", ["image", "mask"])
+def test_a_change_while_reading_gives_no_picture(run, inputs, monkeypatch, which):
+    shots, masks = shots_of(run, inputs)
+    shot = next(s for s in shots if s.masks)
+    path = run.experiment / shot.path if which == "image" else run.masks / shot.masks[0].path
+    name = "read_window" if which == "image" else "read_mask_window"
+    real, before = getattr(pictures, name), path.stat()
+
+    def then_changed(*args, **kwargs):
+        found = real(*args, **kwargs)
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000))
+        return found
+
+    monkeypatch.setattr(pictures, name, then_changed)
+    try:
+        shown = pictures.read_pictures(inputs, [shot], run.experiment, masks)[shot.key]
+    finally:
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert shown.png is None and "changed while it was read" in shown.reason
+
+
+@pytest.mark.parametrize("which", ["image", "mask"])
+def test_a_changed_image_or_mask_is_not_shown(run, inputs, which):
+    shots, masks = shots_of(run, inputs)
+    shot = next(s for s in shots if s.masks)
+    path = run.experiment / shot.path if which == "image" else run.masks / shot.masks[0].path
+    before = path.stat()
+    try:
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000))
+        shown = pictures.read_pictures(inputs, [shot], run.experiment, masks)[shot.key]
+    finally:
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert shown.png is None and "changed since" in shown.reason
+    page = render_page(replace(inputs, pictures={shot.key: shown}), ())
+    assert f"Not shown: {shown.reason}." in page
+
+
+def test_a_content_change_during_the_read_gives_no_picture(run, inputs, monkeypatch):
+    shots, masks = shots_of(run, inputs)
+    shot = shots[0]
+    recorded = next(f for f in inputs.manifest.files if f.relative_path == shot.path)
+    digests = iter([recorded.content_sha256, "0" * 64])
+    monkeypatch.setattr(pictures, "current_content", lambda path, memo=None: next(digests))
+    shown = pictures.read_pictures(inputs, [shot], run.experiment, masks, verify=True)[shot.key]
+    assert shown.png is None and shown.reason == "its content changed while it was read"
+
+
+def test_an_unreadable_image_is_said_without_its_absolute_path(run, inputs, monkeypatch):
+    shots, masks = shots_of(run, inputs)
+
+    def fail(path, *args, **kwargs):
+        raise OSError(f"cannot read {path}")
+
+    monkeypatch.setattr(pictures, "plane_layout", fail)
+    roots = (str(run.experiment),)
+    shown = pictures.read_pictures(inputs, shots[:1], run.experiment, masks, roots)[shots[0].key]
+    assert shown.png is None and shown.reason.startswith("not readable: cannot read")
+    assert str(run.experiment) not in shown.reason
+
+
+def test_a_picture_that_cannot_be_drawn_is_said_without_an_absolute_path(run, inputs, monkeypatch):
+    def fails(*_args, **_kwargs):
+        raise ValueError(f"no room for {run.experiment}/x")
+
+    monkeypatch.setattr(pictures, "png_bytes", fails)
+    shots, masks = shots_of(run, inputs)
+    shown = pictures.read_pictures(inputs, shots[:1], run.experiment, masks)
+    (found,) = shown.values()
+    assert found.png is None and found.reason.startswith("not drawn: no room for")
+    assert str(run.experiment) not in found.reason
+
+
+def test_pictures_stay_within_their_limits_and_use_the_recorded_memory_limit(
+    run, inputs, monkeypatch
+):
+    shots, masks = shots_of(run, inputs)
+    many = [replace(s, key=f"{s.key}-{i}") for i in range(60) for s in shots]
+    seen = []
+    real = pictures.read_window
+
+    def spy(*args, **kwargs):
+        seen.append(kwargs["memory_limit"])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pictures, "read_window", spy)
+    shown = pictures.read_pictures(inputs, many, run.experiment, masks)
+    made = [p for p in shown.values() if p.png is not None]
+    assert sum(len(p.shot.channels) + len(p.shot.masks) for p in made) <= pictures.MAX_READS
+    assert sum(len(p.png) for p in made) <= pictures.MAX_TOTAL_PNG
+    assert all(p.reason == pictures.LEFT_OUT for p in shown.values() if p.png is None)
+    assert list(shown) == [s.key for s in many]
+    assert seen and set(seen) == {inputs.manifest.settings.memory_limit}
+    seen.clear()
+    whole = pictures.read_plane
+    monkeypatch.setattr(
+        pictures, "read_plane", lambda *a, **k: seen.append(k["memory_limit"]) or whole(*a, **k)
+    )
+    plain = [replace(s, masks=(), centre=False) for s in shots]
+    pictures.read_pictures(inputs, plain, run.experiment, masks)
+    assert seen and set(seen) == {inputs.manifest.settings.memory_limit}
+
+
+def test_the_plan_is_bounded(inputs):
+    values = {f"c{i:02d}": {"day1": [*SPREAD, (100, 9000 + i)]} for i in range(30)}
+    files = tuple(
+        replace(inputs.manifest.files[0], relative_path=f"c{i:02d}/day1/00.tif",
+                labels=(f"c{i:02d}", "day1", "single"))
+        for i in range(30)
+    )  # fmt: skip
+    found = with_findings(inputs, intensity(values))
+    found = replace(found, manifest=replace(inputs.manifest, files=files))
+    found = replace(found, masks=MaskPage())
+    shots = plan(found)
+    assert sum(s.key.startswith("field") for s in shots) == FIELDS
+    assert sum(s.key.startswith("image") for s in shots) == 2 * PAIRS
+    assert len({s.key for s in shots}) == len(shots)
+    page = render_page(replace(found, pictures={s.key: Picture(s, reason="r") for s in shots}), ())
+    assert f"Look at {PAIRS} images first, of 30 that stand out" in page

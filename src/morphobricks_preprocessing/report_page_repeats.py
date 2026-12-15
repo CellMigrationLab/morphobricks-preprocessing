@@ -37,7 +37,7 @@ def named_repeats(intensity: IntensityReport, channel: str, statistic: str) -> s
     }
 
 
-def _by_measurement(intensity: IntensityReport) -> dict[tuple[str, str], list[RepeatComparison]]:
+def by_measurement(intensity: IntensityReport) -> dict[tuple[str, str], list[RepeatComparison]]:
     """Return the comparisons with a ratio by ``(channel, statistic)``, one per condition."""
     groups: dict[tuple[str, str], list[RepeatComparison]] = {}
     for found in intensity.comparisons:
@@ -54,7 +54,7 @@ def shared_differences(inputs: PageInputs, intensity: IntensityReport) -> list[s
     counts; no cause is named as certain.
     """
     lines = []
-    for (channel, statistic), compared in _by_measurement(intensity).items():
+    for (channel, statistic), compared in by_measurement(intensity).items():
         named = [c for c in compared if intensity.is_named(c)]
         if named:
             lines.append(
@@ -64,7 +64,7 @@ def shared_differences(inputs: PageInputs, intensity: IntensityReport) -> list[s
     return lines
 
 
-def _dimmest(inputs: PageInputs, compared: Sequence[RepeatComparison]) -> str | None:
+def dimmest_repeat(inputs: PageInputs, compared: Sequence[RepeatComparison]) -> str | None:
     """Return the repeat that is the dimmest in every one of ``compared``, by its declared ID.
 
     None when it is not always the same one, or when two repeats are equally dim.
@@ -86,8 +86,8 @@ def found_everywhere(inputs: PageInputs, intensity: IntensityReport) -> list[str
     compared: one condition shows nothing shared.
     """
     shared = {}
-    for (channel, _), compared in _by_measurement(intensity).items():
-        dimmest = _dimmest(inputs, compared)
+    for (channel, _), compared in by_measurement(intensity).items():
+        dimmest = dimmest_repeat(inputs, compared)
         if len(compared) > 1 and dimmest and all(map(intensity.is_named, compared)):
             shared[f"{channel} ({dimmest} the dimmest)"] = None
     return list(shared)
@@ -117,7 +117,7 @@ def _difference(
     low, high = fold_text(ordered[0], limit), fold_text(ordered[-1], limit)
     size = f"{low}-fold" if low == high else f"{low} to {high}-fold"
     text = f"{size} in {len(named)} of {plural(compared, 'condition')} compared"
-    dimmest = _dimmest(inputs, named)
+    dimmest = dimmest_repeat(inputs, named)
     if len(named) == 1:
         where = f"; {dimmest} is the dimmest" if dimmest else ""
         return f"{text} ({named[0].condition}{where})."
@@ -171,8 +171,10 @@ def differences_html(inputs: PageInputs, intensity: IntensityReport) -> str:
 __all__ = [
     "HIGH",
     "MEDIAN",
+    "by_measurement",
     "comparisons_table",
     "differences_html",
+    "dimmest_repeat",
     "fold_text",
     "found_everywhere",
     "measure_name",
