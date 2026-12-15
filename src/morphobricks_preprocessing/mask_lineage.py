@@ -52,9 +52,10 @@ LINEAGE_FILENAME = "mask_lineage.jsonl"
 """The lineage file of one mask-type folder: one JSON line per output file."""
 TEMP_SUFFIX = ".conversion.tmp"
 """The ending of the helpers' temporary files (their names also start with a dot)."""
-INSPECTION_SUFFIX = ".inspection"
-"""A tissue mask's inspection folder, ``<position ID>.inspection`` beside the mask, marked by its
-``inspection.json`` (Spec ADR 0015 I1; :mod:`.he_tissue_inspection`): mask discovery skips it."""
+INSPECTION_FOLDER = "inspection"
+"""The folder of a mask type that holds its tissue masks' pictures, ``<mask ID>/inspection``, marked
+by its ``inspection.json`` (Spec ADR 0015 I1; :mod:`.he_tissue_inspection`): mask discovery skips
+it."""
 LINE_KEYS = (
     "source",
     "output",
@@ -243,14 +244,14 @@ def conversion_outputs(
 
 
 def staging_prefix(relative: str) -> str:
-    """Return the start of the hidden name an output's inspection folder is staged under.
+    """Return the start of the hidden name an output's inspection pictures are staged under.
 
     The folder is written in the masks folder as ``<prefix><random hex>`` + :data:`TEMP_SUFFIX`
     (``he_tissue_inspection.stage``); the prefix is derived from ``relative`` alone, so the
     rollback of that output finds a folder a stopped process left behind.
     """
     digest = hashlib.sha256(relative.encode("utf-8")).hexdigest()[:16]
-    return f".{digest}{INSPECTION_SUFFIX}."
+    return f".{digest}.{INSPECTION_FOLDER}."
 
 
 def remove_staged(masks_root: Path, relative: str) -> None:

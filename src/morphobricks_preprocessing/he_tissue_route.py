@@ -26,7 +26,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from .he_tissue_file import STRIP_BYTES
-from .he_tissue_inspection import Pictures, check_mode, folder_of, kept_note, published, stage
+from .he_tissue_inspection import Pictures, check_mode, kept_note, pictures_of, published, stage
 from .he_tissue_mask import (
     OUTPUT_AXES,
     SOURCE_AXES,
@@ -102,8 +102,9 @@ def he_tissue_mask(
 ) -> TissueMaskResult:
     """Write one position's tissue mask with its lineage line, on the route chosen first.
 
-    With ``inspection`` other than ``"none"``, its inspection pictures are written beside it
-    (:mod:`.he_tissue_inspection`); a reused mask keeps the inspection it was written with.
+    With ``inspection`` other than ``"none"``, its inspection pictures are written in the
+    mask type's ``inspection/`` (:mod:`.he_tissue_inspection`); a reused mask keeps the
+    inspection it was written with.
 
     Raises
     ------
@@ -144,8 +145,10 @@ def he_tissue_mask(
     return dataclasses.replace(
         result,
         execution=MappingProxyType(execution),
-        inspection=folder_of(ready.relative) if written else None,
-        inspection_note=None if result.published else kept_note(run, ready.relative, inspection),
+        inspection=pictures_of(ready.found, ready.relative) if written else None,
+        inspection_note=None
+        if result.published
+        else kept_note(run, ready.found, ready.relative, inspection),
     )
 
 
@@ -285,7 +288,8 @@ def _tiled_mask(
         return {key: line[key] for key in BM15_LINE_KEYS}
 
     roll_back_pending(run.masks_root, relative)
-    published(run, relative, staged, lambda: publish_file(run.masks_root, relative, write, finish))
+    published(run, found, relative, staged,
+              lambda: publish_file(run.masks_root, relative, write, finish))  # fmt: skip
     return published_result(run, found.relative_path, relative)
 
 

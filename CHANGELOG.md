@@ -15,10 +15,13 @@ v0.5.1: no run before v0.5.1 is read.)
   level 6, no predictor; the same pixels), and its
   `mask_lineage.jsonl` line ends with `purpose` `"tissue_region"`; both routes still write the
   same bytes (the tiled route compresses a checked working file, which needs the mask's
-  uncompressed size on disk meanwhile). Beside each mask, `<position>.inspection/` holds the
-  input and the mask over it, per channel, with `inspection.json` (`--inspection`,
-  `RouteChoice(..., inspection)`, default `"thumbnails"`; `"none"` writes nothing beside the
-  mask). A reused mask keeps its pictures and says so. Mask discovery skips these folders.
+  uncompressed size on disk meanwhile). `<mask ID>/inspection/<image key>/` in the masks folder
+  holds the input and the mask over it, per channel, with one `inspection.json` for every image of
+  the mask ID (`--inspection`, `RouteChoice(..., inspection)`, default `"thumbnails"`; `"none"`
+  writes only the mask). Each image's pictures are added when its mask is published
+  (`inspection_append`), over any number of runs; a folder that is not exactly `tissue-mask`'s is
+  refused before any read. A reused mask keeps its pictures and says so. Mask discovery skips the
+  folder.
   Contract §15.3.
 - **The consumer manifest, part 1 (Spec ADR 0009; roadmap C1).** An app that reads a run
   declares in `morphobricks_consumer.toml` the image dimensions it admits; the file is read in

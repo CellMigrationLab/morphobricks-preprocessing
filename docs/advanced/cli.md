@@ -1016,7 +1016,7 @@ morphobricks-preprocessing tissue-mask --output my_experiment_MorphoBricks_Prepr
 | `--route ROUTE` | `auto` (the whole image at once when it fits the memory budget, else by tiles), `whole_plane` or `tiled`; both write the same mask, and neither switches by itself after a refusal | `auto` |
 | `--memory-limit SIZE` | The working-memory budget of each mask, for example `4GiB` (read as `run --memory-limit` reads it); a route whose plan is over it is refused | `1GiB` |
 | `--workers N` | Threads computing the tiles of the tiled route; each needs its share of `--memory-limit`. The masks do not depend on it | `1` |
-| `--inspection MODE` | The pictures written beside each mask, in `<image name>.inspection/`: `thumbnails` (each channel and the mask over it, at most 1024 pixels a side), `none` (only the mask) or `full` (the same pictures: the mask is the full-resolution region). A reused mask keeps its pictures | `thumbnails` |
+| `--inspection MODE` | The pictures written for each mask, in `<mask ID>/inspection/`, one folder per image: `thumbnails` (each channel and the mask over it, at most 1024 pixels a side), `none` (only the mask) or `full` (the same pictures: the mask is the full-resolution region). A reused mask keeps its pictures | `thumbnails` |
 
 Inspect the masks (the notebook's preview, or the printed "kept" share) before declaring them.
 The rule, its limits, where the files go, retries and reuse, and how a run without a masks folder

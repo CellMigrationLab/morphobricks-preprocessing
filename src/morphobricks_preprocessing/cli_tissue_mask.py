@@ -144,7 +144,7 @@ def _with_route(tissue: argparse.ArgumentParser) -> argparse.ArgumentParser:
         "--inspection",
         default=THUMBNAILS,
         choices=INSPECTION_MODES,
-        help="the pictures written beside each mask, in <image>.inspection: thumbnails "
+        help="the pictures written for each mask, in <mask ID>/inspection: thumbnails "
         "(default) of the image as read and of the mask over it; none for the mask only; full "
         "writes the thumbnails too (the mask is the full-resolution region). A mask already "
         "written keeps its pictures. Does not change the masks",
@@ -257,7 +257,7 @@ def _image_line(image: str, result: object) -> str:
 
 
 def _pictures(result: object) -> str:
-    """Return what an image's line says of the inspection pictures beside its mask."""
+    """Return what an image's line says of the inspection pictures of its mask."""
     if result.inspection is not None:
         return f"; pictures in {result.inspection}"
     return "" if result.inspection_note is None else f". {result.inspection_note}"

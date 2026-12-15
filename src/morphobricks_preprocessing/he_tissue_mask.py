@@ -147,7 +147,7 @@ class TissueMaskResult:
         and budget and, for the tiled route, the tile and per-pixel window sizes, the halos,
         the passes and the workers.
     inspection
-        The inspection folder this call wrote beside the mask, relative to the masks folder
+        The folder of the pictures this call wrote, relative to the masks folder
         (Spec ADR 0015 I1; :mod:`.he_tissue_inspection`), or None (``"none"``, or a reused mask).
     inspection_note
         For a reused mask written with another ``inspection``: the sentence that says it keeps
@@ -442,7 +442,8 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
     staged = [stage(run, found, relative, rule, ready.inspection,
                     lambda: whole_plane_pictures(computed.pixels, keep))]  # fmt: skip
     output = keep.astype(np.uint8)
-    published(run, relative, staged, lambda: publish_mask(run.masks_root, relative, output, line))
+    published(run, found, relative, staged,
+              lambda: publish_mask(run.masks_root, relative, output, line))  # fmt: skip
     return published_result(run, found.relative_path, relative)
 
 

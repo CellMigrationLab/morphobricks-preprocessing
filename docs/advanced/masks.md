@@ -251,12 +251,17 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   complete rule and its digest, the exact installed code that computed it, the library versions
   and the mask's purpose, `tissue_region`. An image where nothing is kept gives an all-zero
   mask: a valid, empty region.
-- **Pictures to check each mask.** Beside each mask, `<image name>.inspection/` holds small
+- **Pictures to check each mask.** `<NEW_ID>/inspection/`, in the masks folder, holds one folder
+  per image (`<condition>/<repeat>/<technical repeat>/<image name>/`, for example
+  `HETissue/inspection/CTRL/rep1/single/a/`) of small
   pictures (at most 1024 pixels a side) of each colour channel as read (`input.R.png`, ...) and
-  of the mask drawn over it (`tissue.R.png`, ...), with `inspection.json`, which says what each
-  picture shows. `--inspection none` (Python `RouteChoice(..., inspection="none")`) writes
+  of the mask drawn over it (`tissue.R.png`, ...), and one `inspection.json` for all of
+  them, which says what each picture shows. `--inspection none` (Python `RouteChoice(..., inspection="none")`) writes
   only the mask; `full` writes the same pictures, as the mask itself is the full-resolution
-  region. The mask step never takes these folders for masks. A mask already saved and reused
+  region. The mask step never takes this folder for masks. Each image adds its own
+  pictures, so you can write the images in several runs. Do not add or remove single files there:
+  `tissue-mask` then refuses to add to the folder and says what to do. To remove one image's
+  pictures, delete its whole folder. A mask already saved and reused
   keeps the pictures it was written with; the command says so when you asked for others.
 - **Masks written by an earlier version** (uncompressed, without a recorded purpose) are not
   reused, overwritten or added to: `tissue-mask` refuses their mask ID before reading anything

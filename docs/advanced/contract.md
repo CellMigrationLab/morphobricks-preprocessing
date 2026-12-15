@@ -1434,8 +1434,8 @@ declared ID, a case collision with a declared mask ID or source type, a mask typ
 without a published `he_tissue_mask` line); a mask type holding a tissue mask written before
 compression and `purpose` (below); an existing output whose line differs from this call
 in anything known before the read; an `inspection` other than the three values, an image key
-the inspection writer cannot name (§24) or something other than a leftover inspection folder
-where the new mask's goes (below). The plane is read with `RunInputs.read_plane` and its
+the inspection writer cannot name (§24) or an `inspection/` the new mask's pictures cannot go
+into (below). The plane is read with `RunInputs.read_plane` and its
 fingerprint checked again after the read.
 
 **Output (Spec ADR 0015 I3: a registered mask).** One `uint8` `(Y, X)` file, `1` kept and `0`
@@ -1529,7 +1529,8 @@ writing an image computed by tiles. The command line shows no picture. The mask 
 recorded override item, or null), `pixel_size` (the recorded X and Y size, unit and source, or
 null; information only), `fractions` (`kept`, `nuclei`, `red_cells`, `background` of all pixels,
 and `od_floored`), `helper` `morphobricks_preprocessing.RunInputs.he_tissue_mask`,
-`helper_version`, `purpose` `"tissue_region"` (Spec ADR 0015 I3: one of `tissue_region`,
+`helper_version`, `purpose` `"tissue_region"` (the last key, Spec ADR 0005 BM15 as amended on
+15 December 2026, ADR 0015 I3: one of `tissue_region`,
 `cells`, `nuclei`, `fibres`, in the producer record only; a reader refuses another value under
 `he_tissue_mask`). A code identity is verified only for a non-editable install whose `RECORD` is
 readable (its exact bytes hashed), every hashed file unchanged, at least one import package
@@ -1548,7 +1549,7 @@ strips of the planned height) before its digest is compared.
 **Masks written before compression and `purpose`** (preprocessing up to this release:
 uncompressed, one strip, a line without `purpose`; Spec ADR 0015 F3). Their lines are still read
 (ADR 0005, owner decision 13: a version set applies to requests and reuse, not to reading old
-records). Neither ADR nor this contract migrates them, so they are **never reused and never mixed
+records). They are never migrated (ADR 0005, owner note of 15 December 2026), so they are **never reused and never mixed
 with new masks**: a call on a mask type whose `mask_lineage.jsonl` holds such a line is refused
 for every image, before any pixel is read, naming the masks and the rebuild (another output mask
 ID, declared `binary` and checked by the mask step; or the old mask type removed and the command
@@ -1557,31 +1558,51 @@ collision ("stored uncompressed").
 
 **Inspection outputs (Spec ADR 0015 I1, I2; `he_tissue_inspection`).** `inspection =
 "thumbnails"` (the default; the command's `--inspection`, `RouteChoice(..., inspection)`),
-`"none"` or `"full"`, outside the identity (§24). Beside each mask it publishes, the helper
-writes `<output mask ID>/<the image's folders>/<position ID>.inspection/`, one inspection
-folder per mask (masks of one ID are written image by image), through §24's writer: its
-`inspection.json` (`brick` `"tissue-mask"`) and `<image key>/input.<channel>.png` (the RGB plane
-as read, `colour_scale` `"measured"`, limits 0 and 255) and `<image key>/tissue.<channel>.png`
-(the mask, a boolean region, over that channel), for each of the image's channel IDs. That is
-the declared inventory (`he_tissue_inspection.declaration()`; IC1 checks the folder before the
-mask is published). Neither picture is declared `full`: the mask file is the full-resolution
-region, so `"full"` writes the same pictures (`inspection.json` records `"full"`). `"none"`
-renders and writes nothing beside the mask. The pictures come from what the run measured: the
+`"none"` or `"full"`, outside the identity (§24). The pictures go to
+`<output mask ID>/inspection/<image key>/` in the masks folder, for example
+`HETissue/inspection/CTRL/rep1/single/a/tissue.R.png`: ADR 0015 I1's
+`<output>/inspection/<image key>/`, where `<output>` is the folder this command writes, the
+mask-type folder. It is never the preprocessing run folder: a generated mask leaves "the run
+folder [...] unchanged" (ADR 0015 IC5), and ADR 0007 RE9 keeps every output out of it. It is not
+the root of the masks folder either, where each folder is a mask type and two mask IDs would
+share one image key. One `inspection/`, with one `inspection.json` (`brick` `"tissue-mask"`)
+at its root, serves every image of the mask ID. Written through §24's writer, it holds for each
+of an image's channel IDs `<image key>/input.<channel>.png` (the RGB plane as read,
+`colour_scale` `"measured"`, limits 0 and 255) and `<image key>/tissue.<channel>.png` (the mask,
+a boolean region, over that channel). That is the declared inventory
+(`he_tissue_inspection.declaration()`; IC1 checks an image's pictures before its mask is
+published); the stain maps and the regions the rule leaves out are not in it yet. Neither picture
+is declared `full`: the mask file is the full-resolution region, so `"full"` writes the same
+pictures (`inspection.json` records `"full"`). `"none"` renders and writes nothing but the mask.
+The pictures come from what the run measured: the
 whole-plane route reduces the plane and the mask it holds; the tiled route reduces each
 channel's row bands as its source passes read them (regrouped on the thumbnail's blocks) and the
-mask by windows of its working file, once checked; both give the same bytes (§23). The folder is
-written under a hidden temporary name in the masks folder (`mask_lineage.staging_prefix`, from
-the mask's path), checked, then renamed into place once the mask is published; a failure before
-that leaves nothing, and a staged folder a stopped process or a failed rename left is removed by
-the next call for that mask (`roll_back_pending`, and before any read). A leftover inspection
-folder of a mask no longer there is replaced when the mask is written again only when it holds
-exactly the pictures `tissue-mask` writes for that image and its `inspection.json` (`brick`
-`"tissue-mask"`), nothing else; anything else there is refused before any read and never
-removed. A reused mask keeps the inspection it was written with (owner answer 3):
+mask by windows of its working file, once checked; both give the same bytes (§23).
+
+Masks are published image by image, and so are their pictures. Each image's are written under a
+hidden temporary name in the masks folder (`mask_lineage.staging_prefix`, from the mask's path),
+checked, then moved into `inspection/` once the mask is published (§24, `put_image`); the folder
+therefore holds the images written so far (a run of some images, `--image`, adds those; a later
+run adds the others), and no run touches another image's pictures. A failure before
+the mask is published leaves nothing, and a staged folder a stopped process or a failed rename left is removed by
+the next call for that mask (`roll_back_pending`, and before any read), which also drops the
+entries of `inspection.json` whose pictures were not put in place. A mask published just before
+the process stopped is then reused without pictures, and says so.
+
+Before any read, a new mask is refused when `inspection/` is not exactly what its `inspection.json`
+names (a file or folder added, a picture missing, no record, another brick's, a link); when it was
+written with another `inspection` (its one record names one value); or when what it holds for this
+image is not exactly the pictures `tissue-mask` writes for it. Those, left by a mask no longer
+there, are replaced when the mask is written again, and refused with `"none"`, which writes none
+in their place. Nothing else is ever removed or overwritten. With pictures, an image in a
+condition folder named `inspection` is refused too: its mask would be in that folder.
+
+A reused mask keeps the inspection it was written with (owner answer 3):
 `TissueMaskResult.inspection_note` and the command say so when another was asked (a reused mask
-without an inspection folder is said to have none, without guessing why); `TissueMaskResult.inspection` names the folder a call wrote. Mask
-discovery skips a folder named `*.inspection` holding `inspection.json` below a type folder, so
-the mask step never takes the pictures for masks. Memory: both plans count the pictures,
+without pictures is said to have none, without guessing why); `TissueMaskResult.inspection` names
+the folder of the pictures a call wrote. Mask discovery skips `<mask type>/inspection/` when it
+holds `inspection.json`, so the mask step never takes the pictures for masks. The pictures are in
+no run record: `tissue-mask` writes none. Memory: both plans count the pictures,
 `B_INSPECTION` = 128 bytes per thumbnail pixel (measured 113-117; at most 128 MiB).
 
 **Reading.** `mask_lineage.read_lineage` selects the schema by `operation`: BM12's two operations
@@ -2190,8 +2211,8 @@ with the reference zlib.
 ## 24. Inspection outputs: the setting, the inventory, the folder (Spec ADR 0015 I1, I1a, I2)
 
 Preprocessing holds the pieces every brick's orchestration shares (it has no entry of its own,
-§21, and its own run writes no `inspection/`; `tissue-mask` writes one inspection folder beside
-each mask it publishes, §15.3).
+§21, and its own run writes no `inspection/`; `tissue-mask` writes one `inspection/` in the folder
+of each mask ID, image by image, §15.3).
 
 **The setting** (`inspection_inventory`). `[common] inspection = "thumbnails" | "none" |
 "full"`, the same in every brick: a brick declares `common.inspection` in `entry_settings.json`
@@ -2259,6 +2280,17 @@ byte-identical folders (IC2).
 value is reused for a request with another and keeps its inspection; `reuse_note(recorded
 settings, requested)` is the sentence a brick prints then.
 
+**Image by image** (`inspection_append`). A producer that publishes image by image (`tissue-mask`)
+writes each image's pictures with `InspectionWriter` into a staged folder of their own, and
+`put_image(staged, folder, brick, key)` moves them into the one `inspection/`, merging their
+entries into its `inspection.json`: the result is, byte for byte, the folder the writer gives for
+all its images at once, in whatever order they came. `read_folder` refuses a folder that is not
+exactly what its `inspection.json` (of that `brick`) names; system files (`.DS_Store`) are
+ignored. The first image's staged folder becomes `inspection/` by one rename; for the next ones
+the record names the pictures first, then their folder is renamed into place. An image named with
+none of its pictures there is *pending* (a stopped process): it is ignored, and `drop_pending`
+removes its entries. One process at a time writes a folder.
+
 ## Where each guarantee is enforced
 
 This index maps classes of requirements in this contract to the Spec decisions they come from,
@@ -2295,7 +2327,7 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Channel-identity check (offsets, limits, pairs) | — | §9, §14.1 | `test_channel_identity.py`, `test_channel_identity_pairs.py`, `test_channel_identity_run.py`; gates G3, G6 (`OFFSET_FRACTION`, `PAIR_TOLERANCE`); Review: the simulation rates | `channel_identity.py`, `channel_identity_model.py`, `channel_identity_text.py` |
 | Masks: discovery, headers, strict binary, scan & relationships | ADR 0005 BM11 | §15, §15.1 | `test_masks.py`, `test_masks_v040.py`, `test_mask_lossy_codec.py`, `test_binary_check_rule.py`, `test_spec_binary_masks.py`, `test_mask_scan.py`, `test_mask_ties.py`, `test_mask_hierarchy_cycles.py`, `test_ignored_masks.py`; gates G3, G6 (`INSIDE_*`, `SAME_OBJECTS_*`, `GROUPED_*`, `CONNECTIVITY`) | `masks/`, `mask_checks.py`, `mask_rules.py`, `mask_scan.py`, `mask_pairs.py`, `mask_pieces.py` |
 | Mask conversion helpers & lineage | ADR 0005 BM12 | §15.2, §16 | `test_spec_mask_conversion.py`, `test_spec_class_conversion.py`, `test_lineage_reader_dispatch.py`, `test_cli_convert_mask.py`, `test_notebook_mask_conversion.py` | `mask_conversion.py`, `mask_lineage.py`, `lineage_schema.py`, `dataset_mask_convert.py` |
-| H&E tissue mask (run and array routes) | ADR 0005 BM15; ADR 0015 | §15.3, §15.4 | `test_he_tissue_rule.py`, `test_he_tissue_mask.py`, `test_he_tissue_v2.py`, `test_he_tissue_array.py`, `test_he_tissue_core_only.py`, `test_he_tissue_consumer_gate.py`, `test_he_tissue_white.py`, `test_he_tissue_tiles_exact.py`, `test_he_tissue_tiles_pieces.py`, `test_he_tissue_tiles_route.py`, `test_he_tissue_tiles_integrity.py`, `test_he_tissue_registered.py` (ADR 0015 I1-I3: compression, `purpose`, inspection, earlier masks), `test_code_identity.py`; gate G6 (`WHITE_PERCENTILE`) | `he_tissue_rule.py`, `he_tissue_compute.py`, `he_tissue_mask.py`, `he_tissue_reuse.py`, `he_tissue_file.py`, `he_tissue_inspection.py`, `he_tissue_tiled.py`, `he_tissue_tiles.py`, `he_tissue_route.py`, `he_tissue_thumbnail.py`, `he_tissue_array.py`, `run_inputs_tissue.py`, `code_identity.py` |
+| H&E tissue mask (run and array routes) | ADR 0005 BM15; ADR 0015 | §15.3, §15.4 | `test_he_tissue_rule.py`, `test_he_tissue_mask.py`, `test_he_tissue_v2.py`, `test_he_tissue_array.py`, `test_he_tissue_core_only.py`, `test_he_tissue_consumer_gate.py`, `test_he_tissue_white.py`, `test_he_tissue_tiles_exact.py`, `test_he_tissue_tiles_pieces.py`, `test_he_tissue_tiles_route.py`, `test_he_tissue_tiles_integrity.py`, `test_he_tissue_registered.py` (ADR 0015 I1-I3: compression, `purpose`, inspection, earlier masks), `test_he_tissue_inspection_folder.py` (the shared `inspection/`), `test_code_identity.py`; gate G6 (`WHITE_PERCENTILE`) | `he_tissue_rule.py`, `he_tissue_compute.py`, `he_tissue_mask.py`, `he_tissue_reuse.py`, `he_tissue_file.py`, `he_tissue_inspection.py`, `he_tissue_tiled.py`, `he_tissue_tiles.py`, `he_tissue_route.py`, `he_tissue_thumbnail.py`, `he_tissue_array.py`, `run_inputs_tissue.py`, `code_identity.py` |
 | Segmentation hand-off & Cellpose | ADR 0015 | §15.5 | `test_segmentation_handoff.py`, `test_segmentation_record.py`, `test_segmentation_case_folder.py`, `test_segmentation_cellpose*.py` (stubbed); Review: real-Cellpose behaviour (not run by default) | `segmentation_handoff.py`, `segmentation_record.py`, `segmentation_cellpose*.py` |
 | Shared rules for other bricks (owned here, not copied) | ADR 0014; ADR 0005 | §16, §20 | Ownership rule `RESERVED_NAMES` (`tools/check.py --rules`), `test_brick_api_surface.py`, `test_header_axes.py`, `test_check_sources.py`, `test_label_binary.py`; Review: names not in `RESERVED_NAMES` (`label_binary`, `border_labels`, `fit_scaling`, `mask_name_issues`) | `physical_sizes.py`, `masks/labels.py`, `masks/binary.py`, `metadata.py`, `sources.py`, `run_inputs_error.py` |
 | Named-axis copies (`convert`, record v4, projection) | — | §17 | `test_convert.py`, `test_convert_integrity.py`, `test_convert_links.py`, `test_convert_partials.py`, `test_conversion_record_v4.py`, `test_ome_zarr_copy.py`, `test_projection_record_strict.py`, `test_run_projection.py`; Review: Windows long paths and non-POSIX liveness | `conversion*.py`, `copy_axes.py`, `ome_zarr_copy.py`, `projection*.py`, `run_inputs_projection.py` |
@@ -2309,4 +2341,4 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Thin routes & route equivalence | ADR 0014 | §0, §9.2 | `test_route_equivalence.py`, `test_notebook_*.py` (headless); gates G9, G10, G14; Review: notebook text and layout | `workflow.py`, `cli*.py`, `notebook*.py` |
 | Documentation links & examples | — | all | `test_doc_links.py`, `tools/gates/doc_links.py`, `tools/gates/documentation.py`; Review: prose correctness, provenance labels and dates | — |
 | Inspection thumbnails (geometry, area average, colour, overlays, classes, PNG, windows) | ADR 0015 I1b, I1c, IC2, IC3 | §23 | `test_inspection_render.py`, `test_inspection_classes.py`, `test_brick_api_surface.py` | `inspection_render.py`, `inspection_reduce.py`, `preview_render.py` |
-| Inspection outputs (the setting, the inventory, the folder, `inspection.json`, the IC1 check) | ADR 0015 I1, I1a, I2, IC1, IC2, IC4 | §24 | `test_inspection_output.py` | `inspection_inventory.py`, `inspection_output.py`, `entry_declaration.py` |
+| Inspection outputs (the setting, the inventory, the folder, `inspection.json`, the IC1 check) | ADR 0015 I1, I1a, I2, IC1, IC2, IC4 | §24 | `test_inspection_output.py`, `test_he_tissue_inspection_folder.py` | `inspection_inventory.py`, `inspection_output.py`, `inspection_append.py`, `entry_declaration.py` |

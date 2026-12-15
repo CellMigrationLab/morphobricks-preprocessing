@@ -5,10 +5,11 @@ Spec ADR 0015 I1, I2, I3 (roadmap B3), on both routes of ``RunInputs.he_tissue_m
 - **I3.** The mask is TIFF deflate, in strips of ``rows_per_strip`` rows, decoded to the very
   pixels it had uncompressed; its BM15 line ends with ``purpose`` ``"tissue_region"``. The
   routes write the same bytes, the inspection folder included.
-- **I1/I2.** ``inspection = "thumbnails"`` (the default) writes ``<position>.inspection/`` beside
-  the mask, exactly the declared inventory (IC1), from what the run measured; ``"none"`` writes
-  nothing beside the mask; a reused mask keeps its inspection and says so; mask discovery and the
-  masks step never take the pictures for masks.
+- **I1/I2.** ``inspection = "thumbnails"`` (the default) writes the mask type's ``inspection/``
+  (how images share it: ``test_he_tissue_inspection_folder.py``), exactly the declared inventory
+  (IC1), from what the run measured; ``"none"`` writes nothing but the mask; a reused mask keeps
+  its inspection and says so; mask discovery and the masks step never take the pictures for
+  masks.
 - **Earlier masks** (uncompressed, a line without ``purpose``): read, never reused, never mixed
   with new masks, refused before any pixel naming the rebuild.
 """
@@ -69,6 +70,7 @@ from morphobricks_preprocessing.testing_described import publish_and_run  # noqa
 SMALL = TileGeometry(64, 50)
 BIG = 8 << 30
 ROUTES = ("whole_plane", "tiled")
+FOLDER = "HET/inspection"
 PICTURES = sorted(
     f"CTRL/rep1/single/a/{item}.{channel}.png"
     for item in ("input", "tissue")
@@ -137,7 +139,7 @@ def test_the_routes_write_the_same_bytes_inspection_included_with_a_reduced_thum
         found[route] = files(run.masks_root / "HET")
         shutil.rmtree(run.masks_root / "HET")
     assert found["whole_plane"] == found["tiled"]
-    record = json.loads(found["tiled"]["CTRL/rep1/a.inspection/inspection.json"])
+    record = json.loads(found["tiled"]["inspection/inspection.json"])
     entry = record["files"]["CTRL/rep1/single/a/tissue.R.png"]
     assert (entry["factor"], entry["size"], entry["source_size"]) == (2, [550, 650], [1100, 1300])
 
@@ -213,11 +215,11 @@ def test_both_plans_count_the_pictures_and_the_measured_peak_stays_within(tmp_pa
 
 
 @pytest.mark.parametrize("route", ROUTES)
-def test_thumbnails_write_the_declared_inventory_beside_the_mask(tmp_path, route):
+def test_thumbnails_write_the_declared_inventory_in_the_mask_type_s_folder(tmp_path, route):
     run = rgb_run(tmp_path, {"a.tif": he_like((260, 300), seed=5)})
     made = make(run, route, geometry=SMALL)
-    assert made.inspection == "HET/CTRL/rep1/a.inspection"
-    folder = run.masks_root / made.inspection
+    assert made.inspection == "HET/inspection/CTRL/rep1/single/a"
+    folder = run.masks_root / FOLDER
     assert sorted(files(folder)) == sorted([*PICTURES, "inspection.json"])
     check_inspection(folder, pictures.declaration(), {"common.inspection": "thumbnails"},
                      [ImageKey(("CTRL", "rep1", "single", "a"))], run)  # fmt: skip
@@ -244,7 +246,8 @@ def test_none_writes_nothing_beside_the_mask(tmp_path, monkeypatch, route):
 def test_full_writes_the_thumbnails_only_and_says_so(tmp_path):
     run = rgb_run(tmp_path, {"a.tif": he_like((120, 130), seed=5)})
     made = make(run, "whole_plane", inspection="full")
-    folder = run.masks_root / made.inspection
+    assert made.inspection == "HET/inspection/CTRL/rep1/single/a"
+    folder = run.masks_root / FOLDER
     assert sorted(files(folder)) == sorted([*PICTURES, "inspection.json"])
     assert json.loads((folder / "inspection.json").read_text("utf-8"))["inspection"] == "full"
 
@@ -265,8 +268,11 @@ def test_a_reused_mask_keeps_its_inspection_and_says_so(tmp_path, verified, rout
     before = tree(run.masks_root)
     again = make(run, route, geometry=SMALL)
     assert not again.published and again.inspection is None
-    # no folder beside it: what it was written with is not known, and not claimed
-    assert "is reused as it is and has no inspection folder beside it" in again.inspection_note
+    # no pictures of it: what it was written with is not known, and not claimed
+    assert (
+        "is reused as it is and has no inspection pictures in HET/inspection"
+        in again.inspection_note
+    )
     assert tree(run.masks_root) == before
     same = make(run, route, geometry=SMALL, inspection="none")
     assert same.inspection_note is None
@@ -313,13 +319,13 @@ def test_a_staged_folder_left_behind_is_removed_by_the_rollback(
     shutil.rmtree(run.masks_root / "HET")
     with monkeypatch.context() as patched:  # the verified identities stay patched
         patched.setattr(pictures.os, "rename", refused)
-        with pytest.raises(OSError, match="it is left at"):
+        with pytest.raises(OSError, match="they are left at"):
             make(run, route, geometry=SMALL)  # the mask is published, its pictures are not
     assert [p.name for p in run.masks_root.iterdir() if p.name.startswith(".")]
     again = make(run, route, geometry=SMALL)  # reused: the leftover is removed
     assert not again.published
     assert not [p for p in run.masks_root.iterdir() if p.name.startswith(".")]
-    assert "has no inspection folder beside it" in again.inspection_note
+    assert "has no inspection pictures in HET/inspection" in again.inspection_note
     assert 'written with inspection = "none" and' not in again.inspection_note
 
 
@@ -339,7 +345,7 @@ def test_a_failed_publication_leaves_no_inspection_folder(tmp_path, monkeypatch)
 def test_a_leftover_inspection_folder_is_replaced_and_anything_else_refused(tmp_path, monkeypatch):
     run = rgb_run(tmp_path, {"a.tif": he_like((120, 130), seed=5)})
     made = make(run, "whole_plane")
-    folder = run.masks_root / made.inspection
+    folder = run.masks_root / FOLDER
     written = files(folder)
     (run.masks_root / made.path).unlink()  # the mask removed, exactly its pictures left
     again = make(run, "whole_plane")
@@ -392,7 +398,7 @@ def test_the_masks_step_never_takes_the_pictures_for_masks(tmp_path, verified):
         run.masks_root,
         prefill_mapping("YXS"),
         declared(description(1)),
-    )  # fmt: skip  (the mask step passes with the pictures beside the mask)
+    )  # fmt: skip  (the mask step passes with the pictures in the type folder)
     again = RunInputs.open(run.output_folder)
     assert np.array_equal(again.read_mask(IMAGE, "HETissue"), tifffile.imread(
         run.masks_root / made.path))  # fmt: skip
@@ -409,7 +415,7 @@ def _earlier(run, made):
     record = {key: made.record[key] for key in EARLIER_BM15_LINE_KEYS}
     lineage = run.masks_root / "HET" / LINEAGE_FILENAME
     lineage.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
-    shutil.rmtree(run.masks_root / made.inspection)
+    shutil.rmtree(run.masks_root / FOLDER)
 
 
 @pytest.mark.parametrize("route", ROUTES)

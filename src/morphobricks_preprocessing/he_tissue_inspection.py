@@ -1,6 +1,6 @@
 """The inspection outputs of ``tissue-mask`` (Spec ADR 0015 I1, I2; roadmap B3).
 
-``RunInputs.he_tissue_mask(..., inspection=...)`` writes, beside each mask it publishes, what
+``RunInputs.he_tissue_mask(..., inspection=...)`` writes, with each mask it publishes, what
 the run read and made, through the shared writer (:class:`.inspection_output.InspectionWriter`,
 contract §23, §24), with the ``inspection`` setting (``"thumbnails"`` by default, ``"none"``,
 ``"full"``):
@@ -10,27 +10,31 @@ contract §23, §24), with the ``inspection`` setting (``"thumbnails"`` by defau
   pixels, a boolean region) drawn over each input channel. Neither is declared ``full``: the
   full-resolution region is the mask file itself, so ``"full"`` writes the same pictures as
   ``"thumbnails"``. ``"none"`` renders and writes nothing.
-- **Where.** ``<masks folder>/<output mask ID>/<the image's folders>/<position ID>.inspection/``,
-  beside the mask ``<position ID>.tif``: one inspection folder per mask, since masks of one ID are
-  written image by image (a retry adds the images not yet written). Inside it, the writer's
-  layout: ``inspection.json`` and ``<image key>/input.<channel>.png``,
-  ``<image key>/tissue.<channel>.png``. Mask discovery skips such a folder (one holding
-  ``inspection.json`` whose name ends ``.inspection``), so the masks step never reads it.
+- **Where.** ``<masks folder>/<output mask ID>/inspection/<image key>/``: ADR 0015 I1's
+  ``<output>/inspection/<image key>/``, where ``<output>`` is what this command writes, the
+  mask-type folder (never the run folder, which a generated mask leaves unchanged: IC5). One
+  ``inspection/`` with one ``inspection.json`` holds the pictures of every image of the mask ID
+  (:func:`folder_of`): ``<image key>/input.<channel>.png``, ``<image key>/tissue.<channel>.png``.
+  Mask discovery skips it (``inspection/`` directly in a type folder, holding
+  ``inspection.json``), so the masks step never reads it.
 - **From what the run measured** (I1): the whole-plane route reduces the plane and the mask it
   holds; the tiled route reduces each channel's row bands as its source passes read them, and
   the mask by windows of the file it wrote and checked, before publication. Both give the same
   bytes (the reduction is the same for any block-aligned windows, contract §23).
-- **Publication.** The folder is written under a hidden temporary name in the masks folder
-  (skipped by discovery) and checked (IC1) before the mask is published, then renamed into place
-  once the mask is; a failure before that removes it. A mask that is reused keeps the
-  inspection it was written with (owner answer 3; :func:`kept_note` says so when another is
-  asked).
+- **Publication, image by image.** An image's pictures are written under a hidden temporary name
+  in the masks folder (skipped by discovery) and checked (IC1) before its mask is published, then
+  moved into ``inspection/`` once the mask is (:mod:`.inspection_append`); a failure before that
+  removes them. The folder therefore holds the images written so far, in any order and over any
+  number of runs. A mask that is reused keeps the inspection it was written with (owner answer 3;
+  :func:`kept_note` says so when another is asked).
+- **Whose folder.** Pictures are added only to an ``inspection/`` that is exactly what
+  ``tissue-mask``'s ``inspection.json`` in it names; anything else is refused before any read and
+  never removed (:func:`check_ready`).
 """
 
 from __future__ import annotations
 
 import functools
-import json
 import os
 import secrets
 import shutil
@@ -42,6 +46,7 @@ from typing import TYPE_CHECKING, TypeVar
 import numpy as np
 
 from .entry_declaration import EntryDeclaration, read_declaration
+from .inspection_append import check_room, drop_pending, put_image, read_folder
 from .inspection_inventory import (
     FILE,
     MODES,
@@ -52,15 +57,13 @@ from .inspection_inventory import (
 from .inspection_output import ImageKey, InspectionError, InspectionWriter
 from .inspection_reduce import Reduced, reduce_array, reduce_windows, thumbnail_grid
 from .inspection_render import MEASURED
-from .mask_lineage import INSPECTION_SUFFIX, TEMP_SUFFIX, staging_prefix
+from .mask_lineage import INSPECTION_FOLDER, TEMP_SUFFIX, staging_prefix
 
 if TYPE_CHECKING:
     from .run_inputs import Fov, RunInputs
 
 BRICK = "tissue-mask"
 """The ``brick`` of ``inspection.json``: preprocessing's ``tissue-mask`` producer."""
-SUFFIX = INSPECTION_SUFFIX
-"""The ending of a mask's inspection folder, beside the mask (``<position ID>.inspection``)."""
 LIMITS = (0.0, 255.0)
 """The input's channels are drawn as measured: 8-bit values, 0 black, 255 white."""
 INVENTORY = {
@@ -76,7 +79,7 @@ def declaration() -> EntryDeclaration:
     """Return ``tissue-mask``'s declaration: the ``inspection`` setting and its inventory."""
     setting = {
         **SETTING_DECLARATION,
-        "help": "the pictures written beside each tissue mask",
+        "help": "the pictures written with each tissue mask",
         "unit": "",
     }
     return read_declaration(BRICK, {"common": {}}, {SETTING_KEY: setting, "inspection": INVENTORY})
@@ -96,71 +99,107 @@ def check_mode(mode: object) -> str:
 
 
 def folder_of(relative: str) -> str:
-    """Return a mask's inspection folder, relative to the masks folder."""
-    return relative.rsplit(".", 1)[0] + SUFFIX
+    """Return the inspection folder of a mask's type folder, relative to the masks folder."""
+    return f"{relative.split('/', 1)[0]}/{INSPECTION_FOLDER}"
+
+
+def pictures_of(found: Fov, relative: str) -> str:
+    """Return the folder of one image's pictures, relative to the masks folder."""
+    return f"{folder_of(relative)}/{ImageKey(found.key).path}"
 
 
 def check_ready(run: RunInputs, found: Fov, relative: str, mode: str, *, new: bool) -> None:
     """Refuse, before any pixel is read, an inspection that cannot be written for this mask.
 
+    What a stopped call left in the inspection folder is removed first
+    (:func:`.inspection_append.drop_pending`), for a reused mask too.
+
     Raises
     ------
     ValueError
-        An image key the writer cannot name (contract §24), or, for a mask not yet written,
-        anything but a leftover inspection folder where its inspection folder goes. A leftover
-        (:func:`_leftover`: exactly the pictures ``tissue-mask`` writes for this image and its
-        ``inspection.json``) is replaced once the mask is published again; nothing else is ever
-        removed.
+        An image key the writer cannot name (contract §24); or, for a mask not yet written: an
+        image in a folder named ``inspection``, whose masks would be in the inspection folder;
+        an inspection folder that is not exactly what ``tissue-mask`` wrote, or was written with
+        another ``inspection``; or, for this image, anything but exactly the pictures
+        ``tissue-mask`` writes for it (they are replaced once the mask is published again, and
+        refused with ``"none"``: they would stay beside a mask they do not show). Nothing else
+        is ever removed.
     """
+    folder = run.masks_root / folder_of(relative)
     if mode == NONE:
+        _check_none(folder, found, relative, new=new)
         return
     try:
-        ImageKey(found.key)
+        key = ImageKey(found.key)
     except InspectionError as exc:
         raise ValueError(
             f"{found.relative_path}: its inspection pictures cannot be named ({exc}). Write the "
             'mask with inspection = "none" (--inspection none), or rename the folders or image.'
         ) from None
-    target = run.masks_root / folder_of(relative)
-    if new and os.path.lexists(target) and not _leftover(target, _entries_of(found)):
+    if not new:
+        _settled(folder)
+        return
+    if _inside(relative):
+        raise ValueError(
+            f"{found.relative_path} is in a folder named {INSPECTION_FOLDER}, where tissue-mask "
+            f"puts its pictures ({folder_of(relative)}). Write the masks of this mask ID with "
+            'inspection = "none" (--inspection none), or rename the folder.'
+        )
+    try:
+        check_room(drop_pending(folder, BRICK), folder, key, mode, _pictures_names(found))
+    except InspectionError as exc:
         raise ValueError(
             f"{folder_of(relative)} is already in the masks folder and is not exactly an "
-            "inspection folder tissue-mask wrote (its pictures and inspection.json, nothing "
-            "else); it is never overwritten. Move it away, or write the mask under another "
-            "output mask ID."
+            f"inspection folder tissue-mask wrote, with room for {found.relative_path}: {exc}. "
+            "Nothing in it is overwritten. Move it away, write the mask with the inspection it "
+            "was written with or none, or write it under another output mask ID."
+        ) from None
+
+
+def _settled(folder: Path) -> None:
+    """Remove what a stopped call left in the folder, for a call that adds nothing to it.
+
+    A folder that is not exactly ``tissue-mask``'s is left as it is: such a call needs nothing
+    of it, so it is refused only to a call that adds pictures.
+    """
+    try:
+        drop_pending(folder, BRICK)
+    except InspectionError:
+        return
+
+
+def _inside(relative: str) -> bool:
+    """Return True when a mask's path goes through its type's inspection folder."""
+    parts = relative.split("/")
+    return len(parts) > 2 and parts[1].casefold() == INSPECTION_FOLDER
+
+
+def _check_none(folder: Path, found: Fov, relative: str, *, new: bool) -> None:
+    """Refuse a new mask written with ``"none"`` that the inspection folder would hide or belie."""
+    if not new:
+        _settled(folder)
+        return
+    if _inside(relative) and (folder / FILE).is_file():
+        raise ValueError(
+            f"{found.relative_path} is in a folder named {INSPECTION_FOLDER}, and "
+            f"{folder_of(relative)} holds tissue-mask's pictures: the mask would not be found "
+            "there. Write it under another output mask ID, or rename the folder."
+        )
+    _settled(folder)
+    if _kept(folder, found) != NONE:
+        raise ValueError(
+            f"{pictures_of(found, relative)} holds the pictures of an earlier mask of "
+            f'{found.relative_path}, and inspection = "none" writes no new ones. Remove that '
+            "folder, or write the mask with the inspection it was written with."
         )
 
 
-def _entries_of(found: Fov) -> frozenset[str]:
-    """Return every file and folder of the inspection folder tissue-mask writes for ``found``."""
+def _pictures_names(found: Fov) -> frozenset[str]:
+    """Return the pictures tissue-mask writes for ``found``, relative to the inspection folder."""
     key = ImageKey(found.key).path
-    names = {f"{key}/{item}.{channel}.png" for item in INVENTORY for channel in found.channel_ids}
-    parts = key.split("/")
-    folders = {"/".join(parts[: n + 1]) for n in range(len(parts))}
-    return frozenset({FILE, *names, *folders})
-
-
-def _entries(folder: Path) -> frozenset[str] | None:
-    """Return the relative paths of everything in ``folder``, None if any is a link."""
-    found = set()
-    for path in folder.rglob("*"):
-        if path.is_symlink() or not (path.is_file() or path.is_dir()):
-            return None
-        found.add(path.relative_to(folder).as_posix())
-    return frozenset(found)
-
-
-def _leftover(target: Path, expected: frozenset[str] | None) -> bool:
-    """Return True for a real folder holding exactly ``expected`` with tissue-mask's record."""
-    record = target / FILE
-    if target.is_symlink() or not target.is_dir() or record.is_symlink() or not record.is_file():
-        return False
-    if expected is None or _entries(target) != expected:
-        return False
-    try:
-        return json.loads(record.read_text("utf-8")).get("brick") == BRICK
-    except (OSError, ValueError, AttributeError):
-        return False
+    return frozenset(
+        f"{key}/{item}.{channel}.png" for item in INVENTORY for channel in found.channel_ids
+    )
 
 
 @dataclass(frozen=True)
@@ -248,9 +287,9 @@ def _write(
 
 
 def published(
-    run: RunInputs, relative: str, staged: list[Path | None], publish: Callable[[], _T]
+    run: RunInputs, found: Fov, relative: str, staged: list[Path | None], publish: Callable[[], _T]
 ) -> _T:
-    """Publish the mask with ``publish``, then its staged inspection folder beside it.
+    """Publish the mask with ``publish``, then its staged pictures in the inspection folder.
 
     ``staged`` holds the folder :func:`stage` wrote, before ``publish`` or while it runs (the
     tiled route stages it once the mask is written). A failure before the mask is published
@@ -259,7 +298,7 @@ def published(
     Raises
     ------
     OSError
-        When the folder cannot be renamed into place once the mask is published: the mask stays
+        When the pictures cannot be put in place once the mask is published: the mask stays
         published (its retry is a no-op), and the message names the folder left behind.
     """
     try:
@@ -274,37 +313,40 @@ def published(
             continue
         target = run.masks_root / folder_of(relative)
         try:
-            if os.path.lexists(target):
-                if not _leftover(target, _entries(folder)):
-                    raise FileExistsError(f"{target} appeared meanwhile")
-                shutil.rmtree(target)  # the pictures of a mask no longer there (check_ready)
-            os.rename(folder, target)
-        except OSError as exc:
+            put_image(folder, target, BRICK, ImageKey(found.key))
+        except (OSError, InspectionError) as exc:
             raise OSError(
-                f"{relative} was published, but its inspection folder could not be put beside it "
-                f"({exc}); it is left at {folder}."
+                f"{relative} was published, but its pictures could not be put in "
+                f"{folder_of(relative)} ({exc}); they are left at {folder}."
             ) from exc
     return result
 
 
-def kept_note(run: RunInputs, relative: str, requested: str) -> str | None:
+def kept_note(run: RunInputs, found: Fov, relative: str, requested: str) -> str | None:
     """Return what a reused mask says when it was written with another ``inspection``.
 
     The mask keeps the inspection it was written with (owner answer 3 of ADR 0015).
     """
-    record = run.masks_root / folder_of(relative) / FILE
-    if not record.is_file():  # "none", or pictures removed or never put in place: unknown
-        if requested == NONE:
-            return None
-        return (
-            f"{relative} is reused as it is and has no inspection folder beside it (written "
-            'with inspection = "none", or its pictures were removed or never put in place); '
-            f'for inspection = "{requested}", write the mask under another output mask ID.'
-        )
-    kept = json.loads(record.read_text("utf-8"))["inspection"]
+    kept = _kept(run.masks_root / folder_of(relative), found)
     if kept == requested:
         return None
+    if kept == NONE:  # "none", or pictures removed or never put in place: unknown
+        return (
+            f"{relative} is reused as it is and has no inspection pictures in "
+            f'{folder_of(relative)} (written with inspection = "none", or its pictures were '
+            f'removed or never put in place); for inspection = "{requested}", write the mask '
+            "under another output mask ID."
+        )
     return (
         f'{relative} was written with inspection = "{kept}" and is reused as it is; for '
         f'inspection = "{requested}", write the mask under another output mask ID.'
     )
+
+
+def _kept(folder: Path, found: Fov) -> str:
+    """Return the ``inspection`` the folder records for an image, ``"none"`` without pictures."""
+    try:
+        held, key = read_folder(folder, BRICK), ImageKey(found.key).path
+    except InspectionError:  # another's folder, or an image whose pictures cannot be named
+        return NONE
+    return str(held.record["inspection"]) if held is not None and key in held.images else NONE

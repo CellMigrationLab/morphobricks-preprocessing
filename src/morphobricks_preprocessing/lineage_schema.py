@@ -9,12 +9,13 @@ that matches neither is refused, and so are BM12's keys under a BM15 operation a
 A ``root`` of ``"experiment"`` is valid only in a BM15 ``source``; every other ``root`` is
 ``"masks"``.
 
-A BM15 line records the output's ``purpose`` (Spec ADR 0015 I3, owner answer 1: in the producer
-record only), one of :data:`PURPOSES`, the one :data:`PURPOSE_OF` its operation: ``"tissue_region"``
-for ``he_tissue_mask``. A line written before ``purpose`` (:data:`EARLIER_BM15_LINE_KEYS`, the
-uncompressed masks of preprocessing 0.10) is still read (ADR 0005, owner decision 13: a version
-set applies to requests and reuse, not to reading old records); :func:`is_earlier_bm15` names
-it, and the helper never reuses it (:mod:`.he_tissue_reuse`).
+A BM15 line records the output's ``purpose`` (ADR 0005 as amended on 15 December 2026; ADR 0015
+I3, owner answer 1: in the producer record only), one of :data:`PURPOSES`, the one
+:data:`PURPOSE_OF` its operation: ``"tissue_region"`` for ``he_tissue_mask``. A line written
+before ``purpose`` (:data:`EARLIER_BM15_LINE_KEYS`, the uncompressed masks of preprocessing 0.10)
+is still read (ADR 0005, owner decision 13: a version set applies to requests and reuse, not to
+reading old records); :func:`is_earlier_bm15` names it, and the helper never reuses it
+(:mod:`.he_tissue_reuse`).
 
 :func:`rule_sha256` is the SHA-256 of a rule record's canonical JSON (sorted keys, compact
 separators, UTF-8), the digest BM15 lines carry and readers recompute.

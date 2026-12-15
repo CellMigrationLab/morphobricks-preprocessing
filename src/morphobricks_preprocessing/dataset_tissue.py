@@ -180,7 +180,7 @@ def generate_tissue_masks(
         ``"whole_plane"`` or ``"tiled"`` to ask for one. Both write the same mask (Spec ADR
         0005 TM1); each result's ``execution`` names the route used. A
         :class:`.he_tissue_tiled.RouteChoice` also gives the memory budget (1 GiB by default),
-        the tiled route's threads (1) and the pictures written beside each mask (``inspection``,
+        the tiled route's threads (1) and the pictures written with each mask (``inspection``,
         ``"thumbnails"`` by default: :mod:`.he_tissue_inspection`), as ``tissue-mask
         --memory-limit``, ``--workers`` and ``--inspection``.
     progress

@@ -65,7 +65,7 @@ class TissueMaskInputs:
             Threads of the tiled route (the output is the same for any number).
         inspection
             ``"thumbnails"`` (the default, Spec ADR 0015 I2), ``"none"`` or ``"full"``: the
-            pictures written beside the mask, in ``<position ID>.inspection/`` (the input as
+            pictures written with the mask, in ``<output mask ID>/inspection/`` (the input as
             read and the mask over it, one per channel; ``"full"`` adds nothing, the mask file
             being the full-resolution region); ``"none"`` writes nothing but the mask. Outside
             the identity: a reused mask keeps the inspection it was written with.
@@ -75,7 +75,8 @@ class TissueMaskInputs:
         TissueMaskResult
             ``published`` False for an idempotent retry; ``reusable`` False when a code
             identity is unverified (the mask is written but never reused on retry);
-            ``execution`` the route and its geometry; ``inspection`` the folder written.
+            ``execution`` the route and its geometry; ``inspection`` the folder of its
+            pictures.
 
         Raises
         ------

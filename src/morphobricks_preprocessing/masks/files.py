@@ -20,7 +20,7 @@ from ..folder_rules import masks_folder_issues
 from ..image_names import is_tiff_name, position_id
 from ..inspection_inventory import FILE as INSPECTION_FILE
 from ..links import LinkGuard
-from ..mask_lineage import INSPECTION_SUFFIX, is_conversion_file
+from ..mask_lineage import INSPECTION_FOLDER, is_conversion_file
 from ..metadata import TiffMetadata
 from ..name_issues import (
     invalid_mask_types_issue,
@@ -170,13 +170,13 @@ def _folder_masks(
             by_leaf.setdefault(prefix.casefold(), []).append((stem, image))
     files, unpaired, loose, ambiguous, excluded = [], [], [], [], []
     links = LinkGuard(folder, "masks folder")
-    pictures: dict[Path, bool] = {}
+    pictures: dict[str, bool] = {}
     for path, real in links.files(folder, _skipped):
         relative = path.relative_to(folder)  # a broken link is kept: its reader names it
         if len(relative.parts) == 2 and relative.name == RECORD_FILENAME:
             continue  # a segmentation tool's provenance, at the type folder's root only (§15.5)
         if _in_inspection_folder(folder, relative, pictures):
-            continue  # tissue-mask's pictures beside its mask (§15.3), never a mask
+            continue  # the pictures of tissue-mask's masks (§15.3), never a mask
         if not is_tiff_name(path.name):
             (loose if len(relative.parts) == 1 else unpaired).append(relative.as_posix())
             continue
@@ -207,20 +207,18 @@ def _folder_masks(
     return files, issues
 
 
-def _in_inspection_folder(folder: Path, relative: Path, seen: dict[Path, bool]) -> bool:
-    """Return True for a file in a mask's inspection folder below a type folder (§15.3).
+def _in_inspection_folder(folder: Path, relative: Path, seen: dict[str, bool]) -> bool:
+    """Return True for a file in a mask type's inspection folder (§15.3).
 
-    Such a folder is named ``<position ID>.inspection`` and holds ``inspection.json`` (written
-    by ``tissue-mask`` beside the mask); a folder named so without that file is not skipped.
+    Such a folder is ``<mask type>/inspection`` and holds ``inspection.json`` (written by
+    ``tissue-mask``); a folder named so without that file is not skipped.
     """
-    for depth in range(2, len(relative.parts)):
-        if relative.parts[depth - 1].endswith(INSPECTION_SUFFIX):
-            below = Path(*relative.parts[:depth])
-            if below not in seen:
-                seen[below] = (folder / below / INSPECTION_FILE).is_file()
-            if seen[below]:
-                return True
-    return False
+    if len(relative.parts) < 3 or relative.parts[1] != INSPECTION_FOLDER:
+        return False
+    kind = relative.parts[0]
+    if kind not in seen:
+        seen[kind] = (folder / kind / INSPECTION_FOLDER / INSPECTION_FILE).is_file()
+    return seen[kind]
 
 
 def _skipped(name: str) -> bool:

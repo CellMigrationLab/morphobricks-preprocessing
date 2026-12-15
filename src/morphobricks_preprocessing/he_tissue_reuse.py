@@ -6,8 +6,8 @@ the same computation only when both lines are ``reusable`` and equal in every ke
 and digest. Anything else is a collision (:func:`collision`), never overwritten.
 
 **Masks written before compression and ``purpose``** (preprocessing 0.10: uncompressed, a line
-without ``purpose``; Spec ADR 0015 F3, I3). Neither ADR nor the contract says how such a mask is
-migrated, so it is never reused under the new identity and never mixed with new masks: a mask
+without ``purpose``; Spec ADR 0015 F3, I3). Such a mask is never reused, never migrated and never
+mixed with new masks (ADR 0005, owner note of 15 December 2026): a mask
 type whose ``mask_lineage.jsonl`` holds such a line is refused for every image, before any pixel
 is read (:func:`refuse_earlier`), naming the rebuild (another output mask ID, or the old mask
 type removed). Its lines are still read (ADR 0005, owner decision 13).
