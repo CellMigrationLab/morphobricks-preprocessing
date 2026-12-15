@@ -96,12 +96,12 @@ real runs and approved it. The page is now, in this order:
 | Action | From | Shown with |
 |---|---|---|
 | One repeat is the dimmest in every condition compared | Normalization's comparisons, all named, the same single dimmest repeat, two or more conditions. Channel-identity warnings of the same channel and repeat are counted here, not listed again. | One point per image; one condition in each repeat with one grey range |
-| Images that stand out | The image outlier warnings, ranked by how many times the image is brighter or dimmer than the median of the others of its repeat | Ranked bars; the first 6 beside a typical image; all in a folded table |
-| Repeats differ in some conditions | The other named comparisons | One line per channel and measurement |
-| Channels may be swapped; a channel does not look like itself | The remaining channel-identity findings | Their messages |
+| Images that stand out | The image outlier warnings, ranked by how many times the image is brighter or dimmer than the median of the others of its repeat, in a measurement the warning names (a value of 0 among images above 0 comes first, without a ratio) | Ranked bars; the first 6 beside a typical image; all in a folded table |
+| Repeats differ in a channel | The other named comparisons | One line per channel and measurement |
+| Channels may be swapped; a channel does not look like itself | The remaining channel-identity findings (a possible swap is never counted under a dim repeat) | Their messages |
 | Pixel size missing; a channel not in every repeat; masks refused or changed | The recorded facts of sections 2 and 7 | The steps |
 | See whether the masks follow the image | Any image mask | One field per condition with outlines (a region: blue outside it) |
-| Anything else recorded as a warning or error | Its own message and suggested action, one card per code | Its messages |
+| Anything else recorded as a warning or error | Its own message, images and suggested action, one card per code | Every message; each with its own action when they differ |
 
 Rules:
 
@@ -113,8 +113,8 @@ Rules:
   page.
 - **The ranking orders reading, it judges nothing.** The check's own limit decides what is named.
 - **Cells are not counted as samples.** The plots show images, repeats and conditions only.
-- The four plots are SVG drawn in Python: readable without JavaScript, with the name and value of
-  each mark on hover. At most 1,500 points per strip and 4,000 squares in all the image maps; what
+- The four plots are SVG drawn in Python and readable without JavaScript; the name and value of
+  each mark on hover need it. Printing opens every folded part. At most 1,500 points per strip and 4,000 squares in all the image maps; what
   is left out is said. Colour is never the only sign: ratios are written, and a named image has an
   outline.
 
@@ -228,23 +228,27 @@ named under the picture.
 
 - **Selection**, deterministic, in this order: for up to 3 shared differences between repeats, the
   condition where it is largest, in up to 4 repeats (the image nearest the repeat's middle value);
-  one field for up to 12 conditions (the first image by path that no image check names and that
-  has its masks); for up to 6 images that stand out, the image and the one nearest the middle
+  one field for up to 12 conditions (the first image by path that the outlier check does not name
+  and that has the most of its masks; with masks, a condition without one that may be shown is
+  left out and named); for up to 6 images that stand out, the image and the one nearest the middle
   value of its repeat, with one grey range.
 - **Channel of a field:** the one its first mask was made from when declared, else the one with the
   largest measured foreground; a colour image is shown in colour.
 - **Masks:** up to 2, instances first. Objects are outlined on the middle of the plane (half of its
   side, at most 960 px), where single outlines can be followed; a region (a binary mask) is shown
-  on the whole plane with a blue tint outside it. Labels are never interpolated.
+  on the whole plane with a blue tint outside it. Labels are never interpolated. A mask has one
+  colour on the whole page. A refused mask, or one that is no longer the file the run recorded,
+  is never drawn.
 - **Fixed limits:** 96 reads (channels, masks, and 2 per image under `verify_content`); at most
   320 px on the long side; 32 grey levels; 120 kB of PNG per picture, encoded once more at half its
-  side when over; 1.2 MB in all, so that the page stays under the 4 MB the notebook embeds in
-  usual runs; the whole page at most 8 MB. A picture over a limit is not shown, and its place
+  side when over, which its caption says; 1.2 MB in all; the whole page at most 8 MiB. The
+  notebook embeds a page up to 4 MB: the page of 216 images in 5 channels with four mask types is
+  just under it (3.94 MB), and that of a larger run is linked by its path instead. A picture over a limit is not shown, and its place
   says so.
 - **Integrity:** the image's fingerprint is compared with the recorded one before and after the
   read; under `verify_content` the content digest too (through a `ContentMemo`, so an unchanged
-  file is hashed once). Each mask's fingerprint is compared with the one bound when its header was
-  read, before and after. Every read uses the run's recorded `memory_limit`. In the run itself the
+  file is hashed once). Each mask's fingerprint is compared with the one in the run's manifest,
+  before and after. Every read uses the run's recorded `memory_limit`. In the run itself the
   content check is the run's own last step before its commit (`_final_content_check`), which
   hashes every image after the page is staged. A changed, unreadable or unverifiable image or mask
   is not shown, and the reason is.

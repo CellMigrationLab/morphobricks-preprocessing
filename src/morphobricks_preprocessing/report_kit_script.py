@@ -102,6 +102,15 @@ SCRIPT = r"""
   document.querySelectorAll('details').forEach(function (fold) {
     fold.addEventListener('toggle', function () { if (fold.open) window.mbShown(fold); });
   });
+  // Printing: every folded part is opened, and closed again afterwards.
+  var closed = [];
+  window.addEventListener('beforeprint', function () {
+    closed = Array.prototype.slice.call(document.querySelectorAll('details:not([open])'));
+    closed.forEach(function (fold) { fold.open = true; });
+  });
+  window.addEventListener('afterprint', function () {
+    closed.forEach(function (fold) { fold.open = false; });
+  });
   function openTarget() {
     var target = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
     if (target && target.tagName === 'DETAILS') { target.open = true; target.scrollIntoView(); }

@@ -22,7 +22,7 @@ from .report_page_findings import (
     shared_shifts,
     standing_out,
 )
-from .report_page_model import CHECKED, NOT_CHECKED, PageInputs, Shot
+from .report_page_model import CHECKED, NOT_CHECKED, DrawnMask, PageInputs, Shot
 
 SHIFTS = 3
 """Shared differences shown with pictures at most."""
@@ -93,7 +93,7 @@ def pair_shots(
 
 def outlined_masks(inputs: PageInputs) -> tuple[str, ...]:
     """Return the masks outlined on the fields: instances first, then binary, at most two."""
-    files = {f.mask_id for f in inputs.masks.files if f.image and f.state in (CHECKED, NOT_CHECKED)}
+    files = {mask for mask, _ in mask_files(inputs)}
     declared = [(m, kind) for m, _, kind in inputs.masks.declared if m in files]
     return tuple(m for m, kind in sorted(declared, key=lambda d: (_ORDER.get(d[1], 3), d[0])))[
         :MASKS
@@ -124,32 +124,52 @@ def _field_channel(inputs: PageInputs, masks: Sequence[str], entry: FileEntry) -
     return (max(sorted(measured), key=lambda c: median(measured[c])),)
 
 
-def field_shots(inputs: PageInputs, named: set[str]) -> list[tuple[str, Shot]]:
-    """Return ``(condition, shot)``: one field per condition, with its mask outlines.
+def mask_files(inputs: PageInputs) -> dict[tuple[str, str], str]:
+    """Return ``{(mask ID, image path): mask path}`` of the files that may be drawn.
 
-    The first image by path that the image check does not name and that has every mask
-    outlined. Objects are shown on the middle of the plane, where single outlines can be
-    followed; a region (a binary mask) on all of it.
+    Never a refused file, nor one that is no longer what the run recorded.
     """
-    masks = outlined_masks(inputs)
+    return {
+        (f.mask_id, f.image): f.path
+        for f in inputs.masks.files
+        if f.image and f.state in (CHECKED, NOT_CHECKED)
+    }
+
+
+def field_shots(inputs: PageInputs, named: set[str]) -> list[tuple[str, Shot]]:
+    """Return ``(condition, shot)``: one field per condition, with its masks when there are any.
+
+    The first image by path that the outlier check does not name and that has the most of the
+    masks drawn; with masks to look at, a condition without one is left out. Objects are shown
+    on the middle of the plane, where single outlines can be followed; a region (a binary mask)
+    on all of it.
+    """
+    masks, files = outlined_masks(inputs), mask_files(inputs)
     kinds = {m: kind for m, _, kind in inputs.masks.declared}
-    files = {(f.mask_id, f.image): f.path for f in inputs.masks.files}
     by_condition: dict[str, list[FileEntry]] = {}
     for entry in sorted(inputs.manifest.files, key=lambda e: e.relative_path):
         by_condition.setdefault(entry.labels[0], []).append(entry)
-    shots = []
-    for index, (condition, entries) in enumerate(sorted(by_condition.items())[:FIELDS]):
-
-        def rank(entry: FileEntry) -> tuple[int, bool]:
-            lacking = sum((m, entry.relative_path) not in files for m in masks)
-            return lacking, entry.relative_path in named
-
-        entry = min(entries, key=rank)  # the first of the best: min keeps the order
+    shots: list[tuple[str, Shot]] = []
+    for condition, entries in sorted(by_condition.items()):
+        # The first of the best: min keeps the order.
+        entry = min(
+            entries,
+            key=lambda e: (
+                sum((m, e.relative_path) not in files for m in masks),
+                e.relative_path in named,
+            ),
+        )
         path = entry.relative_path
-        drawn = tuple((m, files[m, path], kinds[m] == BINARY) for m in masks if (m, path) in files)
-        centre = any(not region for _, _, region in drawn)
-        channels = _field_channel(inputs, masks, entry)
-        shots.append((condition, Shot(f"field-{index}", path, channels, "", drawn, centre)))
+        drawn = tuple(
+            DrawnMask(m, files[m, path], kinds[m] == BINARY, place)
+            for place, m in enumerate(masks)
+            if (m, path) in files
+        )
+        if len(shots) == FIELDS or (masks and not drawn):
+            continue
+        centre = any(not m.region for m in drawn)
+        shown = _field_channel(inputs, masks, entry)
+        shots.append((condition, Shot(f"field-{len(shots)}", path, shown, "", drawn, centre)))
     return shots
 
 
@@ -174,6 +194,7 @@ __all__ = [
     "PAIRS",
     "SHIFTS",
     "field_shots",
+    "mask_files",
     "outlined_masks",
     "pair_shots",
     "plan",

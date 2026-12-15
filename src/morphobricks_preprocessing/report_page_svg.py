@@ -38,12 +38,26 @@ WIDTH = 735
 _RAMP = 6
 _FULL = math.log2(3.2)  # the fold the darkest step starts near
 _PER_ROW = 9
+_REASONS = {  # normalization's reasons for a comparison without a ratio, in words
+    "fewer than 2 biological repeats": "fewer than 2 repeats with a value",
+    "not above 0": "the value of a repeat is 0 or below",
+    "overflow": "the values are too large",
+}
 _LETTER = 7.2  # the width of one letter of a label
 
 
 def number(value: float) -> str:
     """Return a recorded intensity for a label: whole above 100, else 3 digits."""
     return f"{value:,.0f}" if 100 <= abs(value) < 1e9 else f"{value:.3g}"
+
+
+def times(ratio: float | None) -> str:
+    """Return a ratio for a label: 2 digits, 3 near 1 and whole from 100; "no ratio" for None."""
+    if ratio is None:
+        return "no ratio: a value is 0 or below"
+    if ratio >= 99.5:
+        return f"{ratio:,.0f}×" if ratio < 1e9 else f"{ratio:.1e}×"
+    return f"{ratio:.3g}×" if 0.95 < ratio < 1.05 else f"{ratio:.2g}×"
 
 
 def _tip(*lines: str) -> str:
@@ -163,9 +177,11 @@ def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedSh
     return f'{key}{plot}<p class="figure-legend">{esc(caption)}</p>'
 
 
-def ranked_bars(intensity: IntensityReport, found: Sequence[StandOut], shown: int) -> str:
+def ranked_bars(
+    inputs: PageInputs, intensity: IntensityReport, found: Sequence[StandOut], shown: int
+) -> str:
     """Return one bar per image that stands out, the strongest first; ``shown`` are pictured."""
-    found = list(found[:200])
+    total, found = len(found), list(found[:200])
     finite = [f.change for f in found if math.isfinite(f.change)]
     top = max(1.2, min(5.0, max(finite, default=1.2)))
     wide = max(5.0, min(18.0, (WIDTH - 46) / max(len(found), 1)))
@@ -176,11 +192,12 @@ def ranked_bars(intensity: IntensityReport, found: Sequence[StandOut], shown: in
         body.append(_text(36, y + 4, f"{2**step}×", "end", "soft"))
     for i, item in enumerate(found):
         tall = max(2.0, min(top, item.change) / top * 112)
-        ratio = "no ratio (a value of 0)" if item.ratio is None else f"{item.ratio:.2g}× the others"
+        where = item.summary.condition, item.summary.biological_repeat
         tip = _tip(
             f"{i + 1}. {_short(item.path)}",
-            f"{item.summary.condition}, {item.summary.biological_repeat}",
-            f"{item.channel} {measure_name(intensity, item.statistic)}: {ratio}",
+            f"{where[0]}, {inputs.repeat(*where)}",
+            f"{item.channel} {measure_name(intensity, item.statistic)}: {times(item.ratio)}",
+            "" if item.ratio is None else "of the middle of the other images",
         )
         body.append(
             f'<rect class="{"hot" if i < shown else "calm"}" x="{46 + i * wide:.1f}" '
@@ -194,6 +211,10 @@ def ranked_bars(intensity: IntensityReport, found: Sequence[StandOut], shown: in
         "One bar per image, the strongest first: how many times brighter or dimmer it is than "
         "the others of its repeat, in the channel where it differs most."
     )
+    if any(f.change > top for f in found):
+        caption += f" The tallest bars are cut at {2**top:.2g}×, or have no ratio (a value of 0)."
+    if total > len(found):
+        caption += f" The first {len(found)} of {total} images."
     plot = _svg(width, 138, body, "How far each image is from the others of its repeat")
     return f'{key}{plot}<p class="figure-legend">{esc(caption)}</p>'
 
@@ -202,8 +223,11 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
     """Return channels against conditions: how far the repeats differ; empty without a ratio."""
     limit = intensity.settings.repeat_fold_limit
     most: dict[tuple[str, str], RepeatComparison] = {}
+    reasons: dict[tuple[str, str], str] = {}
     for c in intensity.comparisons:
         key = (c.channel, c.condition)
+        if c.fold is None:
+            reasons.setdefault(key, c.reason)
         if c.fold is not None and (key not in most or c.fold > (most[key].fold or 0)):
             most[key] = c
     if not most:
@@ -223,13 +247,13 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
             box = f'x="{x + 1:.1f}" y="{y}" width="{cell - 2:.1f}" height="32" rx="4"'
             middle = x + cell / 2
             if found is None or found.fold is None:
-                tip = _tip(
-                    f"{channel}, {condition}", "not compared: fewer than 2 repeats with a value"
-                )
+                why = _REASONS.get(reasons.get((channel, condition), ""), "no repeat has a value")
+                tip = _tip(f"{channel}, {condition}", f"not compared: {why}")
                 body.append(f'<rect class="blank" {box}{tip}/>')
                 body.append(_text(middle, y + 21, "–", kind="soft"))
                 continue
-            step = min(_RAMP - 1, int(max(0.0, math.log2(found.fold)) / _FULL * _RAMP))
+            doublings = min(_FULL, max(0.0, math.log2(found.fold)))  # an infinite fold: the end
+            step = min(_RAMP - 1, int(doublings / _FULL * _RAMP))
             ends = [
                 f"{word} {inputs.repeat(condition, r)} ({number(found.values[r])})"
                 for word, r in (("dimmest", found.lowest), ("brightest", found.highest))
@@ -241,7 +265,7 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
                 f"in the {measure_name(intensity, found.statistic)}",
                 ", ".join(ends),
             )
-            short = f"{found.fold:.1f}"
+            short = f"{found.fold:.1f}" if found.fold < 99.5 else shown
             short = shown if not intensity.is_named(found) and float(short) >= limit else short
             strong = " strong" if intensity.is_named(found) else ""
             body.append(f'<rect class="q{step}" {box}{tip}/>')
@@ -286,15 +310,15 @@ def image_map(
 
 def _one_map(inputs: PageInputs, intensity: IntensityReport, channel: str, statistic: str) -> str:
     """Return one channel's map: a row per condition, a block per repeat."""
-    rows: dict[str, list[tuple[str, list[tuple[str, float | None]]]]] = {}
+    rows: dict[str, dict[str, list[tuple[str, float | None]]]] = {}
     groups: dict[tuple[str, str], list[tuple[str, float | None]]] = {}
     for s in intensity.summaries:
         groups.setdefault((s.condition, s.biological_repeat), []).append(
             (s.source_relative_path, recorded_value(s, channel, statistic))
         )
     for key in sorted(groups, key=lambda k: inputs.repeat_order(*k)):
-        rows.setdefault(key[0], []).append((inputs.repeat(*key), groups[key]))
-    repeats = list(dict.fromkeys(r for found in rows.values() for r, _ in found))
+        rows.setdefault(key[0], {}).setdefault(inputs.repeat(*key), []).extend(groups[key])
+    repeats = list(dict.fromkeys(r for found in rows.values() for r in found))
     names = _shortened(repeats)
     per = min(_PER_ROW, max(len(g) for g in groups.values()))
     block = max(per * 17 + 18, 16 + _LETTER * max(map(len, names.values())))
@@ -302,10 +326,10 @@ def _one_map(inputs: PageInputs, intensity: IntensityReport, channel: str, stati
     body = [_text(left + i * block, 12, names[r], "start") for i, r in enumerate(repeats)]
     flagged, measure, y = intensity.flagged_images(channel), measure_name(intensity, statistic), 22
     for condition, found in rows.items():
-        values = [v for _, members in found for _, v in members if v is not None and v > 0]
+        values = [v for members in found.values() for _, v in members if v is not None and v > 0]
         centre, deep = median(values) if values else None, 1
         body.append(_text(left - 10, y + 12, condition, "end"))
-        for repeat, members in found:
+        for repeat, members in found.items():
             start = left + repeats.index(repeat) * block
             for i, (path, value) in enumerate(members):
                 deep = max(deep, i // per + 1)
@@ -343,6 +367,7 @@ __all__ = [
     "fold_map",
     "image_map",
     "number",
+    "times",
     "ranked_bars",
     "repeat_strip",
 ]

@@ -82,6 +82,10 @@ class _Reader:
         self.verify, self.memory_limit = verify, inputs.manifest.settings.memory_limit
         files = () if masks is None else masks.files
         self.mask_files = {(m.image, m.path): m for m in files}
+        recorded = (inputs.manifest.masks or {}).get("files", [])
+        self.recorded_masks = {
+            (f["image"], f["path"]): Fingerprint.recorded(f) for f in recorded if f.get("image")
+        }
 
     def planes(self, shot: Shot) -> tuple[list[np.ndarray], list[np.ndarray], str]:
         """Return a shot's reduced channel planes, its masks' labels on them, and the plane."""
@@ -106,7 +110,7 @@ class _Reader:
                 memory_limit=self.memory_limit,
             )  # fmt: skip
             step = -(-side // SIDE)
-            planes = [p[::step, ::step] for p in stack]
+            planes = [p[::step, ::step].copy() for p in stack]
         else:
             bounds, planes, step = (0, height, 0, width), [], 1
             for c in wanted:
@@ -117,7 +121,7 @@ class _Reader:
                 )  # fmt: skip
                 planes.append(found.pixels)
                 step = found.step
-        labels = [self._labels(shot, mask, bounds, (z, t), step) for _, mask, _ in shot.masks]
+        labels = [self._labels(shot, m.path, bounds, (z, t), step) for m in shot.masks]
         self._same(entry, path, recorded, memo, "changed while it was read")
         where = [f"{axis} {i}" for axis, i in (("Z", z), ("T", t)) if i is not None]
         return planes, labels, ", ".join(where)
@@ -143,16 +147,18 @@ class _Reader:
         mask: MaskFile | None = self.mask_files.get((shot.path, path))
         if mask is None or self.masks is None:
             raise _Refused("its mask is not among the masks the run recorded")
-        folder = self.masks.folder
-        if mask.bound is None or mask_fingerprint(mask, folder, self.root) != mask.bound:
-            raise _Refused("its mask changed since it was recorded")
+        folder, recorded = self.masks.folder, self.recorded_masks.get((shot.path, path))
+        if recorded is None or mask.bound != recorded:
+            raise _Refused("its mask is not the one the run recorded")
+        if mask_fingerprint(mask, folder, self.root) != recorded:
+            raise _Refused("its mask changed since the run read it")
         z, t = (i if axis in mask.axes else None for axis, i in zip("ZT", where, strict=True))
         labels = read_mask_window(
             mask, folder, self.root, bounds=bounds, z=z, t=t, memory_limit=self.memory_limit
         )
-        if mask_fingerprint(mask, folder, self.root) != mask.bound:
+        if mask_fingerprint(mask, folder, self.root) != recorded:
             raise _Refused("its mask changed while it was read")
-        return labels[::step, ::step]
+        return labels[::step, ::step].copy()  # not a view, which would keep the whole plane
 
 
 def _limits(planes: Sequence[np.ndarray]) -> tuple[float, float] | None:
@@ -172,22 +178,22 @@ def _drawn(
     planes: Sequence[np.ndarray],
     labels: Sequence[np.ndarray],
     limits: tuple[float, float] | None,
-) -> tuple[bytes, float | None, float | None]:
-    """Return the picture as PNG, and the grey range it was drawn with."""
+) -> Picture:
+    """Return the picture with its masks, the grey range it was drawn with and its notes."""
     panels = [display_panel(p, limits) for p in planes]
     panel = colour_composite(panels) if len(panels) == 3 else panels[0]
     pixels = panel.pixels & _LEVELS
     if labels:
         pixels = as_colour(pixels).copy()
-        drawn = list(zip(shot.masks, labels, OUTLINES, strict=False))
-        for (_, _, region), found, _ in drawn:
-            if region:
+        drawn = list(zip(shot.masks, labels, strict=True))
+        for mask, found in drawn:
+            if mask.region:
                 outside = found == 0
                 pixels[outside] = pixels[outside] // 2 + np.array(OUTSIDE, np.uint8)
-        for (_, _, region), found, colour in drawn:
-            if not region:
-                pixels[outline(found)] = colour
-    return png_bytes(pixels), panel.low, panel.high
+        for mask, found in drawn:
+            if not mask.region:
+                pixels[outline(found)] = OUTLINES[mask.colour]
+    return Picture(shot, png_bytes(pixels), panel.low, panel.high, note=panel.note)
 
 
 def _picture(
@@ -195,13 +201,14 @@ def _picture(
 ) -> Picture:
     """Return one shot's picture, at half its side when its PNG is over the limit."""
     planes, labels, plane = read
-    png, low, high = _drawn(shot, planes, labels, limits)
-    if len(png) > MAX_PNG:
+    made = _drawn(shot, planes, labels, limits)
+    if len(made.png or b"") > MAX_PNG:
         halves = ([p[::2, ::2] for p in planes], [p[::2, ::2] for p in labels])
-        png, low, high = _drawn(shot, *halves, limits)
-    if len(png) > MAX_PNG:
+        made = _drawn(shot, *halves, limits)
+        made = replace(made, note="; ".join(n for n in ("shown at half size", made.note) if n))
+    if len(made.png or b"") > MAX_PNG:
         return Picture(shot, reason="its picture is over the size limit")
-    return Picture(shot, png, low, high, plane)
+    return replace(made, plane=plane)
 
 
 def read_pictures(

@@ -193,6 +193,8 @@ def mask_page(
                 state, message = REFUSED, issue.message
             elif state != CHECKED:
                 state = NO_LONGER if _stale(table, mask_id, mask, entry["path"]) else NOT_CHECKED
+            if state == NO_LONGER and not message:
+                message = "the file, or how it is declared, is not what the run and the check read"
             files.append(MaskFileState(mask_id, entry["path"], entry["image"], state, message))
     report, note = relationships
     found = output / MASK_REPORT_FILENAME

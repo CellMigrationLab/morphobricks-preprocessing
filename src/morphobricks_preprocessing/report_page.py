@@ -15,7 +15,7 @@ from functools import cache
 from pathlib import Path
 
 from .discovery_report import REPORT_HTML_FILENAME
-from .report_kit import card, chip, esc, fold, json_island, page_html
+from .report_kit import card, chip, esc, fold, json_island, page_html, row_html
 from .report_page_actions import action_card, actions, picture_html, todo_card
 from .report_page_design import comparison_text
 from .report_page_findings import shared_shifts, standing_out
@@ -51,7 +51,7 @@ def plotly_js() -> str:
     return ASSET.read_text(encoding="utf-8").replace("</script", "<\\/script")
 
 
-def _checked_card(sections: Sequence[Section], comparison: str) -> str:
+def _checked_card(sections: Sequence[Section], comparison: str, linked: bool = True) -> str:
     """Return what was checked with nothing found, and what could not be checked.
 
     From each section's own chips: green only with complete coverage and nothing found.
@@ -61,9 +61,12 @@ def _checked_card(sections: Sequence[Section], comparison: str) -> str:
 
     def rows(found: Sequence[Section]) -> str:
         return "".join(
-            f'<a class="glance-row" href="#{s.key}"><span class="q">{esc(s.title)}<br>'
-            f"{' '.join(chip(k) for k in s.chips)}</span>"
-            f'<span class="a">{esc(s.headline)}</span></a>'
+            row_html(
+                s.key if linked else "",
+                "glance-row",
+                f'<span class="q">{esc(s.title)}<br>{" ".join(chip(k) for k in s.chips)}</span>'
+                f'<span class="a">{esc(s.headline)}</span>',
+            )
             for s in found
         )
 
@@ -104,13 +107,17 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
         found.append(("image-map", title, _overview("image-map", title, intro, squares)))
     if not shown:  # without masks to look at, one field per condition
         named = set() if intensity is None else {f.path for f in standing_out(intensity)}
+        shots = field_shots(inputs, named)
         fields = "".join(
             picture_html(inputs.pictures.get(shot.key), condition, ", ".join(shot.channels))
-            for condition, shot in field_shots(inputs, named)
+            for condition, shot in shots
         )
         if fields:
             title = "One image per condition"
+            count = len({f.labels[0] for f in inputs.manifest.files})
             intro = "One example of each condition, each with its own display range."
+            if count > len(shots):
+                intro += f" The first {len(shots)} of {count} conditions."
             body = f'<div class="pictures">{fields}</div>'
             found.append(("fields", title, _overview("fields", title, intro, body)))
     return found
@@ -172,7 +179,8 @@ def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
             '<p class="note">Only the summary is shown: the sections would pass '
             f"{MAX_PAGE_BYTES // 1024**2} MB. Every value is in the output files.</p>",
         )
-        page = page_html(TITLE, header, nav[:2], [*cards[:2], note], ("", ""), sha)
+        first = [todo_card(found, False), _checked_card(sections, comparison_text(inputs), False)]
+        page = page_html(TITLE, header, nav[:2], [*first, note], ("", ""), sha)
     return page
 
 

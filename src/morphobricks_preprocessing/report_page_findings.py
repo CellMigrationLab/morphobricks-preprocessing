@@ -23,7 +23,9 @@ from morphobricks_normalization.summaries import ImageSummary
 from .channel_identity_model import ChannelFinding
 from .intensity import IntensityReport
 from .report_page_model import PageInputs
-from .report_page_repeats import HIGH, MEDIAN, by_measurement, dimmest_repeat
+from .report_page_repeats import HIGH, MEDIAN, by_measurement, dimmest_repeat, measure_name
+
+UNLIKE_OTHERS = "channel_unlike_others"
 
 
 def recorded_value(summary: ImageSummary, channel: str, statistic: str) -> float | None:
@@ -89,10 +91,10 @@ def other_differences(
 
 @dataclass(frozen=True)
 class StandOut:
-    """One image named by the image check: its largest difference from the others of its repeat.
+    """One image named by the image check: its largest named difference from its repeat.
 
-    ``ratio`` is its recorded value over the median of the other images' (None when either is
-    not positive); ``channels`` every channel the check named it in.
+    ``statistic`` is a measurement the check named it in and ``reference`` the median of the
+    other images' values; ``channels`` is every channel the check named it in.
     """
 
     summary: ImageSummary
@@ -116,8 +118,14 @@ class StandOut:
 
     @property
     def change(self) -> float:
-        """The size of the difference, brighter or dimmer, in doublings."""
-        return math.inf if self.ratio is None else abs(math.log2(self.ratio))
+        """The size of the difference, brighter or dimmer, in doublings.
+
+        Without a ratio: infinite when one side is above 0 and the other not (an empty image
+        among others), else 0, so that such an image is never ranked by a ratio it lacks.
+        """
+        if self.ratio is not None:
+            return abs(math.log2(self.ratio))
+        return math.inf if (self.value > 0) != (self.reference > 0) else 0.0
 
 
 def same_repeat(intensity: IntensityReport, summary: ImageSummary) -> list[ImageSummary]:
@@ -131,45 +139,64 @@ def same_repeat(intensity: IntensityReport, summary: ImageSummary) -> list[Image
     ]
 
 
+def _named_in(intensity: IntensityReport) -> dict[str, dict[str, set[str]]]:
+    """Return the channels and measurements the outlier check named each image in.
+
+    The warning says the measurement only in its message, whose start is fixed by the image,
+    the channel and the measurement's name; a message that starts otherwise counts for both.
+    """
+    names = {MEDIAN: "median intensity", HIGH: measure_name(intensity, HIGH)}
+    found: dict[str, dict[str, set[str]]] = {}
+    for issue in intensity.warnings:
+        if issue.code != IMAGE_INTENSITY_OUTLIER or issue.channel is None:
+            continue
+        for path in issue.items:
+            start = f"Image {path}, channel {issue.channel}: its "
+            said = {s for s, name in names.items() if issue.message.startswith(f"{start}{name} ")}
+            found.setdefault(path, {}).setdefault(issue.channel, set()).update(said or names)
+    return found
+
+
+def _others_middle(
+    intensity: IntensityReport, summary: ImageSummary, channel: str, statistic: str
+) -> float | None:
+    """Return the median of the other images' values in the same repeat; None without any."""
+    others = (recorded_value(s, channel, statistic) for s in same_repeat(intensity, summary))
+    values = [v for v in others if v is not None]
+    return median(values) if values else None
+
+
 def standing_out(intensity: IntensityReport) -> list[StandOut]:
     """Return the images the outlier check names, the largest difference first.
 
-    The order only says where to look first: the check's own limit decides what is named.
+    The order only says where to look first: the check's own limit decides what is named, and
+    only a measurement it named is shown.
     """
-    channels: dict[str, set[str]] = {}
-    for issue in intensity.warnings:
-        if issue.code == IMAGE_INTENSITY_OUTLIER:
-            for path in issue.items:
-                channels.setdefault(path, set()).add(issue.channel)
     by_path = {s.source_relative_path: s for s in intensity.summaries}
     found = []
-    for path, named in channels.items():
-        summary = by_path[path]
-        others = same_repeat(intensity, summary)
+    for path, named in _named_in(intensity).items():
+        summary, channels = by_path[path], tuple(sorted(named))
         measured = []
-        for channel in sorted(named):
-            for statistic in (MEDIAN, HIGH):
+        for channel in channels:
+            for statistic in sorted(named[channel]):
                 value = recorded_value(summary, channel, statistic)
-                values = [
-                    v for s in others if (v := recorded_value(s, channel, statistic)) is not None
-                ]
-                if value is not None and values:
-                    measured.append(
-                        StandOut(
-                            summary, channel, statistic, value, median(values), tuple(sorted(named))
-                        )
-                    )
-        if measured:
-            found.append(max(measured, key=lambda m: m.change))
+                middle = _others_middle(intensity, summary, channel, statistic)
+                if value is not None and middle is not None:
+                    measured.append(StandOut(summary, channel, statistic, value, middle, channels))
+        if measured:  # a difference with a ratio says more than one without
+            found.append(max(measured, key=lambda m: (m.ratio is not None, m.change)))
     return sorted(found, key=lambda m: (-m.change, m.path))
 
 
 def explained_by(
     finding: ChannelFinding, shifts: Sequence[SharedShift], inputs: PageInputs
 ) -> bool:
-    """Return True when a channel-identity finding is of a shared shift's channel and repeat."""
+    """Return True when a channel only looks unlike itself where a shared shift says why.
+
+    It is of the shift's channel and repeat. A possible swap is never explained by a shift.
+    """
     condition, folder = finding.unit[0], finding.unit[1]
-    return any(
+    return finding.code == UNLIKE_OTHERS and any(
         finding.channel == s.channel and inputs.repeat(condition, folder) == s.repeat
         for s in shifts
     )
@@ -178,6 +205,7 @@ def explained_by(
 __all__ = [
     "SharedShift",
     "StandOut",
+    "UNLIKE_OTHERS",
     "explained_by",
     "other_differences",
     "recorded_value",

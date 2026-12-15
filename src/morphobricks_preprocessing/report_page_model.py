@@ -97,26 +97,41 @@ class MaskPage:
 
 
 @dataclass(frozen=True)
+class DrawnMask:
+    """One mask drawn on a picture: a region is tinted outside it, else objects are outlined.
+
+    ``colour`` is the place of the mask's outline colour, the same one on every picture.
+    """
+
+    mask_id: str
+    path: str
+    region: bool
+    colour: int = 0
+
+
+@dataclass(frozen=True)
 class Shot:
     """One picture the page wants (:mod:`.report_page_shots` plans them, purely).
 
     ``channels`` is one channel ID, or the three of a colour image. The pictures of one
-    ``group`` share their grey range. ``masks`` are the ``(mask ID, mask path, region)`` drawn:
-    the outlines of objects, and for a region (a binary mask) a tint outside it. ``centre``
-    shows the middle of the plane instead of all of it.
+    ``group`` share their grey range. ``centre`` shows the middle of the plane instead of all
+    of it.
     """
 
     key: str
     path: str
     channels: tuple[str, ...]
     group: str = ""
-    masks: tuple[tuple[str, str, bool], ...] = ()
+    masks: tuple[DrawnMask, ...] = ()
     centre: bool = False
 
 
 @dataclass(frozen=True)
 class Picture:
-    """What :mod:`.report_page_pictures` made of a :class:`Shot`: a PNG, or why there is none."""
+    """What :mod:`.report_page_pictures` made of a :class:`Shot`: a PNG, or why there is none.
+
+    ``note`` is what to know about the pixels (flat, not finite, shown at half size).
+    """
 
     shot: Shot
     png: bytes | None = None
@@ -124,6 +139,7 @@ class Picture:
     high: float | None = None
     plane: str = ""
     reason: str = ""
+    note: str = ""
 
 
 @dataclass(frozen=True)
@@ -256,6 +272,7 @@ __all__ = [
     "RUN",
     "UNAVAILABLE",
     "Curve",
+    "DrawnMask",
     "Findings",
     "MaskFileState",
     "MaskPage",

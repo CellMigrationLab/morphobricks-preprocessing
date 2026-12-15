@@ -234,6 +234,7 @@ footer { color: var(--text-3); font-size: 13px; margin-top: 24px; }
   nav.toc, .theme-toggle, .controls, button.full, .lightbox { display: none; }
   .layout { display: block; }
   details { display: block; }
+  details::details-content { content-visibility: visible; display: block; }
   section.card { break-inside: avoid-page; }
 }
 /* Preprocessing additions (not in MorphoCoverage): the long-table fallback without JavaScript,

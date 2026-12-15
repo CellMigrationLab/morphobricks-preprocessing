@@ -18,10 +18,11 @@ from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER, REPEAT_IN
 
 from .channel_identity_text import finding_issues
 from .intensity import CHECK_TITLES, IntensityReport
-from .report_kit import chip, esc, table_html
+from .report_kit import chip, esc, row_html, table_html
 from .report_page_data import calibrated
-from .report_page_design import channel_gaps, repeats_by_condition, sort_issues
+from .report_page_design import channel_gaps, named, repeats_by_condition, sort_issues
 from .report_page_findings import (
+    UNLIKE_OTHERS,
     SharedShift,
     StandOut,
     explained_by,
@@ -37,18 +38,22 @@ from .report_page_shots import (
     PAIRS,
     SHIFTS,
     field_shots,
+    mask_files,
     outlined_masks,
     pair_shots,
     shift_shots,
     shown_condition,
 )
-from .report_page_svg import number, ranked_bars, repeat_strip
+from .report_page_svg import number, ranked_bars, repeat_strip, times
 from .validation import plural
 
-UNLIKE_OTHERS = "channel_unlike_others"
-CHANNEL_CODES = ("channel_missing_from_repeats", "partial_channel_coverage")
+MISSING_CHANNEL = "channel_missing_from_repeats"
 LISTED = 10
-"""Messages of one general card shown before the rest is folded."""
+"""Messages of one card shown before the rest is folded."""
+NAMED = 20
+"""Images or folders named after one message at most."""
+MAX_LISTED = 2000
+"""Messages of one card at most."""
 
 
 @dataclass(frozen=True)
@@ -72,7 +77,7 @@ def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool 
     if picture is None:
         return ""
     name = picture.shot.path.rsplit("/", 1)[-1]
-    lines = [name, *(p for p in (picture.plane, note) if p)]
+    lines = [name, *(p for p in (picture.plane, note, picture.note) if p)]
     caption = f"<strong>{esc(title)}</strong><br>{esc(' · '.join(lines))}"
     if picture.png is None:
         return (
@@ -95,12 +100,6 @@ def _range(pictures: Iterable[Picture | None]) -> str:
     return ""
 
 
-def _named(names: Sequence[str], most: int = 6) -> str:
-    """Return names in one phrase, the first ``most`` of them."""
-    shown = ", ".join(names[:most])
-    return f"{shown} and {len(names) - most} more" if len(names) > most else shown
-
-
 def _shift_action(
     inputs: PageInputs, intensity: IntensityReport, shift: SharedShift, index: int
 ) -> Action:
@@ -120,7 +119,7 @@ def _shift_action(
             f" {plural(len(same), 'warning')} of the channel-identity check "
             f"{'concerns' if len(same) == 1 else 'concern'} the same channel and repeat."
         )
-    repeats = {r for c in shift.comparisons for r in c.values}
+    repeats = {inputs.repeat(c.condition, r) for c in shift.comparisons for r in c.values}
     if len(repeats) == 2:
         found += " With two repeats, nothing says which of them is the unusual one."
     steps = (
@@ -138,11 +137,13 @@ def _shift_action(
         shown = "".join(picture_html(p, r, hot=r == shift.repeat) for r, p in pictures)
         if shown:
             condition = shown_condition(shift)
+            count = len(next(c.values for c in shift.comparisons if c.condition == condition))
+            part = "each repeat" if len(shots) == count else f"{len(shots)} of its {count} repeats"
             body += (
-                f"<h3>{esc(condition)} in each repeat</h3><div class="
+                f"<h3>{esc(condition)} in {part}</h3><div class="
                 f'"pictures">{shown}</div><p class="figure-legend">{esc(shift.channel)}, all '
-                f"with one grey range{_range(p for _, p in pictures)}. Shown for each repeat: the "
-                "image nearest its middle value.</p>"
+                f"with one grey range{_range(p for _, p in pictures)}. For each repeat shown: "
+                "the image nearest its middle value.</p>"
             )
     title = f"{shift.channel}: {shift.repeat} is the dimmest repeat in every condition"
     if count < len({s.condition for s in intensity.summaries}):
@@ -155,7 +156,7 @@ def _shift_action(
 def _other_repeats(
     inputs: PageInputs, intensity: IntensityReport, shifts: Sequence[SharedShift]
 ) -> list[Action]:
-    """Return the card of the differences between repeats found in some conditions only."""
+    """Return the card of the named differences that no shared shift covers."""
     others = other_differences(intensity, shifts)
     if not others:
         return []
@@ -168,19 +169,16 @@ def _other_repeats(
         ordered = sorted(found, key=lambda c: c.fold or 0.0)
         low, high = fold_text(ordered[0], limit), fold_text(ordered[-1], limit)
         size = low if low == high else f"{low} to {high}"
-        where = _named([c.condition for c in found])
+        where = named([c.condition for c in found])
         items.append(f"{channel}, {measure_name(intensity, statistic)}: {size}-fold in {where}")
     channels = sorted({c.channel for c in others})
-    more = "some" if len(channels) > 3 else _named(channels)
-    also = " other" if shifts else ""
+    more = named(channels)
     return [
         Action(
             "check",
-            f"Repeats also differ in{also} channels, in some conditions: {more}"
-            if shifts
-            else f"Repeats differ in some conditions: {more}",
+            f"Repeats {'also ' if shifts else ''}differ in {more}",
             f"{plural(len(others), 'difference')} of {limit:g}-fold or more between the repeats of "
-            "one condition, not the same way in every condition.",
+            "the same condition.",
             (
                 "See the map of repeats below: which channel, which condition?",
                 "Look at the images of those repeats: fewer cells, a different focus or a "
@@ -193,44 +191,49 @@ def _other_repeats(
     ]
 
 
-def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> Action:
-    """Return the card of the images far from the others of their repeat."""
-    named, shown = {f.path for f in found}, min(PAIRS, len(found))
-    pairs = []
+def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[StandOut]) -> str:
+    """Return the first :data:`PAIRS` images, each beside a typical one of its repeat."""
+    outliers, pairs = {f.path for f in found}, []
     for index, item in enumerate(found[:PAIRS]):
-        this, typical = pair_shots(intensity, item, named, index)
-        ratio = "no ratio" if item.ratio is None else f"{item.ratio:.2g}× the others"
+        this, typical = pair_shots(intensity, item, outliers, index)
+        ratio = times(item.ratio) + ("" if item.ratio is None else " the others")
         others = [c for c in item.channels if c != item.channel]
         s = item.summary
         where = f"{s.condition}, {inputs.repeat(s.condition, s.biological_repeat)}"
         text = f"{item.channel} {measure_name(intensity, item.statistic)}: {ratio}"
-        text += f"; also {_named(others)}" if others else ""
+        text += f"; also {named(others)}" if others else ""
         pictures = picture_html(inputs.pictures.get(this.key), "this image", item.channel, True)
         if typical is not None:
-            pictures += picture_html(
-                inputs.pictures.get(typical.key), "a typical one", item.channel
-            )
+            shown = inputs.pictures.get(typical.key)
+            pictures += picture_html(shown, "a typical one", item.channel)
         pairs.append(
             f'<div class="pair"><p><strong>{esc(item.path.rsplit("/", 1)[-1])}</strong><br>'
             f"{esc(where)}<br>{esc(text)}</p><div class="
             f'"pictures two">{pictures}</div></div>'
         )
-    strong = sum(f.change >= 1 for f in found)
+    return f'<div class="pairs">{"".join(pairs)}</div>'
+
+
+def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> Action:
+    """Return the card of the images far from the others of their repeat."""
+    shown = min(PAIRS, len(found))
+    strong = sum(f.ratio is not None and f.change >= 1 for f in found)
+    without = sum(f.ratio is None for f in found)
     rows = [
         (
             i + 1,
             f.path,
             ", ".join(f.channels),
             f"{f.channel} {measure_name(intensity, f.statistic)}",
-            "none" if f.ratio is None else f"{f.ratio:.2g}×",
+            times(f.ratio),
         )
         for i, f in enumerate(found)
     ]
     table = table_html(
         ("", "image", "channels", "differs most in", "of the others"), rows, numeric=(0,)
     )
-    body = ranked_bars(intensity, found, shown) + f'<div class="pairs">{"".join(pairs)}</div>'
-    body += (
+    body = (
+        f"{ranked_bars(inputs, intensity, found, shown)}{_pairs_html(inputs, intensity, found)}"
         '<p class="figure-legend">The two images of a pair have one grey range.</p>'
         f"<details><summary>All {plural(len(found), 'image')}, the strongest first</summary>"
         f"{table}</details>"
@@ -245,7 +248,9 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
         f"{'is' if len(found) == 1 else 'are'} far from the others of the same repeat. "
         f"{'In none' if not strong else f'In {strong}'} of them the difference is 2-fold or more."
     )
-    if len(found) > strong:
+    if without:
+        text += f" {without} {'has' if without == 1 else 'have'} no ratio: a value is 0 or below."
+    if len(found) > strong + without:
         text += " With many images, some small differences are expected by chance."
     steps = (
         "Compare the pairs below: out of focus, debris, an empty field, another exposure?",
@@ -260,11 +265,7 @@ def _identity_actions(inputs: PageInputs, shifts: Sequence[SharedShift]) -> list
     identity = inputs.findings.identity
     if identity is None:
         return []
-    left = [
-        f
-        for f in identity.findings
-        if not (f.code == UNLIKE_OTHERS and explained_by(f, shifts, inputs))
-    ]
+    left = [f for f in identity.findings if not explained_by(f, shifts, inputs)]
     if not left:
         return []
     swaps = any(f.code != UNLIKE_OTHERS for f in left)
@@ -273,7 +274,7 @@ def _identity_actions(inputs: PageInputs, shifts: Sequence[SharedShift]) -> list
     return [
         Action(
             "check",
-            f"{title}: {_named(channels)}",
+            f"{title}: {named(channels)}",
             f"In {plural(len({f.unit for f in left}), 'imaging unit')}, a channel looks "
             "different from the same channel in the other units.",
             (
@@ -293,8 +294,10 @@ def _messages(messages: Sequence[str], roots: Sequence[str]) -> str:
     items = [f"<li>{esc(scrub(m, roots))}</li>" for m in messages]
     body = f"<ul>{''.join(items[:LISTED])}</ul>"
     if len(items) > LISTED:
-        rest = items[LISTED:2000]
+        rest = items[LISTED:MAX_LISTED]
         more = f"<summary>{len(items) - LISTED} more</summary><ul>{''.join(rest)}</ul>"
+        if len(items) > MAX_LISTED:
+            more += f'<p class="note">The first {MAX_LISTED:,} of {len(items):,} are listed.</p>'
         body += f"<details>{more}</details>"
     return body
 
@@ -328,7 +331,7 @@ def _channels(inputs: PageInputs, codes: set[str]) -> list[Action]:
         return []
     return [
         Action(
-            "check" if codes & set(CHANNEL_CODES) else "know",
+            "check" if MISSING_CHANNEL in codes else "know",
             "A channel is not in every repeat"
             if len(gaps) == 1
             else "Channels not in every repeat",
@@ -343,16 +346,36 @@ def _channels(inputs: PageInputs, codes: set[str]) -> list[Action]:
 
 
 def _drawn_masks(shots: Sequence[Shot]) -> str:
-    """Return how each mask is drawn on the fields, in words."""
-    words: dict[str, str] = {}
-    for shot in shots:
-        for (mask, _, region), colour in zip(shot.masks, ("yellow", "light blue"), strict=False):
-            words[mask] = f"blue: outside {mask}" if region else f"{colour} lines: {mask}"
+    """Return how each mask is drawn on the fields, in words (one colour on all of them)."""
+    colours = ("yellow", "light blue")
+    words = {
+        m.mask_id: f"blue: outside {m.mask_id}"
+        if m.region
+        else f"{colours[m.colour]} lines: {m.mask_id}"
+        for shot in shots
+        for m in shot.masks
+    }
     text = "; ".join(words.values())
     return text[:1].upper() + text[1:]
 
 
-def _masks(inputs: PageInputs, named: set[str]) -> list[Action]:
+def _fields_shown(inputs: PageInputs, shots: Sequence[tuple[str, Shot]]) -> str:
+    """Return what the fields show of each image, and which conditions are not among them."""
+    centres = {s.centre for _, s in shots}
+    part = "the middle of one field" if centres == {True} else "one field"
+    if len(centres) > 1:
+        part += " (its middle where objects are outlined)"
+    text = f"Shown: {part} per condition."
+    conditions = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
+    masked = {conditions[path] for _, path in mask_files(inputs) if path in conditions}
+    if lacking := sorted(set(conditions.values()) - masked):
+        text += f" No mask that can be shown: {named(lacking)}."
+    if len(masked) > len(shots):
+        text += f" The first {len(shots)} of {len(masked)} conditions with masks."
+    return text
+
+
+def _masks(inputs: PageInputs, outliers: set[str]) -> list[Action]:
     """Return the cards of refused and changed masks, then the one to look at the outlines."""
     files, found = inputs.masks.files, []
     for state, kind, title, steps in (
@@ -365,8 +388,11 @@ def _masks(inputs: PageInputs, named: set[str]) -> list[Action]:
         (
             NO_LONGER,
             "check",
-            "{} changed since they were checked",
-            ("Run the mask step again, so that the files in the folder are the ones checked.",),
+            "{} no longer as recorded",
+            (
+                "If the change is right, run preprocessing again, then the mask step.",
+                "If it is not, put the earlier files back.",
+            ),
         ),
     ):
         those = [f for f in files if f.state == state]
@@ -382,16 +408,13 @@ def _masks(inputs: PageInputs, named: set[str]) -> list[Action]:
                 )
             )
     masks = outlined_masks(inputs)
-    shots = field_shots(inputs, named) if masks else []
+    shots = field_shots(inputs, outliers) if masks else []
     shown = "".join(
         picture_html(inputs.pictures.get(shot.key), condition, ", ".join(shot.channels))
         for condition, shot in shots
     )
     if shown:
         drawn = _drawn_masks([shot for _, shot in shots])
-        part = "the middle of one field" if any(s.centre for _, s in shots) else "one field"
-        conditions = len({f.labels[0] for f in inputs.manifest.files})
-        some = f" {len(shots)} of {conditions} conditions." if conditions > len(shots) else ""
         lines = mask_content_lines(inputs.masks)
         counted = "<ul>" + "".join(f"<li>{esc(i)}</li>" for i in lines) + "</ul>" if lines else ""
         found.append(
@@ -406,7 +429,7 @@ def _masks(inputs: PageInputs, named: set[str]) -> list[Action]:
                     "of that condition. Correct the segmentation before measuring.",
                 ),
                 counted + f'<div class="pictures">{shown}</div><p class="figure-legend">'
-                f"{esc(f'{drawn}. Shown: {part} per condition.{some}')} Each picture has "
+                f"{esc(f'{drawn}. {_fields_shown(inputs, shots)}')} Each picture has "
                 "its own display range.</p>",
                 ("masks",),
             )
@@ -414,33 +437,59 @@ def _masks(inputs: PageInputs, named: set[str]) -> list[Action]:
     return found
 
 
+def _recorded_issues(inputs: PageInputs) -> list[dict[str, object]]:
+    """Return every warning and error of the checks and of the run's report, each once."""
+    found: dict[tuple, dict[str, object]] = {}
+    issues: list[Mapping[str, object]] = []
+    for report in (inputs.findings.intensity, inputs.findings.identity):
+        for i in () if report is None else report.validation_issues():
+            severity, paths = i.severity.value, list(i.paths)
+            issues.append(
+                {
+                    "code": i.code, "severity": severity, "message": i.message, "paths": paths,
+                    "action": i.action,
+                }
+            )  # fmt: skip
+    for i in (*issues, *sort_issues((inputs.run_report or {}).get("issues", []))[0]):
+        if i.get("severity") in ("warning", "error"):
+            entry = {k: str(i.get(k) or "") for k in ("code", "severity", "message", "action")}
+            paths = tuple(map(str, i.get("paths") or ()))
+            found.setdefault((*entry.values(), paths), {**entry, "paths": paths})
+    return list(found.values())
+
+
+def _said(issue: Mapping, with_action: bool) -> str:
+    """Return an issue's message with what it is about, and its action when asked."""
+    paths = issue["paths"]
+    text = str(issue["message"])
+    if unsaid := [p for p in paths if p not in text]:
+        text += f" ({'; '.join(unsaid[:NAMED])}"
+        text += f"; and {len(unsaid) - NAMED} more)" if len(unsaid) > NAMED else ")"
+    return f"{text} {issue['action']}".rstrip() if with_action else text
+
+
 def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
     """Return a card per code for every recorded warning or error without one of its own."""
-    found: dict[str, dict[str, Mapping]] = {}
-    checks = (inputs.findings.intensity, inputs.findings.identity)
-    for report in checks:
-        for i in () if report is None else report.validation_issues():
-            entry = {"message": i.message, "action": i.action, "severity": i.severity}
-            found.setdefault(i.code, {})[i.message] = entry
-    recorded, _ = sort_issues((inputs.run_report or {}).get("issues", []))
-    for i in recorded:
-        found.setdefault(str(i.get("code", "")), {}).setdefault(str(i.get("message", "")), i)
+    found: dict[str, list[dict]] = {}
+    for issue in _recorded_issues(inputs):
+        if issue["code"] not in handled:
+            found.setdefault(str(issue["code"]), []).append(issue)
     cards = []
-    for code, messages in found.items():
-        kept = [m for m in messages.values() if m.get("severity") in ("warning", "error")]
-        if code in handled or not kept:
-            continue
-        problem = any(m.get("severity") == "error" for m in kept)
-        title = CHECK_TITLES.get(code) or code.replace("_", " ").capitalize()
-        steps = list(dict.fromkeys(str(m.get("action") or "") for m in kept))
+    for code, issues in found.items():
+        errors = sum(i["severity"] == "error" for i in issues)
+        steps = list(dict.fromkeys(str(i["action"]) for i in issues if i["action"]))
+        one = len(steps) == 1
+        counts = [(errors, "error"), (len(issues) - errors, "warning")]
+        said = " and ".join(plural(n, word) for n, word in counts if n)
         cards.append(
             Action(
-                "problem" if problem else "check",
-                title,
-                f"{plural(len(kept), 'warning')} of this kind ({code}).",
-                tuple(scrub(s, inputs.roots) for s in steps if s)[:3]
-                or ("Read the messages below.",),
-                _messages([str(m.get("message", "")) for m in kept], inputs.roots),
+                "problem" if errors else "check",
+                CHECK_TITLES.get(code) or code.replace("_", " ").capitalize(),
+                f"{said} of this kind ({code}).",
+                (scrub(steps[0], inputs.roots),)
+                if one
+                else ("Read the messages below, and what each asks for.",),
+                _messages([_said(i, with_action=not one) for i in issues], inputs.roots),
                 ("data", "images", "identity"),
             )
         )
@@ -472,12 +521,12 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
         handled |= {f.code for f in identity.findings}
     found += _pixel_size(inputs)
     gaps = _channels(inputs, codes)
-    handled |= set(CHANNEL_CODES) if gaps else set()
+    handled |= {MISSING_CHANNEL} if gaps else set()
     found += _general(inputs, handled) + gaps
     found += _masks(inputs, {i.path for i in images})
-    named = {key for a in found for key in a.sections}
+    answered = {key for a in found for key in a.sections}
     for s in sections:
-        if s.key not in named and {"check", "problem"} & set(s.chips):
+        if s.key not in answered and {"check", "problem"} & set(s.chips):
             kind = "problem" if "problem" in s.chips else "check"
             steps = (f"Open “{s.title}” under All the details.",)
             found.append(
@@ -497,15 +546,19 @@ def action_card(action: Action, index: int, total: int) -> str:
     )
 
 
-def todo_card(found: Sequence[Action]) -> str:
-    """Return the page's first card: the actions, each linking to its card."""
+def todo_card(found: Sequence[Action], linked: bool = True) -> str:
+    """Return the page's first card: the actions, each linking to its card when it is there."""
     if not found:
         return (
             '<section class="card" id="todo"><h2>Before you analyse</h2><p>No check named '
             "anything to look at. See below what was checked, and what could not be.</p></section>"
         )
     rows = "".join(
-        f'<a class="todo-row" href="#action-{i}">{chip(a.kind)}<strong>{esc(a.title)}</strong></a>'
+        row_html(
+            f"action-{i}" if linked else "",
+            "todo-row",
+            f"{chip(a.kind)}<strong>{esc(a.title)}</strong>",
+        )
         for i, a in enumerate(found, 1)
     )
     count = plural(len(found), "thing")

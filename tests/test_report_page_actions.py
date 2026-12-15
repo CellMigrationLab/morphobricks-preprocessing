@@ -2,21 +2,19 @@
 
 What these tests hold: warnings with one cause share one card; nothing recorded is dropped from
 the list; no card calls a repeat unusual or states a cause; the strongest image comes first; the
-plots are escaped and within their budgets; and no picture is shown of an image or a mask that
-is not the one the run recorded.
+plots are escaped and within their budgets. The pictures are in ``test_report_page_pictures.py``.
 """
 
 from __future__ import annotations
 
-import os
 import re
 from dataclasses import replace
 
 import numpy as np
 import pytest
-from morphobricks_normalization.summaries import ImageSummary
 
-from morphobricks_preprocessing import report_page_pictures as pictures
+from morphobricks_preprocessing import report_page
+from morphobricks_preprocessing import report_page_findings as findings
 from morphobricks_preprocessing import report_page_svg as svg
 from morphobricks_preprocessing.channel_identity_model import (
     ChannelFinding,
@@ -28,12 +26,18 @@ from morphobricks_preprocessing.intensity import IntensityCheckSettings, summari
 from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_findings import shared_shifts, standing_out
-from morphobricks_preprocessing.report_page_model import Picture, Shot
+from morphobricks_preprocessing.report_page_model import (
+    PageInputs,
+    Picture,
+)
 from morphobricks_preprocessing.report_page_sections import Section
-from morphobricks_preprocessing.report_page_shots import FIELDS, PAIRS, pair_shots, plan
+from morphobricks_preprocessing.report_page_shots import (
+    pair_shots,
+    shift_shots,
+)
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
-from morphobricks_preprocessing.run.mask_step import prepare_mask_step
 from morphobricks_preprocessing.testing import make_clean_run
+from report_page_fixtures import DIM_DAY, ODD, SPREAD, card, intensity, with_findings
 
 
 @pytest.fixture(scope="module")
@@ -48,38 +52,8 @@ def inputs(run):
     return replace(found, description=None)  # repeats are then shown by their folder
 
 
-def intensity(values, channels=("DNA",), **settings):
-    """Checks of ``{condition: {repeat: [(median, high), ...]}}``, the same in every channel."""
-    n = len(channels)
-    summaries = [
-        ImageSummary(
-            f"{condition}/{repeat}/{i:02d}.tif", condition, repeat, "single", "uint16",
-            (1.0, 99.8), channels, (float(median),) * n, (1.0,) * n, (float(high),) * n,
-            (0.0,) * n, (True,) * n,
-        )
-        for condition, repeats in values.items()
-        for repeat, images in repeats.items()
-        for i, (median, high) in enumerate(images)
-    ]  # fmt: skip
-    return summaries_report(summaries, IntensityCheckSettings(**settings))
-
-
-def with_findings(inputs, found, identity=None):
-    return replace(inputs, findings=replace(inputs.findings, intensity=found, identity=identity))
-
-
-DIM_DAY = {c: {"day1": [(100, 900)], "day2": [(100, 300)], "day3": [(100, 800)]} for c in "AB"}
-SPREAD = [(100 + i, 500 + 3 * i) for i in range(10)]
-ODD = {"A": {"day1": [*SPREAD, (100, 2000), (100, 9000), (20, 500)]}}
-
-
 def titles(inputs, sections=()):
     return [a.title for a in actions(inputs, sections)]
-
-
-def card(inputs, start):
-    (found,) = [a for a in actions(inputs, ()) if a.title.startswith(start)]
-    return found
 
 
 def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
@@ -116,11 +90,11 @@ def test_a_condition_that_was_not_compared_is_not_claimed(inputs):
     assert title.endswith("in every condition compared")
 
 
-def test_a_difference_in_some_conditions_is_its_own_card(inputs):
+def test_a_difference_not_found_everywhere_is_its_own_card(inputs):
     values = {**DIM_DAY, "C": {"day1": [(100, 500)], "day2": [(100, 500)]}}
     found = with_findings(inputs, intensity(values))
     assert shared_shifts(found, found.findings.intensity) == []
-    shown = card(found, "Repeats differ in some conditions: DNA")
+    shown = card(found, "Repeats differ in DNA")
     assert "DNA, 99.8th percentile: 3-fold in A, B" in shown.body
 
 
@@ -172,6 +146,140 @@ def test_every_recorded_warning_is_in_the_list(inputs):
     assert not any("note" in a.title for a in found)
 
 
+def test_a_warning_is_listed_with_its_paths_and_never_hidden_by_another_card(run, inputs):
+    described = recorded_page_inputs(run.output, run.experiment, ((), (None, "")))
+    files = tuple(
+        replace(f, channel_ids=f.channel_ids[: 1 if f.labels[0] == "ctrl" else 2])
+        for f in inputs.manifest.files
+    )
+    issue = {"code": "partial_channel_coverage", "severity": "warning", "message": "Some units."}
+    issues = [
+        {**issue, "paths": ["ctrl/rep1"], "action": "Do A."},
+        {**issue, "paths": ["drug/rep1"], "action": "Do B."},
+        {**issue, "code": "channel_missing_from_repeats", "paths": [], "action": ""},
+    ]
+    found = replace(
+        described, manifest=replace(inputs.manifest, files=files), run_report={"issues": issues}
+    )
+    assert "Channel missing from repeats" in titles(replace(found, description=None))
+    assert "A channel is not in every repeat" in titles(found)
+    shown = card(found, "Partial channel coverage")
+    assert shown.found.startswith("2 warnings of this kind")
+    assert "Some units. (ctrl/rep1) Do A." in shown.body
+    assert "Some units. (drug/rep1) Do B." in shown.body
+
+
+def test_a_missing_pixel_size_and_a_saturated_image_have_their_cards(inputs):
+    files = tuple(replace(f, pixel_sizes=()) for f in inputs.manifest.files)
+    found = replace(inputs, manifest=replace(inputs.manifest, files=files))
+    assert any(t == "Give the pixel size: 4 of 4 images have none" for t in titles(found))
+    flat = intensity({"A": {"day1": [(1, 1), (5, 500)]}})  # 1 is also the lowest percentile
+    full = [replace(s, saturated_fraction=(0.4,)) for s in flat.summaries]
+    report = summaries_report(full, IntensityCheckSettings())
+    shown = " ".join(a.found for a in actions(with_findings(inputs, report), ()))
+    assert "2 warnings of this kind (saturated_image)" in shown
+    assert "1 warning of this kind (no_intensity_spread)" in shown
+
+
+def test_a_possible_swap_is_never_explained_by_a_dim_repeat(inputs):
+    swap = ChannelFinding(
+        code="possible_channel_swap", unit=Unit("A", "day2", "single"), channel="DNA",
+        distance=9.0, off=("level",), reference=(5.0, 6.0, 1.0), nearest="ER",
+        nearest_distance=0.5,
+    )  # fmt: skip
+    report = ChannelIdentityReport(findings=(swap,))
+    found = with_findings(inputs, intensity(DIM_DAY), report)
+    assert "channel-identity" not in card(found, "DNA:").found
+    assert card(found, "Channels may be swapped: DNA")
+
+
+def test_repeats_are_counted_and_matched_by_their_declared_name(inputs, monkeypatch):
+    values = {"A": {"a1": [(100, 900)], "a2": [(100, 300)]},
+              "B": {"b1": [(100, 900)], "b2": [(100, 300)]}}  # fmt: skip
+    names = {"a1": "Day1", "b1": "Day1", "a2": "Day2", "b2": "Day2"}
+    monkeypatch.setattr(PageInputs, "repeat", lambda self, condition, folder: names[folder])
+    same = ChannelFinding(
+        code="channel_unlike_others", unit=Unit("B", "b2", "single"), channel="DNA",
+        distance=9.0, off=("level",), reference=(5.0, 6.0, 1.0),
+    )  # fmt: skip
+    report = ChannelIdentityReport(findings=(same,))
+    shown = card(with_findings(inputs, intensity(values), report), "DNA: Day2 is the dimmest")
+    assert "With two repeats, nothing says" in shown.found
+    assert "1 warning of the channel-identity check" in shown.found
+    marks = re.findall(r'<circle class="(\w+)"[^>]*data-tip="[^"|]*\|\w, (\w+)\|', shown.body)
+    assert sorted(set(marks)) == [("calm", "Day1"), ("hot", "Day2")]
+
+
+def test_only_a_measurement_the_check_named_is_shown(inputs):
+    sparse = [(0, 500 + 3 * i) for i in range(10)]
+    found = intensity({"A": {"day1": [*sparse, (0, 9000), (0, 1500)]}})
+    first, second = standing_out(found)
+    assert (first.path[-6:], first.statistic, round(first.ratio)) == ("10.tif", "p_high", 17)
+    assert (second.path[-6:], second.statistic) == ("11.tif", "p_high")
+    shown = card(with_findings(inputs, found), "Look at 2 images")
+    assert "no ratio" not in shown.body and "17× the others" in shown.body
+
+
+def test_the_start_of_the_outlier_warning_says_its_measurement():
+    """Ties the page to normalization's wording, which alone tells the measurement."""
+    high = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
+    both = intensity({"A": {"day1": [*SPREAD, (5000, 9000)]}})
+    path = "A/day1/10.tif"
+    assert findings._named_in(high) == {path: {"DNA": {"p_high"}}}
+    assert findings._named_in(both) == {path: {"DNA": {"median", "p_high"}}}
+
+
+def test_more_repeats_than_shown_are_said_and_the_dimmest_is_always_there(inputs):
+    repeats = {f"day{i}": [(100, 900 - i)] for i in range(1, 6)} | {"day6": [(100, 300)]}
+    values = {"A": repeats, "B": repeats}
+    found = with_findings(inputs, intensity(values))
+    (shift,) = shared_shifts(found, found.findings.intensity)
+    shots = shift_shots(found, found.findings.intensity, shift, 0)
+    assert [r for r, _ in shots] == ["day1", "day2", "day3", "day6"]
+    shown = {s.key: Picture(s, png=b"x") for _, s in shots}
+    assert "in 4 of its 6 repeats" in card(replace(found, pictures=shown), "DNA:").body
+
+
+def test_ratios_are_written_without_powers_of_ten():
+    assert [svg.times(r) for r in (325.4, 17.3, 2.5, 1.004, 0.23, None)] == [
+        "325×", "17×", "2.5×", "1×", "0.23×", "no ratio: a value is 0 or below",
+    ]  # fmt: skip
+    assert svg.times(1.03) == "1.03×"
+
+
+def test_the_image_map_is_blue_for_dimmer_and_red_for_brighter(inputs):
+    values = {"A": {"day1": [(100, 1000), (100, 100), (100, 9000)]}}
+    drawn = svg.image_map(inputs, intensity(values), {"DNA": "p_high"}, None)
+    marks = re.findall(r'<rect class="(d\d)"[^>]*data-tip="(\d+)\.tif', drawn)
+    assert marks == [("d3", "00"), ("d0", "01"), ("d6", "02")]
+
+
+def test_an_infinite_ratio_and_a_value_of_0_are_drawn(inputs):
+    values = {"A": {"x": [(100, 1e-200)], "y": [(100, 1e200)]}, "B": {"x": [(0, 0)], "y": [(9, 9)]}}
+    drawn = svg.fold_map(inputs, intensity(values))
+    assert 'class="q5"' in drawn and "the value of a repeat is 0 or below" in drawn
+
+
+def test_a_page_over_its_size_keeps_the_list_without_dead_links(inputs, monkeypatch):
+    found = with_findings(inputs, intensity(DIM_DAY))
+    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 2 * 1024**2)
+    figures = render_page(replace(found, pictures={}), ())
+    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 1.2 * 1024**2)
+    small = render_page(found, ())
+    assert "Figures left out" in small and 'id="figure-data"' not in small
+    assert 'id="figure-data"' in figures
+    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 1000)
+    tiny = render_page(found, ())
+    assert "DNA: day2 is the dimmest repeat in every condition" in tiny
+    ids = set(re.findall(r'id="([^"]+)"', tiny))
+    assert set(re.findall(r'href="#([^"]+)"', tiny)) <= ids
+
+
+def test_every_link_of_the_page_has_its_place(run):
+    page = (run.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
+    assert set(re.findall(r'href="#([^"]+)"', page)) <= set(re.findall(r'id="([^"]+)"', page))
+
+
 def test_a_section_with_a_finding_no_card_answers_for_gets_one(inputs):
     section = Section("other", "Another check", ("check",), "2 things found", "", "")
     found = actions(inputs, [section])
@@ -221,130 +329,3 @@ def test_the_ratio_map_writes_its_numbers_and_what_was_not_compared(inputs):
     near = {"A": {"day1": [(1000, 5000)], "day2": [(1496, 5000)]}}
     drawn = svg.fold_map(inputs, intensity(near))
     assert "1.496×" in drawn and ">1.5×" not in drawn  # never written as the limit
-
-
-def shots_of(run, inputs):
-    """Return the planned shots and the masks with their fingerprints bound."""
-    return plan(inputs), prepare_mask_step(run.experiment, run.output).masks
-
-
-def test_each_condition_is_shown_with_its_mask_outlines(run, inputs):
-    shots, masks = shots_of(run, inputs)
-    fields = [s for s in shots if s.masks]
-    assert len(fields) == len({f.labels[0] for f in inputs.manifest.files})
-    shown = pictures.read_pictures(inputs, shots, run.experiment, masks)
-    for shot in fields:
-        found = shown[shot.key]
-        assert found.png is not None, found.reason
-        plain = pictures.read_pictures(inputs, [replace(shot, masks=())], run.experiment, masks)[
-            shot.key
-        ]
-        assert found.png != plain.png
-    page = render_page(replace(inputs, pictures=shown), ())
-    assert "See whether the masks follow the image" in page and "Yellow lines: Cells" in page
-
-
-def test_the_run_writes_the_pictures_into_its_page(run):
-    page = (run.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
-    assert page.count('<img src="data:image/png;base64,') >= 2
-    assert "Not shown" not in page
-
-
-def test_a_region_is_tinted_outside_and_objects_are_outlined():
-    plane = np.full((8, 8), 100, np.uint16)
-    plane[0, 0], plane[7, 7] = 0, 200
-    labels = np.zeros((8, 8), np.uint16)
-    labels[2:6, 2:6] = 1
-    region = Shot("k", "a", ("c",), masks=(("Tissue", "m", True),))
-    objects = replace(region, masks=(("Cells", "m", False),))
-    seen = {}
-    for shot in (region, objects):
-        calls = []
-        real, pictures.png_bytes = pictures.png_bytes, lambda p, keep=calls: keep.append(p) or b""
-        try:
-            pictures._drawn(shot, [plane], [labels], (0.0, 200.0))
-        finally:
-            pictures.png_bytes = real
-        seen[shot.masks[0][0]] = calls[0]
-    grey = seen["Tissue"][2:6, 2:6]
-    assert (grey[..., 0] == grey[..., 2]).all()  # inside: untouched grey
-    assert (seen["Tissue"][0:2, :, 2] > seen["Tissue"][0:2, :, 0]).all()  # outside: blue
-    assert tuple(seen["Cells"][2, 2]) == pictures.OUTLINES[0]
-
-
-@pytest.mark.parametrize("which", ["image", "mask"])
-def test_a_changed_image_or_mask_is_not_shown(run, inputs, which):
-    shots, masks = shots_of(run, inputs)
-    shot = next(s for s in shots if s.masks)
-    path = run.experiment / shot.path if which == "image" else run.masks / shot.masks[0][1]
-    before = path.stat()
-    try:
-        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000))
-        shown = pictures.read_pictures(inputs, [shot], run.experiment, masks)[shot.key]
-    finally:
-        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
-    assert shown.png is None and "changed since" in shown.reason
-    page = render_page(replace(inputs, pictures={shot.key: shown}), ())
-    assert f"Not shown: {shown.reason}." in page
-
-
-def test_a_content_change_during_the_read_gives_no_picture(run, inputs, monkeypatch):
-    shots, masks = shots_of(run, inputs)
-    shot = shots[0]
-    recorded = next(f for f in inputs.manifest.files if f.relative_path == shot.path)
-    digests = iter([recorded.content_sha256, "0" * 64])
-    monkeypatch.setattr(pictures, "current_content", lambda path, memo=None: next(digests))
-    shown = pictures.read_pictures(inputs, [shot], run.experiment, masks, verify=True)[shot.key]
-    assert shown.png is None and shown.reason == "its content changed while it was read"
-
-
-def test_an_unreadable_image_is_said_without_its_absolute_path(run, inputs, monkeypatch):
-    shots, masks = shots_of(run, inputs)
-
-    def fail(path, *args, **kwargs):
-        raise OSError(f"cannot read {path}")
-
-    monkeypatch.setattr(pictures, "plane_layout", fail)
-    roots = (str(run.experiment),)
-    shown = pictures.read_pictures(inputs, shots[:1], run.experiment, masks, roots)[shots[0].key]
-    assert shown.png is None and shown.reason.startswith("not readable: cannot read")
-    assert str(run.experiment) not in shown.reason
-
-
-def test_pictures_stay_within_their_limits_and_use_the_recorded_memory_limit(
-    run, inputs, monkeypatch
-):
-    shots, masks = shots_of(run, inputs)
-    many = [replace(s, key=f"{s.key}-{i}") for i in range(60) for s in shots]
-    seen = []
-    real = pictures.read_window
-
-    def spy(*args, **kwargs):
-        seen.append(kwargs["memory_limit"])
-        return real(*args, **kwargs)
-
-    monkeypatch.setattr(pictures, "read_window", spy)
-    shown = pictures.read_pictures(inputs, many, run.experiment, masks)
-    made = [p for p in shown.values() if p.png is not None]
-    assert sum(len(p.shot.channels) + len(p.shot.masks) for p in made) <= pictures.MAX_READS
-    assert sum(len(p.png) for p in made) <= pictures.MAX_TOTAL_PNG
-    assert all(p.reason == pictures.LEFT_OUT for p in shown.values() if p.png is None)
-    assert list(shown) == [s.key for s in many]
-    assert seen and set(seen) == {inputs.manifest.settings.memory_limit}
-
-
-def test_the_plan_is_bounded(inputs):
-    values = {f"c{i:02d}": {"day1": [*SPREAD, (100, 9000 + i)]} for i in range(30)}
-    files = tuple(
-        replace(inputs.manifest.files[0], relative_path=f"c{i:02d}/day1/00.tif",
-                labels=(f"c{i:02d}", "day1", "single"))
-        for i in range(30)
-    )  # fmt: skip
-    found = with_findings(inputs, intensity(values))
-    found = replace(found, manifest=replace(inputs.manifest, files=files))
-    shots = plan(found)
-    assert sum(s.key.startswith("field") for s in shots) == FIELDS
-    assert sum(s.key.startswith("image") for s in shots) == 2 * PAIRS
-    assert len({s.key for s in shots}) == len(shots)
-    page = render_page(replace(found, pictures={s.key: Picture(s, reason="r") for s in shots}), ())
-    assert f"Look at {PAIRS} images first, of 30 that stand out" in page
