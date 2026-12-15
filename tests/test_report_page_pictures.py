@@ -183,7 +183,7 @@ def test_a_replaced_mask_is_named_and_never_drawn(tmp_path):
     assert "1 mask file no longer as recorded" in page
     assert "run preprocessing again, then the mask step" in page
     name = masks[0].relative_to(clean.masks).as_posix()
-    assert f"<li>{name}: the file changed after the run recorded it" in page
+    assert f"<li>{name}: the file changed, or is missing, since the run" in page
     body = page.split("See whether the masks follow the image</h2>")[1].split("</section>")[0]
     assert masks[0].name not in body and "data:image/png" in body  # another field is shown
 
@@ -221,6 +221,17 @@ def test_a_mask_taken_by_a_new_run_only_needs_the_mask_step(tmp_path):
     describe_masks(prepare_mask_step(clean.experiment, clean.output))
     page = (clean.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
     assert "to check again" not in page
+
+
+def test_a_deleted_mask_is_named_after_the_mask_step_too(tmp_path):
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 64, 64), mask_types=("Cells",))
+    gone = min((clean.masks / "Cells" / "ctrl").rglob("*.tif"))
+    gone.unlink()
+    describe_masks(prepare_mask_step(clean.experiment, clean.output))
+    page = (clean.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
+    assert "1 mask file no longer as recorded" in page and "or is missing, since" in page
+    body = page.split("See whether the masks follow the image</h2>")[1].split("</section>")[0]
+    assert "Not shown" not in body and "No picture of" not in body  # the other image is drawn
 
 
 def test_a_condition_with_only_a_mask_that_is_not_drawn_is_named(inputs):

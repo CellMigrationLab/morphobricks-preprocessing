@@ -190,13 +190,15 @@ def mask_page(
                 state, changed = NO_LONGER, True
             issue = refused.get(entry["path"])
             if state != CHECKED and issue is not None and _concerns(issue, mask.representation):
-                state, message = REFUSED, issue.message
+                state, message, changed = REFUSED, issue.message, False
             elif state != CHECKED:
-                state = NO_LONGER if _stale(table, mask_id, mask, entry["path"]) else NOT_CHECKED
-                changed = state == NO_LONGER and not _unchanged(manifest, entry)
+                # A mask step does not list a deleted file, so its record alone would not say so.
+                changed = not _unchanged(manifest, entry)
+                stale = changed or _stale(table, mask_id, mask, entry["path"])
+                state = NO_LONGER if stale else NOT_CHECKED
             if state == NO_LONGER:
                 message = (
-                    "the file changed after the run recorded it"
+                    "the file changed, or is missing, since the run recorded it"
                     if changed
                     else "the check on record is of an earlier file or declaration"
                 )
