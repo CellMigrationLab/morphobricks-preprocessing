@@ -452,8 +452,9 @@ def settings_template(
     Every setting: the value given, else ``defaults.toml``'s default written out, else the Spec
     default (its citation in a comment), else, when required, ``"<CHOOSE: a | b>"`` with the
     allowed values from the folder. Recorded facts are left out. A default device is a comment,
-    never a value: a device that stands in a settings file was named (ADR 0002 AR9). The text is TOML that
-    ADR 0011's ``load_settings`` reads; :func:`resolve_settings` refuses a placeholder left in it.
+    never a value: a device that stands in a settings file was named (ADR 0002 AR9). The text is
+    TOML that ADR 0011's ``load_settings`` reads; :func:`resolve_settings` refuses a placeholder
+    left in it.
     """
     given = dict(given or {})
     sections: dict[str, dict[str, object]] = {}

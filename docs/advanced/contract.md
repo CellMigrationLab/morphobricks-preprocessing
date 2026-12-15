@@ -2109,11 +2109,18 @@ value the brick fitted, recorded under its own key beside the value as given, fo
 CellPatcher's `cell.patch_size_fitted`) and `off` (`entry_settings.OFF`, a setting off by
 default and left out of the settings file, recorded as `{"value": null, "source": "off"}`), both
 with `affects_values` true, since both are in the identity. The device has no Spec value: the
-closed list names it only for the notebook default. `defaults.toml`'s default is never applied to
+closed list names it only for the notebook default, except in fiberfeatures, whose default device
+is `cuda` (`entry_declaration.BRICK_DEFAULTS`; Spec ADR 0002 AR9, owner decision of 15 December
+2026). There, when nobody named a device, `resolve_settings` asks the brick's `cuda_problem` once:
+where the GPU is not usable the value is `cpu`, its source stays `spec_default`, and
+`EntrySettings.device_default` holds the declared default and the reason, for the brick's record
+(`execution.device_default`, outside the identity) and its warning. A named device, one from an
+earlier output's record included, is never replaced. The notebook card shows this default and gives
+no device while it is left there; the settings file to fill holds it as a comment. `defaults.toml`'s default is never applied to
 a value-changing setting. The record check (`check_entry_record`) requires each recorded setting
 to hold `value`, `source` and `affects_values`, and does not restrict `source` to `SOURCES` (ADR
 0007 lists the sources but does not say the record check refuses another). The closed list here is
-`entry_declaration.SPEC_DEFAULTS`. Beside the `<section>.<key>` settings, `entry_settings.json`
+`entry_declaration.SPEC_DEFAULTS`, with `BRICK_DEFAULTS`. Beside the `<section>.<key>` settings, `entry_settings.json`
 holds one more key, the `inspection` inventory, declared with the `common.inspection` setting
 (§24).
 
