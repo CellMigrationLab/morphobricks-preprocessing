@@ -344,7 +344,7 @@ what to look at before the analysis, then the sections in the design's reading o
   mask step, under the lock.
 - `report_page_model.PageInputs` holds everything one page shows, all of one generation;
   `report_page.render_page` renders it: the action cards (`report_page_actions`; the one on the size of the images is
-  `report_page_size`), the plots
+  `report_page_size`, the one on few whole objects `report_page_objects`), the plots
   (`report_page_svg`), the pictures (chosen by `report_page_shots`, read by
   `report_page_pictures`) and the sections in `report_page_*.py` and the shared
   kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.

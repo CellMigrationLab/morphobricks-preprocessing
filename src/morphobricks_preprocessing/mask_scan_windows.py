@@ -43,6 +43,7 @@ from .masks.layout import _yx
 from .masks.read import plane_read_pixels
 from .masks.window import MaskWindows, open_mask_windows
 from .planes import PlaneReadError, format_bytes
+from .whole_objects import BorderLabels, PlaneObjects
 
 WHOLE_PLANE, WINDOWED = "whole_plane", "windowed"
 """The two routes of an image's masks."""
@@ -255,10 +256,11 @@ def windowed_masks(
 
 @dataclass(frozen=True)
 class PlaneSums:
-    """One plane's sums: each mask's labels and pieces, each ordered pair's counts."""
+    """One plane's sums: each mask's labels, pieces and cut objects, each ordered pair's counts."""
 
     pieces: Mapping[str, tuple[np.ndarray, np.ndarray]]
     pairs: Mapping[tuple[str, str], Mapping[str, int]]
+    objects: Mapping[str, PlaneObjects]
 
 
 @dataclass(frozen=True)
@@ -316,6 +318,7 @@ class WindowedPlanes:
         pieces = {name: PieceStream() for name in names}
         sizes = {name: Tally() for name in names}
         pairs = {(a, b): PairStream() for i, a in enumerate(names) for b in names[i + 1 :]}
+        borders = {name: BorderLabels() for name in names}
         usable = True
         for band in self.bands(z, t):
             for name in names:
@@ -326,14 +329,17 @@ class WindowedPlanes:
             for name in names:
                 pieces[name].add(band[name])
                 sizes[name].add(*label_sizes(band[name]))
+                borders[name].add(band[name])
             for (a, b), stream in pairs.items():
                 stream.add(band[a], band[b])
             del band
-            self._check_sums((*pieces.values(), *sizes.values(), *pairs.values()))
+            sums = (*pieces.values(), *sizes.values(), *pairs.values(), *borders.values())
+            self._check_sums(sums)
         for name in names:
             check_labels(ranges[name].extremes(), f"the mask {self.masks[name].path}")
         counts = {name: pieces[name].counts() for name in names}
-        return PlaneSums(counts, _pair_counts(names, sizes, pairs, limits))
+        objects = {n: PlaneObjects(counts[n][0].size, borders[n].count()) for n in names}
+        return PlaneSums(counts, _pair_counts(names, sizes, pairs, limits), objects)
 
     def _check_sums(self, sums: tuple) -> None:
         """Refuse sums that outgrow the half of the limit the bands' plan leaves them."""

@@ -59,6 +59,7 @@ from types import MappingProxyType
 import numpy as np
 
 from ._io import write_text_atomic
+from .border_rule import border_labels
 from .manifest import package_versions
 from .mask_binding import MaskChangedError as MaskChangedError  # raised by the scan
 from .mask_binding import check_scanned, refuse_unbound, scan_fingerprints
@@ -67,6 +68,7 @@ from .mask_pairs import one_to_one_matches as one_to_one_matches  # moved there
 from .mask_pieces import piece_counts as piece_counts  # moved there (issue #69)
 from .mask_scan_windows import WHOLE_PLANE, PlaneSums, plan_reads, windowed_masks
 from .masks import MaskFile, MaskInventory, check_labels, read_mask
+from .whole_objects import ImageObjects, PlaneObjects, image_objects
 
 logger = logging.getLogger(__name__)
 
@@ -170,12 +172,16 @@ class MaskReport:
         Every ordered pair of types seen together in at least one image, sorted.
     thresholds
         The thresholds the kinds and relations were decided with.
+    objects
+        Per image and mask type, the objects and those the image border cuts
+        (:mod:`.whole_objects`); for the report page, not in :meth:`to_dict`.
     """
 
     images: int
     types: Mapping[str, MaskTypeSummary] = field(default_factory=lambda: MappingProxyType({}))
     pairs: tuple[PairRelation, ...] = ()
     thresholds: Mapping[str, float] = field(default_factory=lambda: DEFAULT_THRESHOLDS)
+    objects: tuple[ImageObjects, ...] = ()
 
     @property
     def relationships(self) -> tuple[PairRelation, ...]:
@@ -394,6 +400,7 @@ def scan_masks(
     single: dict[str, list[bool]] = {name: [] for name in inventory.types}
     seen: dict[str, int] = dict.fromkeys(inventory.types, 0)
     totals: dict[tuple[str, str], dict[str, int]] = {}
+    objects: list[ImageObjects] = []
     for done, image in enumerate(images):
         if progress is not None:
             progress(done, len(images), image)
@@ -411,6 +418,7 @@ def scan_masks(
         # A mask with depth slices or time points is scanned one plane at a time, as if
         # each plane were an image: objects are never matched across planes.
         plan = None if plans is None else plans[image]
+        counted: list[Mapping[str, PlaneObjects]] = []
         if plan is None or plan.route == WHOLE_PLANE:
             for z in range(counts_of["Z"]):
                 for t in range(counts_of["T"]):
@@ -425,14 +433,19 @@ def scan_masks(
                         for name, mask in found_masks.items()
                     }
                     _refuse_no_pixels(masks, found_masks)
-                    _add_plane(_scan_plane(masks, limits), pieces, single, totals)
+                    plane = _scan_plane(masks, limits)
+                    _add_plane(plane, pieces, single, totals)
+                    counted.append(plane.objects)
                     del masks  # freed before the next plane is read
         else:  # the same sums, band by band (roadmap B5)
             with windowed_masks(image, found_masks, inventory.folder, root, plan) as opened:
                 for z in range(counts_of["Z"]):
                     for t in range(counts_of["T"]):
-                        _add_plane(opened.plane(z, t, limits), pieces, single, totals)
+                        plane = opened.plane(z, t, limits)
+                        _add_plane(plane, pieces, single, totals)
+                        counted.append(plane.objects)
         check_scanned(found_masks.values(), inventory.folder, root, before, verify_content)
+        objects += image_objects(image, counted, depth=counts_of["Z"] > 1)
     if progress is not None:
         progress(len(images), len(images), "")
     types = {
@@ -444,6 +457,7 @@ def scan_masks(
         types=MappingProxyType(types),
         pairs=_relations(types, totals, limits),
         thresholds=limits,
+        objects=tuple(objects),
     )
 
 
@@ -472,7 +486,8 @@ def _scan_plane(masks: Mapping[str, np.ndarray], limits: Mapping[str, float]) ->
         for parent in masks
         if child != parent
     }
-    return PlaneSums(found, pairs)
+    objects = {n: PlaneObjects(found[n][0].size, len(border_labels(masks[n]))) for n in masks}
+    return PlaneSums(found, pairs, objects)
 
 
 def _add_plane(

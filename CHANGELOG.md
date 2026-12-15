@@ -10,6 +10,14 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The report page counts the whole objects of every mask (owner decision D51).** A whole object
+  is one the image border does not cut. After the mask step, *Masks* has one line per mask with
+  the usual number per image and the share the border cuts; where a typical image has 10 whole
+  objects or more, a card ("Know this") names the images with fewer than 10, whose typical value
+  is uncertain. It is a count, not a judgement about quality. Binary masks, parent labels and
+  masks with depth slices are "not checked". Very small objects count too, and the page says so.
+  The counts come from the planes the mask step already reads (`MaskReport.objects`);
+  `mask_relationships.json`, the manifest and the tables are unchanged. Contract §9.5, §15.1.
 - **The report page has one card about the size of the images, with their areas in µm² (owner
   decision D53 of 15 December 2026).** It replaces up to three cards (`different_sizes`,
   `different_pixel_sizes`, `missing_pixel_size`), which named pixels but not what matters for

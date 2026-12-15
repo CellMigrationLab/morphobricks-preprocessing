@@ -31,6 +31,7 @@ from .report_page_model import (
     PageInputs,
     scrub,
 )
+from .report_page_objects import how_counted, objects_lines
 from .report_page_plots import Cluster, Point, figure_block
 from .report_page_pooled import conditions_overview
 from .report_page_qc import metric_info
@@ -187,6 +188,7 @@ def masks_section(inputs: PageInputs) -> Section:
         "fingerprint when this page is written, a label stored inside an OME-Zarr image with "
         "its own fingerprint."
     )
+    body += _whole_objects(inputs)
     body += _relationships(masks)
     refused, stale = states.get(REFUSED, 0), states.get(NO_LONGER, 0)
     unchecked = states.get(NOT_CHECKED, 0) + stale
@@ -200,6 +202,17 @@ def masks_section(inputs: PageInputs) -> Section:
     empty = mask_content_lines(masks)
     headline += f". {empty[0]}" if empty else ""
     return Section("masks", "Masks", chips, headline, intro, body)
+
+
+def _whole_objects(inputs: PageInputs) -> str:
+    """Return the usual number of whole objects per image of each mask; empty before it is known."""
+    lines = objects_lines(inputs)
+    if not lines:
+        return ""
+    body = "<h3>Whole objects per image</h3><ul>"
+    body += "".join(f"<li>{esc(line)}</li>" for line in lines) + "</ul>"
+    how = how_counted(inputs)
+    return body + (_note(how) if how else "")
 
 
 def _checked_headline(files: int, checked: int, refused: int, unchecked: int) -> str:
