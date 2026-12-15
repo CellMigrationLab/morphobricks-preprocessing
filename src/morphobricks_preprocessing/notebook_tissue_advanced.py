@@ -1,0 +1,150 @@
+"""The **Advanced** section of the notebook's tissue-mask card (issue #680).
+
+Four controls, closed by default: how each mask is computed (``route``), the working-memory
+budget, the number of workers and the inspection pictures. They are the command line's
+``--route``, ``--memory-limit``, ``--workers`` and ``--inspection``, and take their names,
+allowed values, defaults and refusals from the same places (:class:`.he_tissue_tiled.RouteChoice`,
+:func:`.cli_run_options.parse_size`, :func:`.cli_run_options.parse_threads`): there is no second
+list. With the section untouched the card's call is the one it made before (the defaults).
+
+A wrong value is named in plain words by :meth:`AdvancedControls.problems`, before anything is
+read. A refusal that comes from the computation is shown with :func:`in_card_words`, which names
+these controls instead of a command-line flag or a Python argument.
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Callable
+
+import ipywidgets as widgets
+
+from . import notebook_style as ui
+from .cli_run_options import parse_size, parse_threads
+from .dataset_tissue import (
+    AUTO,
+    DEFAULT_MEMORY_LIMIT,
+    INSPECTION_MODES,
+    ROUTES,
+    THUMBNAILS,
+    RouteChoice,
+)
+
+TITLE = "Advanced"
+ROUTE = "Route"
+BUDGET = "Memory budget"
+WORKERS = "Workers"
+PICTURES = "Inspection pictures"
+DEFAULT_BUDGET_TEXT = f"{DEFAULT_MEMORY_LIMIT / 2**30:g} GiB"
+"""The function's own budget, shown in GiB (the box's text is read like ``--memory-limit``)."""
+
+_CARD_WORDS = (
+    ('inspection = "none" (--inspection none)', f'{PICTURES} set to "none" (under {TITLE})'),
+    ("memory_limit, or --memory-limit", f"the {BUDGET} under {TITLE}"),
+    ("in Python, give a larger memory_limit", f"raise the {BUDGET} under {TITLE}"),
+    ('route "', f'{ROUTE} "'),
+    (
+        "Ask for it, or allow more memory.",
+        f"Choose it with {ROUTE} under {TITLE}, or raise the {BUDGET} there.",
+    ),
+)
+"""Where a refusal names a flag or an argument: what the card's control is called instead."""
+
+
+def in_card_words(text: str) -> str:
+    """Return a refusal's ``text`` naming the card's controls, not a flag or a Python argument."""
+    for old, new in _CARD_WORDS:
+        text = text.replace(old, new)
+    return text
+
+
+class AdvancedControls:
+    """The closed **Advanced** section: its controls and the choice they make.
+
+    Attributes
+    ----------
+    section
+        The accordion, closed.
+    route, budget, workers, pictures
+        The four controls (the budget and the workers are typed, so a wrong value can be named).
+    """
+
+    def __init__(self, on_change: Callable[[], None]) -> None:
+        layout = widgets.Layout(width="99%")
+        self.route = widgets.Dropdown(options=(AUTO, *ROUTES), value=AUTO, layout=layout)
+        self.budget = widgets.Text(value=DEFAULT_BUDGET_TEXT, layout=layout)
+        self.workers = widgets.Text(value="1", layout=layout)
+        self.pictures = widgets.Dropdown(options=INSPECTION_MODES, value=THUMBNAILS, layout=layout)
+        self.section = ui.accordion(TITLE, self._children())
+        for control in (self.route, self.budget, self.workers, self.pictures):
+            control.observe(lambda _: on_change(), names="value")
+
+    def _children(self) -> list[widgets.Widget]:
+        """Return the section's widgets: each control with its label and its one line of help."""
+
+        def label(text: str) -> widgets.HTML:
+            return widgets.HTML(f"<b>{text}</b>")
+
+        return [
+            label(ROUTE),
+            self.route,
+            ui.help_text(
+                "How each mask is computed; both routes write the same mask. Leave on "
+                "<b>auto</b> unless a refusal asks you to choose: <b>tiled</b> for very large "
+                "slides, <b>whole_plane</b> for images that fit in memory."
+            ),
+            label(BUDGET),
+            self.budget,
+            ui.help_text(
+                "The memory one mask may use, e.g. <b>2 GiB</b>. Raise it if a refusal says an "
+                "image is over the budget and your computer has room."
+            ),
+            label(WORKERS),
+            self.workers,
+            ui.help_text(
+                "Pieces of a large slide computed at once (whole slides only); each needs its "
+                "own share of the budget. The masks are the same with any number."
+            ),
+            label(PICTURES),
+            self.pictures,
+            ui.help_text(
+                "The pictures saved beside each mask: <b>thumbnails</b>, <b>none</b> (the mask "
+                "only) or <b>full</b>. Change it to save space or to keep every pixel; the masks "
+                "are the same."
+            ),
+        ]
+
+    def problems(self) -> list[str]:
+        """Return what is wrong with the typed values, in plain words (empty when none)."""
+        return self._read()[1]
+
+    def choice(self) -> RouteChoice | None:
+        """Return the :class:`RouteChoice` the controls make; None while a value is wrong."""
+        return self._read()[0]
+
+    def budget_bytes(self) -> int | None:
+        """Return the memory budget in bytes; None when its text is wrong."""
+        return self._budget()[0]
+
+    def _budget(self) -> tuple[int | None, str]:
+        """Return the budget in bytes, or None with the plain-words problem."""
+        try:
+            return parse_size(self.budget.value), ""
+        except argparse.ArgumentTypeError as exc:
+            return None, f"{BUDGET} (under {TITLE}): {str(exc).rstrip('.')}"
+
+    def _read(self) -> tuple[RouteChoice | None, list[str]]:
+        """Return the choice the controls make, or None with every problem in plain words."""
+        budget, problem = self._budget()
+        found = [problem] if problem else []
+        try:
+            workers = parse_threads(self.workers.value.strip())
+        except argparse.ArgumentTypeError as exc:
+            workers = None
+            found.append(f"{WORKERS} (under {TITLE}): {str(exc).rstrip('.')}")
+        if found:
+            return None, found
+        try:
+            return RouteChoice(self.route.value, budget, workers, self.pictures.value), []
+        except ValueError as exc:  # a value the options cannot give: refused by RouteChoice
+            return None, [f"{TITLE}: {str(exc).rstrip('.')}"]

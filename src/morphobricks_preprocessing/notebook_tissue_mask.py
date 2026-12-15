@@ -11,7 +11,9 @@ least one unit declared ``rgb``. It calls the same functions as the command line
    background grey), the kept share and each component's share from the full-resolution mask
    (the picture may be downsampled), the note that sizes are in pixels and the rule is fixed and
    provisional, and "this mask will not be reused on retry" when a code identity is unverified.
-3. **New mask ID:** typed by the user, never proposed.
+3. **New mask ID:** typed by the user, never proposed. A closed **Advanced** section holds the
+   command line's route, memory budget, workers and inspection pictures
+   (:mod:`.notebook_tissue_advanced`); untouched, the call is the defaults'.
 4. **Write** every chosen position, only on this click; then the files written, the retries that
    changed nothing, and the next steps (declare the mask binary, run again, Describe the masks).
    An image computed by tiles (too large for a preview) is shown as the picture of its written
@@ -49,6 +51,7 @@ from .fingerprint import current_fingerprint
 from .manifest import MANIFEST_FILENAME
 from .mask_conversion import _check_case_collision, _check_output_id
 from .notebook_render import blocked_line
+from .notebook_tissue_advanced import AdvancedControls, in_card_words
 from .plane_errors import PlaneReadError
 from .run_inputs import RunInputs, open_checked
 from .run_inputs_tissue import (
@@ -112,9 +115,10 @@ class TissueMaskCard:
     card
         The card widget.
     unit, add_unit, positions, unusable, preview_image, preview_button, picture, numbers,
-    name, button, blocker, status, result
-        Its controls, the line saying what blocks the button while it is disabled, and its
-        outputs.
+    name, advanced, button, blocker, status, result
+        Its controls (``advanced``: the closed Advanced section,
+        :mod:`.notebook_tissue_advanced`), the line saying what blocks the button while it is
+        disabled, and its outputs.
     """
 
     def __init__(self) -> None:
@@ -151,6 +155,7 @@ class TissueMaskCard:
             tooltip="Write the tissue mask of every chosen position into the masks folder",
             main=True,
         )
+        self.advanced = AdvancedControls(self._update_button)
         self.blocker = widgets.HTML()
         self.status = widgets.HTML()
         self.result = widgets.HTML()
@@ -190,6 +195,7 @@ class TissueMaskCard:
                 "The ID of the new mask (letters, digits and single underscores, starting with a "
                 "letter), e.g. <b>HETissue</b>. Its files go to the masks folder under that name."
             ),
+            self.advanced.section,
             self.button,
             self.blocker,
             self.status,
@@ -303,7 +309,7 @@ class TissueMaskCard:
         found += self._name_reasons(self.name.value)  # as typed: the write uses it unchanged
         if importlib.util.find_spec("skimage") is None:
             found.append(f"scikit-image is not installed: {INSTALL_HINT}")
-        return found
+        return found + self.advanced.problems()
 
     def _name_reasons(self, name: str) -> list[str]:
         """Return why the typed mask ID cannot be used (empty when it can); never trimmed."""
@@ -324,7 +330,11 @@ class TissueMaskCard:
         reasons = self.reasons()
         self.button.disabled = bool(reasons)
         self.blocker.value = blocked_line(reasons)
-        self.preview_button.disabled = self._run is None or not self.preview_image.value
+        self.preview_button.disabled = (
+            self._run is None
+            or not self.preview_image.value
+            or self.advanced.budget_bytes() is None
+        )
 
     def preview(self) -> object | None:
         """Compute the chosen image's mask in memory and show it; nothing is written."""
@@ -333,9 +343,11 @@ class TissueMaskCard:
         self.numbers.value = ui.working("Computing the preview…")
         ui.set_visible(self.picture, False)  # an earlier image's preview is not this one's
         try:
-            found = self._run.preview_he_tissue_mask(self.preview_image.value)
+            found = self._run.preview_he_tissue_mask(
+                self.preview_image.value, memory_limit=self.advanced.budget_bytes()
+            )
         except REFUSALS as exc:
-            self.numbers.value = ui.status("error", "No preview.", [str(exc)])
+            self.numbers.value = ui.status("error", "No preview.", [in_card_words(str(exc))])
             return None
         self.picture.value = png_bytes(tinted(found.rgb, found.components))
         ui.set_visible(self.picture, True)
@@ -359,7 +371,8 @@ class TissueMaskCard:
         (``he_tissue_v2``, shown with the result). The card keeps its own gate: a run without
         a masks folder is not offered (no folder is created from here).
         """
-        if self.button.disabled or self._run is None:
+        route = self.advanced.choice()
+        if self.button.disabled or self._run is None or route is None:
             return None
         self.button.disabled = True
         self.status.value, self.result.value = ui.working("Writing the tissue masks…"), ""
@@ -368,9 +381,12 @@ class TissueMaskCard:
                 self._run,
                 mask_id=self.name.value,
                 images=self.positions.value,
+                route=route,
             )
         except TissueMasksRefused as exc:  # checked before anything is written
-            self.status.value = ui.status("error", "No tissue mask was written.", [str(exc)])
+            self.status.value = ui.status(
+                "error", "No tissue mask was written.", [in_card_words(str(exc))]
+            )
             return None
         except Exception as exc:  # unexpected failures still get a readable message
             self.status.value = ui.status(
@@ -386,7 +402,7 @@ class TissueMaskCard:
             self.status.value = ui.status(
                 "error",
                 f"No tissue mask was written for {image}.",
-                [why, f"{len(made.written)} position(s) before it stay written."],
+                [in_card_words(why), f"{len(made.written)} position(s) before it stay written."],
             )
             return None
         self._show(list(made.written))
@@ -419,7 +435,9 @@ class TissueMaskCard:
         try:
             picture = tissue_mask_picture(self._run, tiled[0])
         except REFUSALS as exc:  # the mask is written; only its picture is missing
-            self.result.value += ui.status("warn", "No picture of the written mask.", [str(exc)])
+            self.result.value += ui.status(
+                "warn", "No picture of the written mask.", [in_card_words(str(exc))]
+            )
             return
         self.picture.value = picture
         ui.set_visible(self.picture, True)
