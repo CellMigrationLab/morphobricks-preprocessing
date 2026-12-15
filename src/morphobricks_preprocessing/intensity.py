@@ -211,8 +211,20 @@ def check_intensities(
     IntensityReport
         The summaries and warnings. Images are never read.
     """
+    return summaries_report(image_summaries(records), settings)
+
+
+def summaries_report(
+    summaries: Iterable[ImageSummary], settings: IntensityCheckSettings | None = None
+) -> IntensityReport:
+    """Run the intensity checks on image summaries already made (:func:`check_intensities`).
+
+    ``summaries`` are one per image, in the order of
+    :func:`~morphobricks_normalization.summaries.image_summaries`; the report page's table read
+    in parts makes them image by image (:mod:`.report_page_table`).
+    """
     settings = IntensityCheckSettings() if settings is None else settings
-    summaries = tuple(image_summaries(records))
+    summaries = tuple(summaries)
     issues = (*intensity_checks(summaries, settings), *unchecked_channels(summaries))
     return IntensityReport(summaries, issues, settings)
 

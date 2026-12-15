@@ -2,41 +2,39 @@
 
 Images are TIFF files or OME-Zarr folders.
 
-For TIFF files, the unit ``tifffile`` decodes is a TIFF page. Most microscopy
-files store one plane per page; RGB pages hold one plane per sample, and
-volumetric pages hold a whole stack. Each page is decoded once and the planes in
-it are yielded before the next page is read, so no more than one page is ever in
-memory, never a full Z/C/T volume (unless the file stores the volume as a single
-page).
+For TIFF files, the unit ``tifffile`` decodes is a TIFF page. Most microscopy files store one
+plane per page; RGB pages hold one plane per sample, and volumetric pages hold a whole stack.
+Each page is decoded once and the planes in it are yielded before the next page is read, so no
+more than one page is ever in memory, never a full Z/C/T volume (unless the file stores the
+volume as a single page).
 
 For OME-Zarr images, each plane is read on its own from the level-0 array; zarr
 decodes only the chunks the plane touches. A chunk that spans several planes is
 decoded again for each of them, which costs time but never memory.
 
-A row of the histogram table is an XYC plane: every channel of an image at one
-Z and T position (normalization contract §6.2). :func:`iter_xyc_planes` yields
-them; their channels are read and binned one after another, so only one
-channel's pixels are in memory at a time, next to the histograms of the channels
-already done. A page that holds several channels is decoded once for all of
-them; a page that holds planes of several Z or T positions is decoded again for
-each XYC plane when the channels are stored in different pages.
+A row of the histogram table is an XYC plane: every channel of an image at one Z and T position
+(normalization contract §6.2). :func:`iter_xyc_planes` yields them; their channels are read and
+binned one after another, so only one channel's pixels are in memory at a time, next to the
+histograms of the channels already done. A page that holds several channels is decoded once for
+all of them; a page that holds planes of several Z or T positions is decoded again for each XYC
+plane when the channels are stored in different pages.
 
-Before anything is decoded, each plane's working memory is estimated from the
-header: the decoded page (for OME-Zarr, every chunk the plane touches), its
-encoded bytes, a copy of the plane and, for histograms only (not
-:func:`read_plane`), their temporary arrays and the finished histograms of every
-channel of the XYC plane. One decision, whole or in blocks, applies to a file.
+Before anything is decoded, each plane's working memory is estimated from the header: the
+decoded page (for OME-Zarr, every chunk the plane touches; for :func:`read_plane` and its
+previews, with the decode's copies and zarr's second buffer of the result, #569), its encoded
+bytes, a copy of the plane and, for histograms only (not :func:`read_plane`), their temporary
+arrays and the finished histograms of every channel of the XYC plane. One decision, whole or in
+blocks, applies to a file.
 
 Planes above the memory limit (default 1 GiB) are read in blocks instead
-(``docs/developer/plan.md`` §5): rectangles made of the pieces the image is stored in
-(TIFF strips or tiles, OME-Zarr chunks), as large as the limit allows. Such a
-plane is never held in memory as a whole; :meth:`Plane.blocks` reads its blocks
-again each time it is called, and :meth:`Plane.histogram` reads them twice to
-get the same histogram as from the whole plane. Uncompressed TIFF pieces and
-OME-Zarr chunks can also be read a few rows at a time. A compressed piece must
-be decoded whole, so a plane stored compressed in one piece cannot be split; it
-is reported by :func:`check_planes` and refused by the readers, like any plane
-whose smallest block would still need more memory than the limit.
+(``docs/developer/plan.md`` §5): rectangles made of the pieces the image is stored in (TIFF
+strips or tiles, OME-Zarr chunks), as large as the limit allows. Such a plane is never held in
+memory as a whole; :meth:`Plane.blocks` reads its blocks again each time it is called, and
+:meth:`Plane.histogram` reads them twice to get the same histogram as from the whole plane.
+Uncompressed TIFF pieces and OME-Zarr chunks can also be read a few rows at a time. A compressed
+piece must be decoded whole, so a plane stored compressed in one piece cannot be split; it is
+reported by :func:`check_planes` and refused by the readers, like any plane whose smallest block
+would still need more memory than the limit.
 
 Only the first image (series) is read, at full-resolution level 0 for pyramidal
 files (``docs/advanced/contract.md`` §2).
@@ -66,7 +64,7 @@ from .plane_binning import Binning
 from .plane_errors import CompressionNotBoundedError, PlaneMemoryError, PlaneReadError
 from .tiff_pieces import _Blocking, _largest_piece, _read_tiff_box, _tiff_blocking, page_array
 from .validation import ValidationIssue, error, plural, warning
-from .window_memory import block_piece_work
+from .window_memory import block_piece_work, zarr_read_work
 from .zarr_input import (
     NgffError,
     NgffImage,
@@ -74,6 +72,7 @@ from .zarr_input import (
     is_zarr_store,
     open_ngff,
     read_selection,
+    without_coalescing,
 )
 
 logger = logging.getLogger(__name__)
@@ -546,7 +545,7 @@ def read_plane(
     """
     wanted = {"Z": z, "C": c, "T": t}
     if is_zarr_store(path):
-        image = _open_zarr(path)
+        image = without_coalescing(_open_zarr(path))  # fetch only the chunks decoded (#569)
         layout = _zarr_layout(image, mapping, path, Binning(histogram=False), memory_limit)
         layout = _whole_or_preview(layout, path, preview, _zarr_reblock(image, mapping, path))
         position = _position(layout, mapping, wanted)
@@ -1062,10 +1061,11 @@ def _block_memory(
     )
     unit_rows, unit_cols = blocking.unit
     if blocking.kind == "zarr":
-        # zarr decodes every chunk the block touches and returns a copy of the block.
+        # zarr decodes every chunk the block touches; the block before it is still held (#569).
         bands = math.ceil(rows / unit_rows) if rows >= unit_rows else 1
-        chunks = bands * math.ceil(cols / unit_cols)
-        return memory + chunks * blocking.piece_nbytes + pixels * layout.dtype.itemsize
+        chunks = bands * math.ceil(cols / unit_cols) * blocking.piece_nbytes
+        block = pixels * layout.dtype.itemsize
+        return memory + block + zarr_read_work(block, chunks, binning.histogram)
     return memory + _tiff_piece_memory(blocking, rows)
 
 
@@ -1234,11 +1234,11 @@ def _zarr_layout(
     chunks_per_plane = math.ceil(shape[y] / chunks[y]) * math.ceil(shape[x] / chunks[x])
     chunk_nbytes = math.prod(chunks) * dtype.itemsize
     page_nbytes = chunk_nbytes * chunks_per_plane
-    plane_pixels = shape[y] * shape[x]
+    plane_nbytes = shape[y] * shape[x] * dtype.itemsize
     channels = _channel_count(shape, mapping)
     memory = (
-        page_nbytes
-        + plane_pixels * dtype.itemsize
+        plane_nbytes
+        + zarr_read_work(plane_nbytes, page_nbytes, binning.histogram)
         + binning.memory(shape[y], shape[x], dtype)
         + binning.finished(dtype, channels)
     )

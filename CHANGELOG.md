@@ -33,6 +33,24 @@ v0.5.1: no run before v0.5.1 is read.)
   `R_CONSUMER_MANIFEST_CONFLICT`, `R_CONSUMER_DIMENSIONS_NOT_ALLOWED`), and re-checked against
   its pin just before the description or the run's generation is written
   (`E_CONSUMER_CHANGED_SINCE_CHECK`). Without a pick nothing is checked or refused. Contract §9.6.
+- **The consumer manifest, part 2: discovery hardening (Spec ADR 0009; roadmap C2).** Python's
+  metadata is now read by one filesystem-only reader that accounts for every place Python's own
+  search looks (`consumer_metadata`): zip archives and concrete `pathlib` entries on `sys.path`
+  are read, `*.egg-info`, linked `*.dist-info` and zip entries are read only to see whether they
+  declare a consumer or a snapshot member (then `E_CONSUMER_SOURCE_UNSAFE`, "unsupported
+  metadata source"), and every `sys.meta_path` finder is classified without being called
+  (`consumer_finders`): one that defines `find_spec` only (`_distutils_hack`, setuptools'
+  editable installs) is ignored, any other makes every consumer unavailable. A consumer's files
+  are read only when their distribution's `RECORD` vouches for them (`consumer_inventory`:
+  listed once, unambiguous, owned by no other distribution, `sha256` and size matched), below
+  the root component by component with `O_NOFOLLOW` (`consumer_files`). A `[snapshot]` is now
+  verified against the installed members of its group (`consumer_snapshot`): a current one makes
+  the consumer available, and the record's `snapshot_members_sha256` and the check's
+  `state_sha256` bind its members; a stale one is `E_CONSUMER_SNAPSHOT_STALE`, naming every
+  added, removed and changed member. `entry_points.txt` is parsed exactly as `importlib.metadata`
+  parses it, a `RECORD` size over 16 MiB is refused as too large, and any failure inside
+  discovery makes every consumer unavailable instead of failing the run. Without a pick nothing
+  changes. Contract §9.6.
 - **Inspection outputs for every brick (Spec ADR 0015 I1, I1a, I2; roadmap B2).** The setting
   `[common] inspection = "thumbnails" | "none" | "full"` is declared the same in every brick
   (`inspection_inventory.SETTING_DECLARATION`: a Spec default, outside the identity), and
@@ -133,6 +151,22 @@ v0.5.1: no run before v0.5.1 is read.)
   are still read. `TileGeometry` holds the tiled route's `workers` (Python
   `he_tissue_route.he_tissue_mask(..., geometry=TileGeometry(workers=N))`); `RunInputs`,
   `RouteChoice` and the command are unchanged apart from the new `inspection`.
+- **The mask step reads the histogram table in parts (roadmap A3).** Writing the report page
+  again, it held every row of `plane_histograms.parquet` as dense histograms at once (about
+  3.6 GiB for 600 three-channel 16-bit images, 7.1 GiB for 1,200). It now reads the table in
+  parts of at most 64 MiB of histograms (`histogram_parts`), checks each part with the table's
+  own rules and the rows before it, digests it column by column, summarises each image when its
+  last plane is read and pools each repeat's pixels per channel as the rows come
+  (`histogram_pools.PoolBuilder`, equal to normalization's `PooledHistogram` bit for bit,
+  merging a repeat's pending values when the next repeat's rows start). The histograms it holds
+  then grow with the repeats and channels (each pool's distinct values), not with the images;
+  small per-image records (the QC rows, the image summaries) still grow with the images. The mask
+  step's peak (`tracemalloc`, `tools/benchmark_histogram_parts.py`) went from 3.6 to 0.20 GiB at
+  600 images (8 repeats, 3 channels), and from 3.5 to 0.28 GiB at 576 wide images (32 repeats,
+  3 channels, about 40,000 occupied bins per histogram). Every output is byte-identical. A table
+  it cannot read so, a renamed or changed normalization internal, or a normalization version
+  other than the reviewed one (`histogram_parts.REVIEWED_NORMALIZATION`) is read whole, as
+  before, with a warning logged. Contract §9.5.
 - **Run manifest version 7 (Spec ADR 0009).** Every run writes `consumer_check`: `{"consumer":
   null, "available": [...]}` without a pick, the checked record with one. Versions 7, 6 and 5
   are read; a version 6 run's rows are reused (same table version) and the next run writes
@@ -178,6 +212,64 @@ v0.5.1: no run before v0.5.1 is read.)
   spellings. A rerun records the new time steps.
 
 ### Fixed
+
+- **OME-Zarr plane reads stay within the memory limit they are admitted under (#569; roadmap
+  G1).** `planes.read_plane` of an OME-Zarr plane, whole or as a reduced preview read in blocks,
+  counted every chunk the read touches once; zarr also holds each chunk's compressed and
+  decompressed buffers, and a sharded array fills an output buffer per shard before copying it
+  into the result, so on the real stores of #529 the traced peak reached 1.22 times the limit.
+  These reads are now planned as a window read is (`window_memory.zarr_read_work`: each chunk
+  three times, the result twice and `window_memory.OPEN_BYTES`, 256 KiB, for what any zarr read
+  holds whatever its size, without which limits under 1 MiB went up to 5 times over the plan; a
+  preview's block also counts the block before it, still held while the block is read). They
+  also no longer let zarr 3.4 merge the byte ranges of a shard's chunks across gaps
+  (`zarr_input.without_coalescing`: a partial shard read held the stored bytes of chunks it did
+  not decode, 1.4 times the plan on zarr 3.4.2); the same chunks are decoded. A
+  test measures the traced peak against the plan in a fresh process, on stores laid out like those
+  of #529 (one chunk per plane in one shard, an RGB plane in four chunks, small chunks in larger
+  shards). A plane is therefore read whole, and a preview's blocks sized, from a larger estimate:
+  some planes read whole before are now previewed, or refused without `preview`. The values are
+  unchanged (a preview is still `[::step, ::step]` of the plane). A run's plans (with a
+  histogram), `RunInputs.read_plane`, windows and every TIFF or SVS read are unchanged.
+
+- **Projection follow-ups (roadmap C4).**
+  - *#563:* a projection with a masks folder went ahead when that folder was missing, when a
+    mask could belong to two images or sat behind a link that is not followed, or when the header
+    of a mask of an image to project could not be read (unreadable, or a lossy codec): a mask not
+    looked at was taken for 2-D. Such a scan now refuses the projection before anything is
+    written (`projection_masks_unverified`, naming each inventory error). Masks of excluded
+    images, missing masks and other mask problems still do not stop it. A masks folder recorded
+    by the runs on the originals and since moved now stops `convert --project` too: give
+    `--masks` its new place.
+  - *#436:* the notebook's Z-stack card offered the slices of the images with the experiment's
+    full arrangement only, so an image that leaves out a length-1 axis (`ZYX` beside `ZCYX`,
+    channel confirmed as one plane) did not count and slices it lacks were offered, to be refused
+    by the conversion. Each image now counts its own Z under its own mapping, as the conversion
+    projects it.
+  - *#435:* the working memory a projection is checked against (`projection_over_memory_limit`)
+    left out the temporary masks of a float sum or mean's NaN and infinity flags (measured peak
+    23% over the estimate for `float32`) and NumPy's casting buffer (an integer sum). The flags
+    are now set and checked in blocks of at most 32,768 pixels, and the estimate adds 256 KiB
+    for the arithmetic's temporaries, so the measured peak stays under it for every type and
+    method tested. The projected copies are byte for byte the same; a plane within 256 KiB of
+    the limit is now refused.
+
+- **Notebook state (roadmap D3).**
+  - *#507:* ticking *same channels in the same order* on a published strict description while
+    the first unit's tags were incomplete saved a draft that read back as a published fast file,
+    so completing the tags dropped `switch_mode`. The draft now keeps the published mode until the
+    list is answered, and records the switch with the list.
+  - *#510:* a *Tag this repeat folder* row the user has not edited shows what every unit holds
+    now. A choice the user made is kept only for the same units, a label no longer in the list is
+    shown and kept as not chosen, the click saves exactly what the row shows, and the row says
+    "every unit already holds these tags" only when that is true.
+  - *#513:* a confirmation of moved channels or lost header names is for one published file, one
+    experiment folder and one output folder. It is forgotten when any of them changes, before any
+    publication terms are computed.
+  - *#516:* the *Images with fewer axes* card follows every role edit. It lists exactly the
+    images the axis check refuses without the answer (`axis_review.lacking_axes`), including
+    TIFFs whose dropped dimensions have no role. The answer is reset when the images or the roles
+    they lack change.
 
 - **The Spec default `inspection = "thumbnails"` is in the closed list (#664).** ADR 0015 I2 added
   it to ADR 0007's closed list of Spec defaults on 6 December 2026, and the vendored gate file

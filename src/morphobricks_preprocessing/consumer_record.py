@@ -6,7 +6,8 @@ dropped):
 
 - **checked**, exactly nine keys: ``consumer``, ``display_name``, ``schema_version`` (the
   integer 1), ``manifest_sha256``, ``sources``, ``dimensions`` (the checked file's
-  ``[dimensions]`` copied exactly), ``snapshot_members_sha256`` (null without ``[snapshot]``),
+  ``[dimensions]`` copied exactly), ``snapshot_members_sha256`` (the SHA-256 of the canonical
+  JSON of the verified ``[snapshot]`` members; null without ``[snapshot]``),
   ``state_sha256`` (the fingerprint checked) and ``outcome`` (always ``"passed"``: a refused
   check publishes nothing);
 - **unchecked**, exactly ``{"consumer": null, "available": [...]}``: no consumer was named, and
@@ -17,9 +18,10 @@ recorded input (a later run without a pick checks nothing, whatever this record 
 
 The fingerprint ``state_sha256`` is the SHA-256 of the canonical JSON (sorted keys, no
 whitespace, ASCII escapes) of the consumer, the manifest's SHA-256, its sources, the verified
-snapshot members (null without ``[snapshot]``), every included image (FOV key, path, header
-fingerprint, confirmed roles and sizes, confirmed image type, spatial calibration), the
-excluded paths and ``calibration.csv``'s SHA-256: a check is valid for that exact state only.
+snapshot members (sorted by name; null without ``[snapshot]``), every included image (FOV key,
+path, header fingerprint, confirmed roles and sizes, confirmed image type, spatial
+calibration), the excluded paths and ``calibration.csv``'s SHA-256: a check is valid for that
+exact state only.
 """
 
 from __future__ import annotations
@@ -91,6 +93,22 @@ def image_object(image: ImageFacts) -> dict[str, object]:
     }
 
 
+def members_sha256(members: Sequence[Mapping[str, str]] | None) -> str | None:
+    """Return ``snapshot_members_sha256``: the canonical JSON's SHA-256; None without members.
+
+    ``members`` are the verified ``[snapshot]`` members, sorted by name, each ``{name,
+    distribution, version, value, file_sha256}`` (ADR 0009, *The record*).
+    """
+    return None if members is None else canonical_sha256(_members(members))
+
+
+def _members(members: Sequence[Mapping[str, str]] | None) -> list[dict[str, str]] | None:
+    """Return the members as plain objects sorted by name, or None."""
+    if members is None:
+        return None
+    return [dict(member) for member in sorted(members, key=lambda member: member["name"])]
+
+
 def state_sha256(
     consumer: str,
     manifest_sha256: str,
@@ -98,11 +116,12 @@ def state_sha256(
     images: Iterable[ImageFacts],
     excluded: Iterable[str],
     calibration_csv_sha256: str | None,
+    snapshot_members: Sequence[Mapping[str, str]] | None = None,
 ) -> str:
     """Return the candidate-state fingerprint a check is bound to.
 
     ``sources`` are the record's source objects in the record's order; ``snapshot_members``
-    is null: a consumer with a ``[snapshot]`` is never checked by this version.
+    the verified ``[snapshot]`` members (sorted by name), null without ``[snapshot]``.
     """
     ordered = sorted(images, key=lambda image: (image.fov, image.path))
     return canonical_sha256(
@@ -110,7 +129,7 @@ def state_sha256(
             "consumer": consumer,
             "manifest_sha256": manifest_sha256,
             "sources": [dict(source) for source in sources],
-            "snapshot_members": None,
+            "snapshot_members": _members(snapshot_members),
             "images": [image_object(image) for image in ordered],
             "excluded": sorted(excluded),
             "calibration_csv_sha256": calibration_csv_sha256,
@@ -125,6 +144,7 @@ def checked_record(
     sources: Sequence[Mapping[str, str]],
     dimensions: Mapping[str, object],
     state: str,
+    snapshot_members: Sequence[Mapping[str, str]] | None = None,
 ) -> dict[str, object]:
     """Return the checked form of the record (the check passed for ``state``)."""
     record = {
@@ -134,7 +154,7 @@ def checked_record(
         "manifest_sha256": manifest_sha256,
         "sources": [dict(source) for source in sources],
         "dimensions": {k: _copied(dimensions[k]) for k in DIMENSION_KEYS if k in dimensions},
-        "snapshot_members_sha256": None,
+        "snapshot_members_sha256": members_sha256(snapshot_members),
         "state_sha256": state,
         "outcome": PASSED,
     }
@@ -279,6 +299,7 @@ __all__ = [
     "canonical_sha256",
     "checked_record",
     "image_object",
+    "members_sha256",
     "normalized_distribution",
     "recorded_consumer_check",
     "state_sha256",

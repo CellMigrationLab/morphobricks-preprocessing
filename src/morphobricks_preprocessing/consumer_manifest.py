@@ -66,7 +66,8 @@ DERIVABLE = ("rgb_support",)
 
 _IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
 _GROUP = re.compile(rf"{_IDENT}(?:\.{_IDENT})*")
-_MEMBER_VALUE = re.compile(rf"{_IDENT}(?:\.{_IDENT})*:{_IDENT}(?:\.{_IDENT})*")
+MEMBER_VALUE = re.compile(rf"{_IDENT}(?:\.{_IDENT})*:{_IDENT}(?:\.{_IDENT})*")
+"""A snapshot member's value: ``MODULE:ATTRIBUTE``, each one or more identifiers joined by ``.``."""
 _MEMBER_FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.\-]{0,254}")
 _MEMBER_NAME = re.compile(r"[A-Za-z0-9_.\-]+")
 _DISTRIBUTION = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -310,7 +311,7 @@ def _member(member: object, path: str) -> list[ConsumerIssue]:
     out += _grammar(member, path, "distribution", _DISTRIBUTION)
     if "version" in member:
         out += _text(member["version"], f"{path}.version")
-    out += _grammar(member, path, "value", _MEMBER_VALUE)
+    out += _grammar(member, path, "value", MEMBER_VALUE)
     out += _grammar(member, path, "file_sha256", _SHA256)
     return out
 
@@ -370,6 +371,7 @@ def _duplicates(values: list, path: str) -> list[ConsumerIssue]:
 
 __all__ = [
     "FILENAME",
+    "MEMBER_VALUE",
     "SCHEMA_ID",
     "ConsumerIssue",
     "ConsumerManifest",

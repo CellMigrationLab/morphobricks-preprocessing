@@ -409,14 +409,31 @@ def _summary(
     try:
         pooled = PooledHistogram(histograms)
     except NoValidPixelsError:
-        return GroupSummary(
-            labels, channel, planes, len(histograms), 0, planes_without_channel=lacking
-        )
+        pooled = None
+    return pooled_summary(labels, channel, (planes, len(histograms), lacking), pooled, percentiles)
+
+
+def pooled_summary(
+    labels: tuple[str, ...],
+    channel: str | None,
+    counts: tuple[int, int, int],
+    pooled: PooledHistogram | None,
+    percentiles: Sequence[float],
+) -> GroupSummary:
+    """Summarise one channel of a group from its pool (None: no finite pixel).
+
+    ``counts`` is the group's XYC planes, the channel histograms pooled and the planes without
+    the channel. :func:`group_summaries` and the report page's pools read in parts
+    (:mod:`.histogram_pools`) both summarise through it.
+    """
+    planes, histograms, lacking = counts
+    if pooled is None:
+        return GroupSummary(labels, channel, planes, histograms, 0, planes_without_channel=lacking)
     return GroupSummary(
         labels=labels,
         channel=channel,
         xyc_plane_count=planes,
-        channel_histogram_count=len(histograms),
+        channel_histogram_count=histograms,
         pixel_count=pooled.pixel_count,
         minimum=pooled.minimum,
         maximum=pooled.maximum,

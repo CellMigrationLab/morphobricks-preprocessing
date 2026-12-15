@@ -73,6 +73,9 @@ class RepeatRows(ReviewMemory):
         self.grid = grid
         self.box = widgets.VBox()
         self.pending: dict[GroupKey, list[str | None]] = {}
+        """The rows the user edited and has not saved: their choice, one tag per C index."""
+        self.edited: dict[GroupKey, tuple[UnitKey, ...]] = {}
+        """The units each edited row had when the user edited it (a choice is for those)."""
         self.drops: dict[GroupKey, list[widgets.Dropdown]] = {}
         self.buttons: dict[GroupKey, widgets.Button] = {}
         self.refused: dict[UnitKey, Refusal] = {}
@@ -344,10 +347,12 @@ class RepeatRows(ReviewMemory):
         repeat, count = key
         answers = self.grid.store.answers()
         shown = repeat_shown(answers, group)
-        tags = self.pending.get(key) or list(shown or (None,) * count)
-        self.pending[key] = tags
+        tags = self.visible(key, group)
         collision = pairing_collision(answers, repeat_members(self.grid.layouts, repeat))
-        note = "every unit already holds these tags" if shown else "not set for every unit"
+        note = "not set for every unit"
+        if shown is not None:
+            same = tuple(tags) == shown
+            note = "every unit already holds these tags" if same else _HELD.format(", ".join(shown))
         if collision:
             note = (
                 "paired with different biological repeats: "
@@ -373,11 +378,11 @@ class RepeatRows(ReviewMemory):
             if index >= count:
                 cells.append(widgets.HTML(""))
                 continue
-            value = tags[index] if tags[index] in self.grid.labels else None
             drop = widgets.Dropdown(
-                options=options, value=value, layout=widgets.Layout(width="99%")
+                options=options, value=tags[index], layout=widgets.Layout(width="99%")
             )
-            drop.observe(lambda c, k=key, i=index: self._picked(k, i, c["new"]), "value")
+            picked = lambda c, k=key, g=group, i=index: self._picked(k, g, i, c["new"])  # noqa: E731
+            drop.observe(picked, "value")
             drops.append(drop)
             cells.append(widgets.VBox([drop, widgets.HTML(f"<b>C{index}</b>")]))
         button = ui.button(f" {ACTION}", style="info", icon="check")
@@ -388,9 +393,30 @@ class RepeatRows(ReviewMemory):
         cells.append(button)
         return widgets.GridBox(cells, layout=columns(width))
 
-    def _picked(self, key: GroupKey, index: int, value: str | None) -> None:
+    def visible(self, key: GroupKey, group: tuple) -> list[str | None]:
+        """Return the tags a row shows: the user's unsaved choice, else the units' saved tags.
+
+        A row the user has not edited shows what every unit of it holds now (none when they do
+        not all hold the same complete tags), never an earlier reading of it (#510). A row the
+        user edited keeps the choice only for the same units; a label no longer in the list
+        is shown, and kept, as not chosen.
+        """
+        repeat, count = key
+        edit = self.pending.get(key)
+        if edit is not None and self.edited.get(key) == _members(group) and len(edit) == count:
+            tags = [t if t in self.grid.labels else None for t in edit]
+            self.pending[key] = tags
+            return list(tags)
+        self.pending.pop(key, None)
+        self.edited.pop(key, None)
+        shown = repeat_shown(self.grid.store.answers(), group)
+        return list(shown) if shown is not None else [None] * count
+
+    def _picked(self, key: GroupKey, group: tuple, index: int, value: str | None) -> None:
         """Note one tag of a row; nothing is saved before the row's button (one action)."""
-        self.pending[key][index] = value
+        tags = self.visible(key, group)
+        tags[index] = value
+        self.pending[key], self.edited[key] = tags, _members(group)
 
     def apply(self, key: GroupKey, group: tuple) -> bool:
         """Save the row's tags for every offered unit its header does not contradict.
@@ -401,13 +427,13 @@ class RepeatRows(ReviewMemory):
         failed write leaves the draft and memory as before, never tags without a refusal.
         """
         self.sync()  # the click's review is built from the draft's, never from stale memory
-        tags = self.pending.get(key, [])
+        tags = self.visible(key, group)  # exactly what the row shows (#510)
         named = [t for t in tags if t]
         answers = self.grid.store.answers()
         members = repeat_members(self.grid.layouts, key[0])  # the whole folder name, not this row
         if pairing_collision(answers, members) is not None:
             return False
-        if (why := self._row_error(tags)) is not None or self.other_draft():
+        if (why := self._row_error(tags, self.grid.labels)) is not None or self.other_draft():
             self.notice = ui.status("error", "Not saved.", [why]) if why else OTHER_DRAFT
             self.grid.refresh()
             return False
@@ -429,6 +455,9 @@ class RepeatRows(ReviewMemory):
             ok = self._commit_user(save, cells, review) if save else self._save_review(review)
         finally:
             self.staged = None
+        if ok and set(save) >= set(_members(group)):  # every unit holds the choice now
+            self.pending.pop(key, None)
+            self.edited.pop(key, None)
         return ok and bool(save)
 
     def _save_review(self, review: TagReview) -> bool:
@@ -442,10 +471,13 @@ class RepeatRows(ReviewMemory):
         return ok
 
     @staticmethod
-    def _row_error(tags: Sequence[str | None]) -> str | None:
-        """Return why tags cannot be saved (a channel untagged or a label twice), else None."""
-        named = [t for t in tags if t]
-        if len(named) != len(tags) or len(set(named)) != len(named):
+    def _row_error(tags: Sequence[str | None], labels: Sequence[str] | None = None) -> str | None:
+        """Return why tags cannot be saved (a channel untagged, a label twice or gone), or None.
+
+        ``labels``: the confirmed labels; a tag not among them counts as untagged (#510).
+        """
+        named = [t for t in tags if t and (labels is None or t in labels)]
+        if not tags or len(named) != len(tags) or len(set(named)) != len(named):
             return "Tag every channel of the row, each label once."
         return None
 
@@ -465,6 +497,13 @@ class RepeatRows(ReviewMemory):
             self.grid.matrix.own = own
             self.grid.refresh()
         return ok
+
+
+_HELD = "every unit holds {}; your choice above is not saved yet"
+
+
+def _members(group: Sequence[UnitLayout]) -> tuple[UnitKey, ...]:
+    return tuple(sorted(u.key for u in group))
 
 
 RELAPSED = "its header changed since you confirmed it: confirm it again"

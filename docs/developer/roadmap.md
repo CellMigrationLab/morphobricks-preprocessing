@@ -51,8 +51,15 @@ noted.
 - A2. Volumes in the report, after C3: Z count, Z calibration, "no histogram or QC computed", the
   consumer check when a consumer was chosen (M; a new section of
   [`html-report.md`](design/html-report.md)).
-- A3. The mask step's rewrite reads the histogram table in parts (about 2.5 GiB at 600 images
-  today) (M; in Stable 2, owner decision of 14 December 2026).
+- A3. The mask step's rewrite reads the histogram table in parts (a whole read held about
+  3.6 GiB at 600 images) (M; in Stable 2, owner decision of 14 December 2026).
+  Done on `claude/a3-histogram-parts`: `histogram_parts`, `histogram_pools` and
+  `report_page_table` ([contract §9.5](../advanced/contract.md#95-report-page-reporthtml)); the
+  measure is `tools/benchmark_histogram_parts.py`. Still reading the whole table, by their API:
+  the run itself (the writer takes every row), `RunInputs.open` (`records`), the notebook's
+  Compare groups step and `intensity.check_table`. The parts use normalization internals
+  reviewed for 0.11.0 only (`histogram_parts.REVIEWED_NORMALIZATION`): another version is read
+  whole, and a pin bump fails a test until they are reviewed again.
 - A4. Previews through the shared rendering code once B1 exists (S).
 
 **B. Inspection outputs and shared rendering (ADR 0015)**
@@ -92,11 +99,18 @@ noted.
   C3).
 - C1. Consumer manifest, part 1: the file and its validator, the user's choice of consumer, the
   early checks at `describe` and at the hand-off, the `consumer_check` record (M–L).
-- C2. Consumer manifest, part 2: discovery hardening (M).
+- C2. Consumer manifest, part 2: discovery hardening (M): the metadata reader (zip and
+  `pathlib` roots, `sys.meta_path` finders), the `RECORD` hash and ownership checks, the
+  component-by-component reads and the `[snapshot]` verification.
 - C3. Volumes: #617 rebased or rebuilt on current `main`: volumes described, tagged and
   calibrated (`W_AXIS_UNCALIBRATED`, `W_MIXED_PLANES_AND_VOLUMES`), no histogram rows for them,
   explicit Z requests, `RunInputs.check_consumer` (L).
 - C4. Related issues, fixed with or before C3: #563, #436, #435, #71 (S each).
+  Done on `claude/c4-projection-mask-fixes`: #563 (masks not looked at stop a projection,
+  `projection_masks_unverified`), #436 (the notebook offers the slices every image has under its
+  own mapping), #435 (the flags made in blocks, 256 KiB of scratch in the estimate). Not done:
+  #71 (a whole-series read of a one-page volumetric mask outside the mask step) waits for the
+  owner's choice of a limit or a lazy read; the mask step itself is bounded since B5.
 - C5. Consumer manifests in the other bricks: fiberfeatures `volumes`, every other brick what it
   accepts (S each; **other repositories**).
 - C6. Notebook: keep the stack or project it as an explicit choice; the chosen consumer and its
@@ -108,7 +122,8 @@ noted.
 - D1. The owner's run-through on Colab, JupyterLab and LabConstrictor, including the report link.
 - D2. Step 4 (Compare groups): remove its intensity checks and their plotting code, about 300
   lines (decided 14 December 2026: remove; done in this change, *Compare groups* itself stays).
-- D3. Notebook state: #579, #574, #516, #513, #510, #507 (S each).
+- D3. Notebook state: #579, #574, #516, #513, #510, #507 (S each). Done: #574 and #579 shipped in
+  v0.9.1 (#582); #507, #510, #513 and #516 fixed in the D3 pull request.
 - D4. Notebook tests never pip-install into the running environment (#614) (S).
 - D5. Notebook setup integrity: #532, #533 (S–M).
 
@@ -129,7 +144,8 @@ fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, 
 - masks: #551, #550.
 
 **G. OME-Zarr and large images** (in Stable 2: owner decision of 14 December 2026, with A3)
-- G1. #569: reads exceed `memory_limit` on real OME-Zarr (M).
+- G1. #569: reads exceed `memory_limit` on real OME-Zarr (M). Done in #690 for `read_plane` and
+  its previews; windows, run blocks and xyc reads are followed up separately.
 - G2. #529: lazy OME-Zarr loading tested on real data (M).
 - G3. #570: more workers make OME-Zarr reads slower (M).
 - G4. #294: the SVS baseline step (reopened by the owner on 12 December 2026, narrowed to

@@ -66,6 +66,7 @@ class ReviewMemory:
     refused: dict[UnitKey, Refusal]
     override: OverrideEditor
     pending: dict
+    edited: dict
     notice: str
     draft: object
     unsaved: bool
@@ -166,7 +167,8 @@ class ReviewMemory:
 
     def _forget(self) -> None:
         """Drop every refusal, confirmation and editor state: they belong to another draft."""
-        self.refused, self.pending, self.notice, self.unsaved = {}, {}, "", False
+        self.refused, self.pending, self.edited = {}, {}, {}
+        self.notice, self.unsaved = "", False
         self.seen = None
         self.override.confirmed = {}
         self.override.editing, self.override.drafts = None, {}
