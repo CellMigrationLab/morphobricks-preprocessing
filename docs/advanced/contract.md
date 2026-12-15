@@ -1558,12 +1558,16 @@ renders and writes nothing beside the mask. The pictures come from what the run 
 whole-plane route reduces the plane and the mask it holds; the tiled route reduces each
 channel's row bands as its source passes read them (regrouped on the thumbnail's blocks) and the
 mask by windows of its working file, once checked; both give the same bytes (§23). The folder is
-written under a hidden temporary name in the masks folder, then renamed into place once the mask
-is published; a failure before that leaves nothing. A leftover inspection folder of a mask no
-longer there (its `inspection.json` written by `tissue-mask`) is replaced when the mask is
-written again; anything else there is refused before any read. A reused mask keeps the inspection
-it was written with (owner answer 3): `TissueMaskResult.inspection_note` and the command say so
-when another was asked; `TissueMaskResult.inspection` names the folder a call wrote. Mask
+written under a hidden temporary name in the masks folder (`mask_lineage.staging_prefix`, from
+the mask's path), checked, then renamed into place once the mask is published; a failure before
+that leaves nothing, and a staged folder a stopped process or a failed rename left is removed by
+the next call for that mask (`roll_back_pending`, and before any read). A leftover inspection
+folder of a mask no longer there is replaced when the mask is written again only when it holds
+exactly the pictures `tissue-mask` writes for that image and its `inspection.json` (`brick`
+`"tissue-mask"`), nothing else; anything else there is refused before any read and never
+removed. A reused mask keeps the inspection it was written with (owner answer 3):
+`TissueMaskResult.inspection_note` and the command say so when another was asked (a reused mask
+without an inspection folder is said to have none, without guessing why); `TissueMaskResult.inspection` names the folder a call wrote. Mask
 discovery skips a folder named `*.inspection` holding `inspection.json` below a type folder, so
 the mask step never takes the pictures for masks. Memory: both plans count the pictures,
 `B_INSPECTION` = 128 bytes per thumbnail pixel (measured 113-117; at most 128 MiB).

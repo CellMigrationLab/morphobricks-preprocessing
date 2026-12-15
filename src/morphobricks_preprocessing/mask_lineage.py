@@ -28,6 +28,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import tempfile
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
@@ -241,12 +242,35 @@ def conversion_outputs(
     return found
 
 
+def staging_prefix(relative: str) -> str:
+    """Return the start of the hidden name an output's inspection folder is staged under.
+
+    The folder is written in the masks folder as ``<prefix><random hex>`` + :data:`TEMP_SUFFIX`
+    (``he_tissue_inspection.stage``); the prefix is derived from ``relative`` alone, so the
+    rollback of that output finds a folder a stopped process left behind.
+    """
+    digest = hashlib.sha256(relative.encode("utf-8")).hexdigest()[:16]
+    return f".{digest}{INSPECTION_SUFFIX}."
+
+
+def remove_staged(masks_root: Path, relative: str) -> None:
+    """Remove the staged inspection folders a stopped or failed publication of ``relative`` left."""
+    for leftover in masks_root.glob(f"{staging_prefix(relative)}*{TEMP_SUFFIX}"):
+        if leftover.is_dir() and not leftover.is_symlink():
+            shutil.rmtree(leftover)
+        else:
+            leftover.unlink(missing_ok=True)
+
+
 def roll_back_pending(masks_root: Path, relative: str) -> None:
     """Remove a pending line of one output and its leftover temporary files.
 
     The line was published but the process stopped before its output was renamed into place;
-    removing it gives the same files and lines as a publication that never started.
+    removing it gives the same files and lines as a publication that never started. Staged
+    inspection folders of the output (:func:`remove_staged`) are removed in every case, the
+    output published or not.
     """
+    remove_staged(masks_root, relative)
     target = masks_root / relative
     folder = masks_root / relative.split("/", 1)[0]
     if target.is_file():

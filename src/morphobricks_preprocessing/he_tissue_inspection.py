@@ -52,7 +52,7 @@ from .inspection_inventory import (
 from .inspection_output import ImageKey, InspectionError, InspectionWriter
 from .inspection_reduce import Reduced, reduce_array, reduce_windows, thumbnail_grid
 from .inspection_render import MEASURED
-from .mask_lineage import INSPECTION_SUFFIX, TEMP_SUFFIX
+from .mask_lineage import INSPECTION_SUFFIX, TEMP_SUFFIX, staging_prefix
 
 if TYPE_CHECKING:
     from .run_inputs import Fov, RunInputs
@@ -107,8 +107,10 @@ def check_ready(run: RunInputs, found: Fov, relative: str, mode: str, *, new: bo
     ------
     ValueError
         An image key the writer cannot name (contract §24), or, for a mask not yet written,
-        something else where its inspection folder goes. A leftover inspection folder of a mask
-        no longer there (:func:`_leftover`) is replaced once the mask is published again.
+        anything but a leftover inspection folder where its inspection folder goes. A leftover
+        (:func:`_leftover`: exactly the pictures ``tissue-mask`` writes for this image and its
+        ``inspection.json``) is replaced once the mask is published again; nothing else is ever
+        removed.
     """
     if mode == NONE:
         return
@@ -120,18 +122,40 @@ def check_ready(run: RunInputs, found: Fov, relative: str, mode: str, *, new: bo
             'mask with inspection = "none" (--inspection none), or rename the folders or image.'
         ) from None
     target = run.masks_root / folder_of(relative)
-    if new and os.path.lexists(target) and not _leftover(target):
+    if new and os.path.lexists(target) and not _leftover(target, _entries_of(found)):
         raise ValueError(
-            f"{folder_of(relative)} is already in the masks folder and is not an inspection "
-            "folder tissue-mask wrote; it is never overwritten. Move it away, or write the mask "
-            "under another output mask ID."
+            f"{folder_of(relative)} is already in the masks folder and is not exactly an "
+            "inspection folder tissue-mask wrote (its pictures and inspection.json, nothing "
+            "else); it is never overwritten. Move it away, or write the mask under another "
+            "output mask ID."
         )
 
 
-def _leftover(target: Path) -> bool:
-    """Return True for a real folder whose ``inspection.json`` tissue-mask wrote."""
+def _entries_of(found: Fov) -> frozenset[str]:
+    """Return every file and folder of the inspection folder tissue-mask writes for ``found``."""
+    key = ImageKey(found.key).path
+    names = {f"{key}/{item}.{channel}.png" for item in INVENTORY for channel in found.channel_ids}
+    parts = key.split("/")
+    folders = {"/".join(parts[: n + 1]) for n in range(len(parts))}
+    return frozenset({FILE, *names, *folders})
+
+
+def _entries(folder: Path) -> frozenset[str] | None:
+    """Return the relative paths of everything in ``folder``, None if any is a link."""
+    found = set()
+    for path in folder.rglob("*"):
+        if path.is_symlink() or not (path.is_file() or path.is_dir()):
+            return None
+        found.add(path.relative_to(folder).as_posix())
+    return frozenset(found)
+
+
+def _leftover(target: Path, expected: frozenset[str] | None) -> bool:
+    """Return True for a real folder holding exactly ``expected`` with tissue-mask's record."""
     record = target / FILE
     if target.is_symlink() or not target.is_dir() or record.is_symlink() or not record.is_file():
+        return False
+    if expected is None or _entries(target) != expected:
         return False
     try:
         return json.loads(record.read_text("utf-8")).get("brick") == BRICK
@@ -196,7 +220,7 @@ def stage(
     """
     if mode == NONE:
         return None
-    name = f".{Path(relative).stem}{SUFFIX}.{secrets.token_hex(8)}{TEMP_SUFFIX}"
+    name = f"{staging_prefix(relative)}{secrets.token_hex(8)}{TEMP_SUFFIX}"
     staged = run.masks_root / name
     os.mkdir(staged)  # hidden: discovery skips it; the umask's mode, as the masks folder's files
     try:
@@ -251,7 +275,7 @@ def published(
         target = run.masks_root / folder_of(relative)
         try:
             if os.path.lexists(target):
-                if not _leftover(target):
+                if not _leftover(target, _entries(folder)):
                     raise FileExistsError(f"{target} appeared meanwhile")
                 shutil.rmtree(target)  # the pictures of a mask no longer there (check_ready)
             os.rename(folder, target)
@@ -269,7 +293,15 @@ def kept_note(run: RunInputs, relative: str, requested: str) -> str | None:
     The mask keeps the inspection it was written with (owner answer 3 of ADR 0015).
     """
     record = run.masks_root / folder_of(relative) / FILE
-    kept = json.loads(record.read_text("utf-8"))["inspection"] if record.is_file() else NONE
+    if not record.is_file():  # "none", or pictures removed or never put in place: unknown
+        if requested == NONE:
+            return None
+        return (
+            f"{relative} is reused as it is and has no inspection folder beside it (written "
+            'with inspection = "none", or its pictures were removed or never put in place); '
+            f'for inspection = "{requested}", write the mask under another output mask ID.'
+        )
+    kept = json.loads(record.read_text("utf-8"))["inspection"]
     if kept == requested:
         return None
     return (

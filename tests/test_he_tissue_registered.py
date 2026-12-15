@@ -16,8 +16,10 @@ Spec ADR 0015 I1, I2, I3 (roadmap B3), on both routes of ``RunInputs.he_tissue_m
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import tracemalloc
+import zlib
 
 import numpy as np
 import pytest
@@ -37,17 +39,30 @@ from morphobricks_preprocessing import he_tissue_file as mask_file  # noqa: E402
 from morphobricks_preprocessing import he_tissue_inspection as pictures  # noqa: E402
 from morphobricks_preprocessing import he_tissue_mask as helper  # noqa: E402
 from morphobricks_preprocessing.discovery import discover_experiment  # noqa: E402
+from morphobricks_preprocessing.entry_declaration import read_declaration  # noqa: E402
 from morphobricks_preprocessing.he_tissue_route import TileGeometry, he_tissue_mask  # noqa: E402
 from morphobricks_preprocessing.he_tissue_tiled import (  # noqa: E402
     B_INSPECTION,
     whole_plane_estimate,
 )
-from morphobricks_preprocessing.inspection_output import ImageKey, check_inspection  # noqa: E402
+from morphobricks_preprocessing.inspection_inventory import (  # noqa: E402
+    SETTING_DECLARATION,
+    SETTING_KEY,
+)
+from morphobricks_preprocessing.inspection_output import (  # noqa: E402
+    ImageKey,
+    InspectionError,
+    check_inspection,
+)
 from morphobricks_preprocessing.lineage_schema import (  # noqa: E402
     BM15_LINE_KEYS,
     EARLIER_BM15_LINE_KEYS,
 )
-from morphobricks_preprocessing.mask_lineage import LINEAGE_FILENAME, read_lineage  # noqa: E402
+from morphobricks_preprocessing.mask_lineage import (  # noqa: E402
+    LINEAGE_FILENAME,
+    read_lineage,
+    staging_prefix,
+)
 from morphobricks_preprocessing.masks.files import _folder_masks  # noqa: E402
 from morphobricks_preprocessing.testing_described import publish_and_run  # noqa: E402
 
@@ -125,6 +140,30 @@ def test_the_routes_write_the_same_bytes_inspection_included_with_a_reduced_thum
     record = json.loads(found["tiled"]["CTRL/rep1/a.inspection/inspection.json"])
     entry = record["files"]["CTRL/rep1/single/a/tissue.R.png"]
     assert (entry["factor"], entry["size"], entry["source_size"]) == (2, [550, 650], [1100, 1300])
+
+
+@pytest.mark.parametrize("route", ROUTES)
+def test_each_strip_is_deflate_at_level_6(tmp_path, route):
+    run = rgb_run(tmp_path, {"a.tif": he_like((700, 520), seed=3)})
+    made = make(run, route, geometry=SMALL)
+    path = run.masks_root / made.path
+    with tifffile.TiffFile(path) as tif:
+        page = tif.pages[0]
+        spans = list(zip(page.dataoffsets, page.databytecounts, strict=True))
+    data = path.read_bytes()
+    assert len(spans) == 2
+    for offset, size in spans:
+        stored = data[offset : offset + size]
+        assert zlib.compress(zlib.decompress(stored), 6) == stored
+
+
+def test_bands_with_rows_left_over_are_refused():
+    mask = np.ones((2 * 504 + 3, 520), np.uint8)  # two strips of 504 rows, then 3 rows
+    with pytest.raises(ValueError, match="exactly its 1008 rows"):
+        tuple(mask_file._strips((1008, 520), iter([mask])))
+    with pytest.raises(ValueError, match="exactly its 1008 rows"):
+        tuple(mask_file._strips((1008, 520), iter([mask[:1008], mask[:3]])))
+    assert len(tuple(mask_file._strips((1011, 520), iter([mask])))) == 3
 
 
 def test_the_strips_do_not_depend_on_the_bands_given():
@@ -226,10 +265,62 @@ def test_a_reused_mask_keeps_its_inspection_and_says_so(tmp_path, verified, rout
     before = tree(run.masks_root)
     again = make(run, route, geometry=SMALL)
     assert not again.published and again.inspection is None
-    assert 'inspection = "none" and is reused as it is' in again.inspection_note
+    # no folder beside it: what it was written with is not known, and not claimed
+    assert "is reused as it is and has no inspection folder beside it" in again.inspection_note
     assert tree(run.masks_root) == before
     same = make(run, route, geometry=SMALL, inspection="none")
     assert same.inspection_note is None
+
+
+def test_an_ic1_failure_blocks_the_publication(tmp_path, monkeypatch):
+    run = rgb_run(tmp_path, {"a.tif": he_like((120, 130), seed=5)})
+    base = pictures.declaration()
+    inventory = {**pictures.INVENTORY, "extra": {"kind": "input"}}  # declared, never written
+    wider = read_declaration(
+        pictures.BRICK,
+        {"common": {}},
+        {SETTING_KEY: {**SETTING_DECLARATION, "help": "h", "unit": ""}, "inspection": inventory},
+    )
+    assert wider != base
+    monkeypatch.setattr(pictures, "declaration", lambda: wider)
+    before = tree(run.masks_root)
+    for route in ROUTES:
+        with pytest.raises(InspectionError, match="extra"):
+            make(run, route, geometry=SMALL)
+        assert tree(run.masks_root) == before  # no mask, line, picture or hidden folder
+
+
+@pytest.mark.parametrize("route", ROUTES)
+def test_a_staged_folder_left_behind_is_removed_by_the_rollback(
+    tmp_path, verified, monkeypatch, route
+):
+    run = rgb_run(tmp_path, {"a.tif": he_like((120, 130), seed=5)})
+    stale = run.masks_root / f"{staging_prefix('HET/' + IMAGE)}0123456789abcdef.conversion.tmp"
+    (stale / "CTRL").mkdir(parents=True)  # a process killed while it wrote the pictures
+    (stale / "inspection.json").write_text("{}", encoding="utf-8")
+    other = run.masks_root / f"{staging_prefix('HET/CTRL/rep1/b.tif')}00.conversion.tmp"
+    other.mkdir()  # another output's: kept
+    made = make(run, route, geometry=SMALL)
+    assert made.published and not stale.exists() and other.exists()
+    other.rmdir()
+    real_rename = os.rename
+
+    def refused(source, target):
+        if str(source).endswith(".conversion.tmp") and ".inspection." in str(source):
+            raise OSError("rename refused")
+        return real_rename(source, target)
+
+    shutil.rmtree(run.masks_root / "HET")
+    with monkeypatch.context() as patched:  # the verified identities stay patched
+        patched.setattr(pictures.os, "rename", refused)
+        with pytest.raises(OSError, match="it is left at"):
+            make(run, route, geometry=SMALL)  # the mask is published, its pictures are not
+    assert [p.name for p in run.masks_root.iterdir() if p.name.startswith(".")]
+    again = make(run, route, geometry=SMALL)  # reused: the leftover is removed
+    assert not again.published
+    assert not [p for p in run.masks_root.iterdir() if p.name.startswith(".")]
+    assert "has no inspection folder beside it" in again.inspection_note
+    assert 'written with inspection = "none" and' not in again.inspection_note
 
 
 def test_a_failed_publication_leaves_no_inspection_folder(tmp_path, monkeypatch):
@@ -248,16 +339,34 @@ def test_a_failed_publication_leaves_no_inspection_folder(tmp_path, monkeypatch)
 def test_a_leftover_inspection_folder_is_replaced_and_anything_else_refused(tmp_path, monkeypatch):
     run = rgb_run(tmp_path, {"a.tif": he_like((120, 130), seed=5)})
     made = make(run, "whole_plane")
-    written = files(run.masks_root / made.inspection)
-    (run.masks_root / made.path).unlink()  # the mask removed, its pictures left
-    (run.masks_root / made.inspection / "note.txt").write_text("old", encoding="utf-8")
+    folder = run.masks_root / made.inspection
+    written = files(folder)
+    (run.masks_root / made.path).unlink()  # the mask removed, exactly its pictures left
     again = make(run, "whole_plane")
-    assert again.published and files(run.masks_root / again.inspection) == written
-    (run.masks_root / made.path).unlink()
-    (run.masks_root / made.inspection / "inspection.json").unlink()  # not tissue-mask's now
-    no_reads(monkeypatch)
-    with pytest.raises(ValueError, match="is not an inspection folder tissue-mask wrote"):
-        make(run, "whole_plane")
+    assert again.published and files(folder) == written
+    refused = "is not exactly an inspection folder tissue-mask wrote"
+    for change in ("a file added", "a folder added", "a picture removed", "no record"):
+        (run.masks_root / made.path).unlink()
+        if change == "a file added":
+            (folder / "note.txt").write_text("mine", encoding="utf-8")
+        elif change == "a folder added":
+            (folder / "CTRL" / "notes").mkdir()
+        elif change == "a picture removed":
+            (folder / PICTURES[0]).unlink()
+        else:
+            (folder / "inspection.json").unlink()
+        changed = tree(run.masks_root)
+        with monkeypatch.context() as patched:
+            no_reads(patched)
+            with pytest.raises(ValueError, match=refused):
+                make(run, "whole_plane")
+        assert tree(run.masks_root) == changed  # the user's files are never removed
+        shutil.rmtree(folder)
+        for name, data in written.items():
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_bytes(data)
+        again = make(run, "whole_plane")
+        assert again.published and files(folder) == written, change
 
 
 def test_an_image_key_the_writer_cannot_name_is_refused_before_any_read(tmp_path, monkeypatch):

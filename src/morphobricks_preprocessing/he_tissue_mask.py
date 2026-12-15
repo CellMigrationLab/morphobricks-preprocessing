@@ -99,6 +99,7 @@ from .mask_lineage import (
     file_record,
     little_endian,
     published_lines,
+    remove_staged,
     roll_back_pending,
 )
 from .planes import DEFAULT_MEMORY_LIMIT
@@ -405,6 +406,7 @@ def prepared(
     planned = _planned(run, found, relative, output_mask_id, record)
     existing = existing_line(run, relative, planned, before_read=True)
     check_ready(run, found, relative, inspection, new=existing is None)
+    remove_staged(run.masks_root, relative)  # a stopped publication's (the mask may be kept)
     return Prepared(found, record, relative, planned, existing, inspection)
 
 
@@ -436,9 +438,9 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
         raise collision(relative, found_differences)
     keep = computed.preview.components.keep
     rule = f"{ready.record['id']}_v{ready.record['version']}"
+    roll_back_pending(run.masks_root, relative)  # before staging: it removes staged leftovers
     staged = [stage(run, found, relative, rule, ready.inspection,
                     lambda: whole_plane_pictures(computed.pixels, keep))]  # fmt: skip
-    roll_back_pending(run.masks_root, relative)
     output = keep.astype(np.uint8)
     published(run, relative, staged, lambda: publish_mask(run.masks_root, relative, output, line))
     return published_result(run, found.relative_path, relative)

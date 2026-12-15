@@ -58,26 +58,29 @@ def _strips(shape: tuple[int, int], bands: Iterable[np.ndarray]) -> Iterator[byt
         rows.
     """
     height, width = shape
-    rows = rows_per_strip(width)
+    rows = min(rows_per_strip(width), height)
     pending = np.empty((0, width), np.uint8)
-    done = 0
+    received = 0
     for band in bands:
         if band.ndim != 2 or band.shape[1] != width or band.dtype != np.uint8:
             raise ValueError(
                 f"a band of the mask is {band.dtype} {band.shape}, not uint8 (n, {width})"
             )
+        received += len(band)
+        if received > height:  # checked before anything of the extra rows is written
+            raise ValueError(
+                f"the bands of the mask do not hold exactly its {height} rows (more given)"
+            )
         pending = np.concatenate([pending, band]) if len(pending) else band
         while len(pending) >= rows:
             strip, pending = pending[:rows], pending[rows:]
-            done += rows
-            if done > height:
-                break
             yield zlib.compress(np.ascontiguousarray(strip).tobytes(), DEFLATE_LEVEL)
-    if len(pending) and done + len(pending) == height:
-        done += len(pending)
+    if received != height:
+        raise ValueError(
+            f"the bands of the mask do not hold exactly its {height} rows ({received} given)"
+        )
+    if len(pending):  # the last, shorter strip
         yield zlib.compress(np.ascontiguousarray(pending).tobytes(), DEFLATE_LEVEL)
-    if done != height:
-        raise ValueError(f"the bands of the mask do not hold exactly its {height} rows")
 
 
 def write_mask(path: str | Path, shape: tuple[int, int], bands: Iterable[np.ndarray]) -> None:
