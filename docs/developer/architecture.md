@@ -175,6 +175,10 @@ comparability and declared masks. Nothing is guessed from names.
   stores whose chunks are too large for windowed reads. The design is
   [lazy-windows.md](design/lazy-windows.md). Consumers reach windows only through
   `RunInputs` (`run_inputs_window`).
+- **Statistics for other bricks.** `run_inputs_statistics` is the only way a consumer reads
+  histogram and QC rows (`histograms`, `image_qc`), and the only place that refuses them for a
+  volume. `for_image` gives a worker one image's rows. `run_inputs_planes` reads whole planes and
+  never chooses a slice of a Z-stack.
 - **Workers.** `run/workers.py` decides how many images a run reads at once, each image in one
   thread: `workers` (an integer or `"auto"`) and `max_ram`. By default it is `"auto"` under
   half the memory available when the run starts, falling back to one image at a time; an image

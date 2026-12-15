@@ -524,8 +524,11 @@ It gives:
   length unit of decision D-a2, or a time unit): one without a unit or in another unit
   (OME `pixel`, `inch`) is unknown, never a value of no unit (named by
   `unsupported_pixel_size_unit`);
-- `read_plane(fov, z, t)`, a `(C, Y, X)` array of the stored values, and `read_image(fov)`, a
-  lazy `(T, Z, C, Y, X)` `LazyImage`. Both are in canonical order: an image whose own header
+- `read_plane(fov, z=None, t=0)`, a `(C, Y, X)` array of the stored values, and
+  `read_image(fov, *, volume=False)`, a lazy `(T, Z, C, Y, X)` `LazyImage`. No slice of a Z-stack
+  is chosen for the caller (Spec ADR 0010): for an image with several Z planes, `read_plane`
+  without `z` and `read_image` without `volume=True` are a `RunInputsError` before any pixel is
+  read; for an image with one Z plane, `z` is 0 and `volume` changes nothing. Both are in canonical order: an image whose own header
   names X before Y (for example `ZXY`) is returned Y before X, as the run read it; nothing
   else is reordered. The memory limit of `read_plane` (default 1 GiB) counts only reading
   the plane, not the histogram arrays a run needs, and it counts reading **every
@@ -714,6 +717,13 @@ It gives:
   memory_limit=...)` is the same check and the `windows.WindowPlan` from the header only: `shape`
   `(h, w)`, `dtype` the mask's stored type, `pieces` and `memory_estimate` (from the mask's own
   bytes per pixel), `channels` empty;
+- `read_mask_volume(fov, type, *, t=None, memory_limit=)` (Spec ADR 0010 VC9): every Z plane of a
+  mask at one time point, `(Z, Y, X)` with the image's `z_count` (1 for a plane image), in the
+  pixel type of `read_mask`. The labels are as stored: an object keeps its value in every plane,
+  nothing is relabelled or converted, and a `binary` mask must hold one positive value over all the
+  planes read. `t` may be left out only when the mask has one time point. Working memory over
+  `memory_limit` (default 1 GiB: the planes, and two more) is a `PlaneMemoryError` before any
+  pixel is read. `read_mask` still needs `z` for a mask of several Z planes;
 - `read_objects(selection, mask_id, t, z)` (Spec ADR 0005 BM2, BM6; contract version 3 below):
   the one helper that reads a resolved selection's `(mask_id, "objects")` use as a new `int32`
   array of the plane's shape, applying the recorded conversion, whole planes only (no window
@@ -734,7 +744,9 @@ It gives:
   truncated). A mask ID with no `objects` use in the selection (a mask used only as a region
   is read with `read_mask` or `read_mask_window` and never labelled), a `parent_labels` mask or
   a conversion that does not fit the declared representation is a `ValueError`; the mask is
-  otherwise refused exactly as `read_mask` refuses it;
+  otherwise refused exactly as `read_mask` refuses it. The read stays inside the selection (Spec
+  ADR 0010 VC8): an image that is not of this run, or a `(t, z)` that is not one of
+  `selection.planes`, is a `RunInputsError` naming both, before any pixel is read;
 - `objects_read_plan(selection, mask_id)`: what one `read_objects` plane costs, from
   the mask's header only (no pixel read, no content digest), refused exactly as `read_objects`
   refuses the selection and the mask. An `ObjectsReadPlan` (`masks.objects`, also
@@ -764,7 +776,23 @@ It gives:
   other value, such as a `plane_id`, is a `TypeError` naming the expected arguments. A `z` or
   `t` outside the image (`Fov.z_count`, `Fov.t_count`) is an `IndexError` for both reads.
   There is no read by `plane_id`: a row gives its `z` and `t`;
-- `histograms()` (the table as read when opened). There is no `design()` (Spec ADR 0002 AR11
+- `histograms(fovs=None)`, the histogram rows as read when opened, and `image_qc(fovs=None)`, the
+  image QC rows (§19), read when called from the file whose SHA-256 the run recorded (Spec ADR
+  0010 VC6). Both in table order: of the images named (`Fov` or path), or of every image.
+  Statistics are not computed for a volume: one among `fovs`, or anywhere in the run without
+  `fovs`, is `VolumeStatisticsNotComputedError` (`VOLUME_STATISTICS_NOT_COMPUTED`, with `what` and
+  `volumes`), never an empty result. `fovs` empty or naming an image twice is a `ValueError`, an
+  image that is not of the run a `RunInputsError`. These are the only ways to read rows: the former
+  field `records` is internal. `image_qc` refuses a table of another `qc_version`, and a run of an
+  old version that records none;
+- `require_plane_statistics(fovs)`: that refusal alone, with `what = "normalization"`. A brick calls
+  it before it fits, loads, applies or reuses a normalization, and before it computes or reuses a
+  QC metric;
+- `for_image(fov)`: the same run with the histogram rows of one image only, to send to a worker
+  process. Planes, masks, objects, pixel sizes and that image's statistics are read as from the
+  whole run. What needs the rows of other images is a `RunInputsError`: `fovs()`,
+  `resolve_request`, `repeat_groups` and other images' statistics. Resolve the request first;
+- there is no `design()` (Spec ADR 0002 AR11
   (3)): `experiment_design.csv` is an output only, its SHA-256
   checked at `open` against the manifest's `experiment_design_sha256` but never read back; a
   brick takes the repeat groups from the description (`Fov.repeat_group`,
@@ -1951,7 +1979,7 @@ call them instead of keeping copies (the code rules' `RESERVED_NAMES` fail a cop
 | Experiment design | (none: there is no design reader for bricks) | `experiment_design.csv` is an output only (Spec ADR 0002 AR11 (3)); no brick reads it for its repeat groups. A brick takes `repeat_group` from the published description through `RunInputs` (`Fov.repeat_group`, `resolve_request`, `RunInputs.repeat_groups()`, §22). `RunInputs.open` refuses a design file whose SHA-256 is not the manifest's (`RUN_FOLDER_STALE`, §21.1). |
 | Binary masks (Spec ADR 0005) | `masks.binary.label_binary(mask, *, name)` (also `label_binary`), `CONNECTIVITY`, `STRUCTURE`, `labelling_bytes(shape, dtype)` (§9.1 `objects_read_plan`); `masks.check_object_set(value, *, name)` (also `check_object_set`); `mask_rules.refuse_not_instances`, `refuse_binary_values`, `check_binary_values`, `MaskContradictsRepresentationError` | The one labeller of a `binary` mask (8-connected, 1 to n in row-major order of first pixels, `int32`, §9.1 `read_objects`) and the one constructor of each shared refusal. `check_object_set` refuses an in-memory object set that is not a plain `numpy.ndarray` of a signed or unsigned integer dtype with `A_MASK_NOT_INSTANCES`: the array message (`'cells' is a bool array, not an object set. ...`) or the non-array one (`'cells' is a list (not a plain NumPy array), not an object set. ...`); a boolean array is a region only. `check_binary_values(values, *, dtype, path)` is the binary value rule (§15.1). No other code builds these messages (a test scans the source). |
 | Mask conversion helpers (Spec ADR 0005 BM12) | `RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id)`, `RunInputs.classes_to_binary(fov, mask_id, *, output_prefix)`, `MaskConversionResult`, `ConvertedMask`; `mask_conversion.check_class_image(pixels, *, mask_id, path)`; `mask_lineage.content_sha256(pixels, *, axes)`, `read_lineage`, `LINEAGE_FILENAME` | New mask files written on purpose from a checked mask, with their `mask_lineage.jsonl` lines (§15.2); the source is never changed and nothing is overwritten. |
-| Analysis refusals | `ChannelNotFoundError` (`A_SCOPE_INCOMPLETE`), `MaskNotInstancesError` (`A_MASK_NOT_INSTANCES`), `RgbNotSupportedError` (`A_RGB_NOT_SUPPORTED`), `DraftRefusedError` (`A_DRAFT_REFUSED`), `MaskUncheckedError` (`A_MASK_UNCHECKED`), `RunInputsError.code` (`run_inputs_error`, exported at the package top level) | The Spec's analysis-layer codes (experiment-v1 §8) as one class each, all `RunInputsError` subclasses (a `ValueError`) with the code as the class attribute `code` (`None` on `RunInputsError` itself), so a brick matches the class or the code and keeps no copy. Preprocessing raises `A_DRAFT_REFUSED`, `A_MASK_UNCHECKED` and `A_SCOPE_INCOMPLETE` itself (§9.1); `A_MASK_NOT_INSTANCES` (a mask that is not `instances` used as an object set) and `A_RGB_NOT_SUPPORTED` (`rgb` units given to a brick that does not declare RGB support) are found by `resolve_request` (§9.1) against the consumer's declared capability, and a brick raises them through `ResolvedRequest.require()` (or reports its `refusals`). A brick writes the code in its message text, as preprocessing does. The classes pickle, so a worker process can raise them. `RunInputs.section_digests()` (§9.1) gives the description's section digests for cache keys. `Fov.image_type` (§9.1) is each position's declared `rgb` or `channels`; there is no run-wide image type. `RunInputs.resolve_request()` (§9.1) is the one interpreter of a described run for every route: a brick builds a `Request` and reads through the `FovSelection`s it returns, so channel-by-ID, scope, mask-representation and RGB rules have one implementation; `VolumeNotSupportedError` (`A_VOLUME_NOT_SUPPORTED`) and `DescriptionRequiredError` (`A_DESCRIPTION_REQUIRED`, raised by `RunInputs.open`) are the resolver contract's own codes (MorphoBricks-Spec ADR 0002), not experiment-v1 §8's. |
+| Analysis refusals | `VolumeStatisticsNotComputedError` (`VOLUME_STATISTICS_NOT_COMPUTED`, built only by `run_inputs_statistics.refuse_volume_statistics(volumes, what)`), `ChannelNotFoundError` (`A_SCOPE_INCOMPLETE`), `MaskNotInstancesError` (`A_MASK_NOT_INSTANCES`), `RgbNotSupportedError` (`A_RGB_NOT_SUPPORTED`), `DraftRefusedError` (`A_DRAFT_REFUSED`), `MaskUncheckedError` (`A_MASK_UNCHECKED`), `RunInputsError.code` (`run_inputs_error`, exported at the package top level) | The Spec's analysis-layer codes (experiment-v1 §8) as one class each, all `RunInputsError` subclasses (a `ValueError`) with the code as the class attribute `code` (`None` on `RunInputsError` itself), so a brick matches the class or the code and keeps no copy. Preprocessing raises `A_DRAFT_REFUSED`, `A_MASK_UNCHECKED` and `A_SCOPE_INCOMPLETE` itself (§9.1); `A_MASK_NOT_INSTANCES` (a mask that is not `instances` used as an object set) and `A_RGB_NOT_SUPPORTED` (`rgb` units given to a brick that does not declare RGB support) are found by `resolve_request` (§9.1) against the consumer's declared capability, and a brick raises them through `ResolvedRequest.require()` (or reports its `refusals`). A brick writes the code in its message text, as preprocessing does. The classes pickle, so a worker process can raise them. `RunInputs.section_digests()` (§9.1) gives the description's section digests for cache keys. `Fov.image_type` (§9.1) is each position's declared `rgb` or `channels`; there is no run-wide image type. `RunInputs.resolve_request()` (§9.1) is the one interpreter of a described run for every route: a brick builds a `Request` and reads through the `FovSelection`s it returns, so channel-by-ID, scope, mask-representation and RGB rules have one implementation; `VolumeNotSupportedError` (`A_VOLUME_NOT_SUPPORTED`) and `DescriptionRequiredError` (`A_DESCRIPTION_REQUIRED`, raised by `RunInputs.open`) are the resolver contract's own codes (MorphoBricks-Spec ADR 0002), not experiment-v1 §8's. |
 | Experiment description | `read_description(path)` (`description_file`), `description_consume.read_published_description(path)` (the published `morphobricks.toml` only), `run.description_file.publish_description` (the only writer), `draft.draft_from_discovery`, `description_reconcile.reconcile` | A brick reads the **published** `morphobricks.toml` through `RunInputs` (§9.1) and never a draft: a draft is internal to preprocessing, is never named `morphobricks.toml` and is refused with `A_DRAFT_REFUSED` (experiment-v1 §12). The command line shows the draft (`describe`, §12) and confirms nothing: the user's answers are the only way an ID, a repeat or a removal becomes confirmed. |
 
 ## 17. Named-axis copies (`convert`)
@@ -2475,6 +2503,7 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Channel identity & description (semantics, coverage, unit records, section digests) | ADR 0002 AR10, AR11; ADR 0001; ADR 0006 | §0, §9, §9.1 | `test_spec_run_inputs_semantic.py`, `test_run_inputs_semantic.py`, `test_manifest_channel_coverage.py`, `test_manifest_unit_records.py`, `test_manifest_section_digests.py`, `test_description_immutable.py`, `test_channel_counts_per_folder.py`, `test_described_unit_checks.py` | `description_record.py`, `channel_plan.py`, `run_inputs_semantic.py`, `unit_consistency.py`, `run/description_run.py` |
 | Volumes: the run record (sizes of every image, pixel size codec, checks, table state) | ADR 0010 VC1-VC5 | §9, §9.1 | `test_volume_record.py`, `test_volume_record_runs.py`, `test_manifest_version.py` | `manifest_volume.py`, `manifest_checks.py`, `manifest_files.py`, `run/outputs.py`, `run_inputs_checks.py`, `run_inputs_semantic.py` |
 | The run manifest is closed; the image QC table is complete | ADR 0010 VC3, VC15 | §9 | `test_manifest_closed.py`, `test_manifest_after_update.py`, `test_image_qc_coverage.py` | `manifest_closed.py`, `manifest.py`, `image_qc_table.py`, `run_inputs_checks.py`, `run/outputs.py` |
+| Volumes: reads and statistics for other bricks | ADR 0010 VC6, VC8, VC9 | §9.1 | `test_volume_handoff.py` | `run_inputs_statistics.py`, `run_inputs_planes.py`, `run_inputs_mask.py` |
 | Histogram semantics, table schema (v6) & digests | ADR 0008; ADR 0003 HV1, HV3 | §4, §5, §6 | `test_histogram_table_v6.py`, `test_histogram_range.py`, `test_histogram_goldens.py`, `test_manifest_version.py`, `test_run_workers_bytes.py`, `test_unreadable_cap.py`, `test_report.py`; normalization's own suite | normalization `parquet_io`, `histogram`; `run/outputs.py`, `run/rows.py`, `run_inputs_checks.py`, `plane_errors.py` |
 | Consumer manifest & consumer check (file, discovery, pick, rules, record, pinned re-check) | ADR 0009 | §9, §9.6 | `test_consumer_manifest.py`, `test_consumer_discovery.py`, `test_consumer_reader.py`, `test_consumer_inventory.py`, `test_consumer_snapshot.py`, `test_consumer_check.py`, `test_manifest_version.py` | `consumer_manifest.py`, `consumer_discovery.py`, `consumer_metadata.py`, `consumer_finders.py`, `consumer_inventory.py`, `consumer_files.py`, `consumer_snapshot.py`, `consumer_rules.py`, `consumer_record.py`, `consumer_request.py`, `consumer_check.py`, `consumer_describe.py`, `run/consumer_step.py`, `cli_consumer.py` |
 | Manifest versions & reading (required keys, no defaults, older versions) | ADR 0002 AR10, AR11 (7); ADR 0007 | §9, §9.1 | `test_manifest_version.py`, `test_manifest.py`, `test_manifest_v2.py`, `test_run_inputs.py`, `test_f10_check_and_named_masks.py`, `test_brick_checks.py`; Review: the "Removed keys" row | `manifest.py`, `manifest_versions.py`, `manifest_files.py`, `manifest_fields.py`, `mask_record.py` |

@@ -205,6 +205,15 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **Reads and statistics for other bricks are ready for Z-stacks (Spec ADR 0010 VC6, VC8, VC9;
+  roadmap C3, part 4b).** New in `RunInputs`: `read_mask_volume`, `image_qc`,
+  `require_plane_statistics` and `for_image` (one image's rows, for a worker process); `histograms`
+  takes `fovs`. Histograms, normalization and QC metrics of a volume are refused
+  (`VOLUME_STATISTICS_NOT_COMPUTED`). `read_plane` without `z` and `read_image` without
+  `volume=True` refuse a Z-stack, and `read_objects` refuses a plane outside its selection.
+  **`RunInputs.records` is now internal:** use `histograms(fovs)`, and `for_image(fov)` instead of
+  `dataclasses.replace(inputs, records=...)`. A run still refuses Z-stacks, and nothing changes for
+  flat images or in the output files.
 - **Two more follow-ups (owner decisions D58 and D59 of 15 December 2026).**
   - `check`, `run`, the mask step and the notebook ignore a mask file whose pairing is ambiguous
     only between images that are all excluded, as `convert --project` already did (#703). The

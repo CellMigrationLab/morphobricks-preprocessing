@@ -138,9 +138,7 @@ def test_a_run_of_another_qc_version_opens_without_its_rows_being_read(run, monk
     monkeypatch.setattr(checks, "read_image_qc", lambda path: pytest.fail("rows were read"))
     opened = RunInputs.open(out)
     assert len(opened.fovs()) == 2
-    with pytest.raises(
-        RunInputsError, match="is of QC version 2; .* reads QC version 1"
-    ):
+    with pytest.raises(RunInputsError, match="is of QC version 2; .* reads QC version 1"):
         opened.image_qc()
     table.write_text("changed\n", encoding="utf-8")
     with pytest.raises(RunFolderError, match="not the one this run wrote"):
