@@ -71,6 +71,7 @@ from .manifest_versions import (
     TABLE_DIGESTS,
     UnsupportedVersionError,
     check_version,
+    recorded_or_current,
     recorded_version,
 )
 from .manifest_versions import MANIFEST_VERSION as MANIFEST_VERSION
@@ -456,13 +457,13 @@ class RunManifest:
                 f"{recorded_or_current(data)} manifest records. {RERUN}"
             ) from exc
         except (TypeError, ValueError, AttributeError) as exc:
-            raise ManifestFormatError(f"The manifest is incomplete or malformed: {exc}") from exc
+            raise _malformed(exc) from exc
 
 
-def recorded_or_current(data: dict) -> str:
-    """Return the manifest data's version when it is one this package reads, else the current."""
-    version = data.get("manifest_version")
-    return version if version in TABLE_DIGESTS else MANIFEST_VERSION
+def _malformed(exc: Exception) -> ManifestFormatError:
+    """Return the refusal of manifest data that cannot be read, with the fix."""
+    said = str(exc).rstrip(".")
+    return ManifestFormatError(f"The manifest is incomplete or malformed: {said}. {RERUN}")
 
 
 def _table_digests(data: dict, version: str) -> dict[str, str | None]:

@@ -192,20 +192,6 @@ class ChannelPicker:
             )
         self.message.value = note.value
 
-    def current_plan(self) -> SegmentationPlan:
-        """Resolve the dropdowns as they are now and return the plan, or refuse (once).
-
-        The dropdowns may have changed since the model was loaded; every step that segments
-        calls this first, so a refused choice stops the cell with the resolver's message
-        before anything starts.
-
-        Raises
-        ------
-        SegmentationError
-            With the resolver's message, when the choice is refused.
-        """
-        return self.current_targets()[0].plan
-
     def on_edit(self, callback: Callable[[], object]) -> None:
         """Call ``callback`` whenever a dropdown, a channel number or the By choice changes.
 

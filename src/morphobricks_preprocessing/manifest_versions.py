@@ -64,6 +64,12 @@ RERUN = "Run preprocessing again on the experiment (after describing it) to writ
 """The fix an old manifest's refusal names."""
 
 
+def recorded_or_current(data: dict) -> str:
+    """Return the manifest data's version when it is one this package reads, else the current."""
+    version = data.get("manifest_version")
+    return version if version in TABLE_DIGESTS else MANIFEST_VERSION
+
+
 class UnsupportedVersionError(ValueError):
     """Raised for a ``manifest_version`` this package does not read: re-run preprocessing."""
 

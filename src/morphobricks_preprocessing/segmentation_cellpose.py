@@ -85,7 +85,6 @@ from .segmentation_cellpose_model import (
     installed_version,
     load_model,
     sparse_warning_hidden,
-    weights_file,
 )
 from .segmentation_cellpose_run import (
     MAX_CHANNELS,
@@ -191,7 +190,6 @@ __all__ = [
     "installed_dinov3_commit",
     "installed_version",
     "load_model",
-    "weights_file",
     "weights_url",
 ]
 
