@@ -31,6 +31,7 @@ CHIPS = {
     "ok": ("ok", "✅", "No warnings"),
     "check": ("caution", "⚠️", "Please check"),
     "problem": ("problem", "❌", "Problem"),
+    "format": ("na", "➖", "Format checked"),
     "partial": ("na", "➖", "Partly checked"),
     "none": ("na", "➖", "Not assessed"),
     "na": ("na", "➖", "Not applicable"),
