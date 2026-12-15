@@ -185,17 +185,23 @@ def mask_page(
             if mask.source_type != entry["type"]:
                 continue
             state = file_status(table, mask_id, mask.source_type, mask.representation, entry)
-            message = ""
+            message, changed = "", False
             if state == CHECKED and not _unchanged(manifest, entry):
-                state, message = NO_LONGER, "the file changed after it was recorded"
+                state, changed = NO_LONGER, True
             issue = refused.get(entry["path"])
             if state != CHECKED and issue is not None and _concerns(issue, mask.representation):
                 state, message = REFUSED, issue.message
             elif state != CHECKED:
                 state = NO_LONGER if _stale(table, mask_id, mask, entry["path"]) else NOT_CHECKED
-            if state == NO_LONGER and not message:
-                message = "the file, or how it is declared, is not what the run and the check read"
-            files.append(MaskFileState(mask_id, entry["path"], entry["image"], state, message))
+                changed = state == NO_LONGER and not _unchanged(manifest, entry)
+            if state == NO_LONGER:
+                message = (
+                    "the file changed after the run recorded it"
+                    if changed
+                    else "the check on record is of an earlier file or declaration"
+                )
+            found = MaskFileState(mask_id, entry["path"], entry["image"], state, message, changed)
+            files.append(found)
     report, note = relationships
     found = output / MASK_REPORT_FILENAME
     shown = report is not None and found.is_file() and not found.is_symlink()

@@ -11,6 +11,7 @@ changed here.
 from __future__ import annotations
 
 import base64
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -137,8 +138,8 @@ def _shift_action(
         shown = "".join(picture_html(p, r, hot=r == shift.repeat) for r, p in pictures)
         if shown:
             condition = shown_condition(shift)
-            count = len(next(c.values for c in shift.comparisons if c.condition == condition))
-            part = "each repeat" if len(shots) == count else f"{len(shots)} of its {count} repeats"
+            total = len(next(c.values for c in shift.comparisons if c.condition == condition))
+            part = "each repeat" if len(shots) == total else f"{len(shots)} of its {total} repeats"
             body += (
                 f"<h3>{esc(condition)} in {part}</h3><div class="
                 f'"pictures">{shown}</div><p class="figure-legend">{esc(shift.channel)}, all '
@@ -367,35 +368,48 @@ def _fields_shown(inputs: PageInputs, shots: Sequence[tuple[str, Shot]]) -> str:
         part += " (its middle where objects are outlined)"
     text = f"Shown: {part} per condition."
     conditions = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
-    masked = {conditions[path] for _, path in mask_files(inputs) if path in conditions}
+    outlined = outlined_masks(inputs)
+    masked = {conditions[p] for m, p in mask_files(inputs) if m in outlined and p in conditions}
     if lacking := sorted(set(conditions.values()) - masked):
-        text += f" No mask that can be shown: {named(lacking)}."
+        text += f" No picture of {named(lacking)}: none of these masks can be shown there."
     if len(masked) > len(shots):
         text += f" The first {len(shots)} of {len(masked)} conditions with masks."
     return text
 
 
-def _masks(inputs: PageInputs, outliers: set[str]) -> list[Action]:
-    """Return the cards of refused and changed masks, then the one to look at the outlines."""
+_MASK_STATES = (  # state, changed, kind, title, steps
+    (
+        REFUSED,
+        False,
+        "problem",
+        "{} refused",
+        ("Read the reason below and correct the mask files.", "Run the mask step again."),
+    ),
+    (
+        NO_LONGER,
+        False,
+        "check",
+        "{} to check again",
+        ("Run the mask step again: the files are the ones this run recorded.",),
+    ),
+    (
+        NO_LONGER,
+        True,
+        "check",
+        "{} no longer as recorded",
+        (
+            "If the change is right, run preprocessing again, then the mask step.",
+            "If it is not, put the earlier files back.",
+        ),
+    ),
+)
+
+
+def _mask_states(inputs: PageInputs) -> list[Action]:
+    """Return a card for the refused masks, those to check again and those that changed."""
     files, found = inputs.masks.files, []
-    for state, kind, title, steps in (
-        (
-            REFUSED,
-            "problem",
-            "{} refused",
-            ("Read the reason below and correct the mask files.", "Run the mask step again."),
-        ),
-        (
-            NO_LONGER,
-            "check",
-            "{} no longer as recorded",
-            (
-                "If the change is right, run preprocessing again, then the mask step.",
-                "If it is not, put the earlier files back.",
-            ),
-        ),
-    ):
-        those = [f for f in files if f.state == state]
+    for state, changed, kind, title, steps in _MASK_STATES:
+        those = [f for f in files if (f.state, f.changed) == (state, changed)]
         if those:
             found.append(
                 Action(
@@ -407,6 +421,12 @@ def _masks(inputs: PageInputs, outliers: set[str]) -> list[Action]:
                     ("masks",),
                 )
             )
+    return found
+
+
+def _masks(inputs: PageInputs, outliers: set[str]) -> list[Action]:
+    """Return the cards of the masks' states, then the one to look at the outlines."""
+    found = _mask_states(inputs)
     masks = outlined_masks(inputs)
     shots = field_shots(inputs, outliers) if masks else []
     shown = "".join(
@@ -458,11 +478,16 @@ def _recorded_issues(inputs: PageInputs) -> list[dict[str, object]]:
     return list(found.values())
 
 
+def _names(text: str, path: str) -> bool:
+    """Return True when a message names this path, and not only a longer one."""
+    return re.search(rf"(?<![\w./-]){re.escape(path)}(?![\w/-]|\.\w)", text) is not None
+
+
 def _said(issue: Mapping, with_action: bool) -> str:
     """Return an issue's message with what it is about, and its action when asked."""
     paths = issue["paths"]
     text = str(issue["message"])
-    if unsaid := [p for p in paths if p not in text]:
+    if unsaid := [p for p in paths if not _names(text, p)]:
         text += f" ({'; '.join(unsaid[:NAMED])}"
         text += f"; and {len(unsaid) - NAMED} more)" if len(unsaid) > NAMED else ")"
     return f"{text} {issue['action']}".rstrip() if with_action else text

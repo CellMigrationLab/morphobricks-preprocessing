@@ -238,7 +238,8 @@ named under the picture.
   side, at most 960 px), where single outlines can be followed; a region (a binary mask) is shown
   on the whole plane with a blue tint outside it. Labels are never interpolated. A mask has one
   colour on the whole page. A refused mask, or one that is no longer the file the run recorded,
-  is never drawn.
+  is never drawn. One whose check on record is only older than the run is drawn, and its card
+  asks for the mask step alone.
 - **Fixed limits:** 96 reads (channels, masks, and 2 per image under `verify_content`); at most
   320 px on the long side; 32 grey levels; 120 kB of PNG per picture, encoded once more at half its
   side when over, which its caption says; 1.2 MB in all; the whole page at most 8 MiB. The

@@ -55,13 +55,18 @@ class Findings:
 
 @dataclass(frozen=True)
 class MaskFileState:
-    """One recorded mask file's validation state on the page."""
+    """One recorded mask file's validation state on the page.
+
+    ``changed`` tells the two cases of :data:`NO_LONGER` apart: the file is not the one the run
+    recorded (True), or it is and only the check on record is of an earlier one (False).
+    """
 
     mask_id: str
     path: str
     image: str
     state: str
     message: str = ""
+    changed: bool = False
 
 
 @dataclass(frozen=True)

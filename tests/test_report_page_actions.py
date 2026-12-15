@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 from morphobricks_preprocessing import report_page
+from morphobricks_preprocessing import report_page_actions as page_actions
 from morphobricks_preprocessing import report_page_findings as findings
 from morphobricks_preprocessing import report_page_svg as svg
 from morphobricks_preprocessing.channel_identity_model import (
@@ -86,8 +87,15 @@ def test_no_card_names_a_cause_or_an_unusual_repeat(inputs):
 
 def test_a_condition_that_was_not_compared_is_not_claimed(inputs):
     values = {**DIM_DAY, "C": {"day1": [(100, 900)]}}
-    (title,) = [t for t in titles(with_findings(inputs, intensity(values))) if "DNA:" in t]
-    assert title.endswith("in every condition compared")
+    found = with_findings(inputs, intensity(values))
+    assert card(found, "DNA:").title.endswith("in every condition compared")
+    (shift,) = shared_shifts(found, found.findings.intensity)
+    shots = shift_shots(found, found.findings.intensity, shift, 0)
+    shown = replace(found, pictures={s.key: Picture(s, png=b"x") for _, s in shots})
+    assert card(shown, "DNA:").title.endswith("in every condition compared")
+    two = {c: {r: DIM_DAY["A"][r] for r in ("day1", "day2")} for c in "ABCD"}
+    shown = replace(with_findings(inputs, intensity(two)), pictures=shown.pictures)
+    assert card(shown, "DNA:").title.endswith("in every condition")
 
 
 def test_a_difference_not_found_everywhere_is_its_own_card(inputs):
@@ -242,9 +250,24 @@ def test_more_repeats_than_shown_are_said_and_the_dimmest_is_always_there(inputs
 
 def test_ratios_are_written_without_powers_of_ten():
     assert [svg.times(r) for r in (325.4, 17.3, 2.5, 1.004, 0.23, None)] == [
-        "325×", "17×", "2.5×", "1×", "0.23×", "no ratio: a value is 0 or below",
+        "325×", "17×", "2.5×", "1.00×", "0.23×", "no ratio: a value is 0 or below",
     ]  # fmt: skip
-    assert svg.times(1.03) == "1.03×"
+    assert svg.times(1.03) == "1.03×" and svg.times(float("inf")) == "∞×"
+
+
+def test_an_empty_channel_among_others_outranks_any_ratio(inputs):
+    """0 among images above 0 comes first; 0 among zeros is no difference."""
+    found = intensity({"A": {"day1": [(100 + i, 500 + 3 * i) for i in range(10)] + [(0, 900)]}})
+    (one,) = standing_out(found)
+    assert (one.statistic, one.ratio, one.change) == ("median", None, float("inf"))
+    assert replace(one, reference=0.0).change == 0.0
+    drawn = svg.ranked_bars(inputs, found, [one], 1)
+    assert "1 image without a ratio" in drawn and "are cut at" not in drawn
+
+
+def test_a_path_is_said_only_when_the_message_names_it_whole():
+    issue = {"message": "Look at ctrl/rep10.", "paths": ("ctrl/rep1", "ctrl/rep10"), "action": ""}
+    assert page_actions._said(issue, False) == "Look at ctrl/rep10. (ctrl/rep1)"
 
 
 def test_the_image_map_is_blue_for_dimmer_and_red_for_brighter(inputs):

@@ -16,6 +16,7 @@ import tifffile
 
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing import testing
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.preview_render import outline
 from morphobricks_preprocessing.report_page import render_page
@@ -156,7 +157,9 @@ def test_a_mask_keeps_its_colour_in_every_condition(inputs):
     only = replace(page, files=page.files[:1])
     found = replace(inputs, masks=only, pictures=shown)
     assert list(dict(field_shots(found, set()))) == [first]
-    assert f"No mask that can be shown: {second}." in card(found, "See whether the masks").body
+    assert (
+        f"No picture of {second}: none of these masks" in card(found, "See whether the masks").body
+    )
 
 
 def test_a_field_avoids_named_images_and_images_without_a_mask(inputs):
@@ -180,7 +183,7 @@ def test_a_replaced_mask_is_named_and_never_drawn(tmp_path):
     assert "1 mask file no longer as recorded" in page
     assert "run preprocessing again, then the mask step" in page
     name = masks[0].relative_to(clean.masks).as_posix()
-    assert f"<li>{name}: the file, or how it is declared, is not what" in page
+    assert f"<li>{name}: the file changed after the run recorded it" in page
     body = page.split("See whether the masks follow the image</h2>")[1].split("</section>")[0]
     assert masks[0].name not in body and "data:image/png" in body  # another field is shown
 
@@ -194,11 +197,54 @@ def test_every_mask_refused_for_a_condition_is_said(inputs):
     assert "ctrl" not in dict(field_shots(found, set()))
     shown = card(found, "2 mask files refused")
     assert shown.kind == "problem" and "values 1 and 3" in shown.body
-    changed = tuple(replace(f, state=NO_LONGER, message="m") for f in inputs.masks.files)
-    found = replace(inputs, masks=replace(inputs.masks, files=changed))
-    assert card(found, "4 mask files no longer as recorded") and not field_shots(
-        replace(found, manifest=replace(inputs.manifest, files=())), set()
+    changed = tuple(
+        replace(f, state=NO_LONGER, message="m", changed=True) for f in inputs.masks.files
     )
+    found = replace(inputs, masks=replace(inputs.masks, files=changed))
+    assert card(found, "4 mask files no longer as recorded")
+    assert not any(s.masks for _, s in field_shots(found, set()))
+
+
+def test_a_mask_taken_by_a_new_run_only_needs_the_mask_step(tmp_path):
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 64, 64), mask_types=("Cells",))
+    replaced = sorted((clean.masks / "Cells" / "ctrl").rglob("*.tif"))
+    for path in replaced:
+        other = np.zeros((64, 64), np.uint16)
+        other[20:40, 20:40] = 7
+        tifffile.imwrite(path, other, photometric="minisblack", metadata={"axes": "YX"})
+    places = ["--output", str(clean.output), "--masks", str(clean.masks)]
+    assert main(["run", str(clean.experiment), *places, "--axes", "CYX"]) == 0
+    page = (clean.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
+    assert "2 mask files to check again" in page and "no longer as recorded" not in page
+    assert "Run the mask step again: the files are the ones this run recorded." in page
+    assert "No picture of" not in page  # they are this run's masks, so they are shown
+    describe_masks(prepare_mask_step(clean.experiment, clean.output))
+    page = (clean.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
+    assert "to check again" not in page
+
+
+def test_a_condition_with_only_a_mask_that_is_not_drawn_is_named(inputs):
+    images = {f.labels[0]: f.relative_path for f in inputs.manifest.files}
+    page = MaskPage(
+        declared=tuple((m, m, "instances") for m in ("Cells", "Nuclei", "Vesicles")),
+        files=(
+            MaskFileState("Cells", "c.tif", images["ctrl"], CHECKED),
+            MaskFileState("Nuclei", "n.tif", images["ctrl"], CHECKED),
+            MaskFileState("Vesicles", "v.tif", images["drug"], CHECKED),
+        ),
+    )
+    found = replace(inputs, masks=page)
+    shown = {s.key: Picture(s, png=b"x") for _, s in field_shots(found, set())}
+    body = card(replace(found, pictures=shown), "See whether the masks").body
+    assert "No picture of drug" in body and "The first" not in body
+
+
+def test_reduced_planes_do_not_keep_the_whole_plane(run, inputs):
+    shots, masks = shots_of(run, inputs)
+    shot = next(s for s in shots if s.masks)
+    reader = pictures._Reader(inputs, run.experiment, masks, False)
+    planes, labels, _ = reader.planes(shot)
+    assert planes and labels and all(p.base is None for p in (*planes, *labels))
 
 
 def test_the_pictures_of_a_group_share_their_grey_range(run, inputs):

@@ -22,7 +22,7 @@ from .report_page_findings import (
     shared_shifts,
     standing_out,
 )
-from .report_page_model import CHECKED, NOT_CHECKED, DrawnMask, PageInputs, Shot
+from .report_page_model import CHECKED, NO_LONGER, NOT_CHECKED, DrawnMask, PageInputs, Shot
 
 SHIFTS = 3
 """Shared differences shown with pictures at most."""
@@ -132,7 +132,8 @@ def mask_files(inputs: PageInputs) -> dict[tuple[str, str], str]:
     return {
         (f.mask_id, f.image): f.path
         for f in inputs.masks.files
-        if f.image and f.state in (CHECKED, NOT_CHECKED)
+        if f.image
+        and (f.state in (CHECKED, NOT_CHECKED) or (f.state == NO_LONGER and not f.changed))
     }
 
 

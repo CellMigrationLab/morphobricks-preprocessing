@@ -183,8 +183,8 @@ def standing_out(intensity: IntensityReport) -> list[StandOut]:
                 middle = _others_middle(intensity, summary, channel, statistic)
                 if value is not None and middle is not None:
                     measured.append(StandOut(summary, channel, statistic, value, middle, channels))
-        if measured:  # a difference with a ratio says more than one without
-            found.append(max(measured, key=lambda m: (m.ratio is not None, m.change)))
+        if measured:
+            found.append(max(measured, key=lambda m: (m.change, m.ratio is not None)))
     return sorted(found, key=lambda m: (-m.change, m.path))
 
 

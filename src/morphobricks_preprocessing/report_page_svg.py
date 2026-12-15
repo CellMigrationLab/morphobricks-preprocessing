@@ -28,6 +28,7 @@ from .report_page_findings import SharedShift, StandOut, recorded_value
 from .report_page_model import PageInputs
 from .report_page_plots import Point, allocate
 from .report_page_repeats import MEDIAN, fold_text, measure_name
+from .validation import plural
 
 MAX_STRIP = 1500
 """Points of one strip at most; past it the points left out are said."""
@@ -55,9 +56,11 @@ def times(ratio: float | None) -> str:
     """Return a ratio for a label: 2 digits, 3 near 1 and whole from 100; "no ratio" for None."""
     if ratio is None:
         return "no ratio: a value is 0 or below"
+    if math.isinf(ratio):
+        return "∞×"
     if ratio >= 99.5:
         return f"{ratio:,.0f}×" if ratio < 1e9 else f"{ratio:.1e}×"
-    return f"{ratio:.3g}×" if 0.95 < ratio < 1.05 else f"{ratio:.2g}×"
+    return f"{ratio:.2f}×" if 0.95 < ratio < 1.05 else f"{ratio:.2g}×"
 
 
 def _tip(*lines: str) -> str:
@@ -211,8 +214,10 @@ def ranked_bars(
         "One bar per image, the strongest first: how many times brighter or dimmer it is than "
         "the others of its repeat, in the channel where it differs most."
     )
-    if any(f.change > top for f in found):
-        caption += f" The tallest bars are cut at {2**top:.2g}×, or have no ratio (a value of 0)."
+    if any(f.ratio is not None and f.change > top for f in found):
+        caption += f" The tallest bars are cut at {2**top:.2g}×."
+    if without := sum(f.ratio is None for f in found):
+        caption += f" {plural(without, 'image')} without a ratio: a value is 0 or below."
     if total > len(found):
         caption += f" The first {len(found)} of {total} images."
     plot = _svg(width, 138, body, "How far each image is from the others of its repeat")
