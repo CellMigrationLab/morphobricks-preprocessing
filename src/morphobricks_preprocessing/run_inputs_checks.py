@@ -16,7 +16,8 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Mapping, Sequence
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 from morphobricks_normalization.parquet_io import read_with_content_sha256
@@ -31,6 +32,7 @@ from .content_memo import ContentMemo
 from .conversion_check import conversion_problem
 from .conversion_record import RECORD_FILENAME, RECORD_VERSION
 from .manifest import FileEntry, RunManifest, file_sha256
+from .manifest_volume import VOLUME
 from .run_folder_errors import (
     run_folder_content_not_recorded,
     run_folder_moved,
@@ -169,7 +171,69 @@ def read_records(table: Path, manifest: RunManifest) -> tuple[PlaneRecord, ...]:
     for record in records:
         if record.channels != recorded.get(record.source_relative_path):
             raise other_channels(record, recorded)
+    check_row_planes(((r.source_relative_path, r.t, r.z) for r in records), manifest)
     return tuple(records)
+
+
+def check_row_planes(rows: Iterable[tuple[str, int, int]], manifest: RunManifest) -> None:
+    """Refuse rows that are not exactly one per time point of each image (Spec ADR 0010 VC3).
+
+    Parameters
+    ----------
+    rows
+        ``(image path, t, z)`` of every row of the histogram table.
+    manifest
+        The run manifest: a plane image has one row for each ``t`` at ``z = 0``.
+
+    Raises
+    ------
+    RunInputsError
+        For a missing, duplicate or extra row, or a row naming no image of the run.
+    """
+    found: dict[str, list[tuple[int, int]]] = defaultdict(list)
+    for path, t, z in rows:
+        found[path].append((t, z))
+    expected = {e.relative_path: [(t, 0) for t in range(e.rows_expected)] for e in manifest.files}
+    for path in sorted({*found, *expected}):
+        if path not in expected:
+            raise RunInputsError(
+                f"The histogram table has rows of {path}, which is not an image of this run: it is "
+                "not the table of the images this run records. Run preprocessing again."
+            )
+        if sorted(found.get(path, [])) != expected[path]:
+            raise RunInputsError(
+                f"The histogram table's rows of {path} are not exactly one per time point at "
+                "z = 0: it is not the table of the images this run records. Run preprocessing "
+                "again."
+            )
+
+
+def recorded_extent(entry: FileEntry) -> dict[str, int]:
+    """Return ``z_count``, ``t_count`` and ``c_count`` as the manifest gives them (VC2).
+
+    Never read from histogram rows. A version 6 manifest does not record them: its run refused
+    every Z-stack, so each image has one slice, and its ``plane_count`` is its time points.
+    """
+    if entry.z_count is None:
+        return {"z_count": 1, "t_count": entry.plane_count, "c_count": len(entry.channel_ids)}
+    return {"z_count": entry.z_count, "t_count": entry.t_count, "c_count": entry.c_count}
+
+
+def refuse_volumes(manifest: RunManifest) -> None:
+    """Refuse a run that records a volume: nothing hands a Z-stack to a brick yet (ADR 0010).
+
+    No run of this version writes one (``z_stack_not_supported``), so the manifest was made by a
+    later preprocessing, or by hand.
+    """
+    volumes = [e.relative_path for e in manifest.files if e.image_kind == VOLUME]
+    if volumes:
+        more = f" and {len(volumes) - 5} more" if len(volumes) > 5 else ""
+        raise RunInputsError(
+            f"This run records Z-stacks ({', '.join(sorted(volumes)[:5])}{more}), which this "
+            "version of preprocessing does not hand to other tools yet. Use the preprocessing "
+            "version that made the run, or make projected copies (convert --project) and run "
+            "preprocessing on them."
+        )
 
 
 def check_content(table: Path, content: str, manifest: RunManifest) -> None:

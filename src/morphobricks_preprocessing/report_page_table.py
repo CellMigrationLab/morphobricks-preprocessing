@@ -38,6 +38,7 @@ from .intensity import IntensityReport, summaries_report
 from .manifest import RunManifest
 from .run_inputs_checks import (
     check_content,
+    check_row_planes,
     check_table_version,
     other_channels,
     recorded_channels,
@@ -116,25 +117,28 @@ def scan_table(
     ------
     RunInputsError
         For a table of another version, another content digest, or a row whose channels are
-        not the ones the manifest records for its image, as ``read_records``.
+        not the ones the manifest records for its image, or rows that are not its planes,
+        as ``read_records``.
     PartsUnusable
         For anything else: read the table whole.
     """
     check_table_version(table.parent, manifest)
     recorded = recorded_channels(manifest)
     scan = TableScan(pools=None if settings is None else RepeatPools())
-    images, other, rows = _Images(), None, 1
+    images, other, rows, planes = _Images(), None, 1, []
     for _, records in record_parts(table, budget):
         rows = max(rows, len(records))
         for record in records:
             if other is None and record.channels != recorded.get(record.source_relative_path):
                 other = record
+            planes.append((record.source_relative_path, record.t, record.z))
             scan.identities += [QcRow.identity_of(record, c) for c in record.channels]
             if scan.pools is not None:
                 _add(images, scan.pools, record)
     check_content(table, content_sha256_in_parts(table, rows), manifest)
     if other is not None:
         raise other_channels(other, recorded)
+    check_row_planes(planes, manifest)
     if settings is not None:
         scan.intensity = _intensity(images, settings)
     return scan

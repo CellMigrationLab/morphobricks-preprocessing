@@ -8,28 +8,34 @@ outputs the run replaces or removes. Moved from :mod:`.pipeline`.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
 from morphobricks_normalization.parquet_io import content_sha256, write_plane_histograms
+from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.table_format import EARLIER_FILENAME, OUTPUT_FILENAME
 
 from ..channel_identity import ChannelIdentityReport
 from ..design import DESIGN_FILENAME, write_experiment_design
 from ..discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
+from ..fov_identity import checked_images
 from ..image_qc_record import IMAGE_QC_FILENAME, image_qc_entry
 from ..image_qc_table import write_image_qc
 from ..intensity import IntensityReport
 from ..manifest import (
     MANIFEST_FILENAME,
+    FileEntry,
     RunManifest,
     RunSettings,
     file_sha256,
     package_versions,
     write_manifest,
 )
+from ..manifest_checks import compute_checks
 from ..manifest_versions import MANIFEST_VERSION
+from ..manifest_volume import artifacts_state, z_handling
 from ..mask_scan import MASK_REPORT_FILENAME
 from .description_run import manifest_entry
 from .modes import FULL
@@ -55,7 +61,9 @@ def write_generation(
     pre, design, ids = run.pre, run.checked.design, run.checked.channel_ids
     masks, intensity, identity = checks
     described = run.description
-    per_file = Counter(record.source_relative_path for record in records)
+    entries = _counted(rows.entries, records)
+    kinds = [entry.image_kind for entry in entries]
+    projection = _projection(pre)
     table = write_plane_histograms(records, staged / OUTPUT_FILENAME, channel_ids=ids)
     qc_sha256 = file_sha256(write_image_qc(rows.qc, staged / IMAGE_QC_FILENAME))
     design_sha256 = None
@@ -66,9 +74,7 @@ def write_generation(
         dtype=pre.metadata.dtype.name,
         settings=settings,
         mapping=run.checked.review.mapping,
-        files=tuple(
-            replace(entry, plane_count=per_file[rel]) for rel, entry in sorted(rows.entries.items())
-        ),
+        files=entries,
         # Both digests (Spec ADR 0008 PQ6): the file's bytes (integrity, compared by RunInputs
         # and reuse) and the content digest of the table as read back and checked (identity).
         histogram_table_sha256=file_sha256(table),
@@ -84,16 +90,36 @@ def write_generation(
         narrow_ranges=tuple(rows.narrow),
         calibration_sha256=pre.calibration.sha256,
         conversion_record_sha256=None if pre.conversion is None else pre.conversion.sha256,
-        projection=_projection(pre),
+        projection=projection,
         experiment_description=manifest_entry(described, masks, run.output, len(rows.entries)),
         lab_links=None if run.lab_links is None else run.lab_links.to_dict(),
         image_qc=image_qc_entry(qc_sha256),
         ignored_masks=pre.ignored.to_manifest(),
         consumer_check=run.consumer.record,  # Spec ADR 0009; the unchecked form without a pick
+        checks=tuple(compute_checks(checked_images(described.description, entries))),
+        statistics_artifacts=artifacts_state(kinds),
+        z_handling=z_handling(kinds, None if projection is None else projection["method"]),
         manifest_version=MANIFEST_VERSION,
     )
     manifest = _kept_time(manifest, run.previous[0])
     return file_sha256(write_manifest(manifest, staged / MANIFEST_FILENAME))
+
+
+def _counted(
+    entries: Mapping[str, FileEntry], records: Sequence[PlaneRecord]
+) -> tuple[FileEntry, ...]:
+    """Return the entries sorted by path, each with exactly the rows it records (VC3).
+
+    Any other count is a defect of the run, stopped before anything is published.
+    """
+    per_file = Counter(record.source_relative_path for record in records)
+    for rel, entry in entries.items():
+        if per_file[rel] != entry.statistics_rows:
+            raise ValueError(
+                f"{rel} has {per_file[rel]} histogram rows; its shape and roles give "
+                f"{entry.statistics_rows}"
+            )
+    return tuple(entry for _, entry in sorted(entries.items()))
 
 
 def _projection(pre: Preflight) -> dict | None:
@@ -110,7 +136,7 @@ def _kept_time(manifest: RunManifest, earlier: RunManifest | None) -> RunManifes
     still records the rerun.
     """
     if earlier is None or earlier.manifest_version != MANIFEST_VERSION:
-        return manifest  # a version 5 manifest is read, never written again (owner decision 10)
+        return manifest  # an older manifest is read, never written again (owner decision 10)
     same = replace(manifest, written_at=earlier.written_at)
     return same if same.to_dict() == earlier.to_dict() else manifest
 

@@ -269,6 +269,17 @@ v0.5.1: no run before v0.5.1 is read.)
   it cannot read so, a renamed or changed normalization internal, or a normalization version
   other than the reviewed one (`histogram_parts.REVIEWED_NORMALIZATION`) is read whole, as
   before, with a warning logged. Contract §9.5.
+- **Run manifest version 7 also records the size of every image and its calibration (Spec ADR
+  0010; roadmap C3, part 1).** Every entry of `files` has `shape`, `z_count`, `t_count`,
+  `c_count`, `image_kind`, `plane_statistics` and `statistics_rows`; its `pixel_sizes` say
+  `unknown` instead of null where nothing gives a size, with the reason `W_AXIS_UNCALIBRATED`
+  for an X or Y without a length. `checks`, `statistics_artifacts` and `z_handling` are new.
+  `RunInputs` takes the Z, T and C counts from these fields, never from histogram rows, and
+  refuses a run whose fields or table rows disagree. **`RunInputs.pixel_sizes` gives the source
+  `"unknown"` where it gave None**: a brick that checks the source against a list must accept it.
+  Z-stacks are refused as before. A run without one writes the same files as before, apart from
+  `run_manifest.json` and what quotes its SHA-256. A version 7 run made by a development version
+  before this one is refused as incomplete: run preprocessing again.
 - **Run manifest version 7 (Spec ADR 0009).** Every run writes `consumer_check`: `{"consumer":
   null, "available": [...]}` without a pick, the checked record with one. Versions 7, 6 and 5
   are read; a version 6 run's rows are reused (same table version) and the next run writes

@@ -17,6 +17,7 @@ from morphobricks_preprocessing import (
     write_manifest,
 )
 from morphobricks_preprocessing.image_names import position_id
+from morphobricks_preprocessing.image_qc_record import image_qc_entry
 from morphobricks_preprocessing.manifest import (
     file_entry_for,
     file_sha256,
@@ -34,14 +35,15 @@ def entry(path="cond/rep/a.tif", **kwargs):
         "mtime_ns": 1_700_000_000_123_456_789,
         "labels": ("cond", "rep", "single"),
         "axes": "ZYX",
-        "plane_count": 3,
+        "plane_count": 1,
+        "shape": (1, 6, 8),  # a one-slice Z is a plane image (Spec ADR 0010)
         "roles": ("Z", "Y", "X"),
         "axes_from": "header",
         "position_id": position_id(path),
         "channel_ids": ("DNA",),
         "pixel_sizes": tuple(RecordedSize(role) for role in SIZE_ROLES),  # one per role (#389)
     }
-    return FileEntry(**{**values, **kwargs})
+    return FileEntry(**{**values, **kwargs}).with_acquisition()
 
 
 def manifest(**kwargs):
@@ -61,6 +63,9 @@ def manifest(**kwargs):
         "written_at": "2026-10-17T12:00:00+00:00",
         "experiment_description": description_entry(),
         "consumer_check": {"consumer": None, "available": []},
+        "image_qc": image_qc_entry("2" * 64),
+        "checks": (),
+        "statistics_artifacts": {"state": "computed"},
     }
     return RunManifest(**{**values, **kwargs})
 
