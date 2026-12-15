@@ -157,10 +157,11 @@ def _folder_masks(
     folder per mask type) or ``<image's folders>/<image name>_<type>`` (the type after the
     image name, as segmentation tools often write it). Each file is read the way that matches
     an analysed image; a file matching two images or both layouts is refused, never guessed
-    (those that match excluded images only are also added to ``ambiguous_excluded``).
-    A mask matching no image is the warning ``mask_without_image``, and a mask of an excluded
-    image the warning ``mask_of_excluded_image``: neither is used (design v0.4 §3 keeps the
-    severity of every existing check). ``images`` are the analysed images' paths (excluded
+    except one that could only be a mask of excluded images, which is reported with them
+    (``mask_of_excluded_image``, also kept in ``ambiguous_excluded``; owner decision D58 of 15
+    December 2026). A mask matching no image is the warning ``mask_without_image``, and a mask
+    of an excluded image the warning ``mask_of_excluded_image``: neither is used (design v0.4 §3
+    keeps the severity of every existing check). ``images`` are the analysed images' paths (excluded
     images left out). Links are followed only inside the masks folder (:mod:`..links`). The
     conversion helpers' ``mask_lineage.jsonl`` and temporary files are skipped silently, like
     system files (:func:`..mask_lineage.is_conversion_file`, Spec ADR 0005 BM12), and so is a
@@ -203,11 +204,12 @@ def _folder_masks(
             excluded.append(mask_path)
         elif len(found) == 1:
             files.append(MaskFile(found[0][0], found[0][1], mask_path, FOLDER))
+        elif found and not any(image in images for image, _ in found):
+            excluded.append(mask_path)  # every image it could be of is excluded (D58)
+            if ambiguous_excluded is not None:
+                ambiguous_excluded.append(mask_path)
         else:
             (ambiguous if found else unpaired).append(mask_path)
-            if found and ambiguous_excluded is not None:
-                if not any(image in images for image, _ in found):
-                    ambiguous_excluded.append(mask_path)
     issues = [*links.issues(), *_layout_issues(loose, unpaired), *_excluded_issues(excluded)]
     issues += _hidden_issues(hidden)
     if ambiguous:
@@ -317,7 +319,8 @@ def _excluded_issues(excluded: list[str]) -> list[ValidationIssue]:
     return [
         warning(
             "mask_of_excluded_image",
-            f"{plural(len(excluded), 'mask')} belong to excluded images and are not used.",
+            f"{plural(len(excluded), 'mask')} belong to excluded images (or could belong only to "
+            "excluded images) and are not used.",
             excluded,
             "Nothing to do; analyse the images again to use their masks.",
         )
