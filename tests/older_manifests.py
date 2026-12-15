@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-RUN_KEYS = ("consumer_check", "checks", "statistics_artifacts", "z_handling")
+RUN_KEYS = ("consumer_check", "checks", "statistics_artifacts", "z_handling", "small_copies")
 ENTRY_KEYS = (
     "shape",
     "z_count",

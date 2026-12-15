@@ -19,6 +19,7 @@ import os
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING, TypeVar
 
 from morphobricks_normalization.parquet_io import read_with_content_sha256
 from morphobricks_normalization.records import PlaneRecord
@@ -31,8 +32,11 @@ from morphobricks_normalization.table_format import (
 from .content_memo import ContentMemo
 from .conversion_check import conversion_problem
 from .conversion_record import RECORD_FILENAME, RECORD_VERSION
+from .image_qc_table import ImageQcFormatError, coverage_problem, read_image_qc
 from .manifest import FileEntry, RunManifest, file_sha256
+from .manifest_versions import MANIFEST_VERSION
 from .manifest_volume import VOLUME
+from .run.generation import published_path
 from .run_folder_errors import (
     run_folder_content_not_recorded,
     run_folder_moved,
@@ -42,6 +46,11 @@ from .run_folder_errors import (
 from .run_inputs_error import RunInputsError
 from .source_content import stale_reasons
 
+if TYPE_CHECKING:
+    from .run_inputs import RunInputs
+
+Opened = TypeVar("Opened", bound="RunInputs")
+
 
 def check_sha(path: Path, expected: str) -> None:
     """Refuse a file whose SHA-256 is not the one the manifest recorded (``RUN_FOLDER_STALE``)."""
@@ -49,6 +58,39 @@ def check_sha(path: Path, expected: str) -> None:
         raise run_folder_stale([path.name], "fingerprint")
     if file_sha256(path) != expected:
         raise run_folder_stale([path.name], "content")
+
+
+QC_REBUILT = (
+    "It is rebuilt by running preprocessing again into the same output folder: every image is "
+    "read again, and the same images give the same intensities."
+)
+"""How a run folder gets its image QC table back (:func:`.run.reuse._load_previous_qc`)."""
+
+
+def check_image_qc(inputs: Opened) -> Opened:
+    """Return a run read, refused when its image QC table is gone, changed or incomplete.
+
+    Version 7 only (Spec ADR 0010 VC3): missing rows are never read as images without a problem
+    (P90). An older run opens as before: its table is not looked at.
+    """
+    output, manifest = inputs.output_folder, inputs.manifest
+    if manifest.manifest_version != MANIFEST_VERSION or manifest.image_qc is None:
+        return inputs
+    name, recorded = manifest.image_qc["file"], manifest.image_qc["sha256"]
+    path = published_path(output, name, recorded)
+    if not path.exists():
+        note = f"The image QC table {name} is missing. {QC_REBUILT}"
+        raise run_folder_stale([name], "fingerprint", note=note)
+    if file_sha256(path) != recorded:
+        note = f"The image QC table {name} is not the one this run wrote. {QC_REBUILT}"
+        raise run_folder_stale([name], "content", note=note)
+    try:
+        problem = coverage_problem(read_image_qc(path), inputs.records)
+    except ImageQcFormatError as exc:
+        raise RunInputsError(f"The image QC table cannot be read: {exc} {QC_REBUILT}") from exc
+    if problem:
+        raise RunInputsError(f"The image QC table {name} {problem}. {QC_REBUILT}")
+    return inputs
 
 
 def check_calibration(path: Path, expected: str | None) -> None:

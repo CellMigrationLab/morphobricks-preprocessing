@@ -19,6 +19,7 @@ from morphobricks_preprocessing.description_write import canonical_bytes
 from morphobricks_preprocessing.discovery import default_output_folder
 from morphobricks_preprocessing.manifest import ManifestFormatError
 from morphobricks_preprocessing.run.preflight import preflight
+from older_manifests import as_version_6
 from tiff_tree import write_data
 
 CYX = prefill_mapping("CYX")
@@ -121,6 +122,9 @@ def test_the_manifest_records_pair_tolerance_and_reads_older_limits(swapped_run)
         return lambda d: d["channel_identity"].__setitem__("pair_tolerance", value)
 
     assert read_with(tolerance(0.8)).channel_identity == ChannelIdentitySettings(pair_tolerance=0.8)
+    with pytest.raises(ManifestFormatError, match="has no channel_identity.pair_tolerance"):
+        read_with(lambda d: d["channel_identity"].pop("pair_tolerance"))  # version 7: required
+    as_version_6(data)
     older = read_with(lambda d: d["channel_identity"].pop("pair_tolerance"))
     assert older.channel_identity == ChannelIdentitySettings(pair_tolerance=0.5)
     assert read_with(lambda d: d.pop("channel_identity")).channel_identity is None

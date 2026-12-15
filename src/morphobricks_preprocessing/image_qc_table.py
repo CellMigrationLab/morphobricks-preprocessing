@@ -16,6 +16,7 @@ import csv
 import io
 import math
 import os
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -123,6 +124,30 @@ class QcRow:
         """Return the sort key: image, Z, T, channel ID."""
         z, t = (int(self.identity[IDENTITY.index(name)]) for name in ("z", "t"))
         return self.relative_path, z, t, self.identity[-1]
+
+
+def coverage_problem(rows: Iterable[QcRow], records: Iterable[PlaneRecord]) -> str | None:
+    """Say which row is missing, too many or repeated, or None (Spec ADR 0010 VC3).
+
+    A complete table has exactly one row for each channel of each row of the histogram table,
+    with that row's whole identity; a volume has no row in either.
+    """
+    found = Counter(row.identity for row in rows)
+    expected = Counter(QcRow.identity_of(r, c) for r in records for c in r.channels)
+    if missing := expected - found:
+        return f"has no row for {_row_text(min(missing))}"
+    if extra := found - expected:
+        row = min(extra)
+        why = "more than once" if row in expected else "which the histogram table does not have"
+        return f"has a row for {_row_text(row)}, {why}"
+    return None
+
+
+def _row_text(identity: tuple[str, ...]) -> str:
+    """Name a row in a message: its channel, image, time point and depth."""
+    row = dict(zip(IDENTITY, identity, strict=True))
+    image = row["source_relative_path"]
+    return f"channel {row['channel']} of {image} (t = {row['t']}, z = {row['z']})"
 
 
 def table_text(rows: Iterable[QcRow]) -> str:
