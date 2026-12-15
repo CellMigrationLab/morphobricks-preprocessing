@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import tracemalloc
 from fractions import Fraction
 
 import numpy as np
 import pytest
 
 from morphobricks_preprocessing.projection import (
+    FLAG_BLOCK_PIXELS,
+    SCRATCH_BYTES,
     PlaneAccumulator,
     Projection,
     ProjectionRefused,
@@ -302,13 +305,78 @@ def test_rule_records_the_arithmetic():
 
 def test_working_memory_counts_the_planes_held():
     rule = projection_dtype("uint16", "max", 4)
-    assert rule.working_nbytes((10, 10)) == 100 * (2 + 2)
+    assert rule.working_nbytes((10, 10)) == 100 * (2 + 2) + SCRATCH_BYTES
     rule = projection_dtype("uint16", "sum", 4)  # input + uint32 running plane
-    assert rule.working_nbytes((10, 10)) == 100 * (2 + 4)
+    assert rule.working_nbytes((10, 10)) == 100 * (2 + 4) + SCRATCH_BYTES
     rule = projection_dtype("uint16", "mean", 4)  # input + uint64 running + float64 out
-    assert rule.working_nbytes((10, 10)) == 100 * (2 + 8 + 8)
+    assert rule.working_nbytes((10, 10)) == 100 * (2 + 8 + 8) + SCRATCH_BYTES
     rule = projection_dtype("float32", "sum", 4)  # input + float64 + flag
-    assert rule.working_nbytes((10, 10)) == 100 * (4 + 8 + 1)
+    assert rule.working_nbytes((10, 10)) == 100 * (4 + 8 + 1) + SCRATCH_BYTES
+
+
+def _planes(dtype, shape, slices, special):
+    rng = np.random.default_rng(7)
+    if np.dtype(dtype).kind == "f":
+        planes = [rng.random(shape).astype(dtype) for _ in range(slices)]
+        if special:
+            planes[1][0, 0], planes[2][-1, -1], planes[0][1, 2] = np.nan, np.inf, -np.inf
+        return planes
+    return [rng.integers(0, 1000, shape).astype(dtype) for _ in range(slices)]
+
+
+@pytest.mark.parametrize("shape", [(1024, 1024), (3, 70000)])
+@pytest.mark.parametrize("method", ["max", "mean", "sum"])
+@pytest.mark.parametrize(("dtype", "special"), [("float32", True), ("float32", False),
+                                                ("float64", True), ("uint16", False),
+                                                ("int16", False), ("uint32", False)])  # fmt: skip
+def test_the_working_memory_bounds_the_arithmetic_s_peak(shape, method, dtype, special):
+    """Issue #435: every temporary of the arithmetic fits the estimate the plan checks.
+
+    Measured with tracemalloc (NumPy reports its buffers to it): the caller holds one input
+    plane while it is added, so it is counted once besides what the accumulator allocates.
+    A 3 x 70000 plane has rows wider than one flag block.
+    """
+    planes = _planes(dtype, shape, 4, special)
+    tracemalloc.start()
+    try:
+        acc = PlaneAccumulator(shape, dtype, method, 4)
+        for plane in planes:
+            acc.add(plane)
+        acc.result()
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak + planes[0].nbytes <= acc.rule.working_nbytes(shape)
+
+
+@pytest.mark.parametrize("method", ["mean", "sum"])
+@pytest.mark.parametrize("shape", [(1, 1), (5, 3), (300, 250), (2, FLAG_BLOCK_PIXELS + 3)])
+def test_the_flags_made_by_blocks_are_the_whole_plane_s(method, shape):
+    """The block-by-block flags give the same values and refusals as whole-plane masks."""
+    rng = np.random.default_rng(3)
+    planes = [rng.normal(size=shape) for _ in range(3)]
+    planes[0].flat[::7] = np.nan
+    planes[1].flat[1::5] = np.inf
+    planes[2].flat[2::11] = -np.inf
+    acc = PlaneAccumulator(shape, "float64", method, 3)
+    special = np.zeros(shape, np.uint8)
+    for plane in planes:
+        acc.add(plane)
+        special |= np.isnan(plane).astype(np.uint8) * 1
+        special |= np.isinf(plane).astype(np.uint8) * 2
+    assert np.array_equal(acc._special, special)
+    try:
+        got = acc.result()
+    except ProjectionRefused as exc:
+        got = exc.code
+    with np.errstate(invalid="ignore", over="ignore"):
+        total = planes[0] + planes[1] + planes[2]
+    undefined = np.isnan(total) & ((special & 1) == 0)
+    if undefined.any():
+        assert got == "projection_undefined"
+    else:
+        expected = total / 3 if method == "mean" else total
+        assert np.array_equal(got, expected, equal_nan=True)
 
 
 def test_the_accumulator_refuses_what_it_was_not_told():

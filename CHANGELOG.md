@@ -181,6 +181,28 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **Projection follow-ups (roadmap C4).**
+  - *#563:* a projection with a masks folder went ahead when that folder was missing, when a
+    mask could belong to two images or sat behind a link that is not followed, or when the header
+    of a mask of an image to project could not be read (unreadable, or a lossy codec): a mask not
+    looked at was taken for 2-D. Such a scan now refuses the projection before anything is
+    written (`projection_masks_unverified`, naming each inventory error). Masks of excluded
+    images, missing masks and other mask problems still do not stop it. A masks folder recorded
+    by the runs on the originals and since moved now stops `convert --project` too: give
+    `--masks` its new place.
+  - *#436:* the notebook's Z-stack card offered the slices of the images with the experiment's
+    full arrangement only, so an image that leaves out a length-1 axis (`ZYX` beside `ZCYX`,
+    channel confirmed as one plane) did not count and slices it lacks were offered, to be refused
+    by the conversion. Each image now counts its own Z under its own mapping, as the conversion
+    projects it.
+  - *#435:* the working memory a projection is checked against (`projection_over_memory_limit`)
+    left out the temporary masks of a float sum or mean's NaN and infinity flags (measured peak
+    23% over the estimate for `float32`) and NumPy's casting buffer (an integer sum). The flags
+    are now set and checked in blocks of at most 32,768 pixels, and the estimate adds 256 KiB
+    for the arithmetic's temporaries, so the measured peak stays under it for every type and
+    method tested. The projected copies are byte for byte the same; a plane within 256 KiB of
+    the limit is now refused.
+
 - **Notebook state (roadmap D3).**
   - *#507:* ticking *same channels in the same order* on a published strict description while
     the first unit's tags were incomplete saved a draft that read back as a published fast file,
