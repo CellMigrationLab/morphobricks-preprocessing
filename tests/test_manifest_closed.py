@@ -9,6 +9,7 @@ this version does not understand.
 from __future__ import annotations
 
 import copy
+import json
 import re
 from pathlib import Path
 
@@ -18,7 +19,7 @@ import pytest
 from described_tree import run_described
 from morphobricks_preprocessing import AxisMapping, RunInputs
 from morphobricks_preprocessing.lab_links import LabLinks
-from morphobricks_preprocessing.manifest import ManifestFormatError, RunManifest
+from morphobricks_preprocessing.manifest import ManifestFormatError, RunManifest, parse_manifest
 from morphobricks_preprocessing.manifest_closed import MASK_FILE
 from morphobricks_preprocessing.mask_declare import ignore_masks
 from morphobricks_preprocessing.run.modes import RunMode
@@ -219,6 +220,20 @@ def test_a_value_of_another_json_type_is_refused(real):
         ("experiment_description.masks.Nuclei", "images", "2"),
         ("experiment_description.masks.Nuclei.files[0]", "status", None),
         ("experiment_description.masks", "Nuclei", []),
+        ("masks", "types", [1]),
+        ("masks.files[0]", "shape", ["a", None]),
+        ("masks.files[0]", "shape", [6.0, 8.0]),
+        ("masks.files[0]", "shape", [0, 8]),
+        ("masks.files[0]", "shape", [8]),
+        ("masks.files[0]", "roles", "QX"),
+        ("masks.files[0]", "roles", "YY"),
+        ("masks.files[0]", "roles", "ZT"),
+        ("masks.files[0]", "axes_from", "confirmed"),
+        ("masks.files[0]", "source", "elsewhere"),
+        ("experiment_description.masks.Nuclei", "representation", "labels"),
+        ("experiment_description.masks.Nuclei", "status", "done"),
+        ("experiment_description.masks.Nuclei.files[0]", "status", "done"),
+        ("experiment_description.masks.Nuclei.files[0]", "roles", "QX"),
     ],
 )
 def test_a_masks_entry_of_another_shape_is_refused(real, where, key, value):
@@ -228,6 +243,45 @@ def test_a_masks_entry_of_another_shape_is_refused(real, where, key, value):
     edited = copy.deepcopy(data)
     at(edited, where)[key] = value
     assert f"records {where}.{key} = " in refusal(edited)
+
+
+def test_a_null_mask_file_is_refused_in_plain_words(real):
+    _, data, top, _ = real
+    if "masks" not in top:
+        pytest.skip("a run without masks")
+    edited = copy.deepcopy(data)
+    edited["masks"]["files"].append(None)
+    count = len(data["masks"]["files"])
+    assert f"records masks.files[{count}] = null, which is not an object" in refusal(edited)
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda settings: settings.clear(),
+        lambda settings: settings.update(later=1),
+        lambda settings: settings.update(tile_grid=[4, 4]),
+    ],
+)
+def test_the_settings_of_this_qc_version_are_its_own(real, edit):
+    _, data, _, _ = real
+    edited = copy.deepcopy(data)
+    edit(edited["image_qc"]["settings"])
+    assert "image_qc.settings" in refusal(edited)
+    edited["image_qc"]["qc_version"] = "2"  # another version's settings are not known here
+    assert RunManifest.from_dict(edited).to_dict()["image_qc"] == edited["image_qc"]
+
+
+def test_a_key_written_twice_is_refused(real):
+    out, data, _, _ = real
+    text = (out / "run_manifest.json").read_text(encoding="utf-8")
+    for key in ("small_copies", "bin_count"):
+        twice = text.replace(f'"{key}":', f'"{key}": 5, "{key}":', 1)
+        with pytest.raises(ManifestFormatError, match=f"holds the key {key} twice"):
+            parse_manifest(twice.encode("utf-8"), "run_manifest.json")
+    older = json.dumps(as_version_6(copy.deepcopy(data)))
+    twice = older.replace('"bin_count":', '"bin_count": 5, "bin_count":', 1)
+    assert parse_manifest(twice.encode("utf-8"), "x").settings.bin_count == 65536
 
 
 def test_the_records_of_a_description_are_checked(real):

@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
 from morphobricks_normalization.checks import IntensityCheckSettings
@@ -85,6 +86,7 @@ from .manifest_volume import check_run_record
 from .narrow_ranges import NarrowRange
 from .projection_run import KEY as PROJECTION_KEY
 from .projection_run import recorded_projection
+from .records_file import unique_object
 from .versions import package_versions as package_versions  # re-exported (moved)
 
 MANIFEST_FILENAME = "run_manifest.json"
@@ -555,15 +557,30 @@ def parse_manifest(raw: bytes, path: str | os.PathLike) -> RunManifest:
     """
     try:
         text = raw.decode("utf-8")
+        repeated: list[str] = []
         try:
-            data = json.loads(text)
+            data = json.loads(text, object_pairs_hook=partial(_object, repeated))
         except json.JSONDecodeError as exc:
             raise with_universal_newlines(text, exc) from exc
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ManifestFormatError(f"{path} is not a valid manifest: {exc}") from exc
     if not isinstance(data, dict):
         raise ManifestFormatError(f"{path} is not a valid manifest.")
+    if repeated and data.get("manifest_version") == MANIFEST_VERSION:  # closed (ADR 0010 VC15)
+        raise ManifestFormatError(
+            f"The run manifest holds the key {repeated[0]} twice in one object: the file was "
+            f"changed. {RERUN}"
+        )
     return RunManifest.from_dict(data)
+
+
+def _object(repeated: list[str], pairs: list[tuple[str, object]]) -> dict:
+    """Build one JSON object, adding to ``repeated`` a key it holds twice (the last is kept)."""
+    try:
+        return unique_object(pairs, KeyError)
+    except KeyError as exc:
+        repeated.append(str(exc.args[0]))
+        return dict(pairs)
 
 
 def _parent(relative_path: str) -> str:
