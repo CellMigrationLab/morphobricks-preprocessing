@@ -27,6 +27,7 @@ from morphobricks_preprocessing import (
 )
 from morphobricks_preprocessing import run_inputs_checks as checks
 from morphobricks_preprocessing._io import file_sha256
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.manifest import ManifestFormatError, RunManifest, write_manifest
 from morphobricks_preprocessing.manifest_versions import RERUN
 from morphobricks_preprocessing.mask_representation import CHECKED, NOT_CHECKED
@@ -126,6 +127,18 @@ def test_a_normalization_that_does_not_fit_stops_the_run_first(run, monkeypatch,
     assert {path: path.read_bytes() for path in out.rglob("*") if path.is_file()} == before
 
 
+def test_the_run_command_stops_first_too(run, monkeypatch, capsys):
+    root, out = run
+    before = {path: path.read_bytes() for path in out.rglob("*") if path.is_file()}
+    monkeypatch.setitem(manifest_closed.LIBRARY_KEYS, "histogram", ("library_version",))
+    monkeypatch.setattr(tifffile, "TiffFile", lambda *a, **k: pytest.fail("an image was opened"))
+    assert main(["run", str(root), "--output", str(out), "--axes", "CYX"]) == 1
+    said = " ".join(capsys.readouterr().out.split())
+    assert f"morphobricks-normalization {ranges.__version__} does not fit" in said
+    assert "No image was read" in said and "Traceback" not in said
+    assert {path: path.read_bytes() for path in out.rglob("*") if path.is_file()} == before
+
+
 def narrow():
     """One entry of ``narrow_histogram_ranges``."""
     check = ranges.RangeCheck(
@@ -157,10 +170,16 @@ def test_the_values_a_mask_entry_can_have_are_the_ones_written():
     assert manifest_closed.STATUS == {CHECKED, NOT_CHECKED}
 
 
-def test_a_run_of_another_qc_version_opens_without_its_rows_being_read(run, monkeypatch):
+REPLACES = "Update morphobricks-preprocessing first. Do not run this version again"
+
+
+@pytest.mark.parametrize("version, fix", [("2", REPLACES), ("0", "rebuilt by running")])
+def test_a_run_of_another_qc_version_opens_without_its_rows_being_read(
+    run, monkeypatch, version, fix
+):
     _, out = run
     data = manifest_data(out)
-    data["image_qc"].update(qc_version="2", settings={"qc_version": "2", "other": True})
+    data["image_qc"].update(qc_version=version, settings={"qc_version": version, "other": True})
     table = out / "image_qc.csv"
     table.write_text("columns,of,another,version\n", encoding="utf-8")
     data["image_qc"]["sha256"] = file_sha256(table)
@@ -168,10 +187,12 @@ def test_a_run_of_another_qc_version_opens_without_its_rows_being_read(run, monk
     monkeypatch.setattr(checks, "read_image_qc", lambda path: pytest.fail("rows were read"))
     opened = RunInputs.open(out)
     assert len(opened.fovs()) == 2
-    with pytest.raises(RunInputsError, match="is of QC version 2; .* reads QC version 1"):
+    with pytest.raises(
+        RunInputsError, match=f"is of QC version {version}; .* reads QC version 1.*{fix}"
+    ):
         opened.image_qc()
     table.write_text("changed\n", encoding="utf-8")
-    with pytest.raises(RunFolderError, match="not the one this run wrote"):
+    with pytest.raises(RunFolderError, match=f"not the one this run wrote.*{fix}"):
         RunInputs.open(out)
 
 

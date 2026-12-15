@@ -107,7 +107,7 @@ def check_version(
         If the manifest carries no ``experiment_description`` (every run is described), or if
         its entries hold a ``content_sha256`` other than exactly when ``verify_content`` is true.
     """
-    if _is_later(version):
+    if is_later(version, MANIFEST_VERSION):
         raise UnsupportedVersionError(
             f"Manifest version {version!r} is not supported: a newer version of preprocessing "
             f"wrote it; this one reads versions {', '.join(map(repr, READ_VERSIONS))} only. Update "
@@ -134,10 +134,10 @@ def check_version(
         )
 
 
-def _is_later(version: object) -> bool:
-    """Return whether a ``manifest_version`` is of a later version than the one written."""
+def is_later(version: object, known: str) -> bool:
+    """Return whether a recorded version is a later one than ``known``, the one written here."""
     whole = isinstance(version, str) and version.isascii() and version.isdigit()
-    return whole and int(version) > int(MANIFEST_VERSION)
+    return whole and int(version) > int(known)
 
 
 def recorded_version(data: dict) -> str:

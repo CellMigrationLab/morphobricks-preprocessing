@@ -35,7 +35,7 @@ from .conversion_record import RECORD_FILENAME, RECORD_VERSION
 from .image_qc import QC_VERSION
 from .image_qc_table import ImageQcFormatError, QcRow, coverage_problem, read_image_qc
 from .manifest import FileEntry, RunManifest, file_sha256
-from .manifest_versions import MANIFEST_VERSION
+from .manifest_versions import MANIFEST_VERSION, is_later
 from .manifest_volume import VOLUME
 from .run.generation import published_path
 from .run_folder_errors import (
@@ -66,6 +66,11 @@ QC_REBUILT = (
     "read again, and the same images give the same intensities."
 )
 """How a run folder gets its image QC table back (:func:`.run.reuse._load_previous_qc`)."""
+QC_NEWER = (
+    "A newer version of preprocessing made this run. Update morphobricks-preprocessing first. Do "
+    "not run this version again into the same output folder: it would replace the newer run."
+)
+"""The same for a table of a later QC version, which running this version would replace."""
 
 
 def check_image_qc(inputs: Opened) -> Opened:
@@ -103,7 +108,7 @@ def read_run_image_qc(
     if found != QC_VERSION:
         raise RunInputsError(
             f"The image QC table {name} is of QC version {found}; this version of preprocessing "
-            f"reads QC version {QC_VERSION}. {QC_REBUILT}"
+            f"reads QC version {QC_VERSION}. {_qc_fix(manifest.image_qc)}"
         )
     try:
         rows = read_image_qc(path)
@@ -117,15 +122,20 @@ def read_run_image_qc(
     return checked
 
 
+def _qc_fix(entry: Mapping) -> str:
+    """Return what to do about a run's image QC table, by the QC version the run records."""
+    return QC_NEWER if is_later(entry["qc_version"], QC_VERSION) else QC_REBUILT
+
+
 def _image_qc_file(output: Path, entry: Mapping) -> Path:
     """Return the image QC table a run recorded; refuse one that is gone or changed since."""
-    name, recorded = entry["file"], entry["sha256"]
+    name, recorded, fix = entry["file"], entry["sha256"], _qc_fix(entry)
     path = published_path(output, name, recorded)
     if not path.exists():
-        note = f"The image QC table {name} is missing. {QC_REBUILT}"
+        note = f"The image QC table {name} is missing. {fix}"
         raise run_folder_stale([name], "fingerprint", note=note)
     if file_sha256(path) != recorded:
-        note = f"The image QC table {name} is not the one this run wrote. {QC_REBUILT}"
+        note = f"The image QC table {name} is not the one this run wrote. {fix}"
         raise run_folder_stale([name], "content", note=note)
     return path
 

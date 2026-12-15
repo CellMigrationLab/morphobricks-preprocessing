@@ -789,7 +789,8 @@ It gives:
   `volumes`), never an empty result. `fovs` empty or naming an image twice is a `ValueError`, an
   image that is not of the run a `RunInputsError`. These are the only ways to read rows: the former
   field `records` is internal. `image_qc` refuses a table of another `qc_version`, and a run of an
-  old version that records none;
+  old version that records none. It reads and hashes the whole table on every call, so a brick
+  calls it once, in its parent process, and gives each worker its rows;
 - `require_plane_statistics(fovs)`: that refusal alone, with `what = "normalization"`. A brick calls
   it before it fits, loads, applies or reuses a normalization, and before it computes or reuses a
   QC metric;

@@ -28,6 +28,7 @@ from .channel_identity import check_channel_identity
 from .description import Description
 from .discovery_report import REPORT_FILENAME, WRITTEN
 from .histogram_parts import PartsUnusable
+from .image_qc import QC_VERSION
 from .image_qc_record import IMAGE_QC_FILENAME
 from .image_qc_table import ImageQcFormatError, QcRow, read_image_qc
 from .intensity import IntensityReport, check_intensities
@@ -396,6 +397,11 @@ def _qc_rows(output: Path, manifest: object, identities: list) -> tuple[QcRow, .
     entry = manifest.image_qc
     if entry is None:
         raise ReportSourceError("the run manifest records no image QC table")
+    if entry["qc_version"] != QC_VERSION:  # the page explains this version's metrics only
+        raise ReportSourceError(
+            f"{IMAGE_QC_FILENAME} is of QC version {entry['qc_version']}; this version of "
+            f"preprocessing explains QC version {QC_VERSION}"
+        )
     path = published_path(output, IMAGE_QC_FILENAME, entry["sha256"])
     if not path.is_file() or file_sha256(path) != entry["sha256"]:
         raise ReportSourceError(f"{IMAGE_QC_FILENAME} is not the file the run manifest records")
