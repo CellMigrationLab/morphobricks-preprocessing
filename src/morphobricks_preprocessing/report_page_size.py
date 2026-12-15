@@ -1,0 +1,338 @@
+"""The report page's one card about the size of the images (design ``html-report.md`` section 3b).
+
+Two images can differ in their number of pixels, in the size of a pixel, or in both; what matters
+for numbers per image is the area they show. :func:`size_card` says it in one card, in place of
+the warnings ``different_sizes``, ``different_pixel_sizes`` and ``missing_pixel_size``
+(:func:`told_codes`), which stay recorded:
+
+- every pixel size known: the areas, in µm². "Please check" when the largest is
+  :data:`LARGER_AREA` times the smallest or more, else a note (owner decision D53);
+- some or no pixel size known: the same card asks for it, and says what is known in pixels.
+
+A run whose manifest has no image sizes (before version 7), or with a volume, keeps the general
+cards of these warnings. Pure: the manifest's entries, no image is read.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from .length_units import to_micrometers
+from .manifest_files import FileEntry
+from .manifest_volume import VOLUME
+from .physical_sizes import same_pixel_size
+from .report_kit import esc, table_html
+from .report_page_data import calibrated
+from .report_page_design import named
+from .report_page_model import Action, PageInputs
+from .size_checks import role_size
+from .validation import plural
+
+LARGER_AREA = 1.25
+"""From this many times the smallest area, the largest is "Please check" (owner decision D53)."""
+SAME_AREA = 1.01
+"""Areas up to this many times the smallest are called the same."""
+OPEN_ROWS = 10
+"""Sizes shown in an open table; more are folded."""
+
+
+@dataclass(frozen=True)
+class _Image:
+    """One plane image: its height and width in pixels and its pixel size (Y, X) in µm."""
+
+    path: str
+    condition: str
+    pixels: tuple[int, int]
+    size: tuple[float, float] | None
+
+    @property
+    def count(self) -> int:
+        return math.prod(self.pixels)
+
+    @property
+    def field(self) -> tuple[float, float]:
+        return tuple(n * s for n, s in zip(self.pixels, self.size, strict=True))
+
+    @property
+    def area(self) -> float:
+        return math.prod(self.field)
+
+
+@dataclass(frozen=True)
+class _Sizes:
+    """Every image, those with a pixel size, and what differs between them."""
+
+    images: tuple[_Image, ...]
+    known: tuple[_Image, ...]
+
+    @property
+    def pixels_differ(self) -> bool:
+        return len({i.pixels for i in self.images}) > 1
+
+    @property
+    def size_differs(self) -> bool:
+        """True when two known pixel sizes differ, by the rule of ``different_pixel_sizes``."""
+        if not self.known:
+            return False
+        ends = [(min(axis), max(axis)) for axis in zip(*(i.size for i in self.known), strict=True)]
+        return not same_pixel_size([low for low, _ in ends], [high for _, high in ends])
+
+    @property
+    def ratio(self) -> float:
+        """The largest known area over the smallest, rounded so 1.25 is 1.25; 1 with none."""
+        areas = [i.area for i in self.known] or [1.0]
+        return round(max(areas) / min(areas), 9)
+
+
+def _micrometres(entry: FileEntry) -> tuple[float, float] | None:
+    """Return an image's pixel size along Y and X in µm, or None when one is not known."""
+    sizes = {s.role: to_micrometers(s.value, s.unit) for s in entry.pixel_sizes}
+    found = (sizes.get("Y"), sizes.get("X"))
+    return None if None in found else found
+
+
+def _measured(files: Sequence[FileEntry]) -> _Sizes | None:
+    """Return the images' sizes; None when this card cannot tell them (see the module)."""
+    images = []
+    for f in files:
+        if f.shape is None or f.roles is None or f.image_kind == VOLUME:
+            return None
+        try:
+            image = _Image(
+                f.relative_path, f.labels[0], role_size(f.shape, f.roles), _micrometres(f)
+            )
+        except ValueError:  # no Y or X role, or a length that is no number in µm
+            return None
+        if image.size is not None and not 0 < image.area < math.inf:
+            return None
+        images.append(image)
+    return _Sizes(tuple(images), tuple(i for i in images if i.size is not None))
+
+
+def told_codes(inputs: PageInputs) -> set[str]:
+    """Return the recorded warnings :func:`size_card` answers for; empty when it cannot."""
+    sizes = _measured(inputs.manifest.files)
+    if sizes is None:
+        return set()
+    told = {
+        "different_sizes": sizes.pixels_differ,
+        "different_pixel_sizes": sizes.size_differs,
+        "missing_pixel_size": 0 < len(sizes.known) < len(sizes.images),
+    }
+    return {code for code, said in told.items() if said}
+
+
+def size_card(inputs: PageInputs) -> list[Action]:
+    """Return the card on the size of the images; nothing when all are known and the same."""
+    files = inputs.manifest.files
+    sizes = _measured(files)
+    if missing := len(files) - calibrated(files):
+        return [_give_pixel_size(missing, len(files), sizes)]
+    if sizes is None or not (sizes.pixels_differ or sizes.size_differs):
+        return []
+    larger = sizes.ratio >= LARGER_AREA
+    return [
+        Action(
+            "check" if larger else "know",
+            _title(sizes, larger),
+            _found(sizes, larger),
+            _steps(sizes, larger),
+            _table(sizes),
+            ("data",),
+        )
+    ]
+
+
+# Every pixel size known ----------------------------------------------------------------------
+
+
+def _title(sizes: _Sizes, larger: bool) -> str:
+    """Say what differs: the area, or only the pixels that show the same area."""
+    if larger:
+        low, high = _ends(sizes.known, "area")
+        what = (
+            "The images do not show the same area"
+            if sizes.pixels_differ
+            else "Same number of pixels, but not the same area"
+        )
+        return f"{what}: {_by(low.field)} to {_by(high.field)} µm"
+    if sizes.ratio > SAME_AREA:
+        return "The images show slightly different areas"
+    if sizes.size_differs:
+        how = "numbers of pixels" if sizes.pixels_differ else "pixel sizes"
+        return f"The images show the same area, with different {how}"
+    return "The images show the same area, but differ in height or width"
+
+
+def _found(sizes: _Sizes, larger: bool) -> str:
+    """Say the pixels, the size of a pixel, then the area they give."""
+    low, high = _ends(sizes.known, "pixel")
+    size = (
+        _pixel_range(low, high)
+        if sizes.size_differs
+        else f"a pixel has the same size in all of them ({_pixel(low.size)})"
+    )
+    joined = "and" if sizes.pixels_differ == sizes.size_differs else "but"
+    low, high = _ends(sizes.known, "area")
+    if sizes.ratio > SAME_AREA:
+        area = (
+            f"So the largest image shows {_times(sizes.ratio)} times the area of the smallest "
+            f"({_number(low.area)} to {_number(high.area)} µm²)."
+        )
+    else:
+        area = f"So every image shows about the same area ({_number(high.area)} µm²)."
+    text = f"{_pixels(sizes.images)}, {joined} {size}. {area}"
+    if larger:
+        text += " A larger area can hold more objects."
+    if sizes.size_differs:
+        text += " The same object does not cover the same number of pixels in every image."
+    return text
+
+
+def _steps(sizes: _Sizes, larger: bool) -> tuple[str, ...]:
+    """Return what to do: about the pixel sizes when they differ, about the area when it does."""
+    per_area = "Compare numbers and totals per area, not per image."
+    if sizes.size_differs:
+        steps = [
+            "Check the pixel sizes in the table. If one is wrong, state the right one on the "
+            "notebook's pixel size card or with the calibrate command, and run preprocessing "
+            "again."
+        ]
+        if sizes.ratio > SAME_AREA:
+            steps.append(per_area)
+        steps.append(
+            "Measure lengths and areas in µm, not in pixels. Small objects and fine texture can "
+            "look different where a pixel is larger."
+        )
+        return tuple(steps)
+    if larger:
+        return (
+            "See in the table which images show a larger area, and in which conditions.",
+            per_area,
+        )
+    if sizes.ratio > SAME_AREA:
+        return ("Usually nothing to do. To be exact, compare per area, not per image.",)
+    return ("Nothing to do for numbers per image: the areas are the same.",)
+
+
+# A pixel size missing ------------------------------------------------------------------------
+
+
+def _give_pixel_size(missing: int, total: int, sizes: _Sizes | None) -> Action:
+    """Return the card asking for the pixel size, with what is known of the images' sizes."""
+    title = (
+        f"Give the pixel size: {missing} of {plural(total, 'image')} "
+        f"{'has' if missing == 1 else 'have'} none"
+    )
+    found = "Without it, nothing in these images can be measured in micrometres."
+    steps = (
+        "Find it in the microscope's settings or in the original files.",
+        "State it on the notebook's pixel size card, or with the calibrate command.",
+        "Run preprocessing again. No pixel value changes.",
+    )
+    if sizes is None or not (sizes.pixels_differ or sizes.known):
+        return Action("check", title, found, steps, sections=("data",))
+    if sizes.pixels_differ:
+        title += ", and the images differ in size"
+        low, high = _ends(sizes.images, "count")
+        found += f" {_pixels(sizes.images)}"
+        if (ratio := high.count / low.count) > SAME_AREA:
+            found += f": the largest has {_times(ratio)} times as many pixels as the smallest"
+        found += "."
+    may = "images may show a larger area than others"
+    unknown = "Whether all the images show the same area is not known."
+    if sizes.ratio > SAME_AREA:
+        may = "images show a larger area than others"
+        unknown = "The area of the other images is not known."
+        if not sizes.pixels_differ:
+            title += ", and the others do not show the same area"
+        low, high = _ends(sizes.known, "area")
+        found += (
+            f" The {len(sizes.known)} images with a pixel size show from {_number(low.area)} to "
+            f"{_number(high.area)} µm²."
+        )
+    if sizes.size_differs:
+        low, high = _ends(sizes.known, "pixel")
+        found += f" Where it is known, {_pixel_range(low, high)}."
+    found += f" {unknown}"
+    steps += (f"Until then, do not compare numbers or totals per image: some {may}.",)
+    return Action("check", title, found, steps, _table(sizes), ("data",))
+
+
+# Words and the table -------------------------------------------------------------------------
+
+
+def _ends(images: Sequence[_Image], of: str) -> tuple[_Image, _Image]:
+    """Return the images with the smallest and the largest area, pixel or pixel count."""
+    keys = {
+        "area": lambda i: (i.area, i.pixels),
+        "pixel": lambda i: (math.prod(i.size), i.size),
+        "count": lambda i: (i.count, i.pixels),
+    }
+    return min(images, key=keys[of]), max(images, key=keys[of])
+
+
+def _pixels(images: Sequence[_Image]) -> str:
+    low, high = _ends(images, "count")
+    if low.pixels == high.pixels:
+        return f"Every image has {_by(low.pixels)} pixels (height × width)"
+    return f"The images have from {_by(low.pixels)} to {_by(high.pixels)} pixels (height × width)"
+
+
+def _number(value: float) -> str:
+    """Return a length or an area: whole from 100, else 3 digits."""
+    return f"{value:,.0f}" if value >= 100 else f"{value:.3g}"
+
+
+def _times(ratio: float) -> str:
+    """Return a ratio: 3 digits below 2, then 2, whole from 100."""
+    return f"{ratio:,.0f}" if ratio >= 100 else f"{ratio:.3g}" if ratio < 2 else f"{ratio:.2g}"
+
+
+def _by(pair: tuple[float, float]) -> str:
+    return " × ".join(str(n) if isinstance(n, int) else _number(n) for n in pair)
+
+
+def _pixel(size: tuple[float, float]) -> str:
+    """Return a pixel size in µm: one number for a square pixel, else height × width."""
+    y, x = size
+    return f"{x:.4g} µm" if same_pixel_size([y], [x], roles=("X",)) else f"{y:.4g} × {x:.4g} µm"
+
+
+def _pixel_range(low: _Image, high: _Image) -> str:
+    return f"the size of a pixel goes from {_pixel(low.size)} to {_pixel(high.size)}"
+
+
+def _table(sizes: _Sizes) -> str:
+    """Return one row per size, the smallest first: what it shows, how many images and which."""
+    rows: dict[tuple[str, ...], list[_Image]] = defaultdict(list)
+    for i in sorted(sizes.images, key=lambda i: (i.size is None, i.area if i.size else i.count)):
+        shown = ("not known",) * 3
+        if i.size is not None:
+            shown = (_number(i.area), _by(i.field), _pixel(i.size))
+        rows[(*shown, _by(i.pixels))].append(i)
+    first = 0 if sizes.known else 3  # no column of "not known" only
+    headers = ("area (µm²)", "height × width (µm)", "size of a pixel", "height × width (pixels)")
+    table = table_html(
+        (*headers[first:], "images", "conditions", "which images"),
+        [
+            (
+                *key[first:],
+                len(those),
+                named(sorted({i.condition for i in those})),
+                named([i.path for i in those]),
+            )
+            for key, those in rows.items()
+        ],
+        numeric=(4 - first,),
+        where="run_manifest.json",
+    )
+    if len(rows) <= OPEN_ROWS:
+        return table
+    return f"<details><summary>{esc(f'All {len(rows)} sizes')}</summary>{table}</details>"
+
+
+__all__ = ["LARGER_AREA", "SAME_AREA", "size_card", "told_codes"]

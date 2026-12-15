@@ -13,14 +13,12 @@ from __future__ import annotations
 import base64
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
 
 from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER, REPEAT_INTENSITY_SHIFT
 
 from .channel_identity_text import finding_issues
 from .intensity import CHECK_TITLES, IntensityReport
 from .report_kit import chip, esc, row_html, table_html
-from .report_page_data import calibrated
 from .report_page_design import channel_gaps, named, repeats_by_condition, sort_issues
 from .report_page_findings import (
     UNLIKE_OTHERS,
@@ -31,7 +29,7 @@ from .report_page_findings import (
     shared_shifts,
     standing_out,
 )
-from .report_page_model import NO_LONGER, REFUSED, PageInputs, Picture, Shot, scrub
+from .report_page_model import NO_LONGER, REFUSED, Action, PageInputs, Picture, Shot, scrub
 from .report_page_more import mask_content_lines
 from .report_page_repeats import fold_text, measure_name
 from .report_page_sections import Section
@@ -45,6 +43,7 @@ from .report_page_shots import (
     shift_shots,
     shown_condition,
 )
+from .report_page_size import size_card, told_codes
 from .report_page_svg import number, ranked_bars, repeat_strip, times
 from .validation import plural
 
@@ -55,22 +54,6 @@ NAMED = 20
 """Images or folders named after one message at most."""
 MAX_LISTED = 2000
 """Messages of one card at most."""
-
-
-@dataclass(frozen=True)
-class Action:
-    """One thing to look at: ``kind`` is a :data:`.report_kit.CHIPS` kind.
-
-    ``found`` says what was found, ``steps`` what to do, in order (plain text), ``body`` is
-    markup (plots, pictures, lists) and ``sections`` the page's sections it answers for.
-    """
-
-    kind: str
-    title: str
-    found: str
-    steps: tuple[str, ...]
-    body: str = ""
-    sections: tuple[str, ...] = ()
 
 
 def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool = False) -> str:
@@ -304,25 +287,8 @@ def _messages(messages: Sequence[str], roots: Sequence[str]) -> str:
 
 
 def _pixel_size(inputs: PageInputs) -> list[Action]:
-    """Return the card asking for the pixel size of the images that have none."""
-    files = inputs.manifest.files
-    missing = len(files) - calibrated(files)
-    if not missing:
-        return []
-    return [
-        Action(
-            "check",
-            f"Give the pixel size: {missing} of {plural(len(files), 'image')} "
-            f"{'has' if missing == 1 else 'have'} none",
-            "Without it, nothing in these images can be measured in micrometres.",
-            (
-                "Find it in the microscope's settings or in the original files.",
-                "State it on the notebook's pixel size card, or with the calibrate command.",
-                "Run preprocessing again. No pixel value changes.",
-            ),
-            sections=("data",),
-        )
-    ]
+    """Return the one card on the images' size: the pixel size to give, or areas that differ."""
+    return size_card(inputs)
 
 
 def _channels(inputs: PageInputs, codes: set[str]) -> list[Action]:
@@ -547,6 +513,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     found += _pixel_size(inputs)
     gaps = _channels(inputs, codes)
     handled |= {MISSING_CHANNEL} if gaps else set()
+    handled |= told_codes(inputs)  # in the card of _pixel_size
     found += _general(inputs, handled) + gaps
     found += _masks(inputs, {i.path for i in images})
     answered = {key for a in found for key in a.sections}

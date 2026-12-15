@@ -99,7 +99,8 @@ real runs and approved it. The page is now, in this order:
 | Images that stand out | The image outlier warnings, ranked by how many times the image is brighter or dimmer than the median of the others of its repeat, in a measurement the warning names (a value of 0 among images above 0 comes first, without a ratio) | Ranked bars; the first 6 beside a typical image; all in a folded table |
 | Repeats differ in a channel | The other named comparisons | One line per channel and measurement |
 | Channels may be swapped; a channel does not look like itself | The remaining channel-identity findings (a possible swap is never counted under a dim repeat) | Their messages |
-| Pixel size missing; a channel not in every repeat; masks refused or changed | The recorded facts of sections 2 and 7 | The steps |
+| The images do not show the same area, or the same area with other pixels; the pixel size is missing (one card, `report_page_size`) | Each image's height and width in pixels and its pixel size, from the manifest. "Please check" from 1.25 times the smallest area, else a note (owner decision D53). Without every pixel size, the card asks for it and speaks of pixels | One row per size: area, pixels, size of a pixel, images, conditions |
+| A channel not in every repeat; masks refused or changed | The recorded facts of sections 2 and 7 | The steps |
 | See whether the masks follow the image | Any image mask | One field per condition with outlines (a region: blue outside it) |
 | Anything else recorded as a warning or error | Its own message, images and suggested action, one card per code | Every message; each with its own action when they differ |
 

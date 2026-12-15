@@ -70,6 +70,9 @@ reproducible. Notes (for example, how a large file was read) are listed apart fr
 Read it as a description, not a verdict:
 
 - A warning is a reason to look at the images; it is not an error and corrects nothing.
+- When the images do not have the same size, one card says whether they show the same area, in
+  µm². If they do not, compare numbers and totals per area, not per image. Without the pixel size
+  of every image, the card asks for it and speaks of pixels: the area is then not known.
 - Channel identity is the consistency of intensity signatures, not proof of what was imaged.
 - The QC measures, the repeats' pooled intensities and the condition overview describe; nothing
   is tested, ranked or excluded. In the condition overview each biological repeat is one point,

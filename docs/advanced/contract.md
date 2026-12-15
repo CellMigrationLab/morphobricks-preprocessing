@@ -900,6 +900,17 @@ that test, this section and the CHANGELOG together.
 | Byte identity | It repeats the manifest's `written_at` and SHA-256, the only values that differ between two runs of the same inputs (§9); every other byte is the same for any number of workers and on every route. |
 | Content | Paths relative to their folders only; no network request; plotly.js 4.1.1 embedded once; at most 4,000 points per figure and 60,000 per page, never exceeded, with what is left out stated; each repeat's pooled percentiles and cumulative distribution from `report.group_summaries` and `intensity.repeat_distributions` (no repeat pooled over only the planes that have a channel); pictures, some with mask outlines, within fixed limits (96 reads, 320 pixels per side, 120 kB each, 1.2 MB in all), read with the recorded memory limit and only from images and masks whose fingerprint (and, with `verify_content`, the image's content) is the recorded one before and after the read; any absolute path other than the recorded folders written `<path>`; the page at most 8 MiB (8 × 1024² bytes), figures left out beyond. |
 
+The page shows the recorded warnings `different_sizes`, `different_pixel_sizes` and
+`missing_pixel_size` (§11) as **one card about the size of the images** (`report_page_size`; owner
+decision D53), computed from each manifest entry's `shape`, `roles` and `pixel_sizes`. The codes,
+their messages and *The data*'s table of warnings stay as they are.
+
+| Images | Card |
+|---|---|
+| Every pixel size known | The areas in µm². *Please check* when the largest area is at least 1.25 times the smallest, else a note. The words tell apart the same pixels with another pixel size, the same area with other numbers of pixels, and another area. Areas within 1 % are called the same; pixel sizes are compared by `same_pixel_size` (§16). |
+| Some or no pixel size known | The card *Give the pixel size* says it too: the sizes in pixels, and the area only of images that have a pixel size. There is no second card. |
+| A manifest without `shape` (before version 7, or a draft of it), a volume, or a size that gives no finite area | Not compared: each recorded warning keeps its own general card. |
+
 ### 9.6 Consumer check (Spec ADR 0009)
 
 The next app (the **consumer**: MorphoFeature, OpticalFlow3D, ...) may declare in a

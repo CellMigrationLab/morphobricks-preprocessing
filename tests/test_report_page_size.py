@@ -1,0 +1,245 @@
+"""The report page's one card about the size of the images (design html-report.md section 3b).
+
+What these tests hold: the images differ in what they show (µm²), not only in pixels, and the
+card says which; "Please check" from 1.25 times the smallest area; without every pixel size, one
+card asks for it and gives no area it cannot know; an older manifest, or a volume, keeps the
+general cards; no recorded warning is dropped.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import numpy as np
+import pytest
+import tifffile
+
+from described_tree import run_described
+from morphobricks_preprocessing import AxisMapping
+from morphobricks_preprocessing.recorded_sizes import RecordedSize
+from morphobricks_preprocessing.report_page_actions import actions
+from morphobricks_preprocessing.report_page_size import size_card, told_codes
+from morphobricks_preprocessing.report_page_source import recorded_page_inputs
+from morphobricks_preprocessing.testing import make_clean_run
+
+CODES = ("different_sizes", "different_pixel_sizes", "missing_pixel_size")
+GIVE = "Give the pixel size: "
+
+
+@pytest.fixture(scope="module")
+def inputs(tmp_path_factory):
+    run = make_clean_run(tmp_path_factory.mktemp("size"), axes="CYX", shape=(2, 64, 64))
+    return recorded_page_inputs(run.output, run.experiment, ((), (None, "")))
+
+
+def sized(inputs, *images):
+    """The run's images with these ``(height, width, pixel size in µm or (Y, X) or None)``."""
+    files = []
+    for k, (y, x, size) in enumerate(images):
+        base = inputs.manifest.files[k % len(inputs.manifest.files)]
+        both = size if isinstance(size, tuple) else (size, size)
+        pixel_sizes = tuple(
+            RecordedSize(role, None, None, None)
+            if value is None
+            else RecordedSize(role, value, "micrometer", "header")
+            for role, value in (("X", both[1]), ("Y", both[0]))
+        )
+        entry = replace(
+            base, relative_path=f"{base.labels[0]}/rep1/{k}.tif", shape=(2, y, x),
+            pixel_sizes=pixel_sizes,
+        )  # fmt: skip
+        files.append(entry)
+    issues = [
+        {"code": c, "severity": "warning", "message": f"Recorded {c}.", "action": "", "paths": []}
+        for c in CODES
+    ]
+    manifest = replace(inputs.manifest, files=tuple(files))
+    return replace(inputs, manifest=manifest, run_report={"issues": issues})
+
+
+def only(inputs):
+    (found,) = size_card(inputs)
+    return found
+
+
+def text(card):
+    return " ".join((card.title, card.found, *card.steps, card.body))
+
+
+def test_images_of_one_size_have_no_card(inputs):
+    same = sized(inputs, (64, 64, 0.5), (64, 64, 0.5004))  # within 0.1 %: one size
+    assert size_card(same) == []
+    assert told_codes(same) == set()
+
+
+def test_another_magnification_is_the_same_pixels_and_another_area(inputs):
+    found = only(sized(inputs, (2048, 2048, 0.1), (2048, 2048, 0.2)))
+    assert found.kind == "check"
+    assert found.title == (
+        "Same number of pixels, but not the same area: 205 × 205 to 410 × 410 µm"
+    )
+    assert found.found == (
+        "Every image has 2048 × 2048 pixels (height × width), but the size of a pixel goes from "
+        "0.1 µm to 0.2 µm. So the largest image shows 4 times the area of the smallest (41,943 to "
+        "167,772 µm²). A larger area can hold more objects. The same object does not cover the "
+        "same number of pixels in every image."
+    )
+    assert any("per area, not per image" in s for s in found.steps)
+    assert found.steps[0].startswith("Check the pixel sizes")
+
+
+def test_the_same_area_with_other_pixels_is_a_note(inputs):
+    found = only(sized(inputs, (1024, 1024, 0.2), (2048, 2048, 0.1)))
+    assert found.kind == "know"
+    assert found.title == "The images show the same area, with different numbers of pixels"
+    assert "from 1024 × 1024 to 2048 × 2048 pixels" in found.found
+    assert "every image shows about the same area (41,943 µm²)" in found.found
+    assert not any("per area" in s for s in found.steps)
+    assert any("in µm, not in pixels" in s for s in found.steps)
+
+
+def test_a_larger_image_with_the_same_pixel_is_another_area(inputs):
+    found = only(sized(inputs, (200, 200, 0.5), (400, 400, 0.5)))
+    assert found.kind == "check"
+    assert found.title == "The images do not show the same area: 100 × 100 to 200 × 200 µm"
+    assert "but a pixel has the same size in all of them (0.5 µm)" in found.found
+    assert "does not cover the same number of pixels" not in found.found
+    assert "Check the pixel sizes" not in text(found)
+
+
+@pytest.mark.parametrize(
+    ("width", "kind", "title"),
+    [
+        (125, "check", "The images do not show the same area"),
+        (124, "know", "The images show slightly different areas"),
+        (101, "know", "The images show the same area, but differ in height or width"),
+    ],
+)
+def test_the_limit_is_on_the_area(inputs, width, kind, title):
+    found = only(sized(inputs, (100, 100, 0.3), (100, width, 0.3)))
+    assert (found.kind, found.title.split(":")[0]) == (kind, title)
+
+
+def test_turned_images_show_the_same_area(inputs):
+    found = only(sized(inputs, (100, 200, 0.5), (200, 100, 0.5)))
+    assert (found.kind, found.title) == (
+        "know",
+        "The images show the same area, but differ in height or width",
+    )
+    assert "from 100 × 200 to 200 × 100 pixels" in found.found
+
+
+def test_height_and_width_follow_the_roles(inputs):
+    found = sized(inputs, (100, 200, (0.5, 0.25)), (100, 800, (0.5, 0.25)))
+    files = tuple(
+        replace(f, shape=f.shape[::-1], roles=f.roles[::-1], axes=f.axes[::-1])
+        for f in found.manifest.files
+    )
+    turned = replace(found, manifest=replace(found.manifest, files=files))
+    assert only(turned) == only(found)
+    assert "50 × 50 to 50 × 200 µm" in only(found).title
+    assert "(0.5 × 0.25 µm)" in only(found).found
+
+
+def test_without_any_pixel_size_the_one_card_speaks_of_pixels(inputs):
+    found = only(sized(inputs, (100, 100, None), (300, 300, None)))
+    assert found.kind == "check"
+    assert found.title == f"{GIVE}2 of 2 images have none, and the images differ in size"
+    assert "from 100 × 100 to 300 × 300 pixels (height × width): the largest has 9 times as " in (
+        found.found
+    )
+    assert "Whether all the images show the same area is not known." in found.found
+    assert "µm" not in text(found)
+    assert found.steps[-1] == (
+        "Until then, do not compare numbers or totals per image: some images may show a larger "
+        "area than others."
+    )
+
+
+def test_the_same_pixels_without_a_size_only_ask_for_it(inputs):
+    found = only(sized(inputs, (64, 64, None), (64, 64, None)))
+    assert found.title == f"{GIVE}2 of 2 images have none"
+    assert found.found == "Without it, nothing in these images can be measured in micrometres."
+    assert (len(found.steps), found.body) == (3, "")
+
+
+def test_some_pixel_sizes_missing_is_one_card_naming_the_images(inputs):
+    same = only(sized(inputs, (64, 64, 0.5), (64, 64, None)))
+    assert same.title == f"{GIVE}1 of 2 images has none"
+    assert "Whether all the images show the same area is not known." in same.found
+    assert "not known</td>" in same.body
+    assert "drug/rep1/1.tif" in same.body or "ctrl/rep1/1.tif" in same.body
+    other = only(sized(inputs, (64, 64, 0.5), (64, 64, 1.0), (64, 64, None)))
+    assert other.title == f"{GIVE}1 of 3 images has none, and the others do not show the same area"
+    assert "The 2 images with a pixel size show from 1,024 to 4,096 µm²." in other.found
+    assert "the size of a pixel goes from 0.5 µm to 1 µm" in other.found
+    assert other.found.endswith("The area of the other images is not known.")
+    assert other.steps[-1].endswith("some images show a larger area than others.")
+
+
+@pytest.mark.parametrize(
+    ("images", "told"),
+    [
+        (((64, 64, 0.5), (64, 64, 1.0)), {"different_pixel_sizes"}),
+        (((64, 64, 0.5), (64, 32, 0.5)), {"different_sizes"}),
+        (((64, 64, 0.5), (32, 32, 1.0)), {"different_sizes", "different_pixel_sizes"}),
+        (((64, 64, 0.5), (64, 64, None)), {"missing_pixel_size"}),
+        (((64, 64, None), (64, 32, None)), {"different_sizes"}),
+        (((64, 64, 0.5), (64, 32, 1.0), (64, 64, None)), set(CODES)),
+    ],
+)
+def test_a_warning_has_its_general_card_unless_this_card_tells_it(inputs, images, told):
+    found = sized(inputs, *images)
+    assert told_codes(found) == told
+    shown = " ".join(a.found for a in actions(found, ()))
+    for code in CODES:
+        assert (f"of this kind ({code})" in shown) is (code not in told)
+
+
+def test_an_older_manifest_or_a_volume_keeps_the_general_cards(inputs):
+    found = sized(inputs, (64, 64, 0.5), (64, 64, 1.0), (32, 64, None))
+    first, *rest = found.manifest.files
+    for changed in (replace(first, shape=None), replace(first, image_kind="volume")):
+        today = replace(found, manifest=replace(found.manifest, files=(changed, *rest)))
+        assert told_codes(today) == set()
+        assert [a.title for a in size_card(today)] == [f"{GIVE}1 of 3 images has none"]
+        assert size_card(today)[0].body == ""
+        shown = " ".join(a.found for a in actions(today, ()))
+        assert all(f"of this kind ({code})" in shown for code in CODES)
+
+
+def test_a_size_that_gives_no_area_keeps_the_general_cards(inputs):
+    found = sized(inputs, (64, 64, 1e200), (64, 64, 0.5))  # its area is no finite number
+    assert (size_card(found), told_codes(found)) == ([], set())
+
+
+def test_many_sizes_are_folded_smallest_first_and_names_are_escaped(inputs):
+    found = sized(inputs, *((100, 100 + 10 * k, 0.5) for k in range(11, -1, -1)))
+    first, *rest = found.manifest.files
+    files = (replace(first, relative_path="ctrl/<b>.tif"), *rest)
+    body = only(replace(found, manifest=replace(found.manifest, files=files))).body
+    assert body.startswith("<details><summary>All 12 sizes</summary>")
+    assert body.index("<td>2,500</td>") < body.index("<td>5,250</td>")
+    assert "ctrl/&lt;b&gt;.tif" in body and "<b>" not in body
+    few = only(sized(inputs, (100, 100, 0.5), (100, 200, 0.5))).body
+    assert "<details>" not in few
+
+
+def test_a_run_with_mixed_images_has_one_card_for_its_two_warnings(tmp_path):
+    """From the files to the page: the run records both warnings, the page tells them once."""
+    for k, (n, size) in enumerate(((64, 0.5), (64, 1.0), (32, 1.0))):
+        path = tmp_path / "images" / "ctrl" / f"rep{k}" / "a.ome.tif"
+        path.parent.mkdir(parents=True)
+        pixels = np.random.default_rng(k).integers(0, 4000, (n, n), dtype=np.uint16)
+        tifffile.imwrite(
+            path, pixels, ome=True,
+            metadata={"axes": "YX", "PhysicalSizeX": size, "PhysicalSizeY": size},
+        )  # fmt: skip
+    output = tmp_path / "out"
+    result = run_described(tmp_path / "images", AxisMapping("YX", "YX"), output_folder=output)
+    assert result.written
+    assert {"different_sizes", "different_pixel_sizes"} <= {i.code for i in result.issues}
+    page = (output / "report.html").read_text(encoding="utf-8")
+    assert page.count("<h2>The images do not show the same area: 32 × 32 to 64 × 64 µm</h2>") == 1
+    assert "of this kind (different_" not in page
+    assert "different_pixel_sizes" in page  # still in the table of the run's warnings
