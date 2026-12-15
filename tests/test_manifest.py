@@ -34,14 +34,15 @@ def entry(path="cond/rep/a.tif", **kwargs):
         "mtime_ns": 1_700_000_000_123_456_789,
         "labels": ("cond", "rep", "single"),
         "axes": "ZYX",
-        "plane_count": 3,
+        "plane_count": 1,
+        "shape": (1, 6, 8),  # a one-slice Z is a plane image (Spec ADR 0010)
         "roles": ("Z", "Y", "X"),
         "axes_from": "header",
         "position_id": position_id(path),
         "channel_ids": ("DNA",),
         "pixel_sizes": tuple(RecordedSize(role) for role in SIZE_ROLES),  # one per role (#389)
     }
-    return FileEntry(**{**values, **kwargs})
+    return FileEntry(**{**values, **kwargs}).with_acquisition()
 
 
 def manifest(**kwargs):

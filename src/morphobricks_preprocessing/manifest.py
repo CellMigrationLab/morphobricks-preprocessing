@@ -392,7 +392,9 @@ class RunManifest:
                     verify_content=recorded_flag(settings["verify_content"], "verify_content"),
                 ),
                 mapping=AxisMapping(str(mapping["axes"]), tuple(mapping["roles"])),
-                files=tuple(file_from_data(f) for f in data["files"]),
+                # Before the entries: a key of another version is named first.
+                consumer_check=_recorded_consumer(data, version),
+                files=tuple(file_from_data(f, version) for f in data["files"]),
                 **_table_digests(data, version),
                 versions={str(k): str(v) for k, v in data.get("versions", {}).items()},
                 written_at=str(data.get("written_at", "")),
@@ -421,7 +423,6 @@ class RunManifest:
                 lab_links=recorded_lab_links(data.get(LAB_LINKS_KEY)),
                 image_qc=recorded_image_qc(data.get(IMAGE_QC_KEY)),
                 ignored_masks=recorded_ignored(data.get(IGNORED_KEY)),
-                consumer_check=_recorded_consumer(data, version),
                 schema_version=str(data["schema_version"]),
                 manifest_version=str(version),
             )
@@ -435,7 +436,13 @@ class RunManifest:
                 f"{recorded_or_current(data)} manifest records. {RERUN}"
             ) from exc
         except (TypeError, ValueError, AttributeError) as exc:
-            raise ManifestFormatError(f"The manifest is incomplete or malformed: {exc}") from exc
+            raise _malformed(exc) from exc
+
+
+def _malformed(exc: Exception) -> ManifestFormatError:
+    """Return the refusal of manifest data that cannot be read, with the fix."""
+    said = str(exc).rstrip(".")
+    return ManifestFormatError(f"The manifest is incomplete or malformed: {said}. {RERUN}")
 
 
 def recorded_or_current(data: dict) -> str:

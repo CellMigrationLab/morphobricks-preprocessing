@@ -41,13 +41,19 @@ class RecordedSize:
         Its unit as an OME-NGFF name (``"micrometer"``, ``"second"``), or None.
     source
         ``"header"`` or ``"stated"`` with a value; ``"pixels"`` (deliberately uncalibrated,
-        no value); None when nothing gives a size.
+        no value); None when nothing gives a size (``"unknown"`` from ``RunInputs.pixel_sizes``
+        of a version 7 run, Spec ADR 0010 VC4).
+    reason
+        From ``RunInputs.pixel_sizes`` of a version 7 run only: ``"W_AXIS_UNCALIBRATED"`` for a
+        space axis without a length (:func:`.manifest_volume.size_reason`), else None. Derived,
+        and never written by :meth:`to_dict`, the conversion and projection records' form.
     """
 
     role: str
     value: float | None = None
     unit: str | None = None
     source: str | None = None
+    reason: str | None = None
 
     def to_dict(self) -> dict:
         """Return the size as JSON-compatible data."""
@@ -81,14 +87,14 @@ class RecordedSize:
                 f"the pixel size {dict(data)!r} needs a value with the source header or "
                 "stated, and none otherwise"
             )
-        if value is not None and not (_positive(value) and isinstance(unit, str) and unit):
+        if value is not None and not (positive_number(value) and isinstance(unit, str) and unit):
             raise ValueError(
                 f"the pixel size {dict(data)!r} is not a positive, finite number with a unit"
             )
         return cls(role, None if value is None else float(value), unit and str(unit), source)
 
 
-def _positive(value: object) -> bool:
+def positive_number(value: object) -> bool:
     """Return True for a positive, finite JSON number (a boolean or text is not one)."""
     if isinstance(value, bool) or not isinstance(value, int | float):
         return False

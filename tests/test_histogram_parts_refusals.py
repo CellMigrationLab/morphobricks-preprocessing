@@ -148,6 +148,7 @@ def test_planes_of_an_image_apart_go_to_the_whole_read(tmp_path):
         [r for r in rows if r.source_relative_path == b],
     )
     mixed = [r for pair in zip(first, last, strict=True) for r in pair]
+    mixed += [r for r in rows if r.source_relative_path not in (a, b)]  # every image has its rows
     path, manifest = _reordered(clean.output, mixed, tmp_path)
     scan_table(path, manifest, None)  # without findings, nothing needs the images together
     with pytest.raises(PartsUnusable, match="are not together"):
