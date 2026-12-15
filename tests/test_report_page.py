@@ -1,7 +1,7 @@
 """The HTML report page (issue #573, docs/developer/design/html-report.md).
 
 What these tests hold: the page belongs to one verified generation (B1), is published with it
-(B2), shows the masks' states honestly (B3), reads its vignettes within fixed limits and never
+(B2), shows the masks' states honestly (B3), reads its pictures within fixed limits and never
 from a changed image (B4), recomputes the run's findings exactly (B5), and is self-contained,
 escaped and free of absolute paths (section 7).
 """
@@ -21,7 +21,6 @@ from described_tree import check_masks, run_described
 from morphobricks_preprocessing import prefill_mapping, report_kit
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.image_qc import METRICS
-from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.report_page import MAX_PAGE_BYTES, failure_page
 from morphobricks_preprocessing.report_page_model import CHECKED, NO_LONGER, RECOMPUTED, scrub
 from morphobricks_preprocessing.report_page_qc import QC_METRICS, metric_info
@@ -30,7 +29,6 @@ from morphobricks_preprocessing.report_page_source import (
     ReportSourceError,
     recorded_page_inputs,
 )
-from morphobricks_preprocessing.report_page_vignettes import MAX_IMAGES, MAX_READS, vignettes
 from morphobricks_preprocessing.run import pipeline, report_step
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.testing import make_clean_run
@@ -38,7 +36,8 @@ from morphobricks_preprocessing.testing import make_clean_run
 ASSETS = Path(report_kit.__file__).parent / "report_assets"
 BUNDLE_SHA256 = "79542150855a52c567260e3137095dbe2b744e6d702a5cabe67da246942fba7a"
 SECTIONS = (
-    "glance",
+    "todo",
+    "checked",
     "data",
     "identity",
     "repeats",
@@ -49,10 +48,6 @@ SECTIONS = (
     "limits",
     "provenance",
 )
-
-
-def _no_vignettes(inputs, findings):
-    return vignettes((), Path("."), None, False)
 
 
 @pytest.fixture(scope="module")
@@ -120,7 +115,7 @@ def test_the_run_and_the_recomputed_findings_are_equal(tmp_path, monkeypatch):
 
     monkeypatch.setattr(pipeline, "write_run_page", keep)
     clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32))
-    inputs = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")), _no_vignettes)
+    inputs = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")))
     assert inputs.findings.source == RECOMPUTED
     intensity, identity = seen["checks"]
     assert inputs.findings.intensity.issues == intensity.issues
@@ -137,7 +132,7 @@ def test_a_later_report_of_another_generation_is_not_shown(run, tmp_path):
     report = json.loads((out / "discovery_report.json").read_text(encoding="utf-8"))
     report["manifest_sha256"] = "0" * 64
     (out / "discovery_report.json").write_text(json.dumps(report), encoding="utf-8")
-    inputs = recorded_page_inputs(out, run.experiment, ((), (None, "")), _no_vignettes)
+    inputs = recorded_page_inputs(out, run.experiment, ((), (None, "")))
     assert inputs.run_report is None
     assert inputs.run_report_note == RUN_NOTE
 
@@ -148,17 +143,17 @@ def test_an_altered_qc_table_is_refused(run, tmp_path):
     with (out / "image_qc.csv").open("a", encoding="utf-8") as table:
         table.write("\n")
     with pytest.raises(ReportSourceError):
-        recorded_page_inputs(out, run.experiment, ((), (None, "")), _no_vignettes)
+        recorded_page_inputs(out, run.experiment, ((), (None, "")))
 
 
 def test_a_mask_changed_after_validation_is_no_longer_checked(tmp_path):
     # B3: the state follows the validation record, never the file's presence.
     clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32), mask_types=("Cells",))
-    inputs = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")), _no_vignettes)
+    inputs = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")))
     assert {f.state for f in inputs.masks.files} == {CHECKED}
     mask = sorted(clean.masks.rglob("*.tif"))[0]
     os.utime(mask, ns=(1, 1))
-    inputs = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")), _no_vignettes)
+    inputs = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")))
     states = {f.path: f.state for f in inputs.masks.files}
     assert states.pop(mask.relative_to(clean.masks).as_posix()) == NO_LONGER
     assert set(states.values()) == {CHECKED}
@@ -170,7 +165,7 @@ def test_a_changed_representation_record_is_shown_as_no_longer_applying(tmp_path
     data = json.loads(record.read_text(encoding="utf-8"))
     data["masks"]["Cells"]["representation"] = "binary"  # another declaration than today's
     record.write_text(json.dumps(data), encoding="utf-8")
-    inputs = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")), _no_vignettes)
+    inputs = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")))
     assert {f.state for f in inputs.masks.files} == {NO_LONGER}
 
 
@@ -231,31 +226,6 @@ def test_a_binary_refusal_concerns_only_masks_declared_binary():
     assert _concerns(other, "instances")
 
 
-def test_a_changed_image_gives_no_vignette(run, tmp_path):
-    manifest = read_manifest(run.output / "run_manifest.json")
-    entry = manifest.files[0]
-    image = run.experiment / entry.relative_path
-    before = image.stat()
-    try:
-        os.utime(image, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000))
-        shown = vignettes(manifest.files, run.experiment, None, False, (str(run.experiment),))
-    finally:
-        os.utime(image, ns=(before.st_atime_ns, before.st_mtime_ns))
-    refused = {v.path: v for v in shown.items}.get(entry.relative_path)
-    assert refused is not None, "the first image of a condition is always a sample"
-    assert refused.png is None and refused.reason
-    assert str(run.experiment) not in refused.reason
-
-
-def test_vignettes_stay_within_their_limits(run):
-    manifest = read_manifest(run.output / "run_manifest.json")
-    shown = vignettes(manifest.files * 20, run.experiment, None, False)
-    assert shown.shown <= MAX_IMAGES
-    assert sum(len(v.png or b"") for v in shown.items) <= 1_500_000
-    reads = sum(len(manifest.files[0].channel_ids) for v in shown.items if v.png is not None)
-    assert reads <= MAX_READS
-
-
 @pytest.mark.parametrize(
     "text", ["</script><script>alert(1)</script>", "a\"b'c<d>&e", "Ünïcødé ✓", "<!--x-->"]
 )
@@ -313,41 +283,12 @@ def test_an_ome_zarr_label_changed_inside_its_image_is_no_longer_checked(tmp_pat
     assert result.written, result.issues
     output = check_masks(result.output_folder)
     experiment = tmp_path / "exp"
-    before = recorded_page_inputs(output, experiment, ((), (None, "")), _no_vignettes)
+    before = recorded_page_inputs(output, experiment, ((), (None, "")))
     assert {f.state for f in before.masks.files} == {CHECKED}
     labels[:, 5:7, 5:7] = 2
     write_labels(path, {"cells": labels}, "tyx")
-    after = recorded_page_inputs(output, experiment, ((), (None, "")), _no_vignettes)
+    after = recorded_page_inputs(output, experiment, ((), (None, "")))
     assert {f.state for f in after.masks.files} == {NO_LONGER}
-
-
-def test_a_content_change_during_the_read_gives_no_vignette(run, monkeypatch):
-    # Review B3: under verify_content the content digest is checked after the reads too.
-    from morphobricks_preprocessing import report_page_vignettes as module
-
-    manifest = read_manifest(run.output / "run_manifest.json")
-    entry = manifest.files[0]
-    digests = iter([entry.content_sha256, "0" * 64])
-    monkeypatch.setattr(module, "current_content", lambda path, memo=None: next(digests))
-    item, reads = module._vignette(entry, run.experiment, "a sample", (True, 1 << 26))
-    assert item.png is None and item.reason == "its content changed while it was read"
-    assert reads == len(entry.channel_ids) + 2
-
-
-def test_the_vignettes_use_the_recorded_memory_limit(run, monkeypatch):
-    from morphobricks_preprocessing import report_page_vignettes as module
-
-    seen = []
-    real = module.read_plane
-
-    def spy(*args, **kwargs):
-        seen.append(kwargs["memory_limit"])
-        return real(*args, **kwargs)
-
-    monkeypatch.setattr(module, "read_plane", spy)
-    manifest = read_manifest(run.output / "run_manifest.json")
-    vignettes(manifest.files, run.experiment, None, False, memory_limit=12_345_678)
-    assert seen and set(seen) == {12_345_678}
 
 
 def test_the_point_budgets_are_never_exceeded():

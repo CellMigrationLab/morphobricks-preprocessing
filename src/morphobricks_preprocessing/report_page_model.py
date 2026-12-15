@@ -4,7 +4,7 @@ One :class:`PageInputs` holds everything a page shows, all of one recorded gener
 manifest and its SHA-256, the published description, the run's discovery report when it names
 that manifest, the intensity and channel identity reports (the run's own, or recomputed from the
 verified table with the recorded settings, :class:`Findings`), the image QC rows, the masks'
-states (:class:`MaskPage`) and the vignettes (:class:`Vignettes`). :mod:`.report_page_source`
+states (:class:`MaskPage`) and the pictures (:class:`Picture`). :mod:`.report_page_source`
 builds it, during a run from memory and for the mask step from the verified files;
 :mod:`.report_page` renders it. Pure: nothing here reads or writes.
 
@@ -55,13 +55,18 @@ class Findings:
 
 @dataclass(frozen=True)
 class MaskFileState:
-    """One recorded mask file's validation state on the page."""
+    """One recorded mask file's validation state on the page.
+
+    ``changed`` tells the two cases of :data:`NO_LONGER` apart: the file is not the one the run
+    recorded (True), or it is and only the check on record is of an earlier one (False).
+    """
 
     mask_id: str
     path: str
     image: str
     state: str
     message: str = ""
+    changed: bool = False
 
 
 @dataclass(frozen=True)
@@ -97,31 +102,49 @@ class MaskPage:
 
 
 @dataclass(frozen=True)
-class Vignette:
-    """One selected image's preview, or why it is not shown.
+class DrawnMask:
+    """One mask drawn on a picture: a region is tinted outside it, else objects are outlined.
 
-    ``png`` is None when the image was not read (budget) or refused (``reason``). ``why`` is
-    why it was selected; ``plane`` names the plane shown (``"Z 3, T 0"``).
+    ``colour`` is the place of the mask's outline colour, the same one on every picture.
     """
 
+    mask_id: str
     path: str
-    why: str
-    plane: str = ""
-    channels: tuple[str, ...] = ()
-    png: bytes | None = None
-    reason: str = ""
+    region: bool
+    colour: int = 0
 
 
 @dataclass(frozen=True)
-class Vignettes:
-    """The page's vignettes and their counts (design section 7)."""
+class Shot:
+    """One picture the page wants (:mod:`.report_page_shots` plans them, purely).
 
-    items: tuple[Vignette, ...] = ()
-    selected: int = 0
-    shown: int = 0
-    omitted: int = 0
-    refused: int = 0
-    limits: str = ""
+    ``channels`` is one channel ID, or the three of a colour image. The pictures of one
+    ``group`` share their grey range. ``centre`` shows the middle of the plane instead of all
+    of it.
+    """
+
+    key: str
+    path: str
+    channels: tuple[str, ...]
+    group: str = ""
+    masks: tuple[DrawnMask, ...] = ()
+    centre: bool = False
+
+
+@dataclass(frozen=True)
+class Picture:
+    """What :mod:`.report_page_pictures` made of a :class:`Shot`: a PNG, or why there is none.
+
+    ``note`` is what to know about the pixels (flat, not finite, shown at half size).
+    """
+
+    shot: Shot
+    png: bytes | None = None
+    low: float | None = None
+    high: float | None = None
+    plane: str = ""
+    reason: str = ""
+    note: str = ""
 
 
 @dataclass(frozen=True)
@@ -167,8 +190,8 @@ class PageInputs:
         The rows of ``image_qc.csv``; None with ``qc_note`` when not available.
     masks
         The masks' states.
-    vignettes
-        The vignettes.
+    pictures
+        The pictures the page shows, by :attr:`Shot.key`.
     written_by
         ``"the run"`` or ``"the mask step"``.
     roots
@@ -186,7 +209,7 @@ class PageInputs:
     findings: Findings
     qc_rows: tuple[QcRow, ...] | None = None
     masks: MaskPage = field(default_factory=MaskPage)
-    vignettes: Vignettes = field(default_factory=Vignettes)
+    pictures: Mapping[str, Picture] = field(default_factory=dict)
     written_by: str = "the run"
     run_report_note: str = ""
     qc_note: str = ""
@@ -254,12 +277,13 @@ __all__ = [
     "RUN",
     "UNAVAILABLE",
     "Curve",
+    "DrawnMask",
     "Findings",
     "MaskFileState",
     "MaskPage",
     "PageInputs",
+    "Picture",
     "RepeatGroups",
-    "Vignette",
-    "Vignettes",
+    "Shot",
     "scrub",
 ]

@@ -55,7 +55,6 @@ from .report_page_model import (
     MaskPage,
     PageInputs,
     RepeatGroups,
-    Vignettes,
 )
 from .run.generation import published_path
 from .run_inputs import mask_unchanged
@@ -95,21 +94,21 @@ def page_inputs(
     description: Description | None,
     run_report: Mapping,
     findings: Findings,
-    rows: tuple[Sequence[QcRow], MaskPage, Vignettes],
+    rows: tuple[Sequence[QcRow], MaskPage],
     roots: Sequence[str],
     groups: RepeatGroups | None = None,
 ) -> PageInputs:
     """Return the inputs of a page written by a run, from what it holds in memory.
 
     ``manifest_path`` is the staged manifest (read back: it is small), ``run_report`` the
-    run's report as data with its manifest SHA-256, ``rows`` the QC rows, the masks' states and
-    the vignettes; ``groups`` each repeat's pooled pixels, from the run's histogram rows.
+    run's report as data with its manifest SHA-256, ``rows`` the QC rows and the masks' states;
+    ``groups`` each repeat's pooled pixels, from the run's histogram rows.
     """
     from .manifest import read_manifest
 
     manifest = read_manifest(manifest_path)
     sha256 = file_sha256(manifest_path)
-    qc, masks, vignettes = rows
+    qc, masks = rows
     return PageInputs(
         manifest=manifest,
         manifest_sha256=sha256,
@@ -118,7 +117,6 @@ def page_inputs(
         findings=findings,
         qc_rows=tuple(sorted(qc, key=QcRow.order)),
         masks=masks,
-        vignettes=vignettes,
         written_by="the run",
         roots=tuple(roots),
         records_used=_records_used(manifest, sha256, masks, RUN_OWN),
@@ -187,15 +185,25 @@ def mask_page(
             if mask.source_type != entry["type"]:
                 continue
             state = file_status(table, mask_id, mask.source_type, mask.representation, entry)
-            message = ""
+            message, changed = "", False
             if state == CHECKED and not _unchanged(manifest, entry):
-                state, message = NO_LONGER, "the file changed after it was recorded"
+                state, changed = NO_LONGER, True
             issue = refused.get(entry["path"])
             if state != CHECKED and issue is not None and _concerns(issue, mask.representation):
-                state, message = REFUSED, issue.message
+                state, message, changed = REFUSED, issue.message, False
             elif state != CHECKED:
-                state = NO_LONGER if _stale(table, mask_id, mask, entry["path"]) else NOT_CHECKED
-            files.append(MaskFileState(mask_id, entry["path"], entry["image"], state, message))
+                # A mask step does not list a deleted file, so its record alone would not say so.
+                changed = not _unchanged(manifest, entry)
+                stale = changed or _stale(table, mask_id, mask, entry["path"])
+                state = NO_LONGER if stale else NOT_CHECKED
+            if state == NO_LONGER:
+                message = (
+                    "the file changed, or is missing, since the run recorded it"
+                    if changed
+                    else "the check on record is of an earlier file or declaration"
+                )
+            found = MaskFileState(mask_id, entry["path"], entry["image"], state, message, changed)
+            files.append(found)
     report, note = relationships
     found = output / MASK_REPORT_FILENAME
     shown = report is not None and found.is_file() and not found.is_symlink()
@@ -257,13 +265,11 @@ def recorded_page_inputs(
     output: Path,
     experiment_root: Path | None,
     masks: tuple[Sequence[ValidationIssue], tuple[MaskReport | None, str]],
-    vignettes: object,
 ) -> PageInputs:
     """Return the inputs of a page the mask step writes, from the verified output folder.
 
-    ``masks`` is the step's refusals and its relationships (or None with why not);
-    ``vignettes`` is called as ``vignettes(run_inputs, findings)`` and returns
-    :class:`.report_page_model.Vignettes` (it uses the run's manifest and experiment folder).
+    ``masks`` is the step's refusals and its relationships (or None with why not).
+    The pictures are added by the caller (:func:`.report_page_pictures.read_pictures`).
 
     The histogram table is read in parts (:func:`.report_page_table.scan_table`, roadmap A3),
     with the same checks and the same results as a whole read; a table the parts cannot give
@@ -277,10 +283,10 @@ def recorded_page_inputs(
     """
     output = Path(output).resolve()  # a relative folder would scrub ordinary words
     try:
-        return _page_from(output, experiment_root, masks, vignettes, _in_parts)
+        return _page_from(output, experiment_root, masks, _in_parts)
     except PartsUnusable as exc:
         logger.warning("The mask step reads %s whole, not in parts: %s", output.name, exc)
-        return _page_from(output, experiment_root, masks, vignettes, _whole)
+        return _page_from(output, experiment_root, masks, _whole)
 
 
 def _in_parts(output: Path, experiment_root: Path | None) -> tuple[object, _Rows]:
@@ -340,7 +346,6 @@ def _page_from(
     output: Path,
     experiment_root: Path | None,
     masks: tuple[Sequence[ValidationIssue], tuple[MaskReport | None, str]],
-    vignettes: object,
     read: Callable[[Path, Path | None], tuple[object, _Rows]],
 ) -> PageInputs:
     """Return the page's inputs, the generation verified and its table read by ``read``."""
@@ -370,7 +375,6 @@ def _page_from(
         findings=findings,
         qc_rows=qc,
         masks=mask_states,
-        vignettes=vignettes(inputs, findings),
         written_by="the mask step",
         roots=tuple(r for r in roots if r),
         records_used=_records_used(

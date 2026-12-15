@@ -27,20 +27,23 @@ only check that a dataset is current.
 | Look | MorphoCoverage's, from copied generic components (section 8). No dependency on MorphoCoverage. |
 | Plots | Plotly, from the plotly.js 4.1.1 Cartesian bundle MorphoCoverage vendors, copied byte for byte with its licence and version note (`report_assets/`, SHA-256 checked by a test). No Python Plotly package, no network. Python builds deterministic plot specifications from the recorded data (every statistic computed in Python); the page's script only draws and handles interaction, following MorphoCoverage's conventions, colours and controls (owner, 12 December 2026, superseding "SVG"). |
 | Masks | One page. The mask step refreshes it through the same renderer, under the output lock. |
-| Vignettes | Fixed limits (section 7), not a setting. No mask overlays in this version. |
+| Pictures | Fixed limits (section 7), not a setting. With mask outlines since 15 December 2026 (section 3b). |
 | QC metrics | Descriptive only, through a presentation registry (section 6). No new QC check. |
 | Manifest | The page is not recorded in the manifest: it is a derived presentation that the mask step may rewrite, and it names the manifest itself. It records the manifest and the other records it used. |
 | Rebuild API | None in this version. |
 
 ## 3. Reading order and statuses
 
+Since 15 December 2026 the page opens with what to look at before the analysis (section 3b); the
+sections below follow, folded, under "All the details".
+
 | # | Section | Shows |
 |---|---|---|
-| 1 | At a glance | One row per section: its chips and one sentence, linking to it. |
+| 1 | Before you analyse; What was checked | Section 3b. |
 | 2 | The data | Conditions, repeats, images, image type, calibration (X and Y both recorded; sizes and sources), dimensions (stored axes, roles, planes per image; the manifest records no plane size in pixels), completeness; the run's metadata warnings. |
 | 3 | Channel identity | Declared channels, header names when recorded, the channels each technical repeat was read with (channel IDs and header names, in stored order), the consistency check's findings, what it did not compare, and its limits. |
 | 4 | Biological repeats | The repeat-level intensity check; image medians per repeat; each repeat's pooled percentiles (`report.group_summaries`) and cumulative distribution (`intensity.repeat_distributions`, thinned to 128 points), one channel per tab. A channel in only some planes of a repeat is not pooled (`A_SCOPE_INCOMPLETE`), and said so. |
-| 5 | Images to check | Flagged images with their reasons and values; their vignettes. |
+| 5 | Images to check | Flagged images with their reasons and values (their pictures are in section 3b's card). |
 | 6 | Image QC metrics | Every recorded metric, one per selector entry: values per image (Plotly), missing values with their reasons. |
 | 7 | Masks | Recorded masks, their validation state, refusals, and suggested relationships. |
 | 8 | Conditions | Counts per condition; one point per biological repeat (its pooled median), grouped by condition, with the unit named: a condition with more images does not weigh more, while within a repeat an image with more pixels does. No comparison or test. |
@@ -66,7 +69,7 @@ sentences wrong or missing. `report_page_design` words, from recorded facts only
 | Topic | Rule |
 |---|---|
 | Biological repeats | The declared repeat groups (as `discovery_report.repeats_text`, issue #456), never condition × repeat folder. Without declared groups: "not declared". |
-| Can conditions be compared? | Said in "At a glance" and "Conditions", from the number of repeats per condition only: one repeat can describe a difference, not show that it is reproducible. A channel imaged in fewer repeats than its condition is named. No condition is compared and no test is made. |
+| Can conditions be compared? | Said in "What was checked" and "Conditions", from the number of repeats per condition only: one repeat can describe a difference, not show that it is reproducible. A channel imaged in fewer repeats than its condition is named. No condition is compared and no test is made. |
 | Missing pixel size | *Please check*, with what it prevents and how to state it. |
 | Notes | `NOTE_CODES` (hard links, near-square pixels, planes read in blocks, SVS baseline only) are listed as notes and do not count as warnings. The run's own report is unchanged. An error is never a note. |
 | Masks | *Format checked*, never green: the representation is checked, not whether the mask fits its image. |
@@ -74,6 +77,46 @@ sentences wrong or missing. `report_page_design` words, from recorded facts only
 | Z projection | Said in "The data" when the manifest records one. |
 
 The plane size in pixels is still missing: no record holds it (a manifest change).
+
+### 3b. Action first (owner decision of 15 December 2026)
+
+The owner asked for "actionable items and plots" in place of long tables, saw a prototype on two
+real runs and approved it. The page is now, in this order:
+
+1. **Before you analyse: N things to look at.** One line per action, each a link to its card.
+2. **What was checked.** The sentence on comparing conditions; the sections with nothing found
+   (green only under the rule above), then those not checked or checked in part.
+3. **One card per action** (`report_page_actions`): what was found, *What to do* in two or three
+   steps, and the plot or the pictures that show it.
+4. **Two overview plots** (`report_page_svg`): how far the repeats differ, by channel and
+   condition; and every image as one square against the middle image of its condition. Without
+   masks, one example image per condition too.
+5. **All the details**: the sections of the table above, unchanged, folded.
+
+| Action | From | Shown with |
+|---|---|---|
+| One repeat is the dimmest in every condition compared | Normalization's comparisons, all named, the same single dimmest repeat, two or more conditions. Channel-identity warnings of the same channel and repeat are counted here, not listed again. | One point per image; one condition in each repeat with one grey range |
+| Images that stand out | The image outlier warnings, ranked by how many times the image is brighter or dimmer than the median of the others of its repeat, in a measurement the warning names (a value of 0 among images above 0 comes first, without a ratio) | Ranked bars; the first 6 beside a typical image; all in a folded table |
+| Repeats differ in a channel | The other named comparisons | One line per channel and measurement |
+| Channels may be swapped; a channel does not look like itself | The remaining channel-identity findings (a possible swap is never counted under a dim repeat) | Their messages |
+| Pixel size missing; a channel not in every repeat; masks refused or changed | The recorded facts of sections 2 and 7 | The steps |
+| See whether the masks follow the image | Any image mask | One field per condition with outlines (a region: blue outside it) |
+| Anything else recorded as a warning or error | Its own message, images and suggested action, one card per code | Every message; each with its own action when they differ |
+
+Rules:
+
+- **Nothing is dropped.** Every recorded warning or error is in a card; a section with a finding
+  that no card answers for gets a card pointing to it (tested).
+- **Facts, then steps.** A title says what is measured ("Mito: 2021_04_26 is the dimmest repeat in
+  every condition"). No card names a cause, or says which repeat is the unusual one. Steps are
+  conditional ("if that differed ..."), and no image is excluded and no setting changed by the
+  page.
+- **The ranking orders reading, it judges nothing.** The check's own limit decides what is named.
+- **Cells are not counted as samples.** The plots show images, repeats and conditions only.
+- The four plots are SVG drawn in Python and readable without JavaScript; the name and value of
+  each mark on hover need it. Printing opens every folded part. At most 1,500 points per strip and 4,000 squares in all the image maps; what
+  is left out is said. Colour is never the only sign: ratios are written, and a named image has an
+  outline.
 
 Coverage of the intensity checks is counted from the summaries and the recorded settings:
 
@@ -176,31 +219,42 @@ Missing values are shown with their recorded `blank_reasons`, never as zero. Blo
 (`read_in_blocks`) are drawn as squares and counted per repeat in each figure's table, since tile and focus measures then differ (contract §19). No
 outlier rule, threshold or ranking is applied.
 
-## 7. Vignettes (B4)
+## 7. Pictures (B4; replaced the vignettes on 15 December 2026)
 
-Vignettes use the existing preview machinery (`preview.py`, `preview_render.py`): no second image
-reader. Each vignette is read with the recorded per-file axis mapping, canonical channel IDs and an
-explicit plane (Z, T) named under it.
+`report_page_shots.plan` decides, purely, which pictures the page wants; `report_page_pictures`
+reads them with the package's own readers (`preview.read_plane`, `windows.read_window`,
+`masks.window.read_mask_window`), the recorded per-file axis mapping and an explicit plane (Z, T)
+named under the picture.
 
-- **Selection**, deterministic and deduplicated: images named by an intensity warning, in the
-  warning order; then the first image of each unit named by a channel-identity finding; then one
-  image per biological repeat (the first by path), while the budget lasts.
-- **Fixed limits:** 12 images; 40 reads (a 3-channel image costs 3, and 2 more under `verify_content`); previews
-  reduced to at most 256 px on the long side; 120 kB of PNG per vignette and 1.5 MB in all; the
-  whole page at most 8 MB. A planned read beyond a limit is not made. A strip over 120 kB is
-  encoded once more at half its side from the planes already read (no new read) and labelled
-  "half size"; over the limit again, it is not shown.
+- **Selection**, deterministic, in this order: for up to 3 shared differences between repeats, the
+  condition where it is largest, in up to 4 repeats (the image nearest the repeat's middle value);
+  one field for up to 12 conditions (the first image by path that the outlier check does not name
+  and that has the most of its masks; with masks, a condition without one that may be shown is
+  left out and named); for up to 6 images that stand out, the image and the one nearest the middle
+  value of its repeat, with one grey range.
+- **Channel of a field:** the one its first mask was made from when declared, else the one with the
+  largest measured foreground; a colour image is shown in colour.
+- **Masks:** up to 2, instances first. Objects are outlined on the middle of the plane (half of its
+  side, at most 960 px), where single outlines can be followed; a region (a binary mask) is shown
+  on the whole plane with a blue tint outside it. Labels are never interpolated. A mask has one
+  colour on the whole page. A refused mask, or one that is no longer the file the run recorded,
+  is never drawn. One whose check on record is only older than the run is drawn, and its card
+  asks for the mask step alone.
+- **Fixed limits:** 96 reads (channels, masks, and 2 per image under `verify_content`); at most
+  320 px on the long side; 32 grey levels; 120 kB of PNG per picture, encoded once more at half its
+  side when over, which its caption says; 1.2 MB in all; the whole page at most 8 MiB. The
+  notebook embeds a page up to 4 MB: the page of 216 images in 5 channels with four mask types is
+  just under it (3.94 MB), and that of a larger run is linked by its path instead. A picture over a limit is not shown, and its place
+  says so.
 - **Integrity:** the image's fingerprint is compared with the recorded one before and after the
-  read; under `verify_content` the content digest too, before and after (through a `ContentMemo`,
-  so an unchanged file is hashed once; two more reads counted in the read budget, 40 reads in
-  all). Each plane is read with the run's recorded `memory_limit`. In the run itself the content
-  check is the run's own last step before its commit (`_final_content_check`), which hashes every
-  image after the page is staged. A changed, unreadable or unverifiable image is not shown, and the reason is.
-- **Counts:** selected, shown, omitted (budget) and refused (changed, unreadable) are stated.
-- **Wording:** a vignette is a selected example. For a warning that summarises a whole image (all
-  its Z and T planes), the vignette is labelled "a sample plane" with its coordinates, never
-  evidence of the cause.
-- A refused vignette is not a validation error and does not stop the run.
+  read; under `verify_content` the content digest too (through a `ContentMemo`, so an unchanged
+  file is hashed once). Each mask's fingerprint is compared with the one in the run's manifest,
+  before and after. Every read uses the run's recorded `memory_limit`. In the run itself the
+  content check is the run's own last step before its commit (`_final_content_check`), which
+  hashes every image after the page is staged. A changed, unreadable or unverifiable image or mask
+  is not shown, and the reason is.
+- **Wording:** a picture is an example chosen by a rule, never evidence of the cause.
+- A refused picture is not a validation error and does not stop the run.
 
 ## 8. Visual kit, security and size
 
@@ -215,7 +269,7 @@ Plotly is copied as described in section 2, with MorphoCoverage's figure script 
 - Every label, file name and message is escaped; JSON islands use `json_island`'s escaping.
 - No raw manifest or record is embedded.
 - Bounds: plotted points per figure (at most 4,000) and per page (60,000), never exceeded: past the budget the points named by a warning are kept first while they fit, the others share what is left in proportion to each cluster (largest remainders), and the caption says how many points it draws and how many flagged points it had to leave out (they stay in the tables); a curve keeps at least 16 points, and past the budget whole curves are left out, shifted repeats kept first, the plotly.js bundle once (1.5 MB), table rows (long tables show 20 rows and a button, and are capped at
-  2,000 rows with the count of rows not shown and the file holding them), vignette bytes, page
+  2,000 rows with the count of rows not shown and the file holding them), picture bytes, page
   size. Where a cap applies, the page says so.
 - Without JavaScript every section is readable: tabs and pickers fall back to all panels shown, and each figure has its numbers in a table beside it; only the figures need JavaScript.
 
@@ -260,17 +314,21 @@ mask step, and that the raw page holds no absolute path before G10's masking.
 | Mask validation | Representation and structure checks, not segmentation accuracy. |
 | Mask relationships | Suggestions from geometric evidence, not biological relationships. |
 | Condition overview | Descriptive; the unit is named (one value per image, or per repeat as the mean of its images' medians); no test. |
-| Vignettes | Selected examples, not representative, not the cause of a warning. |
+| Pictures | Examples chosen by a rule, not representative, not the cause of a warning. |
+| A repeat dimmest in every condition | A fact to look up (staining, exposure); it may also be the samples. With two repeats, nothing says which is the unusual one. |
+| Mask outlines | A few examples to look at; no measure of segmentation accuracy. |
 
-No significance test, ranking, exclusion or recommendation to change a scientific setting.
+No significance test, exclusion or recommendation to change a scientific setting. Images that
+stand out are ranked for reading only (section 3b).
 
 ## 12. Scope
 
 In: one renderer used by all routes; the MorphoCoverage look and its vendored plotly.js; navigation; sections 1–10; channel
-and metric selectors; mask states; bounded verified vignettes; limits and provenance; the tests of
+and metric selectors; mask states; bounded verified pictures, with mask outlines; actions and
+overview plots (section 3b); limits and provenance; the tests of
 section 13.
 
-Deferred: mask overlays; channel-swap diagrams; new QC warnings; configurable budgets;
+Deferred: a measure of how well masks fit; channel-swap diagrams; new QC warnings; configurable budgets;
 figure exports; a public rebuild API and data formats; a shared cross-repository kit (a later,
 versioned, vendored MorphoBricks report kit, like the gates); any change to MorphoCoverage.
 
@@ -284,7 +342,7 @@ versioned, vendored MorphoBricks report kit, like the gates); any change to Morp
   unavailable run report.
 - Masks: changed, refused, full rerun and interrupted refresh never show stale validation as
   current.
-- Images changed before or during a vignette read are refused with a reason.
+- Images and masks changed before or during a picture's read are refused with a reason.
 - Missing QC values, too few repeats and unassessed comparisons are shown as such.
 - Escaping of names with markup, quotes, Unicode and `</script>`.
 - Budgets on a large synthetic experiment, with omissions stated.
@@ -313,7 +371,7 @@ the typical and large runs needed the half-size encoding.
 1. *Render from files or memory?* Both, one renderer: memory during the run (no double read),
    verified files for the mask step, with an equality test between them.
 2. *Record the page in the manifest?* No (section 2); the page records the manifest.
-3. *Vignette caps?* Fixed in this version (section 7); a setting later if needed.
+3. *Picture caps?* Fixed in this version (section 7); a setting later if needed.
 4. *Separate mask page?* No: one page, refreshed by the mask step.
 5. *SVG or Plotly?* Plotly, from MorphoCoverage's vendored bundle (owner, 12 December 2026).
 6. *A first QC outlier check?* No; descriptive only.

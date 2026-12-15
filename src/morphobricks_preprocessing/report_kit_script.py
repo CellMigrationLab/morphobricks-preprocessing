@@ -98,6 +98,36 @@ SCRIPT = r"""
       button.setAttribute('aria-expanded', String(open));
     });
   });
+  // Folded sections: their figures are drawn when opened; a link to one opens it.
+  document.querySelectorAll('details').forEach(function (fold) {
+    fold.addEventListener('toggle', function () { if (fold.open) window.mbShown(fold); });
+  });
+  // Printing: every folded part is opened, and closed again afterwards.
+  var closed = [];
+  window.addEventListener('beforeprint', function () {
+    closed = Array.prototype.slice.call(document.querySelectorAll('details:not([open])'));
+    closed.forEach(function (fold) { fold.open = true; });
+  });
+  window.addEventListener('afterprint', function () {
+    closed.forEach(function (fold) { fold.open = false; });
+  });
+  function openTarget() {
+    var target = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+    if (target && target.tagName === 'DETAILS') { target.open = true; target.scrollIntoView(); }
+  }
+  window.addEventListener('hashchange', openTarget);
+  openTarget();
+  // The name and value of a mark of a plot, beside the pointer.
+  var tip = document.createElement('div');
+  tip.id = 'tip'; tip.hidden = true; document.body.appendChild(tip);
+  document.addEventListener('pointermove', function (event) {
+    var mark = event.target.closest && event.target.closest('[data-tip]');
+    tip.hidden = !mark;
+    if (!mark) return;
+    tip.textContent = mark.getAttribute('data-tip').split('|').join('\n');
+    tip.style.left = Math.min(event.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
+    tip.style.top = Math.min(event.clientY + 14, innerHeight - tip.offsetHeight - 8) + 'px';
+  });
   // Light and dark: the viewer's choice wins over the system's.
   var toggle = document.querySelector('.theme-toggle');
   if (toggle) toggle.addEventListener('click', function () {

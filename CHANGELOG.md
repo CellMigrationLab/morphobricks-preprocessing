@@ -10,6 +10,14 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The report page opens with what to do (owner decision of 15 December 2026).** "Before you
+  analyse" lists the things to look at, each with a card: what was found, what to do, and the
+  plot or pictures that show it. Warnings with one cause share a card (a repeat dimmest in every
+  condition, with the channel-identity warnings it gives); images that stand out are ranked and
+  the first six shown beside a typical one; mask outlines are drawn on one field per condition.
+  Two new plots show how far the repeats differ and every image on one map. Every section of the
+  earlier page is still there, folded under "All the details". Every recorded warning is in the
+  list. No check, value or table changes.
 - **Biological repeats are compared from two repeats on (owner decision of 15 December 2026).**
   With normalization's new rule, `repeat_intensity_shift` is given when the brightest repeat of a
   condition is 1.5 times the dimmest or more, in the images' medians or 99.8th percentiles; it

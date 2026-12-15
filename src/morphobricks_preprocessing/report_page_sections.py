@@ -2,7 +2,7 @@
 
 "The data", "Channel identity", "Biological repeats" and "Images to check", each a
 :class:`Section`: its chips (findings and coverage, never one for the other), a one-line
-headline for "At a glance", what it shows and means, and its markup. Pure: everything comes
+headline for "What was checked", what it shows and means, and its markup. Pure: everything comes
 from :class:`.report_page_model.PageInputs`; no value is computed but counts, and each check is
 the run's own (or recomputed with the recorded settings, and said so).
 """
@@ -488,8 +488,8 @@ def _repeat_figure(
     return figure_block(figure_id, caption)
 
 
-def images_section(inputs: PageInputs, vignettes: str) -> Section:
-    """Return "Images to check": the image-level warnings, coverage and the vignettes."""
+def images_section(inputs: PageInputs) -> Section:
+    """Return "Images to check": the image-level warnings and their coverage."""
     intensity = inputs.findings.intensity
     intro = (
         "Images far from the other images of their condition and biological repeat, saturated "
@@ -498,7 +498,7 @@ def images_section(inputs: PageInputs, vignettes: str) -> Section:
         "outlier."
     )
     if intensity is None:
-        body = _note(inputs.findings.reason) + vignettes
+        body = _note(inputs.findings.reason)
         return Section("images", "Images to check", ("none",), "not available", intro, body)
     codes = (*IMAGE_CODES, CHANNEL_WITHOUT_FINITE_PIXELS)
     found = [i for i in intensity.warnings if i.code in codes]
@@ -520,7 +520,6 @@ def images_section(inputs: PageInputs, vignettes: str) -> Section:
     body += _note(f"Limits: {describe_settings(intensity.settings)}.")
     if found or notes:
         body += issues_table([*found, *notes], inputs.roots)
-    body += vignettes
     # Saturation and the finite-pixel checks are per image: some coverage always remains.
     coverage = "partial" if small or notes else "full"
     headline = (
