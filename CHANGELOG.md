@@ -271,6 +271,18 @@ v0.5.1: no run before v0.5.1 is read.)
   it cannot read so, a renamed or changed normalization internal, or a normalization version
   other than the reviewed one (`histogram_parts.REVIEWED_NORMALIZATION`) is read whole, as
   before, with a warning logged. Contract §9.5.
+- **An app can say which pixel sizes it needs, and they are checked early (Spec ADR 0009 and ADR
+  0010; roadmap C3, part 3).** `requires_calibration` in a consumer manifest is in effect: the
+  run, or the description, is refused before any pixel is read when an image has no size in a
+  length unit along an axis the app needs, naming the app, each image and each axis. `z` concerns
+  volumes only, which are still refused for everyone. `calibration.csv` is read again just before
+  publication: edited since the check, it is refused. New for bricks:
+  `RunInputs.check_consumer(...)`, a brick's own guard of what it declares, and
+  `capabilities_for(volume_support)`.
+- **The run report says which images have no pixel size (`W_AXIS_UNCALIBRATED`).** One warning for
+  the run, with the images, what it means (lengths and areas only in pixels) and where to give
+  the size; it blocks nothing. The report page keeps its one card
+  *Give the pixel size*. A run where every image has a size writes the same report as before.
 - **Run manifest version 7 also records the size of every image and its calibration (Spec ADR
   0010; roadmap C3, part 1).** Every entry of `files` has `shape`, `z_count`, `t_count`,
   `c_count`, `image_kind`, `plane_statistics` and `statistics_rows`; its `pixel_sizes` say

@@ -20,9 +20,8 @@ offending value (AQ13):
    (``E_ID_NOT_NFC``, never normalized).
 5. *Semantics*: ``E_DUPLICATE_VALUE``, then ``E_CONSUMER_RULE_CONTRADICTION``.
 
-These are the file rules only. Whether preprocessing can apply a valid file now (a non-empty
-``requires_calibration`` before ADR 0009 prerequisite P-3, a ``[snapshot]``) is decided at
-discovery (:mod:`.consumer_discovery`), not here.
+These are the file rules only. Whether preprocessing can apply a valid file now (its
+``[snapshot]``) is decided at discovery (:mod:`.consumer_discovery`), not here.
 """
 
 from __future__ import annotations

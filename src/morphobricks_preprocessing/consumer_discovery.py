@@ -22,9 +22,9 @@ no ``import``, no ``EntryPoint.load``, no ``importlib.metadata`` and no ``find_s
 A valid manifest with a ``[snapshot]`` is verified against the installed members of its group
 (:mod:`.consumer_snapshot`); a stale snapshot makes the consumer unavailable. A metadata source
 the reader cannot account for makes the search **incomplete**: every consumer is unavailable,
-with the source named; a run with no consumer named is unaffected (owner answer O1). A
-non-empty ``requires_calibration`` stays ``E_CONSUMER_RULE_NOT_IN_EFFECT`` until ADR 0009
-prerequisite P-3.
+with the source named; a run with no consumer named is unaffected (owner answer O1). Every rule
+of a valid manifest is in effect, ``requires_calibration`` included (ADR 0009 prerequisite P-3:
+the calibration record of ADR 0010).
 
 Each ID is then classified over **all** its candidates (:func:`classify`): a **conflict**
 (``R_CONSUMER_MANIFEST_CONFLICT``: IDs that differ only by case, two declaring distributions, or
@@ -66,7 +66,6 @@ AVAILABLE = "available"
 UNSAFE_SOURCE = "E_CONSUMER_SOURCE_UNSAFE"
 ENTRY_POINT = "E_CONSUMER_ENTRY_POINT"
 ID_MISMATCH = "E_CONSUMER_ID_MISMATCH"
-NOT_IN_EFFECT = "E_CONSUMER_RULE_NOT_IN_EFFECT"
 SNAPSHOT_STALE = "E_CONSUMER_SNAPSHOT_STALE"
 
 
@@ -274,12 +273,6 @@ def read_candidate(
     manifest = reading.manifest
     if manifest is not None and manifest.consumer != consumer:
         found.append(f"{ID_MISMATCH}: declared {consumer!r}, the file says {manifest.consumer!r}")
-    if manifest is not None and manifest.dimensions["requires_calibration"]:
-        axes = ", ".join(manifest.dimensions["requires_calibration"])
-        found.append(
-            f"{NOT_IN_EFFECT}: requires_calibration = [{axes}] takes effect only with Spec ADR "
-            "0009 prerequisite P-3 (the validated calibration record of ADR 0010)"
-        )
     return Candidate(consumer, source, READ, reading.sha256, reading, tuple(found))
 
 

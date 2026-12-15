@@ -23,6 +23,7 @@ from morphobricks_preprocessing.manifest import ManifestFormatError, read_manife
 from morphobricks_preprocessing.metadata import inspect_images
 from morphobricks_preprocessing.physical_check import UnitKey, check_physical
 from spec_pin import fixtures
+from volume_tree import calibrate_all
 
 V01 = next(f for f in fixtures("valid") if f.name.startswith("v01_"))
 DESCRIPTION = description_from_bytes(V01.data)
@@ -88,6 +89,7 @@ def test_the_run_lists_the_unnamed_and_the_partly_named_image_exactly(tmp_path):
 
 def test_the_report_text_and_json_show_them(tmp_path):
     root, out, by_unit = _run(tmp_path)
+    calibrate_all(out)  # else the images without a pixel size are named too
     run_described(root, MAPPING, output_folder=out)
     text = (out / "discovery_report.txt").read_text(encoding="utf-8")
     assert "Images without header channel names: 2 images in 2 units" in text
