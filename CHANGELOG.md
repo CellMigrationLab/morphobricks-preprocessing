@@ -340,7 +340,7 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
-- **An incomplete mask file could be read as its first slice, without an error. Releases v0.3.2 to
+- **An incomplete mask file could be read as its first slice, without an error. Releases v0.2.0 to
   v0.10.1 are affected (PR #712).** When the end of an uncompressed ImageJ/Fiji or OME-TIFF stack
   is missing (an interrupted copy or download, a full disk), the file still opens, but as one 2-D
   image: its first slice or time point. Complete files were never affected, nor were results
@@ -352,17 +352,24 @@ v0.5.1: no run before v0.5.1 is read.)
   - your own script called `read_mask_file` without `z` or `t`, or `masks.read_mask` with a mask
     found before the file was cut: it got the first slice, for every slice asked.
 
-  These cases were tried on releases from v0.5.2 to v0.10.1. For v0.3.2 to v0.5.1 only the reader
-  itself was tried, so with those, check every mask stack.
+  All these cases were tried on releases from v0.5.2 to v0.10.1. For v0.3.2 to v0.5.1 only finding
+  and reading a mask was tried, and for v0.2.0 to v0.3.1 only the first case: those releases
+  refused a complete stack (`mask_not_2d`) and accepted the cut one. If you used a release before
+  v0.5.2, check every mask.
 
   **To check your data:** open each mask stack in Fiji and compare the number of slices or time
   points with the number expected, or compare the file's size with the original's; or run `check`
   with this version, which refuses such a mask (`unreadable_mask`). If one is incomplete, copy or
-  save it again and run preprocessing and the mask step again. Now a mask whose header shows that
+  save it again and run preprocessing and the mask step again. `check` cannot find a mask that
+  `convert-mask` made from an incomplete one, because the new file is a complete 2-D mask: convert
+  again every mask made from it. Then repeat the measurements made with these masks in the other
+  bricks.
+
+  Now a mask whose header shows that
   more should follow is refused when it is checked and when it is read, and so is a mask that no
   longer has the axes and shape it had when it was checked; the message names the file. Not
-  noticed: a file cut exactly after its first slice with nothing left to show it, and a file of
-  full length whose missing part was filled with zeros. Contract §15.
+  noticed: an ImageJ stack with one header for all slices that ends less than one row of pixels
+  after its first slice, and a file of full length whose missing part was filled with zeros. Contract §15.
 - **One plane of a mask that keeps many planes together no longer reads them all (#71; owner
   decision of 15 December 2026).** A volumetric TIFF page, or the one page of a Fiji stack over
   4 GiB, was decoded whole for each plane by `RunInputs.read_mask`, `read_objects`,

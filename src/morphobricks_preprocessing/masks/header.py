@@ -134,6 +134,8 @@ def refuse_incomplete(
     slice alone: a 2-D mask like any other. Its header shows what is missing: the link to a next
     page that is not in the file, or the ImageJ count of several planes over more pixels than the
     one page holds. A complete 2-D mask whose description was copied from a stack has neither.
+    Not noticed: an ImageJ stack with one page for all slices that ends less than one row of pixels
+    after its first slice.
 
     Raises
     ------

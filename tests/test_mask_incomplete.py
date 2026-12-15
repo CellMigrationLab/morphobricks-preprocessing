@@ -218,9 +218,9 @@ def test_an_empty_tile_is_background(tmp_path, compression, tags):
     with tifffile.TiffFile(path, mode="r+") as tif:
         for tag in tags:
             values = list(tif.pages[0].tags[tag].value)
-            values[0] = 0
+            values[1] = 0  # not the first: the tiles after it would move into its place
             tif.pages[0].tags[tag].overwrite(values)
     expected = DATA[0].copy()
-    expected[:32, :16] = 0
+    expected[:32, 16:32] = 0
     np.testing.assert_array_equal(read_mask_file(path, z=0), expected)
     np.testing.assert_array_equal(read_mask_file(path, z=1), DATA[1])
