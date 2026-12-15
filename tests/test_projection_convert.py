@@ -446,6 +446,43 @@ def test_a_mask_that_could_belong_to_two_images_stops_the_projection(tmp_path):
     assert "ambiguous_mask" in issue.message and issue.paths == ("ctrl/r1/a_b_cells.tif",)
 
 
+def _two_folders_of_ambiguous_masks(tmp_path):
+    """Images ``a`` and ``a_b`` in two repeats, each with a 3-D mask that could be of either."""
+    names = tuple(f"ctrl/{repeat}/{name}.tif" for repeat in ("r1", "r2") for name in ("a", "a_b"))
+    stack_experiment(tmp_path / "exp", names=names)
+    masks = tmp_path / "masks"
+    for repeat in ("r1", "r2"):
+        write_mask(masks / "ctrl" / repeat / "a_b_cells.tif", (5, 8, 9), "ZYX")
+    return names, masks
+
+
+def _ambiguous_refusal(result, copies):
+    """The refusal of #563 beside the warning that names the excluded images; nothing written."""
+    assert codes(result.issues) == ["projection_masks_unverified", "excluded_images"]
+    assert not result.written and (not copies.exists() or not tree_files(copies))
+    return result.issues[0]
+
+
+def test_a_mask_that_could_only_belong_to_excluded_images_is_ignored(tmp_path):
+    """Owner decision 11 of 15 December 2026; the one touching an image in use still refuses."""
+    names, masks = _two_folders_of_ambiguous_masks(tmp_path)
+    result, copies = _project_with_masks(tmp_path, masks, exclude=names[:2])
+    issue = _ambiguous_refusal(result, copies)  # r2 is in use: its mask alone is named
+    assert issue.paths == ("ctrl/r2/a_b_cells.tif",)
+    assert "ctrl/r1/a_b_cells.tif" not in issue.message
+    (masks / "ctrl" / "r2" / "a_b_cells.tif").unlink()
+    result, _ = _project_with_masks(tmp_path, masks, exclude=names[:2])
+    assert result.written, result.issues
+    assert result.projected == names[2:]
+
+
+@pytest.mark.parametrize("excluded", ["ctrl/r1/a.tif", "ctrl/r1/a_b.tif"])
+def test_a_mask_ambiguous_between_an_excluded_image_and_one_in_use_is_refused(tmp_path, excluded):
+    names, masks = _two_folders_of_ambiguous_masks(tmp_path)
+    result, copies = _project_with_masks(tmp_path, masks, exclude=[excluded, *names[2:]])
+    assert _ambiguous_refusal(result, copies).paths == ("ctrl/r1/a_b_cells.tif",)
+
+
 def test_a_mask_behind_a_link_out_of_the_folder_stops_the_projection(tmp_path):
     stack_experiment(tmp_path / "exp", names=NAMES[:1])
     outside = tmp_path / "elsewhere" / "a.tif"

@@ -11,7 +11,9 @@ A scan that could not look at every mask of the images to project is no proof th
 are 2-D (issue #563): the masks folder missing or refused (:data:`UNSCANNED_CODES`), masks
 that could not be paired with one image or were not followed (:data:`UNPAIRED_CODES`), or a
 mask of an image to project whose header could not be read (unreadable, or stored with a
-lossy codec) refuse the projection too (``projection_masks_unverified``). Other mask
+lossy codec) refuse the projection too (``projection_masks_unverified``). A mask that could
+belong to several images is ignored when all of them are excluded, and refuses the projection
+when one of them is in use (owner decision of 15 December 2026). Other mask
 problems (a size that differs from the image, missing masks, masks of other images) are
 left to the run that uses the masks.
 """
@@ -38,7 +40,8 @@ UNSCANNED_CODES = FOLDER_CODES
 
 UNPAIRED_CODES = frozenset({"ambiguous_mask", *LINK_CODES})
 """The errors about mask files that are not paired with one image, or not followed: any of
-them could be a mask of an image to project."""
+them could be a mask of an image to project (but an ambiguous mask of excluded images only,
+:attr:`.masks.MaskInventory.ambiguous_excluded`)."""
 
 
 def projection_mask_issues(
@@ -98,7 +101,8 @@ def projection_mask_issues(
 def _unverified(inventory: MaskInventory, images: Collection[str]) -> dict[str, list[str]]:
     """Return why masks of the images to project could not be looked at: paths by code.
 
-    A mask of another image (an excluded one, or one not projected) is not counted. A mask
+    A mask of another image (an excluded one, or one not projected) is not counted, nor one
+    that could only belong to one of several excluded images. A mask
     whose header was not read is listed under the inventory's error that names it
     (``unreadable_mask``, ``mask_lossy_codec``).
     """
@@ -107,7 +111,11 @@ def _unverified(inventory: MaskInventory, images: Collection[str]) -> dict[str, 
     for issue in inventory.issues:
         if not issue.is_error:
             continue
-        if issue.code in UNSCANNED_CODES | UNPAIRED_CODES:
+        if issue.code == "ambiguous_mask":
+            named = [path for path in issue.paths if path not in inventory.ambiguous_excluded]
+            if named:
+                found.setdefault(issue.code, []).extend(named)
+        elif issue.code in UNSCANNED_CODES | UNPAIRED_CODES:
             found.setdefault(issue.code, []).extend(issue.paths)
         elif unread.intersection(issue.paths):
             found.setdefault(issue.code, []).extend(sorted(unread.intersection(issue.paths)))

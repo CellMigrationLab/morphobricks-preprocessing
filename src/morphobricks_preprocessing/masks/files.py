@@ -99,11 +99,12 @@ def find_masks(
     issues: list[ValidationIssue] = []
     files: list[MaskFile] = []
     folder = None
+    of_excluded: list[str] = []
     if masks_folder is not None:
         folder = Path(masks_folder).resolve()
         issues.extend(_folder_issues(folder, discovery.root, output_folder))
         if not has_errors(issues):
-            found, extra = _folder_masks(folder, discovery, images)
+            found, extra = _folder_masks(folder, discovery, images, of_excluded)
             files.extend(found)
             issues.extend(extra)
     found, unreadable = _label_masks(discovery.root, images)
@@ -125,6 +126,7 @@ def find_masks(
         types=types,
         files=tuple(files),
         issues=tuple(sorted(issues, key=lambda issue: (not issue.is_error, issue.code))),
+        ambiguous_excluded=tuple(sorted(of_excluded)),
     )
 
 
@@ -144,14 +146,18 @@ def _folder_issues(
 
 
 def _folder_masks(
-    folder: Path, discovery: DiscoveryResult, images: Collection[str]
+    folder: Path,
+    discovery: DiscoveryResult,
+    images: Collection[str],
+    ambiguous_excluded: list[str] | None = None,
 ) -> tuple[list[MaskFile], list[ValidationIssue]]:
     """Pair the TIFF files of the masks folder with the images, in either layout.
 
     A file is a mask of an image when its path is ``<type>/<image's folders>/<image name>`` (one
     folder per mask type) or ``<image's folders>/<image name>_<type>`` (the type after the
     image name, as segmentation tools often write it). Each file is read the way that matches
-    an analysed image; a file matching two images or both layouts is refused, never guessed.
+    an analysed image; a file matching two images or both layouts is refused, never guessed
+    (those that match excluded images only are also added to ``ambiguous_excluded``).
     A mask matching no image is the warning ``mask_without_image``, and a mask of an excluded
     image the warning ``mask_of_excluded_image``: neither is used (design v0.4 §3 keeps the
     severity of every existing check). ``images`` are the analysed images' paths (excluded
@@ -199,6 +205,9 @@ def _folder_masks(
             files.append(MaskFile(found[0][0], found[0][1], mask_path, FOLDER))
         else:
             (ambiguous if found else unpaired).append(mask_path)
+            if found and ambiguous_excluded is not None:
+                if not any(image in images for image, _ in found):
+                    ambiguous_excluded.append(mask_path)
     issues = [*links.issues(), *_layout_issues(loose, unpaired), *_excluded_issues(excluded)]
     issues += _hidden_issues(hidden)
     if ambiguous:

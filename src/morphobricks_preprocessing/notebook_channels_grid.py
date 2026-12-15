@@ -210,6 +210,7 @@ class TagGrid(_GridSummary):
         else:
             self.matrix.take_back()  # the strict page's draft: a header pre-tag needs its click
         self.matrix.sync_statement()
+        self.matrix.keep_tick()  # a tick the draft cannot record yet survives a reopen
         self.refresh()
         self._on_change()
 

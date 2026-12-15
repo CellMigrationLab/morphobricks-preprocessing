@@ -137,12 +137,16 @@ class MaskInventory:
         One entry per mask, sorted by image then type.
     issues
         Errors and warnings about the masks.
+    ambiguous_excluded
+        The masks named by the error ``ambiguous_mask`` that could belong to excluded images
+        only (paths, sorted): no image in use is among the images each could be a mask of.
     """
 
     folder: Path | None
     types: tuple[str, ...] = ()
     files: tuple[MaskFile, ...] = ()
     issues: tuple[ValidationIssue, ...] = ()
+    ambiguous_excluded: tuple[str, ...] = ()
     _by_image: Mapping[str, Mapping[str, MaskFile]] = field(
         init=False, repr=False, compare=False, default_factory=dict
     )

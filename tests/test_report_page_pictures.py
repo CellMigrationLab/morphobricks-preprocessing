@@ -36,9 +36,10 @@ from morphobricks_preprocessing.report_page_shots import (
     field_shots,
     plan,
 )
-from morphobricks_preprocessing.report_page_source import recorded_page_inputs
+from morphobricks_preprocessing.report_page_source import mask_page, recorded_page_inputs
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.testing import make_clean_run
+from morphobricks_preprocessing.validation import error
 from report_page_fixtures import SPREAD, card, intensity, with_findings
 
 
@@ -221,6 +222,23 @@ def test_a_mask_taken_by_a_new_run_only_needs_the_mask_step(tmp_path):
     describe_masks(prepare_mask_step(clean.experiment, clean.output))
     page = (clean.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
     assert "to check again" not in page
+
+
+def test_a_refused_mask_that_also_changed_is_refused_and_not_called_changed(tmp_path):
+    """One state per file: the refusal's own words, never "the file changed" beside it."""
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 64, 64), mask_types=("Cells",))
+    inputs = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")))
+    mask = min(clean.masks.rglob("*.tif"))
+    path = mask.relative_to(clean.masks).as_posix()
+    os.utime(mask, ns=(1, 1))  # checked on record, and no longer the file the run recorded
+    places = (inputs.manifest, inputs.description, clean.output)
+    states = {f.path: f for f in mask_page(*places).files}
+    assert (states[path].state, states[path].changed) == (NO_LONGER, True)
+    refusal = error("mask_values", "values 1 and 3", [path])
+    states = {f.path: f for f in mask_page(*places, refusals=[refusal]).files}
+    found = states.pop(path)
+    assert (found.state, found.message, found.changed) == (REFUSED, "values 1 and 3", False)
+    assert {(f.state, f.changed) for f in states.values()} == {(CHECKED, False)}
 
 
 def test_a_deleted_mask_is_named_after_the_mask_step_too(tmp_path):

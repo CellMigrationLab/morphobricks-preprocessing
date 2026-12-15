@@ -110,6 +110,9 @@ class TagMatrix:
         """Units marked ``unit`` when the page opened (ADR 0006): kept, never turned back."""
         self.setting_tick = False
         """True while the tick is set to the draft's own mode (not the user's switch)."""
+        self.fast_tick: tuple[object, str] | None = None
+        """The draft and published file the user ticked fast mode on while its list was not
+        answered (:meth:`keep_tick`; this session, never saved)."""
         self.saved: dict[str, ChannelAnswer] = {}
         """The labels and their aliases saved when the page opened: the only aliases trusted."""
 
@@ -145,13 +148,37 @@ class TagMatrix:
         """Tick the statement as a published file's mode is, or the user's switch of it.
 
         ADR 0006, section 10: a published file reopens in its own mode and is never switched
-        here. A new description keeps the page's tick (ticked by default, FC1).
+        here. A new description keeps the page's tick (ticked by default, FC1). The user's tick
+        of fast mode the draft cannot hold yet (:meth:`keep_tick`) is kept for the same draft
+        and published file, and forgotten for another one.
         """
         answers = self.grid.store.answers()
         published = published_fast(answers)
+        if self.fast_tick != self._tick_of(answers):
+            self.fast_tick = None
         if published is None:
             return
-        self.set_tick(published != answers.switch_mode)
+        self.set_tick(published != answers.switch_mode or self.fast_tick is not None)
+
+    def keep_tick(self) -> None:
+        """Remember the user's tick of fast mode while the draft cannot record it.
+
+        On a published strict file, the draft records the switch only with the list (#507): a
+        tick made before the first unit is tagged is in the page alone, so opening the grid
+        again (the folder checked again) would show the published mode. Kept for this session
+        (owner decision of 15 December 2026), until the draft records it or the user unticks.
+        """
+        answers = self.grid.store.answers()
+        waits = (
+            bool(self.grid.same_channels.value)
+            and published_fast(answers) is False
+            and not answers.switch_mode
+        )
+        self.fast_tick = self._tick_of(answers) if waits else None
+
+    def _tick_of(self, answers: DraftAnswers) -> tuple[object, str]:
+        """Return what a kept tick belongs to: the draft and the published file it changes."""
+        return self.grid.by_repeat.draft_id(), answers.base_sha256
 
     def tick_for_draft(self) -> None:
         """Tick the statement as an unpublished draft's mode is (the guided step, F1).
@@ -188,7 +215,10 @@ class TagMatrix:
         new = self.stated(answers)
         if not statement_changed(answers, new):
             return False
-        return save_unattended(self.grid.store, new)
+        ok = save_unattended(self.grid.store, new)
+        if ok and new.switch_mode:
+            self.fast_tick = None  # the draft holds the switch now
+        return ok
 
     def stated(
         self, answers: DraftAnswers, cells: Sequence[tuple[UnitKey, int]] = ()
