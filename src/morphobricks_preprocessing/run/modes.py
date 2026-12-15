@@ -31,6 +31,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
+from ..consumer_request import ConsumerRequest
 from ..content_memo import ContentMemo
 from ..lab_links import LabLinks
 from .expected import ExpectedSources
@@ -122,6 +123,11 @@ class RunMode:
         A run whose output folder holds another one when it takes the lock is refused
         (``earlier_run_changed``) before anything is read (review br blocker 3). Not
         recorded; None (the default): not bound.
+    consumer
+        The consumer to check the run for, and the app's bundled manifests
+        (:class:`..consumer_request.ConsumerRequest`, Spec ADR 0009): refused early, before any
+        pixel is read, and again just before publication. Never a recorded input: None (the
+        default) checks nothing and records the consumers available.
     """
 
     name: str = RESTART
@@ -133,6 +139,7 @@ class RunMode:
     memo: ContentMemo | None = field(default=None, compare=False)
     expected: ExpectedSources | None = field(default=None, compare=False)
     recorded_manifest: str | None = field(default=None, compare=False)
+    consumer: ConsumerRequest | None = field(default=None, compare=False)
 
 
 def run_mode(mode: object) -> RunMode:
@@ -173,6 +180,8 @@ def run_mode(mode: object) -> RunMode:
     bound = mode.recorded_manifest
     if bound is not None and not isinstance(bound, str):
         raise ValueError(f"recorded_manifest must be a SHA-256 text or None; found {bound!r}")
+    if mode.consumer is not None and not isinstance(mode.consumer, ConsumerRequest):
+        raise ValueError(f"consumer must be a ConsumerRequest or None; found {mode.consumer!r}")
     return RunMode(
         check_mode(mode.name),
         mode.verify_content,
@@ -183,6 +192,7 @@ def run_mode(mode: object) -> RunMode:
         mode.memo,
         mode.expected,
         mode.recorded_manifest,
+        mode.consumer,
     )
 
 

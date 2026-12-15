@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import argparse
 
+from .cli_consumer import add_consumer_options
+
 __all__ = ["add_describe_parser"]
 
 
@@ -125,3 +127,4 @@ def _add_fast_options(describe: argparse.ArgumentParser) -> None:
         "experiment folder before this option. An image that is not three interleaved "
         "samples is still refused",
     )
+    add_consumer_options(describe)  # Spec ADR 0009 (O7): fast-mode publication only

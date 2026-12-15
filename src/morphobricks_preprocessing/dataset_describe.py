@@ -36,6 +36,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .axes import AxisMapping
+from .consumer_describe import describe_gate, gated, rechecked
+from .consumer_request import BundledManifests, ConsumerRequest, request_from
 from .dataset_scan import DatasetScan, id_list, require_bool
 from .describe_ids import apply_ids
 from .description import Description
@@ -257,13 +259,25 @@ def tagged_headers(scan: DatasetScan, draft: Draft) -> tuple:
 
 
 def describe_fast(
-    scan: DatasetScan, statements: FastStatements, *, publish: bool, draft: Draft | None = None
+    scan: DatasetScan,
+    statements: FastStatements,
+    *,
+    publish: bool,
+    draft: Draft | None = None,
+    consumer: ConsumerRequest | str | None = None,
+    consumer_manifests: BundledManifests = (),
+    no_consumer: bool = False,
 ) -> DatasetDescription:
     """Check fast-mode statements against the dataset; publish them only with ``publish``.
 
     ``draft`` is the scan's draft with the IDs already named (the command line names them
     first, to print the draft); None names them here. Every image header is read (no pixel).
+    ``consumer`` (an ID, or a :class:`.consumer_request.ConsumerRequest`),
+    ``consumer_manifests`` and ``no_consumer``: the consumer the description is checked for
+    (Spec ADR 0009, O7), with the roles the headers name; a refused check publishes nothing.
     """
+    if not isinstance(consumer, ConsumerRequest):
+        consumer = request_from(consumer, consumer_manifests, no_consumer=no_consumer)
     if draft is None:
         draft, refused = name_ids(_new_draft(scan), statements.ids)
         if refused:
@@ -292,11 +306,16 @@ def describe_fast(
     refused = [i for i in without_global_channel_checks(inspected.issues) if i.is_error]
     if refused:  # an image whose header cannot be read is never published unchecked
         return replace(base, answers=answers, issues=tuple(refused))
-    return _checked_fast(replace(base, answers=answers), draft, inspected.files, publish)
+    gate = (consumer, statements.image_type)
+    return _checked_fast(replace(base, answers=answers), draft, inspected.files, publish, gate)
 
 
 def _checked_fast(
-    base: DatasetDescription, draft: Draft, headers: list, publish: bool
+    base: DatasetDescription,
+    draft: Draft,
+    headers: list,
+    publish: bool,
+    consumer: tuple[ConsumerRequest | None, str] = (None, ""),
 ) -> DatasetDescription:
     """Build the candidate, check every image against it, then publish when asked."""
     try:
@@ -311,8 +330,14 @@ def _checked_fast(
         unchecked=tuple(report.unchecked),
         override_fits=any(issue.override_fits for issue in report.issues),
     )
+    gate = describe_gate(
+        consumer[0], base.scan, axes=None, image_type=consumer[1], issues=found.issues
+    )
+    found = gated(found, gate)
     if not publish or not found.ready:
         return found
+    if (refused := rechecked(found, gate)) is not None:  # just before publication
+        return refused
     output = base.scan.output_folder
     output.mkdir(parents=True, exist_ok=True)
     publication = publish_description(output, candidate, base_sha256="absent", write_design=True)
@@ -327,6 +352,8 @@ def describe_dataset(
     missing_as_singleton: bool = False,
     removals: tuple = (),
     recorded_on: str | None = None,
+    consumer: str | None = None,
+    consumer_manifests: BundledManifests = (),
 ) -> DatasetDescription:
     """Apply the user's answers to a scanned dataset and check them; nothing is written.
 
@@ -347,6 +374,11 @@ def describe_dataset(
     recorded_on
         Strict answers only: the day (``YYYY-MM-DD``) you confirm changed image counts of a
         published description; required when any count changed, never defaulted.
+    consumer, consumer_manifests
+        The next app the description is checked for (Spec ADR 0009, owner answer O7): its ID,
+        matched exactly, and the manifests a LabConstrictor app bundles, ``(ID, path)``
+        pairs. A mismatch is a refusal naming the consumer (``R_CONSUMER_*``), and nothing is
+        published. None (the default): no consumer check. The description never names it.
 
     Returns
     -------
@@ -358,13 +390,8 @@ def describe_dataset(
     DescribeRefused
         For a scan with errors, or fast-mode statements for a published description.
     """
-    if isinstance(answers, FastStatements):
-        return describe_fast(scan, answers, publish=False)
-    from .dataset_strict import describe_strict
-
-    return describe_strict(
-        scan, answers, axes, missing_as_singleton, removals, recorded_on=recorded_on, publish=False
-    )
+    strict = (axes, missing_as_singleton, removals, recorded_on)
+    return _answered(scan, answers, strict, request_from(consumer, consumer_manifests), False)
 
 
 def register_dataset(
@@ -375,6 +402,8 @@ def register_dataset(
     missing_as_singleton: bool = False,
     removals: tuple = (),
     recorded_on: str | None = None,
+    consumer: str | None = None,
+    consumer_manifests: BundledManifests = (),
 ) -> DatasetDescription:
     """Check the user's answers as :func:`describe_dataset`, then publish the description.
 
@@ -385,6 +414,10 @@ def register_dataset(
     nothing. When anything is missing or refused nothing is written and
     :attr:`DatasetDescription.publication` is None.
 
+    With ``consumer``, the check of :func:`describe_dataset` blocks publication, and the
+    consumer is discovered again just before the description is written (ADR 0009's pinned
+    re-check).
+
     Raises
     ------
     DescribeRefused
@@ -393,12 +426,27 @@ def register_dataset(
         When the writer refuses (another description published meanwhile, a saved notebook
         draft in the folder, a run holding the lock, ...); nothing is written.
     """
+    picked = request_from(consumer, consumer_manifests)
+    return _answered(
+        scan, answers, (axes, missing_as_singleton, removals, recorded_on), picked, True
+    )
+
+
+def _answered(
+    scan: DatasetScan,
+    answers: FastStatements | DraftAnswers,
+    strict: tuple,
+    consumer: ConsumerRequest | None,
+    publish: bool,
+) -> DatasetDescription:
+    """Check fast or strict answers (``strict``: axes, singleton, removals, day); publish them."""
     if isinstance(answers, FastStatements):
-        return describe_fast(scan, answers, publish=True)
+        return describe_fast(scan, answers, publish=publish, consumer=consumer)
     from .dataset_strict import describe_strict
 
+    axes, missing, removals, day = strict
     return describe_strict(
-        scan, answers, axes, missing_as_singleton, removals, recorded_on=recorded_on, publish=True
+        scan, answers, axes, missing, removals, recorded_on=day, publish=publish, consumer=consumer
     )
 
 

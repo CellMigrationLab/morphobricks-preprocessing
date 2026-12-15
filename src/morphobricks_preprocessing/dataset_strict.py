@@ -30,6 +30,8 @@ from dataclasses import replace
 
 from .axis_review import review_axes
 from .channel_units import draft_unit_layouts, unit_channel_counts
+from .consumer_describe import describe_gate, gated, rechecked
+from .consumer_request import ConsumerRequest
 from .dataset_check import check_folder
 from .dataset_describe import CANNOT_DESCRIBE, DatasetDescription, DescribeRefused
 from .dataset_scan import DatasetScan
@@ -37,6 +39,7 @@ from .description_candidate import CandidateCheck, refused_names, unanswered_ref
 from .description_service import build_candidate, publish_answers, review_candidate
 from .draft import DraftError
 from .draft_answers import DraftAnswers, apply_answers
+from .image_type import described_image_type
 from .published_answers import stale_confirmations
 
 COUNT_DAY_NEEDED = (
@@ -72,8 +75,12 @@ def describe_strict(
     *,
     recorded_on: str | None,
     publish: bool,
+    consumer: ConsumerRequest | None = None,
 ) -> DatasetDescription:
-    """Check strict answers against the dataset, and publish them when ``publish``."""
+    """Check strict answers against the dataset, and publish them when ``publish``.
+
+    ``consumer``: the consumer the description is checked for (Spec ADR 0009, O7).
+    """
     if scan.draft is None:
         raise DescribeRefused(
             CANNOT_DESCRIBE,
@@ -110,8 +117,19 @@ def describe_strict(
         gates = (*gates, COUNT_DAY_NEEDED)
     if gates:
         found = replace(found, blockers=(*found.blockers, *gates))
+    gate = describe_gate(
+        consumer,
+        scan,
+        axes=axes,
+        missing_as_singleton=missing_as_singleton,
+        image_type=described_image_type(found.description),
+        issues=found.issues,
+    )
+    found = gated(found, gate)
     if not publish or not found.ready:
         return found
+    if (refused := rechecked(found, gate)) is not None:  # just before publication
+        return refused
     publication = publish_answers(  # the one writer, as the notebook's Save (description_service)
         scan.output_folder,
         draft,
