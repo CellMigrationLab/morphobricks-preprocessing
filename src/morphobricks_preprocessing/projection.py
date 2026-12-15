@@ -60,7 +60,9 @@ SCRATCH_BYTES = 2**18
 """The bytes one projection may use besides its whole planes (issue #435): the flag masks of
 one block (at most 4 bytes per pixel of :data:`FLAG_BLOCK_PIXELS`, 128 KiB), NumPy's casting
 buffer of an addition into a wider type (8192 items of at most 8 bytes, 64 KiB) and the
-array headers. :meth:`ProjectionDtype.working_nbytes` counts it for every projection."""
+array headers. It is an upper bound with about 2x headroom: the review of PR #694 measured
+these temporaries at 100 to 126 KiB. :meth:`ProjectionDtype.working_nbytes` counts it for every
+projection."""
 
 _INTEGER_SUM_OUTPUT = {
     "uint8": "uint32",

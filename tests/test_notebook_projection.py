@@ -151,6 +151,27 @@ def test_the_slices_offered_are_those_every_image_has_under_its_own_roles(tmp_pa
     assert len(result.projected) == len(FOLDERS)
 
 
+def test_an_image_without_z_beside_stacks_offers_one_slice(tmp_path):
+    """Issue #436: a CYX image (Z confirmed as one slice) beside ZCYX stacks has one slice."""
+    root, out = tmp_path / "exp", tmp_path / "out"
+    for i, folder in enumerate(FOLDERS):
+        path = root / folder / "a.tif"
+        path.parent.mkdir(parents=True)
+        shape, axes = ((5, 3, 16, 16), "ZCYX") if i else ((3, 16, 16), "CYX")
+        data = np.random.default_rng(i).integers(100, 4000, shape, dtype=np.uint16)
+        meta = {"axes": axes, "PhysicalSizeX": 0.3, "PhysicalSizeY": 0.3}
+        tifffile.imwrite(path, data, ome=True, photometric="minisblack", metadata=meta)
+    nb = PreprocessingNotebook(str(root), output_folder=str(out))
+    nb.steps()
+    nb.scan_button.click()
+    nb.check_button.click()
+    assert nb.mapping.axes == "ZCYX"
+    nb.missing_as_singleton.button.click()  # the CYX image is read with one slice
+    assert ui.is_visible(nb.projection_card)
+    assert (nb.projection_first.value, nb.projection_last.value) == (0, 0)
+    assert nb.projection_first.max == nb.projection_last.max == 0
+
+
 def _all(widget):
     yield widget
     for child in getattr(widget, "children", ()):

@@ -22,18 +22,18 @@ import os
 from collections.abc import Collection, Iterable
 
 from .discovery import DiscoveryResult
-from .folder_rules import FOLDER_RULE_CODES
 from .links import LINK_CODES
 from .masks import MaskInventory, find_masks
 from .metadata import TiffMetadata
 from .projection_issues import (
+    FOLDER_CODES,
     masks_3d_issue,
     masks_axes_unknown_issue,
     masks_unverified_issue,
 )
 from .validation import ValidationIssue
 
-UNSCANNED_CODES = frozenset({"masks_folder_not_found", *FOLDER_RULE_CODES})
+UNSCANNED_CODES = FOLDER_CODES
 """The masks-folder errors after which no mask of the folder is looked at."""
 
 UNPAIRED_CODES = frozenset({"ambiguous_mask", *LINK_CODES})
@@ -71,6 +71,11 @@ def projection_mask_issues(
         return []
     inventory = find_masks(masks_folder, discovery, headers)
     unverified = _unverified(inventory, images)
+    folder_messages = [
+        issue.message
+        for issue in inventory.issues
+        if issue.is_error and issue.code in UNSCANNED_CODES
+    ]
     deep: dict[str, list[str]] = {}
     unknown: list[str] = []
     for mask in inventory.files:
@@ -82,7 +87,7 @@ def projection_mask_issues(
             unknown.append(mask.path)
     issues = []
     if unverified:
-        issues.append(masks_unverified_issue(unverified))
+        issues.append(masks_unverified_issue(unverified, folder_messages))
     if deep:
         issues.append(masks_3d_issue(deep))
     if unknown:

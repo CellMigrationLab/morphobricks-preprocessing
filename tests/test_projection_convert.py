@@ -402,7 +402,21 @@ def _unverified(result, copies):
 def test_a_masks_folder_that_does_not_exist_stops_the_projection(tmp_path):
     stack_experiment(tmp_path / "exp", names=NAMES[:1])
     result, copies = _project_with_masks(tmp_path, tmp_path / "no_such_masks")
-    assert "masks_folder_not_found" in _unverified(result, copies).message
+    issue = _unverified(result, copies)
+    assert str((tmp_path / "no_such_masks").resolve()) in issue.message  # the folder is named
+    assert "does not exist" in issue.message and "--masks" in issue.action
+
+
+def test_a_masks_folder_the_folder_rules_refuse_stops_the_projection(tmp_path):
+    """A masks folder holding the experiment is not scanned: no mask in it was looked at."""
+    masks = tmp_path / "masks"
+    stack_experiment(masks / "exp", names=NAMES[:1])
+    write_mask(masks / "Nuclei" / "ctrl" / "r1" / "a.tif", (5, 8, 9), "ZYX")
+    copies = tmp_path / "copies"
+    result = convert_experiment(masks / "exp", ZCYX, copies, projection=Projection("max"),
+                                masks_folder=masks)  # fmt: skip
+    issue = _unverified(result, copies)
+    assert "experiment folder is inside the masks folder" in issue.message
 
 
 def test_a_mask_whose_header_cannot_be_read_stops_the_projection(tmp_path):
