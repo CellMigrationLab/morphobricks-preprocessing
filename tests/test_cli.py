@@ -158,11 +158,12 @@ def test_run_prints_the_intensity_checks(tmp_path, capsys):
     # Normalization 0.11.0 uses the standard deviation when the median absolute deviation is 0
     # (#22): img_5 is then 55.9 deviations from the others, so the loose limit is 100.
     args = ["run", str(root), "--axes", "CYX", "--outlier-limit", "100"]
-    args += ["--saturation-limit", "0.2", "--min-images", "3"]
+    args += ["--saturation-limit", "0.2", "--min-images", "3", "--repeat-fold-limit", "2.5"]
     assert main_described(args) == 0
     assert "no intensity warnings" in capsys.readouterr().out
     limits = read_manifest(default_output_folder(root) / "run_manifest.json").intensity_checks
     assert (limits.outlier_limit, limits.saturation_limit, limits.min_images) == (100, 0.2, 3)
+    assert limits.repeat_fold_limit == 2.5
 
 
 def test_invalid_check_limits_are_refused(experiment, capsys):

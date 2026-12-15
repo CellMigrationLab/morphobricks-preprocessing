@@ -2,8 +2,8 @@
 
 Normalization 0.11.0 says when an intensity check could not be made, with notes of severity
 ``info`` (CHANGELOG v0.11.0: ``image_outlier_not_assessable``, ``repeat_shift_not_assessable``,
-``saturation_not_assessable``), and judges shifted repeats only in a condition with at least
-``MIN_REPEATS_JUDGED`` (4) biological repeats (#134).
+``saturation_not_assessable``), and compares the biological repeats of a condition from
+``MIN_REPEATS_JUDGED`` (2) on (owner decision of 15 December 2026).
 """
 
 import json
@@ -44,14 +44,14 @@ def repeats(count, images=5):
     return records
 
 
-def test_fewer_than_4_repeats_get_a_plain_note_not_a_warning():
-    three = check_intensities(repeats(3))
-    assert [i.code for i in three.notes] == ["repeat_shift_not_assessable"]
-    assert "repeat_shift_not_assessable" not in {i.code for i in three.warnings}
-    four = check_intensities(repeats(4))
-    assert not four.notes
-    assert [condition for condition, _ in three.conditions_with_few_repeats()] == ["ctrl"]
-    assert not four.conditions_with_few_repeats()
+def test_one_repeat_gets_a_plain_note_not_a_warning():
+    one = check_intensities(repeats(1))
+    assert [i.code for i in one.notes] == ["repeat_shift_not_assessable"]
+    assert "repeat_shift_not_assessable" not in {i.code for i in one.warnings}
+    two = check_intensities(repeats(2))
+    assert not two.notes
+    assert one.conditions_with_few_repeats() == (("ctrl", 1),)
+    assert not two.conditions_with_few_repeats()
 
 
 def test_notes_stay_out_of_the_run_report(tmp_path):

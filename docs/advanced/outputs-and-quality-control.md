@@ -113,7 +113,7 @@ image and never stops a run. Preprocessing records histograms; it does not norma
 | Code | What it says | What to look at |
 |---|---|---|
 | `image_intensity_outlier` | An image lies far from the other images of its condition and biological repeat. | Focus, exposure, an empty field or debris. |
-| `repeat_intensity_shift` | A biological repeat differs from the other repeats of its condition. | Staining, acquisition settings, the day's preparation. |
+| `repeat_intensity_shift` | The brightest biological repeat of a condition is at least `repeat_fold_limit` times the dimmest. It does not say which of the two is unusual. | Staining, acquisition settings, the day's preparation; whether the same repeat differs in every condition. |
 | `saturated_image` | More pixels than `saturation_limit` are saturated. | Exposure; saturated intensities cannot be recovered. |
 | `no_intensity_spread` | An image has no intensity spread in a channel. | A blank or failed channel. |
 | `channel_unlike_others`, `possible_channel_swap`, `ambiguous_channel_swap` | A channel does not look like the same channel elsewhere, or two channels look exchanged. | The channel order of that acquisition and your channel list. |
@@ -122,10 +122,12 @@ image and never stops a run. Preprocessing records histograms; it does not norma
 The limits are [settings](settings.md#intensity-quality-checks) and change only which warnings
 are reported:
 
-- `outlier_limit`: how many robust deviations an image or a repeat may lie from the others.
+- `outlier_limit`: how many robust deviations an image may lie from the others.
 - `min_images`: the fewest images an image comparison needs; smaller groups are not compared.
-- The repeat comparison has its own fixed minimum: it needs at least 4 biological repeats with
-  the channel in a condition, whatever `min_images` is.
+- `repeat_fold_limit`: how many times brighter than the dimmest the brightest biological repeat of
+  a condition may be. Repeats are compared from 2 on, whatever `min_images` is, on the mean of
+  their images' medians and of their 99.8th percentiles. The percentile matters for a stain that
+  covers less than half of an image, such as nuclei: its median is background.
 
 `image_qc.csv` adds per-plane measures (foreground fraction, entropy, focus, neighbour
 correlation, unevenness) for review only. A blank value means the measure is not defined for
@@ -134,7 +136,7 @@ that plane, never zero; `blank_reasons` says why.
 ### Checks not performed
 
 Notes ending in `_not_assessable` name checks that could not be made: for example
-`repeat_shift_not_assessable` when a condition has fewer than 4 biological repeats with the
+`repeat_shift_not_assessable` when a condition has only one biological repeat with the
 channel, or `image_outlier_not_assessable` when the images compared have no spread at all.
 Groups with fewer images than `min_images` are simply not compared, without a note. Notes are not
 warnings, and not a sign that all is well: the biological repeat is the unit of replication, and
@@ -346,7 +348,7 @@ for issue in report.warnings:  # prompts to look; they never change a result
     print(issue.code, issue.channel, issue.message)
 for issue in report.notes:  # checks that could not be made
     print("not assessed:", issue.code, issue.channel)
-print(report.conditions_with_few_repeats())  # conditions with fewer than 4 biological repeats
+print(report.conditions_with_few_repeats())  # conditions with one biological repeat
 
 # 2. Provenance: what the run read, with which settings and versions.
 manifest = mp.read_manifest(out / "run_manifest.json")

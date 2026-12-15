@@ -7,6 +7,8 @@ keeps the recorded value, and an edit is a change named in "What will happen" an
 run's ``input_changes``. Changing the output folder fills them again.
 """
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from morphobricks_normalization.checks import IntensityCheckSettings
@@ -73,7 +75,9 @@ def test_every_recorded_input_is_prefilled(experiment, tmp_path):
     for rel in IMAGES:
         write_plain(masks / "cells" / rel, np.ones((2, 16, 16), np.uint16))  # IYX
     histogram = HistogramSettings("robust", (0.5, 99.5), min_central_bins=50)
-    intensity = IntensityCheckSettings(outlier_limit=2.5, saturation_limit=0.07, min_images=3)
+    intensity = IntensityCheckSettings(
+        outlier_limit=2.5, saturation_limit=0.07, min_images=3, repeat_fold_limit=2.0
+    )
     first = run_described(
         experiment,
         prefill_mapping("TYX"),
@@ -93,7 +97,7 @@ def test_every_recorded_input_is_prefilled(experiment, tmp_path):
         0.5,
         99.5,
     )
-    assert nb.run_checks.settings() == intensity
+    assert nb.run_checks.settings() == intensity and nb.run_checks.repeat_fold_limit.value == 2
     assert nb._histogram_settings() == histogram  # min_central_bins too, with no widget
     assert nb._planned_changes(output_of(experiment).resolve()) == ()
     result = nb.run()
@@ -225,15 +229,18 @@ def test_values_edited_before_a_refused_press_are_kept_and_run(experiment):
     assert main_described([*args, "--bins", "64"]) == 0
     nb = ready(experiment)
     nb.run_checks.outlier_limit.value = 7.5
+    nb.run_checks.repeat_fold_limit.value = 2.5
     nb.histogram_range.value = "robust"
     assert main_described([*args, "--bins", "32"]) == 0  # written meanwhile
     refused = nb.run()
     assert [i.code for i in refused.issues if i.is_error] == ["earlier_run_changed"]
     assert nb.run_checks.outlier_limit.value == 7.5 and nb.histogram_range.value == "robust"
+    assert nb.run_checks.repeat_fold_limit.value == 2.5
     assert nb.bins.value == 32  # not edited: the run now recorded
     assert nb.run().written
     manifest = read_manifest(output_of(experiment) / "run_manifest.json")
     assert manifest.intensity_checks.outlier_limit == 7.5
+    assert manifest.intensity_checks.repeat_fold_limit == 2.5
     assert manifest.settings.histogram.histogram_range == "robust"
     assert manifest.settings.bin_count == 32
 
@@ -354,3 +361,14 @@ def test_another_experiment_with_the_same_output_does_not_inherit_its_confirmati
     assert nb._recorded != recorded_inputs(out, first.resolve())
     nb.folder.value = str(first)  # A -> B -> A: the first root's again
     assert nb._recorded == recorded_inputs(out, first.resolve())
+
+
+def test_recorded_limits_below_the_usual_least_are_shown_and_kept(experiment):
+    recorded = IntensityCheckSettings(outlier_limit=0.2, repeat_fold_limit=1.05)
+    run_described(experiment, prefill_mapping("TYX"), bin_count=64, intensity_settings=recorded)
+    panel = ready(experiment).run_checks
+    assert (panel.outlier_limit.value, panel.repeat_fold_limit.value) == (0.2, 1.05)
+    panel.min_images.value = 4  # another limit edited: these two stay as recorded
+    assert panel.settings() == replace(recorded, min_images=4)
+    panel.restore_defaults()
+    assert (panel.outlier_limit.min, panel.repeat_fold_limit.min) == (0.5, 1.1)

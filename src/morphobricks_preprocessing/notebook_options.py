@@ -161,12 +161,12 @@ _MAX_PLOTTED_GROUPS = 12
 # Short names of the intensity checks, for the tiles and the table's first column.
 _CHECK_LABELS = {
     "image_intensity_outlier": "Image outlier",
-    "repeat_intensity_shift": "Shifted repeat",
+    "repeat_intensity_shift": "Repeats differ",
     "saturated_image": "Saturated",
     "no_intensity_spread": "No spread",
     "channel_without_finite_pixels": "Not checked",
     "image_outlier_not_assessable": "Outlier not assessable",
-    "repeat_shift_not_assessable": "Shift not assessable",
+    "repeat_shift_not_assessable": "Repeats not compared",
     "saturation_not_assessable": "Saturation not assessable",
 }
 _PACKAGE_LOGGER = "morphobricks_preprocessing"
