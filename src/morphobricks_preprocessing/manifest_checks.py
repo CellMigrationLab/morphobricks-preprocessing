@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 from .manifest_volume import AXIS_UNCALIBRATED, size_reason
 from .recorded_sizes import RecordedSize
+from .validation import agree, plural
 
 MIXED = "W_MIXED_PLANES_AND_VOLUMES"
 CODES = (AXIS_UNCALIBRATED, MIXED)
@@ -97,6 +98,21 @@ def _mixed_places(images: Sequence[CheckedImage]) -> list[dict]:
             kinds.setdefault(key(image), set()).add(image.volume)
         places += [{"level": level, "key": list(k)} for k in sorted(kinds) if len(kinds[k]) == 2]
     return [*places, {"level": "run", "key": []}]
+
+
+def uncalibrated_text(check: dict) -> tuple[str, str]:
+    """Return the message and the fix of a ``W_AXIS_UNCALIBRATED`` object, for the run report."""
+    count = len(check["images"])
+    axes = ", ".join(f"{axis.upper()}: {n}" for axis, n in check["counts"].items())
+    return (
+        f"{plural(count, 'image')} {agree(check['images'], 'has', 'have')} no pixel size in a "
+        f"length unit (images per axis: {axes}), so nothing can be measured in micrometres along "
+        "those axes. The run records the size as unknown, or as pixels if you stated that; it is "
+        "never guessed.",
+        "If you know the size, state it in calibration.csv (the notebook's pixel size card, or "
+        "the calibrate command) and run preprocessing again. Nothing is needed for images you "
+        "want to measure in pixels.",
+    )
 
 
 def recorded_checks(value: object) -> tuple[dict, ...]:

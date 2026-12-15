@@ -528,6 +528,17 @@ def fit_calibration(
     return replace(pre, metadata=metadata, calibration=fitted), issues
 
 
+def calibration_now(
+    pre: Preflight, output_folder: str | os.PathLike, review: AxisReview
+) -> Preflight:
+    """Return the preflight with ``calibration.csv`` as it is now, fitted to the same roles.
+
+    For the pinned re-check of a consumer just before publication (Spec ADR 0009 P115): a file
+    edited after the check must not be published under it.
+    """
+    return fit_calibration(recalibrated(pre, output_folder), review)[0]
+
+
 def _without_excluded_masks(
     discovery: DiscoveryResult, excluded: tuple[str, ...]
 ) -> DiscoveryResult:

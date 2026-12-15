@@ -60,7 +60,7 @@ from .generation import REMOVABLE, staged_generation
 from .lock import OutputLockedError, lock_issue, output_lock
 from .modes import RESTART, RunMode, run_mode
 from .output_guard import output_masks_issues
-from .outputs import replaced_files, write_generation
+from .outputs import recorded_warnings, replaced_files, write_generation
 from .preflight import Preflight, fit_calibration, preflight
 from .publish import write_report
 from .recorded import (
@@ -466,6 +466,7 @@ def _publish(
     if refused := consumer_recheck(run):  # the pinned consumer, just before the commit
         run.checked.issues.extend(refused)
         return _stop(run, base, rows)
+    run.checked.issues.extend(recorded_warnings(run, rows))  # the manifest's checks, in words
     try:
         with staged_generation(output, removes, final_check) as staged:
             sha256 = write_generation(

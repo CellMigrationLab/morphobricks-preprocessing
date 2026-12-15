@@ -112,10 +112,11 @@ def test_ids_that_differ_only_by_case_are_a_conflict(tmp_path):
     }
 
 
-def test_a_rule_not_yet_in_effect_makes_the_consumer_unavailable(tmp_path):
-    path = write_bundle(tmp_path, manifest_text(requires_calibration='["x"]'))
+@pytest.mark.parametrize("axes", ['["x"]', '["x", "y", "z"]'])
+def test_p72_a_consumer_that_needs_a_calibration_is_available(tmp_path, axes):
+    path = write_bundle(tmp_path, manifest_text(requires_calibration=axes))
     chosen = discover([("toolx", path)], path_entries=[]).consumers["toolx"]
-    assert chosen.outcome == INVALID and "E_CONSUMER_RULE_NOT_IN_EFFECT" in chosen.text()
+    assert chosen.outcome == AVAILABLE, chosen.text()
 
 
 def test_an_unread_root_makes_every_consumer_unavailable(tmp_path):

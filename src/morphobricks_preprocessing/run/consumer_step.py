@@ -23,6 +23,7 @@ from ..image_type import described_image_type
 from ..physical_check import HETEROGENEOUS_LAYOUT
 from ..size_checks import Z_STACK_CODE
 from ..validation import ValidationIssue
+from .preflight import calibration_now
 from .state import RunState
 from .steps import Checked
 
@@ -83,10 +84,13 @@ def consumer_recheck(run: RunState) -> list[ValidationIssue]:
     outcome = run.consumer
     if outcome.pin is None or outcome.request is None:
         return []
-    state = check_state(run.pre, run.checked, run_image_type(run))
+    checked, image_type = run.checked, run_image_type(run)
+    state = check_state(run.pre, checked, image_type)
     if state is None:  # never after a pass: the same inputs gave a state then
         return []
-    return recheck(outcome.request, outcome.pin, state)
+    pre = calibration_now(run.pre, run.output, checked.review)
+    now = check_state(pre, checked, image_type)
+    return recheck(outcome.request, outcome.pin, now, checked=state)
 
 
 __all__ = ["consumer_outcome", "consumer_recheck", "run_image_type", "with_consumer"]

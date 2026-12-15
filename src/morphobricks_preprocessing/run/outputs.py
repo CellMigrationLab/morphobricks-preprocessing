@@ -33,10 +33,11 @@ from ..manifest import (
     package_versions,
     write_manifest,
 )
-from ..manifest_checks import compute_checks
+from ..manifest_checks import compute_checks, uncalibrated_text
 from ..manifest_versions import MANIFEST_VERSION
-from ..manifest_volume import artifacts_state, z_handling
+from ..manifest_volume import AXIS_UNCALIBRATED, artifacts_state, z_handling
 from ..mask_scan import MASK_REPORT_FILENAME
+from ..validation import ValidationIssue, warning
 from .description_run import manifest_entry
 from .modes import FULL
 from .preflight import Preflight
@@ -103,6 +104,22 @@ def write_generation(
     )
     manifest = _kept_time(manifest, run.previous[0])
     return file_sha256(write_manifest(manifest, staged / MANIFEST_FILENAME))
+
+
+def recorded_warnings(run: RunState, rows: Rows) -> list[ValidationIssue]:
+    """Return the run report's ``W_AXIS_UNCALIBRATED``: the manifest's own record, in words.
+
+    One warning for the run, naming every image without a size (Spec ADR 0010 VZ30). It blocks
+    nothing.
+    """
+    found = compute_checks(checked_images(run.description.description, rows.entries.values()))
+    lacking = [check for check in found if check["code"] == AXIS_UNCALIBRATED]
+    return [_warning(check, *uncalibrated_text(check)) for check in lacking]
+
+
+def _warning(check: dict, message: str, action: str) -> ValidationIssue:
+    """Return a recorded check as a warning naming its images."""
+    return warning(check["code"], message, [i["path"] for i in check["images"]], action)
 
 
 def _counted(
