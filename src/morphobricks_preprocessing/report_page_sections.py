@@ -48,6 +48,7 @@ from .report_page_repeats import (
     MEDIAN,
     comparisons_table,
     differences_html,
+    found_everywhere,
     measure_name,
     named_repeats,
 )
@@ -397,6 +398,8 @@ def repeats_section(inputs: PageInputs, figures: Figures) -> Section:
         if compared
         else "not compared: each condition has one biological repeat"
     )
+    if everywhere := found_everywhere(inputs, intensity):
+        headline += "; in every condition: " + ", ".join(everywhere)
     chips = findings_chips(len(shifts), coverage=coverage)
     return Section("repeats", "Biological repeats", chips, headline, intro, body)
 

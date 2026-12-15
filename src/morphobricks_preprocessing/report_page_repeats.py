@@ -59,6 +59,23 @@ def shared_differences(inputs: PageInputs, intensity: IntensityReport) -> list[s
     return lines
 
 
+def found_everywhere(inputs: PageInputs, intensity: IntensityReport) -> list[str]:
+    """Return ``channel (repeat)`` where that repeat is the dimmest, and named, in every condition.
+
+    Only with two or more conditions compared: one condition shows nothing shared.
+    """
+    groups: dict[tuple[str, str], list[RepeatComparison]] = {}
+    for found in intensity.comparisons:
+        if found.fold is not None:
+            groups.setdefault((found.channel, found.statistic), []).append(found)
+    shared = {}
+    for (channel, _), compared in groups.items():
+        dimmest = {inputs.repeat(c.condition, c.lowest) for c in compared if c.lowest is not None}
+        if len(compared) > 1 and len(dimmest) == 1 and all(map(intensity.is_named, compared)):
+            shared[f"{channel} ({next(iter(dimmest))} the dimmest)"] = None
+    return list(shared)
+
+
 def _difference(inputs: PageInputs, named: Sequence[RepeatComparison], compared: int) -> str:
     """Return how far the repeats differ, in how many conditions, and which repeat is dimmest."""
     folds = sorted(c.fold for c in named if c.fold is not None)
@@ -104,7 +121,9 @@ def _repeat_value(inputs: PageInputs, found: RepeatComparison, repeat: str | Non
     """Return ``repeat (value)`` with the repeat's declared ID."""
     if repeat is None:
         return ""
-    return f"{inputs.repeat(found.condition, repeat)} ({found.values[repeat]:.4g})"
+    value = found.values[repeat]
+    shown = f"{value:.0f}" if 1e4 <= value < 1e7 else f"{value:.4g}"
+    return f"{inputs.repeat(found.condition, repeat)} ({shown})"
 
 
 def differences_html(inputs: PageInputs, intensity: IntensityReport) -> str:
@@ -118,6 +137,7 @@ __all__ = [
     "MEDIAN",
     "comparisons_table",
     "differences_html",
+    "found_everywhere",
     "measure_name",
     "named_repeats",
     "shared_differences",

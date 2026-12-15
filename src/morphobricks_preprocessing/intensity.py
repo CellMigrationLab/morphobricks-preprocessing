@@ -5,7 +5,8 @@ After the histograms are computed, the normalization brick's
 Z and T planes per channel, and
 :func:`~morphobricks_normalization.checks.intensity_checks` compares the images
 (normalization contract §7, N38): images far from the others of their condition
-and biological repeat, biological repeats of a condition that differ, saturated images and images without intensity spread. Its
+and biological repeat, biological repeats of a condition that differ, saturated
+images and images without intensity spread. Its
 :func:`~morphobricks_normalization.checks.unchecked_channels` names each image
 channel without finite pixels, which those checks cannot see (normalization
 issue #57). Comparisons stay within a condition, so a treatment effect is never
@@ -162,8 +163,7 @@ class IntensityReport:
 
     def is_named(self, comparison: RepeatComparison) -> bool:
         """Return whether ``comparison`` reaches the limit, so a warning names it."""
-        limit = self.settings.repeat_fold_limit
-        return comparison.fold is not None and comparison.fold >= limit
+        return comparison.reaches(self.settings.repeat_fold_limit)
 
     def validation_issues(self) -> list[ValidationIssue]:
         """Return the warnings as this brick's validation issues, for printing and showing."""
@@ -347,8 +347,8 @@ def describe_settings(settings: IntensityCheckSettings) -> str:
     return (
         f"more than {settings.outlier_limit:g} robust deviations from the others, more than "
         f"{100 * settings.saturation_limit:g} % saturated pixels, comparisons with at least "
-        f"{settings.min_images} images, biological repeats {settings.repeat_fold_limit:g}-fold apart "
-        "or more"
+        f"{settings.min_images} images, biological repeats "
+        f"{settings.repeat_fold_limit:g}-fold apart or more"
     )
 
 

@@ -168,17 +168,18 @@ def test_repeat_boxes(table):
         "ctrl / rep4",
         "drug / rep1",
         "drug / rep2",
+        "solo / rep1",
     ]
     rep1 = boxes[0]
     assert len(rep1.paths) == len(rep1.medians) == len(rep1.highs) == 6
     assert rep1.flagged[5] and not any(rep1.flagged[:5])
-    assert [b.shifted for b in boxes] == [False, False, True, False, False, False]
+    assert [b.shifted for b in boxes] == [False, True, True, False, False, False, False]
     assert not any(any(b.flagged) for b in repeat_boxes(report, "C1"))
 
 
 def test_repeat_distributions_pool_one_channel_per_repeat(table):
     curves = repeat_distributions(table, "C0")
-    assert list(curves) == ["ctrl", "drug"]
+    assert list(curves) == ["ctrl", "drug", "solo"]
     assert list(curves["ctrl"]) == ["rep1", "rep2", "rep3", "rep4"]
     pooled = curves["ctrl"]["rep2"]
     # Five images, two planes each, 256 pixels per plane.
