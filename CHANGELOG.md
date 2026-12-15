@@ -10,6 +10,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The shared rendering code can draw any image for people to look at (roadmap A4, owner decision
+  5 of 15 December 2026).** `inspection_display` marks pixels without a number in magenta and
+  counts them, says when an image is flat, shows a part of a plane, gives compared pictures one
+  range and outlines masks without averaging them. Nothing uses it yet: the report page follows.
+  The files in `inspection/` are unchanged, byte for byte. Contract §23.1.
+
 - **The tissue-mask pictures now show why pixels are left out (Spec ADR 0015 I1; follow-up of
   #687, owner decision of 15 December 2026).** Beside the six pictures of each image,
   `inspection/` holds the two stain maps the rule was computed from (`stain_hematoxylin.png`,

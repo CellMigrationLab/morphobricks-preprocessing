@@ -331,8 +331,22 @@ def reduce_windows(
         shape, channel count or dtype; undeclared or unknown axes; a refused value; or blocks
         no window covered.
     """
+    return reduce_on(thumbnail_grid(source_shape), windows, axes=axes, undefined=undefined)
+
+
+def reduce_on(
+    grid: Grid,
+    windows: Iterable[tuple[Bounds, np.ndarray]],
+    *,
+    axes: str | None = None,
+    undefined: str = "refuse",
+) -> tuple[Reduced, ...]:
+    """Reduce a plane as :func:`reduce_windows`, on a ``grid`` of another size limit.
+
+    For pictures that are not inspection files (:mod:`.inspection_display`); an inspection
+    thumbnail always has :func:`thumbnail_grid`'s.
+    """
     _check_undefined(undefined)
-    grid = thumbnail_grid(source_shape)
     sums: list[np.ndarray] = []
 
     def prepare(pixels: object, what: str) -> np.ndarray:

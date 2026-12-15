@@ -64,7 +64,10 @@ noted.
   Compare groups step and `intensity.check_table`. The parts use normalization internals
   reviewed for 0.11.0 only (`histogram_parts.REVIEWED_NORMALIZATION`): another version is read
   whole, and a pin bump fails a test until they are reviewed again.
-- A4. Previews through the shared rendering code once B1 exists (S).
+- A4. Previews through the shared rendering code (owner decision 5 of 15 December 2026): first
+  what they need of it (`inspection_display`, [contract §23.1](../advanced/contract.md#231-pictures-that-are-not-inspection-files-inspection_display)),
+  then the report page's pictures, then the notebook's, with their own timing. A scale bar and
+  the channel names on the pictures are #718.
 
 **B. Inspection outputs and shared rendering (ADR 0015)**
 - B1. Public rendering code (I1c): 8-bit PNG, longest side at most 1024 px, area-average
