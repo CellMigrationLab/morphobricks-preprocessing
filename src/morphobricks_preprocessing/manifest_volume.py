@@ -253,10 +253,18 @@ def z_handling(kinds: Iterable[str], projection_method: str | None) -> str | dic
 
     ``{"projected": method}`` for a run on projected copies, ``"kept"`` for a run holding
     volumes, None when there was no Z-stack to choose for.
+
+    Raises
+    ------
+    ValueError
+        For a volume in a run on projected copies: every projected copy is a plane image.
     """
+    volumes = VOLUME in set(kinds)
     if projection_method is not None:
+        if volumes:
+            raise ValueError("the run is recorded as projected, but one of its images is a Z-stack")
         return {PROJECTED: projection_method}
-    return KEPT if VOLUME in set(kinds) else None
+    return KEPT if volumes else None
 
 
 def check_run_record(

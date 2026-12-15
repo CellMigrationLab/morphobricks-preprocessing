@@ -98,10 +98,14 @@ def checked_images(
     LookupError
         When an entry's folders name no unit of the description, or more than one.
     """
-    found = []
+    found: list[CheckedImage] = []
+    units: dict[tuple[str, str, str], tuple[str, str, str]] = {}  # one lookup per folder
     for entry in entries:
-        identity = fov_identity(description, entry.labels)
-        unit = (identity.condition_id, identity.repeat_group, identity.technical_repeat_id)
+        unit = units.get(entry.labels)
+        if unit is None:
+            identity = fov_identity(description, entry.labels)
+            unit = (identity.condition_id, identity.repeat_group, identity.technical_repeat_id)
+            units[entry.labels] = unit
         key = (*entry.labels, entry.position_id)
         found.append(CheckedImage(key, entry.relative_path, entry.z_count, entry.pixel_sizes, unit))
     return tuple(found)

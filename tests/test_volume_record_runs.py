@@ -8,6 +8,8 @@ that was changed. A Z-stack is refused by the run exactly as before.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from described_tree import run_described
@@ -15,6 +17,7 @@ from morphobricks_preprocessing import (
     AxisMapping,
     RunInputs,
     RunInputsError,
+    fov_identity,
     preflight,
     run_inputs,
 )
@@ -124,10 +127,35 @@ def test_p68_p88_a_manifest_breaking_a_version_7_rule_is_refused(plane_run, edit
         lambda d: d["checks"][0]["images"].pop(),
         lambda d: d["checks"][0].update(axis="x"),
         lambda d: d["checks"][0]["places"].append({"level": "run", "key": []}),
+        # Equal in Python, another value in the file.
+        lambda d: d["checks"][0]["counts"].update(x=1.0),
+        lambda d: d["checks"][0]["images"][0].update(z_count=True),
+        lambda d: d["checks"][0]["images"][0].update(z_count=1.0),
     ],
 )
 def test_p91_checks_that_the_images_do_not_give_are_refused(plane_run, edit):
-    refused(plane_run, edit, "checks are not the ones its images give")
+    edited(plane_run, edit)
+    with pytest.raises(ManifestFormatError, match="checks are not the ones its images give"):
+        RunInputs.open(plane_run)
+
+
+def test_vc3_a_run_record_that_contradicts_its_images_is_never_written(plane_run):
+    manifest = read_manifest(plane_run / "run_manifest.json")
+    assert manifest.to_dict()["z_handling"] is None
+    with pytest.raises(ValueError, match="z_handling is 'kept'"):
+        replace(manifest, z_handling="kept").to_dict()
+
+
+def test_vc5_the_unit_of_a_folder_is_looked_up_once(plane_run, monkeypatch):
+    inputs = RunInputs.open(plane_run)
+    asked = []
+    real = fov_identity.fov_identity
+    monkeypatch.setattr(
+        fov_identity, "fov_identity", lambda d, labels: asked.append(labels) or real(d, labels)
+    )
+    found = fov_identity.checked_images(inputs.description(), inputs.files * 50)
+    assert len(found) == 100 and len(asked) == 2
+    assert found[:2] == fov_identity.checked_images(inputs.description(), inputs.files)
 
 
 def test_vc2_run_inputs_never_takes_a_size_from_the_rows(plane_run):
