@@ -78,7 +78,7 @@ def test_turning_content_verification_off_recomputes_every_row(experiment):
     assert _data(out)["manifest_version"] == "7"
 
 
-@pytest.mark.parametrize("version", ["1", "2", "3", "4", "8"])
+@pytest.mark.parametrize("version", ["1", "2", "3", "4", "8", "²"])
 def test_any_other_version_is_refused_naming_the_fix(experiment, version):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written

@@ -127,12 +127,14 @@ def test_a_normalization_that_does_not_fit_stops_the_run_first(run, monkeypatch,
     assert {path: path.read_bytes() for path in out.rglob("*") if path.is_file()} == before
 
 
-def test_the_run_command_stops_first_too(run, monkeypatch, capsys):
-    root, out = run
+def test_the_run_command_stops_first_too(run, tmp_path, monkeypatch, capsys):
+    (root, out), log = run, tmp_path / "run.log"
     before = {path: path.read_bytes() for path in out.rglob("*") if path.is_file()}
     monkeypatch.setitem(manifest_closed.LIBRARY_KEYS, "histogram", ("library_version",))
     monkeypatch.setattr(tifffile, "TiffFile", lambda *a, **k: pytest.fail("an image was opened"))
-    assert main(["run", str(root), "--output", str(out), "--axes", "CYX"]) == 1
+    given = ["--output", str(out), "--axes", "CYX", "--log", str(log)]
+    assert main(["run", str(root), *given]) == 1
+    assert not log.exists()  # stopped before the log is opened
     said = " ".join(capsys.readouterr().out.split())
     assert f"morphobricks-normalization {ranges.__version__} does not fit" in said
     assert "No image was read" in said and "Traceback" not in said
