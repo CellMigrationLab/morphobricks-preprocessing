@@ -338,14 +338,13 @@ class TissueMaskCard:
 
     def preview(self) -> object | None:
         """Compute the chosen image's mask in memory and show it; nothing is written."""
-        if self._run is None or not self.preview_image.value:
+        budget = self.advanced.budget_bytes()
+        if self._run is None or not self.preview_image.value or budget is None:
             return None
         self.numbers.value = ui.working("Computing the preview…")
         ui.set_visible(self.picture, False)  # an earlier image's preview is not this one's
         try:
-            found = self._run.preview_he_tissue_mask(
-                self.preview_image.value, memory_limit=self.advanced.budget_bytes()
-            )
+            found = self._run.preview_he_tissue_mask(self.preview_image.value, memory_limit=budget)
         except REFUSALS as exc:
             self.numbers.value = ui.status("error", "No preview.", [in_card_words(str(exc))])
             return None
@@ -416,6 +415,8 @@ class TissueMaskCard:
         lines.append(provisional_note(DEFAULT_RULE))  # the rule used
         if not all(r.reusable for r in results):
             lines.append(f"A code identity is unverified: {NOT_REUSED}.")
+        notes = sorted({r.inspection_note for r in results if r.inspection_note})
+        lines += [in_card_words(note) for note in notes]
         lines += tissue_next_steps((r.mask_id for r in results), self._run.masks_root).splitlines()
         self.status.value = ui.status("ok", "The tissue mask is written.", lines)
         rows = "".join(

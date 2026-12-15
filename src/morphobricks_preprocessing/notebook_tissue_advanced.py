@@ -42,6 +42,7 @@ _CARD_WORDS = (
     ('inspection = "none" (--inspection none)', f'{PICTURES} set to "none" (under {TITLE})'),
     ("memory_limit, or --memory-limit", f"the {BUDGET} under {TITLE}"),
     ("in Python, give a larger memory_limit", f"raise the {BUDGET} under {TITLE}"),
+    ('inspection = "', f'{PICTURES} "'),
     ('route "', f'{ROUTE} "'),
     (
         "Ask for it, or allow more memory.",
@@ -73,9 +74,9 @@ class AdvancedControls:
         layout = widgets.Layout(width="99%")
         self.route = widgets.Dropdown(options=(AUTO, *ROUTES), value=AUTO, layout=layout)
         self.budget = widgets.Text(value=DEFAULT_BUDGET_TEXT, layout=layout)
-        self.workers = widgets.Text(value="1", layout=layout)
+        self.workers = widgets.Text(value=str(RouteChoice().workers), layout=layout)
         self.pictures = widgets.Dropdown(options=INSPECTION_MODES, value=THUMBNAILS, layout=layout)
-        self.section = ui.accordion(TITLE, self._children())
+        self.section = ui.accordion(TITLE, [widgets.VBox(self._children())])
         for control in (self.route, self.budget, self.workers, self.pictures):
             control.observe(lambda _: on_change(), names="value")
 
@@ -96,8 +97,8 @@ class AdvancedControls:
             label(BUDGET),
             self.budget,
             ui.help_text(
-                "The memory one mask may use, e.g. <b>2 GiB</b>. Raise it if a refusal says an "
-                "image is over the budget and your computer has room."
+                "The memory one mask may use, with its unit, e.g. <b>2 GiB</b>. Raise it if a "
+                "refusal says an image is over the budget and your computer has room."
             ),
             label(WORKERS),
             self.workers,
@@ -108,9 +109,10 @@ class AdvancedControls:
             label(PICTURES),
             self.pictures,
             ui.help_text(
-                "The pictures saved beside each mask: <b>thumbnails</b>, <b>none</b> (the mask "
-                "only) or <b>full</b>. Change it to save space or to keep every pixel; the masks "
-                "are the same."
+                "The pictures saved beside each mask: <b>thumbnails</b> (the default), "
+                "<b>none</b> (the mask only) or <b>full</b> (the same pictures as thumbnails "
+                "here: the mask file is the full-resolution result). A mask already written "
+                "keeps its pictures. The masks are the same."
             ),
         ]
 
@@ -141,7 +143,8 @@ class AdvancedControls:
             workers = parse_threads(self.workers.value.strip())
         except argparse.ArgumentTypeError as exc:
             workers = None
-            found.append(f"{WORKERS} (under {TITLE}): {str(exc).rstrip('.')}")
+            why = str(exc).rstrip(".").replace(" or auto", "")  # the card has no auto
+            found.append(f"{WORKERS} (under {TITLE}): {why}")
         if found:
             return None, found
         try:

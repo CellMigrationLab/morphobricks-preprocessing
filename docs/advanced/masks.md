@@ -316,7 +316,7 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   share; nothing is written), type the new mask ID, then **Write the tissue mask**. It uses
   `he_tissue_v2` and, unlike the command line and Python, needs a run that already records a
   masks folder (it creates none). Its closed **Advanced** section offers the command line's
-  choices, with the same names, values, defaults and refusals: **Route** (`auto`, `whole_plane`
+  choices, with the same values and defaults: **Route** (`auto`, `whole_plane`
   or `tiled`), **Memory budget** (1 GiB; a size such as `2 GiB`, read like `--memory-limit`),
   **Workers** (1; a whole number of at least 1) and **Inspection pictures** (`thumbnails`, `none`
   or `full`, as `--inspection`). A wrong value is named in the card and nothing is read; the

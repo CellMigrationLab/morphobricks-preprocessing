@@ -111,6 +111,9 @@ def test_the_budget_reaches_the_preview(ready, monkeypatch):
         ("budget", "0", "Memory budget (under Advanced): '0' is not a whole number of bytes"),
         ("workers", "0", "Workers (under Advanced): '0' is not a whole number of at least 1"),
         ("workers", "two", "Workers (under Advanced): 'two' is not a whole number"),
+        ("workers", "-1", "Workers (under Advanced): '-1' is not a whole number of at least 1"),
+        ("workers", "2.5", "Workers (under Advanced): '2.5' is not a whole number of at least 1"),
+        ("workers", "", "Workers (under Advanced): '' is not a whole number of at least 1"),
         ("workers", "auto", "Workers (under Advanced): 'auto' is not offered here"),
     ],
 )
@@ -120,7 +123,7 @@ def test_a_wrong_value_is_refused_in_the_card_before_anything_is_read(ready, con
     getattr(card.advanced, control).value = value
     blocker = html.unescape(card.blocker.value)
     assert card.button.disabled and words in blocker and "--" not in blocker
-    assert ".." not in blocker
+    assert ".." not in blocker and " or auto" not in blocker  # the card has no auto
     assert card.write() is None and calls == []  # the function is never reached
     assert tree(run.masks_root) == before
     if control == "budget":
@@ -138,6 +141,7 @@ def test_a_refusal_names_the_cards_own_control_not_a_flag(ready):
     assert "over the memory budget" in text and "Choose it with Route under Advanced" in text
     assert "raise the Memory budget there" in text
     assert "--" not in text and "memory_limit" not in text
+    assert "No tissue mask was written for" in text  # the card's own refusal uses the words
     card.advanced.route.value = "auto"
     card.preview_button.click()
     text = html.unescape(card.numbers.value)
@@ -153,3 +157,62 @@ def test_words_for_the_other_refusals_that_name_a_flag_or_an_argument():
     assert words("Allow more memory (memory_limit, or --memory-limit), or") == (
         "Allow more memory (the Memory budget under Advanced), or"
     )
+
+
+def test_a_preview_queued_before_the_budget_became_wrong_does_nothing(ready):
+    card, _, _ = ready
+    card.advanced.budget.value = "lots"
+    card.preview()  # a click already on its way
+    assert card.numbers.value == ""  # never "Computing the preview..." for good
+
+
+def test_a_changed_picture_setting_over_a_written_mask_is_told_in_the_cards_words(ready):
+    card, _, _ = ready
+    card.button.click()
+    card.advanced.pictures.value = "none"
+    card.button.click()
+    text = html.unescape(card.status.value)
+    assert "was written with Inspection pictures" in text and "reused as it is" in text
+    assert 'for Inspection pictures "none", write the mask under another output mask ID' in text
+    assert "inspection = " not in text and "--inspection" not in text
+
+
+def test_the_picture_help_is_true_of_this_command():
+    controls = advanced.AdvancedControls(lambda: None)
+    (box,) = controls.section.children  # one page holding every control
+    text = " ".join(html.unescape(c.value) for c in box.children if hasattr(c, "value"))
+    assert "same pictures as thumbnails" in text and "keeps its pictures" in text
+    assert controls.route in box.children and controls.pictures in box.children
+
+
+def test_a_refusal_before_anything_is_written_uses_the_cards_words(ready, monkeypatch):
+    card, _, _ = ready
+
+    def refuse(*args, **kwargs):
+        raise tissue.TissueMasksRefused(tissue.PREREQUISITE, 'No tissue mask written. route "x"')
+
+    monkeypatch.setattr(cards, "generate_tissue_masks", refuse)
+    card.button.click()
+    assert "Route &quot;x&quot;" in card.status.value or 'Route "x"' in card.status.value
+
+
+def test_a_refusal_naming_the_python_argument_names_the_control_instead():
+    words = advanced.in_card_words
+    one = 'it was written with inspection = "thumbnails", not "full"'
+    assert words(one) == 'it was written with Inspection pictures "thumbnails", not "full"'
+    two = 'and inspection = "none" writes no new ones'
+    assert words(two) == 'and Inspection pictures "none" writes no new ones'
+
+
+def test_the_picture_warning_uses_the_cards_words(ready, monkeypatch):
+    card, _, _ = ready
+    card.advanced.route.value = "tiled"
+
+    def refuse(run, result):
+        raise ValueError("Allow more memory (memory_limit, or --memory-limit), or")
+
+    monkeypatch.setattr(cards, "tissue_mask_picture", refuse)
+    card.button.click()
+    text = html.unescape(card.result.value)
+    assert "No picture of the written mask." in text
+    assert "the Memory budget under Advanced" in text and "--memory-limit" not in text
