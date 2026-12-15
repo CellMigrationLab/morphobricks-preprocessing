@@ -78,7 +78,11 @@ def _record(folder: Path, brick: str) -> dict:
 
 
 def _by_image(record: Mapping[str, object]) -> dict[str, set[str]]:
-    """Return the paths ``inspection.json`` names, by the folder of their image key."""
+    """Return the paths ``inspection.json`` names, by the folder of their image key.
+
+    Every entry must say what it shows (``item``, and ``source`` as the writer records it), so
+    that a caller can rely on both.
+    """
     named: dict[str, set[str]] = {}
     paths: dict[str, str] = {}  # each image key checked once, not once per picture
     try:
@@ -89,6 +93,8 @@ def _by_image(record: Mapping[str, object]) -> dict[str, set[str]]:
             key = paths[text]
             if not name.startswith(f"{key}/") or {"", ".", ".."} & set(name.split("/")):
                 raise InspectionError(f"its {FILE} names {name} for the image {key}")
+            if not isinstance(entry.get("source"), dict) or not isinstance(entry.get("item"), str):
+                raise InspectionError(f"its {FILE} does not say what {name} shows (source, item)")
             named.setdefault(key, set()).add(name)
     except (AttributeError, KeyError, TypeError) as exc:
         raise InspectionError(f"its {FILE} is not complete ({exc!r})") from exc

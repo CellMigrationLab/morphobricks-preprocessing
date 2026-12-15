@@ -473,6 +473,27 @@ def test_a_reused_mask_says_that_the_pictures_are_an_earlier_masks(
     assert "has no inspection pictures" in again.inspection_note
 
 
+@pytest.mark.parametrize("route", ROUTES)
+@pytest.mark.parametrize("missing", ("source", "item"))
+def test_a_mask_is_reused_when_the_record_does_not_say_what_a_picture_shows(
+    run, monkeypatch, route, missing
+):
+    made = make(run, A)
+    record = run.masks_root / FOLDER / "inspection.json"
+    data = json.loads(record.read_text("utf-8"))
+    for entry in data["files"].values():
+        del entry[missing]
+    record.write_text(json.dumps(data), encoding="utf-8")
+    before = tree(run.masks_root)
+    for inspection in ("thumbnails", "none"):
+        again = make(run, A, route, inspection=inspection)
+        assert not again.published and again.line == made.line  # the mask stays usable
+        assert "cannot be checked" in again.inspection_note
+        assert "does not say what" in again.inspection_note
+    assert tree(run.masks_root) == before
+    refused_before_any_read(run, monkeypatch, "does not say what")  # nothing is added to it
+
+
 def test_none_is_refused_beside_earlier_pictures_in_a_folder_that_is_not_exact(run, monkeypatch):
     made = make(run, A)
     (run.masks_root / FOLDER / "note.txt").write_text("mine", encoding="utf-8")

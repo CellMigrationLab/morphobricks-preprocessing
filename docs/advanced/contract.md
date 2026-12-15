@@ -1590,7 +1590,8 @@ run adds the others), and no run touches another image's pictures. A failure bef
 the mask is published leaves nothing, and a staged folder a stopped process or a failed rename left is removed by
 the next call for that mask (`roll_back_pending`, and before any read), which also drops the
 entries of `inspection.json` whose pictures were not put in place. A mask published just before
-the process stopped is then reused without pictures, and says so.
+the process stopped is then reused without pictures, or beside those of the earlier mask it was to
+replace, and says which.
 
 Before any read, a new mask is refused when `inspection/` is not exactly what its `inspection.json`
 names (a file or folder added, a picture missing, no record, another brick's, a link); when it was
