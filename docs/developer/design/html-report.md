@@ -40,7 +40,7 @@ sections below follow, folded, under "All the details".
 | # | Section | Shows |
 |---|---|---|
 | 1 | Before you analyse; What was checked | Section 3b. |
-| 2 | The data | Conditions, repeats, images, image type, calibration (X and Y both recorded; sizes and sources), dimensions (stored axes, roles, planes per image; the manifest records no plane size in pixels), completeness; the run's metadata warnings. |
+| 2 | The data | Conditions, repeats, images, image type, calibration (X and Y both recorded; sizes and sources), dimensions (stored axes, roles, planes per image; a manifest before version 7 records no plane size in pixels, and only then the page says so), completeness; the run's metadata warnings. |
 | 3 | Channel identity | Declared channels, header names when recorded, the channels each technical repeat was read with (channel IDs and header names, in stored order), the consistency check's findings, what it did not compare, and its limits. |
 | 4 | Biological repeats | The repeat-level intensity check; image medians per repeat; each repeat's pooled percentiles (`report.group_summaries`) and cumulative distribution (`intensity.repeat_distributions`, thinned to 128 points), one channel per tab. A channel in only some planes of a repeat is not pooled (`A_SCOPE_INCOMPLETE`), and said so. |
 | 5 | Images to check | Flagged images with their reasons and values (their pictures are in section 3b's card). |
@@ -76,7 +76,8 @@ sentences wrong or missing. `report_page_design` words, from recorded facts only
 | Objects without a partner | "Cells without any Nuclei: 660 of 1,632 (40 %)", from the relationships' own counts; no share is judged. |
 | Z projection | Said in "The data" when the manifest records one. |
 
-The plane size in pixels is still missing: no record holds it (a manifest change).
+The plane size in pixels is recorded since manifest version 7 (`shape`) and shown by the card on the
+size of the images (section 3b) when images differ.
 
 ### 3b. Action first (owner decision of 15 December 2026)
 

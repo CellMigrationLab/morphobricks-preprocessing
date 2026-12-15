@@ -18,11 +18,17 @@ from described_tree import run_described
 from morphobricks_preprocessing import AxisMapping
 from morphobricks_preprocessing.recorded_sizes import RecordedSize
 from morphobricks_preprocessing.report_page_actions import actions
+from morphobricks_preprocessing.report_page_sections import data_section
 from morphobricks_preprocessing.report_page_size import size_card, told_codes
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
 
 CODES = ("different_sizes", "different_pixel_sizes", "missing_pixel_size")
+PER_PIXEL = (
+    " The image measures on this page (such as focus and the correlation of neighbouring pixels) "
+    "are computed on pixels, so they are not directly comparable between images with different "
+    "pixel sizes."
+)
 NO_SIZE = "W_AXIS_UNCALIBRATED"
 GIVE = "Give the pixel size: "
 
@@ -81,9 +87,9 @@ def test_another_magnification_is_the_same_pixels_and_another_area(inputs):
     )
     assert found.found == (
         "Every image has 2048 × 2048 pixels (height × width), but the size of a pixel goes from "
-        "0.1 µm to 0.2 µm. So the largest image shows 4 times the area of the smallest (41,943 to "
-        "167,772 µm²). A larger area can hold more objects. The same object does not cover the "
-        "same number of pixels in every image."
+        "0.1 µm to 0.2 µm. By these sizes, the largest image shows 4 times the area of "
+        "the smallest (41,943 to 167,772 µm²). A larger area can hold more objects. The same object does not cover the "
+        "same number of pixels in every image." + PER_PIXEL
     )
     assert any("per area, not per image" in s for s in found.steps)
     assert found.steps[0].startswith("Check the pixel sizes")
@@ -92,9 +98,10 @@ def test_another_magnification_is_the_same_pixels_and_another_area(inputs):
 def test_the_same_area_with_other_pixels_is_a_note(inputs):
     found = only(sized(inputs, (1024, 1024, 0.2), (2048, 2048, 0.1)))
     assert found.kind == "know"
-    assert found.title == "The images show the same area, with different numbers of pixels"
+    assert found.title == "The images show about the same area, with different numbers of pixels"
     assert "from 1024 × 1024 to 2048 × 2048 pixels" in found.found
     assert "every image shows about the same area (41,943 µm²)" in found.found
+    assert PER_PIXEL in found.found
     assert not any("per area" in s for s in found.steps)
     assert any("in µm, not in pixels" in s for s in found.steps)
 
@@ -103,9 +110,12 @@ def test_a_larger_image_with_the_same_pixel_is_another_area(inputs):
     found = only(sized(inputs, (200, 200, 0.5), (400, 400, 0.5)))
     assert found.kind == "check"
     assert found.title == "The images do not show the same area: 100 × 100 to 200 × 200 µm"
-    assert "but a pixel has the same size in all of them (0.5 µm)" in found.found
+    assert "but the recorded size of a pixel is the same in all of them (0.5 µm)" in found.found
     assert "does not cover the same number of pixels" not in found.found
-    assert "Check the pixel sizes" not in text(found)
+    assert PER_PIXEL not in found.found
+    # The same field binned, its pixel size left as it was, looks the same: that is asked first.
+    assert found.steps[0].startswith("If some images were binned or resized, check their pixel")
+    assert found.steps[-1].startswith("If the pixel sizes are right, compare numbers and totals")
 
 
 @pytest.mark.parametrize(
@@ -113,7 +123,7 @@ def test_a_larger_image_with_the_same_pixel_is_another_area(inputs):
     [
         (125, "check", "The images do not show the same area"),
         (124, "know", "The images show slightly different areas"),
-        (101, "know", "The images show the same area, but differ in height or width"),
+        (101, "know", "The images show about the same area, but differ in height or width"),
     ],
 )
 def test_the_limit_is_on_the_area(inputs, width, kind, title):
@@ -121,11 +131,28 @@ def test_the_limit_is_on_the_area(inputs, width, kind, title):
     assert (found.kind, found.title.split(":")[0]) == (kind, title)
 
 
+def test_a_slightly_larger_image_with_the_same_pixel_asks_for_binning_too(inputs):
+    found = only(sized(inputs, (100, 100, 0.3), (100, 110, 0.3)))
+    assert found.steps[0].startswith("If some images were binned or resized")
+    assert found.steps[1].startswith("If the pixel sizes are right, usually nothing to do.")
+
+
+@pytest.mark.parametrize(
+    ("width", "said"), [(12496, "1.24 times"), (12451, "1.24 times"), (12500, "1.25 times")]
+)
+def test_the_limit_is_never_printed_for_a_value_under_it(inputs, width, said):
+    found = only(sized(inputs, (100, 10000, 0.3), (100, width, 0.3)))
+    assert (found.kind == "check") is (width == 12500)
+    assert f"shows {said} the area" in found.found
+    missing = only(sized(inputs, (100, 10000, None), (100, width, None)))
+    assert f"the largest has {said} as many pixels" in missing.found
+
+
 def test_turned_images_show_the_same_area(inputs):
     found = only(sized(inputs, (100, 200, 0.5), (200, 100, 0.5)))
     assert (found.kind, found.title) == (
         "know",
-        "The images show the same area, but differ in height or width",
+        "The images show about the same area, but differ in height or width",
     )
     assert "from 100 × 200 to 200 × 100 pixels" in found.found
 
@@ -176,6 +203,11 @@ def test_some_pixel_sizes_missing_is_one_card_naming_the_images(inputs):
     assert "the size of a pixel goes from 0.5 µm to 1 µm" in other.found
     assert other.found.endswith("The area of the other images is not known.")
     assert other.steps[-1].endswith("some images show a larger area than others.")
+    assert PER_PIXEL in other.found
+    assert "binned" not in text(other)
+    crop = only(sized(inputs, (64, 64, 0.5), (32, 32, 0.5), (64, 64, None)))
+    assert sum("If some images were binned or resized" in s for s in crop.steps) == 1
+    assert PER_PIXEL not in crop.found
 
 
 def test_a_size_along_one_axis_only_is_no_pixel_size(inputs):
@@ -232,6 +264,19 @@ def test_many_sizes_are_folded_smallest_first_and_names_are_escaped(inputs):
     assert "ctrl/&lt;b&gt;.tif" in body and "<b>" not in body
     few = only(sized(inputs, (100, 100, 0.5), (100, 200, 0.5))).body
     assert "<details>" not in few
+
+
+def test_the_data_section_explains_a_note_and_says_no_untruth(inputs):
+    untrue = "not its plane size in pixels"
+    explains = "What the warnings about the images&#x27; size mean: see the card"
+    note = sized(inputs, (64, 64, 0.5), (32, 32, 1.0))
+    body = data_section(note).body
+    assert untrue not in body and explains in body
+    assert explains not in data_section(replace(note, run_report=None)).body
+    assert explains not in data_section(sized(inputs, (64, 64, 0.5), (32, 32, 0.5))).body
+    first, *rest = note.manifest.files
+    old = replace(note, manifest=replace(note.manifest, files=(replace(first, shape=None), *rest)))
+    assert untrue in data_section(old).body and explains not in data_section(old).body
 
 
 def run_of(folder, *images):

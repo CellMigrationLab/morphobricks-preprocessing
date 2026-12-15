@@ -35,6 +35,20 @@ LARGER_AREA = 1.25
 """From this many times the smallest area, the largest is "Please check" (owner decision D53)."""
 SAME_AREA = 1.01
 """Areas up to this many times the smallest are called the same."""
+_STATE = (
+    "state the right one on the notebook's pixel size card or with the calibrate command, and run "
+    "preprocessing again."
+)
+_BINNED = (
+    "If some images were binned or resized, check their pixel size in the table: a binned image "
+    f"has larger pixels. If one is wrong, {_STATE}"
+)
+"""Other pixels with one recorded pixel size: another area, or a pixel size left as it was."""
+_PER_PIXEL = (
+    " The image measures on this page (such as focus and the correlation of neighbouring pixels) "
+    "are computed on pixels, so they are not directly comparable between images with different "
+    "pixel sizes."
+)
 OPEN_ROWS = 10
 """Sizes shown in an open table; more are folded."""
 
@@ -148,6 +162,14 @@ def size_card(inputs: PageInputs) -> list[Action]:
     ]
 
 
+def size_note(inputs: PageInputs) -> str:
+    """Return where "The data" says the size warnings are explained, when the card is a note."""
+    for card in size_card(inputs):
+        if card.kind == "know":
+            return f"What the warnings about the images' size mean: see the card “{card.title}”."
+    return ""
+
+
 # Every pixel size known ----------------------------------------------------------------------
 
 
@@ -165,8 +187,8 @@ def _title(sizes: _Sizes, larger: bool) -> str:
         return "The images show slightly different areas"
     if sizes.size_differs:
         how = "numbers of pixels" if sizes.pixels_differ else "pixel sizes"
-        return f"The images show the same area, with different {how}"
-    return "The images show the same area, but differ in height or width"
+        return f"The images show about the same area, with different {how}"
+    return "The images show about the same area, but differ in height or width"
 
 
 def _found(sizes: _Sizes, larger: bool) -> str:
@@ -175,33 +197,32 @@ def _found(sizes: _Sizes, larger: bool) -> str:
     size = (
         _pixel_range(low, high)
         if sizes.size_differs
-        else f"a pixel has the same size in all of them ({_pixel(low.size)})"
+        else f"the recorded size of a pixel is the same in all of them ({_pixel(low.size)})"
     )
     joined = "and" if sizes.pixels_differ == sizes.size_differs else "but"
     low, high = _ends(sizes.known, "area")
     if sizes.ratio > SAME_AREA:
         area = (
-            f"So the largest image shows {_times(sizes.ratio)} times the area of the smallest "
-            f"({_number(low.area)} to {_number(high.area)} µm²)."
+            f"By these sizes, the largest image shows {_times(sizes.ratio)} times the area of "
+            f"the smallest ({_number(low.area)} to {_number(high.area)} µm²)."
         )
     else:
-        area = f"So every image shows about the same area ({_number(high.area)} µm²)."
+        area = f"By these sizes, every image shows about the same area ({_number(high.area)} µm²)."
     text = f"{_pixels(sizes.images)}, {joined} {size}. {area}"
     if larger:
         text += " A larger area can hold more objects."
     if sizes.size_differs:
         text += " The same object does not cover the same number of pixels in every image."
+        text += _PER_PIXEL
     return text
 
 
 def _steps(sizes: _Sizes, larger: bool) -> tuple[str, ...]:
     """Return what to do: about the pixel sizes when they differ, about the area when it does."""
-    per_area = "Compare numbers and totals per area, not per image."
+    per_area = "If the pixel sizes are right, compare numbers and totals per area, not per image."
     if sizes.size_differs:
         steps = [
-            "Check the pixel sizes in the table. If one is wrong, state the right one on the "
-            "notebook's pixel size card or with the calibrate command, and run preprocessing "
-            "again."
+            f"Check the pixel sizes in the table. If one is wrong, {_STATE}",
         ]
         if sizes.ratio > SAME_AREA:
             steps.append(per_area)
@@ -212,12 +233,17 @@ def _steps(sizes: _Sizes, larger: bool) -> tuple[str, ...]:
         return tuple(steps)
     if larger:
         return (
+            _BINNED,
             "See in the table which images show a larger area, and in which conditions.",
             per_area,
         )
     if sizes.ratio > SAME_AREA:
-        return ("Usually nothing to do. To be exact, compare per area, not per image.",)
-    return ("Nothing to do for numbers per image: the areas are the same.",)
+        return (
+            _BINNED,
+            "If the pixel sizes are right, usually nothing to do. To be exact, compare per area, "
+            "not per image.",
+        )
+    return ("Nothing to do for numbers per image: the areas are about the same.",)
 
 
 # A pixel size missing ------------------------------------------------------------------------
@@ -258,7 +284,9 @@ def _give_pixel_size(missing: int, total: int, sizes: _Sizes | None) -> Action:
         )
     if sizes.size_differs:
         low, high = _ends(sizes.known, "pixel")
-        found += f" Where it is known, {_pixel_range(low, high)}."
+        found += f" Where it is known, {_pixel_range(low, high)}.{_PER_PIXEL}"
+    if sizes.ratio > SAME_AREA and not sizes.size_differs:
+        steps += (_BINNED,)
     found += f" {unknown}"
     steps += (f"Until then, do not compare numbers or totals per image: some {may}.",)
     return Action("check", title, found, steps, _table(sizes), ("data",))
@@ -290,7 +318,9 @@ def _number(value: float) -> str:
 
 
 def _times(ratio: float) -> str:
-    """Return a ratio: 3 digits below 2, then 2, whole from 100."""
+    """Return a ratio: 3 digits below 2, then 2, whole from 100; never rounded up to the limit."""
+    if ratio < LARGER_AREA:
+        ratio = min(ratio, LARGER_AREA - 0.01)
     return f"{ratio:,.0f}" if ratio >= 100 else f"{ratio:.3g}" if ratio < 2 else f"{ratio:.2g}"
 
 
@@ -337,4 +367,4 @@ def _table(sizes: _Sizes) -> str:
     return f"<details><summary>{esc(f'All {len(rows)} sizes')}</summary>{table}</details>"
 
 
-__all__ = ["LARGER_AREA", "SAME_AREA", "size_card", "told_codes"]
+__all__ = ["LARGER_AREA", "SAME_AREA", "size_card", "size_note", "told_codes"]
