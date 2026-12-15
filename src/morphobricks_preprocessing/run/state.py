@@ -10,6 +10,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..consumer_check import ConsumerOutcome
+from ..consumer_request import ConsumerRequest
 from ..content_memo import ContentMemo
 from ..lab_links import LabLinks
 from ..manifest import RunManifest
@@ -38,6 +40,8 @@ class RunOptions:
     """The generation the run's images must be (:attr:`.modes.RunMode.expected`)."""
     recorded_manifest: str | None = None
     """The earlier run the settings were resolved against (``RunMode.recorded_manifest``)."""
+    consumer: ConsumerRequest | None = None
+    """The consumer pick and bundles (``RunMode.consumer``, Spec ADR 0009); None: no check."""
 
 
 @dataclass(frozen=True)
@@ -57,3 +61,5 @@ class RunState:
     description: RunDescription | None = None
     """The published experiment description the run works with; None when it was refused."""
     lab_links: LabLinks | None = None
+    consumer: ConsumerOutcome = field(default_factory=ConsumerOutcome)
+    """The consumer check (:mod:`..consumer_check`): its pin and the record the run publishes."""

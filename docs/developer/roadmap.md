@@ -90,7 +90,9 @@ noted.
   C3).
 - C1. Consumer manifest, part 1: the file and its validator, the user's choice of consumer, the
   early checks at `describe` and at the hand-off, the `consumer_check` record (M–L).
-- C2. Consumer manifest, part 2: discovery hardening (M).
+- C2. Consumer manifest, part 2: discovery hardening (M): the metadata reader (zip and
+  `pathlib` roots, `sys.meta_path` finders), the `RECORD` hash and ownership checks, the
+  component-by-component reads and the `[snapshot]` verification.
 - C3. Volumes: #617 rebased or rebuilt on current `main`: volumes described, tagged and
   calibrated (`W_AXIS_UNCALIBRATED`, `W_MIXED_PLANES_AND_VOLUMES`), no histogram rows for them,
   explicit Z requests, `RunInputs.check_consumer` (L).
@@ -106,7 +108,8 @@ noted.
 - D1. The owner's run-through on Colab, JupyterLab and LabConstrictor, including the report link.
 - D2. Step 4 (Compare groups): remove its intensity checks and their plotting code, about 300
   lines (decided 14 December 2026: remove; done in this change, *Compare groups* itself stays).
-- D3. Notebook state: #579, #574, #516, #513, #510, #507 (S each).
+- D3. Notebook state: #579, #574, #516, #513, #510, #507 (S each). Done: #574 and #579 shipped in
+  v0.9.1 (#582); #507, #510, #513 and #516 fixed in the D3 pull request.
 - D4. Notebook tests never pip-install into the running environment (#614) (S).
 - D5. Notebook setup integrity: #532, #533 (S–M).
 

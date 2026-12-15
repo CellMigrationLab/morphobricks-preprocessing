@@ -23,7 +23,7 @@ and ``masks_folder=False`` drops it.
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
@@ -31,6 +31,7 @@ from typing import Any, Literal
 from .axes import AxisMapping, AxisReview, reference_axes
 from .axis_check import ConfirmedAxes
 from .axis_review import review_axes
+from .consumer_request import request_from
 from .dataset_check import RunInputsUsed, taken_over
 from .dataset_scan import path_list
 from .discovery import default_output_folder
@@ -40,7 +41,7 @@ from .metadata import header_axes
 from .required_description import description_required_issue, is_published
 from .run import Preflight, RunResult, preflight, run_experiment
 from .run.description_run import load_description, published_image_type
-from .run.modes import run_mode
+from .run.modes import RESTART, run_mode
 from .run.recorded import usable
 from .run.reuse import EARLIER_RUN_CHANGED as EARLIER_RUN_CHANGED  # for the notebook (G8)
 from .run.reuse import (
@@ -261,6 +262,9 @@ def preprocess_dataset(
     image_type: str | None = None,
     progress: Callable[[int, int, str], None] | None = None,
     run_options: Mapping[str, object] | None = None,
+    consumer: str | None = None,
+    consumer_manifests: Sequence[tuple[str, str | os.PathLike]] = (),
+    no_consumer: bool = False,
 ) -> RunResult:
     """Run preprocessing as planned (:func:`.run.run_experiment`, the one run).
 
@@ -286,6 +290,12 @@ def preprocess_dataset(
     run_options
         Any other keyword of :func:`.run.run_experiment` (``mode``, ``memory_limit``, ...),
         overriding ``settings``.
+    consumer, consumer_manifests, no_consumer
+        The next app the run is checked for (Spec ADR 0009): its consumer ID, matched exactly,
+        and the manifests a LabConstrictor app bundles, a list of ``(ID, path)`` pairs. A
+        mismatch is refused before any pixel is read, naming the consumer, and the run
+        publishes nothing. None (the default) or ``no_consumer=True``: nothing is checked and
+        the run manifest records the consumers available. Never taken from an earlier run.
 
     Raises
     ------
@@ -306,6 +316,9 @@ def preprocess_dataset(
         )
     arguments = request.run_arguments()
     arguments.update(run_options or {})
+    picked = request_from(consumer, consumer_manifests, no_consumer=no_consumer)
+    if picked is not None:  # not a recorded input and not a setting (ADR 0009, CM2)
+        arguments["mode"] = replace(run_mode(arguments.get("mode", RESTART)), consumer=picked)
     if "mode" in (run_options or {}):  # still bound to the plan's earlier run (br blocker 3)
         mode = run_mode(arguments["mode"])
         bound = request.mode.recorded_manifest

@@ -7,9 +7,9 @@ import html
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .axes import axis_length_ranges, axis_name, file_mapping_for, plane_count_range
+from .axes import axis_length_ranges, axis_name, plane_count_range
 from .axis_check import AXIS_CHECK_CODES
-from .axis_review import review_axes
+from .axis_review import lacking_axes, review_axes
 from .description_layouts import declared_layouts, is_heterogeneous, layout_kinds
 from .image_type import FLUORESCENCE
 from .notebook_axes import axis_check_html, header_marks
@@ -189,7 +189,7 @@ class _AxisStep:
             self.axis_box.children = [widgets.HTML(waiting)]
             return
         grid = self._role_grid()
-        self._refresh_missing_card(pre)
+        self._refresh_missing_card(pre, rebuilt=True)
         self._reset_preview()
         self._set_locked(False)
         roles = ui.card(
@@ -295,17 +295,24 @@ class _AxisStep:
         self.preview_caption.value = ""
         self.confirmed_status.value = ""
 
-    def _refresh_missing_card(self, pre: Preflight) -> None:
-        """Show the images lacking some of the axes, and ask about them."""
-        # OME-Zarr images may store the same roles in another order; only roles that
-        # an image lacks need the user's confirmation.
-        lacking: dict[str, str] = {}
-        for f in pre.metadata.files:
-            resolved = file_mapping_for(f, self.mapping) if f.readable else None
-            if resolved is not None and resolved.singleton_roles:
-                lacking[f.relative_path] = "".join(resolved.singleton_roles)
+    def _refresh_missing_card(self, pre: Preflight, *, rebuilt: bool = False) -> None:
+        """Show the images lacking some of the axes under the current roles, and ask about them.
+
+        The images are those the axis check refuses without the answer
+        (:func:`.axis_review.lacking_axes`), for the roles as they are now: the card follows
+        every role edit (#516). An answer is about those images and the roles they lack: when
+        they change, the question is asked again (the answer is reset, never carried over).
+        ``rebuilt``: the step is drawn for a check, whose answer (recorded, or restored) is the
+        one for these roles.
+        """
+        lacking = lacking_axes(pre.metadata.files, self.mapping)
+        asked = tuple(sorted(lacking.items()))
+        if not rebuilt and asked != getattr(self, "_missing_asked", asked):
+            self.missing_as_singleton.set(False, notify=False)
+        self._missing_asked = asked
         ui.set_visible(self.missing_card, bool(lacking))
         if not lacking:
+            self.missing_note.value = ""
             return
         by_axes: dict[tuple[str, str], list[str]] = {}
         headers = {f.relative_path: f for f in pre.metadata.files}
@@ -313,7 +320,7 @@ class _AxisStep:
             by_axes.setdefault((headers[rel].axes, missing), []).append(rel)
         lines = []
         for (axes, missing), paths in sorted(by_axes.items()):
-            names = ", ".join(axis_name(a) for a in missing)
+            names = ", ".join(axis_name(a) for a in missing) or "a dimension with no role"
             lines.append(
                 f"{plural(len(paths), 'image')} with axes <b>{html.escape(axes)}</b> "
                 f"lack {html.escape(names)}" + ui.path_list(paths, limit=5)
@@ -362,6 +369,7 @@ class _AxisStep:
             )
         counts = plane_count_range(self.mapping, self.preflight.metadata.files)
         self.plane_summary.value = plane_summary_html(self.mapping, ranges, counts)
+        self._refresh_missing_card(self.preflight)  # before the review reads its answer (#516)
         review = review_axes(
             self.preflight.metadata,
             self.mapping,

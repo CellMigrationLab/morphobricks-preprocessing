@@ -10,6 +10,37 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The consumer manifest, part 1 (Spec ADR 0009; roadmap C1).** An app that reads a run
+  declares in `morphobricks_consumer.toml` the image dimensions it admits; the file is read in
+  five phases with the ADR's error codes (`consumer_manifest`). Installed consumers are found
+  through the `morphobricks.consumers` entry point and their distribution's `RECORD`, read as
+  data, never imported; a bundled manifest is given as `(ID, path)` pairs
+  (`consumer_manifests=`, `--consumer-manifest ID=PATH`). The user picks one with
+  `run --consumer ID`, `describe --consumer ID` (fast mode), `preprocess_dataset(consumer=)`,
+  `register_dataset(consumer=)` or `RunMode(consumer=ConsumerRequest(...))`; `--no-consumer`
+  checks none. A pick is checked from the headers before any pixel is read and refused early,
+  naming the consumer (`R_CONSUMER_NOT_FOUND`, `R_CONSUMER_MANIFEST_INVALID`,
+  `R_CONSUMER_MANIFEST_CONFLICT`, `R_CONSUMER_DIMENSIONS_NOT_ALLOWED`), and re-checked against
+  its pin just before the description or the run's generation is written
+  (`E_CONSUMER_CHANGED_SINCE_CHECK`). Without a pick nothing is checked or refused. Contract §9.6.
+- **The consumer manifest, part 2: discovery hardening (Spec ADR 0009; roadmap C2).** Python's
+  metadata is now read by one filesystem-only reader that accounts for every place Python's own
+  search looks (`consumer_metadata`): zip archives and concrete `pathlib` entries on `sys.path`
+  are read, `*.egg-info`, linked `*.dist-info` and zip entries are read only to see whether they
+  declare a consumer or a snapshot member (then `E_CONSUMER_SOURCE_UNSAFE`, "unsupported
+  metadata source"), and every `sys.meta_path` finder is classified without being called
+  (`consumer_finders`): one that defines `find_spec` only (`_distutils_hack`, setuptools'
+  editable installs) is ignored, any other makes every consumer unavailable. A consumer's files
+  are read only when their distribution's `RECORD` vouches for them (`consumer_inventory`:
+  listed once, unambiguous, owned by no other distribution, `sha256` and size matched), below
+  the root component by component with `O_NOFOLLOW` (`consumer_files`). A `[snapshot]` is now
+  verified against the installed members of its group (`consumer_snapshot`): a current one makes
+  the consumer available, and the record's `snapshot_members_sha256` and the check's
+  `state_sha256` bind its members; a stale one is `E_CONSUMER_SNAPSHOT_STALE`, naming every
+  added, removed and changed member. `entry_points.txt` is parsed exactly as `importlib.metadata`
+  parses it, a `RECORD` size over 16 MiB is refused as too large, and any failure inside
+  discovery makes every consumer unavailable instead of failing the run. Without a pick nothing
+  changes. Contract §9.6.
 - **Inspection outputs for every brick (Spec ADR 0015 I1, I1a, I2; roadmap B2).** The setting
   `[common] inspection = "thumbnails" | "none" | "full"` is declared the same in every brick
   (`inspection_inventory.SETTING_DECLARATION`: a Spec default, outside the identity), and
@@ -104,6 +135,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **Run manifest version 7 (Spec ADR 0009).** Every run writes `consumer_check`: `{"consumer":
+  null, "available": [...]}` without a pick, the checked record with one. Versions 7, 6 and 5
+  are read; a version 6 run's rows are reused (same table version) and the next run writes
+  version 7. A run with no consumer writes the same files as before apart from
+  `run_manifest.json`'s version and this key (so its SHA-256 changes once).
+
 - **H&E tissue masks of images over about 9.5 million pixels are computed by tiles.** Under the
   default `--route auto` (1 GiB budget), such an image is now read by windows. One that cannot
   be read by windows (a side of 1 pixel, an NDPI JPEG layout, subsampled colour other than
@@ -162,6 +199,23 @@ v0.5.1: no run before v0.5.1 is read.)
   some planes read whole before are now previewed, or refused without `preview`. The values are
   unchanged (a preview is still `[::step, ::step]` of the plane). A run's plans (with a
   histogram), `RunInputs.read_plane`, windows and every TIFF or SVS read are unchanged.
+
+- **Notebook state (roadmap D3).**
+  - *#507:* ticking *same channels in the same order* on a published strict description while
+    the first unit's tags were incomplete saved a draft that read back as a published fast file,
+    so completing the tags dropped `switch_mode`. The draft now keeps the published mode until the
+    list is answered, and records the switch with the list.
+  - *#510:* a *Tag this repeat folder* row the user has not edited shows what every unit holds
+    now. A choice the user made is kept only for the same units, a label no longer in the list is
+    shown and kept as not chosen, the click saves exactly what the row shows, and the row says
+    "every unit already holds these tags" only when that is true.
+  - *#513:* a confirmation of moved channels or lost header names is for one published file, one
+    experiment folder and one output folder. It is forgotten when any of them changes, before any
+    publication terms are computed.
+  - *#516:* the *Images with fewer axes* card follows every role edit. It lists exactly the
+    images the axis check refuses without the answer (`axis_review.lacking_axes`), including
+    TIFFs whose dropped dimensions have no role. The answer is reset when the images or the roles
+    they lack change.
 
 - **The Spec default `inspection = "thumbnails"` is in the closed list (#664).** ADR 0015 I2 added
   it to ADR 0007's closed list of Spec defaults on 6 December 2026, and the vendored gate file

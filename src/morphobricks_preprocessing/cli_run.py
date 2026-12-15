@@ -25,6 +25,7 @@ from typing import Literal
 
 from .axes import AxisMapping, reference_axes
 from .channel_identity import channel_identity_text
+from .cli_consumer import add_consumer_options, consumer_keywords
 from .cli_run_options import SETTING_OPTIONS, add_run_settings
 from .cli_run_options import parse_size as parse_size
 from .dataset_run import (
@@ -141,6 +142,7 @@ def add_run_arguments(run: argparse.ArgumentParser) -> None:
     """
     _run_inputs(run)
     add_run_settings(run)
+    add_consumer_options(run)  # Spec ADR 0009: never taken from the earlier run
     run.add_argument("--log", metavar="FILE", help="write technical details to this file")
 
 
@@ -237,7 +239,9 @@ def run_command(args: argparse.Namespace) -> int:
     if links is not None:
         print(lab_links_text(links))
         print()
-    result = preprocess_dataset(plan, settings=request, progress=print_progress)
+    result = preprocess_dataset(
+        plan, settings=request, progress=print_progress, **consumer_keywords(args)
+    )
     if result.issues:
         print(format_issues(result.issues))
         print()

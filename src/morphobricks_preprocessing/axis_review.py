@@ -268,6 +268,28 @@ def review_axes(
     return AxisReview(mapping, file_mappings, (*issues, *axis_issues), axes_from)
 
 
+def lacking_axes(files: Iterable[TiffMetadata], mapping: AxisMapping) -> dict[str, str]:
+    """Return each image that needs the missing-axes confirmation, with the roles it lacks.
+
+    The images :func:`review_axes` refuses as ``missing_axes`` without the confirmation, by the
+    same resolution (#516): a TIFF lacking some of the mapping's dimensions, also when the
+    dimensions it lacks have no role (then its roles are ``""``), and an OME-Zarr image lacking
+    some of the roles. The value is the roles read as length 1 once confirmed.
+    """
+    mapping, _ = confirmation_of(mapping)
+    readable = [f for f in files if f.readable]
+    unconfirmed = set(_resolve_files(readable, mapping, False).unconfirmed)
+    out = {}
+    for f in readable:
+        if f.relative_path in unconfirmed:
+            resolved = (
+                ome_zarr_mapping(f, mapping)[0] if f.is_ome_zarr else mapping.for_axes(f.axes)
+            )
+            roles = resolved.singleton_roles if resolved is not None else ()
+            out[f.relative_path] = "".join(roles)
+    return out
+
+
 @dataclass
 class _Resolved:
     """Each readable file's mapping, or why it has none (:func:`_resolve_files`)."""

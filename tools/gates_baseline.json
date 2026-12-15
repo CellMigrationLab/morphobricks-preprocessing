@@ -125,7 +125,7 @@
    "function": "describe_dataset",
    "gate": "G5",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 63,
+   "size": 61,
    "what": "clone ~ src/morphobricks_preprocessing/dataset_describe.py::register_dataset"
   },
   "G5 src/morphobricks_preprocessing/description_identity.py::check_identity body ~ src/morphobricks_preprocessing/description_semantics.py::check_semantics": {

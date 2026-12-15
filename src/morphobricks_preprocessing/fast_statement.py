@@ -18,7 +18,10 @@ the same, experiment-v1 4.3a). Each unit says how its list was confirmed (``chan
 
 Unticked, the draft is strict (no statement, no marker). The mode of the published file is
 kept unless the user changes the tick: :func:`with_statement` records ``switch_mode`` exactly
-when the tick differs from the published mode (experiment-v1 section 10). Nothing is inferred
+when the draft's mode differs from the published mode (experiment-v1 section 10). Ticked while
+the list is not answered yet, the draft has no new statement, so it records no switch to one:
+the published mode read back from it (:func:`published_fast`) stays the published file's, and
+the switch is recorded with the statement once the list is answered (#507). Nothing is inferred
 from header names, file names or pixels here: the list is the user's tags.
 """
 
@@ -108,7 +111,10 @@ def with_statement(
         return replace(_strict(answers), switch_mode=switch)
     found = _list(answers, lead, template, layouts)
     if found is None:  # not stated yet: the row of tags or the lead's type is not answered
-        return replace(answers, switch_mode=switch)
+        # the draft keeps what it holds, and the published mode it records: a switch flag
+        # without the statement it switches to would read back as the other mode (#507)
+        held = answers.channel_layout is not None
+        return replace(answers, switch_mode=published is not None and held != published)
     channels, kind = found
     old = answers.channel_layout
     keep = old is not None and (tuple(old.channels), old.image_type) == (channels, kind)

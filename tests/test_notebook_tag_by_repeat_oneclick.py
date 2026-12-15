@@ -142,7 +142,7 @@ def test_confirm_all_confirms_none_when_any_would_be_refused(tmp_path, monkeypat
     ov = rows.override
     _confirm(nb, rows, GONE, "override", EXTRA)
     before = nb.draft_answers
-    monkeypatch.setattr(RepeatRows, "_row_error", staticmethod(lambda tags: "refused"))
+    monkeypatch.setattr(RepeatRows, "_row_error", staticmethod(lambda tags, labels=None: "refused"))
     assert not ov.confirm_all(GONE) and not ov.confirm_same(OTHER)
     assert nb.draft_answers == before and set(ov.confirmed) == {GONE}
     assert set(rows.listed()) == {OTHER, THIRD}
