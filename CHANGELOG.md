@@ -10,6 +10,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **A channel missing from whole biological repeats is now a warning**
+  (`channel_missing_from_repeats`; owner decision of 15 December 2026). The run names each
+  channel that some repeats have and others do not, for example `PHASE: in 1 of 3 biological
+  repeats (not in R1, R3)`. The manifest already recorded this (`channel_coverage`), but only a
+  repeat with the channel in *some* imaging units gave a warning. Nothing is refused and no value
+  changes.
 - **The consumer manifest, part 1 (Spec ADR 0009; roadmap C1).** An app that reads a run
   declares in `morphobricks_consumer.toml` the image dimensions it admits; the file is read in
   five phases with the ADR's error codes (`consumer_manifest`). Installed consumers are found

@@ -36,6 +36,7 @@ from morphobricks_normalization.table_format import channel_columns
 from described_tree import run_described
 from description_tree import MAPPING
 from morphobricks_preprocessing import Request, RunInputs
+from morphobricks_preprocessing.channel_plan import missing_from_repeats
 from morphobricks_preprocessing.description import description_from_bytes
 from morphobricks_preprocessing.report import group_summaries
 from morphobricks_preprocessing.testing_described import unit_folder
@@ -180,8 +181,14 @@ def test_the_manifest_records_each_image_s_channels_and_the_coverage(extra_run):
         ("DNA", "ACTIN", "TUB"),
         ("DNA", "ACTIN", "TUB", "EXTRA"),
     }
-    # Every repeat has the extra stain in all or none of its acquisitions: nothing partial.
+    # Every repeat has the extra stain in all or none of its acquisitions: nothing partial, but
+    # two repeats lack it (owner decision of 15 December 2026).
     assert "partial_channel_coverage" not in {i.code for i in result.issues}
+    (warned,) = [i for i in result.issues if i.code == "channel_missing_from_repeats"]
+    assert warned.severity == "warning"
+    assert warned.paths == (
+        "EXTRA: in 1 of 3 biological repeats (not in Biological_repeat_1, Biological_repeat_3)",
+    )
 
 
 def test_normalization_fits_per_repeat_and_refuses_a_global_fit_unless_opted_in(extra_run):
@@ -379,6 +386,8 @@ def test_v17_partial_repeat_is_recorded_and_its_statistics_need_a_choice(tmp_pat
     assert result.written
     (warned,) = [i for i in result.issues if i.code == "partial_channel_coverage"]
     assert warned.paths == ("R002: PHASE in 1 of 2 imaging units",)
+    (absent,) = [i for i in result.issues if i.code == "channel_missing_from_repeats"]
+    assert absent.paths == ("PHASE: in 1 of 2 biological repeats (not in R001)",)
     manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
     coverage = manifest["experiment_description"]["channel_coverage"]
     assert coverage["R002"]["PHASE"] == {
@@ -424,6 +433,7 @@ def test_v05_phase_request_leaves_rep1_partial_and_no_repeat_unavailable(tmp_pat
     assert result.written, [(i.code, i.message) for i in result.issues]
     (warned,) = [i for i in result.issues if i.code == "partial_channel_coverage"]
     assert warned.paths == ("rep1: PHASE in 1 of 2 imaging units",)
+    assert "channel_missing_from_repeats" not in {i.code for i in result.issues}  # one repeat
     manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
     coverage = manifest["experiment_description"]["channel_coverage"]
     assert coverage == {
@@ -468,3 +478,14 @@ def test_v29_units_of_different_image_types_stay_refused():
     assert is_heterogeneous(declared_layouts(description_from_bytes(VALID["v29"].data)))
     for name in ("v04", "v05", "v06", "v17"):
         assert not is_heterogeneous(declared_layouts(description_from_bytes(VALID[name].data)))
+
+
+def test_only_channels_that_some_repeats_have_and_others_lack_are_missing():
+    def entry(status):
+        return {"status": status, "units_with": 0, "units": 1, "lacking": []}
+
+    coverage = {
+        "R1": {"A": entry("full"), "B": entry("partial"), "NONE": entry("unavailable")},
+        "R2": {"A": entry("full"), "B": entry("unavailable"), "NONE": entry("unavailable")},
+    }
+    assert missing_from_repeats(coverage) == ["B: in 1 of 2 biological repeats (not in R2)"]
