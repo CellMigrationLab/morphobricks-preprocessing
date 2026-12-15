@@ -55,6 +55,7 @@ from .he_tissue_compute import window_components
 from .he_tissue_file import check_scratch, check_written, write_mask
 from .he_tissue_inspection import reduced_channel
 from .he_tissue_rule import COMPONENT_NAMES, clean_up, joint_histogram, white_from_histogram
+from .he_tissue_shown import GREEN, Sums, add_stains
 from .he_tissue_tiled import OUTPUT_CACHE, Bounds, TiledPlan, context_bounds, grid
 from .inspection_reduce import Reduced, read_reduced
 from .mask_lineage import digest_start
@@ -111,12 +112,12 @@ def source_passes(
     plan: TiledPlan,
     *,
     white: bool,
-    reduce: bool = False,
+    sums: Sums | None = None,
 ) -> SourceFacts:
     """Read the source by full-width row bands once per channel: its digest and v2's white.
 
-    With ``reduce``, each channel's bands are also reduced for its inspection thumbnail as they
-    are read (never read again).
+    With ``sums`` (a run that writes inspection pictures), each channel's bands are also reduced
+    for its thumbnail as they are read (never read again), and the green ones added to ``sums``.
     """
     height, width = plan.shape
     ids = tuple(found.channel_ids)
@@ -133,17 +134,19 @@ def source_passes(
             digest.update(band[0].tobytes())
             if joint is not None and channel == 0:
                 joint[...] += joint_histogram(band)
+            if sums is not None and channel == GREEN:
+                sums["green"].add(bounds, band[0])
             yield y0, band[0]
 
     for channel in range(3):
-        if reduce:
+        if sums is not None:
             reduced.append(reduced_channel(plan.shape, bands(channel)))
         else:
             for _ in bands(channel):
                 pass
         check_unchanged(run, found, "while it was read")
     found_white = None if joint is None else white_from_histogram(joint, height * width)
-    return SourceFacts(digest.hexdigest(), found_white, tuple(reduced) if reduce else None)
+    return SourceFacts(digest.hexdigest(), found_white, tuple(reduced) if reduced else None)
 
 
 class _PixelCache:
@@ -181,10 +184,15 @@ def _grid_cell(
     record: Mapping[str, Any],
     white: tuple[float, float, float] | None,
     bounds: Bounds,
+    sums: Sums | None = None,
 ) -> tuple[np.ndarray, int]:
-    """Return the per-pixel stage of one grid window: packed components and floored count."""
+    """Return the per-pixel stage of one grid window: packed components and floored count.
+
+    With ``sums``, the window's stain signals are added to them (once, however often computed).
+    """
     pixels = reader.read_window(t=0, z=0, bounds=bounds, channels=list(ids))
-    components, floored = window_components(pixels, record, white)
+    stains = None if sums is None else functools.partial(add_stains, sums, bounds)
+    components, floored = window_components(pixels, record, white, stains)
     packed = np.zeros(pixels.shape[1:], np.uint8)
     for name, bit in BITS.items():
         packed |= components[name].view(np.uint8) << bit
@@ -237,10 +245,19 @@ def _cores(
 
 
 def _tile(
-    cache: _PixelCache, plan: TiledPlan, record: Mapping[str, Any], core: Bounds
+    cache: _PixelCache,
+    plan: TiledPlan,
+    record: Mapping[str, Any],
+    sums: Sums | None,
+    core: Bounds,
 ) -> tuple[np.ndarray, dict[str, int], str]:
-    """Compute one core tile: the ``uint8`` kept pixels, its counts and the core's digest."""
+    """Compute one core tile: the ``uint8`` kept pixels, its counts and the core's digest.
+
+    With ``sums``, the cleaned components of the core are added to them.
+    """
     cleaned = _cores(cache, plan, record, core)
+    for name in COMPONENT_NAMES if sums is not None else ():
+        sums[name].add(core, cleaned[name])
     keep = ~(cleaned["nuclei"] | cleaned["red_cells"] | cleaned["background"])
     counts = {"kept": int(keep.sum())}
     counts.update({name: int(cleaned[name].sum()) for name in COMPONENT_NAMES})
@@ -280,11 +297,13 @@ def write_tiles(
     record: Mapping[str, Any],
     plan: TiledPlan,
     white: tuple[float, float, float] | None,
+    sums: Sums | None = None,
 ) -> TileTotals:
     """Compute every core tile and write it in place in ``temporary`` (the computing pass).
 
     ``temporary`` is the route's uncompressed working file (:func:`compress` makes the mask of
     it): each core's rows are written at their place, so no row band is ever held whole.
+    ``sums`` are completed with what the inspection pictures show of it.
     """
     height, width = plan.shape
     offset, size = tifffile.imwrite(
@@ -299,7 +318,7 @@ def write_tiles(
         raise ValueError(f"{found.relative_path}: the mask file is not laid out as expected")
     cache = _PixelCache(
         plan.block_cache_blocks,
-        functools.partial(_grid_cell, reader, tuple(found.channel_ids), record, white),
+        functools.partial(_grid_cell, reader, tuple(found.channel_ids), record, white, sums=sums),
     )
     counts = dict.fromkeys(("kept", *COMPONENT_NAMES), 0)
     digests = []
@@ -307,7 +326,7 @@ def write_tiles(
     with open(temporary, "r+b") as stream:
         for core, (output, found_counts, digest) in zip(
             cores,
-            _in_order(cores, lambda c: _tile(cache, plan, record, c), plan.workers),
+            _in_order(cores, functools.partial(_tile, cache, plan, record, sums), plan.workers),
             strict=True,
         ):
             y0, _y1, x0, _x1 = core

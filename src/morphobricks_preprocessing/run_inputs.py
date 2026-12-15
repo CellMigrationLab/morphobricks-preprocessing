@@ -92,6 +92,7 @@ from .run_inputs_checks import (
     refuse_volumes,
     verifying,
 )
+from .run_inputs_consumer import ConsumerInputs
 from .run_inputs_error import DescriptionRequiredError, ZarrNotInstalledError
 from .run_inputs_error import RunInputsError as RunInputsError  # re-exported (moved)
 from .run_inputs_groups import GroupInputs
@@ -108,11 +109,7 @@ from .run_inputs_semantic import (
     with_identity,
 )
 from .run_inputs_stopped import stopped_run_refusal
-from .run_inputs_text import (
-    _ZARR_MISSING,
-    _labels_unreadable_text,
-    _without_axes_text,
-)
+from .run_inputs_text import _ZARR_MISSING, _labels_unreadable_text, _without_axes_text
 from .run_inputs_tissue import TissueMaskInputs
 from .run_inputs_window import WindowInputs, _check_planes, _coordinate, _mapping
 from .source_content import ContentMemo, content_changed
@@ -206,6 +203,7 @@ class Fov:
 @dataclass(frozen=True)
 class RunInputs(
     SemanticInputs,
+    ConsumerInputs,
     GroupInputs,
     ProjectionInputs,
     ResolvingInputs,

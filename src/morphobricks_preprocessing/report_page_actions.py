@@ -19,6 +19,7 @@ from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER, REPEAT_IN
 
 from .channel_identity_text import finding_issues
 from .intensity import CHECK_TITLES, IntensityReport
+from .manifest_volume import AXIS_UNCALIBRATED
 from .report_kit import chip, esc, row_html, table_html
 from .report_page_data import calibrated
 from .report_page_design import channel_gaps, named, repeats_by_condition, sort_issues
@@ -544,7 +545,9 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     found += _identity_actions(inputs, shifts)
     if identity is not None:
         handled |= {f.code for f in identity.findings}
-    found += _pixel_size(inputs)
+    sized = _pixel_size(inputs)  # the card of W_AXIS_UNCALIBRATED too
+    handled |= {AXIS_UNCALIBRATED} if sized else set()
+    found += sized
     gaps = _channels(inputs, codes)
     handled |= {MISSING_CHANNEL} if gaps else set()
     found += _general(inputs, handled) + gaps

@@ -15,7 +15,7 @@ so scikit-image and normalization's ``stain`` module stay out of a core import.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import numpy as np
@@ -62,13 +62,19 @@ def colour_maths(measured: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarr
 
 
 def window_components(
-    pixels: np.ndarray, record: Mapping[str, Any], white: tuple[float, float, float] | None
+    pixels: np.ndarray,
+    record: Mapping[str, Any],
+    white: tuple[float, float, float] | None,
+    stains: Callable[[np.ndarray, np.ndarray], None] | None = None,
 ) -> tuple[dict[str, np.ndarray], float]:
     """Return each component's pixel rule on one window, and the window's floored fraction.
 
     ``pixels`` is a C-contiguous ``uint8`` ``(3, h, w)`` window of the plane, ``white`` the
     plane's white (v2, from the whole plane's joint histogram) or None (v1). The values are
     the plane's on the window's pixels (TM4); nothing here looks past the window.
+    ``stains`` is given ``E`` and ``H``, for the run's inspection pictures.
     """
     E, H, od, floored = colour_maths(measured_pixels(pixels, white))
+    if stains is not None:
+        stains(E, H)
     return pixel_components(E, H, od, record), floored

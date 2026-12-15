@@ -20,6 +20,7 @@ from morphobricks_preprocessing.run_labels import (
 from morphobricks_preprocessing.validation import warning
 from test_notebook_check_save import TAGS, add_folder, answer_all, opened
 from test_notebook_ui import bright_tree, confirmed
+from volume_tree import calibrate_all
 
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
@@ -38,13 +39,15 @@ def figures(monkeypatch):
     return drawn
 
 
-def described(tmp_path, *, tissue=False):
+def described(tmp_path, *, tissue=False, calibrated=False):
     """Return a saved, described notebook (channels DNA/ACTIN/PHASE, day2 paired as rep2)."""
     root, masks, out = tmp_path / "exp", tmp_path / "masks", tmp_path / "out"
     for i, folder in enumerate(FOLDERS):
         add_folder(root, masks, folder, i + 1)
         if tissue:
             write_masks(masks, {f"{folder}/a.tif": i + 1}, {"tissue": "region"})
+    if calibrated:
+        calibrate_all(out)
     nb = opened(root, masks, out)
     (dropdown,) = [
         row.children[2]
@@ -118,15 +121,25 @@ def test_replicates_within_a_condition_are_ordered_by_replicate_id(tmp_path):
 
 
 def test_no_problems_found_has_no_warning_icon(tmp_path):
-    nb, _ = described(tmp_path)
+    nb, _ = described(tmp_path, calibrated=True)
     result = nb.run()
     assert result.written and not result.issues
     assert "no problems found" in nb.run_tiles.value
     assert "⚠" not in nb.run_tiles.value and "✅ no problems found" in nb.run_tiles.value
 
 
-def test_problems_keep_the_warning_icon(tmp_path):
+def test_vz30_a_missing_pixel_size_alone_does_not_look_like_a_problem(tmp_path):
     nb, _ = described(tmp_path)
+    result = nb.run()
+    assert [i.code for i in result.issues] == ["W_AXIS_UNCALIBRATED"]
+    assert "ℹ️ no problems found, no pixel size in micrometres" in nb.run_tiles.value
+    assert "⚠" not in nb.run_tiles.value
+    nb._show_run_tiles(replace(result, issues=(*result.issues, warning("odd", "Read this."))))
+    assert "⚠️ 2 warnings" in nb.run_tiles.value
+
+
+def test_problems_keep_the_warning_icon(tmp_path):
+    nb, _ = described(tmp_path, calibrated=True)
     result = nb.run()
     assert not result.issues and "\u2705 no problems found" in nb.run_tiles.value
     nb._show_run_tiles(replace(result, issues=(warning("odd", "Something to read."),)))

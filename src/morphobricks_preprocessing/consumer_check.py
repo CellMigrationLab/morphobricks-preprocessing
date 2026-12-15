@@ -44,6 +44,8 @@ from .consumer_request import ConsumerRequest
 from .consumer_rules import CHANNEL, RGB, ImageFacts, dimensions_issue, offences
 from .fast_layout import FAST_LAYOUT_CONTRADICTION
 from .image_names import position_id
+from .manifest_volume import manifest_sizes_to_data
+from .recorded_sizes import RecordedSize
 from .validation import ValidationIssue, error
 
 CHANGED = "E_CONSUMER_CHANGED_SINCE_CHECK"
@@ -249,13 +251,15 @@ def recheck(
     pin: Pin,
     state: CheckState,
     *,
+    checked: CheckState | None = None,
     path_entries: Sequence[object] | None = None,
     meta_path: Sequence[object] | None = None,
 ) -> list[ValidationIssue]:
     """Re-discover the pinned consumer just before publishing; return its refusal, or nothing.
 
     The bytes and **every** source must be valid and equal to the pinned ones, and the
-    fingerprint of the state about to be committed equal to the checked one.
+    fingerprint of the state about to be committed equal to the checked one. ``checked``, the
+    state the first check was decided on, lets the refusal name the inputs that changed.
     """
     found = discover(request.manifests, path_entries=path_entries, meta_path=meta_path)
     chosen = found.consumers.get(pin.consumer)
@@ -276,13 +280,23 @@ def recheck(
         said.append(f"{CHANGED}: checked with the sources {before}, now {now}")
     pinned = _state(pin.manifest_sha256, pin.sources, state, pin.consumer, pin.snapshot_members)
     if pinned != pin.state:
-        said.append(f"{CHANGED}: the images, their roles, type, exclusions or calibration changed")
+        said.append(f"{CHANGED}: {_changed_inputs(checked, state)}")
     if not said:
         return []
     message = f"The consumer check of {pin.consumer!r} no longer holds. " + "; ".join(
         [*said, chosen.text()]
     )
     return [error(INVALID, message, (), CHECK_AGAIN)]
+
+
+def _changed_inputs(checked: CheckState | None, now: CheckState) -> str:
+    """Name what differs between the state checked and the one about to be committed."""
+    if checked is None or checked.calibration_sha256 == now.calibration_sha256:
+        return "the images, their roles, type, exclusions or calibration changed"
+    before = {image.path: image.pixel_sizes for image in checked.images}
+    sizes = [i.path for i in now.images if before.get(i.path) != i.pixel_sizes]
+    named = f" and, with it, the pixel sizes of {', '.join(sizes)}" if sizes else ""
+    return f"calibration.csv changed{named}"
 
 
 def run_state(
@@ -319,7 +333,14 @@ def run_state(
         roles.update({r: 1 for r in mapping.singleton_roles})
         fov = "/".join((*pre.discovery.labels_for(path), position_id(path)))
         images.append(
-            ImageFacts(fov, path, roles, kind, _header(bound.get(path)), _spatial(sizes, path))
+            ImageFacts(
+                fov,
+                path,
+                roles,
+                kind,
+                _header(bound.get(path)),
+                _spatial(sizes.get(path), mapping.roles, roles.get("Z", 1) > 1),
+            )
         )
     return CheckState(tuple(images), tuple(pre.excluded), pre.calibration.sha256)
 
@@ -331,14 +352,19 @@ def _header(found: object) -> dict[str, object]:
     return {"size": found.size, "mtime_ns": found.mtime_ns, "inventory": found.inventory}
 
 
-def _spatial(sizes: Mapping[str, object], path: str) -> tuple[dict[str, object], ...]:
-    """Return an image's ``X``, ``Y`` (then ``Z``) calibration as the run would record it."""
-    out = []
-    for size in sizes.get(path, ()):
-        if size.role in ("X", "Y", "Z"):
-            out.append({**size.to_dict(), "reason": None})
-    order = {"X": 0, "Y": 1, "Z": 2}
-    return tuple(sorted(out, key=lambda item: order[item["role"]]))
+def _spatial(
+    sizes: Sequence[RecordedSize] | None, roles: Sequence[str | None], volume: bool
+) -> tuple[dict[str, object], ...]:
+    """Return an image's ``X``, ``Y`` (then ``Z``, if it has one) calibration as the run records it.
+
+    The run manifest's own codec (Spec ADR 0010 VC4), which refuses an invalid record: no
+    calibration check passes on the source alone (ADR 0009 P116).
+    """
+    if not sizes:
+        return ()
+    fitted = [size if size.role in roles else RecordedSize(size.role) for size in sizes]
+    recorded = manifest_sizes_to_data(fitted, volume, roles)
+    return tuple(s for s in recorded if s["role"] != "T" and s["role"] in roles)
 
 
 __all__ = [

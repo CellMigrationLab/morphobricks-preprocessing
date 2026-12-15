@@ -259,9 +259,30 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   `HETissue/inspection/CTRL/rep1/single/a/`) of small
   pictures (at most 1024 pixels a side) of each colour channel as read (`input.R.png`, ...) and
   of the mask drawn over it (`tissue.R.png`, ...), and one `inspection.json` for all of
-  them, which says what each picture shows. `--inspection none` (Python `RouteChoice(..., inspection="none")`) writes
-  only the mask; `full` writes the same pictures, as the mask itself is the full-resolution
-  region. The mask step never takes this folder for masks. Each image adds its own
+  them, which says what each picture shows. Three more, each with a legend and a caption, say
+  why a pixel is left out:
+  - `stain_hematoxylin.png` and `stain_eosin.png`: how much of each stain the rule measured
+    (brighter = more), with the rule's limit as an orange mark on the grey scale. Nuclei are
+    found where hematoxylin reaches 0.05; red blood cells where eosin reaches 0.06, the colour
+    is strongly red and there is little hematoxylin (under 0.03). Empty space is found from how
+    dark the image is, not from these maps. The limits apply to single pixels, while each point
+    of a picture is the average of many (45 x 45 pixels on a large slide), so small nuclei and
+    red blood cells look dimmer than they are. The scale is set for each image and leaves out
+    the brightest 0.5 % of the points: do not compare brightness between images, and a limit
+    "off this scale" can still be reached by single pixels.
+  - `excluded.png`: what the mask leaves out: nuclei (light blue), red blood cells (dark orange,
+    "(none)" when none were found) and empty space (yellow), over the green channel. An outlined
+    area is mostly left out. A paler tint without an outline is at least partly left out: on a
+    slide, one point can hold both kept and left-out pixels, so scattered nuclei look pale
+    rather than outlined. Where areas overlap, empty space is drawn on top, then red blood
+    cells, then nuclei. Specks the rule ignores are kept in the mask. For the exact pixels,
+    open the mask itself.
+
+  That is nine pictures an image, usually 3 to 6 MB together. `--inspection none` (Python
+  `RouteChoice(..., inspection="none")`) writes
+  only the mask; `full` writes the same nine pictures, as the mask itself is the full-resolution
+  region (stain maps and left-out regions at full resolution are missing: #714). A mask written before these three
+  pictures existed keeps its six; for all nine, write it under another mask ID. The mask step never takes this folder for masks. Each image adds its own
   pictures, so you can write the images in several runs. Do not add or remove single files there:
   `tissue-mask` then refuses to add to the folder and says what to do. To remove one image's
   pictures, delete its whole folder. A picture you edit under its own name is replaced when its

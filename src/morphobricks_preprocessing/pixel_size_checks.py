@@ -333,9 +333,9 @@ def _missing_issue(
             "missing_pixel_size",
             message,
             paths,
-            "No action needed if the sizes are known to be the same. Otherwise export these "
-            "images again with their metadata, or state their sizes in calibration.csv "
-            "(the 'calibrate' command).",
+            "If you know the sizes, state them in calibration.csv (the 'calibrate' command), or "
+            "export these images again with their metadata. If pixels are enough, there is "
+            "nothing to do.",
         )
     ]
 

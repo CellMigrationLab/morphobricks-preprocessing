@@ -439,7 +439,7 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
     keep = computed.preview.components.keep
     roll_back_pending(run.masks_root, relative)  # before staging: it removes staged leftovers
     staged = [stage(run, found, line, ready.inspection,
-                    lambda: whole_plane_pictures(computed.pixels, keep))]  # fmt: skip
+                    lambda: whole_plane_pictures(computed.preview))]  # fmt: skip
     output = keep.astype(np.uint8)
     published(run, found, relative, staged,
               lambda: publish_mask(run.masks_root, relative, output, line))  # fmt: skip

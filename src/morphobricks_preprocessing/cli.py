@@ -71,6 +71,7 @@ from .report import (
     format_issues,
     label_tree,
     preflight_summary,
+    without_pixel_size,
 )
 from .run import (
     OutputLockedError,
@@ -464,6 +465,8 @@ def _print_found(pre: Preflight) -> None:
         print(f"\n{balance_summary(pre.dataset.balance)}")
     if pre.calibration.calibration is not None:
         print(f"\n{calibration_summary(pre.calibration.calibration)}")
+    if missing := without_pixel_size(pre.calibration.sizes):
+        print(f"\n{missing}")
 
 
 def _log_refusal(args: argparse.Namespace) -> str | None:

@@ -33,6 +33,13 @@ def write_ome(path: Path, data: np.ndarray, axes: str, **metadata) -> Path:
     return Path(path)
 
 
+def calibrate_all(output: Path) -> None:
+    """State X and Y for the whole experiment: a run with no image left without a size."""
+    Path(output).mkdir(parents=True, exist_ok=True)
+    text = "target,axis,size,unit\n.,X,0.5,um\n.,Y,0.5,um\n"
+    (Path(output) / "calibration.csv").write_text(text, encoding="utf-8")
+
+
 def manifest_data(output: Path) -> dict:
     """Return the run manifest as JSON data."""
     return json.loads((output / "run_manifest.json").read_text(encoding="utf-8"))

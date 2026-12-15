@@ -323,6 +323,25 @@ def render_overlay(
         :func:`colour_map`.
     """
     regions = tuple(regions)
+    pixels, used = overlay_pixels(reduced, regions, colour_scale, limits)
+    undefined = _undefined(reduced)
+    return Thumbnail(
+        png_bytes(pixels), colour_scale, used, reduced.grid, len(regions), undefined, None
+    )
+
+
+def overlay_pixels(
+    reduced: Reduced,
+    regions: Sequence[Reduced],
+    colour_scale: str,
+    limits: tuple[float, float] | None = None,
+    colours: Sequence[tuple[int, int, int]] = OVERLAY_PALETTE,
+) -> tuple[np.ndarray, tuple[float, float] | None]:
+    """Return :func:`render_overlay`'s 8-bit colour pixels and the limits drawn.
+
+    ``colours`` are the regions' in drawing order, :data:`OVERLAY_PALETTE` unless given.
+    """
+    regions = tuple(regions)
     if len(regions) > len(OVERLAY_PALETTE):
         raise RenderError(
             f"{len(regions)} regions over one input: at most {len(OVERLAY_PALETTE)} have a colour"
@@ -338,15 +357,11 @@ def render_overlay(
             )
     shown, used = colour_map(reduced, colour_scale, limits)
     picture = (shown if shown.ndim == 3 else np.repeat(shown[..., None], 3, axis=2)).astype(float)
-    for region, colour in zip(regions, OVERLAY_PALETTE, strict=False):
+    for region, colour in zip(regions, colours, strict=False):
         _blend(picture, region, colour)
     if shown.ndim == 3:  # an undefined block stays undefined under every region (review pc R2)
         picture[~_drawn(reduced)] = UNDEFINED_COLOUR
-    pixels = np.rint(picture).astype(np.uint8)
-    undefined = _undefined(reduced)
-    return Thumbnail(
-        png_bytes(pixels), colour_scale, used, reduced.grid, len(regions), undefined, None
-    )
+    return np.rint(picture).astype(np.uint8), used
 
 
 def class_colour(index: int) -> tuple[int, int, int]:
