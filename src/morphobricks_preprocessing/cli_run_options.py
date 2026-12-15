@@ -173,6 +173,7 @@ SETTING_OPTIONS = (
     ("outlier_limit", "outlier_limit"),
     ("saturation_limit", "saturation_limit"),
     ("min_images", "min_images"),
+    ("repeat_fold_limit", "repeat_fold_limit"),
 )
 """Each settings option of ``run`` (its ``dest``) and the ``common`` key it gives."""
 
@@ -180,12 +181,18 @@ INTENSITY_HELP = {
     "outlier_limit": (
         float,
         "N",
-        "robust deviations beyond which an image or biological repeat is reported (default 3)",
+        "robust deviations beyond which an image is reported (default 3)",
     ),
     "saturation_limit": (
         float,
         "FRACTION",
         "fraction of saturated pixels above which an image is reported (default 0.01, 1 %%)",
     ),
-    "min_images": (int, "N", "fewest images a comparison needs (default 5)"),
+    "min_images": (int, "N", "fewest images the image comparison needs (default 5)"),
+    "repeat_fold_limit": (
+        float,
+        "N",
+        "report two biological repeats of a condition when the brightest is N times the dimmest "
+        "or more (default 1.5)",
+    ),
 }

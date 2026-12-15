@@ -62,17 +62,17 @@ def codes(issues):
 @pytest.fixture
 def table():
     # ctrl/rep1 has an outlier image in C0; drug is brighter overall (a treatment
-    # effect, never reported); ctrl/rep3 is shifted from the other repeats of ctrl.
-    # ctrl has 4 biological repeats: normalization 0.11.0 judges shifted repeats only from
-    # MIN_REPEATS_JUDGED (4) repeats of a condition (#134); drug, with 2, gets a note instead.
+    # effect, never reported); ctrl/rep3 is 1.5 times as bright as ctrl/rep2 and drug's two
+    # repeats are alike; solo has one biological repeat, which gets a note instead.
     return rows(
         {
             ("ctrl", "rep1"): [100, 102, 98, 101, 99, 180],
             ("ctrl", "rep2"): [100, 103, 97, 101, 99],
-            ("ctrl", "rep3"): [150, 152, 148, 151, 149],
+            ("ctrl", "rep3"): [160, 162, 158, 161, 159],
             ("ctrl", "rep4"): [101, 99, 102, 98, 100],
             ("drug", "rep1"): [200, 202, 198, 201, 199],
             ("drug", "rep2"): [200, 203, 197, 201, 199],
+            ("solo", "rep1"): [100, 102, 98, 101, 99],
         },
         saturated=("drug/rep1/img_0.tif",),
         blank=("drug/rep2/img_4.tif",),
@@ -87,7 +87,7 @@ def test_the_checks_are_the_normalization_bricks(table):
     # Every channel has finite pixels, so the fifth code (normalization #57) is absent.
     assert set(codes(report.warnings)) == set(INTENSITY_CODES) - {"channel_without_finite_pixels"}
     # Normalization 0.11.0's info notes, checks that could not be made, are not warnings:
-    # drug has fewer than 4 biological repeats, and C1 is the same in every image (zero spread).
+    # solo has one biological repeat, and C1 is the same in every image (zero spread).
     assert set(codes(report.notes)) == {
         "image_outlier_not_assessable",
         "repeat_shift_not_assessable",
@@ -105,14 +105,17 @@ def test_each_finding_names_the_channel(table):
     assert {i.channel for i in outliers} == {"C0"}
     assert all("channel C0" in i.message for i in outliers)
     shifts = [i for i in report.issues if i.code == "repeat_intensity_shift"]
-    assert ("ctrl/rep3",) in {i.items for i in shifts}
+    assert {i.items for i in shifts} == {("ctrl/rep2", "ctrl/rep3")}  # dimmest, brightest
     # Conditions are never compared with each other.
     assert not any(i.items[0].startswith("drug/") for i in shifts)
 
 
 def test_settings_change_the_findings(table):
     loose = check_intensities(table, IntensityCheckSettings(outlier_limit=1000))
-    assert not {"image_intensity_outlier", "repeat_intensity_shift"} & set(codes(loose.issues))
+    assert "image_intensity_outlier" not in codes(loose.issues)
+    assert "repeat_intensity_shift" in codes(loose.issues)  # it has a limit of its own
+    far = check_intensities(table, IntensityCheckSettings(repeat_fold_limit=2))
+    assert "repeat_intensity_shift" not in codes(far.issues)
     strict = check_intensities(table, IntensityCheckSettings(saturation_limit=0.5))
     assert "saturated_image" not in codes(strict.issues)
     few = check_intensities(table, IntensityCheckSettings(min_images=7))
@@ -129,6 +132,18 @@ def test_flagged_images_and_shifted_repeats_per_channel(table):
     assert report.flagged_images("C1") == {}
     assert ("ctrl", "rep3") in report.shifted_repeats("C0")
     assert report.shifted_repeats("C1") == set()
+
+
+def test_the_comparisons_named_are_those_the_warnings_name(table):
+    for limit in (1.05, 1.5, 1.6, 3):
+        report = check_intensities(table, IntensityCheckSettings(repeat_fold_limit=limit))
+        named = [
+            (c.channel, (f"{c.condition}/{c.lowest}", f"{c.condition}/{c.highest}"))
+            for c in report.comparisons
+            if report.is_named(c)
+        ]
+        warned = [(i.channel, i.items) for i in report.warnings if i.code.startswith("repeat_")]
+        assert named == warned
 
 
 def test_validation_issues_are_warnings_with_paths(table):
@@ -214,10 +229,10 @@ def test_check_table_reads_the_csv(table, tmp_path):
 
 
 def test_intensity_summary(table):
-    assert intensity_summary(check_intensities(table)).startswith("31 images checked: ")
+    assert intensity_summary(check_intensities(table)).startswith("36 images checked: ")
     quiet = check_intensities(rows({("a", "r"): [100, 100]}))
-    # One biological repeat: normalization 0.11.0 notes, per channel, that no shift can be
-    # judged (fewer than 4 repeats, #134). Notes are counted apart from warnings.
+    # One biological repeat: normalization 0.11.0 notes, per channel, that repeats cannot
+    # be compared. Notes are counted apart from warnings.
     assert codes(quiet.notes) == ["repeat_shift_not_assessable"] * 2 and not quiet.warnings
     assert intensity_summary(quiet) == "2 images checked: no intensity warnings, 2 notes."
 
@@ -228,14 +243,12 @@ def test_the_text_lists_the_notes_apart_from_the_warnings(table):
     report = check_intensities(table)
     text = intensity_text(report)
     warnings, notes = text.split("\nNotes (checks that could not be made; these are not warnings):")
-    assert "(image_intensity_outlier, " in warnings and "(repeat_intensity_shift, 1):" in warnings
+    assert "(image_intensity_outlier, " in warnings and "(repeat_intensity_shift, " in warnings
     assert not any(code in warnings for code in NOTE_CODES)
     shifts = [i for i in report.notes if i.code == "repeat_shift_not_assessable"]
-    title = "Biological repeats whose shift check could not be made"
+    title = "Biological repeats that could not be compared"
     assert f"  {title} (repeat_shift_not_assessable, {len(shifts)}):" in notes
-    assert (
-        "Condition 'drug', channel C0: whether a biological repeat is shifted cannot be " in notes
-    )
-    assert "(fewer than 4 biological repeats)" in notes
+    assert "Condition 'solo', channel C0: biological repeats cannot be compared " in notes
+    assert "(fewer than 2 biological repeats)" in notes
     assert f", {len(report.notes)} notes." in text.splitlines()[0]
     assert f"{len(report.warnings)} intensity warnings" in text.splitlines()[0]

@@ -14,7 +14,7 @@ or only how the run is carried out. The essential workflow (load, change, save, 
 | Recompute every image | `mode` ([reuse and verification](#reuse-and-verification)) | No |
 | Run faster, or use less memory | `workers`, `max_ram`, `memory_limit` ([execution and memory](#execution-and-memory)) | No |
 | Change how histograms resolve intensities | `bin_count`, `histogram_range`, `robust_quantiles` ([histogram construction](#histogram-construction)) | Yes |
-| Get fewer or more quality warnings | `outlier_limit`, `saturation_limit`, `min_images`, `min_central_bins` ([intensity quality checks](#intensity-quality-checks)) | No |
+| Get fewer or more quality warnings | `outlier_limit`, `saturation_limit`, `min_images`, `repeat_fold_limit`, `min_central_bins` ([intensity quality checks](#intensity-quality-checks)) | No |
 | Segment cells or nuclei differently | `model`, `diameter`, thresholds ([Cellpose settings](#cellpose-settings-cellpose)) | The masks, not the histograms |
 
 Every setting is declared once, with its default, unit and help, in the package's
@@ -73,9 +73,10 @@ never change a value and never stop a run.
 | Setting | Default | Unit | What it does, and when to change it | Affects |
 |---|---|---|---|---|
 | `min_central_bins` | `100` | bins | The narrow-range check reports a channel whose central range, the fixed 1st to 99.8th percentile interval, covers fewer bins than this. Only histograms that are not exact are checked. | warnings |
-| `outlier_limit` | `3.0` | robust deviations | How far an image or a biological repeat may lie from the others before it is reported. Raise it when noisy data give many false warnings. | warnings |
+| `outlier_limit` | `3.0` | robust deviations | How far an image may lie from the others of its condition and biological repeat before it is reported. Raise it when noisy data give many false warnings. | warnings |
 | `saturation_limit` | `0.01` | fraction | The fraction of saturated pixels above which an image is reported (`0.01` is 1 %); at least 0 and below 1. | warnings |
-| `min_images` | `5` | images | The fewest images of a condition and biological repeat an image-outlier comparison needs; smaller groups are not compared. It does not apply to the repeat comparison (`repeat_intensity_shift`), which always needs at least 4 biological repeats with the channel in a condition. | warnings |
+| `min_images` | `5` | images | The fewest images of a condition and biological repeat an image-outlier comparison needs; smaller groups are not compared. It does not apply to the comparison of biological repeats. | warnings |
+| `repeat_fold_limit` | `1.5` | ratio | Two biological repeats of a condition are reported (`repeat_intensity_shift`) when the brightest is this many times the dimmest or more, in the mean of their images' medians or 99.8th percentiles; above 1. Compared from 2 repeats on. Raise it when the staining varies more than this from day to day and you know it. | warnings |
 
 ## Cellpose settings (`[cellpose]`)
 
@@ -109,7 +110,7 @@ are loaded, updated or saved, naming it.
 2. otherwise the previous run's value, for settings that support inheritance:
    `bin_count` (for the pixel type it was recorded for), `histogram_range`,
    `robust_quantiles`, `min_central_bins`, `outlier_limit`, `saturation_limit`,
-   `min_images` and `verify_content`;
+   `min_images`, `repeat_fold_limit` and `verify_content`;
 3. otherwise the default.
 
 The execution settings `mode`, `workers`, `max_ram` and `memory_limit` do not inherit.
@@ -205,7 +206,7 @@ section as the settings of a segmentation.
 A settings file is TOML (JSON by its `.json` suffix), `settings_version = 1`, then `[common]`
 (the run: `mode`, `verify_content`, `workers`, `max_ram`, `memory_limit`, `bin_count`,
 `histogram_range`, `robust_quantiles`, `min_central_bins` and the intensity checks'
-`outlier_limit`, `saturation_limit`, `min_images`) and `[cellpose]` (`model`, `device`,
+`outlier_limit`, `saturation_limit`, `min_images`, `repeat_fold_limit`) and `[cellpose]` (`model`, `device`,
 `diameter`, `flow_threshold`, `cellprob_threshold`, `normalize`, `batch_size`). It may keep
 only what it changes:
 

@@ -80,13 +80,21 @@ Coverage of the intensity checks is counted from the summaries and the recorded 
 - image outliers: groups (condition, biological repeat, channel) with fewer than `min_images`
   images having the channel are not compared, without a note (normalization N53); the page
   counts them;
-- repeat shifts: conditions with fewer than `MIN_REPEATS_JUDGED` (4) repeats, from
+- biological repeats: conditions with fewer than `MIN_REPEATS_JUDGED` (2) repeats, from
   `IntensityReport.conditions_with_few_repeats` and the `repeat_shift_not_assessable` notes;
 - saturation: `saturation_not_assessable` notes;
 - channels without finite pixels: not checked, named.
 
 The group-size count restates normalization's documented rule for display; a test ties it to
 normalization's behaviour (no finding is possible below `min_images`).
+
+"Biological repeats" shows normalization's own comparisons (`compare_repeats`; owner decision of
+15 December 2026), never a ratio computed here: one sentence per channel and measurement with a
+named difference ("Dapi, 99.8th percentile: 2.45 to 3.16-fold in 9 of 9 conditions compared;
+Biological_repeat_2 is the dimmest in each"), the table of every comparison, and one point per
+image for the median, and for the high percentile where a difference is named in it. A difference
+with the same dimmest repeat in every condition is said to point to what those images share; a
+cause is never stated.
 
 ## 4. Source of truth: one verified generation (B1)
 

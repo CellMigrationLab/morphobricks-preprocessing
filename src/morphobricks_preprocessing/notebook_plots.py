@@ -38,10 +38,13 @@ OUTLIER_LIMIT_MIN = 0.5
 the interface, not a scientific threshold: the checks accept any positive limit, and the
 widget stops at one step (0.5) above zero. Registered in ``tools/gates_register.toml``
 (ADR 0014 G3, G6; decision 65 of 8 December 2026)."""
+REPEAT_FOLD_MIN = 1.1
+"""The smallest fold limit the notebook's widget accepts: one step (0.1) above 1. A bound of the
+interface, not a scientific threshold: the check accepts any limit above 1."""
 
 
 class IntensityPanel:
-    """The three limits of the run's intensity checks, folded under "Check settings".
+    """The four limits of the run's intensity checks, folded under "Check settings".
 
     The run's checks are made by :func:`.intensity.check_intensities`; their findings and plots
     are on the report page (``report.html``), not in the notebook (owner decision of
@@ -63,13 +66,13 @@ class IntensityPanel:
         self.defaults_button.on_click(lambda _: self.restore_defaults())
 
     def _build_settings_box(self) -> None:
-        """Build the folded "Check settings": the three limits and "Restore the defaults"."""
+        """Build the folded "Check settings": the four limits and "Restore the defaults"."""
         self._build_limits()
         self.defaults_button = ui.button(
             " Restore the defaults",
             style="warning",
             icon="undo",
-            tooltip="3 robust deviations, 1 % saturated pixels, at least 5 images",
+            tooltip="3 robust deviations, 1 % saturated pixels, at least 5 images, 1.5-fold",
         )
         self.settings_box = ui.accordion(
             "Check settings",
@@ -81,8 +84,7 @@ class IntensityPanel:
                             "How far, in robust deviations (the spread of the others, "
                             "insensitive to single outliers), an image's median or high "
                             "percentile may be from the other images of its condition and "
-                            "biological repeat, or a biological repeat from the other repeats "
-                            "of its condition. Default 3; larger values report fewer."
+                            "biological repeat. Default 3; larger values report fewer."
                         ),
                         self.saturation_percent,
                         ui.help_text(
@@ -95,6 +97,13 @@ class IntensityPanel:
                             "Comparisons with fewer images are skipped, since a few images say "
                             "little about what is usual. Default 5."
                         ),
+                        self.repeat_fold_limit,
+                        ui.help_text(
+                            "Two biological repeats of a condition are reported when the "
+                            "brightest is this many times the dimmest, in the images' median "
+                            "or high percentile. Compared from 2 repeats on. Default 1.5; "
+                            "larger values report fewer."
+                        ),
                         self.defaults_button,
                     ]
                 )
@@ -102,7 +111,7 @@ class IntensityPanel:
         )
 
     def _build_limits(self) -> None:
-        """Build the three limits of the checks, at their default values."""
+        """Build the four limits of the checks, at their default values."""
         defaults = INTENSITY_DEFAULTS
         self.outlier_limit = widgets.BoundedFloatText(
             value=defaults.outlier_limit,
@@ -127,10 +136,27 @@ class IntensityPanel:
             description="Fewest images",
             style=_label(),
         )
+        self.repeat_fold_limit = widgets.BoundedFloatText(
+            value=defaults.repeat_fold_limit,
+            min=REPEAT_FOLD_MIN,
+            max=100,
+            step=0.1,
+            description="Repeats differ (fold)",
+            style=_label(),
+        )
+
+    def _shown(self) -> tuple[float, float, int, float]:
+        """Return the values the four widgets show."""
+        return (
+            self.outlier_limit.value,
+            self.saturation_percent.value,
+            self.min_images.value,
+            self.repeat_fold_limit.value,
+        )
 
     def settings(self) -> IntensityCheckSettings:
         """Return the limits as currently set."""
-        shown = (self.outlier_limit.value, self.saturation_percent.value, self.min_images.value)
+        shown = self._shown()
         # The limits set by :meth:`use`, exactly, while unedited: a fraction shown as a
         # percentage does not always come back as the same float.
         if self._used is not None and shown == self._used[0]:
@@ -139,6 +165,7 @@ class IntensityPanel:
             outlier_limit=self.outlier_limit.value,
             saturation_limit=self.saturation_percent.value / 100,
             min_images=self.min_images.value,
+            repeat_fold_limit=self.repeat_fold_limit.value,
         )
 
     def use(self, settings: IntensityCheckSettings) -> None:
@@ -146,8 +173,8 @@ class IntensityPanel:
         self.outlier_limit.value = settings.outlier_limit
         self.saturation_percent.value = 100 * settings.saturation_limit
         self.min_images.value = settings.min_images
-        shown = (self.outlier_limit.value, self.saturation_percent.value, self.min_images.value)
-        self._used = (shown, settings)
+        self.repeat_fold_limit.value = settings.repeat_fold_limit
+        self._used = (self._shown(), settings)
 
     def restore_defaults(self) -> None:
         """Set the default limits again."""
