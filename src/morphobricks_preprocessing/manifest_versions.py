@@ -1,9 +1,14 @@
-"""The run manifest version: version 6 is written; versions 6 and 5 are read (contract §9).
+"""The run manifest version: version 7 is written; versions 7, 6 and 5 are read (contract §9).
 
 A manifest's ``manifest_version`` says what its rows were checked against, so that a reader
 that does not know a rule refuses the manifest rather than read it under a weaker one.
 
-- **Version 6** (Spec ADR 0008, v0.10.0) is the one written: a described run's manifest whose
+- **Version 7** (Spec ADR 0009) is the one written: version 6 with the required
+  ``consumer_check`` record (:mod:`.consumer_record`): the consumer the run was checked for, or
+  ``{"consumer": null, "available": [...]}`` when none was named. The key is read strictly in
+  version 7 and refused in versions 6 and 5, which never hold it (nothing adds one when they are
+  read).
+- **Version 6** (Spec ADR 0008, v0.10.0) stays **readable**: a described run's manifest whose
   table is ``plane_histograms.parquet`` schema version 6. It records the table's two digests,
   ``histogram_table_sha256`` (the file's bytes: integrity) and
   ``histogram_table_content_sha256`` (its content digest: identity, PQ6), both mandatory, and
@@ -23,7 +28,7 @@ repeat, and content verification is ``settings.verify_content``, with every file
 A manifest of any other version (``"1"`` before v0.4.0, ``"2"`` and ``"3"`` of v0.4.0 and the
 undescribed runs of v0.5.0, ``"4"`` of v0.5.1 with its schema version 4 table, or a later
 one) is refused with :class:`UnsupportedVersionError`, which names the fix: run preprocessing
-again. Nothing is converted. The writer writes version 6 only (:meth:`.manifest.RunManifest.to_dict`
+again. Nothing is converted. The writer writes version 7 only (:meth:`.manifest.RunManifest.to_dict`
 refuses any other), so a written manifest always reads back.
 """
 
@@ -34,18 +39,21 @@ from collections.abc import Iterable
 from .description_record import KEY as DESCRIPTION_KEY
 from .manifest_fields import recorded_flag
 
-MANIFEST_VERSION = "6"
-"""The version of every run manifest this package writes (a described run, schema 6 table)."""
+MANIFEST_VERSION = "7"
+"""The version of every run manifest this package writes (schema 6 table, ``consumer_check``)."""
+TABLE_VERSION = "6"
+"""The earlier version with the same table and digests, without ``consumer_check`` (ADR 0008)."""
 EARLIER_VERSION = "5"
 """The earlier version this package still reads (owner decision 10): its table is version 5."""
 CONTENT_KEY = "content_sha256"
 """The key of a source's content SHA-256 in a manifest entry (``verify_content`` runs)."""
-READ_VERSIONS = (MANIFEST_VERSION, EARLIER_VERSION)
-"""The versions this package reads: the current one and version 5 (owner decision 10)."""
+READ_VERSIONS = (MANIFEST_VERSION, TABLE_VERSION, EARLIER_VERSION)
+"""The versions this package reads: the current one, 6 and 5 (owner decision 10; ADR 0009)."""
 READ_VERSIONS_TEXT = " or ".join(READ_VERSIONS)
-"""The versions read, as a manifest's ``RUN_FOLDER_VERSION`` names them (``"6 or 5"``)."""
+"""The versions read, as a manifest's ``RUN_FOLDER_VERSION`` names them (``"7 or 6 or 5"``)."""
 TABLE_DIGESTS = {
     MANIFEST_VERSION: ("histogram_table_sha256", "histogram_table_content_sha256"),
+    TABLE_VERSION: ("histogram_table_sha256", "histogram_table_content_sha256"),
     EARLIER_VERSION: ("csv_sha256",),
 }
 """The keys of the histogram table's digests in a manifest of each version read."""
@@ -88,7 +96,7 @@ def check_version(
     if version not in READ_VERSIONS:
         raise UnsupportedVersionError(
             f"Manifest version {version!r} is not supported: this version of preprocessing "
-            f"reads versions {MANIFEST_VERSION!r} and {EARLIER_VERSION!r} only (older runs are "
+            f"reads versions {', '.join(map(repr, READ_VERSIONS))} only (older runs are "
             f"not converted). {RERUN}"
         )
     if not described:

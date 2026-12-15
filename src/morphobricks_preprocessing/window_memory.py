@@ -210,6 +210,27 @@ def zarr_piece_work(pieces: int, piece_nbytes: int, cached: bool) -> int:
     return pieces * (1 + ZARR_DECODE_COPIES) * piece_nbytes
 
 
+def zarr_read_work(result_nbytes: int, chunks_nbytes: int, measured: bool) -> int:
+    """Return what one zarr read of a plane or block holds beside the result it returns.
+
+    ``chunks_nbytes`` is the decoded size of every chunk the read touches. A read only
+    (``measured`` False: ``planes.read_plane``, a reduced preview and its blocks, #569) counts
+    what a window read counts: each chunk with its decode's copies (:func:`zarr_piece_work`) and
+    a second buffer of the result's size. That buffer is a sharded array's output for each shard
+    read (zarr fills it from the shard's chunks, then copies it into the result), or the copy
+    that turns the result to native byte order or to Y before X; never two at once. With a
+    histogram (a run's planes and blocks), the chunks are counted once, as before #569: those
+    estimates also count the binning's arrays, which are not alive during the read and are larger
+    than what the read holds beyond that term (measured 0.29 to 0.59 of the estimate, #529), and
+    their block shapes set the image QC values (contract §19). A read only also counts
+    :data:`OPEN_BYTES`, as a window does: what any zarr read holds whatever its size (its peak
+    was up to 5 times a plan of 100 KiB without it, #569).
+    """
+    if measured:
+        return chunks_nbytes
+    return OPEN_BYTES + result_nbytes + (1 + ZARR_DECODE_COPIES) * chunks_nbytes
+
+
 def grid_cache_bytes(
     unit: tuple[int, int],
     stored_shape: tuple[int, int],

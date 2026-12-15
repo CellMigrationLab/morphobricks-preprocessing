@@ -32,6 +32,8 @@ from ._io import file_sha256 as file_sha256  # re-exported (moved)
 from ._io import write_text_atomic
 from .axes import AxisMapping
 from .channel_identity_model import ChannelIdentitySettings, recorded_settings, settings_entry
+from .consumer_record import KEY as CONSUMER_KEY
+from .consumer_record import ConsumerRecordError, recorded_consumer_check
 from .description_record import KEY as DESCRIPTION_KEY
 from .description_record import SectionDigestsError, UnitRecordError, recorded_description
 from .ignored_masks import MANIFEST_KEY as IGNORED_KEY
@@ -61,15 +63,16 @@ from .manifest_files import (
 from .manifest_files import (
     file_entry_with as file_entry_with,  # re-exported (moved)
 )
-from .manifest_versions import MANIFEST_VERSION as MANIFEST_VERSION
-from .manifest_versions import READ_VERSIONS_TEXT as READ_VERSIONS_TEXT
 from .manifest_versions import (
+    EARLIER_VERSION,
     RERUN,
     TABLE_DIGESTS,
     UnsupportedVersionError,
     check_version,
     recorded_version,
 )
+from .manifest_versions import MANIFEST_VERSION as MANIFEST_VERSION
+from .manifest_versions import READ_VERSIONS_TEXT as READ_VERSIONS_TEXT
 from .narrow_ranges import NarrowRange
 from .projection_run import KEY as PROJECTION_KEY
 from .projection_run import recorded_projection
@@ -232,12 +235,16 @@ class RunManifest:
     ignored_masks
         The mask types the run skipped and the SHA-256 of ``ignored_masks.toml``
         (:mod:`.ignored_masks`, v0.10.1); None (key left out) when the run skipped none.
+    consumer_check
+        The consumer check (Spec ADR 0009, :mod:`.consumer_record`): the checked form when the
+        run was checked for a consumer, else ``{"consumer": None, "available": [...]}``.
+        Required in a version 7 manifest; None only in a version 6 or 5 manifest read back.
     schema_version
         Version of the histogram table format, as text: ``"6"`` (``"5"`` in a version 5
         manifest).
     manifest_version
-        Version of the manifest format (:mod:`.manifest_versions`): ``"6"``, the only one
-        written; ``"5"`` is read too (owner decision 10), any other is refused.
+        Version of the manifest format (:mod:`.manifest_versions`): ``"7"``, the only one
+        written; ``"6"`` and ``"5"`` are read too, any other is refused.
     """
 
     experiment_root: str
@@ -263,6 +270,7 @@ class RunManifest:
     lab_links: dict | None = None
     image_qc: dict | None = None
     ignored_masks: dict | None = None
+    consumer_check: dict | None = None
     schema_version: str = str(SCHEMA_VERSION)
     manifest_version: str = MANIFEST_VERSION
 
@@ -284,21 +292,12 @@ class RunManifest:
         Raises
         ------
         ValueError
-            If it is not a version 6 manifest with both table digests (only version 6 is
-            written), or its version does not match its content verification
+            If it is not a version 7 manifest with both table digests and its
+            ``consumer_check`` (only version 7 is written), or its version does not match its
+            content verification
             (:func:`.manifest_versions.check_version`): the reader would refuse it.
         """
-        if self.manifest_version != MANIFEST_VERSION or not self.histogram_table_content_sha256:
-            raise ValueError(
-                f"only a version {MANIFEST_VERSION} manifest with both histogram table digests "
-                f"is written; this one is version {self.manifest_version!r}"
-            )
-        check_version(
-            self.manifest_version,
-            recorded_flag(self.settings.verify_content, "verify_content"),
-            [(f.relative_path, f.content_sha256) for f in self.files],
-            self.experiment_description is not None,
-        )
+        self._check_written()
         data = {
             "manifest_version": self.manifest_version,
             "schema_version": self.schema_version,
@@ -346,7 +345,27 @@ class RunManifest:
         optional[IMAGE_QC_KEY] = recorded_image_qc(self.image_qc)
         optional[IGNORED_KEY] = recorded_ignored(self.ignored_masks)
         data.update({key: value for key, value in optional.items() if value is not None})
+        data[CONSUMER_KEY] = recorded_consumer_check(self.consumer_check)  # required (ADR 0009)
         return data
+
+    def _check_written(self) -> None:
+        """Refuse a manifest the writer does not write: the reader would refuse it."""
+        if (
+            self.manifest_version != MANIFEST_VERSION
+            or not self.histogram_table_content_sha256
+            or self.consumer_check is None
+        ):
+            raise ValueError(
+                f"only a version {MANIFEST_VERSION} manifest with both histogram table digests "
+                f"and its consumer_check is written; this one is version "
+                f"{self.manifest_version!r}"
+            )
+        check_version(
+            self.manifest_version,
+            recorded_flag(self.settings.verify_content, "verify_content"),
+            [(f.relative_path, f.content_sha256) for f in self.files],
+            self.experiment_description is not None,
+        )
 
     @classmethod
     def from_dict(cls, data: dict) -> RunManifest:
@@ -402,6 +421,7 @@ class RunManifest:
                 lab_links=recorded_lab_links(data.get(LAB_LINKS_KEY)),
                 image_qc=recorded_image_qc(data.get(IMAGE_QC_KEY)),
                 ignored_masks=recorded_ignored(data.get(IGNORED_KEY)),
+                consumer_check=_recorded_consumer(data, version),
                 schema_version=str(data["schema_version"]),
                 manifest_version=str(version),
             )
@@ -432,7 +452,7 @@ def _table_digests(data: dict, version: str) -> dict[str, str | None]:
     is a manifest of another version). Version 5: its ``csv_sha256`` (no content digest).
     """
     keys = TABLE_DIGESTS[version]
-    others = [key for v, held in TABLE_DIGESTS.items() if v != version for key in held]
+    others = {key for held in TABLE_DIGESTS.values() for key in held if key not in keys}
     stray = [key for key in others if key in data]
     if stray:
         raise ManifestFormatError(
@@ -445,9 +465,29 @@ def _table_digests(data: dict, version: str) -> dict[str, str | None]:
             f"The manifest's {', '.join(keys)} must be SHA-256 digests (64 hexadecimal "
             f"characters). {RERUN}"
         )
-    if version == MANIFEST_VERSION:
+    if version != EARLIER_VERSION:
         return {"histogram_table_sha256": values[0], "histogram_table_content_sha256": values[1]}
     return {"histogram_table_sha256": values[0], "histogram_table_content_sha256": None}
+
+
+def _recorded_consumer(data: dict, version: str) -> dict | None:
+    """Return a manifest's ``consumer_check``: required in version 7, absent in 6 and 5.
+
+    Read strictly (:func:`.consumer_record.recorded_consumer_check`), never dropped or added.
+    """
+    if version != MANIFEST_VERSION:
+        if CONSUMER_KEY in data:
+            raise ManifestFormatError(
+                f"The manifest says version {version} but holds {CONSUMER_KEY}, which a version "
+                f"{version} manifest never records: it is a manifest of another version. {RERUN}"
+            )
+        return None
+    try:
+        return recorded_consumer_check(data[CONSUMER_KEY])  # missing: KeyError, incomplete
+    except ConsumerRecordError as exc:
+        raise ManifestFormatError(
+            f"The manifest's {CONSUMER_KEY} is malformed: {exc}. {RERUN}"
+        ) from exc
 
 
 def _recorded_description(value: object) -> dict | None:

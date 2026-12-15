@@ -16,11 +16,10 @@ original layout, which group the same controls, are:
    preview, and confirm; then confirm the image type (fluorescence or RGB).
 3. **Run** - check that everything is ready, see what will happen (the mode and
    the inputs that changed since the earlier run), and compute
-   or update the histogram table; then the intensity checks of the table, with
-   their plots; after a run that recorded masks, the optional mask step
-   (**Describe the masks**, as the command line's ``masks``).
-4. **Results** - pooled statistics and intensity distributions per group, and the
-   intensity checks of any histogram table.
+   or update the histogram table; the intensity check limits it records (the findings
+   and plots are on the report page); after a run that recorded masks, the optional
+   mask step (**Describe the masks**, as the command line's ``masks``).
+4. **Results** - pooled statistics and intensity distributions per group.
 
 Each step is a page of cards (see :mod:`.notebook_style`): a blue box says what
 the step is for, every control has a help line, the main button is at the
@@ -78,11 +77,8 @@ from .notebook_output import _OutputCards
 from .notebook_plots import (
     IntensityPanel,
     distribution_png,
-    intensity_boxes_png,
     intensity_findings_html,
-    intensity_notes_html,
     plane_png,
-    repeat_curves_png,
 )
 from .notebook_prefill import _Prefill
 from .notebook_render import (
@@ -119,16 +115,13 @@ __all__ = [
     "balance_html",
     "display_range",
     "distribution_png",
-    "intensity_boxes_png",
     "intensity_findings_html",
-    "intensity_notes_html",
     "issue_count_chips",
     "issues_html",
     "labels_html",
     "plane_png",
     "plane_summary_html",
     "preview_caption",
-    "repeat_curves_png",
     "role_effect",
 ]
 
@@ -437,7 +430,6 @@ class PreprocessingNotebook(
                 self.stats_tiles,
                 self.statistics_card,
                 self.distribution_card,
-                self.table_checks.card,
                 self.stats_next,
             ],
         )

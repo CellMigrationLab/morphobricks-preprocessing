@@ -125,7 +125,7 @@
    "function": "describe_dataset",
    "gate": "G5",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 63,
+   "size": 61,
    "what": "clone ~ src/morphobricks_preprocessing/dataset_describe.py::register_dataset"
   },
   "G5 src/morphobricks_preprocessing/description_identity.py::check_identity body ~ src/morphobricks_preprocessing/description_semantics.py::check_semantics": {
@@ -325,7 +325,7 @@
    "function": "_layout",
    "gate": "G5",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 88,
+   "size": 82,
    "what": "clone ~ src/morphobricks_preprocessing/planes.py::_zarr_layout"
   },
   "G5 src/morphobricks_preprocessing/run/description_file.py::publish_description clone ~ src/morphobricks_preprocessing/run/description_file.py::publish_locked": {
@@ -1231,38 +1231,6 @@
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
    "size": 1,
    "what": "imports morphobricks_preprocessing.run_inputs"
-  },
-  "G8 src/morphobricks_preprocessing/notebook_channel_identity.py::<imports> imports morphobricks_preprocessing.channel_identity": {
-   "file": "src/morphobricks_preprocessing/notebook_channel_identity.py",
-   "function": "<imports>",
-   "gate": "G8",
-   "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 1,
-   "what": "imports morphobricks_preprocessing.channel_identity"
-  },
-  "G8 src/morphobricks_preprocessing/notebook_channel_identity.py::<imports> imports morphobricks_preprocessing.channel_identity_model": {
-   "file": "src/morphobricks_preprocessing/notebook_channel_identity.py",
-   "function": "<imports>",
-   "gate": "G8",
-   "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 1,
-   "what": "imports morphobricks_preprocessing.channel_identity_model"
-  },
-  "G8 src/morphobricks_preprocessing/notebook_channel_identity.py::<imports> imports morphobricks_preprocessing.channel_identity_text": {
-   "file": "src/morphobricks_preprocessing/notebook_channel_identity.py",
-   "function": "<imports>",
-   "gate": "G8",
-   "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 1,
-   "what": "imports morphobricks_preprocessing.channel_identity_text"
-  },
-  "G8 src/morphobricks_preprocessing/notebook_channel_identity.py::<imports> imports morphobricks_preprocessing.run_labels": {
-   "file": "src/morphobricks_preprocessing/notebook_channel_identity.py",
-   "function": "<imports>",
-   "gate": "G8",
-   "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 1,
-   "what": "imports morphobricks_preprocessing.run_labels"
   },
   "G8 src/morphobricks_preprocessing/notebook_channel_moves.py::<imports> imports morphobricks_preprocessing.channel_moves": {
    "file": "src/morphobricks_preprocessing/notebook_channel_moves.py",
@@ -2807,14 +2775,6 @@
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
    "size": 1,
    "what": "imports morphobricks_preprocessing.run_labels"
-  },
-  "G8 src/morphobricks_preprocessing/notebook_plots.py::<imports> imports morphobricks_preprocessing.validation": {
-   "file": "src/morphobricks_preprocessing/notebook_plots.py",
-   "function": "<imports>",
-   "gate": "G8",
-   "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 1,
-   "what": "imports morphobricks_preprocessing.validation"
   },
   "G8 src/morphobricks_preprocessing/notebook_prefill.py::<imports> imports morphobricks_preprocessing.discovery": {
    "file": "src/morphobricks_preprocessing/notebook_prefill.py",

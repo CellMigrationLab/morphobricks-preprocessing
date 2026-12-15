@@ -338,7 +338,7 @@ class OverrideEditor:
             return False
         rows.sync()  # the confirmations are added to the draft's, never to stale memory
         for key, draft in drafts.items():
-            why = rows._row_error(draft)
+            why = rows._row_error(draft, grid.labels)
             if not counted(draft, layouts[key]):  # never cut or padded to the unit's count
                 why = f"Tag each of the unit's {layouts[key].channels} channels, each label once."
             if why is not None:

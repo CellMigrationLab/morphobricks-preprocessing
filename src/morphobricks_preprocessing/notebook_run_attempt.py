@@ -19,7 +19,6 @@ class _RunAttempt:
         """Forget the earlier press's result and what it showed: a new press has started."""
         self.result = None
         self.run_next.value = ""
-        self.run_checks.clear()
         self.report_link.clear()
         self.run_lock.hide()
         self.run_report.clear()
