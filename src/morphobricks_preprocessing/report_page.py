@@ -91,8 +91,8 @@ def _glance(sections: Sequence[Section], comparison: str) -> str:
     return (
         '<section class="card" id="glance"><h2>At a glance</h2><p class="key">Two kinds of '
         "chip: what was found (no warnings, please check, problem) and how much could be "
-        "checked (format checked, partly checked, not assessed). Green only when every check could be made "
-        "and found nothing.</p><p><strong>Can conditions be compared?</strong> "
+        "checked (format checked, partly checked, not assessed). Green only when every check "
+        "could be made and found nothing.</p><p><strong>Can conditions be compared?</strong> "
         f"{esc(comparison)}</p>{''.join(rows)}</section>"
     )
 
