@@ -446,11 +446,6 @@ def _conflict(key: str, found: Sequence[Candidate], spellings: list[str]) -> lis
     return why
 
 
-def with_reason(found: Classified, reason: str) -> Classified:
-    """Return a classification with one more reason (a pinned re-check's)."""
-    return replace(found, reasons=(*found.reasons, reason))
-
-
 __all__ = [
     "AVAILABLE",
     "CONFLICT",

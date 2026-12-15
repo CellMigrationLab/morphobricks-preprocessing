@@ -22,6 +22,7 @@ __all__ = [
     "add_run_settings",
     "parse_max_ram",
     "parse_size",
+    "parse_threads",
     "parse_workers",
 ]
 
@@ -78,6 +79,21 @@ def parse_workers(text: str) -> int | str:
     if not re.fullmatch(r"[0-9]+", text, flags=re.ASCII) or int(text) < 1:
         raise argparse.ArgumentTypeError(f"{text!r} is not a whole number of at least 1 or auto.")
     return int(text)
+
+
+def parse_threads(text: str) -> int:
+    """Parse the tiled route's ``--workers``: a whole number of at least 1 (no ``auto`` here).
+
+    The notebook's tissue-mask card reads its workers box with it too, so both refuse alike.
+
+    Raises
+    ------
+    argparse.ArgumentTypeError
+        For any other text, ``auto`` included.
+    """
+    if text == "auto":
+        raise argparse.ArgumentTypeError("'auto' is not offered here; give a whole number.")
+    return parse_workers(text)
 
 
 def parse_max_ram(text: str) -> int:

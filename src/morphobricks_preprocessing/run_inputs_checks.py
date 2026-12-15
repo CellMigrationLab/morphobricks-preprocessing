@@ -195,7 +195,12 @@ def check_row_planes(rows: Iterable[tuple[str, int, int]], manifest: RunManifest
         found[path].append((t, z))
     expected = {e.relative_path: [(t, 0) for t in range(e.rows_expected)] for e in manifest.files}
     for path in sorted({*found, *expected}):
-        if sorted(found.get(path, [])) != expected.get(path):
+        if path not in expected:
+            raise RunInputsError(
+                f"The histogram table has rows of {path}, which is not an image of this run: it is "
+                "not the table of the images this run records. Run preprocessing again."
+            )
+        if sorted(found.get(path, [])) != expected[path]:
             raise RunInputsError(
                 f"The histogram table's rows of {path} are not exactly one per time point at "
                 "z = 0: it is not the table of the images this run records. Run preprocessing "

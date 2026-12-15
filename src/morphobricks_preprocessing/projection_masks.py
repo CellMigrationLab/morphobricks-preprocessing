@@ -40,8 +40,8 @@ UNSCANNED_CODES = FOLDER_CODES
 
 UNPAIRED_CODES = frozenset({"ambiguous_mask", *LINK_CODES})
 """The errors about mask files that are not paired with one image, or not followed: any of
-them could be a mask of an image to project (but an ambiguous mask of excluded images only,
-:attr:`.masks.MaskInventory.ambiguous_excluded`)."""
+them could be a mask of an image to project (an ambiguous mask of excluded images only is no
+error: :attr:`.masks.MaskInventory.ambiguous_excluded`)."""
 
 
 def projection_mask_issues(
@@ -111,11 +111,7 @@ def _unverified(inventory: MaskInventory, images: Collection[str]) -> dict[str, 
     for issue in inventory.issues:
         if not issue.is_error:
             continue
-        if issue.code == "ambiguous_mask":
-            named = [path for path in issue.paths if path not in inventory.ambiguous_excluded]
-            if named:
-                found.setdefault(issue.code, []).extend(named)
-        elif issue.code in UNSCANNED_CODES | UNPAIRED_CODES:
+        if issue.code in UNSCANNED_CODES | UNPAIRED_CODES:
             found.setdefault(issue.code, []).extend(issue.paths)
         elif unread.intersection(issue.paths):
             found.setdefault(issue.code, []).extend(sorted(unread.intersection(issue.paths)))

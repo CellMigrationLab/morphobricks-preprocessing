@@ -110,10 +110,13 @@ def acquisition(shape: object, roles: Sequence[str | None]) -> Acquisition:
     return Acquisition(sizes, lengths.get("Z", 1), lengths.get("T", 1), lengths.get("C", 1))
 
 
-def check_entry_sizes(path: str, recorded: Mapping[str, object], found: Acquisition) -> None:
+def check_entry_sizes(
+    path: str, recorded: Mapping[str, object], found: Acquisition, channel_ids: Sequence[str]
+) -> None:
     """Refuse an entry whose recorded sizes are not the ones its shape and roles give (VC3).
 
-    ``recorded`` holds :data:`DERIVED_KEYS` as written.
+    ``recorded`` holds :data:`DERIVED_KEYS` as written; ``channel_ids`` the image's recorded
+    channels, one per channel its shape gives.
 
     Raises
     ------
@@ -129,6 +132,11 @@ def check_entry_sizes(path: str, recorded: Mapping[str, object], found: Acquisit
                 f"the entry of {path!r} records {key} = {given!r}, but its shape and roles give "
                 f"{value!r}"
             )
+    if len(channel_ids) != found.c_count:
+        raise ValueError(
+            f"the entry of {path!r} has {found.c_count} channels by its shape and roles, but "
+            f"{len(channel_ids)} channel IDs ({', '.join(channel_ids)})"
+        )
 
 
 # The calibration codec of version 7 (VC4) --------------------------------------------------

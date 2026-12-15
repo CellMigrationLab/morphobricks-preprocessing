@@ -168,7 +168,9 @@ class TagGrid(_GridSummary):
 
     def open(self, layouts: Sequence[UnitLayout], labels: list[str], thumbs: Thumbnails) -> None:
         """Show the grid for these units and labels (the confirmed label list of step A)."""
+        kept = None
         if layouts is not self.layouts or self.by_repeat.other_draft():
+            kept = self.guide.unsubmitted() if self.guided else None  # D59: before the reset
             self.alone = set()
             self.matrix.reset()
             self.matrix.opening()
@@ -178,6 +180,8 @@ class TagGrid(_GridSummary):
             self.by_repeat.restore(layouts)  # refused units stay refused
             self.guide.reset(layouts)
         self.layouts, self.labels, self.rows.thumbs = layouts, labels, thumbs
+        if kept is not None:
+            self.guide.restore(kept, layouts)  # the unsubmitted answer, if it still fits
         if self.place_types:
             self.types.open(layouts)
         self.detail.children = []

@@ -275,14 +275,15 @@ def file_dict(entry: FileEntry) -> dict:
         "axes_from": entry.axes_from,
         "pixel_sizes": manifest_sizes_to_data(entry.pixel_sizes, found.volume, entry.roles),
     }
-    check_entry_sizes(entry.relative_path, data, found)
+    channel_ids = recorded_channel_ids(entry.channel_ids, entry.relative_path)
+    check_entry_sizes(entry.relative_path, data, found, channel_ids)
     if entry.inventory_sha256 is not None:
         data[INVENTORY_KEY] = entry.inventory_sha256
     if entry.content_sha256 is not None:
         data[CONTENT_KEY] = entry.content_sha256
     if entry.raw_channel_names:
         data[RAW_NAMES_KEY] = list(entry.raw_channel_names)
-    data[CHANNEL_IDS_KEY] = list(recorded_channel_ids(entry.channel_ids, entry.relative_path))
+    data[CHANNEL_IDS_KEY] = list(channel_ids)
     return data
 
 
@@ -300,10 +301,11 @@ def file_from_data(data: dict, version: str = MANIFEST_VERSION) -> FileEntry:
     if data.get("roles") is None or data.get("axes_from") not in AXES_FROM:
         raise ValueError(f"the entry of {path!r} has no roles or axes_from")
     roles = recorded_roles(data["roles"], str(data["axes"]))
+    channel_ids = recorded_channel_ids(data.get(CHANNEL_IDS_KEY), path)
     found = None
     if version == MANIFEST_VERSION:
         found = acquisition(data["shape"], roles)
-        check_entry_sizes(path, data, found)
+        check_entry_sizes(path, data, found, channel_ids)
     return FileEntry(
         relative_path=path,
         size=int(data["size"]),
@@ -325,7 +327,7 @@ def file_from_data(data: dict, version: str = MANIFEST_VERSION) -> FileEntry:
         inventory_sha256=optional_text(data.get(INVENTORY_KEY)),
         content_sha256=optional_text(data.get(CONTENT_KEY)),
         raw_channel_names=recorded_raw_names(data.get(RAW_NAMES_KEY), path),
-        channel_ids=recorded_channel_ids(data.get(CHANNEL_IDS_KEY), path),
+        channel_ids=channel_ids,
         **_sizes(data, roles, found),
     )
 
