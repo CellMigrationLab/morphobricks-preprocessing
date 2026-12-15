@@ -398,7 +398,9 @@ image becomes one binary mask per class value. The source must be declared and c
 **Generated masks.** For 8-bit H&E (RGB) images, **Make an H&E tissue mask (optional)** writes
 a binary region mask by a fixed provisional rule (`he_tissue_v2` by default). It is a tissue
 region, to be used as a region (`region_mask`) in the next brick, never as cells. Preview it and
-look at the kept share first. Cellpose masks are generated in
+look at the kept share first. A closed **Advanced** section holds the route, the memory
+budget, the workers and the inspection pictures; leave it alone unless a refusal asks you to
+choose. Cellpose masks are generated in
 [section 11](#11-optional-cellpose-cells-4-and-5).
 
 **In the notebook.** Open **Masks**. For each mask type choose *separate objects*, *regions* or
@@ -1269,6 +1271,13 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
      every condition's acquisitions in that folder; **Tag every imaging unit** opens one row
      per imaging unit.
 
+   Your answer and your choices in the rows stay in the form when the folder is checked again;
+   they have no effect until you press **Submit**. If the images read again no longer fit them
+   (a row that no longer exists, another number of channels, a label you removed, or no image
+   that can be tagged), they are dropped and the card says so. If images became colour while
+   your image-type answer still says separate channels, the answer stays and Submit accepts it:
+   the image type is the one you confirmed, not the one the files suggest.
+
    Under each dropdown are the channel index (C0, C1, …) and the header name, as evidence. A
    row is pre-filled only from what you chose in this session (switching from *Yes* to a row
    per repeat starts each repeat from your choice for its channel count), from tags already
@@ -1723,8 +1732,8 @@ continues.
 | `mask_pixel_type` | Error | A mask's pixels are not whole numbers (for example decimals). Save it as an integer label image. |
 | `mask_lossy_codec` | Error | A TIFF mask is stored with a lossy codec (JPEG, JPEG 2000, WebP, JPEG XL or JPEG XR), which changes pixel values, so its labels may not be the ones written. The message names each mask and its codec; nothing is read. Save the mask again from the segmentation, uncompressed or with a lossless codec (zlib, LZW or Zstandard). |
 | `mask_missing` | Warning | Some images have no mask of a kind that other images have; their objects of that kind cannot be measured. Add the masks, or exclude the images. |
-| `ambiguous_mask` | Error | A mask's name could belong to two images (one image name starts another's) or fit both layouts. Rename the masks or the images so each names one image and one kind. |
-| `mask_without_image`, `mask_outside_type_folder`, `mask_of_excluded_image`, `mask_in_inspection_folder` | Warning | Files in the masks folder that match no image of the experiment (check the folder and file names), other files directly in the masks folder, masks of excluded images, or TIFF files put among the pictures of `tissue-mask`. They are not used. |
+| `ambiguous_mask` | Error | A mask's name could belong to two images (one image name starts another's) or fit both layouts. Rename the masks or the images so each names one image and one kind. When every image it could belong to is excluded, it is not an error: it is listed with `mask_of_excluded_image` and ignored. |
+| `mask_without_image`, `mask_outside_type_folder`, `mask_of_excluded_image`, `mask_in_inspection_folder` | Warning | Files in the masks folder that match no image of the experiment (check the folder and file names), other files directly in the masks folder, masks of excluded images (also a mask whose name could belong only to excluded images), or TIFF files put among the pictures of `tissue-mask`. They are not used. |
 | `images_not_in_manifest`, `images_missing`, `images_changed`, `identity_differs`, `axis_mapping_mismatch` | Error (other bricks) | A later brick checked its images against this brick's run (`check_sources`): an image the run did not analyse, no longer there, changed since, recorded with other labels or position (or with none), or read with axes the run gave other roles. Run this brick again on the experiment as it is, or use the run's labels and axis roles. |
 | `UnrecordedFilesError` | Error (other bricks) | The experiment holds images or masks that the preprocessing run neither recorded nor excluded, for example added after the run. Later bricks never look for images themselves, so they refuse rather than leave them out: run this brick again on the experiment as it is (with its masks folder, `--masks`, for masks), or exclude the images. Files the run ignores (non-image files, system files, masks matching no image) do not count. A run holding OME-Zarr images also needs the `zarr` extra here (`pip install "morphobricks-preprocessing[zarr]"`), so that their label images can be checked; an OME-Zarr image whose `labels` group cannot be read is refused too. |
 | `zarr_not_installed` | Error | OME-Zarr images need the `zarr` extra. Install it, or exclude the OME-Zarr images. |

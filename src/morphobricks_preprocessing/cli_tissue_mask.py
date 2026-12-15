@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import argparse
 
-from .cli_run_options import parse_size, parse_workers
+from .cli_run_options import parse_size, parse_threads
 from .dataset_tissue import (
     AUTO,
     DEFAULT_MEMORY_LIMIT,
@@ -134,7 +134,7 @@ def _with_route(tissue: argparse.ArgumentParser) -> argparse.ArgumentParser:
     )
     tissue.add_argument(
         "--workers",
-        type=_threads,
+        type=parse_threads,
         default=1,
         metavar="N",
         help="threads computing the tiles of the tiled route (default 1); each needs its own "
@@ -150,13 +150,6 @@ def _with_route(tissue: argparse.ArgumentParser) -> argparse.ArgumentParser:
         "written keeps its pictures. Does not change the masks",
     )
     return tissue
-
-
-def _threads(text: str) -> int:
-    """Parse ``--workers``: a whole number of at least 1 (no ``auto`` here)."""
-    if text == "auto":
-        raise argparse.ArgumentTypeError("'auto' is not offered here; give a whole number.")
-    return parse_workers(text)
 
 
 _OWN_WORDS = {

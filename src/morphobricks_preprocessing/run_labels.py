@@ -1,25 +1,16 @@
-"""The names a run's plots use: replicate IDs from the published description.
+"""The names a run's plots use: replicate IDs of the biological repeats.
 
 A histogram table (schema version 5) names its channels by canonical ID and its images by the
-folder labels (condition, biological repeat). When the run was described, the manifest records
-the SHA-256 of the ``morphobricks.toml`` it read; the file in the output folder is used here
-only when it still has exactly those bytes, so the IDs shown are the ones the run was made
-with. Nothing is guessed: a repeat folder the file does not name, a changed or unreadable file,
-or a run without a description keep the folder label.
+folder labels (condition, biological repeat). :class:`RunLabels` maps a repeat folder to the ID
+it is shown with; :data:`NO_LABELS` keeps the folder labels.
 """
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
 
-from .description import Description, DescriptionError, description_from_bytes
-from .description_file import DESCRIPTION_FILENAME, read_file_bytes, sha256_hex
-from .manifest import MANIFEST_FILENAME, ManifestFormatError, read_manifest
 from .notebook_values import natural_key
-from .report_page_model import repeat_ids
 
 
 @dataclass(frozen=True)
@@ -56,27 +47,4 @@ NO_LABELS = RunLabels()
 """The labels when the run's description cannot be used (edited since): the table's names."""
 
 
-def labels_from_description(description: Description) -> RunLabels:
-    """Return the replicate IDs ``description`` declares."""
-    return RunLabels(repeat_ids(description))
-
-
-def recorded_labels(output_folder: str | os.PathLike) -> RunLabels:
-    """Return the IDs of the run recorded in ``output_folder``, or :data:`NO_LABELS`.
-
-    The run's manifest must record a description and the published file must still have the
-    recorded SHA-256; anything else (a file edited or removed since, an unreadable manifest or
-    file) gives :data:`NO_LABELS`.
-    """
-    folder = Path(output_folder)
-    try:
-        recorded = read_manifest(folder / MANIFEST_FILENAME).experiment_description
-        data = read_file_bytes(folder / DESCRIPTION_FILENAME)
-        if recorded is None or data is None or sha256_hex(data) != recorded["sha256"]:
-            return NO_LABELS
-        return labels_from_description(description_from_bytes(data))
-    except (OSError, ManifestFormatError, DescriptionError):
-        return NO_LABELS
-
-
-__all__ = ["NO_LABELS", "RunLabels", "labels_from_description", "recorded_labels"]
+__all__ = ["NO_LABELS", "RunLabels"]

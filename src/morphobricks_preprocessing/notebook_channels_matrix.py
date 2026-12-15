@@ -154,7 +154,7 @@ class TagMatrix:
         """
         answers = self.grid.store.answers()
         published = published_fast(answers)
-        if self.fast_tick != self._tick_of(answers):
+        if self.fast_tick != self.tick_of(answers):
             self.fast_tick = None
         if published is None:
             return
@@ -174,9 +174,9 @@ class TagMatrix:
             and published_fast(answers) is False
             and not answers.switch_mode
         )
-        self.fast_tick = self._tick_of(answers) if waits else None
+        self.fast_tick = self.tick_of(answers) if waits else None
 
-    def _tick_of(self, answers: DraftAnswers) -> tuple[object, str]:
+    def tick_of(self, answers: DraftAnswers) -> tuple[object, str]:
         """Return what a kept tick belongs to: the draft and the published file it changes."""
         return self.grid.by_repeat.draft_id(), answers.base_sha256
 

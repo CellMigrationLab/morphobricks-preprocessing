@@ -54,9 +54,8 @@ import tifffile
 from morphobricks_normalization.histogram import (
     PlaneHistogram,
     compute_block_histogram,
-    histogram_with_range_check,
 )
-from morphobricks_normalization.ranges import HistogramSettings, RangeCheck
+from morphobricks_normalization.ranges import HistogramSettings
 
 from .axes import PLANE_ROLES, AxisMapping, AxisReview
 from .codec_bounds import FIX, READ, refusal_text, unbounded
@@ -203,22 +202,6 @@ class Plane:
             settings=settings,
         )
 
-    def histogram_with_check(
-        self, bin_count: int | None = None, settings: HistogramSettings | None = None
-    ) -> tuple[PlaneHistogram, RangeCheck | None]:
-        """Compute the plane's histogram and its range check, in the same passes over the plane.
-
-        The check is None for an exact histogram (normalization brick
-        ``histogram_with_range_check``). Both are identical whether or not the
-        plane is read in blocks.
-        """
-        return histogram_with_range_check(
-            lambda: (block.pixels for block in self.blocks()),
-            self.dtype,
-            bin_count,
-            settings=settings,
-        )
-
 
 @dataclass(frozen=True)
 class XycPlane:
@@ -257,15 +240,6 @@ class XycPlane:
         """
         return tuple(
             self.channel(c).histogram(bin_count, settings) for c in range(self.channel_count)
-        )
-
-    def histograms_with_checks(
-        self, bin_count: int | None = None, settings: HistogramSettings | None = None
-    ) -> tuple[tuple[PlaneHistogram, RangeCheck | None], ...]:
-        """Compute every channel's histogram and range check, reading one channel at a time."""
-        return tuple(
-            self.channel(c).histogram_with_check(bin_count, settings)
-            for c in range(self.channel_count)
         )
 
 

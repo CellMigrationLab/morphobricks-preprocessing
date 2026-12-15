@@ -236,11 +236,6 @@ def device_status() -> tuple[bool, str]:
     )
 
 
-def weights_file(name: str) -> Path:
-    """Return where Cellpose keeps the weights of built-in model ``name`` (it may not exist yet)."""
-    return Path(os.fspath(_cellpose_models().MODEL_DIR)) / name
-
-
 def default_normalization() -> dict:
     """Return a copy of Cellpose's own normalisation defaults, read from its module right now.
 
