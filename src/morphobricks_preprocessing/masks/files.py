@@ -96,12 +96,12 @@ def find_masks(
     images = {meta.relative_path: meta for meta in images}
     issues: list[ValidationIssue] = []
     files: list[MaskFile] = []
-    folder = None
+    folder, of_excluded = None, []
     if masks_folder is not None:
         folder = Path(masks_folder).resolve()
         issues.extend(_folder_issues(folder, discovery.root, output_folder))
         if not has_errors(issues):
-            found, extra = _folder_masks(folder, discovery, images)
+            found, extra, of_excluded = _folder_masks(folder, discovery, images)
             files.extend(found)
             issues.extend(extra)
     found, unreadable = _label_masks(discovery.root, images)
@@ -123,6 +123,7 @@ def find_masks(
         types=types,
         files=tuple(files),
         issues=tuple(sorted(issues, key=lambda issue: (not issue.is_error, issue.code))),
+        ambiguous_excluded=tuple(sorted(of_excluded)),
     )
 
 
@@ -143,7 +144,7 @@ def _folder_issues(
 
 def _folder_masks(
     folder: Path, discovery: DiscoveryResult, images: Collection[str]
-) -> tuple[list[MaskFile], list[ValidationIssue]]:
+) -> tuple[list[MaskFile], list[ValidationIssue], list[str]]:
     """Pair the TIFF files of the masks folder with the images, in either layout.
 
     A file is a mask of an image when its path is ``<type>/<image's folders>/<image name>`` (one
@@ -158,6 +159,7 @@ def _folder_masks(
     system files (:func:`..mask_lineage.is_conversion_file`, Spec ADR 0005 BM12), and so is a
     segmentation tool's ``segmentation_record.json`` directly in a type folder (contract
     §15.5); the same name anywhere else is an unpaired file and warns.
+    The ambiguous masks that could belong to excluded images only are also returned apart.
     """
     by_key, by_leaf = {}, {}
     for leaf in discovery.leaves:
@@ -168,6 +170,7 @@ def _folder_masks(
             by_key[(prefix + stem).casefold()] = image
             by_leaf.setdefault(prefix.casefold(), []).append((stem, image))
     files, unpaired, loose, ambiguous, excluded = [], [], [], [], []
+    ambiguous_excluded = []
     links = LinkGuard(folder, "masks folder")
     for path, real in links.files(folder, _skipped):
         relative = path.relative_to(folder)  # a broken link is kept: its reader names it
@@ -188,6 +191,8 @@ def _folder_masks(
             files.append(MaskFile(found[0][0], found[0][1], mask_path, FOLDER))
         else:
             (ambiguous if found else unpaired).append(mask_path)
+            if found and not any(image in images for image, _ in found):
+                ambiguous_excluded.append(mask_path)
     issues = [*links.issues(), *_layout_issues(loose, unpaired), *_excluded_issues(excluded)]
     if ambiguous:
         issues.append(
@@ -200,7 +205,7 @@ def _folder_masks(
                 "Rename the masks (or the images) so that each mask names one image and one type.",
             )
         )
-    return files, issues
+    return files, issues, ambiguous_excluded
 
 
 def _skipped(name: str) -> bool:
