@@ -20,6 +20,7 @@ from description_tree import MAPPING, two_unnamed_units, unit_folder, write_fluo
 from morphobricks_preprocessing import run_experiment
 from morphobricks_preprocessing.description import description_from_bytes
 from spec_pin import fixtures
+from volume_tree import calibrate_all
 
 VALID = {item.name.split("_")[0]: item for item in fixtures("valid")}
 CONTRADICTION = "R_HEADER_CONTRADICTION"
@@ -174,6 +175,7 @@ def _p06_run(tmp_path, *, swapped):
         for index in range(4):
             path = root / condition / "rep1" / f"FOV{index}.tif"
             write_fluorophores(path, swapped=swapped and condition == "DrugA")
+    calibrate_all(out)
     result = _run(root, out)
     manifest = json.loads((out / "run_manifest.json").read_text(encoding="utf-8"))
     return result, manifest["experiment_description"]

@@ -43,8 +43,8 @@ EXTRA_FIRST = (
 )
 MASKS_SECTION = b'\n[masks.Cells]\nsource_type = "Cells"\nrepresentation = "instances"\n'
 REPEAT_2 = "Biological_repeat_2"
-# Nothing about the masks; the example has a stain that two of its repeats lack.
-EXPECTED_ROUND_TRIP_ISSUES = ["channel_missing_from_repeats"]
+# Nothing about the masks; the example has no pixel sizes, and a stain that two of its repeats lack.
+EXPECTED_ROUND_TRIP_ISSUES = ["W_AXIS_UNCALIBRATED", "channel_missing_from_repeats"]
 
 
 @pytest.fixture

@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 from .manifest_volume import AXIS_UNCALIBRATED, size_reason
 from .recorded_sizes import RecordedSize
+from .validation import agree, plural
 
 MIXED = "W_MIXED_PLANES_AND_VOLUMES"
 CODES = (AXIS_UNCALIBRATED, MIXED)
@@ -97,6 +98,26 @@ def _mixed_places(images: Sequence[CheckedImage]) -> list[dict]:
             kinds.setdefault(key(image), set()).add(image.volume)
         places += [{"level": level, "key": list(k)} for k in sorted(kinds) if len(kinds[k]) == 2]
     return [*places, {"level": "run", "key": []}]
+
+
+def uncalibrated_text(check: dict) -> tuple[str, str]:
+    """Return the message and the fix of a ``W_AXIS_UNCALIBRATED`` object, for the run report.
+
+    It says nothing of how the run ended: a run stopped by a later check reports it too.
+    """
+    images, counts = check["images"], {a.upper(): n for a, n in check["counts"].items()}
+    axes = " and ".join(", ".join(counts).rsplit(", ", 1))
+    if set(counts.values()) != {len(images)}:  # some images lack one axis only
+        axes = f"at least one of {axes}"
+    each = ", ".join(f"{axis}: {plural(n, 'image')}" for axis, n in counts.items())
+    return (
+        f"{plural(len(images), 'image')} {agree(images, 'has', 'have')} no pixel size in a length "
+        f"unit such as micrometres along {axes} ({each}). Intensities are not affected, but "
+        "lengths and areas in these images can only be given in pixels.",
+        "If you know the size, state it on the notebook's pixel size card, with the calibrate "
+        "command or in calibration.csv, then run preprocessing again. If pixels are enough, "
+        "there is nothing to do.",
+    )
 
 
 def recorded_checks(value: object) -> tuple[dict, ...]:

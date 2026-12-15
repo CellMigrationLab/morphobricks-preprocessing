@@ -23,6 +23,7 @@ from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
 
 CODES = ("different_sizes", "different_pixel_sizes", "missing_pixel_size")
+NO_SIZE = "W_AXIS_UNCALIBRATED"
 GIVE = "Give the pixel size: "
 
 
@@ -51,7 +52,7 @@ def sized(inputs, *images):
         files.append(entry)
     issues = [
         {"code": c, "severity": "warning", "message": f"Recorded {c}.", "action": "", "paths": []}
-        for c in CODES
+        for c in (*CODES, NO_SIZE)
     ]
     manifest = replace(inputs.manifest, files=tuple(files))
     return replace(inputs, manifest=manifest, run_report={"issues": issues})
@@ -189,16 +190,17 @@ def test_a_size_along_one_axis_only_is_no_pixel_size(inputs):
         (((64, 64, 0.5), (64, 64, 1.0)), {"different_pixel_sizes"}),
         (((64, 64, 0.5), (64, 32, 0.5)), {"different_sizes"}),
         (((64, 64, 0.5), (32, 32, 1.0)), {"different_sizes", "different_pixel_sizes"}),
-        (((64, 64, 0.5), (64, 64, None)), {"missing_pixel_size"}),
-        (((64, 64, None), (64, 32, None)), {"different_sizes"}),
-        (((64, 64, 0.5), (64, 32, 1.0), (64, 64, None)), set(CODES)),
+        (((64, 64, 0.5), (64, 64, None)), {"missing_pixel_size", NO_SIZE}),
+        (((64, 64, None), (64, 32, None)), {"different_sizes", NO_SIZE}),
+        (((64, 64, None), (64, 64, None)), {NO_SIZE}),
+        (((64, 64, 0.5), (64, 32, 1.0), (64, 64, None)), {*CODES, NO_SIZE}),
     ],
 )
 def test_a_warning_has_its_general_card_unless_this_card_tells_it(inputs, images, told):
     found = sized(inputs, *images)
     assert told_codes(found) == told
     shown = " ".join(a.found for a in actions(found, ()))
-    for code in CODES:
+    for code in (*CODES, NO_SIZE):
         assert (f"of this kind ({code})" in shown) is (code not in told)
 
 
@@ -207,11 +209,12 @@ def test_an_older_manifest_or_a_volume_keeps_the_general_cards(inputs):
     first, *rest = found.manifest.files
     for changed in (replace(first, shape=None), replace(first, image_kind="volume")):
         today = replace(found, manifest=replace(found.manifest, files=(changed, *rest)))
-        assert told_codes(today) == set()
+        assert told_codes(today) == {NO_SIZE}
         assert [a.title for a in size_card(today)] == [f"{GIVE}1 of 3 images has none"]
         assert size_card(today)[0].body == ""
         shown = " ".join(a.found for a in actions(today, ()))
         assert all(f"of this kind ({code})" in shown for code in CODES)
+        assert NO_SIZE not in shown
 
 
 def test_a_size_that_gives_no_area_keeps_the_general_cards(inputs):
@@ -231,21 +234,31 @@ def test_many_sizes_are_folded_smallest_first_and_names_are_escaped(inputs):
     assert "<details>" not in few
 
 
-def test_a_run_with_mixed_images_has_one_card_for_its_two_warnings(tmp_path):
-    """From the files to the page: the run records both warnings, the page tells them once."""
-    for k, (n, size) in enumerate(((64, 0.5), (64, 1.0), (32, 1.0))):
-        path = tmp_path / "images" / "ctrl" / f"rep{k}" / "a.ome.tif"
+def run_of(folder, *images):
+    """Run square images of ``(side, pixel size in µm or None)`` and return the result, the page."""
+    for k, (n, size) in enumerate(images):
+        path = folder / "images" / "ctrl" / f"rep{k}" / "a.ome.tif"
         path.parent.mkdir(parents=True)
         pixels = np.random.default_rng(k).integers(0, 4000, (n, n), dtype=np.uint16)
-        tifffile.imwrite(
-            path, pixels, ome=True,
-            metadata={"axes": "YX", "PhysicalSizeX": size, "PhysicalSizeY": size},
-        )  # fmt: skip
-    output = tmp_path / "out"
-    result = run_described(tmp_path / "images", AxisMapping("YX", "YX"), output_folder=output)
+        sizes = {} if size is None else {"PhysicalSizeX": size, "PhysicalSizeY": size}
+        tifffile.imwrite(path, pixels, ome=True, metadata={"axes": "YX", **sizes})
+    result = run_described(folder / "images", AxisMapping("YX", "YX"), output_folder=folder / "out")
     assert result.written
-    assert {"different_sizes", "different_pixel_sizes"} <= {i.code for i in result.issues}
-    page = (output / "report.html").read_text(encoding="utf-8")
+    page = (folder / "out" / "report.html").read_text(encoding="utf-8")
+    return {i.code for i in result.issues}, page
+
+
+def test_a_run_with_mixed_images_has_one_card_for_its_two_warnings(tmp_path):
+    """From the files to the page: the run records both warnings, the page tells them once."""
+    codes, page = run_of(tmp_path, (64, 0.5), (64, 1.0), (32, 1.0))
+    assert {"different_sizes", "different_pixel_sizes"} <= codes
     assert page.count("<h2>The images do not show the same area: 32 × 32 to 64 × 64 µm</h2>") == 1
-    assert "of this kind (different_" not in page
+    assert "of this kind (" not in page
     assert "different_pixel_sizes" in page  # still in the table of the run's warnings
+
+
+def test_a_run_with_a_missing_pixel_size_has_one_card_for_its_four_warnings(tmp_path):
+    codes, page = run_of(tmp_path, (64, 0.5), (64, 1.0), (32, None))
+    assert {*CODES, NO_SIZE} <= codes
+    assert page.count(f"<h2>{GIVE}1 of 3 images has none, and the images differ in size</h2>") == 1
+    assert page.count('<section class="card action"') == 1

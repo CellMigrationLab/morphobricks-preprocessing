@@ -7,9 +7,11 @@ contract §23, §24), with the ``inspection`` setting (``"thumbnails"`` by defau
 
 - **The inventory** (:func:`declaration`, I1a): ``input``, the RGB plane as read, one picture
   per channel (``colour_scale`` ``"measured"``, limits 0 and 255); ``tissue``, the mask (the kept
-  pixels, a boolean region) drawn over each input channel. Neither is declared ``full``: the
-  full-resolution region is the mask file itself, so ``"full"`` writes the same pictures as
-  ``"thumbnails"``. ``"none"`` renders and writes nothing.
+  pixels, a boolean region) drawn over each input channel; and, once an image, the two stain
+  maps and what the mask leaves out (:mod:`.he_tissue_shown`). None is declared ``full``: the
+  full-resolution region is the mask file itself, and the stain maps are not written at full
+  resolution, so ``"full"`` writes the same pictures as ``"thumbnails"``. ``"none"`` renders and
+  writes nothing.
 - **Where.** ``<masks folder>/<output mask ID>/inspection/<image key>/``: ADR 0015 I1's
   ``<output>/inspection/<image key>/``, where ``<output>`` is what this command writes, the
   mask-type folder (never the run folder, which a generated mask leaves unchanged: IC5). One
@@ -46,6 +48,17 @@ from typing import TYPE_CHECKING, Any, TypeVar
 import numpy as np
 
 from .entry_declaration import EntryDeclaration, read_declaration
+from .he_tissue_rule import COMPONENT_NAMES
+from .he_tissue_shown import (
+    EOSIN,
+    EXCLUDED,
+    GREEN,
+    HEMATOXYLIN,
+    SHOWN,
+    Sums,
+    plane_shown,
+    shown_pictures,
+)
 from .inspection_append import check_room, drop_pending, put_image, read_folder
 from .inspection_inventory import (
     FILE,
@@ -53,6 +66,8 @@ from .inspection_inventory import (
     NONE,
     SETTING_DECLARATION,
     SETTING_KEY,
+    THUMBNAILS,
+    expected_files,
 )
 from .inspection_output import ImageKey, InspectionError, InspectionWriter
 from .inspection_reduce import Reduced, reduce_array, reduce_windows, thumbnail_grid
@@ -60,6 +75,7 @@ from .inspection_render import MEASURED
 from .mask_lineage import INSPECTION_FOLDER, TEMP_SUFFIX, staging_prefix
 
 if TYPE_CHECKING:
+    from .he_tissue_mask import TissueMaskPreview
     from .run_inputs import Fov, RunInputs
 
 BRICK = "tissue-mask"
@@ -69,6 +85,7 @@ LIMITS = (0.0, 255.0)
 INVENTORY = {
     "input": {"kind": "input", "channels": {"from_folder": "channel_ids"}},
     "tissue": {"kind": "region", "channels": {"from_folder": "channel_ids"}},
+    **SHOWN,
 }
 """What ``tissue-mask`` shows, in the shared inventory grammar (contract §24)."""
 _T = TypeVar("_T")
@@ -198,21 +215,32 @@ def _pictures_names(found: Fov) -> frozenset[str]:
     """Return the pictures tissue-mask writes for ``found``, relative to the inspection folder."""
     key = ImageKey(found.key).path
     return frozenset(
-        f"{key}/{item}.{channel}.png" for item in INVENTORY for channel in found.channel_ids
+        f"{key}/{name}"
+        for name in expected_files(
+            declaration().inspection, THUMBNAILS, {}, found.channel_ids, lambda _source: ()
+        )
     )
 
 
 @dataclass(frozen=True)
 class Pictures:
-    """What one run measured, reduced for its thumbnails: each channel as read, and the mask."""
+    """What one run measured, reduced for its thumbnails: each channel as read, and the mask.
+
+    ``shown`` holds the sums of what the rule saw and left out (:mod:`.he_tissue_shown`).
+    """
 
     channels: tuple[Reduced, ...]
     mask: Reduced
+    shown: Sums
 
 
-def whole_plane_pictures(pixels: np.ndarray, keep: np.ndarray) -> Pictures:
+def whole_plane_pictures(computed: TissueMaskPreview) -> Pictures:
     """Return the pictures of a plane and a mask held whole (the whole-plane route)."""
-    return Pictures(reduce_array(pixels, axes="CYX"), reduce_array(keep.astype(bool))[0])
+    return Pictures(
+        reduce_array(computed.rgb, axes="CYX"),
+        reduce_array(computed.components.keep)[0],
+        plane_shown(computed.rgb, computed.E, computed.H, computed.components),
+    )
 
 
 def aligned_bands(
@@ -260,7 +288,7 @@ def stage(
     os.mkdir(staged)  # hidden: discovery skips it; the umask's mode, as the masks folder's files
     try:
         writer = InspectionWriter(staged, declaration(), {SETTING_KEY: mode}, inputs=run)
-        _write(writer, found, sources(line), pictures())
+        _write(writer, found, line, pictures())
     except BaseException:
         shutil.rmtree(staged, ignore_errors=True)
         raise
@@ -285,14 +313,24 @@ def sources(line: Mapping[str, Any]) -> dict[str, dict[str, object]]:
         "rule": f"{rule['id']}_v{rule['version']}",
         "mask_sha256": output["content_sha256"],
     }
-    return {"input": image, "tissue": {**mask, **image}}
+    stain = {**image, "rule": mask["rule"]}
+    excluded = {**mask, **image, "channel_index": GREEN, "regions": list(COMPONENT_NAMES)}
+    return {
+        "input": image,
+        "tissue": {**mask, **image},
+        HEMATOXYLIN: stain,
+        EOSIN: stain,
+        EXCLUDED: excluded,
+    }
 
 
 def _write(
-    writer: InspectionWriter, found: Fov, source: Mapping[str, dict], pictures: Pictures
+    writer: InspectionWriter, found: Fov, line: Mapping[str, Any], pictures: Pictures
 ) -> None:
-    """Write the ``input`` and ``tissue`` pictures of each channel, then ``inspection.json``."""
-    key = ImageKey(found.key)
+    """Write the pictures with a legend, then each channel's, then ``inspection.json``."""
+    key, source = ImageKey(found.key), sources(line)
+    for item, render in shown_pictures(pictures.shown, line["rule"]).items():
+        writer.keyed(key, item, render, source=source[item])  # first: each frees its sums
     for channel, reduced in zip(found.channel_ids, pictures.channels, strict=True):
         writer.channel(key, "input", reduced, source=source["input"], colour_scale=MEASURED,
                        limits=LIMITS, channel=channel)  # fmt: skip

@@ -286,11 +286,6 @@ def _messages(messages: Sequence[str], roots: Sequence[str]) -> str:
     return body
 
 
-def _pixel_size(inputs: PageInputs) -> list[Action]:
-    """Return the one card on the images' size: the pixel size to give, or areas that differ."""
-    return size_card(inputs)
-
-
 def _channels(inputs: PageInputs, codes: set[str]) -> list[Action]:
     """Return the card of the channels that some repeats lack."""
     gaps = channel_gaps(inputs, repeats_by_condition(inputs))
@@ -510,10 +505,10 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     found += _identity_actions(inputs, shifts)
     if identity is not None:
         handled |= {f.code for f in identity.findings}
-    found += _pixel_size(inputs)
+    found += size_card(inputs)
+    handled |= told_codes(inputs)
     gaps = _channels(inputs, codes)
     handled |= {MISSING_CHANNEL} if gaps else set()
-    handled |= told_codes(inputs)  # in the card of _pixel_size
     found += _general(inputs, handled) + gaps
     found += _masks(inputs, {i.path for i in images})
     answered = {key for a in found for key in a.sections}

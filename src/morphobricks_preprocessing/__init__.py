@@ -45,16 +45,9 @@ from .channel_identity import (
 )
 from .conversion import ConversionResult, convert_experiment
 from .conversion_plan import ConversionPreview, preview_conversion
-from .conversion_record import (
-    RECORD_FILENAME as CONVERSION_RECORD_FILENAME,
-)
-from .conversion_record import (
-    ConversionRecord,
-    ConversionRecordError,
-)
-from .conversion_record import (
-    read_record as read_conversion_record,
-)
+from .conversion_record import RECORD_FILENAME as CONVERSION_RECORD_FILENAME
+from .conversion_record import ConversionRecord, ConversionRecordError
+from .conversion_record import read_record as read_conversion_record
 from .dataset import (
     CONSISTENCY_CODES,
     BalanceCell,
@@ -242,6 +235,7 @@ from .run import (
 )
 from .run_folder_errors import RUN_FOLDER_CODES, RunFolderError
 from .run_inputs import Fov, LazyImage, RunInputs, RunInputsError, UnrecordedFilesError
+from .run_inputs_consumer import ConsumerDimensionsNotAllowedError, capabilities_for
 from .run_inputs_error import (
     ChannelNotFoundError,
     DescriptionRequiredError,
@@ -436,6 +430,8 @@ __all__ = [
     "RunReportUnreadableError",
     "RunStoppedError",
     "Capabilities",
+    "capabilities_for",
+    "ConsumerDimensionsNotAllowedError",
     "FovSelection",
     "MaskConversion",
     "MaskConversionResult",

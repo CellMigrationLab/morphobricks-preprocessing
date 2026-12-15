@@ -17,7 +17,7 @@ with ``run --consumer`` and ``--axes``).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
 from .axes import AxisMapping
@@ -27,7 +27,7 @@ from .consumer_request import ConsumerRequest
 from .dataset_check import check_folder
 from .dataset_run import named_mapping
 from .physical_check import HETEROGENEOUS_LAYOUT
-from .run.preflight import fit_calibration
+from .run.preflight import calibration_now, fit_calibration
 from .validation import ValidationIssue
 
 ROLES_NEEDED = (
@@ -48,6 +48,8 @@ class DescribeGate:
     outcome: ConsumerOutcome
     state: CheckState | None = None
     blockers: tuple[str, ...] = ()
+    now: Callable[[], CheckState] | None = None
+    """The same state with ``calibration.csv`` read again (Spec ADR 0009 P115)."""
 
     @property
     def issues(self) -> tuple[ValidationIssue, ...]:
@@ -59,7 +61,8 @@ class DescribeGate:
         pin, request = self.outcome.pin, self.outcome.request
         if pin is None or request is None or self.state is None:
             return []
-        return recheck(request, pin, self.state)
+        now = self.state if self.now is None else self.now()
+        return recheck(request, pin, now, checked=self.state)
 
 
 def describe_gate(
@@ -102,7 +105,13 @@ def describe_gate(
         return DescribeGate(first_check(request, None), blockers=(ROLES_REFUSED,))
     pre, _ = fit_calibration(pre, review)
     state = run_state(pre, review, image_type, issues)
-    return DescribeGate(first_check(request, state), state)
+
+    def now() -> CheckState:
+        return run_state(
+            calibration_now(pre, scan.output_folder, review), review, image_type, issues
+        )
+
+    return DescribeGate(first_check(request, state), state, now=now)
 
 
 def gated(found: object, gate: DescribeGate | None) -> object:

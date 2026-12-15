@@ -38,7 +38,7 @@ from .notebook_render import _bins_help, _label, blocked_line, change_lines, iss
 from .notebook_report_link import ReportLink, warnings_summary
 from .notebook_run_attempt import _RunAttempt
 from .notebook_run_settings import _RunSettingsFile
-from .report import issue_counts, rebuild_line
+from .report import checks_found, rebuild_line
 from .run import Preflight, RunResult
 from .run.modes import AUTO
 from .run.workers import available_memory, max_ram_needed, memory_is_physical
@@ -558,7 +558,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             ("✏️", f"{len(result.changed):,}", "changed images"),
             ("🗑️", f"{len(result.removed):,}", "images removed"),
             ("⛔", f"{len(result.excluded):,}", "excluded images"),
-            ("⚠️" if result.issues else "✅", issue_counts(result.issues), "checks"),
+            (*checks_found(result.issues), "checks"),
         ]
         self.run_tiles.value = ui.tiles(tiles)
 

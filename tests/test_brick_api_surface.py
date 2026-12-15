@@ -102,6 +102,11 @@ RUN_INPUTS_METHODS = {
     "require_checked": "(self, recorded: 'Mapping', mask_type: 'str') -> 'None'",
     "resolve_request": "(self, request: 'Request') -> 'ResolvedRequest'",
     "repeat_groups": "(self) -> 'RepeatGroups'",
+    # Spec ADR 0010 VC10: a consumer's own guard of what its manifest declares.
+    "check_consumer": (
+        "(self, consumer: 'str', *, volume_support: 'str', mixed_volume_support: 'bool', "
+        "requires_calibration: 'Sequence[str]') -> 'None'"
+    ),
     "read_objects": (
         "(self, selection: 'FovSelection', mask_id: 'str', t: 'int', z: 'int') -> 'np.ndarray'"
     ),

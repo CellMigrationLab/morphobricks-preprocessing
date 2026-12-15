@@ -109,9 +109,11 @@ class AdvancedControls:
             label(PICTURES),
             self.pictures,
             ui.help_text(
-                "The pictures saved beside each mask: <b>thumbnails</b> (the default), "
-                "<b>none</b> (the mask only) or <b>full</b> (the same pictures as thumbnails "
-                "here: the mask file is the full-resolution result). A mask already written "
+                "The pictures saved beside each mask: <b>thumbnails</b> (the default: nine small "
+                "pictures an image, usually 3 to 6 MB: each colour channel, the mask over it, "
+                "the two stain maps and what the mask leaves out), <b>none</b> (the mask only) or "
+                "<b>full</b> (the same pictures as thumbnails here: the mask file is the "
+                "full-resolution result). A mask already written "
                 "keeps its pictures. The masks are the same."
             ),
         ]

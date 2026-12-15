@@ -2,15 +2,15 @@
 
 Two images can differ in their number of pixels, in the size of a pixel, or in both; what matters
 for numbers per image is the area they show. :func:`size_card` says it in one card, in place of
-the warnings ``different_sizes``, ``different_pixel_sizes`` and ``missing_pixel_size``
-(:func:`told_codes`), which stay recorded:
+the warnings ``different_sizes``, ``different_pixel_sizes``, ``missing_pixel_size`` and
+``W_AXIS_UNCALIBRATED`` (:func:`told_codes`), which stay recorded:
 
 - every pixel size known: the areas, in µm². "Please check" when the largest is
   :data:`LARGER_AREA` times the smallest or more, else a note (owner decision D53);
 - some or no pixel size known: the same card asks for it, and says what is known in pixels.
 
 A run whose manifest has no image sizes (before version 7), or with a volume, keeps the general
-cards of these warnings. Pure: the manifest's entries, no image is read.
+cards of the first three. Pure: the manifest's entries, no image is read.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from dataclasses import dataclass
 
 from .length_units import to_micrometers
 from .manifest_files import FileEntry
-from .manifest_volume import VOLUME
+from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .physical_sizes import same_pixel_size
 from .report_kit import esc, table_html
 from .report_page_data import calibrated
@@ -113,16 +113,18 @@ def _measured(files: Sequence[FileEntry]) -> _Sizes | None:
 
 
 def told_codes(inputs: PageInputs) -> set[str]:
-    """Return the recorded warnings :func:`size_card` answers for; empty when it cannot."""
-    sizes = _measured(inputs.manifest.files)
+    """Return the recorded warnings :func:`size_card` answers for."""
+    files = inputs.manifest.files
+    sizes = _measured(files)
+    asked = {AXIS_UNCALIBRATED} if calibrated(files) < len(files) else set()
     if sizes is None:
-        return set()
+        return asked
     told = {
         "different_sizes": sizes.pixels_differ,
         "different_pixel_sizes": sizes.size_differs,
         "missing_pixel_size": 0 < len(sizes.known) < len(sizes.images),
     }
-    return {code for code, said in told.items() if said}
+    return asked | {code for code, said in told.items() if said}
 
 
 def size_card(inputs: PageInputs) -> list[Action]:

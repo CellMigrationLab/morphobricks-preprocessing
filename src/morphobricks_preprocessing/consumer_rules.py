@@ -4,17 +4,17 @@ Spec ADR 0009, *The file* (the rule table) and *Where the check sits in the flow
 decided from the **confirmed** axis roles, the **confirmed** image type and the recorded
 calibration of each included image, never from pixels and never from header letters alone:
 
-- phase 1 (the axis roles confirmed): ``time``, ``volume`` and the run-level ``mixed_volumes``;
+- phase 1 (the axis roles confirmed): ``time``, ``volume``, ``calibration`` and the run-level
+  ``mixed_volumes``;
 - phase 2 (the image type confirmed): ``rgb``, ``multichannel`` and ``channel_count``. An RGB
   image is governed by ``rgb_support`` alone: its three samples are not counted as channels.
 
 A size-1 ``T`` or ``Z`` is no time-lapse and no volume; a channel image without a ``C`` role has
-one channel. The ``calibration`` kind (``requires_calibration``) takes effect only from ADR 0009
-prerequisite P-3; until then a consumer that lists an axis is unavailable
-(:mod:`.consumer_discovery`, ``E_CONSUMER_RULE_NOT_IN_EFFECT``), so no rule here reads a
-calibration. Nothing is dropped, sliced, projected or converted: one refusal,
-``R_CONSUMER_DIMENSIONS_NOT_ALLOWED``, lists every offending image with every kind found, then
-both groups of a mixed run in full.
+one channel. ``calibration`` (``requires_calibration``, in phase 1) reads the recorded ``reason``
+of each listed axis (Spec ADR 0010 VC4, ADR 0009 prerequisite P-3): an ``x`` or ``y`` of any
+image, or the ``z`` of a volume, that has no step in a length unit. Nothing is dropped, sliced,
+projected or converted: one refusal, ``R_CONSUMER_DIMENSIONS_NOT_ALLOWED``, lists every offending
+image with every kind found, then both groups of a mixed run in full.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
+from .manifest_volume import AXIS_UNCALIBRATED, UNKNOWN
 from .validation import ValidationIssue, error
 
 DIMENSIONS_NOT_ALLOWED = "R_CONSUMER_DIMENSIONS_NOT_ALLOWED"
@@ -110,12 +111,30 @@ def offences(
 
 
 def _phase_one(dimensions: Mapping[str, object], image: ImageFacts) -> list[Offence]:
-    """Return the image's ``time`` and ``volume`` offences (the axis roles confirmed)."""
+    """Return the image's phase 1 offences (the axis roles confirmed)."""
     out = []
     if dimensions["time_support"] is False and image.size("T") > 1:
         out.append(Offence("time", f"T = {image.size('T')}, consumer allows T = 1"))
     if dimensions["volume_support"] == "none" and image.size("Z") > 1:
         out.append(Offence("volume", f"Z = {image.size('Z')}, consumer allows Z = 1 (no volumes)"))
+    return out + _calibration(dimensions["requires_calibration"], image)
+
+
+def _calibration(required: Sequence[str], image: ImageFacts) -> list[Offence]:
+    """Return a ``calibration`` offence per required axis without a step in a length unit.
+
+    An axis with no record at all is as unknown as one recorded so: it is never passed over.
+    """
+    sizes = {size["role"].lower(): size for size in image.pixel_sizes}
+    lacking = {"reason": AXIS_UNCALIBRATED, "source": UNKNOWN}
+    out = []
+    for axis in sorted(required):
+        size = sizes.get(axis, lacking)
+        concerned = axis != "z" or image.size("Z") > 1
+        if concerned and size["reason"] == AXIS_UNCALIBRATED:
+            text = f"{axis} step {size['source']} ({AXIS_UNCALIBRATED}, axis {axis})"
+            needs = ", ".join(sorted(required))
+            out.append(Offence("calibration", f"{text}, consumer requires {needs}"))
     return out
 
 
@@ -176,21 +195,27 @@ def dimensions_issue(
     """
     if not found and mixed is None:
         return None
-    lines = [
-        f"{fov} ({path}): " + "; ".join(item.text for item in kinds)
-        for (fov, path), kinds in sorted(found.items())
-    ]
-    if mixed is not None:
-        lines += _mixed_lines(*mixed)
     kinds = {item.kind for items in found.values() for item in items}
     if mixed is not None:
         kinds.add("mixed_volumes")
     message = (
         f"These images break the rules of the consumer {consumer[1]} ({consumer[0]}, manifest "
         f"SHA-256 {manifest_sha256}); nothing was dropped, sliced, projected or converted: "
-        + " | ".join(lines)
+        + " | ".join(offence_lines(found, mixed))
     )
     return error(DIMENSIONS_NOT_ALLOWED, message, _paths(found, mixed), _fixes(kinds))
+
+
+def offence_lines(
+    found: Mapping[tuple[str, str], list[Offence]],
+    mixed: tuple[list[ImageFacts], list[ImageFacts]] | None,
+) -> list[str]:
+    """Return one line per offending image with every kind, then the run-level ``mixed_volumes``."""
+    lines = [
+        f"{fov} ({path}): " + "; ".join(item.text for item in kinds)
+        for (fov, path), kinds in sorted(found.items())
+    ]
+    return lines if mixed is None else lines + _mixed_lines(*mixed)
 
 
 def _mixed_lines(volumes: list[ImageFacts], planes: list[ImageFacts]) -> list[str]:
@@ -235,5 +260,6 @@ __all__ = [
     "ImageFacts",
     "Offence",
     "dimensions_issue",
+    "offence_lines",
     "offences",
 ]
