@@ -571,9 +571,11 @@ It gives:
   as a reduced preview read in blocks) is planned as a window read is (#569): each chunk it
   touches three times (stored, decompressed, decoded) and the result twice (a sharded array's
   output per shard, or a copy to native byte order or to Y before X), and for a preview's block
-  also the block before it, still held while the block is read; that plan bounds the read's
-  traced peak (`tests/test_zarr_plane_memory.py`), and the plane is read whole only when
-  it fits the limit. A run's plan, with a histogram, is unchanged. Not covered: whole planes
+  also the block before it, still held while the block is read. Such a read fetches only the
+  chunks it decodes (zarr's merging of a shard's byte ranges across gaps is turned off for it,
+  `zarr_input.without_coalescing`). That plan bounds the read's traced peak
+  (`tests/test_zarr_plane_memory.py`), and the plane is read whole only when it fits the
+  limit. A run's plan, with a histogram, is unchanged. Not covered: whole planes
   read within the memory limit (`planes.read_plane` of one plane, the run's histograms, the
   conversion), whose estimate is not stated as an upper bound for any codec: they read every
   codec tifffile decodes;

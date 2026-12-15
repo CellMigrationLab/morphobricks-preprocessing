@@ -27,15 +27,14 @@ arrays and the finished histograms of every channel of the XYC plane. One decisi
 blocks, applies to a file.
 
 Planes above the memory limit (default 1 GiB) are read in blocks instead
-(``docs/developer/plan.md`` §5): rectangles made of the pieces the image is stored in
-(TIFF strips or tiles, OME-Zarr chunks), as large as the limit allows. Such a
-plane is never held in memory as a whole; :meth:`Plane.blocks` reads its blocks
-again each time it is called, and :meth:`Plane.histogram` reads them twice to
-get the same histogram as from the whole plane. Uncompressed TIFF pieces and
-OME-Zarr chunks can also be read a few rows at a time. A compressed piece must
-be decoded whole, so a plane stored compressed in one piece cannot be split; it
-is reported by :func:`check_planes` and refused by the readers, like any plane
-whose smallest block would still need more memory than the limit.
+(``docs/developer/plan.md`` §5): rectangles made of the pieces the image is stored in (TIFF
+strips or tiles, OME-Zarr chunks), as large as the limit allows. Such a plane is never held in
+memory as a whole; :meth:`Plane.blocks` reads its blocks again each time it is called, and
+:meth:`Plane.histogram` reads them twice to get the same histogram as from the whole plane.
+Uncompressed TIFF pieces and OME-Zarr chunks can also be read a few rows at a time. A compressed
+piece must be decoded whole, so a plane stored compressed in one piece cannot be split; it is
+reported by :func:`check_planes` and refused by the readers, like any plane whose smallest block
+would still need more memory than the limit.
 
 Only the first image (series) is read, at full-resolution level 0 for pyramidal
 files (``docs/advanced/contract.md`` §2).
@@ -73,6 +72,7 @@ from .zarr_input import (
     is_zarr_store,
     open_ngff,
     read_selection,
+    without_coalescing,
 )
 
 logger = logging.getLogger(__name__)
@@ -545,7 +545,7 @@ def read_plane(
     """
     wanted = {"Z": z, "C": c, "T": t}
     if is_zarr_store(path):
-        image = _open_zarr(path)
+        image = without_coalescing(_open_zarr(path))  # fetch only the chunks decoded (#569)
         layout = _zarr_layout(image, mapping, path, Binning(histogram=False), memory_limit)
         layout = _whole_or_preview(layout, path, preview, _zarr_reblock(image, mapping, path))
         position = _position(layout, mapping, wanted)

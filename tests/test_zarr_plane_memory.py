@@ -3,13 +3,14 @@
 ``planes.read_plane`` admits an OME-Zarr plane whole when its estimate fits the memory limit,
 else (``preview=True``) reads it in blocks into a reduced preview. On real stores both reads
 went over the limit (#569, measured in #529): the estimate counted every chunk once, but zarr
-holds a chunk's compressed and decoded buffers too, and a sharded array fills an output buffer
-per shard before copying it into the result. The layouts below reproduce those stores in small:
-a plane in one chunk inside one shard of the whole array (SSBD ``71df7f94``), the same unsharded,
-an RGB plane in four chunks in one shard (SSBD ``0620364b``) and small chunks in larger shards
-(EBI S-BIAD1083). The peak is measured with ``tracemalloc`` in a fresh process
-(``zarr_plane_peaks``) and must never be over the plan, nor the plan over the limit. The values
-stay zarr's: a whole plane equals the array's plane, a preview its ``[::step, ::step]``.
+holds a chunk's compressed and decoded buffers too, a sharded array fills an output buffer per
+shard before copying it into the result, and zarr 3.4 fetched the stored bytes between the
+chunks of a shard it decodes (the read now turns that off). The layouts below reproduce those
+stores in small: a plane in one chunk inside one shard of the whole array (SSBD ``71df7f94``),
+the same unsharded, an RGB plane in four chunks in one shard (SSBD ``0620364b``) and small
+chunks in larger shards (EBI S-BIAD1083). The peak is measured with ``tracemalloc`` in a fresh
+process (``zarr_plane_peaks``) and must never be over the plan, nor the plan over the limit. The
+values stay zarr's: a whole plane equals the array's plane, a preview its ``[::step, ::step]``.
 
 A run's layout (with a histogram) is left as it was: its block shapes set the image QC values.
 """

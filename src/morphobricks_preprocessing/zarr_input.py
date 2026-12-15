@@ -34,7 +34,7 @@ import os
 import threading
 from collections.abc import Coroutine, Iterable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -432,6 +432,24 @@ def read_selection(array: Any, selection: tuple) -> np.ndarray:  # noqa: ANN401
         raw = array[selection]
     data = np.asarray(raw)
     return data.astype(canonical_dtype(data.dtype.newbyteorder("=")), copy=False)
+
+
+def without_coalescing(image: NgffImage) -> NgffImage:
+    """Return ``image`` with an array whose reads fetch only the chunks they decode (#569).
+
+    Recent zarr 3 releases merge the byte ranges of a shard's chunks that lie within the array's
+    ``sharding_coalesce_max_gap_bytes`` of each other (1 MiB by default) into one fetch. A
+    read of part of a shard then holds the stored bytes of the chunks between those it decodes
+    (with Morton order, most of a band's row of shards), which no estimate from the header
+    bounds. With a gap of 0 only ranges that touch are merged: the same chunks are fetched and
+    decoded, so the values are the same. Arrays whose zarr has no such setting (zarr 2, older
+    zarr 3) are returned unchanged.
+    """
+    config = getattr(getattr(image.array, "async_array", None), "config", None)
+    if not hasattr(config, "sharding_coalesce_max_gap_bytes"):
+        return image
+    gapless = image.array.with_config({"sharding_coalesce_max_gap_bytes": 0})
+    return replace(image, array=gapless)
 
 
 def _run_on_own_loop(coroutine: Coroutine[object, object, object]) -> object:
