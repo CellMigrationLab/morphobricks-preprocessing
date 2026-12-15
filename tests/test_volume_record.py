@@ -1,8 +1,9 @@
-"""Spec ADR 0010: what a version 7 manifest records of planes and volumes (VC2-VC4), as data.
+"""Spec ADR 0010: what a version 7 manifest records of planes and volumes (VC1-VC5), as data.
 
 No run publishes a volume yet (the run refuses every Z-stack, ``z_stack_not_supported``), so a
 volume is tested here as a manifest entry: the sizes from its shape and roles (VC2), the checks
-field against field (VC3) and the pixel size codec (VC4). Real runs: ``test_volume_record_runs.py``.
+field against field (VC3), the pixel size codec (VC4), the derived ``checks`` (VC5), the state
+of the tables (VC1) and ``z_handling`` (VZ32). Real runs: ``test_volume_record_runs.py``.
 """
 
 from __future__ import annotations
@@ -13,8 +14,14 @@ from dataclasses import replace
 import pytest
 
 from morphobricks_preprocessing import FileEntry
+from morphobricks_preprocessing.manifest_checks import CheckedImage, compute_checks
 from morphobricks_preprocessing.manifest_files import file_dict, file_from_data
-from morphobricks_preprocessing.manifest_volume import acquisition
+from morphobricks_preprocessing.manifest_volume import (
+    acquisition,
+    artifacts_state,
+    check_run_record,
+    z_handling,
+)
 from morphobricks_preprocessing.recorded_sizes import RecordedSize, sizes_to_data
 from volume_tree import size
 
@@ -22,6 +29,7 @@ UM = "micrometer"
 PATH = "ctrl/rep1/a.tif"
 XY = (RecordedSize("X", 0.1, UM, "header"), RecordedSize("Y", 0.15, UM, "header"))
 UNKNOWN_Z, UNKNOWN_T = RecordedSize("Z"), RecordedSize("T")
+DONE, NOT_DONE = {"state": "computed"}, {"state": "not_computed", "reason": "all_volumes"}
 
 
 def made(shape=(5, 6, 8), roles=("Z", "Y", "X"), z=UNKNOWN_Z, **changes):
@@ -186,6 +194,93 @@ def test_p97_the_conversion_record_keeps_its_own_codec():
         "unit": None,
         "source": None,
     }
+
+
+# VC5 ---------------------------------------------------------------------------------------
+
+
+def image(name, z=1, sizes=None, condition="c1", repeat="r1", unit="u1"):
+    known = (*XY, RecordedSize("Z", 0.7, UM, "header"), UNKNOWN_T)
+    key = ("ctrl", "rep1", "single", name)
+    return CheckedImage(key, f"{name}.tif", z, sizes or known, (condition, repeat, unit))
+
+
+NOTHING = tuple(RecordedSize(role) for role in "XYZT")
+
+
+def test_p60e_one_warning_for_the_run_naming_each_image_once():
+    found = compute_checks([image("b", z=5, sizes=NOTHING), image("a", sizes=NOTHING)])
+    (warning,) = [c for c in found if c["code"] == "W_AXIS_UNCALIBRATED"]
+    assert warning["axis"] is None and warning["places"] == []
+    assert warning["counts"] == {"x": 2, "y": 2, "z": 1}  # never z on a plane image
+    assert warning["images"] == [
+        {"fov_key": ["ctrl", "rep1", "single", "a"], "path": "a.tif", "z_count": 1, "source": None},
+        {"fov_key": ["ctrl", "rep1", "single", "b"], "path": "b.tif", "z_count": 5, "source": None},
+    ]
+
+
+def test_vc5_a_calibrated_run_of_one_kind_has_no_warning():
+    assert compute_checks([image("a"), image("b")]) == []
+    assert compute_checks([image("a", z=3), image("b", z=5)]) == []
+
+
+def test_p61_a_mixed_run_names_every_place_that_holds_both():
+    images = [
+        image("a", z=5),
+        image("b"),  # the same imaging unit
+        image("c", condition="c2", repeat="r2", unit="u2"),
+    ]
+    (mixed,) = compute_checks(images)
+    assert mixed["code"] == "W_MIXED_PLANES_AND_VOLUMES" and mixed["axis"] is None
+    assert mixed["counts"] == {"planes": 2, "volumes": 1}
+    assert [i["path"] for i in mixed["images"]] == ["a.tif", "b.tif", "c.tif"]
+    assert mixed["places"] == [
+        {"level": "condition", "key": ["c1"]},
+        {"level": "biological_repeat", "key": ["r1"]},
+        {"level": "imaging_unit", "key": ["c1", "r1", "u1"]},
+        {"level": "run", "key": []},
+    ]
+
+
+# VC1, VZ32 ---------------------------------------------------------------------------------
+
+
+def test_vc1_the_tables_are_not_computed_only_when_every_image_is_a_volume():
+    assert artifacts_state(["plane", "volume"]) == artifacts_state(["plane"]) == DONE
+    assert artifacts_state(["volume", "volume"]) == NOT_DONE
+
+
+def test_vz32_z_handling_says_kept_projected_or_nothing_to_choose():
+    assert z_handling(["plane"], None) is None
+    assert z_handling(["plane", "volume"], None) == "kept"
+    assert z_handling(["plane"], "max") == {"projected": "max"}
+
+
+FULL, EMPTY = ("a" * 64, "b" * 64, {"file": "image_qc.csv"}), (None, None, None)
+
+
+@pytest.mark.parametrize(
+    ("shape", "recorded", "projection", "tables", "match"),
+    [
+        ((1, 6, 8), (NOT_DONE, None), None, EMPTY, "statistics_artifacts is"),
+        ((1, 6, 8), (DONE, "kept"), None, FULL, "z_handling is"),
+        ((1, 6, 8), (DONE, None), {"method": "max"}, FULL, "z_handling is"),
+        ((1, 6, 8), (DONE, None), None, EMPTY, "must be recorded"),
+        ((1, 6, 8), (DONE, None), None, (*FULL[:2], None), "must be recorded"),
+        ((5, 6, 8), (NOT_DONE, "kept"), None, FULL, "must be null"),
+        ((5, 6, 8), (NOT_DONE, "kept"), None, (None, None, FULL[2]), "must be null"),
+        ((5, 6, 8), (NOT_DONE, None), None, EMPTY, "z_handling is"),
+    ],
+)
+def test_vc3_the_run_record_agrees_with_its_images(shape, recorded, projection, tables, match):
+    with pytest.raises(ValueError, match=match):
+        check_run_record([made(shape)], recorded, projection, tables)
+
+
+def test_vc3_the_two_consistent_run_records_are_accepted():
+    check_run_record([made((1, 6, 8))], (DONE, None), None, FULL)
+    check_run_record([made((1, 6, 8))], (DONE, {"projected": "max"}), {"method": "max"}, FULL)
+    check_run_record([made()], (NOT_DONE, "kept"), None, EMPTY)
 
 
 def test_the_data_of_an_entry_is_never_repaired():

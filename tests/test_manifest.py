@@ -17,6 +17,7 @@ from morphobricks_preprocessing import (
     write_manifest,
 )
 from morphobricks_preprocessing.image_names import position_id
+from morphobricks_preprocessing.image_qc_record import image_qc_entry
 from morphobricks_preprocessing.manifest import (
     file_entry_for,
     file_sha256,
@@ -62,6 +63,9 @@ def manifest(**kwargs):
         "written_at": "2026-10-17T12:00:00+00:00",
         "experiment_description": description_entry(),
         "consumer_check": {"consumer": None, "available": []},
+        "image_qc": image_qc_entry("2" * 64),
+        "checks": (),
+        "statistics_artifacts": {"state": "computed"},
     }
     return RunManifest(**{**values, **kwargs})
 

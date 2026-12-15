@@ -33,8 +33,9 @@ from .description_record import UnitRecordMismatch, check_declared_overrides
 from .description_unnamed import FIELD as UNNAMED_FIELD
 from .description_write import SECTIONS
 from .description_write import section_digests as published_digests
-from .fov_identity import FovIdentity, fov_identity
+from .fov_identity import FovIdentity, checked_images, fov_identity
 from .manifest import FileEntry, RunManifest, file_sha256
+from .manifest_checks import compute_checks
 from .mask_representation import CHECKED, file_status, predates_value_rule, read_checked
 from .mask_rules import stale_check_message
 from .run_folder_errors import run_folder_stale
@@ -169,6 +170,27 @@ def check_channel_coverage(manifest: RunManifest, description: Description) -> N
         )
 
 
+def check_recorded_checks(manifest: RunManifest, description: Description) -> None:
+    """Refuse recorded ``checks`` that are not the ones the entries give (Spec ADR 0010 VC5).
+
+    A version 7 manifest records the warnings derived from its image entries and the published
+    description; any difference is refused before anything is served, never repaired. An older
+    manifest has none.
+    """
+    if manifest.checks is None:
+        return
+    try:
+        expected = compute_checks(checked_images(description, manifest.files))
+    except LookupError as exc:
+        raise _no_unit(exc) from exc
+    if list(manifest.checks) != expected:
+        raise RunInputsError(
+            "The run manifest's checks are not the ones its images give "
+            "(W_AXIS_UNCALIBRATED, W_MIXED_PLANES_AND_VOLUMES): the manifest was changed since "
+            "the run. Run preprocessing again."
+        )
+
+
 def with_identity(fov: Fov, entry: FileEntry, description: Description) -> Fov:
     """Return the :class:`.run_inputs.Fov` with its canonical identity added.
 
@@ -206,9 +228,14 @@ def _identity(labels: tuple[str, str, str], description: Description) -> FovIden
     try:
         return fov_identity(description, labels)
     except LookupError as exc:
-        raise RunInputsError(
-            f"The run's image folders do not match its description: {exc}. Run preprocessing again."
-        ) from exc
+        raise _no_unit(exc) from exc
+
+
+def _no_unit(exc: LookupError) -> RunInputsError:
+    """Return the refusal of image folders that name no single unit of the description."""
+    return RunInputsError(
+        f"The run's image folders do not match its description: {exc}. Run preprocessing again."
+    )
 
 
 class SemanticInputs:

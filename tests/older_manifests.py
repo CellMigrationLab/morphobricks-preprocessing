@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from morphobricks_preprocessing.manifest import VERSION_7_KEYS
+
 ENTRY_KEYS = (
     "shape",
     "z_count",
@@ -20,7 +22,8 @@ def as_version_6(data: dict) -> dict:
     a size, and no ``reason``. ``plane_count`` was the image's rows, the same number.
     """
     data["manifest_version"] = "6"
-    data.pop("consumer_check")
+    for key in VERSION_7_KEYS:
+        data.pop(key)
     for entry in data["files"]:
         for key in ENTRY_KEYS:
             entry.pop(key)

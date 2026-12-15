@@ -18,9 +18,12 @@ names conditions by). :func:`canonical_ids` gives them for one position, from a 
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from .description import Description, Unit
+from .manifest_checks import CheckedImage
+from .manifest_files import FileEntry
 from .run_inputs_error import RunInputsError
 from .run_inputs_request import CHANNELS, RGB
 
@@ -80,6 +83,28 @@ def fov_identity(description: Description, labels: tuple[str, str, str]) -> FovI
             f"{len(found)} units of the description, not one"
         )
     return found[0]
+
+
+def checked_images(
+    description: Description, entries: Iterable[FileEntry]
+) -> tuple[CheckedImage, ...]:
+    """Return what the run's ``checks`` are computed from, per included image (ADR 0010 VC5).
+
+    Each image's FOV key (its source labels and position ID) and the canonical IDs of its
+    imaging unit, from the published description.
+
+    Raises
+    ------
+    LookupError
+        When an entry's folders name no unit of the description, or more than one.
+    """
+    found = []
+    for entry in entries:
+        identity = fov_identity(description, entry.labels)
+        unit = (identity.condition_id, identity.repeat_group, identity.technical_repeat_id)
+        key = (*entry.labels, entry.position_id)
+        found.append(CheckedImage(key, entry.relative_path, entry.z_count, entry.pixel_sizes, unit))
+    return tuple(found)
 
 
 def canonical_ids(fov: object) -> dict[str, str]:
