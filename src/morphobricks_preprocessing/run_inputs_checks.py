@@ -32,6 +32,7 @@ from morphobricks_normalization.table_format import (
 from .content_memo import ContentMemo
 from .conversion_check import conversion_problem
 from .conversion_record import RECORD_FILENAME, RECORD_VERSION
+from .image_qc import QC_VERSION
 from .image_qc_table import ImageQcFormatError, coverage_problem, read_image_qc
 from .manifest import FileEntry, RunManifest, file_sha256
 from .manifest_versions import MANIFEST_VERSION
@@ -71,7 +72,9 @@ def check_image_qc(inputs: Opened) -> Opened:
     """Return a run read, refused when its image QC table is gone, changed or incomplete.
 
     Version 7 only (Spec ADR 0010 VC3): missing rows are never read as images without a problem
-    (P90). An older run opens as before: its table is not looked at.
+    (P90). An older run opens as before: its table is not looked at. A table of another
+    ``qc_version`` must be the file the run wrote, but its rows are not read: this version does
+    not know them, and an update must not make a good run unreadable.
     """
     output, manifest = inputs.output_folder, inputs.manifest
     if manifest.manifest_version != MANIFEST_VERSION or manifest.image_qc is None:
@@ -84,6 +87,8 @@ def check_image_qc(inputs: Opened) -> Opened:
     if file_sha256(path) != recorded:
         note = f"The image QC table {name} is not the one this run wrote. {QC_REBUILT}"
         raise run_folder_stale([name], "content", note=note)
+    if manifest.image_qc["qc_version"] != QC_VERSION:
+        return inputs
     try:
         problem = coverage_problem(read_image_qc(path), inputs.records)
     except ImageQcFormatError as exc:

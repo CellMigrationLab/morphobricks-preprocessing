@@ -278,7 +278,10 @@ v0.5.1: no run before v0.5.1 is read.)
   new key `small_copies` is required and null, reserved for the small pictures the report keeps.
   `RunInputs.open` refuses a version 7 run whose `image_qc.csv` is missing, changed or without
   exactly one row per channel of each plane; running preprocessing again rebuilds it. Versions 6
-  and 5 are read as before. Output files change only by `small_copies` in `run_manifest.json`.
+  and 5 are read as before. An
+  update of the software never makes a run unreadable: the versions a run records are checked to be
+  text, not compared. A key written twice is refused. The refusal of an unreadable manifest says that
+  the axes, exclusions, masks folder and settings must be given again. Output files change only by `small_copies` in `run_manifest.json`.
 - **Run manifest version 7 also records the size of every image and its calibration (Spec ADR
   0010; roadmap C3, part 1).** Every entry of `files` has `shape`, `z_count`, `t_count`,
   `c_count`, `image_kind`, `plane_statistics` and `statistics_rows`; its `pixel_sizes` say

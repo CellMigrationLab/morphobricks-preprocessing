@@ -321,7 +321,7 @@ interpretation.
 | Row reuse | A file's rows are reused only when its row key is the earlier run's (`fingerprint.RowKey`, one rule for "the same file, read the same way"): its fingerprint (`fingerprint.Fingerprint`: size and modification time, and for an OME-Zarr image the inventory digest), labels, axes, roles, `singleton_roles`, `axes_from`, the path it is read from (so moving or converting the experiment recomputes it), its canonical `channel_ids`, its `content_sha256` in a `verify_content` run, and the settings that change rows (bins, histogram range, robust quantiles, range-check limit; and, for an image whose planes are read in blocks, the memory limit, which sets the blocks the image QC metrics depend on, §19). **The identity rule is the fingerprint, which is metadata**: its known blind spot is a file rewritten with the same size whose modification time (for an OME-Zarr image, every changed file's) is set back to its earlier value; its earlier rows are then reused, its staged rows resumed, and `RunInputs` accepts it. |
 | Content verification (on by default, #159) | Every run does it unless it opts out with `RunMode(name, verify_content=False)` (`run_experiment(mode=...)`, CLI `--no-verify-content`, the notebook's "Verify each image's content" box unticked); the opt-out is recorded as `settings.verify_content: false`. It closes that blind spot: each analysed image's `content_sha256` is taken after its fingerprint and recorded; it is part of the row key, so an earlier or staged row is reused only for the same content; an image read must still have it after its pixels are read (else `source_changed_during_run`); every recorded image (reused, resumed or read; an OME-Zarr image by the same store digest) is hashed once more as the last step before the commit, after the generation is staged, flushed and recorded and right before the manifest's rename (`staged_generation(before_commit=...)`), and a mismatch is `source_changed_during_run`: the publication folder is discarded and the earlier generation is intact, as for a fingerprint change; an image that cannot be hashed is `unreadable_planes`; and `RunInputs.open` of such a run checks every image's content SHA-256 once (reads after `open` check the fingerprint). It is a recorded input (`settings.verify_content`): a run given none keeps the recorded choice (true for a first run); turning it on or off recomputes every row ("content verification (verify_content) was turned on/off"), is reported as the change `verify_content`, and discards staged rows of the other mode with that reason. It reads every analysed image whole twice more per run (when its entry is made and before the commit), once more for each image read, and once for each `RunInputs.open`; the cost is in the pull request that made it the default (about 3 seconds per 1.5 GB read, measured at 1 GB/s of SHA-256). Masks are hashed too (issue #160): each mask's content SHA-256 is taken once the header checks pass and again as the last step before the commit, and a mismatch (or a mask that cannot be hashed) is `mask_changed_during_run`; it is not recorded in the manifest (no mask has rows to reuse), so the manifest's mask entries are unchanged. Not covered: a change between the header read and the first hashing with its metadata kept (the rows are of the hashed content, the header may be of the earlier one); and a change in the moment between the last hashing and the rename, or after the commit (`RunInputs.open` hashes again). |
 | Flags | `missing_as_singleton`, `verify_content`, `read_in_blocks`, `channel_names_trimmed` and `channels_from_rgb_samples` are JSON booleans (`true`/`false`); any other value (`"false"`, `0`) makes the manifest malformed, never read as true or false, and `write_manifest` refuses to write one (`ValueError`), so a written manifest always reads back. |
-| `versions` | Versions of `morphobricks-preprocessing`, `morphobricks-normalization` (which computes the histograms and writes the table), `pyarrow` (which writes the table), `numpy`, `tifffile` and Python. Information only: a different version never causes a rebuild. |
+| `versions` | Versions of `morphobricks-preprocessing`, `morphobricks-normalization` (which computes the histograms and writes the table), `pyarrow` (which writes the table), `numpy`, `tifffile` and Python. Information only: never compared or used to read the run, so a different version never causes a rebuild or a refusal. An object of package name to version text; it may be empty, and its names are not fixed. |
 
 #### Which keys a version 7 manifest has
 
@@ -329,9 +329,23 @@ Version 7 is closed (Spec ADR 0010 VC15): it has the keys listed here and no oth
 and no later release adds one to it (a new key takes a new version). `read_manifest` and
 `RunInputs.open` refuse (`ManifestFormatError`) a key that is not listed, naming it, because the run
 was made by a newer version or the file was changed; a missing key that every run writes; a key
-written only when it applies that is there but null; and a value of another JSON type than the one
-written (`1.0` for `1`). Nothing is ignored or filled in. Where a row of the table above says that
+written only when it applies that is there but null; a value of another JSON type than the one
+written (`1.0` for `1`); and a key written twice in one object. Nothing is ignored or filled in. The
+keys below the ones listed here (those of `settings`, `labels`, `checks`, `image_qc`,
+`narrow_histogram_ranges`, `experiment_description` with its `units`, ...) are the ones the table
+above gives for each entry, and are closed the same way. Where a row of the table above says that
 something is read as null when absent, that concerns versions 6 and 5, which are read as written.
+
+An update of the software never makes a run unreadable. What names the software that wrote the run is
+checked to be text and never compared: `settings.histogram.library_version`,
+`intensity_checks.library_version` and `versions`. A setting that a later
+`morphobricks-normalization` adds is not asked of an older run; writing it takes a new manifest
+version. The settings of `image_qc` must be this version's when its `qc_version` is; with another
+`qc_version` the run opens, its `image_qc.csv` must still be the file the run wrote, and its rows are
+not read.
+
+A refused manifest gives nothing to the next run, which otherwise takes the axes, exclusions, masks
+folder and settings from it: they must be given again, and the refusal says so.
 
 "Always, may be null" means that the key is there in every manifest and its value may be null.
 
@@ -411,7 +425,10 @@ something is read as null when absent, that concerns versions 6 and 5, which are
 `masks` itself has exactly `folder` (null when only OME-Zarr label images were used), `types` and
 `files`. Each mask of `experiment_description.masks` has exactly `source_type`, `representation`,
 `status`, `images_with_masks`, `images` and `files`, whose entries are those of `masks.files` with a
-`status`; each of `experiment_description.records` is one record of `morphobricks.records.jsonl`.
+`status`. In both, `shape` is a list of whole numbers, one for each letter of `axes` and of `roles`
+(`Y`, `X`, and `T` or `Z`, each once), `source` is `folder` or `ome-zarr`, `axes_from` is `header` or
+`stated`, `status` is `checked` or `not yet checked`, and `representation` is `instances`, `binary`
+or `parent_labels`. Each of `experiment_description.records` is one record of `morphobricks.records.jsonl`.
 
 Channel names come from a TIFF's OME metadata and an OME-Zarr image's `omero` metadata;
 significant bits from OME metadata. Significant bits are for information only; channel names
@@ -2445,7 +2462,7 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Axes & image types (roles, header check, missing axes, Z refusal, OME-Zarr, RGB suggestion) | ADR 0001; ADR 0014 (one rule) | §2, §3, §13 | `test_axes.py`, `test_axis_check.py`, `test_x_before_y.py`, `test_absent_axis_sizes.py`, `test_zarr_input.py`, `test_zarr_labels.py`, `test_check_metadata_allow_z.py`, `test_image_type.py`, `test_route_equivalence.py` | `axes.py`, `axis_check.py`, `axis_review.py`, `size_checks.py`, `zarr_input.py`, `image_type.py` |
 | Channel identity & description (semantics, coverage, unit records, section digests) | ADR 0002 AR10, AR11; ADR 0001; ADR 0006 | §0, §9, §9.1 | `test_spec_run_inputs_semantic.py`, `test_run_inputs_semantic.py`, `test_manifest_channel_coverage.py`, `test_manifest_unit_records.py`, `test_manifest_section_digests.py`, `test_description_immutable.py`, `test_channel_counts_per_folder.py`, `test_described_unit_checks.py` | `description_record.py`, `channel_plan.py`, `run_inputs_semantic.py`, `unit_consistency.py`, `run/description_run.py` |
 | Volumes: the run record (sizes of every image, pixel size codec, checks, table state) | ADR 0010 VC1-VC5 | §9, §9.1 | `test_volume_record.py`, `test_volume_record_runs.py`, `test_manifest_version.py` | `manifest_volume.py`, `manifest_checks.py`, `manifest_files.py`, `run/outputs.py`, `run_inputs_checks.py`, `run_inputs_semantic.py` |
-| The run manifest is closed; the image QC table is complete | ADR 0010 VC3, VC15 | §9 | `test_manifest_closed.py`, `test_image_qc_coverage.py` | `manifest_closed.py`, `manifest.py`, `image_qc_table.py`, `run_inputs_checks.py`, `run/outputs.py` |
+| The run manifest is closed; the image QC table is complete | ADR 0010 VC3, VC15 | §9 | `test_manifest_closed.py`, `test_manifest_after_update.py`, `test_image_qc_coverage.py` | `manifest_closed.py`, `manifest.py`, `image_qc_table.py`, `run_inputs_checks.py`, `run/outputs.py` |
 | Histogram semantics, table schema (v6) & digests | ADR 0008; ADR 0003 HV1, HV3 | §4, §5, §6 | `test_histogram_table_v6.py`, `test_histogram_range.py`, `test_histogram_goldens.py`, `test_manifest_version.py`, `test_run_workers_bytes.py`, `test_unreadable_cap.py`, `test_report.py`; normalization's own suite | normalization `parquet_io`, `histogram`; `run/outputs.py`, `run/rows.py`, `run_inputs_checks.py`, `plane_errors.py` |
 | Consumer manifest & consumer check (file, discovery, pick, rules, record, pinned re-check) | ADR 0009 | §9, §9.6 | `test_consumer_manifest.py`, `test_consumer_discovery.py`, `test_consumer_reader.py`, `test_consumer_inventory.py`, `test_consumer_snapshot.py`, `test_consumer_check.py`, `test_manifest_version.py` | `consumer_manifest.py`, `consumer_discovery.py`, `consumer_metadata.py`, `consumer_finders.py`, `consumer_inventory.py`, `consumer_files.py`, `consumer_snapshot.py`, `consumer_rules.py`, `consumer_record.py`, `consumer_request.py`, `consumer_check.py`, `consumer_describe.py`, `run/consumer_step.py`, `cli_consumer.py` |
 | Manifest versions & reading (required keys, no defaults, older versions) | ADR 0002 AR10, AR11 (7); ADR 0007 | §9, §9.1 | `test_manifest_version.py`, `test_manifest.py`, `test_manifest_v2.py`, `test_run_inputs.py`, `test_f10_check_and_named_masks.py`, `test_brick_checks.py`; Review: the "Removed keys" row | `manifest.py`, `manifest_versions.py`, `manifest_files.py`, `manifest_fields.py`, `mask_record.py` |
