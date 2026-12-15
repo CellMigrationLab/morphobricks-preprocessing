@@ -324,7 +324,7 @@ def _whole(output: Path, experiment_root: Path | None) -> tuple[object, _Rows]:
     from .run_inputs import RunInputs
 
     inputs = RunInputs._read(output, experiment_root, None)
-    records = inputs.records
+    records = inputs._records
     identities = [QcRow.identity_of(r, c) for r in records for c in r.channels]
     return inputs, _Rows(
         identities,

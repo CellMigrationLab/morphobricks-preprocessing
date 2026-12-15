@@ -125,7 +125,7 @@ def test_rgb_ome_zarr_copies_from_python_and_the_cli(tmp_path, monkeypatch):
         inputs = mp.RunInputs.open(folder / out)
         assert inputs.manifest.image_type == "rgb"
         assert set(mp.scan_dataset(root).description.channels) == {"R", "G", "B"}
-        assert len(inputs.records) == 4
+        assert len(inputs.histograms()) == 4
     same_conversion(*(f / "my_experiment_zarr" for f in folders.values()))
     roots = {r: (f / "my_experiment_zarr", f / "my_experiment") for r, f in folders.items()}
     assert_same({r: written(f / out, *roots[r], generated=True) for r, f in folders.items()})

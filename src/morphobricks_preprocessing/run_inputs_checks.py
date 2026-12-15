@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import os
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 
@@ -32,7 +32,7 @@ from morphobricks_normalization.table_format import (
 from .content_memo import ContentMemo
 from .conversion_check import conversion_problem
 from .conversion_record import RECORD_FILENAME, RECORD_VERSION
-from .image_qc_table import ImageQcFormatError, coverage_problem, read_image_qc
+from .image_qc_table import ImageQcFormatError, QcRow, coverage_problem, read_image_qc
 from .manifest import FileEntry, RunManifest, file_sha256
 from .manifest_versions import MANIFEST_VERSION
 from .manifest_volume import VOLUME
@@ -73,9 +73,25 @@ def check_image_qc(inputs: Opened) -> Opened:
     Version 7 only (Spec ADR 0010 VC3): missing rows are never read as images without a problem
     (P90). An older run opens as before: its table is not looked at.
     """
-    output, manifest = inputs.output_folder, inputs.manifest
-    if manifest.manifest_version != MANIFEST_VERSION or manifest.image_qc is None:
-        return inputs
+    manifest = inputs.manifest
+    if manifest.manifest_version == MANIFEST_VERSION and manifest.image_qc is not None:
+        read_run_image_qc(inputs.output_folder, manifest, inputs._records)
+    return inputs
+
+
+def read_run_image_qc(
+    output: Path,
+    manifest: RunManifest,
+    records: Sequence[PlaneRecord],
+    images: Collection[str] | None = None,
+) -> list[QcRow]:
+    """Read a run's image QC table, refused when it is gone, changed or incomplete.
+
+    ``images`` are the paths whose rows must be complete (``records`` may hold only theirs);
+    None for every row of both tables.
+    """
+    if manifest.image_qc is None:
+        raise RunInputsError(f"This run records no image QC table. {QC_REBUILT}")
     name, recorded = manifest.image_qc["file"], manifest.image_qc["sha256"]
     path = published_path(output, name, recorded)
     if not path.exists():
@@ -85,12 +101,15 @@ def check_image_qc(inputs: Opened) -> Opened:
         note = f"The image QC table {name} is not the one this run wrote. {QC_REBUILT}"
         raise run_folder_stale([name], "content", note=note)
     try:
-        problem = coverage_problem(read_image_qc(path), inputs.records)
+        rows = read_image_qc(path)
     except ImageQcFormatError as exc:
         raise RunInputsError(f"The image QC table cannot be read: {exc} {QC_REBUILT}") from exc
-    if problem:
+    checked = rows if images is None else [r for r in rows if r.relative_path in images]
+    if images is not None:
+        records = [r for r in records if r.source_relative_path in images]
+    if problem := coverage_problem(checked, records):
         raise RunInputsError(f"The image QC table {name} {problem}. {QC_REBUILT}")
-    return inputs
+    return checked
 
 
 def check_calibration(path: Path, expected: str | None) -> None:
