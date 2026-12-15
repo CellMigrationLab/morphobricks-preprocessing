@@ -612,13 +612,13 @@ def test_store_planes_in_blocks_give_the_same_histograms(tmp_path, dtype):
 
 
 def test_large_chunks_are_read_a_few_rows_at_a_time(tmp_path):
-    # A single chunk per plane, larger than the limit allows for the whole plane.
+    # One chunk per plane, larger than the limit allows for the whole plane (5 chunks, #569).
     data = random_data((1, 64, 48), "uint16")
     path = write_ngff(tmp_path / "a.ome.zarr", data, "zyx")
     mapping = prefill_mapping("ZYX")
     layout = plane_layout(path, mapping, memory_limit=smallest_limit(path, mapping))
     assert layout.block_shape[0] < 64
-    preview = read_plane(path, mapping, memory_limit=layout.page_nbytes * 2 - 1, preview=True)
+    preview = read_plane(path, mapping, memory_limit=layout.page_nbytes * 5 - 1, preview=True)
     assert preview.step >= 2
     np.testing.assert_array_equal(preview.pixels, data[0, :: preview.step, :: preview.step])
 
