@@ -195,8 +195,12 @@ v0.5.1: no run before v0.5.1 is read.)
     stopping, the run's `masks` record is as for a run without the file, and the discovery
     report no longer counts the file as ambiguous.
   - In the notebook's guided channel step, an answer or rows chosen but not submitted stay when
-    the folder is checked again, as the fast tick of #688 does. They are dropped, with a line
-    in the card, when the images read again no longer fit them or for another draft.
+    the folder is checked again, as the fast tick of #688 does, for the same draft and published
+    file. They are dropped, with a line in the card, when the images read again leave no row for
+    them, have another number of channels, or lack a label that a row uses. Images that became
+    colour while the draft still says separate channels do not drop the answer, and Submit
+    accepts it (the image type is the draft's). A submitted answer is no longer kept as
+    unsubmitted.
 
 - **Four small follow-ups (owner decisions of 15 December 2026).**
   - A Z projection is no longer stopped by a mask that could only belong to excluded images. A

@@ -1271,8 +1271,10 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
 
    Your answer and your choices in the rows stay in the form when the folder is checked again;
    they have no effect until you press **Submit**. If the images read again no longer fit them
-   (another number of channels, or images that cannot be tagged), they are dropped and the card
-   says so.
+   (a row that no longer exists, another number of channels, a label you removed, or no image
+   that can be tagged), they are dropped and the card says so. If images became colour while
+   your image-type answer still says separate channels, the answer stays and Submit accepts it:
+   the image type is the one you confirmed, not the one the files suggest.
 
    Under each dropdown are the channel index (C0, C1, …) and the header name, as evidence. A
    row is pre-filled only from what you chose in this session (switching from *Yes* to a row

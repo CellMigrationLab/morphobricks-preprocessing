@@ -171,9 +171,10 @@ class ChannelGuide:
         if kept is None or kept[0] != grid.matrix.tick_of(grid.store.answers()):
             return
         _, same, narrow, pending = kept
-        scope = WHOLE if same == YES else narrow if same == NO else None
         units = grid.store.answers().units
-        rows = {r.key: r for r in form_rows(layouts, units, scope)} if scope else {}
+        rows = {  # the rows of every answer: a row chosen before switching the answer stays
+            r.key: r for scope in (WHOLE, REPEAT, UNIT) for r in form_rows(layouts, units, scope)
+        }
         fits = bool(rows) and not self._waiting(counts(layouts, units))
         usable = {
             key: tags
@@ -437,6 +438,7 @@ class ChannelGuide:
         ok = submit(grid, rows, left, fast=fast)
         if ok:
             self.pending.update({key: list(value) for key, value in shown.items()})
+            self.owner = None  # submitted: no longer an unsubmitted choice
             text = refused_text(grid)
             if skipped:
                 names = ", ".join(html.escape(self._plain_title(r)) for r in skipped)
