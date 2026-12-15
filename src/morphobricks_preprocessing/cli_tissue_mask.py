@@ -145,8 +145,10 @@ def _with_route(tissue: argparse.ArgumentParser) -> argparse.ArgumentParser:
         default=THUMBNAILS,
         choices=INSPECTION_MODES,
         help="the pictures written for each mask, in <mask ID>/inspection: thumbnails "
-        "(default) of the image as read and of the mask over it; none for the mask only; full "
-        "writes the thumbnails too (the mask is the full-resolution region). A mask already "
+        "(default), nine small pictures an image (usually 3 to 6 MB): each colour channel as "
+        "read, the mask over it, the two stain maps and what the mask leaves out; none for the "
+        "mask only; full writes the same nine pictures (the mask is the full-resolution region; "
+        "no full-resolution stain map is written). A mask already "
         "written keeps its pictures. Does not change the masks",
     )
     return tissue

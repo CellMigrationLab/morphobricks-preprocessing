@@ -10,6 +10,18 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The tissue-mask pictures now show why pixels are left out (Spec ADR 0015 I1; follow-up of
+  #687, owner decision of 15 December 2026).** Beside the six pictures of each image,
+  `inspection/` holds the two stain maps the rule was computed from (`stain_hematoxylin.png`,
+  `stain_eosin.png`, the rule's limit marked on the scale) and `excluded.png` (nuclei, red blood
+  cells and empty space left out of the mask), each with a legend and a caption, in colours that
+  colour-blind readers can tell apart. Nine pictures an image, usually 3 to 6 MB. The masks,
+  their records and the six earlier pictures are unchanged, byte for byte; `--inspection` and the
+  card's **Inspection pictures** switch all nine on or off. Both memory plans count up to 42 MiB
+  more with pictures; a tiled plan over the budget now also names more memory, fewer workers and
+  `--inspection none`. ADR 0015 I2 and IC4 are not met: `"full"` still writes no full-resolution
+  stain map or region (#714). A mask already saved keeps the pictures it has. Contract §15.3, §23.
+
 - **The tissue-mask card has a closed "Advanced" section (#680; owner decision 18 of 15 December
   2026).** **Make an H&E tissue mask** offers the command line's route (`auto` by default),
   memory budget (1 GiB), workers (1) and inspection pictures (`thumbnails`), from the same
