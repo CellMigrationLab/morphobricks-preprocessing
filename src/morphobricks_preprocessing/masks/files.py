@@ -150,7 +150,8 @@ def _folder_masks(
     A file is a mask of an image when its path is ``<type>/<image's folders>/<image name>`` (one
     folder per mask type) or ``<image's folders>/<image name>_<type>`` (the type after the
     image name, as segmentation tools often write it). Each file is read the way that matches
-    an analysed image; a file matching two images or both layouts is refused, never guessed.
+    an analysed image; a file matching two images or both layouts is refused, never guessed
+    (those that match excluded images only are also returned apart, as the third value).
     A mask matching no image is the warning ``mask_without_image``, and a mask of an excluded
     image the warning ``mask_of_excluded_image``: neither is used (design v0.4 §3 keeps the
     severity of every existing check). ``images`` are the analysed images' paths (excluded
@@ -159,8 +160,8 @@ def _folder_masks(
     system files (:func:`..mask_lineage.is_conversion_file`, Spec ADR 0005 BM12), and so is a
     segmentation tool's ``segmentation_record.json`` directly in a type folder (contract
     §15.5); the same name anywhere else is an unpaired file and warns.
-    The ambiguous masks that could belong to excluded images only are also returned apart.
     """
+    ambiguous_excluded: list[str] = []
     by_key, by_leaf = {}, {}
     for leaf in discovery.leaves:
         prefix = "" if leaf.relative_path == "." else leaf.relative_path + "/"
@@ -170,7 +171,6 @@ def _folder_masks(
             by_key[(prefix + stem).casefold()] = image
             by_leaf.setdefault(prefix.casefold(), []).append((stem, image))
     files, unpaired, loose, ambiguous, excluded = [], [], [], [], []
-    ambiguous_excluded = []
     links = LinkGuard(folder, "masks folder")
     for path, real in links.files(folder, _skipped):
         relative = path.relative_to(folder)  # a broken link is kept: its reader names it
