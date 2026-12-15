@@ -302,9 +302,6 @@ def _zip_root(root: Path, stream: object, not_read: list[NotRead], unknown: list
             info = members.get(f"{child}/entry_points.txt")
             if info is None:
                 data = b""
-            elif info.file_size > METADATA_BYTES:
-                unknown.append(f"unreadable metadata {root}/{child}: too large")
-                continue
             else:
                 with archive.open(info) as member:
                     data = member.read(METADATA_BYTES + 1)

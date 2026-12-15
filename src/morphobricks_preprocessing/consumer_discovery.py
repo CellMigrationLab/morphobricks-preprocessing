@@ -370,7 +370,11 @@ def _located(
         consumer, value = item.name, item.value
         reasons = [issue.text() for issue in token_issues(consumer, "entry point name")]
         if names.count(consumer) > 1:
-            reasons.append(f"{ENTRY_POINT}: {consumer} declared more than once in one distribution")
+            lines = ", ".join(str(other.line) for other in declared if other.name == consumer)
+            reasons.append(
+                f"{ENTRY_POINT}: {consumer} declared more than once in one distribution "
+                f"({distribution.path}/entry_points.txt lines {lines})"
+            )
         if not value.isidentifier() or not value.isascii():
             reasons.append(f"{ENTRY_POINT}: {value!r} is not one top-level package name")
         if distribution.problem:

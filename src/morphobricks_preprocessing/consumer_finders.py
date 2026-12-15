@@ -104,7 +104,8 @@ def finder_problem(entry: object) -> str | None:
             _instance_dict(entry, applied)
     except _Unprovable as exc:
         reason, named = exc.args
-        return f"{_name(kind) if named else '<class not inspected>'}: {reason}"
+        named_class = entry if _is_class(entry) else kind
+        return f"{_name(named_class) if named else '<class not inspected>'}: {reason}"
     return None
 
 

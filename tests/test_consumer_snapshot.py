@@ -177,6 +177,18 @@ def test_an_ambiguous_member_distribution_is_unsafe(tmp_path):
     )
 
 
+def test_a_member_distribution_whose_metadata_disagrees_with_its_folder_is_unsafe(tmp_path):
+    site = tmp_path / "site"
+    member = install_provider(site)
+    metadata = site / "objects_provider-0.9.1.dist-info" / "METADATA"
+    metadata.write_text("Name: objects_provider\nVersion: 0.9.2\n\n", encoding="utf-8")
+    _consumer(site, [member])
+    assert (
+        "E_CONSUMER_SOURCE_UNSAFE: member objects: ambiguous distribution "
+        f"{site / 'objects_provider-0.9.1.dist-info'}"
+    ) in _chosen(site).text()
+
+
 def test_an_egg_info_declaring_the_group_is_an_unsupported_source(tmp_path):
     site = tmp_path / "site"
     member = install_provider(site)

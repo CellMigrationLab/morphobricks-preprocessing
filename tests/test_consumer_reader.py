@@ -222,6 +222,20 @@ def test_a_long_description_after_the_header_is_never_decoded(tmp_path):
     assert _found(site).consumers["toolx"].outcome == AVAILABLE
 
 
+def test_one_consumer_declared_twice_in_one_distribution_is_never_deduplicated(tmp_path):
+    # P107: identical lines are still two declarations; each is named with its line.
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    points = site / "tool_x-1.0.dist-info" / "entry_points.txt"
+    points.write_text(POINTS + "toolx = toolx\n", encoding="utf-8")
+    chosen = _found(site).consumers["toolx"]
+    assert chosen.outcome == INVALID and {c.state for c in chosen.candidates} == {"unsafe"}
+    assert (
+        f"E_CONSUMER_ENTRY_POINT: toolx declared more than once in one distribution "
+        f"({site / 'tool_x-1.0.dist-info'}/entry_points.txt lines 2, 3)"
+    ) in chosen.text()
+
+
 # --- step 4: sys.meta_path -------------------------------------------------------------------
 
 
@@ -285,10 +299,11 @@ def test_the_running_interpreters_finders_are_accounted_for():
     [
         (_Distributions, "_Distributions: defines find_distributions"),
         (_Dynamic, "_Dynamic: defines __getattr__"),
-        (lambda: _ByMetaclass, "_Meta: defines find_distributions"),
+        (lambda: _ByMetaclass, "_ByMetaclass: defines find_distributions"),
+        (lambda: _Distributions, "_Distributions: defines find_distributions"),
         (io.BytesIO, "BytesIO: is not a class defined in Python source"),
     ],
-    ids=["find_distributions", "getattr", "metaclass", "c-type"],
+    ids=["find_distributions", "getattr", "metaclass", "class", "c-type"],
 )
 def test_a_finder_that_may_find_distributions_is_an_unknown_source(tmp_path, make, named):
     site = tmp_path / "site"
