@@ -470,7 +470,7 @@ def test_intensity_checks_follow_a_successful_run(tmp_path):
     page = (out / "report.html").read_text(encoding="utf-8")
     assert "ctrl/rep1/img_5.tif" in page and "image_intensity_outlier" in page
     panel = nb.run_checks
-    assert ui.is_visible(panel.card) and panel.findings not in panel.card.children
+    assert ui.is_visible(panel.card) and panel.settings_box in panel.card.children
     # The next run records the limits shown.
     stamp = (out / "run_manifest.json").stat().st_mtime_ns
     panel.outlier_limit.value = 100
@@ -480,33 +480,6 @@ def test_intensity_checks_follow_a_successful_run(tmp_path):
     panel.min_images.value = 3
     nb.run()
     assert read_manifest(out / "run_manifest.json").intensity_checks.min_images == 3
-
-
-def test_step_4_checks_any_table_without_its_images(tmp_path):
-    root = bright_tree(tmp_path / "exp")
-    table = confirmed(root, output_folder=str(tmp_path / "out")).run().csv_path
-    for image in root.rglob("*.tif"):  # the checks and plots need only the table
-        image.unlink()
-    nb = PreprocessingNotebook()
-    nb.results_step()
-    nb.csv_file.value = str(table)
-    nb.show_statistics()
-    panel = nb.table_checks
-    assert ui.is_visible(panel.card) and "ctrl/rep1/img_5.tif" in panel.findings.value
-    assert bytes(panel.curves.value).startswith(b"\x89PNG")
-    assert "intensity checks" in nb.stats_next.value
-    nb.csv_file.value = ""  # another table: the checks of this one go
-    assert not ui.is_visible(panel.card) and panel.report is None
-
-
-def test_intensity_plots_mark_flagged_images_and_skip_empty_input():
-    from morphobricks_preprocessing.intensity import RepeatBox
-    from morphobricks_preprocessing.notebook_ui import intensity_boxes_png, repeat_curves_png
-
-    box = RepeatBox("a", "r", ("x", "y"), (1.0, 5.0), (2.0, 9.0), ((), ("saturated_image",)), True)
-    assert intensity_boxes_png([box], 99.8, "DNA").startswith(b"\x89PNG")
-    assert intensity_boxes_png([], 99.8, "DNA") is None
-    assert repeat_curves_png({}, set(), "DNA") is None
 
 
 def test_conflicting_axes_explain_why_no_roles_are_offered(tmp_path):

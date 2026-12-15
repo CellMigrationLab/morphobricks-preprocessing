@@ -368,6 +368,7 @@ def test_the_run_workers_are_a_run_mode_option():
         ("memo", "ContentMemo | None", None),  # one notebook press's SHA-256s (v0.9.1)
         ("expected", "ExpectedSources | None", None),  # Register's segmented images (bc B2)
         ("recorded_manifest", "str | None", None),  # the earlier run resolved against (br B3)
+        ("consumer", "ConsumerRequest | None", None),  # the user's pick (Spec ADR 0009, C1)
     ]
     assert package.RunMode is RunMode
     parameters = inspect.signature(run_experiment).parameters

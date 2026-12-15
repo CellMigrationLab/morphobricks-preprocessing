@@ -399,6 +399,11 @@ The details that matter when you use them:
   design. Later bricks read the pairing from the description through `RunInputs.fovs()`.
 - Lab-tool links are recorded only in the manifest's `lab_links`; `confirmed=True` is your
   confirmation of their repeat codes.
+- `preprocess_dataset(plan, consumer="morphofeature")` (and `register_dataset(...,
+  consumer=)` for a fast-mode description) checks the run for the app that will read it, before
+  any pixel is read; `consumer_manifests=[("ID", path)]` adds a bundled manifest and
+  `no_consumer=True` checks none. Without a consumer nothing is checked: the manifest records
+  the available ones (contract §9.6).
 - With `RunMode(workers=4)` or `RunMode(workers="auto", max_ram=8 * 2**30)` several images are
   read at once, each in its own thread. The outputs are byte for byte those of `workers=1`.
   `RunMode()` is the default of every route: Auto, under half the memory available when the

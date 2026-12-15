@@ -20,7 +20,19 @@ v0.5.1: no run before v0.5.1 is read.)
   `RouteChoice(..., inspection)`, default `"thumbnails"`; `"none"` writes nothing beside the
   mask). A reused mask keeps its pictures and says so. Mask discovery skips these folders.
   Contract §15.3.
-
+- **The consumer manifest, part 1 (Spec ADR 0009; roadmap C1).** An app that reads a run
+  declares in `morphobricks_consumer.toml` the image dimensions it admits; the file is read in
+  five phases with the ADR's error codes (`consumer_manifest`). Installed consumers are found
+  through the `morphobricks.consumers` entry point and their distribution's `RECORD`, read as
+  data, never imported; a bundled manifest is given as `(ID, path)` pairs
+  (`consumer_manifests=`, `--consumer-manifest ID=PATH`). The user picks one with
+  `run --consumer ID`, `describe --consumer ID` (fast mode), `preprocess_dataset(consumer=)`,
+  `register_dataset(consumer=)` or `RunMode(consumer=ConsumerRequest(...))`; `--no-consumer`
+  checks none. A pick is checked from the headers before any pixel is read and refused early,
+  naming the consumer (`R_CONSUMER_NOT_FOUND`, `R_CONSUMER_MANIFEST_INVALID`,
+  `R_CONSUMER_MANIFEST_CONFLICT`, `R_CONSUMER_DIMENSIONS_NOT_ALLOWED`), and re-checked against
+  its pin just before the description or the run's generation is written
+  (`E_CONSUMER_CHANGED_SINCE_CHECK`). Without a pick nothing is checked or refused. Contract §9.6.
 - **Inspection outputs for every brick (Spec ADR 0015 I1, I1a, I2; roadmap B2).** The setting
   `[common] inspection = "thumbnails" | "none" | "full"` is declared the same in every brick
   (`inspection_inventory.SETTING_DECLARATION`: a Spec default, outside the identity), and
@@ -99,6 +111,20 @@ v0.5.1: no run before v0.5.1 is read.)
   `multiple_series`; NDPI is unchanged (not read). `convert --store ome-zarr` copies the
   baseline only.
 
+### Removed
+
+- **The notebook's intensity checks of a chosen histogram table, and their plotting code
+  (owner decision of 14 December 2026; roadmap D2).** *Compare groups* (step 4, the pooled
+  statistics and the distribution plot per group) stays, and so do the run's **Intensity check
+  limits**; what goes is the second, older copy of the checks that step 4 could make for any
+  table: `IntensityPanel` shows only the three limits now (the findings and plots of a run are
+  on `report.html`), `notebook_plots.intensity_boxes_png`, `repeat_curves_png` and
+  `intensity_notes_html` are removed (also from `notebook_ui`), and so is the notebook's
+  channel-identity view (`notebook_channel_identity`), which only that panel used. The shipped
+  notebook never ran them (its *Compare groups* repeated no checks); the library's checks
+  (`check_intensities`, `repeat_boxes`, `repeat_distributions`) and the report page are
+  unchanged, and no output file changes.
+
 ### Changed
 
 - **Tissue masks written by an earlier version are not reused (B3).** A mask type holding them
@@ -107,6 +133,12 @@ v0.5.1: no run before v0.5.1 is read.)
   are still read. `TileGeometry` holds the tiled route's `workers` (Python
   `he_tissue_route.he_tissue_mask(..., geometry=TileGeometry(workers=N))`); `RunInputs`,
   `RouteChoice` and the command are unchanged apart from the new `inspection`.
+- **Run manifest version 7 (Spec ADR 0009).** Every run writes `consumer_check`: `{"consumer":
+  null, "available": [...]}` without a pick, the checked record with one. Versions 7, 6 and 5
+  are read; a version 6 run's rows are reused (same table version) and the next run writes
+  version 7. A run with no consumer writes the same files as before apart from
+  `run_manifest.json`'s version and this key (so its SHA-256 changes once).
+
 - **H&E tissue masks of images over about 9.5 million pixels are computed by tiles.** Under the
   default `--route auto` (1 GiB budget), such an image is now read by windows. One that cannot
   be read by windows (a side of 1 pixel, an NDPI JPEG layout, subsampled colour other than

@@ -130,6 +130,8 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 | `--rgb-header-override [FOLDER]` | The three interleaved samples are R, G, B although the TIFF header does not say RGB (repeatable with a folder) | off |
 | `--strict` | Per-acquisition channel descriptions, completed and published in the notebook | off (fast mode) |
 | `--publish` | Validate and save the description; without it, show a preview only | off |
+| `--consumer ID` / `--no-consumer` | Fast mode only: check the description for the app that will read the run (below) / check none | none: nothing is checked |
+| `--consumer-manifest ID=PATH` | A bundled consumer manifest (repeatable) | none |
 
 ### Naming an ID yourself (`--id`)
 
@@ -390,6 +392,8 @@ the run (`rgb_not_possible`).
 | `--max-ram SIZE` | The memory budget of `auto` workers, such as `8GiB` (256 MiB of it kept for the run itself); `0` for no cap. Refused with a number of workers | half the memory available at the start, rounded down to 0.1 GiB |
 | `--lab-links FILE` | Record lab-tool provenance from a JSON file (see below); changes no result | none |
 | `--confirm-repeat-codes` | Confirm the `repeat_codes` of `--lab-links` for this run | off |
+| `--consumer ID` / `--no-consumer` | Check the run for the app that will read it (below) / check none; never taken over from an earlier run | none: nothing is checked |
+| `--consumer-manifest ID=PATH` | A bundled consumer manifest (repeatable) | none |
 | `--outlier-limit N` | Robust deviations beyond which an image or biological repeat is reported | `3` |
 | `--saturation-limit FRACTION` | Fraction of saturated pixels above which an image is reported | `0.01` (1 %) |
 | `--min-images N` | Fewest images a comparison needs | `5` |
@@ -421,6 +425,24 @@ as stored, stated once per type: `Cells=TYX` for plain stacks of time points who
 name their axes. A 2-D mask needs none. `Cells=YX` for masks of time-lapse images (one 2-D mask
 shared by every plane) is refused (`shared_mask_not_supported`): a mask has its image's time
 points. Masks are never reordered.
+
+### The next app (`--consumer`)
+
+An app that reads the run (MorphoFeature, OpticalFlow3D, ...) can declare in a
+`morphobricks_consumer.toml` which images it accepts: time-lapses, volumes, RGB, several
+channels, a channel count. With `--consumer ID` the run (or `describe --publish`) is checked
+for that app from the image headers, before any pixel is read, and refused with
+`R_CONSUMER_DIMENSIONS_NOT_ALLOWED` naming the app, every image it would refuse and why, and
+what you can do here (leave the images out with `--exclude`, choose another app, or
+`--no-consumer`). Nothing is published then. An installed app is found by its Python package; an
+app delivered with its own manifest file is given as `--consumer-manifest ID=PATH`. Without
+`--consumer` nothing is checked and nothing is refused: the run records which apps were
+available (`consumer_check` in `run_manifest.json`, contract §9.6). `--consumer` with
+`--no-consumer`, or `--consumer` twice, is a usage error (exit status 2).
+
+```bash
+morphobricks-preprocessing run my_experiment --consumer morphofeature
+```
 
 ### The lab-links file
 
@@ -457,7 +479,7 @@ After writing, `run` prints the intensity checks of the table, grouped by kind, 
 channel, the image or biological repeat and the values compared, and what to do once per kind.
 Under **Notes** it lists the checks that could not be made (for example the repeat shift check
 of a condition with fewer than 4 biological repeats); these are not warnings. It draws no plots
-(the notebook does).
+(the report page, `report.html`, does).
 
 Then it prints the channel check: each imaging unit's channels compared with the same channels
 of the other units of its condition (a treatment effect is not reported when the condition has
@@ -470,8 +492,8 @@ at least 3 other units). It gives these warnings, and lists the channels it coul
   no pair.
 
 A cycle of three channels (A shows B, B shows C, C shows A) is not a swap and gives three "does
-not look like" warnings. A swap made in every unit of a condition is not found. The notebook
-shows the same check under **Do the channels look like themselves?**. These are warnings only:
+not look like" warnings. A swap made in every unit of a condition is not found. The report page
+shows the same check. These are warnings only:
 nothing is changed or blocked, and the exit status does not change.
 
 The channel check's limits, `pair_tolerance` included, are recorded in `run_manifest.json`
