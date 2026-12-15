@@ -287,11 +287,12 @@ def for_this_checkout(source, *, override=True):
     return source
 
 
-def _execute(notebook, **options):
+def _execute(notebook, *, pip_guard=KERNEL_GUARD, **options):
     """Run the notebook in a fresh kernel that refuses pip; run it again when output was lost.
 
     A first cell, taken out again afterwards, makes the kernel refuse pip install and uninstall
     (``no_pip``, #614): a notebook cell must never change the environment running the tests.
+    ``pip_guard`` is that cell's code: ``no_pip.kernel_stub`` records pip in place of refusing it.
 
     The app sends a message per widget: more than two thousand at once. ZeroMQ keeps 1,000
     messages for a subscriber on each side and drops the rest, so a client that reads slowly
@@ -303,7 +304,7 @@ def _execute(notebook, **options):
     nbclient = pytest.importorskip("nbclient", reason="the dev extra installs nbclient")
     zmq = pytest.importorskip("zmq", reason="the kernel's transport")
     nbformat = pytest.importorskip("nbformat")
-    guard = nbformat.v4.new_code_cell(KERNEL_GUARD)
+    guard = nbformat.v4.new_code_cell(pip_guard)
     notebook.cells.insert(0, guard)
     try:
         _execute_cells(nbclient, zmq, notebook, options)

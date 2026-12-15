@@ -20,7 +20,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from installed_record import git_record, install_record_double, pip_install
+from installed_record import (
+    git_record,
+    install_record_double,
+    loaded_packages_double,
+    pip_install,
+    requirements_double,
+)
 
 NOTEBOOK = Path(__file__).parents[1] / "notebooks/MorphoBricks_Preprocessing.ipynb"
 REQUIRED = {
@@ -37,6 +43,8 @@ ZARR = "zarr"
 INSTALL, DRIVE, RUN = 1, 2, 3
 """The cells' numbers, as their titles and the notebook's text name them."""
 COLAB_DRIVE = "/content/drive"
+KERNEL_STATE = "_morphobricks_setup_state"
+"""Where cell 1 keeps, for the kernel's life, a restart it asked for and what it loaded (#532)."""
 
 
 def cell_source(number=INSTALL):
@@ -135,6 +143,9 @@ def setup_environment(tmp_path, monkeypatch):
     monkeypatch.setattr(importlib.metadata, "version", package_version)
 
     install_record_double(monkeypatch, state)
+    loaded_packages_double(monkeypatch, state)
+    requirements_double(state, NOTEBOOK.parents[1])  # the release's pins (#533)
+    monkeypatch.setattr(sys, KERNEL_STATE, {}, raising=False)  # each test is a fresh kernel
 
     def install(command, *, check):
         assert check is True

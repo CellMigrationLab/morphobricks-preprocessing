@@ -210,6 +210,9 @@ matrix runs only in a release run. The CI rules and the notebook pins are part o
   and, unless a test checks the refusal, the override), so it loads this checkout and never
   installs; `_execute` runs `no_pip.KERNEL_GUARD` first, and the session (`conftest.py`) refuses
   pip install/uninstall in pytest's process and fails when the installed distributions changed.
+  One kernel test runs cell 1 as shipped with the checkout ahead of its pin
+  (`test_no_pip.py`): `no_pip.kernel_stub` records each pip install and runs nothing in its
+  place, so the install path runs to its end, and `pip freeze` is compared before and after.
   In-process tests of cell 1 replace `subprocess.run` with a ledger (`installed_record`).
 
 
@@ -370,7 +373,17 @@ plainer version "not interactive enough". Descriptive, guided and forgiving is t
     `--force-reinstall --no-deps`, never `--force-reinstall` alone under a running kernel),
     or GitHub installation of the release `RELEASE_TAG`, with missing requirements
     installed using the kernel's Python (`subprocess`, never `!pip`); on Colab with the
-    `zarr` extra too. Colab-only code
+    `zarr` extra too. Missing means not importable, or not matching what the release (or the
+    checkout's `pyproject.toml`) declares for the extras installed: a version outside its range,
+    no metadata, or a direct reference (normalization's Git pin) that pip's record does not
+    name at that URL and commit (#533; `_unmet_requirements`); one pip leaves is refused with
+    the command that replaces it (`--force-reinstall --no-deps`; preprocessing's requirements
+    must therefore cover normalization's, tested). When pip changes a package the kernel has
+    loaded (any installed one: `_loaded_distributions`), or the loaded version is not the
+    installed one, cell 1
+    stops and keeps refusing until the kernel restarts (`KERNEL_SETUP`, kept on `sys`); the
+    preprocessing copy it loaded is bound to its file, commit and files' sizes and times, so a
+    rerun after an in-place replacement or a checkout edit is refused too (#532). Colab-only code
     (cell 2's Drive mount) stays inside `if "google.colab" in sys.modules:`; no `/content` path
     outside it, and no custom widget manager is enabled. `current_version`
     and `notebook_name` are LabConstrictor's names; at each release the pin moves, and only
