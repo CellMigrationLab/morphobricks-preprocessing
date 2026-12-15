@@ -70,6 +70,19 @@ SPEC_DEFAULTS = MappingProxyType(
 )
 """The closed list: only these may fill a setting nobody gave. Anything else is asked."""
 
+BRICK_DEFAULTS = MappingProxyType(
+    {
+        ("fiberfeatures", "device"): SpecDefault(
+            "device",
+            "string",
+            "cuda",
+            "ADR 0002 AR9, default device cuda (owner decision of 15 December 2026)",
+        ),
+    }
+)
+"""The closed list's rows of one brick alone, by brick ID and setting name; each replaces the
+row of that name in :data:`SPEC_DEFAULTS` for that brick."""
+
 
 class DeclarationError(ValueError):
     """A brick's declaration is malformed (a brick test finds it; row E5)."""
@@ -196,11 +209,12 @@ def _allowed_field(key: str, allowed: object) -> tuple[tuple | None, str | None,
     return tuple(allowed), None, None
 
 
-def _spec_default(key: str, item: Mapping, kind: str) -> SpecDefault | None:
+def _spec_default(brick: str, key: str, item: Mapping, kind: str) -> SpecDefault | None:
     """Return the closed-list row a declared default names, or refuse it (row E5)."""
     if "default" not in item and "spec" not in item:
         return None
-    spec = SPEC_DEFAULTS.get(key.split(".", 1)[1])
+    name = key.split(".", 1)[1]
+    spec = BRICK_DEFAULTS.get((brick, name), SPEC_DEFAULTS.get(name))
     if (
         spec is None
         or spec.type != kind
@@ -214,7 +228,7 @@ def _spec_default(key: str, item: Mapping, kind: str) -> SpecDefault | None:
     return spec
 
 
-def _declared(key: str, item: Mapping, entry: object) -> SettingDeclaration:
+def _declared(brick: str, key: str, item: Mapping, entry: object) -> SettingDeclaration:
     """Return one setting's declaration, checked; ``entry`` is its defaults.toml Entry or None."""
     if not isinstance(item, Mapping) or set(item) - _FIELDS:
         extra = sorted(set(item) - _FIELDS) if isinstance(item, Mapping) else []
@@ -229,7 +243,9 @@ def _declared(key: str, item: Mapping, entry: object) -> SettingDeclaration:
     affects = item.get("affects_values", True)
     if not isinstance(affects, bool):
         raise DeclarationError(f"{key}: affects_values is not true or false")
-    spec = _spec_default(key, item, kind)
+    spec = _spec_default(brick, key, item, kind)
+    if spec is not None and spec.value == "cuda" and set(allowed or ()) != {"cpu", "cuda"}:
+        raise DeclarationError(f"{key}: a default cuda needs allowed ['cpu', 'cuda']")
     fact = item.get("recorded_fact")
     if fact is not None and not isinstance(fact, str):
         raise DeclarationError(f"{key}: recorded_fact is not where the run records it")
@@ -306,7 +322,7 @@ def read_declaration(
     settings = {}
     for key in sorted(declared):
         section, name = key.split(".", 1)
-        settings[key] = _declared(key, data[key], table.get(section, {}).get(name))
+        settings[key] = _declared(brick, key, data[key], table.get(section, {}).get(name))
     return EntryDeclaration(brick, settings, table, _inventory(block, data))
 
 

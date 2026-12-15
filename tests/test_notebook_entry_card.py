@@ -13,6 +13,7 @@ pytest.importorskip("ipywidgets")
 from morphobricks_preprocessing import RunInputs  # noqa: E402
 from morphobricks_preprocessing.entry_record import EntryResult  # noqa: E402
 from morphobricks_preprocessing.entry_settings import (  # noqa: E402
+    BRICK_DEFAULTS,
     SPEC_DEFAULTS,
     read_declaration,
     resolve_settings,
@@ -114,3 +115,35 @@ def test_the_settings_are_saved_once(card, tmp_path):
 def test_the_card_builds(tmp_path):
     declaration = read_declaration("demo", DEFAULTS, DECLARED)
     assert entry_card(declaration, lambda *a: None).children
+
+
+def test_a_default_cuda_is_shown_and_only_a_chosen_device_is_given(tmp_path):
+    """An untouched card names no device, so a computer without a GPU can use the CPU."""
+    run = make_described_run(tmp_path / "run", VALID["v01"].data)
+    row = BRICK_DEFAULTS["fiberfeatures", "device"]
+    device = {**DECLARED["common.device"], "default": row.value, "spec": row.citation}
+    declaration = read_declaration("fiberfeatures", DEFAULTS, {**DECLARED, "common.device": device})
+    replaced = {"execution": {"device_default": {"declared": "cuda", "reason": "no <GPU> here"}}}
+    records = [replaced, replaced, {"execution": {}}]
+    found = EntryCard(
+        declaration,
+        lambda _, output, *__: EntryResult(output, False, records.pop(0)),
+        notebook_device="cpu",
+    )
+    found.folder.value = str(run.output)
+    found.open_button.click()
+    control = found.controls["common.device"]
+    assert [label for label, _ in control.options] == [
+        "default (cuda, or cpu without a usable GPU)",
+        "cpu",
+        "cuda",
+    ]
+    assert control.label == control.options[0][0] and "device" not in found.settings()["common"]
+    control.value = "cuda"
+    assert found.settings()["common"]["device"] == "cuda"
+    said = "so the CPU is used: no &lt;GPU&gt; here"
+    assert found.check() and said in found.result.value  # before the run starts
+    found.run()
+    assert said in found.result.value
+    found.run()
+    assert "the CPU is used" not in found.result.value

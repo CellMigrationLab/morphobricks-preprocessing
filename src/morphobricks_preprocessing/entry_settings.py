@@ -13,7 +13,8 @@ module is the one reader every brick's entry uses:
   alone (:func:`read_declaration`).
 - **The Spec defaults, a closed list** (:data:`SPEC_DEFAULTS`): only these may fill a setting the
   person did not give. A ``default`` in ``entry_settings.json`` is allowed only on a row of that
-  list, with its name, type and value (row E5). ``defaults.toml``'s default is documentation, a
+  list, with its name, type and value (row E5); fiberfeatures alone has a default device
+  (:data:`BRICK_DEFAULTS`). ``defaults.toml``'s default is documentation, a
   form hint and the brick's in-memory fallback: **the entry never applies it** (R2).
 - **The allowed values from the folder** (:func:`folder_values`), computed from ``RunInputs``
   without a pixel: ``channel_ids``, ``mask_ids`` (filtered by ``representation``),
@@ -34,11 +35,13 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Mapping, Sequence
+import warnings
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from . import _brick_settings as brick_settings
+from .entry_declaration import BRICK_DEFAULTS as BRICK_DEFAULTS
 from .entry_declaration import FOLDER_SOURCES as FOLDER_SOURCES
 from .entry_declaration import SPEC_DEFAULTS as SPEC_DEFAULTS
 from .entry_declaration import TYPES as TYPES
@@ -202,16 +205,24 @@ class EntrySettings:
         ``<section>.<key>`` -> value, for every setting that has one.
     sources
         ``<section>.<key>`` -> one of :data:`SOURCES`.
+    device_default
+        ``{"declared": "cuda", "reason": ...}`` when nobody named a device and the default
+        ``cuda`` was replaced by ``cpu`` (ADR 0002 AR9), for the record's
+        ``execution.device_default``; None otherwise. Not in the identity.
     """
 
     brick: str
     values: Mapping[str, object]
     sources: Mapping[str, str]
     declaration: EntryDeclaration = field(repr=False, compare=False)
+    device_default: Mapping[str, str] | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "values", MappingProxyType(dict(self.values)))
         object.__setattr__(self, "sources", MappingProxyType(dict(self.sources)))
+        if self.device_default is not None:
+            frozen = MappingProxyType(dict(self.device_default))
+            object.__setattr__(self, "device_default", frozen)
 
     def record(self) -> dict[str, dict[str, object]]:
         """Return the run record's ``settings`` part: every key's value and source.
@@ -327,6 +338,7 @@ def resolve_settings(
     inputs: object | None = None,
     recorded: Mapping[str, object] | None = None,
     notebook_device: str | None = None,
+    cuda_problem: Callable[[], str | None] | None = None,
 ) -> EntrySettings:
     """Return the entry's settings: the values given, then what else may fill one, else refuse.
 
@@ -341,7 +353,14 @@ def resolve_settings(
     recorded
         An earlier output's settings (``<section>.<key>`` -> value), source ``record``.
     notebook_device
-        The notebook card's device (``"cpu"`` or ``"cuda"``); None outside the notebook.
+        The notebook card's device (``"cpu"`` or ``"cuda"``); None outside the notebook. Not
+        used by a brick with a default device.
+    cuda_problem
+        Returns why the brick's library (or this route) cannot compute on the GPU, None when it
+        can. Needed by a brick whose default device is ``cuda``, and called, once, only when
+        nobody named a device: ``cpu`` is then used where the GPU is not usable, with
+        :attr:`EntrySettings.device_default` and an :class:`EntryDeviceWarning`. A device that was
+        named is never replaced: the brick refuses a ``cuda`` it cannot use.
 
     Raises
     ------
@@ -384,6 +403,7 @@ def resolve_settings(
             pending.append(declared)
     if problems:
         raise entry_setting_invalid(problems)
+    replaced = _settle_device(declaration, values, sources, cuda_problem)  # conditions read it
     _fix_conditional(pending, given, values, sources, inputs)
     missing = [
         MissingSetting(d.key, _allowed_text(d, inputs), d.help)
@@ -392,7 +412,38 @@ def resolve_settings(
     ]
     if missing:
         raise entry_setting_missing(declaration.brick, missing)
-    return EntrySettings(declaration.brick, values, sources, declaration)
+    return EntrySettings(declaration.brick, values, sources, declaration, replaced)
+
+
+class EntryDeviceWarning(UserWarning):
+    """Nobody named a device, and the CPU is used in place of the default GPU."""
+
+
+def device_line(reason: str) -> str:
+    """Return the sentence that says the CPU is used in place of a default ``cuda``."""
+    return f"No device was chosen and the GPU cannot be used, so the CPU is used: {reason}"
+
+
+def _settle_device(
+    declaration: EntryDeclaration,
+    values: dict[str, object],
+    sources: Mapping[str, str],
+    cuda_problem: Callable[[], str | None] | None,
+) -> dict[str, str] | None:
+    """Put ``cpu`` in place of a default ``cuda`` that cannot be used; return what was replaced."""
+    for key, value in values.items():
+        declared = declaration.settings[key]
+        if declared.name != "device" or sources[key] != SPEC_DEFAULT or value != "cuda":
+            continue
+        if cuda_problem is None:
+            raise ValueError(f"{key} is cuda by default: resolve_settings needs cuda_problem")
+        reason = cuda_problem()
+        if reason is None:
+            return None
+        values[key] = "cpu"
+        warnings.warn(device_line(reason), EntryDeviceWarning, stacklevel=3)
+        return {"declared": "cuda", "reason": reason}
+    return None
 
 
 def _allowed_text(declared: SettingDeclaration, inputs: object | None) -> tuple[str, ...]:
@@ -414,8 +465,10 @@ def settings_template(
 
     Every setting: the value given, else ``defaults.toml``'s default written out, else the Spec
     default (its citation in a comment), else, when required, ``"<CHOOSE: a | b>"`` with the
-    allowed values from the folder. Recorded facts are left out. The text is TOML that
-    ADR 0011's ``load_settings`` reads; :func:`resolve_settings` refuses a placeholder left in it.
+    allowed values from the folder. Recorded facts are left out. A default device is a comment,
+    never a value: a device that stands in a settings file was named (ADR 0002 AR9). The text is
+    TOML that ADR 0011's ``load_settings`` reads; :func:`resolve_settings` refuses a placeholder
+    left in it.
     """
     given = dict(given or {})
     sections: dict[str, dict[str, object]] = {}
@@ -448,5 +501,7 @@ def settings_template(
             key = f"{section}.{name}"
             if key in cited:
                 line = f"{line}  # Spec default: {cited[key]}"
+                if name == "device":
+                    line = f"# {line}"
         lines.append(line)
     return "\n".join(lines) + "\n"

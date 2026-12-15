@@ -10,6 +10,13 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **A default device `cuda` for fiberfeatures in the shared entry (Spec ADR 0002 AR9; owner
+  decision of 15 December 2026).** When nobody named a device, `resolve_settings` uses the GPU, or
+  `cpu` where the brick's new `cuda_problem` says why it cannot: an `EntryDeviceWarning` and the
+  notebook card say so, and the record keeps it (`execution.device_default`). A named device is never replaced. The notebook card offers
+  "default (cuda, or cpu without a usable GPU)" and gives no device while it is left there;
+  `settings -o` writes that default as a comment. Every other brick's entry is unchanged, and
+  fiberfeatures' too until it declares the default. Contract §21.3.
 - **`tissue-mask` writes registered masks and their inspection outputs (Spec ADR 0015 I1, I2,
   I3; roadmap B3).** The mask file is compressed (deflate strips of `max(1, 262144 // X)` rows,
   level 6, no predictor; the same pixels), and its

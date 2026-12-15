@@ -254,11 +254,15 @@ def build_record(
     """Return a complete record (its ``identity`` computed), ready for :func:`write_entry_record`.
 
     ``settings`` is an :class:`.entry_settings.EntrySettings` (its ``record()``) or that record
-    as a mapping; ``outputs`` maps every file the entry wrote (relative path with ``/``) to its
+    as a mapping; a default device the CPU replaced is written to ``execution.device_default``
+    from the former. ``outputs`` maps every file the entry wrote (relative path with ``/``) to its
     SHA-256 (:func:`output_files`). An uncertain ``brick`` is recorded with its reason; such an
     output is never reused.
     """
     settings_record = settings.record() if hasattr(settings, "record") else settings
+    execution = dict(execution or {})
+    if (replaced := getattr(settings, "device_default", None)) is not None:
+        execution["device_default"] = replaced
     record = _plain(
         {
             "entry_version": ENTRY_VERSION,
@@ -267,7 +271,7 @@ def build_record(
             "source": source,
             "resolver": resolver,
             "settings": settings_record,
-            "execution": execution or {},
+            "execution": execution,
             "locations": locations or {},
             "outputs": dict(sorted(outputs.items())),
             "written_at": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
