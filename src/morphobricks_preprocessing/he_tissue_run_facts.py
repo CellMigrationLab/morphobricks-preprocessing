@@ -10,9 +10,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from .manifest_volume import UNKNOWN
 from .run_inputs_error import RunInputsError
 
 if TYPE_CHECKING:
+    from .recorded_sizes import RecordedSize
     from .run_inputs import Fov, RunInputs
 
 
@@ -30,13 +32,17 @@ def override_record(run: RunInputs, found: Fov) -> dict[str, object]:
 
 def pixel_size_record(run: RunInputs, image: str) -> dict | None:
     """Return the recorded X and Y sizes (information only), or None when neither has one."""
-    # As the headers and calibration.csv gave them: the mask's line keeps a null source for an
-    # unknown size (only the run manifest writes "unknown", Spec ADR 0010 VC4).
-    sizes = {size.role: size for size in run._entry(image).pixel_sizes}
+    sizes = run.pixel_sizes(image)
     found = {role: sizes.get(role) for role in ("X", "Y")}
     if all(size is None or size.value is None for size in found.values()):
         return None
-    return {
-        role: None if size is None else {k: v for k, v in size.to_dict().items() if k != "role"}
-        for role, size in found.items()
-    }
+    return {role: None if size is None else _size_record(size) for role, size in found.items()}
+
+
+def _size_record(size: RecordedSize) -> dict:
+    """Return one size as the mask's line writes it: a null source where nothing gives a size.
+
+    Only the run manifest writes ``unknown`` (Spec ADR 0010 VC4).
+    """
+    source = None if size.source == UNKNOWN else size.source
+    return {"value": size.value, "unit": size.unit, "source": source}
