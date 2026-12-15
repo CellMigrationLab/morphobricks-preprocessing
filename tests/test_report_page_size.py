@@ -88,8 +88,8 @@ def test_another_magnification_is_the_same_pixels_and_another_area(inputs):
     assert found.found == (
         "Every image has 2048 × 2048 pixels (height × width), but the size of a pixel goes from "
         "0.1 µm to 0.2 µm. By these sizes, the largest image shows 4 times the area of "
-        "the smallest (41,943 to 167,772 µm²). A larger area can hold more objects. The same object does not cover the "
-        "same number of pixels in every image." + PER_PIXEL
+        "the smallest (41,943 to 167,772 µm²). A larger area can hold more objects. The "
+        "same object does not cover the same number of pixels in every image." + PER_PIXEL
     )
     assert any("per area, not per image" in s for s in found.steps)
     assert found.steps[0].startswith("Check the pixel sizes")
