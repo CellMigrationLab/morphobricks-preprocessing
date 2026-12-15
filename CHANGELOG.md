@@ -214,6 +214,10 @@ v0.5.1: no run before v0.5.1 is read.)
   **`RunInputs.records` is now internal:** use `histograms(fovs)`, and `for_image(fov)` instead of
   `dataclasses.replace(inputs, records=...)`. A run still refuses Z-stacks, and nothing changes for
   flat images or in the output files.
+- **A run stops before any image is read when the installed morphobricks-normalization does not fit**
+  (`normalization_does_not_fit`): the run it would write could not be opened. A manifest of a later
+  version now says to update first, not to run again over it, and the refusal of an unreadable
+  manifest says that the description is kept.
 - **Two more follow-ups (owner decisions D58 and D59 of 15 December 2026).**
   - `check`, `run`, the mask step and the notebook ignore a mask file whose pairing is ambiguous
     only between images that are all excluded, as `convert --project` already did (#703). The

@@ -15,8 +15,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator, Mapping
+from dataclasses import fields
 from itertools import chain
 from types import NoneType
+
+import morphobricks_normalization
+from morphobricks_normalization.checks import IntensityCheckSettings
+from morphobricks_normalization.ranges import HistogramSettings, RangeCheck
 
 from .description_rules import REPRESENTATIONS
 from .image_qc import QC_VERSION, qc_settings
@@ -24,6 +29,8 @@ from .inventory import INVENTORY_KEY
 from .manifest_versions import RERUN
 from .records_file import check_records, encode_record
 
+_OWN_RANGE_KEYS = ("relative_path", "plane_id", "channel")
+"""The keys of a ``narrow_histogram_ranges`` entry that preprocessing adds itself."""
 LIBRARY_KEYS = {
     "histogram": ("library_version", "histogram_range", "robust_quantiles", "min_central_bins"),
     "intensity_checks": (
@@ -34,9 +41,7 @@ LIBRARY_KEYS = {
         "repeat_fold_limit",
     ),
     "narrow_histogram_ranges": (
-        "relative_path",
-        "plane_id",
-        "channel",
+        *_OWN_RANGE_KEYS,
         "histogram_range",
         "central_percentiles",
         "central_bins",
@@ -74,6 +79,29 @@ NEWER = (
     f"morphobricks-preprocessing to read this run as it is. Otherwise: {RERUN}"
 )
 """The fix of a key this version does not know."""
+
+
+def normalization_misfit() -> str | None:
+    """Say why the installed normalization's manifest keys are not version 7's, or None.
+
+    It names each key added or gone. A run made with such a package would be refused when it is
+    opened, and leaving an added key out would hide a setting that shaped its numbers.
+    """
+    installed = {
+        "histogram": HistogramSettings().to_dict(),
+        "intensity_checks": IntensityCheckSettings().to_dict(),
+        "narrow_histogram_ranges": [*_OWN_RANGE_KEYS, *(f.name for f in fields(RangeCheck))],
+    }
+    found = []
+    for entry, known in LIBRARY_KEYS.items():
+        found += [f"{entry}.{key} is new" for key in sorted(set(installed[entry]) - set(known))]
+        found += [f"{entry}.{key} is gone" for key in sorted(set(known) - set(installed[entry]))]
+    if not found:
+        return None
+    return (
+        f"The installed morphobricks-normalization {morphobricks_normalization.__version__} does "
+        f"not fit this version of preprocessing ({', '.join(found)})."
+    )
 
 
 def recorded_small_copies(value: object) -> None:

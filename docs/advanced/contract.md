@@ -340,12 +340,17 @@ An update of the software never makes a run unreadable. What names the software 
 checked to be text and never compared: `settings.histogram.library_version`,
 `intensity_checks.library_version` and `versions`. A setting that a later
 `morphobricks-normalization` adds is not asked of an older run; writing it takes a new manifest
-version. The settings of `image_qc` must be this version's when its `qc_version` is; with another
+version. An installed `morphobricks-normalization` whose keys are not exactly version 7's, one more
+or one less, is refused before any image is read (`normalization_does_not_fit`, by the plan and the
+run), and no such manifest is ever written: leaving the key out would hide a setting that shaped the
+numbers. The settings of `image_qc` must be this version's when its `qc_version` is; with another
 `qc_version` the run opens, its `image_qc.csv` must still be the file the run wrote, and its rows are
 not read.
 
 A refused manifest gives nothing to the next run, which otherwise takes the axes, exclusions, masks
-folder and settings from it: they must be given again, and the refusal says so.
+folder and settings from it: they must be given again, and the refusal says so. The description
+(`morphobricks.toml`) is a file of its own and is kept. A manifest of a later version says to update
+preprocessing first instead, because running this version into the same folder would replace it.
 
 "Always, may be null" means that the key is there in every manifest and its value may be null.
 
