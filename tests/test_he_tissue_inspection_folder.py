@@ -113,6 +113,8 @@ def test_the_folder_is_the_one_the_shared_writer_gives_for_every_image_at_once(r
     rng = np.random.default_rng(3)
     planes = {image: rng.integers(0, 256, (3, 40, 50), np.uint8) for image in (A, B)}
     fovs = {fov.relative_path: fov for fov in run.fovs()}
+    rule, stains = helper.current_rule("he_tissue_v2"), rng.random((2, 40, 50), np.float32)
+    parts = helper.TissueComponents(*(rng.random((4, 40, 50)) < 0.3))
 
     def write(folder, images):
         writer = InspectionWriter(
@@ -126,6 +128,9 @@ def test_the_folder_is_the_one_the_shared_writer_gives_for_every_image_at_once(r
                 writer.channel(KEYS[image], "input", plane, source={"image": image}, **facts)
                 writer.overlay(KEYS[image], "tissue", plane, [region],
                                source={"mask": "HET"}, **facts)  # fmt: skip
+            sums = pictures.plane_shown(planes[image], *stains, parts)
+            for item, render in pictures.shown_pictures(sums, rule).items():
+                writer.keyed(KEYS[image], item, render, source={"image": image})
         writer.finish([KEYS[image] for image in images])
 
     write(tmp_path / "at once", (A, B))
@@ -454,7 +459,10 @@ def test_each_pictures_source_is_that_of_the_masks_line(run, route):
     }
     mask = {"mask": "HET", "path": f"HET/{A}", "rule": "he_tissue_v1",
             "mask_sha256": line["output"]["content_sha256"]}  # fmt: skip
-    expected = {"input": image, "tissue": {**mask, **image}}
+    left_out = {"channel_index": 1, "regions": ["nuclei", "red_cells", "background"]}
+    stain = {**image, "rule": "he_tissue_v1"}
+    expected = {"input": image, "tissue": {**mask, **image}, "stain_hematoxylin": stain,
+                "stain_eosin": stain, "excluded": {**mask, **image, **left_out}}  # fmt: skip
     assert [e["source"] for e in files_of.values()] == [
         expected[e["item"]] for e in files_of.values()
     ]
