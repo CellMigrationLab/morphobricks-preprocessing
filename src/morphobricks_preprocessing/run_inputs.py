@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import hashlib
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -90,10 +90,7 @@ from .run_inputs_checks import (
     refuse_stale_images,
     verifying,
 )
-from .run_inputs_error import (
-    DescriptionRequiredError,
-    ZarrNotInstalledError,
-)
+from .run_inputs_error import DescriptionRequiredError, ZarrNotInstalledError
 from .run_inputs_error import RunInputsError as RunInputsError  # re-exported (moved)
 from .run_inputs_groups import GroupInputs
 from .run_inputs_image import LazyImage as LazyImage  # re-exported (moved)
@@ -301,8 +298,9 @@ class RunInputs(
         output: Path,
         experiment_root: str | os.PathLike | None,
         masks_root: str | os.PathLike | None,
+        reader: Callable[[Path, RunManifest], tuple[PlaneRecord, ...]] = read_records,
     ) -> RunInputs:
-        """Read the manifest and the files it names, checking their SHA-256."""
+        """Read the manifest and the files it names, checking their SHA-256 (the table last)."""
         manifest, digest = _manifest(output)
         check_table_version(output, manifest)  # a version 5 run: refused with the fix
         table = published_path(output, OUTPUT_FILENAME, manifest.histogram_table_sha256)
@@ -333,7 +331,7 @@ class RunInputs(
             experiment_root=root,
             masks_root=None if masks is None else Path(masks).resolve(),
             manifest=manifest,
-            records=read_records(table, manifest),
+            records=reader(table, manifest),
             manifest_sha256=digest,
         )
 

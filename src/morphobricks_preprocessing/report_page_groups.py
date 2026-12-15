@@ -13,41 +13,78 @@ then left out, and said so.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 import numpy as np
 from morphobricks_normalization.fitting import ChannelScopeIncompleteError
 
 from .intensity import cumulative_share, repeat_distributions
-from .report import group_summaries
+from .report import group_summaries, pooled_summary
 from .report_page_model import Curve, RepeatGroups
+
+if TYPE_CHECKING:
+    from .histogram_pools import RepeatPools
 
 CURVE_POINTS = 128
 """Points kept of one repeat's curve at most."""
 PERCENTILES = (1.0, 99.8)
 """The percentiles shown beside each repeat's median (the intensity checks' own)."""
+NO_ROWS = "No pooled values: the histogram table has no rows."
+PARTIAL = (
+    "No pooled values per repeat: in some repeat a channel is in only some planes, and it is "
+    "never pooled over the planes that have it without your choice (A_SCOPE_INCOMPLETE). The "
+    "curves leave out such repeats too."
+)
 
 
 def repeat_groups(records: Sequence[object]) -> RepeatGroups:
     """Return each biological repeat's pooled summaries and curves, per channel."""
     records = list(records)
     if not records:
-        return RepeatGroups(note="No pooled values: the histogram table has no rows.")
+        return RepeatGroups(note=NO_ROWS)
     note = ""
     try:
         summaries = tuple(group_summaries(records, "biological_repeat", PERCENTILES))
     except ChannelScopeIncompleteError:
         summaries = ()
-        note = (
-            "No pooled values per repeat: in some repeat a channel is in only some planes, and "
-            "it is never pooled over the planes that have it without your choice "
-            "(A_SCOPE_INCOMPLETE). The curves leave out such repeats too."
-        )
+        note = PARTIAL
     channels = sorted({c for record in records for c in record.channels})
     curves = {
         channel: tuple(
             _curve(condition, repeat, pooled)
             for condition, found in repeat_distributions(records, channel).items()
             for repeat, pooled in found.items()
+        )
+        for channel in channels
+    }
+    return RepeatGroups(summaries, curves, note)
+
+
+def pooled_groups(pools: RepeatPools) -> RepeatGroups:
+    """Return what :func:`repeat_groups` returns, from the repeats pooled row by row.
+
+    The same summaries, curves and note, in the same order, from :class:`.histogram_pools.
+    RepeatPools` (the report page's table read in parts) instead of every row at once.
+    """
+    groups = pools.groups()
+    if not groups:
+        return RepeatGroups(note=NO_ROWS)
+    summaries, note = (), PARTIAL
+    if not pools.partial():
+        note = ""
+        summaries = tuple(
+            pooled_summary(
+                key, channel, (planes, n, planes - n), pools.pooled(key, channel), PERCENTILES
+            )
+            for key, planes, having in groups
+            for channel, n in sorted(having.items())
+        )
+    channels = sorted({channel for _, _, having in groups for channel in having})
+    curves = {
+        channel: tuple(
+            _curve(key[0], key[1], pooled)
+            for key, planes, having in groups
+            if having.get(channel) == planes and (pooled := pools.pooled(key, channel)) is not None
         )
         for channel in channels
     }
@@ -72,4 +109,4 @@ def _curve(condition: str, repeat: str, pooled: object) -> Curve:
     )
 
 
-__all__ = ["CURVE_POINTS", "PERCENTILES", "repeat_groups"]
+__all__ = ["CURVE_POINTS", "PERCENTILES", "pooled_groups", "repeat_groups"]
