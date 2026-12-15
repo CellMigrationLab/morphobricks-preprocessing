@@ -1381,7 +1381,9 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    tagged from their headers with no click are untagged again: their header is a proposal to
    confirm, as before; your own tags stay): folders with identical
    headers are tagged together; the list of those folders, where one can be tagged on its own,
-   is one click away. On a saved experiment whose images were
+   is one click away. Ticking it on a published strict description before the first unit is
+   tagged is kept while this notebook is open, also when the folder is checked again; a notebook
+   opened again shows the published mode until that unit is tagged. On a saved experiment whose images were
    re-exported with their channels in another order, tag that folder again in the new order:
    each saved channel that moved is listed (*DNA: ctrl/rep1 channel 1 → channel 2*) with
    **Yes, these are the new positions**. Only that click records the change (experiment-v1

@@ -163,6 +163,8 @@ v0.5.1: no run before v0.5.1 is read.)
 - **Four small follow-ups (owner decisions of 15 December 2026).**
   - A Z projection is no longer stopped by a mask that could only belong to excluded images. A
     mask that could belong to an image in use still stops it (#694).
+  - In the per-unit tag grid, ticking fast mode on a published strict description before its first
+    unit is tagged is kept when the folder is checked again in the same notebook (#688).
 - **The report page says what the design allows, and no longer overstates it.** Biological
   repeats are the declared repeat groups (9 conditions of 3 repeats are 3 biological repeats, not
   27). "At a glance" starts with whether conditions can be compared. A missing pixel size asks to
