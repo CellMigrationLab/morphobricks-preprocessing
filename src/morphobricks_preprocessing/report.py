@@ -21,6 +21,7 @@ from .axes import AxisMapping, AxisReview, axis_length_ranges, axis_name
 from .dataset import BalanceTable
 from .discovery import DiscoveryResult
 from .discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
+from .manifest_volume import AXIS_UNCALIBRATED
 from .run.preflight import Preflight
 from .run.result import RunResult
 from .run.workers import SERIAL_REASONS
@@ -57,6 +58,13 @@ def issue_counts(issues: Iterable[ValidationIssue]) -> str:
         if counts[severity]
     ]
     return ", ".join(parts)
+
+
+def checks_found(issues: Sequence[ValidationIssue]) -> tuple[str, str]:
+    """Return a run's icon and counts; a missing pixel size alone does not look like a problem."""
+    if issues and {issue.code for issue in issues} == {AXIS_UNCALIBRATED}:
+        return "ℹ️", "no problems found, pixel size not known"
+    return "⚠️" if issues else "✅", issue_counts(issues)
 
 
 def label_tree(discovery: DiscoveryResult) -> str:

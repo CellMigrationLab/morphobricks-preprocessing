@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import html
 import traceback
-from collections.abc import Sequence
 from dataclasses import replace
 
 import ipywidgets as widgets
@@ -19,7 +18,6 @@ from . import notebook_style as ui
 from .axes import AxisReview
 from .axis_review import review_axes
 from .dataset_run import EARLIER_RUN_CHANGED, plan_preprocessing, preprocess_dataset
-from .manifest_volume import AXIS_UNCALIBRATED
 from .notebook_options import (
     _WIDE,
     HISTOGRAM_RANGE_OPTIONS,
@@ -40,11 +38,11 @@ from .notebook_render import _bins_help, _label, blocked_line, change_lines, iss
 from .notebook_report_link import ReportLink, warnings_summary
 from .notebook_run_attempt import _RunAttempt
 from .notebook_run_settings import _RunSettingsFile
-from .report import issue_counts, rebuild_line
+from .report import checks_found, rebuild_line
 from .run import Preflight, RunResult
 from .run.modes import AUTO
 from .run.workers import available_memory, max_ram_needed, memory_is_physical
-from .validation import ValidationIssue, has_errors, plural
+from .validation import has_errors, plural
 
 READING = "Reading images"
 
@@ -560,7 +558,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             ("✏️", f"{len(result.changed):,}", "changed images"),
             ("🗑️", f"{len(result.removed):,}", "images removed"),
             ("⛔", f"{len(result.excluded):,}", "excluded images"),
-            (*_checks_found(result.issues), "checks"),
+            (*checks_found(result.issues), "checks"),
         ]
         self.run_tiles.value = ui.tiles(tiles)
 
@@ -574,10 +572,3 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         if wait.label != READING:
             wait.phase(READING, total)
         wait.step(done, total, path)
-
-
-def _checks_found(issues: Sequence[ValidationIssue]) -> tuple[str, str]:
-    """Return the checks tile's icon and text; a missing pixel size alone is not a problem."""
-    if issues and {issue.code for issue in issues} == {AXIS_UNCALIBRATED}:
-        return "ℹ️", "no problems found, pixel size not known"
-    return "⚠️" if issues else "✅", issue_counts(issues)
