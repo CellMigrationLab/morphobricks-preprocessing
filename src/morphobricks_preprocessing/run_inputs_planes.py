@@ -109,6 +109,6 @@ class PlaneInputs:
         if count > 1:
             raise RunInputsError(
                 f"{entry.relative_path} is a Z-stack ({count} Z planes), and no plane is chosen "
-                f"for you: give z, from 0 to {count - 1}."
+                f"for you: give z, from 0 to {count - 1}, or request planes with z_indices."
             )
         return 0

@@ -52,12 +52,12 @@ def run(tmp_path):
     return make_described_run(tmp_path / "run", VALID["v01"].data)
 
 
-def _record(run, patch_size=128, brick=BRICK, outputs=None, experiment=None):
+def _record(run, patch_size=128, brick=BRICK, outputs=None, experiment=None, **asked):
     inputs = RunInputs.open(run.output, experiment_root=experiment)
     declaration = read_declaration("demo", DEFAULTS, DECLARED)
     settings = resolve_settings(declaration, {"common": {"patch_size": patch_size}}, inputs=inputs)
     channels = tuple(inputs.fovs()[0].channel_ids)
-    resolved = inputs.resolve_request(Request(channels))
+    resolved = inputs.resolve_request(Request(channels, **asked))
     images = [selection.relative_path for selection in resolved.require()]
     return entry.build_record(
         brick=brick,
@@ -82,11 +82,11 @@ def _compute(run, output, **changes):
 def test_a_first_run_publishes_then_an_identical_one_reuses(run):
     output = entry.check_output_place(entry.default_output(run.output, "demo"), run.output)
     assert output.name == "output__demo"
-    assert entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(3,)) is None
+    assert entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(5,)) is None
     published, record = _compute(run, output)
     assert published and not list(output.parent.glob(".output__demo.staging-*"))
     before = {p: p.stat().st_mtime_ns for p in output.iterdir()}
-    result = entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(3,))
+    result = entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(5,))
     assert result.reused and result.output == output
     assert result.record["identity"] == record["identity"]
     assert {p: p.stat().st_mtime_ns for p in output.iterdir()} == before  # nothing written
@@ -99,13 +99,27 @@ def test_a_changed_setting_is_output_exists_naming_it(run):
     output = entry.default_output(run.output, "demo")
     _compute(run, output)
     with pytest.raises(EntryError) as raised:
-        entry.reuse_or_refuse(output, _record(run, 64), supported_resolver_versions=(3,))
+        entry.reuse_or_refuse(output, _record(run, 64), supported_resolver_versions=(5,))
     assert raised.value.code == "ENTRY_OUTPUT_EXISTS"
     assert "settings.common.patch_size" in raised.value.subjects
     library = copy.deepcopy(BRICK)
     library["libraries"]["numpy"]["record_sha256"] = "2" * 64  # same version, another RECORD
     with pytest.raises(EntryError, match="brick.libraries.numpy.record_sha256"):
-        entry.reuse_or_refuse(output, _record(run, brick=library), supported_resolver_versions=(3,))
+        entry.reuse_or_refuse(output, _record(run, brick=library), supported_resolver_versions=(5,))
+
+
+def test_other_images_are_another_output(run):
+    # ADR 0007 "The run record" and ADR 0002 AR12: the record holds the request's fov_scope.
+    output = entry.default_output(run.output, "demo")
+    _, record = _compute(run, output)
+    keys = tuple(fov.key for fov in RunInputs.open(run.output).fovs())
+    scope = record["resolver"]["fov_scope"]
+    assert (scope["fov_subset"], scope["fovs"]) == ("all", sorted(list(key) for key in keys))
+    some = _record(run, fov_subset=keys[:1])
+    with pytest.raises(EntryError, match="resolver.fov_scope") as raised:
+        entry.reuse_or_refuse(output, some, supported_resolver_versions=(5,))
+    assert raised.value.code == "ENTRY_OUTPUT_EXISTS"
+    assert "resolver.fov_scope.scope_digest" in raised.value.subjects
 
 
 def test_another_thread_setting_is_recorded_but_reused(run):
@@ -117,7 +131,7 @@ def test_another_thread_setting_is_recorded_but_reused(run):
     again = _record(run, brick=threads)
     assert again["brick"]["threads"] == threads["threads"]  # recorded
     assert again["identity"] == record["identity"]
-    result = entry.reuse_or_refuse(output, again, supported_resolver_versions=(3,))
+    result = entry.reuse_or_refuse(output, again, supported_resolver_versions=(5,))
     assert result.reused
 
 
@@ -139,7 +153,7 @@ def test_a_damaged_output_is_incomplete_and_kept(run, damage):
     else:
         record.write_text(record.read_text(encoding="utf-8").replace("128", "64"), "utf-8")
     with pytest.raises(EntryError) as raised:
-        entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(3,))
+        entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(5,))
     assert raised.value.code == "ENTRY_OUTPUT_INCOMPLETE"
     assert output.exists()  # never deleted
 
@@ -150,14 +164,14 @@ def test_uncertain_identities_are_refused(run):
     editable = dict(BRICK, uncertain="demo: editable install")
     with pytest.raises(EntryError, match="Install a released demo") as raised:
         entry.reuse_or_refuse(
-            output, _record(run, brick=editable), supported_resolver_versions=(3,)
+            output, _record(run, brick=editable), supported_resolver_versions=(5,)
         )
     assert raised.value.code == "ENTRY_IDENTITY_UNCERTAIN"
     data = json.loads((output / entry.ENTRY_FILENAME).read_text(encoding="utf-8"))
     data["entry_version"] = 9
     (output / entry.ENTRY_FILENAME).write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(EntryError, match="entry version 9") as raised:
-        entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(3,))
+        entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(5,))
     assert raised.value.code == "ENTRY_IDENTITY_UNCERTAIN"
 
 
@@ -170,7 +184,7 @@ def test_a_first_run_under_an_uncertain_identity_is_published_and_never_reused(r
     assert "Install a released demo" in str(caught[0].message)
     assert published and record["brick"]["uncertain"] == "demo: editable install"
     with pytest.raises(EntryError, match="computed under an uncertain identity"):
-        entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(3,))
+        entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(5,))
 
 
 def test_no_warning_when_the_record_is_not_written(run, tmp_path):
@@ -212,7 +226,7 @@ def test_an_uncertain_library_is_named_on_first_write_and_in_the_refusal(run):
         f"The output {output} is written, but its code identity is uncertain"
     )
     with pytest.raises(EntryError) as raised:
-        entry.reuse_or_refuse(output, _record(run, brick=brick), supported_resolver_versions=(3,))
+        entry.reuse_or_refuse(output, _record(run, brick=brick), supported_resolver_versions=(5,))
     assert raised.value.code == "ENTRY_IDENTITY_UNCERTAIN"
     assert "(eggy: RECORD missing)" in raised.value.message
     assert raised.value.fix.startswith("The library eggy 2.0 is installed without a RECORD file")
@@ -232,7 +246,7 @@ def test_a_moved_experiment_is_reused_only_when_content_verified(run, tmp_path, 
     moved = run.experiment.rename(tmp_path / "elsewhere")
     # The run verified content: a moved folder with equal content is reused (E6).
     reused = entry.reuse_or_refuse(
-        output, _record(run, experiment=moved), supported_resolver_versions=(3,)
+        output, _record(run, experiment=moved), supported_resolver_versions=(5,)
     )
     assert reused.reused
     # Known by fingerprint only: never reused from another location.
@@ -245,7 +259,7 @@ def test_a_moved_experiment_is_reused_only_when_content_verified(run, tmp_path, 
     monkeypatch.setattr(entry, "source_part", fingerprints)
     with pytest.raises(EntryError, match="was not content-verified") as raised:
         entry.reuse_or_refuse(
-            output, _record(run, experiment=moved), supported_resolver_versions=(3,)
+            output, _record(run, experiment=moved), supported_resolver_versions=(5,)
         )
     assert raised.value.code == "ENTRY_IDENTITY_UNCERTAIN"
 
@@ -256,7 +270,7 @@ def test_of_two_publications_exactly_one_wins(run):
     second, _ = _compute(run, output)
     assert (first, second) == (True, False)
     assert not list(output.parent.glob(".output__demo.staging-*"))  # the loser's removed
-    assert entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(3,)).reused
+    assert entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(5,)).reused
 
 
 def test_the_output_place_is_checked(run, tmp_path):

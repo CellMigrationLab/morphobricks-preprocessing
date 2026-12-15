@@ -835,17 +835,18 @@ It gives:
   of a mask file the mask step has not checked (§15; `mask_representation.json`) is refused with
   `MaskUncheckedError` (`A_MASK_UNCHECKED`); the error classes carry the Spec code as `code`. `ChannelNotFoundError` is `A_SCOPE_INCOMPLETE`: one rule and one code for a channel that no image has and for one that some images lack, and its message names the image. `section_digests()` returns a copy of the manifest's `experiment_description.section_digests` (SHA-256 of the `conditions`, `channels`, `repeats` and `masks` sections; the published file is not read again). They are checked before any consumer sees them: reading the manifest refuses a record that does not hold exactly those four sections, each 64 lowercase hexadecimal digits, with `ManifestSectionDigestsError` (a `ManifestFormatError`, `code = "manifest_section_digests_malformed"`), and `open` recomputes the digests of the published description whose SHA-256 it checked and refuses any section recorded otherwise with `SectionDigestMismatchError` (a `RunInputsError`, `code = "manifest_section_digest_mismatch"`); each message starts with its code and names the field. The recorded digests are never filled in, repaired or replaced by the recomputed ones. `open` likewise recomputes `channel_coverage` from that description (`channel_plan.channel_coverage`) and refuses a manifest recording any other (a biological repeat missing, extra or with another entry) with `ChannelCoverageMismatchError` (a `RunInputsError`, `code = "manifest_channel_coverage_mismatch"`), naming the field and each repeat that differs; nothing is repaired. The unit records of `experiment_description.units` are checked the same way: reading the manifest refuses a record that is not an object with `repeat`, `condition` and `technical_repeat` (non-empty text), `channels` (a list of channel IDs) and `image_type_header_verified` (true or false), or with a field the writer does not write, with `ManifestUnitRecordError` (a `ManifestFormatError`, `code = "manifest_unit_record_malformed"`); `open` refuses a record that names no unit of the published description, a unit recorded twice or not at all, other `channels` or `channels_from` than the unit's, and a declared `rgb_header_override` recorded for a unit not declared `rgb`, missing for one declared `rgb` or other than the description's, with `UnitRecordMismatchError` (a `RunInputsError`, `code = "manifest_unit_record_mismatch"`). Each message names the unit record (`experiment_description.units[i]`) and the field; nothing is filled in or skipped.
 
-- **The request resolver (resolver contract version 3, `RESOLVER_VERSION`; Spec ADR 0002
-  "Resolver contract version 3", experiment-v1 §4.5b and ADR 0005).** `resolve_request(request)`
+- **The request resolver (resolver contract version 5, `RESOLVER_VERSION`; Spec ADR 0002
+  "Resolver contract version 3" to "version 5", experiment-v1 §4.5b, ADR 0005 and ADR 0010).** `resolve_request(request)`
   is the one
   interpreter of a described run for an analysis, on every route (a brick's direct run and a run
   through MorphoFeature alike; `run_inputs_request`, `run_inputs_resolve`). A `Request` names
   canonical channel IDs, masks by ID with a role (`objects` or `region`) and, for a `binary`
   mask used as objects, the explicit `binary_mask_policy` (`connected_components`,
   experiment-v1 §4.5c), the planes (`plane`, one selection per (t, z), or `volume`, every Z of
-  one t), the consumer's `Capabilities` (`rgb_support`, `volume_support`,
+  one t), the images it covers (`fov_subset`) and the Z planes it reads (`z_indices`; both in
+  "Version 5" below), the consumer's `Capabilities` (`rgb_support`, `volume_support`,
   `parent_labels_support`, all False by default) and the explicit `device` (`cpu` or `cuda`; recorded, never chosen here). It returns
-  an immutable, picklable `ResolvedRequest`: one `FovSelection` per position (the unchanged key,
+  an immutable, picklable `ResolvedRequest`: one `FovSelection` per image covered (the unchanged key,
   `repeat_group`, `condition_id`, `technical_repeat_id`, the unit's declared `image_type`
   (`rgb` or `channels`, the position's `Fov.image_type`), the C
   index of every requested channel **in that image** (`channel_indices`, `index_of`), the masks
@@ -853,8 +854,31 @@ It gives:
   the `PlaneSelection`s to read), the `refusals`, the `coverage` of every biological repeat per
   channel and mask (`full`, `partial`, `unavailable`; experiment-v1 §8) and the `Provenance`
   (the resolver version, the description's SHA-256 and section digests as the manifest recorded
-  them, the request, and `mask_conversions`). A refused request has no selections: no subset is
-  taken. **Version 3 (Spec ADR 0005):** a `MaskRequest` is identified by `(mask_id, role)`, and
+  them, the request, `mask_conversions` and `fov_scope`). A refused request has no selections: no
+  subset is taken. **Version 5** (version 4 was never released):
+  - `Request.fov_subset` (Spec ADR 0002 AR12) is None, every image of the run, or a non-empty tuple
+    of FOV keys exactly as `Fov.key` gives them. Only the user chooses them: the resolver and the
+    bricks never build the list from what is missing. Everything is then about those images alone:
+    the selections, the counts of every refusal, and the coverage (no row for a repeat without a
+    chosen image). `RunInputs.open` still checks every file of the run. A key the run does not have
+    is `A_FOV_NOT_IN_RUN` (`FovNotInRunError`), the only refusal then given, with no coverage and
+    `fov_scope` None; a brick passes it on word for word.
+  - `Request.z_indices` (Spec ADR 0010 VZ11, VC13) is None or a non-empty, strictly increasing tuple
+    of `int` from 0 (no NumPy integer), only with `planes = "plane"`: that request selects exactly
+    those Z planes of every time point of every image covered, and needs no `volume_support`. A Z
+    plane an image does not have is `A_Z_INDEX_NOT_IN_IMAGE` (`ZIndexNotInImageError`), one per such
+    image, with nothing selected. A `plane` request without it on a Z-stack is
+    `A_VOLUME_NOT_SUPPORTED`, one per Z-stack: no plane is chosen for the consumer.
+  - `Provenance.fov_scope` (`run_inputs_scope.FovScope`) says what was covered, for a refused request
+    too. Its `as_record()` has the keys `fov_subset` (`all` or `explicit`), `selected`, `run_images`,
+    `repeats` (`repeat_group`, `selected`, `run_images`), `selected_biological_repeats` (not the N of
+    a comparison), `fovs`, `excluded`, `z_indices` and `scope_digest`, in that order. A brick writes
+    it unchanged under `fov_scope` in its run record, sends the same `fov_subset` and `z_indices` in
+    every request of one analysis, and reuses or adds to an output or a cache entry only when its
+    `scope_digest` is the same. `resolver_part` (§21) writes it, so it is part of the entry's
+    identity.
+
+  **Version 3 (Spec ADR 0005):** a `MaskRequest` is identified by `(mask_id, role)`, and
   a consumer sends one entry per use (each object set, each region or fraction use, a fraction
   being a `region`) without merging them; a mask ID may appear in any number of entries.
   Entries of one `(mask_id, role)` with the same conversion collapse into one `MaskSelection`,
@@ -873,7 +897,7 @@ It gives:
   copies as is under `mask_conversions` in its run record. A `binary_mask_policy` on a position
   with more than one Z plane is `A_VOLUME_NOT_SUPPORTED` (one refusal per such position, naming
   it), for a `plane` or a `volume` request, with or without `volume_support`; the labeller
-  labels 2-D planes only. Consumers accept exactly the resolver versions they support (`{3}`),
+  labels 2-D planes only. Consumers accept exactly the resolver versions they support (`{5}`),
   checked with normalization's `contracts.refuse_resolver_version` (Spec ADR 0005 BM10). Every
   applicable refusal is reported, each a `Refusal(code, subject, message, files)`:
   `A_SCOPE_INCOMPLETE` for a channel or mask some or all images lack ("present in k of n
@@ -885,8 +909,9 @@ It gives:
   `masks.check_object_set` also raises for an in-memory object set that is not a plain integer
   `numpy.ndarray`), `A_RGB_NOT_SUPPORTED` (`rgb` units without `rgb_support`) and
   `A_VOLUME_NOT_SUPPORTED` (`VolumeNotSupportedError`, the resolver contract's own code: a
-  volume without `volume_support`, and a conversion of a Z-stack; built only by
-  `run_inputs_request.volume_refusals`). `ResolvedRequest.require()` returns the selections or raises the first
+  volume without `volume_support`, then a Z-stack asked for as planes without `z_indices`, then a
+  conversion of a Z-stack; built only by `run_inputs_refusals.volume_refusals`), and last
+  `A_Z_INDEX_NOT_IN_IMAGE` (`run_inputs_refusals.z_index_refusals`). `ResolvedRequest.require()` returns the selections or raises the first
   refusal's error class with every refusal in its text. The resolver reads the manifest, the
   published description and `mask_representation.json` only (both read on every call; the
   parse of the same bytes is reused, by content, so a file rewritten since is parsed again): no
@@ -904,7 +929,7 @@ It gives:
   `device` is checked for its spelling only and recorded in the provenance; the consumer refuses
   `cuda` without a GPU and never switches. A malformed request (a channel ID twice, one mask ID
   as objects with two conversions, an unknown role,
-  policy, plane kind or device, a policy on a mask that is not `binary` or in a `region` role
+  policy, plane kind or device, a malformed `fov_subset` or `z_indices`, a policy on a mask that is not `binary` or in a `region` role
   (on a `parent_labels` mask the message says it is never converted),
   channels or masks not a tuple of `str` IDs or of `MaskRequest`, a capability that is not a
   `bool`) is a `ValueError`, not a refusal. Every run the resolver sees is described: a run
@@ -985,7 +1010,7 @@ last), the resolver's records (`Request`, `MaskRequest`, `Capabilities`, `Resolv
 `described_images`, and those of the Spec ADR 0005 helpers (`masks.binary.label_binary`,
 `masks.check_object_set`, `mask_rules.refuse_not_instances`, `refuse_binary_values`,
 `check_binary_values`, `mask_conversion.check_class_image`, `mask_lineage.content_sha256`,
-`run_inputs_request.volume_refusals`); the exported error classes; `RunMode`'s fields and
+`run_inputs_refusals.volume_refusals`); the exported error classes; `RunMode`'s fields and
 `RunResult.workers`; and the root export `histogram_metrics`. A change to any of them changes
 that test, this section and the CHANGELOG together.
 
@@ -2355,7 +2380,7 @@ is what MorphoFeature's own scaling record and CellPatcher's `normalization_sett
 what MorphoEmbed's record is compared with, so it is kept. ADR 0012 also lists "the
 `scope_digest` of `fovs`" (ADR 0002 AR12), but that digest covers the request's `fov_subset`
 mode (`all` or `explicit`) and its `z_indices`, which `fit_scaling` is not given (its `fovs` is a
-list of keys either way, and the resolver here is contract version 3, without `fov_subset`), so
+list of keys either way), so
 it is not recorded rather than recorded with a guessed mode.
 
 **Border rule** (`border_labels`, `border_rule`). The non-zero labels with a pixel on the image

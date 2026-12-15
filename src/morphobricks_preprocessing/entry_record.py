@@ -199,16 +199,20 @@ def source_part(
 def resolver_part(provenance: object) -> dict[str, object]:
     """Return the ``resolver`` part: the resolver's ``Provenance`` as plain data, as is.
 
+    ``fov_scope`` is the scope's ``as_record()`` (Spec ADR 0002 AR12), so its ``scope_digest`` is
+    part of the output's identity (ADR 0007): a run over other images is not reused.
     ``mask_conversions`` holds each conversion's ``as_record()`` with no key changed (ADR 0005
     BM10).
     """
     conversions = [c.as_record() for c in provenance.mask_conversions]
+    scope = provenance.fov_scope
     return {
         "resolver_version": provenance.resolver_version,
         "description_sha256": provenance.description_sha256,
         "section_digests": dict(provenance.section_digests),
         "request": _plain(dataclasses.asdict(provenance.request)),
         "mask_conversions": _plain(conversions),
+        "fov_scope": None if scope is None else scope.as_record(),
     }
 
 
