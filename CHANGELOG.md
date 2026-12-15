@@ -124,8 +124,11 @@ v0.5.1: no run before v0.5.1 is read.)
   own rules and the rows before it, digests it column by column, summarises each image when its
   last plane is read and pools each repeat's pixels per channel as the rows come
   (`histogram_pools.PoolBuilder`, equal to normalization's `PooledHistogram` bit for bit). Its
-  peak memory no longer grows with the number of images (PEAK_AFTER). Every output is
-  byte-identical; a table it cannot read so is read whole, as before. Contract §9.5.
+  peak memory no longer grows with the number of images' histograms: the mask step's peak
+  (`tracemalloc`) went from 3.6 to 0.26 GiB at 600 images and from 7.1 to 0.33 GiB at 1,200; what
+  is left grows by about 85 kB per image (the manifest, the QC rows, the image summaries).
+  Every output is byte-identical; a table it cannot read so is read whole, as before.
+  Contract §9.5.
 - **Run manifest version 7 (Spec ADR 0009).** Every run writes `consumer_check`: `{"consumer":
   null, "available": [...]}` without a pick, the checked record with one. Versions 7, 6 and 5
   are read; a version 6 run's rows are reused (same table version) and the next run writes
