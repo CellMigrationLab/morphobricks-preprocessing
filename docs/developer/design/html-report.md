@@ -58,6 +58,23 @@ applicable, assessed, unassessed and flagged entities are shown where they can b
 from the records; coverage is never inferred from the absence of a warning or note. Unlike
 MorphoCoverage, an unassessed section stays on the page and says why.
 
+### 3a. What the page says first (report audit of 15 December 2026, step 1)
+
+A microscopist's and a biologist's reading of ten real reports found the numbers right and some
+sentences wrong or missing. `report_page_design` words, from recorded facts only:
+
+| Topic | Rule |
+|---|---|
+| Biological repeats | The declared repeat groups (as `discovery_report.repeats_text`, issue #456), never condition × repeat folder. Without declared groups: "not declared". |
+| Can conditions be compared? | Said in "At a glance" and "Conditions", from the number of repeats per condition only: one repeat can describe a difference, not show that it is reproducible. A channel imaged in fewer repeats than its condition is named. No condition is compared and no test is made. |
+| Missing pixel size | *Please check*, with what it prevents and how to state it. |
+| Notes | `NOTE_CODES` (hard links, near-square pixels, planes read in blocks, SVS baseline only) are listed as notes and do not count as warnings. The run's own report is unchanged. An error is never a note. |
+| Masks | *Format checked*, never green: the representation is checked, not whether the mask fits its image. |
+| Objects without a partner | "Cells without any Nuclei: 660 of 1,632 (40 %)", from the relationships' own counts; no share is judged. |
+| Z projection | Said in "The data" when the manifest records one. |
+
+The plane size in pixels is still missing: no record holds it (a manifest change).
+
 Coverage of the intensity checks is counted from the summaries and the recorded settings:
 
 - image outliers: groups (condition, biological repeat, channel) with fewer than `min_images`

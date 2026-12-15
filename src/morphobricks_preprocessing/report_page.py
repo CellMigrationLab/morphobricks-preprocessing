@@ -16,6 +16,7 @@ from pathlib import Path
 
 from .discovery_report import REPORT_HTML_FILENAME
 from .report_kit import card, chip, esc, json_island, page_html
+from .report_page_design import comparison_text
 from .report_page_model import PageInputs, Vignettes
 from .report_page_more import (
     conditions_section,
@@ -74,8 +75,8 @@ def vignettes_html(vignettes: Vignettes) -> str:
     return body
 
 
-def _glance(sections: Sequence[Section]) -> str:
-    """Return the "At a glance" card: each section's chips and headline, linked."""
+def _glance(sections: Sequence[Section], comparison: str) -> str:
+    """Return the "At a glance" card: ``comparison``, then each section's chips and headline."""
     rows = []
     for section in sections:
         if not section.headline:
@@ -90,8 +91,9 @@ def _glance(sections: Sequence[Section]) -> str:
     return (
         '<section class="card" id="glance"><h2>At a glance</h2><p class="key">Two kinds of '
         "chip: what was found (no warnings, please check, problem) and how much could be "
-        "checked (partly checked, not assessed). Green only when every check could be made "
-        f"and found nothing.</p>{''.join(rows)}</section>"
+        "checked (format checked, partly checked, not assessed). Green only when every check could be made "
+        "and found nothing.</p><p><strong>Can conditions be compared?</strong> "
+        f"{esc(comparison)}</p>{''.join(rows)}</section>"
     )
 
 
@@ -110,7 +112,8 @@ def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
         limits_section(),
         provenance_section(inputs, outputs),
     ]
-    cards = [_glance(sections)] + [card(s.key, s.title, s.chips, s.intro, s.body) for s in sections]
+    cards = [_glance(sections, comparison_text(inputs))]
+    cards += [card(s.key, s.title, s.chips, s.intro, s.body) for s in sections]
     nav = [("glance", "At a glance")] + [(s.key, s.title) for s in sections]
     folder = inputs.manifest.experiment_root.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
     header = (

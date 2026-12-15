@@ -135,6 +135,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **The report page says what the design allows, and no longer overstates it.** Biological
+  repeats are the declared repeat groups (9 conditions of 3 repeats are 3 biological repeats, not
+  27). "At a glance" starts with whether conditions can be compared. A missing pixel size asks to
+  be checked; hard links, near-square pixels, block reading and the SVS baseline are notes, not
+  warnings. Masks read "Format checked", never green, and cells without a nucleus are said in
+  words. Z projections are named. Only `report.html` changes.
 - **The mask step reads the histogram table in parts (roadmap A3).** Writing the report page
   again, it held every row of `plane_histograms.parquet` as dense histograms at once (about
   3.6 GiB for 600 three-channel 16-bit images, 7.1 GiB for 1,200). It now reads the table in

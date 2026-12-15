@@ -1,0 +1,217 @@
+"""What the report page says first about the experiment (report audit of 15 December 2026).
+
+What these tests hold: biological repeats are the declared repeat groups, never condition x
+repeat; one repeat per condition is said to be descriptive only; a channel missing from some
+repeats, a missing pixel size and a Z projection are said; notes are not warnings; and masks
+whose format was checked are never green.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+
+from morphobricks_preprocessing import links
+from morphobricks_preprocessing.description import Repeat
+from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
+from morphobricks_preprocessing.mask_scan import PairRelation
+from morphobricks_preprocessing.report_page import render_page
+from morphobricks_preprocessing.report_page_design import (
+    NOTE_CODES,
+    comparison_text,
+    design_text,
+    pixel_size_text,
+    projection_text,
+    repeat_count,
+    sort_issues,
+)
+from morphobricks_preprocessing.report_page_more import mask_content_lines, masks_section
+from morphobricks_preprocessing.report_page_sections import data_section, images_section
+from morphobricks_preprocessing.report_page_source import recorded_page_inputs
+from morphobricks_preprocessing.report_page_vignettes import vignettes
+from morphobricks_preprocessing.testing import make_clean_run
+
+
+@pytest.fixture(scope="module")
+def inputs(tmp_path_factory):
+    run = make_clean_run(
+        tmp_path_factory.mktemp("design"), axes="CYX", shape=(2, 32, 32), mask_types=("Cells",)
+    )
+    none = lambda *_: vignettes((), run.experiment, None, False)  # noqa: E731
+    found = recorded_page_inputs(run.output, run.experiment, ((), (None, "")), none)
+    page = (run.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
+    assert "Can conditions be compared?" in page
+    return found
+
+
+def _design(inputs, repeats: dict[str, dict[str, str]], channels=None):
+    """``inputs`` with ``repeats`` (repeat ID -> condition -> folder), one image per folder.
+
+    ``channels`` gives the channel IDs of one repeat ID's images, when they differ.
+    """
+    entry = inputs.manifest.files[0]
+    member = next(iter(next(iter(inputs.description.repeats.values())).members.values()))
+    condition = next(iter(inputs.description.conditions.values()))
+    names = sorted({c for members in repeats.values() for c in members})
+    description = replace(
+        inputs.description,
+        conditions={c: replace(condition, source_folder=c) for c in names},
+        repeats={
+            group: Repeat(
+                True,
+                "2026-12-15",
+                {c: replace(member, source_repeat=folder) for c, folder in members.items()},
+            )
+            for group, members in repeats.items()
+        },
+    )
+    files = tuple(
+        replace(
+            entry,
+            relative_path=f"{c}/{folder}/a.tif",
+            labels=(c, folder, "single"),
+            channel_ids=(channels or {}).get(group, entry.channel_ids),
+        )
+        for group, members in repeats.items()
+        for c, folder in members.items()
+    )
+    manifest = replace(inputs.manifest, files=files)
+    return replace(inputs, manifest=manifest, description=description)
+
+
+NINE = {f"r{n}": {f"c{i}": f"Day{n}" for i in range(1, 10)} for n in (1, 2, 3)}
+
+
+def test_nine_conditions_of_three_repeats_are_three_biological_repeats(inputs):
+    found = _design(inputs, NINE)
+    assert repeat_count(found) == 3
+    assert design_text(found) == "9 conditions, 3 biological repeats in each"
+    section = data_section(found)
+    assert "27 biological" not in section.headline + section.body
+    assert "<span>biological repeats: <b>3</b></span>" in section.body
+
+
+def test_repeats_are_counted_by_declared_group_not_by_folder_name(inputs):
+    crossed = {"Day1": {"A": "r1", "B": "r2"}, "Day2": {"A": "r2", "B": "r1"}}
+    assert repeat_count(_design(inputs, crossed)) == 2
+    own_names = {"Day1": {"A": "a1", "B": "b1"}}
+    assert repeat_count(_design(inputs, own_names)) == 1
+
+
+def test_without_declared_repeats_none_are_counted(inputs):
+    found = replace(inputs, description=None)
+    assert repeat_count(found) is None
+    assert "not declared" in design_text(found)
+    assert comparison_text(found).startswith("Not known")
+    assert "<b>not declared</b>" in data_section(found).body
+
+
+@pytest.mark.parametrize(
+    ("repeats", "start"),
+    [
+        ({"r1": {"A": "x"}}, "This run has one condition"),
+        ({"r1": {"A": "x", "B": "x"}}, "Describe only."),
+        ({"r1": {"A": "x", "B": "x"}, "r2": {"A": "y"}}, "Not for every condition. B has"),
+        (NINE, "The design has 9 conditions, 3 biological repeats in each"),
+    ],
+)
+def test_what_the_design_allows_is_said(inputs, repeats, start):
+    assert comparison_text(_design(inputs, repeats)).startswith(start)
+
+
+def test_a_channel_imaged_in_fewer_repeats_is_named(inputs):
+    found = _design(inputs, NINE, {"r2": ("DNA", "pMLC"), "r1": ("DNA",), "r3": ("DNA",)})
+    text = comparison_text(found)
+    assert (
+        "Channel pMLC was imaged in only 1 of the 3 biological repeats of each condition." in text
+    )
+    assert "Channel DNA" not in text
+    uneven = {"r1": {"A": "x", "B": "x"}, "r2": {"A": "y", "B": "y"}, "r3": {"A": "z"}}
+    text = comparison_text(_design(inputs, uneven, {"r3": ("DNA",), "r1": ("DNA", "E")}))
+    assert "Channel E was not imaged in every biological repeat of A (1 of 3), B (1 of 2)." in text
+
+
+def test_a_missing_pixel_size_asks_to_be_checked(inputs):
+    assert pixel_size_text(inputs) == ""
+    entry = inputs.manifest.files[0]
+    bare = replace(entry, pixel_sizes=tuple(s for s in entry.pixel_sizes if s.role != "X"))
+    files = (bare, *inputs.manifest.files[1:])
+    found = replace(inputs, manifest=replace(inputs.manifest, files=files))
+    assert pixel_size_text(found).startswith("The pixel size is missing for 1 of ")
+    quiet = {"issues": [], "excluded": []}
+    section = data_section(replace(found, run_report=quiet))
+    assert section.chips == ("check",)
+    assert "Pixel size missing for 1 image." in section.headline
+    assert data_section(replace(inputs, run_report=quiet)).chips == ("ok",)
+
+
+def test_notes_are_not_warnings_and_an_error_is_never_a_note(inputs):
+    assert links.HARD_LINKED in NOTE_CODES
+    note = {"severity": "warning", "code": links.HARD_LINKED, "message": "other names"}
+    files = {"severity": "warning", "code": "non_tiff_file", "message": "8 files"}
+    error = {**note, "severity": "error"}
+    assert sort_issues([note, files, error]) == ([files, error], [note])
+    section = data_section(replace(inputs, run_report={"issues": [note], "excluded": []}))
+    assert section.chips == ("ok",)
+    assert section.headline.endswith("no warning and 1 note recorded.")
+    assert "other names" in section.body
+
+
+def test_a_projection_is_said(inputs):
+    assert projection_text(inputs) == ""
+    record = {"method": "max", "images": [{"z_range": [0, 3]}, {"z_range": [0, 5]}]}
+    found = replace(inputs, manifest=replace(inputs.manifest, projection=record))
+    assert projection_text(found).startswith("maximum projections along Z, each made from 3 to 5")
+    assert "The images are Z projections." in data_section(found).headline
+
+
+def _pair(child, parent, none, outside=0, relation="inside", direct=True):
+    evidence = {
+        "children": 1000,
+        "inside": 1000 - outside,
+        "outside_parents": outside,
+        "parents_with_0_children": none,
+        "parents_with_1_child": 900,
+        "parents_with_2_children": 60,
+        "parents_with_3_or_more_children": 12,
+    }
+    return PairRelation(child, parent, relation, direct, evidence)
+
+
+def test_cells_without_a_nucleus_are_said_in_words(inputs):
+    class Report:
+        relationships = (
+            _pair("Nuclei", "Cells", 660, 3),
+            _pair("Nuclei", "Cells2", 5, 0, "same_objects"),
+        )
+
+    masks = replace(
+        inputs.masks, relationships=Report(), declared=(("cells", "Cells", "instances"),)
+    )
+    assert mask_content_lines(masks) == [
+        "cells without any Nuclei: 660 of 1,632 (40 %)",
+        "Nuclei outside every cells: 3 of 1,000 (less than 1 %)",
+    ]
+
+
+def test_checked_masks_are_never_green(inputs):
+    section = masks_section(inputs)
+    assert "ok" not in section.chips
+    every = replace(
+        inputs.masks, files=tuple(replace(f, state="checked") for f in inputs.masks.files)
+    )
+    section = masks_section(replace(inputs, masks=every))
+    assert section.chips == ("format",)
+    assert "whether they fit the images was not checked" in section.headline
+
+
+def test_images_that_were_not_compared_are_said_so(inputs):
+    section = images_section(inputs, "")
+    assert section.headline.startswith("images not compared with each other (no group has ")
+    assert section.chips == ("partial",)  # saturation was checked
+
+
+def test_the_comparison_comes_before_every_section(inputs):
+    page = render_page(inputs, ())
+    assert page.index("Can conditions be compared?") < page.index('class="glance-row"')

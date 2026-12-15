@@ -59,7 +59,13 @@ repeats, images to check with a few small previews, the image QC measures, the m
 conditions, what the page cannot tell, and the provenance. Each section carries two kinds of
 label: what was found (no warnings, please check, problem) and how much could be checked
 (partly checked, not assessed). A green label means every applicable check was made and found
-nothing; with too few images or repeats, the section says the check was not made.
+nothing; with too few images or repeats, the section says the check was not made. Masks are
+never green: "Format checked" means the files hold the kind of mask you declared, not that the
+outlines fit the images.
+
+The summary starts with **Can conditions be compared?** It looks only at how many biological
+repeats each condition has. With one, you can describe a difference but not show that it is
+reproducible. Notes (for example, how a large file was read) are listed apart from warnings.
 
 Read it as a description, not a verdict:
 
