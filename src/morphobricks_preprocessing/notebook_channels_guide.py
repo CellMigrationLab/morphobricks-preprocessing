@@ -86,6 +86,8 @@ class ChannelGuide:
         self.renders = 0
         """How many times the form was rebuilt (a dropdown change never rebuilds it)."""
         self._building = False
+        self.owner: tuple[object, str] | None = None
+        """The draft and published file the user's unsubmitted choices were made on."""
         self.same = widgets.ToggleButtons(options=[("Yes", YES), ("No", NO)], value=None)
         self.same.observe(lambda _: self._answered(), "value")
         self.narrow = widgets.ToggleButtons(options=NARROW_OPTIONS, value=None)
@@ -123,6 +125,7 @@ class ChannelGuide:
         question is answered (review of #546, F1).
         """
         self.pending = {}
+        self.owner = None
         self.message.value = ""
         answers = self.grid.store.answers()
         found = scope_of_draft(answers, layouts)
@@ -147,6 +150,57 @@ class ChannelGuide:
         else:
             self.draft_note.value = ""
 
+    def unsubmitted(self) -> tuple | None:
+        """Return what the user chose here and has not submitted (None when nothing).
+
+        An answer or a row nobody submitted has no effect on anything; it is only in this form
+        (owner decision D59 of 15 December 2026, as the tick of fast mode in #688).
+        """
+        if self.owner is None or self.pre_answered:
+            return None
+        return self.owner, self.same.value, self.narrow.value, dict(self.pending)
+
+    def restore(self, kept: tuple | None, layouts: Sequence) -> None:
+        """Show the unsubmitted choices again after the folder was checked again.
+
+        Kept only for the draft and published file they were made on. What no longer fits the
+        images read now (other channels or image type: no such row, another number of channels,
+        a label that is gone) is dropped, and the card says so; nothing is saved.
+        """
+        grid = self.grid
+        if kept is None or kept[0] != grid.matrix.tick_of(grid.store.answers()):
+            return
+        _, same, narrow, pending = kept
+        scope = WHOLE if same == YES else narrow if same == NO else None
+        units = grid.store.answers().units
+        rows = {r.key: r for r in form_rows(layouts, units, scope)} if scope else {}
+        fits = bool(rows) and not self._waiting(counts(layouts, units))
+        usable = {
+            key: tags
+            for key, tags in pending.items()
+            if fits
+            and key in rows
+            and len(tags) == rows[key].count
+            and all(tag is None or tag in grid.labels for tag in tags)
+        }
+        if fits:
+            self._building = True
+            try:
+                self.same.value, self.narrow.value = same, narrow
+            finally:
+                self._building = False
+            self.pending = usable
+            self._changed_from_draft()
+            self.owner = kept[0]
+        if not fits or len(usable) < len(pending):
+            what = "Your answer" if not fits else "Some of your rows"
+            self.draft_note.value = ui.status(
+                "warn",
+                f"{what} (not submitted yet) no longer fit the folder's images "
+                "(other channels or image type): dropped.",
+                ["Answer the question again and check the rows before Submit."],
+            )
+
     @property
     def scope(self) -> str | None:
         """Return the answer: :data:`WHOLE`, :data:`REPEAT`, :data:`UNIT`, or None (not yet)."""
@@ -162,6 +216,7 @@ class ChannelGuide:
             return
         self.message.value = ""
         self._changed_from_draft()
+        self.owner = self.grid.matrix.tick_of(self.grid.store.answers())
         self.render()
 
     def _changed_from_draft(self) -> None:
@@ -319,6 +374,7 @@ class ChannelGuide:
         """Note one dropdown of a row in the form; no draft write, no redraw of the page."""
         drops = self.drops.get(key, [])
         self.pending[key] = [d.value for d in drops]
+        self.owner = self.grid.matrix.tick_of(self.grid.store.answers())
         self._changed_from_draft()
         if key in self.notes:
             self.notes[key].value = self._note(self.pending[key], FROM_CHOICE)
