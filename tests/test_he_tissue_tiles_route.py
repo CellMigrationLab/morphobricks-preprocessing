@@ -12,6 +12,7 @@ image changed between passes. TC9: neither route switches to the other by itself
 
 from __future__ import annotations
 
+import gc
 import os
 import tracemalloc
 
@@ -165,6 +166,7 @@ def test_tc7_the_tiled_route_reads_only_windows_and_bands_in_order(tmp_path, mon
 
 
 def _peak(run, geometry):
+    gc.collect()
     tracemalloc.start()
     try:
         result = he_tissue_mask(

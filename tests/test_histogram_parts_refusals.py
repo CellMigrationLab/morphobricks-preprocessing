@@ -12,6 +12,7 @@ version or a module that cannot be imported sends the page to the whole read, lo
 from __future__ import annotations
 
 import dataclasses
+import gc
 import logging
 import sys
 import tracemalloc
@@ -206,6 +207,7 @@ def test_pools_of_many_repeats_of_wide_histograms_take_their_values_not_their_pl
             assert hist.representatives.size and int((hist.counts > 0).sum()) > 35000
             rows.append(_Row(repeat, hist))
     pools = RepeatPools()
+    gc.collect()
     tracemalloc.start()
     try:
         for row in rows:

@@ -10,6 +10,7 @@ does not grow with the plane's area; and masks that cannot be read within the li
 
 from __future__ import annotations
 
+import gc
 import math
 import tracemalloc
 from types import SimpleNamespace
@@ -215,6 +216,7 @@ def test_a_memory_limit_that_is_not_a_whole_number_of_bytes_is_refused(tmp_path,
 
 
 def _peak(inventory, root, limit):
+    gc.collect()
     tracemalloc.start()
     try:
         report = scan_masks(inventory, root, memory_limit=limit)
@@ -255,6 +257,7 @@ def test_the_binary_rule_on_every_label_stays_within_the_limit(tmp_path):
     description = SimpleNamespace(masks={"Region": binary})
     (found,) = inventory.files
     assert plan_file(found, inventory.folder, root.resolve(), limit).route == WINDOWED
+    gc.collect()
     tracemalloc.start()
     try:
         refused = binary_refusals(description, inventory, root, memory_limit=limit)
@@ -306,6 +309,7 @@ def test_the_whole_plane_plan_bounds_the_scan_of_the_most_labels(tmp_path, dtype
     )
     (found,) = [f for f in inventory.files if f.mask_type == "Cells"]
     alone = plan_file(found, inventory.folder, root.resolve(), estimate).estimate
+    gc.collect()
     tracemalloc.start()
     try:
         binary_refusals(description, inventory, root, memory_limit=alone)

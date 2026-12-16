@@ -451,6 +451,15 @@ v0.5.1: no run before v0.5.1 is read.)
   **With zarr 2 (Python 3.11), v0.10.1 read an empty gzip chunk file without an error,** in the
   cached reads of windows: its pixels were leftover memory. Now an empty chunk file is refused.
   zarr 3 is not affected. Releases before v0.10.1 were not tried.
+- **The memory plan of an OME-Zarr read could be too small (#701).** zarr makes small Python
+  objects for every chunk it reads, and reads that follow each other leave some behind until
+  Python collects them. The plans did not count them. With many small chunks, a read used up to
+  94,509 bytes more than its plan. The plans of a plane, a window and a mask window now add
+  768 KiB once, instead of 256 KiB. These plans, and the plan of every channel of a plane, add 3 KiB
+  less the chunk's size for each chunk smaller than 3 KiB. For a limit of 1 GiB this is about
+  0.05 % more. A run's plan, with a histogram, is unchanged, so its blocks and image QC values do
+  not move.
+
 - **An image stored over several TIFF files was counted once per file, without a warning (#733).
   Releases v0.2.0 to v0.10.1 are affected.** Some programs store one image over several files, and
   each of these files opens as the whole image. With all of them in the experiment folder, one

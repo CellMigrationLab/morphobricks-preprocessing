@@ -9,6 +9,7 @@ the whole table; and its peak memory no longer grows with the number of images.
 
 from __future__ import annotations
 
+import gc
 import tracemalloc
 
 import numpy as np
@@ -178,6 +179,7 @@ def test_the_mask_step_never_reads_the_whole_table(tmp_path, monkeypatch):
 
 
 def _peak(output) -> int:
+    gc.collect()
     tracemalloc.start()
     try:
         recorded_page_inputs(output, None, ((), (None, "")))

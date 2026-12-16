@@ -5,6 +5,7 @@ band), the finite scan of a float block holds a mask, and ``planes.plane_layout`
 term to the estimate of a whole plane and of a block (contract §19).
 """
 
+import gc
 import tracemalloc
 
 import numpy as np
@@ -34,6 +35,7 @@ SHAPES = [
 def peak_of_add(pixels):
     """Return the peak of extra memory (bytes) while one block is added to the QC sums."""
     qc = PlaneQc(pixels.shape, pixels.dtype)
+    gc.collect()
     tracemalloc.start()
     try:
         before = tracemalloc.get_traced_memory()[0]

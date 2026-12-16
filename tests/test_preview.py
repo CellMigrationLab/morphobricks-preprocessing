@@ -1,5 +1,6 @@
 """Safe display (design section 2): reduced first, bounded in memory, never guessing."""
 
+import gc
 import tracemalloc
 
 import numpy as np
@@ -47,6 +48,7 @@ def test_a_20000_square_plane_is_shown_without_ever_holding_it(tmp_path):
     path = tmp_path / "big.tif"
     tifffile.imwrite(path, shape=(20000, 20000), dtype=np.uint16, metadata={"axes": "YX"})
     assert path.stat().st_size > 700 * MiB  # 800 MB of pixels (written sparse)
+    gc.collect()
     tracemalloc.start()
     try:
         shown = read_plane(path, AxisMapping("YX", "YX"), max_side=THUMBNAIL_SIDE)
@@ -64,6 +66,7 @@ def test_a_large_zarr_plane_is_read_in_blocks_for_display(tmp_path):
     path = write_ngff(tmp_path / "big.zarr", pixels, axes="yx", chunks=(512, 512))
     expected = pixels.copy()
     del pixels
+    gc.collect()
     tracemalloc.start()
     try:
         shown = read_plane(path, AxisMapping("YX", "YX"), max_side=DETAIL_SIDE)

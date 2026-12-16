@@ -1,5 +1,6 @@
 """A lazy image's ``__array__`` refuses ``copy=False`` and fills one array (#453)."""
 
+import gc
 import tracemalloc
 
 import numpy as np
@@ -61,6 +62,7 @@ def test_a_plane_of_another_shape_is_refused_never_broadcast():
 def test_the_peak_is_about_one_result(dtype):
     image = lazy()
     nbytes = np.prod(SHAPE) * np.dtype(dtype or np.uint16).itemsize
+    gc.collect()
     tracemalloc.start()
     try:
         np.asarray(image, dtype=dtype)

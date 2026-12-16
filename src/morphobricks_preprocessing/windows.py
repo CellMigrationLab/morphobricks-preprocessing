@@ -401,7 +401,7 @@ def _zarr_source(
         for target, c in zip(targets, channels, strict=True):
             target[...] = pixels[c - low]
 
-    return _Source(layout, groups, read, window_memory.OPEN_BYTES, cached is not None)
+    return _Source(layout, groups, read, window_memory.ZARR_OPEN_BYTES, cached is not None)
 
 
 def _read_zarr_chunks(

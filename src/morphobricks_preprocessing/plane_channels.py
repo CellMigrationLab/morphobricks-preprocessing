@@ -233,7 +233,10 @@ def _decode_memory(
 
 def _zarr_memory(layout: PlaneLayout, count: int) -> int:
     """Bound the memory of reading ``count`` channels of an OME-Zarr plane whole."""
-    return (count + 1) * _plane_nbytes(layout) + ZARR_COPIES * layout.page_nbytes + OPEN_BYTES
+    chunk = math.prod(layout.page_shape) * layout.dtype.itemsize
+    objects = window_memory.zarr_objects(layout.page_nbytes // chunk, chunk)
+    chunks = ZARR_COPIES * layout.page_nbytes + objects
+    return (count + 1) * _plane_nbytes(layout) + chunks + OPEN_BYTES
 
 
 def _checked(layout: PlaneLayout, channel_count: int | None, path: str | os.PathLike) -> int:
