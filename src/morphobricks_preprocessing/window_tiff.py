@@ -27,7 +27,7 @@ from .planes import (
     _page_index,
     _tiff_blocking,
 )
-from .tiff_pieces import _box_pieces, _read_tiff_box
+from .tiff_pieces import _box_pieces, _piece_count, _read_tiff_box
 from .window_source import Bounds, Cached, WindowCompressionError, WindowLayoutError, _Source
 
 
@@ -94,6 +94,7 @@ def _tiff_source(
             page = series.pages[index]
             if page is None:
                 continue  # reading it is refused
+            _piece_count(page, path)  # every piece has a size in the header
             pieces = _box_pieces(page.keyframe, layout.blocking, (where[0], where[1]), box)
             counts = page.databytecounts
             largest = max([largest, *(int(counts[piece]) for piece, *_ in pieces)])

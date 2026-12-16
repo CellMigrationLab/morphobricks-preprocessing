@@ -162,8 +162,12 @@ each failed plane: `<image>, plane t=<T>, z=<Z>, c=<C> (channel <ID>): <cause>`,
 image does not have left out, the channel ID from the description, `;`-separated, by image in
 sorted order and then in the order the planes are read; once a channel fails the image's
 remaining planes are still measured so that every failed one is named, and none of its rows is
-staged. An image that cannot be read plane by plane at all (or, with content verification,
-hashed) is named with its cause alone (`<image>: <cause>`). The message names at most 20 failed
+staged. A TIFF strip or tile that decodes to fewer pixels than its place in the page is such a
+failure, with every version of `tifffile` (#723; from 2026.11.12 it fills them with zeros),
+and so is a page whose header does not list all its strips or tiles. One exception: missing rows of
+a black-and-white image or mask with CCITT (fax) compression are read as zeros, with every version
+of `tifffile`, because its decoder does not say how many rows it found. An image that cannot be
+read plane by plane at all (or, with content verification, hashed) is named with its cause alone (`<image>: <cause>`). The message names at most 20 failed
 planes per image, in that order, followed by `and <N> more in <image>` and "The run report lists
 every failed plane." (owner decision of 17 November 2026); the run report lists every one under
 `unreadable_planes` (image: every failed plane, the same for any number of workers). The issue's
@@ -545,17 +549,17 @@ It gives:
   decoded once for all of them, and only one page is held at a time. Before any pixel is
   read, `read_plane` raises `PlaneMemoryError` when the bound of that whole read
   (`plane_channels.xyc_plane_memory`) is over the limit: for TIFF the result, the decoded
-  page, the encoded bytes tifffile holds twice while it decodes the page (each page read
-  sized from its own byte counts), per decoding
-  thread one encoded and five decoded strips or tiles and the codec's state, and the parsed
-  header; for OME-Zarr the result, every chunk the plane touches three times and the plane
-  zarr returns. The bound depends on the machine: it counts tifffile's decoding threads,
-  which tifffile sets from the CPU count (or `TIFFFILE_NUM_THREADS`), so one plane can be
-  accepted on one computer and refused at the same limit on another. The bound is measured (tracemalloc, and peak RSS on Linux) for deflate,
+  page (each page read sized from its own byte counts), per decoding thread one encoded and two
+  decoded strips or tiles (for JPEG two encoded and three decoded, and five decoded for
+  pixels not stored in whole bytes) and the codec's state, and the parsed header; for OME-Zarr the result, every chunk the plane
+  touches three times and the plane zarr returns. The bound depends on the machine: it counts
+  tifffile's decoding threads, which tifffile sets from the CPU count (or
+  `TIFFFILE_NUM_THREADS`), so one plane can be accepted on one computer and refused at the same
+  limit on another. The bound is measured (tracemalloc, and peak RSS on Linux) for deflate,
   deflate with a predictor, LZMA and uncompressed TIFF and for OME-Zarr; a TIFF stored with any
   other compression is refused from its header before any pixel is read
-  (`CompressionNotBoundedError`, *Codecs* below). The values are
-  bitwise those of reading each channel alone;
+  (`CompressionNotBoundedError`, *Codecs* below). The values are bitwise those of reading each
+  channel alone;
 - `read_window(fov, *, t, z, bounds, channels, level=0, memory_limit=...)` (owner decisions of
   14 November 2026): an exact window of one plane as a `(C, h, w)` array of the
   stored values, in the stored pixel type, bitwise the same as that slice of `read_plane`.
