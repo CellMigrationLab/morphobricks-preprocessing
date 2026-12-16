@@ -876,7 +876,8 @@ It gives:
     it unchanged under `fov_scope` in its run record, sends the same `fov_subset` and `z_indices` in
     every request of one analysis, and reuses or adds to an output or a cache entry only when its
     `scope_digest` is the same. `resolver_part` (§21) writes it, so it is part of the entry's
-    identity.
+    identity; the order in which the request names the images is not. `ENTRY_OUTPUT_EXISTS` says what
+    each of the two outputs covers, with both modes and both digests.
 
   **Version 3 (Spec ADR 0005):** a `MaskRequest` is identified by `(mask_id, role)`, and
   a consumer sends one entry per use (each object set, each region or fraction use, a fraction

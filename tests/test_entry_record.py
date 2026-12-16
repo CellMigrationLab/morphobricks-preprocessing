@@ -19,6 +19,7 @@ from morphobricks_normalization.contracts import ResolverVersionError
 
 from code_identity_tree import install
 from morphobricks_preprocessing import RunInputs, entry_settings
+from morphobricks_preprocessing import entry_errors as errors
 from morphobricks_preprocessing import entry_record as entry
 from morphobricks_preprocessing.entry_errors import EntryError
 from morphobricks_preprocessing.entry_settings import read_declaration, resolve_settings
@@ -120,6 +121,50 @@ def test_other_images_are_another_output(run):
         entry.reuse_or_refuse(output, some, supported_resolver_versions=(5,))
     assert raised.value.code == "ENTRY_OUTPUT_EXISTS"
     assert "resolver.fov_scope.scope_digest" in raised.value.subjects
+    asked = some["resolver"]["fov_scope"]
+    assert str(raised.value) == (  # AR12 "Identity": both digests and both modes, in words
+        f"ENTRY_OUTPUT_EXISTS: {output} already holds a demo output computed with other inputs: "
+        f"resolver.fov_scope (that output was made from all {len(keys)} images; this request "
+        f"covers 1 of {len(keys)} images; fov_subset all then explicit, scope_digest "
+        f"{scope['scope_digest']} then {asked['scope_digest']}). {raised.value.fix}"
+    )
+
+
+def test_the_order_the_images_are_named_in_is_no_difference(run):
+    # Spec ADR 0002 AR12: the same images in another order are the same scope, so the same output.
+    output = entry.default_output(run.output, "demo")
+    keys = tuple(fov.key for fov in RunInputs.open(run.output).fovs())[:3]
+    _, record = _compute(run, output, fov_subset=keys)
+    again = _record(run, fov_subset=keys[::-1])
+    result = entry.reuse_or_refuse(output, again, supported_resolver_versions=(5,))
+    assert result.reused and again["identity"] == record["identity"]
+    named = [list(key) for key in keys]
+    assert record["resolver"]["request"]["fov_subset"] == named  # recorded as given
+    assert again["resolver"]["request"]["fov_subset"] == named[::-1]
+    # Without a scope to cover it, the request's own list still counts.
+    for part in (record, again):
+        part["resolver"]["fov_scope"] = None
+    assert entry.identity_digest(record) != entry.identity_digest(again)
+
+
+def test_the_refusal_says_which_images_and_planes_each_output_covers(run):
+    keys = tuple(fov.key for fov in RunInputs.open(run.output).fovs())
+    total = len(keys)
+
+    def shown(old, new):
+        scopes = [_record(run, **asked)["resolver"]["fov_scope"] for asked in (old, new)]
+        return errors.scope_shown(["resolver.fov_scope.fovs", "settings.a"], *scopes)
+
+    first, *others = shown({"fov_subset": keys[:1]}, {"fov_subset": keys[1:2]})
+    assert f"from 1 of {total} images; this request covers 1 of {total} images, not the" in first
+    assert others == ["settings.a"]
+    (first, _) = shown({}, {"fov_subset": keys})
+    assert f"covers all {total} images, chosen another way; fov_subset all then explicit" in first
+    (first, _) = shown({"z_indices": (0,)}, {})
+    assert f"from all {total} images, Z 0; this request covers all {total} images; fov" in first
+    assert errors.scope_shown(["resolver.fov_scope"], None, {}) == ["resolver.fov_scope"]
+    other = ["resolver.resolver_version"]
+    assert errors.scope_shown(other, {}, {}) == other
 
 
 def test_another_thread_setting_is_recorded_but_reused(run):

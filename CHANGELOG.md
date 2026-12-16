@@ -219,7 +219,8 @@ v0.5.1: no run before v0.5.1 is read.)
   reads (`Request.z_indices`), and `Provenance.fov_scope` records both with a `scope_digest`. New
   refusals: `A_FOV_NOT_IN_RUN` and `A_Z_INDEX_NOT_IN_IMAGE`; a Z-stack asked for as planes without
   `z_indices` is `A_VOLUME_NOT_SUPPORTED`. `A_SCOPE_INCOMPLETE` now names `fov_subset` as the fix. A
-  brick's entry record holds `fov_scope`, so an output over other images is not reused. Version 4 was
+  brick's entry record holds `fov_scope`, so an output over other images is not reused (the order they
+  are named in does not matter), and the refusal says how many images each covers. Version 4 was
   never released. A brick must accept exactly `{5}` when it moves its pin. A run still refuses
   Z-stacks; on flat images a request that names neither selects what it did before.
 - **A run stops before any image is read when the installed morphobricks-normalization does not fit**
