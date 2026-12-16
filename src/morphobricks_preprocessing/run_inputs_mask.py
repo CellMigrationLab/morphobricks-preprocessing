@@ -50,6 +50,7 @@ from .run_inputs_request import (
 )
 from .run_inputs_window import _check_planes, _coordinate
 from .windows import LEVEL, WindowPlan, check_level
+from .zarr_input import NgffError
 
 if TYPE_CHECKING:
     from .run_inputs import Fov
@@ -178,7 +179,7 @@ class MaskInputs:
             ``memory_limit``; nothing is read then.
         RunInputsError
             When ``t`` is left out and the mask has several time points; as :meth:`read_mask`,
-            and when the mask changed while it was read.
+            and when the mask changed or was deleted while it was read.
         MaskContradictsRepresentationError
             For a mask declared ``binary`` whose planes together hold two positive values.
         TypeError, IndexError, ValueError
@@ -191,20 +192,28 @@ class MaskInputs:
             raise RunInputsError(
                 f"The mask {mask.path} has {times} time points: give t, from 0 to {times - 1}."
             )
-        with open_mask(mask, folder, self.experiment_root) as opened:
-            left = _volume_memory(opened, memory_limit)
-            declared = self.description().masks.values()
-            binary = any(m.representation == BINARY for m in declared if m.source_type == mask_type)
-            shape = (depth, *_yx(mask.axes, mask.shape))
-            volume, values = np.empty(shape, dtype=mask.dtype), set()
-            for z in range(depth):
-                plane = opened.read({"Z": z, "T": t or 0}, left)
-                if binary:  # the file's values together, as the mask step checks them (BM11)
-                    values.update(np.unique(plane).tolist())
-                    check_binary_values(values, dtype=plane.dtype, path=mask.path)
-                check_labels(plane, f"the mask {mask.path}")
-                volume[z] = plane
-        if not self._mask_unchanged(self._mask_entry(mask.image, mask_type)):
+        recorded = self._mask_entry(mask.image, mask_type)
+        try:
+            with open_mask(mask, folder, self.experiment_root) as opened:
+                left = _volume_memory(opened, memory_limit)
+                declared = self.description().masks.values()
+                binary = any(
+                    m.representation == BINARY for m in declared if m.source_type == mask_type
+                )
+                shape = (depth, *_yx(mask.axes, mask.shape))
+                volume, values = np.empty(shape, dtype=mask.dtype), set()
+                for z in range(depth):
+                    plane = opened.read({"Z": z, "T": t or 0}, left)
+                    if binary:  # the file's values together, as the mask step checks them (BM11)
+                        values.update(np.unique(plane).tolist())
+                        check_binary_values(values, dtype=plane.dtype, path=mask.path)
+                    check_labels(plane, f"the mask {mask.path}")
+                    volume[z] = plane
+        except (OSError, NgffError) as exc:
+            if self._mask_unchanged(recorded):
+                raise
+            raise run_folder_stale([mask.path], "fingerprint", at_read=True) from exc
+        if not self._mask_unchanged(recorded):
             raise run_folder_stale([mask.path], "fingerprint", at_read=True)
         return volume
 

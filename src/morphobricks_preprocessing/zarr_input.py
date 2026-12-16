@@ -32,17 +32,19 @@ from __future__ import annotations
 import asyncio
 import os
 import threading
-from collections.abc import Coroutine, Iterable
+from collections.abc import Coroutine, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 import numpy as np
 
 from .physical_sizes import PhysicalSizes, ngff_physical_sizes
+from .zarr_damage import COPY_AGAIN, metadata_problem, reading_pixels
 
 ZARR_SUFFIX = ".zarr"
+_Node = TypeVar("_Node")
 
 
 class ZarrUnavailableError(ImportError):
@@ -250,10 +252,7 @@ def open_ngff_labels(path: str | os.PathLike, name: str | None = None) -> NgffIm
     if name not in names:
         raise NgffError(f"it has no label image {name!r}; its label images are {', '.join(names)}")
     labels = _labels_group(group)
-    try:
-        label_group = labels[name]
-    except KeyError as exc:
-        raise NgffError(f"the label image {name!r} listed in its metadata is missing") from exc
+    label_group = _child(labels, name, f"the label image {name!r} listed in its metadata")
     return _level0(label_group, _ome_attrs(label_group), f"{prefix}labels/{name}/", 1)
 
 
@@ -269,9 +268,8 @@ def _image_group(path: str | os.PathLike) -> tuple[str, Any, dict, int]:
     try:
         group = zarr.open_group(str(path), mode="r")
     except Exception as exc:  # zarr raises many types for damaged or foreign folders
-        raise NgffError(
-            f"it cannot be opened as a Zarr group ({type(exc).__name__}: {exc})"
-        ) from exc
+        said = metadata_problem("it cannot be opened as a Zarr group", exc)
+        raise NgffError(said) from exc
 
     prefix = ""
     meta = _ome_attrs(group)
@@ -310,10 +308,10 @@ def _level0(group, meta: dict, prefix: str, image_count: int) -> NgffImage:  # n
     if not datasets:
         raise NgffError("its multiscales metadata lists no datasets")
     dataset_path = str(datasets[0]["path"])
-    try:
-        array = group[dataset_path]
-    except KeyError as exc:
-        raise NgffError(f"the level-0 array {dataset_path!r} is missing") from exc
+    array = _child(group, dataset_path, f"the level-0 array {dataset_path!r}")
+    if not hasattr(array, "shape"):  # zarr takes an empty .zarray for a group's
+        said = f"the metadata of the level-0 array {dataset_path!r} gives no array"
+        raise NgffError(f"{said}; {COPY_AGAIN}")
     version = str(meta.get("version") or first.get("version") or "")
     axes = ngff_axes(first.get("axes"), version)
     if len(axes) != len(array.shape):
@@ -348,6 +346,9 @@ def _labels_group(group):  # noqa: ANN001, ANN202
         labels = group["labels"]
     except KeyError:
         return None
+    except Exception as exc:
+        said = metadata_problem("the metadata of its labels group cannot be read", exc)
+        raise NgffError(said) from exc
     return labels if hasattr(labels, "group_keys") else None
 
 
@@ -425,11 +426,17 @@ def read_selection(array: Any, selection: tuple) -> np.ndarray:  # noqa: ANN401
     (:func:`_read_with_own_threads`), so no buffer of the read outlives it (#354). The values
     are zarr's: the same coroutine reads the same chunks through the same codecs. zarr 2 reads
     in the calling thread.
+
+    Raises
+    ------
+    ZarrReadError
+        If a part of the selection is damaged or cannot be read; its text says what to do.
     """
-    if _zarr_major() >= 3:
-        raw = _read_with_own_threads(array.async_array.getitem(selection))
-    else:
-        raw = array[selection]
+    with reading_pixels(array, selection):
+        if _zarr_major() >= 3:
+            raw = _read_with_own_threads(array.async_array.getitem(selection))
+        else:
+            raw = array[selection]
     data = np.asarray(raw)
     return data.astype(canonical_dtype(data.dtype.newbyteorder("=")), copy=False)
 
@@ -465,8 +472,21 @@ def _run_on_own_loop(coroutine: Coroutine[object, object, object]) -> object:
         loop.set_default_executor(pool)
         return loop.run_until_complete(coroutine)
     finally:
+        _end_tasks(loop)
         loop.close()
         pool.shutdown(wait=True)
+
+
+def _end_tasks(loop: asyncio.AbstractEventLoop) -> None:
+    """End the tasks a failed read leaves behind (the other chunks'), as ``asyncio.run`` does.
+
+    Without it, Python prints "Task was destroyed but it is pending!" for each of them.
+    """
+    left = asyncio.all_tasks(loop)
+    for task in left:
+        task.cancel()
+    if left:
+        loop.run_until_complete(asyncio.gather(*left, return_exceptions=True))
 
 
 def _read_with_own_threads(coroutine: Coroutine[object, object, object]) -> object:
@@ -525,18 +545,36 @@ def _zarr_major() -> int:
     return int(_zarr().__version__.split(".")[0])
 
 
+def _child(group: Mapping[str, _Node], path: str, what: str) -> _Node:
+    """Return the array or group at ``path``; ``what`` names it in the refusals."""
+    try:
+        return group[path]
+    except KeyError as exc:
+        raise NgffError(f"{what} is missing, or its metadata is incomplete") from exc
+    except Exception as exc:  # damaged metadata: zarr raises many types, none naming a file
+        raise NgffError(metadata_problem(f"the metadata of {what} cannot be read", exc)) from exc
+
+
 def _ome_attrs(group) -> dict:  # noqa: ANN001
-    """Return the OME metadata of a group (nested under ``"ome"`` in OME-NGFF 0.5)."""
-    attrs = dict(group.attrs)
+    """Return the OME metadata of a group (nested under ``"ome"`` in OME-NGFF 0.5).
+
+    Raises
+    ------
+    NgffError
+        If they cannot be read: zarr 2 reads a group's attributes only here.
+    """
+    try:
+        attrs = dict(group.attrs)
+    except Exception as exc:  # damaged metadata: zarr raises many types, none naming a file
+        where = f" of {group.path!r}" if getattr(group, "path", "") else ""
+        said = metadata_problem(f"the metadata{where} cannot be read", exc)
+        raise NgffError(said) from exc
     ome = attrs.get("ome")
     return dict(ome) if isinstance(ome, dict) else attrs
 
 
 def _descend(group, path: str):  # noqa: ANN001, ANN202
-    try:
-        child = group[path]
-    except KeyError as exc:
-        raise NgffError(f"the image {path!r} listed in its metadata is missing") from exc
+    child = _child(group, path, f"the image {path!r} listed in its metadata")
     meta = _ome_attrs(child)
     fields = len((meta.get("well") or {}).get("images") or [])
     return f"{path}/", child, meta, fields

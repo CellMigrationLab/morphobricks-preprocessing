@@ -25,7 +25,7 @@ Nothing here computes a digest of the file's content.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -34,10 +34,12 @@ import numpy as np
 import tifffile
 
 from ..axes import AxisMapping
+from ..plane_errors import PlaneReadError
 from ..planes import DEFAULT_MEMORY_LIMIT, _open
 from ..windows import (
     LEVEL,
     Bounds,
+    WindowError,
     WindowLayoutError,
     WindowPlan,
     _plan,
@@ -47,8 +49,7 @@ from ..windows import (
     _zarr_source,
     check_level,
 )
-from ..zarr_input import open_ngff_labels
-from .header import first_series, refuse_lossy
+from .header import first_series, open_labels, refuse_lossy
 from .labels import check_labels
 from .layout import _stated, _stated_axes, _tiff_axes, _wanted_plane, _yx, check_recorded
 from .model import _YX, FOLDER, PLANE_AXES, MaskFile
@@ -170,12 +171,18 @@ class MaskWindows:
         Raises
         ------
         WindowBoundsError, WindowMemoryError, ValueError
-            As :func:`read_mask_window`, for bounds, memory and planes.
+            As :func:`read_mask_window`, for bounds, memory and planes; ``ValueError`` also for
+            a page that is damaged or stores no pixels, as :func:`.read.read_mask_plane`.
         """
         wanted = _wanted_plane(self.mask, z, t)
         z, t = (wanted[r] if self.mapping.index_of(r) is not None else None for r in ("Z", "T"))
         source, mapping, path = self.source, self.mapping, self.path
-        return _read_source(source, mapping, path, bounds, (0,), z, t, self.memory_limit)[0]
+        try:
+            return _read_source(source, mapping, path, bounds, (0,), z, t, self.memory_limit)[0]
+        except WindowError:
+            raise
+        except PlaneReadError as exc:  # a damaged part: as a plane read whole says it
+            raise ValueError(str(exc)) from exc
 
 
 @contextmanager
@@ -208,14 +215,31 @@ def _mask_source(
             series = first_series(tif, mask.path)
             refuse_lossy(series, path)
             mapping = _tiff_mapping(series, mask, path)
-            yield _tiff_source(series, mapping, path, memory_limit), mapping, path
+            yield _tiff_source(series, mapping, path, memory_limit, mask=True), mapping, path
         return
-    image, name = mask.path.rsplit("/labels/", 1)
-    labels = open_ngff_labels(experiment_root / image, name)
+    labels = open_labels(mask, experiment_root)
     check_recorded(mask, labels.axes, labels.array.shape)
     mapping = _mapping(labels.axes, labels.array.shape, labels.axes, mask)
     path = experiment_root / mask.path
-    yield _zarr_source(labels, mapping, path, memory_limit), mapping, path
+    source = _zarr_source(labels, mapping, path, memory_limit)
+    yield replace(source, read=_naming_mask(source.read, mask)), mapping, path
+
+
+class MaskReadError(PlaneReadError, ValueError):
+    """A part of an OME-Zarr mask cannot be read, usually because it is damaged."""
+
+
+def _naming_mask(read: Callable[..., None], mask: MaskFile) -> Callable[..., None]:
+    """Return ``read`` of an OME-Zarr source, its errors naming the mask as a whole read does."""
+
+    def named(*args: object) -> None:
+        try:
+            read(*args)
+        except PlaneReadError as exc:  # raised from zarr's error, whose text says what to do
+            said = f"the mask {mask.path} cannot be read: {exc.__cause__ or exc}"
+            raise MaskReadError(said) from exc
+
+    return named
 
 
 def _tiff_mapping(series: tifffile.TiffPageSeries, mask: MaskFile, path: Path) -> AxisMapping:

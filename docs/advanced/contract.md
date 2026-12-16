@@ -167,7 +167,15 @@ staged. A TIFF strip or tile that decodes to fewer pixels than its place in the 
 failure, with every version of `tifffile` (#723; from 2026.11.12 it fills them with zeros), and
 so is a page whose header does not list all its strips or tiles, unless its pixels are stored in
 one run. Each page of an uncompressed stack is read where its own header places its strips,
-whatever the first page's layout; a strip that is not stored (offset 0) is zeros (#728). Refused
+whatever the first page's layout; a strip that is not stored (offset 0) is zeros (#728). An
+image page that stores no pixels at all is therefore a plane of zeros, without a warning: TIFF
+allows it (GDAL writes such files). A mask page that stores none is refused on every route
+(`ValueError`, in a window `PlaneReadError`): it would read as a mask without objects (#731). A
+mask page with only some strips or tiles left out is read, with background there. A page in
+another file of an image stored over several files whose header gives another size or pixel
+type than the first page's (in windows and blocks also another codec or tiling) is refused
+(`PlaneReadError`), and so is a file whose pages have 0 rows or columns while its OME or
+`tifffile` metadata gives the image a size (#731). Refused
 too: a stack whose header places only its first plane, in separate strips, and an uncompressed
 page whose rows per strip hide some of the strips it lists. One exception: missing rows of a
 black-and-white image or mask with CCITT (fax) compression are read as zeros, with every version
@@ -1388,7 +1396,9 @@ verify_content=True)`, CLI `masks --verify-content`; by default the recorded run
 each mask's content SHA-256 is also taken before and after its scan and must not change.
 A mask plane of no pixels (a height or width of 0) stops the scan with a `ValueError` naming
 the mask (`mask_without_pixels`, #568): it has no labels, and would otherwise count
-as an image of its mask type and as a plane of at most one label in its kind.
+as an image of its mask type and as a plane of at most one label in its kind. A TIFF mask page
+that stores no pixels, or has a damaged part, stops it too, whether the planes are read whole or
+band by band (#731).
 Unchanged masks scanned again give the same report. The scan reads only masks whose headers are
 bound (issue #480): a header is evidence about one version of a file, so `scan_masks` given
 masks found without `bind=True` (`find_masks`; `preflight` without `bind_headers=True`)

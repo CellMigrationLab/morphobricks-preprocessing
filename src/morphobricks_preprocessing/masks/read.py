@@ -21,14 +21,14 @@ import tifffile
 from ..plane_errors import PlaneReadError
 from ..planes import DEFAULT_MEMORY_LIMIT, format_bytes
 from ..tiff_pieces import page_array, series_array
-from ..tiff_runs import with_own_header
+from ..tiff_runs import NOT_STORED, refuse_other_layout, stores_nothing, with_own_header
 from ..window_memory import OPEN_BYTES, header_bytes
+from ..zarr_damage import reading_pixels
 from ..zarr_input import (
     NgffError,
     NgffImage,
     ZarrUnavailableError,
     is_zarr_name,
-    open_ngff_labels,
 )
 from .header import (
     MaskDamagedError,
@@ -37,6 +37,7 @@ from .header import (
     _known_axes,
     _mask_header,
     first_series,
+    open_labels,
     open_tiff,
     refuse_lossy,
 )
@@ -230,9 +231,7 @@ def open_mask(
         with open_tiff(path, mask.path) as tif:
             yield OpenMask(mask, path, first_series(tif, mask.path))
     else:
-        image, name = mask.path.rsplit("/labels/", 1)
-        labels = open_ngff_labels(experiment_root / image, name)
-        yield OpenMask(mask, experiment_root / mask.path, labels)
+        yield OpenMask(mask, experiment_root / mask.path, open_labels(mask, experiment_root))
 
 
 def read_mask_planes(
@@ -309,9 +308,9 @@ def read_mask_file(
     mask = MaskFile("", "", path.as_posix(), OME_ZARR if label_image else FOLDER)
     try:
         axes, shape, dtype = _mask_header(mask, path.parent, path.parent)
-    except (MaskDamagedError, MaskLossyCodecError):
+    except (MaskDamagedError, MaskLossyCodecError, NgffError):  # they name the mask
         raise
-    except (OSError, ValueError, tifffile.TiffFileError, NgffError, ZarrUnavailableError) as exc:
+    except (OSError, ValueError, tifffile.TiffFileError, ZarrUnavailableError) as exc:
         raise ValueError(f"the mask {path} could not be opened: {exc}") from exc
     if not _known_axes(axes):
         raise ValueError(
@@ -358,6 +357,7 @@ def _read_tiff_plane(
             page = series.pages[key]
             if page is None:
                 raise ValueError(_PAGE_MISSING)
+            refuse_other_layout(page, series.keyframe, mask.path)
             pixels = page_array(page, mask.path).reshape(shape[split:])
             _check_stored([page])
         return pixels[index[split:]], kept
@@ -385,7 +385,7 @@ def _read_tiff_plane(
 
 
 def _check_stored(pages: Iterable[tifffile.TiffPage | tifffile.TiffFrame | None]) -> None:
-    """Refuse pages just decoded whose stored pixels are not all in the file.
+    """Refuse pages just decoded whose stored pixels are not all in the file, or not stored.
 
     :func:`.tiff_pieces.page_array` refuses a strip or tile that decodes to too few pixels. This
     also finds a file cut during the read and, whatever the codec, a piece that ends after the
@@ -394,11 +394,14 @@ def _check_stored(pages: Iterable[tifffile.TiffPage | tifffile.TiffFrame | None]
     Raises
     ------
     ValueError
-        If a page is missing, or the file ends before one of its strips or tiles does.
+        If a page is missing or stores no pixels at all, or the file ends before one of its
+        strips or tiles does.
     """
     for page in pages:
         if page is None:
             raise ValueError(_PAGE_MISSING)
+        if stores_nothing(page):
+            raise ValueError(NOT_STORED)
         size = os.stat(page.parent.filehandle.path).st_size
         pieces = zip(page.dataoffsets, page.databytecounts, strict=True)
         if any(count and offset + count > size for offset, count in pieces):
@@ -442,7 +445,8 @@ def _read_zarr_plane(
     array = labels.array
     itemsize = np.dtype(array.dtype).itemsize
     if not _deep(labels) or READ_FACTOR * _chunks_decoded(labels) * itemsize <= memory_limit:
-        return np.asarray(array[selection])
+        with _naming(mask), reading_pixels(array, selection):
+            return np.asarray(array[selection])
     parts = zarr_parts(labels, mask, Path(mask.path))
     needed = parts.memory_beside()
     if needed > memory_limit:
