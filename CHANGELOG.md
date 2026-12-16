@@ -373,7 +373,7 @@ v0.5.1: no run before v0.5.1 is read.)
   or newer, run preprocessing and the mask step again with this version, which names a damaged file.
   **If you stay on an older release,** install an older `tifffile` too:
   `pip install "tifffile<2026.11.12"`. Not noticed, with any version: damage that leaves the right
-  number of pixels, as in uncompressed files and some Zstandard ones. Contract §2.
+  number of pixels, as in uncompressed files and some Zstandard ones. Contract §5.
 - **Notebook cell 1 keeps refusing until the kernel restarts (#532).** After pip replaced a
   package the kernel had loaded, cell 1 asked for a restart; run again without one, pip's
   record named the release and the module's path was unchanged, so it printed **Ready** while
