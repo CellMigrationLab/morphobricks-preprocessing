@@ -62,6 +62,7 @@ from .planes import (
     format_bytes,
 )
 from .tiff_pieces import piece_decode
+from .tiff_runs import stored_in_one_run
 from .zarr_input import NgffImage, is_zarr_store
 
 OPEN_BYTES = 2 * window_memory.MIB
@@ -216,7 +217,7 @@ def _decode_memory(
     reshaped, unpredicted), the codec's own buffers for it and the codec's state, as a window
     read counts them (``window_memory``). The thread count is ``tifffile``'s for this machine.
     """
-    if page.is_contiguous:
+    if stored_in_one_run(page):
         return 0  # read straight into the page array
     counts = [int(n) for n in page.databytecounts]
     encoded, largest = sum(counts), max(counts, default=0)

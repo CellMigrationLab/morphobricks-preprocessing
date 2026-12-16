@@ -429,6 +429,6 @@ def test_no_reader_returns_pixels_that_no_piece_filled(tmp_path, monkeypatch):
     monkeypatch.setattr(tiff_pieces, "_box_pieces", lambda *args: list(boxes(*args))[:-1])
     with pytest.raises(PlaneReadError, match=gaps):
         IMAGE_ROUTES["window"](path)
-    monkeypatch.setattr(tiff_pieces, "_piece_count", lambda *args: 3)
+    monkeypatch.setattr(tiff_pieces, "piece_count", lambda *args: 3)
     with pytest.raises(PlaneReadError, match=gaps):
         IMAGE_ROUTES["plane"](path)

@@ -37,6 +37,7 @@ import tifffile
 
 from . import jpeg_piece, jpeg_stream
 from .plane_errors import PlaneReadError
+from .tiff_runs import check_tables, piece_count, stored_in_one_run, with_own_header
 from .window_memory import JPEG, PieceDecode
 
 if TYPE_CHECKING:
@@ -184,6 +185,7 @@ def _read_tiff_box(
     ``fetch`` gives the compressed pieces from a cache (module docstring).
     """
     r0, r1, c0, c1 = box
+    page = with_own_header(page, path)
     keyframe = page.keyframe
     _, _, length, width, _ = (int(n) for n in keyframe.shaped)
     unit_rows, unit_cols = blocking.unit
@@ -245,7 +247,7 @@ def _read_segment(
     compressed pieces are decoded whole (or taken from ``fetch``'s cache).
     """
     keyframe = page.keyframe
-    _piece_count(page, path)
+    piece_count(page, path)
     offset, count = int(page.dataoffsets[index]), int(page.databytecounts[index])
     if offset == 0 or count == 0:
         return None
@@ -295,33 +297,6 @@ def _whole_rows(
     except ValueError as exc:
         raise PlaneReadError(f"Part {index} of a page of {path} cannot be read: {exc}") from exc
     return count >= _stored_nbytes(keyframe, shape)
-
-
-def _piece_count(page: tifffile.TiffPage | tifffile.TiffFrame, path: str | os.PathLike) -> int:
-    """Return how many strips or tiles a page has, refusing one whose header does not list them."""
-    expected = math.prod(page.keyframe.chunked)
-    listed = min(len(page.dataoffsets), len(page.databytecounts))
-    if listed < expected:
-        raise PlaneReadError(
-            f"A page of {path} cannot be read: its header lists {listed} of its {expected} strips "
-            "or tiles. The file is damaged or incomplete: copy it again from the original."
-        )
-    return expected
-
-
-def _check_tables(page: tifffile.TiffPage | tifffile.TiffFrame, path: str | os.PathLike) -> None:
-    """Refuse a page whose header does not list every strip or tile (:func:`_piece_count`).
-
-    A page stored in one run, which tifffile reads from its first offset, may list one strip that
-    holds all of it (some writers give another number of rows per strip), or be a MetaMorph or
-    Zeiss LSM page, whose header lists the first plane only.
-    """
-    keyframe = page.keyframe
-    if keyframe.is_contiguous and len(page.databytecounts):
-        whole = len(page.databytecounts) == 1 and int(page.databytecounts[0]) >= keyframe.nbytes
-        if whole or keyframe.is_stk or keyframe.is_lsm:
-            return
-    _piece_count(page, path)
 
 
 def _decode_segment(
@@ -509,12 +484,13 @@ def page_array(page: tifffile.TiffPage | tifffile.TiffFrame, path: str | os.Path
     keyframe = page.keyframe
     empty = 0 in keyframe.shaped or keyframe.dtype is None
     if not empty:
-        _check_tables(page, path)
+        page = with_own_header(page, path)
+        check_tables(page, path)
     for index in range(len(page.dataoffsets)):
         _check_piece_extent(page, index, path)
     if keyframe.compression == JPEG:
         return read_page_pieces(page, path).reshape(keyframe.shape)
-    in_one_run = keyframe.is_contiguous or empty
+    in_one_run = empty or stored_in_one_run(page)
     if in_one_run or int(keyframe.compression) not in _COUNTED_COMPRESSIONS:
         return page.asarray()
     file = page.parent.filehandle
@@ -532,16 +508,25 @@ def series_array(series: tifffile.TiffPageSeries, path: str | os.PathLike) -> np
     """Decode every page of a series with :func:`page_array`, as ``TiffPageSeries.asarray``.
 
     A series stored in one uncompressed run is read by tifffile, which refuses a file that ends
-    before it.
+    before it. tifffile looks at where each page starts; here every strip of every page is.
 
     Raises
     ------
     PlaneReadError
-        If a page is missing, or a strip or tile of one is missing pixels.
+        If a page is missing, or a strip or tile of one is missing pixels; or if the header of a
+        stack places only its first plane, and not as one run.
     """
     if series.dataoffset is not None:
-        _check_tables(series.keyframe, path)
-        return series.asarray()
+        with_own_header(series.keyframe, path)  # refuses strips the header hides
+        check_tables(series.keyframe, path)
+        if all(stored_in_one_run(page) for page in series.pages):
+            return series.asarray()
+        if math.prod(series.shape) != len(series.pages) * math.prod(series.keyframe.shape):
+            raise PlaneReadError(
+                f"{path} cannot be read: its header says where the first plane is, in separate "
+                "strips, but not where the other planes are. Open it in the program that wrote "
+                "it and save it again, for example as OME-TIFF."
+            )
     pixels = np.empty((len(series.pages), *series.keyframe.shape), series.dtype)
     for number, page in enumerate(series.pages):
         if page is None:
@@ -575,7 +560,7 @@ def read_page_pieces(
             result[where] = segment[: depth - d, : length - h, : width - w]
         return result[where].size
 
-    pieces, lock = range(_piece_count(page, path)), threading.Lock()  # one read at a time
+    pieces, lock = range(piece_count(page, path)), threading.Lock()  # one read at a time
     with ThreadPoolExecutor(max(1, int(keyframe.maxworkers))) as pool:
         placed = sum(pool.map(place, pieces))
     _refuse_gaps(placed, result.size, path)
