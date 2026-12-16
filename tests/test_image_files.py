@@ -155,9 +155,11 @@ def test_a_recorded_header_is_read_again_when_the_file_it_names_is_added(tmp_pat
     """Alone, the renamed file opens as its own position; next to position 0, as position 0."""
     root = tmp_path / "exp"
     rest = {"renamed": {"p1.ome.tif": "cell.ome.tif"}, "skip": ["p2.ome.tif"]}
-    _ome(root / "ctrl", _images(3, c=2), _position, uuids=False, **rest)
+    write_ome(root / "ctrl", position_images(3, c=2), _position, uuids=False, **rest)
     (root / "ctrl/p0.ome.tif").rename(tmp_path / "p0.ome.tif")
-    tifffile.imwrite(root / "ctrl/own.ome.tif", _images(c=2)[0][0, 0], metadata={"axes": "CYX"})
+    tifffile.imwrite(
+        root / "ctrl/own.ome.tif", position_images(c=2)[0][0, 0], metadata={"axes": "CYX"}
+    )
     pre, again = _again(root, tmp_path / "out")
     assert all(not f.stored_in for f in pre.metadata.files)
     (tmp_path / "p0.ome.tif").rename(root / "ctrl/p0.ome.tif")
@@ -168,7 +170,7 @@ def test_a_recorded_header_is_read_again_when_the_file_it_names_is_added(tmp_pat
 
 def test_a_recorded_micromanager_header_is_read_again_when_its_second_file_is_added(tmp_path):
     root = tmp_path / "exp"
-    _micromanager(root / "ctrl", _images(t=4), 2)
+    write_micromanager(root / "ctrl", position_images(t=4), 2)
     second = root / "ctrl/exp_MMStack_Pos0_1.ome.tif"
     second.rename(tmp_path / second.name)
     pre, again = _again(root, tmp_path / "out")
@@ -189,7 +191,7 @@ def test_a_recorded_header_that_did_not_open_is_read_again(tmp_path):
 
 def test_a_header_that_names_only_its_own_file_is_reused(tmp_path):
     """As Bio-Formats writes it for one image in one file."""
-    _ome(tmp_path, _images(c=2), lambda p, t, z, c: "a.ome.tif")
+    write_ome(tmp_path, position_images(c=2), lambda p, t, z, c: "a.ome.tif")
     assert not inspect_image(tmp_path / "a.ome.tif").read_with_others
     (tmp_path / "a.ome.tif").rename(tmp_path / "b.ome.tif")
     assert inspect_image(tmp_path / "b.ome.tif").read_with_others
