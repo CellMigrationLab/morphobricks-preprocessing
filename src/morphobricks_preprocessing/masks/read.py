@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import struct
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
@@ -55,6 +56,9 @@ from .parts import (
     tiff_parts,
     zarr_parts,
 )
+
+_ADVICE = re.compile("(copy|save) (it|the (file|mask|image)) again|copy or save", re.IGNORECASE)
+"""What a message says when it already tells the reader what to do with a damaged file."""
 
 
 def read_mask(
@@ -322,11 +326,19 @@ def _check_stored(pages: Iterable[tifffile.TiffPage | tifffile.TiffFrame | None]
 
 @contextmanager
 def _naming(mask: MaskFile) -> Iterator[None]:
-    """Turn what a missing or damaged page raises into a ``ValueError`` naming the mask."""
+    """Turn what a missing or damaged page raises into a ``ValueError`` with what to do.
+
+    It names the mask, and says to copy or save it again unless the error does: ``tifffile``'s and
+    the codecs' own errors, which change with their versions, do not.
+    """
     try:
         yield
-    except (ValueError, IndexError, RuntimeError, struct.error, tifffile.TiffFileError) as exc:
-        raise ValueError(f"the mask {mask.path} cannot be read: {exc}") from exc
+    except (
+        ValueError, IndexError, RuntimeError, struct.error, tifffile.TiffFileError, PlaneReadError,
+    ) as exc:  # fmt: skip
+        said = str(exc).rstrip(".") or type(exc).__name__
+        advice = "" if _ADVICE.search(said) else ". Copy or save it again"
+        raise ValueError(f"the mask {mask.path} cannot be read: {said}{advice}") from exc
 
 
 def _together(
@@ -389,10 +401,8 @@ def _in_parts(
     parts: MaskParts, mask: MaskFile, wanted: Mapping[str, int | None], dtype: np.dtype
 ) -> np.ndarray:
     """Read a plane in parts; a missing or damaged part is a ``ValueError`` naming the mask."""
-    try:
+    with _naming(mask):
         return parts.read(wanted, dtype)
-    except PlaneReadError as exc:
-        raise ValueError(f"the mask {mask.path} cannot be read: {exc}") from exc
 
 
 def _keeps_planes_together(axes: str, shape: tuple[int, ...]) -> bool:

@@ -131,9 +131,7 @@ def first_series(tif: tifffile.TiffFile, path: str | Path) -> tifffile.TiffPageS
     Raises
     ------
     MaskDamagedError
-        If its header cannot be read, as when the file ends inside it.
-    ValueError
-        If it holds no image.
+        If its header cannot be read, as when the file ends inside it, or if it holds no image.
     """
     with reading_header(path):
         found = len(tif.series)
@@ -141,7 +139,7 @@ def first_series(tif: tifffile.TiffFile, path: str | Path) -> tifffile.TiffPageS
             series = tif.series[0]
             _ = (series.axes, series.shape, series.dtype, series.keyframe, len(series.pages))
     if not found:
-        raise ValueError("0 image series")
+        raise MaskDamagedError(_DAMAGED.format(path, "it holds no image"))
     return series
 
 

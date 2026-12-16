@@ -354,7 +354,7 @@ v0.5.1: no run before v0.5.1 is read.)
 - **An incomplete mask file could be read as its first slice, without an error. Releases v0.2.0 to
   v0.10.1 are affected (PR #712).** When the end of an uncompressed ImageJ/Fiji or OME-TIFF stack
   is missing (an interrupted copy or download, a full disk), the file still opens, but as one 2-D
-  image: its first slice or time point. Complete files were never affected, nor were results
+  image: its first slice or time point. Complete files were never read wrong, nor were results
   without masks. A result could be wrong only if a mask file was incomplete, and:
   - it was already incomplete before the run, and its image is a single 2-D plane: the first slice
     was used as the mask. (With an image of several planes the run stopped: `mask_planes_mismatch`.)
@@ -384,14 +384,19 @@ v0.5.1: no run before v0.5.1 is read.)
   reading such a mask was tried on every release from v0.2.0 to v0.10.1, and whole runs on v0.5.2,
   v0.6.1, v0.8.0 and v0.10.1. The version used is in `run_manifest.json` (`versions`, `tifffile`).
   `check` reads headers only and does not find these files: run the mask step again with this
-  version, which refuses them, or compare the file's size with the original's. An image file that
-  was cut short was refused in this case.
+  version, which refuses them, or compare the file's size with the original's.
+
+  **Image files that were cut short** are refused from v0.9.0 on. With `tifffile` 2026.11.12 or
+  newer, releases v0.2.0 to v0.8.0 read the missing part of LZW images, and of images stored in
+  uncompressed tiles, as zeros too, without an error: run preprocessing again with this version.
+  (Tried with `tifffile` 2026.12.12; with 2026.3.3 these images gave an error.)
 
   Now a mask whose header shows that
   more should follow is refused when it is checked and when it is read, and so is a mask that no
   longer has the axes and shape it had when it was checked, or whose pixels are not all in the
-  file; the message names the file and is the same with every version of `tifffile`. Not
-  noticed: an ImageJ stack with one header for all slices that ends less than one row of pixels
+  file; the message names the file and says to copy or save it again, with every version of
+  `tifffile`. A complete mask whose header gives a strip or tile more bytes than the file holds is
+  now refused as well, as images are since v0.10.1. Not noticed: an ImageJ stack with one header for all slices that ends less than one row of pixels
   after its first slice, and a file of full length whose missing part was filled with zeros. Contract §15.
 - **One plane of a mask that keeps many planes together no longer reads them all (#71; owner
   decision of 15 December 2026).** A volumetric TIFF page, or the one page of a Fiji stack over

@@ -294,3 +294,80 @@ def test_an_empty_tile_is_background(tmp_path, compression, tags):
     expected[:32, 16:32] = 0
     np.testing.assert_array_equal(read_mask_file(path, z=0), expected)
     np.testing.assert_array_equal(read_mask_file(path, z=1), DATA[1])
+
+
+# What every message says ------------------------------------------------------------------
+
+ADVICE = r"^the mask \S*m\.tif cannot be read: .*([Cc]opy|save) .*again"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ValueError("failed to read 3840 bytes, got 2812"),
+        IndexError("index 1 out of range(1)"),
+        RuntimeError("lzw_decode returned LZW_CORRUPT"),
+        struct.error("unpack requires a buffer of 4 bytes"),
+        tifffile.TiffFileError("corrupted strip cannot be reshaped from (9,) to (16,)"),
+        ValueError(),
+    ],
+    ids=lambda error: f"{type(error).__name__} {error}"[:24],
+)
+@pytest.mark.parametrize("kind", ["a page per plane", "one plane", "planes together"])
+def test_every_error_of_the_decoder_names_the_mask_and_says_what_to_do(
+    tmp_path, monkeypatch, kind, error
+):
+    how, axes, data = {
+        "a page per plane": ({}, "ZYX", DATA),
+        "one plane": ({}, "YX", DATA[0]),
+        "planes together": ({"volumetric": True, "compression": "zstd"}, "ZYX", DATA),
+    }[kind]
+    path = _write(tmp_path / "m.tif", axes, data, **how)
+    z = None if axes == "YX" else 1
+    np.testing.assert_array_equal(read_mask_file(path, z=z), data if z is None else data[z])
+
+    def fail(self, *args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(tifffile.TiffFile, "asarray", fail)
+    with pytest.raises(ValueError, match=ADVICE) as found:
+        read_mask_file(path, z=z)
+    assert (str(error) or "ValueError") in str(found.value)
+
+
+def test_a_damaged_part_of_a_mask_read_in_parts_says_what_to_do_once(tmp_path):
+    path = _write(tmp_path / "m.tif", volumetric=True, tile=(1, 16, 16), compression="zlib")
+    with tifffile.TiffFile(path) as tif:
+        place = tif.pages[0].dataoffsets[12 * 3]  # the first tile of z=3
+    with open(path, "r+b") as stream:
+        stream.seek(place)
+        stream.write(b"\xff" * 8)
+    np.testing.assert_array_equal(read_mask_file(path, z=2), DATA[2])
+    with pytest.raises(ValueError, match=ADVICE) as found:
+        read_mask_file(path, z=3)
+    assert str(found.value).lower().count(" again") == 1
+
+
+def test_a_tiff_file_without_an_image_is_refused_by_name(tmp_path):
+    root, masks = tmp_path / "exp", tmp_path / "masks"
+    write_data(root / "ctrl/a.tif", DATA[0], "YX")
+    path = masks / "Cells/ctrl/a.tif"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"II*\0\0\0\0\0")  # a TIFF header that leads to no page
+    said = r"the mask \S*a\.tif could not be opened: it holds no image\. .* Copy or save it again$"
+    with pytest.raises(ValueError, match=said):
+        read_mask_file(path)
+    mask = MaskFile("", "", "Cells/ctrl/a.tif", FOLDER, (64, 48), np.dtype(np.uint16), "YX")
+    with pytest.raises(ValueError, match=said):
+        read_mask(mask, masks, root)
+    (issue,) = preflight(root, masks_folder=masks).masks.issues
+    assert issue.code == "unreadable_mask" and "it holds no image" in issue.action
+
+
+def test_a_complete_mask_whose_header_gives_too_many_bytes_is_refused(tmp_path):
+    path = _write(tmp_path / "m.tif", "YX", DATA[0], compression="zlib")
+    np.testing.assert_array_equal(read_mask_file(path), DATA[0])
+    with tifffile.TiffFile(path, mode="r+") as tif:
+        tif.pages[0].tags["StripByteCounts"].overwrite(path.stat().st_size)
+    with pytest.raises(ValueError, match=ADVICE):
+        read_mask_file(path)
