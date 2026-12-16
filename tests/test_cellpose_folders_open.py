@@ -123,8 +123,10 @@ def test_open_checked_tells_every_phase_in_order_and_opens_what_open_opens(app):
     assert checked.fovs() == plain.fovs()
     assert checked.manifest_sha256 == plain.manifest_sha256
     assert checked.masks_root == plain.masks_root
-    assert [r.plane_id for r in checked.records] == [r.plane_id for r in plain.records]
-    for ours, theirs in zip(checked.records, plain.records, strict=True):
+    ours_all, theirs_all = checked.histograms(), plain.histograms()
+    assert len(ours_all) == sum(f.z_count * f.t_count for f in plain.fovs()) > 0  # every row
+    assert [r.plane_id for r in ours_all] == [r.plane_id for r in theirs_all]
+    for ours, theirs in zip(ours_all, theirs_all, strict=True):
         for a, b in zip(ours.histograms, theirs.histograms, strict=True):
             assert np.array_equal(a.counts, b.counts)
     phases = list(dict.fromkeys(phase for phase, *_ in told))
