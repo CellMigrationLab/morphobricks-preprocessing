@@ -418,7 +418,7 @@ v0.5.1: no run before v0.5.1 is read.)
   read, and so is a mask that no longer has the axes and shape it had when it was checked, or whose
   pixels are not all in the file; the message names the file and says to copy or save it again, with
   every version of `tifffile`. A complete mask whose header gives a strip or tile more bytes than
-  the file holds is now refused as well, as images are since v0.10.1. Not noticed: an ImageJ stack
+  the file holds is now refused as well, as images are since v0.9.0. Not noticed: an ImageJ stack
   with one header for all slices that ends less than one row of pixels after its first slice, and a
   file of full length whose missing part was filled with zeros. Contract §15.
 - **One plane of a mask that keeps many planes together no longer reads them all (#71; owner
@@ -457,9 +457,9 @@ v0.5.1: no run before v0.5.1 is read.)
 
   **To check your data:** look at `versions`, `tifffile` in `run_manifest.json`. If it is 2026.11.12
   or newer, run preprocessing and the mask step again with this version, which names a damaged file.
-  **If you stay on an older release,** install an older `tifffile` too:
-  `pip install "tifffile<2026.11.12"`. Not noticed, with any version: damage that leaves the right
-  number of pixels, as in uncompressed files and some Zstandard ones, and missing rows in
+  **If you stay on an older release,** install an older `tifffile` too: `pip install
+  "tifffile<2026.11.12"`. Not noticed, with any version: damage that leaves the right number of
+  pixels, which can happen in uncompressed, LZW, PackBits and Zstandard files, and missing rows in
   black-and-white files with fax compression (CCITT), which are read as zeros. Contract §5.
 
   `RunInputs.read_plane` also plans less memory for compressed images: it now decodes one strip or
