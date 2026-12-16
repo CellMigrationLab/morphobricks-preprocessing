@@ -62,6 +62,7 @@ from .codec_bounds import FIX, READ, refusal_text, unbounded
 from .plane_binning import Binning
 from .plane_errors import CompressionNotBoundedError, PlaneMemoryError, PlaneReadError
 from .tiff_pieces import _Blocking, _largest_piece, _read_tiff_box, _tiff_blocking, page_array
+from .tiff_runs import has_series, page_to_read
 from .validation import ValidationIssue, error, plural, warning
 from .window_memory import block_piece_work, zarr_read_work
 from .zarr_input import (
@@ -696,7 +697,7 @@ def _open(path: str | os.PathLike) -> tifffile.TiffFile:
         tif = tifffile.TiffFile(path)
     except Exception as exc:  # any failure to parse means the file cannot be used
         raise PlaneReadError(f"{path} cannot be opened as a TIFF file: {exc}") from exc
-    if not tif.series:
+    if not has_series(tif, path):
         tif.close()
         raise PlaneReadError(f"{path} contains no image data.")
     return tif
@@ -915,9 +916,7 @@ def _page_index(layout: PlaneLayout, position: Mapping[int, int]) -> int:
 
 
 def _read_page(series: tifffile.TiffPageSeries, index: int, layout: PlaneLayout, path):  # noqa: ANN001, ANN202
-    page = series.pages[index]
-    if page is None:
-        raise PlaneReadError(f"Page {index} of {path} is missing from the file.")
+    page = page_to_read(series, index, path)
     try:
         data = page_array(page, path)  # a JPEG piece's stream is checked first (#356)
     except Exception as exc:  # decoding errors come from many codecs
@@ -1165,9 +1164,7 @@ def _tiff_block_plane(
     path,  # noqa: ANN001
 ) -> Plane:
     index = _page_index(layout, position)
-    page = series.pages[index]
-    if page is None:
-        raise PlaneReadError(f"Page {index} of {path} is missing from the file.")
+    page = page_to_read(series, index, path, pieces=True)
     # Index of the plane along the separate-sample, depth and contiguous-sample dimensions.
     where = [0] * 5
     for dim, stored in layout.blocking.stored:

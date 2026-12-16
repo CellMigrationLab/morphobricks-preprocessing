@@ -10,6 +10,7 @@ page's byte counts for them too. Here each page is judged by its own offsets
 
 from __future__ import annotations
 
+import contextlib
 import itertools
 import math
 import operator
@@ -37,14 +38,31 @@ def stored_in_one_run(page: tifffile.TiffPage | tifffile.TiffFrame) -> bool:
     return _follow(page.dataoffsets, _piece_sizes(page.keyframe))
 
 
+def series_in_one_run(series: tifffile.TiffPageSeries) -> bool:
+    """Return whether all pages of a series are one uncompressed run in one file.
+
+    tifffile compares where each page starts, not the strips (issue #728), nor the files of an
+    image stored over several.
+    """
+    file = series.keyframe.parent
+    return series.dataoffset is not None and all(
+        page is not None and page.parent is file and stored_in_one_run(page)
+        for page in series.pages
+    )
+
+
+def strip_rows(keyframe: tifffile.TiffPage) -> int:
+    """Return the rows of a full strip; 0 in the header, as some may give, means all rows."""
+    return int(min(keyframe.rowsperstrip or keyframe.imagelength, keyframe.imagelength))
+
+
 def _piece_sizes(keyframe: tifffile.TiffPage) -> Iterator[int]:
     """Return the bytes of each uncompressed strip or tile in turn, for pieces one across.
 
-    The last one of each plane or channel holds the rows that are left. 0 rows per
-    strip, as some headers may give, means all rows of the page.
+    The last one of each plane or channel holds the rows that are left.
     """
-    rows = int(keyframe.tilelength if keyframe.is_tiled else keyframe.rowsperstrip)
-    rows = rows or int(keyframe.imagelength) or 1  # a page without rows is refused elsewhere
+    rows = int(keyframe.tilelength) if keyframe.is_tiled else strip_rows(keyframe)
+    rows = rows or 1  # a page without rows is refused elsewhere
     samples = keyframe.samplesperpixel if keyframe.planarconfig == 1 else 1
     row = keyframe.imagewidth * samples * keyframe.dtype.itemsize * max(keyframe.tiledepth, 1)
     whole, left = divmod(keyframe.imagelength, rows)
@@ -55,6 +73,121 @@ def _follow(offsets: Sequence[int], counts: Iterable[int]) -> bool:
     """Return whether each piece starts where the one before it ends."""
     ends = map(operator.add, offsets, counts)
     return all(end == start for end, start in zip(ends, offsets[1:], strict=False))
+
+
+NOT_STORED = (
+    "one of its pages stores no pixels (its header gives no place for them in the file), so it "
+    "would read as a mask without any object. Save the mask again in the program that made it"
+)
+"""Why a mask page without stored pixels is refused, after "the mask ... cannot be read: "."""
+
+
+def stores_nothing(page: tifffile.TiffPage | tifffile.TiffFrame) -> bool:
+    """Return whether a page has pixels by its size, and none of its strips or tiles is stored.
+
+    TIFF lets a writer leave out strips and tiles that hold only the background (offset or byte
+    count 0); in a page where all are left out, nothing tells that from a failed save.
+    """
+    if 0 in page.keyframe.shaped or stored_in_one_run(page):
+        return False
+    pieces = zip(page.dataoffsets, page.databytecounts, strict=False)
+    return not any(offset and count for offset, count in pieces)
+
+
+def _layout(keyframe: tifffile.TiffPage, pieces: bool) -> tuple:
+    """Return what a page's header says of its pixels; with ``pieces``, of its strips or tiles."""
+    kind = (tuple(keyframe.shaped), keyframe.dtype)
+    if not pieces:
+        return kind
+    unit = keyframe.tile if keyframe.is_tiled else (strip_rows(keyframe),)
+    codec = (keyframe.compression, keyframe.predictor, keyframe.planarconfig)
+    return (*kind, *codec, tuple(unit))
+
+
+def refuse_other_layout(
+    page: tifffile.TiffPage | tifffile.TiffFrame,
+    keyframe: tifffile.TiffPage,
+    path: str | os.PathLike,
+    *,
+    pieces: bool = False,
+) -> None:
+    """Refuse a page whose own header describes other pixels than the image's first page.
+
+    Only a page in another file of an image stored over several files has a header of its own
+    here; read with the first page's layout, it would fail without a reason, or with ``pieces``
+    (read in windows or blocks) be cut into strips or tiles of the wrong size.
+
+    Raises
+    ------
+    PlaneReadError
+        If its shape, pixel type or, with ``pieces``, the way it is stored differs.
+    """
+    own = page.keyframe
+    if own is keyframe or _layout(own, pieces) == _layout(keyframe, pieces):
+        return
+    rows, columns = int(own.shaped[2]), int(own.shaped[3])
+    raise PlaneReadError(
+        f"A page of {path} cannot be read: it is stored in another file of the image, whose "
+        f"header gives it {rows} x {columns} pixels of type {own.dtype}, stored "
+        f"{'in tiles' if own.is_tiled else 'in strips'}, unlike the image's first page. One of "
+        "the files may be damaged, or not of this image. Open the image in the program that "
+        "wrote it and save it again."
+    )
+
+
+def has_series(tif: tifffile.TiffFile, path: str | os.PathLike) -> bool:
+    """Return whether an open TIFF file holds an image series; the file is closed on a refusal.
+
+    Raises
+    ------
+    PlaneReadError
+        If tifffile cannot find the series, as when the metadata gives a size and the pages have
+        0 rows or columns (``ZeroDivisionError`` in tifffile).
+    """
+    try:
+        return bool(tif.series)
+    except Exception as exc:  # tifffile's own errors change with its versions
+        tif.close()
+        raise PlaneReadError(
+            f"{path} cannot be read: its header does not describe one image ({exc!r}). One of its "
+            "pages may have no rows or columns. Open it in the program that wrote it and save it "
+            "again."
+        ) from exc
+
+
+def page_to_read(
+    series: tifffile.TiffPageSeries, index: int, path: str | os.PathLike, *, pieces: bool = False
+) -> tifffile.TiffPage | tifffile.TiffFrame:
+    """Return page ``index`` of a series, refusing one missing or of another layout.
+
+    Raises
+    ------
+    PlaneReadError
+        If the page is missing, or as :func:`refuse_other_layout`.
+    """
+    page = series.pages[index]
+    if page is None:
+        raise PlaneReadError(f"Page {index} of {path} is missing from the file.")
+    refuse_other_layout(page, series.keyframe, path, pieces=pieces)
+    return page
+
+
+@contextlib.contextmanager
+def opened(page: tifffile.TiffPage | tifffile.TiffFrame) -> Iterator[tifffile.FileHandle]:
+    """Open the file of a page for a read, if it is closed, and close it again after.
+
+    tifffile closes the other files of an OME-TIFF image stored over several files. Not for one
+    open image shared by several threads: every read of this package opens the image itself.
+    """
+    file = page.parent.filehandle
+    closed = file.closed
+    if closed:
+        file.open()
+    try:
+        yield file
+    finally:
+        if closed:
+            file.close()
 
 
 def with_own_header(
@@ -77,17 +210,9 @@ def with_own_header(
         return page
     if not keyframe.is_contiguous or page.is_virtual or stored_in_one_run(page):
         return page
-    file = page.parent.filehandle
     try:
-        with file.lock:
-            closed = file.closed  # another file of a multi-file OME-TIFF
-            if closed:
-                file.open()
-            try:
-                own = page.aspage()
-            finally:
-                if closed:
-                    file.close()
+        with page.parent.filehandle.lock, opened(page):
+            own = page.aspage()
     except Exception as exc:  # a damaged header
         raise PlaneReadError(f"The header of a page of {path} cannot be read: {exc}") from exc
     if (own.shaped, own.dtype, own.compression) != (
@@ -123,7 +248,16 @@ def _refuse_hidden(page: tifffile.TiffPage, path: str | os.PathLike) -> None:
 
 def piece_count(page: tifffile.TiffPage | tifffile.TiffFrame, path: str | os.PathLike) -> int:
     """Return how many strips or tiles a page has, refusing one whose header does not list them."""
-    expected = math.prod(page.keyframe.chunked)
+    keyframe = page.keyframe
+    if keyframe.rowsperstrip or keyframe.is_tiled:
+        expected = math.prod(keyframe.chunked)
+    elif keyframe.compression == 1:
+        expected = math.prod(keyframe.shaped[:2])  # one strip for each channel and depth
+    else:  # tifffile does not decode it
+        raise PlaneReadError(
+            f"A page of {path} cannot be read: it is compressed and its header gives 0 rows per "
+            "strip. Open it in the program that wrote it and save it again."
+        )
     listed = min(len(page.dataoffsets), len(page.databytecounts))
     if listed < expected:
         raise PlaneReadError(
