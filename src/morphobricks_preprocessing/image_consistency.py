@@ -97,3 +97,53 @@ def arrangement_issues(files: Sequence[TiffMetadata]) -> list[ValidationIssue]:
             CONVERT_KEEPS_ORDER,
         )
     ]
+
+
+def channel_name_issues(files: Sequence[TiffMetadata]) -> list[ValidationIssue]:
+    """Report channels named differently at the same position (``channel_names_differ``).
+
+    Parameters
+    ----------
+    files
+        The readable image headers to compare.
+
+    Returns
+    -------
+    list of ValidationIssue
+        The error naming the files not of the most common name at a position, or nothing.
+    """
+    named = [f for f in files if f.channel_names]
+    if len(named) < 2:
+        return []
+    differing: list[str] = []
+    descriptions: list[str] = []
+    for index in range(max(len(f.channel_names) for f in named)):
+        at_index = [f for f in named if index < len(f.channel_names) and f.channel_names[index]]
+        names = {f.channel_names[index] for f in at_index}
+        if len(names) > 1:
+            # Names are compared exactly. When they differ only in whitespace, quote them
+            # and say so: the difference would otherwise be invisible in the message.
+            only_spaces = len({" ".join(name.split()) for name in names}) == 1
+            summary, minority = breakdown(
+                {f.relative_path: f.channel_names[index] for f in at_index},
+                (lambda name: f'"{name}"') if only_spaces else str,
+            )
+            note = " (the names differ only in spaces or other whitespace)" if only_spaces else ""
+            descriptions.append(f"channel {index}: {summary}{note}")
+            differing.extend(minority)
+    if not differing:
+        return []
+    # An error (issue #37): channels are matched by number, so a different stain at the
+    # same number would be pooled and scaled as one channel.
+    return [
+        error(
+            "channel_names_differ",
+            "The images name their channels differently at the same channel position ("
+            + "; ".join(descriptions)
+            + "). Channels are matched by their number, so different stains would be pooled "
+            "as one channel.",
+            sorted(set(differing)),
+            "Check the channel order of these images. Export them again with the same channel "
+            "order and names, or exclude the images whose channels differ.",
+        )
+    ]

@@ -22,6 +22,7 @@ import tifffile
 from ..plane_errors import PlaneReadError
 from ..planes import DEFAULT_MEMORY_LIMIT, format_bytes
 from ..tiff_pieces import page_array, series_array
+from ..tiff_runs import with_own_header
 from ..window_memory import OPEN_BYTES, header_bytes
 from ..zarr_damage import reading_pixels
 from ..zarr_input import (
@@ -385,6 +386,7 @@ def _read_tiff_plane(
         return _in_parts(parts, mask, wanted, np.dtype(series.dtype)), kept
     with _naming(mask):
         if is_contiguous(series):
+            with_own_header(series.keyframe, mask.path)  # refuses strips the header hides
             return contiguous_plane(series, axes, shape, index), kept
         stack = series_array(series, mask.path).reshape(shape)
         _check_stored(series.pages)
