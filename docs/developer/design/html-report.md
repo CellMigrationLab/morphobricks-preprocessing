@@ -222,8 +222,8 @@ outlier rule, threshold or ranking is applied.
 ## 7. Pictures (B4; replaced the vignettes on 15 December 2026)
 
 `report_page_shots.plan` decides, purely, which pictures the page wants; `report_page_pictures`
-reads them with the package's own readers (`preview.read_plane`, `windows.read_window`,
-`masks.window.read_mask_window`), the recorded per-file axis mapping and an explicit plane (Z, T)
+reads them with the package's own readers (`windows.read_window`,
+`masks.window.open_mask_windows`), the recorded per-file axis mapping and an explicit plane (Z, T)
 named under the picture.
 
 - **Selection**, deterministic, in this order: for up to 3 shared differences between repeats, the
@@ -236,16 +236,23 @@ named under the picture.
   largest measured foreground; a colour image is shown in colour.
 - **Masks:** up to 2, instances first. Objects are outlined on the middle of the plane (half of its
   side, at most 960 px), where single outlines can be followed; a region (a binary mask) is shown
-  on the whole plane with a blue tint outside it. Labels are never interpolated. A mask has one
+  on the whole plane with a blue tint outside it. Labels are sampled, never averaged. An image
+  that lacks one of the masks drawn on others says so under its picture. A mask has one
   colour on the whole page. A refused mask, or one that is no longer the file the run recorded,
   is never drawn. One whose check on record is only older than the run is drawn, and its card
   asks for the mask step alone.
 - **Fixed limits:** 96 reads (channels, masks, and 2 per image under `verify_content`); at most
-  320 px on the long side; 32 grey levels; 120 kB of PNG per picture, encoded once more at half its
-  side when over, which its caption says; 1.2 MB in all; the whole page at most 8 MiB. The
-  notebook embeds a page up to 4 MB: the page of 216 images in 5 channels with four mask types is
-  just under it (3.94 MB), and that of a larger run is linked by its path instead. A picture over a limit is not shown, and its place
+  512 px on the long side; 32 grey levels; 320 kB of PNG per picture, encoded once more at half its
+  side when over, which its caption says; 2.4 MB in all; the whole page at most 8 MiB (over it the
+  plots are left out, then the sections, and the page says which). Raised with the shared
+  rendering (A4) from 320 px, 120 kB and 1.2 MB: the report audit asked for larger pictures. The
+  notebook embeds a page up to 5 MB: the page of 216 images in 5 channels with four mask types is
+  under it (about 4.2 MB), and that of a larger run is linked by its path instead. A picture over a limit is not shown, and its place
   says so.
+- **Drawing:** the shared rendering code ([contract §23.1](../../advanced/contract.md#231-pictures-that-are-not-inspection-files-inspection_display)):
+  each pixel is the average of a block of the image, read in bands of at most 64 MiB; a block with
+  a pixel that has no number is magenta and the caption counts them; pictures that are compared
+  share one grey range. A page that cannot be split is read whole, within the memory limit.
 - **Integrity:** the image's fingerprint is compared with the recorded one before and after the
   read; under `verify_content` the content digest too (through a `ContentMemo`, so an unchanged
   file is hashed once). Each mask's fingerprint is compared with the one in the run's manifest,

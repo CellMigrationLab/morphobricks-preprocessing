@@ -66,7 +66,7 @@ noted.
   whole, and a pin bump fails a test until they are reviewed again.
 - A4. Previews through the shared rendering code (owner decision 5 of 15 December 2026): first
   what they need of it (`inspection_display`, [contract §23.1](../advanced/contract.md#231-pictures-that-are-not-inspection-files-inspection_display)),
-  then the report page's pictures, then the notebook's, with their own timing. A scale bar and
+  then the report page's pictures (both done), then the notebook's, with their own timing. A scale bar and
   the channel names on the pictures are #718.
 
 **B. Inspection outputs and shared rendering (ADR 0015)**

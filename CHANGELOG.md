@@ -13,7 +13,7 @@ v0.5.1: no run before v0.5.1 is read.)
 - **The shared rendering code can draw any image for people to look at (roadmap A4, owner decision
   5 of 15 December 2026).** `inspection_display` marks pixels without a number in magenta and
   counts them, says when an image is flat, shows a part of a plane, gives compared pictures one
-  range and outlines masks without averaging them. Nothing uses it yet: the report page follows.
+  range and outlines masks without averaging them. The report page is the first to use it.
   The files in `inspection/` are unchanged, byte for byte. Contract §23.1.
 
 - **The tissue-mask pictures now show why pixels are left out (Spec ADR 0015 I1; follow-up of
@@ -210,6 +210,17 @@ v0.5.1: no run before v0.5.1 is read.)
   unchanged, and no output file changes.
 
 ### Changed
+
+- **The report page's pictures are larger and drawn by the shared rendering code (roadmap A4,
+  owner decision 5 of 15 December 2026).** Up to 512 pixels a side instead of 320, and each pixel
+  is now the average of the image pixels it stands for, not one of them, so fine texture is no
+  longer grainy. The grey range follows these averages, so it can differ a little from earlier
+  pages; pictures that are compared still share one range. A block holding a pixel without a
+  number (NaN or infinity) is magenta and the caption counts them. An image without one of the
+  masks outlined on the others says so. Whole slides are read in parts, so a slide's picture is
+  no longer refused for its mask's size. Limits: 320 kB a picture (was 120), 2.4 MB for all (was
+  1.2); the notebook links a page of up to 5 MB (was 4). No measured value or output table
+  changes. Contract §9.5.
 
 - **Two more follow-ups (owner decisions D58 and D59 of 15 December 2026).**
   - `check`, `run`, the mask step and the notebook ignore a mask file whose pairing is ambiguous
