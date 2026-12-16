@@ -255,6 +255,11 @@ v0.5.1: no run before v0.5.1 is read.)
   **`RunInputs.records` is now internal:** use `histograms(fovs)`, and `for_image(fov)` instead of
   `dataclasses.replace(inputs, records=...)`. A run still refuses Z-stacks, and nothing changes for
   flat images or in the output files.
+- **The memory limit of `read_mask_volume` now holds for a mask whose file keeps several planes
+  together (#734).** What opening one plane takes is counted beside the planes, a mask over the
+  limit is refused before any pixel is read, with the amount needed, and a limit above 1 GiB
+  reaches the plane reader. The file is opened once for all its planes, not once for each, so a
+  mask of many planes is read faster. The pixels are the same.
 - **Breaking (API): resolver contract version 5 (Spec ADR 0002 AR12, ADR 0010; roadmap C3, part
   5).** A request can name the images it uses (`Request.fov_subset`, by FOV key) and the Z planes it
   reads (`Request.z_indices`), and `Provenance.fov_scope` records both with a `scope_digest`. New
