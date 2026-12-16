@@ -182,6 +182,13 @@ def test_masks_without_separate_objects_are_not_checked(inputs):
     assert "How objects are counted" not in body
 
 
+def test_a_binary_mask_with_depth_slices_is_said_to_be_binary(inputs):
+    page = counted(inputs, {"tissue": ["depth"] * 3}, kinds={"tissue": "binary"})
+    assert objects_lines(page) == [
+        "tissue: whole objects not checked, a binary mask has no separate objects"
+    ]
+
+
 def test_a_time_lapse_counts_each_time_point_and_uses_the_middle_one(inputs):
     page = counted(inputs, {"worms": [[20, 22, 1], [(3, 1), (4, 2), (40, 0)], [15, 15, 15]]})
     card = only(page)
