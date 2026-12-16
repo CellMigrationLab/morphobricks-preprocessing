@@ -169,6 +169,8 @@ FIELDS = {
         ("planes", "str"),
         ("capabilities", "Capabilities"),
         ("device", "str"),
+        ("fov_subset", "tuple[FovKey, ...] | None"),
+        ("z_indices", "tuple[int, ...] | None"),
     ],
     MaskRequest: [("mask_id", "str"), ("role", "str"), ("binary_mask_policy", "str | None")],
     Capabilities: [
@@ -219,6 +221,7 @@ FIELDS = {
         ("section_digests", "tuple[tuple[str, str], ...]"),
         ("request", "Request"),
         ("mask_conversions", "tuple[MaskConversion, ...]"),
+        ("fov_scope", "FovScope | None"),
     ],
     MaskConversion: [
         ("mask_id", "str"),
@@ -296,7 +299,7 @@ def test_test_run_helper_signatures_are_pinned(helper):
 
 
 def test_the_resolver_names_are_exported_and_versioned():
-    assert package.RESOLVER_VERSION == 3  # 3: the conversion record (Spec ADR 0005)
+    assert package.RESOLVER_VERSION == 5  # the images and Z planes covered (Spec ADR 0010)
     assert package.PARENT_LABELS_AS_AREA == "parent_labels_as_area"
     assert COVERAGE == ("full", "partial", "unavailable")
     for cls in [*FIELDS, Fov]:
@@ -310,6 +313,8 @@ def test_the_resolver_names_are_exported_and_versioned():
         "MaskUncheckedError",
         "RgbNotSupportedError",
         "VolumeNotSupportedError",
+        "FovNotInRunError",
+        "ZIndexNotInImageError",
         "RunInputsError",
         "RunStoppedError",
         "RunReportUnreadableError",

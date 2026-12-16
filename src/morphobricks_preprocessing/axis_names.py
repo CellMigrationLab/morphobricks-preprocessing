@@ -14,6 +14,10 @@ PLACEHOLDER_AXES = frozenset("IQ")
 plain stack of pages) and ``Q`` (a "shaped" file without axes, or an OME-NGFF axis of
 another type). They are never metadata: the user gives such a dimension its role."""
 
+POSITION_AXES = frozenset("RMKJ")
+"""``tifffile`` letters for positions in a sample (tile, mosaic, row, column): they identify
+where an image was taken, not a dimension of one image, so they cannot be given a role."""
+
 OPEN_AXIS = "?"
 """Marks a dimension the metadata does not name in :func:`named_letters`."""
 

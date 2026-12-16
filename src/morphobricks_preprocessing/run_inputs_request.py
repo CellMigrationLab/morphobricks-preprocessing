@@ -1,4 +1,4 @@
-"""The request resolver's types and pure rules (resolver contract version 3).
+"""The request resolver's types and pure rules (resolver contract version 5).
 
 ``RunInputs.resolve_request`` (:mod:`.run_inputs_resolve`) is the one interpreter of an
 experiment description for an analysis run, on every route (a direct brick run and a run
@@ -7,7 +7,9 @@ module holds what it takes and gives, and the rules that need no file:
 
 - a :class:`Request` names canonical channel IDs, masks with their role and, for a ``binary``
   mask used as objects, the explicit ``binary_mask_policy`` (experiment-v1 section 4.5c), the
-  plane selection (one plane, or a Z-volume) and the consumer's :class:`Capabilities`. A mask
+  plane selection (one plane, or a Z-volume), the images it covers (``fov_subset``, Spec ADR
+  0002 AR12) and the Z planes of a Z-stack (``z_indices``, Spec ADR 0010), both checked and
+  recorded by :mod:`.run_inputs_scope`, and the consumer's :class:`Capabilities`. A mask
   request is identified by ``(mask_id, role)``: a consumer sends one entry per use, a mask ID
   may appear in several, entries of one ``(mask_id, role)`` with the same conversion collapse
   into one selection, and the ``objects`` use of one mask ID with two different conversions is
@@ -29,11 +31,12 @@ module holds what it takes and gives, and the rules that need no file:
 
 Codes (experiment-v1 section 8, as the classes of :mod:`.run_inputs_error`): ``A_SCOPE_INCOMPLETE``
 ("present in k of n images", k may be 0, one rule for channels and masks, owner decision SI1;
-it counts the run's images, where experiment-v1 section 8 says "acquisitions", issue #321),
+it counts the images the request covers, where section 8 says "acquisitions", issue #321),
 ``A_MASK_NOT_INSTANCES`` (built by :func:`.mask_rules.refuse_not_instances`),
 ``A_MASK_UNCHECKED``, ``A_RGB_NOT_SUPPORTED`` and, from the resolver contract,
-``A_VOLUME_NOT_SUPPORTED`` (a volume asked of a consumer without ``volume_support``, and a
-conversion of a Z-stack; built only by :func:`volume_refusals`). A refused request selects
+``A_VOLUME_NOT_SUPPORTED`` (:func:`volume_refusals`), ``A_Z_INDEX_NOT_IN_IMAGE``
+(:func:`z_index_refusals`) and ``A_FOV_NOT_IN_RUN`` (:func:`subset_refusal`), each built only in
+:mod:`.run_inputs_refusals`. A refused request selects
 nothing: no subset is taken for the user. The contract's other code,
 ``A_DESCRIPTION_REQUIRED``, is raised before a ``RunInputs`` exists (``RunInputs.open``): every
 run the resolver sees is described.
@@ -48,21 +51,31 @@ from .mask_requests import (
     CONNECTED_COMPONENTS,
     OBJECTS,
     MaskConversion,
-    mask_uses,
     objects_conflict,
 )
 from .mask_requests import LABELLER as LABELLER  # re-exported: the record's names
 from .mask_requests import LABELLER_CONNECTIVITY as LABELLER_CONNECTIVITY
 from .mask_requests import conversion_record as conversion_record
 from .mask_requests import mask_ids as mask_ids
+from .mask_requests import mask_uses as mask_uses
 from .mask_rules import refuse_not_instances, stale_check_message
 from .run_inputs_error import RunInputsError
+from .run_inputs_refusals import FovNotInRunError as FovNotInRunError  # re-exported
+from .run_inputs_refusals import Refusal
+from .run_inputs_refusals import VolumeNotSupportedError as VolumeNotSupportedError
+from .run_inputs_refusals import ZIndexNotInImageError as ZIndexNotInImageError
+from .run_inputs_refusals import scope_refusal as scope_refusal
+from .run_inputs_refusals import subset_refusal as subset_refusal
+from .run_inputs_refusals import volume_refusals as volume_refusals
+from .run_inputs_refusals import z_index_refusals as z_index_refusals
+from .run_inputs_scope import PLANE, VOLUME, FovKey, FovScope, check_subset, check_z_indices
 
-RESOLVER_VERSION = 3
-"""The resolver contract version a :class:`Provenance` records: 3 since Spec ADR 0005 (the
-conversion record ``Provenance.mask_conversions``, the refusal of a conversion on a Z-stack, and
-mask requests identified by ``(mask_id, role)``; Spec ADR 0002 "Resolver contract version 3").
-Version 2 added parent-label masks."""
+RESOLVER_VERSION = 5
+"""The resolver contract version a :class:`Provenance` records: 5 since Spec ADR 0010 (the Z
+planes a request names, ``z_indices``) with Spec ADR 0002 AR12 (the images it names,
+``fov_subset``, and the record ``Provenance.fov_scope``). Version 4, AR12 alone, was never
+released. Version 3 (Spec ADR 0005) added the conversion record and mask requests identified by
+``(mask_id, role)``; version 2, parent-label masks."""
 
 REGION = "region"
 MASK_ROLES = (OBJECTS, REGION)
@@ -75,8 +88,6 @@ PARENT_LABELS_AS_AREA = "parent_labels_as_area"
 ``parent_labels_support`` (experiment-v1 section 4.5b): every non-zero pixel is inside, 0 is
 outside, the groups are not kept. Not a request field: the resolver sets it."""
 
-PLANE = "plane"
-VOLUME = "volume"
 PLANE_KINDS = (PLANE, VOLUME)
 """What one selection reads: one (t, z) plane, or every Z slice of one time point."""
 
@@ -102,18 +113,6 @@ IMAGE_TYPES = (CHANNELS, RGB)
 """A unit's declared image type: ``rgb``, or ``channels`` for an ordinary channel image (the
 description's absent ``image_type``, experiment-v1 section 4.4b). Never read from a header."""
 CHECKED = "checked"
-
-
-class VolumeNotSupportedError(RunInputsError):
-    """A Z-volume was requested without ``volume_support``, or a Z-stack would be converted.
-
-    The resolver contract's own code: 3-D is enabled later, by its own decision, for the
-    consumers that declare the capability; nothing enables it by default. A
-    ``binary_mask_policy`` on a position with more than one Z plane is refused with it too,
-    with or without the capability (Spec ADR 0005 BM5): the labeller labels 2-D planes only.
-    """
-
-    code = "A_VOLUME_NOT_SUPPORTED"
 
 
 @dataclass(frozen=True)
@@ -176,7 +175,7 @@ class Request:
     masks
         The masks used, with their roles and conversions.
     planes
-        ``plane`` (one selection per time point and Z slice, today's behaviour) or
+        ``plane`` (one selection per time point, and per Z plane named in ``z_indices``) or
         ``volume`` (one selection per time point holding every Z slice).
     capabilities
         The consumer's declared capabilities.
@@ -184,6 +183,12 @@ class Request:
         ``cpu`` or ``cuda``, the explicit device the kernels run on. Recorded; the resolver
         runs no kernel and does not check that a GPU exists (the consumer refuses, never
         switches).
+    fov_subset
+        The images to use, by FOV key (``Fov.key``), or None for every image of the run. Only
+        the user chooses them: the resolver never builds or shrinks the list.
+    z_indices
+        The Z planes to read of every image covered, in increasing order, or None. A ``plane``
+        request on a Z-stack needs them: no plane is chosen for the consumer.
     """
 
     channel_ids: tuple[str, ...] = ()
@@ -191,16 +196,8 @@ class Request:
     planes: str = PLANE
     capabilities: Capabilities = field(default_factory=Capabilities)
     device: str = CPU
-
-
-@dataclass(frozen=True)
-class Refusal:
-    """One reason the request is refused, with its Spec code."""
-
-    code: str
-    subject: str
-    message: str
-    files: tuple[str, ...] = ()
+    fov_subset: tuple[FovKey, ...] | None = None
+    z_indices: tuple[int, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -286,7 +283,9 @@ class Provenance:
     :class:`MaskConversion` per mask ID whose selection has a conversion, in request order of
     that selection (empty for a refused request, which selects nothing); a consumer copies
     ``[c.as_record() for c in mask_conversions]`` under ``mask_conversions`` in its run record,
-    with no key added, renamed, dropped or converted.
+    with no key added, renamed, dropped or converted. ``fov_scope`` is what the request covers,
+    accepted or refused (None only with ``A_FOV_NOT_IN_RUN``); a consumer copies its
+    ``as_record()`` under ``fov_scope`` in the same way.
     """
 
     resolver_version: int
@@ -294,6 +293,7 @@ class Provenance:
     section_digests: tuple[tuple[str, str], ...]
     request: Request
     mask_conversions: tuple[MaskConversion, ...] = ()
+    fov_scope: FovScope | None = None
 
 
 @dataclass(frozen=True)
@@ -361,13 +361,16 @@ def check_request(request: Request, declared_masks: Mapping[str, str]) -> None:
         role, one mask ID requested as ``objects`` with two different conversions (a policy
         and none count as two; contract version 3, :func:`objects_conflict`), an unknown plane
         kind, or a device that is neither ``cpu`` nor ``cuda``. A mask ID may appear in several
-        entries (one per use).
+        entries (one per use). Also a malformed ``fov_subset`` or ``z_indices``
+        (:func:`.run_inputs_scope.check_subset`, :func:`.run_inputs_scope.check_z_indices`).
     """
     _check_shape(request)
+    check_subset(request.fov_subset)
     if len(set(request.channel_ids)) != len(request.channel_ids):
         raise ValueError("a channel ID is requested twice")
     if request.planes not in PLANE_KINDS:
         raise ValueError(f"planes must be one of {PLANE_KINDS}, not {request.planes!r}")
+    check_z_indices(request.z_indices, request.planes)
     if request.device not in DEVICES:
         raise ValueError(f"device must be one of {DEVICES}, not {request.device!r}")
     for mask in request.masks:
@@ -421,36 +424,6 @@ def _check_shape(request: Request) -> None:
         raise ValueError(f"capabilities must be Capabilities of bool, not {capabilities!r}")
 
 
-def scope_refusal(subject: str, kind: str, missing: Iterable[str], total: int) -> Refusal | None:
-    """Return the ``A_SCOPE_INCOMPLETE`` refusal of a channel or mask, or None when complete.
-
-    Parameters
-    ----------
-    subject
-        The channel or mask ID.
-    kind
-        ``channel`` or ``mask``, for the message.
-    missing
-        The images that lack it.
-    total
-        The images of the run.
-    """
-    lacking = tuple(sorted(missing))
-    if not lacking:
-        return None
-    present = total - len(lacking)
-    shown = "\n".join(f"  - {path}" for path in lacking[:10])
-    more = f"\n  ... and {len(lacking) - 10} more" if len(lacking) > 10 else ""
-    return Refusal(
-        "A_SCOPE_INCOMPLETE",
-        subject,
-        f"The {kind} {subject!r} is present in {present} of {total} images; the images "
-        f"without it:\n{shown}{more}\nNo subset is taken: select and record an eligible "
-        "subset, or complete the data (A_SCOPE_INCOMPLETE).",
-        lacking,
-    )
-
-
 def coverage(
     subject: str, repeats: Mapping[str, Iterable[str]], present: Iterable[str]
 ) -> tuple[RepeatCoverage, ...]:
@@ -475,11 +448,17 @@ def coverage(
     return tuple(found)
 
 
-def plane_selections(t_count: int, z_count: int, kind: str) -> tuple[PlaneSelection, ...]:
-    """Return the planes to read of one image: per (t, z), or every Z per t for a volume."""
+def plane_selections(
+    t_count: int, z_count: int, kind: str, z_indices: tuple[int, ...] | None = None
+) -> tuple[PlaneSelection, ...]:
+    """Return the planes to read of one image: per (t, z), or every Z per t for a volume.
+
+    A ``plane`` request reads exactly the ``z_indices`` it names; one that names none is accepted
+    for a plane image only (:func:`volume_refusals`), whose one Z plane is 0.
+    """
     if kind == VOLUME:
         return tuple(PlaneSelection(t, tuple(range(z_count))) for t in range(t_count))
-    return tuple(PlaneSelection(t, (z,)) for t in range(t_count) for z in range(z_count))
+    return tuple(PlaneSelection(t, (z,)) for t in range(t_count) for z in z_indices or (0,))
 
 
 def mask_representation_refusal(mask: MaskRequest, representation: str) -> Refusal | None:
@@ -552,49 +531,3 @@ def rgb_refusal(capabilities: Capabilities, rgb_images: Iterable[str]) -> Refusa
         "rgb_support; nothing is converted to grey or split (A_RGB_NOT_SUPPORTED).",
         images,
     )
-
-
-def volume_refusals(request: Request, z_counts: Mapping[str, int]) -> tuple[Refusal, ...]:
-    """Return every ``A_VOLUME_NOT_SUPPORTED`` refusal of a request: the one place that builds it.
-
-    Parameters
-    ----------
-    request
-        The request.
-    z_counts
-        Each position's image path to its number of Z planes (``Fov.z_count``).
-
-    Returns
-    -------
-    tuple of Refusal
-        First a ``volume`` request without ``volume_support``; then, for each mask ID with a
-        ``binary_mask_policy`` (in request order), one refusal per position with more than one
-        Z plane (sorted by path), as a ``plane`` or a ``volume`` request, with or without
-        ``volume_support`` (Spec ADR 0005 BM5: the labeller labels 2-D planes only).
-    """
-    found = []
-    if request.planes == VOLUME and not request.capabilities.volume_support:
-        found.append(
-            Refusal(
-                VolumeNotSupportedError.code,
-                VOLUME,
-                "A Z-volume selection was requested and this consumer does not declare "
-                "volume_support; ask for planes (A_VOLUME_NOT_SUPPORTED).",
-            )
-        )
-    stacks = sorted((path, count) for path, count in z_counts.items() if count > 1)
-    for mask in mask_uses(request.masks):
-        if mask.binary_mask_policy is None:
-            continue
-        found.extend(
-            Refusal(
-                VolumeNotSupportedError.code,
-                mask.mask_id,
-                f"{mask.mask_id!r} would be converted by {mask.binary_mask_policy}, which labels "
-                f"2-D planes only; the images of {path} have {count} Z planes. Converting a "
-                "Z-stack is not supported (A_VOLUME_NOT_SUPPORTED).",
-                (path,),
-            )
-            for path, count in stacks
-        )
-    return tuple(found)

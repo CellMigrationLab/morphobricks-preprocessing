@@ -362,7 +362,11 @@ class _RestoreEarlier:
             )
         if again:
             named = ", ".join(again[:SHOWN_NAMES]) + (", …" if len(again) > SHOWN_NAMES else "")
-            reason = why_not or "new or changed since the recorded check"
+            joined = any(m.read_with_others or m.stored_in for m in pre.metadata.files)
+            reason = why_not or (
+                "new or changed since the recorded check"
+                + (", or read together with other files" if joined else "")
+            )
             lines.append(f"Read again: {plural(len(again), 'image header')} ({reason}): {named}.")
         masks = pre.masks.files if pre.masks is not None else ()
         if masks:

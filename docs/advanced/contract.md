@@ -80,6 +80,7 @@ channel order; an image without a C axis has one channel.
 | Missing axes | A file lacking axes the mapping has is read with those axes as length 1 only when the user confirmed this and only one arrangement fits; its coordinates for them are 0. The confirmation is `missing_as_singleton` (`run_experiment`, the notebook's step 2), `--missing-as-singleton` for both `check` and `run` (one option, `cli_run.add_missing_as_singleton`; not given, it is the earlier run's answer in the output folder, else no, resolved by the shared Python API, `dataset_check.taken_over`). `check` answers the metadata's `missing_axes` with the review of the suggested roles under that confirmation (`run.check_step.suggested_review(pre, missing_as_singleton=)`): the review's `missing_axes` or `ambiguous_missing_axes`, or nothing when every file fits, as `run` reports for the same roles. |
 | Notebook readiness | Confirming a valid singleton mapping resolves its missing-axis error for running; folder, exclusion and all other metadata errors still block processing. |
 | Series | Only the first image series, at full-resolution level 0. A file with more than one series is an error (`multiple_series`), with one exception: an Aperio SVS slide (issue #294, owner decision of 12 December 2026). A file named `.svs` (any case) that `tifffile` identifies as Aperio SVS (`TiffFile.is_svs`) is one image, its `Baseline` series (the first) at level 0, when every other series is one of the associated images `tifffile` names `Thumbnail`, `Label` and `Macro` (each at most once) and every page of the file belongs to the baseline, its reduced levels or one of them (`svs_slide.associated_images`). The associated images are listed in `TiffMetadata.ignored_series` and stated by the **warning** `svs_baseline_only` (recorded with the other issues in the discovery report); they and the reduced levels are never decoded, only their headers parsed, and every reader opens `series[0]` only, by window or block as for any TIFF. Anything else keeps `multiple_series`: a `.svs` file with another series or a page outside them, and every other multi-series TIFF, an Aperio file named `.tif` included. A `.svs` file that `tifffile` does not identify as Aperio SVS is `unreadable_tiff`. Other whole-slide formats (Hamamatsu NDPI, Leica SCN, ...) are not read: their extensions are `non_tiff_file`, and renamed `.tif` they are `multiple_series`. A slide's colour samples follow the RGB rules of §13 (photometric RGB, three samples). |
+| One image, one file | An image is listed once. `tifffile` opens an image stored over several TIFF files (an OME-TIFF set whose files name each other, a Micro-Manager image over 4 GB) from each of these files. `TiffMetadata.stored_in` names the files its planes are in (empty for an ordinary file). Two or more listed files with a stored file in common are the **error** `same_image_listed_twice`; a file that stores no plane of the image it opens as is the **error** `image_of_another_file`, also when the other file is not listed. Both are found from the headers, by `check` and `run` (issue #733). No file is left out silently. Files that open as several positions keep `multiple_series` or `unsupported_axis`. A file that names other files but opens as its own position is accepted. Parts described only in a `.companion.ome` file are not found, nor parts whose files `tifffile` no longer joins because they were renamed or are links with other names. |
 | OME-Zarr axes | Taken from the OME-NGFF metadata (0.4 and 0.5; 0.3 axis names): a time axis is T, a channel axis C, space axes named z, y, x are Z, Y, X; any other axis has no role. **Nothing is guessed** (issue #73): the version the metadata state is read before the axes. An OME-NGFF 0.1 or 0.2 store is unreadable (`unreadable_ome_zarr`) whatever it contains: its metadata do not name its axes, and the order its specification fixes (`t, c, z, y, x`) is never assumed; the message says to re-save it as OME-NGFF 0.4 or later (owner decision, 2 November 2026). A store of OME-NGFF 0.3, 0.4 or 0.5 without `axes` (which those versions require), and a store without `axes` that states no version or another one, is unreadable too (`unreadable_ome_zarr`, naming what is missing; there is no confirmation path); so are `axes` that are not a list. **Every OME-Zarr image is matched by the roles it declares** (issue #72), whatever its arrangement: with the experiment mapping's arrangement, a confirmed role that is not the axis's declared letter (`ZYX` confirmed `TYX` or `ZXY`; an axis of no known type, `QYX`, confirmed `CYX`) is the error `ome_zarr_axes_mismatch`, naming each image with its declared axes and confirmed roles, and the image is never read under them (`axes.ome_zarr_mapping`, also used by `file_mapping_for`). Images in another order are matched by role: a Z, C or T axis the experiment lacks is allowed only with length 1, an axis without a role only with length 1, and experiment roles the image lacks follow the missing-axes rule; otherwise `ome_zarr_axes_mismatch` is an error. Its lengths are read by role too, whatever its arrangement: the axis-length checks (`unassigned_axis`, `unsupported_axis`) and the axis-length and plane-count summaries of the notebook and the report take each dimension's length from the image's axis with that role (`axes.file_axis_lengths`, issues #388, #452). An OME-Zarr image cannot be converted (§17), so these are not axis-check errors. |
 | OME-Zarr images | Only level 0 (the first dataset of the first multiscales image) is read. A store with more than one image (several multiscales, a bioformats2raw folder with several series, a plate, a well with several fields) is an error (`multiple_series`). |
 | OME-Zarr labels | The label images of an image's OME-NGFF `labels` group (0.4 and 0.5) are listed with `ngff_label_names` and opened, level 0, with `open_ngff_labels` (by name; the name may be left out when there is one). They are never analysed; later bricks such as patch extraction use them as masks. |
@@ -163,14 +164,19 @@ image does not have left out, the channel ID from the description, `;`-separated
 sorted order and then in the order the planes are read; once a channel fails the image's
 remaining planes are still measured so that every failed one is named, and none of its rows is
 staged. A TIFF strip or tile that decodes to fewer pixels than its place in the page is such a
-failure, with every version of `tifffile` (#723; from 2026.11.12 it fills them with zeros),
-and so is a page whose header does not list all its strips or tiles. One exception: missing rows of
-a black-and-white image or mask with CCITT (fax) compression are read as zeros, with every version
+failure, with every version of `tifffile` (#723; from 2026.11.12 it fills them with zeros), and
+so is a page whose header does not list all its strips or tiles, unless its pixels are stored in
+one run. Each page of an uncompressed stack is read where its own header places its strips,
+whatever the first page's layout; a strip that is not stored (offset 0) is zeros (#728). Refused
+too: a stack whose header places only its first plane, in separate strips, and an uncompressed
+page whose rows per strip hide some of the strips it lists. One exception: missing rows of a
+black-and-white image or mask with CCITT (fax) compression are read as zeros, with every version
 of `tifffile`, because its decoder does not say how many rows it found. An image that cannot be
-read plane by plane at all (or, with content verification, hashed) is named with its cause alone (`<image>: <cause>`). The message names at most 20 failed
-planes per image, in that order, followed by `and <N> more in <image>` and "The run report lists
-every failed plane." (owner decision of 17 November 2026); the run report lists every one under
-`unreadable_planes` (image: every failed plane, the same for any number of workers). The issue's
+read plane by plane at all (or, with content verification, hashed) is named with its cause alone
+(`<image>: <cause>`). The message names at most 20 failed planes per image, in that order,
+followed by `and <N> more in <image>` and "The run report lists every failed plane." (owner
+decision of 17 November 2026); the run report lists every one under `unreadable_planes` (image:
+every failed plane, the same for any number of workers). The issue's
 `paths` are the images.
 
 | Rule | Detail |
@@ -870,17 +876,18 @@ It gives:
   of a mask file the mask step has not checked (§15; `mask_representation.json`) is refused with
   `MaskUncheckedError` (`A_MASK_UNCHECKED`); the error classes carry the Spec code as `code`. `ChannelNotFoundError` is `A_SCOPE_INCOMPLETE`: one rule and one code for a channel that no image has and for one that some images lack, and its message names the image. `section_digests()` returns a copy of the manifest's `experiment_description.section_digests` (SHA-256 of the `conditions`, `channels`, `repeats` and `masks` sections; the published file is not read again). They are checked before any consumer sees them: reading the manifest refuses a record that does not hold exactly those four sections, each 64 lowercase hexadecimal digits, with `ManifestSectionDigestsError` (a `ManifestFormatError`, `code = "manifest_section_digests_malformed"`), and `open` recomputes the digests of the published description whose SHA-256 it checked and refuses any section recorded otherwise with `SectionDigestMismatchError` (a `RunInputsError`, `code = "manifest_section_digest_mismatch"`); each message starts with its code and names the field. The recorded digests are never filled in, repaired or replaced by the recomputed ones. `open` likewise recomputes `channel_coverage` from that description (`channel_plan.channel_coverage`) and refuses a manifest recording any other (a biological repeat missing, extra or with another entry) with `ChannelCoverageMismatchError` (a `RunInputsError`, `code = "manifest_channel_coverage_mismatch"`), naming the field and each repeat that differs; nothing is repaired. The unit records of `experiment_description.units` are checked the same way: reading the manifest refuses a record that is not an object with `repeat`, `condition` and `technical_repeat` (non-empty text), `channels` (a list of channel IDs) and `image_type_header_verified` (true or false), or with a field the writer does not write, with `ManifestUnitRecordError` (a `ManifestFormatError`, `code = "manifest_unit_record_malformed"`); `open` refuses a record that names no unit of the published description, a unit recorded twice or not at all, other `channels` or `channels_from` than the unit's, and a declared `rgb_header_override` recorded for a unit not declared `rgb`, missing for one declared `rgb` or other than the description's, with `UnitRecordMismatchError` (a `RunInputsError`, `code = "manifest_unit_record_mismatch"`). Each message names the unit record (`experiment_description.units[i]`) and the field; nothing is filled in or skipped.
 
-- **The request resolver (resolver contract version 3, `RESOLVER_VERSION`; Spec ADR 0002
-  "Resolver contract version 3", experiment-v1 §4.5b and ADR 0005).** `resolve_request(request)`
+- **The request resolver (resolver contract version 5, `RESOLVER_VERSION`; Spec ADR 0002
+  "Resolver contract version 3" to "version 5", experiment-v1 §4.5b, ADR 0005 and ADR 0010).** `resolve_request(request)`
   is the one
   interpreter of a described run for an analysis, on every route (a brick's direct run and a run
   through MorphoFeature alike; `run_inputs_request`, `run_inputs_resolve`). A `Request` names
   canonical channel IDs, masks by ID with a role (`objects` or `region`) and, for a `binary`
   mask used as objects, the explicit `binary_mask_policy` (`connected_components`,
   experiment-v1 §4.5c), the planes (`plane`, one selection per (t, z), or `volume`, every Z of
-  one t), the consumer's `Capabilities` (`rgb_support`, `volume_support`,
+  one t), the images it covers (`fov_subset`) and the Z planes it reads (`z_indices`; both in
+  "Version 5" below), the consumer's `Capabilities` (`rgb_support`, `volume_support`,
   `parent_labels_support`, all False by default) and the explicit `device` (`cpu` or `cuda`; recorded, never chosen here). It returns
-  an immutable, picklable `ResolvedRequest`: one `FovSelection` per position (the unchanged key,
+  an immutable, picklable `ResolvedRequest`: one `FovSelection` per image covered (the unchanged key,
   `repeat_group`, `condition_id`, `technical_repeat_id`, the unit's declared `image_type`
   (`rgb` or `channels`, the position's `Fov.image_type`), the C
   index of every requested channel **in that image** (`channel_indices`, `index_of`), the masks
@@ -888,8 +895,32 @@ It gives:
   the `PlaneSelection`s to read), the `refusals`, the `coverage` of every biological repeat per
   channel and mask (`full`, `partial`, `unavailable`; experiment-v1 §8) and the `Provenance`
   (the resolver version, the description's SHA-256 and section digests as the manifest recorded
-  them, the request, and `mask_conversions`). A refused request has no selections: no subset is
-  taken. **Version 3 (Spec ADR 0005):** a `MaskRequest` is identified by `(mask_id, role)`, and
+  them, the request, `mask_conversions` and `fov_scope`). A refused request has no selections: no
+  subset is taken. **Version 5** (version 4 was never released):
+  - `Request.fov_subset` (Spec ADR 0002 AR12) is None, every image of the run, or a non-empty tuple
+    of FOV keys exactly as `Fov.key` gives them. Only the user chooses them: the resolver and the
+    bricks never build the list from what is missing. Everything is then about those images alone:
+    the selections, the counts of every refusal, and the coverage (no row for a repeat without a
+    chosen image). `RunInputs.open` still checks every file of the run. A key the run does not have
+    is `A_FOV_NOT_IN_RUN` (`FovNotInRunError`), the only refusal then given, with no coverage and
+    `fov_scope` None; a brick passes it on word for word.
+  - `Request.z_indices` (Spec ADR 0010 VZ11, VC13) is None or a non-empty, strictly increasing tuple
+    of `int` from 0 (no NumPy integer), only with `planes = "plane"`: that request selects exactly
+    those Z planes of every time point of every image covered, and needs no `volume_support`. A Z
+    plane an image does not have is `A_Z_INDEX_NOT_IN_IMAGE` (`ZIndexNotInImageError`), one per such
+    image, with nothing selected. A `plane` request without it on a Z-stack is
+    `A_VOLUME_NOT_SUPPORTED`, one per Z-stack: no plane is chosen for the consumer.
+  - `Provenance.fov_scope` (`run_inputs_scope.FovScope`) says what was covered, for a refused request
+    too. Its `as_record()` has the keys `fov_subset` (`all` or `explicit`), `selected`, `run_images`,
+    `repeats` (`repeat_group`, `selected`, `run_images`), `selected_biological_repeats` (not the N of
+    a comparison), `fovs`, `excluded`, `z_indices` and `scope_digest`, in that order. A brick writes
+    it unchanged under `fov_scope` in its run record, sends the same `fov_subset` and `z_indices` in
+    every request of one analysis, and reuses or adds to an output or a cache entry only when its
+    `scope_digest` is the same. `resolver_part` (§21) writes it, so it is part of the entry's
+    identity; the order in which the request names the images is not. `ENTRY_OUTPUT_EXISTS` says what
+    each of the two outputs covers, with both modes and both digests.
+
+  **Version 3 (Spec ADR 0005):** a `MaskRequest` is identified by `(mask_id, role)`, and
   a consumer sends one entry per use (each object set, each region or fraction use, a fraction
   being a `region`) without merging them; a mask ID may appear in any number of entries.
   Entries of one `(mask_id, role)` with the same conversion collapse into one `MaskSelection`,
@@ -908,7 +939,7 @@ It gives:
   copies as is under `mask_conversions` in its run record. A `binary_mask_policy` on a position
   with more than one Z plane is `A_VOLUME_NOT_SUPPORTED` (one refusal per such position, naming
   it), for a `plane` or a `volume` request, with or without `volume_support`; the labeller
-  labels 2-D planes only. Consumers accept exactly the resolver versions they support (`{3}`),
+  labels 2-D planes only. Consumers accept exactly the resolver versions they support (`{5}`),
   checked with normalization's `contracts.refuse_resolver_version` (Spec ADR 0005 BM10). Every
   applicable refusal is reported, each a `Refusal(code, subject, message, files)`:
   `A_SCOPE_INCOMPLETE` for a channel or mask some or all images lack ("present in k of n
@@ -920,8 +951,9 @@ It gives:
   `masks.check_object_set` also raises for an in-memory object set that is not a plain integer
   `numpy.ndarray`), `A_RGB_NOT_SUPPORTED` (`rgb` units without `rgb_support`) and
   `A_VOLUME_NOT_SUPPORTED` (`VolumeNotSupportedError`, the resolver contract's own code: a
-  volume without `volume_support`, and a conversion of a Z-stack; built only by
-  `run_inputs_request.volume_refusals`). `ResolvedRequest.require()` returns the selections or raises the first
+  volume without `volume_support`, then a Z-stack asked for as planes without `z_indices`, then a
+  conversion of a Z-stack; built only by `run_inputs_refusals.volume_refusals`), and last
+  `A_Z_INDEX_NOT_IN_IMAGE` (`run_inputs_refusals.z_index_refusals`). `ResolvedRequest.require()` returns the selections or raises the first
   refusal's error class with every refusal in its text. The resolver reads the manifest, the
   published description and `mask_representation.json` only (both read on every call; the
   parse of the same bytes is reused, by content, so a file rewritten since is parsed again): no
@@ -939,7 +971,7 @@ It gives:
   `device` is checked for its spelling only and recorded in the provenance; the consumer refuses
   `cuda` without a GPU and never switches. A malformed request (a channel ID twice, one mask ID
   as objects with two conversions, an unknown role,
-  policy, plane kind or device, a policy on a mask that is not `binary` or in a `region` role
+  policy, plane kind or device, a malformed `fov_subset` or `z_indices`, a policy on a mask that is not `binary` or in a `region` role
   (on a `parent_labels` mask the message says it is never converted),
   channels or masks not a tuple of `str` IDs or of `MaskRequest`, a capability that is not a
   `bool`) is a `ValueError`, not a refusal. Every run the resolver sees is described: a run
@@ -1020,7 +1052,7 @@ last), the resolver's records (`Request`, `MaskRequest`, `Capabilities`, `Resolv
 `described_images`, and those of the Spec ADR 0005 helpers (`masks.binary.label_binary`,
 `masks.check_object_set`, `mask_rules.refuse_not_instances`, `refuse_binary_values`,
 `check_binary_values`, `mask_conversion.check_class_image`, `mask_lineage.content_sha256`,
-`run_inputs_request.volume_refusals`); the exported error classes; `RunMode`'s fields and
+`run_inputs_refusals.volume_refusals`); the exported error classes; `RunMode`'s fields and
 `RunResult.workers`; and the root export `histogram_metrics`. A change to any of them changes
 that test, this section and the CHANGELOG together.
 
@@ -1042,7 +1074,7 @@ that test, this section and the CHANGELOG together.
 | Notebook | Step 3 offers the mode (`restart`, `full`) with its effect, and lists before the run the inputs that differ from the recorded ones with their effect (`run.planned.planned_changes(given, output_folder, *, calibration=None)`, from `resolve_inputs` and `calibration_change`: the changes the run then reports). After a run it names the mode, the files replaced and the input changes, and shows the report; a stopped run says what it wrote. A refusal `output_locked` (check, run or a stated size) shows the holder (computer, process ID, start time) and a **Remove the lock of a stopped run** button: `remove_stale_lock` only on that click, never the lock of a process still running on the same computer; on Google Drive one session per output folder. |
 | Notebook masks | Step 1 has an optional masks folder; **Check folder** pairs it with `preflight(masks_folder=, mask_axes=)`, the masks folder and statements being those the run would use (`run.planned.planned_masks`, from `resolve_inputs`: given, else recorded). The **Masks** card shows each mask type (`mask_review.mask_type_rows`), the images without one and the masks' issues (`masks.issues`, and `mask_checks.mask_issues` once the roles are confirmed, as `run`). Mask axes are asked per type only where needed (`mask_review.mask_axes_questions`: `mask_not_2d`, `invalid_mask_axes`, `mask_axes_contradict_header`, and `mask_planes_mismatch` of 2-D masks, answered `YX`), with only the statements `masks.stated.mask_roles` accepts for every mask of the type; nothing is preselected or applied until **Check the masks** (`run.preflight.remasked`, which keeps the other answers). The run is given the same `masks_folder` and `mask_axes`; a masks folder not given reuses the recorded one, and **Drop the recorded masks** gives `masks_folder=False`. Step 3 is gated on masks without errors and on a pairing that matches the masks folder and statements chosen. `folder_step(show_output=False)` shows neither and pairs no masks folder. The mask step (`mask_relationships.json`) is step 3's **Describe the masks** (next row). |
 | Notebook mask step | Step 3's **Describe the masks (optional)** card. Its button is enabled when step 1's output folder holds a run manifest that recorded masks (`run.mask_step.recorded_masks(output_folder)`, a `RecordedMasks` from the manifest's `experiment_root`, `written_at` and `masks` keys): after a run in this session, or for an earlier run in a reopened notebook. The help line names the run it describes (output folder, when written, experiment folder, masks folder and mask types). The output folder is the one step 1 shows (default: next to the experiment folder); the experiment folder typed in step 1 only locates it, and the recorded one is read. A click runs the `masks` command's step with the run's recorded inputs (`prepare_mask_step(None, output_folder)`, the path the CLI's `masks --output` takes: experiment folder, masks folder, mask-axis statements, exclusions) and the default thresholds (the notebook offers no threshold; the command line's options change them), with a progress bar per image, then `describe_masks`, which reads the masks and writes `mask_relationships.json` holding the lock throughout. The card shows the mask types, the relationships with their counts (`mask_text.mask_type_rows`, `mask_relationship_rows`), masks of the same objects and the hierarchy (`mask_hierarchy_lines`), labelled as suggestions to check, and the path written. The *Mask* and *Declared kind* columns come from the published description the masks were checked against, read under the lock (`MaskStepResult.description`, issue #550), never from the notebook's unsaved answers. A file refused on its own (`R_MASK_CONTRADICTS_REPRESENTATION`, in `MaskStepResult.issues`) leaves the report written without it: the card is then amber, says how many mask files were refused and that they stay `not yet checked`, and lists each refusal with its message (issue #551). A refused step changes nothing: `experiment_not_recorded`, errors found since the run (an experiment or masks folder moved or removed, a mask changed; shown with their messages), no masks, masks that cannot be used (a red card), and `output_locked` (the lock card with **Remove the lock of a stopped run**). A new run clears the card. `folder_step(show_output=False)` hides the card; the pinned embedding API is unchanged (the click handler is private). |
-| Notebook restore (owner decisions of 25 November 2026) | Every notebook **Check folder** whose headers are bound to fingerprints also writes `check_headers.json` (record `morphobricks-preprocessing check headers`, format 1; under the lock, after the report): `experiment_root` (resolved), `written_at`, `versions` (`package_versions()` and zarr's, or `absent`) and, per analysed image whose fingerprint held while its header was read, that fingerprint and every field of `TiffMetadata` and its `PhysicalSizes` by name (`check_record`). When the output folder is set and no check is on screen, the notebook restores the folder's earlier work (`notebook_restore`): only for the experiment folder the record or the run manifest records (an empty box is filled from it; another folder restores nothing; a record and a manifest naming different folders restore nothing). The folder boxes are read once typed (`continuous_update=False`). Once the user answers, confirms, saves or runs, the restored state is theirs and another output folder no longer clears it. The check runs as Check folder runs it with `preflight(..., recorded=...)`: an image whose fingerprint now equals the recorded one keeps its recorded header (`Preflight.headers_reused`); every other image's header is read. A record of another root, other versions, other header fields or format, or that cannot be read reuses nothing, and the message says why. Not reused: mask headers, the conversion record and the projection marker of each TIFF (`projection_record_missing`), which the check reads as always. The draft, the published description and the run's recorded inputs are read by the existing paths; nothing is confirmed. A run is shown as finished only when its manifest's `experiment_description.sha256` is the published file's now (unchanged since the folders were checked), its `experiment_root` is the folder, its files are exactly the images analysed now with their recorded fingerprints, and `RunInputs.open(output)` opens it (its refusal is shown otherwise; `earlier_work.run_mismatch`); its output folder is then `PreprocessingNotebook.restored_run`, which the combined notebook's cell 4 opens through `RunInputs`. *Start fresh* writes and deletes nothing. A restore writes what Check folder writes (the report and the record). |
+| Notebook restore (owner decisions of 25 November 2026) | Every notebook **Check folder** whose headers are bound to fingerprints also writes `check_headers.json` (record `morphobricks-preprocessing check headers`, format 1; under the lock, after the report): `experiment_root` (resolved), `written_at`, `versions` (`package_versions()` and zarr's, or `absent`) and, per analysed image whose fingerprint held while its header was read, that fingerprint and every field of `TiffMetadata` and its `PhysicalSizes` by name (`check_record`). When the output folder is set and no check is on screen, the notebook restores the folder's earlier work (`notebook_restore`): only for the experiment folder the record or the run manifest records (an empty box is filled from it; another folder restores nothing; a record and a manifest naming different folders restore nothing). The folder boxes are read once typed (`continuous_update=False`). Once the user answers, confirms, saves or runs, the restored state is theirs and another output folder no longer clears it. The check runs as Check folder runs it with `preflight(..., recorded=...)`: an image whose fingerprint now equals the recorded one keeps its recorded header (`Preflight.headers_reused`); every other image's header is read. The header of a file that did not open, or that other files can change, is always read again (`TiffMetadata.read_with_others`: an OME-TIFF header that names another file, a Micro-Manager file; issue #733). A record of another root, other versions, other header fields or format, or that cannot be read reuses nothing, and the message says why. Not reused: mask headers, the conversion record and the projection marker of each TIFF (`projection_record_missing`), which the check reads as always. The draft, the published description and the run's recorded inputs are read by the existing paths; nothing is confirmed. A run is shown as finished only when its manifest's `experiment_description.sha256` is the published file's now (unchanged since the folders were checked), its `experiment_root` is the folder, its files are exactly the images analysed now with their recorded fingerprints, and `RunInputs.open(output)` opens it (its refusal is shown otherwise; `earlier_work.run_mismatch`); its output folder is then `PreprocessingNotebook.restored_run`, which the combined notebook's cell 4 opens through `RunInputs`. *Start fresh* writes and deletes nothing. A restore writes what Check folder writes (the report and the record). |
 
 ### 9.3 Calibration (`calibration.csv`)
 
@@ -1099,6 +1131,18 @@ their messages and *The data*'s table of warnings stay as they are.
 | Every pixel size known | The areas in µm². *Please check* when the largest area is at least 1.25 times the smallest, else a note. The words tell apart the same pixels with another pixel size, the same area with other numbers of pixels, and another area. Areas within 1 % are called about the same; other pixels with one recorded pixel size can also be binned images whose pixel size was left as it was, so the card asks to check that first; pixel sizes are compared by `same_pixel_size` (§16). |
 | Some or no pixel size known | The card *Give the pixel size* says it too: the sizes in pixels, and the area only of images that have a pixel size. There is no second card for any of the four warnings. |
 | A manifest without `shape` (before version 7, or a draft of it), a volume, or a size that gives no finite area | Not compared: *Give the pixel size* only asks for a missing size (`W_AXIS_UNCALIBRATED`), and each of the other three warnings keeps its own general card. |
+
+After the mask step, the page also gives the **whole objects** of each declared mask
+(`report_page_objects`; owner decision D51), from the step's counts (§15.1) of the run's images.
+A card (*Know this*) names the images with fewer than 10 whole objects, only for a mask whose
+typical image (the middle value over the images with that mask) has 10 or more; *Masks* has one
+line per mask with the usual number and the share of objects the border cuts. An image without a
+checked mask is not counted, an image whose mask is empty has 0. A time-lapse image has the middle
+value of its time points. `binary` and `parent_labels` masks and masks with depth slices are said
+to be not checked. Before the mask step, after a repeated run, and when the step read other masks
+than the run recorded, the page says "Not counted yet" and what to run. The card names the
+conditions its images are in when these are at most half of the run's conditions and fewer than the
+images. No object is left out for its size, and nothing is excluded or recorded.
 
 ### 9.6 Consumer check (Spec ADR 0009)
 
@@ -1492,6 +1536,13 @@ inside C, C inside A). No parent-child hierarchy can then be inferred, and none 
 `mask_hierarchy_cycle` listing every type and link of the cycle, then shows the group as one
 `[cycle: A, B, C]` entry; every type is listed. `mask_relationships.json` records the
 cycle only through its links: its `hierarchy` keeps every direct link, cycles included.
+
+**Whole objects.** While it holds a plane, the step also counts each mask's objects and those the
+image border cuts, for the report page (§9.5): `MaskReport.objects`, one `ImageObjects` per image
+and mask type with a `PlaneObjects` (`objects`, `cut`, `whole`) per time point. An object is one
+label of one plane, in however many pieces and however small; it is cut when the border rule
+(§22) names it. Masks with depth slices are not counted (`planes` is None). No pixel is read for
+it, and the counts are not in `mask_relationships.json`.
 
 The report is UTF-8 JSON (two-space indent, LF), written atomically to the output folder:
 
@@ -2223,7 +2274,7 @@ image headers and run the header checks without a run. The stable entry points a
 
 | Entry point | What it gives |
 |---|---|
-| `inspect_tiff(path)` (TIFF), `inspect_image(path)` (TIFF or `.zarr`) | A `TiffMetadata`: shape, dtype, axes the header names, channel names, series count, physical sizes; no pixels are read. For an Aperio SVS slide (`.svs`, §2) these describe the baseline, the associated images it is read without are in `ignored_series`, and `check_metadata` gives `svs_baseline_only` instead of `multiple_series` |
+| `inspect_tiff(path)` (TIFF), `inspect_image(path)` (TIFF or `.zarr`) | A `TiffMetadata`: shape, dtype, axes the header names, channel names, series count, physical sizes; no pixels are read. For an Aperio SVS slide (`.svs`, §2) these describe the baseline, the associated images it is read without are in `ignored_series`, and `check_metadata` gives `svs_baseline_only` instead of `multiple_series`. `stored_in` names the files of an image stored over several files (§2); `read_with_others` is true when other files can change how this one opens |
 | `read_physical_sizes(path)` | A `PhysicalSizes`: pixel sizes X and Y, z-step, time step (`t`, with `time_unit`) and a unit per axis; ImageJ `finterval` and OME `TimeIncrement` are read |
 | `check_metadata(files, allow_z=True)`, `inspect_images(root, paths, allow_z=True)` | The `ValidationIssue` list of the header checks (§8) |
 
@@ -2402,7 +2453,7 @@ is what MorphoFeature's own scaling record and CellPatcher's `normalization_sett
 what MorphoEmbed's record is compared with, so it is kept. ADR 0012 also lists "the
 `scope_digest` of `fovs`" (ADR 0002 AR12), but that digest covers the request's `fov_subset`
 mode (`all` or `explicit`) and its `z_indices`, which `fit_scaling` is not given (its `fovs` is a
-list of keys either way, and the resolver here is contract version 3, without `fov_subset`), so
+list of keys either way), so
 it is not recorded rather than recorded with a guessed mode.
 
 **Border rule** (`border_labels`, `border_rule`). The non-zero labels with a pixel on the image

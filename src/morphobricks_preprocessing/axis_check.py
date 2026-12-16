@@ -16,17 +16,13 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from .axis_names import OPEN_AXIS
+from .axis_names import OPEN_AXIS, POSITION_AXES
 from .metadata import TiffMetadata, named_axes
 from .validation import ValidationIssue, error, plural, warning
 
 if TYPE_CHECKING:  # the mapping class lives in .axes, which imports this module
     from .axes import AxisMapping
     from .fingerprint import Fingerprint
-
-POSITION_AXES = frozenset("RMKJ")
-"""``tifffile`` letters for positions in a sample (tile, mosaic, row, column): they identify
-where an image was taken, not a dimension of one image, so they cannot be given a role."""
 
 AXES_NOT_NAMED = "axes_not_named"
 """A warning: a TIFF whose metadata does not name an axis longer than 1 (a plain stack). It

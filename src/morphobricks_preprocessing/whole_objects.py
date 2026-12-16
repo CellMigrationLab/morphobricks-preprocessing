@@ -1,0 +1,88 @@
+"""Count the objects of every mask plane and those the image border cuts (contract §15.1).
+
+The mask scan (:mod:`.mask_scan`) calls it on the planes or bands it already holds: no pixel is
+read for it. An object is one nonzero label of one plane, however small and in however many
+pieces; it is **cut** when one of its pixels is on the image border (the one border rule,
+:mod:`.border_rule`), and **whole** otherwise. Nothing is judged here, and nothing is written to
+``mask_relationships.json``: the counts are for the report page (:mod:`.report_page_objects`).
+
+Pure: arrays in, counts out.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+import numpy as np
+
+from .border_rule import border_labels
+
+__all__ = ["B_IN_SET", "BorderLabels", "ImageObjects", "PlaneObjects", "image_objects"]
+
+B_IN_SET = 96
+"""Bytes of one whole number in a ``set``, at most: the number and its place in the table."""
+
+
+@dataclass(frozen=True)
+class PlaneObjects:
+    """The objects of one plane of a mask, and how many of them the image border cuts."""
+
+    objects: int
+    cut: int
+
+    @property
+    def whole(self) -> int:
+        """The objects no pixel of which is on the border."""
+        return self.objects - self.cut
+
+
+@dataclass(frozen=True)
+class ImageObjects:
+    """The objects of one image's mask of one type: one entry per time point.
+
+    ``planes`` is None for a mask with depth slices: an object goes through several of them,
+    so a count per slice would not be a count of objects.
+    """
+
+    image: str
+    mask_type: str
+    planes: tuple[PlaneObjects, ...] | None
+
+
+class BorderLabels:
+    """The labels on the border of one plane, fed by full-width bands from top to bottom.
+
+    The same labels as :func:`.border_rule.border_labels` of the whole plane: that rule is asked
+    about the lines of each band that are on the plane's border, nothing else.
+    """
+
+    def __init__(self) -> None:
+        self._found: set[int] = set()
+        self._last: frozenset[int] | None = None
+
+    def add(self, band: np.ndarray) -> None:
+        """Add the next band: its two sides, and its first row when it is the plane's first."""
+        if band.size == 0:
+            return
+        if self._last is None:
+            self._found |= border_labels(band[:1])
+        self._found |= border_labels(band[:, [0, -1]])
+        self._last = border_labels(band[-1:])  # the plane's last row, unless a band follows
+
+    def count(self) -> int:
+        """Return how many labels are on the border of the plane added."""
+        return len(self._found | (self._last or frozenset()))
+
+    @property
+    def nbytes(self) -> int:
+        """About the bytes the labels hold (a label in a set, :data:`B_IN_SET`)."""
+        return B_IN_SET * (len(self._found) + len(self._last or ()))
+
+
+def image_objects(
+    image: str, planes: list[Mapping[str, PlaneObjects]], *, depth: bool
+) -> list[ImageObjects]:
+    """Return one image's counts per mask type from those of its planes, in order."""
+    names = planes[0] if planes else {}
+    return [ImageObjects(image, n, None if depth else tuple(p[n] for p in planes)) for n in names]
