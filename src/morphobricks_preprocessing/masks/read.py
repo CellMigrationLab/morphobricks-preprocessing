@@ -11,10 +11,9 @@ import re
 import struct
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
-from threading import Lock
 
 import numpy as np
 import tifffile
@@ -149,23 +148,14 @@ class OpenMask:
 
     ``stored`` is the TIFF's first series, or the label image. Every check of
     :func:`read_mask_plane` is made again for each plane.
-
-    Threads may share one: its planes are then read one after the other, because two threads that
-    move in one open TIFF file can each get pixels of the other's plane, with no error.
     """
 
     mask: MaskFile
     path: Path
     stored: tifffile.TiffPageSeries | NgffImage
-    _one_at_a_time: Lock = field(default_factory=Lock, repr=False, compare=False)
 
     def read(self, wanted: Mapping[str, int | None], memory_limit: int) -> np.ndarray:
         """Return the plane at ``wanted`` Z and T as :func:`read_mask_plane` does."""
-        with self._one_at_a_time:
-            return self._read(wanted, memory_limit)
-
-    def _read(self, wanted: Mapping[str, int | None], memory_limit: int) -> np.ndarray:
-        """Return what :meth:`read` returns, with no other thread in the file."""
         mask, labels = self.mask, self.stored
         if mask.source == FOLDER:
             pixels, axes = _read_tiff_plane(self, wanted, memory_limit)

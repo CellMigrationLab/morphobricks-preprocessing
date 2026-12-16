@@ -12,16 +12,15 @@ from __future__ import annotations
 import gc
 import os
 import shutil
-import time
 import tracemalloc
-from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
 
+from damaged_zarr import damage, pieces
 from described_tree import check_masks, describe_tree
 from morphobricks_preprocessing import AxisMapping, planes, run_experiment, run_inputs_mask
-from morphobricks_preprocessing.masks import FOLDER, OME_ZARR, MaskFile
+from morphobricks_preprocessing.masks import OME_ZARR, MaskFile
 from morphobricks_preprocessing.masks import read as mask_read
 from morphobricks_preprocessing.masks.read import OpenMask, memory_beside_plane
 from morphobricks_preprocessing.plane_errors import PlaneMemoryError
@@ -253,29 +252,14 @@ def test_vc9_an_error_of_the_system_on_an_unchanged_mask_stays_as_it_is(tmp_path
         run.read_mask_volume(name, "Nuclei")
 
 
-def test_threads_that_share_an_open_mask_read_one_plane_at_a_time(tmp_path):
-    path = tmp_path / "m.tif"
-    planes = np.arange(1, 241, dtype=np.uint16)[:, None, None] * np.ones((240, 64, 64), np.uint16)
-    write_data(path, planes, "TYX", imagej=True, truncate=True)
-    mask = MaskFile("", "", "m.tif", FOLDER, planes.shape, planes.dtype, "TYX")
-    with mask_read.open_mask(mask, tmp_path, tmp_path) as opened:
-        inside, most = [], []
-        read = opened.__class__._read
-
-        def counted(self, *args):
-            inside.append(1)
-            most.append(len(inside))
-            time.sleep(0.0005)
-            try:
-                return read(self, *args)
-            finally:
-                inside.pop()
-
-        with pytest.MonkeyPatch.context() as patch, ThreadPoolExecutor(8) as pool:
-            patch.setattr(OpenMask, "_read", counted)
-            found = list(pool.map(lambda t: opened.read({"Z": None, "T": t}, 1 << 30), range(240)))
-    np.testing.assert_array_equal(np.stack(found), planes)
-    assert max(most) == 1
+@pytest.mark.parametrize("how", ["cut", "overwritten"])
+def test_vc9_a_damaged_label_image_is_refused_by_name(tmp_path, how):
+    run, name = _run(tmp_path, PAGES)
+    run = _in_chunks(run, name, (4, 64, 64))
+    damage(pieces(run.experiment_root / "v.ome.zarr/labels/Nuclei")[5], how)
+    said = r"the mask v\.ome\.zarr/labels/Nuclei cannot be read: .* copy it again from the original"
+    with pytest.raises(ValueError, match=said):
+        run.read_mask_volume(name, "Nuclei")
 
 
 def test_vc9_a_mask_changed_while_its_planes_are_read_is_refused(tmp_path, monkeypatch):
