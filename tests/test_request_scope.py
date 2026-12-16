@@ -27,9 +27,10 @@ from morphobricks_preprocessing import (
     VolumeNotSupportedError,
     ZIndexNotInImageError,
 )
-from morphobricks_preprocessing.run_inputs_refusals import subset_refusal
+from morphobricks_preprocessing.run_inputs_refusals import subset_refusal, z_index_refusals
 from morphobricks_preprocessing.run_inputs_scope import check_subset, check_z_indices, fov_scope
-from morphobricks_preprocessing.testing import make_described_run
+from morphobricks_preprocessing.testing import described_images, make_described_run
+from morphobricks_preprocessing.testing_described import description_of
 from spec_pin import fixtures
 from volume_run import as_volumes, open_volumes
 from volume_tree import stack, write_ome
@@ -174,6 +175,19 @@ def test_ar12_a_subset_without_the_images_that_lack_a_channel_is_complete(partia
     assert "of the requested FOV subset" in partial.resolve_request(mask).refusals[0].message
 
 
+def test_ar12_a_mask_some_images_of_the_subset_lack_names_the_subset(tmp_path):
+    (found,) = [item for item in fixtures("valid") if item.name.startswith("v09_")]
+    images = described_images(description_of(found.data)[0])
+    made = make_described_run(tmp_path, found.data, masks=("Nuclei",), mask_images=images[:1])
+    run = RunInputs.open(made.output)
+    keys = tuple(fov.key for fov in run.fovs() if fov.relative_path in images[:2])
+    (refusal,) = run.resolve_request(
+        Request((), (MaskRequest("Nuclei", "region"),), fov_subset=keys)
+    ).refusals
+    assert (refusal.code, refusal.files) == ("A_SCOPE_INCOMPLETE", (images[1],))
+    assert "present in 1 of 2 images of the requested FOV subset; the" in refusal.message
+
+
 def test_ar12_p80_a_fov_the_run_does_not_have_is_the_only_refusal(stacks):
     wrong = ("Ctrl", "rep1", "single", "seven")  # never matched without its case
     request = Request(("absent",), fov_subset=(SEVEN_KEY, wrong), z_indices=(99,))
@@ -267,6 +281,13 @@ def test_p62_p78_the_planes_named_are_the_planes_read(stacks):
     served = stacks.resolve_request(Request(fov_subset=(SEVEN_KEY,), z_indices=(4, 5, 6)))
     assert planes(served) == {SEVEN: [(0, 4), (0, 5), (0, 6)]}
     np.testing.assert_array_equal(stacks.read_plane(SEVEN, z=6)[0], stack(t=7)[6])
+
+
+def test_p78_every_image_without_the_plane_is_refused_in_path_order(stacks):
+    beyond = stacks.resolve_request(Request(z_indices=(9,)))
+    code = "A_Z_INDEX_NOT_IN_IMAGE"
+    assert refused(beyond) == [(code, "z_indices", path) for path in (FIVE, SEVEN, FLAT)]
+    assert [r.files for r in z_index_refusals((9,), {SEVEN: 7, FIVE: 5})] == [(FIVE,), (SEVEN,)]
 
 
 def test_p63_a_subset_of_plane_images_needs_no_z(stacks):
