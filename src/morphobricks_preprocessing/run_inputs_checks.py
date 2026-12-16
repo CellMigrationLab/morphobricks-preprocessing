@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import os
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 
@@ -33,9 +33,9 @@ from .content_memo import ContentMemo
 from .conversion_check import conversion_problem
 from .conversion_record import RECORD_FILENAME, RECORD_VERSION
 from .image_qc import QC_VERSION
-from .image_qc_table import ImageQcFormatError, coverage_problem, read_image_qc
+from .image_qc_table import ImageQcFormatError, QcRow, coverage_problem, read_image_qc
 from .manifest import FileEntry, RunManifest, file_sha256
-from .manifest_versions import MANIFEST_VERSION
+from .manifest_versions import MANIFEST_VERSION, is_later
 from .manifest_volume import VOLUME
 from .run.generation import published_path
 from .run_folder_errors import (
@@ -66,6 +66,11 @@ QC_REBUILT = (
     "read again, and the same images give the same intensities."
 )
 """How a run folder gets its image QC table back (:func:`.run.reuse._load_previous_qc`)."""
+QC_NEWER = (
+    "A newer version of preprocessing made this run. Update morphobricks-preprocessing first. Do "
+    "not run this version again into the same output folder: it would replace the newer run."
+)
+"""The same for a table of a later QC version, which running this version would replace."""
 
 
 def check_image_qc(inputs: Opened) -> Opened:
@@ -76,26 +81,63 @@ def check_image_qc(inputs: Opened) -> Opened:
     ``qc_version`` must be the file the run wrote, but its rows are not read: this version does
     not know them, and an update must not make a good run unreadable.
     """
-    output, manifest = inputs.output_folder, inputs.manifest
-    if manifest.manifest_version != MANIFEST_VERSION or manifest.image_qc is None:
-        return inputs
-    name, recorded = manifest.image_qc["file"], manifest.image_qc["sha256"]
-    path = published_path(output, name, recorded)
-    if not path.exists():
-        note = f"The image QC table {name} is missing. {QC_REBUILT}"
-        raise run_folder_stale([name], "fingerprint", note=note)
-    if file_sha256(path) != recorded:
-        note = f"The image QC table {name} is not the one this run wrote. {QC_REBUILT}"
-        raise run_folder_stale([name], "content", note=note)
-    if manifest.image_qc["qc_version"] != QC_VERSION:
-        return inputs
+    manifest = inputs.manifest
+    if manifest.manifest_version == MANIFEST_VERSION and manifest.image_qc is not None:
+        if manifest.image_qc["qc_version"] == QC_VERSION:
+            read_run_image_qc(inputs.output_folder, manifest, inputs._records)
+        else:
+            _image_qc_file(inputs.output_folder, manifest.image_qc)
+    return inputs
+
+
+def read_run_image_qc(
+    output: Path,
+    manifest: RunManifest,
+    records: Sequence[PlaneRecord],
+    images: Collection[str] | None = None,
+) -> list[QcRow]:
+    """Read a run's image QC table, refused when it is gone, changed or incomplete.
+
+    ``images`` are the paths whose rows must be complete (``records`` may hold only theirs);
+    None for every row of both tables.
+    """
+    if manifest.image_qc is None:
+        raise RunInputsError(f"This run records no image QC table. {QC_REBUILT}")
+    name, found = manifest.image_qc["file"], manifest.image_qc["qc_version"]
+    path = _image_qc_file(output, manifest.image_qc)
+    if found != QC_VERSION:
+        raise RunInputsError(
+            f"The image QC table {name} is of QC version {found}; this version of preprocessing "
+            f"reads QC version {QC_VERSION}. {_qc_fix(manifest.image_qc)}"
+        )
     try:
-        problem = coverage_problem(read_image_qc(path), inputs.records)
+        rows = read_image_qc(path)
     except ImageQcFormatError as exc:
         raise RunInputsError(f"The image QC table cannot be read: {exc} {QC_REBUILT}") from exc
-    if problem:
+    checked = rows if images is None else [r for r in rows if r.relative_path in images]
+    if images is not None:
+        records = [r for r in records if r.source_relative_path in images]
+    if problem := coverage_problem(checked, records):
         raise RunInputsError(f"The image QC table {name} {problem}. {QC_REBUILT}")
-    return inputs
+    return checked
+
+
+def _qc_fix(entry: Mapping) -> str:
+    """Return what to do about a run's image QC table, by the QC version the run records."""
+    return QC_NEWER if is_later(entry["qc_version"], QC_VERSION) else QC_REBUILT
+
+
+def _image_qc_file(output: Path, entry: Mapping) -> Path:
+    """Return the image QC table a run recorded; refuse one that is gone or changed since."""
+    name, recorded, fix = entry["file"], entry["sha256"], _qc_fix(entry)
+    path = published_path(output, name, recorded)
+    if not path.exists():
+        note = f"The image QC table {name} is missing. {fix}"
+        raise run_folder_stale([name], "fingerprint", note=note)
+    if file_sha256(path) != recorded:
+        note = f"The image QC table {name} is not the one this run wrote. {fix}"
+        raise run_folder_stale([name], "content", note=note)
+    return path
 
 
 def check_calibration(path: Path, expected: str | None) -> None:

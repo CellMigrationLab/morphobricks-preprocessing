@@ -58,7 +58,7 @@ def test_calibration_is_counted_only_when_x_and_y_are_both_recorded(run):
 
 
 def test_the_pooled_values_are_the_runs_own_functions(run):
-    records = RunInputs.open(run.output).records
+    records = RunInputs.open(run.output).histograms()
     groups = repeat_groups(records)
     assert groups.note == ""
     assert groups.summaries == tuple(group_summaries(records, "biological_repeat", (1.0, 99.8)))
@@ -88,7 +88,7 @@ def test_the_repeats_and_conditions_have_their_pooled_figures(run):
 
 
 def test_a_channel_in_only_some_planes_of_a_repeat_is_not_pooled(run):
-    records = list(RunInputs.open(run.output).records)
+    records = list(RunInputs.open(run.output).histograms())
     first = records[0]
     fields = {**first.__dict__, "channels": first.channels[:1]}
     partial = type(first)(**{**fields, "histograms": first.histograms[:1]})
