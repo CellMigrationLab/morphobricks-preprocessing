@@ -8,6 +8,7 @@ escaped and free of absolute paths (section 7).
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -21,6 +22,7 @@ from described_tree import check_masks, run_described
 from morphobricks_preprocessing import prefill_mapping, report_kit
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.image_qc import METRICS
+from morphobricks_preprocessing.notebook_report_link import report_link_html
 from morphobricks_preprocessing.report_page import MAX_PAGE_BYTES, failure_page
 from morphobricks_preprocessing.report_page_model import CHECKED, NO_LONGER, RECOMPUTED, scrub
 from morphobricks_preprocessing.report_page_qc import QC_METRICS, metric_info
@@ -355,3 +357,23 @@ def test_a_page_too_large_for_the_notebook_is_named_by_its_path(tmp_path, monkey
     monkeypatch.setattr(module, "MAX_EMBEDDED", 10)
     markup = module.report_link_html(page, "Ready.")
     assert "base64" not in markup and str(page) in markup
+
+
+def test_the_open_link_has_no_address_of_its_own_and_the_download_is_the_page(tmp_path):
+    """Jupyter puts back the address it reads in a link, and other notebooks share its document."""
+    page = tmp_path / REPORT_HTML_FILENAME
+    page.write_bytes("<!doctype html><p>µm²</p>".encode())
+    markup = report_link_html(page, "Ready.")
+    shown, script = markup.split("<script>")
+    opens, downloads = re.findall(r"<a\s[^>]*>", shown)
+    assert "href" not in opens and "display:none" in opens  # until the script gives it one
+    assert 'download="report.html"' in downloads
+    data = re.search(r'href="data:text/html;base64,([^"]+)"', downloads).group(1)
+    assert base64.b64decode(data) == page.read_bytes()
+    assert not re.search(r"\sid=", shown) and "getElementById" not in script
+    key = re.search(r'data-mb-report="([0-9a-f]+)"', shown).group(1)
+    assert f'[data-mb-report="{key}"]' in script and "link.href) return" in script  # each once
+    assert "The browser blocked the new tab." in script and 'role="alert"' in shown
+    assert report_link_html(page, "Ready.") == markup
+    page.write_bytes(b"another page")
+    assert key not in report_link_html(page, "Ready.")

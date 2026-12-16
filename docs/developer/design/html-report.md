@@ -427,9 +427,12 @@ the typical and large runs needed the half-size encoding.
   shows the output folder's absolute path beside the link. The page itself stays free of
   absolute paths.
 - Untrusted Jupyter notebooks and some hosts strip scripts from saved outputs: the "Open" link is
-  then hidden, while the download link and the path stay. Colab, JupyterLab and LabConstrictor
-  have not been checked; the notebook keeps its mask tables and shows a short warning summary
-  beside the link.
+  then hidden, while the download link and the path stay. The "Open" link was
+  clicked with a page of 3.95 MB in JupyterLab 4.5.9 and 4.6.7 and Notebook 7.6.6, in Chrome
+  (#730); Colab, LabConstrictor and VS Code have not been checked. When the browser blocks the
+  new tab, a line under the link says so. Once the kernel has ended, a reopened notebook shows
+  neither link, as none of its widgets. The notebook keeps its mask tables and shows a short
+  warning summary beside the link.
 - The mask step's page recomputes the intensity checks from the histogram table, with the same
   peak memory as the run's own check (about 1.8 GiB for the large benchmark run, 0.7 GiB more to
   read the table); the pooled repeat curves add about 4 MiB. Streaming the table is left for

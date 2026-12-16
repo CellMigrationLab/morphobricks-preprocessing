@@ -515,6 +515,11 @@ v0.5.1: no run before v0.5.1 is read.)
   than its own rows per strip allow, when they do not follow each other. The script names these
   files too. The message says what to do. Contract §5. The script can also name a MetaMorph file
   that is read right, when its header gives 0 as the size of every strip.
+- **"Open the report in a new tab" works in JupyterLab and Jupyter Notebook (#730).** A click did
+  nothing: Jupyter replaced the link's address. With two notebooks open in JupyterLab that show
+  the same report, the second one had no such link. When the browser blocks the new tab, a line
+  under the link now says what to do. **Download report.html** is unchanged. No released version
+  has this link.
 - **An incomplete mask file could be read as its first slice, without an error. Releases v0.2.0 to
   v0.10.1 are affected (PR #712).** When the end of an uncompressed ImageJ/Fiji or OME-TIFF stack is
   missing (an interrupted copy or download, a full disk), the file still opens, but as one 2-D
