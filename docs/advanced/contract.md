@@ -1132,6 +1132,18 @@ their messages and *The data*'s table of warnings stay as they are.
 | Some or no pixel size known | The card *Give the pixel size* says it too: the sizes in pixels, and the area only of images that have a pixel size. There is no second card for any of the four warnings. |
 | A manifest without `shape` (before version 7, or a draft of it), a volume, or a size that gives no finite area | Not compared: *Give the pixel size* only asks for a missing size (`W_AXIS_UNCALIBRATED`), and each of the other three warnings keeps its own general card. |
 
+After the mask step, the page also gives the **whole objects** of each declared mask
+(`report_page_objects`; owner decision D51), from the step's counts (§15.1) of the run's images.
+A card (*Know this*) names the images with fewer than 10 whole objects, only for a mask whose
+typical image (the middle value over the images with that mask) has 10 or more; *Masks* has one
+line per mask with the usual number and the share of objects the border cuts. An image without a
+checked mask is not counted, an image whose mask is empty has 0. A time-lapse image has the middle
+value of its time points. `binary` and `parent_labels` masks and masks with depth slices are said
+to be not checked. Before the mask step, after a repeated run, and when the step read other masks
+than the run recorded, the page says "Not counted yet" and what to run. The card names the
+conditions its images are in when these are at most half of the run's conditions and fewer than the
+images. No object is left out for its size, and nothing is excluded or recorded.
+
 ### 9.6 Consumer check (Spec ADR 0009)
 
 The next app (the **consumer**: MorphoFeature, OpticalFlow3D, ...) may declare in a
@@ -1524,6 +1536,13 @@ inside C, C inside A). No parent-child hierarchy can then be inferred, and none 
 `mask_hierarchy_cycle` listing every type and link of the cycle, then shows the group as one
 `[cycle: A, B, C]` entry; every type is listed. `mask_relationships.json` records the
 cycle only through its links: its `hierarchy` keeps every direct link, cycles included.
+
+**Whole objects.** While it holds a plane, the step also counts each mask's objects and those the
+image border cuts, for the report page (§9.5): `MaskReport.objects`, one `ImageObjects` per image
+and mask type with a `PlaneObjects` (`objects`, `cut`, `whole`) per time point. An object is one
+label of one plane, in however many pieces and however small; it is cut when the border rule
+(§22) names it. Masks with depth slices are not counted (`planes` is None). No pixel is read for
+it, and the counts are not in `mask_relationships.json`.
 
 The report is UTF-8 JSON (two-space indent, LF), written atomically to the output folder:
 
