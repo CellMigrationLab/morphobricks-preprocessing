@@ -35,6 +35,7 @@ from __future__ import annotations
 import functools
 import json
 import os
+import subprocess
 import sys
 import tracemalloc
 from pathlib import Path
@@ -52,6 +53,18 @@ _KEPT = []
 """The throwaway strings of the guard, kept alive so they stay in the table."""
 REBUILDS = []
 """``[strings interned, traced step]`` of every rebuild the guard forced, returned as JSON."""
+
+
+def in_child(script, request):
+    """Return the JSON answer of a measuring script run on ``request`` in a fresh process."""
+    done = subprocess.run(
+        [sys.executable, str(script), json.dumps(request)],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
 
 
 def force_intern_rebuild():

@@ -18,7 +18,8 @@ held at a time. The memory checked before any pixel is read bounds that whole re
   ``codec_state``, one definition for windows, these reads and blocks). An uncompressed page
   stored in one run of bytes is read straight into the page array. Plus the parsed header.
 - OME-Zarr: the result, every chunk one plane touches (:data:`ZARR_COPIES` times: stored,
-  decompressed, decoded) and the plane zarr returns for each channel.
+  decompressed, decoded) and the plane zarr returns for each channel, let go before the next
+  channel is read (#692). Only the chunks decoded are fetched (#691).
 
 This bound is measured for deflate, LZMA and uncompressed TIFF pages decoded by ``tifffile``
 itself and for LZW and JPEG pages decoded through imagecodecs (peak RSS); a page stored with
@@ -62,7 +63,7 @@ from .planes import (
     format_bytes,
 )
 from .tiff_pieces import piece_decode
-from .zarr_input import NgffImage, is_zarr_store
+from .zarr_input import NgffImage, is_zarr_store, without_coalescing
 
 OPEN_BYTES = 2 * window_memory.MIB
 """The open file and the reader's bookkeeping, beside the per-page and per-piece entries."""
@@ -142,7 +143,7 @@ def read_xyc_plane(
     """
     wanted = {"Z": z, "T": t}
     if is_zarr_store(path):
-        image = _open_zarr(path)
+        image = without_coalescing(_open_zarr(path))  # fetch only the chunks decoded (#691)
         layout = _zarr_layout(image, mapping, path, Binning(histogram=False), memory_limit)
         count = _checked(layout, channel_count, path)
         _refuse_over(_zarr_memory(layout, count), layout, count, path)
@@ -307,4 +308,5 @@ def _read_zarr(
         selection = tuple(position.get(d, slice(None)) for d in range(len(layout.shape)))
         pixels = _zarr_read(image, selection, path)
         np.copyto(_target(out, c, mapping), pixels, casting="unsafe")
+        del pixels  # let go before the next channel is read: the plan counts one (#692)
     return out

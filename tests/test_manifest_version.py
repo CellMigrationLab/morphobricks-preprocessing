@@ -78,7 +78,7 @@ def test_turning_content_verification_off_recomputes_every_row(experiment):
     assert _data(out)["manifest_version"] == "7"
 
 
-@pytest.mark.parametrize("version", ["1", "2", "3", "4", "8"])
+@pytest.mark.parametrize("version", ["1", "2", "3", "4", "8", "²"])
 def test_any_other_version_is_refused_naming_the_fix(experiment, version):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
@@ -87,7 +87,9 @@ def test_any_other_version_is_refused_naming_the_fix(experiment, version):
     _write(out, data)
     with pytest.raises(ManifestFormatError, match=f"'{version}' is not supported") as refused:
         read_manifest(out / "run_manifest.json")
-    assert "Run preprocessing again" in str(refused.value)
+    # A later version's run is never to be replaced by this one: update first.
+    fix = "Update morphobricks-preprocessing first" if version == "8" else "Run preprocessing again"
+    assert fix in str(refused.value)
     with pytest.raises(RunInputsError, match=f"run manifest version {version};") as raised:
         RunInputs.open(out)
     assert raised.value.code == "RUN_FOLDER_VERSION"  # Spec ADR 0007

@@ -221,6 +221,20 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **Reads and statistics for other bricks are ready for Z-stacks (Spec ADR 0010 VC6, VC8, VC9;
+  roadmap C3, part 4b).** New in `RunInputs`: `read_mask_volume`, `image_qc`,
+  `require_plane_statistics` and `for_image` (one image's rows, for a worker process); `histograms`
+  takes `fovs`. Histograms, normalization and QC metrics of a volume are refused
+  (`VOLUME_STATISTICS_NOT_COMPUTED`). `read_plane` without `z` and `read_image` without
+  `volume=True` refuse a Z-stack, and `read_objects` refuses a plane outside its selection.
+  **`RunInputs.records` is now internal:** use `histograms(fovs)`, and `for_image(fov)` instead of
+  `dataclasses.replace(inputs, records=...)`. A run still refuses Z-stacks, and nothing changes for
+  flat images or in the output files.
+- **A run stops before any image is read when the installed morphobricks-normalization does not fit**
+  (`normalization_does_not_fit`): the run it would write could not be opened. A manifest of a later
+  version now says to update first, not to run again over it (so does an image QC table of a later
+  QC version), and the refusal of an unreadable manifest says that the description is kept. The
+  report page written after a mask step no longer shows QC metrics of another QC version.
 - **Two more follow-ups (owner decisions D58 and D59 of 15 December 2026).**
   - `check`, `run`, the mask step and the notebook ignore a mask file whose pairing is ambiguous
     only between images that are all excluded, as `convert --project` already did (#703). The
@@ -366,6 +380,16 @@ v0.5.1: no run before v0.5.1 is read.)
   spellings. A rerun records the new time steps.
 
 ### Fixed
+
+- **Reads of sharded OME-Zarr images stay within their memory plan (#691, #692).** With zarr
+  3.4, a window over a few rows or columns of small chunks in a large shard also held stored
+  chunks it never decodes, up to several times its plan; windows, mask windows and
+  `RunInputs.read_plane` now fetch only the chunks they decode. `RunInputs.read_plane` also
+  kept the previous channel while it read the next (up to 1.10 times its plan) and now lets it
+  go. Pixels, plans, refusals and run outputs are unchanged. A sharded image is now read in
+  more, smaller reads (1,284 instead of 16 for one plane measured): no slower on a local disk,
+  but on slow or remote storage (7.9 s instead of 1.7 s with a delay of 50 ms per read), so
+  copy sharded images to the local disk first.
 
 - **Notebook cell 1 keeps refusing until the kernel restarts (#532).** After pip replaced a
   package the kernel had loaded, cell 1 asked for a restart; run again without one, pip's

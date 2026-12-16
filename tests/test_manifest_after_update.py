@@ -8,16 +8,27 @@ would be refused, and running again would lose its exclusions, bins and masks.
 from __future__ import annotations
 
 import dataclasses
+import re
 
 import numpy as np
 import pytest
+import tifffile
 from morphobricks_normalization import intensity_settings, ranges
 
 from described_tree import run_described
-from morphobricks_preprocessing import AxisMapping, RunInputs, image_qc, manifest_closed
+from morphobricks_preprocessing import (
+    AxisMapping,
+    RunInputs,
+    RunInputsError,
+    image_qc,
+    manifest_closed,
+    plan_preprocessing,
+    run_experiment,
+)
 from morphobricks_preprocessing import run_inputs_checks as checks
 from morphobricks_preprocessing._io import file_sha256
-from morphobricks_preprocessing.manifest import ManifestFormatError, RunManifest
+from morphobricks_preprocessing.cli import main
+from morphobricks_preprocessing.manifest import ManifestFormatError, RunManifest, write_manifest
 from morphobricks_preprocessing.manifest_versions import RERUN
 from morphobricks_preprocessing.mask_representation import CHECKED, NOT_CHECKED
 from morphobricks_preprocessing.masks.model import FOLDER, OME_ZARR
@@ -90,6 +101,46 @@ def test_a_setting_the_installed_normalization_adds_is_not_asked_of_an_older_run
     assert read.to_dict()["settings"]["histogram"]["added"] == 1  # a writer would need version 8
 
 
+@pytest.mark.parametrize("entry", ["histogram", "intensity_checks", "narrow_histogram_ranges"])
+@pytest.mark.parametrize("change", ["new", "gone"])
+def test_a_normalization_that_does_not_fit_stops_the_run_first(run, monkeypatch, entry, change):
+    root, out = run
+    before = {path: path.read_bytes() for path in out.rglob("*") if path.is_file()}
+    manifest = RunInputs.open(out).manifest
+    known = manifest_closed.LIBRARY_KEYS
+    # The same difference as another package makes: a key it has and version 7 lacks, or not.
+    other = known[entry][:-1] if change == "new" else (*known[entry], "other")
+    key = known[entry][-1] if change == "new" else "other"
+    monkeypatch.setitem(known, entry, other)
+    installed = f"morphobricks-normalization {ranges.__version__}"
+    text = rf"{installed} does not fit .*\({entry}.{key} is {change}\)"
+    with pytest.raises(ManifestFormatError, match=text):
+        write_manifest(manifest, out / "another.json")
+    monkeypatch.setattr(tifffile, "TiffFile", lambda *a, **k: pytest.fail("an image was opened"))
+    for refused in (
+        run_experiment(root, CYX, output_folder=out).issues,
+        (plan_preprocessing(root, out, axes=CYX).refusal,),
+    ):
+        (issue,) = refused
+        assert issue.code == "normalization_does_not_fit" and issue.is_error
+        assert re.search(text, issue.message) and "No image was read" in issue.message
+    assert {path: path.read_bytes() for path in out.rglob("*") if path.is_file()} == before
+
+
+def test_the_run_command_stops_first_too(run, tmp_path, monkeypatch, capsys):
+    (root, out), log = run, tmp_path / "run.log"
+    before = {path: path.read_bytes() for path in out.rglob("*") if path.is_file()}
+    monkeypatch.setitem(manifest_closed.LIBRARY_KEYS, "histogram", ("library_version",))
+    monkeypatch.setattr(tifffile, "TiffFile", lambda *a, **k: pytest.fail("an image was opened"))
+    given = ["--output", str(out), "--axes", "CYX", "--log", str(log)]
+    assert main(["run", str(root), *given]) == 1
+    assert not log.exists()  # stopped before the log is opened
+    said = " ".join(capsys.readouterr().out.split())
+    assert f"morphobricks-normalization {ranges.__version__} does not fit" in said
+    assert "No image was read" in said and "Traceback" not in said
+    assert {path: path.read_bytes() for path in out.rglob("*") if path.is_file()} == before
+
+
 def narrow():
     """One entry of ``narrow_histogram_ranges``."""
     check = ranges.RangeCheck(
@@ -121,18 +172,29 @@ def test_the_values_a_mask_entry_can_have_are_the_ones_written():
     assert manifest_closed.STATUS == {CHECKED, NOT_CHECKED}
 
 
-def test_a_run_of_another_qc_version_opens_without_its_rows_being_read(run, monkeypatch):
+REPLACES = "Update morphobricks-preprocessing first. Do not run this version again"
+
+
+@pytest.mark.parametrize("version, fix", [("2", REPLACES), ("0", "rebuilt by running")])
+def test_a_run_of_another_qc_version_opens_without_its_rows_being_read(
+    run, monkeypatch, version, fix
+):
     _, out = run
     data = manifest_data(out)
-    data["image_qc"].update(qc_version="2", settings={"qc_version": "2", "other": True})
+    data["image_qc"].update(qc_version=version, settings={"qc_version": version, "other": True})
     table = out / "image_qc.csv"
     table.write_text("columns,of,another,version\n", encoding="utf-8")
     data["image_qc"]["sha256"] = file_sha256(table)
     write_manifest_data(out, data)
     monkeypatch.setattr(checks, "read_image_qc", lambda path: pytest.fail("rows were read"))
-    assert len(RunInputs.open(out).fovs()) == 2
+    opened = RunInputs.open(out)
+    assert len(opened.fovs()) == 2
+    with pytest.raises(
+        RunInputsError, match=f"is of QC version {version}; .* reads QC version 1.*{fix}"
+    ):
+        opened.image_qc()
     table.write_text("changed\n", encoding="utf-8")
-    with pytest.raises(RunFolderError, match="not the one this run wrote"):
+    with pytest.raises(RunFolderError, match=f"not the one this run wrote.*{fix}"):
         RunInputs.open(out)
 
 
@@ -149,12 +211,27 @@ def test_the_advice_of_a_refused_run_is_what_happens(run):
     with pytest.raises(ManifestFormatError) as refused:
         RunInputs.open(out)
     assert str(refused.value).endswith(RERUN) and "describ" not in RERUN
-    for word in ("axes", "Exclude", "masks folder", "setting"):
+    for word in ("axes", "Exclude", "masks folder", "setting", "morphobricks.toml) is kept"):
         assert word in RERUN
-    assert run_described(root, CYX, output_folder=out).written  # only the axes given again
+    described = (out / "morphobricks.toml").read_bytes()
+    assert run_experiment(root, CYX, output_folder=out).written  # only the axes given again
+    assert (out / "morphobricks.toml").read_bytes() == described
     lost = manifest_data(out)
     assert lost["settings"]["exclude"] == [] and lost["settings"]["bin_count"] != 64
     assert "masks" not in lost
+
+
+@pytest.mark.parametrize("version", ["8", "10"])
+def test_a_manifest_of_a_later_version_is_never_to_be_replaced(run, version):
+    data = manifest_data(run[1])
+    with pytest.raises(ManifestFormatError) as refused:
+        RunManifest.from_dict({**data, "manifest_version": version})
+    message = str(refused.value)
+    assert "Update morphobricks-preprocessing first" in message
+    assert "would replace the newer run" in message and "Run preprocessing again" not in message
+    for other in ("4", "x", "²", 8):  # older, or not a version at all
+        with pytest.raises(ManifestFormatError, match="Run preprocessing again"):
+            RunManifest.from_dict({**data, "manifest_version": other})
 
 
 def test_a_refused_image_qc_table_loses_nothing_stated(run):
