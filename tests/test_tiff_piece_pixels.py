@@ -5,6 +5,7 @@ Every test holds with both.
 """
 
 import itertools
+import time
 
 import imagecodecs
 import numpy as np
@@ -16,6 +17,7 @@ from morphobricks_preprocessing import prefill_mapping, tiff_pieces
 from morphobricks_preprocessing.mask_lineage import read_written
 from morphobricks_preprocessing.masks import MaskFile, read_mask_file
 from morphobricks_preprocessing.masks.window import read_mask_window
+from morphobricks_preprocessing.piece_threads import sum_pieces
 from morphobricks_preprocessing.plane_channels import read_xyc_plane
 from morphobricks_preprocessing.planes import PlaneReadError, read_plane
 from morphobricks_preprocessing.tiff_pieces import page_array, series_array
@@ -432,3 +434,39 @@ def test_no_reader_returns_pixels_that_no_piece_filled(tmp_path, monkeypatch):
     monkeypatch.setattr(tiff_pieces, "_piece_count", lambda *args: 3)
     with pytest.raises(PlaneReadError, match=gaps):
         IMAGE_ROUTES["plane"](path)
+
+
+@pytest.mark.parametrize("threads", [0, 1, 4])
+def test_the_first_of_several_damaged_pieces_is_named(tmp_path, monkeypatch, threads):
+    monkeypatch.setattr(tifffile.TiffPage, "maxworkers", threads)
+    path = tmp_path / "a.tif"
+    data = np.random.default_rng(0).integers(0, 900, (3000, 40)).astype(np.uint16)
+    tifffile.imwrite(path, data, photometric="minisblack", compression="zlib", rowsperstrip=1)
+    with tifffile.TiffFile(path) as tif:
+        offsets = tif.pages[0].dataoffsets
+    with open(path, "r+b") as stream:
+        for piece in (1234, 1235, 1237, 2900):
+            stream.seek(offsets[piece])
+            stream.write(b"\xff" * 8)
+    for _ in range(5):
+        with pytest.raises(PlaneReadError, match=r"Part 1234 of a page of .*a\.tif"):
+            read_plane(path, YX)
+
+
+@pytest.mark.parametrize("threads", [1, 4])
+def test_an_error_stops_the_other_threads_and_the_first_piece_gives_it(threads):
+    begun = []
+
+    def work(number):
+        begun.append(number)
+        if number == 10:
+            time.sleep(0.05)  # later pieces fail before it
+        if number >= 10:
+            raise ValueError(f"piece {number}")
+        return number
+
+    with pytest.raises(ValueError, match="^piece 10$"):
+        sum_pieces(work, 10_000, threads)
+    assert len(begun) <= 10 + threads
+    assert sum_pieces(lambda number: number, 10_000, threads) == sum(range(10_000))
+    assert sum_pieces(lambda number: number, 0, threads) == 0

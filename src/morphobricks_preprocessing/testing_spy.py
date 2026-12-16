@@ -15,6 +15,9 @@ one of them is counted without being named here:
 - :func:`.jpeg_piece.decode_jpeg_piece` (a JPEG piece decoded by libjpeg alone, issue #356);
 - zarr: indexing a ``zarr.Array`` (OME-Zarr images and label images), when zarr is installed.
 
+It counts calls, not pieces: a piece that ``_decode_bytes`` hands on to ``TiffPage.decode`` (LERC,
+packed bits, floating-point prediction) counts twice. Zero means that nothing was decoded.
+
 A format reader added to preprocessing later joins this list in the same pull request, with a
 case in ``tests/test_testing_spy.py`` that shows it is counted.
 """
