@@ -305,6 +305,7 @@ def test_vc10_the_guard_of_volumes_and_mixed_runs(support, mixed, refused):
         {"volume_support": True},
         {"volume_support": "some"},
         {"mixed_volume_support": 1},
+        {"mixed_volume_support": 1, "volume_support": "volumes"},
         {"mixed_volume_support": True},
         {"requires_calibration": ["t"]},
         {"requires_calibration": ["x", "x"]},

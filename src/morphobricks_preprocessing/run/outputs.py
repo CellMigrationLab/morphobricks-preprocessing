@@ -22,7 +22,7 @@ from ..design import DESIGN_FILENAME, write_experiment_design
 from ..discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
 from ..fov_identity import checked_images
 from ..image_qc_record import IMAGE_QC_FILENAME, image_qc_entry
-from ..image_qc_table import write_image_qc
+from ..image_qc_table import coverage_problem, write_image_qc
 from ..intensity import IntensityReport
 from ..manifest import (
     MANIFEST_FILENAME,
@@ -66,6 +66,8 @@ def write_generation(
     kinds = [entry.image_kind for entry in entries]
     projection = _projection(pre)
     table = write_plane_histograms(records, staged / OUTPUT_FILENAME, channel_ids=ids)
+    if problem := coverage_problem(rows.qc, records):  # what the reader refuses (ADR 0010 VC3)
+        raise ValueError(f"the image QC table {problem}")
     qc_sha256 = file_sha256(write_image_qc(rows.qc, staged / IMAGE_QC_FILENAME))
     design_sha256 = None
     if design is not None:
