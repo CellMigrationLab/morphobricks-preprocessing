@@ -66,11 +66,12 @@ def test_a_mask_without_roles_is_never_recorded(tmp_path):
         mask_manifest(inventory, root)
 
 
-def test_run_inputs_refuses_an_older_mask_record_without_axes(tmp_path):
+@pytest.mark.parametrize("axes", ["", "XY"])
+def test_run_inputs_refuses_an_older_mask_record_without_axes(tmp_path, axes):
     clean = make_clean_run(tmp_path, mask_types=("Cells",))
     path = clean.output / MANIFEST_FILENAME
     manifest = json.loads(path.read_text())
-    manifest["masks"]["files"][0].update(axes="", shape=[], roles="")
+    manifest["masks"]["files"][0].update(axes=axes, shape=[], roles="")
     path.write_text(json.dumps(manifest))
     with pytest.raises(RunInputsError) as raised:
         RunInputs.open(clean.output)

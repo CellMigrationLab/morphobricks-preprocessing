@@ -25,6 +25,7 @@ from morphobricks_preprocessing.manifest import (
     parse_manifest,
 )
 from morphobricks_preprocessing.recorded_sizes import SIZE_ROLES, RecordedSize
+from older_manifests import as_version_6
 from tiff_tree import write_tiff
 
 
@@ -172,6 +173,7 @@ def test_image_type_round_trips_and_is_none_when_absent(tmp_path):
     data = json.loads(path.read_bytes())
     assert (data["image_type"], data["channels_from_rgb_samples"]) == ("rgb", True)
     assert data["manifest_version"] == "7"
+    as_version_6(data)  # version 7 always records them
     del data["image_type"], data["channels_from_rgb_samples"]  # written before P4
     path.write_text(json.dumps(data), encoding="utf-8")
     read = read_manifest(path)
@@ -187,6 +189,7 @@ def test_intensity_check_limits_round_trip_and_are_none_when_absent(tmp_path):
     data = json.loads(path.read_bytes())
     assert data["intensity_checks"]["outlier_limit"] == 4.5
     assert "library_version" in data["intensity_checks"]
+    as_version_6(data)  # version 7 always records them
     del data["intensity_checks"]  # written before P5
     path.write_text(json.dumps(data), encoding="utf-8")
     assert read_manifest(path).intensity_checks is None

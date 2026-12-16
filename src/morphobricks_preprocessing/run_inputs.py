@@ -83,6 +83,7 @@ from .run_folder_errors import (
 from .run_inputs_checks import (
     check_calibration,
     check_conversion,
+    check_image_qc,
     check_sha,
     check_table_version,
     read_records,
@@ -523,7 +524,9 @@ def open_checked(
         raise run_folder_not_a_run(output)
     checking("run", 0, 0, "")
     # One generation of the outputs (contract §9): read again if a run published meanwhile.
-    inputs = read_stable(output, lambda: RunInputs._read(output, experiment_root, masks_root))
+    inputs = read_stable(
+        output, lambda: check_image_qc(RunInputs._read(output, experiment_root, masks_root))
+    )
     if inputs is None:
         raise run_folder_busy(output)
     inputs._check_files(checking, memo, verify_content)

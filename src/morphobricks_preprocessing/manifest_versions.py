@@ -60,8 +60,13 @@ TABLE_DIGESTS = {
     EARLIER_VERSION: ("csv_sha256",),
 }
 """The keys of the histogram table's digests in a manifest of each version read."""
-RERUN = "Run preprocessing again on the experiment (after describing it) to write a current one."
-"""The fix an old manifest's refusal names."""
+RERUN = (
+    "Run preprocessing again to write a current one. It cannot take anything from this run, so "
+    "give again what you gave then: the axes, the images left out (Exclude), the masks folder and "
+    "any setting you changed."
+)
+"""The fix of a manifest that cannot be read. The next run takes its inputs from the manifest of
+the run before it (:func:`.run.reuse.read_previous`), which here it cannot read either."""
 
 
 def recorded_or_current(data: dict) -> str:
