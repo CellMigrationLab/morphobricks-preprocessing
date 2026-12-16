@@ -20,6 +20,7 @@ from statistics import median
 
 from .manifest_files import FileEntry
 from .report_kit import esc, table_html
+from .report_page_design import named
 from .report_page_model import Action, PageInputs
 from .size_checks import role_size
 from .validation import plural
@@ -33,16 +34,26 @@ _NOT_COUNTED = {
     "parent_labels": "its labels say which object each part belongs to",
 }
 """Why the objects of a mask are not counted, by its declared representation."""
+NOT_YET = "Not counted yet: run the mask step."
+OTHER_MASKS = (
+    "Not counted yet: the mask step read masks that are not the ones the run recorded. Run "
+    "preprocessing again, then the mask step."
+)
 
 
 @dataclass(frozen=True)
 class _Counts:
-    """One mask's objects and whole objects, by image path."""
+    """One mask's objects and whole objects, by image path.
+
+    ``in_time``: some image has several time points; ``empty``: the images without a whole
+    object in any of them.
+    """
 
     name: str
     objects: dict[str, float]
     whole: dict[str, float]
     in_time: bool
+    empty: frozenset[str]
 
     @property
     def typical(self) -> float:
@@ -72,9 +83,9 @@ def _counted(inputs: PageInputs) -> tuple[list[_Counts], list[tuple[str, str]]]:
     images = {f.relative_path for f in inputs.manifest.files}
     for name, source, representation in inputs.masks.declared:
         mine = [o for o in report.objects if o.mask_type == source and o.image in images]
-        if not mine:
-            continue
         why = _NOT_COUNTED.get(representation, "")
+        if not why and not mine:
+            why = "no mask of it was read"
         if not why and any(o.planes is None for o in mine):
             why = "the masks have depth slices"
         if why:
@@ -83,7 +94,9 @@ def _counted(inputs: PageInputs) -> tuple[list[_Counts], list[tuple[str, str]]]:
         # A time-lapse: the middle value of its time points, objects are not followed in time.
         objects = {o.image: median(p.objects for p in o.planes) for o in mine}
         whole = {o.image: median(p.whole for p in o.planes) for o in mine}
-        counted.append(_Counts(name, objects, whole, any(len(o.planes) > 1 for o in mine)))
+        in_time = any(len(o.planes) > 1 for o in mine)
+        empty = frozenset(o.image for o in mine if not any(p.whole for p in o.planes))
+        counted.append(_Counts(name, objects, whole, in_time, empty))
     return counted, not_counted
 
 
@@ -97,6 +110,8 @@ def objects_lines(inputs: PageInputs) -> list[str]:
         text = f"{c.name}: a typical image has {_objects(c.typical)}"
         if low < high:
             text += f" ({_number(low)} to {_number(high)})"
+        if median(c.objects.values()) == 1:  # perhaps a binary mask saved as one label
+            text += " (if you expected more, check that each object has its own label)"
         if c.cut_share is not None:
             text += f"; the image border cuts {_percent(c.cut_share)} of its objects"
         if left := total - len(c.whole):
@@ -114,6 +129,22 @@ def objects_card(inputs: PageInputs) -> list[Action]:
         Action("know", _title(found), _found(inputs, found), _STEPS, _table(inputs, found),
                ("masks",))
     ]  # fmt: skip
+
+
+def _where(inputs: PageInputs, found: list[_Counts]) -> str:
+    """Name the conditions the card's images are in, when they are in half of them or fewer.
+
+    Only when one of these conditions has two of the images or more: a few single images are
+    always in few conditions.
+    """
+    few = {path for c in found for path in c.few}
+    every = {f.labels[0] for f in inputs.manifest.files}
+    those = sorted({f.labels[0] for f in inputs.manifest.files if f.relative_path in few})
+    if 2 * len(those) > len(every) or len(those) == len(few):
+        return ""
+    if len(those) == 1:
+        return f" All of them are in {those[0]}."
+    return f" All of them are in {len(those)} of the {len(every)} conditions: {named(those)}."
 
 
 def _pixels(entry: FileEntry) -> tuple[int, int] | None:
@@ -142,6 +173,9 @@ def _found(inputs: PageInputs, found: list[_Counts]) -> str:
         "few, one unusual object can change an image's typical value, so that value is "
         "uncertain. This is a count: it does not say that the images or the masks are wrong."
     )
+    if any(path in c.empty for c in found for path in c.few):
+        text += " An image without any whole object has no such value at all."
+    text += _where(inputs, found)
     if len({_pixels(f) for f in inputs.manifest.files} - {None}) > 1:
         text += " The images differ in size, and a smaller image can hold fewer objects."
     return text
@@ -151,8 +185,8 @@ _STEPS = (
     "Keep these images: few objects can be an effect of the condition.",
     "See in the table which conditions and repeats they are in, and open some of them with "
     "their mask: were objects missed or merged?",
-    "Compare one value per image, not one per object: the objects of an image are "
-    "individuals, not replicates.",
+    "Summarise each image by one value, then compare biological repeats: objects are "
+    "individuals, and images of one repeat are not replicates.",
 )
 
 
@@ -220,4 +254,4 @@ def _percent(share: float) -> str:
     return "more than 99 %" if 0.99 < share < 1 else f"{share:.0%}".replace("%", " %")
 
 
-__all__ = ["FEW", "how_counted", "objects_card", "objects_lines"]
+__all__ = ["FEW", "NOT_YET", "OTHER_MASKS", "how_counted", "objects_card", "objects_lines"]

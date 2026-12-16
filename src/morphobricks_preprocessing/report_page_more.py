@@ -31,7 +31,7 @@ from .report_page_model import (
     PageInputs,
     scrub,
 )
-from .report_page_objects import how_counted, objects_lines
+from .report_page_objects import NOT_YET, OTHER_MASKS, how_counted, objects_lines
 from .report_page_plots import Cluster, Point, figure_block
 from .report_page_pooled import conditions_overview
 from .report_page_qc import metric_info
@@ -205,12 +205,14 @@ def masks_section(inputs: PageInputs) -> Section:
 
 
 def _whole_objects(inputs: PageInputs) -> str:
-    """Return the usual number of whole objects per image of each mask; empty before it is known."""
+    """Return the usual number of whole objects per image of each mask, or why none is known."""
+    body = "<h3>Whole objects per image</h3>"
+    if inputs.masks.relationships is None:
+        return body + _note(OTHER_MASKS if inputs.masks.written_by_mask_step else NOT_YET)
     lines = objects_lines(inputs)
     if not lines:
-        return ""
-    body = "<h3>Whole objects per image</h3><ul>"
-    body += "".join(f"<li>{esc(line)}</li>" for line in lines) + "</ul>"
+        return body + _note("Not checked: the experiment description declares no mask.")
+    body += "<ul>" + "".join(f"<li>{esc(line)}</li>" for line in lines) + "</ul>"
     how = how_counted(inputs)
     return body + (_note(how) if how else "")
 

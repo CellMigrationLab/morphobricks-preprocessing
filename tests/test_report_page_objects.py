@@ -11,10 +11,13 @@ from dataclasses import replace
 
 import pytest
 
+from morphobricks_preprocessing import run_experiment
 from morphobricks_preprocessing.mask_scan import MaskReport
 from morphobricks_preprocessing.report_page_actions import actions
+from morphobricks_preprocessing.report_page_model import CHECKED, MaskFileState, Picture
 from morphobricks_preprocessing.report_page_more import masks_section
 from morphobricks_preprocessing.report_page_objects import how_counted, objects_card, objects_lines
+from morphobricks_preprocessing.report_page_shots import field_shots
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects
@@ -84,14 +87,15 @@ def test_the_card_names_the_images_with_few_whole_objects(inputs):
     assert card.found == (
         "A typical image has 10 whole objects of worms; the images in the table have fewer than "
         "10. With so few, one unusual object can change an image's typical value, so that value "
-        "is uncertain. This is a count: it does not say that the images or the masks are wrong."
+        "is uncertain. This is a count: it does not say that the images or the masks are wrong. "
+        "An image without any whole object has no such value at all. All of them are in ctrl."
     )
     assert card.steps == (
         "Keep these images: few objects can be an effect of the condition.",
         "See in the table which conditions and repeats they are in, and open some of them with "
         "their mask: were objects missed or merged?",
-        "Compare one value per image, not one per object: the objects of an image are "
-        "individuals, not replicates.",
+        "Summarise each image by one value, then compare biological repeats: objects are "
+        "individuals, and images of one repeat are not replicates.",
     )
     rows = card.body.split("<tbody>")[1].split("</tbody>")[0].split("<tr>")[1:]
     assert len(rows) == 2
@@ -143,7 +147,8 @@ def test_every_mask_has_a_line_with_its_usual_number(inputs):
         "half": [(10, 30), (13, 0)],
     }
     assert objects_lines(counted(inputs, masks)) == [
-        "one: a typical image has 1 whole object; the image border cuts 0 % of its objects. "
+        "one: a typical image has 1 whole object (if you expected more, check that each object "
+        "has its own label); the image border cuts 0 % of its objects. "
         "1 image without a checked mask not counted",
         "some: a typical image has 7 whole objects (4 to 12); the image border cuts 12 % of its "
         "objects. 1 image without a checked mask not counted",
@@ -216,17 +221,93 @@ def test_many_images_are_folded_and_names_are_escaped(inputs):
     assert "&lt;w&gt;: whole" in card.body and "<w>" not in card.body
 
 
-def test_nothing_is_said_before_the_mask_step(inputs):
+def test_before_the_mask_step_the_page_says_not_counted_yet(inputs):
     page = counted(inputs, {"worms": [12, 12, 3]})
-    before = replace(page, masks=replace(page.masks, relationships=None))
-    assert objects_card(before) == [] and objects_lines(before) == []
-    assert "Whole objects per image" not in masks_section(before).body
+    for by_mask_step, said in (
+        (False, "Not counted yet: run the mask step."),
+        (True, "Not counted yet: the mask step read masks that are not the ones the run recorded. "
+         "Run preprocessing again, then the mask step."),
+    ):  # fmt: skip
+        masks = replace(page.masks, relationships=None, written_by_mask_step=by_mask_step)
+        before = replace(page, masks=masks)
+        assert objects_card(before) == [] and objects_lines(before) == []
+        heading = '<h3>Whole objects per image</h3><p class="note">'
+        assert f"{heading}{said}</p>" in masks_section(before).body
+
+
+@pytest.mark.parametrize("mode", ["restart", "full"])
+def test_a_repeated_run_says_the_objects_are_to_be_counted_again(tmp_path, mode):
+    clean = make_clean_run(tmp_path, mask_types=("Cells",))
+    page = clean.output / "report.html"
+    assert "Cells: a typical image has 2 whole" in page.read_text(encoding="utf-8")
+    again = run_experiment(clean.experiment, output_folder=clean.output, mode=mode)
+    assert again.ok
+    text = page.read_text(encoding="utf-8")
+    assert "Not counted yet: run the mask step." in text
+    assert "a typical image has" not in text
+
+
+def test_a_mask_that_was_not_read_is_said(inputs):
+    page = counted(inputs, {"worms": [12, 12, 3], "gone": [None] * 3})
+    assert objects_lines(page)[1] == "gone: whole objects not checked, no mask of it was read"
+    undeclared = replace(page, masks=replace(page.masks, declared=()))
+    assert "the experiment description declares no mask" in masks_section(undeclared).body
+
+
+def placed(page, conditions):
+    """The page with its images in these conditions, in turn."""
+    files = [
+        replace(f, labels=(conditions[k % len(conditions)], *f.labels[1:]))
+        for k, f in enumerate(page.manifest.files)
+    ]
+    return replace(page, manifest=replace(page.manifest, files=tuple(files)))
+
+
+@pytest.mark.parametrize(
+    ("few", "conditions", "said"),
+    [
+        ((0, 2), "ab", " All of them are in a."),
+        ((0, 1, 2), "ab", None),
+        ((0,), "ab", None),  # one image: the open table says it
+        ((0, 1), "abcd", None),  # one image in each
+        ((0, 1, 4), "abcd", " All of them are in 2 of the 4 conditions: a, b."),
+        ((0, 1, 2, 4), "abcd", None),
+        ((0, 1, 4), "abc", None),
+        ((0, 1), "a", None),  # a run of one condition
+    ],
+)
+def test_the_card_names_the_conditions_when_the_images_are_in_few(inputs, few, conditions, said):
+    page = counted(inputs, {"w": [3 if k in few else 20 for k in range(16)]})
+    found = only(placed(page, conditions)).found
+    assert found.endswith(said or "the masks are wrong.")
+
+
+def test_no_value_is_said_only_for_an_image_without_any_whole_object(inputs):
+    said = "An image without any whole object has no such value at all."
+    assert said in only(counted(inputs, {"w": [20, 20, (0, 5)]})).found
+    assert said not in only(counted(inputs, {"w": [20, 20, 1]})).found
+    assert said not in only(counted(inputs, {"w": [20, 20, [0, 0, 4]]})).found
+    # another mask without objects, whose images the card does not name
+    assert said not in only(counted(inputs, {"w": [20, 20, 1], "v": [0, 0, 0]})).found
+
+
+def test_the_label_hint_is_for_one_object_whole_or_cut(inputs):
+    hint = "(if you expected more, check that each object has its own label)"
+    lines = objects_lines(counted(inputs, {"cut": [(0, 1)] * 3, "two": [(1, 1)] * 3}))
+    assert hint in lines[0] and hint not in lines[1]
 
 
 def test_the_card_is_on_the_page_before_the_outlines(inputs):
-    found = actions(counted(inputs, {"worms": [12, 12, 3]}), [])
-    titles = [a.title for a in found]
-    assert "Few whole objects of worms in 1 of 3 images" in titles
+    page = counted(inputs, {"worms": [12, 12, 3]})
+    files = tuple(
+        MaskFileState("worms", f"{k}.tif", f.relative_path, CHECKED)
+        for k, f in enumerate(page.manifest.files)
+    )
+    page = replace(page, masks=replace(page.masks, files=files))
+    shown = {s.key: Picture(s, png=b"x") for _, s in field_shots(page, set())}
+    titles = [a.title for a in actions(replace(page, pictures=shown), [])]
+    card = titles.index("Few whole objects of worms in 1 of 3 images")
+    assert titles[card + 1] == "See whether the masks follow the image"
 
 
 def test_the_mask_step_writes_the_line_on_the_page(run):

@@ -928,7 +928,10 @@ typical image (the middle value over the images with that mask) has 10 or more; 
 line per mask with the usual number and the share of objects the border cuts. An image without a
 checked mask is not counted, an image whose mask is empty has 0. A time-lapse image has the middle
 value of its time points. `binary` and `parent_labels` masks and masks with depth slices are said
-to be not checked. No object is left out for its size, and nothing is excluded or recorded.
+to be not checked. Before the mask step, after a repeated run, and when the step read other masks
+than the run recorded, the page says "Not counted yet" and what to run. The card names the
+conditions its images are in when these are at most half of the run's conditions and fewer than the
+images. No object is left out for its size, and nothing is excluded or recorded.
 
 ### 9.6 Consumer check (Spec ADR 0009)
 
