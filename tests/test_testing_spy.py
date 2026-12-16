@@ -6,10 +6,12 @@ import numpy as np
 import pytest
 import tifffile
 
-from morphobricks_preprocessing import RunInputs
+from morphobricks_preprocessing import RunInputs, prefill_mapping
 from morphobricks_preprocessing.run_inputs_request import MaskRequest, Request
 from morphobricks_preprocessing.testing import make_described_run
 from morphobricks_preprocessing.testing_spy import ROUTES, decoder_spy
+from morphobricks_preprocessing.tiff_pieces import page_array
+from morphobricks_preprocessing.windows import read_window
 from spec_pin import fixtures
 
 VALID = {item.name.split("_")[0]: item for item in fixtures("valid")}
@@ -75,6 +77,22 @@ def test_each_tiff_decoder_is_counted(tmp_path):
     assert calls.counts["TiffPageSeries.asarray"] == 1
     assert calls.counts["FileHandle.read_array"] >= 1
     assert set(calls.counts) <= set(ROUTES)
+
+
+@pytest.mark.parametrize("compression", [None, "lzw", "zlib", "packbits", "zstd", "lzma"])
+def test_every_piece_of_an_image_read_by_the_package_is_counted(tmp_path, compression):
+    pixels = np.arange(64 * 64, dtype=np.uint16).reshape(64, 64)
+    path = tmp_path / "a.tif"
+    tifffile.imwrite(path, pixels, tile=(32, 32), compression=compression)
+    with tifffile.TiffFile(path) as tif, decoder_spy() as calls:
+        np.testing.assert_array_equal(page_array(tif.pages[0], path), pixels)
+    assert calls.counts == {"tiff_pieces.decode_bytes": 4}
+    if compression in ("packbits", "zstd"):
+        return  # windows refuse these codecs before any read (issue #356)
+    window = {"bounds": (0, 8, 0, 40), "channels": [0]}
+    with decoder_spy() as calls:
+        read_window(path, prefill_mapping("YX"), **window)
+    assert calls.total == 2  # the two tiles the window crosses
 
 
 def test_zarr_indexing_is_counted(tmp_path):
