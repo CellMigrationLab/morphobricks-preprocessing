@@ -73,7 +73,7 @@ from .window_source import Bounds, Cached, WindowError, _Source
 from .window_source import WindowCompressionError as WindowCompressionError
 from .window_source import WindowLayoutError as WindowLayoutError
 from .window_tiff import _tiff_source
-from .zarr_input import NgffImage, is_zarr_store
+from .zarr_input import NgffImage, is_zarr_store, without_coalescing
 
 LEVEL = 0
 """The only resolution level read: full resolution (the declared level policy)."""
@@ -355,8 +355,10 @@ def _zarr_source(
 ) -> _Source:
     """Return the source of an open OME-Zarr array: zarr decodes only the chunks read.
 
-    With ``cached``, the window is read chunk by chunk, each chunk from the cache.
+    With ``cached``, the window is read chunk by chunk, each chunk from the cache. Only the
+    chunks decoded are fetched: the window's plan counts no other stored bytes (#691).
     """
+    image = without_coalescing(image)
     layout = _zarr_layout(image, mapping, path, Binning(histogram=False), memory_limit)
     y, x = mapping.index_of("Y"), mapping.index_of("X")
     rows, cols = sorted((y, x))

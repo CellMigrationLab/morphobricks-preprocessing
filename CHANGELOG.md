@@ -214,6 +214,20 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **Reads and statistics for other bricks are ready for Z-stacks (Spec ADR 0010 VC6, VC8, VC9;
+  roadmap C3, part 4b).** New in `RunInputs`: `read_mask_volume`, `image_qc`,
+  `require_plane_statistics` and `for_image` (one image's rows, for a worker process); `histograms`
+  takes `fovs`. Histograms, normalization and QC metrics of a volume are refused
+  (`VOLUME_STATISTICS_NOT_COMPUTED`). `read_plane` without `z` and `read_image` without
+  `volume=True` refuse a Z-stack, and `read_objects` refuses a plane outside its selection.
+  **`RunInputs.records` is now internal:** use `histograms(fovs)`, and `for_image(fov)` instead of
+  `dataclasses.replace(inputs, records=...)`. A run still refuses Z-stacks, and nothing changes for
+  flat images or in the output files.
+- **A run stops before any image is read when the installed morphobricks-normalization does not fit**
+  (`normalization_does_not_fit`): the run it would write could not be opened. A manifest of a later
+  version now says to update first, not to run again over it (so does an image QC table of a later
+  QC version), and the refusal of an unreadable manifest says that the description is kept. The
+  report page written after a mask step no longer shows QC metrics of another QC version.
 - **Two more follow-ups (owner decisions D58 and D59 of 15 December 2026).**
   - `check`, `run`, the mask step and the notebook ignore a mask file whose pairing is ambiguous
     only between images that are all excluded, as `convert --project` already did (#703). The
@@ -360,6 +374,46 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **Later pages of an uncompressed TIFF stack could be read with wrong pixels, without an error
+  (#728). Releases v0.2.0 to v0.10.1 are affected, with any version of `tifffile`.** The file is
+  complete and opens normally. The reader looked at the first page only: when its pixels were stored
+  as one block, every other page was read as one block too. A later page stored in strips with gaps
+  between them, in another order, or not stored at all was then read from the wrong place in the
+  file. Images and masks were both read so, whole and in windows. Now each page is read where its
+  own header says; a page that is not stored is read as zeros.
+
+  **How likely is it?** Files saved by ImageJ/Fiji or Micro-Manager are not affected: they store
+  each page as one block. Bio-Formats (for example `bfconvert`) stores a page as one block when it
+  is saved whole; a page saved in several parts can be affected. So can files from other programs
+  that write or change a page in parts. For NIS-Elements, ZEN and MetaMorph we could not check how
+  they write. Compressed files and files with one page are not affected.
+
+  **To check your data,** save these lines as `check_stack.py` and run
+  `python check_stack.py image1.tif image2.tif` in the environment of MorphoBricks. If a file could
+  be read wrong, run preprocessing and the mask step again with this version, then the later bricks.
+
+  ```python
+  import sys
+  import tifffile
+
+  for name in sys.argv[1:]:
+      with tifffile.TiffFile(name) as tif:
+          first = tif.pages[0]
+          wrong = [
+              number
+              for number, page in enumerate(tif.pages)
+              if page.shape == first.shape and (not page.is_contiguous or 0 in page.dataoffsets)
+          ]
+      if first.is_contiguous and wrong:
+          print(f"{name}: pages {wrong} (counted from 0) could be read wrong")
+      else:
+          print(f"{name}: not affected")
+  ```
+
+  Two kinds of file that were read without an error are now refused, because their header does not
+  say where the pixels are: a MetaMorph stack whose first plane is stored in separate strips, and a
+  page that lists more strips than its own rows per strip allow. The message says what to do.
+  Contract §5.
 - **A damaged TIFF strip or tile is an error again, not a black or empty area (#723). Every release
   up to v0.10.1 is affected when installed with `tifffile` 2026.11.12 or newer.** From that version
   `tifffile` fills the pixels a strip or tile is missing with zeros and only writes a log line;
@@ -367,9 +421,9 @@ v0.5.1: no run before v0.5.1 is read.)
   that place: the run accepted it, and the histograms, masks and measurements used the zeros. It
   needs a damaged file. Damage in the middle of an LZW or PackBits piece does this; so does a piece
   that is complete but too short, in uncompressed files stored in pieces and with deflate,
-  Zstandard, LZMA and LERC. Complete files were never affected. Now the pixels each strip or tile
-  holds are counted, with every version of `tifffile`, and a short one stops the read with the name
-  of the file.
+  Zstandard, LZMA and LERC. Complete files were not affected by this defect. Now the pixels each
+  strip or tile holds are counted, with every version of `tifffile`, and a short one stops the read
+  with the name of the file.
 
   **An older defect, with any version of `tifffile`:** in an uncompressed tiled file, a tile shorter
   than it should be was filled with the pixels that follow it in the file, often those of the next
@@ -382,6 +436,20 @@ v0.5.1: no run before v0.5.1 is read.)
   `pip install "tifffile<2026.11.12"`. Not noticed, with any version: damage that leaves the right
   number of pixels, as in uncompressed files and some Zstandard ones, and missing rows in
   black-and-white files with fax compression (CCITT), which are read as zeros. Contract §5.
+
+  `RunInputs.read_plane` also plans less memory for compressed images: it now decodes one strip or
+  tile at a time in each thread, where `tifffile` also held all compressed pixels of the plane. A
+  plane close to the memory limit that was refused can now be read. Runs are unchanged.
+- **Reads of sharded OME-Zarr images stay within their memory plan (#691, #692).** With zarr
+  3.4, a window over a few rows or columns of small chunks in a large shard also held stored
+  chunks it never decodes, up to several times its plan; windows, mask windows and
+  `RunInputs.read_plane` now fetch only the chunks they decode. `RunInputs.read_plane` also
+  kept the previous channel while it read the next (up to 1.10 times its plan) and now lets it
+  go. Pixels, plans, refusals and run outputs are unchanged. A sharded image is now read in
+  more, smaller reads (1,284 instead of 16 for one plane measured): no slower on a local disk,
+  but on slow or remote storage (7.9 s instead of 1.7 s with a delay of 50 ms per read), so
+  copy sharded images to the local disk first.
+
 - **Notebook cell 1 keeps refusing until the kernel restarts (#532).** After pip replaced a
   package the kernel had loaded, cell 1 asked for a restart; run again without one, pip's
   record named the release and the module's path was unchanged, so it printed **Ready** while

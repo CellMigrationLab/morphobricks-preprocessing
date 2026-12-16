@@ -61,9 +61,9 @@ TABLE_DIGESTS = {
 }
 """The keys of the histogram table's digests in a manifest of each version read."""
 RERUN = (
-    "Run preprocessing again to write a current one. It cannot take anything from this run, so "
-    "give again what you gave then: the axes, the images left out (Exclude), the masks folder and "
-    "any setting you changed."
+    "Run preprocessing again to write a current one. The description (morphobricks.toml) is kept. "
+    "Nothing else can be taken from this run, so give again what you gave then: the axes, the "
+    "images left out (Exclude), the masks folder and any setting you changed."
 )
 """The fix of a manifest that cannot be read. The next run takes its inputs from the manifest of
 the run before it (:func:`.run.reuse.read_previous`), which here it cannot read either."""
@@ -102,11 +102,18 @@ def check_version(
     ------
     UnsupportedVersionError
         If the version is not :data:`MANIFEST_VERSION` (an older run, or a later package's):
-        the message says to run preprocessing again.
+        the message says to run preprocessing again, or for a later one to update it first.
     ValueError
         If the manifest carries no ``experiment_description`` (every run is described), or if
         its entries hold a ``content_sha256`` other than exactly when ``verify_content`` is true.
     """
+    if is_later(version, MANIFEST_VERSION):
+        raise UnsupportedVersionError(
+            f"Manifest version {version!r} is not supported: a newer version of preprocessing "
+            f"wrote it; this one reads versions {', '.join(map(repr, READ_VERSIONS))} only. Update "
+            "morphobricks-preprocessing first. Do not run this version again into the same output "
+            "folder: it would replace the newer run."
+        )
     if version not in READ_VERSIONS:
         raise UnsupportedVersionError(
             f"Manifest version {version!r} is not supported: this version of preprocessing "
@@ -125,6 +132,12 @@ def check_version(
             f"a version {version} manifest holds a content_sha256 in every entry exactly "
             f"when verify_content is true; the entry of {stray[0]!r} does not"
         )
+
+
+def is_later(version: object, known: str) -> bool:
+    """Return whether a recorded version is a later one than ``known``, the one written here."""
+    whole = isinstance(version, str) and version.isascii() and version.isdigit()
+    return whole and int(version) > int(known)
 
 
 def recorded_version(data: dict) -> str:
