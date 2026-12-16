@@ -81,10 +81,36 @@ def test_a_cut_chunk_of_noise_is_refused_not_read_past_its_end(tmp_path, store):
     np.testing.assert_array_equal(read_plane(path, CYX, c=0).pixels, noise[0])
     last = pieces(path)[3]
     last.write_bytes(last.read_bytes()[:-1])
-    said = r"chunk 0/1/1 is cut short: (\d+) of (\d+) bytes\. It " + ADVICE
+    key = r"0\.1\.1" if store.startswith("v2") else "c/0/1/1"  # its key in the store
+    said = rf"chunk {key} is cut short: (\d+) of (\d+) bytes\. It " + ADVICE
     with pytest.raises(PlaneReadError, match=said):
         read_plane(path, CYX, c=0)
     assert read_window(path, CYX, bounds=(0, 32, 0, 64), channels=[0]).size  # crosses whole chunks
+
+
+@pytest.mark.parametrize("store", [s for s in STORES if s.endswith("blosc")])
+def test_an_overwritten_blosc_chunk_is_damaged_not_cut_short(tmp_path, store):
+    path = write_store(tmp_path / "a.ome.zarr", DATA, "cyx", store, CHUNKS)
+    damage(pieces(path)[0], "overwritten")
+    with pytest.raises(PlaneReadError, match=ADVICE) as said:
+        read_plane(path, CYX, c=0)
+    assert "cut short" not in str(said.value)
+
+
+@pytest.mark.parametrize(
+    "selection", [(0, [0, 1], slice(None)), (-1, slice(None), slice(None)), (5, 0, 0), (0, 0)]
+)
+def test_a_selection_in_error_is_not_called_damage(tmp_path, selection):
+    import zarr
+
+    path = write_store(tmp_path / "a.ome.zarr", DATA, "cyx", "v2 blosc", CHUNKS)
+    array = zarr.open_array(str(path / "0"), mode="r")
+    try:
+        with reading_pixels(array, selection):
+            array[selection]
+    except Exception as exc:  # zarr's own error, as it is
+        assert not isinstance(exc, ZarrReadError)
+        assert "damaged" not in str(exc)
 
 
 def test_a_damaged_image_read_in_blocks_is_named_too(tmp_path):
@@ -249,3 +275,21 @@ def test_a_run_names_a_damaged_image(experiment):
     (issue,) = [i for i in result.issues if i.code == "unreadable_planes"]
     assert "a.ome.zarr cannot be read: " in issue.message
     assert "It is damaged or incomplete: copy it again" in issue.message
+
+
+def test_a_read_that_fails_ends_the_tasks_it_leaves_behind(caplog):
+    import asyncio
+
+    from morphobricks_preprocessing.zarr_input import _run_on_own_loop
+
+    async def chunks():
+        for _ in range(3):  # the other chunks, still waiting when one fails
+            asyncio.ensure_future(asyncio.sleep(60))
+        await asyncio.sleep(0)
+        raise ValueError("error during blosc decompression: -1")
+
+    with caplog.at_level(logging.ERROR, logger="asyncio"):
+        with pytest.raises(ValueError, match="blosc"):
+            _run_on_own_loop(chunks())
+        gc.collect()
+    assert not [r for r in caplog.records if "destroyed but it is pending" in r.getMessage()]

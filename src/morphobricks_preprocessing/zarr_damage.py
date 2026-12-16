@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import gzip
 import itertools
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+
+import numpy as np
 
 BLOSC_HEADER = 16
 """Bytes of a blosc buffer's header; the last four give the buffer's length, header included."""
@@ -37,12 +40,17 @@ def reading_pixels(array: object, selection: tuple) -> Iterator[None]:
     """Turn what a read of ``selection`` raises into one error that says what to do.
 
     A read the system refused is not called damage, and running out of memory stays as it is.
+    Only a selection of whole numbers and slices of step 1, inside the array, is read this
+    way: any other is read as zarr reads it, so that an error in it is not called damage.
 
     Raises
     ------
     ZarrReadError
         With the codec's own text, and that the file is damaged or incomplete.
     """
+    if not _plain(array, selection):
+        yield
+        return
     try:
         _refuse_cut_files(array, selection)
         yield
@@ -57,6 +65,20 @@ def reading_pixels(array: object, selection: tuple) -> Iterator[None]:
         ) from exc
 
 
+def _plain(array: object, selection: tuple) -> bool:
+    """Return whether ``selection`` holds only whole numbers and slices of step 1, inside."""
+    shape = getattr(array, "shape", None)
+    if not isinstance(selection, tuple) or shape is None or len(selection) != len(shape):
+        return not selection  # the tests' empty selection on no array
+    for chosen, size in zip(selection, shape, strict=True):
+        if isinstance(chosen, slice):
+            if chosen.step not in (None, 1):
+                return False
+        elif not isinstance(chosen, int | np.integer) or not 0 <= chosen < size:
+            return False
+    return True
+
+
 def _refuse_cut_files(array: object, selection: tuple) -> None:
     """Refuse a selection that needs a damaged file which zarr may read without an error.
 
@@ -65,35 +87,50 @@ def _refuse_cut_files(array: object, selection: tuple) -> None:
     - a **blosc chunk cut short**: numcodecs does not give blosc the chunk's length, so blosc reads
       past its end, and whether that fails depends on what the memory holds there. A chunk blosc
       could not compress (noise) never failed: its missing pixels were whatever was in memory.
-      The chunk's own header says how many bytes it has;
+      The chunk's own header says how many bytes it has. A header that is not one blosc writes
+      is left to blosc, which refuses it;
     - an **empty shard file**: some zarr versions (3.1.6) read it as if it were absent, so as the
       fill value. A shard always holds its index.
 
-    A chunk or shard with no file is left to zarr, and every other damage to the codecs.
+    Each file is opened once, for its size and its first 16 bytes. A chunk or shard with no file
+    is left to zarr, and every other damage to the codecs.
 
     Raises
     ------
     ValueError
-        Naming the chunk or shard by its place in the array.
+        Naming the chunk or shard by its key in the store.
     """
     sharded = getattr(array, "shards", None) is not None
     if not sharded and not _ends_in_blosc(array):
         return
-    for place, file in _files(array, selection):
+    for key, file in _files(array, selection):
         try:
-            size = file.stat().st_size
-            if sharded:
-                whole = max(size, 1)
-            else:
-                with file.open("rb") as opened:
-                    header = opened.read(BLOSC_HEADER)
-                held = int.from_bytes(header[12:16], "little")
-                whole = held if len(header) == BLOSC_HEADER else BLOSC_HEADER
+            with file.open("rb") as opened:
+                size = os.fstat(opened.fileno()).st_size
+                header = b"" if sharded else opened.read(BLOSC_HEADER)
         except FileNotFoundError:
             continue
-        if size < whole:
-            name = f"{'shard' if sharded else 'chunk'} {'/'.join(map(str, place))}"
+        whole = 1 if sharded else _blosc_length(header)
+        if whole is not None and size < whole:
+            name = f"{'shard' if sharded else 'chunk'} {key}"
             raise ValueError(f"the file of its {name} is cut short: {size} of {whole} bytes")
+
+
+def _blosc_length(header: bytes) -> int | None:
+    """Return the length a blosc header gives its buffer, or None if it is not one blosc writes.
+
+    Bytes 0 to 3: format version (1 to 5), codec version, flags, type size; then 4 bytes each:
+    the length decoded, the block size and the length stored, header included. A header cut
+    short is a buffer cut short.
+    """
+    if len(header) < BLOSC_HEADER:
+        return BLOSC_HEADER
+    version, typesize = header[0], header[3]
+    decoded, block, stored = (int.from_bytes(header[i : i + 4], "little") for i in (4, 8, 12))
+    valid = 1 <= version <= 5 and typesize >= 1 and 0 < block
+    if not valid or not BLOSC_HEADER <= stored <= decoded + BLOSC_HEADER:
+        return None
+    return stored
 
 
 def _ends_in_blosc(array: object) -> bool:
@@ -104,8 +141,8 @@ def _ends_in_blosc(array: object) -> bool:
     return bool(used) and type(used[-1]).__name__ in ("Blosc", "BloscCodec")
 
 
-def _files(array: object, selection: tuple) -> Iterator[tuple[tuple[int, ...], Path]]:
-    """Yield the place and file of each chunk, or shard, that ``selection`` crosses.
+def _files(array: object, selection: tuple) -> Iterator[tuple[str, Path]]:
+    """Yield the key in the store and the file of each chunk, or shard, ``selection`` crosses.
 
     Nothing for a store that is not a folder.
     """
@@ -119,8 +156,10 @@ def _files(array: object, selection: tuple) -> Iterator[tuple[tuple[int, ...], P
         span = chosen if isinstance(chosen, slice) else slice(chosen, chosen + 1)
         start, stop, _ = span.indices(size)
         spans.append(range(start // unit, -(-stop // unit)))
+    prefix = f"{array.path}/" if array.path else ""
     for place in itertools.product(*spans):
         if hasattr(array, "_chunk_key"):  # zarr 2
-            yield place, Path(root, array._chunk_key(place))
+            key = array._chunk_key(place).removeprefix(prefix)
         else:
-            yield place, Path(root, array.path, array.metadata.encode_chunk_key(place))
+            key = array.metadata.encode_chunk_key(place)
+        yield key, Path(root, prefix, key)
