@@ -31,6 +31,7 @@ from .report_page_findings import (
 )
 from .report_page_model import NO_LONGER, REFUSED, Action, PageInputs, Picture, Shot, scrub
 from .report_page_more import mask_content_lines
+from .report_page_objects import objects_card
 from .report_page_repeats import fold_text, measure_name
 from .report_page_sections import Section
 from .report_page_shots import (
@@ -510,6 +511,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     gaps = _channels(inputs, codes)
     handled |= {MISSING_CHANNEL} if gaps else set()
     found += _general(inputs, handled) + gaps
+    found += objects_card(inputs)
     found += _masks(inputs, {i.path for i in images})
     answered = {key for a in found for key in a.sections}
     for s in sections:
