@@ -43,7 +43,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import numpy as np
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
@@ -66,8 +65,6 @@ from .mask_conversion import ConversionInputs
 from .mask_record import shared_mask_text
 from .masks import FOLDER
 from .open_checks import RELATIVE, Checking, counted, quiet
-from .plane_channels import read_xyc_plane
-from .planes import DEFAULT_MEMORY_LIMIT
 from .recorded_sizes import RecordedSize
 from .required_description import FIX, is_published, required_message
 from .run.generation import published_path, read_stable
@@ -99,6 +96,7 @@ from .run_inputs_error import RunInputsError as RunInputsError  # re-exported (m
 from .run_inputs_groups import GroupInputs
 from .run_inputs_image import LazyImage as LazyImage  # re-exported (moved)
 from .run_inputs_mask import MaskInputs, given_masks_root
+from .run_inputs_planes import PlaneInputs
 from .run_inputs_projection import ProjectionInputs
 from .run_inputs_resolve import ResolvingInputs
 from .run_inputs_semantic import (
@@ -109,10 +107,11 @@ from .run_inputs_semantic import (
     check_section_digests,
     with_identity,
 )
+from .run_inputs_statistics import StatisticsInputs
 from .run_inputs_stopped import stopped_run_refusal
 from .run_inputs_text import _ZARR_MISSING, _labels_unreadable_text, _without_axes_text
 from .run_inputs_tissue import TissueMaskInputs
-from .run_inputs_window import WindowInputs, _check_planes, _coordinate, _mapping
+from .run_inputs_window import WindowInputs
 from .source_content import ContentMemo, content_changed
 from .unrecorded import UnrecordedFiles, unrecorded_files
 from .zarr_input import NgffError, ZarrUnavailableError
@@ -208,6 +207,8 @@ class RunInputs(
     GroupInputs,
     ProjectionInputs,
     ResolvingInputs,
+    StatisticsInputs,
+    PlaneInputs,
     WindowInputs,
     MaskInputs,
     ConversionInputs,
@@ -227,8 +228,6 @@ class RunInputs(
         Where the masks folder's masks are read from, or None.
     manifest
         The run manifest.
-    records
-        The table's rows, as read when opened.
     manifest_sha256
         The SHA-256 of the exact ``run_manifest.json`` bytes ``manifest`` was parsed from, taken
         when opened (never the file's later): a brick names the run it read by it and refuses a
@@ -239,8 +238,9 @@ class RunInputs(
     experiment_root: Path
     masks_root: Path | None
     manifest: RunManifest
-    records: tuple[PlaneRecord, ...]
+    _records: tuple[PlaneRecord, ...]  # internal: histograms() gives them (ADR 0010 VC6)
     manifest_sha256: str | None = field(default=None, compare=False)
+    _only: str | None = None  # the one image a copy of for_image() holds the rows of
 
     @classmethod
     def open(
@@ -335,14 +335,15 @@ class RunInputs(
             experiment_root=root,
             masks_root=None if masks is None else Path(masks).resolve(),
             manifest=manifest,
-            records=reader(table, manifest),
+            _records=reader(table, manifest),
             manifest_sha256=digest,
         )
 
     def fovs(self) -> tuple[Fov, ...]:
         """Return every position of the run, sorted by image path."""
+        self._refuse_left_out()
         rows: dict[str, list[PlaneRecord]] = {}
-        for record in self.records:
+        for record in self._records:
             rows.setdefault(record.source_relative_path, []).append(record)
         described = self.description()
         return tuple(
@@ -364,56 +365,6 @@ class RunInputs(
         VC4). A version 6 run is given as written: None for both. Nothing is guessed.
         """
         return self._entry(fov).sizes_by_role()
-
-    def read_plane(
-        self, fov: Fov | str, z: int = 0, t: int = 0, *, memory_limit: int = DEFAULT_MEMORY_LIMIT
-    ) -> np.ndarray:
-        """Read one plane, every channel, as a ``(C, Y, X)`` array of the stored values.
-
-        Raises
-        ------
-        TypeError
-            If ``z`` or ``t`` is not a whole number (a ``plane_id`` is not a coordinate).
-        RunInputsError
-            If the image changed since the run.
-        IndexError
-            If ``z`` or ``t`` is outside the image.
-        PlaneMemoryError
-            If reading the plane whole, every channel, needs more working memory than
-            ``memory_limit``: the decoded page, its encoded bytes and the ``(C, Y, X)``
-            result (for OME-Zarr, also the plane zarr returns). Nothing is decoded then.
-        """
-        z, t = (_coordinate(v, k, "read_plane(fov, z, t)") for k, v in (("z", z), ("t", t)))
-        entry = self._checked(fov)
-        _check_planes(entry.relative_path, self._fov(entry), z, t)
-        mapping = _mapping(entry)
-        path = self.experiment_root / entry.relative_path
-        coordinates = {}
-        for role, index in (("Z", z), ("T", t)):
-            if mapping.index_of(role) is None:
-                if index != 0:
-                    raise IndexError(f"{entry.relative_path} has no {role} {index}")
-                continue
-            coordinates[role.lower()] = index
-        has_c = mapping.index_of("C") is not None
-        channels = self._fov(entry).c_count if has_c else 1
-        # One (C, Y, X) array filled from each page decoded once, its whole memory checked
-        # before any pixel is read (issue #344).
-        return read_xyc_plane(
-            path, mapping, channel_count=channels, memory_limit=memory_limit, **coordinates
-        )
-
-    def read_image(self, fov: Fov | str) -> LazyImage:
-        """Return the image as a lazy ``(T, Z, C, Y, X)`` array: planes are read when indexed."""
-        entry = self._checked(fov)
-        first = self.read_plane(fov)
-        found = self._fov(entry)
-        shape = (found.t_count, found.z_count, *first.shape)
-        return LazyImage(self, entry.relative_path, shape, first.dtype)
-
-    def histograms(self) -> tuple[PlaneRecord, ...]:
-        """Return the table's rows, as read when the run was opened."""
-        return self.records
 
     def _check_files(
         self, checking: Checking = quiet, memo: ContentMemo | None = None, verify: object = None
@@ -460,7 +411,7 @@ class RunInputs(
 
     def _fov(self, entry: FileEntry) -> Fov:
         """Describe one position from its entry and its rows of the snapshot."""
-        rows = [r for r in self.records if r.source_relative_path == entry.relative_path]
+        rows = [r for r in self._records if r.source_relative_path == entry.relative_path]
         return _fov(entry, rows, self.manifest)
 
     def _entry(self, fov: Fov | str) -> FileEntry:
