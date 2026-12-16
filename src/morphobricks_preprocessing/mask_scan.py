@@ -67,6 +67,7 @@ from .mask_pairs import one_to_one_matches as one_to_one_matches  # moved there
 from .mask_pieces import piece_counts as piece_counts  # moved there (issue #69)
 from .mask_scan_windows import WHOLE_PLANE, PlaneSums, plan_reads, windowed_masks
 from .masks import MaskFile, MaskInventory, check_labels, read_mask
+from .planes import DEFAULT_MEMORY_LIMIT
 
 logger = logging.getLogger(__name__)
 
@@ -363,7 +364,8 @@ def scan_masks(
         are read whole when their plan fits it, else by row bands with the same results
         (:mod:`.mask_scan_windows`). The pieces per label kept across planes and images for
         the summary are not bounded by it (contract §15.1). None reads every plane whole,
-        unplanned.
+        unplanned; a mask that keeps many planes together is still refused over 1 GiB
+        (:func:`.masks.read_mask`).
 
     Returns
     -------
@@ -389,6 +391,7 @@ def scan_masks(
     root = Path(experiment_root).resolve()
     images = inventory.images
     refuse_unbound(m for image in images for m in inventory.for_image(image).values())
+    read_limit = DEFAULT_MEMORY_LIMIT if memory_limit is None else memory_limit
     plans = None if memory_limit is None else plan_reads(inventory, root, memory_limit)
     pieces: dict[str, list[np.ndarray]] = {name: [] for name in inventory.types}
     single: dict[str, list[bool]] = {name: [] for name in inventory.types}
@@ -421,6 +424,7 @@ def scan_masks(
                             root,
                             z=z if "Z" in mask.axes else None,
                             t=t if "T" in mask.axes else None,
+                            memory_limit=read_limit,
                         )
                         for name, mask in found_masks.items()
                     }

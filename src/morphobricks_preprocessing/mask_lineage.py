@@ -47,6 +47,8 @@ from .lineage_schema import (
     check_bm15,
     parse_line,
 )
+from .plane_errors import PlaneReadError
+from .tiff_pieces import series_array
 
 LINEAGE_FILENAME = "mask_lineage.jsonl"
 """The lineage file of one mask-type folder: one JSON line per output file."""
@@ -291,9 +293,13 @@ def read_written(path: Path, axes: str) -> np.ndarray:
     Raises
     ------
     ValueError
-        When the file does not hold one array with one dimension per axis.
+        When the file does not hold one array with one dimension per axis, or is damaged.
     """
-    pixels = tifffile.imread(path)
+    with tifffile.TiffFile(path) as tif:
+        try:
+            pixels = series_array(tif.series[0], path)
+        except PlaneReadError as exc:
+            raise ValueError(str(exc)) from exc
     if pixels.ndim != len(axes):
         raise ValueError(f"{path} does not hold the {len(axes)}-D {axes} array it was given")
     return pixels
