@@ -15,6 +15,7 @@ a mask changed since the run or stored otherwise than recorded.
 
 from __future__ import annotations
 
+import math
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -29,7 +30,7 @@ from .masks.header import _mask_header
 from .masks.layout import _yx
 from .masks.objects import ObjectsReadPlan, objects_read_plan
 from .masks.parts import READ_FACTOR
-from .masks.read import memory_beside_plane, plane_read_pixels, read_mask_plane
+from .masks.read import OpenMask, open_mask, read_mask_plane
 from .masks.window import mask_window_plan, read_mask_window
 from .plane_errors import PlaneMemoryError
 from .planes import DEFAULT_MEMORY_LIMIT, format_bytes
@@ -172,10 +173,12 @@ class MaskInputs:
         Raises
         ------
         PlaneMemoryError
-            When the Z planes, one more, and what opening one plane takes (up to 4 times what
-            its storage decodes for it) need more than ``memory_limit``; nothing is read then.
+            When the Z planes, one more if there are several, what opening one plane takes (up
+            to 4 times what its storage decodes for it) and the file's header need more than
+            ``memory_limit``; nothing is read then.
         RunInputsError
-            When ``t`` is left out and the mask has several time points; as :meth:`read_mask`.
+            When ``t`` is left out and the mask has several time points; as :meth:`read_mask`,
+            and when the mask changed while it was read.
         MaskContradictsRepresentationError
             For a mask declared ``binary`` whose planes together hold two positive values.
         TypeError, IndexError, ValueError
@@ -188,31 +191,21 @@ class MaskInputs:
             raise RunInputsError(
                 f"The mask {mask.path} has {times} time points: give t, from 0 to {times - 1}."
             )
-        height, width = _yx(mask.axes, mask.shape)
-        itemsize = np.dtype(mask.dtype).itemsize
-        one = height * width * itemsize
-        held = (depth + 1) * one  # the volume, and the plane read before
-        beside = memory_beside_plane(mask, folder, self.experiment_root)
-        if beside:
-            opened = max(READ_FACTOR * one, one + beside)
-        else:
-            decoded = plane_read_pixels(mask, folder, self.experiment_root)
-            opened = READ_FACTOR * decoded * itemsize
-        if held + opened > memory_limit:
-            raise _volume_refusal(mask, held + opened, beside, memory_limit)
-        left = memory_limit - held - one  # for what is beside each plane
-        declared = [m for m in self.description().masks.values() if m.source_type == mask_type]
-        binary = any(m.representation == BINARY for m in declared)
-        volume, values = np.empty((depth, height, width), dtype=mask.dtype), set()
-        for z in range(depth):
-            plane = read_mask_plane(
-                mask, folder, self.experiment_root, z=z, t=t or 0, memory_limit=left
-            )
-            if binary:  # the file's values together, as the mask step checks them (BM11)
-                values.update(np.unique(plane).tolist())
-                check_binary_values(values, dtype=plane.dtype, path=mask.path)
-            check_labels(plane, f"the mask {mask.path}")
-            volume[z] = plane
+        with open_mask(mask, folder, self.experiment_root) as opened:
+            left = _volume_memory(opened, memory_limit)
+            declared = self.description().masks.values()
+            binary = any(m.representation == BINARY for m in declared if m.source_type == mask_type)
+            shape = (depth, *_yx(mask.axes, mask.shape))
+            volume, values = np.empty(shape, dtype=mask.dtype), set()
+            for z in range(depth):
+                plane = opened.read({"Z": z, "T": t or 0}, left)
+                if binary:  # the file's values together, as the mask step checks them (BM11)
+                    values.update(np.unique(plane).tolist())
+                    check_binary_values(values, dtype=plane.dtype, path=mask.path)
+                check_labels(plane, f"the mask {mask.path}")
+                volume[z] = plane
+        if not self._mask_unchanged(self._mask_entry(mask.image, mask_type)):
+            raise run_folder_stale([mask.path], "fingerprint", at_read=True)
         return volume
 
     def objects_read_plan(self, selection: FovSelection, mask_id: str) -> ObjectsReadPlan:
@@ -414,12 +407,41 @@ def _objects_use(selection: FovSelection, mask_id: str) -> MaskSelection:
     return mask
 
 
+def _volume_memory(opened: OpenMask, limit: int) -> int:
+    """Return how much of ``limit`` is left for what is opened beside each plane of a volume.
+
+    Counted from the open file's header: the volume, the plane read before (of several), what
+    opening one plane takes, and the header itself, which holds the tables of every page.
+
+    Raises
+    ------
+    PlaneMemoryError
+        If they need more than ``limit``.
+    """
+    mask, depth = opened.mask, opened.mask.planes["Z"]
+    itemsize = np.dtype(mask.dtype).itemsize
+    plane = math.prod(_yx(mask.axes, mask.shape)) * itemsize
+    held = (depth + (depth > 1)) * plane + opened.header_memory()
+    beside = opened.memory_beside()
+    if beside:
+        work = max(READ_FACTOR * plane, plane + beside)
+    else:
+        work = READ_FACTOR * opened.plane_pixels() * itemsize
+    if held + work > limit:
+        raise _volume_refusal(mask, held + work, beside, limit)
+    return limit - held - plane
+
+
 def _volume_refusal(mask: MaskFile, need: int, beside: int, limit: int) -> PlaneMemoryError:
     """Return the refusal of a whole mask that needs ``need`` bytes.
 
     ``beside`` of them are for opening the planes its file keeps together with the one read.
     """
-    why, other = "", "read one plane at a time: read_mask(fov, type, z=, t=)"
+    depth = mask.planes["Z"]
+    what, other = f"{depth} Z planes", "read one plane at a time: read_mask(fov, type, z=, t=)"
+    if depth == 1:
+        what, other = "one plane", "read it with read_mask(fov, type, t=), which holds less"
+    why = ""
     if beside:
         why = (
             f" The file keeps several planes together: {format_bytes(beside)} of this is for "
@@ -431,9 +453,9 @@ def _volume_refusal(mask: MaskFile, need: int, beside: int, limit: int) -> Plane
             "mask step again"
         )
     return PlaneMemoryError(
-        f"Reading the {mask.planes['Z']} Z planes of the mask {mask.path} needs about "
-        f"{format_bytes(need)} of memory, over the limit of {format_bytes(limit)}; no "
-        f"pixel was read.{why} Raise memory_limit, or {other}."
+        f"Reading the {what} of the mask {mask.path} needs about {format_bytes(need)} of "
+        f"memory, over the limit of {format_bytes(limit)}; no pixel was read.{why} Raise "
+        f"memory_limit, or {other}."
     )
 
 

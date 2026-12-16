@@ -740,8 +740,10 @@ It gives:
   nothing is relabelled or converted, and a `binary` mask must hold one positive value over all the
   planes read. `t` may be left out only when the mask has one time point. Working memory over
   `memory_limit` (default 1 GiB) is a `PlaneMemoryError` before any pixel is read, with the amount
-  needed: the planes, one more, and what opening one plane takes, which is much more for a file
-  that keeps several planes together. A limit above 1 GiB lets such a file be read. `read_mask` still needs `z`
+  needed: the planes, one more if there are several, what opening one plane takes, which is much
+  more for a file that keeps several planes together, and the file's header. A limit above 1 GiB
+  lets such a file be read. The file is opened once, and a mask that changed while it was read is
+  refused (`RUN_FOLDER_STALE`). `read_mask` still needs `z`
   for a mask of several Z planes;
 - `read_objects(selection, mask_id, t, z)` (Spec ADR 0005 BM2, BM6; contract version 3 below):
   the one helper that reads a resolved selection's `(mask_id, "objects")` use as a new `int32`
