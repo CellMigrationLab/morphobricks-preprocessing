@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING
 from .description_unnamed import FIELD as UNNAMED_FIELD
 from .description_unnamed import listed_units, text_lines
 from .image_names import position_id
+from .masks.model import MissingChunks
 from .recorded_sizes import HEADER, PIXELS, STATED, RecordedSize
 from .validation import ValidationIssue, plural
 
@@ -45,6 +46,8 @@ REPORT_HTML_FILENAME = "report.html"
 """The report page (``report_page``), written with every completed run's generation."""
 REPORT_VERSION = "1"
 STOPPED = "stopped"
+MISSING_CHUNKS = "missing_chunks"
+"""The key, under ``masks``, of the OME-Zarr masks with chunks that have no file (#739)."""
 WRITTEN = "written"
 
 _SHOWN = 20
@@ -386,11 +389,17 @@ def _masks(pre: Preflight) -> dict:
             "images_without": [image for image in analysed if image not in have],
         }
     by_code = {issue.code: list(issue.paths) for issue in pre.masks.issues}
-    return {
+    found = {
         "types": types,
         "unpaired": by_code.get("mask_without_image", []),
         "ambiguous": by_code.get("ambiguous_mask", []),
     }
+    if pre.masks.missing_chunks:  # only then: a complete store's report is unchanged (#739)
+        found[MISSING_CHUNKS] = {
+            m.path: {"missing": m.missing, "chunks": m.total, "fill_value": m.fill_value}
+            for m in pre.masks.missing_chunks
+        }
+    return found
 
 
 def repeats_text(repeat_groups: Sequence[str] | None) -> str:
@@ -503,7 +512,15 @@ def _mask_lines(data: Mapping) -> list[str]:
         lines.append(f"  {plural(len(masks['unpaired']), 'mask')} paired with no image")
     if masks["ambiguous"]:
         lines.append(f"  {plural(len(masks['ambiguous']), 'mask')} ambiguous")
-    return lines
+    return lines + [f"  {line}" for line in missing_chunk_lines(masks)]
+
+
+def missing_chunk_lines(masks: Mapping) -> list[str]:
+    """Return one line per OME-Zarr mask with chunks that have no file, from the report's data."""
+    return [
+        MissingChunks(path, n["missing"], n["chunks"], n["fill_value"]).text()
+        for path, n in sorted(masks.get(MISSING_CHUNKS, {}).items())
+    ]
 
 
 def _outcome_lines(outcome: RunOutcome) -> list[str]:

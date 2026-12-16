@@ -11,6 +11,7 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from statistics import median
 
+from .discovery_report import missing_chunk_lines
 from .image_qc import METRICS
 from .image_qc_table import IDENTITY, QcRow
 from .mask_text import (
@@ -176,6 +177,7 @@ def masks_section(inputs: PageInputs) -> Section:
             for f in masks.files
         ],
     )
+    body += _missing_chunks(inputs)
     if not masks.written_by_mask_step:
         body += _note(
             "Files the mask step refused are not recorded anywhere: run the mask step again to "
@@ -202,6 +204,25 @@ def masks_section(inputs: PageInputs) -> Section:
     empty = mask_content_lines(masks)
     headline += f". {empty[0]}" if empty else ""
     return Section("masks", "Masks", chips, headline, intro, body)
+
+
+def _missing_chunks(inputs: PageInputs) -> str:
+    """Return the OME-Zarr masks with chunks that have no file, as the run counted them (#739)."""
+    lines = missing_chunk_lines((inputs.run_report or {}).get("masks", {}))
+    if not lines:
+        return ""
+    return (
+        "<h3>OME-Zarr chunks with no file</h3>"
+        + "<ul>"
+        + "".join(f"<li>{esc(line)}</li>" for line in lines)
+        + "</ul>"
+        + _note(
+            "Zarr reads a chunk that has no file as the fill value, in a mask the background. A "
+            "writer may leave out chunks that hold only background; an interrupted copy or "
+            "download also loses chunks, and with them objects or parts of objects. If the image "
+            "was copied, compare its number of files and bytes with the original's."
+        )
+    )
 
 
 def _whole_objects(inputs: PageInputs) -> str:

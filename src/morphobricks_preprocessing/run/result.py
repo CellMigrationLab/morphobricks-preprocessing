@@ -17,6 +17,7 @@ from ..intensity import IntensityReport
 from ..manifest import (
     MANIFEST_FILENAME,
 )
+from ..masks.model import MissingChunks
 from ..validation import ValidationIssue, has_errors
 from .modes import RESTART
 from .recorded import InputChange
@@ -88,6 +89,9 @@ class RunResult:
         when nothing was written: the generation it wrote (review bw, blocker B2). Another
         route may publish after the lock is released, so the manifest in the folder later is
         not necessarily this one: :func:`.reuse.recorded_generation` tells.
+    mask_missing_chunks
+        The OME-Zarr masks (label images) with chunks that have no file, which zarr reads as
+        the fill value (#739): a line of the summary and the report, never an issue.
     """
 
     output_folder: Path
@@ -113,6 +117,7 @@ class RunResult:
     workers: int = 1
     serial_reason: str | None = None
     manifest_sha256: str | None = None
+    mask_missing_chunks: tuple[MissingChunks, ...] = ()
 
     @property
     def ok(self) -> bool:

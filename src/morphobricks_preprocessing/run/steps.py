@@ -29,6 +29,7 @@ from ..planes import check_planes
 from ..source_content import with_content
 from ..validation import ValidationIssue, error, has_errors, plural
 from ..window_chunks import check_window_chunks
+from ..zarr_missing import check_missing_chunks
 from .entries import Comparison, compare_with_previous, file_entries
 from .modes import FULL
 from .phases import CONTENTS
@@ -145,6 +146,8 @@ def header_checks(
         )
         # Chunks too large for a later brick's windows are named before the run (v0.10.1).
         issues.extend(check_window_chunks(root, review, memory_limit=memory_limit))
+        # OME-Zarr chunks with no file, read as the fill value: counted, never refused (#739).
+        issues.extend(check_missing_chunks(root, review))
     return Checked(review, type_review, design, issues, bins)
 
 

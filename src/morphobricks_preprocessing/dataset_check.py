@@ -51,6 +51,7 @@ from .run.reuse import read_previous
 from .unit_consistency import unit_checked
 from .validation import ValidationIssue, has_errors
 from .window_chunks import check_window_chunks
+from .zarr_missing import check_missing_chunks
 
 
 @dataclass(frozen=True)
@@ -254,7 +255,8 @@ def check_findings(
         undeclared = (*layout, *undeclared_masks(pre, output))
     chunks, kind, path, refused = (), None, None, None
     if review is not None:
-        chunks = tuple(check_window_chunks(pre.discovery.root, review))
+        root = pre.discovery.root
+        chunks = (*check_window_chunks(root, review), *check_missing_chunks(root, review))
         kind = review_image_type(pre.metadata, review, declared=published_image_type(output))
     if write:
         path, refused = write_check_report(pre, output, review, extra=[*undeclared, *chunks])

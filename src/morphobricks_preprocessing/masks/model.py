@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 
@@ -123,6 +123,23 @@ class MaskFile:
 _NO_MASKS: Mapping[str, MaskFile] = MappingProxyType({})
 
 
+class MissingChunks(NamedTuple):
+    """A label image with chunks that have no file: how many, of how many, and the fill value."""
+
+    path: str
+    missing: int
+    total: int
+    fill_value: int | float | str | None
+
+    def text(self) -> str:
+        """Return the report's line: ``"<path>: 2 of 16 chunks have no file (read as 0)"``."""
+        have = "has" if self.missing == 1 else "have"
+        return (
+            f"{self.path}: {self.missing:,} of {self.total:,} chunks {have} no file "
+            f"(read as {self.fill_value})"
+        )
+
+
 @dataclass(frozen=True)
 class MaskInventory:
     """Every mask found for the images of an experiment.
@@ -141,6 +158,9 @@ class MaskInventory:
         The masks whose pairing is ambiguous only between excluded images (paths, sorted): no
         image in use is among the images each could be a mask of. They are not the error
         ``ambiguous_mask``; they are listed with the warning ``mask_of_excluded_image``.
+    missing_chunks
+        The label images (OME-Zarr masks) with chunks that have no file, by path, sorted
+        (#739): zarr reads them as the fill value. A line of the report, never an issue.
     """
 
     folder: Path | None
@@ -148,6 +168,7 @@ class MaskInventory:
     files: tuple[MaskFile, ...] = ()
     issues: tuple[ValidationIssue, ...] = ()
     ambiguous_excluded: tuple[str, ...] = ()
+    missing_chunks: tuple[MissingChunks, ...] = ()
     _by_image: Mapping[str, Mapping[str, MaskFile]] = field(
         init=False, repr=False, compare=False, default_factory=dict
     )

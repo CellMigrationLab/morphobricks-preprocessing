@@ -329,7 +329,14 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     if has_errors(checked.issues):
         return _stop(run, base, rows)
     told = replace(run, checking=options.checking)  # the report page's pictures
-    return _publish(told, base, rows, (settings, options.workers))
+    return _with_masks(_publish(told, base, rows, (settings, options.workers)), run.pre)
+
+
+def _with_masks(result: RunResult, pre: Preflight) -> RunResult:
+    """Return ``result`` with the OME-Zarr masks that have chunks with no file (#739)."""
+    return replace(
+        result, mask_missing_chunks=() if pre.masks is None else pre.masks.missing_chunks
+    )
 
 
 def _fitted(pre: Preflight, checked: Checked) -> Preflight:
