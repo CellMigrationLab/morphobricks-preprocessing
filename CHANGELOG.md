@@ -439,6 +439,18 @@ v0.5.1: no run before v0.5.1 is read.)
   image.
 - **The mask step stopped with a Python error on a damaged mask that it read band by band (#731).**
   It now names the mask and says what is wrong, as for masks read whole.
+- **A damaged OME-Zarr image or mask now gives a clear message (#735).** Before, a damaged chunk
+  or unreadable metadata stopped the step with the codec's own error, which named no file. Now
+  every read of planes, windows and blocks, and of a mask's header, planes, windows and volume,
+  names the image or the mask, says it is damaged or incomplete, and says to copy it again. A
+  blosc chunk cut short is refused too: before, it could be read with wrong pixels and no error.
+  To find it, each blosc chunk file is opened once more before it is read: about 20 ms more for
+  1,000 chunks on a local disk, more on a network share. A chunk with no file is still read as
+  zeros (#739). Intact data reads as before.
+
+  **With zarr 2 (Python 3.11), v0.10.1 read an empty gzip chunk file without an error,** in the
+  cached reads of windows: its pixels were leftover memory. Now an empty chunk file is refused.
+  zarr 3 is not affected. Releases before v0.10.1 were not tried.
 - **An image stored over several TIFF files was counted once per file, without a warning (#733).
   Releases v0.2.0 to v0.10.1 are affected.** Some programs store one image over several files, and
   each of these files opens as the whole image. With all of them in the experiment folder, one

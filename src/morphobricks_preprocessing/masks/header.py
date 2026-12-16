@@ -15,6 +15,8 @@ import numpy as np
 import tifffile
 
 from ..zarr_input import (
+    NgffError,
+    NgffImage,
     open_ngff_labels,
 )
 from .layout import _tiff_axes
@@ -143,6 +145,21 @@ def first_series(tif: tifffile.TiffFile, path: str | Path) -> tifffile.TiffPageS
     return series
 
 
+def open_labels(mask: MaskFile, root: Path) -> NgffImage:
+    """Open the OME-Zarr label image of a mask, under the experiment ``root``.
+
+    Raises
+    ------
+    NgffError
+        Naming the mask, if it cannot be opened.
+    """
+    image, name = mask.path.rsplit("/labels/", 1)
+    try:
+        return open_ngff_labels(root / image, name)
+    except NgffError as exc:
+        raise NgffError(f"the mask {mask.path} could not be opened: {exc}") from exc
+
+
 def refuse_lossy(series: tifffile.TiffPageSeries, path: str | Path) -> None:
     """Refuse a TIFF mask whose pages are stored with a lossy codec (:data:`LOSSY_CODECS`).
 
@@ -225,8 +242,7 @@ def _mask_header(mask: MaskFile, folder: Path | None, root: Path) -> tuple:
             refuse_incomplete(tif, axes, shape, mask.path)
             dtype = series.dtype
     else:
-        image, name = mask.path.rsplit("/labels/", 1)
-        labels = open_ngff_labels(root / image, name)
+        labels = open_labels(mask, root)
         axes, shape, dtype = labels.axes, labels.array.shape, np.dtype(labels.array.dtype)
     kept = [(a, int(n)) for a, n in zip(axes, shape, strict=True) if n != 1 or a in _YX]
     return (
