@@ -367,9 +367,9 @@ v0.5.1: no run before v0.5.1 is read.)
   that place: the run accepted it, and the histograms, masks and measurements used the zeros. It
   needs a damaged file. Damage in the middle of an LZW or PackBits piece does this; so does a piece
   that is complete but too short, in uncompressed files stored in pieces and with deflate,
-  Zstandard, LZMA and LERC. Complete files were never affected. Now the pixels each strip or tile
-  holds are counted, with every version of `tifffile`, and a short one stops the read with the name
-  of the file.
+  Zstandard, LZMA and LERC. Complete files were not affected by this defect. Now the pixels each
+  strip or tile holds are counted, with every version of `tifffile`, and a short one stops the read
+  with the name of the file.
 
   **An older defect, with any version of `tifffile`:** in an uncompressed tiled file, a tile shorter
   than it should be was filled with the pixels that follow it in the file, often those of the next
@@ -382,6 +382,10 @@ v0.5.1: no run before v0.5.1 is read.)
   `pip install "tifffile<2026.11.12"`. Not noticed, with any version: damage that leaves the right
   number of pixels, as in uncompressed files and some Zstandard ones, and missing rows in
   black-and-white files with fax compression (CCITT), which are read as zeros. Contract §5.
+
+  `RunInputs.read_plane` also plans less memory for compressed images: it now decodes one strip or
+  tile at a time in each thread, where `tifffile` also held all compressed pixels of the plane. A
+  plane close to the memory limit that was refused can now be read. Runs are unchanged.
 - **Notebook cell 1 keeps refusing until the kernel restarts (#532).** After pip replaced a
   package the kernel had loaded, cell 1 asked for a restart; run again without one, pip's
   record named the release and the module's path was unchanged, so it printed **Ready** while

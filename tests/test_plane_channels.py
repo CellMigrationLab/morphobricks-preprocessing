@@ -1,5 +1,6 @@
 """Every channel of a plane in one read, its whole memory checked first (issue #344)."""
 
+import gc
 import json
 import os
 import subprocess
@@ -12,7 +13,7 @@ import tifffile
 
 from described_tree import run_described
 from morphobricks_preprocessing import plane_channels as channels_module
-from morphobricks_preprocessing import prefill_mapping
+from morphobricks_preprocessing import prefill_mapping, tiff_pieces
 from morphobricks_preprocessing.plane_binning import Binning
 from morphobricks_preprocessing.plane_channels import read_xyc_plane, xyc_plane_memory
 from morphobricks_preprocessing.planes import (
@@ -55,7 +56,7 @@ def stacked(path, mapping, count, **coordinates):
 
 
 def count_decodes(monkeypatch):
-    """Count TIFF page decodes (``TiffPage.asarray``) and OME-Zarr plane reads."""
+    """Count TIFF page decodes, by tifffile or piece by piece, and OME-Zarr plane reads."""
     calls = {"tiff": 0, "zarr": 0}
     original = tifffile.TiffPage.asarray
 
@@ -64,6 +65,13 @@ def count_decodes(monkeypatch):
         return original(self, *args, **kwargs)
 
     monkeypatch.setattr(tifffile.TiffPage, "asarray", asarray)
+    in_pieces = tiff_pieces.read_page_pieces
+
+    def read_page_pieces(*args, **kwargs):
+        calls["tiff"] += 1
+        return in_pieces(*args, **kwargs)
+
+    monkeypatch.setattr(tiff_pieces, "read_page_pieces", read_page_pieces)
     # TiffFrame.asarray decodes through TiffPage.asarray: each decode is counted once.
     zarr_read = channels_module._zarr_read
 
@@ -192,7 +200,12 @@ def test_a_page_holding_several_channels_is_decoded_once(
 
 
 def _measured(path, mapping, **coordinates):
-    """Return the tracemalloc peak of one read, opening the file included."""
+    """Return the tracemalloc peak of one read, opening the file included.
+
+    After a full collection, which empties Python's lists of reusable objects: every object the
+    read makes is then counted, the largest peak it can have.
+    """
+    gc.collect()
     tracemalloc.start()
     try:
         tracemalloc.reset_peak()
@@ -267,6 +280,52 @@ def test_the_estimate_bounds_the_traced_peak(tmp_path, make):
     if make is not _large_lzma:  # LZMA's dictionary is counted at its largest preset's
         # A bound, not a guess far above it.
         assert estimate < 2 * peak, (peak, estimate)
+
+
+@pytest.mark.parametrize(
+    "how", [{"tile": (256, 256)}, {"rowsperstrip": 200}], ids=["tile", "strip"]
+)
+@pytest.mark.parametrize("order", ["little", "big"])
+@pytest.mark.parametrize("dtype", ["u1", "u2", "f4"])
+@pytest.mark.parametrize(
+    "codec, predictor",
+    [(None, 1), ("lzw", 1), ("lzw", 2), ("zlib", 1), ("zlib", 2), ("packbits", 1)],
+)
+def test_the_estimate_bounds_every_kind_of_piece(tmp_path, codec, predictor, dtype, order, how):
+    if predictor == 2 and dtype == "f4":
+        pytest.skip("the horizontal predictor is for integers")
+    path = tmp_path / "a.tif"
+    data = RNG.integers(0, 250, (500, 600)).astype(dtype)  # noise; the last pieces are cut
+    tifffile.imwrite(
+        path,
+        data,
+        photometric="minisblack",
+        byteorder={"little": "<", "big": ">"}[order],
+        compression=codec,
+        predictor=predictor,
+        metadata={"axes": "YX"},
+        **how,
+    )
+    with tifffile.TiffFile(path) as tif:
+        page = tif.pages[0]
+        assert tiff_pieces.whole_samples(page)
+        for index, encoded in enumerate(page.databytecounts):
+            tiff_pieces._decode_segment(page, index, path)  # first use: imports, tables
+            gc.collect()
+            tracemalloc.start()
+            start = tracemalloc.get_traced_memory()[0]
+            tiff_pieces._decode_segment(page, index, path)
+            peak = tracemalloc.get_traced_memory()[1] - start
+            tracemalloc.stop()
+            piece = int(np.prod(page.chunks)) * data.itemsize
+            # 16 KiB: the predictor's row and Python's own objects (counted in OPEN_BYTES)
+            bound = encoded + channels_module.PIECE_COPIES * piece + 2**14
+            assert peak <= bound, (index, peak, bound)
+    if codec == "packbits":
+        return  # refused by this read (issue #356)
+    mapping = prefill_mapping("YX")
+    np.testing.assert_array_equal(read_xyc_plane(path, mapping)[0], data)
+    assert _measured(path, mapping) <= xyc_plane_memory(path, mapping)
 
 
 _RSS_SCRIPT = """

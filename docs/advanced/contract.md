@@ -541,17 +541,17 @@ It gives:
   decoded once for all of them, and only one page is held at a time. Before any pixel is
   read, `read_plane` raises `PlaneMemoryError` when the bound of that whole read
   (`plane_channels.xyc_plane_memory`) is over the limit: for TIFF the result, the decoded
-  page, the encoded bytes tifffile holds twice while it decodes the page (each page read
-  sized from its own byte counts), per decoding
-  thread one encoded and five decoded strips or tiles and the codec's state, and the parsed
-  header; for OME-Zarr the result, every chunk the plane touches three times and the plane
-  zarr returns. The bound depends on the machine: it counts tifffile's decoding threads,
-  which tifffile sets from the CPU count (or `TIFFFILE_NUM_THREADS`), so one plane can be
-  accepted on one computer and refused at the same limit on another. The bound is measured (tracemalloc, and peak RSS on Linux) for deflate,
+  page (each page read sized from its own byte counts), per decoding thread one encoded and two
+  decoded strips or tiles (three decoded for JPEG, five for pixels not stored in whole bytes)
+  and the codec's state, and the parsed header; for OME-Zarr the result, every chunk the plane
+  touches three times and the plane zarr returns. The bound depends on the machine: it counts
+  tifffile's decoding threads, which tifffile sets from the CPU count (or
+  `TIFFFILE_NUM_THREADS`), so one plane can be accepted on one computer and refused at the same
+  limit on another. The bound is measured (tracemalloc, and peak RSS on Linux) for deflate,
   deflate with a predictor, LZMA and uncompressed TIFF and for OME-Zarr; a TIFF stored with any
   other compression is refused from its header before any pixel is read
-  (`CompressionNotBoundedError`, *Codecs* below). The values are
-  bitwise those of reading each channel alone;
+  (`CompressionNotBoundedError`, *Codecs* below). The values are bitwise those of reading each
+  channel alone;
 - `read_window(fov, *, t, z, bounds, channels, level=0, memory_limit=...)` (owner decisions of
   14 November 2026): an exact window of one plane as a `(C, h, w)` array of the
   stored values, in the stored pixel type, bitwise the same as that slice of `read_plane`.

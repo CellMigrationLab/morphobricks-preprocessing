@@ -51,6 +51,7 @@ _BYTE_COMPRESSIONS = {1, 5, 8, 32946, 50013, 32773, 34925, 34926, 50000}
 # Codes whose decoder gives an image that tifffile takes as bytes too: LERC, an old WebP code.
 _ARRAY_COMPRESSIONS = {34887, 34927}
 _COUNTED_COMPRESSIONS = _BYTE_COMPRESSIONS | _ARRAY_COMPRESSIONS
+_REVERSED_BITS = bytes(int(f"{n:08b}"[::-1], 2) for n in range(256))  # FillOrder 2
 # Every other code: an image of its own size, which tifffile compares with the piece's
 # (``tifffile.TIFF.IMAGE_COMPRESSIONS``), or CCITT (2, 3, 4), whose decoders give every row asked
 # for, missing ones blank, and no count: a short CCITT piece is not noticed (contract §5).
@@ -376,6 +377,14 @@ def _decode_segment(
     return segment
 
 
+def whole_samples(keyframe: tifffile.TiffPage) -> bool:
+    """Return whether the pieces hold whole bytes per sample, so that they are placed here."""
+    regular = keyframe.bitspersample in (8, 16, 32, 64) and int(keyframe.sampleformat) != 5
+    regular = regular and int(keyframe.compression) in _BYTE_COMPRESSIONS
+    predicted = keyframe.predictor == 2 and keyframe.compression != 1
+    return regular and keyframe.fillorder == 1 and (keyframe.predictor == 1 or predicted)
+
+
 def _decode_bytes(keyframe: tifffile.TiffPage, data: bytes, index: int) -> np.ndarray:
     """Decode a strip or tile of a byte codec as tifffile does, refusing one that is too short.
 
@@ -390,25 +399,16 @@ def _decode_bytes(keyframe: tifffile.TiffPage, data: bytes, index: int) -> np.nd
         If the piece decodes to fewer pixels than its place in the page.
     """
     _, where, shape = keyframe.decode(None, index)  # no data: nothing is decoded
-    bits = keyframe.bitspersample
-    regular = bits in (8, 16, 32, 64) and int(keyframe.sampleformat) != 5
-    regular = regular and int(keyframe.compression) in _BYTE_COMPRESSIONS
-    regular = (
-        regular
-        and keyframe.fillorder == 1
-        and (keyframe.predictor == 1 or (keyframe.predictor == 2 and keyframe.compression != 1))
-    )
     raw = stored = data
     if keyframe.compression != 1:
         if keyframe.fillorder == 2:
-            data = np.packbits(np.unpackbits(np.frombuffer(data, np.uint8), bitorder="little"))
-            data = data.tobytes()
+            data = data.translate(_REVERSED_BITS)
         rows = shape[1] if keyframe.is_tiled else keyframe.rowsperstrip  # extra rows are cut
         largest = math.prod((shape[0], rows, *shape[2:])) * np.dtype(keyframe.dtype).itemsize
         raw = tifffile.TIFF.DECOMPRESSORS[int(keyframe.compression)](data, out=largest)
     found = memoryview(raw).nbytes
     _refuse_short(keyframe, where, shape, found)
-    if not regular or found < _stored_nbytes(keyframe, shape):
+    if not whole_samples(keyframe) or found < _stored_nbytes(keyframe, shape):
         del raw  # as much memory as tifffile alone
         return keyframe.decode(stored, index)[0]
     dtype = np.dtype(keyframe.parent.byteorder + np.dtype(keyframe.dtype).char)

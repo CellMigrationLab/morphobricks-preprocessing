@@ -10,21 +10,20 @@ page: a page holding several channels is decoded once for all of them, and only 
 held at a time. The memory checked before any pixel is read bounds that whole read
 (:func:`xyc_plane_memory`):
 
-- TIFF: the ``(C, Y, X)`` result, the decoded page, and what ``tifffile`` holds while it
-  decodes the page: the encoded bytes it reads (twice: the bytes read and their slices per
-  strip or tile; at most four read buffers when they are read in several buffers) and, per
-  decoding thread, what a window read counts for one piece: one encoded and its decoded copies,
-  the codec's own buffers for it and the codec's state (``window_memory.tiff_piece_work`` and
-  ``codec_state``, one definition for windows, these reads and blocks). An uncompressed page
-  stored in one run of bytes is read straight into the page array. Plus the parsed header.
+- TIFF: the ``(C, Y, X)`` result, the decoded page, and, per decoding thread, what one strip or
+  tile needs while it is decoded: its encoded bytes, its decoded copies, the codec's own buffers
+  for it and the codec's state. :data:`PIECE_COPIES` decoded copies count for pieces of whole
+  bytes per sample; every other form counts what a window read does
+  (``window_memory.tiff_piece_work``). An uncompressed page stored in one run of bytes is read
+  straight into the page array. Plus the parsed header.
 - OME-Zarr: the result, every chunk one plane touches (:data:`ZARR_COPIES` times: stored,
   decompressed, decoded) and the plane zarr returns for each channel.
 
-This bound is measured for deflate, LZMA and uncompressed TIFF pages decoded by ``tifffile``
-itself and for LZW and JPEG pages decoded through imagecodecs (peak RSS); a page stored with
-any other codec (:data:`.codec_bounds.TIFF_BOUNDED`) is refused from its header before any
-pixel is read (:class:`.plane_errors.CompressionNotBoundedError`, issue #356). A JPEG page is
-decoded piece by piece in tifffile's threads, each piece's stream checked before it is decoded
+This bound is measured for deflate, LZMA and uncompressed TIFF pages (``tracemalloc``) and for
+LZW and JPEG pages (peak RSS); a page stored with any other codec
+(:data:`.codec_bounds.TIFF_BOUNDED`) is refused from its header before any pixel is read
+(:class:`.plane_errors.CompressionNotBoundedError`, issue #356). A page is decoded piece by
+piece in as many threads as tifffile would use, each piece read, checked and decoded on its own
 (``tiff_pieces.read_page_pieces``, through ``planes._read_page``): libjpeg sizes what it
 allocates from the stream, so a stream declaring more than its piece is refused, as window and
 block reads refuse it. The estimate of
@@ -61,13 +60,17 @@ from .planes import (
     _zarr_read,
     format_bytes,
 )
-from .tiff_pieces import piece_decode
+from .tiff_pieces import piece_decode, whole_samples
 from .zarr_input import NgffImage, is_zarr_store
 
 OPEN_BYTES = 2 * window_memory.MIB
 """The open file and the reader's bookkeeping, beside the per-page and per-piece entries."""
 ZARR_COPIES = 3
 """Copies of each chunk a plane touches held at once: stored, decompressed and decoded."""
+PIECE_COPIES = 2
+"""Decoded copies of a TIFF piece of whole samples held at once: as decompressed, then in native
+byte order, or cut or padded to its size. Measured for LZW, deflate, PackBits, LZMA and no
+compression, with tifffile 2026.3.3 and 2026.12.12 (``tests/test_plane_channels.py``)."""
 
 
 def xyc_plane_memory(
@@ -207,26 +210,23 @@ def _page(series: tifffile.TiffPageSeries, index: int) -> tifffile.TiffPage | ti
 def _decode_memory(
     keyframe: tifffile.TiffPage, page: tifffile.TiffPage | tifffile.TiffFrame
 ) -> int:
-    """Bound what ``tifffile`` holds beside the page array while it decodes one page.
+    """Bound what is held beside the page array while one page is decoded.
 
-    It reads ``page``'s own strips or tiles (their own byte counts) in buffers of up to
-    ``TIFF.BUFFERSIZE`` bytes and slices them into one ``bytes`` per piece, keeping both;
-    while the next buffer is read the previous one and its slices can still be held. Each
-    decoding thread holds one encoded piece, its decoded copies (decompressed, as an array,
-    reshaped, unpredicted), the codec's own buffers for it and the codec's state, as a window
-    read counts them (``window_memory``). The thread count is ``tifffile``'s for this machine.
+    ``page``'s own strips or tiles (their own byte counts) are read and decoded one by one in
+    each thread (``tiff_pieces.read_page_pieces``; every codec accepted here is read so). The
+    thread count is ``tifffile``'s for this machine.
     """
     if page.is_contiguous:
         return 0  # read straight into the page array
-    counts = [int(n) for n in page.databytecounts]
-    encoded, largest = sum(counts), max(counts, default=0)
-    buffers = min(2 * encoded, 4 * (tifffile.TIFF.BUFFERSIZE + largest))
+    largest = max((int(n) for n in page.databytecounts), default=0)
     piece = math.prod(int(n) for n in keyframe.chunks) * np.dtype(keyframe.dtype).itemsize
-    threads = max(1, int(keyframe.maxworkers))
     decode = piece_decode(keyframe)
-    work = window_memory.tiff_piece_work(piece, largest, cached=False, decode=decode)
+    if whole_samples(keyframe):
+        work = largest + PIECE_COPIES * piece
+    else:
+        work = window_memory.tiff_piece_work(piece, largest, cached=False, decode=decode)
     state = window_memory.codec_state(decode.compression)  # other codecs are refused (#356)
-    return buffers + threads * (work + state)
+    return max(1, int(keyframe.maxworkers)) * (work + state)
 
 
 def _zarr_memory(layout: PlaneLayout, count: int) -> int:
