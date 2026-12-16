@@ -360,6 +360,16 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **Reads of sharded OME-Zarr images stay within their memory plan (#691, #692).** With zarr
+  3.4, a window over a few rows or columns of small chunks in a large shard also held stored
+  chunks it never decodes, up to several times its plan; windows, mask windows and
+  `RunInputs.read_plane` now fetch only the chunks they decode. `RunInputs.read_plane` also
+  kept the previous channel while it read the next (up to 1.10 times its plan) and now lets it
+  go. Pixels, plans, refusals and run outputs are unchanged. A sharded image is now read in
+  more, smaller reads (1,284 instead of 16 for one plane measured): no slower on a local disk,
+  but on slow or remote storage (7.9 s instead of 1.7 s with a delay of 50 ms per read), so
+  copy sharded images to the local disk first.
+
 - **Notebook cell 1 keeps refusing until the kernel restarts (#532).** After pip replaced a
   package the kernel had loaded, cell 1 asked for a restart; run again without one, pip's
   record named the release and the module's path was unchanged, so it printed **Ready** while
