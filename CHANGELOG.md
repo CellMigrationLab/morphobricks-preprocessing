@@ -10,6 +10,14 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The shared rendering code can draw any image for people to look at (roadmap A4, owner decision
+  5 of 15 December 2026).** `inspection_display` marks pixels without a number in magenta and
+  counts them, says when an image is flat, shows a part of a plane, gives compared pictures one
+  range and outlines masks without averaging them. Nothing uses it yet: the report page follows.
+  Averages of whole-number images are computed faster, with the same result bit for bit. The
+  files in `inspection/` are unchanged, byte for byte. Contract §23.1.
+
+
 - **The report page counts the whole objects of every mask (owner decision D51).** A whole object
   is one the image border does not cut. After the mask step, *Masks* has one line per mask with
   the usual number per image and the share the border cuts; where a typical image has 10 whole
@@ -426,7 +434,7 @@ v0.5.1: no run before v0.5.1 is read.)
   read, and so is a mask that no longer has the axes and shape it had when it was checked, or whose
   pixels are not all in the file; the message names the file and says to copy or save it again, with
   every version of `tifffile`. A complete mask whose header gives a strip or tile more bytes than
-  the file holds is now refused as well, as images are since v0.10.1. Not noticed: an ImageJ stack
+  the file holds is now refused as well, as images are since v0.9.0. Not noticed: an ImageJ stack
   with one header for all slices that ends less than one row of pixels after its first slice, and a
   file of full length whose missing part was filled with zeros. Contract §15.
 - **One plane of a mask that keeps many planes together no longer reads them all (#71; owner
@@ -447,6 +455,32 @@ v0.5.1: no run before v0.5.1 is read.)
   gives as empty (0 bytes, with an offset) is background instead of shifting the tiles after it. The
   mask step also reads such a Fiji stack over its limit, which it refused. Masks of one page per
   plane, or of one plane, are read as before, with no limit. Contract §9.1, §15.1.
+- **A damaged TIFF strip or tile is an error again, not a black or empty area (#723). Every release
+  up to v0.10.1 is affected when installed with `tifffile` 2026.11.12 or newer.** From that version
+  `tifffile` fills the pixels a strip or tile is missing with zeros and only writes a log line;
+  older versions gave an error. An image or a mask with such damage was then read with zeros in
+  that place: the run accepted it, and the histograms, masks and measurements used the zeros. It
+  needs a damaged file. Damage in the middle of an LZW or PackBits piece does this; so does a piece
+  that is complete but too short, in uncompressed files stored in pieces and with deflate,
+  Zstandard, LZMA and LERC. Complete files were not affected by this defect. Now the pixels each
+  strip or tile holds are counted, with every version of `tifffile`, and a short one stops the read
+  with the name of the file.
+
+  **An older defect, with any version of `tifffile`:** in an uncompressed tiled file, a tile shorter
+  than it should be was filled with the pixels that follow it in the file, often those of the next
+  tile, when the image or mask was read in windows or blocks (`read_window`, the window reader, mask
+  windows, planes over the memory limit). It is refused too.
+
+  **To check your data:** look at `versions`, `tifffile` in `run_manifest.json`. If it is 2026.11.12
+  or newer, run preprocessing and the mask step again with this version, which names a damaged file.
+  **If you stay on an older release,** install an older `tifffile` too:
+  `pip install "tifffile<2026.11.12"`. Not noticed, with any version: damage that leaves the right
+  number of pixels, which can happen in uncompressed, LZW, PackBits and Zstandard files, and missing
+  rows in black-and-white files with fax compression (CCITT), which are read as zeros. Contract §5.
+
+  `RunInputs.read_plane` also plans less memory for compressed images: it now decodes one strip or
+  tile at a time in each thread, where `tifffile` also held all compressed pixels of the plane. A
+  plane close to the memory limit that was refused can now be read. Runs are unchanged.
 - **Reads of sharded OME-Zarr images stay within their memory plan (#691, #692).** With zarr
   3.4, a window over a few rows or columns of small chunks in a large shard also held stored
   chunks it never decodes, up to several times its plan; windows, mask windows and

@@ -18,6 +18,7 @@ import tifffile
 
 from ..plane_errors import PlaneReadError
 from ..planes import DEFAULT_MEMORY_LIMIT, format_bytes
+from ..tiff_pieces import page_array, series_array
 from ..zarr_input import (
     NgffError,
     NgffImage,
@@ -59,6 +60,7 @@ from .parts import (
 
 _ADVICE = re.compile("(copy|save) (it|the (file|mask|image)) again|copy or save", re.IGNORECASE)
 """What a message says when it already tells the reader what to do with a damaged file."""
+_PAGE_MISSING = "one of its pages is missing from the file. Copy or save it again"
 
 
 def read_mask(
@@ -277,14 +279,17 @@ def _read_tiff_plane(
         if split is not None:
             key = int(np.ravel_multi_index(index[:split], shape[:split]))
             with _naming(mask):
-                pixels = tif.asarray(key=key, series=0).reshape(shape[split:])
-                _check_stored([series.pages[key]])
+                page = series.pages[key]
+                if page is None:
+                    raise ValueError(_PAGE_MISSING)
+                pixels = page_array(page, mask.path).reshape(shape[split:])
+                _check_stored([page])
             return pixels[index[split:]], kept
         if kept != "YX":
             raise ValueError(f"the mask {mask.path} is not the 2D plane its header gave ({kept})")
         if not _keeps_planes_together(axes, shape):  # one plane: all of it is asked for
             with _naming(mask):
-                plane = series.asarray().reshape(shape)[index]
+                plane = series_array(series, mask.path).reshape(shape)[index]
                 _check_stored(series.pages)
                 return plane, kept
         parts, needed = _together(series, mask, path)
@@ -297,7 +302,7 @@ def _read_tiff_plane(
         with _naming(mask):
             if is_contiguous(series):
                 return contiguous_plane(series, axes, shape, index), kept
-            stack = series.asarray().reshape(shape)
+            stack = series_array(series, mask.path).reshape(shape)
             _check_stored(series.pages)
             return np.array(stack[index], dtype=stack.dtype.newbyteorder("=")), kept
 
@@ -305,10 +310,9 @@ def _read_tiff_plane(
 def _check_stored(pages: Iterable[tifffile.TiffPage | tifffile.TiffFrame | None]) -> None:
     """Refuse pages just decoded whose stored pixels are not all in the file.
 
-    From version 2026.11.12 ``tifffile`` fills a strip or tile that is cut short with zeros, and
-    later a missing page too, where it gave an error before: an incomplete mask would lose its
-    labels there without a word. Checked after the decoding, against the file as it is then, so a
-    file cut during the read is found too.
+    :func:`.tiff_pieces.page_array` refuses a strip or tile that decodes to too few pixels. This
+    also finds a file cut during the read and, whatever the codec, a piece that ends after the
+    file does: checked after the decoding, against the file as it is then.
 
     Raises
     ------
@@ -317,7 +321,7 @@ def _check_stored(pages: Iterable[tifffile.TiffPage | tifffile.TiffFrame | None]
     """
     for page in pages:
         if page is None:
-            raise ValueError("one of its pages is missing from the file. Copy or save it again")
+            raise ValueError(_PAGE_MISSING)
         size = os.stat(page.parent.filehandle.path).st_size
         pieces = zip(page.dataoffsets, page.databytecounts, strict=True)
         if any(count and offset + count > size for offset, count in pieces):

@@ -17,6 +17,7 @@ import tifffile
 from described_tree import check_masks, run_described
 from morphobricks_preprocessing import MaskFile, prefill_mapping, preflight, read_mask
 from morphobricks_preprocessing.masks import FOLDER, read_mask_file
+from morphobricks_preprocessing.masks import read as read_module
 from morphobricks_preprocessing.masks.header import _mask_header
 from morphobricks_preprocessing.masks.read import plane_read_pixels
 from morphobricks_preprocessing.masks.window import read_mask_window
@@ -257,14 +258,14 @@ def test_a_cut_page_never_gives_a_plane_with_pixels_missing(tmp_path, axes, how)
 def test_a_page_cut_during_the_decoding_is_refused(tmp_path, monkeypatch):
     path = _write(tmp_path / "m.tif", data=DATA, tile=(16, 16))
     mask = _mask(tmp_path)
-    decode = tifffile.TiffFile.asarray
+    decode = read_module.page_array
 
-    def cut_then_zeros(self, *args, **kwargs):  # what newer versions of tifffile return
-        pixels = decode(self, *args, **kwargs)
+    def cut_then_zeros(*args):  # the file loses its end while the page is decoded
+        pixels = decode(*args)
         os.truncate(path, 4000)
         return pixels
 
-    monkeypatch.setattr(tifffile.TiffFile, "asarray", cut_then_zeros)
+    monkeypatch.setattr(read_module, "page_array", cut_then_zeros)
     with pytest.raises(ValueError, match=r"the mask m\.tif cannot be read: the file ends before"):
         read_mask(mask, tmp_path, tmp_path, z=5)
 
@@ -326,10 +327,11 @@ def test_every_error_of_the_decoder_names_the_mask_and_says_what_to_do(
     z = None if axes == "YX" else 1
     np.testing.assert_array_equal(read_mask_file(path, z=z), data if z is None else data[z])
 
-    def fail(self, *args, **kwargs):
+    def fail(*args, **kwargs):
         raise error
 
-    monkeypatch.setattr(tifffile.TiffFile, "asarray", fail)
+    for reader in ("page_array", "series_array"):  # one page, and every page
+        monkeypatch.setattr(read_module, reader, fail)
     with pytest.raises(ValueError, match=ADVICE) as found:
         read_mask_file(path, z=z)
     assert (str(error) or "ValueError") in str(found.value)

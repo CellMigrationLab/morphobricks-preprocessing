@@ -22,10 +22,12 @@ from morphobricks_preprocessing import (
     prefill_mapping,
     preflight,
     read_mask,
+    tiff_pieces,
 )
 from morphobricks_preprocessing.mask_representation import _distinct
 from morphobricks_preprocessing.mask_scan_windows import WHOLE_PLANE, plan_file
 from morphobricks_preprocessing.masks import FOLDER, OME_ZARR, read_mask_file
+from morphobricks_preprocessing.masks import read as read_module
 from morphobricks_preprocessing.masks.header import _mask_header
 from morphobricks_preprocessing.masks.parts import MaskMemoryError
 from morphobricks_preprocessing.testing_spy import decoder_spy
@@ -88,6 +90,8 @@ def no_whole_read(monkeypatch):
 
     monkeypatch.setattr(tifffile.TiffPageSeries, "asarray", series)
     monkeypatch.setattr(tifffile.TiffPage, "asarray", page)
+    monkeypatch.setattr(read_module, "series_array", series)
+    monkeypatch.setattr(tiff_pieces, "read_page_pieces", page)
 
 
 @pytest.mark.parametrize("layout", PARTS)
@@ -124,17 +128,19 @@ def test_one_plane_decodes_only_the_tiles_it_crosses(tmp_path):
     write_data(tmp_path / "m.tif", _labels("ZYX"), "ZYX", **TILES, compression="zlib")
     with decoder_spy() as calls:
         read_mask_file(tmp_path / "m.tif", z=1)
-    assert calls.counts == {"TiffPage.decode": 3 * 4}  # 70 x 50 pixels in tiles of 32 x 16
+    assert calls.counts == {"tiff_pieces.decode_bytes": 3 * 4}  # 70 x 50 pixels in tiles of 32 x 16
 
 
 def test_a_mask_of_one_page_per_plane_is_read_by_its_page_whatever_the_limit(tmp_path):
     data = _labels("ZYX")
     write_data(tmp_path / "m.tif", data, "ZYX", compression="zstd")
     write_data(tmp_path / "flat.tif", data[0], "YX", compression="zstd")
+    with tifffile.TiffFile(tmp_path / "m.tif") as tif:
+        pieces = len(tif.pages[2].dataoffsets)
     with decoder_spy() as calls:
         plane = read_mask(_mask(tmp_path), tmp_path, tmp_path, z=2, memory_limit=1)
     np.testing.assert_array_equal(plane, data[2])
-    assert calls.counts["TiffFile.asarray"] == 1 and not calls.counts["TiffPageSeries.asarray"]
+    assert calls.counts == {"tiff_pieces.decode_bytes": pieces}  # the strips of one page
     flat = read_mask(_mask(tmp_path, "flat.tif"), tmp_path, tmp_path, memory_limit=1)
     np.testing.assert_array_equal(flat, data[0])
 

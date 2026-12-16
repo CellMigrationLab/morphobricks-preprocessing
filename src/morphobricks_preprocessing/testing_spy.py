@@ -10,8 +10,13 @@ one of them is counted without being named here:
   same function called with ``None`` only gives a piece's place and decodes nothing),
   ``FileHandle.read_array`` (uncompressed pieces read straight from the file) and
   ``tifffile.imread``;
+- ``tiff_pieces._decode_bytes`` (a strip or tile of a codec that gives plain bytes, decoded
+  without ``TiffPage.decode``, issue #723);
 - :func:`.jpeg_piece.decode_jpeg_piece` (a JPEG piece decoded by libjpeg alone, issue #356);
 - zarr: indexing a ``zarr.Array`` (OME-Zarr images and label images), when zarr is installed.
+
+It counts calls, not pieces: a piece that ``_decode_bytes`` hands on to ``TiffPage.decode`` (LERC,
+packed bits, floating-point prediction) counts twice. Zero means that nothing was decoded.
 
 A format reader added to preprocessing later joins this list in the same pull request, with a
 case in ``tests/test_testing_spy.py`` that shows it is counted.
@@ -34,6 +39,7 @@ ROUTES = (
     "TiffPage.decode",
     "FileHandle.read_array",
     "tifffile.imread",
+    "tiff_pieces.decode_bytes",
     "jpeg_piece.decode_jpeg_piece",
     "zarr.Array.__getitem__",
 )
@@ -106,7 +112,7 @@ def decoder_spy() -> Iterator[DecoderCalls]:
     """
     import tifffile
 
-    from . import jpeg_piece
+    from . import jpeg_piece, tiff_pieces
 
     calls = DecoderCalls()
     patched: list[tuple[object, str, object]] = []
@@ -132,6 +138,12 @@ def decoder_spy() -> Iterator[DecoderCalls]:
             tifffile.FileHandle, "read_array", _counted(calls, "FileHandle.read_array", read_array)
         )
         patch(tifffile, "imread", _counted(calls, "tifffile.imread", tifffile.imread))
+        decode_bytes = tiff_pieces._decode_bytes
+        patch(
+            tiff_pieces,
+            "_decode_bytes",
+            _counted(calls, "tiff_pieces.decode_bytes", decode_bytes),
+        )
         piece = jpeg_piece.decode_jpeg_piece
         patch(
             jpeg_piece, "decode_jpeg_piece", _counted(calls, "jpeg_piece.decode_jpeg_piece", piece)
