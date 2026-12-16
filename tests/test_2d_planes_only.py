@@ -27,6 +27,7 @@ from morphobricks_preprocessing.mask_review import _statements, mask_axes_questi
 from morphobricks_preprocessing.masks.stated import mask_roles
 from morphobricks_preprocessing.run.recorded import recorded_mask_axes
 from morphobricks_preprocessing.run_inputs import RunInputs
+from older_manifests import as_version_6
 from tiff_tree import write_data, write_plain
 
 Z_STACK = "z_stack_not_supported"
@@ -329,7 +330,7 @@ def test_a_run_folder_recording_a_shared_mask_is_refused_until_run_again(tmp_pat
     mapping = AxisMapping("YX", "YX")
     assert run_described(root, mapping, masks_folder=masks, output_folder=out).written
     path = out / "run_manifest.json"
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = as_version_6(json.loads(path.read_text(encoding="utf-8")))  # version 7 has no "shared"
     (entry,) = data["masks"]["files"]
     entry.update(roles="YX", axes_from="stated", shared=True)
     path.write_text(json.dumps(data), encoding="utf-8")

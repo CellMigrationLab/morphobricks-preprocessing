@@ -263,9 +263,9 @@ sees two generations mixed.
   an interrupted run resumes them (`run/resume.py`) under the same row key. A file that changes
   during the run is never published (`source_changed_during_run`).
 - **Manifest.** `manifest` (with `manifest_files`, `manifest_fields`, `manifest_versions`,
-  `manifest_volume`, `manifest_checks`) records the labels, axis roles, each image's size, pixel
+  `manifest_volume`, `manifest_checks`, `manifest_closed`) records the labels, axis roles, each image's size, pixel
   sizes and their source, settings, package versions, each file's fingerprint, the description's
-  digests, the table's digests and the run's warnings. Version 7 is written; version 6 is read,
+  digests, the table's digests and the run's warnings. Version 7 is written, and refused with any key it does not know; version 6 is read,
   and version 5 too, but its table is refused where it would be used.
 - **Report.** `discovery_report` writes `discovery_report.json` and `.txt` on every run,
   including runs that stop; a stopped run writes only its report.
@@ -344,7 +344,8 @@ what to look at before the analysis, then the sections in the design's reading o
   `report_page.failure_page` and the publication goes on. `refresh_page` rewrites it after the
   mask step, under the lock.
 - `report_page_model.PageInputs` holds everything one page shows, all of one generation;
-  `report_page.render_page` renders it: the action cards (`report_page_actions`), the plots
+  `report_page.render_page` renders it: the action cards (`report_page_actions`; the one on the size of the images is
+  `report_page_size`), the plots
   (`report_page_svg`), the pictures (chosen by `report_page_shots`, read by
   `report_page_pictures`) and the sections in `report_page_*.py` and the shared
   kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.

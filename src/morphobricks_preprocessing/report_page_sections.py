@@ -52,6 +52,7 @@ from .report_page_repeats import (
     measure_name,
     named_repeats,
 )
+from .report_page_size import size_note
 from .validation import plural
 
 
@@ -204,9 +205,10 @@ def data_section(inputs: PageInputs) -> Section:
     body += table_html(("", "recorded"), facts)
     body += "<h3>Pixel sizes</h3>" + calibration_table(files)
     body += "<h3>Dimensions</h3>" + dimensions_table(files)
-    body += _note(
-        "The run manifest records each image's axes and planes, not its plane size in pixels."
-    )
+    if any(f.shape is None for f in files):  # before manifest version 7
+        body += _note(
+            "The run manifest records each image's axes and planes, not its plane size in pixels."
+        )
     body += "<h3>Images per technical repeat</h3>" + table_html(
         ("condition", "biological repeat", "technical repeat", "images"),
         [(*key, n) for key, n in sorted(units.items())],
@@ -215,6 +217,8 @@ def data_section(inputs: PageInputs) -> Section:
     body += _declared_counts(inputs, units)
     warnings, chips, headline = _run_warnings(inputs)
     body += warnings
+    if inputs.run_report is not None and (explained := size_note(inputs)):
+        body += _note(explained)
     intro = (
         "What the run recorded about the images: the design, the sizes, the calibration and the "
         "channels, and the warnings the run gave. Check that the counts are the experiment you "

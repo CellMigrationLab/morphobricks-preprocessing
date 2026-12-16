@@ -311,16 +311,126 @@ interpretation.
 | `experiment_description` | Always present (every run is described, §0; experiment-v1 §4.5a, §4.6, §9.3). An object: `sha256` (of the exact bytes the run read: provenance, never a cache key), `schema_version`, `section_digests` (`conditions`, `channels`, `repeats`, `masks`), `units` (one object per declared unit: its repeat, condition and technical repeat IDs and `image_type_header_verified`, false for a format whose header states no colour interpretation and for a unit whose header was overridden; only for a unit declared `rgb` with `rgb_header_override = true` whose TIFF header does not say RGB and whose images all have three interleaved samples (Spec experiment-v1 §4.4b, amendment RH1), `image_type_header_overridden` (true) and `header_photometric` (the header's photometric interpretation, for example `minisblack`; distinct ones joined by `, `); for every unit declared `rgb`, `rgb_header_override`: the declared key (`true` or `false`, absent in the file is `false`; owner answers of 14 November 2026: declared and effective are recorded separately); for a unit that declares it `true`, `rgb_header_override_images`: a list sorted by `image` (relative path) of objects `image`, `override` (`used`: it lifted a header that does not say RGB; `unused`: it did not) and `header_photometric` (that image's own header colour interpretation, kept as evidence; null for a format that states none), an `unused` item adding `unused_reason` (`header_already_rgb`: header-verified; `no_colour_interpretation`, for example OME-Zarr: not header-verified). Homogeneity (`R_UNIT_NOT_HOMOGENEOUS`) compares the effective image type, so images of an overridden unit that differ only in colour interpretation are one layout; `R_RGB_OVERRIDE_NOT_THREE_SAMPLES` is reported before it. These keys are additive (optional on read, checked when present); and, only for a unit that has such images, `images_without_header_channel_names`: a list sorted by `image` (relative path) of objects `image`, `header_names` (`none` when the header names no channel, `partial` when only some) and `channel_positions` (the zero-based C positions without a header name). Such an image passes the header checks, needs no evidence and the confirmed layout is used (§4.3); it is listed, not warned about, and the key is omitted for a unit whose images are all fully named; RGB units list nothing), `masks` (per declared mask ID: `source_type`, `representation`, `status`, `images_with_masks`, `images` and each file with its fingerprint and its own `status`) and `records` (the lines of `morphobricks.records.jsonl`, copied unchanged). A mask file is `checked` only when the mask step recorded it in `mask_representation.json` with the same fingerprint, representation and source type; otherwise `not yet checked`. Each unit record also lists its `channels` in source order; in a fast-mode description (Spec ADR 0006, `channel_layout`) every unit record adds `channels_from` (`experiment` or `unit`, as published) and a unit with `channels_from = "experiment"` adds `fast_layout_images`: one object per checked image, sorted by `path`, with `path`, `fov_key` (an object: `condition`, `biological_repeat`, `technical_repeat`, `position_id`), `header_verified` (true exactly when every channel's evidence is `header`) and `channels`, one object per index of the list: `c`, `channel`, `header_name` (as read, never normalised: `""` for a stated empty name, null when the format states none) and `evidence` (`header`, or `statement`: no name, accepted under the user's statement); additive keys, checked when present, and `channel_coverage` classifies every biological repeat for every declared channel ID: `status` `full` (every unit of the repeat lists it), `partial` (some do; also the warning `partial_channel_coverage`) or `unavailable` (none do; the warning `channel_missing_from_repeats` when another repeat has it), with `units_with`, `units` and the units `lacking` it (`condition/technical repeat` IDs). A run refuses units of different image types (`R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`); units with different channel lists are accepted. |
 | `projection` | Only for a run on a tree of Z-projected copies (the key is left out otherwise; issue #176). An object with exactly `method` (`max`, `mean` or `sum`), `z_range` (`[start, stop]` requested for the experiment, or null for every slice), `conversion_record` (`{file, sha256}`: the record these facts come from, the same SHA-256 as `conversion_record_sha256`), `source_root`, `images` (one per analysed image, unique and sorted by path, which `read_manifest` checks: `relative_path`, `source_relative_path`, `source_content_sha256`, `source_z_size`, `z_range` (the slices used), `source_dtype`, `output_dtype`, `dtype_rule`, `rounding`, `significant_bits_dropped`), `masks_paired` (the masks paired with projected images, sorted) and `warnings` (`["masks_on_projected_images"]` exactly when `masks_paired` is not empty). |
 | `lab_links` | Only for a run given lab-tool links (Spec experiment-v1 §9.3); the key is left out otherwise. An object with exactly the keys the user gave, recorded verbatim: `repository_url`, `commit` and `experiment_path` (each non-empty text with no outer whitespace, control character (Unicode `Cc`) or bidi control (U+061C, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069; #416), other format characters such as ZWNJ and ZWJ kept; `commit` a full lowercase hexadecimal SHA of 40 or 64 characters) and, when given, `repeat_codes` (each lab-tool repeat code to a canonical biological repeat ID, written sorted by code). Input: `run --lab-links FILE` (a UTF-8 JSON object; any other key, a value of another type, an empty value or a key given twice in one object is refused before anything is read, `lab_links_invalid`), or `run_experiment(mode=RunMode(lab_links=LabLinks(...)))` (`read_lab_links`, `LabLinks`, `LabLinksError`). Nothing is trimmed, guessed or filled in. A `repository_url` holding a credential (a password, `user:password@`, in any form; a user name before `@` in a URL whose scheme is not `ssh`, `git+ssh` or `ssh+git`, because `https://TOKEN@host/...` carries a token there), a query string or a fragment (`?` or `#`) is refused (`lab_links_invalid`), and the refusal does not repeat the URL: a credential is never written to the manifest. An SSH remote's login name (`git@host:lab/db.git`, `ssh://git@host/...`) is kept. `repeat_codes` are used only when the user confirmed them for this run (`--confirm-repeat-codes`, `LabLinks(repeat_codes_confirmed=True)`, `read_lab_links(confirmed=True)`; never read from the file): equal strings are not evidence. They must name every biological repeat of the published description exactly once and no other ID (compared exactly: a source folder or display name is not an ID). Each refusal is a run error reported together, before any pixel is read: `lab_links_repeat_codes_not_confirmed`, `lab_links_repeat_unknown`, `lab_links_repeat_twice`, `lab_links_repeat_missing`. **Provenance only:** the links are never written to `morphobricks.toml` (`labchronicle`, `provenance` and `source_database` stay `E_FORBIDDEN_FIELD`, `i99`), and they are in no section digest, description SHA-256, row key, staging key, mask-step check, design, table or report: a run with, without or with changed links publishes the same files apart from this key, and so the manifest's own SHA-256 (which the report records, and which later bricks that pin the manifest see change). Not a recorded input (§9.2): a run not given links records none. The reader checks the entry as the input is checked; a malformed one makes the manifest malformed. |
-| `image_qc` | The image QC table written with the run (§19): an object with exactly `file` (`"image_qc.csv"`), `sha256` (of the table), `qc_version` (`"1"`) and `settings` (`qc_version`, `correlation_lags` `[1, 4, 16]`, `tile_grid` `[8, 8]`, `entropy_bins` `64`). Written by every run; optional on read (a version 5 manifest may lack it; the next run then recomputes every image QC row), checked when present: anything else makes the manifest malformed. The next run reuses earlier rows only when the table has this SHA-256, the same `qc_version` and settings, and a row for each channel of each histogram row; otherwise every row is recomputed, with the reason (§19). `RunInputs` does not read or check the table. |
+| `image_qc` | The image QC table written with the run (§19): an object with exactly `file` (`"image_qc.csv"`), `sha256` (of the table), `qc_version` (`"1"`) and `settings` (`qc_version`, `correlation_lags` `[1, 4, 16]`, `tile_grid` `[8, 8]`, `entropy_bins` `64`). Written by every run; optional on read (a version 5 manifest may lack it; the next run then recomputes every image QC row), checked when present: anything else makes the manifest malformed. The next run reuses earlier rows only when the table has this SHA-256, the same `qc_version` and settings, and a row for each channel of each histogram row; otherwise every row is recomputed, with the reason (§19). `RunInputs.open` checks the table of a version 7 run (Spec ADR 0010 VC3, P90): a missing file, or one with another SHA-256, is `RUN_FOLDER_STALE`; a table without exactly one row for each channel of each histogram row, with that row's identity, is refused naming the row (the run refuses to write one). The refusal says that running preprocessing again rebuilds it by reading every image again. The table of a version 6 or 5 run is not looked at. |
 | `consumer_check` | Required in version 7 (Spec ADR 0009, §9.6), read strictly: exactly one of two forms, a closed field set each, every field typed; anything else makes the manifest malformed (`ManifestFormatError`), never dropped. **Unchecked** (no consumer named): exactly `{"consumer": null, "available": [...]}`, the consumer IDs available when the run started, unique and sorted (`[]` when none). **Checked** (the run was checked for a consumer and passed): exactly `consumer` (a Token), `display_name` (not blank), `schema_version` (the integer `1`), `manifest_sha256` (the exact bytes checked), `sources` (non-empty, sorted `package` before `bundled`: `{"kind": "package", "distribution", "version"}` with the normalized distribution name or `{"kind": "bundled", "path"}`, the path as given), `dimensions` (the checked file's `[dimensions]` copied exactly: `min_channels` and `max_channels` only when it declares them), `snapshot_members_sha256` (the SHA-256 of the canonical JSON of the verified `[snapshot]` members, sorted by name, each `{name, distribution, version, value, file_sha256}`; null without `[snapshot]`), `state_sha256` (the candidate-state fingerprint checked) and `outcome` (`"passed"`: a refused check publishes nothing). Provenance only: no consumer reads it (owner answer O5), and it is never a recorded input (§9.2). It is part of the manifest's bytes, so another pick changes the manifest's SHA-256 (and so the identity of a brick's `run_folder` entry, ADR 0007). |
 | `checks` | Required in version 7 (Spec ADR 0010 VC5): the run's recorded warnings, a list sorted by code, `[]` when there is none. Derived from the `files` entries and the description; `RunInputs` computes it again and refuses any difference, `1.0` or `true` for `1` included (`ManifestFormatError`). Each object has exactly `code`, `axis` (null), `counts`, `images` (each image once, sorted: `fov_key`, the source labels and position ID; `path`; `z_count`; `source`, null) and `places`. `W_AXIS_UNCALIBRATED`: one object when any image has an X or Y (or, on a volume, a Z) without a length; `counts` says how many images lack each axis. `W_MIXED_PLANES_AND_VOLUMES`: one object when the run holds plane images and volumes; `counts` is `{"planes", "volumes"}` and `places` lists each condition, biological repeat and imaging unit holding both (`level`, canonical `key`), then the run. Neither blocks anything. |
 | `statistics_artifacts` | Required in version 7 (Spec ADR 0010 VC1): `{"state": "computed"}`, or `{"state": "not_computed", "reason": "all_volumes"}` when every image is a volume and no histogram or QC table is written. Refused when it disagrees with the entries, the digests or `image_qc`. |
 | `z_handling` | Required in version 7 (Spec ADR 0010, owner answer VZ32): null when no image had several Z slices to choose for, `{"projected": method}` for a run on projected copies (`projection`), `"kept"` for a run with volumes. This version still refuses every Z-stack before it reads a pixel (`z_stack_not_supported`, §3), so it writes neither `"kept"` nor a volume. |
+| `small_copies` | Required in version 7 and always null: reserved for the small pictures the report keeps. Any other value is refused. |
 | Older versions | Versions 6 and 5 are read (above); versions 1 to 4 and later ones are refused (see `manifest_version`): no row of an older run is reused and nothing is taken from it; the next run reads every image again. |
 | Row reuse | A file's rows are reused only when its row key is the earlier run's (`fingerprint.RowKey`, one rule for "the same file, read the same way"): its fingerprint (`fingerprint.Fingerprint`: size and modification time, and for an OME-Zarr image the inventory digest), labels, axes, roles, `singleton_roles`, `axes_from`, the path it is read from (so moving or converting the experiment recomputes it), its canonical `channel_ids`, its `content_sha256` in a `verify_content` run, and the settings that change rows (bins, histogram range, robust quantiles, range-check limit; and, for an image whose planes are read in blocks, the memory limit, which sets the blocks the image QC metrics depend on, §19). **The identity rule is the fingerprint, which is metadata**: its known blind spot is a file rewritten with the same size whose modification time (for an OME-Zarr image, every changed file's) is set back to its earlier value; its earlier rows are then reused, its staged rows resumed, and `RunInputs` accepts it. |
 | Content verification (on by default, #159) | Every run does it unless it opts out with `RunMode(name, verify_content=False)` (`run_experiment(mode=...)`, CLI `--no-verify-content`, the notebook's "Verify each image's content" box unticked); the opt-out is recorded as `settings.verify_content: false`. It closes that blind spot: each analysed image's `content_sha256` is taken after its fingerprint and recorded; it is part of the row key, so an earlier or staged row is reused only for the same content; an image read must still have it after its pixels are read (else `source_changed_during_run`); every recorded image (reused, resumed or read; an OME-Zarr image by the same store digest) is hashed once more as the last step before the commit, after the generation is staged, flushed and recorded and right before the manifest's rename (`staged_generation(before_commit=...)`), and a mismatch is `source_changed_during_run`: the publication folder is discarded and the earlier generation is intact, as for a fingerprint change; an image that cannot be hashed is `unreadable_planes`; and `RunInputs.open` of such a run checks every image's content SHA-256 once (reads after `open` check the fingerprint). It is a recorded input (`settings.verify_content`): a run given none keeps the recorded choice (true for a first run); turning it on or off recomputes every row ("content verification (verify_content) was turned on/off"), is reported as the change `verify_content`, and discards staged rows of the other mode with that reason. It reads every analysed image whole twice more per run (when its entry is made and before the commit), once more for each image read, and once for each `RunInputs.open`; the cost is in the pull request that made it the default (about 3 seconds per 1.5 GB read, measured at 1 GB/s of SHA-256). Masks are hashed too (issue #160): each mask's content SHA-256 is taken once the header checks pass and again as the last step before the commit, and a mismatch (or a mask that cannot be hashed) is `mask_changed_during_run`; it is not recorded in the manifest (no mask has rows to reuse), so the manifest's mask entries are unchanged. Not covered: a change between the header read and the first hashing with its metadata kept (the rows are of the hashed content, the header may be of the earlier one); and a change in the moment between the last hashing and the rename, or after the commit (`RunInputs.open` hashes again). |
 | Flags | `missing_as_singleton`, `verify_content`, `read_in_blocks`, `channel_names_trimmed` and `channels_from_rgb_samples` are JSON booleans (`true`/`false`); any other value (`"false"`, `0`) makes the manifest malformed, never read as true or false, and `write_manifest` refuses to write one (`ValueError`), so a written manifest always reads back. |
-| `versions` | Versions of `morphobricks-preprocessing`, `morphobricks-normalization` (which computes the histograms and writes the table), `pyarrow` (which writes the table), `numpy`, `tifffile` and Python. Information only: a different version never causes a rebuild. |
+| `versions` | Versions of `morphobricks-preprocessing`, `morphobricks-normalization` (which computes the histograms and writes the table), `pyarrow` (which writes the table), `numpy`, `tifffile` and Python. Information only: never compared or used to read the run, so a different version never causes a rebuild or a refusal. An object of package name to version text; it may be empty, and its names are not fixed. |
+
+#### Which keys a version 7 manifest has
+
+Version 7 is closed (Spec ADR 0010 VC15): it has the keys listed here and no other, at every level,
+and no later release adds one to it (a new key takes a new version). `read_manifest` and
+`RunInputs.open` refuse (`ManifestFormatError`) a key that is not listed, naming it, because the run
+was made by a newer version or the file was changed; a missing key that every run writes; a key
+written only when it applies that is there but null; a value of another JSON type than the one
+written (`1.0` for `1`); and a key written twice in one object. Nothing is ignored or filled in. The
+keys below the ones listed here (those of `settings`, `labels`, `checks`, `image_qc`,
+`narrow_histogram_ranges`, `experiment_description` with its `units`, ...) are the ones the table
+above gives for each entry, and are closed the same way. Where a row of the table above says that
+something is read as null when absent, that concerns versions 6 and 5, which are read as written.
+
+An update of the software never makes a run unreadable. What names the software that wrote the run is
+checked to be text and never compared: `settings.histogram.library_version`,
+`intensity_checks.library_version` and `versions`. A setting that a later
+`morphobricks-normalization` adds is not asked of an older run; writing it takes a new manifest
+version. The settings of `image_qc` must be this version's when its `qc_version` is; with another
+`qc_version` the run opens, its `image_qc.csv` must still be the file the run wrote, and its rows are
+not read.
+
+A refused manifest gives nothing to the next run, which otherwise takes the axes, exclusions, masks
+folder and settings from it: they must be given again, and the refusal says so.
+
+"Always, may be null" means that the key is there in every manifest and its value may be null.
+
+| Key | Written | When it is null, or when it applies |
+|---|---|---|
+| `manifest_version` | always | - |
+| `schema_version` | always | - |
+| `written_at` | always | - |
+| `experiment_root` | always | - |
+| `dtype` | always | - |
+| `settings` | always | - |
+| `axis_mapping` | always | - |
+| `labels` | always | - |
+| `files` | always | - |
+| `histogram_table_sha256` | always, may be null | every image is a volume |
+| `histogram_table_content_sha256` | always, may be null | every image is a volume |
+| `experiment_design_sha256` | always, may be null | no design was written |
+| `image_type` | always, may be null | none was given |
+| `channels_from_rgb_samples` | always, may be null | not decided |
+| `intensity_checks` | always, may be null | not recorded |
+| `channel_identity` | always, may be null | not recorded |
+| `narrow_histogram_ranges` | always | an empty list when there are none |
+| `conversion_record_sha256` | always, may be null | the images are not named-axis copies |
+| `calibration_sha256` | always, may be null | there was no `calibration.csv` |
+| `versions` | always | an object of package names; its keys are not fixed |
+| `experiment_description` | always | - |
+| `consumer_check` | always | one of its two forms (§9.6) |
+| `checks` | always | an empty list when there are none |
+| `statistics_artifacts` | always | - |
+| `z_handling` | always, may be null | no image had several Z slices |
+| `image_qc` | always, may be null | every image is a volume |
+| `small_copies` | always, may be null | always null in this version |
+| `masks` | only when it applies | the run has masks |
+| `projection` | only when it applies | the images are Z projections |
+| `lab_links` | only when it applies | lab-tool links were given |
+| `ignored_masks` | only when it applies | mask types were skipped |
+| `files[].relative_path` | always | - |
+| `files[].size` | always | - |
+| `files[].mtime_ns` | always | - |
+| `files[].condition` | always | - |
+| `files[].biological_repeat` | always | - |
+| `files[].technical_repeat` | always | - |
+| `files[].axes` | always | - |
+| `files[].singleton_roles` | always | - |
+| `files[].plane_count` | always | - |
+| `files[].channel_names` | always | - |
+| `files[].shape` | always | - |
+| `files[].z_count` | always | - |
+| `files[].t_count` | always | - |
+| `files[].c_count` | always | - |
+| `files[].image_kind` | always | - |
+| `files[].plane_statistics` | always | - |
+| `files[].statistics_rows` | always | - |
+| `files[].significant_bits` | always, may be null | the image states none |
+| `files[].read_in_blocks` | always | - |
+| `files[].position_id` | always | - |
+| `files[].channel_names_trimmed` | always | - |
+| `files[].roles` | always | - |
+| `files[].axes_from` | always | - |
+| `files[].pixel_sizes` | always | - |
+| `files[].channel_ids` | always | - |
+| `files[].raw_channel_names` | only when it applies | the header names a channel |
+| `files[].inventory_sha256` | only when it applies | the image is an OME-Zarr folder |
+| `files[].content_sha256` | only when it applies | `settings.verify_content` is true |
+| `masks.files[].image` | always | - |
+| `masks.files[].type` | always | - |
+| `masks.files[].path` | always | - |
+| `masks.files[].source` | always | - |
+| `masks.files[].axes` | always | - |
+| `masks.files[].shape` | always | - |
+| `masks.files[].size` | always | - |
+| `masks.files[].mtime_ns` | always | - |
+| `masks.files[].roles` | always | - |
+| `masks.files[].axes_from` | always | - |
+| `masks.files[].inventory_sha256` | only when it applies | the mask is an OME-Zarr label image |
+
+`masks` itself has exactly `folder` (null when only OME-Zarr label images were used), `types` and
+`files`. Each mask of `experiment_description.masks` has exactly `source_type`, `representation`,
+`status`, `images_with_masks`, `images` and `files`, whose entries are those of `masks.files` with a
+`status`. In both, `shape` is a list of whole numbers, one for each letter of `axes` and of `roles`
+(`Y`, `X`, and `T` or `Z`, each once), `source` is `folder` or `ome-zarr`, `axes_from` is `header` or
+`stated`, `status` is `checked` or `not yet checked`, and `representation` is `instances`, `binary`
+or `parent_labels`. A mask in `masks.files` recorded without its axes (`axes` or `roles` empty) is
+read, and `RunInputs.open` refuses it with its own advice. Each of
+`experiment_description.records` is one record of `morphobricks.records.jsonl`.
 
 Channel names come from a TIFF's OME metadata and an OME-Zarr image's `omero` metadata;
 significant bits from OME metadata. Significant bits are for information only; channel names
@@ -909,6 +1019,17 @@ in micrometres, so that it can be stated before the run.
 | Publication | Staged and moved last with the generation (`MOVED_IN_ORDER`), listed in `publication.json`, protected from log targets. Not in the manifest (it names the manifest's SHA-256 in a `<meta name="morphobricks-run-manifest-sha256">` element and in its text). A page that cannot be built is replaced by a short page saying why; the run is never stopped by it. The mask step, under the lock, first marks the published page as possibly outdated, then writes its records, then writes the page again without the mark; an interrupted step leaves the marked page, never one presenting an earlier validation as current. Relationships are shown only when the step's scanned masks are the manifest's (identity and the fingerprint bound at header read), with the SHA-256 of `mask_relationships.json`. |
 | Byte identity | It repeats the manifest's `written_at` and SHA-256, the only values that differ between two runs of the same inputs (§9); every other byte is the same for any number of workers and on every route. |
 | Content | Paths relative to their folders only; no network request; plotly.js 4.1.1 embedded once; at most 4,000 points per figure and 60,000 per page, never exceeded, with what is left out stated; each repeat's pooled percentiles and cumulative distribution from `report.group_summaries` and `intensity.repeat_distributions` (no repeat pooled over only the planes that have a channel); pictures, some with mask outlines, within fixed limits (96 reads, 320 pixels per side, 120 kB each, 1.2 MB in all), read with the recorded memory limit and only from images and masks whose fingerprint (and, with `verify_content`, the image's content) is the recorded one before and after the read; any absolute path other than the recorded folders written `<path>`; the page at most 8 MiB (8 × 1024² bytes), figures left out beyond. |
+
+The page shows the recorded warnings `different_sizes`, `different_pixel_sizes`,
+`missing_pixel_size` (§11) and `W_AXIS_UNCALIBRATED` (§9.3) as **one card about the size of the images** (`report_page_size`; owner
+decision D53), computed from each manifest entry's `shape`, `roles` and `pixel_sizes`. The codes,
+their messages and *The data*'s table of warnings stay as they are.
+
+| Images | Card |
+|---|---|
+| Every pixel size known | The areas in µm². *Please check* when the largest area is at least 1.25 times the smallest, else a note. The words tell apart the same pixels with another pixel size, the same area with other numbers of pixels, and another area. Areas within 1 % are called about the same; other pixels with one recorded pixel size can also be binned images whose pixel size was left as it was, so the card asks to check that first; pixel sizes are compared by `same_pixel_size` (§16). |
+| Some or no pixel size known | The card *Give the pixel size* says it too: the sizes in pixels, and the area only of images that have a pixel size. There is no second card for any of the four warnings. |
+| A manifest without `shape` (before version 7, or a draft of it), a volume, or a size that gives no finite area | Not compared: *Give the pixel size* only asks for a missing size (`W_AXIS_UNCALIBRATED`), and each of the other three warnings keeps its own general card. |
 
 ### 9.6 Consumer check (Spec ADR 0009)
 
@@ -2069,7 +2190,7 @@ named were not read." instead, since other files may have been read by then.
 | `RUN_FOLDER_STOPPED` | the run stopped (§9.1, unchanged) | `RunStoppedError` |
 | `RUN_FOLDER_REPORT_UNREADABLE` | the stopped run's report cannot be read or is malformed (§9.1) | `RunReportUnreadableError` |
 | `RUN_FOLDER_VERSION` | the run manifest, histogram table (the manifest's `schema_version`), conversion record or run report of another version; `reason` names the file kind and version | `run_folder_version` |
-| `RUN_FOLDER_STALE` | a file the run recorded changed or is gone (image, mask, table, design, calibration, `ignored_masks.toml`, description, conversion record), or `calibration.csv` or `ignored_masks.toml` added; `reason` is `fingerprint`, `content`, `added` or `touched` (below), and `reasons` maps each file to its own | `run_folder_stale` |
+| `RUN_FOLDER_STALE` | a file the run recorded changed or is gone (image, mask, table, image QC table (version 7), design, calibration, `ignored_masks.toml`, description, conversion record), or `calibration.csv` or `ignored_masks.toml` added; `reason` is `fingerprint`, `content`, `added` or `touched` (below), and `reasons` maps each file to its own | `run_folder_stale` |
 | `RUN_FOLDER_MOVED` | every recorded image missing at the experiment root (or every mask at the masks root) | `run_folder_moved` |
 | `RUN_FOLDER_UNRECORDED` | images or masks added since the run (`UnrecordedFilesError`, with `files`) | `run_folder_unrecorded` |
 | `RUN_FOLDER_BUSY` | another run kept publishing while the folder was opened | `run_folder_busy` |
@@ -2380,6 +2501,7 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Axes & image types (roles, header check, missing axes, Z refusal, OME-Zarr, RGB suggestion) | ADR 0001; ADR 0014 (one rule) | §2, §3, §13 | `test_axes.py`, `test_axis_check.py`, `test_x_before_y.py`, `test_absent_axis_sizes.py`, `test_zarr_input.py`, `test_zarr_labels.py`, `test_check_metadata_allow_z.py`, `test_image_type.py`, `test_route_equivalence.py` | `axes.py`, `axis_check.py`, `axis_review.py`, `size_checks.py`, `zarr_input.py`, `image_type.py` |
 | Channel identity & description (semantics, coverage, unit records, section digests) | ADR 0002 AR10, AR11; ADR 0001; ADR 0006 | §0, §9, §9.1 | `test_spec_run_inputs_semantic.py`, `test_run_inputs_semantic.py`, `test_manifest_channel_coverage.py`, `test_manifest_unit_records.py`, `test_manifest_section_digests.py`, `test_description_immutable.py`, `test_channel_counts_per_folder.py`, `test_described_unit_checks.py` | `description_record.py`, `channel_plan.py`, `run_inputs_semantic.py`, `unit_consistency.py`, `run/description_run.py` |
 | Volumes: the run record (sizes of every image, pixel size codec, checks, table state) | ADR 0010 VC1-VC5 | §9, §9.1 | `test_volume_record.py`, `test_volume_record_runs.py`, `test_manifest_version.py` | `manifest_volume.py`, `manifest_checks.py`, `manifest_files.py`, `run/outputs.py`, `run_inputs_checks.py`, `run_inputs_semantic.py` |
+| The run manifest is closed; the image QC table is complete | ADR 0010 VC3, VC15 | §9 | `test_manifest_closed.py`, `test_manifest_after_update.py`, `test_image_qc_coverage.py` | `manifest_closed.py`, `manifest.py`, `image_qc_table.py`, `run_inputs_checks.py`, `run/outputs.py` |
 | Histogram semantics, table schema (v6) & digests | ADR 0008; ADR 0003 HV1, HV3 | §4, §5, §6 | `test_histogram_table_v6.py`, `test_histogram_range.py`, `test_histogram_goldens.py`, `test_manifest_version.py`, `test_run_workers_bytes.py`, `test_unreadable_cap.py`, `test_report.py`; normalization's own suite | normalization `parquet_io`, `histogram`; `run/outputs.py`, `run/rows.py`, `run_inputs_checks.py`, `plane_errors.py` |
 | Consumer manifest & consumer check (file, discovery, pick, rules, record, pinned re-check) | ADR 0009 | §9, §9.6 | `test_consumer_manifest.py`, `test_consumer_discovery.py`, `test_consumer_reader.py`, `test_consumer_inventory.py`, `test_consumer_snapshot.py`, `test_consumer_check.py`, `test_manifest_version.py` | `consumer_manifest.py`, `consumer_discovery.py`, `consumer_metadata.py`, `consumer_finders.py`, `consumer_inventory.py`, `consumer_files.py`, `consumer_snapshot.py`, `consumer_rules.py`, `consumer_record.py`, `consumer_request.py`, `consumer_check.py`, `consumer_describe.py`, `run/consumer_step.py`, `cli_consumer.py` |
 | Manifest versions & reading (required keys, no defaults, older versions) | ADR 0002 AR10, AR11 (7); ADR 0007 | §9, §9.1 | `test_manifest_version.py`, `test_manifest.py`, `test_manifest_v2.py`, `test_run_inputs.py`, `test_f10_check_and_named_masks.py`, `test_brick_checks.py`; Review: the "Removed keys" row | `manifest.py`, `manifest_versions.py`, `manifest_files.py`, `manifest_fields.py`, `mask_record.py` |
