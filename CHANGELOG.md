@@ -236,6 +236,15 @@ v0.5.1: no run before v0.5.1 is read.)
   limit is refused before any pixel is read, with the amount needed, and a limit above 1 GiB
   reaches the plane reader. The file is opened once for all its planes, not once for each, so a
   mask of many planes is read faster. The pixels are the same.
+- **Breaking (API): resolver contract version 5 (Spec ADR 0002 AR12, ADR 0010; roadmap C3, part
+  5).** A request can name the images it uses (`Request.fov_subset`, by FOV key) and the Z planes it
+  reads (`Request.z_indices`), and `Provenance.fov_scope` records both with a `scope_digest`. New
+  refusals: `A_FOV_NOT_IN_RUN` and `A_Z_INDEX_NOT_IN_IMAGE`; a Z-stack asked for as planes without
+  `z_indices` is `A_VOLUME_NOT_SUPPORTED`. `A_SCOPE_INCOMPLETE` now names `fov_subset` as the fix. A
+  brick's entry record holds `fov_scope`, so an output over other images is not reused (the order they
+  are named in does not matter), and the refusal says how many images each covers. Version 4 was
+  never released. A brick must accept exactly `{5}` when it moves its pin. A run still refuses
+  Z-stacks; on flat images a request that names neither selects what it did before.
 - **A run stops before any image is read when the installed morphobricks-normalization does not fit**
   (`normalization_does_not_fit`): the run it would write could not be opened. A manifest of a later
   version now says to update first, not to run again over it (so does an image QC table of a later

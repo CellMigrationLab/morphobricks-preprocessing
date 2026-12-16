@@ -286,7 +286,9 @@ def test_a_copy_for_one_image_never_passes_for_the_whole_run(flat):
 def test_p62h_no_slice_of_a_z_stack_is_chosen_for_the_caller(mixed, monkeypatch):
     with monkeypatch.context() as patch:
         nothing_read(patch)
-        with pytest.raises(RunInputsError, match=r"v.ome.tif is a Z-stack \(5 Z planes\).*0 to 4"):
+        with pytest.raises(
+            RunInputsError, match=r"v.ome.tif is a Z-stack \(5 Z planes\).*0 to 4, or .* z_indices"
+        ):
             mixed.read_plane(VOLUME)
         with pytest.raises(RunInputsError, match=r"\(5 Z planes\).*volume=True"):
             mixed.read_image(VOLUME)

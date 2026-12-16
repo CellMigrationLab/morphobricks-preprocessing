@@ -284,8 +284,10 @@ sees two generations mixed.
   hashes every image once.
 - Every later read checks the file's fingerprint again (`sources.check_sources`).
 - `resolve_request` (`run_inputs_resolve`, `run_inputs_request`) is the one interpreter of the
-  description for an analysis run: channels by canonical ID per image, masks by declared ID and
-  role, refusals such as `A_SCOPE_INCOMPLETE`, `A_MASK_UNCHECKED` and `A_MASK_NOT_INSTANCES`.
+  description for an analysis run: the images and Z planes covered, with their record
+  (`run_inputs_scope`), channels by canonical ID per image, masks by declared ID and role, and
+  refusals (`run_inputs_refusals`) such as `A_SCOPE_INCOMPLETE`, `A_MASK_UNCHECKED` and
+  `A_MASK_NOT_INSTANCES`.
 - Reads: `read_plane`, `read_window`, `window_reader`, `read_mask`, `read_mask_window`,
   `read_objects`, `histograms`; repeat groups come from the description, not from
   `experiment_design.csv`.

@@ -1,4 +1,4 @@
-"""``RunInputs.resolve_request``: the shared request resolver on the Spec fixtures (contract v3).
+"""``RunInputs.resolve_request``: the shared request resolver on the Spec fixtures (contract v5).
 
 The architecture decision of 10 November 2026: one experiment interpreter in preprocessing for
 every route. Shown here on the vendored fixtures through ``make_described_run``:
@@ -337,12 +337,11 @@ def test_a_volume_is_refused_by_default_and_accepted_with_volume_support(tmp_pat
 
 
 def test_plane_selections_enumerate_planes_or_one_volume_per_time_point():
-    assert plane_selections(2, 3, "plane") == (
+    assert plane_selections(2, 1, "plane") == (PlaneSelection(0, (0,)), PlaneSelection(1, (0,)))
+    assert plane_selections(2, 3, "plane", (0, 2)) == (  # only the Z planes named (ADR 0010)
         PlaneSelection(0, (0,)),
-        PlaneSelection(0, (1,)),
         PlaneSelection(0, (2,)),
         PlaneSelection(1, (0,)),
-        PlaneSelection(1, (1,)),
         PlaneSelection(1, (2,)),
     )
     assert plane_selections(2, 3, "volume") == (
@@ -411,7 +410,7 @@ def test_provenance_is_the_manifests_record_and_the_request_with_its_device(tmp_
     request = Request(("DNA",), device="cuda")
     resolved = inputs.resolve_request(request)
     recorded = read_manifest(run.output / "run_manifest.json").experiment_description
-    assert resolved.provenance.resolver_version == RESOLVER_VERSION == 3
+    assert resolved.provenance.resolver_version == RESOLVER_VERSION == 5
     assert resolved.provenance.description_sha256 == recorded["sha256"]
     assert dict(resolved.provenance.section_digests) == recorded["section_digests"]
     assert resolved.provenance.request == request and resolved.provenance.request.device == "cuda"

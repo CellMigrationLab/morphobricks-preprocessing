@@ -392,7 +392,7 @@ def _z_message(path):
 @pytest.mark.parametrize(
     "request_",
     [
-        _objects(),
+        dataclasses.replace(_objects(), z_indices=(0,)),
         Request((), (OBJECTS_CC,), planes="volume", capabilities=Capabilities(volume_support=True)),
     ],
     ids=["plane", "volume_with_support"],
@@ -431,9 +431,12 @@ def test_f09_a_region_on_a_z_stack_and_a_conversion_on_2d_planes_are_accepted(
     _, accepted = _resolve(out, _objects())
     assert not accepted.refused  # every position has one Z plane
     _z_stack(monkeypatch, out)
-    _, region = _resolve(out, Request((), (REGION,)))
+    stack = RunInputs.open(out).fovs()[0].key
+    _, region = _resolve(out, Request((), (REGION,), fov_subset=(stack,), z_indices=(0, 1)))
     assert not region.refused
     assert len(region.selections[0].planes) == 2  # both slices, read raw
+    _, both = _resolve(out, _objects())  # no Z plane named: ADR 0010 (b), then (c)
+    assert [r.subject for r in both.refusals] == ["plane", "TumorRegion"]
 
 
 # --- F10: strict binary at the mask step (BM11, experiment-v1 4.5) ---------------------------
@@ -566,7 +569,7 @@ FIXED_WORDS = {
     "(not a plain NumPy array)": "mask_rules.py",
     "is declared parent_labels: each non-zero value is one": "mask_rules.py",
     "so it has no object identity and cannot": "mask_rules.py",
-    "2-D planes only; the images of": "run_inputs_request.py",
+    "2-D planes only; the images of": "run_inputs_refusals.py",
     "is requested as objects with two different conversions": "mask_requests.py",
     "older than the binary value rule": "mask_rules.py",
 }

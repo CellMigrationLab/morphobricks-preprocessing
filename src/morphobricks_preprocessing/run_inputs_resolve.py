@@ -4,6 +4,9 @@
 description and the run's manifest it classifies what a :class:`.run_inputs_request.Request`
 asks for and gives back an immutable :class:`.run_inputs_request.ResolvedRequest`:
 
+- the images the request covers: every image of the run, or those its ``fov_subset`` names (Spec
+  ADR 0002 AR12). Everything below is about them only. A key the run does not have is
+  ``A_FOV_NOT_IN_RUN``, then the only refusal;
 - every requested channel resolved to its C index **per image** (by canonical ID, never by a
   shared index), refused as ``A_SCOPE_INCOMPLETE`` when any image lacks it (k of n, k may be 0);
 - every requested mask by its declared ID, refused as ``A_SCOPE_INCOMPLETE`` when some images
@@ -16,13 +19,15 @@ asks for and gives back an immutable :class:`.run_inputs_request.ResolvedRequest
   one selection per ``(mask_id, role)``, entries of one use collapsed (contract version 3);
 - ``rgb`` units refused as ``A_RGB_NOT_SUPPORTED`` unless the consumer declares ``rgb_support``
   (section 4.4b), a Z-volume refused as ``A_VOLUME_NOT_SUPPORTED`` unless it declares
-  ``volume_support``, and a ``binary_mask_policy`` on a position with more than one Z plane
-  refused as ``A_VOLUME_NOT_SUPPORTED`` always (Spec ADR 0005 BM5);
+  ``volume_support``; with the same code, always, a Z-stack for a ``plane`` request that names
+  no ``z_indices`` (Spec ADR 0010) and a ``binary_mask_policy`` on a Z-stack (Spec ADR 0005 BM5);
+  and a Z plane an image does not have as ``A_Z_INDEX_NOT_IN_IMAGE``;
 - the coverage of every biological repeat (``repeat_group``) per channel and mask: full,
   partial or unavailable, reported whether or not the request is refused;
 - the provenance: the resolver contract version, the description's SHA-256 and section
-  digests as the manifest recorded them, the request itself (its device included), and the
-  conversion records (``mask_conversions``, one per converted mask ID).
+  digests as the manifest recorded them, the request itself (its device included), the
+  conversion records (``mask_conversions``, one per converted mask ID) and the images and Z
+  planes covered (``fov_scope``).
 
 It reads only the manifest, the published description (checked against the run's SHA-256) and
 the mask step's status file: no pixel, no brick, no CellPatcher module. Every run is described:
@@ -61,16 +66,19 @@ from .run_inputs_request import (
     plane_selections,
     rgb_refusal,
     scope_refusal,
+    subset_refusal,
     unchecked_refusal,
     volume_refusals,
+    z_index_refusals,
 )
+from .run_inputs_scope import FovScope, fov_scope
 
 if TYPE_CHECKING:
     from .run_inputs import Fov
 
 
 class ResolvingInputs:
-    """The ``resolve_request`` method of ``RunInputs`` (resolver contract version 3)."""
+    """The ``resolve_request`` method of ``RunInputs`` (resolver contract version 5)."""
 
     output_folder: Path
     manifest: RunManifest
@@ -94,7 +102,7 @@ class ResolvingInputs:
         Returns
         -------
         ResolvedRequest
-            One selection per position when nothing refuses; else the refusals and no
+            One selection per image covered when nothing refuses; else the refusals and no
             selection. The coverage per repeat and the provenance are given either way.
 
         Raises
@@ -107,19 +115,42 @@ class ResolvingInputs:
         """
         description = self.description()
         check_request(request, {k: m.representation for k, m in description.masks.items()})
-        fovs = self.fovs()
+        every, asked_for = self.fovs(), request.fov_subset
+        unknown = set(asked_for or ()) - {fov.key for fov in every}
+        if refusal := subset_refusal(unknown, len(every)):  # the only refusal: AR12
+            return ResolvedRequest((), (refusal,), (), self._provenance(request, (), None))
+        scope = fov_scope(((f.key, f.repeat_group) for f in every), asked_for, request.z_indices)
+        chosen = set(scope.fovs)
+        fovs = tuple(fov for fov in every if fov.key in chosen)
+        refusals, covered = self._classify(request, description, fovs)
+        if refusals:
+            return ResolvedRequest((), refusals, covered, self._provenance(request, (), scope))
+        masks = self._mask_selections(mask_uses(request.masks), description, request)
+        return ResolvedRequest(
+            self._selections(request, masks, fovs),
+            (),
+            covered,
+            self._provenance(request, _records(masks), scope),
+        )
+
+    def _classify(
+        self, request: Request, description: Description, fovs: tuple[Fov, ...]
+    ) -> tuple[tuple[Refusal, ...], tuple[RepeatCoverage, ...]]:
+        """Return every refusal of a request over the images it covers, and their coverage."""
         repeats = _repeats(fovs)
+        subset = request.fov_subset is not None
         refusals: list[Refusal] = []
         covered: list[RepeatCoverage] = []
         for channel_id in request.channel_ids:
             present = [f.relative_path for f in fovs if channel_id in f.channel_ids]
             missing = [f.relative_path for f in fovs if channel_id not in f.channel_ids]
-            refusals.extend(_some(scope_refusal(channel_id, "channel", missing, len(fovs))))
+            lacking = scope_refusal(channel_id, "channel", missing, len(fovs), subset=subset)
+            refusals.extend(_some(lacking))
             covered.extend(coverage(channel_id, repeats, present))
         masks_table = read_checked(self.output_folder) if request.masks else None
         uses = mask_uses(request.masks)
         for mask_id in mask_ids(request.masks):  # once per mask ID: the files are the same
-            found, more = self._mask(mask_id, description, fovs, repeats, masks_table)
+            found, more = self._mask(mask_id, description, fovs, masks_table, subset=subset)
             refusals.extend(found)
             covered.extend(more)
             declared = description.masks.get(mask_id)
@@ -129,37 +160,30 @@ class ResolvingInputs:
         asked = set(request.channel_ids)
         rgb = [f.relative_path for f in fovs if f.image_type == RGB and asked & set(f.channel_ids)]
         refusals.extend(_some(rgb_refusal(request.capabilities, rgb)))
-        refusals.extend(volume_refusals(request, {f.relative_path: f.z_count for f in fovs}))
-        if refusals:
-            return ResolvedRequest(
-                (), tuple(refusals), tuple(covered), self._provenance(request, ())
-            )
-        masks = self._mask_selections(uses, description, request)
-        return ResolvedRequest(
-            self._selections(request, masks, fovs),
-            (),
-            tuple(covered),
-            self._provenance(request, _records(masks)),
-        )
+        z_counts = {f.relative_path: f.z_count for f in fovs}
+        refusals.extend(volume_refusals(request, z_counts))
+        refusals.extend(z_index_refusals(request.z_indices, z_counts))
+        return tuple(refusals), tuple(covered)
 
     def _mask(
         self,
         mask_id: str,
         description: Description,
         fovs: tuple[Fov, ...],
-        repeats: Mapping[str, tuple[str, ...]],
         table: object,
+        *,
+        subset: bool,
     ) -> tuple[list[Refusal], tuple[RepeatCoverage, ...]]:
         """Classify one requested mask ID: presence per image and check status."""
-        declared = description.masks.get(mask_id)
+        declared, repeats = description.masks.get(mask_id), _repeats(fovs)
         if declared is None:
             missing = [f.relative_path for f in fovs]
-            refusal = scope_refusal(mask_id, "mask", missing, len(fovs))
+            refusal = scope_refusal(mask_id, "mask", missing, len(fovs), subset=subset)
             return _some(refusal), coverage(mask_id, repeats, ())
         recorded = _mask_entries(self.manifest, declared.source_type)
         present = [f.relative_path for f in fovs if f.relative_path in recorded]
         missing = [f.relative_path for f in fovs if f.relative_path not in recorded]
-        refusals = _some(scope_refusal(mask_id, "mask", missing, len(fovs)))
+        refusals = _some(scope_refusal(mask_id, "mask", missing, len(fovs), subset=subset))
         unchecked = [
             recorded[path]["path"]
             for path in present
@@ -209,16 +233,22 @@ class ResolvingInputs:
                 channel_ids=request.channel_ids,
                 channel_indices=tuple(fov.channel_ids.index(c) for c in request.channel_ids),
                 masks=masks,
-                planes=plane_selections(fov.t_count, fov.z_count, request.planes),
+                planes=plane_selections(
+                    fov.t_count, fov.z_count, request.planes, request.z_indices
+                ),
             )
             for fov in fovs
         )
 
-    def _provenance(self, request: Request, conversions: tuple[MaskConversion, ...]) -> Provenance:
+    def _provenance(
+        self, request: Request, conversions: tuple[MaskConversion, ...], scope: FovScope | None
+    ) -> Provenance:
         """Return the provenance from the manifest's description record (always present)."""
         recorded = self.manifest.experiment_description
         digests = tuple(sorted(recorded["section_digests"].items()))
-        return Provenance(RESOLVER_VERSION, recorded["sha256"], digests, request, conversions)
+        return Provenance(
+            RESOLVER_VERSION, recorded["sha256"], digests, request, conversions, scope
+        )
 
 
 def _records(masks: tuple[MaskSelection, ...]) -> tuple[MaskConversion, ...]:
