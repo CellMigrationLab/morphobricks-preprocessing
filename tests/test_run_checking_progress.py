@@ -19,10 +19,13 @@ import pytest
 
 from described_tree import run_described
 from morphobricks_preprocessing import prefill_mapping
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.mask_names import _mask_owner, _stems, mask_name_issues
 from morphobricks_preprocessing.metadata import MetadataReport
 from morphobricks_preprocessing.run import RunMode
-from morphobricks_preprocessing.run.phases import CONTENTS, PHASES
+from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
+from morphobricks_preprocessing.run.phases import CONTENTS, PHASES, PICTURES
+from morphobricks_preprocessing.testing import make_clean_run
 from test_notebook_check_save import answer_all, exp  # noqa: F401
 from tiff_tree import write_tiff
 
@@ -77,7 +80,10 @@ def test_the_check_is_reported_before_any_image_is_read(tmp_path, experiment):
     first_read = events.index("read")
     # A fresh output folder verifies content by default: each image is hashed, and said so.
     assert set(events[:first_read]) == {*PHASES, CONTENTS}
-    assert set(events[first_read:]) == {"read"}
+    # Then the images, and last the pictures of the report page.
+    assert set(events[first_read:]) == {"read", PICTURES}
+    last_read = len(events) - 1 - events[::-1].index("read")
+    assert PICTURES not in events[:last_read]
 
 
 @pytest.mark.parametrize("verify", [True, False])
@@ -352,3 +358,18 @@ def test_the_masks_counter_reaches_n_of_n(tmp_path, experiment):
             _RunStep._checking(step, *call)
     lines = [line.strip() for line in seen if "mask headers" in line]
     assert lines[-1].startswith("Preparing: reading the mask headers again · 3 of 3"), lines
+
+
+def test_the_mask_step_and_the_command_line_say_which_picture_is_made(tmp_path, capsys):
+    run = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32), mask_types=("Cells",))
+    calls = []
+    step = prepare_mask_step(run.experiment, run.output)
+    assert describe_masks(step, checking=lambda *call: calls.append(call)).report is not None
+    count = len(calls) - 1
+    assert count > 0 and [c[:3] for c in calls] == [(PICTURES, i, count) for i in range(count + 1)]
+    assert all(c[3] for c in calls[:-1]) and calls[-1][3] == ""
+    capsys.readouterr()
+    assert main(["masks", "--output", str(run.output)]) == 0
+    printed = capsys.readouterr().out
+    assert f"Making the report's pictures (1 of {count})" in printed
+    assert f"Making the report's pictures ({count} of {count})" in printed

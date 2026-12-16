@@ -328,7 +328,8 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     checked.issues.extend(_range_issues(rows.narrow))
     if has_errors(checked.issues):
         return _stop(run, base, rows)
-    return _publish(run, base, rows, (settings, options.workers))
+    told = replace(run, checking=options.checking)  # the report page's pictures
+    return _publish(told, base, rows, (settings, options.workers))
 
 
 def _fitted(pre: Preflight, checked: Checked) -> Preflight:

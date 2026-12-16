@@ -16,10 +16,15 @@ import tifffile
 
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing import testing
+from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.cli import main
+from morphobricks_preprocessing.content_memo import REUSE, ContentMemo
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
+from morphobricks_preprocessing.inspection_display import box_grid, read_shown
+from morphobricks_preprocessing.planes import PlaneMemoryError
 from morphobricks_preprocessing.preview_render import outline
 from morphobricks_preprocessing.report_page import render_page
+from morphobricks_preprocessing.report_page_actions import picture_html
 from morphobricks_preprocessing.report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -40,6 +45,7 @@ from morphobricks_preprocessing.report_page_source import mask_page, recorded_pa
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.testing import make_clean_run
 from morphobricks_preprocessing.validation import error
+from morphobricks_preprocessing.windows import WindowLayoutError
 from report_page_fixtures import SPREAD, card, intensity, with_findings
 
 
@@ -94,7 +100,9 @@ def test_a_region_is_tinted_outside_and_objects_are_outlined():
         calls = []
         real, pictures.png_bytes = pictures.png_bytes, lambda p, keep=calls: keep.append(p) or b""
         try:
-            pictures._drawn(shot, [plane], [labels], (0.0, 200.0))
+            box, grid = (0, 8, 0, 8), box_grid((0, 8, 0, 8), 8)
+            channels = read_shown(lambda _: plane[None], box, grid, 8)
+            pictures._picture(shot, pictures._Read(channels, [labels], "", ""), (0.0, 200.0))
         finally:
             pictures.png_bytes = real
         seen[shot.masks[0].mask_id] = calls[0]
@@ -132,7 +140,7 @@ def test_outlines_lie_exactly_on_the_plane_and_crop_shown(tmp_path, monkeypatch,
     shown = pictures.read_pictures(inputs, [shot], wide.experiment, masks)[shot.key]
     assert shown.png is not None, shown.reason
     plane = labels.reshape(-1, 700, 900)[0]  # a time series is shown at its first time
-    middle = plane[175:525, 275:625][::2, ::2]  # half of the short side, around the middle
+    middle = plane[175:525, 275:625]  # half of the short side, around the middle
     yellow = (seen[0] == pictures.OUTLINES[0]).all(axis=2)
     assert yellow.any() and np.array_equal(yellow, outline(middle))
 
@@ -268,12 +276,13 @@ def test_a_condition_with_only_a_mask_that_is_not_drawn_is_named(inputs):
     assert "No picture of drug" in body and "The first" not in body
 
 
-def test_reduced_planes_do_not_keep_the_whole_plane(run, inputs):
+def test_what_is_kept_of_a_shot_is_only_its_picture_s_pixels(run, inputs):
     shots, masks = shots_of(run, inputs)
     shot = next(s for s in shots if s.masks)
-    reader = pictures._Reader(inputs, run.experiment, masks, False)
-    planes, labels, _ = reader.planes(shot)
-    assert planes and labels and all(p.base is None for p in (*planes, *labels))
+    found = pictures._Reader(inputs, run.experiment, masks, False).read(shot)
+    kept = [*(c.reduced.values for c in found.channels), *found.labels]
+    whole = [k if k.base is None else k.base for k in kept]  # what stays in memory for each
+    assert len(kept) == 2 and all(w.size == k.size for w, k in zip(whole, kept, strict=True))
 
 
 def test_the_pictures_of_a_group_share_their_grey_range(run, inputs):
@@ -287,22 +296,68 @@ def test_the_pictures_of_a_group_share_their_grey_range(run, inputs):
     assert ends == {(min(p.low for p in one.values()), max(p.high for p in one.values()))}
 
 
-def test_a_picture_over_its_size_is_halved_then_refused(run, inputs, monkeypatch):
-    shot = Shot("a", inputs.manifest.files[0].relative_path, ("C1",))
-    shot = replace(shot, channels=inputs.manifest.files[0].channel_ids[:1])
+def test_a_picture_over_its_size_takes_the_next_whole_reduction(run, inputs, monkeypatch):
+    path, channel = inputs.manifest.files[0].relative_path, inputs.manifest.files[0].channel_ids[:1]
+    shots, masks = shots_of(run, inputs)
+    shot = replace(next(s for s in shots if s.masks), key="a", path=path, channels=channel)
+    monkeypatch.setattr(pictures, "SIDE", 16)  # 32 source pixels: a reduction by 2
     seen = drawn_by(monkeypatch)
-    whole = pictures.read_pictures(inputs, [shot], run.experiment, None)["a"]
+    whole = pictures.read_pictures(inputs, [shot], run.experiment, masks)["a"]
+    side = seen[0].shape[0]
     monkeypatch.setattr(pictures, "MAX_PNG", len(whole.png) - 1)
-    half = pictures.read_pictures(inputs, [shot], run.experiment, None)["a"]
-    assert seen[-1].shape[0] * 2 == seen[0].shape[0] and half.note == "shown at half size"
+    less = pictures.read_pictures(inputs, [shot], run.experiment, masks)["a"]
+    factor = -(-64 // side) if not shot.centre else None
+    height, width = seen[-1].shape[:2]
+    assert side / 2 < height < side  # the next whole reduction, not half the side
+    assert less.note.startswith(f"shown smaller, at {width} × {height} pixels")
+    assert factor is None or height == -(-64 // (factor + 1))
     monkeypatch.setattr(pictures, "MAX_PNG", 10)
-    none = pictures.read_pictures(inputs, [shot], run.experiment, None)["a"]
+    none = pictures.read_pictures(inputs, [shot], run.experiment, masks)["a"]
     assert none.png is None and none.reason == "its picture is over the size limit"
-    monkeypatch.setattr(pictures, "MAX_PNG", 120_000)
+
+
+def test_the_pictures_past_the_total_are_left_out_and_say_so(run, inputs, monkeypatch):
+    entry = inputs.manifest.files[0]
+    shot = Shot("a", entry.relative_path, entry.channel_ids[:1])
+    whole = pictures.read_pictures(inputs, [shot], run.experiment, None)["a"]
     monkeypatch.setattr(pictures, "MAX_TOTAL_PNG", len(whole.png))
     many = [replace(shot, key=k) for k in "ab"]
     made = pictures.read_pictures(inputs, many, run.experiment, None)
     assert made["a"].png and made["b"].png is None and made["b"].reason == pictures.LEFT_OUT
+
+
+def test_a_picture_is_read_again_only_with_room_and_is_told_and_hashed_once(
+    run, inputs, monkeypatch
+):
+    entry = inputs.manifest.files[0]
+    many = [Shot(k, entry.relative_path, entry.channel_ids[:1]) for k in "abcd"]
+    whole = pictures.read_pictures(inputs, many[:1], run.experiment, None)["a"]
+    monkeypatch.setattr(pictures, "MAX_PNG", len(whole.png) - 1)
+    small = pictures.read_pictures(inputs, many[:1], run.experiment, None)["a"]
+    monkeypatch.setattr(pictures, "MAX_TOTAL_PNG", 2 * len(small.png))
+    memos, told = [], []
+    monkeypatch.setattr(pictures, "ContentMemo", lambda: memos.append(ContentMemo()) or memos[-1])
+    made = pictures.read_pictures(
+        inputs, many, run.experiment, None, verify=True, progress=lambda *c: told.append(c)
+    )
+    assert [made[k].png for k in "abcd"] == [small.png, small.png, None, None]
+    assert made["c"].reason == made["d"].reason == pictures.LEFT_OUT
+    path = entry.relative_path  # four reads, then two again: none for what has no room
+    assert told == [(i, 4, path) for i in (0, 1, 2, 3, 3, 3)] + [(4, 4, "")]
+    assert len(memos) == 1 and memos[0].hashed + memos[0].reused == 12
+    assert memos[0].hashed == (1 if REUSE else 12)
+
+
+def test_each_picture_is_told_before_it_is_read(run, inputs):
+    shots, masks = shots_of(run, inputs)
+    told = []
+    pictures.read_pictures(
+        inputs, shots, run.experiment, masks, progress=lambda *call: told.append(call)
+    )
+    count = len(shots)
+    assert told == [(i, count, s.path) for i, s in enumerate(shots)] + [(count, count, "")]
+    pictures.read_pictures(inputs, [], run.experiment, masks, progress=lambda *c: told.append(c))
+    assert len(told) == count + 1
 
 
 def test_a_mask_other_than_the_manifest_s_is_not_drawn(run, inputs):
@@ -321,7 +376,7 @@ def test_a_change_while_reading_gives_no_picture(run, inputs, monkeypatch, which
     shots, masks = shots_of(run, inputs)
     shot = next(s for s in shots if s.masks)
     path = run.experiment / shot.path if which == "image" else run.masks / shot.masks[0].path
-    name = "read_window" if which == "image" else "read_mask_window"
+    name = "read_window" if which == "image" else "check_labels"
     real, before = getattr(pictures, name), path.stat()
 
     def then_changed(*args, **kwargs):
@@ -408,14 +463,6 @@ def test_pictures_stay_within_their_limits_and_use_the_recorded_memory_limit(
     assert all(p.reason == pictures.LEFT_OUT for p in shown.values() if p.png is None)
     assert list(shown) == [s.key for s in many]
     assert seen and set(seen) == {inputs.manifest.settings.memory_limit}
-    seen.clear()
-    whole = pictures.read_plane
-    monkeypatch.setattr(
-        pictures, "read_plane", lambda *a, **k: seen.append(k["memory_limit"]) or whole(*a, **k)
-    )
-    plain = [replace(s, masks=(), centre=False) for s in shots]
-    pictures.read_pictures(inputs, plain, run.experiment, masks)
-    assert seen and set(seen) == {inputs.manifest.settings.memory_limit}
 
 
 def test_the_plan_is_bounded(inputs):
@@ -434,3 +481,112 @@ def test_the_plan_is_bounded(inputs):
     assert len({s.key for s in shots}) == len(shots)
     page = render_page(replace(found, pictures={s.key: Picture(s, reason="r") for s in shots}), ())
     assert f"Look at {PAIRS} images first, of 30 that stand out" in page
+
+
+PLAIN = AxisMapping("YX", ("Y", "X"), ())
+
+
+def channel_of(inputs, path, pixels, limit, mapping=PLAIN, channels=1):
+    """Read ``path`` as the pictures do, under a memory limit; return the first channel."""
+    reader = pictures._Reader(inputs, path.parent, None, False)
+    reader.memory_limit = limit
+    box = (0, pixels.shape[0], 0, pixels.shape[1])
+    place = pictures._Place(list(range(channels)), None, None, box, box_grid(box, 512))
+    return reader._channels(path, mapping, place, pixels.itemsize)
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        {},
+        {"compression": "zlib", "rowsperstrip": 64},
+        {"compression": "zlib", "tile": (256, 256)},
+    ],
+    ids=["plain", "strips", "tiles"],
+)
+def test_a_plane_read_in_bands_gives_every_pixel_once(tmp_path, inputs, monkeypatch, stored):
+    pixels = np.random.default_rng(3).integers(0, 4000, (1300, 900)).astype(np.float32)
+    pixels[700, 450] = np.nan
+    path = tmp_path / "a.tif"
+    tifffile.imwrite(path, pixels, photometric="minisblack", **stored)
+    expected = read_shown(lambda b: pixels[None, b[0] : b[1]], (0, 1300, 0, 900),
+                          box_grid((0, 1300, 0, 900), 512), 1300)[0]  # fmt: skip
+    readers, real = [], pictures.WindowReader
+    monkeypatch.setattr(
+        pictures, "WindowReader", lambda *a, **k: readers.append(real(*a, **k)) or readers[-1]
+    )
+    monkeypatch.setattr(pictures, "BAND_BYTES", 1_000_000)  # about 270 rows
+    (found,) = channel_of(inputs, path, pixels, 16 * 2**20)
+    assert np.array_equal(found.reduced.values, expected.reduced.values, equal_nan=True)
+    assert found.nonfinite == 1 and found.extremes == expected.extremes
+    assert len(readers) == bool(stored)  # plain rows are read from the file, never twice
+    for reader in readers:
+        pieces = 21 if "rowsperstrip" in stored else 6 * 4
+        assert reader.stats().decodes == pieces
+
+
+def test_pages_that_cannot_be_read_in_parts_are_read_whole_within_the_limit(
+    tmp_path, inputs, monkeypatch
+):
+    pixels = np.random.default_rng(3).integers(0, 4000, (2, 600, 900)).astype(np.uint16)
+    path = tmp_path / "a.tif"
+    tifffile.imwrite(path, pixels, photometric="minisblack", metadata={"axes": "CYX"}, ome=True)
+    mapping = AxisMapping("CYX", ("C", "Y", "X"), ())
+    asked = channel_of(inputs, path, pixels[0], 2**30, mapping, 2)
+
+    def refuses(*_args, **_kwargs):
+        raise WindowLayoutError("its pages cannot be read in parts")
+
+    monkeypatch.setattr(pictures, "read_window", refuses)
+    whole = channel_of(inputs, path, pixels[0], 2**30, mapping, 2)
+    for one, other in zip(asked, whole, strict=True):
+        assert np.array_equal(one.reduced.values, other.reduced.values)
+    with pytest.raises(PlaneMemoryError):
+        channel_of(inputs, path, pixels[0], 100_000, mapping, 2)
+
+
+def test_bad_pixels_and_a_mask_that_is_missing_are_said_under_the_picture(run, inputs):
+    plane = np.arange(64.0 * 64).reshape(64, 64)
+    plane[5, 6] = np.inf
+    box = (0, 64, 0, 64)
+    channels = read_shown(lambda _: plane[None], box, box_grid(box, 64), 64)
+    path = inputs.manifest.files[0].relative_path
+    note = "no Nuclei mask to draw on this image"
+    made = pictures._picture(Shot("a", path, ("c",)), pictures._Read(channels, [], "", note), None)
+    caption = picture_html(made, "ctrl")
+    assert "1 non-finite pixel (NaN or infinity): each magenta square" in caption
+    assert note in caption
+
+
+def test_a_mask_drawn_on_other_images_is_named_where_it_is_missing(run, inputs):
+    shots, masks = shots_of(run, inputs)
+    shot = next(s for s in shots if s.masks)
+    files = (
+        *inputs.masks.files,
+        MaskFileState("Nuclei", "n.tif", "another image", CHECKED),
+    )
+    declared = (*inputs.masks.declared, ("Nuclei", "Nuclei", "instances"))
+    two = replace(inputs, masks=replace(inputs.masks, declared=declared, files=files))
+    assert pictures.read_pictures(inputs, [shot], run.experiment, masks)[shot.key].note == ""
+    shown = pictures.read_pictures(two, [shot], run.experiment, masks)[shot.key]
+    assert shown.png and shown.note == "no Nuclei mask to draw on this image"
+
+
+def test_compared_images_of_one_brightness_look_the_same_when_one_is_larger(inputs):
+    """The same scene at twice the size, in a comparison: one range, the same greys."""
+    small = np.kron(np.random.default_rng(1).integers(0, 999, (32, 32)), np.ones((16, 16)))
+    large = np.kron(small, np.ones((2, 2)))
+    found = [
+        read_shown(
+            lambda _, p=p: p[None],
+            (0, len(p), 0, len(p)),
+            box_grid((0, len(p), 0, len(p)), 512),
+            len(p),
+        )
+        for p in (small, large)
+    ]
+    limits = pictures.shared_limits([c for f in found for c in f])
+    shot = Shot("a", inputs.manifest.files[0].relative_path, ("c",), "g")
+    made = [pictures._picture(shot, pictures._Read(f, [], "", ""), limits) for f in found]
+    assert made[0].png == made[1].png
+    assert (made[0].low, made[0].high) == (made[1].low, made[1].high) == limits
