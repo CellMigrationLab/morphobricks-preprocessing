@@ -204,7 +204,11 @@ def strongest_reason(reasons: Iterable[str]) -> str:
 
 
 def run_folder_stale(
-    paths: Sequence[str], reason: str | Mapping[str, str], *, at_read: bool = False
+    paths: Sequence[str],
+    reason: str | Mapping[str, str],
+    *,
+    at_read: bool = False,
+    note: str = "",
 ) -> RunFolderError:
     """Return ``RUN_FOLDER_STALE``: files the run recorded changed, were added or are gone.
 
@@ -221,6 +225,8 @@ def run_folder_stale(
         True when raised after ``RunInputs.open`` returned, as a file is read: the text then ends
         "The file(s) named were not read." instead of "Nothing was read or written." (Spec ADR
         0007, "A refusal at read time"); the code, paths and reasons are the same.
+    note
+        A sentence more about the files, at the end.
     """
     if not paths:
         raise ValueError("a stale folder names at least one file")
@@ -235,7 +241,7 @@ def run_folder_stale(
         STALE,
         f"{STALE}: {len(paths)} file(s) the run recorded changed or are gone since the run: "
         f"{_listed(list(paths))}. Run preprocessing again (and the mask step when a mask "
-        f"changed). {_NOT_READ if at_read else _NOTHING}",
+        f"changed). {_NOT_READ if at_read else _NOTHING}{note and f' {note}'}",
         paths,
         reason,
         reasons,

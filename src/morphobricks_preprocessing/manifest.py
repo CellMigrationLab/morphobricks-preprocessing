@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
 from morphobricks_normalization.checks import IntensityCheckSettings
@@ -43,6 +44,11 @@ from .image_qc_record import recorded_image_qc
 from .lab_links import KEY as LAB_LINKS_KEY
 from .lab_links import recorded_lab_links
 from .manifest_checks import recorded_checks
+from .manifest_closed import closed_problem, recorded_small_copies
+from .manifest_errors import ManifestFormatError as ManifestFormatError  # re-exported (moved)
+from .manifest_errors import ManifestSectionDigestsError as ManifestSectionDigestsError
+from .manifest_errors import ManifestUnitRecordError as ManifestUnitRecordError
+from .manifest_errors import ManifestVersionError as ManifestVersionError
 from .manifest_fields import (
     optional_text,
     recorded_flag,
@@ -80,54 +86,11 @@ from .manifest_volume import check_run_record
 from .narrow_ranges import NarrowRange
 from .projection_run import KEY as PROJECTION_KEY
 from .projection_run import recorded_projection
+from .records_file import unique_object
 from .versions import package_versions as package_versions  # re-exported (moved)
 
 MANIFEST_FILENAME = "run_manifest.json"
 _LABEL_KEYS = ("folder", "condition", "biological_repeat", "technical_repeat")
-
-
-class ManifestFormatError(ValueError):
-    """Raised when a file is not a run manifest this version can read."""
-
-
-class ManifestVersionError(ManifestFormatError):
-    """Raised for a manifest of a ``manifest_version`` this package does not read.
-
-    Attributes
-    ----------
-    found
-        The version the manifest records (``RunInputs.open`` refuses it as
-        ``RUN_FOLDER_VERSION``, Spec ADR 0007).
-    """
-
-    def __init__(self, message: str, found: object) -> None:
-        super().__init__(message)
-        self.found = found
-
-    def __reduce__(self) -> tuple:
-        """Pickle with the version found."""
-        return (type(self), (str(self), self.found))
-
-    code: str | None = None
-    """The refusal's code when it has one, else None."""
-
-
-class ManifestSectionDigestsError(ManifestFormatError):
-    """The description's ``section_digests`` are not the four sections' SHA-256 (#490).
-
-    Refused when the manifest is read, before any consumer sees them; never filled in.
-    """
-
-    code = SectionDigestsError.code
-
-
-class ManifestUnitRecordError(ManifestFormatError):
-    """A description unit record without its fields or of the wrong types (#491).
-
-    Refused when the manifest is read, naming the unit record and the field; never filled in.
-    """
-
-    code = UnitRecordError.code
 
 
 @dataclass(frozen=True)
@@ -249,6 +212,8 @@ class RunManifest:
         The recorded warnings (:mod:`.manifest_checks`), whether the tables were computed, and
         whether Z-stacks were kept or projected (:mod:`.manifest_volume`): Spec ADR 0010 VC5,
         VC1, VZ32. Required in version 7 and derived from the entries; None before it.
+    small_copies
+        Reserved for the report's small pictures: required in version 7 and null.
     schema_version
         Version of the histogram table format, as text: ``"6"`` (``"5"`` in a version 5
         manifest).
@@ -284,6 +249,7 @@ class RunManifest:
     checks: tuple[dict, ...] | None = None
     statistics_artifacts: dict | None = None
     z_handling: str | dict | None = None
+    small_copies: None = None
     schema_version: str = str(SCHEMA_VERSION)
     manifest_version: str = MANIFEST_VERSION
 
@@ -363,6 +329,7 @@ class RunManifest:
         data["checks"] = list(recorded_checks(self.checks))
         data["statistics_artifacts"] = self.statistics_artifacts
         data["z_handling"] = self.z_handling
+        data["small_copies"] = recorded_small_copies(self.small_copies)
         return data
 
     def _check_written(self) -> None:
@@ -387,6 +354,13 @@ class RunManifest:
         tables = (self.histogram_table_sha256, self.histogram_table_content_sha256, self.image_qc)
         recorded = (self.statistics_artifacts, self.z_handling)
         check_run_record(self.files, recorded, self.projection, tables)
+        return self
+
+    def _as_recorded(self, data: dict) -> RunManifest:
+        """Return the manifest read from ``data``, refusing a version 7 one that is not closed."""
+        if self.manifest_version == MANIFEST_VERSION:
+            if problem := closed_problem(data, self.to_dict()):
+                raise ManifestFormatError(problem)
         return self
 
     @classmethod
@@ -446,7 +420,7 @@ class RunManifest:
                 **of_version_7,
                 schema_version=str(data["schema_version"]),
                 manifest_version=str(version),
-            )._agreeing()
+            )._as_recorded(data)
         except ManifestFormatError:
             raise
         except UnsupportedVersionError as exc:  # a later version's manifest: plainly refused
@@ -495,7 +469,7 @@ def _table_digests(data: dict, version: str) -> dict[str, str | None]:
     return {"histogram_table_sha256": values[0], "histogram_table_content_sha256": None}
 
 
-VERSION_7_KEYS = (CONSUMER_KEY, "checks", "statistics_artifacts", "z_handling")
+VERSION_7_KEYS = (CONSUMER_KEY, "checks", "statistics_artifacts", "z_handling", "small_copies")
 """The keys version 7 requires and versions 6 and 5 never hold (Spec ADR 0009, ADR 0010)."""
 
 
@@ -521,6 +495,7 @@ def _version_7_fields(data: dict, version: str) -> dict[str, object]:
             f"The manifest's {CONSUMER_KEY} is malformed: {exc}. {RERUN}"
         ) from exc
     found["checks"] = recorded_checks(found["checks"])
+    found["small_copies"] = recorded_small_copies(found["small_copies"])
     return {**found, IMAGE_QC_KEY: recorded_image_qc(data[IMAGE_QC_KEY])}
 
 
@@ -582,15 +557,30 @@ def parse_manifest(raw: bytes, path: str | os.PathLike) -> RunManifest:
     """
     try:
         text = raw.decode("utf-8")
+        repeated: list[str] = []
         try:
-            data = json.loads(text)
+            data = json.loads(text, object_pairs_hook=partial(_object, repeated))
         except json.JSONDecodeError as exc:
             raise with_universal_newlines(text, exc) from exc
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ManifestFormatError(f"{path} is not a valid manifest: {exc}") from exc
     if not isinstance(data, dict):
         raise ManifestFormatError(f"{path} is not a valid manifest.")
+    if repeated and data.get("manifest_version") == MANIFEST_VERSION:  # closed (ADR 0010 VC15)
+        raise ManifestFormatError(
+            f"The run manifest holds the key {repeated[0]} twice in one object: the file was "
+            f"changed. {RERUN}"
+        )
     return RunManifest.from_dict(data)
+
+
+def _object(repeated: list[str], pairs: list[tuple[str, object]]) -> dict:
+    """Build one JSON object, adding to ``repeated`` a key it holds twice (the last is kept)."""
+    try:
+        return unique_object(pairs, KeyError)
+    except KeyError as exc:
+        repeated.append(str(exc.args[0]))
+        return dict(pairs)
 
 
 def _parent(relative_path: str) -> str:
