@@ -10,6 +10,15 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The report page has one card about the size of the images, with their areas in µm² (owner
+  decision D53 of 15 December 2026).** It replaces up to three cards (`different_sizes`,
+  `different_pixel_sizes`, `missing_pixel_size`), which named pixels but not what matters for
+  numbers per image: the area shown. The same pixels with another pixel size, the same area with
+  other numbers of pixels, and a larger area now read differently. "Please check" when the largest
+  area is at least 1.25 times the smallest, else a note. Without every pixel size, the card *Give
+  the pixel size* says what is known in pixels, and no area is guessed. The warnings, their codes
+  and every file but `report.html` are unchanged; a manifest without image sizes keeps the cards
+  it had. Contract §9.5.
 - **The tissue-mask pictures now show why pixels are left out (Spec ADR 0015 I1; follow-up of
   #687, owner decision of 15 December 2026).** Beside the six pictures of each image,
   `inspection/` holds the two stain maps the rule was computed from (`stain_hematoxylin.png`,
