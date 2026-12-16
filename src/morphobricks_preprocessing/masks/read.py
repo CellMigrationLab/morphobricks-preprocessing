@@ -11,6 +11,8 @@ import re
 import struct
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +22,7 @@ from ..plane_errors import PlaneReadError
 from ..planes import DEFAULT_MEMORY_LIMIT, format_bytes
 from ..tiff_pieces import page_array, series_array
 from ..tiff_runs import NOT_STORED, refuse_other_layout, stores_nothing, with_own_header
+from ..window_memory import OPEN_BYTES, header_bytes
 from ..zarr_input import (
     NgffError,
     NgffImage,
@@ -134,19 +137,102 @@ def read_mask_plane(
         or ``t`` is missing or outside the mask, or a part of it is missing or damaged.
     """
     wanted = _wanted_plane(mask, z, t)
+    with open_mask(mask, masks_folder, experiment_root) as opened:
+        return opened.read(wanted, memory_limit)
+
+
+@dataclass(frozen=True)
+class OpenMask:
+    """A mask's file, open: its planes are read from one opening and one reading of its header.
+
+    ``stored`` is the TIFF's first series, or the label image. Every check of
+    :func:`read_mask_plane` is made again for each plane.
+    """
+
+    mask: MaskFile
+    path: Path
+    stored: tifffile.TiffPageSeries | NgffImage
+
+    def read(self, wanted: Mapping[str, int | None], memory_limit: int) -> np.ndarray:
+        """Return the plane at ``wanted`` Z and T as :func:`read_mask_plane` does."""
+        mask, labels = self.mask, self.stored
+        if mask.source == FOLDER:
+            pixels, axes = _read_tiff_plane(self, wanted, memory_limit)
+        else:
+            check_recorded(mask, labels.axes, labels.array.shape)
+            selection = _plane_index(labels.axes, labels.array.shape, wanted)
+            pixels = _read_zarr_plane(labels, mask, selection, wanted, memory_limit)
+            kept = zip(labels.axes, selection, strict=True)
+            axes = "".join(a for a, s in kept if s == slice(None))
+        if axes != "YX" or (mask.axes and pixels.shape != tuple(_yx(mask.axes, mask.shape))):
+            raise ValueError(f"the mask {mask.path} is not the 2D plane its header gave ({axes})")
+        return pixels
+
+    @cached_property
+    def together(self) -> tuple[MaskParts | None, int]:
+        """Return how a plane stored with others in a TIFF is read, and what is read beside it.
+
+        The reader in parts, or None when the plane is read at its place in the file (0 bytes) or
+        the whole mask is read for it.
+        """
+        series = self.stored
+        parts = tiff_parts(series, self.mask, self.path)
+        if parts is not None:
+            return parts, parts.memory_beside()
+        if is_contiguous(series):
+            return None, 0
+        return None, READ_FACTOR * _series_decoded(series) * np.dtype(series.dtype).itemsize
+
+    def memory_beside(self) -> int:
+        """Return :func:`memory_beside_plane` of this mask."""
+        if self.mask.source == FOLDER:
+            wanted = {axis: 0 for axis in self.mask.planes}
+            axes, shape, _, split = _tiff_layout(self.stored, wanted, self.mask)
+            apart = split is not None or not _keeps_planes_together(axes, shape)
+            return 0 if apart else self.together[1]
+        if not _deep(self.stored):
+            return 0
+        return zarr_parts(self.stored, self.mask, Path(self.mask.path)).memory_beside()
+
+    def plane_pixels(self) -> int:
+        """Return :func:`plane_read_pixels` of this mask."""
+        mask, series = self.mask, self.stored
+        if mask.source != FOLDER:
+            return _chunks_decoded(self.stored)
+        wanted = {axis: 0 if axis in mask.axes else None for axis in "ZT"}
+        axes, shape, _, split = _tiff_layout(series, wanted, mask)
+        if split is not None:
+            return _page_decoded(series.keyframe)
+        if _keeps_planes_together(axes, shape):
+            if (parts := self.together[0]) is not None:
+                return parts.decoded_pixels
+            if is_contiguous(series):
+                return math.prod(_yx(axes, shape))
+        return _series_decoded(series)
+
+    def header_memory(self) -> int:
+        """Return what the open file's header holds, in bytes: the tables of every page."""
+        if self.mask.source != FOLDER:
+            return OPEN_BYTES
+        key = self.stored.keyframe
+        with _naming(self.mask):
+            pages = max(len(key.parent.pages), len(self.stored.pages))
+        return header_bytes(pages, pages * len(key.dataoffsets))
+
+
+@contextmanager
+def open_mask(
+    mask: MaskFile, masks_folder: Path | None, experiment_root: Path
+) -> Iterator[OpenMask]:
+    """Open a mask's file once, to read several of its planes; no pixel is read by opening it."""
     if mask.source == FOLDER:
-        pixels, axes = _read_tiff_plane(mask, Path(masks_folder), wanted, memory_limit)
+        path = Path(masks_folder) / mask.path
+        with open_tiff(path, mask.path) as tif:
+            yield OpenMask(mask, path, first_series(tif, mask.path))
     else:
-        name = mask.path.rsplit("/labels/", 1)[1]
-        image = experiment_root / mask.path.rsplit("/labels/", 1)[0]
-        labels = open_ngff_labels(image, name)
-        check_recorded(mask, labels.axes, labels.array.shape)
-        selection = _plane_index(labels.axes, labels.array.shape, wanted)
-        pixels = _read_zarr_plane(labels, mask, selection, wanted, memory_limit)
-        axes = "".join(a for a, s in zip(labels.axes, selection, strict=True) if s == slice(None))
-    if axes != "YX" or (mask.axes and pixels.shape != tuple(_yx(mask.axes, mask.shape))):
-        raise ValueError(f"the mask {mask.path} is not the 2D plane its header gave ({axes})")
-    return pixels
+        image, name = mask.path.rsplit("/labels/", 1)
+        labels = open_ngff_labels(experiment_root / image, name)
+        yield OpenMask(mask, experiment_root / mask.path, labels)
 
 
 def read_mask_planes(
@@ -180,17 +266,8 @@ def memory_beside_plane(mask: MaskFile, masks_folder: Path | None, experiment_ro
     What :func:`read_mask_plane` refuses over its limit: 0 for a mask whose planes are stored
     apart. No pixel is read.
     """
-    if mask.source == FOLDER:
-        path = Path(masks_folder) / mask.path
-        wanted = {axis: 0 for axis in mask.planes}
-        with open_tiff(path, mask.path) as tif:
-            series = first_series(tif, mask.path)
-            axes, shape, _, split = _tiff_layout(series, wanted, mask)
-            apart = split is not None or not _keeps_planes_together(axes, shape)
-            return 0 if apart else _together(series, mask, path)[1]
-    image, name = mask.path.rsplit("/labels/", 1)
-    labels = open_ngff_labels(experiment_root / image, name)
-    return zarr_parts(labels, mask, Path(mask.path)).memory_beside() if _deep(labels) else 0
+    with open_mask(mask, masks_folder, experiment_root) as opened:
+        return opened.memory_beside()
 
 
 def read_mask_file(
@@ -255,7 +332,7 @@ def read_mask_file(
 
 
 def _read_tiff_plane(
-    mask: MaskFile, folder: Path, wanted: Mapping[str, int | None], memory_limit: int
+    opened: OpenMask, wanted: Mapping[str, int | None], memory_limit: int
 ) -> tuple[np.ndarray, str]:
     """Read the plane at ``wanted`` Z and T of a TIFF mask; return it and its axes.
 
@@ -271,43 +348,41 @@ def _read_tiff_plane(
     MaskMemoryError
         If more than ``memory_limit`` would be held beside the plane, before any pixel is read.
     """
-    path = folder / mask.path
-    with open_tiff(path, mask.path) as tif:
-        series = first_series(tif, mask.path)
-        refuse_lossy(series, path)
-        axes, shape, index, split = _tiff_layout(series, wanted, mask)
-        kept = "".join(a for a, i in zip(axes, index, strict=True) if i == slice(None))
-        if split is not None:
-            key = int(np.ravel_multi_index(index[:split], shape[:split]))
-            with _naming(mask):
-                page = series.pages[key]
-                if page is None:
-                    raise ValueError(_PAGE_MISSING)
-                refuse_other_layout(page, series.keyframe, mask.path)
-                pixels = page_array(page, mask.path).reshape(shape[split:])
-                _check_stored([page])
-            return pixels[index[split:]], kept
-        if kept != "YX":
-            raise ValueError(f"the mask {mask.path} is not the 2D plane its header gave ({kept})")
-        if not _keeps_planes_together(axes, shape):  # one plane: all of it is asked for
-            with _naming(mask):
-                plane = series_array(series, mask.path).reshape(shape)[index]
-                _check_stored(series.pages)
-                return plane, kept
-        parts, needed = _together(series, mask, path)
-        if needed > memory_limit:
-            stored = f"a file of {format_bytes(path.stat().st_size)}"
-            opened = math.prod(shape) * np.dtype(series.dtype).itemsize
-            raise memory_refusal(mask, needed, memory_limit, opened, stored)
-        if parts is not None:
-            return _in_parts(parts, mask, wanted, np.dtype(series.dtype)), kept
+    mask, path, series = opened.mask, opened.path, opened.stored
+    refuse_lossy(series, path)
+    axes, shape, index, split = _tiff_layout(series, wanted, mask)
+    kept = "".join(a for a, i in zip(axes, index, strict=True) if i == slice(None))
+    if split is not None:
+        key = int(np.ravel_multi_index(index[:split], shape[:split]))
         with _naming(mask):
-            if is_contiguous(series):
-                with_own_header(series.keyframe, mask.path)  # refuses strips the header hides
-                return contiguous_plane(series, axes, shape, index), kept
-            stack = series_array(series, mask.path).reshape(shape)
+            page = series.pages[key]
+            if page is None:
+                raise ValueError(_PAGE_MISSING)
+            refuse_other_layout(page, series.keyframe, mask.path)
+            pixels = page_array(page, mask.path).reshape(shape[split:])
+            _check_stored([page])
+        return pixels[index[split:]], kept
+    if kept != "YX":
+        raise ValueError(f"the mask {mask.path} is not the 2D plane its header gave ({kept})")
+    if not _keeps_planes_together(axes, shape):  # one plane: all of it is asked for
+        with _naming(mask):
+            plane = series_array(series, mask.path).reshape(shape)[index]
             _check_stored(series.pages)
-            return np.array(stack[index], dtype=stack.dtype.newbyteorder("=")), kept
+            return plane, kept
+    parts, needed = opened.together
+    if needed > memory_limit:
+        stored = f"a file of {format_bytes(path.stat().st_size)}"
+        size = math.prod(shape) * np.dtype(series.dtype).itemsize
+        raise memory_refusal(mask, needed, memory_limit, size, stored)
+    if parts is not None:
+        return _in_parts(parts, mask, wanted, np.dtype(series.dtype)), kept
+    with _naming(mask):
+        if is_contiguous(series):
+            with_own_header(series.keyframe, mask.path)  # refuses strips the header hides
+            return contiguous_plane(series, axes, shape, index), kept
+        stack = series_array(series, mask.path).reshape(shape)
+        _check_stored(series.pages)
+        return np.array(stack[index], dtype=stack.dtype.newbyteorder("=")), kept
 
 
 def _check_stored(pages: Iterable[tifffile.TiffPage | tifffile.TiffFrame | None]) -> None:
@@ -349,22 +424,6 @@ def _naming(mask: MaskFile) -> Iterator[None]:
         said = str(exc).rstrip(".") or type(exc).__name__
         advice = "" if _ADVICE.search(said) else ". Copy or save it again"
         raise ValueError(f"the mask {mask.path} cannot be read: {said}{advice}") from exc
-
-
-def _together(
-    series: tifffile.TiffPageSeries, mask: MaskFile, path: Path
-) -> tuple[MaskParts | None, int]:
-    """Return how a plane stored with others is read, and what is read beside it, in bytes.
-
-    The reader in parts, or None when the plane is read at its place in the file (0 bytes) or
-    the whole mask is read for it.
-    """
-    parts = tiff_parts(series, mask, path)
-    if parts is not None:
-        return parts, parts.memory_beside()
-    if is_contiguous(series):
-        return None, 0
-    return None, READ_FACTOR * _series_decoded(series) * np.dtype(series.dtype).itemsize
 
 
 def _read_zarr_plane(
@@ -466,23 +525,9 @@ def plane_read_pixels(mask: MaskFile, masks_folder: Path | None, experiment_root
     ValueError
         As :func:`read_mask_plane`, for a mask that is not the planes its header gave.
     """
-    wanted = _wanted_plane(mask, 0 if "Z" in mask.axes else None, 0 if "T" in mask.axes else None)
-    if mask.source == FOLDER:
-        path = Path(masks_folder) / mask.path
-        with open_tiff(path, mask.path) as tif:
-            series = first_series(tif, mask.path)
-            axes, shape, _, split = _tiff_layout(series, wanted, mask)
-            if split is not None:
-                return _page_decoded(series.keyframe)
-            if _keeps_planes_together(axes, shape):
-                if (parts := tiff_parts(series, mask, path)) is not None:
-                    return parts.decoded_pixels
-                if is_contiguous(series):
-                    return math.prod(_yx(axes, shape))
-            return _series_decoded(series)
-    name = mask.path.rsplit("/labels/", 1)[1]
-    labels = open_ngff_labels(experiment_root / mask.path.rsplit("/labels/", 1)[0], name)
-    return _chunks_decoded(labels)
+    _wanted_plane(mask, 0 if "Z" in mask.axes else None, 0 if "T" in mask.axes else None)
+    with open_mask(mask, masks_folder, experiment_root) as opened:
+        return opened.plane_pixels()
 
 
 def _chunks_decoded(labels: NgffImage) -> int:
