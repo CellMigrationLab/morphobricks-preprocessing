@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 import tifffile
 
+from ..plane_errors import PlaneReadError
+from ..tiff_pieces import page_array, series_array
 from ..zarr_input import (
     NgffError,
     ZarrUnavailableError,
@@ -221,14 +223,33 @@ def _read_tiff_plane(
         kept = "".join(a for a, i in zip(axes, index, strict=True) if i == slice(None))
         if split is not None:
             key = int(np.ravel_multi_index(index[:split], shape[:split]))
-            pixels = tif.asarray(key=key, series=0).reshape(shape[split:])
+            pixels = _page(series, key, path).reshape(shape[split:])
             pixels = pixels[index[split:]]
         else:
-            stack = series.asarray().reshape(shape)
+            stack = _all_pages(series, path).reshape(shape)
             pixels = stack[index]
             if pixels.size < stack.size:  # the same values; the stack is not kept alive
                 pixels = pixels.copy()
     return pixels, kept
+
+
+def _page(series: tifffile.TiffPageSeries, number: int, path: Path) -> np.ndarray:
+    """Decode one page of a TIFF mask; a missing or damaged one is a ValueError."""
+    page = series.pages[number]
+    if page is None:
+        raise ValueError(f"page {number} of the mask {path} is missing from the file")
+    try:
+        return page_array(page, path)
+    except PlaneReadError as exc:
+        raise ValueError(f"the mask {path} cannot be read: {exc}") from exc
+
+
+def _all_pages(series: tifffile.TiffPageSeries, path: Path) -> np.ndarray:
+    """Decode every page of a TIFF mask; a missing or damaged one is a ValueError."""
+    try:
+        return series_array(series, path)
+    except PlaneReadError as exc:
+        raise ValueError(f"the mask {path} cannot be read: {exc}") from exc
 
 
 def _tiff_layout(

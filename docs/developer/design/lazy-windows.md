@@ -130,7 +130,7 @@ libjpeg does (fill bytes, `FF 00`, lone markers, lengths, scans), takes the one 
 libjpeg reads and refuses any stream libjpeg could read otherwise (garbage or `FF 00` where a
 marker is expected, a second frame header, a frame type other than Huffman DCT, tables holding
 more than tables); a JPEG page is decoded piece by piece, each checked first
-(`tiff_pieces.read_jpeg_page`), never by tifffile's `asarray` (review of this PR, B1: one fill
+(`tiff_pieces.read_page_pieces`), never by tifffile's `asarray` (review of this PR, B1: one fill
 byte before a 40000² frame had let a 16² frame after the EOI pass a looser check), and decoded
 by libjpeg alone (`jpeg_piece`: imagecodecs' compiled libjpeg decoder called directly), never
 retried with LJPEG, whose own marker walk can find a hidden frame far larger than the one

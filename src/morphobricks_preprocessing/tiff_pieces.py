@@ -17,6 +17,9 @@ the rows needed, and are never cached.
 How a series' pages are stored (:class:`_Blocking`, :func:`_tiff_blocking`) is worked out here
 too, and :func:`_box_pieces` names the pieces a rectangle intersects, for the read and for a
 window's plan alike (issue #356).
+
+A strip or tile that holds fewer pixels than its place in the page is refused here
+(:func:`_decode_bytes`): from version 2026.11.12 ``tifffile`` fills what is missing with zeros.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
+import tifffile
 
 from . import jpeg_piece, jpeg_stream
 from .plane_errors import PlaneReadError
@@ -38,10 +42,12 @@ from .window_memory import JPEG, PieceDecode
 if TYPE_CHECKING:
     import os
 
-    import tifffile
-
 # TIFF compression codes that need the JPEG tables of the file to decode a piece.
 _JPEG_COMPRESSIONS = {6, 7, 33007, 34892}
+
+# TIFF compression codes whose decoder gives the stored bytes of a piece, of any length: none,
+# LZW, deflate, PackBits, LZMA, Zstandard. The other codecs give an image of their own size.
+_BYTE_COMPRESSIONS = {1, 5, 8, 32946, 50013, 32773, 34925, 34926, 50000}
 
 
 @dataclass(frozen=True)
@@ -298,10 +304,77 @@ def _decode_segment(
         except ValueError as exc:  # refused by libjpeg, with nothing else tried
             raise PlaneReadError(f"Part {index} of a page of {path} cannot be read: {exc}") from exc
     try:
+        if int(keyframe.compression) in _BYTE_COMPRESSIONS:
+            return _decode_bytes(keyframe, data, index)
         segment, _, _ = decode(data, index, **kwargs)
     except Exception as exc:  # decoding errors come from many codecs
         raise PlaneReadError(f"Part {index} of a page of {path} cannot be read: {exc}") from exc
     return segment
+
+
+def _decode_bytes(keyframe: tifffile.TiffPage, data: bytes, index: int) -> np.ndarray:
+    """Decode a strip or tile of a byte codec as tifffile does, refusing one that is too short.
+
+    Tifffile's own decoder and predictor functions, called once. Whole bytes per sample with no
+    or horizontal prediction are put in place here; any other form (packed bits, floating-point
+    prediction, an edge tile stored without its part outside the page) by ``TiffPage.decode``,
+    once the number of bytes is known to be enough.
+
+    Raises
+    ------
+    ValueError
+        If the piece decodes to fewer pixels than its place in the page.
+    """
+    _, where, shape = keyframe.decode(None, index)  # no data: nothing is decoded
+    bits = keyframe.bitspersample
+    regular = bits in (8, 16, 32, 64) and int(keyframe.sampleformat) != 5
+    regular = (
+        regular
+        and keyframe.fillorder == 1
+        and (keyframe.predictor == 1 or (keyframe.predictor == 2 and keyframe.compression != 1))
+    )
+    raw = stored = data
+    if keyframe.compression != 1:
+        if keyframe.fillorder == 2:
+            data = np.packbits(np.unpackbits(np.frombuffer(data, np.uint8), bitorder="little"))
+            data = data.tobytes()
+        rows = shape[1] if keyframe.is_tiled else keyframe.rowsperstrip  # extra rows are cut
+        largest = math.prod((shape[0], rows, *shape[2:])) * np.dtype(keyframe.dtype).itemsize
+        raw = tifffile.TIFF.DECOMPRESSORS[int(keyframe.compression)](data, out=largest)
+    found, expected = len(raw), _stored_nbytes(keyframe, shape)
+    if found < expected and found not in _edge_nbytes(keyframe, where, shape):
+        raise ValueError(
+            f"it holds {found} of {expected} bytes of pixels. The file is damaged or incomplete: "
+            "copy it again from the original"
+        )
+    if not regular or found < expected:
+        del raw  # as much memory as tifffile alone
+        return keyframe.decode(stored, index)[0]
+    dtype = np.dtype(keyframe.parent.byteorder + np.dtype(keyframe.dtype).char)
+    piece = np.frombuffer(raw, dtype, math.prod(shape)).reshape(shape)
+    piece = piece.astype(dtype.newbyteorder("="), copy=False)
+    if keyframe.predictor == 2:
+        piece = tifffile.TIFF.UNPREDICTORS[2](piece, axis=-2, out=piece)
+    return piece
+
+
+def _stored_nbytes(keyframe: tifffile.TiffPage, shape: Sequence[int]) -> int:
+    """Return the bytes of a piece of ``shape``, each row stored in whole bytes."""
+    bits = keyframe.bitspersample  # of one sample, or of each sample of a pixel (RGB 5-6-5)
+    pixel = sum(bits) if isinstance(bits, tuple) else shape[3] * int(bits)
+    return shape[0] * shape[1] * math.ceil(shape[2] * pixel / 8)
+
+
+def _edge_nbytes(
+    keyframe: tifffile.TiffPage, where: Sequence[int], shape: Sequence[int]
+) -> tuple[int, ...]:
+    """Return the bytes of a tile stored without its part outside the page, as some writers do."""
+    if not keyframe.is_tiled:
+        return ()
+    _, depth, length, width, _ = (int(n) for n in keyframe.shaped)
+    inside = (min(depth - where[1], shape[0]), min(length - where[2], shape[1]))
+    columns = (min(width - where[3], shape[2]), shape[2])
+    return tuple(_stored_nbytes(keyframe, (*inside, n, shape[3])) for n in columns)
 
 
 def check_jpeg_piece(
@@ -354,21 +427,56 @@ def _check_piece_extent(
 
 
 def page_array(page: tifffile.TiffPage | tifffile.TiffFrame, path: str | os.PathLike) -> np.ndarray:
-    """Decode a whole page: a JPEG page with :func:`read_jpeg_page`, any other by tifffile.
+    """Decode a whole page, refusing one with a strip or tile that is missing pixels.
 
-    Every strip or tile of the page is first checked to lie within the file (#377).
+    Every strip or tile of the page is first checked to lie within the file (#377). A JPEG page
+    and a page of a byte codec are decoded piece by piece (:func:`read_page_pieces`); pixels
+    stored in one uncompressed run, and the other codecs, are read by tifffile.
     """
     for index in range(len(page.dataoffsets)):
         _check_piece_extent(page, index, path)
-    if page.keyframe.compression == JPEG:
-        return read_jpeg_page(page, path)
-    return page.asarray()
+    keyframe = page.keyframe
+    if keyframe.compression == JPEG:
+        return read_page_pieces(page, path)
+    in_one_run = keyframe.is_contiguous or 0 in keyframe.shaped or keyframe.dtype is None
+    if in_one_run or int(keyframe.compression) not in _BYTE_COMPRESSIONS:
+        return page.asarray()
+    file = page.parent.filehandle
+    closed = file.closed  # another file of a multi-file OME-TIFF: opened for this read, as tifffile
+    if closed:
+        file.open()
+    try:
+        return read_page_pieces(page, path).reshape(keyframe.shape)
+    finally:
+        if closed:
+            file.close()
 
 
-def read_jpeg_page(
+def series_array(series: tifffile.TiffPageSeries, path: str | os.PathLike) -> np.ndarray:
+    """Decode every page of a series with :func:`page_array`, as ``TiffPageSeries.asarray``.
+
+    A series stored in one uncompressed run is read by tifffile, which refuses a file that ends
+    before it.
+
+    Raises
+    ------
+    PlaneReadError
+        If a page is missing, or a strip or tile of one is missing pixels.
+    """
+    if series.dataoffset is not None:
+        return series.asarray()
+    pixels = np.empty((len(series.pages), *series.keyframe.shape), series.dtype)
+    for number, page in enumerate(series.pages):
+        if page is None:
+            raise PlaneReadError(f"Page {number} of {path} is missing from the file.")
+        pixels[number] = page_array(page, path)
+    return pixels.reshape(series.shape)
+
+
+def read_page_pieces(
     page: tifffile.TiffPage | tifffile.TiffFrame, path: str | os.PathLike
 ) -> np.ndarray:
-    """Decode a JPEG page piece by piece, each checked before it is decoded, as tifffile does.
+    """Decode a page piece by piece, each checked (:func:`_decode_segment`), as tifffile does.
 
     The same placement as ``TiffPage.asarray`` (its ``segments``): each strip or tile decoded
     whole, clipped to the page and written into the page array, in tifffile's decoding threads

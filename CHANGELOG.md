@@ -360,6 +360,20 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **A damaged TIFF strip or tile is an error again, not a black or empty area (#723). Every release
+  up to v0.10.1 is affected when installed with `tifffile` 2026.11.12 or newer.** From that version
+  `tifffile` fills the pixels a strip or tile is missing with zeros and only writes a log line;
+  older versions gave an error. An image or a mask with such damage was then read with zeros in
+  that place: the run accepted it, and the histograms, masks and measurements used the zeros. It
+  needs a damaged file, stored with LZW or PackBits, or in uncompressed tiles. Complete files were
+  never affected. Now the pixels each strip or tile holds are counted, with every version of
+  `tifffile`, and a short one stops the read with the name of the file.
+
+  **To check your data:** look at `versions`, `tifffile` in `run_manifest.json`. If it is 2026.11.12
+  or newer, run preprocessing and the mask step again with this version, which names a damaged file.
+  **If you stay on an older release,** install an older `tifffile` too:
+  `pip install "tifffile<2026.11.12"`. Not noticed, with any version: damage that leaves the right
+  number of pixels, as in uncompressed files and some Zstandard ones. Contract §2.
 - **Notebook cell 1 keeps refusing until the kernel restarts (#532).** After pip replaced a
   package the kernel had loaded, cell 1 asked for a restart; run again without one, pip's
   record named the release and the module's path was unchanged, so it printed **Ready** while

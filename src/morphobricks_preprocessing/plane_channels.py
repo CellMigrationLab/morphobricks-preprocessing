@@ -25,7 +25,7 @@ itself and for LZW and JPEG pages decoded through imagecodecs (peak RSS); a page
 any other codec (:data:`.codec_bounds.TIFF_BOUNDED`) is refused from its header before any
 pixel is read (:class:`.plane_errors.CompressionNotBoundedError`, issue #356). A JPEG page is
 decoded piece by piece in tifffile's threads, each piece's stream checked before it is decoded
-(``tiff_pieces.read_jpeg_page``, through ``planes._read_page``): libjpeg sizes what it
+(``tiff_pieces.read_page_pieces``, through ``planes._read_page``): libjpeg sizes what it
 allocates from the stream, so a stream declaring more than its piece is refused, as window and
 block reads refuse it. The estimate of
 a single :func:`.planes.read_plane` call is unchanged.
