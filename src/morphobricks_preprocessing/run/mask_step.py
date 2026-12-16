@@ -40,10 +40,12 @@ from ..discovery import default_output_folder
 from ..mask_representation import BINARY, binary_refusals, check_representation
 from ..mask_scan import MASK_REPORT_FILENAME, MaskReport, scan_masks, write_mask_report
 from ..mask_scan_windows import plan_reads
-from ..masks import MaskInventory
-from ..planes import DEFAULT_MEMORY_LIMIT
+from ..masks import FOLDER, MaskInventory
+from ..masks.parts import CHUNKS, PAGES
+from ..masks.read import memory_beside_plane
+from ..planes import DEFAULT_MEMORY_LIMIT, format_bytes
 from ..required_description import description_required_issue, is_published
-from ..validation import ValidationIssue, has_errors
+from ..validation import ValidationIssue, has_errors, warning
 from .description_run import RunDescription, load_description
 from .lock import OutputLockedError, lock_issue, output_lock
 from .preflight import Preflight, preflight
@@ -351,13 +353,51 @@ def describe_masks(
                 described.description, step.masks, root, output, refused=refused
             )
             issues = checked.issues
+            large = over_read_limit(step.masks, root, limit)
             path = write_mask_report(report, output / MASK_REPORT_FILENAME)
             # The report page last, from the verified generation; until then the page carries
             # the notice mark_page_pending added.
             refresh_page(output, root, (step.masks, issues, report))
     except OutputLockedError as exc:
         return MaskStepResult(report=None, path=None, refusal=lock_issue(exc))
-    return MaskStepResult(report, path, issues=issues, description=described.description)
+    return MaskStepResult(report, path, issues=(*issues, *large), description=described.description)
+
+
+OVER_READ_LIMIT = "mask_over_read_limit"
+"""The warning of masks this step could read but ``RunInputs.read_mask`` will refuse."""
+
+
+def over_read_limit(masks: MaskInventory, root: Path, limit: int) -> tuple[ValidationIssue, ...]:
+    """Return the warning of masks that need more than 1 GiB to open one plane, if any.
+
+    Only a ``limit`` above 1 GiB lets the step read such a mask, so no header is opened
+    otherwise. Reading the mask afterwards keeps to 1 GiB, here and in every brick.
+    """
+    if limit <= DEFAULT_MEMORY_LIMIT:
+        return ()
+    over = [
+        mask
+        for mask in masks.files
+        if memory_beside_plane(mask, masks.folder, root) > DEFAULT_MEMORY_LIMIT
+    ]
+    if not over:
+        return ()
+    fixes = [
+        fix
+        for fix, folder in ((PAGES, True), (CHUNKS, False))
+        if folder in {mask.source == FOLDER for mask in over}
+    ]
+    return (
+        warning(
+            OVER_READ_LIMIT,
+            "Some masks keep all their depth slices or time points together, so opening one of "
+            f"them needs more than {format_bytes(DEFAULT_MEMORY_LIMIT)} of memory. This step "
+            "could read them with the higher memory limit you gave, but the next steps and the "
+            "other bricks will refuse them, whatever the limit.",
+            [mask.path for mask in over],
+            f"{'. '.join(fixes)}. Then run preprocessing and this step again.",
+        ),
+    )
 
 
 def _memory_limit(value: int | None) -> int:

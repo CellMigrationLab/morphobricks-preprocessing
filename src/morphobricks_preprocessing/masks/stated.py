@@ -16,11 +16,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
-import tifffile
-
 from ..axis_names import PLACEHOLDER_AXES, named_letters
 from ..metadata import series_axes_from_metadata
-from .header import _known_axes
+from .header import _known_axes, first_series, open_tiff
 
 SHARED_REMOVED_CODE = "shared_mask_not_supported"
 """The error of a statement ``YX``: the removed shared 2-D mask (owner, 5 November 2026)."""
@@ -47,8 +45,8 @@ def mask_named_axes(axes: str, tiff: Path | None = None) -> str:
     """
     from_metadata = True
     if tiff is not None and set(axes) & PLACEHOLDER_AXES:
-        with tifffile.TiffFile(tiff) as tif:
-            from_metadata = series_axes_from_metadata(tif.series[0])
+        with open_tiff(tiff, tiff) as tif:
+            from_metadata = series_axes_from_metadata(first_series(tif, tiff))
     return named_letters(axes, from_metadata)
 
 
