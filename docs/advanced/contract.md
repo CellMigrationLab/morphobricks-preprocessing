@@ -880,17 +880,18 @@ It gives:
   of a mask file the mask step has not checked (§15; `mask_representation.json`) is refused with
   `MaskUncheckedError` (`A_MASK_UNCHECKED`); the error classes carry the Spec code as `code`. `ChannelNotFoundError` is `A_SCOPE_INCOMPLETE`: one rule and one code for a channel that no image has and for one that some images lack, and its message names the image. `section_digests()` returns a copy of the manifest's `experiment_description.section_digests` (SHA-256 of the `conditions`, `channels`, `repeats` and `masks` sections; the published file is not read again). They are checked before any consumer sees them: reading the manifest refuses a record that does not hold exactly those four sections, each 64 lowercase hexadecimal digits, with `ManifestSectionDigestsError` (a `ManifestFormatError`, `code = "manifest_section_digests_malformed"`), and `open` recomputes the digests of the published description whose SHA-256 it checked and refuses any section recorded otherwise with `SectionDigestMismatchError` (a `RunInputsError`, `code = "manifest_section_digest_mismatch"`); each message starts with its code and names the field. The recorded digests are never filled in, repaired or replaced by the recomputed ones. `open` likewise recomputes `channel_coverage` from that description (`channel_plan.channel_coverage`) and refuses a manifest recording any other (a biological repeat missing, extra or with another entry) with `ChannelCoverageMismatchError` (a `RunInputsError`, `code = "manifest_channel_coverage_mismatch"`), naming the field and each repeat that differs; nothing is repaired. The unit records of `experiment_description.units` are checked the same way: reading the manifest refuses a record that is not an object with `repeat`, `condition` and `technical_repeat` (non-empty text), `channels` (a list of channel IDs) and `image_type_header_verified` (true or false), or with a field the writer does not write, with `ManifestUnitRecordError` (a `ManifestFormatError`, `code = "manifest_unit_record_malformed"`); `open` refuses a record that names no unit of the published description, a unit recorded twice or not at all, other `channels` or `channels_from` than the unit's, and a declared `rgb_header_override` recorded for a unit not declared `rgb`, missing for one declared `rgb` or other than the description's, with `UnitRecordMismatchError` (a `RunInputsError`, `code = "manifest_unit_record_mismatch"`). Each message names the unit record (`experiment_description.units[i]`) and the field; nothing is filled in or skipped.
 
-- **The request resolver (resolver contract version 3, `RESOLVER_VERSION`; Spec ADR 0002
-  "Resolver contract version 3", experiment-v1 §4.5b and ADR 0005).** `resolve_request(request)`
+- **The request resolver (resolver contract version 5, `RESOLVER_VERSION`; Spec ADR 0002
+  "Resolver contract version 3" to "version 5", experiment-v1 §4.5b, ADR 0005 and ADR 0010).** `resolve_request(request)`
   is the one
   interpreter of a described run for an analysis, on every route (a brick's direct run and a run
   through MorphoFeature alike; `run_inputs_request`, `run_inputs_resolve`). A `Request` names
   canonical channel IDs, masks by ID with a role (`objects` or `region`) and, for a `binary`
   mask used as objects, the explicit `binary_mask_policy` (`connected_components`,
   experiment-v1 §4.5c), the planes (`plane`, one selection per (t, z), or `volume`, every Z of
-  one t), the consumer's `Capabilities` (`rgb_support`, `volume_support`,
+  one t), the images it covers (`fov_subset`) and the Z planes it reads (`z_indices`; both in
+  "Version 5" below), the consumer's `Capabilities` (`rgb_support`, `volume_support`,
   `parent_labels_support`, all False by default) and the explicit `device` (`cpu` or `cuda`; recorded, never chosen here). It returns
-  an immutable, picklable `ResolvedRequest`: one `FovSelection` per position (the unchanged key,
+  an immutable, picklable `ResolvedRequest`: one `FovSelection` per image covered (the unchanged key,
   `repeat_group`, `condition_id`, `technical_repeat_id`, the unit's declared `image_type`
   (`rgb` or `channels`, the position's `Fov.image_type`), the C
   index of every requested channel **in that image** (`channel_indices`, `index_of`), the masks
@@ -898,8 +899,32 @@ It gives:
   the `PlaneSelection`s to read), the `refusals`, the `coverage` of every biological repeat per
   channel and mask (`full`, `partial`, `unavailable`; experiment-v1 §8) and the `Provenance`
   (the resolver version, the description's SHA-256 and section digests as the manifest recorded
-  them, the request, and `mask_conversions`). A refused request has no selections: no subset is
-  taken. **Version 3 (Spec ADR 0005):** a `MaskRequest` is identified by `(mask_id, role)`, and
+  them, the request, `mask_conversions` and `fov_scope`). A refused request has no selections: no
+  subset is taken. **Version 5** (version 4 was never released):
+  - `Request.fov_subset` (Spec ADR 0002 AR12) is None, every image of the run, or a non-empty tuple
+    of FOV keys exactly as `Fov.key` gives them. Only the user chooses them: the resolver and the
+    bricks never build the list from what is missing. Everything is then about those images alone:
+    the selections, the counts of every refusal, and the coverage (no row for a repeat without a
+    chosen image). `RunInputs.open` still checks every file of the run. A key the run does not have
+    is `A_FOV_NOT_IN_RUN` (`FovNotInRunError`), the only refusal then given, with no coverage and
+    `fov_scope` None; a brick passes it on word for word.
+  - `Request.z_indices` (Spec ADR 0010 VZ11, VC13) is None or a non-empty, strictly increasing tuple
+    of `int` from 0 (no NumPy integer), only with `planes = "plane"`: that request selects exactly
+    those Z planes of every time point of every image covered, and needs no `volume_support`. A Z
+    plane an image does not have is `A_Z_INDEX_NOT_IN_IMAGE` (`ZIndexNotInImageError`), one per such
+    image, with nothing selected. A `plane` request without it on a Z-stack is
+    `A_VOLUME_NOT_SUPPORTED`, one per Z-stack: no plane is chosen for the consumer.
+  - `Provenance.fov_scope` (`run_inputs_scope.FovScope`) says what was covered, for a refused request
+    too. Its `as_record()` has the keys `fov_subset` (`all` or `explicit`), `selected`, `run_images`,
+    `repeats` (`repeat_group`, `selected`, `run_images`), `selected_biological_repeats` (not the N of
+    a comparison), `fovs`, `excluded`, `z_indices` and `scope_digest`, in that order. A brick writes
+    it unchanged under `fov_scope` in its run record, sends the same `fov_subset` and `z_indices` in
+    every request of one analysis, and reuses or adds to an output or a cache entry only when its
+    `scope_digest` is the same. `resolver_part` (§21) writes it, so it is part of the entry's
+    identity; the order in which the request names the images is not. `ENTRY_OUTPUT_EXISTS` says what
+    each of the two outputs covers, with both modes and both digests.
+
+  **Version 3 (Spec ADR 0005):** a `MaskRequest` is identified by `(mask_id, role)`, and
   a consumer sends one entry per use (each object set, each region or fraction use, a fraction
   being a `region`) without merging them; a mask ID may appear in any number of entries.
   Entries of one `(mask_id, role)` with the same conversion collapse into one `MaskSelection`,
@@ -918,7 +943,7 @@ It gives:
   copies as is under `mask_conversions` in its run record. A `binary_mask_policy` on a position
   with more than one Z plane is `A_VOLUME_NOT_SUPPORTED` (one refusal per such position, naming
   it), for a `plane` or a `volume` request, with or without `volume_support`; the labeller
-  labels 2-D planes only. Consumers accept exactly the resolver versions they support (`{3}`),
+  labels 2-D planes only. Consumers accept exactly the resolver versions they support (`{5}`),
   checked with normalization's `contracts.refuse_resolver_version` (Spec ADR 0005 BM10). Every
   applicable refusal is reported, each a `Refusal(code, subject, message, files)`:
   `A_SCOPE_INCOMPLETE` for a channel or mask some or all images lack ("present in k of n
@@ -930,8 +955,9 @@ It gives:
   `masks.check_object_set` also raises for an in-memory object set that is not a plain integer
   `numpy.ndarray`), `A_RGB_NOT_SUPPORTED` (`rgb` units without `rgb_support`) and
   `A_VOLUME_NOT_SUPPORTED` (`VolumeNotSupportedError`, the resolver contract's own code: a
-  volume without `volume_support`, and a conversion of a Z-stack; built only by
-  `run_inputs_request.volume_refusals`). `ResolvedRequest.require()` returns the selections or raises the first
+  volume without `volume_support`, then a Z-stack asked for as planes without `z_indices`, then a
+  conversion of a Z-stack; built only by `run_inputs_refusals.volume_refusals`), and last
+  `A_Z_INDEX_NOT_IN_IMAGE` (`run_inputs_refusals.z_index_refusals`). `ResolvedRequest.require()` returns the selections or raises the first
   refusal's error class with every refusal in its text. The resolver reads the manifest, the
   published description and `mask_representation.json` only (both read on every call; the
   parse of the same bytes is reused, by content, so a file rewritten since is parsed again): no
@@ -949,7 +975,7 @@ It gives:
   `device` is checked for its spelling only and recorded in the provenance; the consumer refuses
   `cuda` without a GPU and never switches. A malformed request (a channel ID twice, one mask ID
   as objects with two conversions, an unknown role,
-  policy, plane kind or device, a policy on a mask that is not `binary` or in a `region` role
+  policy, plane kind or device, a malformed `fov_subset` or `z_indices`, a policy on a mask that is not `binary` or in a `region` role
   (on a `parent_labels` mask the message says it is never converted),
   channels or masks not a tuple of `str` IDs or of `MaskRequest`, a capability that is not a
   `bool`) is a `ValueError`, not a refusal. Every run the resolver sees is described: a run
@@ -1030,7 +1056,7 @@ last), the resolver's records (`Request`, `MaskRequest`, `Capabilities`, `Resolv
 `described_images`, and those of the Spec ADR 0005 helpers (`masks.binary.label_binary`,
 `masks.check_object_set`, `mask_rules.refuse_not_instances`, `refuse_binary_values`,
 `check_binary_values`, `mask_conversion.check_class_image`, `mask_lineage.content_sha256`,
-`run_inputs_request.volume_refusals`); the exported error classes; `RunMode`'s fields and
+`run_inputs_refusals.volume_refusals`); the exported error classes; `RunMode`'s fields and
 `RunResult.workers`; and the root export `histogram_metrics`. A change to any of them changes
 that test, this section and the CHANGELOG together.
 
@@ -1097,7 +1123,7 @@ in micrometres, so that it can be stated before the run.
 | Source | One verified generation: the run's own data when it publishes; otherwise the output folder read as `RunInputs` reads it (manifest, description, histogram table) with the image QC table checked against the manifest's SHA-256 and the full identity of the histogram rows (`QcRow.identity_of`). The run's report is used only when it is `written` and names that manifest; otherwise the page says the run's own warnings are not available. Findings a page recomputes use the recorded settings and are shown only when the recorded package versions are the running ones. The mask step reads the histogram table in parts (roadmap A3): rows of at most 64 MiB of dense histograms at a time, each part checked by the table's rules with the rows before it, the content digest column by column, each image summarised when its last plane is read and each repeat's pixels pooled per channel as the rows come, so the histograms it holds grow with the repeats and channels, not with the images (a whole read held about 3.6 GiB for 600 three-channel 16-bit images; small per-image records still grow with the images). The checks, refusals and every value are those of a whole read: a table it cannot read so (a refusal, rows not in the run's order), a changed normalization internal or a normalization version other than the one reviewed is read whole, with a warning logged. |
 | Publication | Staged and moved last with the generation (`MOVED_IN_ORDER`), listed in `publication.json`, protected from log targets. Not in the manifest (it names the manifest's SHA-256 in a `<meta name="morphobricks-run-manifest-sha256">` element and in its text). A page that cannot be built is replaced by a short page saying why; the run is never stopped by it. The mask step, under the lock, first marks the published page as possibly outdated, then writes its records, then writes the page again without the mark; an interrupted step leaves the marked page, never one presenting an earlier validation as current. Relationships are shown only when the step's scanned masks are the manifest's (identity and the fingerprint bound at header read), with the SHA-256 of `mask_relationships.json`. |
 | Byte identity | It repeats the manifest's `written_at` and SHA-256, the only values that differ between two runs of the same inputs (§9); every other byte is the same for any number of workers and on every route. |
-| Content | Paths relative to their folders only; no network request; plotly.js 4.1.1 embedded once; at most 4,000 points per figure and 60,000 per page, never exceeded, with what is left out stated; each repeat's pooled percentiles and cumulative distribution from `report.group_summaries` and `intensity.repeat_distributions` (no repeat pooled over only the planes that have a channel); pictures, some with mask outlines, within fixed limits (96 reads, 320 pixels per side, 120 kB each, 1.2 MB in all), read with the recorded memory limit and only from images and masks whose fingerprint (and, with `verify_content`, the image's content) is the recorded one before and after the read; any absolute path other than the recorded folders written `<path>`; the page at most 8 MiB (8 × 1024² bytes), figures left out beyond. |
+| Content | Paths relative to their folders only; no network request; plotly.js 4.1.1 embedded once; at most 4,000 points per figure and 60,000 per page, never exceeded, with what is left out stated; each repeat's pooled percentiles and cumulative distribution from `report.group_summaries` and `intensity.repeat_distributions` (no repeat pooled over only the planes that have a channel); pictures, some with mask outlines, within fixed limits (96 reads, 512 pixels per side, 31 grey levels, 320 kB each, 2.4 MB in all; drawn by §23.1's rules, pictures that are compared with one range; one over 320 kB is reduced further and gives its size, while the 2.4 MB have room for it), read with the recorded memory limit and only from images and masks whose fingerprint (and, with `verify_content`, the image's content) is the recorded one before and after the read; any absolute path other than the recorded folders written `<path>`; the page at most 8 MiB (8 × 1024² bytes): beyond it pictures are left out first (images that stand out, then conditions, then repeats; each place says so), then the figures, then the sections. |
 
 The page shows the recorded warnings `different_sizes`, `different_pixel_sizes`,
 `missing_pixel_size` (§11) and `W_AXIS_UNCALIBRATED` (§9.3) as **one card about the size of the images** (`report_page_size`; owner
@@ -1109,6 +1135,18 @@ their messages and *The data*'s table of warnings stay as they are.
 | Every pixel size known | The areas in µm². *Please check* when the largest area is at least 1.25 times the smallest, else a note. The words tell apart the same pixels with another pixel size, the same area with other numbers of pixels, and another area. Areas within 1 % are called about the same; other pixels with one recorded pixel size can also be binned images whose pixel size was left as it was, so the card asks to check that first; pixel sizes are compared by `same_pixel_size` (§16). |
 | Some or no pixel size known | The card *Give the pixel size* says it too: the sizes in pixels, and the area only of images that have a pixel size. There is no second card for any of the four warnings. |
 | A manifest without `shape` (before version 7, or a draft of it), a volume, or a size that gives no finite area | Not compared: *Give the pixel size* only asks for a missing size (`W_AXIS_UNCALIBRATED`), and each of the other three warnings keeps its own general card. |
+
+After the mask step, the page also gives the **whole objects** of each declared mask
+(`report_page_objects`; owner decision D51), from the step's counts (§15.1) of the run's images.
+A card (*Know this*) names the images with fewer than 10 whole objects, only for a mask whose
+typical image (the middle value over the images with that mask) has 10 or more; *Masks* has one
+line per mask with the usual number and the share of objects the border cuts. An image without a
+checked mask is not counted, an image whose mask is empty has 0. A time-lapse image has the middle
+value of its time points. `binary` and `parent_labels` masks and masks with depth slices are said
+to be not checked. Before the mask step, after a repeated run, and when the step read other masks
+than the run recorded, the page says "Not counted yet" and what to run. The card names the
+conditions its images are in when these are at most half of the run's conditions and fewer than the
+images. No object is left out for its size, and nothing is excluded or recorded.
 
 ### 9.6 Consumer check (Spec ADR 0009)
 
@@ -1504,6 +1542,13 @@ inside C, C inside A). No parent-child hierarchy can then be inferred, and none 
 `mask_hierarchy_cycle` listing every type and link of the cycle, then shows the group as one
 `[cycle: A, B, C]` entry; every type is listed. `mask_relationships.json` records the
 cycle only through its links: its `hierarchy` keeps every direct link, cycles included.
+
+**Whole objects.** While it holds a plane, the step also counts each mask's objects and those the
+image border cuts, for the report page (§9.5): `MaskReport.objects`, one `ImageObjects` per image
+and mask type with a `PlaneObjects` (`objects`, `cut`, `whole`) per time point. An object is one
+label of one plane, in however many pieces and however small; it is cut when the border rule
+(§22) names it. Masks with depth slices are not counted (`planes` is None). No pixel is read for
+it, and the counts are not in `mask_relationships.json`.
 
 The report is UTF-8 JSON (two-space indent, LF), written atomically to the output folder:
 
@@ -2414,7 +2459,7 @@ is what MorphoFeature's own scaling record and CellPatcher's `normalization_sett
 what MorphoEmbed's record is compared with, so it is kept. ADR 0012 also lists "the
 `scope_digest` of `fovs`" (ADR 0002 AR12), but that digest covers the request's `fov_subset`
 mode (`all` or `explicit`) and its `z_indices`, which `fit_scaling` is not given (its `fovs` is a
-list of keys either way, and the resolver here is contract version 3, without `fov_subset`), so
+list of keys either way), so
 it is not recorded rather than recorded with a guessed mode.
 
 **Border rule** (`border_labels`, `border_rule`). The non-zero labels with a pixel on the image
@@ -2463,6 +2508,23 @@ the PNG bytes are equal while Python's zlib is the same deflate implementation: 
 for example, by some Python builds) compresses the same pixels to other bytes.
 `tests/test_inspection_render.py` pins golden digests of the decoded pixels, and of the bytes
 with the reference zlib.
+
+### 23.1 Pictures that are not inspection files (`inspection_display`)
+
+For pictures for people to look at, in any image a run accepts (the report page, §9.5; not
+`inspection/`, whose rules above are unchanged). Same area average, display limits, colours and
+encoder, and:
+
+| Rule | Value |
+|---|---|
+| Size and part | the longest side is the caller's limit, by one whole factor; a picture may show a part of the plane (`box`), reduced as that part alone; read in full-width bands of whole blocks, and the height of a band never changes a value |
+| Non-finite pixels | a block holding **at least one** NaN or infinity is drawn `UNDEFINED_COLOUR`, under every mask; they count in no average and no limit; the note gives their exact number in the part shown |
+| Flat images | when every finite source value is the same, the note gives it (the averages of an image that is not flat may be equal: then no such note) |
+| Compared pictures | one range, from the lowest low to the highest high finite limit of each (`shared_limits`). An average hides texture finer than its block, so compare images of similar size |
+| Faint pictures | `ShownChannel.faint(limits)`: the picture's own high limit is at most 10 % of the way up the shared range (`low + 0.1 × (high − low)`). Never for a flat picture, or without a shared range. The report page draws a faint picture with 256 grey levels and says that it is dim |
+| Colour | three channels as red, green and blue, each with its own limits |
+| Masks | labels are sampled (the first pixel of each block), never averaged: objects outlined, or what is outside a region darkened and tinted; a mask of another size than the picture is refused |
+| Grey levels | a whole number from 2 to 256, fewer for a smaller file: each value takes the nearest level, black and white included; magenta stays exact |
 
 ## 24. Inspection outputs: the setting, the inventory, the folder (Spec ADR 0015 I1, I1a, I2)
 

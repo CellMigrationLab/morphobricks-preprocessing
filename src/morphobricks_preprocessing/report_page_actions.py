@@ -31,6 +31,7 @@ from .report_page_findings import (
 )
 from .report_page_model import NO_LONGER, REFUSED, Action, PageInputs, Picture, Shot, scrub
 from .report_page_more import mask_content_lines
+from .report_page_objects import objects_card
 from .report_page_repeats import fold_text, measure_name
 from .report_page_sections import Section
 from .report_page_shots import (
@@ -69,7 +70,12 @@ def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool 
             f"<figcaption>{caption}</figcaption></figure>"
         )
     data = base64.b64encode(picture.png).decode("ascii")
-    label = f"{title}: {name}, {', '.join(picture.shot.channels)}"
+    masks = [
+        f"{m.mask_id} {'tinted outside' if m.region else 'outlined'}" for m in picture.shot.masks
+    ]
+    label = f"{title}: {name}, {', '.join((*picture.shot.channels, *masks))}"
+    if picture.note:
+        label += f" ({picture.note})"
     return (
         f'<figure class="shown{" hot" if hot else ""}"><img src="data:image/png;base64,{data}" '
         f'alt="{esc(label)}" loading="lazy"><figcaption>{caption}</figcaption></figure>'
@@ -510,6 +516,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     gaps = _channels(inputs, codes)
     handled |= {MISSING_CHANNEL} if gaps else set()
     found += _general(inputs, handled) + gaps
+    found += objects_card(inputs)
     found += _masks(inputs, {i.path for i in images})
     answered = {key for a in found for key in a.sections}
     for s in sections:

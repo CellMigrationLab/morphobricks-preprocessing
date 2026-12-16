@@ -47,7 +47,7 @@ from .mask_text import (
 from .notebook_folder_inputs import has_default_output
 from .notebook_mask_conversion import MaskConversionCard
 from .notebook_output import _LockCard
-from .notebook_progress import Wait
+from .notebook_progress import PREPARING, Wait
 from .notebook_render import issues_html
 from .notebook_report_link import ReportLink
 from .notebook_tissue_mask import TissueMaskCard
@@ -212,7 +212,9 @@ class _MaskStepCard:
         ui.set_visible(self.mask_step_progress, True)
         self.mask_step_progress.value, self.mask_step_progress.bar_style = 0, "info"
         # The one sequence of the mask step (dataset_masks.check_mask_step), shown in cards.
-        checked = check_mask_step(step, progress=self._mask_step_progressed)
+        checked = check_mask_step(
+            step, progress=self._mask_step_progressed, checking=self._report_drawn
+        )
         result = checked.result
         if checked.failure == CHANGED:  # still being written: wait, nothing to correct
             self._mask_step_failed(
@@ -266,6 +268,13 @@ class _MaskStepCard:
             return
         if wait.label != READING_MASKS:
             wait.phase(READING_MASKS, total)
+        wait.step(done, total, image)
+
+    def _report_drawn(self, phase: str, done: int, total: int, image: str) -> None:
+        """Show which picture of the report page is being made."""
+        wait, label = self._mask_wait, PREPARING[phase]
+        if wait.label != label:
+            wait.phase(label, total)
         wait.step(done, total, image)
 
     def _mask_step_failed(self, title: str, lines: list[str]) -> None:

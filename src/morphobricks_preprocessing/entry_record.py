@@ -58,6 +58,7 @@ from .entry_errors import (
     entry_identity_uncertain,
     entry_output_exists,
     entry_output_incomplete,
+    scope_shown,
     uncertain_code_fix,
 )
 from .entry_identity import brick_identity as brick_identity
@@ -199,16 +200,20 @@ def source_part(
 def resolver_part(provenance: object) -> dict[str, object]:
     """Return the ``resolver`` part: the resolver's ``Provenance`` as plain data, as is.
 
+    ``fov_scope`` is the scope's ``as_record()`` (Spec ADR 0002 AR12), so its ``scope_digest`` is
+    part of the output's identity (ADR 0007): a run over other images is not reused.
     ``mask_conversions`` holds each conversion's ``as_record()`` with no key changed (ADR 0005
     BM10).
     """
     conversions = [c.as_record() for c in provenance.mask_conversions]
+    scope = provenance.fov_scope
     return {
         "resolver_version": provenance.resolver_version,
         "description_sha256": provenance.description_sha256,
         "section_digests": dict(provenance.section_digests),
         "request": _plain(dataclasses.asdict(provenance.request)),
         "mask_conversions": _plain(conversions),
+        "fov_scope": None if scope is None else scope.as_record(),
     }
 
 
@@ -230,9 +235,21 @@ def _identity_data(record: Mapping) -> dict[str, object]:
         "entry_version": record["entry_version"],
         "brick": brick,
         "run_folder": run_folder,
-        "resolver": record["resolver"],
+        "resolver": _resolver_identity(record["resolver"]),
         "settings": settings,
     }
+
+
+def _resolver_identity(resolver: Mapping) -> dict[str, object]:
+    """Return the resolver part without the order its images were named in (Spec ADR 0002 AR12).
+
+    ``fov_scope`` holds the same images, sorted, and how they were chosen; a part without it
+    keeps the request's own list.
+    """
+    request = resolver.get("request")
+    if resolver.get("fov_scope") is None or not isinstance(request, Mapping):
+        return dict(resolver)
+    return {**resolver, "request": {k: v for k, v in request.items() if k != "fov_subset"}}
 
 
 def identity_digest(record: Mapping) -> str:
@@ -538,10 +555,12 @@ def reuse_or_refuse(
     if moved is not None:
         raise entry_identity_uncertain(folder, moved, UNCERTAIN_MOVED)
     if found["identity"] != identity_digest(_plain(record)):
-        differences = _differences(
-            _plain(_identity_data(found)), _plain(_identity_data(_plain(record))), ""
+        new = _plain(record)
+        differences = _differences(_plain(_identity_data(found)), _plain(_identity_data(new)), "")
+        scopes = found["resolver"].get("fov_scope"), new["resolver"].get("fov_scope")
+        raise entry_output_exists(
+            folder, brick, differences or ["identity"], scope_shown(differences, *scopes)
         )
-        raise entry_output_exists(folder, brick, differences or ["identity"])
     return EntryResult(folder, True, found)
 
 

@@ -204,5 +204,5 @@ converted. Since v0.6.0 (Spec ADR 0005) a mask declared `binary` must hold, in e
 0 and one other value, as integers or booleans: a file that passed before with two positive
 values, or as floats, is refused at the mask step; redeclare the mask `instances` or
 `parent_labels`, or fix the file, and run the mask step again. The other tools read resolver
-contract version 3 and an objects use with `RunInputs.read_objects`. See the
+contract version 3 (version 5 after v0.10) and an objects use with `RunInputs.read_objects`. See the
 [CHANGELOG](../../CHANGELOG.md).

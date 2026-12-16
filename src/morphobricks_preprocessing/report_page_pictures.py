@@ -1,18 +1,20 @@
 """The report page's pictures: verified, reduced planes with mask outlines (design section 7).
 
 :func:`read_pictures` reads the planned :class:`.report_page_model.Shot` in order, with the
-package's own readers (:func:`.preview.read_plane`, :func:`.windows.read_window`,
-:func:`.masks.window.read_mask_window`) and the run's recorded axis roles, while the fixed
-limits last. The image's fingerprint (and each mask's) is compared with the recorded one before
-and after its reads, and under ``verify_content`` the image's content digest too: a changed,
-unreadable or unverifiable image is not shown, and the page says why. A picture that cannot be
-made is never a validation error.
+package's own readers (:func:`.windows.read_window` and :func:`.masks.window.open_mask_windows`,
+in bands, never the whole plane unless its file cannot be split) and the run's recorded axis
+roles, while the fixed limits last. The shared rendering code (:mod:`.inspection_display`)
+reduces and draws them. The image's fingerprint (and each mask's) is compared with the recorded
+one before and after its reads, and under ``verify_content`` the image's content digest too: a
+changed, unreadable or unverifiable image is not shown, and the page says why. A picture that
+cannot be made is never a validation error.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import replace
+import math
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -20,40 +22,53 @@ import numpy as np
 from .axes import AxisMapping
 from .content_memo import ContentMemo
 from .fingerprint import Fingerprint
+from .inspection_display import (
+    Mark,
+    ShownChannel,
+    box_grid,
+    draw,
+    read_labels,
+    read_shown,
+    shared_limits,
+)
+from .inspection_reduce import Grid
 from .manifest_files import FileEntry
 from .mask_binding import mask_fingerprint
 from .masks import MaskFile, MaskInventory
-from .masks.window import read_mask_window
-from .planes import plane_layout
-from .preview import read_plane
-from .preview_render import (
-    HIGH_PERCENTILE,
-    LOW_PERCENTILE,
-    as_colour,
-    colour_composite,
-    display_panel,
-    outline,
-    png_bytes,
-)
+from .masks.labels import check_labels
+from .masks.window import open_mask_windows
+from .planes import plane_layout, read_plane
+from .preview_render import png_bytes
 from .report_page_model import PageInputs, Picture, Shot, scrub
+from .report_page_shots import outlined_masks
 from .source_content import current_content
-from .windows import read_window
+from .window_reader import WindowReader, cache_plan
+from .windows import Bounds, WindowLayoutError, read_window
 
 MAX_READS = 96
 """Reads at most: channel planes, masks, and each content check of an image."""
-SIDE = 320
+SIDE = 512
 """Pixels on the long side of a picture at most."""
 CENTRE_SIDE = 960
 """Source pixels on each side of the middle of a plane shown at most."""
-MAX_PNG = 120_000
+CENTRE_LEAST = 320
+"""Source pixels on each side of that middle at least, when the plane has them."""
+MAX_PNG = 320_000
 """Bytes of one picture's PNG at most."""
-MAX_TOTAL_PNG = 1_200_000
-"""Bytes of all the pictures' PNGs at most (the notebook embeds pages of at most 4 MB)."""
+MAX_TOTAL_PNG = 2_400_000
+"""Bytes of all the pictures' PNGs at most (the notebook embeds pages of at most 5 MB)."""
 OUTLINES = ((255, 210, 60), (90, 220, 255))
 """The outline colours of the first and second mask (yellow and light blue)."""
 OUTSIDE = (10, 60, 110)
 """The blue laid over what is outside a region (a binary mask)."""
-_LEVELS = np.uint8(0xF8)  # 32 grey levels: enough to look at, in about half of the bytes
+LEVELS = 31
+"""Grey levels: the most with which the ten audit runs keep every picture at its size."""
+SAMPLED = 8
+"""From this reduction on, an object 10 pixels wide can fall between the pixels sampled."""
+MEMORY_BANDS = 6
+"""Bands of memory that reducing one takes at most (:func:`.inspection_display.read_shown`)."""
+BAND_BYTES = 64 * 2**20
+"""Bytes of source pixels read at once at most (at least one row of a picture's blocks)."""
 LEFT_OUT = "it is over the page's limits for pictures"
 
 
@@ -71,6 +86,27 @@ def _cost(shot: Shot, verify: bool) -> int:
     return len(shot.channels) + len(shot.masks) + (2 if verify else 0)
 
 
+@dataclass(frozen=True)
+class _Read:
+    """What was read of one shot: its channels and its masks' labels, reduced, and captions."""
+
+    channels: tuple[ShownChannel, ...]
+    labels: list[np.ndarray]
+    plane: str
+    note: str
+
+
+@dataclass(frozen=True)
+class _Place:
+    """Where a picture's pixels are: the channels of one plane, the part shown, its reduction."""
+
+    channels: list[int]
+    z: int | None
+    t: int | None
+    box: Bounds
+    grid: Grid
+
+
 class _Reader:
     """Reads shots of one generation."""
 
@@ -80,6 +116,8 @@ class _Reader:
         self.entries = {e.relative_path: e for e in inputs.manifest.files}
         self.root, self.masks = root, masks
         self.verify, self.memory_limit = verify, inputs.manifest.settings.memory_limit
+        self.memo = ContentMemo()  # an unchanged image is hashed once, however often it is read
+        self.outlined = outlined_masks(inputs)
         files = () if masks is None else masks.files
         self.mask_files = {(m.image, m.path): m for m in files}
         recorded = (inputs.manifest.masks or {}).get("files", [])
@@ -87,62 +125,88 @@ class _Reader:
             (f["image"], f["path"]): Fingerprint.recorded(f) for f in recorded if f.get("image")
         }
 
-    def planes(self, shot: Shot) -> tuple[list[np.ndarray], list[np.ndarray], str]:
-        """Return a shot's reduced channel planes, its masks' labels on them, and the plane."""
+    def read(self, shot: Shot, least: int = 1) -> _Read:
+        """Return a shot's channels and its masks' labels, reduced at least ``least`` times."""
         entry = self.entries[shot.path]
         path, recorded = self.root / entry.relative_path, Fingerprint.recorded(entry)
-        memo = ContentMemo()
-        self._same(entry, path, recorded, memo, "changed since the run read it")
+        self._same(entry, path, recorded, "changed since the run read it")
         mapping = _mapping(entry)
-        shape = plane_layout(path, mapping).shape
+        layout = plane_layout(path, mapping)
         depth = mapping.index_of("Z")
-        z = None if depth is None else shape[depth] // 2
+        z = None if depth is None else layout.shape[depth] // 2
         t = 0 if mapping.index_of("T") is not None else None
-        height, width = (shape[mapping.index_of(a)] for a in "YX")
+        height, width = (layout.shape[mapping.index_of(a)] for a in "YX")
+        box = (0, height, 0, width)
+        if shot.centre:
+            side = min(CENTRE_SIDE, max(min(height, width) // 2, min(CENTRE_LEAST, height, width)))
+            y, x = (height - side) // 2, (width - side) // 2
+            box = (y, y + side, x, x + side)
         ids = list(entry.channel_ids)
         wanted = [ids.index(c) for c in shot.channels]
-        if shot.centre:
-            side = min(CENTRE_SIDE, max(min(height, width) // 2, min(SIDE, height, width)))
-            y, x = (height - side) // 2, (width - side) // 2
-            bounds = (y, y + side, x, x + side)
-            stack = read_window(
-                path, mapping, bounds=bounds, channels=wanted, z=z, t=t,
-                memory_limit=self.memory_limit,
-            )  # fmt: skip
-            step = -(-side // SIDE)
-            planes = [p[::step, ::step].copy() for p in stack]
-        else:
-            bounds, planes, step = (0, height, 0, width), [], 1
-            for c in wanted:
-                channel = c if mapping.index_of("C") is not None else None
-                found = read_plane(
-                    path, mapping, max_side=SIDE, z=z, c=channel, t=t,
-                    memory_limit=self.memory_limit,
-                )  # fmt: skip
-                planes.append(found.pixels)
-                step = found.step
-        labels = [self._labels(shot, m.path, bounds, (z, t), step) for m in shot.masks]
-        self._same(entry, path, recorded, memo, "changed while it was read")
+        place = _Place(wanted, z, t, box, box_grid(box, SIDE, least))
+        channels = self._channels(path, mapping, place, layout.dtype.itemsize)
+        labels = [self._labels(shot, m.path, place) for m in shot.masks]
+        self._same(entry, path, recorded, "changed while it was read")
         where = [f"{axis} {i}" for axis, i in (("Z", z), ("T", t)) if i is not None]
-        return planes, labels, ", ".join(where)
+        drawn = {m.mask_id for m in shot.masks}
+        missing = [m for m in self.outlined if m not in drawn] if drawn else []
+        note = f"no {' or '.join(missing)} mask to draw on this image" if missing else ""
+        return _Read(channels, labels, ", ".join(where), note)
 
-    def _same(
-        self, entry: FileEntry, path: Path, recorded: Fingerprint, memo: ContentMemo, why: str
-    ) -> None:
+    def _rows(self, place: _Place, itemsize: int) -> int:
+        """Return the rows of a band: BAND_BYTES at most, its work within the memory limit."""
+        row = (place.box[3] - place.box[2]) * len(place.channels) * itemsize
+        return max(1, min(BAND_BYTES, self.memory_limit // MEMORY_BANDS) // row)
+
+    def _channels(
+        self, path: Path, mapping: AxisMapping, place: _Place, itemsize: int
+    ) -> tuple[ShownChannel, ...]:
+        """Reduce the image's channels band by band, each stored piece decoded about once."""
+        rows, box = self._rows(place, itemsize), place.box
+        where = {"channels": place.channels, "z": place.z, "t": place.t}
+        limit = self.memory_limit
+
+        def plain(bounds: Bounds) -> np.ndarray:
+            return read_window(path, mapping, bounds=bounds, memory_limit=limit, **where)
+
+        try:
+            if rows >= box[1] - box[0]:
+                return read_shown(plain, box, place.grid, rows)
+            size = (min(rows, box[1] - box[0]), box[3] - box[2])
+            kept = cache_plan(
+                path, mapping, window=size, margin=(0, 0), channels=place.channels
+            )  # one row of stored pieces: those two bands share
+            cache = kept.per_row * kept.piece_nbytes * kept.groups
+            if not 0 < cache <= limit // 8:
+                return read_shown(plain, box, place.grid, rows)
+            with WindowReader(path, mapping, cache_bytes=cache, memory_limit=limit) as reader:
+                return read_shown(
+                    lambda b: reader.read_window(bounds=b, **where), box, place.grid, rows
+                )
+        except WindowLayoutError:  # pages that cannot be read in parts: whole, within the limit
+            return self._whole(path, mapping, place)
+
+    def _whole(self, path: Path, mapping: AxisMapping, place: _Place) -> tuple[ShownChannel, ...]:
+        """Reduce channels read whole, one at a time."""
+        found = []
+        for c in place.channels:
+            channel = c if mapping.index_of("C") is not None else None
+            plane = read_plane(
+                path, mapping, z=place.z, c=channel, t=place.t, memory_limit=self.memory_limit
+            ).pixels[None]
+            found += read_shown(
+                lambda b, p=plane: p[:, b[0] : b[1], b[2] : b[3]], place.box, place.grid, 1024
+            )
+        return tuple(found)
+
+    def _same(self, entry: FileEntry, path: Path, recorded: Fingerprint, why: str) -> None:
         """Refuse an image that is not the one the run recorded."""
         if Fingerprint.of(path) != recorded:
             raise _Refused(f"it {why}")
-        if self.verify and current_content(path, memo) != entry.content_sha256:
+        if self.verify and current_content(path, self.memo) != entry.content_sha256:
             raise _Refused(f"its content {why}")
 
-    def _labels(
-        self,
-        shot: Shot,
-        path: str,
-        bounds: tuple[int, int, int, int],
-        where: tuple[int | None, int | None],
-        step: int,
-    ) -> np.ndarray:
+    def _labels(self, shot: Shot, path: str, place: _Place) -> np.ndarray:
         """Return one mask's labels on the picture's own pixels (never interpolated)."""
         mask: MaskFile | None = self.mask_files.get((shot.path, path))
         if mask is None or self.masks is None:
@@ -152,63 +216,80 @@ class _Reader:
             raise _Refused("its mask is not the one the run recorded")
         if mask_fingerprint(mask, folder, self.root) != recorded:
             raise _Refused("its mask changed since the run read it")
-        z, t = (i if axis in mask.axes else None for axis, i in zip("ZT", where, strict=True))
-        labels = read_mask_window(
-            mask, folder, self.root, bounds=bounds, z=z, t=t, memory_limit=self.memory_limit
+        z, t = (
+            i if axis in mask.axes else None
+            for axis, i in zip("ZT", (place.z, place.t), strict=True)
         )
+        rows = self._rows(place, np.dtype(mask.dtype).itemsize)
+        with open_mask_windows(mask, folder, self.root, memory_limit=self.memory_limit) as windows:
+
+            def read(bounds: Bounds) -> np.ndarray:
+                found = windows.read(bounds, z=z, t=t)
+                check_labels(found, f"the mask {mask.path}")
+                return found
+
+            labels = read_labels(read, place.box, place.grid, rows)
         if mask_fingerprint(mask, folder, self.root) != recorded:
             raise _Refused("its mask changed while it was read")
-        return labels[::step, ::step].copy()  # not a view, which would keep the whole plane
+        return labels
 
 
-def _limits(planes: Sequence[np.ndarray]) -> tuple[float, float] | None:
-    """Return the grey range several planes share; None when none has finite values."""
-    ends = []
-    for plane in planes:
-        values = plane[np.isfinite(plane)] if plane.dtype.kind == "f" else plane
-        if values.size:
-            ends.append(np.percentile(values, [LOW_PERCENTILE, HIGH_PERCENTILE]))
-    if not ends:
-        return None
-    return float(min(e[0] for e in ends)), float(max(e[1] for e in ends))
+def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Picture:
+    """Return one shot's picture as it was read, whatever the bytes of its PNG."""
+    marks = [
+        Mark(found, OUTSIDE if m.region else OUTLINES[m.colour], m.region)
+        for m, found in zip(shot.masks, read.labels, strict=True)
+    ]
+    faint = any(c.faint(limits) for c in read.channels)
+    # A faint picture has few greys, all dark: every one is kept, in as few bytes.
+    made = draw(read.channels, limits, marks=marks, levels=256 if faint else LEVELS)
+    notes = [made.note]
+    if faint:
+        notes.append("dim on the grey range it shares: a weak signal can still look black here")
+    if marks and read.channels[0].reduced.grid.factor >= SAMPLED:
+        notes.append("small objects can be missing in this reduced picture")
+    note = "; ".join(filter(None, (*notes, read.note)))
+    low, high = made.limits or (None, None)
+    return Picture(shot, png_bytes(made.pixels), low, high, read.plane, note=note)
 
 
-def _drawn(
+def _fitted(
+    again: Callable[[Shot, int], _Read],
     shot: Shot,
-    planes: Sequence[np.ndarray],
-    labels: Sequence[np.ndarray],
+    read: _Read,
     limits: tuple[float, float] | None,
+    room: int,
 ) -> Picture:
-    """Return the picture with its masks, the grey range it was drawn with and its notes."""
-    panels = [display_panel(p, limits) for p in planes]
-    panel = colour_composite(panels) if len(panels) == 3 else panels[0]
-    pixels = panel.pixels & _LEVELS
-    if labels:
-        pixels = as_colour(pixels).copy()
-        drawn = list(zip(shot.masks, labels, strict=True))
-        for mask, found in drawn:
-            if mask.region:
-                outside = found == 0
-                pixels[outside] = pixels[outside] // 2 + np.array(OUTSIDE, np.uint8)
-        for mask, found in drawn:
-            if not mask.region:
-                pixels[outline(found)] = OUTLINES[mask.colour]
-    return Picture(shot, png_bytes(pixels), panel.low, panel.high, note=panel.note)
+    """Return one shot's picture, read ``again`` at the next whole reduction that fits its limit.
+
+    It is not read again when it would not fit the ``room`` left for all the pictures: a PNG
+    shrinks by its number of pixels at most.
+    """
+    made, spare = _picture(shot, read, limits), 1.0
+    if len(made.png) <= MAX_PNG:
+        return made
+    while len(made.png) > MAX_PNG:
+        grid = read.channels[0].reduced.grid
+        factor = math.ceil(grid.factor * math.sqrt(len(made.png) / MAX_PNG) * spare)
+        factor, spare = max(factor, grid.factor + 1), 1.25
+        if factor >= max(grid.source_shape):
+            return Picture(shot, reason="its picture is over the size limit")
+        if len(made.png) * (grid.factor / factor) ** 2 > room:
+            return Picture(shot, reason=LEFT_OUT)
+        read = again(shot, factor)
+        made = _picture(shot, read, limits)
+    height, width = read.channels[0].reduced.grid.shape
+    smaller = f"shown smaller, at {width} × {height} pixels, to keep the page small"
+    return replace(made, note="; ".join(filter(None, (smaller, made.note))))
 
 
-def _picture(
-    shot: Shot, read: tuple[list, list, str], limits: tuple[float, float] | None
+def _unread(
+    shot: Shot, exc: Exception, roots: Sequence[str], what: str = "not readable"
 ) -> Picture:
-    """Return one shot's picture, at half its side when its PNG is over the limit."""
-    planes, labels, plane = read
-    made = _drawn(shot, planes, labels, limits)
-    if len(made.png or b"") > MAX_PNG:
-        halves = ([p[::2, ::2] for p in planes], [p[::2, ::2] for p in labels])
-        made = _drawn(shot, *halves, limits)
-        made = replace(made, note="; ".join(n for n in ("shown at half size", made.note) if n))
-    if len(made.png or b"") > MAX_PNG:
-        return Picture(shot, reason="its picture is over the size limit")
-    return replace(made, plane=plane)
+    """Return why a shot that was not read, or not drawn, is not shown."""
+    if isinstance(exc, _Refused):
+        return Picture(shot, reason=str(exc))
+    return Picture(shot, reason=scrub(f"{what}: {exc}", roots))
 
 
 def read_pictures(
@@ -219,48 +300,61 @@ def read_pictures(
     roots: Sequence[str] = (),
     *,
     verify: bool = False,
+    progress: Callable[[int, int, str], None] | None = None,
 ) -> Mapping[str, Picture]:
     """Return each shot's picture by key, within the fixed limits and in the shots' order.
 
     ``root`` is the experiment folder, ``masks`` the inventory whose masks are outlined (with
     the fingerprints bound to their headers). ``verify`` checks each image's content digest
     before and after its reads (the run itself does so last, for every image).
-    ``roots`` are scrubbed from any reason.
+    ``roots`` are scrubbed from any reason. ``progress`` is called as ``progress(done, total,
+    path)`` before each picture is read, as the last one when it is read again, and once with
+    an empty path at the end. A picture over its size is read again at a larger reduction,
+    beyond :data:`MAX_READS`, while :data:`MAX_TOTAL_PNG` has room for it.
     """
+    told = progress or (lambda *_: None)
     reader = _Reader(inputs, Path(root), masks, verify)
     pictures: dict[str, Picture] = {}
-    read: dict[str, tuple[list, list, str]] = {}
+    read: dict[str, _Read] = {}
     spent = 0
-    for shot in shots:
+    for done, shot in enumerate(shots):
+        told(done, len(shots), shot.path)
         cost = _cost(shot, reader.verify)
         if spent + cost > MAX_READS:
             pictures[shot.key] = Picture(shot, reason=LEFT_OUT)
             continue
         spent += cost
         try:
-            read[shot.key] = reader.planes(shot)
-        except _Refused as exc:
-            pictures[shot.key] = Picture(shot, reason=str(exc))
+            read[shot.key] = reader.read(shot)
         except Exception as exc:  # noqa: BLE001 (any reader's error refuses one picture)
-            pictures[shot.key] = Picture(shot, reason=scrub(f"not readable: {exc}", roots))
+            pictures[shot.key] = _unread(shot, exc, roots)
+
+    def again(shot: Shot, least: int) -> _Read:
+        told(len(shots) - 1, len(shots), shot.path)
+        return reader.read(shot, least)
+
     total = 0
     for shot in shots:
         if shot.key not in read:
             continue
         together = [
-            p
+            c
             for s in shots
             if shot.group and s.group == shot.group and s.key in read
-            for p in read[s.key][0]
+            for c in read[s.key].channels
         ]
         try:
-            made = _picture(shot, read[shot.key], _limits(together) if together else None)
-        except ValueError as exc:
-            made = Picture(shot, reason=scrub(f"not drawn: {exc}", roots))
+            made = _fitted(
+                again, shot, read[shot.key], shared_limits(together), MAX_TOTAL_PNG - total
+            )
+        except Exception as exc:  # noqa: BLE001 (as above; a smaller one is read again)
+            made = _unread(shot, exc, roots, "not drawn")
         if made.png is not None and total + len(made.png) > MAX_TOTAL_PNG:
             made = replace(made, png=None, reason=LEFT_OUT)
         total += len(made.png or b"")
         pictures[shot.key] = made
+    if shots:
+        told(len(shots), len(shots), "")
     return {s.key: pictures[s.key] for s in shots}
 
 

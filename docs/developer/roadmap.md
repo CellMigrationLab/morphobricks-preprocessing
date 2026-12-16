@@ -64,7 +64,10 @@ noted.
   Compare groups step and `intensity.check_table`. The parts use normalization internals
   reviewed for 0.11.0 only (`histogram_parts.REVIEWED_NORMALIZATION`): another version is read
   whole, and a pin bump fails a test until they are reviewed again.
-- A4. Previews through the shared rendering code once B1 exists (S).
+- A4. Previews through the shared rendering code (owner decision 5 of 15 December 2026): first
+  what they need of it (`inspection_display`, [contract §23.1](../advanced/contract.md#231-pictures-that-are-not-inspection-files-inspection_display)),
+  then the report page's pictures (both done), then the notebook's, with their own timing. A scale bar and
+  the channel names on the pictures are #718.
 
 **B. Inspection outputs and shared rendering (ADR 0015)**
 - B1. Public rendering code (I1c): 8-bit PNG, longest side at most 1024 px, area-average
@@ -114,7 +117,8 @@ noted.
   calibrated (`W_AXIS_UNCALIBRATED`, `W_MIXED_PLANES_AND_VOLUMES`), no histogram rows for them,
   explicit Z requests, `RunInputs.check_consumer` (L). In parts: each image's size and
   calibration in the run record (`claude/volumes-1`), the rest of the record
-  (`claude/volumes-2`), calibration in effect (`claude/volumes-3`), hand-off reads, resolver contract 5, the Z gate
+  (`claude/volumes-2`), calibration in effect (`claude/volumes-3`), hand-off reads (`claude/volumes-5`), resolver contract 5
+  (`claude/volumes-6`), the Z gate
   opened, the notebook's choice (C6).
 - C4. Related issues, fixed with or before C3: #563, #436, #435, #71 (S each).
   Done on `claude/c4-projection-mask-fixes`: #563 (masks not looked at stop a projection,

@@ -21,7 +21,7 @@ fill (the former ``--write-choices``).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -204,15 +204,52 @@ def entry_output_place(output: str | Path, what: str, path: str | Path) -> Entry
     )
 
 
-def entry_output_exists(output: str | Path, brick: str, differences: Sequence[str]) -> EntryError:
-    """Return ``ENTRY_OUTPUT_EXISTS``: a complete output of another identity, each field named."""
+def _covered(scope: Mapping) -> str:
+    """Return what a recorded ``fov_scope`` covers: ``"4 of 8 images"``, ``"all 8 images"``."""
+    count, total = scope["selected"], scope["run_images"]
+    images = "image" if total == 1 else "images"
+    text = f"all {total} {images}" if count == total else f"{count} of {total} {images}"
+    if scope["z_indices"] is not None:
+        text += f", Z {', '.join(map(str, scope['z_indices']))}"
+    return text
+
+
+def scope_shown(differences: Sequence[str], old: Mapping | None, new: Mapping | None) -> list[str]:
+    """Return the differences as the message shows them: the images covered said in words.
+
+    Every ``resolver.fov_scope`` field becomes one entry, with what each scope covers, its
+    ``fov_subset`` mode and its ``scope_digest`` (Spec ADR 0002 AR12, "Identity"). Fields inside
+    it differ only when both records have one; other differences are shown as they are.
+    """
+    inside = [path for path in differences if path.startswith("resolver.fov_scope.")]
+    if not inside:
+        return list(differences)
+    was, now = _covered(old), _covered(new)
+    if was == now:
+        now += ", not the same ones" if old["fovs"] != new["fovs"] else ", chosen another way"
+    words = (
+        f"resolver.fov_scope (that output was made from {was}; this request covers {now}; "
+        f"fov_subset {old['fov_subset']} then {new['fov_subset']}, "
+        f"scope_digest {old['scope_digest']} then {new['scope_digest']})"
+    )
+    return [words, *(path for path in differences if path not in inside)]
+
+
+def entry_output_exists(
+    output: str | Path, brick: str, differences: Sequence[str], shown: Sequence[str] = ()
+) -> EntryError:
+    """Return ``ENTRY_OUTPUT_EXISTS``: a complete output of another identity, each field named.
+
+    ``shown`` is how the message names the differences (:func:`scope_shown`), when not as they
+    are; the refusal's ``subjects`` are always the fields.
+    """
     if not differences:
         raise ValueError("ENTRY_OUTPUT_EXISTS names at least one difference")
     fix = "Give another --output, or remove that folder yourself; an output is never overwritten."
     return EntryError(
         OUTPUT_EXISTS,
         f"{OUTPUT_EXISTS}: {output} already holds a {brick} output computed with other inputs: "
-        f"{', '.join(differences)}. {fix}",
+        f"{', '.join(shown or differences)}. {fix}",
         fix,
         (str(output), *differences),
     )

@@ -284,8 +284,10 @@ sees two generations mixed.
   hashes every image once.
 - Every later read checks the file's fingerprint again (`sources.check_sources`).
 - `resolve_request` (`run_inputs_resolve`, `run_inputs_request`) is the one interpreter of the
-  description for an analysis run: channels by canonical ID per image, masks by declared ID and
-  role, refusals such as `A_SCOPE_INCOMPLETE`, `A_MASK_UNCHECKED` and `A_MASK_NOT_INSTANCES`.
+  description for an analysis run: the images and Z planes covered, with their record
+  (`run_inputs_scope`), channels by canonical ID per image, masks by declared ID and role, and
+  refusals (`run_inputs_refusals`) such as `A_SCOPE_INCOMPLETE`, `A_MASK_UNCHECKED` and
+  `A_MASK_NOT_INSTANCES`.
 - Reads: `read_plane`, `read_window`, `window_reader`, `read_mask`, `read_mask_window`,
   `read_objects`, `histograms`; repeat groups come from the description, not from
   `experiment_design.csv`.
@@ -297,7 +299,8 @@ sees two generations mixed.
 
 Bricks render their inspection thumbnails with `inspection_render` (with `inspection_reduce`),
 pure modules that reduce arrays or windows read through `window_reader` and write 8-bit PNG
-bytes (contract §23, Spec ADR 0015 I1c; `inspection_key` adds a legend and a caption); they read and write no file themselves. Their orchestration
+bytes (contract §23, Spec ADR 0015 I1c; `inspection_key` adds a legend and a caption; `inspection_display` draws pictures that are
+not inspection files, the report page's, contract §23.1); they read and write no file themselves. Their orchestration
 writes the `inspection/` folder and `inspection.json` with `inspection_output.InspectionWriter`,
 against the inventory `entry_declaration` reads from their `entry_settings.json`
 (`inspection_inventory`; contract §24); `inspection_append` adds one image's to a folder written
@@ -348,7 +351,7 @@ what to look at before the analysis, then the sections in the design's reading o
   mask step, under the lock.
 - `report_page_model.PageInputs` holds everything one page shows, all of one generation;
   `report_page.render_page` renders it: the action cards (`report_page_actions`; the one on the size of the images is
-  `report_page_size`), the plots
+  `report_page_size`, the one on few whole objects `report_page_objects`), the plots
   (`report_page_svg`), the pictures (chosen by `report_page_shots`, read by
   `report_page_pictures`) and the sections in `report_page_*.py` and the shared
   kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.

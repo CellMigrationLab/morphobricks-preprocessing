@@ -33,7 +33,7 @@ def _count(n: int, word: str) -> str:
     return f"{n} {word}" + ("" if n == 1 else "s")
 
 
-MAX_EMBEDDED = 4_000_000
+MAX_EMBEDDED = 5_000_000
 """Bytes of a page embedded in the notebook at most; a larger page is named by its path only."""
 _LINK = """<div class="mb-help">{intro} <a id="{key}" href="#" target="_blank" rel="noopener"
 style="font-weight:600;display:none">Open the report in a new tab</a>

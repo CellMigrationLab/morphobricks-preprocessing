@@ -10,6 +10,22 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The shared rendering code can draw any image for people to look at (roadmap A4, owner decision
+  5 of 15 December 2026).** `inspection_display` marks pixels without a number in magenta and
+  counts them, says when an image is flat, shows a part of a plane, gives compared pictures one
+  range and outlines masks without averaging them. The report page is the first to use it.
+  Averages of whole-number images are computed faster, with the same result bit for bit. The
+  files in `inspection/` are unchanged, byte for byte. Contract §23.1.
+
+
+- **The report page counts the whole objects of every mask (owner decision D51).** A whole object
+  is one the image border does not cut. After the mask step, *Masks* has one line per mask with
+  the usual number per image and the share the border cuts; where a typical image has 10 whole
+  objects or more, a card ("Know this") names the images with fewer than 10, whose typical value
+  is uncertain. It is a count, not a judgement about quality. Binary masks, parent labels and
+  masks with depth slices are "not checked". Very small objects count too, and the page says so.
+  The counts come from the planes the mask step already reads (`MaskReport.objects`);
+  `mask_relationships.json`, the manifest and the tables are unchanged. Contract §9.5, §15.1.
 - **The report page has one card about the size of the images, with their areas in µm² (owner
   decision D53 of 15 December 2026).** It replaces up to three cards (`different_sizes`,
   `different_pixel_sizes`, `missing_pixel_size`), which named pixels but not what matters for
@@ -214,6 +230,22 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **The report page's pictures are larger and drawn by the shared rendering code (roadmap A4,
+  owner decision 5 of 15 December 2026).** Up to 512 pixels a side instead of 320, and each pixel
+  is now the average of the image pixels it stands for, not one of them, so fine texture is no
+  longer grainy. Images are reduced by a whole number, so an image of 1,080 pixels is shown at 360
+  pixels, and its middle with mask outlines at 270. The grey range follows these averages, so it
+  can differ a little from earlier pages; pictures that are compared still share one range, and
+  one that is dim on it says that a weak signal can still look black. A block holding a pixel
+  without a number (NaN or infinity) is magenta and the caption counts them. An image without one
+  of the masks outlined on the others says so. Whole slides are read in parts, so a slide's
+  picture is no longer refused for its mask's size. Limits: 320 kB a picture (was 120), 2.4 MB for
+  all (was 1.2); a picture over its limit is made smaller while there is room for it, and gives its size. When a
+  large run's page would pass 8 MB, pictures are left out before any plot. The notebook links a
+  page of up to 5 MB (was 4). While the pictures are made, the notebook and the command line say
+  which one. No measured value or output table changes. Contract §9.5.
+
+
 - **Reads and statistics for other bricks are ready for Z-stacks (Spec ADR 0010 VC6, VC8, VC9;
   roadmap C3, part 4b).** New in `RunInputs`: `read_mask_volume`, `image_qc`,
   `require_plane_statistics` and `for_image` (one image's rows, for a worker process); `histograms`
@@ -223,6 +255,15 @@ v0.5.1: no run before v0.5.1 is read.)
   **`RunInputs.records` is now internal:** use `histograms(fovs)`, and `for_image(fov)` instead of
   `dataclasses.replace(inputs, records=...)`. A run still refuses Z-stacks, and nothing changes for
   flat images or in the output files.
+- **Breaking (API): resolver contract version 5 (Spec ADR 0002 AR12, ADR 0010; roadmap C3, part
+  5).** A request can name the images it uses (`Request.fov_subset`, by FOV key) and the Z planes it
+  reads (`Request.z_indices`), and `Provenance.fov_scope` records both with a `scope_digest`. New
+  refusals: `A_FOV_NOT_IN_RUN` and `A_Z_INDEX_NOT_IN_IMAGE`; a Z-stack asked for as planes without
+  `z_indices` is `A_VOLUME_NOT_SUPPORTED`. `A_SCOPE_INCOMPLETE` now names `fov_subset` as the fix. A
+  brick's entry record holds `fov_scope`, so an output over other images is not reused (the order they
+  are named in does not matter), and the refusal says how many images each covers. Version 4 was
+  never released. A brick must accept exactly `{5}` when it moves its pin. A run still refuses
+  Z-stacks; on flat images a request that names neither selects what it did before.
 - **A run stops before any image is read when the installed morphobricks-normalization does not fit**
   (`normalization_does_not_fit`): the run it would write could not be opened. A manifest of a later
   version now says to update first, not to run again over it (so does an image QC table of a later

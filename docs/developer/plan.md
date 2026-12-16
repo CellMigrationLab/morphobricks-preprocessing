@@ -1809,8 +1809,7 @@ Raised during review; to be decided before the milestones that need them:
     are CellPatcher's with the brick no longer named; `ScalingFit.record()`'s `settings` is
     normalization's `to_settings()["common"]` (its `to_dict()` is deprecated in v0.9.0), so
     MorphoFeature keeps its own D67 settings in its record to stay byte-identical (T2); the
-    record's `scope_digest` waits for the resolver contract version 4 (ADR 0002 AR12), not yet in
-    preprocessing; a FOV key the run does not have is a `ValueError`.
+    record has no `scope_digest` (ADR 0002 AR12): the fit is not given the request it belongs to; a FOV key the run does not have is a `ValueError`.
 92. Should `RUN_FOLDER_STALE` tell an image that was only touched from one whose content
     changed, and can a caller ask `RunInputs.open` for content verification? *Decided (owner,
     1 December 2026; MorphoFeature dropped its own diagnosis in
