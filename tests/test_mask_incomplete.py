@@ -348,7 +348,7 @@ def test_a_damaged_part_of_a_mask_read_in_parts_says_what_to_do_once(tmp_path):
     assert str(found.value).lower().count(" again") == 1
 
 
-def test_a_tiff_file_without_an_image_is_refused_by_name(tmp_path):
+def test_a_tiff_file_without_an_image_is_refused_by_name(tmp_path, caplog):
     root, masks = tmp_path / "exp", tmp_path / "masks"
     write_data(root / "ctrl/a.tif", DATA[0], "YX")
     path = masks / "Cells/ctrl/a.tif"
@@ -360,8 +360,9 @@ def test_a_tiff_file_without_an_image_is_refused_by_name(tmp_path):
     mask = MaskFile("", "", "Cells/ctrl/a.tif", FOLDER, (64, 48), np.dtype(np.uint16), "YX")
     with pytest.raises(ValueError, match=said):
         read_mask(mask, masks, root)
+    caplog.set_level("DEBUG", logger="morphobricks_preprocessing")
     (issue,) = preflight(root, masks_folder=masks).masks.issues
-    assert issue.code == "unreadable_mask" and "it holds no image" in repr(issue)
+    assert issue.code == "unreadable_mask" and "it holds no image" in caplog.text
 
 
 def test_a_complete_mask_whose_header_gives_too_many_bytes_is_refused(tmp_path):
