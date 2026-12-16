@@ -14,9 +14,10 @@ Preprocessing at Stable 2:
 
 - **reports** what it recorded and checked, in one HTML report (`report.html`) written by every
   route;
-- **tags 2-D and 3-D data**: a Z-stack is described, calibrated and recorded as a volume, never
-  refused at the description step; preprocessing computes no histogram, normalization or QC for a
-  volume, and hands it only to a consumer that accepts it (Spec ADR 0010);
+- **opens Z-stacks** (owner, 16 December 2026): a Z-stack is described, calibrated and recorded
+  as a volume, never refused at the description step, and handed only to a consumer that accepts
+  it (Spec ADR 0010). A run reads every plane once more to check it. The report shows the middle
+  plane and a maximum projection, both marked "for orientation only". Test data: public Z-stacks;
 - **reads the requirements of the downstream brick or analysis pipeline** when the user names
   one: its consumer manifest says whether it accepts planes, volumes or mixed runs and which axes
   it needs calibrated, and a mismatch is refused early, naming the consumer (Spec ADR 0009);
@@ -27,6 +28,8 @@ Preprocessing at Stable 2:
   dead ends, Flow IDs, role tags;
 - has a **notebook tested on Colab, JupyterLab and LabConstrictor**, without leftover display code;
 - has **no open bug that can change a result or lose data**;
+- keeps its **run settings in `[common]` and `[entry]`** (Spec ADR 0013, amended 16 December 2026),
+  like the other bricks in the same release;
 - has **one tagged commit** that the README, the notebooks' `RELEASE_REF` and the release notes
   name.
 
@@ -182,7 +185,7 @@ Now:      A1 lab datasets                      F confirm, then fix
           B5 review
           C1 consumer manifest, then C2
 
-Blocked:  C0 (MorphoFeature P-2)    then C3, C4, C6, C7, A2
+Next:     C3, C4, C6, C7, A2 (Z-stacks, in Stable 2; C0 merged)
           Spec adopts #118          then E1-E5
 
 Last:     H1-H4, after every other item
@@ -194,9 +197,19 @@ Last:     H1-H4, after every other item
 2. Large slides in Stable 2: G1-G4 and A3 now, or after? (14 Dec 2026: G1-G4 and A3 are in Stable 2)
 3. Reopen #294 for the SVS baseline step? (Decided 12 December 2026: yes, `.svs` only.)
 4. The ADR 0005 BM15 amendment for the tiled tissue mask (B4). (Accepted 13 December 2026.)
-5. Spec #118: accept it, and before or after Stable 2?
-6. Blocking documentation gates at the release (H3)?
-7. Whether the 0.10.2 tag ships first, with Stable 2 as the next minor after it.
+5. Spec #118: accept it, and before or after Stable 2? (15 Dec 2026: an automatic dead-code check
+   after Stable 2; the 15 unused functions are removed in Stable 2; Flow IDs in docstrings after
+   Stable 2.)
+6. Blocking documentation gates at the release (H3)? (15 Dec 2026: yes, at a release, not every PR.)
+7. Whether the 0.10.2 tag ships first, with Stable 2 as the next minor after it. (15 Dec 2026: no
+   0.10.2 tag; Stable 2 is the next minor.)
+8. Z-stacks: refused in Stable 2, or opened? (16 Dec 2026: opened in Stable 2.)
+9. In Stable 2 (16 Dec 2026): quality values of images read in parts do not depend on the memory
+   limit; missing OME-Zarr chunks are counted, warned for images and reported for masks (#739); a
+   run folder made by a newer version is refused by `run` (Spec #138).
+10. After Stable 2 (16 Dec 2026): reading linked OME-TIFF sets directly (they are refused now);
+    full-size stain maps (#714). The small image copies stay unused. CCITT (fax) TIFFs: missing
+    rows cannot be detected, a documented limit.
 
 ### Not in Stable 2
 
