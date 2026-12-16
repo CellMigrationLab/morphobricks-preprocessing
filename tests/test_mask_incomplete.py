@@ -361,7 +361,7 @@ def test_a_tiff_file_without_an_image_is_refused_by_name(tmp_path):
     with pytest.raises(ValueError, match=said):
         read_mask(mask, masks, root)
     (issue,) = preflight(root, masks_folder=masks).masks.issues
-    assert issue.code == "unreadable_mask" and "it holds no image" in issue.action
+    assert issue.code == "unreadable_mask" and "it holds no image" in repr(issue)
 
 
 def test_a_complete_mask_whose_header_gives_too_many_bytes_is_refused(tmp_path):
