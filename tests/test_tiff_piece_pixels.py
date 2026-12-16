@@ -12,7 +12,7 @@ import pytest
 import tifffile
 
 from described_tree import check_masks, run_described
-from morphobricks_preprocessing import prefill_mapping
+from morphobricks_preprocessing import prefill_mapping, tiff_pieces
 from morphobricks_preprocessing.mask_lineage import read_written
 from morphobricks_preprocessing.masks import MaskFile, read_mask_file
 from morphobricks_preprocessing.masks.window import read_mask_window
@@ -240,3 +240,195 @@ def test_forms_other_writers_use_are_read(tmp_path, codec):
             )  # fmt: skip
         with tifffile.TiffFile(path) as tif:
             np.testing.assert_array_equal(page_array(tif.pages[0], path), expected)
+
+
+def _change_tags(path, **values):
+    with tifffile.TiffFile(path, mode="r+") as tif:
+        for name, value in values.items():
+            tif.pages[0].tags[name].overwrite(value)
+
+
+def _tables(path):
+    with tifffile.TiffFile(path) as tif:
+        return tif.pages[0].dataoffsets, tif.pages[0].databytecounts
+
+
+def _without_tables(path):
+    """Rename both strip tables to private tags, as if the header had never held them."""
+    content = bytearray(path.read_bytes())
+    with tifffile.TiffFile(path) as tif:
+        for number, code in enumerate((273, 279)):
+            where = tif.pages[0].tags[code].offset
+            content[where : where + 2] = (60000 + number).to_bytes(2, "little")
+    path.write_bytes(content)
+
+
+LISTS = r"its header lists \d+ of its \d+ strips or tiles"
+EVERY_ROUTE = {
+    **IMAGE_ROUTES,
+    "mask file": read_mask_file,
+    "written mask": lambda path: read_written(path, "YX"),
+}
+
+
+@pytest.mark.parametrize("route", EVERY_ROUTE)
+@pytest.mark.parametrize("codec", ["zlib", None])
+@pytest.mark.parametrize("missing", ["offsets and counts", "counts", "tables"])
+def test_a_page_whose_header_does_not_list_every_piece_is_refused(tmp_path, route, codec, missing):
+    """Without this check the pixels of the pieces not listed were whatever was in memory."""
+    path = tmp_path / "a.tif"
+    tifffile.imwrite(
+        path, DATA, compression=codec, rowsperstrip=10, photometric="minisblack",
+        metadata={"axes": "YX"},
+    )  # fmt: skip
+    EVERY_ROUTE[route](path)
+    offsets, counts = _tables(path)
+    if missing == "tables":
+        _without_tables(path)
+    else:
+        _change_tags(path, StripByteCounts=counts[:-1])
+        if missing != "counts":
+            _change_tags(path, StripOffsets=offsets[:-1])
+    with pytest.raises((PlaneReadError, ValueError), match=rf"a\.tif .*{LISTS}"):
+        EVERY_ROUTE[route](path)
+
+
+@pytest.mark.parametrize("codec", ["zlib", None])
+def test_a_page_whose_header_lists_a_piece_too_many_is_read(tmp_path, codec):
+    path = tmp_path / "a.tif"
+    how = {"compression": codec, "rowsperstrip": 10, "photometric": "minisblack"}
+    tifffile.imwrite(path, DATA, metadata={"axes": "YX"}, **how)
+    offsets, counts = _tables(path)
+    _change_tags(path, StripOffsets=(*offsets, offsets[-1]), StripByteCounts=(*counts, counts[-1]))
+    for route in ("plane", "window", "mask file", "written mask"):
+        np.testing.assert_array_equal(EVERY_ROUTE[route](path), DATA, err_msg=route)
+
+
+@pytest.mark.parametrize("change", ["rows per strip", "byte count"])
+def test_one_uncompressed_strip_with_a_wrong_header_value_is_read(tmp_path, change):
+    """The strip holds the whole page, and its pixels follow each other whatever the header says."""
+    path = tmp_path / "a.tif"
+    tifffile.imwrite(path, DATA, photometric="minisblack", metadata={"axes": "YX"})
+    if change == "rows per strip":
+        _change_tags(path, RowsPerStrip=10)
+    else:
+        _change_tags(path, StripByteCounts=DATA.size // 2)
+    for route in ("plane", "mask file", "written mask"):
+        np.testing.assert_array_equal(EVERY_ROUTE[route](path), DATA, err_msg=route)
+    if change == "byte count":
+        np.testing.assert_array_equal(IMAGE_ROUTES["window"](path), DATA)
+    else:
+        with pytest.raises(PlaneReadError, match=LISTS):  # its strips have no place of their own
+            IMAGE_ROUTES["window"](path)
+
+
+def _uncompressed_tiles(path, pieces):
+    """Write uncompressed tiles of any length: their stored bytes as they are, then the header."""
+    with tifffile.TiffWriter(path) as tif:
+        tif.write(
+            iter([piece.tobytes().ljust(512, b"\0") for piece in pieces]),
+            shape=DATA.shape, dtype=np.uint8, photometric="minisblack", tile=(32, 16),
+            metadata={"axes": "YX"},
+        )  # fmt: skip
+    _change_tags(path, TileByteCounts=tuple(piece.size for piece in pieces))
+    return path
+
+
+TILES = [DATA[y : y + 32, x : x + 16] for y in (0, 32) for x in (0, 16)]
+
+
+@pytest.mark.parametrize("route", EVERY_ROUTE)
+def test_an_uncompressed_tile_with_half_its_rows_is_refused(tmp_path, route):
+    """The windows gave the pixels that follow the tile in the file: those of the next tile."""
+    path = _uncompressed_tiles(tmp_path / "a.tif", [TILES[0], TILES[1][:16], *TILES[2:]])
+    with pytest.raises((PlaneReadError, ValueError), match=rf"a\.tif .*{SHORT}"):
+        EVERY_ROUTE[route](path)
+
+
+def test_uncompressed_edge_tiles_stored_without_their_part_outside_are_read(tmp_path):
+    """The lower tiles hold the 8 rows inside the page only; then also a tile cut in its width."""
+    path = _uncompressed_tiles(tmp_path / "a.tif", TILES)
+    for route in ("plane", "window", "cached window", "mask file"):
+        np.testing.assert_array_equal(EVERY_ROUTE[route](path), DATA, err_msg=route)
+    narrow = DATA[:32, :24]
+    tiles = [narrow[:, :16], narrow[:, 16:]]
+    with tifffile.TiffWriter(path) as tif:
+        tif.write(
+            iter([tile.tobytes().ljust(512, b"\0") for tile in tiles]),
+            shape=narrow.shape, dtype=np.uint8, photometric="minisblack", tile=(32, 16),
+            metadata={"axes": "YX"},
+        )  # fmt: skip
+    _change_tags(path, TileByteCounts=(512, 256))
+    np.testing.assert_array_equal(read_plane(path, YX).pixels, narrow)
+    window = read_window(path, YX, bounds=(3, 31, 10, 24), channels=[0])[0]
+    np.testing.assert_array_equal(window, narrow[3:31, 10:24])
+
+
+IMAGE_ENCODERS = {
+    "lerc": lambda a: imagecodecs.lerc_encode(a, level=0),
+    "jpeg2000": lambda a: imagecodecs.jpeg2k_encode(a, level=0),
+    "png": imagecodecs.png_encode,
+    "jpegxl": lambda a: imagecodecs.jpegxl_encode(a, lossless=True),
+    "webp": lambda a: imagecodecs.webp_encode(a, lossless=True),
+    "webp, old code": lambda a: imagecodecs.webp_encode(a, lossless=True),
+}
+
+
+@pytest.mark.parametrize("codec", IMAGE_ENCODERS)
+def test_a_short_piece_of_an_image_codec_is_refused(tmp_path, codec):
+    path = tmp_path / "a.tif"
+    webp = codec.startswith("webp")
+    pixels = np.stack([DATA] * 3, axis=-1) if webp else DATA
+    for rows in (40, 30):
+        pieces = [np.ascontiguousarray(p) for p in (pixels[:20], pixels[20:rows])]
+        with tifffile.TiffWriter(path) as tif:
+            tif.write(
+                iter([bytes(IMAGE_ENCODERS[codec](piece)) for piece in pieces]),
+                shape=pixels.shape, dtype=np.uint8, photometric="rgb" if webp else "minisblack",
+                compression=codec.split(",")[0], rowsperstrip=20, metadata=None,
+            )  # fmt: skip
+        if "old" in codec:
+            _change_tags(path, Compression=34927)
+        with tifffile.TiffFile(path) as tif:
+            if rows == 40:
+                np.testing.assert_array_equal(page_array(tif.pages[0], path), pixels)
+                continue
+            with pytest.raises((PlaneReadError, ValueError)):
+                page_array(tif.pages[0], path)
+
+
+def test_every_codec_tifffile_decodes_is_counted_compared_or_named_as_not_noticed():
+    """A codec a later tifffile adds must be put in one of the groups before it is read."""
+    decoded = set()
+    for code in range(1, 65536):
+        try:
+            tifffile.TIFF.DECOMPRESSORS[code]
+        except KeyError:
+            continue
+        decoded.add(code)
+    ccitt = {2, 3, 4}
+    counted = tiff_pieces._COUNTED_COMPRESSIONS
+    assert {1, 5, 8, 34887} <= decoded
+    assert decoded <= counted | set(tifffile.TIFF.IMAGE_COMPRESSIONS) | ccitt
+    assert not counted & (set(tifffile.TIFF.IMAGE_COMPRESSIONS) | ccitt)
+
+
+def test_a_grey_jpeg_page_and_series_have_the_shape_tifffile_gives(tmp_path):
+    pixels = np.add.outer(np.arange(64), np.arange(48)).astype(np.uint8)
+    tifffile.imwrite(
+        tmp_path / "a.tif", pixels, compression="jpeg", photometric="minisblack", metadata=None
+    )
+    _same_as_tifffile(tmp_path / "a.tif")
+
+
+def test_no_reader_returns_pixels_that_no_piece_filled(tmp_path, monkeypatch):
+    """A second safety: here the list of pieces itself loses one."""
+    path = _write(tmp_path / "a.tif", short=False)
+    gaps = r"its strips or tiles hold \d+ of 1280 pixels"
+    boxes = tiff_pieces._box_pieces
+    monkeypatch.setattr(tiff_pieces, "_box_pieces", lambda *args: list(boxes(*args))[:-1])
+    with pytest.raises(PlaneReadError, match=gaps):
+        IMAGE_ROUTES["window"](path)
+    monkeypatch.setattr(tiff_pieces, "_piece_count", lambda *args: 3)
+    with pytest.raises(PlaneReadError, match=gaps):
+        IMAGE_ROUTES["plane"](path)

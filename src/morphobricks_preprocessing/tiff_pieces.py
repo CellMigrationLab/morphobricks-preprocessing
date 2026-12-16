@@ -46,8 +46,14 @@ if TYPE_CHECKING:
 _JPEG_COMPRESSIONS = {6, 7, 33007, 34892}
 
 # TIFF compression codes whose decoder gives the stored bytes of a piece, of any length: none,
-# LZW, deflate, PackBits, LZMA, Zstandard. The other codecs give an image of their own size.
+# LZW, deflate, PackBits, LZMA, Zstandard.
 _BYTE_COMPRESSIONS = {1, 5, 8, 32946, 50013, 32773, 34925, 34926, 50000}
+# Codes whose decoder gives an image that tifffile takes as bytes too: LERC, an old WebP code.
+_ARRAY_COMPRESSIONS = {34887, 34927}
+_COUNTED_COMPRESSIONS = _BYTE_COMPRESSIONS | _ARRAY_COMPRESSIONS
+# Every other code: an image of its own size, which tifffile compares with the piece's
+# (``tifffile.TIFF.IMAGE_COMPRESSIONS``), or CCITT (2, 3, 4), whose decoders give every row asked
+# for, missing ones blank, and no count: a short CCITT piece is not noticed (contract §5).
 
 
 @dataclass(frozen=True)
@@ -181,6 +187,7 @@ def _read_tiff_box(
     keyframe = page.keyframe
     _, _, length, width, _ = (int(n) for n in keyframe.shaped)
     unit_rows, unit_cols = blocking.unit
+    placed = 0
     for index, top, left, z_in_piece in _box_pieces(keyframe, blocking, where, box):
         a, b = max(r0, top) - top, min(r1, top + unit_rows, length) - top
         ca, cb = max(c0, left) - left, min(c1, left + unit_cols, width) - left
@@ -188,6 +195,8 @@ def _read_tiff_box(
         for target, s in zip(targets, samples, strict=True):
             region = target[top + a - r0 : top + b - r0, left + ca - c0 : left + cb - c0]
             region[...] = keyframe.nodata if piece is None else piece[:, ca:cb, s]
+        placed += (b - a) * (cb - ca)
+    _refuse_gaps(placed, (r1 - r0) * (c1 - c0), path)
 
 
 def _box_pieces(
@@ -236,12 +245,13 @@ def _read_segment(
     compressed pieces are decoded whole (or taken from ``fetch``'s cache).
     """
     keyframe = page.keyframe
+    _piece_count(page, path)
     offset, count = int(page.dataoffsets[index]), int(page.databytecounts[index])
     if offset == 0 or count == 0:
         return None
     _check_piece_extent(page, index, path)
     a, b = rows
-    if blocking.partial_rows:
+    if blocking.partial_rows and _whole_rows(page, index, path):
         fh = page.parent.filehandle
         unit_rows, unit_cols = blocking.unit
         per_row = blocking.row_nbytes // np.dtype(keyframe.dtype).itemsize
@@ -258,6 +268,60 @@ def _read_segment(
     else:
         segment = fetch(index, lambda: _decode_segment(page, index, path))
     return None if segment is None else segment[z, a:b]
+
+
+def _whole_rows(
+    page: tifffile.TiffPage | tifffile.TiffFrame, index: int, path: str | os.PathLike
+) -> bool:
+    """Return whether an uncompressed piece holds all its rows, each of its full width.
+
+    False for an edge tile stored without its part outside the page. The count of a page stored in
+    one run is not looked at: its pixels follow each other whatever the count says, and tifffile
+    reads them so.
+
+    Raises
+    ------
+    PlaneReadError
+        If the piece holds fewer bytes than its pixels take: what follows it in the file, often
+        the next tile, is not its own.
+    """
+    keyframe = page.keyframe
+    if keyframe.is_contiguous:
+        return True
+    _, where, shape = keyframe.decode(None, index)  # no data: nothing is decoded
+    count = int(page.databytecounts[index])
+    try:
+        _refuse_short(keyframe, where, shape, count)
+    except ValueError as exc:
+        raise PlaneReadError(f"Part {index} of a page of {path} cannot be read: {exc}") from exc
+    return count >= _stored_nbytes(keyframe, shape)
+
+
+def _piece_count(page: tifffile.TiffPage | tifffile.TiffFrame, path: str | os.PathLike) -> int:
+    """Return how many strips or tiles a page has, refusing one whose header does not list them."""
+    expected = math.prod(page.keyframe.chunked)
+    listed = min(len(page.dataoffsets), len(page.databytecounts))
+    if listed < expected:
+        raise PlaneReadError(
+            f"A page of {path} cannot be read: its header lists {listed} of its {expected} strips "
+            "or tiles. The file is damaged or incomplete: copy it again from the original."
+        )
+    return expected
+
+
+def _check_tables(page: tifffile.TiffPage | tifffile.TiffFrame, path: str | os.PathLike) -> None:
+    """Refuse a page whose header does not list every strip or tile (:func:`_piece_count`).
+
+    A page stored in one run, which tifffile reads from its first offset, may list one strip that
+    holds all of it (some writers give another number of rows per strip), or be a MetaMorph or
+    Zeiss LSM page, whose header lists the first plane only.
+    """
+    keyframe = page.keyframe
+    if keyframe.is_contiguous and len(page.databytecounts):
+        whole = len(page.databytecounts) == 1 and int(page.databytecounts[0]) >= keyframe.nbytes
+        if whole or keyframe.is_stk or keyframe.is_lsm:
+            return
+    _piece_count(page, path)
 
 
 def _decode_segment(
@@ -304,7 +368,7 @@ def _decode_segment(
         except ValueError as exc:  # refused by libjpeg, with nothing else tried
             raise PlaneReadError(f"Part {index} of a page of {path} cannot be read: {exc}") from exc
     try:
-        if int(keyframe.compression) in _BYTE_COMPRESSIONS:
+        if int(keyframe.compression) in _COUNTED_COMPRESSIONS:
             return _decode_bytes(keyframe, data, index)
         segment, _, _ = decode(data, index, **kwargs)
     except Exception as exc:  # decoding errors come from many codecs
@@ -328,6 +392,7 @@ def _decode_bytes(keyframe: tifffile.TiffPage, data: bytes, index: int) -> np.nd
     _, where, shape = keyframe.decode(None, index)  # no data: nothing is decoded
     bits = keyframe.bitspersample
     regular = bits in (8, 16, 32, 64) and int(keyframe.sampleformat) != 5
+    regular = regular and int(keyframe.compression) in _BYTE_COMPRESSIONS
     regular = (
         regular
         and keyframe.fillorder == 1
@@ -341,13 +406,9 @@ def _decode_bytes(keyframe: tifffile.TiffPage, data: bytes, index: int) -> np.nd
         rows = shape[1] if keyframe.is_tiled else keyframe.rowsperstrip  # extra rows are cut
         largest = math.prod((shape[0], rows, *shape[2:])) * np.dtype(keyframe.dtype).itemsize
         raw = tifffile.TIFF.DECOMPRESSORS[int(keyframe.compression)](data, out=largest)
-    found, expected = len(raw), _stored_nbytes(keyframe, shape)
-    if found < expected and found not in _edge_nbytes(keyframe, where, shape):
-        raise ValueError(
-            f"it holds {found} of {expected} bytes of pixels. The file is damaged or incomplete: "
-            "copy it again from the original"
-        )
-    if not regular or found < expected:
+    found = memoryview(raw).nbytes
+    _refuse_short(keyframe, where, shape, found)
+    if not regular or found < _stored_nbytes(keyframe, shape):
         del raw  # as much memory as tifffile alone
         return keyframe.decode(stored, index)[0]
     dtype = np.dtype(keyframe.parent.byteorder + np.dtype(keyframe.dtype).char)
@@ -356,6 +417,18 @@ def _decode_bytes(keyframe: tifffile.TiffPage, data: bytes, index: int) -> np.nd
     if keyframe.predictor == 2:
         piece = tifffile.TIFF.UNPREDICTORS[2](piece, axis=-2, out=piece)
     return piece
+
+
+def _refuse_short(
+    keyframe: tifffile.TiffPage, where: Sequence[int], shape: Sequence[int], found: int
+) -> None:
+    """Raise a ValueError for a piece of ``found`` bytes of pixels that is missing some."""
+    expected = _stored_nbytes(keyframe, shape)
+    if found < expected and found not in _edge_nbytes(keyframe, where, shape):
+        raise ValueError(
+            f"it holds {found} of {expected} bytes of pixels. The file is damaged or incomplete: "
+            "copy it again from the original"
+        )
 
 
 def _stored_nbytes(keyframe: tifffile.TiffPage, shape: Sequence[int]) -> int:
@@ -433,13 +506,16 @@ def page_array(page: tifffile.TiffPage | tifffile.TiffFrame, path: str | os.Path
     and a page of a byte codec are decoded piece by piece (:func:`read_page_pieces`); pixels
     stored in one uncompressed run, and the other codecs, are read by tifffile.
     """
+    keyframe = page.keyframe
+    empty = 0 in keyframe.shaped or keyframe.dtype is None
+    if not empty:
+        _check_tables(page, path)
     for index in range(len(page.dataoffsets)):
         _check_piece_extent(page, index, path)
-    keyframe = page.keyframe
     if keyframe.compression == JPEG:
-        return read_page_pieces(page, path)
-    in_one_run = keyframe.is_contiguous or 0 in keyframe.shaped or keyframe.dtype is None
-    if in_one_run or int(keyframe.compression) not in _BYTE_COMPRESSIONS:
+        return read_page_pieces(page, path).reshape(keyframe.shape)
+    in_one_run = keyframe.is_contiguous or empty
+    if in_one_run or int(keyframe.compression) not in _COUNTED_COMPRESSIONS:
         return page.asarray()
     file = page.parent.filehandle
     closed = file.closed  # another file of a multi-file OME-TIFF: opened for this read, as tifffile
@@ -464,6 +540,7 @@ def series_array(series: tifffile.TiffPageSeries, path: str | os.PathLike) -> np
         If a page is missing, or a strip or tile of one is missing pixels.
     """
     if series.dataoffset is not None:
+        _check_tables(series.keyframe, path)
         return series.asarray()
     pixels = np.empty((len(series.pages), *series.keyframe.shape), series.dtype)
     for number, page in enumerate(series.pages):
@@ -487,7 +564,7 @@ def read_page_pieces(
     result = np.empty(keyframe.shaped, dtype=keyframe.dtype)
     depth, length, width = keyframe.imagedepth, keyframe.imagelength, keyframe.imagewidth
 
-    def place(index: int) -> None:
+    def place(index: int) -> int:
         empty = int(page.dataoffsets[index]) == 0 or int(page.databytecounts[index]) == 0
         segment = None if empty else _decode_segment(page, index, path, lock)
         _, (s, d, h, w, _), shape = keyframe.decode(None, index)  # where the piece goes
@@ -496,9 +573,22 @@ def read_page_pieces(
             result[where] = keyframe.nodata
         else:
             result[where] = segment[: depth - d, : length - h, : width - w]
+        return result[where].size
 
-    pieces, lock = range(len(page.dataoffsets)), threading.Lock()  # one read at a time
+    pieces, lock = range(_piece_count(page, path)), threading.Lock()  # one read at a time
     with ThreadPoolExecutor(max(1, int(keyframe.maxworkers))) as pool:
-        for _ in pool.map(place, pieces):
-            pass
+        placed = sum(pool.map(place, pieces))
+    _refuse_gaps(placed, result.size, path)
     return result
+
+
+def _refuse_gaps(placed: int, wanted: int, path: str | os.PathLike) -> None:
+    """Refuse an array that the pieces did not fill: the rest would be whatever was in memory.
+
+    The pieces of a page never overlap, so their sizes add up to the array's when it is full.
+    """
+    if placed != wanted:
+        raise PlaneReadError(
+            f"A page of {path} cannot be read: its strips or tiles hold {placed} of {wanted} "
+            "pixels. The file is damaged: copy it again from the original."
+        )

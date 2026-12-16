@@ -163,8 +163,11 @@ image does not have left out, the channel ID from the description, `;`-separated
 sorted order and then in the order the planes are read; once a channel fails the image's
 remaining planes are still measured so that every failed one is named, and none of its rows is
 staged. A TIFF strip or tile that decodes to fewer pixels than its place in the page is such a
-failure, with every version of `tifffile` (#723; from 2026.11.12 it fills them with zeros). An image that cannot be read plane by plane at all (or, with content verification,
-hashed) is named with its cause alone (`<image>: <cause>`). The message names at most 20 failed
+failure, with every version of `tifffile` (#723; from 2026.11.12 it fills them with zeros),
+and so is a page whose header does not list all its strips or tiles. One exception: missing rows of
+a black-and-white image or mask with CCITT (fax) compression are read as zeros, with every version
+of `tifffile`, because its decoder does not say how many rows it found. An image that cannot be
+read plane by plane at all (or, with content verification, hashed) is named with its cause alone (`<image>: <cause>`). The message names at most 20 failed
 planes per image, in that order, followed by `and <N> more in <image>` and "The run report lists
 every failed plane." (owner decision of 17 November 2026); the run report lists every one under
 `unreadable_planes` (image: every failed plane, the same for any number of workers). The issue's
