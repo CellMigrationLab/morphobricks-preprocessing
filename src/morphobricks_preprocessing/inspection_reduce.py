@@ -7,7 +7,8 @@ public module bricks import; the names here are re-exported there):
   ``ceil(H / f) × ceil(W / f)``. Block ``(i, j)`` is rows ``i·f`` to ``(i+1)·f`` and columns
   ``j·f`` to ``(j+1)·f``, cut by the bottom and right edges.
 - **Area average** (:func:`reduce_windows`): the mean of each block, float64 sums added in a
-  fixed order (block offsets row by row), so windows give the bytes of the whole array. With
+  fixed order (block offsets row by row), so windows give the bytes of the whole array; whole
+  numbers are summed exactly, in any order, with the same result. With
   ``undefined="nan"`` a NaN pixel is undefined: the mean is of the block's defined pixels and
   ``Reduced.defined`` is their share; a block without one is undefined (its value NaN).
 - **Majority** (:func:`reduce_class_windows`): each block takes the declared class with the
@@ -34,6 +35,8 @@ AXES = ("CYX", "YXC")
 """The axes a 3-D array may declare; a 2-D array is ``YX`` and needs none."""
 UNDEFINED_MODES = ("refuse", "nan")
 """``"refuse"``: a NaN is refused (the default). ``"nan"``: a NaN pixel is undefined."""
+EXACT = 2**53
+"""Whole numbers up to this size are exact in float64: a block's sum stays below it."""
 MAX_CLASSES = 256
 """Declared classes of a class image at most: more is a label image, never drawn as classes."""
 
@@ -199,6 +202,26 @@ def _add(total: np.ndarray, part: np.ndarray, by: int, bx: int) -> None:
         np.add(target, part, out=target)
 
 
+def _whole_number_sums(window: np.ndarray, factor: int) -> np.ndarray | None:
+    """Return the block sums of a ``(C, h, w)`` window of booleans or integers, or None.
+
+    The sums :func:`_offsets` gives, bit for bit, in a fraction of the time: both are exact
+    while no sum can pass :data:`EXACT`. None when one could (64-bit integers), and for floats,
+    whose sums depend on the order of the additions.
+    """
+    kind, bits = window.dtype.kind, 8 * window.dtype.itemsize
+    if kind not in "bui" or 2**bits * factor**2 > EXACT:
+        return None
+    height, width = window.shape[1:]
+    starts = np.arange(0, width, factor)
+    sums = np.empty((window.shape[0], -(-height // factor), len(starts)), np.float64)
+    for channel, plane in zip(sums, window, strict=True):
+        for row, y in enumerate(range(0, height, factor)):
+            line = plane[y : y + factor].sum(axis=0, dtype=np.int64)
+            channel[row] = np.add.reduceat(line, starts)
+    return sums
+
+
 def _assemble(
     grid: Grid,
     windows: Iterable[tuple[Bounds, np.ndarray]],
@@ -348,14 +371,21 @@ def reduce_on(
     """
     _check_undefined(undefined)
     sums: list[np.ndarray] = []
+    pixels = _block_pixels(grid)
 
-    def prepare(pixels: object, what: str) -> np.ndarray:
-        return _as_channels(pixels, what, axes, undefined)
+    def prepare(given: object, what: str) -> np.ndarray:
+        return _as_channels(given, what, axes, undefined)
 
     def add(window: np.ndarray, by: int, bx: int) -> None:
         if not sums:
             sums.extend(np.zeros((window.shape[0], *grid.shape)) for _ in range(2))
         total, count = sums
+        whole = _whole_number_sums(window, grid.factor)
+        if whole is not None:
+            _add(total, whole, by, bx)
+            rows, columns = whole.shape[1:]
+            _add(count, pixels[None, by : by + rows, bx : bx + columns], by, bx)
+            return
         for part in _offsets(window, grid.factor):
             if undefined == "nan" and part.dtype.kind == "f":
                 known = ~np.isnan(part)
@@ -369,7 +399,7 @@ def reduce_on(
     total, count = sums
     with np.errstate(invalid="ignore", divide="ignore"):
         means = np.where(count > 0, total / np.where(count > 0, count, 1.0), np.nan)
-    share = None if undefined == "refuse" else count / _block_pixels(grid)
+    share = None if undefined == "refuse" else count / pixels
     for array in (means, share):
         if array is not None:
             array.setflags(write=False)

@@ -5,12 +5,12 @@ import tracemalloc
 import numpy as np
 import pytest
 
+from morphobricks_preprocessing import inspection_reduce
 from morphobricks_preprocessing.inspection_display import (
     Mark,
     bands,
     box_grid,
     draw,
-    halved,
     read_labels,
     read_shown,
     shared_limits,
@@ -45,8 +45,6 @@ def noise(dtype, shape=(37, 29)):
 
 @pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.int16, np.float32, np.float64])
 def test_an_ordinary_image_is_drawn_as_an_inspection_thumbnail_of_that_size(monkeypatch, dtype):
-    from morphobricks_preprocessing import inspection_reduce
-
     plane = noise(dtype)
     (channel,) = shown(plane)
     monkeypatch.setattr(inspection_reduce, "MAX_SIDE", 8)
@@ -206,23 +204,106 @@ def test_masks_are_drawn_in_order_and_a_bad_block_stays_magenta():
 def test_fewer_grey_levels_keep_magenta_exact():
     plane = noise(np.float32)
     plane[0, 0] = np.nan
-    made = draw(shown(plane), levels=32).pixels
+    every, made = (draw(shown(plane), levels=n).pixels for n in (256, 32))
     assert tuple(made[0, 0]) == UNDEFINED_COLOUR
-    assert not (made[1:] & 0x07).any() and len(np.unique(made[1:])) <= 32
+    drawn = (every != UNDEFINED_COLOUR).any(axis=2)
+    greys = np.unique(made[drawn])
+    assert len(greys) <= 32 and {0, 255} <= set(greys.tolist())
+    step = 255 / 31  # each value takes the nearest level, up or down, never only down
+    moved = made[drawn].astype(int) - every[drawn]
+    assert np.abs(moved).max() <= step / 2 + 1 and moved.min() < 0 < moved.max()
 
 
-def test_half_the_size_keeps_every_mark_and_the_notes():
-    plane = noise(np.float32, (64, 64))
-    plane[63, 0] = np.nan
-    (channel,) = shown(plane, 16)
-    half = halved(channel)
-    assert half.reduced.grid.shape == (8, 8) and half.reduced.grid.factor == 8
-    magenta = (draw([half]).pixels == UNDEFINED_COLOUR).all(axis=2)
-    assert np.argwhere(magenta).tolist() == [[7, 0]]
-    assert draw([half]).note == draw([channel]).note
-    again = shown(plane, 8)[0].reduced.values
-    good = half.reduced.defined > 0
-    assert np.allclose(half.reduced.values[good], again[good])
+def test_a_cell_just_above_the_background_is_not_drawn_black():
+    dim, bright = np.full((2, 64, 64), 100.0)
+    dim[10:30, 10:30], bright[10:30, 10:30] = 125, 1100  # 2.5 % and 100 % of the range
+    channels = [shown(p, 64)[0] for p in (dim, bright)]
+    limits = shared_limits(channels)
+    made = draw(channels[:1], limits, levels=32).pixels
+    assert made[0, 0] == 0 < made[20, 20]
+    assert [c.faint(limits) for c in channels] == [True, False]
+    assert not channels[0].faint(None) and not shown(np.full((8, 8), np.nan))[0].faint(limits)
+
+
+@pytest.mark.parametrize("colour", [(255, 210, 60), (90, 220, 255), (129, 0, 0)])
+@pytest.mark.parametrize("grey", [0, 85, 200, 255])
+def test_a_light_tint_never_wraps_to_another_colour(colour, grey):
+    plane = np.full((8, 8), grey, np.uint8)
+    labels = np.zeros((8, 8), np.uint16)
+    labels[0, 0] = 1
+    made = draw(shown(plane), (0.0, 255.0), marks=[Mark(labels, colour, region=True)]).pixels
+    assert made[4, 4].tolist() == [min(255, grey // 2 + c) for c in colour]
+    assert made[0, 0].tolist() == [grey] * 3
+
+
+def test_an_outline_never_covers_a_magenta_block():
+    plane = noise(np.float32, (8, 8))
+    plane[2, 3] = np.nan  # on the outline of the object
+    labels = np.zeros((8, 8), np.uint16)
+    labels[2:6, 2:6] = 1
+    made = draw(shown(plane), marks=[Mark(labels, YELLOW)]).pixels
+    assert tuple(made[2, 3]) == UNDEFINED_COLOUR
+    assert tuple(made[2, 2]) == tuple(made[2, 4]) == YELLOW
+
+
+def test_a_bad_pixel_does_not_move_the_range_its_picture_shares():
+    clean, other = noise(np.float32), noise(np.float32) * 3
+    bad = clean.copy()
+    bad[0, 0], bad[36, 28] = np.nan, np.inf
+    kept = shown(bad)[0]
+    assert kept.limits() is not None and shared_limits([kept, shown(other)[0]]) == (
+        min(kept.limits()[0], shown(other)[0].limits()[0]),
+        shown(other)[0].limits()[1],
+    )
+
+
+def test_an_average_that_overflows_does_not_spoil_the_shared_range():
+    other = shown(noise(np.float64))[0]
+    huge = shown(np.where(np.eye(16) > 0, 1.6e308, 1.7e308))[0]
+    assert not np.isfinite(huge.limits()).all()
+    assert shared_limits([huge, other]) == other.limits() and shared_limits([huge]) is None
+    with pytest.raises(RenderError, match="not finite"):
+        draw([huge], other.limits())
+
+
+@pytest.mark.parametrize("factor", [1, 2, 3, 7, 16, 33])
+@pytest.mark.parametrize("place", [(0, 0), (-1, -1), (0, -1), (5, 3)])
+def test_a_bad_pixel_marks_its_own_block_at_every_reduction(factor, place):
+    plane = noise(np.float32, (7 * factor + 1, 8 * factor))
+    y, x = (n % size for n, size in zip(place, plane.shape, strict=True))
+    plane[y, x] = np.nan
+    (channel,) = shown(plane, rows=2 * factor + 1)
+    assert channel.reduced.grid.factor == factor
+    magenta = (draw([channel]).pixels == UNDEFINED_COLOUR).all(axis=2)
+    assert np.argwhere(magenta).tolist() == [[y // factor, x // factor]]
+
+
+def test_the_reader_s_own_error_passes():
+    class Broken(OSError):
+        pass
+
+    def read(_bounds):
+        raise Broken("the disk is gone")
+
+    box = (0, 8, 0, 8)
+    for reduce in (read_shown, read_labels):
+        with pytest.raises(Broken, match="the disk is gone"):
+            reduce(read, box, box_grid(box, 8), 4)
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [(np.uint32(1_234_567), "1234567"), (np.float64(0.1234567), "0.123457"), (-3.0, "-3")],
+)
+def test_a_flat_value_is_written_in_full_when_whole(value, text):
+    made = draw(shown(np.full((9, 9), value)))
+    assert made.note == f"flat: every finite value is {text}"
+
+
+def test_a_smaller_picture_is_reduced_by_the_factor_asked():
+    assert box_grid((0, 37, 0, 29), 8) == box_grid((0, 37, 0, 29), 8, 4)
+    smaller = box_grid((10, 47, 0, 29), 8, 6)
+    assert (smaller.source_shape, smaller.factor, smaller.shape) == ((37, 29), 6, (7, 5))
 
 
 def test_what_cannot_be_drawn_is_refused():
@@ -232,6 +313,11 @@ def test_what_cannot_be_drawn_is_refused():
             draw(channels)
     with pytest.raises(RenderError, match="no shared range"):
         draw([one] * 3, (0.0, 1.0))
+    with pytest.raises(RenderError, match="does not fit a picture"):
+        draw([one], marks=[Mark(np.zeros((4, 4), np.uint8), YELLOW)])
+    for levels in (0, 1, 257):
+        with pytest.raises(RenderError, match="2 to 256 grey levels"):
+            draw([one], levels=levels)
     with pytest.raises(RenderError, match="only integers and floats"):
         shown(np.zeros((8, 8), np.complex64))
 
@@ -254,3 +340,40 @@ def test_a_large_plane_is_never_held_whole():
         tracemalloc.stop()
     assert max(asked) == rows
     assert peak < shape[0] * shape[1] * 2 / 2  # the plane alone is 32 MiB
+
+
+SUMMED_FAST = [(kind, f) for kind in "?bBhHiI" for f in (1, 2, 3, 7, 16, 49)]
+SUMMED_FAST += [("B", 200), ("I", 200)]
+
+
+@pytest.mark.parametrize(("kind", "factor"), SUMMED_FAST)
+def test_whole_numbers_summed_fast_are_the_ordered_sums_bit_for_bit(monkeypatch, kind, factor):
+    dtype, rng = np.dtype(kind), np.random.default_rng(factor)
+    shape = (2, 2 * factor + 1 + factor // 2, 3 * factor)  # a last row of blocks cut short
+    low, high = (0, 1) if kind == "?" else (np.iinfo(dtype).min, np.iinfo(dtype).max)
+    planes = rng.integers(low, high, shape, dtype, endpoint=True)
+    planes[0, :factor, :factor] = high  # the largest sum a block of this type can have
+    planes[1, :factor, :factor] = low
+    grid = box_grid(whole(planes), 10_000, factor)
+    assert grid.factor == factor
+    height, width = shape[1:]
+    cuts = ((0, factor), (factor, height))
+    for undefined in ("refuse", "nan"):
+        windows = [((a, b, 0, width), planes[:, a:b]) for a, b in cuts]
+        fast = inspection_reduce.reduce_on(grid, windows, axes="CYX", undefined=undefined)
+        with monkeypatch.context() as m:
+            m.setattr(inspection_reduce, "_whole_number_sums", lambda *_: None)
+            slow = inspection_reduce.reduce_on(grid, windows, axes="CYX", undefined=undefined)
+        for one, other in zip(fast, slow, strict=True):
+            assert one.values.tobytes() == other.values.tobytes() and one.dtype == other.dtype
+            assert (one.defined is None) == (other.defined is None) == (undefined == "refuse")
+            if one.defined is not None:
+                assert one.defined.tobytes() == other.defined.tobytes()
+
+
+def test_only_sums_that_stay_exact_are_summed_fast():
+    sums = inspection_reduce._whole_number_sums
+    assert sums(np.zeros((1, 8, 8), np.uint32), 1448) is not None  # 2**32 * 1448**2 < 2**53
+    assert sums(np.zeros((1, 8, 8), np.uint32), 1449) is None
+    for kind in (np.int64, np.uint64, np.float16, np.float32):
+        assert sums(np.zeros((1, 8, 8), kind), 2) is None

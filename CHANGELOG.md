@@ -14,7 +14,8 @@ v0.5.1: no run before v0.5.1 is read.)
   5 of 15 December 2026).** `inspection_display` marks pixels without a number in magenta and
   counts them, says when an image is flat, shows a part of a plane, gives compared pictures one
   range and outlines masks without averaging them. Nothing uses it yet: the report page follows.
-  The files in `inspection/` are unchanged, byte for byte. Contract §23.1.
+  Averages of whole-number images are computed faster, with the same result bit for bit. The
+  files in `inspection/` are unchanged, byte for byte. Contract §23.1.
 
 
 - **The report page has one card about the size of the images, with their areas in µm² (owner

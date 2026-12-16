@@ -2435,10 +2435,10 @@ encoder, and:
 | Size and part | the longest side is the caller's limit, by one whole factor; a picture may show a part of the plane (`box`), reduced as that part alone; read in full-width bands of whole blocks, and the height of a band never changes a value |
 | Non-finite pixels | a block holding **at least one** NaN or infinity is drawn `UNDEFINED_COLOUR`, under every mask; they count in no average and no limit; the note gives their exact number in the part shown |
 | Flat images | when every finite source value is the same, the note gives it (the averages of an image that is not flat may be equal: then no such note) |
-| Compared pictures | one range, from the lowest low to the highest high limit of each (`shared_limits`) |
+| Compared pictures | one range, from the lowest low to the highest high finite limit of each (`shared_limits`). An average hides texture finer than its block, so compare images of similar size |
 | Colour | three channels as red, green and blue, each with its own limits |
-| Masks | labels are sampled (the first pixel of each block), never averaged: objects outlined, or what is outside a region darkened and tinted |
-| Grey levels | 256, or fewer for a smaller file; magenta stays exact |
+| Masks | labels are sampled (the first pixel of each block), never averaged: objects outlined, or what is outside a region darkened and tinted; a mask of another size than the picture is refused |
+| Grey levels | 2 to 256, fewer for a smaller file: each value takes the nearest level, black and white included; magenta stays exact |
 
 ## 24. Inspection outputs: the setting, the inventory, the folder (Spec ADR 0015 I1, I1a, I2)
 
