@@ -11,6 +11,7 @@ Both are found from the headers (:func:`other_files`) and refused (:func:`shared
 from __future__ import annotations
 
 import os
+import re
 import unicodedata
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
@@ -26,6 +27,8 @@ if TYPE_CHECKING:
 
 _NAMED = 5
 """How many files or images a message names."""
+_MICROMANAGER_TAG = 51123
+_FILE_NAME = re.compile(r"""\bFileName\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 
 
 def other_files(
@@ -60,6 +63,21 @@ def other_files(
             joined = os.path.join(folder, os.path.relpath(path, here))
             found.add(os.path.normpath(joined).replace(os.sep, "/"))
     return tuple(sorted(found))
+
+
+def read_with_others(tif: tifffile.TiffFile) -> bool:
+    """Return whether other files can change how this one opens, also files not there now.
+
+    So for an OME-TIFF header that names a file other than this one, for example because this one
+    was renamed, and for a Micro-Manager file (OME-TIFF or NDTiff), whose other files ``tifffile``
+    looks for in the folder.
+    """
+    if _MICROMANAGER_TAG in tif.pages.first.tags:
+        return True
+    if not tif.is_ome:
+        return False
+    named = _FILE_NAME.finditer(tif.ome_metadata or "")
+    return any((found[1] or found[2]) != tif.filename for found in named)
 
 
 def shared_image_issues(files: Iterable[TiffMetadata]) -> list[ValidationIssue]:
@@ -99,19 +117,18 @@ def _sharing(files: list[TiffMetadata]) -> list[list[TiffMetadata]]:
     """Return the groups of two or more files whose images have a stored file in common."""
     if not any(f.stored_in for f in files):
         return []
-    groups: list[tuple[set[str], list[TiffMetadata]]] = []
-    for f in files:
-        stored = {_key(path) for path in f.stored_in or (f.relative_path,)}
+    groups: dict[int, tuple[list[str], list[TiffMetadata]]] = {}
+    group_of: dict[str, int] = {}  # the group of each stored file
+    for number, f in enumerate(files):
+        stored = list({_key(path) for path in f.stored_in or (f.relative_path,)})
         members = [f]
-        apart = []
-        for other, others in groups:
-            if stored & other:
-                stored |= other
-                members = others + members
-            else:
-                apart.append((other, others))
-        groups = [*apart, (stored, members)]
-    return [members for _, members in groups if len(members) > 1]
+        for found in sorted({group_of[key] for key in stored if key in group_of}, reverse=True):
+            keys, others = groups.pop(found)
+            stored += keys
+            members = others + members
+        groups[number] = stored, members
+        group_of.update(dict.fromkeys(stored, number))
+    return [members for _, members in groups.values() if len(members) > 1]
 
 
 def _one_position(f: TiffMetadata) -> bool:
@@ -160,4 +177,4 @@ def _shared_issue(groups: list[list[TiffMetadata]]) -> ValidationIssue:
     )
 
 
-__all__ = ["other_files", "shared_image_issues"]
+__all__ = ["other_files", "read_with_others", "shared_image_issues"]

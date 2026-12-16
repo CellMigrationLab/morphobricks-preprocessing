@@ -339,6 +339,15 @@ def _no_progress(phase: str, done: int, total: int, path: str) -> None:
     """Report nothing (the default of :func:`preflight`'s ``progress``)."""
 
 
+def _alone(header: TiffMetadata) -> bool:
+    """Return whether a header depends on its own file only, so that it can be reused.
+
+    An image stored over several files does not, nor one that other files could join, nor one that
+    did not open: what it needs may be there now (#733).
+    """
+    return header.readable and not header.stored_in and not header.read_with_others
+
+
 def _inspected(
     root: Path,
     images: list[str],
@@ -361,8 +370,7 @@ def _inspected(
         report("headers", done, len(ordered), rel)
         before = current_fingerprint(root / rel) if bind else None
         kept = recorded.get(rel)
-        # The header of an image stored over several files depends on the other files too.
-        if before and kept and kept[0] == before and not kept[1].stored_in:
+        if before and kept and kept[0] == before and _alone(kept[1]):
             files.append(kept[1])  # the header read at this very fingerprint
             bound[rel] = before
             reused.append(rel)
