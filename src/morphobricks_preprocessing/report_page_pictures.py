@@ -116,6 +116,7 @@ class _Reader:
         self.entries = {e.relative_path: e for e in inputs.manifest.files}
         self.root, self.masks = root, masks
         self.verify, self.memory_limit = verify, inputs.manifest.settings.memory_limit
+        self.memo = ContentMemo()  # an unchanged image is hashed once, however often it is read
         self.outlined = outlined_masks(inputs)
         files = () if masks is None else masks.files
         self.mask_files = {(m.image, m.path): m for m in files}
@@ -128,8 +129,7 @@ class _Reader:
         """Return a shot's channels and its masks' labels, reduced at least ``least`` times."""
         entry = self.entries[shot.path]
         path, recorded = self.root / entry.relative_path, Fingerprint.recorded(entry)
-        memo = ContentMemo()
-        self._same(entry, path, recorded, memo, "changed since the run read it")
+        self._same(entry, path, recorded, "changed since the run read it")
         mapping = _mapping(entry)
         layout = plane_layout(path, mapping)
         depth = mapping.index_of("Z")
@@ -146,7 +146,7 @@ class _Reader:
         place = _Place(wanted, z, t, box, box_grid(box, SIDE, least))
         channels = self._channels(path, mapping, place, layout.dtype.itemsize)
         labels = [self._labels(shot, m.path, place) for m in shot.masks]
-        self._same(entry, path, recorded, memo, "changed while it was read")
+        self._same(entry, path, recorded, "changed while it was read")
         where = [f"{axis} {i}" for axis, i in (("Z", z), ("T", t)) if i is not None]
         drawn = {m.mask_id for m in shot.masks}
         missing = [m for m in self.outlined if m not in drawn] if drawn else []
@@ -199,13 +199,11 @@ class _Reader:
             )
         return tuple(found)
 
-    def _same(
-        self, entry: FileEntry, path: Path, recorded: Fingerprint, memo: ContentMemo, why: str
-    ) -> None:
+    def _same(self, entry: FileEntry, path: Path, recorded: Fingerprint, why: str) -> None:
         """Refuse an image that is not the one the run recorded."""
         if Fingerprint.of(path) != recorded:
             raise _Refused(f"it {why}")
-        if self.verify and current_content(path, memo) != entry.content_sha256:
+        if self.verify and current_content(path, self.memo) != entry.content_sha256:
             raise _Refused(f"its content {why}")
 
     def _labels(self, shot: Shot, path: str, place: _Place) -> np.ndarray:
@@ -256,9 +254,17 @@ def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Pic
 
 
 def _fitted(
-    reader: _Reader, shot: Shot, read: _Read, limits: tuple[float, float] | None
+    again: Callable[[Shot, int], _Read],
+    shot: Shot,
+    read: _Read,
+    limits: tuple[float, float] | None,
+    room: int,
 ) -> Picture:
-    """Return one shot's picture, read again at the next whole reduction that fits its limit."""
+    """Return one shot's picture, read ``again`` at the next whole reduction that fits its limit.
+
+    It is not read again when it would not fit the ``room`` left for all the pictures: a PNG
+    shrinks by its number of pixels at most.
+    """
     made, spare = _picture(shot, read, limits), 1.0
     if len(made.png) <= MAX_PNG:
         return made
@@ -268,7 +274,9 @@ def _fitted(
         factor, spare = max(factor, grid.factor + 1), 1.25
         if factor >= max(grid.source_shape):
             return Picture(shot, reason="its picture is over the size limit")
-        read = reader.read(shot, factor)
+        if len(made.png) * (grid.factor / factor) ** 2 > room:
+            return Picture(shot, reason=LEFT_OUT)
+        read = again(shot, factor)
         made = _picture(shot, read, limits)
     height, width = read.channels[0].reduced.grid.shape
     smaller = f"shown smaller, at {width} × {height} pixels, to keep the page small"
@@ -300,8 +308,9 @@ def read_pictures(
     the fingerprints bound to their headers). ``verify`` checks each image's content digest
     before and after its reads (the run itself does so last, for every image).
     ``roots`` are scrubbed from any reason. ``progress`` is called as ``progress(done, total,
-    path)`` before each picture is read, and once with an empty path at the end. A picture over
-    its size is read again at a larger reduction, beyond :data:`MAX_READS`.
+    path)`` before each picture is read, as the last one when it is read again, and once with
+    an empty path at the end. A picture over its size is read again at a larger reduction,
+    beyond :data:`MAX_READS`, while :data:`MAX_TOTAL_PNG` has room for it.
     """
     told = progress or (lambda *_: None)
     reader = _Reader(inputs, Path(root), masks, verify)
@@ -319,6 +328,11 @@ def read_pictures(
             read[shot.key] = reader.read(shot)
         except Exception as exc:  # noqa: BLE001 (any reader's error refuses one picture)
             pictures[shot.key] = _unread(shot, exc, roots)
+
+    def again(shot: Shot, least: int) -> _Read:
+        told(len(shots) - 1, len(shots), shot.path)
+        return reader.read(shot, least)
+
     total = 0
     for shot in shots:
         if shot.key not in read:
@@ -330,7 +344,9 @@ def read_pictures(
             for c in read[s.key].channels
         ]
         try:
-            made = _fitted(reader, shot, read[shot.key], shared_limits(together))
+            made = _fitted(
+                again, shot, read[shot.key], shared_limits(together), MAX_TOTAL_PNG - total
+            )
         except Exception as exc:  # noqa: BLE001 (as above; a smaller one is read again)
             made = _unread(shot, exc, roots, "not drawn")
         if made.png is not None and total + len(made.png) > MAX_TOTAL_PNG:

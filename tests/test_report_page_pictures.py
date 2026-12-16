@@ -18,6 +18,7 @@ from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing import testing
 from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.cli import main
+from morphobricks_preprocessing.content_memo import REUSE, ContentMemo
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
 from morphobricks_preprocessing.planes import PlaneMemoryError
@@ -323,6 +324,28 @@ def test_the_pictures_past_the_total_are_left_out_and_say_so(run, inputs, monkey
     many = [replace(shot, key=k) for k in "ab"]
     made = pictures.read_pictures(inputs, many, run.experiment, None)
     assert made["a"].png and made["b"].png is None and made["b"].reason == pictures.LEFT_OUT
+
+
+def test_a_picture_is_read_again_only_with_room_and_is_told_and_hashed_once(
+    run, inputs, monkeypatch
+):
+    entry = inputs.manifest.files[0]
+    many = [Shot(k, entry.relative_path, entry.channel_ids[:1]) for k in "abcd"]
+    whole = pictures.read_pictures(inputs, many[:1], run.experiment, None)["a"]
+    monkeypatch.setattr(pictures, "MAX_PNG", len(whole.png) - 1)
+    small = pictures.read_pictures(inputs, many[:1], run.experiment, None)["a"]
+    monkeypatch.setattr(pictures, "MAX_TOTAL_PNG", 2 * len(small.png))
+    memos, told = [], []
+    monkeypatch.setattr(pictures, "ContentMemo", lambda: memos.append(ContentMemo()) or memos[-1])
+    made = pictures.read_pictures(
+        inputs, many, run.experiment, None, verify=True, progress=lambda *c: told.append(c)
+    )
+    assert [made[k].png for k in "abcd"] == [small.png, small.png, None, None]
+    assert made["c"].reason == made["d"].reason == pictures.LEFT_OUT
+    path = entry.relative_path  # four reads, then two again: none for what has no room
+    assert told == [(i, 4, path) for i in (0, 1, 2, 3, 3, 3)] + [(4, 4, "")]
+    assert len(memos) == 1 and memos[0].hashed + memos[0].reused == 12
+    assert memos[0].hashed == (1 if REUSE else 12)
 
 
 def test_each_picture_is_told_before_it_is_read(run, inputs):

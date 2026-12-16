@@ -228,14 +228,14 @@ def draw(
     ------
     RenderError
         For another number of channels, grids that differ, limits for a colour picture, a mask
-        of another size than the picture, or ``levels`` outside 2 to 256.
+        of another size than the picture, or ``levels`` that is not a whole number from 2 to 256.
     """
     colour = len(channels) == len(COLOURS)
     if not (colour or len(channels) == 1) or len({c.reduced.grid for c in channels}) != 1:
         raise RenderError("a picture has one channel, or three of one size")
     if colour and limits is not None:
         raise RenderError("a colour picture has no shared range: each channel has its own")
-    if not 2 <= levels <= 256:
+    if not isinstance(levels, (int, np.integer)) or not 2 <= levels <= 256:
         raise RenderError(f"a picture has 2 to 256 grey levels, not {levels!r}")
     shape = channels[0].reduced.grid.shape
     if odd := [m.labels.shape for m in marks if m.labels.shape != shape]:

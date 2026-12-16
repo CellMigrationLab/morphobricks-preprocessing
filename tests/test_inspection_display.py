@@ -315,7 +315,7 @@ def test_what_cannot_be_drawn_is_refused():
         draw([one] * 3, (0.0, 1.0))
     with pytest.raises(RenderError, match="does not fit a picture"):
         draw([one], marks=[Mark(np.zeros((4, 4), np.uint8), YELLOW)])
-    for levels in (0, 1, 257):
+    for levels in (0, 1, 257, 32.5, 32.0):
         with pytest.raises(RenderError, match="2 to 256 grey levels"):
             draw([one], levels=levels)
     with pytest.raises(RenderError, match="only integers and floats"):

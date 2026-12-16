@@ -232,7 +232,7 @@ v0.5.1: no run before v0.5.1 is read.)
   without a number (NaN or infinity) is magenta and the caption counts them. An image without one
   of the masks outlined on the others says so. Whole slides are read in parts, so a slide's
   picture is no longer refused for its mask's size. Limits: 320 kB a picture (was 120), 2.4 MB for
-  all (was 1.2); a picture over its limit is made smaller, not left out, and gives its size. When a
+  all (was 1.2); a picture over its limit is made smaller while there is room for it, and gives its size. When a
   large run's page would pass 8 MB, pictures are left out before any plot. The notebook links a
   page of up to 5 MB (was 4). While the pictures are made, the notebook and the command line say
   which one. No measured value or output table changes. Contract §9.5.

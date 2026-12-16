@@ -247,7 +247,8 @@ named under the picture.
   512 px on the long side, by a whole reduction (a 1,080 px image is 360 px whole and 270 px with
   outlines); 31 grey levels, each value at the nearest (256 for a dim
   picture, whose few greys cost no more); 320 kB of PNG per picture, read again at the
-  next whole reduction that fits when over, and its caption gives its size; 2.4 MB in all. Raised
+  next whole reduction that fits when over, and its caption gives its size; 2.4 MB in all, and a
+  picture that cannot fit what is left of it is not read again. Raised
   with the shared rendering (A4) from 320 px, 120 kB and 1.2 MB: the report audit asked for larger
   pictures. With 64 levels, two of the ten audit runs would lose pictures or their size.
 - **Page limit:** 8 MiB. Over it, pictures are left out first, from the last one planned (the

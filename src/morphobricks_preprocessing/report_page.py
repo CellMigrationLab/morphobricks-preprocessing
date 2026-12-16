@@ -43,7 +43,7 @@ from .report_page_svg import fold_map, image_map
 ASSET = Path(__file__).with_name("report_assets") / "plotly-cartesian.min.js"
 MAX_PAGE_BYTES = 8 * 1024 * 1024
 """The page's size at most (design section 7); past it, pictures, then the figures, are left out."""
-NO_ROOM = "left out so that the page keeps its plots within its size limit"
+NO_ROOM = "left out to keep the page within its size limit"
 TITLE = "MorphoBricks preprocessing report"
 
 
