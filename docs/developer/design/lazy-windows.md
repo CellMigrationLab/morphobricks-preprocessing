@@ -165,7 +165,8 @@ are tifffile's and the standard library's); the whole-plane reader (`planes.read
 plane within the memory limit, the run's histograms, the conversion), whose estimate is not
 stated as an upper bound for any codec, so it reads every codec tifffile decodes, as before
 (for OME-Zarr, `planes.read_plane` and its reduced preview now count the window read's terms and
-bound the traced peak, #569; the run's histogram estimates are unchanged); the
+bound the traced peak, #569; the run's histogram estimates are unchanged, and a block of about
+one chunk can go over them, #721); the
 block reader's own estimate (`planes._tiff_piece_memory`, now sized from the series' largest
 piece) and `objects_read_plan`, not measured here. (The run's
 own worker plan, `plan_workers` and `max_ram`, is being fixed separately and is not part of this
@@ -175,6 +176,14 @@ cache_bytes`. Each `plan.memory_estimate` already counts the cache, and a window
 reader's `memory_limit` is refused before any pixel is read. A consumer that wants a window
 refused exactly when `RunInputs.read_window` refuses it opens the reader with `memory_limit =
 DEFAULT_MEMORY_LIMIT + cache_bytes` (MorphoFeature does).
+
+**Merged fetches of a sharded array** (#691). zarr 3.4 merges the stored byte ranges of a
+shard's chunks that lie within 1 MiB of each other into one fetch. A window over a few rows or
+columns of small chunks then held the stored bytes of chunks it never decodes: 1.61 times its
+estimate for a 64-row window of 128 px `uint8` chunks in 2048 px shards, 0.75 without merging
+(`zarr_input.without_coalescing`, now asked by every window, mask window and
+`read_xyc_plane`). The same chunks are decoded and the estimate is unchanged. zarr 3.1 does not
+merge.
 
 **zarr 3's threads** (#354). zarr 3 reads a chunk's file and decodes it in a pool of worker
 threads shared by every read. A worker keeps the call it ran (a chunk's compressed bytes and its

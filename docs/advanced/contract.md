@@ -693,7 +693,13 @@ It gives:
   `zarr_input.without_coalescing`), and the plan adds what any zarr read holds whatever its
   size (`window_memory.OPEN_BYTES`, as a window's does, so it holds under 1 MiB too). That plan
   bounds the read's traced peak (`tests/test_zarr_plane_memory.py`), and the plane is read
-  whole only when it fits the limit. A run's plan, with a histogram, is unchanged. Not
+  whole only when it fits the limit. Windows (`read_window`, a `WindowReader`, `read_mask_window`)
+  and every channel of a plane at once (`RunInputs.read_plane`) also fetch only the chunks they
+  decode (#691), so a sharded store stays within their plans (`tests/test_zarr_shard_memory.py`);
+  a plane's channels are read one after the other, each let go before the next (#692). A run's
+  plan, with a histogram, is unchanged: it counts each chunk once, while the stored and the
+  decoded chunk are both held, so with a memory limit of about twice one chunk a block can go
+  over it (1.04 to 1.17 times the plan measured on chunks that do not compress, #721). Not
   covered: whole TIFF planes read within the memory limit (`planes.read_plane` of a TIFF
   plane), and every read with a histogram (the run's histograms, the conversion, of TIFF or
   OME-Zarr planes), whose estimates are not stated as an upper bound for any codec;
