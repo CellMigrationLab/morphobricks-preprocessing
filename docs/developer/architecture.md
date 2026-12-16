@@ -175,6 +175,10 @@ comparability and declared masks. Nothing is guessed from names.
   stores whose chunks are too large for windowed reads. The design is
   [lazy-windows.md](design/lazy-windows.md). Consumers reach windows only through
   `RunInputs` (`run_inputs_window`).
+- **Statistics for other bricks.** `run_inputs_statistics` is the only way a consumer reads
+  histogram and QC rows (`histograms`, `image_qc`), and the only place that refuses them for a
+  volume. `for_image` gives a worker one image's rows. `run_inputs_planes` reads whole planes and
+  never chooses a slice of a Z-stack.
 - **Workers.** `run/workers.py` decides how many images a run reads at once, each image in one
   thread: `workers` (an integer or `"auto"`) and `max_ram`. By default it is `"auto"` under
   half the memory available when the run starts, falling back to one image at a time; an image
@@ -343,7 +347,8 @@ what to look at before the analysis, then the sections in the design's reading o
   `report_page.failure_page` and the publication goes on. `refresh_page` rewrites it after the
   mask step, under the lock.
 - `report_page_model.PageInputs` holds everything one page shows, all of one generation;
-  `report_page.render_page` renders it: the action cards (`report_page_actions`), the plots
+  `report_page.render_page` renders it: the action cards (`report_page_actions`; the one on the size of the images is
+  `report_page_size`), the plots
   (`report_page_svg`), the pictures (chosen by `report_page_shots`, read by
   `report_page_pictures`) and the sections in `report_page_*.py` and the shared
   kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.

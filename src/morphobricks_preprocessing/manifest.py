@@ -44,7 +44,7 @@ from .image_qc_record import recorded_image_qc
 from .lab_links import KEY as LAB_LINKS_KEY
 from .lab_links import recorded_lab_links
 from .manifest_checks import recorded_checks
-from .manifest_closed import closed_problem, recorded_small_copies
+from .manifest_closed import closed_problem, normalization_misfit, recorded_small_copies
 from .manifest_errors import ManifestFormatError as ManifestFormatError  # re-exported (moved)
 from .manifest_errors import ManifestSectionDigestsError as ManifestSectionDigestsError
 from .manifest_errors import ManifestUnitRecordError as ManifestUnitRecordError
@@ -510,7 +510,14 @@ def _recorded_description(value: object) -> dict | None:
 
 
 def write_manifest(manifest: RunManifest, path: str | os.PathLike) -> Path:
-    """Write a manifest as JSON, replacing the file only once writing succeeded."""
+    """Write a manifest as JSON, replacing the file only once writing succeeded.
+
+    One with keys of another normalization is never written. The check is here and not in
+    :meth:`RunManifest.to_dict`, which also compares a manifest read: an update must not make a
+    run unreadable.
+    """
+    if misfit := normalization_misfit():
+        raise ManifestFormatError(misfit)
     text = json.dumps(manifest.to_dict(), indent=2, ensure_ascii=False) + "\n"
     return write_text_atomic(path, text)
 

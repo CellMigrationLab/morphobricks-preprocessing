@@ -148,6 +148,22 @@ class Picture:
 
 
 @dataclass(frozen=True)
+class Action:
+    """One thing to look at: ``kind`` is a :data:`.report_kit.CHIPS` kind.
+
+    ``found`` says what was found, ``steps`` what to do, in order (plain text), ``body`` is
+    markup (plots, pictures, lists) and ``sections`` the page's sections it answers for.
+    """
+
+    kind: str
+    title: str
+    found: str
+    steps: tuple[str, ...]
+    body: str = ""
+    sections: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Curve:
     """One biological repeat's cumulative intensity distribution in one channel, thinned."""
 
@@ -276,6 +292,7 @@ __all__ = [
     "REFUSED",
     "RUN",
     "UNAVAILABLE",
+    "Action",
     "Curve",
     "DrawnMask",
     "Findings",

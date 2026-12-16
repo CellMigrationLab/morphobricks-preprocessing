@@ -146,6 +146,18 @@ def test_an_altered_qc_table_is_refused(run, tmp_path):
         recorded_page_inputs(out, run.experiment, ((), (None, "")))
 
 
+def test_a_qc_table_of_another_qc_version_is_not_shown_with_the_metrics_of_this_one(run, tmp_path):
+    out = tmp_path / "out"
+    _copy(run.output, out)
+    path = out / "run_manifest.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["image_qc"]["qc_version"] == data["image_qc"]["settings"]["qc_version"] == "1"
+    data["image_qc"]["qc_version"] = data["image_qc"]["settings"]["qc_version"] = "2"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ReportSourceError, match="is of QC version 2; .* explains QC version 1"):
+        recorded_page_inputs(out, run.experiment, ((), (None, "")))
+
+
 def test_a_mask_changed_after_validation_is_no_longer_checked(tmp_path):
     # B3: the state follows the validation record, never the file's presence.
     clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32), mask_types=("Cells",))

@@ -7,7 +7,8 @@ decoding only the stored pieces the window intersects (:mod:`.masks.window`), an
 :meth:`MaskInputs.read_objects` reads the objects of a resolved selection's ``objects`` use,
 applying its recorded conversion with the one labeller (:func:`.masks.binary.label_binary`,
 Spec ADR 0005 BM6), and :meth:`MaskInputs.objects_read_plan` says, from the header only, what
-that read costs (``int32`` labels, issue #316). All five refuse a mask as the whole read refuses
+that read costs (``int32`` labels, issue #316). :meth:`MaskInputs.read_mask_volume` reads every
+Z plane of one time point (Spec ADR 0010 VC9). All refuse a mask as the whole read refuses
 it: no recorded mask of that type, a mask the mask step has not checked (``A_MASK_UNCHECKED``),
 a mask changed since the run or stored otherwise than recorded.
 """
@@ -21,6 +22,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .manifest import RunManifest
+from .mask_rules import check_binary_values
 from .masks import FOLDER, MaskFile, check_labels, read_mask
 from .masks.binary import label_binary
 from .masks.header import _mask_header
@@ -28,11 +30,13 @@ from .masks.layout import _yx
 from .masks.objects import ObjectsReadPlan, objects_read_plan
 from .masks.read import read_mask_plane
 from .masks.window import mask_window_plan, read_mask_window
-from .planes import DEFAULT_MEMORY_LIMIT
+from .plane_errors import PlaneMemoryError
+from .planes import DEFAULT_MEMORY_LIMIT, format_bytes
 from .run_folder_errors import run_folder_stale
 from .run_inputs_error import (
     MasksFolderNotFoundError,
     MasksFolderUnreadableError,
+    RunInputsError,
 )
 from .run_inputs_request import (
     BINARY,
@@ -126,17 +130,81 @@ class MaskInputs:
         MaskContradictsRepresentationError
             ``R_MASK_CONTRADICTS_REPRESENTATION`` from ``label_binary``.
         TypeError, IndexError, RunInputsError, MaskUncheckedError
-            As :meth:`read_mask`.
+            As :meth:`read_mask`. ``RunInputsError`` also for a plane that is not one of
+            ``selection.planes`` (Spec ADR 0010 VC8), before any pixel is read.
         """
         call = "read_objects(selection, mask_id, t, z)"
         z, t = (_coordinate(v, k, call) for k, v in (("z", z), ("t", t)))
         use = _objects_use(selection, mask_id)
         mask, folder = self._recorded_mask(selection.relative_path, use.source_type, z, t)
+        _refuse_outside(selection, t, z)
         pixels = read_mask_plane(mask, folder, self.experiment_root, z=z, t=t)
         if use.conversion == CONNECTED_COMPONENTS:
             return label_binary(pixels, name=mask.path)
         check_labels(pixels, f"the mask {mask.path}")
         return pixels.astype(np.int32)
+
+    def read_mask_volume(
+        self,
+        fov: Fov | str,
+        mask_type: str,
+        *,
+        t: int | None = None,
+        memory_limit: int = DEFAULT_MEMORY_LIMIT,
+    ) -> np.ndarray:
+        """Read every Z plane of a mask at one time point, as ``(Z, Y, X)`` labels as stored.
+
+        ``Z`` is the image's ``z_count`` (1 for a plane image). The labels keep their values and
+        their pixel type: nothing is relabelled, and a ``binary`` mask is not split into
+        objects. :meth:`read_mask` still refuses a mask of several Z planes without ``z``.
+
+        Parameters
+        ----------
+        fov, mask_type
+            As :meth:`read_mask`.
+        t
+            The time point; it may be left out only when the mask has one.
+        memory_limit
+            Largest working memory allowed, in bytes.
+
+        Raises
+        ------
+        PlaneMemoryError
+            When the Z planes, one more as stored and one to check its values need more than
+            ``memory_limit``; nothing is read then.
+        RunInputsError
+            When ``t`` is left out and the mask has several time points; as :meth:`read_mask`.
+        MaskContradictsRepresentationError
+            For a mask declared ``binary`` whose planes together hold two positive values.
+        TypeError, IndexError, ValueError
+            As :meth:`read_mask`.
+        """
+        t = None if t is None else _coordinate(t, "t", "read_mask_volume(fov, mask_type, t=)")
+        mask, folder = self._recorded_mask(fov, mask_type, None, t)
+        depth, times = mask.planes["Z"], mask.planes["T"]
+        if t is None and times > 1:
+            raise RunInputsError(
+                f"The mask {mask.path} has {times} time points: give t, from 0 to {times - 1}."
+            )
+        height, width = _yx(mask.axes, mask.shape)
+        need = (depth + 2) * height * width * np.dtype(mask.dtype).itemsize
+        if need > memory_limit:
+            raise PlaneMemoryError(
+                f"Reading the {depth} Z planes of the mask {mask.path} needs about "
+                f"{format_bytes(need)} of memory, over the limit of {format_bytes(memory_limit)}. "
+                "Raise memory_limit, or read one plane at a time: read_mask(fov, type, z=, t=)."
+            )
+        declared = [m for m in self.description().masks.values() if m.source_type == mask_type]
+        binary = any(m.representation == BINARY for m in declared)
+        volume, values = np.empty((depth, height, width), dtype=mask.dtype), set()
+        for z in range(depth):
+            plane = read_mask_plane(mask, folder, self.experiment_root, z=z, t=t or 0)
+            if binary:  # the file's values together, as the mask step checks them (BM11)
+                values.update(np.unique(plane).tolist())
+                check_binary_values(values, dtype=plane.dtype, path=mask.path)
+            check_labels(plane, f"the mask {mask.path}")
+            volume[z] = plane
+        return volume
 
     def objects_read_plan(self, selection: FovSelection, mask_id: str) -> ObjectsReadPlan:
         """Return what one :meth:`read_objects` plane costs, from the mask's header only.
@@ -291,6 +359,18 @@ class MaskInputs:
             str(recorded["axes_from"]),
         )
         return mask, folder
+
+
+def _refuse_outside(selection: FovSelection, t: int, z: int) -> None:
+    """Refuse a plane that the request did not select (Spec ADR 0010 VC8)."""
+    allowed = [(planes.t, index) for planes in selection.planes for index in planes.z]
+    if (t, z) not in allowed:
+        shown = ", ".join(f"(t={a}, z={b})" for a, b in allowed[:10])
+        more = f" and {len(allowed) - 10} more" if len(allowed) > 10 else ""
+        raise RunInputsError(
+            f"The plane (t={t}, z={z}) of {selection.relative_path} is not one this request "
+            f"selected: {shown}{more}. Read only planes of selection.planes."
+        )
 
 
 def _objects_use(selection: FovSelection, mask_id: str) -> MaskSelection:

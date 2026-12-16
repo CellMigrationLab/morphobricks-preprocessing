@@ -30,6 +30,7 @@ from ..manifest import (
     file_sha256,
     read_manifest,
 )
+from ..manifest_closed import normalization_misfit
 from ..planes import format_bytes
 from ..validation import ValidationIssue, error
 from .modes import FULL
@@ -41,8 +42,30 @@ NO_EARLIER_RUN = ""
 """The :func:`recorded_generation` of an output folder without a manifest."""
 EARLIER_RUN_CHANGED = "earlier_run_changed"
 MANIFEST_NOT_A_FILE = "run_manifest_not_a_file"
+NORMALIZATION_MISFIT = "normalization_does_not_fit"
 _NOT_A_FILE = "not a file"
 """The :func:`recorded_generation` of a folder at the manifest's path: never a SHA-256."""
+
+
+def blocked_run_issues(output: Path) -> list[ValidationIssue]:
+    """Refuse a run that could not be published or opened, before anything is read or written."""
+    return [*manifest_not_a_file_issues(output), *_normalization_issues()]
+
+
+def _normalization_issues() -> list[ValidationIssue]:
+    """Refuse an installed normalization whose settings a manifest cannot record."""
+    misfit = normalization_misfit()
+    if misfit is None:
+        return []
+    return [
+        error(
+            NORMALIZATION_MISFIT,
+            f"{misfit} No image was read and nothing was written.",
+            [],
+            "Install morphobricks-preprocessing again: it brings the morphobricks-normalization "
+            "it was made for. Then run again.",
+        )
+    ]
 
 
 def manifest_not_a_file_issues(output: Path) -> list[ValidationIssue]:

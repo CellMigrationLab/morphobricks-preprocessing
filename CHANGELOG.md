@@ -10,6 +10,15 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The report page has one card about the size of the images, with their areas in µm² (owner
+  decision D53 of 15 December 2026).** It replaces up to three cards (`different_sizes`,
+  `different_pixel_sizes`, `missing_pixel_size`), which named pixels but not what matters for
+  numbers per image: the area shown. The same pixels with another pixel size, the same area with
+  other numbers of pixels, and a larger area now read differently. "Please check" when the largest
+  area is at least 1.25 times the smallest, else a note. Without every pixel size, the card *Give
+  the pixel size* says what is known in pixels, and no area is guessed. The warnings, their codes
+  and every file but `report.html` are unchanged; a manifest without image sizes keeps the cards
+  it had. Contract §9.5.
 - **The tissue-mask pictures now show why pixels are left out (Spec ADR 0015 I1; follow-up of
   #687, owner decision of 15 December 2026).** Beside the six pictures of each image,
   `inspection/` holds the two stain maps the rule was computed from (`stain_hematoxylin.png`,
@@ -205,6 +214,20 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **Reads and statistics for other bricks are ready for Z-stacks (Spec ADR 0010 VC6, VC8, VC9;
+  roadmap C3, part 4b).** New in `RunInputs`: `read_mask_volume`, `image_qc`,
+  `require_plane_statistics` and `for_image` (one image's rows, for a worker process); `histograms`
+  takes `fovs`. Histograms, normalization and QC metrics of a volume are refused
+  (`VOLUME_STATISTICS_NOT_COMPUTED`). `read_plane` without `z` and `read_image` without
+  `volume=True` refuse a Z-stack, and `read_objects` refuses a plane outside its selection.
+  **`RunInputs.records` is now internal:** use `histograms(fovs)`, and `for_image(fov)` instead of
+  `dataclasses.replace(inputs, records=...)`. A run still refuses Z-stacks, and nothing changes for
+  flat images or in the output files.
+- **A run stops before any image is read when the installed morphobricks-normalization does not fit**
+  (`normalization_does_not_fit`): the run it would write could not be opened. A manifest of a later
+  version now says to update first, not to run again over it (so does an image QC table of a later
+  QC version), and the refusal of an unreadable manifest says that the description is kept. The
+  report page written after a mask step no longer shows QC metrics of another QC version.
 - **Two more follow-ups (owner decisions D58 and D59 of 15 December 2026).**
   - `check`, `run`, the mask step and the notebook ignore a mask file whose pairing is ambiguous
     only between images that are all excluded, as `convert --project` already did (#703). The
@@ -391,31 +414,41 @@ v0.5.1: no run before v0.5.1 is read.)
   uncompressed tiles, as zeros too, without an error: run preprocessing again with this version.
   (Tried with `tifffile` 2026.12.12; with 2026.3.3 these images gave an error.)
 
-  Now a mask whose header shows that
-  more should follow is refused when it is checked and when it is read, and so is a mask that no
-  longer has the axes and shape it had when it was checked, or whose pixels are not all in the
-  file; the message names the file and says to copy or save it again, with every version of
-  `tifffile`. A complete mask whose header gives a strip or tile more bytes than the file holds is
-  now refused as well, as images are since v0.10.1. Not noticed: an ImageJ stack with one header for all slices that ends less than one row of pixels
-  after its first slice, and a file of full length whose missing part was filled with zeros. Contract §15.
+  Now a mask whose header shows that more should follow is refused when it is checked and when it is
+  read, and so is a mask that no longer has the axes and shape it had when it was checked, or whose
+  pixels are not all in the file; the message names the file and says to copy or save it again, with
+  every version of `tifffile`. A complete mask whose header gives a strip or tile more bytes than
+  the file holds is now refused as well, as images are since v0.10.1. Not noticed: an ImageJ stack
+  with one header for all slices that ends less than one row of pixels after its first slice, and a
+  file of full length whose missing part was filled with zeros. Contract §15.
 - **One plane of a mask that keeps many planes together no longer reads them all (#71; owner
-  decision of 15 December 2026).** A volumetric TIFF page, or the one page of a Fiji stack over
-  4 GiB, was decoded whole for each plane by `RunInputs.read_mask`, `read_objects`,
-  `read_mask_file`, the mask conversions and the notebook's mask pictures. Now only the strips,
-  tiles or OME-Zarr chunks the plane crosses are read, through the image window reader, or the
-  plane alone is read at its place in the file; same pixels, same pixel type. A 64 x 1536 x 1536 `uint16` mask: 5 to
-  10 MiB and 0.01 to 0.09 s a plane, 292 to 834 MiB and 0.14 to 0.87 s before. Where the file does
-  not allow it (one compressed block of many planes, Zstandard, PackBits) the memory is estimated
-  first and the mask refused over the limit of image planes, 1 GiB (the mask step's own limit in
-  the mask step), naming the file, its size, the memory needed and how to save it again in Fiji. The
-  mask step warns (`mask_over_read_limit`) when a higher limit let it read such a mask, because
-  reading it afterwards keeps to 1 GiB. `convert-mask --memory-limit`, `convert_masks`,
+  decision of 15 December 2026).** A volumetric TIFF page, or the one page of a Fiji stack over 4
+  GiB, was decoded whole for each plane by `RunInputs.read_mask`, `read_objects`, `read_mask_file`,
+  the mask conversions and the notebook's mask pictures. Now only the strips, tiles or OME-Zarr
+  chunks the plane crosses are read, through the image window reader, or the plane alone is read at
+  its place in the file; same pixels, same pixel type. A 64 x 1536 x 1536 `uint16` mask: 5 to 10 MiB
+  and 0.01 to 0.09 s a plane, 292 to 834 MiB and 0.14 to 0.87 s before. Where the file does not
+  allow it (one compressed block of many planes, Zstandard, PackBits) the memory is estimated first
+  and the mask refused over the limit of image planes, 1 GiB (the mask step's own limit in the mask
+  step), naming the file, its size, the memory needed and how to save it again in Fiji. The mask
+  step warns (`mask_over_read_limit`) when a higher limit let it read such a mask, because reading
+  it afterwards keeps to 1 GiB. `convert-mask --memory-limit`, `convert_masks`,
   `binary_to_instances` and `classes_to_binary` (`memory_limit=`) and the notebook's conversion card
   (its own memory limit) take a higher one. A damaged page or part is a `ValueError` naming the
-  mask; complete slices of a one-page stack that was cut can still be read, and a tile its header gives as
-  empty (0 bytes, with an offset) is background instead of shifting the tiles after it. The mask step also reads such a Fiji stack over its
-  limit, which it refused. Masks of one page per plane, or of one plane, are read as before, with
-  no limit. Contract §9.1, §15.1.
+  mask; complete slices of a one-page stack that was cut can still be read, and a tile its header
+  gives as empty (0 bytes, with an offset) is background instead of shifting the tiles after it. The
+  mask step also reads such a Fiji stack over its limit, which it refused. Masks of one page per
+  plane, or of one plane, are read as before, with no limit. Contract §9.1, §15.1.
+- **Reads of sharded OME-Zarr images stay within their memory plan (#691, #692).** With zarr
+  3.4, a window over a few rows or columns of small chunks in a large shard also held stored
+  chunks it never decodes, up to several times its plan; windows, mask windows and
+  `RunInputs.read_plane` now fetch only the chunks they decode. `RunInputs.read_plane` also
+  kept the previous channel while it read the next (up to 1.10 times its plan) and now lets it
+  go. Pixels, plans, refusals and run outputs are unchanged. A sharded image is now read in
+  more, smaller reads (1,284 instead of 16 for one plane measured): no slower on a local disk,
+  but on slow or remote storage (7.9 s instead of 1.7 s with a delay of 50 ms per read), so
+  copy sharded images to the local disk first.
+
 - **Notebook cell 1 keeps refusing until the kernel restarts (#532).** After pip replaced a
   package the kernel had loaded, cell 1 asked for a restart; run again without one, pip's
   record named the release and the module's path was unchanged, so it printed **Ready** while
