@@ -374,6 +374,11 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **"Open the report in a new tab" works in JupyterLab and Jupyter Notebook (#730).** A click did
+  nothing: Jupyter replaced the link's address. With two notebooks open in JupyterLab that show
+  the same report, the second one had no such link. When the browser blocks the new tab, a line
+  under the link now says what to do. **Download report.html** is unchanged. No released version
+  has this link.
 - **Reads of sharded OME-Zarr images stay within their memory plan (#691, #692).** With zarr
   3.4, a window over a few rows or columns of small chunks in a large shard also held stored
   chunks it never decodes, up to several times its plan; windows, mask windows and

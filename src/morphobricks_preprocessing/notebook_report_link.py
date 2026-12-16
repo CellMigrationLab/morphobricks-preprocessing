@@ -15,7 +15,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import html
-import itertools
 from pathlib import Path
 
 import ipywidgets as widgets
@@ -25,8 +24,6 @@ from .notebook_plots import intensity_findings_html
 from .run import RunResult
 from .run.report_step import REPORT_HTML_FILENAME
 
-_SHOWN = itertools.count(1)
-
 
 def _count(n: int, word: str) -> str:
     """Return ``"1 warning"`` or ``"2 warnings"``."""
@@ -35,20 +32,36 @@ def _count(n: int, word: str) -> str:
 
 MAX_EMBEDDED = 4_000_000
 """Bytes of a page embedded in the notebook at most; a larger page is named by its path only."""
-_LINK = """<div class="mb-help">{intro} <a id="{key}" href="#" target="_blank" rel="noopener"
+# The first link has no href: Jupyter reads one and puts its own address back after the script.
+# The script finds its links by the page's key, and does each once: two notebooks open in one
+# JupyterLab window are one document, so an id would lead to the other notebook's link (#730).
+_LINK = """<div class="mb-help" data-mb-report="{key}">{intro} <a target="_blank" rel="noopener"
 style="font-weight:600;display:none">Open the report in a new tab</a>
-<a id="{key}-file" download="report.html" href="data:text/html;base64,{data}">Download
-report.html</a> (opens in any browser) <span style="color:#6b7280">· {path}</span></div>
+<a download="report.html" href="data:text/html;base64,{data}">Download
+report.html</a> (opens in any browser) <span style="color:#6b7280">· {path}</span>
+<div role="alert"></div></div>
 <script>(function () {{
-  var link = document.getElementById("{key}");
-  var file = document.getElementById("{key}-file");
-  if (!link || !file) return;
-  var data = file.getAttribute("href").split(",")[1];
-  var bytes = Uint8Array.from(atob(data), function (c) {{ return c.charCodeAt(0); }});
-  link.href = URL.createObjectURL(new Blob([bytes], {{ type: "text/html" }}));
-  link.style.display = "inline";
-  link.insertAdjacentText("afterend", " · ");
+  document.querySelectorAll('[data-mb-report="{key}"]').forEach(function (shown) {{
+    var links = shown.querySelectorAll("a"), link = links[0], blocked = shown.lastElementChild;
+    if (links.length !== 2 || link.href) return;
+    var data = links[1].getAttribute("href").split(",")[1];
+    var bytes = Uint8Array.from(atob(data), function (c) {{ return c.charCodeAt(0); }});
+    link.href = URL.createObjectURL(new Blob([bytes], {{ type: "text/html" }}));
+    link.style.display = "inline";
+    link.insertAdjacentText("afterend", " · ");
+    link.addEventListener("click", function (event) {{
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      var tab = window.open(link.href, "_blank");  // null when the browser blocks it
+      if (tab) tab.opener = null;
+      blocked.textContent = tab ? "" : "{blocked}";
+    }});
+  }});
 }})();</script>"""
+_BLOCKED = (
+    "The browser blocked the new tab. Allow pop-ups for this page and click again, or click "
+    "Download report.html and open the file."
+)
 _PATH_ONLY = """<div class="mb-help">{intro} The page is too large to show here: open
 <b>{path}</b> in a browser.</div>"""
 
@@ -58,11 +71,10 @@ def report_link_html(page: Path, intro: str) -> str:
     raw = page.read_bytes()
     if len(raw) > MAX_EMBEDDED:
         return _PATH_ONLY.format(intro=html.escape(intro), path=html.escape(str(page)))
-    # One ID per link shown: the same page can be linked twice in one notebook.
-    key = f"mb-report-{hashlib.sha256(raw).hexdigest()[:12]}-{next(_SHOWN)}"
     return _LINK.format(
         intro=html.escape(intro),
-        key=key,
+        key=hashlib.sha256(raw).hexdigest()[:16],
+        blocked=_BLOCKED,
         path=html.escape(str(page)),
         data=base64.b64encode(raw).decode("ascii"),
     )
