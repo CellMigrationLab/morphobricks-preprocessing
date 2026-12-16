@@ -66,7 +66,8 @@ from .masks import FOLDER, MaskFile
 from .masks.binary import CONNECTIVITY, label_binary
 from .masks.files import _folder_masks
 from .masks.labels import LARGEST_LABEL
-from .masks.read import read_mask_plane
+from .masks.read import read_mask_planes
+from .planes import DEFAULT_MEMORY_LIMIT
 from .run_inputs_error import MaskUncheckedError
 from .run_inputs_request import unchecked_refusal
 from .segmentation_record import WRITE_LOCK_FILENAME, hold_lock
@@ -281,7 +282,12 @@ class ConversionInputs:
     manifest: RunManifest
 
     def binary_to_instances(
-        self, fov: Fov | str, mask_id: str, *, output_mask_id: str
+        self,
+        fov: Fov | str,
+        mask_id: str,
+        *,
+        output_mask_id: str,
+        memory_limit: int = DEFAULT_MEMORY_LIMIT,
     ) -> MaskConversionResult:
         """Write the 8-connected objects of a ``binary`` mask as a new ``instances`` mask.
 
@@ -294,6 +300,8 @@ class ConversionInputs:
             time points, each labelled on its own.
         output_mask_id
             The new mask ID (experiment-v1 section 3.2), and its mask-type folder.
+        memory_limit
+            As :func:`.masks.read.read_mask`: for a mask that keeps its planes together.
 
         Returns
         -------
@@ -321,7 +329,7 @@ class ConversionInputs:
                 "labels 2-D planes only, and a Z-stack is not converted"
             )
         relative = self._output_target(source, output_mask_id, BINARY_TO_INSTANCES)
-        pixels = self._read_source(source)
+        pixels = self._read_source(source, memory_limit)
         labels = _per_plane(
             pixels, source.mask.axes, lambda plane: label_binary(plane, name=source.mask.path)
         )
@@ -332,7 +340,12 @@ class ConversionInputs:
         )
 
     def classes_to_binary(
-        self, fov: Fov | str, mask_id: str, *, output_prefix: str
+        self,
+        fov: Fov | str,
+        mask_id: str,
+        *,
+        output_prefix: str,
+        memory_limit: int = DEFAULT_MEMORY_LIMIT,
     ) -> MaskConversionResult:
         """Write one ``uint8`` binary mask per class value of a 2-D class label image.
 
@@ -345,6 +358,8 @@ class ConversionInputs:
             plane of signed or unsigned integers from 0 to 2,147,483,647.
         output_prefix
             The outputs are ``<output_prefix>_class<value>``, one per class present.
+        memory_limit
+            As :meth:`binary_to_instances`.
 
         Returns
         -------
@@ -365,7 +380,7 @@ class ConversionInputs:
         if source.mask.dtype is not None:
             _check_class_dtype(source.mask.dtype, mask_id=mask_id, path=source.mask.path)
         _check_output_id(output_prefix, "output prefix")
-        pixels = self._read_source(source)
+        pixels = self._read_source(source, memory_limit)
         check_class_image(pixels, mask_id=mask_id, path=source.mask.path)
         planned = []
         for value in (int(v) for v in np.unique(pixels) if v != 0):
@@ -441,29 +456,10 @@ class ConversionInputs:
 
     # Reading, records and publication ------------------------------------------------------
 
-    def _read_source(self, source: _Source) -> np.ndarray:
+    def _read_source(self, source: _Source, memory_limit: int) -> np.ndarray:
         """Read every plane of the source as stored, refusing a file that changed meanwhile."""
         mask = source.mask
-        others = [axis for axis in mask.axes if axis not in "YX"]
-        sizes = [mask.shape[mask.axes.index(axis)] for axis in others]
-        planes = []
-        for index in np.ndindex(*sizes):
-            where = dict(zip(others, index, strict=True))
-            planes.append(
-                read_mask_plane(
-                    mask, source.folder, self.experiment_root, z=where.get("Z"), t=where.get("T")
-                )
-            )
-        if others:
-            # Stacked as (other axes in stored order, Y, X), then transposed to the stored order:
-            # a reshape would move pixels whenever Y and X are not the last two axes (YTX, #384).
-            stacked = np.stack(planes).reshape(*sizes, *planes[0].shape)
-            order = "".join(others) + "YX"
-            pixels = np.ascontiguousarray(
-                np.transpose(stacked, [order.index(axis) for axis in mask.axes])
-            )
-        else:
-            pixels = planes[0]
+        pixels = read_mask_planes(mask, source.folder, self.experiment_root, memory_limit)
         try:
             after = Fingerprint.of(self.masks_root / mask.path)
         except FileNotFoundError:

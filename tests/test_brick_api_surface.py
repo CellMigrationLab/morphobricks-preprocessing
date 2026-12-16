@@ -124,12 +124,12 @@ RUN_INPUTS_METHODS = {
     ),
     "objects_read_plan": "(self, selection: 'FovSelection', mask_id: 'str') -> 'ObjectsReadPlan'",
     "binary_to_instances": (
-        "(self, fov: 'Fov | str', mask_id: 'str', *, output_mask_id: 'str') "
-        "-> 'MaskConversionResult'"
+        "(self, fov: 'Fov | str', mask_id: 'str', *, output_mask_id: 'str', "
+        "memory_limit: 'int' = 1073741824) -> 'MaskConversionResult'"
     ),
     "classes_to_binary": (
-        "(self, fov: 'Fov | str', mask_id: 'str', *, output_prefix: 'str') "
-        "-> 'MaskConversionResult'"
+        "(self, fov: 'Fov | str', mask_id: 'str', *, output_prefix: 'str', "
+        "memory_limit: 'int' = 1073741824) -> 'MaskConversionResult'"
     ),
 }
 RUN_INPUTS_PROPERTIES = {"files", "projection"}
