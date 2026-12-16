@@ -11,14 +11,17 @@ from __future__ import annotations
 
 import gc
 import os
+import shutil
+import time
 import tracemalloc
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
 
 from described_tree import check_masks, describe_tree
-from morphobricks_preprocessing import AxisMapping, planes, run_experiment
-from morphobricks_preprocessing.masks import OME_ZARR, MaskFile
+from morphobricks_preprocessing import AxisMapping, planes, run_experiment, run_inputs_mask
+from morphobricks_preprocessing.masks import FOLDER, OME_ZARR, MaskFile
 from morphobricks_preprocessing.masks import read as mask_read
 from morphobricks_preprocessing.masks.read import OpenMask, memory_beside_plane
 from morphobricks_preprocessing.plane_errors import PlaneMemoryError
@@ -192,7 +195,7 @@ def test_vc9_a_mask_of_one_plane_counts_no_plane_read_before(tmp_path):
 def test_vc9_the_file_is_opened_once_for_all_its_planes(volume, monkeypatch):
     run, name, *_ = volume
     opened = []
-    for opener in ("open_tiff", "open_ngff_labels"):
+    for opener in ("open_tiff", "open_labels"):
         real = getattr(mask_read, opener)
         monkeypatch.setattr(mask_read, opener, lambda *a, real=real: opened.append(a) or real(*a))
     np.testing.assert_array_equal(run.read_mask_volume(name, "Nuclei"), LABELS)
@@ -212,6 +215,67 @@ def test_vc9_a_mask_cut_while_its_planes_are_read_is_refused(tmp_path, monkeypat
     monkeypatch.setattr(OpenMask, "read", cut_after_the_first)
     with pytest.raises(ValueError, match=r"v\.tif cannot be read: .* again"):
         run.read_mask_volume(name, "Nuclei")
+
+
+@pytest.mark.parametrize("stored_as", ["a page per plane", "one chunk"])
+@pytest.mark.parametrize("when", ["before it is opened", "after the first plane"])
+def test_vc9_a_mask_deleted_while_it_is_read_is_refused(tmp_path, monkeypatch, stored_as, when):
+    run, name = _run(tmp_path, LAYOUTS[stored_as][0])
+    path = tmp_path / "masks/Nuclei" / name
+    if stored_as == "one chunk":
+        run = _in_chunks(run, name, LABELS.shape)
+        monkeypatch.setattr(type(run), "_mask_unchanged", lambda *_: path.exists())
+
+    def delete():
+        path.unlink()
+        shutil.rmtree(run.experiment_root / "v.ome.zarr", ignore_errors=True)
+
+    opening, real = run_inputs_mask.open_mask, OpenMask.read
+    if when == "before it is opened":
+        monkeypatch.setattr(run_inputs_mask, "open_mask", lambda *a: delete() or opening(*a))
+    else:
+        monkeypatch.setattr(
+            OpenMask, "read", lambda self, at, n: (at["Z"] == 1 and delete()) or real(self, at, n)
+        )
+    with pytest.raises(RunFolderError) as refused:
+        run.read_mask_volume(name, "Nuclei")
+    assert refused.value.code == "RUN_FOLDER_STALE"
+
+
+def test_vc9_an_error_of_the_system_on_an_unchanged_mask_stays_as_it_is(tmp_path, monkeypatch):
+    run, name = _run(tmp_path, PAGES)
+
+    def refused(*_):
+        raise PermissionError("not allowed")
+
+    monkeypatch.setattr(run_inputs_mask, "open_mask", refused)
+    with pytest.raises(PermissionError):
+        run.read_mask_volume(name, "Nuclei")
+
+
+def test_threads_that_share_an_open_mask_read_one_plane_at_a_time(tmp_path):
+    path = tmp_path / "m.tif"
+    planes = np.arange(1, 241, dtype=np.uint16)[:, None, None] * np.ones((240, 64, 64), np.uint16)
+    write_data(path, planes, "TYX", imagej=True, truncate=True)
+    mask = MaskFile("", "", "m.tif", FOLDER, planes.shape, planes.dtype, "TYX")
+    with mask_read.open_mask(mask, tmp_path, tmp_path) as opened:
+        inside, most = [], []
+        read = opened.__class__._read
+
+        def counted(self, *args):
+            inside.append(1)
+            most.append(len(inside))
+            time.sleep(0.0005)
+            try:
+                return read(self, *args)
+            finally:
+                inside.pop()
+
+        with pytest.MonkeyPatch.context() as patch, ThreadPoolExecutor(8) as pool:
+            patch.setattr(OpenMask, "_read", counted)
+            found = list(pool.map(lambda t: opened.read({"Z": None, "T": t}, 1 << 30), range(240)))
+    np.testing.assert_array_equal(np.stack(found), planes)
+    assert max(most) == 1
 
 
 def test_vc9_a_mask_changed_while_its_planes_are_read_is_refused(tmp_path, monkeypatch):
