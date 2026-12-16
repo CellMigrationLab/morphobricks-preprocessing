@@ -247,6 +247,7 @@ from .run_inputs_error import (
     RunStoppedError,
 )
 from .run_inputs_groups import RepeatGroups
+from .run_inputs_refusals import FovNotInRunError, ZIndexNotInImageError
 from .run_inputs_request import (
     PARENT_LABELS_AS_AREA,
     RESOLVER_VERSION,
@@ -428,12 +429,14 @@ __all__ = [
     "SegmentationRecord",
     "SegmentedImage",
     "VolumeNotSupportedError",
+    "ZIndexNotInImageError",
     "VolumeStatisticsNotComputedError",
     "RunReportUnreadableError",
     "RunStoppedError",
     "Capabilities",
     "capabilities_for",
     "ConsumerDimensionsNotAllowedError",
+    "FovNotInRunError",
     "FovSelection",
     "MaskConversion",
     "MaskConversionResult",
