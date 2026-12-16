@@ -384,8 +384,8 @@ v0.5.1: no run before v0.5.1 is read.)
   reading such a mask was tried on every release from v0.2.0 to v0.10.1, and whole runs on v0.5.2,
   v0.6.1, v0.8.0 and v0.10.1. The version used is in `run_manifest.json` (`versions`, `tifffile`).
   `check` reads headers only and does not find these files: run the mask step again with this
-  version, which refuses them, or compare the file's size with the original's. Images were not
-  affected.
+  version, which refuses them, or compare the file's size with the original's. An image file that
+  was cut short was refused in this case.
 
   Now a mask whose header shows that
   more should follow is refused when it is checked and when it is read, and so is a mask that no
