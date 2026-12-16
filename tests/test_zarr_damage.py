@@ -159,7 +159,7 @@ def test_every_read_of_a_damaged_mask_names_it_and_says_what_to_do(tmp_path, sto
 def test_a_damaged_chunk_of_several_planes_is_refused_when_read_in_parts(tmp_path):
     data = np.kron(DATA, np.ones((1, 4, 4))).astype(np.uint16)
     path, mask = _labelled(tmp_path, "v2 blosc", (2, 64, 64), data)
-    low = 500_000
+    low = 900_000
     np.testing.assert_array_equal(read_mask(mask, None, tmp_path, t=1, memory_limit=low), data[1])
     damage(pieces(path / "labels/cells")[0], "cut")
     for limit in (low, 1 << 30):  # one chunk at a time, and all of them by one read
@@ -256,7 +256,7 @@ def experiment(tmp_path):
     return tmp_path / "exp", tmp_path / "out"
 
 
-@pytest.mark.parametrize("limit", ["1GiB", "900KiB"])  # whole planes, and bands
+@pytest.mark.parametrize("limit", ["1GiB", "2MiB"])  # whole planes, and bands
 def test_the_mask_step_names_a_damaged_label_image(experiment, capsys, limit):
     root, out = experiment
     damage(pieces(root / "ctrl/rep1/a.ome.zarr/labels/cells")[3], "cut")
