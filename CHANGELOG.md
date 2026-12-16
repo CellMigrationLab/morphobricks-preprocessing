@@ -376,11 +376,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 - **Later pages of an uncompressed TIFF stack could be read with wrong pixels, without an error
   (#728). Releases v0.2.0 to v0.10.1 are affected.** (Tried on every final release, with `tifffile`
-  2026.3.3 and 2026.12.12.) The file is complete and opens normally. The reader looked at the first page only: when its pixels were stored
-  as one block, every other page was read as one block too. A later page stored in strips with gaps
-  between them, in another order, or not stored at all was then read from the wrong place in the
-  file. Images and masks were both read so, whole and in windows. Now each page is read where its
-  own header says; a page that is not stored is read as zeros.
+  2026.3.3 and 2026.12.12.) The file is complete and opens normally. The reader looked at the first
+  page only: when its pixels were stored as one block, every other page was read as one block too. A
+  later page stored in strips with gaps between them, in another order, or not stored at all was
+  then read from the wrong place in the file. Images and masks were both read so, whole and in
+  windows. Now each page is read where its own header says; a page that is not stored is read as
+  zeros.
 
   **How likely is it?** Files saved by ImageJ/Fiji or Micro-Manager are not affected: they store
   each page as one block. Bio-Formats (for example `bfconvert`) stores a page as one block when it
@@ -414,6 +415,71 @@ v0.5.1: no run before v0.5.1 is read.)
   say where the pixels are: a MetaMorph stack whose first plane is stored in separate strips, and a
   page that lists more strips than its own rows per strip allow. The message says what to do.
   Contract §5.
+- **An incomplete mask file could be read as its first slice, without an error. Releases v0.2.0 to
+  v0.10.1 are affected (PR #712).** When the end of an uncompressed ImageJ/Fiji or OME-TIFF stack is
+  missing (an interrupted copy or download, a full disk), the file still opens, but as one 2-D
+  image: its first slice or time point. Complete files were not affected by this defect, nor were
+  results without masks. A result could be wrong only if a mask file was incomplete, and:
+  - it was already incomplete before the run, and its image is a single 2-D plane: the first slice
+    was used as the mask. (With an image of several planes the run stopped: `mask_planes_mismatch`.)
+  - it became incomplete between the run and the mask step: `mask_relationships.json` counted the
+    first slice only. Measurements were not affected: reading that mask afterwards was refused.
+  - your own script called `read_mask_file` without `z` or `t`, or `masks.read_mask` with a mask
+    found before the file was cut: it got the first slice, for every slice asked.
+
+  All these cases were tried on releases from v0.5.2 to v0.10.1. For v0.3.2 to v0.5.1 only finding
+  and reading a mask was tried, and for v0.2.0 to v0.3.1 only the first case: those releases
+  refused a complete stack (`mask_not_2d`) and accepted the cut one. If you used a release before
+  v0.5.2, check every mask.
+
+  **To check your data:** open each mask stack in Fiji and compare the number of slices or time
+  points with the number expected, or compare the file's size with the original's; or run `check`
+  with this version, which refuses such a mask (`unreadable_mask`). If one is incomplete, copy or
+  save it again and run preprocessing and the mask step again. `check` cannot find a mask that
+  `convert-mask` made from an incomplete one, because the new file is a complete 2-D mask: convert
+  again every mask made from it. Then repeat the measurements made with these masks in the other
+  bricks.
+
+  **With `tifffile` 2026.11.12 or newer, one more case, in the same releases.** That library now
+  fills what is missing from a tiled, LZW or PackBits TIFF with zeros; older versions gave an
+  error. So the missing part of an incomplete mask of this kind, 2-D masks included, was read as
+  background: objects were lost or cut, without an error, in the mask step and in measurements. It
+  had to be incomplete before the run, or become so between the run and the mask step. Finding and
+  reading such a mask was tried on every release from v0.2.0 to v0.10.1, and whole runs on v0.5.2,
+  v0.6.1, v0.8.0 and v0.10.1. The version used is in `run_manifest.json` (`versions`, `tifffile`).
+  `check` reads headers only and does not find these files: run the mask step again with this
+  version, which refuses them, or compare the file's size with the original's.
+
+  **Image files that were cut short** are refused from v0.9.0 on. With `tifffile` 2026.11.12 or
+  newer, releases v0.2.0 to v0.8.0 read the missing part of LZW images, and of images stored in
+  uncompressed tiles, as zeros too, without an error: run preprocessing again with this version.
+  (Tried with `tifffile` 2026.12.12; with 2026.3.3 these images gave an error.)
+
+  Now a mask whose header shows that more should follow is refused when it is checked and when it is
+  read, and so is a mask that no longer has the axes and shape it had when it was checked, or whose
+  pixels are not all in the file; the message names the file and says to copy or save it again, with
+  every version of `tifffile`. A complete mask whose header gives a strip or tile more bytes than
+  the file holds is now refused as well, as images are since v0.10.1. Not noticed: an ImageJ stack
+  with one header for all slices that ends less than one row of pixels after its first slice, and a
+  file of full length whose missing part was filled with zeros. Contract §15.
+- **One plane of a mask that keeps many planes together no longer reads them all (#71; owner
+  decision of 15 December 2026).** A volumetric TIFF page, or the one page of a Fiji stack over 4
+  GiB, was decoded whole for each plane by `RunInputs.read_mask`, `read_objects`, `read_mask_file`,
+  the mask conversions and the notebook's mask pictures. Now only the strips, tiles or OME-Zarr
+  chunks the plane crosses are read, through the image window reader, or the plane alone is read at
+  its place in the file; same pixels, same pixel type. A 64 x 1536 x 1536 `uint16` mask: 5 to 10 MiB
+  and 0.01 to 0.09 s a plane, 292 to 834 MiB and 0.14 to 0.87 s before. Where the file does not
+  allow it (one compressed block of many planes, Zstandard, PackBits) the memory is estimated first
+  and the mask refused over the limit of image planes, 1 GiB (the mask step's own limit in the mask
+  step), naming the file, its size, the memory needed and how to save it again in Fiji. The mask
+  step warns (`mask_over_read_limit`) when a higher limit let it read such a mask, because reading
+  it afterwards keeps to 1 GiB. `convert-mask --memory-limit`, `convert_masks`,
+  `binary_to_instances` and `classes_to_binary` (`memory_limit=`) and the notebook's conversion card
+  (its own memory limit) take a higher one. A damaged page or part is a `ValueError` naming the
+  mask; complete slices of a one-page stack that was cut can still be read, and a tile its header
+  gives as empty (0 bytes, with an offset) is background instead of shifting the tiles after it. The
+  mask step also reads such a Fiji stack over its limit, which it refused. Masks of one page per
+  plane, or of one plane, are read as before, with no limit. Contract §9.1, §15.1.
 - **A damaged TIFF strip or tile is an error again, not a black or empty area (#723). Every release
   up to v0.10.1 is affected when installed with `tifffile` 2026.11.12 or newer.** From that version
   `tifffile` fills the pixels a strip or tile is missing with zeros and only writes a log line;

@@ -113,7 +113,7 @@ def test_f12_rejected_pixels_through_the_helper_write_nothing(tmp_path, monkeypa
     # header checks), so the read is stubbed to return them from a checked source.
     run, image, masks = run_with(tmp_path, extra={"Classes": CLASSES})
     pixels, text = CLASS_MESSAGES[case]
-    monkeypatch.setattr(conversion, "read_mask_plane", lambda *a, **k: pixels)
+    monkeypatch.setattr(conversion, "read_mask_planes", lambda *a, **k: pixels)
     before = tree(masks)
     with pytest.raises(ValueError) as caught:
         run.classes_to_binary(image, "Classes", output_prefix="Tissue")

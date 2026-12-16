@@ -56,6 +56,7 @@ from .mask_rules import (
 from .mask_scan_windows import WINDOWED, ImageReads, plan_file, windowed_masks
 from .masks import MaskFile, MaskInventory
 from .masks.read import read_mask_plane
+from .planes import DEFAULT_MEMORY_LIMIT
 from .validation import ValidationIssue, error
 
 REPRESENTATION_FILENAME = "mask_representation.json"
@@ -103,6 +104,7 @@ def _distinct(
     """
     values: set[int] = set()
     dtype = None if mask.dtype is None else np.dtype(mask.dtype)
+    limit = DEFAULT_MEMORY_LIMIT if plan is None else plan.memory_limit
     with ExitStack() as stack:
         opened = None
         if plan is not None and plan.route == WINDOWED:
@@ -114,7 +116,8 @@ def _distinct(
                     return values, dtype
                 where = {"z": z if "Z" in mask.axes else None, "t": t if "T" in mask.axes else None}
                 if opened is None:
-                    bands = iter([_plane_values(read_mask_plane(mask, folder, root, **where))])
+                    plane = read_mask_plane(mask, folder, root, memory_limit=limit, **where)
+                    bands = iter([_plane_values(plane)])
                 else:
                     bands = opened.values(mask.mask_type, where["z"], where["t"])
                 for dtype, found_values in bands:

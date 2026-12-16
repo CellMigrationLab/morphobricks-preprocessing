@@ -13,6 +13,7 @@ import tifffile
 from morphobricks_preprocessing import prefill_mapping
 from morphobricks_preprocessing.mask_lineage import read_written
 from morphobricks_preprocessing.masks import read_mask_file
+from morphobricks_preprocessing.masks.parts import is_contiguous
 from morphobricks_preprocessing.plane_channels import _decode_memory, read_xyc_plane
 from morphobricks_preprocessing.planes import PlaneReadError, read_plane
 from morphobricks_preprocessing.tiff_pieces import page_array, series_array
@@ -321,3 +322,19 @@ def test_a_page_in_the_second_file_of_an_ome_set_is_read_right(tmp_path):
     for z in range(4):
         plane = read_plane(tmp_path / names[0], ZYX, z=z).pixels
         np.testing.assert_array_equal(plane, pixels[z], err_msg=f"z={z}")
+
+
+@pytest.mark.parametrize("change", [{}, {"order": (3, 2, 1, 0)}], ids=["gaps", "reversed"])
+def test_a_mask_plane_read_at_its_place_follows_each_page(tmp_path, change):
+    """Pages that are not the mask's planes (here rows by depth) are still read by their header."""
+    path, data = tmp_path / "m.tif", np.moveaxis(STACK, 0, 1)[:5]  # YZX: each page is one row
+    data = np.repeat(data, 22, axis=1)[:, :64]
+    tifffile.imwrite(path, data, metadata={"axes": "YZX"}, **STRIPS)
+    with tifffile.TiffFile(path) as tif:
+        assert is_contiguous(tif.series[0])
+    np.testing.assert_array_equal(read_mask_file(path, z=40), data[:, 40])
+    _move(path, 2, **change)
+    for z in (0, 40, 63):
+        np.testing.assert_array_equal(read_mask_file(path, z=z), data[:, z])
+    with tifffile.TiffFile(path) as tif:
+        assert tif.series[0].dataoffset is not None and not is_contiguous(tif.series[0])
