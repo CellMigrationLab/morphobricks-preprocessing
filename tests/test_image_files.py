@@ -142,6 +142,59 @@ def test_a_recorded_header_of_such_a_file_is_read_again(tmp_path):
     assert again.metadata.files == pre.metadata.files
 
 
+def _again(root, output):
+    """Check a folder, keep its record, and return a function that checks it with that record."""
+    output.mkdir()
+    pre = preflight(root, output, bind_headers=True)
+    write_check_record(output, root, pre.header_fingerprints, pre.metadata.files)
+    recorded = read_check_record(output).headers
+    return pre, lambda: preflight(root, output, recorded=recorded)
+
+
+def test_a_recorded_header_is_read_again_when_the_file_it_names_is_added(tmp_path):
+    """Alone, the renamed file opens as its own position; next to position 0, as position 0."""
+    root = tmp_path / "exp"
+    rest = {"renamed": {"p1.ome.tif": "cell.ome.tif"}, "skip": ["p2.ome.tif"]}
+    _ome(root / "ctrl", _images(3, c=2), _position, uuids=False, **rest)
+    (root / "ctrl/p0.ome.tif").rename(tmp_path / "p0.ome.tif")
+    tifffile.imwrite(root / "ctrl/own.ome.tif", _images(c=2)[0][0, 0], metadata={"axes": "CYX"})
+    pre, again = _again(root, tmp_path / "out")
+    assert all(not f.stored_in for f in pre.metadata.files)
+    (tmp_path / "p0.ome.tif").rename(root / "ctrl/p0.ome.tif")
+    after = again()
+    assert after.headers_reused == ("ctrl/own.ome.tif",)
+    assert [i.paths for i in after.metadata.issues if i.code == FOREIGN] == [("ctrl/cell.ome.tif",)]
+
+
+def test_a_recorded_micromanager_header_is_read_again_when_its_second_file_is_added(tmp_path):
+    root = tmp_path / "exp"
+    _micromanager(root / "ctrl", _images(t=4), 2)
+    second = root / "ctrl/exp_MMStack_Pos0_1.ome.tif"
+    second.rename(tmp_path / second.name)
+    pre, again = _again(root, tmp_path / "out")
+    assert pre.metadata.files[0].stored_in == ()
+    (tmp_path / second.name).rename(second)
+    after = again()
+    assert after.headers_reused == ()
+    assert SHARED in [i.code for i in after.metadata.issues]
+
+
+def test_a_recorded_header_that_did_not_open_is_read_again(tmp_path):
+    root = tmp_path / "exp"
+    (root / "ctrl").mkdir(parents=True)
+    (root / "ctrl/a.tif").write_bytes(b"not a TIFF file")
+    _, again = _again(root, tmp_path / "out")
+    assert again().headers_reused == ()
+
+
+def test_a_header_that_names_only_its_own_file_is_reused(tmp_path):
+    """As Bio-Formats writes it for one image in one file."""
+    _ome(tmp_path, _images(c=2), lambda p, t, z, c: "a.ome.tif")
+    assert not inspect_image(tmp_path / "a.ome.tif").read_with_others
+    (tmp_path / "a.ome.tif").rename(tmp_path / "b.ome.tif")
+    assert inspect_image(tmp_path / "b.ome.tif").read_with_others
+
+
 def _header(path, *stored_in):
     return TiffMetadata(path, True, (8, 8), np.dtype("u2"), "YX", 1, 1, stored_in=stored_in)
 
@@ -153,6 +206,17 @@ def test_headers_are_grouped_by_the_files_they_share():
     (issue,) = shared_image_issues(files)
     assert issue.paths == ("a", "b", "é/D", "é/f")
     assert "4 files are parts of 2 images" in issue.message
+
+
+def test_a_header_can_join_two_groups():
+    files = [
+        _header("a", "a", "x"),
+        _header("e"),
+        _header("b", "b", "y"),
+        _header("c", "x", "y", "c"),
+    ]
+    (issue,) = shared_image_issues(files)
+    assert issue.paths == ("a", "b", "c") and "parts of 1 image " in issue.message
 
 
 def test_the_message_names_the_first_images_and_the_issue_every_file():

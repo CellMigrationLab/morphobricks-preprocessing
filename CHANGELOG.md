@@ -398,9 +398,12 @@ v0.5.1: no run before v0.5.1 is read.)
   **Which files?** Micro-Manager starts a new file at 4 GB (`..._MMStack_Pos0.ome.tif` and
   `..._MMStack_Pos0_1.ome.tif` are one image). OME-TIFF files with one channel, time point or part
   of the image each, when their headers name each other: `bfconvert` writes them when the output
-  name contains `%c`, `%t` or `%z`. One file per position is not affected. Not found yet:
-  OME-TIFF parts described in a separate `.companion.ome` file; each part still counts as an
-  image.
+  name contains `%c`, `%t` or `%z`. One file per position is not affected.
+
+  **Not found yet,** so each part can still count as an image: OME-TIFF parts described in a
+  separate `.companion.ome` file, and parts that no longer have the names they were saved with. For
+  example, a Micro-Manager time series in two files that were both renamed, or symbolic links with
+  other names.
 
   **A renamed OME-TIFF file could be read as another position, also without a warning.** Rare: the
   file belongs to a set in which every file describes all positions, its header has no identifier
@@ -409,7 +412,8 @@ v0.5.1: no run before v0.5.1 is read.)
 
   **To check your data,** run `check` with this version on the experiment folder. If it names
   files, save each image as one file as the message says, and run preprocessing and the later
-  bricks again. Contract §2.
+  bricks again. A run folder made earlier from such files still opens in the later bricks, without
+  a warning, until you run `check`. Contract §2.
 - **Later pages of an uncompressed TIFF stack could be read with wrong pixels, without an error
   (#728). Releases v0.2.0 to v0.10.1 are affected.** (Tried on every final release, with `tifffile`
   2026.3.3 and 2026.12.12.) The file is complete and opens normally. The reader looked at the first
