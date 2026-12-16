@@ -457,10 +457,10 @@ v0.5.1: no run before v0.5.1 is read.)
 
   **To check your data:** look at `versions`, `tifffile` in `run_manifest.json`. If it is 2026.11.12
   or newer, run preprocessing and the mask step again with this version, which names a damaged file.
-  **If you stay on an older release,** install an older `tifffile` too: `pip install
-  "tifffile<2026.11.12"`. Not noticed, with any version: damage that leaves the right number of
-  pixels, which can happen in uncompressed, LZW, PackBits and Zstandard files, and missing rows in
-  black-and-white files with fax compression (CCITT), which are read as zeros. Contract §5.
+  **If you stay on an older release,** install an older `tifffile` too:
+  `pip install "tifffile<2026.11.12"`. Not noticed, with any version: damage that leaves the right
+  number of pixels, which can happen in uncompressed, LZW, PackBits and Zstandard files, and missing
+  rows in black-and-white files with fax compression (CCITT), which are read as zeros. Contract §5.
 
   `RunInputs.read_plane` also plans less memory for compressed images: it now decodes one strip or
   tile at a time in each thread, where `tifffile` also held all compressed pixels of the plane. A
