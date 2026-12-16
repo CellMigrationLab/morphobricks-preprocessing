@@ -696,7 +696,9 @@ It gives:
   whole only when it fits the limit. Windows (`read_window`, a `WindowReader`, `read_mask_window`)
   and every channel of a plane at once (`RunInputs.read_plane`) also fetch only the chunks they
   decode (#691), so a sharded store stays within their plans (`tests/test_zarr_shard_memory.py`);
-  a plane's channels are read one after the other, each let go before the next (#692). A run's
+  a plane's channels are read one after the other, each let go before the next (#692). A sharded
+  image is then read in more, smaller reads (1,284 instead of 16 for one plane measured), which
+  is slower on slow or remote storage: copy sharded images to the local disk first. A run's
   plan, with a histogram, is unchanged: it counts each chunk once, while the stored and the
   decoded chunk are both held, so with a memory limit of about twice one chunk a block can go
   over it (1.04 to 1.17 times the plan measured on chunks that do not compress, #721). Not
