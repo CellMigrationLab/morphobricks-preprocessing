@@ -375,8 +375,8 @@ v0.5.1: no run before v0.5.1 is read.)
 ### Fixed
 
 - **Later pages of an uncompressed TIFF stack could be read with wrong pixels, without an error
-  (#728). Releases v0.2.0 to v0.10.1 are affected, with any version of `tifffile`.** The file is
-  complete and opens normally. The reader looked at the first page only: when its pixels were stored
+  (#728). Releases v0.2.0 to v0.10.1 are affected.** (Tried on every final release, with `tifffile`
+  2026.3.3 and 2026.12.12.) The file is complete and opens normally. The reader looked at the first page only: when its pixels were stored
   as one block, every other page was read as one block too. A later page stored in strips with gaps
   between them, in another order, or not stored at all was then read from the wrong place in the
   file. Images and masks were both read so, whole and in windows. Now each page is read where its
