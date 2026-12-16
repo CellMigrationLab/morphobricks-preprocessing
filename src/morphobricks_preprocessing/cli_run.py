@@ -57,7 +57,6 @@ from .report import (
 )
 from .required_description import description_required_issue, is_published
 from .run import MODES, Preflight
-from .run.phases import PICTURES
 from .run.reuse import blocked_run_issues, recorded_experiment_root
 from .run_request import (
     WORKER_KEYS,
@@ -335,14 +334,8 @@ def print_progress(done: int, total: int, path: str) -> None:
 
 
 def print_pictures(phase: str, done: int, total: int, path: str) -> None:
-    """Print which picture of the report page is being made; the run's checks print nothing."""
-    if phase == PICTURES:
-        print_picture(done, total, path)
-
-
-def print_picture(done: int, total: int, path: str) -> None:
-    """Print ``Making the report's pictures (3 of 12)`` before each picture is made."""
-    if path:
+    """Print ``Making the report's pictures (3 of 12)``; the run's own checks print nothing."""
+    if phase == "pictures" and path:
         print(f"Making the report's pictures ({done + 1} of {total})", flush=True)
 
 

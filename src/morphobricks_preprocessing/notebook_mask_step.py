@@ -211,7 +211,7 @@ class _MaskStepCard:
         self.mask_step_progress.value, self.mask_step_progress.bar_style = 0, "info"
         # The one sequence of the mask step (dataset_masks.check_mask_step), shown in cards.
         checked = check_mask_step(
-            step, progress=self._mask_step_progressed, drawing=self._report_drawn
+            step, progress=self._mask_step_progressed, checking=self._report_drawn
         )
         result = checked.result
         if checked.failure == CHANGED:  # still being written: wait, nothing to correct
@@ -268,9 +268,9 @@ class _MaskStepCard:
             wait.phase(READING_MASKS, total)
         wait.step(done, total, image)
 
-    def _report_drawn(self, done: int, total: int, image: str) -> None:
+    def _report_drawn(self, phase: str, done: int, total: int, image: str) -> None:
         """Show which picture of the report page is being made."""
-        wait, label = self._mask_wait, PREPARING["pictures"]
+        wait, label = self._mask_wait, PREPARING[phase]
         if wait.label != label:
             wait.phase(label, total)
         wait.step(done, total, image)

@@ -290,19 +290,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     calibrated = calibration_change(usable(previous[0]), pre.calibration)
     inputs = replace(inputs, changes=(*inputs.changes, *calibrated))
     run = with_consumer(  # Spec ADR 0009: before any pixel is read (no pick: nothing refused)
-        RunState(
-            output,
-            pre,
-            inputs,
-            options.mode,
-            checked,
-            previous,
-            found,
-            {},
-            described,
-            links,
-            checking=options.checking,
-        ),  # fmt: skip
+        RunState(output, pre, inputs, options.mode, checked, previous, found, {}, described, links),
         options.consumer,
     )
     recorded = usable(previous[0])
@@ -340,7 +328,8 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     checked.issues.extend(_range_issues(rows.narrow))
     if has_errors(checked.issues):
         return _stop(run, base, rows)
-    return _publish(run, base, rows, (settings, options.workers))
+    told = replace(run, checking=options.checking)  # the report page's pictures
+    return _publish(told, base, rows, (settings, options.workers))
 
 
 def _fitted(pre: Preflight, checked: Checked) -> Preflight:

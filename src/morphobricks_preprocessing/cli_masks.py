@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import argparse
 
-from .cli_run import print_picture
+from .cli_run import print_pictures
 from .cli_run_options import parse_size
 from .dataset_masks import UNUSABLE, check_mask_step
 from .mask_scan import DEFAULT_THRESHOLDS, mask_thresholds
@@ -120,7 +120,9 @@ def masks_command(args: argparse.Namespace) -> int:
             print(f"[{done + 1}/{total}] {path}", flush=True)
 
     print()
-    checked = check_mask_step(step, thresholds=thresholds, progress=progress, drawing=print_picture)
+    checked = check_mask_step(
+        step, thresholds=thresholds, progress=progress, checking=print_pictures
+    )
     result = checked.result
     if result is None:  # changed while read, or pixels that cannot be used: nothing written
         (issue,) = checked.failure_issues

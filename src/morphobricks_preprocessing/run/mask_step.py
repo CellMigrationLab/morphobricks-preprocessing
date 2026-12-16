@@ -41,6 +41,7 @@ from ..mask_representation import BINARY, binary_refusals, check_representation
 from ..mask_scan import MASK_REPORT_FILENAME, MaskReport, scan_masks, write_mask_report
 from ..mask_scan_windows import plan_reads
 from ..masks import MaskInventory
+from ..open_checks import Checking
 from ..planes import DEFAULT_MEMORY_LIMIT
 from ..required_description import description_required_issue, is_published
 from ..validation import ValidationIssue, has_errors
@@ -291,7 +292,7 @@ def describe_masks(
     *,
     thresholds: Mapping[str, float] | None = None,
     progress: Callable[[int, int, str], None] | None = None,
-    drawing: Callable[[int, int, str], None] | None = None,
+    checking: Checking | None = None,
 ) -> MaskStepResult:
     """Read the masks of a ready :class:`MaskStep` and write ``mask_relationships.json``.
 
@@ -304,8 +305,9 @@ def describe_masks(
     progress
         Called as ``progress(done, total, image)`` before each image is read, and once
         with ``image`` empty at the end.
-    drawing
-        Called the same way for each picture of the report page, after the masks are read.
+    checking
+        Called as ``checking("pictures", done, total, image)`` for each picture of the report
+        page, after the masks are read (:data:`.phases.PICTURES`).
 
     Returns
     -------
@@ -357,7 +359,7 @@ def describe_masks(
             path = write_mask_report(report, output / MASK_REPORT_FILENAME)
             # The report page last, from the verified generation; until then the page carries
             # the notice mark_page_pending added.
-            refresh_page(output, root, (step.masks, issues, report), drawing)
+            refresh_page(output, root, (step.masks, issues, report), checking)
     except OutputLockedError as exc:
         return MaskStepResult(report=None, path=None, refusal=lock_issue(exc))
     return MaskStepResult(report, path, issues=issues, description=described.description)
