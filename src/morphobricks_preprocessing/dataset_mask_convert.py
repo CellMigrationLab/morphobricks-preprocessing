@@ -22,6 +22,7 @@ from pathlib import Path
 
 from .dataset_scan import path_list
 from .mask_conversion import MaskConversionResult, images_with_mask
+from .planes import DEFAULT_MEMORY_LIMIT
 from .run_inputs import RunInputs
 
 NO_FILES = "mask_files_not_recorded"
@@ -61,6 +62,7 @@ def convert_masks(
     to_classes: str | None = None,
     images: Iterable[str] | None = None,
     before_each: Callable[[MaskConversion], None] | None = None,
+    memory_limit: int | None = None,
 ) -> MaskConversion:
     """Convert mask ``mask_id`` of each chosen image (one of ``to_instances``, ``to_classes``).
 
@@ -79,6 +81,10 @@ def convert_masks(
         mask. An empty list is refused.
     before_each
         ``before_each(so_far)`` before each image (the command line prints each line as done).
+    memory_limit
+        The most memory, in bytes, read beside a plane of a mask that keeps its depth slices or
+        time points together (:func:`.masks.read.read_mask`); more is refused. None is
+        1 GiB.
 
     Raises
     ------
@@ -114,14 +120,17 @@ def convert_masks(
         images=tuple(chosen),
     )
     written: list[MaskConversionResult] = []
+    limit = {"memory_limit": DEFAULT_MEMORY_LIMIT if memory_limit is None else memory_limit}
     for image in chosen:
         if before_each is not None:
             before_each(MaskConversion(**base, written=tuple(written)))
         try:
             if to_instances is not None:
-                result = run.binary_to_instances(image, mask_id, output_mask_id=to_instances)
+                result = run.binary_to_instances(
+                    image, mask_id, output_mask_id=to_instances, **limit
+                )
             else:
-                result = run.classes_to_binary(image, mask_id, output_prefix=to_classes)
+                result = run.classes_to_binary(image, mask_id, output_prefix=to_classes, **limit)
         except ValueError as exc:  # every refusal of the helpers (RunInputsError included)
             return MaskConversion(**base, written=tuple(written), failed=(image, str(exc)))
         written.append(result)
