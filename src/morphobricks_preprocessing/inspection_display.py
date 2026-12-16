@@ -19,6 +19,7 @@ Nothing here reads or writes a file. For display only: no value drawn is a measu
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 
@@ -29,6 +30,9 @@ from .inspection_render import DISPLAY_ONLY, MEASURED, UNDEFINED_COLOUR, colour_
 from .preview_render import COLOURS, outline
 from .validation import plural
 from .window_source import Bounds
+
+FAINT = 0.1
+"""A picture whose brightest blocks are below this share of its shared range is called faint."""
 
 Limits = tuple[float, float]
 Reader = Callable[[Bounds], np.ndarray]
@@ -52,6 +56,13 @@ class ShownChannel:
         values, defined = self.reduced.values, self.reduced.defined
         kept = values if defined is None else values[defined > 0]
         return display_limits(kept) if kept.size else None
+
+    def faint(self, limits: Limits | None) -> bool:
+        """Return True when all of it is in the darkest :data:`FAINT` of a shared range."""
+        own = self.limits()
+        if own is None or limits is None or not all(map(math.isfinite, (*own, *limits))):
+            return False
+        return own[0] < own[1] <= limits[0] + FAINT * (limits[1] - limits[0])
 
 
 @dataclass(frozen=True)
@@ -89,9 +100,16 @@ def _inside(box: Bounds, band: Bounds) -> Bounds:
     return box[0] + band[0], box[0] + band[1], box[2] + band[2], box[2] + band[3]
 
 
-def box_grid(box: Bounds, max_side: int) -> Grid:
-    """Return how the ``(y0, y1, x0, x1)`` part of a plane is reduced to ``max_side``."""
-    return grid_within((box[1] - box[0], box[3] - box[2]), (max_side, max_side))
+def box_grid(box: Bounds, max_side: int, least: int = 1) -> Grid:
+    """Return how the ``(y0, y1, x0, x1)`` part of a plane is reduced to ``max_side``.
+
+    ``least`` is the smallest factor used: a larger one gives a smaller picture.
+    """
+    shape = (box[1] - box[0], box[3] - box[2])
+    grid = grid_within(shape, (max_side, max_side))
+    if grid.factor >= least:
+        return grid
+    return Grid(shape, least, tuple(-(-n // least) for n in shape))
 
 
 def read_shown(read: Reader, box: Bounds, grid: Grid, rows: int) -> tuple[ShownChannel, ...]:
@@ -106,7 +124,9 @@ def read_shown(read: Reader, box: Bounds, grid: Grid, rows: int) -> tuple[ShownC
     grid
         :func:`box_grid` of ``box``.
     rows
-        Source rows of a band at most (at least one block is read).
+        Source rows of a band at most (at least one block is read). The working memory is 4 to
+        5.3 times a band's pixels, not one: the band as read, its copy for the averages, and
+        for floats where they are finite. A caller with a memory limit divides it by 6.
 
     Raises
     ------
@@ -159,18 +179,6 @@ def _shown(reduced: Reduced, tally: _Tally) -> ShownChannel:
     return ShownChannel(replace(reduced, defined=defined), tally.nonfinite, extremes)
 
 
-def halved(channel: ShownChannel) -> ShownChannel:
-    """Return the channel at half its side (a block is marked when one of its four is)."""
-    old = channel.reduced
-    small = grid_within(old.grid.shape, tuple(-(-n // 2) for n in old.grid.shape))
-    values = old.values if old.defined is None else np.where(old.defined > 0, old.values, np.nan)
-    window = ((0, old.grid.shape[0], 0, old.grid.shape[1]), values)
-    (found,) = reduce_on(small, [window], undefined="nan")
-    defined = None if old.defined is None else (found.defined == 1.0).astype(np.float64)
-    grid = Grid(old.grid.source_shape, old.grid.factor * small.factor, small.shape)
-    return replace(channel, reduced=Reduced(found.values, grid, old.dtype, defined))
-
-
 def read_labels(read: Reader, box: Bounds, grid: Grid, rows: int) -> np.ndarray:
     """Return a mask's labels on the picture's pixels: the first pixel of each block.
 
@@ -183,8 +191,12 @@ def read_labels(read: Reader, box: Bounds, grid: Grid, rows: int) -> np.ndarray:
 
 
 def shared_limits(channels: Sequence[ShownChannel]) -> Limits | None:
-    """Return the one range of pictures that are compared: the widest of their own limits."""
-    found = [limits for c in channels if (limits := c.limits()) is not None]
+    """Return the one range of pictures that are compared: the widest of their own limits.
+
+    An average that overflowed (floats near 1e308) is not a limit: :func:`draw` refuses that
+    picture alone, and the others keep their range.
+    """
+    found = [w for c in channels if (w := c.limits()) and all(map(math.isfinite, w))]
     if not found:
         return None
     return min(low for low, _ in found), max(high for _, high in found)
@@ -209,32 +221,41 @@ def draw(
     marks
         Masks drawn over the picture: regions first, then outlines. A magenta block stays so.
     levels
-        Grey levels kept (a power of two): fewer make a smaller file.
+        Grey levels, 2 to 256: fewer make a smaller file. Each value takes the nearest of the
+        levels from black to white, so a signal just above black is not drawn black.
 
     Raises
     ------
     RenderError
-        For another number of channels, grids that differ, or limits for a colour picture.
+        For another number of channels, grids that differ, limits for a colour picture, a mask
+        of another size than the picture, or ``levels`` outside 2 to 256.
     """
     colour = len(channels) == len(COLOURS)
     if not (colour or len(channels) == 1) or len({c.reduced.grid for c in channels}) != 1:
         raise RenderError("a picture has one channel, or three of one size")
     if colour and limits is not None:
         raise RenderError("a colour picture has no shared range: each channel has its own")
+    if not 2 <= levels <= 256:
+        raise RenderError(f"a picture has 2 to 256 grey levels, not {levels!r}")
+    shape = channels[0].reduced.grid.shape
+    if odd := [m.labels.shape for m in marks if m.labels.shape != shape]:
+        raise RenderError(f"a mask of {odd[0]} pixels does not fit a picture of {shape}")
     use = limits is not None and limits[0] < limits[1]
     made = [
         colour_map(c.reduced, MEASURED if use else DISPLAY_ONLY, limits if use else None)
         for c in channels
     ]
-    keep = np.uint8(256 - 256 // levels)
-    greys = [(p if p.ndim == 2 else p[..., 0]) & keep for p, _ in made]
+    steps = np.rint(np.rint(np.arange(256) * (levels - 1) / 255) * 255 / (levels - 1))
+    nearest = steps.astype(np.uint8)  # 256 levels: each value itself
+    greys = [nearest[p if p.ndim == 2 else p[..., 0]] for p, _ in made]
     pixels = np.stack(greys, axis=-1) if colour else greys[0]
     undefined = [c.reduced.defined == 0 for c in channels if c.reduced.defined is not None]
     if marks or undefined:
         pixels = _as_colour(pixels)
     for mark in (m for m in marks if m.region):
         outside = mark.labels == 0
-        pixels[outside] = pixels[outside] // 2 + np.array(mark.colour, np.uint8)
+        tinted = pixels[outside] // 2 + np.array(mark.colour, np.uint16)
+        pixels[outside] = np.minimum(tinted, 255).astype(np.uint8)
     for mark in (m for m in marks if not m.region):
         pixels[outline(mark.labels)] = mark.colour
     for block in undefined:
@@ -249,6 +270,11 @@ def _as_colour(pixels: np.ndarray) -> np.ndarray:
     return np.repeat(pixels[..., None], 3, axis=2) if pixels.ndim == 2 else pixels.copy()
 
 
+def _number(value: float) -> str:
+    """Return a pixel value as text: a whole number in full, another to 6 digits."""
+    return f"{value:.0f}" if value.is_integer() and abs(value) < 1e15 else f"{value:.6g}"
+
+
 def _note(channels: Sequence[ShownChannel]) -> str:
     """Return what to say about flat channels and non-finite pixels; empty for neither."""
     if all(c.extremes is None for c in channels):
@@ -259,7 +285,7 @@ def _note(channels: Sequence[ShownChannel]) -> str:
         if c.extremes is None:
             parts.append(f"{of}no finite values")
         elif c.extremes[0] == c.extremes[1]:
-            parts.append(f"{of}flat: every finite value is {c.extremes[0]:.6g}")
+            parts.append(f"{of}flat: every finite value is {_number(c.extremes[0])}")
     if missing := sum(c.nonfinite for c in channels):
         what = plural(
             missing, "non-finite pixel value" if len(channels) > 1 else "non-finite pixel"
@@ -275,7 +301,6 @@ __all__ = [
     "bands",
     "box_grid",
     "draw",
-    "halved",
     "read_labels",
     "read_shown",
     "shared_limits",
