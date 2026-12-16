@@ -21,7 +21,7 @@ import tifffile
 from ..plane_errors import PlaneReadError
 from ..planes import DEFAULT_MEMORY_LIMIT, format_bytes
 from ..tiff_pieces import page_array, series_array
-from ..tiff_runs import with_own_header
+from ..tiff_runs import NOT_STORED, refuse_other_layout, stores_nothing, with_own_header
 from ..window_memory import OPEN_BYTES, header_bytes
 from ..zarr_damage import reading_pixels
 from ..zarr_input import (
@@ -357,6 +357,7 @@ def _read_tiff_plane(
             page = series.pages[key]
             if page is None:
                 raise ValueError(_PAGE_MISSING)
+            refuse_other_layout(page, series.keyframe, mask.path)
             pixels = page_array(page, mask.path).reshape(shape[split:])
             _check_stored([page])
         return pixels[index[split:]], kept
@@ -384,7 +385,7 @@ def _read_tiff_plane(
 
 
 def _check_stored(pages: Iterable[tifffile.TiffPage | tifffile.TiffFrame | None]) -> None:
-    """Refuse pages just decoded whose stored pixels are not all in the file.
+    """Refuse pages just decoded whose stored pixels are not all in the file, or not stored.
 
     :func:`.tiff_pieces.page_array` refuses a strip or tile that decodes to too few pixels. This
     also finds a file cut during the read and, whatever the codec, a piece that ends after the
@@ -393,11 +394,14 @@ def _check_stored(pages: Iterable[tifffile.TiffPage | tifffile.TiffFrame | None]
     Raises
     ------
     ValueError
-        If a page is missing, or the file ends before one of its strips or tiles does.
+        If a page is missing or stores no pixels at all, or the file ends before one of its
+        strips or tiles does.
     """
     for page in pages:
         if page is None:
             raise ValueError(_PAGE_MISSING)
+        if stores_nothing(page):
+            raise ValueError(NOT_STORED)
         size = os.stat(page.parent.filehandle.path).st_size
         pieces = zip(page.dataoffsets, page.databytecounts, strict=True)
         if any(count and offset + count > size for offset, count in pieces):

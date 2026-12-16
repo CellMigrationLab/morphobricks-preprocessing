@@ -95,11 +95,16 @@ ROUTES = {
 }
 
 
-def _all_right(path, expected):
+def _all_right(path, expected, absent=None):
+    """Compare every route. The plane ``absent`` is not stored: an image of zeros, no mask."""
     plain = path.with_name("plain.tif")  # the reduced picture is compared with this file's
     tifffile.imwrite(plain, expected, ome=True, metadata={"axes": "ZYX"}, **STRIPS)
     for name, read in ROUTES.items():
         for z, plane in enumerate(expected):
+            if absent is not None and name in ("written mask", "mask plane" if z == absent else ""):
+                with pytest.raises(ValueError, match="stores no pixels"):
+                    read(path, z)
+                continue
             plane = read(plain, z) if name == "plane in blocks" else plane
             np.testing.assert_array_equal(read(path, z), plane, err_msg=f"{name}, z={z}")
 
@@ -127,7 +132,7 @@ def test_a_later_page_stored_otherwise_is_read_right(tmp_path, kind, how, number
     expected = STACK.copy()
     if change.get("absent"):
         expected[number] = 0
-    _all_right(path, expected)
+    _all_right(path, expected, number if change.get("absent") else None)
 
 
 def test_the_first_page_with_gaps_and_the_others_in_one_run(tmp_path):
@@ -188,7 +193,7 @@ def test_one_strip_per_page_is_read_wherever_it_is(tmp_path):
     _move(path, 1, (0,))
     _all_right(path, STACK)
     _move(path, 1, (0,), absent=True)
-    _all_right(path, np.stack([STACK[0], np.zeros_like(STACK[0]), STACK[2]]))
+    _all_right(path, np.stack([STACK[0], np.zeros_like(STACK[0]), STACK[2]]), 1)
 
 
 def test_channels_and_time_points_are_read_right(tmp_path):
