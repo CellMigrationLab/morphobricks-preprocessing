@@ -277,6 +277,7 @@ def test_a_run_names_a_damaged_image(experiment):
     assert "It is damaged or incomplete: copy it again" in issue.message
 
 
+@pytest.mark.skipif(zarr_major() < 3, reason="zarr 2 reads in the calling thread, with no loop")
 def test_a_read_that_fails_ends_the_tasks_it_leaves_behind(caplog):
     import asyncio
 

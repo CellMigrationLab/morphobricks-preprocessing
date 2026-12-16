@@ -90,7 +90,9 @@ def _refuse_cut_files(array: object, selection: tuple) -> None:
       The chunk's own header says how many bytes it has. A header that is not one blosc writes
       is left to blosc, which refuses it;
     - an **empty shard file**: some zarr versions (3.1.6) read it as if it were absent, so as the
-      fill value. A shard always holds its index.
+      fill value. A shard always holds its index;
+    - an **empty chunk file**, with zarr 2: it gives an empty gzip chunk the pixels of whatever
+      was in memory, with no error. A chunk always holds at least one byte.
 
     Each file is opened once, for its size and its first 16 bytes. A chunk or shard with no file
     is left to zarr, and every other damage to the codecs.
@@ -101,16 +103,17 @@ def _refuse_cut_files(array: object, selection: tuple) -> None:
         Naming the chunk or shard by its key in the store.
     """
     sharded = getattr(array, "shards", None) is not None
-    if not sharded and not _ends_in_blosc(array):
+    blosc = not sharded and _ends_in_blosc(array)
+    if not (sharded or blosc or hasattr(array, "_chunk_key")):
         return
     for key, file in _files(array, selection):
         try:
             with file.open("rb") as opened:
                 size = os.fstat(opened.fileno()).st_size
-                header = b"" if sharded else opened.read(BLOSC_HEADER)
+                header = opened.read(BLOSC_HEADER) if blosc else b""
         except FileNotFoundError:
             continue
-        whole = 1 if sharded else _blosc_length(header)
+        whole = _blosc_length(header) if blosc else 1
         if whole is not None and size < whole:
             name = f"{'shard' if sharded else 'chunk'} {key}"
             raise ValueError(f"the file of its {name} is cut short: {size} of {whole} bytes")

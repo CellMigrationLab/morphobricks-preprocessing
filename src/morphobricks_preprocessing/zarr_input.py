@@ -556,8 +556,19 @@ def _child(group: Mapping[str, _Node], path: str, what: str) -> _Node:
 
 
 def _ome_attrs(group) -> dict:  # noqa: ANN001
-    """Return the OME metadata of a group (nested under ``"ome"`` in OME-NGFF 0.5)."""
-    attrs = dict(group.attrs)
+    """Return the OME metadata of a group (nested under ``"ome"`` in OME-NGFF 0.5).
+
+    Raises
+    ------
+    NgffError
+        If they cannot be read: zarr 2 reads a group's attributes only here.
+    """
+    try:
+        attrs = dict(group.attrs)
+    except Exception as exc:  # damaged metadata: zarr raises many types, none naming a file
+        where = f" of {group.path!r}" if getattr(group, "path", "") else ""
+        said = metadata_problem(f"the metadata{where} cannot be read", exc)
+        raise NgffError(said) from exc
     ome = attrs.get("ome")
     return dict(ome) if isinstance(ome, dict) else attrs
 
