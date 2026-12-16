@@ -44,7 +44,7 @@ def _piece_sizes(keyframe: tifffile.TiffPage) -> Iterator[int]:
     strip, as some headers may give, means all rows of the page.
     """
     rows = int(keyframe.tilelength if keyframe.is_tiled else keyframe.rowsperstrip)
-    rows = rows or int(keyframe.imagelength)
+    rows = rows or int(keyframe.imagelength) or 1  # a page without rows is refused elsewhere
     samples = keyframe.samplesperpixel if keyframe.planarconfig == 1 else 1
     row = keyframe.imagewidth * samples * keyframe.dtype.itemsize * max(keyframe.tiledepth, 1)
     whole, left = divmod(keyframe.imagelength, rows)
