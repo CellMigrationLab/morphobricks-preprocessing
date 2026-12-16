@@ -22,7 +22,7 @@ from morphobricks_preprocessing import prefill_mapping
 from morphobricks_preprocessing.mask_names import _mask_owner, _stems, mask_name_issues
 from morphobricks_preprocessing.metadata import MetadataReport
 from morphobricks_preprocessing.run import RunMode
-from morphobricks_preprocessing.run.phases import CONTENTS, PHASES
+from morphobricks_preprocessing.run.phases import CONTENTS, PHASES, PICTURES
 from test_notebook_check_save import answer_all, exp  # noqa: F401
 from tiff_tree import write_tiff
 
@@ -77,7 +77,10 @@ def test_the_check_is_reported_before_any_image_is_read(tmp_path, experiment):
     first_read = events.index("read")
     # A fresh output folder verifies content by default: each image is hashed, and said so.
     assert set(events[:first_read]) == {*PHASES, CONTENTS}
-    assert set(events[first_read:]) == {"read"}
+    # Then the images, and last the pictures of the report page.
+    assert set(events[first_read:]) == {"read", PICTURES}
+    last_read = len(events) - 1 - events[::-1].index("read")
+    assert PICTURES not in events[:last_read]
 
 
 @pytest.mark.parametrize("verify", [True, False])

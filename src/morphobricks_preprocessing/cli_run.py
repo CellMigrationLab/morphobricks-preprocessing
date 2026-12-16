@@ -57,6 +57,7 @@ from .report import (
 )
 from .required_description import description_required_issue, is_published
 from .run import MODES, Preflight
+from .run.phases import PICTURES
 from .run.reuse import blocked_run_issues, recorded_experiment_root
 from .run_request import (
     WORKER_KEYS,
@@ -333,6 +334,18 @@ def print_progress(done: int, total: int, path: str) -> None:
         print(f"[{done + 1}/{total}] {path}", flush=True)
 
 
+def print_pictures(phase: str, done: int, total: int, path: str) -> None:
+    """Print which picture of the report page is being made; the run's checks print nothing."""
+    if phase == PICTURES:
+        print_picture(done, total, path)
+
+
+def print_picture(done: int, total: int, path: str) -> None:
+    """Print ``Making the report's pictures (3 of 12)`` before each picture is made."""
+    if path:
+        print(f"Making the report's pictures ({done + 1} of {total})", flush=True)
+
+
 def mapping_option(
     args: argparse.Namespace, pre: Preflight, recorded: RunManifest | None
 ) -> AxisMapping | None | Literal[False]:
@@ -392,7 +405,9 @@ def _run_request(
         given = {k: v for k, v in given.items() if k not in WORKER_KEYS} | options | workers
         if "robust_quantiles" in given:
             given["robust_quantiles"] = tuple(given["robust_quantiles"])
-        return resolve_run_request(plan, {"common": given}, lab_links=links)
+        return resolve_run_request(
+            plan, {"common": given}, lab_links=links, checking=print_pictures
+        )
     except (ValueError, OSError) as exc:
         where = f" ({args.settings})" if args.settings else ""
         print(f"Settings not used{where}: {exc}")

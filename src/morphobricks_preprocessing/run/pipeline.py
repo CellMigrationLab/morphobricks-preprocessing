@@ -290,7 +290,19 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     calibrated = calibration_change(usable(previous[0]), pre.calibration)
     inputs = replace(inputs, changes=(*inputs.changes, *calibrated))
     run = with_consumer(  # Spec ADR 0009: before any pixel is read (no pick: nothing refused)
-        RunState(output, pre, inputs, options.mode, checked, previous, found, {}, described, links),
+        RunState(
+            output,
+            pre,
+            inputs,
+            options.mode,
+            checked,
+            previous,
+            found,
+            {},
+            described,
+            links,
+            checking=options.checking,
+        ),  # fmt: skip
         options.consumer,
     )
     recorded = usable(previous[0])

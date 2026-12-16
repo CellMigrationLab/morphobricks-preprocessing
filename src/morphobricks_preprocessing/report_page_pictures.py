@@ -12,7 +12,8 @@ cannot be made is never a validation error.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import math
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -26,7 +27,6 @@ from .inspection_display import (
     ShownChannel,
     box_grid,
     draw,
-    halved,
     read_labels,
     read_shown,
     shared_limits,
@@ -61,8 +61,12 @@ OUTLINES = ((255, 210, 60), (90, 220, 255))
 """The outline colours of the first and second mask (yellow and light blue)."""
 OUTSIDE = (10, 60, 110)
 """The blue laid over what is outside a region (a binary mask)."""
-LEVELS = 32
-"""Grey levels: enough to look at, in about half of the bytes."""
+LEVELS = 31
+"""Grey levels: the most with which the ten audit runs keep every picture at its size."""
+SAMPLED = 8
+"""From this reduction on, an object 10 pixels wide can fall between the pixels sampled."""
+MEMORY_BANDS = 6
+"""Bands of memory that reducing one takes at most (:func:`.inspection_display.read_shown`)."""
 BAND_BYTES = 64 * 2**20
 """Bytes of source pixels read at once at most (at least one row of a picture's blocks)."""
 LEFT_OUT = "it is over the page's limits for pictures"
@@ -120,8 +124,8 @@ class _Reader:
             (f["image"], f["path"]): Fingerprint.recorded(f) for f in recorded if f.get("image")
         }
 
-    def read(self, shot: Shot) -> _Read:
-        """Return a shot's channels and its masks' labels, reduced to the picture."""
+    def read(self, shot: Shot, least: int = 1) -> _Read:
+        """Return a shot's channels and its masks' labels, reduced at least ``least`` times."""
         entry = self.entries[shot.path]
         path, recorded = self.root / entry.relative_path, Fingerprint.recorded(entry)
         memo = ContentMemo()
@@ -139,7 +143,7 @@ class _Reader:
             box = (y, y + side, x, x + side)
         ids = list(entry.channel_ids)
         wanted = [ids.index(c) for c in shot.channels]
-        place = _Place(wanted, z, t, box, box_grid(box, SIDE))
+        place = _Place(wanted, z, t, box, box_grid(box, SIDE, least))
         channels = self._channels(path, mapping, place, layout.dtype.itemsize)
         labels = [self._labels(shot, m.path, place) for m in shot.masks]
         self._same(entry, path, recorded, memo, "changed while it was read")
@@ -150,9 +154,9 @@ class _Reader:
         return _Read(channels, labels, ", ".join(where), note)
 
     def _rows(self, place: _Place, itemsize: int) -> int:
-        """Return the rows of a band: at most BAND_BYTES, and a quarter of the memory limit."""
+        """Return the rows of a band: BAND_BYTES at most, its work within the memory limit."""
         row = (place.box[3] - place.box[2]) * len(place.channels) * itemsize
-        return max(1, min(BAND_BYTES, self.memory_limit // 4) // row)
+        return max(1, min(BAND_BYTES, self.memory_limit // MEMORY_BANDS) // row)
 
     def _channels(
         self, path: Path, mapping: AxisMapping, place: _Place, itemsize: int
@@ -173,7 +177,7 @@ class _Reader:
                 path, mapping, window=size, margin=(0, 0), channels=place.channels
             )  # one row of stored pieces: those two bands share
             cache = kept.per_row * kept.piece_nbytes * kept.groups
-            if not 0 < cache <= limit // 4:
+            if not 0 < cache <= limit // 8:
                 return read_shown(plain, box, place.grid, rows)
             with WindowReader(path, mapping, cache_bytes=cache, memory_limit=limit) as reader:
                 return read_shown(
@@ -233,23 +237,51 @@ class _Reader:
 
 
 def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Picture:
-    """Return one shot's picture, at half its side when its PNG is over the limit."""
-    channels, labels, note = read.channels, read.labels, read.note
-    for half in (False, True):
-        if half:
-            channels = [halved(c) for c in channels]
-            labels = [found[::2, ::2] for found in labels]
-        marks = [
-            Mark(found, OUTSIDE if m.region else OUTLINES[m.colour], m.region)
-            for m, found in zip(shot.masks, labels, strict=True)
-        ]
-        made = draw(channels, limits, marks=marks, levels=LEVELS)
-        png = png_bytes(made.pixels)
-        if len(png) <= MAX_PNG:
-            low, high = made.limits or (None, None)
-            notes = ("shown at half size" if half else "", made.note, note)
-            return Picture(shot, png, low, high, read.plane, note="; ".join(filter(None, notes)))
-    return Picture(shot, reason="its picture is over the size limit")
+    """Return one shot's picture as it was read, whatever the bytes of its PNG."""
+    marks = [
+        Mark(found, OUTSIDE if m.region else OUTLINES[m.colour], m.region)
+        for m, found in zip(shot.masks, read.labels, strict=True)
+    ]
+    faint = any(c.faint(limits) for c in read.channels)
+    # A faint picture has few greys, all dark: every one is kept, in as few bytes.
+    made = draw(read.channels, limits, marks=marks, levels=256 if faint else LEVELS)
+    notes = [made.note]
+    if faint:
+        notes.append("dim on the grey range it shares: a weak signal can still look black here")
+    if marks and read.channels[0].reduced.grid.factor >= SAMPLED:
+        notes.append("small objects can be missing in this reduced picture")
+    note = "; ".join(filter(None, (*notes, read.note)))
+    low, high = made.limits or (None, None)
+    return Picture(shot, png_bytes(made.pixels), low, high, read.plane, note=note)
+
+
+def _fitted(
+    reader: _Reader, shot: Shot, read: _Read, limits: tuple[float, float] | None
+) -> Picture:
+    """Return one shot's picture, read again at the next whole reduction that fits its limit."""
+    made, spare = _picture(shot, read, limits), 1.0
+    if len(made.png) <= MAX_PNG:
+        return made
+    while len(made.png) > MAX_PNG:
+        grid = read.channels[0].reduced.grid
+        factor = math.ceil(grid.factor * math.sqrt(len(made.png) / MAX_PNG) * spare)
+        factor, spare = max(factor, grid.factor + 1), 1.25
+        if factor >= max(grid.source_shape):
+            return Picture(shot, reason="its picture is over the size limit")
+        read = reader.read(shot, factor)
+        made = _picture(shot, read, limits)
+    height, width = read.channels[0].reduced.grid.shape
+    smaller = f"shown smaller, at {width} × {height} pixels, to keep the page small"
+    return replace(made, note="; ".join(filter(None, (smaller, made.note))))
+
+
+def _unread(
+    shot: Shot, exc: Exception, roots: Sequence[str], what: str = "not readable"
+) -> Picture:
+    """Return why a shot that was not read, or not drawn, is not shown."""
+    if isinstance(exc, _Refused):
+        return Picture(shot, reason=str(exc))
+    return Picture(shot, reason=scrub(f"{what}: {exc}", roots))
 
 
 def read_pictures(
@@ -260,19 +292,24 @@ def read_pictures(
     roots: Sequence[str] = (),
     *,
     verify: bool = False,
+    progress: Callable[[int, int, str], None] | None = None,
 ) -> Mapping[str, Picture]:
     """Return each shot's picture by key, within the fixed limits and in the shots' order.
 
     ``root`` is the experiment folder, ``masks`` the inventory whose masks are outlined (with
     the fingerprints bound to their headers). ``verify`` checks each image's content digest
     before and after its reads (the run itself does so last, for every image).
-    ``roots`` are scrubbed from any reason.
+    ``roots`` are scrubbed from any reason. ``progress`` is called as ``progress(done, total,
+    path)`` before each picture is read, and once with an empty path at the end. A picture over
+    its size is read again at a larger reduction, beyond :data:`MAX_READS`.
     """
+    told = progress or (lambda *_: None)
     reader = _Reader(inputs, Path(root), masks, verify)
     pictures: dict[str, Picture] = {}
     read: dict[str, _Read] = {}
     spent = 0
-    for shot in shots:
+    for done, shot in enumerate(shots):
+        told(done, len(shots), shot.path)
         cost = _cost(shot, reader.verify)
         if spent + cost > MAX_READS:
             pictures[shot.key] = Picture(shot, reason=LEFT_OUT)
@@ -280,10 +317,8 @@ def read_pictures(
         spent += cost
         try:
             read[shot.key] = reader.read(shot)
-        except _Refused as exc:
-            pictures[shot.key] = Picture(shot, reason=str(exc))
         except Exception as exc:  # noqa: BLE001 (any reader's error refuses one picture)
-            pictures[shot.key] = Picture(shot, reason=scrub(f"not readable: {exc}", roots))
+            pictures[shot.key] = _unread(shot, exc, roots)
     total = 0
     for shot in shots:
         if shot.key not in read:
@@ -295,13 +330,15 @@ def read_pictures(
             for c in read[s.key].channels
         ]
         try:
-            made = _picture(shot, read[shot.key], shared_limits(together))
-        except ValueError as exc:
-            made = Picture(shot, reason=scrub(f"not drawn: {exc}", roots))
+            made = _fitted(reader, shot, read[shot.key], shared_limits(together))
+        except Exception as exc:  # noqa: BLE001 (as above; a smaller one is read again)
+            made = _unread(shot, exc, roots, "not drawn")
         if made.png is not None and total + len(made.png) > MAX_TOTAL_PNG:
             made = replace(made, png=None, reason=LEFT_OUT)
         total += len(made.png or b"")
         pictures[shot.key] = made
+    if shots:
+        told(len(shots), len(shots), "")
     return {s.key: pictures[s.key] for s in shots}
 
 

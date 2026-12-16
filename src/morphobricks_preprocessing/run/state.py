@@ -63,3 +63,5 @@ class RunState:
     lab_links: LabLinks | None = None
     consumer: ConsumerOutcome = field(default_factory=ConsumerOutcome)
     """The consumer check (:mod:`..consumer_check`): its pin and the record the run publishes."""
+    checking: Callable[[str, int, int, str], None] | None = None
+    """As :attr:`.modes.RunMode.checking`: here told each picture of the report page."""

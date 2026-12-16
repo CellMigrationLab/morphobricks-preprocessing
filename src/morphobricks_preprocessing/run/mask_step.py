@@ -291,6 +291,7 @@ def describe_masks(
     *,
     thresholds: Mapping[str, float] | None = None,
     progress: Callable[[int, int, str], None] | None = None,
+    drawing: Callable[[int, int, str], None] | None = None,
 ) -> MaskStepResult:
     """Read the masks of a ready :class:`MaskStep` and write ``mask_relationships.json``.
 
@@ -303,6 +304,8 @@ def describe_masks(
     progress
         Called as ``progress(done, total, image)`` before each image is read, and once
         with ``image`` empty at the end.
+    drawing
+        Called the same way for each picture of the report page, after the masks are read.
 
     Returns
     -------
@@ -354,7 +357,7 @@ def describe_masks(
             path = write_mask_report(report, output / MASK_REPORT_FILENAME)
             # The report page last, from the verified generation; until then the page carries
             # the notice mark_page_pending added.
-            refresh_page(output, root, (step.masks, issues, report))
+            refresh_page(output, root, (step.masks, issues, report), drawing)
     except OutputLockedError as exc:
         return MaskStepResult(report=None, path=None, refusal=lock_issue(exc))
     return MaskStepResult(report, path, issues=issues, description=described.description)

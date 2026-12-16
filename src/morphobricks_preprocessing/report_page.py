@@ -10,7 +10,8 @@ from reading the bundle once; the page holds no clock, worker count, duration or
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
 
@@ -41,7 +42,8 @@ from .report_page_svg import fold_map, image_map
 
 ASSET = Path(__file__).with_name("report_assets") / "plotly-cartesian.min.js"
 MAX_PAGE_BYTES = 8 * 1024 * 1024
-"""The page's size at most (design section 7); past it, the figures are left out and it says so."""
+"""The page's size at most (design section 7); past it, pictures, then the figures, are left out."""
+NO_ROOM = "left out so that the page keeps its plots within its size limit"
 TITLE = "MorphoBricks preprocessing report"
 
 
@@ -123,8 +125,54 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
     return found
 
 
+def _too_large(page: str) -> int:
+    """Return the bytes of ``page`` over its limit (0 or below: it fits)."""
+    return len(page.encode("utf-8")) - MAX_PAGE_BYTES
+
+
+def _fewer_pictures(inputs: PageInputs, excess: int) -> PageInputs:
+    """Return ``inputs`` without the last pictures planned, at least ``excess`` bytes of them.
+
+    The plan's order is the order of use (:func:`.report_page_shots.plan`), so the images that
+    stand out go first, then the conditions, then the repeats. Pictures that are compared go
+    together, and the place of each says why it is empty.
+    """
+    pictures, freed, group = dict(inputs.pictures), 0, None
+    for key, picture in reversed(inputs.pictures.items()):
+        if picture.png is None:
+            continue
+        if freed > excess and not (picture.shot.group and picture.shot.group == group):
+            break
+        freed += 4 * -(-len(picture.png) // 3)
+        pictures[key] = replace(picture, png=None, reason=NO_ROOM)
+        group = picture.shot.group
+    return replace(inputs, pictures=pictures)
+
+
+def _with_room(inputs: PageInputs, made: Callable[[PageInputs], str]) -> str:
+    """Return the page ``made`` of ``inputs``, with as many of its pictures as fit its limit."""
+    page = made(inputs)
+    while (excess := _too_large(page)) > 0 and any(p.png for p in inputs.pictures.values()):
+        inputs = _fewer_pictures(inputs, excess)
+        page = made(inputs)
+    return page
+
+
 def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
-    """Return the report page of ``inputs``; ``outputs`` are the output folder's file names."""
+    """Return the report page of ``inputs``; ``outputs`` are the output folder's file names.
+
+    Over :data:`MAX_PAGE_BYTES`, pictures are left out first, then the figures, then the
+    sections: a plot is worth more than a picture of one image.
+    """
+    for shown in ("all", "no figures"):
+        page = _with_room(inputs, lambda given, part=shown: _page(given, outputs, part))
+        if _too_large(page) <= 0:
+            return page
+    return _page(inputs, outputs, "summary")
+
+
+def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
+    """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
     names = sorted(f.relative_path for f in inputs.manifest.files)
     figures = Figures(names, PAGE_POINTS, [])
     sections = [
@@ -157,10 +205,11 @@ def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
         f"{inputs.manifest_sha256}), written by {inputs.written_by}. Everything is inside "
         "this page; it makes no network request.",
     )
-    island = json_island({"names": figures.names, "figures": figures.specs})
     sha = inputs.manifest_sha256
-    page = page_html(TITLE, header, nav, cards, (island, plotly_js()), sha)
-    if len(page.encode("utf-8")) > MAX_PAGE_BYTES:
+    if shown == "all":
+        island = json_island({"names": figures.names, "figures": figures.specs})
+        return page_html(TITLE, header, nav, cards, (island, plotly_js()), sha)
+    if shown == "no figures":
         note = card(
             "figures-left-out",
             "Figures left out",
@@ -169,19 +218,17 @@ def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
             '<p class="note">The figures were left out: with them the page would pass '
             f"{MAX_PAGE_BYTES // 1024**2} MB. Their values are in the output files.</p>",
         )
-        page = page_html(TITLE, header, nav, [*cards[:2], note, *cards[2:]], ("", ""), sha)
-    if len(page.encode("utf-8")) > MAX_PAGE_BYTES:  # still too large: the summary only
-        note = card(
-            "too-large",
-            "Details left out",
-            ("partial",),
-            "The page would pass its size limit.",
-            '<p class="note">Only the summary is shown: the sections would pass '
-            f"{MAX_PAGE_BYTES // 1024**2} MB. Every value is in the output files.</p>",
-        )
-        first = [todo_card(found, False), _checked_card(sections, comparison_text(inputs), False)]
-        page = page_html(TITLE, header, nav[:2], [*first, note], ("", ""), sha)
-    return page
+        return page_html(TITLE, header, nav, [*cards[:2], note, *cards[2:]], ("", ""), sha)
+    note = card(
+        "too-large",
+        "Details left out",
+        ("partial",),
+        "The page would pass its size limit.",
+        '<p class="note">Only the summary is shown: the sections would pass '
+        f"{MAX_PAGE_BYTES // 1024**2} MB. Every value is in the output files.</p>",
+    )
+    first = [todo_card(found, False), _checked_card(sections, comparison_text(inputs), False)]
+    return page_html(TITLE, header, nav[:2], [*first, note], ("", ""), sha)
 
 
 def failure_page(manifest_sha256: str | None, problem: str) -> str:

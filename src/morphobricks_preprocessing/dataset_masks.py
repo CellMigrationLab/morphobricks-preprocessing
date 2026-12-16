@@ -184,12 +184,14 @@ def check_mask_step(
     *,
     thresholds: Mapping[str, float] | None = None,
     progress: Callable[[int, int, str], None] | None = None,
+    drawing: Callable[[int, int, str], None] | None = None,
 ) -> MaskValidation:
     """Read the masks of a prepared step and write their report; refusals become issues.
 
     The command line prints the masks found between :func:`.run.mask_step.prepare_mask_step`
     and this call. ``thresholds`` are changes to :data:`.mask_scan.DEFAULT_THRESHOLDS`
-    (checked by :func:`.mask_scan.mask_thresholds`, a ``ValueError`` when refused).
+    (checked by :func:`.mask_scan.mask_thresholds`, a ``ValueError`` when refused);
+    ``progress`` and ``drawing`` are those of :func:`.run.mask_step.describe_masks`.
     """
     limits = mask_thresholds(dict(thresholds or {}))
     if step.refusal is not None:
@@ -206,7 +208,7 @@ def check_mask_step(
         )
         return MaskValidation(step, issues=(*step.issues, found), failure=NO_MASKS)
     try:
-        result = describe_masks(step, progress=progress, thresholds=limits)
+        result = describe_masks(step, progress=progress, thresholds=limits, drawing=drawing)
     except MaskChangedError as exc:  # changed since its header was read, or while read
         return MaskValidation(step, issues=(*step.issues, exc.issue), failure=CHANGED)
     except MaskStepMemoryRefused as exc:  # not within the memory limit (roadmap B5)

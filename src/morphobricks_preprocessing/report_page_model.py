@@ -135,7 +135,7 @@ class Shot:
 class Picture:
     """What :mod:`.report_page_pictures` made of a :class:`Shot`: a PNG, or why there is none.
 
-    ``note`` is what to know about the pixels (flat, not finite, shown at half size).
+    ``note`` is what to know about the pixels (flat, not finite, dim, shown smaller).
     """
 
     shot: Shot

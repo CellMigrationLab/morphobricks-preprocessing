@@ -69,7 +69,12 @@ def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool 
             f"<figcaption>{caption}</figcaption></figure>"
         )
     data = base64.b64encode(picture.png).decode("ascii")
-    label = f"{title}: {name}, {', '.join(picture.shot.channels)}"
+    masks = [
+        f"{m.mask_id} {'tinted outside' if m.region else 'outlined'}" for m in picture.shot.masks
+    ]
+    label = f"{title}: {name}, {', '.join((*picture.shot.channels, *masks))}"
+    if picture.note:
+        label += f" ({picture.note})"
     return (
         f'<figure class="shown{" hot" if hot else ""}"><img src="data:image/png;base64,{data}" '
         f'alt="{esc(label)}" loading="lazy"><figcaption>{caption}</figcaption></figure>'

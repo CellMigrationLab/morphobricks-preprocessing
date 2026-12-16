@@ -14,8 +14,9 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 from .._io import write_text_atomic
@@ -44,6 +45,7 @@ from ..report_page_source import (
 )
 from ..validation import ValidationIssue
 from .generation import MOVED_IN_ORDER, PUBLISH_FOLDER
+from .phases import PICTURES
 from .state import RunState
 
 logger = logging.getLogger(__name__)
@@ -84,9 +86,11 @@ def _with_pictures(
     roots: Sequence[str],
     *,
     verify: bool,
+    progress: Callable[[int, int, str], None] | None = None,
 ) -> PageInputs:
     """Return ``inputs`` with the pictures its page shows, read from the images and masks."""
-    pictures = read_pictures(inputs, plan(inputs), root, masks, roots, verify=verify)
+    told = {"verify": verify, "progress": progress}
+    pictures = read_pictures(inputs, plan(inputs), root, masks, roots, **told)
     return replace(inputs, pictures=pictures)
 
 
@@ -111,6 +115,7 @@ def write_run_page(
     roots = [str(root), str(run.output), str(staged)]
     roots += [str(masks_folder)] if masks_folder else []
     target = staged / REPORT_HTML_FILENAME
+    drawing = None if run.checking is None else partial(run.checking, PICTURES)
     manifest_path = staged / MANIFEST_FILENAME
     try:
         described = None if run.description is None else run.description.description
@@ -124,7 +129,7 @@ def write_run_page(
         groups = repeat_groups(records)
         rows = (qc, states)
         inputs = page_inputs(manifest_path, described, report, findings, rows, roots, groups)
-        inputs = _with_pictures(inputs, root, pre.masks, roots, verify=False)
+        inputs = _with_pictures(inputs, root, pre.masks, roots, verify=False, progress=drawing)
         page = render_page(inputs, _outputs(run.output, staged, removes))
     except Exception as exc:  # a reading aid never stops a publication (design section 9)
         logger.warning("The report page could not be built; a short page says so", exc_info=True)
@@ -138,10 +143,12 @@ def refresh_page(
     output: Path,
     experiment_root: Path,
     found: tuple[MaskInventory, Sequence[ValidationIssue], MaskReport],
+    drawing: Callable[[int, int, str], None] | None = None,
 ) -> Path | None:
     """Write the page again after the mask step (the caller holds the output folder's lock).
 
-    ``found`` is the inventory the step read, its refusals and its report. Returns the page,
+    ``found`` is the inventory the step read, its refusals and its report; ``drawing`` is told
+    each picture as :func:`.report_page_pictures.read_pictures` tells it. Returns the page,
     or None when there is no completed run or the page could not be built (logged).
     """
     if not (output / MANIFEST_FILENAME).is_file() or (output / PUBLISH_FOLDER).exists():
@@ -159,7 +166,9 @@ def refresh_page(
         relationships = (report, "") if same else (None, OTHER_MASKS)
         page_in = recorded_page_inputs(output, experiment_root, (tuple(refusals), relationships))
         verify = bool(manifest.settings.verify_content)
-        page_in = _with_pictures(page_in, experiment_root, inventory, roots, verify=verify)
+        page_in = _with_pictures(
+            page_in, experiment_root, inventory, roots, verify=verify, progress=drawing
+        )
         page = render_page(page_in, _outputs(output))
     except ReportSourceError as exc:
         problem = scrub(f"The recorded outputs could not be verified: {exc}", roots)
