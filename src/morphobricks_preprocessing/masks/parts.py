@@ -30,7 +30,7 @@ import tifffile
 from ..axes import AxisMapping
 from ..plane_errors import PlaneMemoryError, PlaneReadError
 from ..planes import _position, format_bytes
-from ..tiff_runs import stored_in_one_run
+from ..tiff_runs import series_in_one_run
 from ..window_source import _Source
 from ..windows import _plan, _tiff_source, _zarr_source
 from ..zarr_input import NgffImage
@@ -128,7 +128,7 @@ def tiff_parts(series: tifffile.TiffPageSeries, mask: MaskFile, path: Path) -> M
     """
     try:
         mapping = _tiff_mapping(series, mask, path)
-        return MaskParts(_tiff_source(series, mapping, path, 0), mapping)
+        return MaskParts(_tiff_source(series, mapping, path, 0, mask=True), mapping)
     except PlaneReadError:  # not stored in parts the window reader takes
         return None
 
@@ -143,11 +143,9 @@ def is_contiguous(series: tifffile.TiffPageSeries) -> bool:
     """Return whether a TIFF series is stored uncompressed, plane after plane, in one piece.
 
     tifffile looks at where each page starts; here every strip of every page listed is
-    (:func:`..tiff_runs.stored_in_one_run`, issue #728).
+    (:func:`..tiff_runs.series_in_one_run`, issue #728).
     """
-    if series.dataoffset is None or not series.keyframe.is_final:
-        return False
-    return all(page is not None and stored_in_one_run(page) for page in series.pages)
+    return bool(series.keyframe.is_final) and series_in_one_run(series)
 
 
 def contiguous_plane(

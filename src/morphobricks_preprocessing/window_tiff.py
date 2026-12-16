@@ -28,7 +28,7 @@ from .planes import (
     _tiff_blocking,
 )
 from .tiff_pieces import _box_pieces, _read_tiff_box
-from .tiff_runs import piece_count
+from .tiff_runs import NOT_STORED, piece_count, stores_nothing
 from .window_source import Bounds, Cached, WindowCompressionError, WindowLayoutError, _Source
 
 
@@ -38,11 +38,14 @@ def _tiff_source(
     path: str | os.PathLike,
     memory_limit: int,
     cached: Cached | None = None,
+    *,
+    mask: bool = False,
 ) -> _Source:
     """Return the source of an open TIFF series: only the strips or tiles read are decoded.
 
     The file must stay open while the source is used. With ``cached``, compressed pieces are
     taken from a reader's cache (keyed by page and piece) and decoded only when missing.
+    With ``mask``, a page that stores no pixels at all is refused; an image's reads as zeros.
     """
     layout = _tiff_layout(series, mapping, path, memory_limit)
     c_dim = mapping.index_of("C")
@@ -69,9 +72,7 @@ def _tiff_source(
         position: dict[int, int], box: Bounds, channels: Sequence[int], targets: Sequence
     ) -> None:
         index, where = page_of(position, channels)
-        page = series.pages[index]
-        if page is None:
-            raise PlaneReadError(f"Page {index} of {path} is missing from the file.")
+        page = _page(series, index, path, mask)
         samples = channels if interleaved else (where[4],)
         fetch = None
         if cached is not None:
@@ -105,6 +106,18 @@ def _tiff_source(
     extra = window_memory.header_bytes(len(series.pages), len(keyframe.dataoffsets))
     extra += window_memory.codec_state(keyframe.compression)
     return _Source(layout, groups, read, extra, cached is not None, encoded)
+
+
+def _page(
+    series: tifffile.TiffPageSeries, index: int, path: str | os.PathLike, mask: bool
+) -> tifffile.TiffPage | tifffile.TiffFrame:
+    """Return a page to read, or refuse one that is missing or, of a ``mask``, stores nothing."""
+    page = series.pages[index]
+    if page is None:
+        raise PlaneReadError(f"Page {index} of {path} is missing from the file.")
+    if mask and stores_nothing(page):
+        raise PlaneReadError(f"The mask {path} cannot be read: {NOT_STORED}.")
+    return page
 
 
 def _tiff_layout(

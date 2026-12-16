@@ -37,7 +37,15 @@ import tifffile
 from . import jpeg_piece, jpeg_stream
 from .piece_threads import sum_pieces
 from .plane_errors import PlaneReadError
-from .tiff_runs import check_tables, piece_count, stored_in_one_run, with_own_header
+from .tiff_runs import (
+    check_tables,
+    opened,
+    piece_count,
+    series_in_one_run,
+    stored_in_one_run,
+    strip_rows,
+    with_own_header,
+)
 from .window_memory import JPEG, PieceDecode
 
 if TYPE_CHECKING:
@@ -116,7 +124,7 @@ def _tiff_blocking(
     if keyframe.is_tiled:
         depth, unit = keyframe.tiledepth, (keyframe.tilelength, keyframe.tilewidth)
     else:
-        depth, unit = 1, (min(keyframe.rowsperstrip, stored_shape[2]), stored_shape[3])
+        depth, unit = 1, (strip_rows(keyframe), stored_shape[3])
     uncompressed = (
         keyframe.compression == 1
         and keyframe.predictor == 1
@@ -144,7 +152,7 @@ def piece_decode(keyframe: tifffile.TiffPage) -> PieceDecode:
     if keyframe.is_tiled:
         rows, columns = depth * keyframe.tilelength, keyframe.tilewidth
     else:
-        rows, columns = min(keyframe.rowsperstrip, length), width
+        rows, columns = strip_rows(keyframe), width
     return PieceDecode(int(keyframe.compression), int(rows), int(columns), samples)
 
 
@@ -191,14 +199,15 @@ def _read_tiff_box(
     _, _, length, width, _ = (int(n) for n in keyframe.shaped)
     unit_rows, unit_cols = blocking.unit
     placed = 0
-    for index, top, left, z_in_piece in _box_pieces(keyframe, blocking, where, box):
-        a, b = max(r0, top) - top, min(r1, top + unit_rows, length) - top
-        ca, cb = max(c0, left) - left, min(c1, left + unit_cols, width) - left
-        piece = _read_segment(page, index, z_in_piece, (a, b), blocking, path, fetch)
-        for target, s in zip(targets, samples, strict=True):
-            region = target[top + a - r0 : top + b - r0, left + ca - c0 : left + cb - c0]
-            region[...] = keyframe.nodata if piece is None else piece[:, ca:cb, s]
-        placed += (b - a) * (cb - ca)
+    with opened(page):
+        for index, top, left, z_in_piece in _box_pieces(keyframe, blocking, where, box):
+            a, b = max(r0, top) - top, min(r1, top + unit_rows, length) - top
+            ca, cb = max(c0, left) - left, min(c1, left + unit_cols, width) - left
+            piece = _read_segment(page, index, z_in_piece, (a, b), blocking, path, fetch)
+            for target, s in zip(targets, samples, strict=True):
+                region = target[top + a - r0 : top + b - r0, left + ca - c0 : left + cb - c0]
+                region[...] = keyframe.nodata if piece is None else piece[:, ca:cb, s]
+            placed += (b - a) * (cb - ca)
     _refuse_gaps(placed, (r1 - r0) * (c1 - c0), path)
 
 
@@ -492,20 +501,12 @@ def page_array(page: tifffile.TiffPage | tifffile.TiffFrame, path: str | os.Path
         check_tables(page, path)
     for index in range(len(page.dataoffsets)):
         _check_piece_extent(page, index, path)
-    if keyframe.compression == JPEG:
-        return read_page_pieces(page, path).reshape(keyframe.shape)
     in_one_run = empty or stored_in_one_run(page)
-    if in_one_run or int(keyframe.compression) not in _COUNTED_COMPRESSIONS:
-        return page.asarray()
-    file = page.parent.filehandle
-    closed = file.closed  # another file of a multi-file OME-TIFF: opened for this read, as tifffile
-    if closed:
-        file.open()
-    try:
+    counted = int(keyframe.compression) in _COUNTED_COMPRESSIONS or keyframe.compression == JPEG
+    with opened(page):
+        if in_one_run or not counted:
+            return page.asarray()
         return read_page_pieces(page, path).reshape(keyframe.shape)
-    finally:
-        if closed:
-            file.close()
 
 
 def series_array(series: tifffile.TiffPageSeries, path: str | os.PathLike) -> np.ndarray:
@@ -523,7 +524,7 @@ def series_array(series: tifffile.TiffPageSeries, path: str | os.PathLike) -> np
     if series.dataoffset is not None:
         with_own_header(series.keyframe, path)  # refuses strips the header hides
         check_tables(series.keyframe, path)
-        if all(stored_in_one_run(page) for page in series.pages):
+        if series_in_one_run(series):
             return series.asarray()
         if math.prod(series.shape) != len(series.pages) * math.prod(series.keyframe.shape):
             raise PlaneReadError(

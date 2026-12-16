@@ -374,6 +374,20 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **A mask file whose header points to no pixels was read as a mask without objects, without a
+  warning (#731).** Now it is refused, for one mask and for each depth slice or time point of a
+  stack, and the message says to save the mask again. Such a file is rare: it comes from a save
+  that failed, or from a program that leaves out empty parts. When only some parts are left out,
+  the mask is read as before, with background there. An image plane without stored pixels is still
+  read as zeros, because the TIFF format allows it. In releases up to v0.10.1, such an image or
+  mask page could instead be read from a wrong place in the file when it was uncompressed (#728).
+- **Windows and blocks of an image stored over several TIFF files can be read (#731).** Every read
+  of a plane stored in another file than the one opened stopped with an error, also in a run for
+  planes over the memory limit, whose message said that the files may be damaged. No wrong pixels
+  were read. Uncompressed TIFF files whose header gives 0 rows per strip can now also be read in
+  windows and blocks. Compressed ones are refused, as before, now with a message that says why.
+- **The mask step stopped with a Python error on a damaged mask that it read band by band (#731).**
+  It now names the mask and says what is wrong, as for masks read whole.
 - **An image stored over several TIFF files was counted once per file, without a warning (#733).
   Releases v0.2.0 to v0.10.1 are affected.** Some programs store one image over several files, and
   each of these files opens as the whole image. With all of them in the experiment folder, one
