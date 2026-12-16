@@ -40,7 +40,7 @@ sections below follow, folded, under "All the details".
 | # | Section | Shows |
 |---|---|---|
 | 1 | Before you analyse; What was checked | Section 3b. |
-| 2 | The data | Conditions, repeats, images, image type, calibration (X and Y both recorded; sizes and sources), dimensions (stored axes, roles, planes per image; the manifest records no plane size in pixels), completeness; the run's metadata warnings. |
+| 2 | The data | Conditions, repeats, images, image type, calibration (X and Y both recorded; sizes and sources), dimensions (stored axes, roles, planes per image; a manifest before version 7 records no plane size in pixels, and only then the page says so), completeness; the run's metadata warnings. |
 | 3 | Channel identity | Declared channels, header names when recorded, the channels each technical repeat was read with (channel IDs and header names, in stored order), the consistency check's findings, what it did not compare, and its limits. |
 | 4 | Biological repeats | The repeat-level intensity check; image medians per repeat; each repeat's pooled percentiles (`report.group_summaries`) and cumulative distribution (`intensity.repeat_distributions`, thinned to 128 points), one channel per tab. A channel in only some planes of a repeat is not pooled (`A_SCOPE_INCOMPLETE`), and said so. |
 | 5 | Images to check | Flagged images with their reasons and values (their pictures are in section 3b's card). |
@@ -76,7 +76,8 @@ sentences wrong or missing. `report_page_design` words, from recorded facts only
 | Objects without a partner | "Cells without any Nuclei: 660 of 1,632 (40 %)", from the relationships' own counts; no share is judged. |
 | Z projection | Said in "The data" when the manifest records one. |
 
-The plane size in pixels is still missing: no record holds it (a manifest change).
+The plane size in pixels is recorded since manifest version 7 (`shape`) and shown by the card on the
+size of the images (section 3b) when images differ.
 
 ### 3b. Action first (owner decision of 15 December 2026)
 
@@ -99,7 +100,8 @@ real runs and approved it. The page is now, in this order:
 | Images that stand out | The image outlier warnings, ranked by how many times the image is brighter or dimmer than the median of the others of its repeat, in a measurement the warning names (a value of 0 among images above 0 comes first, without a ratio) | Ranked bars; the first 6 beside a typical image; all in a folded table |
 | Repeats differ in a channel | The other named comparisons | One line per channel and measurement |
 | Channels may be swapped; a channel does not look like itself | The remaining channel-identity findings (a possible swap is never counted under a dim repeat) | Their messages |
-| Pixel size missing; a channel not in every repeat; masks refused or changed | The recorded facts of sections 2 and 7 | The steps |
+| The images do not show the same area, or the same area with other pixels; the pixel size is missing (one card, `report_page_size`) | Each image's height and width in pixels and its pixel size, from the manifest. "Please check" from 1.25 times the smallest area, else a note (owner decision D53). Without every pixel size, the card asks for it and speaks of pixels | One row per size: area, pixels, size of a pixel, images, conditions |
+| A channel not in every repeat; masks refused or changed | The recorded facts of sections 2 and 7 | The steps |
 | See whether the masks follow the image | Any image mask | One field per condition with outlines (a region: blue outside it) |
 | Anything else recorded as a warning or error | Its own message, images and suggested action, one card per code | Every message; each with its own action when they differ |
 
