@@ -5,6 +5,9 @@ Every test holds with both.
 """
 
 import itertools
+import os
+import signal
+import sys
 import time
 
 import imagecodecs
@@ -470,3 +473,22 @@ def test_an_error_stops_the_other_threads_and_the_first_piece_gives_it(threads):
     assert len(begun) <= 10 + threads
     assert sum_pieces(lambda number: number, 10_000, threads) == sum(range(10_000))
     assert sum_pieces(lambda number: number, 0, threads) == 0
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a process cannot interrupt itself so there")
+def test_an_interrupt_stops_the_threads():
+    done = []
+
+    def work(number):
+        if number == 20:
+            os.kill(os.getpid(), signal.SIGINT)
+        time.sleep(0.01)
+        done.append(number)
+        return 1
+
+    with pytest.raises(KeyboardInterrupt):
+        sum_pieces(work, 1000, 4)
+    assert len(done) < 200
+    stopped_at = len(done)
+    time.sleep(0.1)
+    assert len(done) == stopped_at
