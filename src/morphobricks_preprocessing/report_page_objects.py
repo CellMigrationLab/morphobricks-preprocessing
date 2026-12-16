@@ -249,9 +249,10 @@ def _objects(value: float) -> str:
 
 def _percent(share: float) -> str:
     """Return a share as a whole percentage, 0 and 100 % only when exact."""
-    if 0 < share < 0.01:
+    rounded = round(100 * share)
+    if rounded == 0 and share > 0:
         return "less than 1 %"
-    return "more than 99 %" if 0.99 < share < 1 else f"{share:.0%}".replace("%", " %")
+    return "more than 99 %" if rounded == 100 and share < 1 else f"{rounded} %"
 
 
 __all__ = ["FEW", "NOT_YET", "OTHER_MASKS", "how_counted", "objects_card", "objects_lines"]

@@ -51,7 +51,7 @@ from __future__ import annotations
 import json
 import logging
 import os
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
@@ -66,7 +66,7 @@ from .mask_binding import check_scanned, refuse_unbound, scan_fingerprints
 from .mask_pairs import PAIR_COUNTS, overlap_counts
 from .mask_pairs import one_to_one_matches as one_to_one_matches  # moved there
 from .mask_pieces import piece_counts as piece_counts  # moved there (issue #69)
-from .mask_scan_windows import WHOLE_PLANE, PlaneSums, plan_reads, windowed_masks
+from .mask_scan_windows import WHOLE_PLANE, ImageReads, PlaneSums, plan_reads, windowed_masks
 from .masks import MaskFile, MaskInventory, check_labels, read_mask
 from .whole_objects import ImageObjects, PlaneObjects, image_objects
 
@@ -415,35 +415,11 @@ def scan_masks(
         before = scan_fingerprints(found_masks.values(), inventory.folder, root, verify_content)
         for name in found_masks:
             seen[name] += 1
-        # A mask with depth slices or time points is scanned one plane at a time, as if
-        # each plane were an image: objects are never matched across planes.
-        plan = None if plans is None else plans[image]
         counted: list[Mapping[str, PlaneObjects]] = []
-        if plan is None or plan.route == WHOLE_PLANE:
-            for z in range(counts_of["Z"]):
-                for t in range(counts_of["T"]):
-                    masks = {
-                        name: read_mask(
-                            mask,
-                            inventory.folder,
-                            root,
-                            z=z if "Z" in mask.axes else None,
-                            t=t if "T" in mask.axes else None,
-                        )
-                        for name, mask in found_masks.items()
-                    }
-                    _refuse_no_pixels(masks, found_masks)
-                    plane = _scan_plane(masks, limits)
-                    _add_plane(plane, pieces, single, totals)
-                    counted.append(plane.objects)
-                    del masks  # freed before the next plane is read
-        else:  # the same sums, band by band (roadmap B5)
-            with windowed_masks(image, found_masks, inventory.folder, root, plan) as opened:
-                for z in range(counts_of["Z"]):
-                    for t in range(counts_of["T"]):
-                        plane = opened.plane(z, t, limits)
-                        _add_plane(plane, pieces, single, totals)
-                        counted.append(plane.objects)
+        plan = None if plans is None else plans[image]
+        for plane in _image_planes(image, found_masks, (inventory.folder, root), plan, limits):
+            _add_plane(plane, pieces, single, totals)
+            counted.append(plane.objects)
         check_scanned(found_masks.values(), inventory.folder, root, before, verify_content)
         objects += image_objects(image, counted, depth=counts_of["Z"] > 1)
     if progress is not None:
@@ -465,6 +441,44 @@ def write_mask_report(report: MaskReport, path: str | os.PathLike) -> Path:
     """Write the report as UTF-8 JSON (two-space indent, LF), atomically; return the path."""
     text = json.dumps(report.to_dict(), indent=2, ensure_ascii=False) + "\n"
     return write_text_atomic(path, text, parents=True)
+
+
+def _image_planes(
+    image: str,
+    found: Mapping[str, MaskFile],
+    folders: tuple[Path | None, Path],
+    plan: ImageReads | None,
+    limits: Mapping[str, float],
+) -> Iterator[PlaneSums]:
+    """Yield the sums of every plane of one image's masks, read whole or by bands as planned.
+
+    A mask with depth slices or time points is scanned one plane at a time, as if each plane
+    were an image: objects are never matched across planes. ``folders`` are the masks folder
+    and the experiment folder; every mask in ``found`` has the same planes.
+    """
+    folder, root = folders
+    counts = next(iter(found.values())).planes
+    places = [(z, t) for z in range(counts["Z"]) for t in range(counts["T"])]
+    if plan is not None and plan.route != WHOLE_PLANE:  # the same sums, band by band (B5)
+        with windowed_masks(image, found, folder, root, plan) as opened:
+            for z, t in places:
+                yield opened.plane(z, t, limits)
+        return
+    for z, t in places:
+        masks = {
+            name: read_mask(
+                mask,
+                folder,
+                root,
+                z=z if "Z" in mask.axes else None,
+                t=t if "T" in mask.axes else None,
+            )
+            for name, mask in found.items()
+        }
+        _refuse_no_pixels(masks, found)
+        plane = _scan_plane(masks, limits)
+        del masks  # freed before the next plane is read
+        yield plane
 
 
 def _refuse_no_pixels(masks: Mapping[str, np.ndarray], found: Mapping[str, MaskFile]) -> None:
