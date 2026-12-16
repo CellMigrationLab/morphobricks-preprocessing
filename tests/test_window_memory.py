@@ -11,10 +11,7 @@ measured alone make each term of the estimate matter: lowering any one to zero f
 piece is decoded once; one piece less and pieces are decoded again.
 """
 
-import json
 import os
-import subprocess
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -23,7 +20,7 @@ import tifffile
 
 from morphobricks_preprocessing import prefill_mapping
 from morphobricks_preprocessing.window_reader import WindowReader, cache_plan
-from window_peaks import REBUILD_BYTES
+from window_peaks import REBUILD_BYTES, in_child
 from zarr_tree import write_ngff
 
 SIDE = 256
@@ -55,14 +52,7 @@ LARGE_PIECES = {  # pieces of 1 MiB (float32) and 512 KiB (uint16)
 
 def _child(request):
     """Return what ``window_peaks`` measures for ``request`` in a fresh process."""
-    done = subprocess.run(
-        [sys.executable, str(PEAKS), json.dumps(request)],
-        capture_output=True,
-        text=True,
-        timeout=300,
-    )
-    assert done.returncode == 0, done.stderr
-    return json.loads(done.stdout)
+    return in_child(PEAKS, request)
 
 
 def _measured(path, axes, channels, plane, coordinates=None, **more):

@@ -6,11 +6,13 @@ Moved from ``masks.py`` (PP-5).
 from __future__ import annotations
 
 import math
+import numbers
 from collections.abc import Mapping
 
+import numpy as np
 import tifffile
 
-from .model import _YX
+from .model import _YX, MaskFile
 
 
 def _tiff_axes(series: tifffile.TiffPageSeries) -> tuple[str, tuple[int, ...]]:
@@ -65,3 +67,82 @@ def _stated_axes(axes: str, shape: tuple[int, ...], roles: str) -> str:
 
 def _yx(axes: str, shape: tuple[int, ...]) -> tuple[int, int]:
     return shape[axes.index("Y")], shape[axes.index("X")]
+
+
+def _wanted_plane(mask: MaskFile, z: int | None, t: int | None) -> dict[str, int | None]:
+    """Return the plane's ``{"Z": z, "T": t}`` after checking it is one of the mask's.
+
+    Each index is required when the mask has that axis (``mask.axes``), and may only be None
+    or 0 otherwise: a mask's planes are never guessed (issue #36).
+
+    Raises
+    ------
+    ValueError
+        If the mask's axes are not confirmed (empty ``mask.axes``: its inventory's
+        ``mask_not_2d``), or ``z`` or ``t`` is not a whole number (``bool`` and floats
+        included, #477), or is missing or outside the mask.
+    """
+    if not mask.axes:  # an inventory's mask_not_2d: never read as one plane (#478)
+        raise ValueError(
+            f"the mask {mask.path} (header axes {mask.header_axes or 'unknown'}): its axes are "
+            "not confirmed, so its planes are not known; state them for its mask type (for "
+            f"example --mask-axes {mask.mask_type or 'Cells'}=TYX)"
+        )
+    wanted = {"Z": z, "T": t}
+    for axis, index in wanted.items():
+        if index is not None and (
+            isinstance(index, bool | np.bool_) or not isinstance(index, numbers.Integral)
+        ):
+            raise ValueError(
+                f"the mask {mask.path}: {axis.lower()}={index!r} is not a whole number; give "
+                "the plane's index as an integer"
+            )
+        length = mask.planes[axis]
+        if index is None and length > 1:
+            raise ValueError(
+                f"the mask {mask.path} has {length} planes along {axis}; say which one to read"
+            )
+        if index is not None and not 0 <= index < length:
+            raise ValueError(f"the mask {mask.path} has no plane {axis}={index}")
+    return wanted
+
+
+def _stated(mask: MaskFile) -> str | None:
+    """Return the stated roles of a plain-stack TIFF mask's axes, or None for its header's own.
+
+    A mask whose axes were stated (a plain stack) is read by those roles, as stored.
+    """
+    return mask.axes if mask.header_axes and mask.header_axes != mask.axes else None
+
+
+def check_recorded(mask: MaskFile, axes: str, shape: tuple[int, ...]) -> None:
+    """Refuse a mask whose stored axes or shape are no longer those its header gave.
+
+    ``axes`` and ``shape`` are the file's now. A stack that lost its end can open as one 2-D
+    image (``tifffile`` falls back to its first page), so without this check its first slice
+    would be returned for every slice. Length-1 axes other than Y and X never count.
+
+    Raises
+    ------
+    ValueError
+        Naming the mask, and what it held and holds.
+    """
+    if not mask.axes:  # its planes are not known: refused by :func:`_wanted_plane`
+        return
+    now = _long_axes(axes, shape)
+    recorded = _long_axes(mask.header_axes or mask.axes, mask.shape)
+    if now != recorded:
+        raise ValueError(
+            f"the mask {mask.path} is damaged or was changed: it now holds {_sized(now)}, not "
+            f"the {_sized(recorded)} it held when it was checked, so none of its planes is "
+            "read. Copy or save it again, then run preprocessing and the mask step again"
+        )
+
+
+def _long_axes(axes: str, shape: tuple[int, ...]) -> list[tuple[str, int]]:
+    """Return the axes and lengths a mask's header keeps: Y, X and every axis longer than 1."""
+    return [(a, int(n)) for a, n in zip(axes, shape, strict=True) if n != 1 or a in _YX]
+
+
+def _sized(axes: list[tuple[str, int]]) -> str:
+    return f"{' x '.join(str(n) for _, n in axes)} pixels ({''.join(a for a, _ in axes)})"

@@ -68,6 +68,7 @@ from .mask_pairs import one_to_one_matches as one_to_one_matches  # moved there
 from .mask_pieces import piece_counts as piece_counts  # moved there (issue #69)
 from .mask_scan_windows import WHOLE_PLANE, ImageReads, PlaneSums, plan_reads, windowed_masks
 from .masks import MaskFile, MaskInventory, check_labels, read_mask
+from .planes import DEFAULT_MEMORY_LIMIT
 from .whole_objects import ImageObjects, PlaneObjects, image_objects
 
 logger = logging.getLogger(__name__)
@@ -105,8 +106,6 @@ DEFAULT_THRESHOLDS = MappingProxyType(
 (:func:`mask_thresholds`), and the values used are written in every report."""
 
 _SHARES = frozenset(DEFAULT_THRESHOLDS) - {"grouped_median_pieces"}
-
-_COUNTS = PAIR_COUNTS
 
 
 @dataclass(frozen=True)
@@ -369,7 +368,8 @@ def scan_masks(
         are read whole when their plan fits it, else by row bands with the same results
         (:mod:`.mask_scan_windows`). The pieces per label kept across planes and images for
         the summary are not bounded by it (contract §15.1). None reads every plane whole,
-        unplanned.
+        unplanned; a mask that keeps many planes together is still refused over 1 GiB
+        (:func:`.masks.read_mask`).
 
     Returns
     -------
@@ -417,7 +417,7 @@ def scan_masks(
             seen[name] += 1
         counted: list[Mapping[str, PlaneObjects]] = []
         plan = None if plans is None else plans[image]
-        for plane in _image_planes(image, found_masks, (inventory.folder, root), plan, limits):
+        for plane in _image_planes(inventory, root, image, plan, limits):
             _add_plane(plane, pieces, single, totals)
             counted.append(plane.objects)
         check_scanned(found_masks.values(), inventory.folder, root, before, verify_content)
@@ -444,19 +444,17 @@ def write_mask_report(report: MaskReport, path: str | os.PathLike) -> Path:
 
 
 def _image_planes(
+    inventory: MaskInventory,
+    root: Path,
     image: str,
-    found: Mapping[str, MaskFile],
-    folders: tuple[Path | None, Path],
     plan: ImageReads | None,
     limits: Mapping[str, float],
 ) -> Iterator[PlaneSums]:
     """Yield the sums of every plane of one image's masks, read whole or by bands as planned.
 
-    A mask with depth slices or time points is scanned one plane at a time, as if each plane
-    were an image: objects are never matched across planes. ``folders`` are the masks folder
-    and the experiment folder; every mask in ``found`` has the same planes.
+    Each plane is scanned as if it were an image: objects are never matched across planes.
     """
-    folder, root = folders
+    found, folder = inventory.for_image(image), inventory.folder
     counts = next(iter(found.values())).planes
     places = [(z, t) for z in range(counts["Z"]) for t in range(counts["T"])]
     if plan is not None and plan.route != WHOLE_PLANE:  # the same sums, band by band (B5)
@@ -464,6 +462,7 @@ def _image_planes(
             for z, t in places:
                 yield opened.plane(z, t, limits)
         return
+    limit = DEFAULT_MEMORY_LIMIT if plan is None else plan.memory_limit
     for z, t in places:
         masks = {
             name: read_mask(
@@ -472,6 +471,7 @@ def _image_planes(
                 root,
                 z=z if "Z" in mask.axes else None,
                 t=t if "T" in mask.axes else None,
+                memory_limit=limit,
             )
             for name, mask in found.items()
         }
@@ -515,7 +515,7 @@ def _add_plane(
         pieces[name].append(counts)
         single[name].append(labels.size <= 1)
     for pair, found in plane.pairs.items():
-        total = totals.setdefault(pair, dict.fromkeys(_COUNTS, 0))
+        total = totals.setdefault(pair, dict.fromkeys(PAIR_COUNTS, 0))
         for key, value in found.items():
             total[key] += value
 

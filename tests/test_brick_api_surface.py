@@ -48,10 +48,11 @@ RUN_INPUTS_METHODS = {
     "fovs": "(self) -> 'tuple[Fov, ...]'",
     "pixel_sizes": "(self, fov: 'Fov | str') -> 'dict[str, RecordedSize]'",
     "read_plane": (
-        "(self, fov: 'Fov | str', z: 'int' = 0, t: 'int' = 0, *, "
+        "(self, fov: 'Fov | str', z: 'int | None' = None, t: 'int' = 0, *, "
         "memory_limit: 'int' = 1073741824) -> 'np.ndarray'"
     ),
-    "read_image": "(self, fov: 'Fov | str') -> 'LazyImage'",
+    # Spec ADR 0010 B2: no slice of a Z-stack is chosen for the caller.
+    "read_image": "(self, fov: 'Fov | str', *, volume: 'bool' = False) -> 'LazyImage'",
     "plane_shape": "(self, fov: 'Fov | str') -> 'tuple[int, int]'",
     "read_window": (
         "(self, fov: 'Fov | str', *, t: 'int', z: 'int', "
@@ -81,7 +82,18 @@ RUN_INPUTS_METHODS = {
         "bounds: 'tuple[int, int, int, int]', level: 'int' = 0, "
         "memory_limit: 'int' = 1073741824) -> 'WindowPlan'"
     ),
-    "histograms": "(self) -> 'tuple[PlaneRecord, ...]'",
+    # Spec ADR 0010 VC9: the mask of a whole Z-stack.
+    "read_mask_volume": (
+        "(self, fov: 'Fov | str', mask_type: 'str', *, t: 'int | None' = None, "
+        "memory_limit: 'int' = 1073741824) -> 'np.ndarray'"
+    ),
+    # Spec ADR 0010 VC6: the statistics, guarded, and a copy with one image's rows for a worker.
+    "histograms": (
+        "(self, fovs: 'Iterable[Fov | str] | None' = None) -> 'tuple[PlaneRecord, ...]'"
+    ),
+    "image_qc": "(self, fovs: 'Iterable[Fov | str] | None' = None) -> 'tuple[QcRow, ...]'",
+    "require_plane_statistics": "(self, fovs: 'Iterable[Fov | str]') -> 'None'",
+    "for_image": "(self: 'Opened', fov: 'Fov | str') -> 'Opened'",
     # Spec ADR 0005 BM15: the opt-in H&E tissue mask helper (imported lazily, he-mask extra).
     "he_tissue_mask": (
         "(self, fov: 'Fov | str', *, output_mask_id: 'str', rule: 'str' = 'he_tissue_v2', "
@@ -112,12 +124,12 @@ RUN_INPUTS_METHODS = {
     ),
     "objects_read_plan": "(self, selection: 'FovSelection', mask_id: 'str') -> 'ObjectsReadPlan'",
     "binary_to_instances": (
-        "(self, fov: 'Fov | str', mask_id: 'str', *, output_mask_id: 'str') "
-        "-> 'MaskConversionResult'"
+        "(self, fov: 'Fov | str', mask_id: 'str', *, output_mask_id: 'str', "
+        "memory_limit: 'int' = 1073741824) -> 'MaskConversionResult'"
     ),
     "classes_to_binary": (
-        "(self, fov: 'Fov | str', mask_id: 'str', *, output_prefix: 'str') "
-        "-> 'MaskConversionResult'"
+        "(self, fov: 'Fov | str', mask_id: 'str', *, output_prefix: 'str', "
+        "memory_limit: 'int' = 1073741824) -> 'MaskConversionResult'"
     ),
 }
 RUN_INPUTS_PROPERTIES = {"files", "projection"}
@@ -128,8 +140,9 @@ FIELDS = {
         ("experiment_root", "Path"),
         ("masks_root", "Path | None"),
         ("manifest", "RunManifest"),
-        ("records", "tuple[PlaneRecord, ...]"),
-        ("manifest_sha256", "str | None"),  # review ar, B2: additive, last, defaults to None
+        ("_records", "tuple[PlaneRecord, ...]"),  # internal since ADR 0010 VC6: histograms()
+        ("manifest_sha256", "str | None"),  # review ar, B2: additive, defaults to None
+        ("_only", "str | None"),  # internal: the one image of a for_image() copy
     ],
     Fov: [
         ("key", "tuple[str, str, str, str]"),

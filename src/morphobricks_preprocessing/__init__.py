@@ -263,6 +263,7 @@ from .run_inputs_request import (
     ResolvedRequest,
     VolumeNotSupportedError,
 )
+from .run_inputs_statistics import VolumeStatisticsNotComputedError
 from .scaling_fit import GroupFit, ScalingFit, fit_scaling
 from .segmentation_handoff import (
     SegmentationPlan,
@@ -427,6 +428,7 @@ __all__ = [
     "SegmentationRecord",
     "SegmentedImage",
     "VolumeNotSupportedError",
+    "VolumeStatisticsNotComputedError",
     "RunReportUnreadableError",
     "RunStoppedError",
     "Capabilities",

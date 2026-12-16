@@ -40,6 +40,7 @@ from .mask_pairs import overlap_counts
 from .mask_stream import PAIR_SHIFT, LabelRange, PairStream, PieceStream, Tally, label_sizes
 from .masks import LARGEST_LABEL, MaskFile, MaskInventory, check_labels
 from .masks.layout import _yx
+from .masks.parts import READ_FACTOR
 from .masks.read import plane_read_pixels
 from .masks.window import MaskWindows, open_mask_windows
 from .planes import PlaneReadError, format_bytes
@@ -56,12 +57,6 @@ B_PIXEL_ITEM = 2
 B_FIXED = 1 << 20
 """Bytes of the whole-plane scan whatever the plane's size: its own objects and the modules it
 imports on first use (measured about 0.03 MiB, and 0.5 MiB on the first scan of a process)."""
-READ_FACTOR = 4
-"""Peak bytes of one whole-plane read per byte its storage decodes for it
-(:func:`.masks.read.plane_read_pixels`), the plane kept included: measured 1.0 for a plane per
-page, 2.5 to 3.6 for a tiled deflate page, 2.5 to 3.1 for a plane per OME-Zarr chunk, 1.0 to
-3.1 for a volumetric TIFF read whole (its tiles counted padded) and 1.5 to 2.2 for an OME-Zarr
-chunk of many planes."""
 B_PAIR = 48
 """Peak bytes per pair of labels sharing a pixel (child and parent), counted once for the
 pair of masks with the most (measured about 43)."""
@@ -108,8 +103,8 @@ def whole_plane_estimate(masks: Mapping[str, MaskFile], *, decoded: Mapping[str,
     (not the counts kept across planes and images, contract §15.1): :data:`B_FIXED`; every
     mask's plane, all held at once, and the largest read of one of them, :data:`READ_FACTOR`
     times the pixels its storage decodes for one plane (``decoded``, by mask name:
-    :func:`.masks.read.plane_read_pixels`; a whole TIFF series or an OME-Zarr chunk of many
-    planes counts whole); :data:`B_PIXEL` (and :data:`B_PIXEL_ITEM` per byte of the widest
+    :func:`.masks.read.plane_read_pixels`; a tile, a chunk or a TIFF series that holds
+    many planes counts whole); :data:`B_PIXEL` (and :data:`B_PIXEL_ITEM` per byte of the widest
     pixel type) per pixel of the largest plane; :data:`B_LABEL` per label each mask can hold
     (:func:`label_bound`); and :data:`B_PAIR` per pair of labels the pair of masks with the most
     can share (at most one per pixel, and at most the product of their labels).

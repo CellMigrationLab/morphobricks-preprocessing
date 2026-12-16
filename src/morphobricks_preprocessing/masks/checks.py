@@ -149,8 +149,8 @@ _TEXTS = {
     "unreadable_mask": (
         "Some masks could not be opened.",
         "Check that they are TIFF files (or OME-Zarr label images, listed in the image's "
-        "labels group) with one image each and not damaged; the technical details are in the "
-        "log.",
+        "labels group) with one image each and not damaged or incomplete (if one is, copy it "
+        "again); the technical details are in the log.",
     ),
     MASK_LOSSY_CODEC: (
         "Some masks are stored with a lossy codec (JPEG, JPEG 2000, WebP, JPEG XL or JPEG XR), "

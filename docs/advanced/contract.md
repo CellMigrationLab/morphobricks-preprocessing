@@ -340,12 +340,17 @@ An update of the software never makes a run unreadable. What names the software 
 checked to be text and never compared: `settings.histogram.library_version`,
 `intensity_checks.library_version` and `versions`. A setting that a later
 `morphobricks-normalization` adds is not asked of an older run; writing it takes a new manifest
-version. The settings of `image_qc` must be this version's when its `qc_version` is; with another
+version. An installed `morphobricks-normalization` whose keys are not exactly version 7's, one more
+or one less, is refused before any image is read (`normalization_does_not_fit`, by the plan and the
+run), and no such manifest is ever written: leaving the key out would hide a setting that shaped the
+numbers. The settings of `image_qc` must be this version's when its `qc_version` is; with another
 `qc_version` the run opens, its `image_qc.csv` must still be the file the run wrote, and its rows are
 not read.
 
 A refused manifest gives nothing to the next run, which otherwise takes the axes, exclusions, masks
-folder and settings from it: they must be given again, and the refusal says so.
+folder and settings from it: they must be given again, and the refusal says so. The description
+(`morphobricks.toml`) is a file of its own and is kept. A manifest of a later version says to update
+preprocessing first instead, because running this version into the same folder would replace it.
 
 "Always, may be null" means that the key is there in every manifest and its value may be null.
 
@@ -524,8 +529,11 @@ It gives:
   length unit of decision D-a2, or a time unit): one without a unit or in another unit
   (OME `pixel`, `inch`) is unknown, never a value of no unit (named by
   `unsupported_pixel_size_unit`);
-- `read_plane(fov, z, t)`, a `(C, Y, X)` array of the stored values, and `read_image(fov)`, a
-  lazy `(T, Z, C, Y, X)` `LazyImage`. Both are in canonical order: an image whose own header
+- `read_plane(fov, z=None, t=0)`, a `(C, Y, X)` array of the stored values, and
+  `read_image(fov, *, volume=False)`, a lazy `(T, Z, C, Y, X)` `LazyImage`. No slice of a Z-stack
+  is chosen for the caller (Spec ADR 0010): for an image with several Z planes, `read_plane`
+  without `z` and `read_image` without `volume=True` are a `RunInputsError` before any pixel is
+  read; for an image with one Z plane, `z` is 0 and `volume` changes nothing. Both are in canonical order: an image whose own header
   names X before Y (for example `ZXY`) is returned Y before X, as the run read it; nothing
   else is reordered. The memory limit of `read_plane` (default 1 GiB) counts only reading
   the plane, not the histogram arrays a run needs, and it counts reading **every
@@ -693,7 +701,15 @@ It gives:
   `zarr_input.without_coalescing`), and the plan adds what any zarr read holds whatever its
   size (`window_memory.OPEN_BYTES`, as a window's does, so it holds under 1 MiB too). That plan
   bounds the read's traced peak (`tests/test_zarr_plane_memory.py`), and the plane is read
-  whole only when it fits the limit. A run's plan, with a histogram, is unchanged. Not
+  whole only when it fits the limit. Windows (`read_window`, a `WindowReader`, `read_mask_window`)
+  and every channel of a plane at once (`RunInputs.read_plane`) also fetch only the chunks they
+  decode (#691), so a sharded store stays within their plans (`tests/test_zarr_shard_memory.py`);
+  a plane's channels are read one after the other, each let go before the next (#692). A sharded
+  image is then read in more, smaller reads (1,284 instead of 16 for one plane measured), which
+  is slower on slow or remote storage: copy sharded images to the local disk first. A run's
+  plan, with a histogram, is unchanged: it counts each chunk once, while the stored and the
+  decoded chunk are both held, so with a memory limit of about twice one chunk a block can go
+  over it (1.04 to 1.17 times the plan measured on chunks that do not compress, #721). Not
   covered: whole TIFF planes read within the memory limit (`planes.read_plane` of a TIFF
   plane), and every read with a histogram (the run's histograms, the conversion, of TIFF or
   OME-Zarr planes), whose estimates are not stated as an upper bound for any codec;
@@ -714,6 +730,13 @@ It gives:
   memory_limit=...)` is the same check and the `windows.WindowPlan` from the header only: `shape`
   `(h, w)`, `dtype` the mask's stored type, `pieces` and `memory_estimate` (from the mask's own
   bytes per pixel), `channels` empty;
+- `read_mask_volume(fov, type, *, t=None, memory_limit=)` (Spec ADR 0010 VC9): every Z plane of a
+  mask at one time point, `(Z, Y, X)` with the image's `z_count` (1 for a plane image), in the
+  pixel type of `read_mask`. The labels are as stored: an object keeps its value in every plane,
+  nothing is relabelled or converted, and a `binary` mask must hold one positive value over all the
+  planes read. `t` may be left out only when the mask has one time point. Working memory over
+  `memory_limit` (default 1 GiB: the planes, and two more) is a `PlaneMemoryError` before any
+  pixel is read. `read_mask` still needs `z` for a mask of several Z planes;
 - `read_objects(selection, mask_id, t, z)` (Spec ADR 0005 BM2, BM6; contract version 3 below):
   the one helper that reads a resolved selection's `(mask_id, "objects")` use as a new `int32`
   array of the plane's shape, applying the recorded conversion, whole planes only (no window
@@ -734,7 +757,9 @@ It gives:
   truncated). A mask ID with no `objects` use in the selection (a mask used only as a region
   is read with `read_mask` or `read_mask_window` and never labelled), a `parent_labels` mask or
   a conversion that does not fit the declared representation is a `ValueError`; the mask is
-  otherwise refused exactly as `read_mask` refuses it;
+  otherwise refused exactly as `read_mask` refuses it. The read stays inside the selection (Spec
+  ADR 0010 VC8): an image that is not of this run, or a `(t, z)` that is not one of
+  `selection.planes`, is a `RunInputsError` naming both, before any pixel is read;
 - `objects_read_plan(selection, mask_id)`: what one `read_objects` plane costs, from
   the mask's header only (no pixel read, no content digest), refused exactly as `read_objects`
   refuses the selection and the mask. An `ObjectsReadPlan` (`masks.objects`, also
@@ -760,11 +785,51 @@ It gives:
   `check_labels`; a mask changed since the run is refused; a mask entry recorded `shared: true`
   (a 2-D mask shared by every plane, no longer supported) is refused at `open` with a re-run
   hint, never trusted;
+- **masks that keep several planes together (issue #71; owner decision of 15 December 2026).** A
+  mask saved one plane per page, or of one plane, is read by its page, with no limit. One plane of
+  a mask that keeps several in one TIFF page or OME-Zarr chunk (a volumetric page; a Fiji stack
+  over 4 GiB, whose one page stands for all) is read in parts: only the strips, tiles or chunks it
+  crosses, through the window reader, or the plane alone at its place in the file when the stack is
+  uncompressed and contiguous. The pixels and pixel type are those of the whole read. Before any pixel is read,
+  what is held beside the plane is estimated, and over the limit the mask is refused with
+  `masks.parts.MaskMemoryError` (a `PlaneMemoryError` and a `ValueError`) naming the file, its
+  size, the memory needed and how to save it again: for one compressed tile or chunk holding too
+  many planes, and for a TIFF that cannot be read in parts (Zstandard, PackBits, or rows and
+  columns that are not the page's), which is read whole only when 4 times the bytes it decodes
+  (`masks.parts.READ_FACTOR`) fit. The limit is that of image planes, 1 GiB, for `read_mask`,
+  `read_objects`, `read_mask_file`, the mask conversions and the notebook's mask pictures
+  (`masks.read_mask(..., memory_limit=)` takes another, and the conversions their own
+  `memory_limit`), and the mask step's own in the mask step, which warns of a mask these reads will
+  refuse (`mask_over_read_limit`, looked for only when its limit is above 1 GiB);
+- **a mask that is not the file its header described is refused, never read as another plane (PR
+  #712).** An uncompressed ImageJ or OME-TIFF stack without its end opens as one 2-D image. Every
+  read compares the stored axes and shape with those recorded (`masks.layout.check_recorded`), and
+  the header check refuses a one-plane TIFF whose header shows that more should follow: a link to
+  a next page the file does not hold, or an ImageJ count of several planes with part of a second one
+  in the file (`masks.header.MaskDamagedError`, a `ValueError`; `unreadable_mask` in `check`, `run`
+  and the mask step);
 - `z` and `t` are whole numbers (Python or NumPy integers; `read_mask` also takes None); any
   other value, such as a `plane_id`, is a `TypeError` naming the expected arguments. A `z` or
   `t` outside the image (`Fov.z_count`, `Fov.t_count`) is an `IndexError` for both reads.
   There is no read by `plane_id`: a row gives its `z` and `t`;
-- `histograms()` (the table as read when opened). There is no `design()` (Spec ADR 0002 AR11
+- `histograms(fovs=None)`, the histogram rows as read when opened, and `image_qc(fovs=None)`, the
+  image QC rows (§19), read when called from the file whose SHA-256 the run recorded (Spec ADR
+  0010 VC6). Both in table order: of the images named (`Fov` or path), or of every image.
+  Statistics are not computed for a volume: one among `fovs`, or anywhere in the run without
+  `fovs`, is `VolumeStatisticsNotComputedError` (`VOLUME_STATISTICS_NOT_COMPUTED`, with `what` and
+  `volumes`), never an empty result. `fovs` empty or naming an image twice is a `ValueError`, an
+  image that is not of the run a `RunInputsError`. These are the only ways to read rows: the former
+  field `records` is internal. `image_qc` refuses a table of another `qc_version`, and a run of an
+  old version that records none. It reads and hashes the whole table on every call, so a brick
+  calls it once, in its parent process, and gives each worker its rows;
+- `require_plane_statistics(fovs)`: that refusal alone, with `what = "normalization"`. A brick calls
+  it before it fits, loads, applies or reuses a normalization, and before it computes or reuses a
+  QC metric;
+- `for_image(fov)`: the same run with the histogram rows of one image only, to send to a worker
+  process. Planes, masks, objects, pixel sizes and that image's statistics are read as from the
+  whole run. What needs the rows of other images is a `RunInputsError`: `fovs()`,
+  `resolve_request`, `repeat_groups` and other images' statistics. Resolve the request first;
+- there is no `design()` (Spec ADR 0002 AR11
   (3)): `experiment_design.csv` is an output only, its SHA-256
   checked at `open` against the manifest's `experiment_design_sha256` but never read back; a
   brick takes the repeat groups from the description (`Fov.repeat_group`,
@@ -1303,10 +1368,11 @@ rule and the scan), and never changed after a refusal:
   header and storage facts only (`whole_plane_estimate`, no pixel read): 1 MiB (`B_FIXED`);
   every mask's plane, all held at once; the largest read of one of them, 4 times the bytes its
   storage decodes for one plane (`READ_FACTOR`, measured 1.0 to 3.6;
-  `masks.read.plane_read_pixels`: one page of a TIFF stored a plane per page, the whole series
-  of any other TIFF layout, such as a volumetric TIFF, each page padded to whole tiles or
-  strips, and for an OME-Zarr label image every chunk the plane crosses, whole along Y and X
-  and its full extent along Z and T); 38 bytes per
+  `masks.read.plane_read_pixels`: one page of a TIFF stored a plane per page; the strips or
+  tiles the plane crosses, at their full depth, of a TIFF page holding several planes; the plane
+  alone of an uncompressed stack that is read at its place in the file; the whole series of any other TIFF layout;
+  each page padded to whole tiles or strips; and for an OME-Zarr label image every chunk the plane
+  crosses, whole along Y and X and its full extent along Z and T); 38 bytes per
   pixel plus 2 per byte of the widest pixel type (`B_PIXEL`, `B_PIXEL_ITEM`; measured 29.0 for
   `bool`, 33.8 `uint8`, 34.7 16-bit, 38.0 32-bit and 50.0 64-bit labels); 112 bytes per label
   each mask can hold (`B_LABEL`, measured 91.0 on a plane of distinct labels): at most one per
@@ -1466,8 +1532,8 @@ are read raises an error.
 ### 15.2 Mask conversion helpers (Spec ADR 0005 BM12)
 
 A mask is converted only on purpose, into **new** mask files; the source is never changed.
-`RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id)` and
-`RunInputs.classes_to_binary(fov, mask_id, *, output_prefix)` (module `mask_conversion`; the
+`RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id, memory_limit=1 GiB)` and
+`RunInputs.classes_to_binary(fov, mask_id, *, output_prefix, memory_limit=1 GiB)` (module `mask_conversion`; the
 command `convert-mask` and the notebook card **Convert a mask** call them) take the opened run,
 a position and a declared mask ID, never paths, and return a `MaskConversionResult`
 (`operation`, `image`, `mask_id`, `source_path`, `representation` to declare each output with,
@@ -1973,15 +2039,15 @@ call them instead of keeping copies (the code rules' `RESERVED_NAMES` fail a cop
 | Plain-TIFF resolution | `read_physical_sizes` | A TIFF's resolution tags give a pixel size only with OME or ImageJ metadata and a unit; a plain TIFF (scanner or image-editor dpi) is uncalibrated, never converted from inches or centimetres. An Aperio SVS file's pixel size is its `MPP` (micrometres per pixel, in the description; §2), never its resolution tags or magnification. |
 | Labels | `check_labels(pixels, name)`, `LARGEST_LABEL` (`masks`) | A mask holds whole-number labels from 0 (background) to `LARGEST_LABEL` = 2,147,483,647: MorphoBricks labels are int32 in every brick. A negative label, a label above the limit, or a pixel type that is not integer or boolean is refused with a `ValueError` naming the mask and the value. `read_mask`, `read_mask_file`, the mask window reader, `piece_counts`, `pair_counts`, `scan_masks` and `border_rule.checked_labels` call it. |
 | Header axes | `header_axes(meta)`, `named_axes(meta)`, `series_axes_from_metadata(series)` (`metadata`); `PLACEHOLDER_AXES`, `OPEN_AXIS` (`axis_names`); all at the package top level | The axes an image's own metadata names, as `tifffile` reads them with length-1 axes left out (`tifffile` keeps Y and X even of length 1, so an image one pixel high is `YX`): OME, ImageJ and `tifffile` "shaped" metadata (`{"axes": "CYX"}`), a plain 2D `YX` (or `YXS` RGB) TIFF, and an OME-Zarr image's OME-NGFF axes. None when an axis is a placeholder (`I`: a plain stack of pages; `Q`: shaped without axes, or an OME-NGFF axis of another type), or the image does not open: the file does not say which dimension is depth, time or channel. `named_axes` gives the rule position by position, with `?` (`OPEN_AXIS`) for a dimension the metadata does not name: a placeholder, and, in a plain stack of pages without axis metadata (`IYX`, `QYX`, `QQYX`; `TiffMetadata.axes_from_metadata` False, from `series_axes_from_metadata`; True, the strict reading, for a header built by hand), the `Y` and `X` too, which only say where each page's rows and columns are stored (a (Y, X, C) array written without metadata reads as `QYX`). `header_axes` gives axes exactly when nothing is open. The axis check (§2) compares confirmed roles with `named_axes`. |
-| Mask files | `read_mask_file(path, *, z=, t=)` (`masks`) | Reads one plane of a TIFF mask or of an OME-Zarr label image (`<image>.zarr/labels/<name>`) given by its path, with `read_mask`'s rules (§15): its axes are its own metadata's, Y and X plus at most a Z and a T axis named so, length-1 axes other than Y and X left out (a mask one pixel high or wide is read as a 2D array); any other or unnamed dimension (a plain stack, `IYX`; a `C` axis) is refused, the message giving the header's axes and shape and the dimension that is not named, never taken for depth or time; `z` and `t` are required for a mask with that axis; integer or boolean pixels; labels checked with `check_labels`. A `ValueError` names the file and the problem. |
+| Mask files | `read_mask_file(path, *, z=, t=)` (`masks`) | Reads one plane of a TIFF mask or of an OME-Zarr label image (`<image>.zarr/labels/<name>`) given by its path, with `read_mask`'s rules (§15): its axes are its own metadata's, Y and X plus at most a Z and a T axis named so, length-1 axes other than Y and X left out (a mask one pixel high or wide is read as a 2D array); any other or unnamed dimension (a plain stack, `IYX`; a `C` axis) is refused, the message giving the header's axes and shape and the dimension that is not named, never taken for depth or time; `z` and `t` are required for a mask with that axis; integer or boolean pixels; labels checked with `check_labels`. A mask that keeps several planes together is read in parts, or refused over 1 GiB (§9.1, issue #71). A `ValueError` names the file and the problem. |
 | Identity | `FOV_KEY`, `check_identity_text(value, field)`, `check_plane_index(value, axis)`, `check_identity_case(keys)`, `MISSING_TEXT`, `IdentityError` (`discovery`) | `FOV_KEY` = (`condition`, `biological_repeat`, `technical_repeat`, `position_id`), the position key of §1. `check_identity_text` accepts a label or `position_id` that is text without leading or trailing whitespace and not `""`, `NA`, `nan`, `none`, `null`, `n/a` or `<NA>` in any case (`MISSING_TEXT`); `check_plane_index` accepts None or an integer of at least 0, a Python `int` or a NumPy integer (returned as a plain `int`), and refuses everything else (bool, float, `"1"`) without converting it. Both raise `IdentityError` (a `ValueError`) naming the field and the value. Discovery applies the text rule to every folder and image name (`invalid_name`) and refuses names of one level that differ only in case anywhere in the experiment (`case_conflict`, §1). `position_id` keeps its own scope: unique within its technical repeat, ignoring case (`duplicate_position_id`). `check_identity_case` applies the same case rule to identities a brick reads from a table, one key per row in `FOV_KEY` order (or the three labels): a label of one level spelled two ways anywhere in the run, or two `position_id` values of one technical repeat equal ignoring case, raise `IdentityError` naming both spellings; the same key may repeat (several planes of one position). |
 | Sources of a run | `check_sources(manifest, experiment_root, relative_paths, *, image_axes=, identities=)` (`sources`), `source_signature` (`inventory`), `file_sha256` (`manifest`) | The checks a brick makes before using a run's table for some images; file runs are read through `RunInputs` (§9.1), which also checks masks. Only a manifest of a version this package reads is read at all (§9: version 7, which it writes, and versions 6 and 5). Each image must be in the manifest (`images_not_in_manifest`), still exist (`images_missing`), and be unchanged by `source_signature`: its size and modification time; for an OME-Zarr folder its files' total size, newest time and inventory digest, so a rewritten chunk counts (`images_changed`). Its recorded `position_id` must be the one its name gives; with `identities` (`FOV_KEY` order), its labels and `position_id` must be the caller's (`identity_differs`, also for an entry without a `position_id`). With `image_axes`, the caller's axes must give each axis the role recorded for the file (`FileEntry.roles`; an entry without roles fits no axes, nothing is resolved from the header in their place); an axis without a role (length 1) fits any letter (`axis_mapping_mismatch`). **Axes naming a letter more than once (case ignored, `"YYX"`) are a caller error: `check_sources` raises `ValueError` for the whole call, naming the image and letters, before any image is checked and with no issue list returned, as for `image_axes` or `identities` missing an entry**. All errors, naming their images. `check_sources` does not read the table: a brick checks the table's own bytes with `file_sha256` against the manifest's `histogram_table_sha256` (a version 7 or 6 manifest; its `histogram_table_content_sha256` is the table's content identity, and it holds no `csv_sha256`). |
 | Masks named as images | `mask_name_issues(leaves, mask_names=(), excluded=())`, `images_named_as_masks(leaves, suffixes=MASK_NAME_SUFFIXES)`, `mask_folder_part(path)`, `MASK_NAME_SUFFIXES`, `MASK_FOLDER_WORDS` (`mask_names`; `mask_name_issues` also from `discovery`) | Discovery's warnings `image_named_as_mask` and `mask_folder_in_experiment` (§1), for every brick. Names are compared in lower case across the whole experiment; the longest `position_id` owns a file, an image of the same folder first. `mask_names` adds the caller's expected mask names (`cells` for `f1_cells.tif`) to `MASK_NAME_SUFFIXES`; `discover_experiment` gives none. A folder counts as a masks folder when a word of its name (`CellLabels` is `Cell` and `Labels`) is in `MASK_FOLDER_WORDS`. `images_named_as_masks` returns the `(image, owner)` pairs of that detection for the caller's own name endings (`["_cells"]`), for a brick that acts on the files itself. |
 | Pixel sizes | `same_pixel_size(a, b, roles=("X", "Y"))`, `pixel_size_groups(sizes, roles=)`, `PIXEL_SIZE_TOLERANCE` (`physical_sizes`) | Two pixel sizes are the same when `|a - b| <= 1e-3 * max(a, b)` on every compared axis, in micrometres; one rule for a declared size against a header and for two headers. `same_pixel_size` takes `PhysicalSizes` (converted with `micrometers`) or sizes already in micrometres, one per role, and returns None when either is unknown (no size, or a unit that cannot be converted), never True. The rule is not transitive (1.0 ≈ 1.0009 ≈ 1.0018, but 1.0 ≠ 1.0018), so there is no per-image grouping key: `pixel_size_groups` links images by single linkage, so images of two groups always differ while the extremes of one group may drift; unknown sizes are left out; the largest group first. A size that cannot be converted to a positive finite length in micrometres (`1e308 m`) is unknown, never infinite, and an infinite or NaN value is never the same as any other. The folder check's `different_pixel_sizes` uses both (§11). |
 | Experiment design | (none: there is no design reader for bricks) | `experiment_design.csv` is an output only (Spec ADR 0002 AR11 (3)); no brick reads it for its repeat groups. A brick takes `repeat_group` from the published description through `RunInputs` (`Fov.repeat_group`, `resolve_request`, `RunInputs.repeat_groups()`, §22). `RunInputs.open` refuses a design file whose SHA-256 is not the manifest's (`RUN_FOLDER_STALE`, §21.1). |
 | Binary masks (Spec ADR 0005) | `masks.binary.label_binary(mask, *, name)` (also `label_binary`), `CONNECTIVITY`, `STRUCTURE`, `labelling_bytes(shape, dtype)` (§9.1 `objects_read_plan`); `masks.check_object_set(value, *, name)` (also `check_object_set`); `mask_rules.refuse_not_instances`, `refuse_binary_values`, `check_binary_values`, `MaskContradictsRepresentationError` | The one labeller of a `binary` mask (8-connected, 1 to n in row-major order of first pixels, `int32`, §9.1 `read_objects`) and the one constructor of each shared refusal. `check_object_set` refuses an in-memory object set that is not a plain `numpy.ndarray` of a signed or unsigned integer dtype with `A_MASK_NOT_INSTANCES`: the array message (`'cells' is a bool array, not an object set. ...`) or the non-array one (`'cells' is a list (not a plain NumPy array), not an object set. ...`); a boolean array is a region only. `check_binary_values(values, *, dtype, path)` is the binary value rule (§15.1). No other code builds these messages (a test scans the source). |
-| Mask conversion helpers (Spec ADR 0005 BM12) | `RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id)`, `RunInputs.classes_to_binary(fov, mask_id, *, output_prefix)`, `MaskConversionResult`, `ConvertedMask`; `mask_conversion.check_class_image(pixels, *, mask_id, path)`; `mask_lineage.content_sha256(pixels, *, axes)`, `read_lineage`, `LINEAGE_FILENAME` | New mask files written on purpose from a checked mask, with their `mask_lineage.jsonl` lines (§15.2); the source is never changed and nothing is overwritten. |
-| Analysis refusals | `ChannelNotFoundError` (`A_SCOPE_INCOMPLETE`), `MaskNotInstancesError` (`A_MASK_NOT_INSTANCES`), `RgbNotSupportedError` (`A_RGB_NOT_SUPPORTED`), `DraftRefusedError` (`A_DRAFT_REFUSED`), `MaskUncheckedError` (`A_MASK_UNCHECKED`), `RunInputsError.code` (`run_inputs_error`, exported at the package top level) | The Spec's analysis-layer codes (experiment-v1 §8) as one class each, all `RunInputsError` subclasses (a `ValueError`) with the code as the class attribute `code` (`None` on `RunInputsError` itself), so a brick matches the class or the code and keeps no copy. Preprocessing raises `A_DRAFT_REFUSED`, `A_MASK_UNCHECKED` and `A_SCOPE_INCOMPLETE` itself (§9.1); `A_MASK_NOT_INSTANCES` (a mask that is not `instances` used as an object set) and `A_RGB_NOT_SUPPORTED` (`rgb` units given to a brick that does not declare RGB support) are found by `resolve_request` (§9.1) against the consumer's declared capability, and a brick raises them through `ResolvedRequest.require()` (or reports its `refusals`). A brick writes the code in its message text, as preprocessing does. The classes pickle, so a worker process can raise them. `RunInputs.section_digests()` (§9.1) gives the description's section digests for cache keys. `Fov.image_type` (§9.1) is each position's declared `rgb` or `channels`; there is no run-wide image type. `RunInputs.resolve_request()` (§9.1) is the one interpreter of a described run for every route: a brick builds a `Request` and reads through the `FovSelection`s it returns, so channel-by-ID, scope, mask-representation and RGB rules have one implementation; `VolumeNotSupportedError` (`A_VOLUME_NOT_SUPPORTED`) and `DescriptionRequiredError` (`A_DESCRIPTION_REQUIRED`, raised by `RunInputs.open`) are the resolver contract's own codes (MorphoBricks-Spec ADR 0002), not experiment-v1 §8's. |
+| Mask conversion helpers (Spec ADR 0005 BM12) | `RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id, memory_limit=)`, `RunInputs.classes_to_binary(fov, mask_id, *, output_prefix, memory_limit=)`, `MaskConversionResult`, `ConvertedMask`; `mask_conversion.check_class_image(pixels, *, mask_id, path)`; `mask_lineage.content_sha256(pixels, *, axes)`, `read_lineage`, `LINEAGE_FILENAME` | New mask files written on purpose from a checked mask, with their `mask_lineage.jsonl` lines (§15.2); the source is never changed and nothing is overwritten. |
+| Analysis refusals | `VolumeStatisticsNotComputedError` (`VOLUME_STATISTICS_NOT_COMPUTED`, built only by `run_inputs_statistics.refuse_volume_statistics(volumes, what)`), `ChannelNotFoundError` (`A_SCOPE_INCOMPLETE`), `MaskNotInstancesError` (`A_MASK_NOT_INSTANCES`), `RgbNotSupportedError` (`A_RGB_NOT_SUPPORTED`), `DraftRefusedError` (`A_DRAFT_REFUSED`), `MaskUncheckedError` (`A_MASK_UNCHECKED`), `RunInputsError.code` (`run_inputs_error`, exported at the package top level) | The Spec's analysis-layer codes (experiment-v1 §8) as one class each, all `RunInputsError` subclasses (a `ValueError`) with the code as the class attribute `code` (`None` on `RunInputsError` itself), so a brick matches the class or the code and keeps no copy. Preprocessing raises `A_DRAFT_REFUSED`, `A_MASK_UNCHECKED` and `A_SCOPE_INCOMPLETE` itself (§9.1); `A_MASK_NOT_INSTANCES` (a mask that is not `instances` used as an object set) and `A_RGB_NOT_SUPPORTED` (`rgb` units given to a brick that does not declare RGB support) are found by `resolve_request` (§9.1) against the consumer's declared capability, and a brick raises them through `ResolvedRequest.require()` (or reports its `refusals`). A brick writes the code in its message text, as preprocessing does. The classes pickle, so a worker process can raise them. `RunInputs.section_digests()` (§9.1) gives the description's section digests for cache keys. `Fov.image_type` (§9.1) is each position's declared `rgb` or `channels`; there is no run-wide image type. `RunInputs.resolve_request()` (§9.1) is the one interpreter of a described run for every route: a brick builds a `Request` and reads through the `FovSelection`s it returns, so channel-by-ID, scope, mask-representation and RGB rules have one implementation; `VolumeNotSupportedError` (`A_VOLUME_NOT_SUPPORTED`) and `DescriptionRequiredError` (`A_DESCRIPTION_REQUIRED`, raised by `RunInputs.open`) are the resolver contract's own codes (MorphoBricks-Spec ADR 0002), not experiment-v1 §8's. |
 | Experiment description | `read_description(path)` (`description_file`), `description_consume.read_published_description(path)` (the published `morphobricks.toml` only), `run.description_file.publish_description` (the only writer), `draft.draft_from_discovery`, `description_reconcile.reconcile` | A brick reads the **published** `morphobricks.toml` through `RunInputs` (§9.1) and never a draft: a draft is internal to preprocessing, is never named `morphobricks.toml` and is refused with `A_DRAFT_REFUSED` (experiment-v1 §12). The command line shows the draft (`describe`, §12) and confirms nothing: the user's answers are the only way an ID, a repeat or a removal becomes confirmed. |
 
 ## 17. Named-axis copies (`convert`)
@@ -2505,6 +2571,7 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Channel identity & description (semantics, coverage, unit records, section digests) | ADR 0002 AR10, AR11; ADR 0001; ADR 0006 | §0, §9, §9.1 | `test_spec_run_inputs_semantic.py`, `test_run_inputs_semantic.py`, `test_manifest_channel_coverage.py`, `test_manifest_unit_records.py`, `test_manifest_section_digests.py`, `test_description_immutable.py`, `test_channel_counts_per_folder.py`, `test_described_unit_checks.py` | `description_record.py`, `channel_plan.py`, `run_inputs_semantic.py`, `unit_consistency.py`, `run/description_run.py` |
 | Volumes: the run record (sizes of every image, pixel size codec, checks, table state) | ADR 0010 VC1-VC5 | §9, §9.1 | `test_volume_record.py`, `test_volume_record_runs.py`, `test_manifest_version.py` | `manifest_volume.py`, `manifest_checks.py`, `manifest_files.py`, `run/outputs.py`, `run_inputs_checks.py`, `run_inputs_semantic.py` |
 | The run manifest is closed; the image QC table is complete | ADR 0010 VC3, VC15 | §9 | `test_manifest_closed.py`, `test_manifest_after_update.py`, `test_image_qc_coverage.py` | `manifest_closed.py`, `manifest.py`, `image_qc_table.py`, `run_inputs_checks.py`, `run/outputs.py` |
+| Volumes: reads and statistics for other bricks | ADR 0010 VC6, VC8, VC9 | §9.1 | `test_volume_handoff.py` | `run_inputs_statistics.py`, `run_inputs_planes.py`, `run_inputs_mask.py` |
 | Histogram semantics, table schema (v6) & digests | ADR 0008; ADR 0003 HV1, HV3 | §4, §5, §6 | `test_histogram_table_v6.py`, `test_histogram_range.py`, `test_histogram_goldens.py`, `test_manifest_version.py`, `test_run_workers_bytes.py`, `test_unreadable_cap.py`, `test_report.py`; normalization's own suite | normalization `parquet_io`, `histogram`; `run/outputs.py`, `run/rows.py`, `run_inputs_checks.py`, `plane_errors.py` |
 | Consumer manifest & consumer check (file, discovery, pick, rules, record, pinned re-check) | ADR 0009 | §9, §9.6 | `test_consumer_manifest.py`, `test_consumer_discovery.py`, `test_consumer_reader.py`, `test_consumer_inventory.py`, `test_consumer_snapshot.py`, `test_consumer_check.py`, `test_manifest_version.py` | `consumer_manifest.py`, `consumer_discovery.py`, `consumer_metadata.py`, `consumer_finders.py`, `consumer_inventory.py`, `consumer_files.py`, `consumer_snapshot.py`, `consumer_rules.py`, `consumer_record.py`, `consumer_request.py`, `consumer_check.py`, `consumer_describe.py`, `run/consumer_step.py`, `cli_consumer.py` |
 | Manifest versions & reading (required keys, no defaults, older versions) | ADR 0002 AR10, AR11 (7); ADR 0007 | §9, §9.1 | `test_manifest_version.py`, `test_manifest.py`, `test_manifest_v2.py`, `test_run_inputs.py`, `test_f10_check_and_named_masks.py`, `test_brick_checks.py`; Review: the "Removed keys" row | `manifest.py`, `manifest_versions.py`, `manifest_files.py`, `manifest_fields.py`, `mask_record.py` |

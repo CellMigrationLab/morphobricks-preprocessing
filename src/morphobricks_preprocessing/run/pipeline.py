@@ -73,8 +73,8 @@ from .report_step import write_run_page
 from .result import RunResult
 from .resume import changed_issue, changed_since
 from .reuse import (
+    blocked_run_issues,
     earlier_run_changed_issue,
-    manifest_not_a_file_issues,
     read_previous,
     recorded_experiment_root,
     recorded_generation,
@@ -214,7 +214,7 @@ def run_experiment(  # noqa: PLR0913
         pre = preflight(root, output, exclude=exclude or ())
         issues = _sorted([*pre.issues, *inside_masks])
         return RunResult(output, False, issues, excluded=pre.excluded)
-    if blocked := manifest_not_a_file_issues(output):  # nothing written, not even the lock
+    if blocked := blocked_run_issues(output):  # nothing written, not even the lock
         return RunResult(output, False, tuple(blocked), mode=mode)
     given = GivenInputs(
         experiment_root=root,
