@@ -17,6 +17,10 @@ one whole read of every image before the first pixel is read (reported as
 ``("contents", done, total, path)`` to :attr:`.modes.RunMode.checking`; not a phase of the
 folder check, so not in :data:`PHASES`)."""
 
+PICTURES = "pictures"
+"""The run's last phase, after the images are read: each picture of its report page (reported as
+:data:`CONTENTS` is)."""
+
 COUNTED = "headers"
 """The phase that counts its work (one header per image); the others are one step each."""
 

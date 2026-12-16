@@ -13,7 +13,7 @@ v0.5.1: no run before v0.5.1 is read.)
 - **The shared rendering code can draw any image for people to look at (roadmap A4, owner decision
   5 of 15 December 2026).** `inspection_display` marks pixels without a number in magenta and
   counts them, says when an image is flat, shows a part of a plane, gives compared pictures one
-  range and outlines masks without averaging them. Nothing uses it yet: the report page follows.
+  range and outlines masks without averaging them. The report page is the first to use it.
   Averages of whole-number images are computed faster, with the same result bit for bit. The
   files in `inspection/` are unchanged, byte for byte. Contract §23.1.
 
@@ -229,6 +229,22 @@ v0.5.1: no run before v0.5.1 is read.)
   unchanged, and no output file changes.
 
 ### Changed
+
+- **The report page's pictures are larger and drawn by the shared rendering code (roadmap A4,
+  owner decision 5 of 15 December 2026).** Up to 512 pixels a side instead of 320, and each pixel
+  is now the average of the image pixels it stands for, not one of them, so fine texture is no
+  longer grainy. Images are reduced by a whole number, so an image of 1,080 pixels is shown at 360
+  pixels, and its middle with mask outlines at 270. The grey range follows these averages, so it
+  can differ a little from earlier pages; pictures that are compared still share one range, and
+  one that is dim on it says that a weak signal can still look black. A block holding a pixel
+  without a number (NaN or infinity) is magenta and the caption counts them. An image without one
+  of the masks outlined on the others says so. Whole slides are read in parts, so a slide's
+  picture is no longer refused for its mask's size. Limits: 320 kB a picture (was 120), 2.4 MB for
+  all (was 1.2); a picture over its limit is made smaller while there is room for it, and gives its size. When a
+  large run's page would pass 8 MB, pictures are left out before any plot. The notebook links a
+  page of up to 5 MB (was 4). While the pictures are made, the notebook and the command line say
+  which one. No measured value or output table changes. Contract §9.5.
+
 
 - **Reads and statistics for other bricks are ready for Z-stacks (Spec ADR 0010 VC6, VC8, VC9;
   roadmap C3, part 4b).** New in `RunInputs`: `read_mask_volume`, `image_qc`,
