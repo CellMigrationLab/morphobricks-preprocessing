@@ -179,3 +179,53 @@ def test_0_rows_per_strip_of_a_compressed_page_is_refused(tmp_path):
         read_window(path, yx, bounds=(0, 8, 0, 8), channels=(0,))
     with pytest.raises(PlaneReadError, match="compressed and its header gives 0 rows per strip"):
         read_plane(path, yx)
+
+
+@pytest.mark.parametrize("how", STORED.values(), ids=STORED)
+def test_a_file_of_a_set_with_pages_of_0_rows_is_refused(tmp_path, how):
+    path, other = _set(tmp_path, SIDE, **how)
+    with tifffile.TiffFile(other, mode="r+") as tif:
+        for page in tif.pages:
+            page.aspage().tags["ImageLength"].overwrite(0)
+    said = "stored in another file of the image, whose header gives it 0 x 1200 pixels"
+    with pytest.raises(PlaneReadError, match=said):
+        read_window(path, TCYX, bounds=(0, 8, 0, 8), channels=(0,), t=2)
+    with pytest.raises(PlaneReadError, match=said):
+        read_plane(path, TCYX, t=2, c=0)
+    with pytest.raises(PlaneReadError, match=said):
+        for plane in iter_planes(path, TCYX, memory_limit=LIMIT):
+            list(plane.blocks())
+    window = read_window(path, TCYX, bounds=(0, 8, 0, 8), channels=(0,), t=0)  # its own file
+    np.testing.assert_array_equal(window, position_images(t=3, c=2, side=SIDE)[0][0, 0, :1, :8, :8])
+
+
+def test_a_file_of_a_set_tiled_otherwise_is_read_whole_but_not_in_windows(tmp_path):
+    path, other = _set(tmp_path / "a", tile=(16, 16))
+    _, tiled = _set(tmp_path / "b", tile=(32, 32))
+    other.write_bytes(tiled.read_bytes())
+    with pytest.raises(PlaneReadError, match="unlike the image's first page"):
+        read_window(path, TCYX, bounds=(0, 8, 0, 8), channels=(0,), t=2)
+    np.testing.assert_array_equal(read_plane(path, TCYX, t=2, c=1).pixels, IMAGE[2, 1])
+
+
+def test_a_mask_of_a_set_with_pages_of_0_rows_is_refused(tmp_path):
+    write_ome(tmp_path, position_images(t=3), lambda p, t, z, c: f"m{t // 2}.ome.tif")
+    with tifffile.TiffFile(tmp_path / "m1.ome.tif", mode="r+") as tif:
+        tif.pages[0].tags["ImageLength"].overwrite(0)
+    with pytest.raises(ValueError, match="m0.ome.tif.*whose header gives it 0 x 32 pixels"):
+        read_mask_file(tmp_path / "m0.ome.tif", t=2)
+
+
+@pytest.mark.filterwarnings("ignore::UserWarning")
+def test_an_ome_tiff_whose_pages_have_0_rows_is_refused_with_a_reason(tmp_path):
+    # tifffile divides by the page size to find the image: a bare ZeroDivisionError before.
+    path, zyx = tmp_path / "a.ome.tif", prefill_mapping("ZYX")
+    tifffile.imwrite(path, IMAGE[:2, 0], metadata={"axes": "ZYX"}, ome=True)
+    with tifffile.TiffFile(path, mode="r+") as tif:
+        for page in tif.pages:
+            page.tags["ImageLength"].overwrite(0)
+    said = "a.ome.tif cannot be read: its header does not describe one image"
+    with pytest.raises(PlaneReadError, match=said):
+        read_window(path, zyx, bounds=(0, 1, 0, 1), channels=(0,), z=0)
+    with pytest.raises(PlaneReadError, match=said):
+        read_plane(path, zyx, z=0)

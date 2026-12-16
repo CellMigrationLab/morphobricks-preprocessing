@@ -19,7 +19,7 @@ import tifffile
 from ..plane_errors import PlaneReadError
 from ..planes import DEFAULT_MEMORY_LIMIT, format_bytes
 from ..tiff_pieces import page_array, series_array
-from ..tiff_runs import NOT_STORED, stores_nothing, with_own_header
+from ..tiff_runs import NOT_STORED, refuse_other_layout, stores_nothing, with_own_header
 from ..zarr_input import (
     NgffError,
     NgffImage,
@@ -283,6 +283,7 @@ def _read_tiff_plane(
                 page = series.pages[key]
                 if page is None:
                     raise ValueError(_PAGE_MISSING)
+                refuse_other_layout(page, series.keyframe, mask.path)
                 pixels = page_array(page, mask.path).reshape(shape[split:])
                 _check_stored([page])
             return pixels[index[split:]], kept

@@ -171,7 +171,11 @@ whatever the first page's layout; a strip that is not stored (offset 0) is zeros
 image page that stores no pixels at all is therefore a plane of zeros, without a warning: TIFF
 allows it (GDAL writes such files). A mask page that stores none is refused on every route
 (`ValueError`, in a window `PlaneReadError`): it would read as a mask without objects (#731). A
-mask page with only some strips or tiles left out is read, with background there. Refused
+mask page with only some strips or tiles left out is read, with background there. A page in
+another file of an image stored over several files whose header gives another size or pixel
+type than the first page's (in windows and blocks also another codec or tiling) is refused
+(`PlaneReadError`), and so is a file whose pages have 0 rows or columns while its OME or
+`tifffile` metadata gives the image a size (#731). Refused
 too: a stack whose header places only its first plane, in separate strips, and an uncompressed
 page whose rows per strip hide some of the strips it lists. One exception: missing rows of a
 black-and-white image or mask with CCITT (fax) compression are read as zeros, with every version

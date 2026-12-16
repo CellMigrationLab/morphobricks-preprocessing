@@ -28,7 +28,7 @@ from .planes import (
     _tiff_blocking,
 )
 from .tiff_pieces import _box_pieces, _read_tiff_box
-from .tiff_runs import NOT_STORED, piece_count, stores_nothing
+from .tiff_runs import NOT_STORED, page_to_read, piece_count, refuse_other_layout, stores_nothing
 from .window_source import Bounds, Cached, WindowCompressionError, WindowLayoutError, _Source
 
 
@@ -96,6 +96,7 @@ def _tiff_source(
             page = series.pages[index]
             if page is None:
                 continue  # reading it is refused
+            refuse_other_layout(page, series.keyframe, path, pieces=True)
             piece_count(page, path)  # every piece has a size in the header
             pieces = _box_pieces(page.keyframe, layout.blocking, (where[0], where[1]), box)
             counts = page.databytecounts
@@ -112,9 +113,7 @@ def _page(
     series: tifffile.TiffPageSeries, index: int, path: str | os.PathLike, mask: bool
 ) -> tifffile.TiffPage | tifffile.TiffFrame:
     """Return a page to read, or refuse one that is missing or, of a ``mask``, stores nothing."""
-    page = series.pages[index]
-    if page is None:
-        raise PlaneReadError(f"Page {index} of {path} is missing from the file.")
+    page = page_to_read(series, index, path, pieces=True)
     if mask and stores_nothing(page):
         raise PlaneReadError(f"The mask {path} cannot be read: {NOT_STORED}.")
     return page

@@ -427,6 +427,11 @@ v0.5.1: no run before v0.5.1 is read.)
   planes over the memory limit, whose message said that the files may be damaged. No wrong pixels
   were read. Uncompressed TIFF files whose header gives 0 rows per strip can now also be read in
   windows and blocks. Compressed ones are refused, as before, now with a message that says why.
+- **An OME-TIFF or tifffile image whose pages have 0 rows or columns stopped with a bare
+  `ZeroDivisionError` (#731).** It is now refused with a message that says to save it again. In
+  an image stored over several files, a file whose pages differ from the first page (0 rows, or
+  another size, pixel type or tiling) is refused too, also in windows and blocks, and names the
+  image.
 - **The mask step stopped with a Python error on a damaged mask that it read band by band (#731).**
   It now names the mask and says what is wrong, as for masks read whole.
 - **An image stored over several TIFF files was counted once per file, without a warning (#733).

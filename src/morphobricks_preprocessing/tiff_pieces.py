@@ -41,6 +41,7 @@ from .tiff_runs import (
     check_tables,
     opened,
     piece_count,
+    refuse_other_layout,
     series_in_one_run,
     stored_in_one_run,
     strip_rows,
@@ -536,6 +537,7 @@ def series_array(series: tifffile.TiffPageSeries, path: str | os.PathLike) -> np
     for number, page in enumerate(series.pages):
         if page is None:
             raise PlaneReadError(f"Page {number} of {path} is missing from the file.")
+        refuse_other_layout(page, series.keyframe, path)
         pixels[number] = page_array(page, path)
     return pixels.reshape(series.shape)
 

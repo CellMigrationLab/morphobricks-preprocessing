@@ -94,6 +94,84 @@ def stores_nothing(page: tifffile.TiffPage | tifffile.TiffFrame) -> bool:
     return not any(offset and count for offset, count in pieces)
 
 
+def _layout(keyframe: tifffile.TiffPage, pieces: bool) -> tuple:
+    """Return what a page's header says of its pixels; with ``pieces``, of its strips or tiles."""
+    kind = (tuple(keyframe.shaped), keyframe.dtype)
+    if not pieces:
+        return kind
+    unit = keyframe.tile if keyframe.is_tiled else (strip_rows(keyframe),)
+    codec = (keyframe.compression, keyframe.predictor, keyframe.planarconfig)
+    return (*kind, *codec, tuple(unit))
+
+
+def refuse_other_layout(
+    page: tifffile.TiffPage | tifffile.TiffFrame,
+    keyframe: tifffile.TiffPage,
+    path: str | os.PathLike,
+    *,
+    pieces: bool = False,
+) -> None:
+    """Refuse a page whose own header describes other pixels than the image's first page.
+
+    Only a page in another file of an image stored over several files has a header of its own
+    here; read with the first page's layout, it would fail without a reason, or with ``pieces``
+    (read in windows or blocks) be cut into strips or tiles of the wrong size.
+
+    Raises
+    ------
+    PlaneReadError
+        If its shape, pixel type or, with ``pieces``, the way it is stored differs.
+    """
+    own = page.keyframe
+    if own is keyframe or _layout(own, pieces) == _layout(keyframe, pieces):
+        return
+    rows, columns = int(own.shaped[2]), int(own.shaped[3])
+    raise PlaneReadError(
+        f"A page of {path} cannot be read: it is stored in another file of the image, whose "
+        f"header gives it {rows} x {columns} pixels of type {own.dtype}, stored "
+        f"{'in tiles' if own.is_tiled else 'in strips'}, unlike the image's first page. One of "
+        "the files may be damaged, or not of this image. Open the image in the program that "
+        "wrote it and save it again."
+    )
+
+
+def has_series(tif: tifffile.TiffFile, path: str | os.PathLike) -> bool:
+    """Return whether an open TIFF file holds an image series; the file is closed on a refusal.
+
+    Raises
+    ------
+    PlaneReadError
+        If tifffile cannot find the series, as when the metadata gives a size and the pages have
+        0 rows or columns (``ZeroDivisionError`` in tifffile).
+    """
+    try:
+        return bool(tif.series)
+    except Exception as exc:  # tifffile's own errors change with its versions
+        tif.close()
+        raise PlaneReadError(
+            f"{path} cannot be read: its header does not describe one image ({exc!r}). One of its "
+            "pages may have no rows or columns. Open it in the program that wrote it and save it "
+            "again."
+        ) from exc
+
+
+def page_to_read(
+    series: tifffile.TiffPageSeries, index: int, path: str | os.PathLike, *, pieces: bool = False
+) -> tifffile.TiffPage | tifffile.TiffFrame:
+    """Return page ``index`` of a series, refusing one missing or of another layout.
+
+    Raises
+    ------
+    PlaneReadError
+        If the page is missing, or as :func:`refuse_other_layout`.
+    """
+    page = series.pages[index]
+    if page is None:
+        raise PlaneReadError(f"Page {index} of {path} is missing from the file.")
+    refuse_other_layout(page, series.keyframe, path, pieces=pieces)
+    return page
+
+
 @contextlib.contextmanager
 def opened(page: tifffile.TiffPage | tifffile.TiffFrame) -> Iterator[tifffile.FileHandle]:
     """Open the file of a page for a read, if it is closed, and close it again after.
