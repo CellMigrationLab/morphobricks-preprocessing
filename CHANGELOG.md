@@ -223,6 +223,10 @@ v0.5.1: no run before v0.5.1 is read.)
   **`RunInputs.records` is now internal:** use `histograms(fovs)`, and `for_image(fov)` instead of
   `dataclasses.replace(inputs, records=...)`. A run still refuses Z-stacks, and nothing changes for
   flat images or in the output files.
+- **The memory limit of `read_mask_volume` now holds for a mask whose file keeps several planes
+  together (#734).** What opening one plane takes is counted beside the planes, a mask over the
+  limit is refused before any pixel is read, with the amount needed, and a limit above 1 GiB
+  reaches the plane reader. The pixels are the same.
 - **A run stops before any image is read when the installed morphobricks-normalization does not fit**
   (`normalization_does_not_fit`): the run it would write could not be opened. A manifest of a later
   version now says to update first, not to run again over it (so does an image QC table of a later

@@ -28,7 +28,8 @@ from .masks.binary import label_binary
 from .masks.header import _mask_header
 from .masks.layout import _yx
 from .masks.objects import ObjectsReadPlan, objects_read_plan
-from .masks.read import read_mask_plane
+from .masks.parts import READ_FACTOR
+from .masks.read import memory_beside_plane, plane_read_pixels, read_mask_plane
 from .masks.window import mask_window_plan, read_mask_window
 from .plane_errors import PlaneMemoryError
 from .planes import DEFAULT_MEMORY_LIMIT, format_bytes
@@ -165,13 +166,14 @@ class MaskInputs:
         t
             The time point; it may be left out only when the mask has one.
         memory_limit
-            Largest working memory allowed, in bytes.
+            Largest working memory allowed, in bytes, for all of it: also what is opened
+            beside a plane when the file keeps several planes together (:mod:`.masks.parts`).
 
         Raises
         ------
         PlaneMemoryError
-            When the Z planes, one more as stored and one to check its values need more than
-            ``memory_limit``; nothing is read then.
+            When the Z planes, one more, and what opening one plane takes (up to 4 times what
+            its storage decodes for it) need more than ``memory_limit``; nothing is read then.
         RunInputsError
             When ``t`` is left out and the mask has several time points; as :meth:`read_mask`.
         MaskContradictsRepresentationError
@@ -187,18 +189,25 @@ class MaskInputs:
                 f"The mask {mask.path} has {times} time points: give t, from 0 to {times - 1}."
             )
         height, width = _yx(mask.axes, mask.shape)
-        need = (depth + 2) * height * width * np.dtype(mask.dtype).itemsize
-        if need > memory_limit:
-            raise PlaneMemoryError(
-                f"Reading the {depth} Z planes of the mask {mask.path} needs about "
-                f"{format_bytes(need)} of memory, over the limit of {format_bytes(memory_limit)}. "
-                "Raise memory_limit, or read one plane at a time: read_mask(fov, type, z=, t=)."
-            )
+        itemsize = np.dtype(mask.dtype).itemsize
+        one = height * width * itemsize
+        held = (depth + 1) * one  # the volume, and the plane read before
+        beside = memory_beside_plane(mask, folder, self.experiment_root)
+        if beside:
+            opened = max(READ_FACTOR * one, one + beside)
+        else:
+            decoded = plane_read_pixels(mask, folder, self.experiment_root)
+            opened = READ_FACTOR * decoded * itemsize
+        if held + opened > memory_limit:
+            raise _volume_refusal(mask, held + opened, beside, memory_limit)
+        left = memory_limit - held - one  # for what is beside each plane
         declared = [m for m in self.description().masks.values() if m.source_type == mask_type]
         binary = any(m.representation == BINARY for m in declared)
         volume, values = np.empty((depth, height, width), dtype=mask.dtype), set()
         for z in range(depth):
-            plane = read_mask_plane(mask, folder, self.experiment_root, z=z, t=t or 0)
+            plane = read_mask_plane(
+                mask, folder, self.experiment_root, z=z, t=t or 0, memory_limit=left
+            )
             if binary:  # the file's values together, as the mask step checks them (BM11)
                 values.update(np.unique(plane).tolist())
                 check_binary_values(values, dtype=plane.dtype, path=mask.path)
@@ -403,6 +412,29 @@ def _objects_use(selection: FovSelection, mask_id: str) -> MaskSelection:
             f"converted by {CONNECTED_COMPONENTS!r}, as resolve_request selects them"
         )
     return mask
+
+
+def _volume_refusal(mask: MaskFile, need: int, beside: int, limit: int) -> PlaneMemoryError:
+    """Return the refusal of a whole mask that needs ``need`` bytes.
+
+    ``beside`` of them are for opening the planes its file keeps together with the one read.
+    """
+    why, other = "", "read one plane at a time: read_mask(fov, type, z=, t=)"
+    if beside:
+        why = (
+            f" The file keeps several planes together: {format_bytes(beside)} of this is for "
+            "opening them to read one."
+        )
+    if beside > DEFAULT_MEMORY_LIMIT:  # read_mask refuses each plane too
+        other = (
+            "save the mask again with each plane stored apart, then run preprocessing and the "
+            "mask step again"
+        )
+    return PlaneMemoryError(
+        f"Reading the {mask.planes['Z']} Z planes of the mask {mask.path} needs about "
+        f"{format_bytes(need)} of memory, over the limit of {format_bytes(limit)}; no "
+        f"pixel was read.{why} Raise memory_limit, or {other}."
+    )
 
 
 def given_masks_root(masks_root: str | os.PathLike) -> Path:

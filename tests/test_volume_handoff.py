@@ -316,7 +316,7 @@ def test_p82_a_mask_is_read_whole_as_stored(mixed):
 def test_p82_the_refusals_of_a_whole_mask(mixed, monkeypatch):
     with pytest.raises(ValueError, match="say which one to read"):
         mixed.read_mask(VOLUME, "Nuclei")
-    need = (5 + 2) * 6 * 8
+    need = (5 + 1 + 4) * 6 * 8  # the planes, one more, and what opening one takes
     mixed.read_mask_volume(VOLUME, "Nuclei", memory_limit=need)
     nothing_read(monkeypatch)
     with pytest.raises(RunInputsError, match="has 2 time points: give t, from 0 to 1"):
@@ -334,8 +334,8 @@ def test_p82_the_refusals_of_a_whole_mask(mixed, monkeypatch):
 def test_vc9_every_plane_is_checked(mixed, monkeypatch):
     real = run_inputs_mask.read_mask_plane
 
-    def last_is_negative(*args, z, t):
-        plane = real(*args, z=z, t=t).astype(np.int16)
+    def last_is_negative(*args, z, t, **limit):
+        plane = real(*args, z=z, t=t, **limit).astype(np.int16)
         return -plane if z == 4 else plane
 
     monkeypatch.setattr(run_inputs_mask, "read_mask_plane", last_is_negative)
@@ -350,9 +350,11 @@ def test_vc9_the_planes_of_a_binary_mask_hold_one_value_together(tmp_path, monke
     run = open_volumes(monkeypatch, out)
     np.testing.assert_array_equal(run.read_mask_volume(VOLUME, "Nuclei"), binary)
     real = run_inputs_mask.read_mask_plane
-    monkeypatch.setattr(
-        run_inputs_mask, "read_mask_plane", lambda *a, z, t: real(*a, z=z, t=t) * (1 + (z == 4))
-    )
+
+    def last_is_doubled(*args, z, t, **limit):
+        return real(*args, z=z, t=t, **limit) * (1 + (z == 4))
+
+    monkeypatch.setattr(run_inputs_mask, "read_mask_plane", last_is_doubled)
     with pytest.raises(MaskContradictsRepresentationError, match=r"\[1, 2\]"):
         run.read_mask_volume(VOLUME, "Nuclei")
 
