@@ -5,6 +5,10 @@ between its strips, strips in another order or no pixels at all was then read wr
 """
 
 import struct
+import subprocess
+import sys
+import textwrap
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -37,7 +41,7 @@ def _move(path, number, order=(0, 1, 2, 3), *, gap=64, absent=False, short=None)
     with tifffile.TiffFile(path) as tif:
         page = tif.pages[number].aspage() if number else tif.pages[0]
         offsets, counts = list(page.dataoffsets), list(page.databytecounts)
-        kind, endian = "Tile" if page.is_tiled else "Strip", tif.byteorder
+        kind, endian, big = "Tile" if page.is_tiled else "Strip", tif.byteorder, tif.is_bigtiff
         tags = [page.tags[f"{kind}{name}"].offset for name in ("Offsets", "ByteCounts")]
     stored = [bytes(content[a : a + n]) for a, n in zip(offsets, counts, strict=True)]
     for a, n in zip(offsets, counts, strict=True):
@@ -52,10 +56,13 @@ def _move(path, number, order=(0, 1, 2, 3), *, gap=64, absent=False, short=None)
     for tag, values in zip(tags, (offsets, counts), strict=True):
         # A table of its own: tifffile writes one table of byte counts for all pages of a stack.
         where = len(content)
-        content += struct.pack(f"{endian}{len(values)}I", *values)
+        content += struct.pack(f"{endian}{len(values)}{'Q' if big else 'I'}", *values)
         if len(values) == 1:
             (where,) = values
-        content[tag + 2 : tag + 12] = struct.pack(f"{endian}HII", 4, len(values), where)
+        entry = struct.pack(
+            f"{endian}HQQ" if big else f"{endian}HII", 16 if big else 4, len(values), where
+        )
+        content[tag + 2 : tag + 2 + len(entry)] = entry
     path.write_bytes(content)
 
 
@@ -136,6 +143,37 @@ def test_a_page_that_starts_in_its_place_but_continues_elsewhere_is_read_right(t
     with tifffile.TiffFile(path) as tif:
         assert tif.series[0].dataoffset is not None
         np.testing.assert_array_equal(series_array(tif.series[0], path), STACK)
+    _all_right(path, STACK)
+
+
+@pytest.mark.parametrize(
+    "form", [{"byteorder": ">"}, {"bigtiff": True}, {"byteorder": ">", "bigtiff": True}], ids=str
+)
+@pytest.mark.parametrize("change", [{}, {"order": (3, 1, 0, 2)}], ids=["gaps", "another order"])
+def test_big_endian_and_bigtiff_files_are_read_right(tmp_path, form, change):
+    path = _stack(tmp_path / "a.tif", {**STRIPS, **form})
+    _move(path, 1, **change)
+    _all_right(path, STACK)
+
+
+def test_the_reduced_pictures_of_a_stack_are_read_right(tmp_path):
+    """A pyramid keeps its smaller pictures in SubIFDs: each has a header of its own too."""
+    path, small = tmp_path / "a.tif", STACK[:, ::2, ::2]
+    with tifffile.TiffWriter(path, ome=True) as tif:
+        tif.write(STACK, subifds=1, metadata={"axes": "ZYX"}, **STRIPS)
+        tif.write(small, subfiletype=1, photometric="minisblack", rowsperstrip=8)
+    _move(path, 1)
+    _all_right(path, STACK)
+    content = bytearray(path.read_bytes())
+    with tifffile.TiffFile(path) as tif:
+        page = tif.pages[1].aspage().pages[0].aspage()  # the second plane's reduced picture
+        (a, b, c, d), size = page.dataoffsets, page.databytecounts[0]
+    content[a : a + size], content[c : c + size] = content[c : c + size], content[a : a + size]
+    path.write_bytes(content)
+    with tifffile.TiffFile(path, mode="r+") as tif:
+        tif.pages[1].aspage().pages[0].aspage().tags["StripOffsets"].overwrite((c, b, a, d))
+    with tifffile.TiffFile(path) as tif:
+        np.testing.assert_array_equal(series_array(tif.series[0].levels[1], path), small)
     _all_right(path, STACK)
 
 
@@ -292,6 +330,11 @@ def test_a_metamorph_stack_is_read_only_when_its_first_plane_is_one_run(tmp_path
     path = tmp_path / "a.stk"
     _metamorph(path, gap=False)
     np.testing.assert_array_equal(read_written(path, "ZYX"), STACK)
+    for counts in ((0,) * 4, (STACK.nbytes,) * 4):  # as some writers give them: not used
+        with tifffile.TiffFile(path, mode="r+") as tif:
+            tif.pages[0].tags["StripByteCounts"].overwrite(counts)
+        np.testing.assert_array_equal(read_written(path, "ZYX"), STACK)
+        np.testing.assert_array_equal(read_mask_file(path, z=1), STACK[1])
     _metamorph(path, gap=True)
     with pytest.raises(ValueError, match=r"a\.stk cannot be read: .*not where the other planes"):
         read_written(path, "ZYX")
@@ -338,3 +381,66 @@ def test_a_mask_plane_read_at_its_place_follows_each_page(tmp_path, change):
         np.testing.assert_array_equal(read_mask_file(path, z=z), data[:, z])
     with tifffile.TiffFile(path) as tif:
         assert tif.series[0].dataoffset is not None and not is_contiguous(tif.series[0])
+
+
+def test_the_script_of_the_changelog_finds_the_files_read_wrong(tmp_path):
+    """Users of older releases check their files with it: it needs tifffile alone."""
+    changelog = (Path(__file__).parents[1] / "CHANGELOG.md").read_text(encoding="utf-8")
+    entry = changelog[changelog.index("Later pages of an uncompressed TIFF stack") :]
+    script = tmp_path / "check_stack.py"
+    script.write_text(textwrap.dedent(entry.split("```python\n")[1].split("```")[0]), "utf-8")
+    files = tmp_path / "data/day 1"
+    files.mkdir(parents=True)
+    expected = {}
+
+    def add(name, said, how=STRIPS, **change):
+        path = _stack(files / name, how)
+        if "number" in change:
+            _move(path, change.pop("number"), **change)
+        expected[name] = said
+        return path
+
+    def hide(name):
+        with tifffile.TiffFile(files / name, mode="r+") as tif:
+            tif.pages[0].tags["RowsPerStrip"].overwrite(64)
+
+    add("ordinary.tif", "not affected")
+    add("one strip.tif", "not affected", {"photometric": "minisblack"})
+    add("one strip moved.tif", "not affected", {"photometric": "minisblack"}, number=1, order=(0,))
+    add("compressed.tif", "not affected", {**STRIPS, "compression": "zlib"}, number=1)
+    add("gaps.TIF", "pages [2] could be read wrong", number=1)
+    add("tiles.tiff", "pages [3] could be read wrong", TILES, number=2, order=(1, 0, 2, 3), gap=0)
+    add("absent.tif", "pages [2] could be read wrong", number=1, absent=True)
+    tifffile.imwrite(files / "hidden in one run.tif", STACK[0], **STRIPS)
+    hide("hidden in one run.tif")
+    expected["hidden in one run.tif"] = "not affected"
+    tifffile.imwrite(files / "hidden apart.tif", STACK[0], **STRIPS)
+    _move(files / "hidden apart.tif", 0)
+    hide("hidden apart.tif")
+    expected["hidden apart.tif"] = "pages [1] could be read wrong"
+    with tifffile.TiffWriter(files / "thumbnail first.tif") as tif:
+        tif.write(STACK[0, ::4, ::4], photometric="minisblack")
+        tif.write(STACK, metadata={"axes": "ZYX"}, **STRIPS)
+    _move(files / "thumbnail first.tif", 2)
+    expected["thumbnail first.tif"] = "pages [3] could be read wrong"
+    with tifffile.TiffWriter(files / "two images.tif") as tif:  # each is judged by its own pages
+        tif.write(STACK[0], **STRIPS)
+        tif.write(STACK[1].astype(np.uint8), **STRIPS)
+    _move(files / "two images.tif", 1)
+    expected["two images.tif"] = "not affected"
+    (files / "broken.tif").write_bytes(b"not a TIFF file")
+    expected["broken.tif"] = "not checked (not a TIFF file"
+
+    def run(*arguments):
+        command = [sys.executable, str(script), *map(str, arguments)]
+        done = subprocess.run(command, capture_output=True, text=True, check=True)
+        lines = [line.rsplit(" - ", 1) for line in done.stdout.splitlines()]
+        return {Path(path).name: said for path, said in lines}
+
+    found = run(tmp_path / "data")
+    assert set(found) == set(expected)
+    for name, said in expected.items():
+        assert found[name].startswith(said), (name, found[name])
+    assert run(files / "gaps.TIF", files / "ordinary.tif") == {
+        name: expected[name] for name in ("gaps.TIF", "ordinary.tif")
+    }

@@ -328,6 +328,28 @@ def test_the_estimate_bounds_every_kind_of_piece(tmp_path, codec, predictor, dty
     assert _measured(path, mapping) <= xyc_plane_memory(path, mapping)
 
 
+@pytest.mark.parametrize("threads", [0, 4])
+@pytest.mark.parametrize("codec", ["lzw", "zlib"])
+@pytest.mark.parametrize(
+    ("shape", "how"),
+    [((6000, 600), {"rowsperstrip": 1}), ((1024, 1024), {"tile": (16, 16)})],
+    ids=["one-row strips", "16 px tiles"],
+)
+def test_the_estimate_bounds_a_page_of_thousands_of_pieces(
+    tmp_path, monkeypatch, shape, how, codec, threads
+):
+    """The pieces waiting to be decoded hold nothing but their header entries (review of #724)."""
+    monkeypatch.setattr(tifffile.TiffPage, "maxworkers", threads)
+    path, mapping = tmp_path / "a.tif", prefill_mapping("YX")
+    data = RNG.integers(0, 900, shape).astype(np.uint16)
+    tifffile.imwrite(
+        path, data, photometric="minisblack", compression=codec, metadata={"axes": "YX"}, **how
+    )
+    np.testing.assert_array_equal(read_xyc_plane(path, mapping)[0], data)
+    peak, estimate = _measured(path, mapping), xyc_plane_memory(path, mapping)
+    assert peak <= estimate, (peak, estimate)
+
+
 _RSS_SCRIPT = """
 import json, sys
 from morphobricks_preprocessing import prefill_mapping

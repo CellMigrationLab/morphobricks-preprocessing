@@ -10,9 +10,10 @@ page's byte counts for them too. Here each page is judged by its own offsets
 
 from __future__ import annotations
 
+import itertools
 import math
 import operator
-from collections.abc import Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from typing import TYPE_CHECKING
 
 import tifffile
@@ -26,15 +27,29 @@ if TYPE_CHECKING:
 def stored_in_one_run(page: tifffile.TiffPage | tifffile.TiffFrame) -> bool:
     """Return whether a page's pixels are one uncompressed run from its first offset.
 
-    Every strip or tile must start where the one before it ends. One strip alone is a run,
-    whatever its byte count says; one at offset 0 is not stored.
+    Every strip or tile must start where the pixels of the one before it end. Its size is worked
+    out from its rows: the byte counts of a later page are the first page's, and those of a
+    MetaMorph stack can be 0 or the whole stack's. One strip alone is a run; one at offset 0 is
+    not stored.
     """
     if not page.keyframe.is_contiguous or len(page.dataoffsets) == 0 or page.dataoffsets[0] == 0:
         return False
-    return _follow(page.dataoffsets, page.databytecounts)
+    return _follow(page.dataoffsets, _piece_sizes(page.keyframe))
 
 
-def _follow(offsets: Sequence[int], counts: Sequence[int]) -> bool:
+def _piece_sizes(keyframe: tifffile.TiffPage) -> Iterator[int]:
+    """Return the bytes of each uncompressed strip or tile in turn, for pieces one across.
+
+    The last one of each plane or channel holds the rows that are left.
+    """
+    rows = int(keyframe.tilelength if keyframe.is_tiled else keyframe.rowsperstrip)
+    samples = keyframe.samplesperpixel if keyframe.planarconfig == 1 else 1
+    row = keyframe.imagewidth * samples * keyframe.dtype.itemsize * max(keyframe.tiledepth, 1)
+    whole, left = divmod(keyframe.imagelength, rows)
+    return itertools.cycle([rows * row] * whole + [left * row] * (left > 0))
+
+
+def _follow(offsets: Sequence[int], counts: Iterable[int]) -> bool:
     """Return whether each piece starts where the one before it ends."""
     ends = map(operator.add, offsets, counts)
     return all(end == start for end, start in zip(ends, offsets[1:], strict=False))

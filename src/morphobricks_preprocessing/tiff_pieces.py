@@ -27,7 +27,6 @@ from __future__ import annotations
 import math
 import threading
 from collections.abc import Callable, Iterator, Sequence
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -36,6 +35,7 @@ import numpy as np
 import tifffile
 
 from . import jpeg_piece, jpeg_stream
+from .piece_threads import sum_pieces
 from .plane_errors import PlaneReadError
 from .tiff_runs import check_tables, piece_count, stored_in_one_run, with_own_header
 from .window_memory import JPEG, PieceDecode
@@ -480,6 +480,10 @@ def page_array(page: tifffile.TiffPage | tifffile.TiffFrame, path: str | os.Path
     Every strip or tile of the page is first checked to lie within the file (#377). A JPEG page
     and a page of a byte codec are decoded piece by piece (:func:`read_page_pieces`); pixels
     stored in one uncompressed run, and the other codecs, are read by tifffile.
+
+    Not for one open file shared by several threads: a page in another file of a multi-file
+    OME-TIFF opens and closes that file, so a read in another thread can fail with a
+    PlaneReadError (never give wrong pixels).
     """
     keyframe = page.keyframe
     empty = 0 in keyframe.shaped or keyframe.dtype is None
@@ -554,15 +558,15 @@ def read_page_pieces(
         segment = None if empty else _decode_segment(page, index, path, lock)
         _, (s, d, h, w, _), shape = keyframe.decode(None, index)  # where the piece goes
         where = (s, slice(d, d + shape[0]), slice(h, h + shape[1]), slice(w, w + shape[2]))
-        if segment is None:
-            result[where] = keyframe.nodata
-        else:
-            result[where] = segment[: depth - d, : length - h, : width - w]
-        return result[where].size
+        part = result[where]
+        part[...] = (
+            keyframe.nodata if segment is None
+            else segment[: depth - d, : length - h, : width - w]
+        )  # fmt: skip
+        return part.size
 
-    pieces, lock = range(piece_count(page, path)), threading.Lock()  # one read at a time
-    with ThreadPoolExecutor(max(1, int(keyframe.maxworkers))) as pool:
-        placed = sum(pool.map(place, pieces))
+    pieces, lock = piece_count(page, path), threading.Lock()  # one read at a time
+    placed = sum_pieces(place, pieces, int(keyframe.maxworkers))
     _refuse_gaps(placed, result.size, path)
     return result
 

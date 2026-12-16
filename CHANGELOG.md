@@ -383,38 +383,65 @@ v0.5.1: no run before v0.5.1 is read.)
   windows. Now each page is read where its own header says; a page that is not stored is read as
   zeros.
 
-  **How likely is it?** Files saved by ImageJ/Fiji or Micro-Manager are not affected: they store
-  each page as one block. Bio-Formats (for example `bfconvert`) stores a page as one block when it
-  is saved whole; a page saved in several parts can be affected. So can files from other programs
-  that write or change a page in parts. For NIS-Elements, ZEN and MetaMorph we could not check how
-  they write. Compressed files and files with one page are not affected.
+  **How likely is it?** Not likely. Files saved by ImageJ/Fiji (**Save As > Tiff**), by
+  Micro-Manager, by Fiji's Bio-Formats Exporter or by `bfconvert` are not affected: tried for ImageJ
+  and the two Bio-Formats programs, read in the source code for Micro-Manager. One case is known: an
+  image of several channels or planes exported from QuPath as OME-TIFF with the compression
+  **Uncompressed** (not the default), exactly one tile wide (256 or 512 pixels) and several tiles
+  high. Another program that writes or changes a page in parts could also make such a file. For
+  NIS-Elements, ZEN and MetaMorph we could not check how they write. Compressed files are not
+  affected, nor are files with one page, except those refused below.
 
-  **To check your data,** save these lines as `check_stack.py` and run
-  `python check_stack.py image1.tif image2.tif` in the environment of MorphoBricks. If a file could
-  be read wrong, run preprocessing and the mask step again with this version, then the later bricks.
+  **To check your data,** save these lines as `check_stack.py` and, in the environment of
+  MorphoBricks, run `python check_stack.py FOLDER` (a folder, or one or more files). It reads
+  headers only, changes nothing and works with every release. Pages are counted from 1. If a file
+  could be read wrong, run preprocessing and the mask step again with this version, then the later
+  bricks.
 
   ```python
   import sys
+  from pathlib import Path
+
   import tifffile
 
+
+  def wrong_pages(tif):
+      wrong = []
+      for series in tif.series:
+          if not series.keyframe.is_contiguous:
+              continue
+          for page in series.pages:
+              if page is None or page.is_virtual:
+                  continue
+              if page.parent.filehandle.closed:
+                  page.parent.filehandle.open()
+              own = page.aspage()
+              places = own.tags.get(273) or own.tags.get(324)
+              sizes = own.tags.get(279) or own.tags.get(325)
+              starts = places.value if places.count > 1 else own.dataoffsets
+              ends = [a + n for a, n in zip(starts, sizes.value if sizes.count > 1 else [0])]
+              if 0 in starts or any(a != b for a, b in zip(starts[1:], ends)):
+                  wrong.append(own.index + 1)
+      return wrong
+
+
   for name in sys.argv[1:]:
-      with tifffile.TiffFile(name) as tif:
-          first = tif.pages[0]
-          wrong = [
-              number
-              for number, page in enumerate(tif.pages)
-              if page.shape == first.shape and (not page.is_contiguous or 0 in page.dataoffsets)
-          ]
-      if first.is_contiguous and wrong:
-          print(f"{name}: pages {wrong} (counted from 0) could be read wrong")
-      else:
-          print(f"{name}: not affected")
+      kinds = (".tif", ".tiff", ".stk", ".lsm")
+      found = sorted(path for path in Path(name).rglob("*") if path.suffix.lower() in kinds)
+      for path in found or [Path(name)]:
+          try:
+              with tifffile.TiffFile(path) as tif:
+                  wrong = wrong_pages(tif)
+              print(path, f"- pages {wrong} could be read wrong" if wrong else "- not affected")
+          except Exception as error:
+              print(path, f"- not checked ({error})")
   ```
 
   Two kinds of file that were read without an error are now refused, because their header does not
-  say where the pixels are: a MetaMorph stack whose first plane is stored in separate strips, and a
-  page that lists more strips than its own rows per strip allow. The message says what to do.
-  Contract §5.
+  say where the pixels are: a mask saved as a MetaMorph stack whose first plane is stored in
+  separate strips (an image of this kind was already refused), and a page that lists more strips
+  than its own rows per strip allow, when they do not follow each other. The script names these
+  files too. The message says what to do. Contract §5.
 - **An incomplete mask file could be read as its first slice, without an error. Releases v0.2.0 to
   v0.10.1 are affected (PR #712).** When the end of an uncompressed ImageJ/Fiji or OME-TIFF stack is
   missing (an interrupted copy or download, a full disk), the file still opens, but as one 2-D
