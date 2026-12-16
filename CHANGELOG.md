@@ -365,9 +365,21 @@ v0.5.1: no run before v0.5.1 is read.)
   again every mask made from it. Then repeat the measurements made with these masks in the other
   bricks.
 
+  **With `tifffile` 2026.11.12 or newer, one more case, in the same releases.** That library now
+  fills what is missing from a tiled, LZW or PackBits TIFF with zeros; older versions gave an
+  error. So the missing part of an incomplete mask of this kind, 2-D masks included, was read as
+  background: objects were lost or cut, without an error, in the mask step and in measurements. It
+  had to be incomplete before the run, or become so between the run and the mask step. Finding and
+  reading such a mask was tried on every release from v0.2.0 to v0.10.1, and whole runs on v0.5.2,
+  v0.6.1, v0.8.0 and v0.10.1. The version used is in `run_manifest.json` (`versions`, `tifffile`).
+  `check` reads headers only and does not find these files: run the mask step again with this
+  version, which refuses them, or compare the file's size with the original's. Images were not
+  affected.
+
   Now a mask whose header shows that
   more should follow is refused when it is checked and when it is read, and so is a mask that no
-  longer has the axes and shape it had when it was checked; the message names the file. Not
+  longer has the axes and shape it had when it was checked, or whose pixels are not all in the
+  file; the message names the file and is the same with every version of `tifffile`. Not
   noticed: an ImageJ stack with one header for all slices that ends less than one row of pixels
   after its first slice, and a file of full length whose missing part was filled with zeros. Contract §15.
 - **One plane of a mask that keeps many planes together no longer reads them all (#71; owner

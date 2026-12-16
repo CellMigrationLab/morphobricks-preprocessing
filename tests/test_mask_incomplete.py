@@ -8,6 +8,7 @@ header gave) and where it is read for the first time (the header shows that more
 from __future__ import annotations
 
 import os
+import struct
 
 import numpy as np
 import pytest
@@ -92,6 +93,28 @@ def test_a_stack_cut_anywhere_is_refused_or_read_right(tmp_path):
                     assert "the mask m.tif" in str(exc)
                     continue
                 np.testing.assert_array_equal(plane, DATA[z, :8, :8], err_msg=f"{kind} {size}")
+
+
+@pytest.mark.parametrize("stage", ["opening", "series", "shape", "axes"])
+@pytest.mark.parametrize("error", [struct.error, IndexError, RuntimeError, tifffile.TiffFileError])
+def test_any_header_error_is_one_refusal_with_what_to_do(tmp_path, monkeypatch, stage, error):
+    # Which error a damaged header gives, and when, depends on the version of tifffile.
+    path = _write(tmp_path / "m.tif")
+    mask = _mask(tmp_path)
+
+    def fail(self):
+        raise error("a damaged header")
+
+    if stage == "opening":
+        monkeypatch.setattr(tifffile, "TiffFile", lambda *args, **kwargs: fail(None))
+    else:
+        owner = tifffile.TiffFile if stage == "series" else tifffile.TiffPageSeries
+        monkeypatch.setattr(owner, stage, property(fail))
+    said = r"could not be opened: a damaged header\. .* Copy or save it again$"
+    with pytest.raises(ValueError, match=said):
+        read_mask_file(path)
+    with pytest.raises(ValueError, match=said):
+        read_mask(mask, tmp_path, tmp_path, z=0)
 
 
 def test_a_mask_replaced_by_one_of_other_axes_is_refused(tmp_path):
@@ -197,6 +220,53 @@ def test_a_mask_cut_during_the_read_is_an_error_naming_it(tmp_path, monkeypatch,
     with pytest.raises(ValueError, match=r"the mask .*m\.tif"):
         read_mask(mask, tmp_path, tmp_path, z=5)
     assert done
+
+
+@pytest.mark.parametrize("axes", ["YX", "ZYX"])
+@pytest.mark.parametrize(
+    "how",
+    [
+        {"tile": (16, 16)},
+        {"tile": (16, 16), "compression": "lzw"},
+        {"rowsperstrip": 9, "compression": "lzw"},
+        {"rowsperstrip": 9, "compression": "packbits"},
+        {"volumetric": True, "tile": (1, 16, 16), "compression": "zstd"},
+    ],
+)
+def test_a_cut_page_never_gives_a_plane_with_pixels_missing(tmp_path, axes, how):
+    # tifffile from 2026.11.12 on fills what is missing with zeros instead of raising an error.
+    data = np.random.default_rng(3).integers(1, 250, (3, 64, 48)).astype(np.uint8)
+    path = _write(tmp_path / "m.tif", axes, data[0] if axes == "YX" else data, **how)
+    content = path.read_bytes()
+    with tifffile.TiffFile(path) as tif:
+        page = tif.pages[0]
+        ends = [o + n for o, n in zip(page.dataoffsets, page.databytecounts, strict=True)]
+    read = []
+    for size in (*ends, *(end - 1 for end in ends), *(end - 60 for end in ends)):
+        path.write_bytes(content[:size])
+        try:
+            plane = read_mask_file(path, z=None if axes == "YX" else 0)
+        except ValueError as exc:
+            assert "m.tif" in str(exc)
+            continue
+        read.append(size)
+        np.testing.assert_array_equal(plane, data[0], err_msg=str(size))
+    assert axes == "ZYX" or set(read) <= {max(ends)}
+
+
+def test_a_page_cut_during_the_decoding_is_refused(tmp_path, monkeypatch):
+    path = _write(tmp_path / "m.tif", data=DATA, tile=(16, 16))
+    mask = _mask(tmp_path)
+    decode = tifffile.TiffFile.asarray
+
+    def cut_then_zeros(self, *args, **kwargs):  # what newer versions of tifffile return
+        pixels = decode(self, *args, **kwargs)
+        os.truncate(path, 4000)
+        return pixels
+
+    monkeypatch.setattr(tifffile.TiffFile, "asarray", cut_then_zeros)
+    with pytest.raises(ValueError, match=r"the mask m\.tif cannot be read: the file ends before"):
+        read_mask(mask, tmp_path, tmp_path, z=5)
 
 
 def test_a_one_page_stack_cut_before_the_read_keeps_its_complete_slices(tmp_path):

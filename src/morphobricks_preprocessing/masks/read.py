@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 import os
 import struct
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -274,12 +274,15 @@ def _read_tiff_plane(
             key = int(np.ravel_multi_index(index[:split], shape[:split]))
             with _naming(mask):
                 pixels = tif.asarray(key=key, series=0).reshape(shape[split:])
+                _check_stored([series.pages[key]])
             return pixels[index[split:]], kept
         if kept != "YX":
             raise ValueError(f"the mask {mask.path} is not the 2D plane its header gave ({kept})")
         if not _keeps_planes_together(axes, shape):  # one plane: all of it is asked for
             with _naming(mask):
-                return series.asarray().reshape(shape)[index], kept
+                plane = series.asarray().reshape(shape)[index]
+                _check_stored(series.pages)
+                return plane, kept
         parts, needed = _together(series, mask, path)
         if needed > memory_limit:
             stored = f"a file of {format_bytes(path.stat().st_size)}"
@@ -291,7 +294,30 @@ def _read_tiff_plane(
             if is_contiguous(series):
                 return contiguous_plane(series, axes, shape, index), kept
             stack = series.asarray().reshape(shape)
+            _check_stored(series.pages)
             return np.array(stack[index], dtype=stack.dtype.newbyteorder("=")), kept
+
+
+def _check_stored(pages: Iterable[tifffile.TiffPage | tifffile.TiffFrame | None]) -> None:
+    """Refuse pages just decoded whose stored pixels are not all in the file.
+
+    From version 2026.11.12 ``tifffile`` fills a strip or tile that is cut short with zeros, and
+    later a missing page too, where it gave an error before: an incomplete mask would lose its
+    labels there without a word. Checked after the decoding, against the file as it is then, so a
+    file cut during the read is found too.
+
+    Raises
+    ------
+    ValueError
+        If a page is missing, or the file ends before one of its strips or tiles does.
+    """
+    for page in pages:
+        if page is None:
+            raise ValueError("one of its pages is missing from the file. Copy or save it again")
+        size = os.stat(page.parent.filehandle.path).st_size
+        pieces = zip(page.dataoffsets, page.databytecounts, strict=True)
+        if any(count and offset + count > size for offset, count in pieces):
+            raise ValueError("the file ends before its pixels do. Copy or save it again")
 
 
 @contextmanager

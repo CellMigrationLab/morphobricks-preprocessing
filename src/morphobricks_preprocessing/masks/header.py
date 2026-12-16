@@ -6,7 +6,8 @@ Moved from ``masks.py`` (PP-5).
 from __future__ import annotations
 
 import struct
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from types import MappingProxyType
 
@@ -73,8 +74,40 @@ _DAMAGED = (
 )
 
 
+_HEADER_ERRORS = (
+    struct.error,
+    ValueError,  # tifffile.TiffFileError too
+    LookupError,
+    RuntimeError,
+    TypeError,
+    AttributeError,
+    ArithmeticError,
+)
+
+
 class MaskDamagedError(ValueError):
     """Raised for a TIFF mask whose header is damaged or whose end is missing; names the mask."""
+
+
+@contextmanager
+def reading_header(name: str | Path) -> Iterator[None]:
+    """Turn every error of ``tifffile`` on a damaged header into one refusal, with what to do.
+
+    Which error a file cut inside its header gives, and whether it comes when the file is
+    opened, when its series are asked for or when one is first used, changes with the version of
+    ``tifffile``. A file that cannot be opened at all (``OSError``) is left as it is.
+
+    Raises
+    ------
+    MaskDamagedError
+        Naming the mask ``name``.
+    """
+    try:
+        yield
+    except (MaskDamagedError, MaskLossyCodecError):
+        raise
+    except _HEADER_ERRORS as exc:
+        raise MaskDamagedError(_DAMAGED.format(name, exc)) from exc
 
 
 def open_tiff(path: Path, name: str | Path) -> tifffile.TiffFile:
@@ -85,14 +118,15 @@ def open_tiff(path: Path, name: str | Path) -> tifffile.TiffFile:
     MaskDamagedError
         If it is not a TIFF file, or ends inside its first header.
     """
-    try:
+    with reading_header(name):
         return tifffile.TiffFile(path)
-    except (struct.error, tifffile.TiffFileError) as exc:
-        raise MaskDamagedError(_DAMAGED.format(name, exc)) from exc
 
 
 def first_series(tif: tifffile.TiffFile, path: str | Path) -> tifffile.TiffPageSeries:
-    """Return the first image series of an open TIFF mask.
+    """Return the first image series of an open TIFF mask, with its header read.
+
+    Newer versions of ``tifffile`` read a series only when it is used, so what the readers use
+    is asked for here, where an error is known to be the header's.
 
     Raises
     ------
@@ -101,13 +135,14 @@ def first_series(tif: tifffile.TiffFile, path: str | Path) -> tifffile.TiffPageS
     ValueError
         If it holds no image.
     """
-    try:
-        series = tif.series
-    except (struct.error, IndexError, RuntimeError, tifffile.TiffFileError) as exc:
-        raise MaskDamagedError(_DAMAGED.format(path, exc)) from exc
-    if not series:
+    with reading_header(path):
+        found = len(tif.series)
+        if found:
+            series = tif.series[0]
+            _ = (series.axes, series.shape, series.dtype, series.keyframe, len(series.pages))
+    if not found:
         raise ValueError("0 image series")
-    return series[0]
+    return series
 
 
 def refuse_lossy(series: tifffile.TiffPageSeries, path: str | Path) -> None:
@@ -144,7 +179,9 @@ def refuse_incomplete(
     """
     if any(n > 1 for a, n in zip(axes, shape, strict=True) if a not in _YX):
         return
-    if _next_page_lost(tif) or _planes_lost(tif):
+    with reading_header(path):
+        lost = _next_page_lost(tif) or _planes_lost(tif)
+    if lost:
         raise MaskDamagedError(
             f"the mask {path} is incomplete: it opens as one plane, but its header says more "
             "follow and the end of the file is missing (an interrupted copy or download, or a "
