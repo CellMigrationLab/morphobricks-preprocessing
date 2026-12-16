@@ -375,10 +375,10 @@ v0.5.1: no run before v0.5.1 is read.)
 ### Fixed
 
 - **An incomplete mask file could be read as its first slice, without an error. Releases v0.2.0 to
-  v0.10.1 are affected (PR #712).** When the end of an uncompressed ImageJ/Fiji or OME-TIFF stack
-  is missing (an interrupted copy or download, a full disk), the file still opens, but as one 2-D
-  image: its first slice or time point. Complete files were never read wrong, nor were results
-  without masks. A result could be wrong only if a mask file was incomplete, and:
+  v0.10.1 are affected (PR #712).** When the end of an uncompressed ImageJ/Fiji or OME-TIFF stack is
+  missing (an interrupted copy or download, a full disk), the file still opens, but as one 2-D
+  image: its first slice or time point. Complete files were not affected by this defect, nor were
+  results without masks. A result could be wrong only if a mask file was incomplete, and:
   - it was already incomplete before the run, and its image is a single 2-D plane: the first slice
     was used as the mask. (With an image of several planes the run stopped: `mask_planes_mismatch`.)
   - it became incomplete between the run and the mask step: `mask_relationships.json` counted the
