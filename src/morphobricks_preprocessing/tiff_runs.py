@@ -40,9 +40,11 @@ def stored_in_one_run(page: tifffile.TiffPage | tifffile.TiffFrame) -> bool:
 def _piece_sizes(keyframe: tifffile.TiffPage) -> Iterator[int]:
     """Return the bytes of each uncompressed strip or tile in turn, for pieces one across.
 
-    The last one of each plane or channel holds the rows that are left.
+    The last one of each plane or channel holds the rows that are left. 0 rows per
+    strip, as some headers may give, means all rows of the page.
     """
     rows = int(keyframe.tilelength if keyframe.is_tiled else keyframe.rowsperstrip)
+    rows = rows or int(keyframe.imagelength)
     samples = keyframe.samplesperpixel if keyframe.planarconfig == 1 else 1
     row = keyframe.imagewidth * samples * keyframe.dtype.itemsize * max(keyframe.tiledepth, 1)
     whole, left = divmod(keyframe.imagelength, rows)

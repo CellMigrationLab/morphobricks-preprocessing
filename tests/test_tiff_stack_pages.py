@@ -71,6 +71,12 @@ def _stack(path, how=STRIPS, kind="ome"):
     return path
 
 
+def _overwrite(path, tag, value):
+    with tifffile.TiffFile(path, mode="r+") as tif:
+        for page in tif.pages:
+            page.aspage().tags[tag].overwrite(value)
+
+
 def _cached_window(path, z):
     with WindowReader(path, ZYX, cache_bytes=1 << 20) as reader:
         return reader.read_window(bounds=WHOLE, z=z, channels=[0])[0]
@@ -302,6 +308,30 @@ def test_strips_that_the_rows_per_strip_hide_are_read_when_they_are_one_run(tmp_
     np.testing.assert_array_equal(ONE_ROUTES[route](path), STACK[0])
 
 
+WHOLE_PLANES = ("plane", "channels of a plane", "mask plane", "written mask")
+
+
+@pytest.mark.parametrize("route", WHOLE_PLANES)
+def test_one_strip_with_no_rows_per_strip_is_read_right(tmp_path, route):
+    """A header that gives 0 rows per strip: a page in one strip is one run all the same."""
+    path = tmp_path / "a.tif"
+    tifffile.imwrite(path, STACK, ome=True, metadata={"axes": "ZYX"}, photometric="minisblack")
+    expected = [ROUTES[route](path, z) for z in range(3)]
+    _overwrite(path, "RowsPerStrip", 0)
+    with tifffile.TiffFile(path) as tif:
+        assert tif.pages[0].rowsperstrip == 0
+    for z, plane in enumerate(expected):
+        np.testing.assert_array_equal(ROUTES[route](path, z), plane)
+
+
+@pytest.mark.parametrize("route", ["plane", "mask", "written mask"])
+def test_one_page_with_no_rows_per_strip_is_read_right(tmp_path, route):
+    path = tmp_path / "a.tif"
+    tifffile.imwrite(path, STACK[0], metadata={"axes": "YX"}, photometric="minisblack")
+    _overwrite(path, "RowsPerStrip", 0)
+    np.testing.assert_array_equal(ONE_ROUTES[route](path), STACK[0])
+
+
 def _metamorph(path, *, gap):
     """Write a MetaMorph stack: one header, which lists the strips of the first plane only."""
     times = struct.pack("<18I", *[1, 1, 2450000, 0, 2450000, 0] * 3)
@@ -400,10 +430,6 @@ def test_the_script_of_the_changelog_finds_the_files_read_wrong(tmp_path):
         expected[name] = said
         return path
 
-    def hide(name):
-        with tifffile.TiffFile(files / name, mode="r+") as tif:
-            tif.pages[0].tags["RowsPerStrip"].overwrite(64)
-
     add("ordinary.tif", "not affected")
     add("one strip.tif", "not affected", {"photometric": "minisblack"})
     add("one strip moved.tif", "not affected", {"photometric": "minisblack"}, number=1, order=(0,))
@@ -412,11 +438,11 @@ def test_the_script_of_the_changelog_finds_the_files_read_wrong(tmp_path):
     add("tiles.tiff", "pages [3] could be read wrong", TILES, number=2, order=(1, 0, 2, 3), gap=0)
     add("absent.tif", "pages [2] could be read wrong", number=1, absent=True)
     tifffile.imwrite(files / "hidden in one run.tif", STACK[0], **STRIPS)
-    hide("hidden in one run.tif")
+    _overwrite(files / "hidden in one run.tif", "RowsPerStrip", 64)
     expected["hidden in one run.tif"] = "not affected"
     tifffile.imwrite(files / "hidden apart.tif", STACK[0], **STRIPS)
     _move(files / "hidden apart.tif", 0)
-    hide("hidden apart.tif")
+    _overwrite(files / "hidden apart.tif", "RowsPerStrip", 64)
     expected["hidden apart.tif"] = "pages [1] could be read wrong"
     with tifffile.TiffWriter(files / "thumbnail first.tif") as tif:
         tif.write(STACK[0, ::4, ::4], photometric="minisblack")
@@ -428,6 +454,9 @@ def test_the_script_of_the_changelog_finds_the_files_read_wrong(tmp_path):
         tif.write(STACK[1].astype(np.uint8), **STRIPS)
     _move(files / "two images.tif", 1)
     expected["two images.tif"] = "not affected"
+    _metamorph(files / "no sizes.stk", gap=False)
+    _overwrite(files / "no sizes.stk", "StripByteCounts", (0,) * 4)
+    expected["no sizes.stk"] = "pages [1"  # named although it is read right: the changelog says so
     (files / "broken.tif").write_bytes(b"not a TIFF file")
     expected["broken.tif"] = "not checked (not a TIFF file"
 
