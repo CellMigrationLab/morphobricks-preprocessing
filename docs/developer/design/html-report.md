@@ -405,7 +405,7 @@ the typical and large runs needed the half-size encoding.
 - A mask refusal (`ValidationIssue`) names files, not mask types, so a refusal other than a
   contradiction of the binary representation applies to every declared mask reading that file.
 - The notebook link embeds the page (as a `data:` URL, once, used by both its "Open" and
-  "Download" links) when the page is at most 4 MB, else names its path only; the saved `.ipynb`
+  "Download" links) when the page is at most 5 MB, else names its path only; the saved `.ipynb`
   shows the output folder's absolute path beside the link. The page itself stays free of
   absolute paths.
 - Untrusted Jupyter notebooks and some hosts strip scripts from saved outputs: the "Open" link is

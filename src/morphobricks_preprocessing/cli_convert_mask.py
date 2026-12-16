@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 
+from .cli_run_options import parse_size
 from .dataset_mask_convert import MaskConversion, MasksNotConverted, convert_masks
 from .mask_conversion import MaskConversionResult, conversion_next_steps
 from .validation import plural
@@ -64,6 +65,13 @@ def add_convert_mask_parser(commands: argparse._SubParsersAction) -> argparse.Ar
         help="convert only this image, relative to the experiment folder (repeatable; default: "
         "every image with a file of the mask)",
     )
+    convert.add_argument(
+        "--memory-limit",
+        type=parse_size,
+        metavar="SIZE",
+        help="working memory for a mask that keeps its depth slices or time points together, "
+        "e.g. 2GiB (default: 1GiB)",
+    )
     return convert
 
 
@@ -84,6 +92,7 @@ def convert_mask_command(args: argparse.Namespace) -> int:
             to_classes=None if args.to_instances is not None else args.to_classes,
             images=tuple(args.image) or None,
             before_each=show,
+            memory_limit=args.memory_limit,
         )
     except MasksNotConverted as exc:
         print(f"{exc} {exc.action}")

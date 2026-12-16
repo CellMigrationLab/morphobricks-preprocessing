@@ -64,7 +64,10 @@ noted.
   Compare groups step and `intensity.check_table`. The parts use normalization internals
   reviewed for 0.11.0 only (`histogram_parts.REVIEWED_NORMALIZATION`): another version is read
   whole, and a pin bump fails a test until they are reviewed again.
-- A4. Previews through the shared rendering code once B1 exists (S).
+- A4. Previews through the shared rendering code (owner decision 5 of 15 December 2026): first
+  what they need of it (`inspection_display`, [contract §23.1](../advanced/contract.md#231-pictures-that-are-not-inspection-files-inspection_display)),
+  then the report page's pictures, then the notebook's, with their own timing. A scale bar and
+  the channel names on the pictures are #718.
 
 **B. Inspection outputs and shared rendering (ADR 0015)**
 - B1. Public rendering code (I1c): 8-bit PNG, longest side at most 1024 px, area-average
@@ -119,9 +122,9 @@ noted.
 - C4. Related issues, fixed with or before C3: #563, #436, #435, #71 (S each).
   Done on `claude/c4-projection-mask-fixes`: #563 (masks not looked at stop a projection,
   `projection_masks_unverified`), #436 (the notebook offers the slices every image has under its
-  own mapping), #435 (the flags made in blocks, 256 KiB of scratch in the estimate). Not done:
-  #71 (a whole-series read of a one-page volumetric mask outside the mask step) waits for the
-  owner's choice of a limit or a lazy read; the mask step itself is bounded since B5.
+  own mapping), #435 (the flags made in blocks, 256 KiB of scratch in the estimate). #71
+  (owner decision of 15 December 2026, option C): one plane of a mask that keeps many planes in
+  one page or chunk is read in parts (`masks.parts`), or refused over the limit.
 - C5. Consumer manifests in the other bricks: fiberfeatures `volumes`, every other brick what it
   accepts (S each; **other repositories**).
 - C6. Notebook: keep the stack or project it as an explicit choice; the chosen consumer and its

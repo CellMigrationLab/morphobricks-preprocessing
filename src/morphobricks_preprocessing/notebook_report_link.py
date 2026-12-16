@@ -30,7 +30,7 @@ def _count(n: int, word: str) -> str:
     return f"{n} {word}" + ("" if n == 1 else "s")
 
 
-MAX_EMBEDDED = 4_000_000
+MAX_EMBEDDED = 5_000_000
 """Bytes of a page embedded in the notebook at most; a larger page is named by its path only."""
 # The first link has no href: Jupyter reads one and puts its own address back after the script.
 # The script finds its links by the page's key, and does each once: two notebooks open in one
