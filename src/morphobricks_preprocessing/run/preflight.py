@@ -361,7 +361,8 @@ def _inspected(
         report("headers", done, len(ordered), rel)
         before = current_fingerprint(root / rel) if bind else None
         kept = recorded.get(rel)
-        if before is not None and kept is not None and kept[0] == before:
+        # The header of an image stored over several files depends on the other files too.
+        if before and kept and kept[0] == before and not kept[1].stored_in:
             files.append(kept[1])  # the header read at this very fingerprint
             bound[rel] = before
             reused.append(rel)

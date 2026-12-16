@@ -27,7 +27,8 @@ from morphobricks_normalization.dtypes import UnsupportedDtypeError, check_suppo
 
 from .axis_names import OPEN_AXIS, named_letters
 from .discovery import DiscoveryResult
-from .image_consistency import arrangement_issues, dtype_issues
+from .image_consistency import arrangement_issues, channel_name_issues, dtype_issues
+from .image_files import other_files, shared_image_issues
 from .ome_header import ome_details
 from .physical_sizes import PhysicalSizes, _tiff_sizes
 from .pixel_size_checks import pixel_size_issues
@@ -129,6 +130,9 @@ class TiffMetadata:
         ``Y`` and ``X`` only say where each page's rows and columns are stored
         (:func:`series_axes_from_metadata`, :func:`named_axes`). Defaults to True, the
         strict reading, for a header built by hand.
+    stored_in
+        The files the first series' planes are stored in, when it is stored over several files
+        or in another one (:func:`.image_files.other_files`); empty for every other image.
     """
 
     relative_path: str
@@ -150,6 +154,7 @@ class TiffMetadata:
     axes_from_metadata: bool = True
     raw_channel_names: tuple[str | None, ...] = ()
     ignored_series: tuple[str, ...] = ()
+    stored_in: tuple[str, ...] = ()
 
     def length(self, axis: str) -> int:
         """Return the length of the dimension labelled ``axis``, 1 if there is none."""
@@ -304,6 +309,7 @@ def inspect_tiff(path: str | os.PathLike, relative_path: str | None = None) -> T
                 **colour_header(first),
                 axes_from_metadata=series_axes_from_metadata(first),
                 ignored_series=ignored,
+                stored_in=other_files(tif, first, relative_path),
             )
     except Exception as exc:  # any failure to parse means the file cannot be used
         logger.debug("Cannot read the TIFF header of %s", path, exc_info=True)
@@ -404,7 +410,8 @@ def check_metadata(
     ``unreadable_ome_zarr``, or ``zarr_not_installed`` for OME-Zarr images
     without the ``zarr`` package), files or stores with more than one image
     (``multiple_series``; an Aperio SVS slide's associated images aside, which are not read and
-    are named by the warning ``svs_baseline_only``, :mod:`.svs_slide`), unsupported pixel
+    are named by the warning ``svs_baseline_only``, :mod:`.svs_slide`), one image listed several
+    times or read from another file (:mod:`.image_files`), unsupported pixel
     types, more than one pixel type, TIFF files whose dimensions are arranged differently,
     and images with different numbers of channels (``different_channel_counts``; the C axis,
     or the RGB samples without one, until the axis roles are confirmed), and channel names
@@ -489,7 +496,7 @@ def check_metadata(
             )
         )
 
-    issues.extend(series_issues(readable))
+    issues.extend([*series_issues(readable), *shared_image_issues(readable)])
 
     unsupported = [f for f in readable if not f.dtype_supported]
     if unsupported:
@@ -507,50 +514,11 @@ def check_metadata(
 
     issues.extend(dtype_issues(readable))
     issues.extend(arrangement_issues([f for f in readable if not f.is_ome_zarr]))
-    issues.extend(_check_channel_names(readable))
+    issues.extend(channel_name_issues(readable))
     issues.extend(_check_counts(readable, allow_z=allow_z))
     issues.extend(dimension_issues(readable))
     issues.extend(pixel_size_issues(readable))
     return issues
-
-
-def _check_channel_names(files: list[TiffMetadata]) -> list[ValidationIssue]:
-    named = [f for f in files if f.channel_names]
-    if len(named) < 2:
-        return []
-    differing: list[str] = []
-    descriptions: list[str] = []
-    for index in range(max(len(f.channel_names) for f in named)):
-        at_index = [f for f in named if index < len(f.channel_names) and f.channel_names[index]]
-        names = {f.channel_names[index] for f in at_index}
-        if len(names) > 1:
-            # Names are compared exactly. When they differ only in whitespace, quote them
-            # and say so: the difference would otherwise be invisible in the message.
-            only_spaces = len({" ".join(name.split()) for name in names}) == 1
-            summary, minority = _breakdown(
-                at_index,
-                lambda f, i=index: f.channel_names[i],
-                (lambda name: f'"{name}"') if only_spaces else str,
-            )
-            note = " (the names differ only in spaces or other whitespace)" if only_spaces else ""
-            descriptions.append(f"channel {index}: {summary}{note}")
-            differing.extend(minority)
-    if not differing:
-        return []
-    # An error (issue #37): channels are matched by number, so a different stain at the
-    # same number would be pooled and scaled as one channel.
-    return [
-        error(
-            "channel_names_differ",
-            "The images name their channels differently at the same channel position ("
-            + "; ".join(descriptions)
-            + "). Channels are matched by their number, so different stains would be pooled "
-            "as one channel.",
-            sorted(set(differing)),
-            "Check the channel order of these images. Export them again with the same channel "
-            "order and names, or exclude the images whose channels differ.",
-        )
-    ]
 
 
 def header_channel_count(f: TiffMetadata) -> int:
