@@ -16,6 +16,7 @@ Spec ADR 0015 I1, I2, I3 (roadmap B3), on both routes of ``RunInputs.he_tissue_m
 
 from __future__ import annotations
 
+import gc
 import json
 import os
 import shutil
@@ -234,6 +235,7 @@ def test_both_plans_count_the_pictures_and_the_measured_peak_stays_within(tmp_pa
     pictures_bytes = 300 * 310 * (B_INSPECTION + B_SHOWN)  # a factor of 1: a pixel each
     whole = whole_plane_estimate(shape, white=True)
     assert whole_plane_estimate(shape, white=True, inspection=True) == whole + pictures_bytes
+    gc.collect()
     tracemalloc.start()
     try:
         made = make(run, route, geometry=TileGeometry(64, 128))

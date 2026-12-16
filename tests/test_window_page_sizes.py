@@ -147,7 +147,7 @@ def test_blocks_of_any_plane_are_sized_from_the_series_largest_piece(blank_then_
 
 
 _PEAK_SCRIPT = """
-import json, sys, tracemalloc
+import gc, json, sys, tracemalloc
 sys.path.insert(0, sys.argv[2])
 from window_peaks import force_intern_rebuild
 from morphobricks_preprocessing import prefill_mapping
@@ -157,6 +157,7 @@ path, mapping, bounds = sys.argv[1], prefill_mapping("TYX"), (248, 264, 248, 264
 read_window(path, mapping, bounds=(0, 1, 0, 1), channels=[0], t=1)  # imports, first use
 force_intern_rebuild()
 plan = window_plan(path, mapping, bounds=bounds, channels=[0]).memory_estimate  # any plane
+gc.collect()
 tracemalloc.start()
 start = tracemalloc.get_traced_memory()[0]
 window = read_window(path, mapping, bounds=bounds, channels=[0], t=1)

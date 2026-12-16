@@ -708,8 +708,9 @@ It gives:
   output per shard, or a copy to native byte order or to Y before X), and for a preview's block
   also the block before it, still held while the block is read. Such a read fetches only the
   chunks it decodes (zarr's merging of a shard's byte ranges across gaps is turned off for it,
-  `zarr_input.without_coalescing`), and the plan adds what any zarr read holds whatever its
-  size (`window_memory.OPEN_BYTES`, as a window's does, so it holds under 1 MiB too). That plan
+  `zarr_input.without_coalescing`), and the plan adds what zarr reads hold whatever their
+  size (`window_memory.ZARR_OPEN_BYTES`, 768 KiB, as a window's does) and, for each chunk smaller
+  than 3 KiB, zarr's own objects for it (`window_memory.zarr_objects`, #701). That plan
   bounds the read's traced peak (`tests/test_zarr_plane_memory.py`), and the plane is read
   whole only when it fits the limit. Windows (`read_window`, a `WindowReader`, `read_mask_window`)
   and every channel of a plane at once (`RunInputs.read_plane`) also fetch only the chunks they

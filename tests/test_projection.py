@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import tracemalloc
 from fractions import Fraction
 
@@ -337,6 +338,7 @@ def test_the_working_memory_bounds_the_arithmetic_s_peak(shape, method, dtype, s
     A 3 x 70000 plane has rows wider than one flag block.
     """
     planes = _planes(dtype, shape, 4, special)
+    gc.collect()
     tracemalloc.start()
     try:
         acc = PlaneAccumulator(shape, dtype, method, 4)

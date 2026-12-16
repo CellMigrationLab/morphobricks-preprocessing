@@ -67,7 +67,7 @@ READS = [  # store, limit, preview: whole reads, then reduced previews read in b
     ("rgb in four chunks in one shard", 4 * MIB, True),
     ("small chunks in shards", 4 * MIB, True),
     ("small chunks in shards", 8 * MIB, True),
-    ("small chunks in shards", 640 * 2**10, True),  # tight: zarr's own state counts
+    ("small chunks in shards", 1152 * 2**10, True),  # tight: zarr's own state counts
 ]
 
 

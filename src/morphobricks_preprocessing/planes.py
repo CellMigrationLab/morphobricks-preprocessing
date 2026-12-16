@@ -1037,9 +1037,9 @@ def _block_memory(
     if blocking.kind == "zarr":
         # zarr decodes every chunk the block touches; the block before it is still held (#569).
         bands = math.ceil(rows / unit_rows) if rows >= unit_rows else 1
-        chunks = bands * math.ceil(cols / unit_cols) * blocking.piece_nbytes
+        chunks, size = bands * math.ceil(cols / unit_cols), blocking.piece_nbytes
         block = pixels * layout.dtype.itemsize
-        return memory + block + zarr_read_work(block, chunks, binning.histogram)
+        return memory + block + zarr_read_work(block, chunks, size, binning.histogram)
     return memory + _tiff_piece_memory(blocking, rows)
 
 
@@ -1212,7 +1212,7 @@ def _zarr_layout(
     channels = _channel_count(shape, mapping)
     memory = (
         plane_nbytes
-        + zarr_read_work(plane_nbytes, page_nbytes, binning.histogram)
+        + zarr_read_work(plane_nbytes, chunks_per_plane, chunk_nbytes, binning.histogram)
         + binning.memory(shape[y], shape[x], dtype)
         + binning.finished(dtype, channels)
     )

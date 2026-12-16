@@ -11,6 +11,7 @@ by tile, and the large single-chunk stores hold metadata only.
 
 from __future__ import annotations
 
+import gc
 import json
 import tracemalloc
 
@@ -76,6 +77,7 @@ def converted(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("slide")
     root, dest = tmp / "exp", tmp / "copies"
     write_slide(root / REL)
+    gc.collect()
     tracemalloc.start()
     try:
         result = convert_experiment(

@@ -420,6 +420,15 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **The memory plan of an OME-Zarr read could be too small (#701).** zarr makes small Python
+  objects for every chunk it reads, and reads that follow each other leave some behind until
+  Python collects them. The plans did not count them. With many small chunks, a read used up to
+  94,509 bytes more than its plan. The plans of a plane, a window, a mask window and every
+  channel of a plane now add 768 KiB once, instead of 256 KiB, and 3 KiB less the chunk's size
+  for each chunk smaller than 3 KiB. For a limit of 1 GiB this is about 0.05 % more. A run's
+  plan, with a histogram, is unchanged, so its blocks and image QC values do not move. The
+  memory tests now collect garbage before they measure, so they see the largest peak.
+
 - **An image stored over several TIFF files was counted once per file, without a warning (#733).
   Releases v0.2.0 to v0.10.1 are affected.** Some programs store one image over several files, and
   each of these files opens as the whole image. With all of them in the experiment folder, one

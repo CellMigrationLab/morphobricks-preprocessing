@@ -9,6 +9,7 @@ estimate (``mask_window_plan``) is unchanged: the stored pixel type.
 
 from __future__ import annotations
 
+import gc
 import tracemalloc
 
 import numpy as np
@@ -119,6 +120,7 @@ def _random(shape, dtype):
 def test_labelling_bytes_bounds_what_label_binary_allocates_beside_its_result(make, dtype):
     shape = (300, 360)
     plane = make(shape, dtype)
+    gc.collect()
     tracemalloc.start()
     try:
         tracemalloc.reset_peak()

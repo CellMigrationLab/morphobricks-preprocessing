@@ -78,6 +78,11 @@ TIFF_DECODE_COPIES = 5
 """Buffers of a decoded compressed TIFF piece held at once (module docstring)."""
 ZARR_DECODE_COPIES = 2
 """Buffers of a zarr chunk held at once besides the chunk itself: compressed and decoded."""
+ZARR_OPEN_BYTES = 768 * KIB
+"""What zarr reads hold whatever their size (:func:`zarr_objects`): the open store, and what a
+read leaves in reference cycles until Python collects them, when many reads follow each other."""
+ZARR_CHUNK_BYTES = 3 * KIB
+"""zarr's Python objects for one chunk of a read (:func:`zarr_objects`), at most."""
 FROZEN_COPIES = 1
 """The immutable copy a window cache makes of a piece it keeps (``block_cache``)."""
 NO_COMPRESSION = 1
@@ -203,17 +208,38 @@ def block_piece_work(piece_nbytes: int, encoded_nbytes: int, decode: PieceDecode
     return work + codec_state(decode.compression)
 
 
+def zarr_objects(pieces: int, piece_nbytes: int) -> int:
+    """Return what zarr's own objects for ``pieces`` chunks need beside the chunks' buffers.
+
+    zarr makes its objects (a task, locks, index tuples, array headers) for every chunk of a
+    read before it decodes the first, so they grow with the chunks and never level off:
+    measured after a garbage collection, 1.3 to 2.7 KiB a chunk over the buffers counted, with
+    zarr 3.1.6 and 3.4.2, two to five axes, sharded or not (#701).
+
+    Only chunks smaller than :data:`ZARR_CHUNK_BYTES` add anything. The plans count three
+    buffers for every chunk (stored, decompressed, decoded), but a read of many chunks holds
+    all three only for the few being decoded: the third buffer of the others is room for their
+    objects, as soon as a chunk is as large as its objects. The room is smallest there: with
+    pixels that do not compress, chunks of 56 x 56 bytes and up to 1,024 of them, the highest
+    peak was 0.75 of the plan for a plane, 0.79 for a window and 0.96 for
+    :func:`.plane_channels.read_xyc_plane`. ``tests/test_zarr_objects_memory.py`` checks this
+    point, so a zarr that holds all three buffers of every chunk at once is noticed.
+    """
+    return pieces * max(0, ZARR_CHUNK_BYTES - piece_nbytes)
+
+
 def zarr_piece_work(pieces: int, piece_nbytes: int, cached: bool) -> int:
     """Return the working memory of ``pieces`` zarr chunks decoded for one window."""
+    objects = zarr_objects(pieces, piece_nbytes)
     if cached:  # chunk by chunk through the cache: one chunk in flight, and its frozen copy
-        return (1 + ZARR_DECODE_COPIES + FROZEN_COPIES) * piece_nbytes
-    return pieces * (1 + ZARR_DECODE_COPIES) * piece_nbytes
+        return objects + (1 + ZARR_DECODE_COPIES + FROZEN_COPIES) * piece_nbytes
+    return objects + pieces * (1 + ZARR_DECODE_COPIES) * piece_nbytes
 
 
-def zarr_read_work(result_nbytes: int, chunks_nbytes: int, measured: bool) -> int:
+def zarr_read_work(result_nbytes: int, pieces: int, piece_nbytes: int, measured: bool) -> int:
     """Return what one zarr read of a plane or block holds beside the result it returns.
 
-    ``chunks_nbytes`` is the decoded size of every chunk the read touches. A read only
+    The read touches ``pieces`` chunks of ``piece_nbytes`` decoded bytes. A read only
     (``measured`` False: ``planes.read_plane``, a reduced preview and its blocks, #569) counts
     what a window read counts: each chunk with its decode's copies (:func:`zarr_piece_work`) and
     a second buffer of the result's size. That buffer is a sharded array's output for each shard
@@ -223,12 +249,11 @@ def zarr_read_work(result_nbytes: int, chunks_nbytes: int, measured: bool) -> in
     estimates also count the binning's arrays, which are not alive during the read and are larger
     than what the read holds beyond that term (measured 0.29 to 0.59 of the estimate, #529), and
     their block shapes set the image QC values (contract §19). A read only also counts
-    :data:`OPEN_BYTES`, as a window does: what any zarr read holds whatever its size (its peak
-    was up to 5 times a plan of 100 KiB without it, #569).
+    :data:`ZARR_OPEN_BYTES`, as a window does: what zarr reads hold whatever their size.
     """
     if measured:
-        return chunks_nbytes
-    return OPEN_BYTES + result_nbytes + (1 + ZARR_DECODE_COPIES) * chunks_nbytes
+        return pieces * piece_nbytes
+    return ZARR_OPEN_BYTES + result_nbytes + zarr_piece_work(pieces, piece_nbytes, cached=False)
 
 
 def grid_cache_bytes(

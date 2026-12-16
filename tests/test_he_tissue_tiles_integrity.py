@@ -16,6 +16,7 @@ Review of PR #669 (preprocessing, 13 December 2026), each found on main first:
 
 from __future__ import annotations
 
+import gc
 import tracemalloc
 
 import numpy as np
@@ -223,6 +224,7 @@ def test_m1_the_measured_peak_of_a_small_v2_plane_is_within_its_plan(tmp_path):
     # uncounted. (On a plane of a few thousand pixels the reader's own fixed buffers dominate;
     # the reader plans and refuses those itself, outside this plan.)
     run = rgb_run(tmp_path, {"a.tif": he_like((200, 200), seed=2)})
+    gc.collect()
     tracemalloc.start()
     try:
         result = he_tissue_mask(run, IMAGE, output_mask_id="HET", route="whole_plane")
@@ -245,6 +247,7 @@ def test_m2_the_source_passes_stay_within_their_planned_terms(tmp_path):
     run = rgb_run(tmp_path, {"a.tif": he_like((400, 300), seed=11)})
     ready, plan, reader = _plan(run, TileGeometry(64, 128))
     with reader:
+        gc.collect()
         tracemalloc.start()
         try:
             he_tissue_tiles.source_passes(run, ready.found, reader, plan, white=True)
@@ -263,6 +266,7 @@ def test_m2_the_plan_counts_the_bookkeeping_that_grows_with_the_windows():
         shape, {"nuclei": 16, "red_cells": 15, "background": 1003}, white=True, tile=TILE,
         sub_window=SUB_WINDOW, workers=1, reads=reads, memory_limit=BIG,
     )  # fmt: skip
+    gc.collect()
     tracemalloc.start()
     try:  # what the passes keep for the whole plane: windows, floored counts, core digests
         windows = grid(shape, SUB_WINDOW)
@@ -314,6 +318,7 @@ def test_m2_the_clean_up_of_isolated_pieces_stays_within_b_clean():
     mask[::2, ::2] = True
     record = helper.current_rule("he_tissue_v2")
     for component in record["components"]:
+        gc.collect()
         tracemalloc.start()
         try:
             clean_up(mask, component["cleanup"])

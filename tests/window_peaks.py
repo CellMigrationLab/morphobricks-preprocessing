@@ -33,6 +33,7 @@ more strings and returns the largest traced step among them, which the test chec
 from __future__ import annotations
 
 import functools
+import gc
 import json
 import os
 import subprocess
@@ -106,7 +107,12 @@ def probe(count):
 
 
 def _peak(read):
-    """Return the peak traced memory of ``read()`` above what was held when it started."""
+    """Return the peak traced memory of ``read()`` above what was held when it started.
+
+    A garbage collection comes first: it empties the interpreter's lists of reusable objects, so
+    every object the read makes is counted, whatever ran before (#701).
+    """
+    gc.collect()
     tracemalloc.start()
     try:
         start = tracemalloc.get_traced_memory()[0]
@@ -130,6 +136,7 @@ def _cached_peak(path, mapping, cache, plane, bounds, read):
     tracemalloc.start()  # from before the cache is filled: its pieces are traced
     try:
         reader, held = _filled(path, mapping, cache, plane, read)
+        gc.collect()
         tracemalloc.reset_peak()
         start = tracemalloc.get_traced_memory()[0]
         reader.read_window(bounds=bounds, **read)
