@@ -221,23 +221,30 @@ def _stored(array: object, path: Path, place: tuple[int, ...]) -> int:
 
 
 def _shard_index(array: object, path: Path, per: tuple[int, ...]) -> np.ndarray | None:
-    """Return a shard's index, ``per + (2,)`` offsets and lengths, or None if it is not read."""
+    """Return a shard's index, ``per + (2,)`` offsets and lengths, or None if it is not read.
+
+    The byte order of the index is not needed: only the value with every bit set (an empty
+    chunk) is looked for, the same in either order.
+    """
     sharding = array.metadata.codecs[0]
     names = [type(codec).__name__ for codec in sharding.index_codecs]
     if names not in (["BytesCodec"], ["BytesCodec", "Crc32cCodec"]):
         return None
-    endian = getattr(sharding.index_codecs[0].endian, "value", "little")
     size = 16 * math.prod(per)
     stored = size + 4 * (len(names) - 1)
     with path.open("rb") as opened:
         length = os.fstat(opened.fileno()).st_size
         if length < stored:
             return None
-        at_start = getattr(sharding.index_location, "value", "end") == "start"
+        at_start = _name(sharding.index_location) == "start"
         opened.seek(0 if at_start else length - stored)
         raw = opened.read(size)
-    dtype = np.dtype("<u8" if endian != "big" else ">u8")
-    return np.frombuffer(raw, dtype=dtype).reshape((*per, 2))
+    return np.frombuffer(raw, dtype=np.uint64).reshape((*per, 2))
+
+
+def _name(setting: object) -> str:
+    """Return a codec setting as text: zarr gives an enum (3.1) or the text itself (later)."""
+    return str(getattr(setting, "value", setting))
 
 
 def _plain(value: object) -> int | float | str | None:

@@ -57,15 +57,19 @@ def test_files_that_are_not_chunk_keys_are_not_counted(tmp_path, store):
 
 
 @pytest.mark.skipif(zarr_major() < 3, reason="shards need zarr 3")
-@pytest.mark.parametrize("where", ["start", "end"])
-def test_a_chunk_a_shard_index_marks_empty_is_counted(tmp_path, where):
+@pytest.mark.parametrize(("where", "endian"), [("start", "little"), ("end", "big")])
+def test_a_chunk_a_shard_index_marks_empty_is_counted(tmp_path, where, endian):
     import zarr
     from zarr.codecs import BytesCodec, GzipCodec, ShardingCodec
 
     data = np.arange(1, 100 * 130 + 1, dtype=np.uint16).reshape(100, 130)
     data[48:64, 64:80] = 0  # one chunk of fill only, which zarr 3 leaves out of its shard
-    codec = ShardingCodec(chunk_shape=(16, 16), codecs=[BytesCodec(), GzipCodec()])
-    codec = ShardingCodec(chunk_shape=(16, 16), codecs=codec.codecs, index_location=where)
+    codec = ShardingCodec(
+        chunk_shape=(16, 16),
+        codecs=[BytesCodec(), GzipCodec()],
+        index_codecs=[BytesCodec(endian=endian)],
+        index_location=where,
+    )
     array = zarr.create_array(
         tmp_path / "s.zarr", shape=data.shape, chunks=(32, 32), dtype=data.dtype, fill_value=0,
         serializer=codec, compressors=None,
