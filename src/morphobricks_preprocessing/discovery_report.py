@@ -23,14 +23,14 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .chunk_counts import MissingChunks
 from .description_unnamed import FIELD as UNNAMED_FIELD
 from .description_unnamed import listed_units, text_lines
 from .image_names import position_id
-from .masks.model import MissingChunks
 from .recorded_sizes import HEADER, PIXELS, STATED, RecordedSize
 from .validation import ValidationIssue, plural
 
@@ -48,6 +48,8 @@ REPORT_VERSION = "1"
 STOPPED = "stopped"
 MISSING_CHUNKS = "missing_chunks"
 """The key, under ``masks``, of the OME-Zarr masks with chunks that have no file (#739)."""
+LEFT_OUT = "image_chunks_left_out"
+"""The key of the OME-Zarr images' chunks likely left out as empty (#739, pyramid rule)."""
 WRITTEN = "written"
 
 _SHOWN = 20
@@ -165,6 +167,7 @@ class DiscoveryReport:
                 lines.extend(_projection_lines(data["conversion"]["projection"]))
         lines.extend(_folder_lines(data))
         lines.extend(_image_lines(data))
+        lines.extend(f"  {line}" for line in left_out_lines(data))
         lines.extend(_mask_lines(data))
         lines.extend(text_lines(data.get(UNNAMED_FIELD, ())))
         lines.extend(_outcome_lines(self.outcome))
@@ -237,6 +240,18 @@ def build_report(
         ]
     ordered = tuple(sorted(issues, key=lambda issue: not issue.is_error))
     return DiscoveryReport(data, ordered, outcome)
+
+
+def with_left_out(report: DiscoveryReport, left_out: Sequence[MissingChunks]) -> DiscoveryReport:
+    """Return ``report`` with the OME-Zarr images' chunks likely left out as empty (#739).
+
+    Under ``image_chunks_left_out``, only when there are some: a complete store's report is
+    unchanged.
+    """
+    if not left_out:
+        return report
+    data = {**report.data, LEFT_OUT: {m.path: m.to_data() for m in left_out}}
+    return replace(report, data=data)
 
 
 def _conversion(pre: Preflight) -> dict | None:
@@ -395,10 +410,7 @@ def _masks(pre: Preflight) -> dict:
         "ambiguous": by_code.get("ambiguous_mask", []),
     }
     if pre.masks.missing_chunks:  # only then: a complete store's report is unchanged (#739)
-        found[MISSING_CHUNKS] = {
-            m.path: {"missing": m.missing, "chunks": m.total, "fill_value": m.fill_value}
-            for m in pre.masks.missing_chunks
-        }
+        found[MISSING_CHUNKS] = {m.path: m.to_data() for m in pre.masks.missing_chunks}
     return found
 
 
@@ -518,8 +530,16 @@ def _mask_lines(data: Mapping) -> list[str]:
 def missing_chunk_lines(masks: Mapping) -> list[str]:
     """Return one line per OME-Zarr mask with chunks that have no file, from the report's data."""
     return [
-        MissingChunks(path, n["missing"], n["chunks"], n["fill_value"]).text()
+        MissingChunks.from_data(path, n).text()
         for path, n in sorted(masks.get(MISSING_CHUNKS, {}).items())
+    ]
+
+
+def left_out_lines(data: Mapping) -> list[str]:
+    """Return one line per OME-Zarr image with chunks likely left out as empty, from the data."""
+    return [
+        MissingChunks.from_data(path, n).left_out_text()
+        for path, n in sorted(data.get(LEFT_OUT, {}).items())
     ]
 
 

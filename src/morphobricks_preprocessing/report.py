@@ -279,6 +279,7 @@ def run_summary(result: RunResult) -> str:
     lines.extend(
         f"Changed {c.name}: {c.recorded} -> {c.given} ({c.effect})" for c in result.input_changes
     )
+    lines.extend(f"OME-Zarr image {m.left_out_text()}" for m in result.image_chunks_left_out)
     lines.extend(f"OME-Zarr mask {m.text()}" for m in result.mask_missing_chunks)
     lines.append(f"Checks: {issue_counts(result.issues)}")
     return "\n".join(lines)

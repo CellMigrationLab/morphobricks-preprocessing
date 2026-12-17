@@ -8,6 +8,7 @@ from pathlib import Path
 from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
 from ..channel_identity import ChannelIdentityReport
+from ..chunk_counts import MissingChunks
 from ..design import (
     DESIGN_FILENAME,
     DesignTable,
@@ -17,7 +18,6 @@ from ..intensity import IntensityReport
 from ..manifest import (
     MANIFEST_FILENAME,
 )
-from ..masks.model import MissingChunks
 from ..validation import ValidationIssue, has_errors
 from .modes import RESTART
 from .recorded import InputChange
@@ -92,6 +92,9 @@ class RunResult:
     mask_missing_chunks
         The OME-Zarr masks (label images) with chunks that have no file, which zarr reads as
         the fill value (#739): a line of the summary and the report, never an issue.
+    image_chunks_left_out
+        The chunks not stored of OME-Zarr images whose next pyramid level is empty there too:
+        likely left out as empty (#739), a line of the summary and the report, never an issue.
     """
 
     output_folder: Path
@@ -118,6 +121,7 @@ class RunResult:
     serial_reason: str | None = None
     manifest_sha256: str | None = None
     mask_missing_chunks: tuple[MissingChunks, ...] = ()
+    image_chunks_left_out: tuple[MissingChunks, ...] = ()
 
     @property
     def ok(self) -> bool:

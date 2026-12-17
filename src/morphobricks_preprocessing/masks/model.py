@@ -9,10 +9,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING
 
 import numpy as np
 
+from ..chunk_counts import MissingChunks
 from ..validation import ValidationIssue, has_errors
 
 if TYPE_CHECKING:
@@ -121,24 +122,6 @@ class MaskFile:
 
 
 _NO_MASKS: Mapping[str, MaskFile] = MappingProxyType({})
-
-
-class MissingChunks(NamedTuple):
-    """A label image with chunks that have no file: how many, of how many, and the fill value."""
-
-    path: str
-    missing: int
-    total: int
-    fill_value: int | float | str | None
-
-    def text(self) -> str:
-        """Return the report's line: ``"<path>: 2 of 16 chunks are not stored, read as 0 ..."``."""
-        are = "is" if self.missing == 1 else "are"
-        fill = "undefined values (no fill value)" if self.fill_value is None else self.fill_value
-        return (
-            f"{self.path}: {self.missing:,} of {self.total:,} chunks {are} not stored, read as "
-            f"{fill} (writers usually leave out empty regions)"
-        )
 
 
 @dataclass(frozen=True)

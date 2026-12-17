@@ -79,8 +79,9 @@ Read it as a description, not a verdict:
   counts, however small, so many specks can hide an image with few real objects.
 - When an OME-Zarr mask (a label image) has chunks that are not stored, "Masks" names it and how
   many; the run's summary says the same. Writers usually leave out empty regions, and zarr reads
-  them as the fill value, in a mask the background. A bad copy loses objects with them. For images the same finding is the warning
-  `missing_zarr_chunks`.
+  them as the fill value, in a mask the background. A bad copy loses objects with them. For images
+  the same finding is the warning `missing_zarr_chunks`; with pyramid levels, only for chunks the
+  next level holds data for. Those the next level leaves out too are listed in "The data".
 - Channel identity is the consistency of intensity signatures, not proof of what was imaged.
 - The QC measures, the repeats' pooled intensities and the condition overview describe; nothing
   is tested, ranked or excluded. In the condition overview each biological repeat is one point,

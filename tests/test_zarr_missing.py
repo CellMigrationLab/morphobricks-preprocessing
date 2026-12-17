@@ -82,9 +82,9 @@ def test_a_loop_of_links_is_listed_once(tmp_path):
 
 
 def test_an_array_without_a_fill_value_says_its_values_are_undefined():
-    from morphobricks_preprocessing.zarr_missing import _image_warning
+    from morphobricks_preprocessing.zarr_missing import ImageChunks, _image_warning
 
-    said = _image_warning("a.zarr", ChunkCount(1, 4, None)).message
+    said = _image_warning(ImageChunks("a.zarr", ChunkCount(1, 4, None))).message
     assert "1 of 4 chunks is not stored (25%); zarr reads them as undefined values" in said
     assert "None" not in said
     assert "undefined values" in MissingChunks("m", 1, 4, None).text()

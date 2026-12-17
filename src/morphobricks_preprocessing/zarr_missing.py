@@ -6,8 +6,11 @@ interrupted copy or download loses chunks too: from the files alone the two look
 missing chunk is never refused. It is counted (owner decision, 16 December 2026):
 
 - an **image** with missing chunks gets the warning ``missing_zarr_chunks`` in ``check`` and
-  ``run`` (:func:`check_missing_chunks`); the run goes on, and the missing chunks are read as
-  the fill value;
+  ``run`` (:func:`chunk_warnings`); the run goes on, and the missing chunks are read as the fill
+  value. With pyramid levels (owner decision, 17 December 2026), only the chunks whose region the
+  next level holds data for (a stored chunk or shard there) are warned about, as likely lost; the
+  others, whose region is empty at the next level too, were likely left out as empty and get a
+  line in the report (:func:`left_out`), as a mask does;
 - a **mask** (a label image) with missing chunks gets a line in the report
   (:attr:`.masks.MaskInventory.missing_chunks`, ``discovery_report.json``, ``report.html`` and
   the run's summary).
@@ -23,6 +26,7 @@ when they read it (:mod:`.zarr_damage`, #740).
 
 from __future__ import annotations
 
+import itertools
 import logging
 import math
 import os
@@ -33,19 +37,24 @@ from pathlib import Path
 import numpy as np
 
 from .axes import AxisMapping, AxisReview
+from .chunk_counts import MissingChunks, are, read_as
 from .validation import ValidationIssue, plural, warning
 from .zarr_damage import array_folder, chunk_key
 from .zarr_input import (
     NgffError,
     ZarrUnavailableError,
     is_zarr_store,
-    open_ngff,
+    ngff_level,
     open_ngff_labels,
 )
 
 logger = logging.getLogger(__name__)
 
 CODE = "missing_zarr_chunks"
+ACTION_LOST = (
+    "If the image was copied or downloaded, compare its number of files and bytes with the "
+    "original's, and copy it again if they differ."
+)
 ACTION = (
     "Nothing to do if its writer left out empty regions (most writers do). If the image was "
     "copied or downloaded, compare its number of files and bytes with the original's, and copy "
@@ -71,50 +80,66 @@ def count_missing(array: object) -> ChunkCount | None:
     (which encodes each shard file whole) a shard file counts as one chunk. A shard file that is
     there counts all its chunks inside the array as stored, whatever its index says.
     """
-    folder = array_folder(array)
-    shape = tuple(int(n) for n in array.shape)
-    if folder is None or not shape:
+    layout = _layout(array)
+    if layout is None:
         return None
-    chunks = tuple(int(n) for n in array.chunks)
-    shards = getattr(array, "shards", None)
-    units = tuple(int(n) for n in shards) if shards else chunks
-    grid = tuple(-(-size // unit) for size, unit in zip(shape, units, strict=True))
-    first = chunk_key(array, (0,) * len(shape))
-    present = 0
-    for relative in _names(folder):
-        place = _place(relative, first, grid)
-        if place is not None:
-            present += _inside(place, units, chunks, shape) if shards else 1
-    total = math.prod(-(-size // unit) for size, unit in zip(shape, chunks, strict=True))
-    return ChunkCount(total - present, total, _plain(getattr(array, "fill_value", None)))
+    missing = layout.total - sum(layout.inside(unit) for unit in layout.present)
+    return ChunkCount(missing, layout.total, _plain(getattr(array, "fill_value", None)))
+
+
+@dataclass(frozen=True)
+class ImageChunks:
+    """An OME-Zarr image with chunks that are not stored, at level 0.
+
+    ``lost`` is how many of them the next pyramid level holds data for; None without a level 1.
+    """
+
+    path: str
+    count: ChunkCount
+    lost: int | None = None
+
+    @property
+    def warned(self) -> int:
+        """The chunks the warning counts: the likely lost ones, or all without a pyramid."""
+        return self.count.missing if self.lost is None else self.lost
+
+    @property
+    def left_out(self) -> MissingChunks | None:
+        """The chunks likely left out as empty, for the report; None when there are none."""
+        if self.lost is None or self.count.missing == self.lost:
+            return None
+        count = self.count
+        return MissingChunks(self.path, count.missing - self.lost, count.total, count.fill_value)
+
+
+def image_chunks(
+    experiment_root: str | os.PathLike, review: AxisReview | Mapping[str, AxisMapping]
+) -> tuple[ImageChunks, ...]:
+    """Return the OME-Zarr images read (``review``'s) with chunks that are not stored, sorted.
+
+    An image that cannot be opened is left to the checks that read it.
+    """
+    mappings = review.file_mappings if isinstance(review, AxisReview) else review
+    root = Path(experiment_root)
+    found = (_image_count(root / rel, rel) for rel in sorted(mappings))
+    return tuple(image for image in found if image is not None)
+
+
+def chunk_warnings(images: Iterable[ImageChunks]) -> list[ValidationIssue]:
+    """Return one ``missing_zarr_chunks`` warning per image with chunks it warns about."""
+    return [_image_warning(image) for image in images if image.warned]
+
+
+def left_out(images: Iterable[ImageChunks]) -> tuple[MissingChunks, ...]:
+    """Return the images' chunks likely left out as empty (pyramid rule), for the report."""
+    return tuple(image.left_out for image in images if image.left_out is not None)
 
 
 def check_missing_chunks(
     experiment_root: str | os.PathLike, review: AxisReview | Mapping[str, AxisMapping]
 ) -> list[ValidationIssue]:
-    """Warn, ``missing_zarr_chunks``, about each OME-Zarr image with chunks that have no file.
-
-    Parameters
-    ----------
-    experiment_root
-        The experiment folder.
-    review
-        The axis review, or its per-file mappings keyed by relative path: the images read.
-
-    Returns
-    -------
-    list of ValidationIssue
-        One warning per image with missing chunks, naming how many. An image that cannot be
-        opened is left to the checks that read it.
-    """
-    mappings = review.file_mappings if isinstance(review, AxisReview) else review
-    root = Path(experiment_root)
-    found = []
-    for rel in sorted(mappings):
-        count = _image_count(root / rel)
-        if count is not None and count.missing:
-            found.append(_image_warning(rel, count))
-    return found
+    """Return the warnings, ``missing_zarr_chunks``, of :func:`image_chunks`."""
+    return chunk_warnings(image_chunks(experiment_root, review))
 
 
 def label_counts(root: Path, paths: Iterable[str]) -> Iterator[tuple[str, ChunkCount]]:
@@ -133,43 +158,120 @@ def label_counts(root: Path, paths: Iterable[str]) -> Iterator[tuple[str, ChunkC
             yield path, count
 
 
-def chunks_text(count: ChunkCount) -> str:
-    """Return e.g. ``"2 of 16 chunks are not stored"``."""
-    are = "is" if count.missing == 1 else "are"
-    return f"{count.missing:,} of {plural(count.total, 'chunk')} {are} not stored"
-
-
-def read_as(fill_value: object) -> str:
-    """Return what zarr reads a chunk that is not stored as: ``"0"``, or undefined values."""
-    if fill_value is None:  # zarr 2, an array without a fill value
-        return "undefined values (the array has no fill value)"
-    return str(fill_value)
-
-
-def _image_count(path: Path) -> ChunkCount | None:
-    """Return the count of an OME-Zarr image's level 0, or None for a TIFF or one not opened."""
+def _image_count(path: Path, rel: str) -> ImageChunks | None:
+    """Return an OME-Zarr image's count, if it has chunks not stored; None for a TIFF image."""
     if not is_zarr_store(path):
         return None
     try:
-        return count_missing(open_ngff(path).array)
+        level0 = ngff_level(path, 0)
+        count = count_missing(level0)
+        if count is None or not count.missing:
+            return None
+        return ImageChunks(rel, count, _lost(level0, ngff_level(path, 1)))
     except (NgffError, ZarrUnavailableError, OSError, ValueError):
         logger.debug("Cannot count the chunks of %s", path, exc_info=True)
         return None
 
 
-def _image_warning(rel: str, count: ChunkCount) -> ValidationIssue:
+def _image_warning(image: ImageChunks) -> ValidationIssue:
     """Return the warning of one image with missing chunks."""
-    share = 100 * count.missing / count.total
-    fill = read_as(count.fill_value)
+    count, n = image.count, image.warned
+    share = f"{100 * n / count.total:.3g}%"
+    said = f"{n:,} of {plural(count.total, 'chunk')} {are(n)} not stored ({share})"
+    if image.lost is None:
+        why = (
+            "Writers usually leave out empty regions; an interrupted copy or download also loses "
+            "chunks, and the files do not tell which."
+        )
+    else:
+        they = "it was" if n == 1 else "they were"
+        said += f" where the next pyramid level holds data, so {they} likely lost"
+        why = "An interrupted copy or download loses chunks."
     return warning(
         CODE,
-        f"The OME-Zarr image {rel}: {chunks_text(count)} ({share:.3g}%); zarr reads them as "
-        f"{fill}, and the run counts those pixels so in the histograms and the image QC. Writers "
-        "usually leave out empty regions; an interrupted copy or download also loses chunks, and "
-        "the files do not tell which.",
-        [rel],
-        ACTION,
+        f"The OME-Zarr image {image.path}: {said}; zarr reads them as "
+        f"{read_as(count.fill_value)}, and the run counts those pixels so in the histograms and "
+        f"the image QC. {why}",
+        [image.path],
+        ACTION if image.lost is None else ACTION_LOST,
     )
+
+
+def _lost(level0: object, level1: object | None) -> int | None:
+    """Return how many level-0 chunks not stored the next level holds data for; None without it.
+
+    The next level holds data for a chunk when a chunk (or shard) of it that covers part of the
+    chunk's region is stored. Regions are mapped by the ratio of the two levels' shapes.
+    """
+    zero = _layout(level0)
+    one = None if level1 is None else _layout(level1)
+    if zero is None or one is None or len(one.shape) != len(zero.shape):
+        return None
+    ratio = [a / b for a, b in zip(zero.shape, one.shape, strict=True)]
+    lost = 0
+    for place in itertools.product(*(range(n) for n in zero.chunk_grid)):
+        if zero.unit_of(place) in zero.present:
+            continue
+        spans = []
+        for p, c, size, f, unit, end in zip(
+            place, zero.chunks, zero.shape, ratio, one.units, one.shape, strict=True
+        ):
+            low = min(int(p * c / f), end - 1)
+            high = max(low + 1, min(math.ceil(min((p + 1) * c, size) / f), end))
+            spans.append(range(low // unit, (high - 1) // unit + 1))
+        lost += any(cover in one.present for cover in itertools.product(*spans))
+    return lost
+
+
+@dataclass(frozen=True)
+class _Layout:
+    """An array's shape, chunks and units (shards, or chunks), and the units stored."""
+
+    shape: tuple[int, ...]
+    chunks: tuple[int, ...]
+    units: tuple[int, ...]
+    present: frozenset[tuple[int, ...]]
+
+    @property
+    def chunk_grid(self) -> tuple[int, ...]:
+        """The number of chunks along each axis."""
+        return tuple(-(-s // c) for s, c in zip(self.shape, self.chunks, strict=True))
+
+    @property
+    def total(self) -> int:
+        """The number of chunks of the array."""
+        return math.prod(self.chunk_grid)
+
+    def unit_of(self, place: tuple[int, ...]) -> tuple[int, ...]:
+        """Return the place of the unit (shard, or chunk) that holds the chunk at ``place``."""
+        return tuple(p // (u // c) for p, u, c in zip(place, self.units, self.chunks, strict=True))
+
+    def inside(self, unit: tuple[int, ...]) -> int:
+        """Return how many chunks of the unit at ``unit`` lie inside the array."""
+        return math.prod(
+            min(u // c, n - p * (u // c))
+            for p, u, c, n in zip(unit, self.units, self.chunks, self.chunk_grid, strict=True)
+        )
+
+
+def _layout(array: object) -> _Layout | None:
+    """Return an array's layout, its stored units from the folder's listing; None if no folder.
+
+    An array is sharded as zarr's ``Array.shards`` says: when its sharding codec is its only
+    codec. A shard file that is there counts all its chunks inside the array as stored.
+    """
+    folder = array_folder(array)
+    shape = tuple(int(n) for n in array.shape)
+    if folder is None or not shape:
+        return None
+    chunks = tuple(int(n) for n in array.chunks)
+    shards = getattr(array, "shards", None)
+    units = tuple(int(n) for n in shards) if shards else chunks
+    grid = tuple(-(-size // unit) for size, unit in zip(shape, units, strict=True))
+    first = chunk_key(array, (0,) * len(shape))
+    places = (_place(relative, first, grid) for relative in _names(folder))
+    present = frozenset(place for place in places if place is not None)
+    return _Layout(shape, chunks, units, present)
 
 
 def _names(folder: Path) -> Iterator[str]:
@@ -211,14 +313,6 @@ def _place(relative: str, first: str, grid: tuple[int, ...]) -> tuple[int, ...] 
     return place if all(i < n for i, n in zip(place, grid, strict=True)) else None
 
 
-def _inside(place: tuple[int, ...], units: tuple, chunks: tuple, shape: tuple) -> int:
-    """Return how many chunks of the shard at ``place`` lie inside the array."""
-    return math.prod(
-        min(unit // chunk, -(-size // chunk) - p * (unit // chunk))
-        for p, unit, chunk, size in zip(place, units, chunks, shape, strict=True)
-    )
-
-
 def _plain(value: object) -> int | float | str | None:
     """Return a fill value as a plain number (or text) for messages and JSON."""
     if isinstance(value, np.generic):
@@ -228,4 +322,14 @@ def _plain(value: object) -> int | float | str | None:
     return str(value)
 
 
-__all__ = ["CODE", "ChunkCount", "check_missing_chunks", "count_missing", "label_counts"]
+__all__ = [
+    "CODE",
+    "ChunkCount",
+    "ImageChunks",
+    "check_missing_chunks",
+    "chunk_warnings",
+    "count_missing",
+    "image_chunks",
+    "label_counts",
+    "left_out",
+]
