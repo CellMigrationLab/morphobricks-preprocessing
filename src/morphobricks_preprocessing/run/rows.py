@@ -142,7 +142,8 @@ def _measure(
     The QC sums are taken from the blocks of the histogram's first pass over the plane, so
     no pixel is read again for them (contract §19).
     """
-    qc = PlaneQc(plane.shape, plane.dtype)
+    transposed = plane.reader is not None and plane.reader.transposed
+    qc = PlaneQc(plane.shape, plane.dtype, transposed)
     passes = []
 
     def blocks() -> Iterator[np.ndarray]:

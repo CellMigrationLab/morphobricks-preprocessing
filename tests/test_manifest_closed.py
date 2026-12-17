@@ -268,7 +268,7 @@ def test_the_settings_of_this_qc_version_are_its_own(real, edit):
     edited = copy.deepcopy(data)
     edit(edited["image_qc"]["settings"])
     assert "image_qc.settings" in refusal(edited)
-    edited["image_qc"]["qc_version"] = "2"  # another version's settings are not known here
+    edited["image_qc"]["qc_version"] = "3"  # another version's settings are not known here
     assert RunManifest.from_dict(edited).to_dict()["image_qc"] == edited["image_qc"]
 
 

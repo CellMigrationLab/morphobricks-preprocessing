@@ -69,8 +69,7 @@ def qc_section(inputs: PageInputs, figures: Figures) -> Section:
     )
     if blocks:
         body += _note(
-            "Some planes were read in blocks: their neighbour measures leave out the pixel pairs "
-            "across block edges; compare them only with planes read the same way."
+            "Some planes were read in blocks; their metrics are those of the whole plane."
         )
     panels = [(metric_info(m).name, _metric_panel(m, rows, figures, inputs)) for m in metrics]
     body += tabs_html("qc", panels, "Metrics")
@@ -126,9 +125,7 @@ def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: 
             caption += " Log scale: values of 0 are not drawn."
         if any(p.in_blocks for k in clusters for p in k.points):
             caption += (
-                " Squares are planes read in blocks: their neighbour measures leave out the "
-                "pixel pairs across block edges, so compare them only with planes read the "
-                "same way."
+                " Squares are planes read in blocks; their values are those of the whole plane."
             )
         caption += drawn_note(drawn, total, left_out, "planes")
         caption += " Every value is in image_qc.csv."

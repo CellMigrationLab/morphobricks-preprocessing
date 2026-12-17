@@ -79,8 +79,8 @@ class QcRow:
     identity
         The values of :data:`IDENTITY`, as text (``z`` and ``t`` as decimal numbers).
     read_in_blocks
-        True when the plane was read in blocks (neighbour pairs crossing a block edge are
-        left out of the neighbour metrics).
+        True when the plane was read in blocks (its metrics are still the whole plane's,
+        contract §19).
     qc
         The metrics.
     """

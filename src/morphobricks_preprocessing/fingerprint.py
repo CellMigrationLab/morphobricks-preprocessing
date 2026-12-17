@@ -125,9 +125,9 @@ class RowKey:
         rows recorded under other IDs are recomputed, never relabelled.
     block_limit
         The memory limit, for an image whose planes are read in blocks; None for one read
-        whole. The limit sets the blocks, and the image QC metrics of a plane read in blocks
-        leave out the neighbour pairs across a block edge (contract §19), so staged rows are
-        resumed only under the limit they were measured with.
+        whole. The limit sets the blocks, on which the last digits of a float plane's image QC
+        metrics can depend (contract §19), so staged rows are resumed only under the limit
+        they were measured with.
     """
 
     relative_path: str

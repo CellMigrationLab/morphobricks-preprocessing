@@ -219,7 +219,7 @@ every metric. A recorded metric without an entry is still shown, with its identi
 description yet", and a test fails for every metric of `image_qc.METRICS` without an entry.
 
 Missing values are shown with their recorded `blank_reasons`, never as zero. Block-wise reads
-(`read_in_blocks`) are drawn as squares and counted per repeat in each figure's table, since tile and focus measures then differ (contract §19). No
+(`read_in_blocks`) are drawn as squares and counted per repeat in each figure's table (until QC version 2 their focus measures differed; contract §19). No
 outlier rule, threshold or ranking is applied.
 
 ## 7. Pictures (B4; replaced the vignettes on 15 December 2026)

@@ -268,10 +268,11 @@ def _settings_changed(before: RunSettings, now: RunSettings, blocked: bool = Fal
     Turning content verification on or off recomputes every row: rows recorded without a
     content SHA-256 cannot be verified, and reuse never changes its rule silently.
 
-    The memory limit changes no histogram row, but it sets the blocks a plane is read in, and
-    the neighbour metrics of the image QC table leave out the pairs across a block edge
-    (contract §19): another limit recomputes every row when ``blocked`` (the earlier run or
-    this one reads a plane in blocks). With only whole planes on both sides it changes no row.
+    The memory limit changes no histogram row and, for 8- and 16-bit images, no image QC row,
+    but it sets the blocks a plane is read in, on which the last digits of a float plane's QC
+    metrics can depend (contract §19): another limit recomputes every row when ``blocked``
+    (the earlier run or this one reads a plane in blocks). With only whole planes on both
+    sides it changes no row.
     """
     if before.bin_count != now.bin_count:
         return f"the bin count changed from {before.bin_count:,} to {now.bin_count:,}"
