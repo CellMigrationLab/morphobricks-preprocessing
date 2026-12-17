@@ -132,11 +132,12 @@ class MissingChunks(NamedTuple):
     fill_value: int | float | str | None
 
     def text(self) -> str:
-        """Return the report's line: ``"<path>: 2 of 16 chunks have no file (read as 0)"``."""
-        have = "has" if self.missing == 1 else "have"
+        """Return the report's line: ``"<path>: 2 of 16 chunks are not stored, read as 0 ..."``."""
+        are = "is" if self.missing == 1 else "are"
+        fill = "undefined values (no fill value)" if self.fill_value is None else self.fill_value
         return (
-            f"{self.path}: {self.missing:,} of {self.total:,} chunks {have} no file "
-            f"(read as {self.fill_value})"
+            f"{self.path}: {self.missing:,} of {self.total:,} chunks {are} not stored, read as "
+            f"{fill} (writers usually leave out empty regions)"
         )
 
 

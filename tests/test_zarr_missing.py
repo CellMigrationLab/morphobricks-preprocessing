@@ -57,27 +57,37 @@ def test_files_that_are_not_chunk_keys_are_not_counted(tmp_path, store):
 
 
 @pytest.mark.skipif(zarr_major() < 3, reason="shards need zarr 3")
-@pytest.mark.parametrize(("where", "endian"), [("start", "little"), ("end", "big")])
-def test_a_chunk_a_shard_index_marks_empty_is_counted(tmp_path, where, endian):
+def test_only_shard_files_count_not_chunks_a_shard_leaves_out(tmp_path):
     import zarr
-    from zarr.codecs import BytesCodec, GzipCodec, ShardingCodec
 
     data = np.arange(1, 100 * 130 + 1, dtype=np.uint16).reshape(100, 130)
     data[48:64, 64:80] = 0  # one chunk of fill only, which zarr 3 leaves out of its shard
-    codec = ShardingCodec(
-        chunk_shape=(16, 16),
-        codecs=[BytesCodec(), GzipCodec()],
-        index_codecs=[BytesCodec(endian=endian)],
-        index_location=where,
-    )
     array = zarr.create_array(
-        tmp_path / "s.zarr", shape=data.shape, chunks=(32, 32), dtype=data.dtype, fill_value=0,
-        serializer=codec, compressors=None,
+        tmp_path / "s.zarr", shape=data.shape, chunks=(16, 16), shards=(32, 32),
+        dtype=data.dtype, fill_value=0,
     )  # fmt: skip
     array[...] = data
-    assert count_missing(array) == ChunkCount(1, 7 * 9, 0)
+    assert count_missing(array) == ChunkCount(0, 7 * 9, 0)  # the writer's choice
     (tmp_path / "s.zarr/c/3/4").unlink()  # the corner shard: one chunk inside the array
-    assert count_missing(array) == ChunkCount(2, 7 * 9, 0)
+    assert count_missing(array) == ChunkCount(1, 7 * 9, 0)
+    (tmp_path / "s.zarr/c/1/1").unlink()  # a whole shard: 4 chunks
+    assert count_missing(array) == ChunkCount(5, 7 * 9, 0)
+
+
+def test_a_loop_of_links_is_listed_once(tmp_path):
+    path = write_store(tmp_path / "a.ome.zarr", DATA, "cyx", "v2 none", CHUNKS)
+    pieces(path)[0].unlink()
+    (path / "0" / "loop").symlink_to(path / "0", target_is_directory=True)
+    assert _count(path).missing == 1
+
+
+def test_an_array_without_a_fill_value_says_its_values_are_undefined():
+    from morphobricks_preprocessing.zarr_missing import _image_warning
+
+    said = _image_warning("a.zarr", ChunkCount(1, 4, None)).message
+    assert "1 of 4 chunks is not stored (25%); zarr reads them as undefined values" in said
+    assert "None" not in said
+    assert "undefined values" in MissingChunks("m", 1, 4, None).text()
 
 
 @pytest.mark.skipif(zarr_major() < 3, reason="shards need zarr 3")
@@ -130,8 +140,10 @@ def test_an_image_with_missing_chunks_warns_and_is_read_as_the_fill_value(tmp_pa
     result = _run(root, out / "lost")
     (issue,) = [i for i in result.issues if i.code == CODE]
     assert not issue.is_error and issue.paths == ("ctrl/rep1/a.ome.zarr",)
-    assert "a.ome.zarr: 2 of 32 chunks have no file (6.25%)" in issue.message
-    assert "fill value (0)" in issue.message
+    assert (
+        "a.ome.zarr: 2 of 32 chunks are not stored (6.25%); zarr reads them as 0" in issue.message
+    )
+    assert "Writers usually leave out empty regions" in issue.message
     assert tuple(i for i in result.issues if i.code != CODE) == kept.issues
     pd.testing.assert_frame_equal(pd.read_parquet(out / "lost/plane_histograms.parquet"), table)
     report = json.loads((out / "lost/discovery_report.json").read_text(encoding="utf-8"))
@@ -145,7 +157,7 @@ def test_check_warns_about_an_image_with_missing_chunks(tmp_path, capsys):
     capsys.readouterr()
     assert main(["check", str(root), "--output", str(out)]) == 0  # a warning, not an error
     said = " ".join(capsys.readouterr().out.split())
-    assert "The OME-Zarr image ctrl/rep1/b.ome.zarr: 1 of 32 chunks has no file" in said
+    assert "The OME-Zarr image ctrl/rep1/b.ome.zarr: 1 of 32 chunks is not stored" in said
 
 
 def test_a_mask_with_missing_chunks_gets_a_report_line_not_a_warning(tmp_path):
@@ -156,15 +168,16 @@ def test_a_mask_with_missing_chunks_gets_a_report_line_not_a_warning(tmp_path):
     result = _run(root, out / "lost")
     assert result.issues == kept.issues
     assert result.mask_missing_chunks == (MissingChunks(LABEL, 2, 16, 0),)
-    line = f"{LABEL}: 2 of 16 chunks have no file (read as 0)"
-    assert f"OME-Zarr mask {line}" in run_summary(result).splitlines()
+    line = f"{LABEL}: 2 of 16 chunks are not stored, read as 0"
+    assert any(s.startswith(f"OME-Zarr mask {line}") for s in run_summary(result).splitlines())
     report = json.loads((out / "lost/discovery_report.json").read_text(encoding="utf-8"))
     assert report["masks"]["missing_chunks"] == {
         LABEL: {"missing": 2, "chunks": 16, "fill_value": 0}
     }
     assert f"  {line}" in (out / "lost/discovery_report.txt").read_text(encoding="utf-8")
+    assert "leave out empty regions" in run_summary(result)
     page = (out / "lost/report.html").read_text(encoding="utf-8")
-    assert "OME-Zarr chunks with no file" in page and line in page
+    assert "OME-Zarr chunks not stored" in page and line in page
 
 
 def test_complete_stores_add_nothing(tmp_path):
@@ -174,5 +187,5 @@ def test_complete_stores_add_nothing(tmp_path):
     assert CODE not in {i.code for i in result.issues}
     report = json.loads((out / "discovery_report.json").read_text(encoding="utf-8"))
     assert "missing_chunks" not in report["masks"]
-    assert "OME-Zarr chunks with no file" not in (out / "report.html").read_text(encoding="utf-8")
+    assert "OME-Zarr chunks not stored" not in (out / "report.html").read_text(encoding="utf-8")
     assert "OME-Zarr mask" not in run_summary(result)

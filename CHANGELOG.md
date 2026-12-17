@@ -10,13 +10,14 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
-- **OME-Zarr chunks with no file are counted, not read as zeros in silence (#739; owner decision
-  of 16 December 2026).** zarr reads such a chunk as the fill value; a writer may leave out chunks
-  of fill only, and a bad copy loses chunks too. `check` and `run` warn `missing_zarr_chunks`,
+- **OME-Zarr chunks that are not stored are counted, not read as zeros in silence (#739; owner
+  decision of 16 December 2026).** zarr reads such a chunk as the fill value. Writers usually leave
+  out empty regions, but a bad copy loses chunks too. `check` and `run` warn `missing_zarr_chunks`,
   naming each image and how many of its chunks are missing; the run goes on. For an OME-Zarr mask
   (label image) the report, `report.html` and the run's summary name the mask and the number
   (`missing_chunks` under `masks` in `discovery_report.json`, only then). Counted from the folder's
-  listing and the shard indexes, without reading a chunk. A damaged chunk is still refused (#735).
+  listing only (in a sharded array, whole shard files); remote stores are not counted. A damaged
+  chunk is still refused (#735).
 - **The shared rendering code can draw any image for people to look at (roadmap A4, owner decision
   5 of 15 December 2026).** `inspection_display` marks pixels without a number in magenta and
   counts them, says when an image is flat, shows a part of a plane, gives compared pictures one

@@ -212,15 +212,15 @@ def _missing_chunks(inputs: PageInputs) -> str:
     if not lines:
         return ""
     return (
-        "<h3>OME-Zarr chunks with no file</h3>"
+        "<h3>OME-Zarr chunks not stored</h3>"
         + "<ul>"
         + "".join(f"<li>{esc(line)}</li>" for line in lines)
         + "</ul>"
         + _note(
-            "Zarr reads a chunk that has no file as the fill value, in a mask the background. A "
-            "writer may leave out chunks that hold only background; an interrupted copy or "
-            "download also loses chunks, and with them objects or parts of objects. If the image "
-            "was copied, compare its number of files and bytes with the original's."
+            "Writers usually leave out empty regions: zarr reads a chunk that is not stored as "
+            "the fill value, in a mask the background. An interrupted copy or download also loses "
+            "chunks, and with them objects or parts of objects: if the image was copied, compare "
+            "its number of files and bytes with the original's."
         )
     )
 
