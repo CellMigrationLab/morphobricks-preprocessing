@@ -236,7 +236,6 @@ v0.5.1: no run before v0.5.1 is read.)
   (`RUN_FOLDER_VERSION`, with A14's message: update first, do not run this preprocessing into the
   folder). The preprocessing release a run records is not compared. Same and older runs work as
   before. Contract §9.2.
-
 - **Image QC values no longer depend on the memory limit (owner decision Q4 of 16 December 2026;
   `qc_version` 2).** A plane read in blocks now also counts the pixel pairs and Laplacian
   centres across block edges, and 8- and 16-bit sums are exact, so the same image gives the same

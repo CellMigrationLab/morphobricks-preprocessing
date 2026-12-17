@@ -108,6 +108,17 @@ def test_the_python_run_its_plan_and_the_mask_step_refuse_it(clean):
     assert _snapshot(clean.output) == before
 
 
+def test_masks_with_only_the_output_folder_gives_a14s_message(clean, capsys, caplog):
+    """Review of #747: refused before the recorded experiment is read from that manifest."""
+    _record(clean, manifest_version="8")
+    before = _snapshot(clean.output)
+    assert main(["masks", "--output", str(clean.output)]) == 1
+    out = capsys.readouterr().out
+    assert _a14(clean.output / MANIFEST_FILENAME, "8") in out
+    assert "experiment_not_recorded" not in out and "Traceback" not in caplog.text
+    assert _snapshot(clean.output) == before
+
+
 def test_the_mask_step_refuses_it_in_the_default_output_folder(clean):
     default = default_output_folder(clean.experiment)
     shutil.move(clean.output, default)

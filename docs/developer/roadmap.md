@@ -206,7 +206,9 @@ Last:     H1-H4, after every other item
 8. Z-stacks: refused in Stable 2, or opened? (16 Dec 2026: opened in Stable 2.)
 9. In Stable 2 (16 Dec 2026): quality values of images read in parts do not depend on the memory
    limit; missing OME-Zarr chunks are counted, warned for images and reported for masks (#739); a
-   run folder made by a newer version is refused by `run` (Spec #138).
+   run folder made by a newer version is refused by `run` (Spec #138). (17 Dec 2026: newer means a
+   later `manifest_version` only, not a later recorded release; the refusal is `RUN_FOLDER_VERSION`
+   with Spec ADR 0007 A14's newer-run message; #747.)
 10. After Stable 2 (16 Dec 2026): reading linked OME-TIFF sets directly (they are refused now);
     full-size stain maps (#714). The small image copies stay unused. CCITT (fax) TIFFs: missing
     rows cannot be detected, a documented limit.
