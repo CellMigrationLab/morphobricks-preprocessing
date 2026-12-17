@@ -49,6 +49,7 @@ from ..required_description import description_required_issue, is_published
 from ..validation import ValidationIssue, has_errors, warning
 from .description_run import RunDescription, load_description
 from .lock import OutputLockedError, lock_issue, output_lock
+from .newer_run import newer_run_issues
 from .preflight import Preflight, preflight
 from .recorded import GivenInputs, InputChange, resolve_inputs, usable
 from .report_step import mark_page_pending, refresh_page
@@ -206,7 +207,7 @@ def prepare_mask_step(
     MaskStep
         With ``refusal`` set when no experiment folder was given or recorded, or when the
         output folder holds no published description (``A_DESCRIPTION_REQUIRED``; nothing is
-        read).
+        read), or a run made by a newer preprocessing (``run_folder_newer``, :mod:`.newer_run`).
 
     Raises
     ------
@@ -217,6 +218,8 @@ def prepare_mask_step(
     if output_folder and not is_published(output_folder):  # before the recorded run is read
         refusal = description_required_issue(Path(output_folder))
         return MaskStep(preflight=None, output_folder=None, refusal=refusal)
+    if output_folder and (newer := newer_run_issues(Path(output_folder))):  # Spec A14
+        return MaskStep(preflight=None, output_folder=None, refusal=newer[0])
     if experiment_root is None:
         recorded, missing = recorded_experiment_root(
             output_folder and Path(output_folder).resolve()
@@ -229,6 +232,8 @@ def prepare_mask_step(
     if not is_published(output):
         refusal = description_required_issue(output)
         return MaskStep(preflight=None, output_folder=None, refusal=refusal)
+    if not output_folder and (newer := newer_run_issues(output)):  # the default output folder
+        return MaskStep(preflight=None, output_folder=None, refusal=newer[0])
     given = GivenInputs(
         experiment_root=root,
         exclude=None if exclude is None else tuple(exclude),

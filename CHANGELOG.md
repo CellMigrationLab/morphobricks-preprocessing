@@ -230,6 +230,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **A run folder made by a newer preprocessing is refused (owner decision of 16 December 2026,
+  Spec ADR 0007 A14, Q-A14).** `run`, its plan and the mask step stop before anything is read or
+  written when the folder's run records a later preprocessing version (PEP 440) or a later run
+  manifest version (`run_folder_newer`), naming both versions: use that version, or a new output
+  folder. Same and older runs work as before; a version that cannot be compared is not refused,
+  only logged. Contract §9.2.
 - **The report page's pictures are larger and drawn by the shared rendering code (roadmap A4,
   owner decision 5 of 15 December 2026).** Up to 512 pixels a side instead of 320, and each pixel
   is now the average of the image pixels it stands for, not one of them, so fine texture is no

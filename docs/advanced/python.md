@@ -316,6 +316,14 @@ v0.9.x wrote `plane_histograms.csv`. From v0.10.0, `plane_histograms.parquet` re
 later tools refuse the old table: run preprocessing again; every row is recomputed and the CSV
 file is removed.
 
+**A run made by a newer version.** An older preprocessing never runs into an output folder whose
+run was made by a newer one: the run, its plan and the mask step stop before anything is read or
+written (`run_folder_newer`), naming both versions. Use that version or a later one (install the
+current release of the MorphoBricks tool you are using), or choose a new output folder. A run of
+the same or an older version is used as before. When a version cannot be compared (for example
+`0.0.0+unknown`, from a source folder that was not installed), the run goes on and a warning is
+logged.
+
 ## Masks
 
 Masks take three steps after a first run: declare what each mask type is
