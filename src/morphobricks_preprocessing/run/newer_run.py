@@ -145,22 +145,34 @@ def newer_run_issues(output: Path, installed: str | None = None) -> list[Validat
         )
     if not (later or is_later(manifest_version, MANIFEST_VERSION)):
         return []
-    return [_newer_issue(Path(output), manifest_version, release, str(installed))]
+    made_by = release if later else None  # only a later release is named (else the manifest's)
+    return [_newer_issue(Path(output), manifest_version, made_by, str(installed))]
 
 
 def _newer_issue(
-    output: Path, manifest_version: object, release: object, installed: str
+    output: Path, manifest_version: object, release: str | None, installed: str
 ) -> ValidationIssue:
-    """Return the ``run_folder_newer`` error, naming both releases and what to do."""
-    made_by = release if isinstance(release, str) and release else "an unknown release"
+    """Return the ``run_folder_newer`` error, naming both versions and what to do.
+
+    ``release`` is the later release the run records, or None when only its manifest version
+    is later: then only the manifest version is named, in the message and in the fix.
+    """
     version = manifest_version if isinstance(manifest_version, str) else repr(manifest_version)
-    use = f"preprocessing {made_by} or later" if made_by != "an unknown release" else "a newer one"
+    made_by = (
+        f"{release}, run manifest version {version}"
+        if release
+        else (f"run manifest version {version}")
+    )
+    use = (
+        f"preprocessing {release} or later"
+        if release
+        else f"a preprocessing that reads run manifest version {version}"
+    )
     return error(
         NEWER_RUN,
-        f"The output folder holds a run made by a newer preprocessing ({made_by}, run manifest "
-        f"version {version}); this one is {installed} (it reads run manifest version "
-        f"{READ_VERSIONS_TEXT}), and running it here would replace that run. Nothing was read "
-        "or written.",
+        f"The output folder holds a run made by a newer preprocessing ({made_by}); this one is "
+        f"{installed} (it reads run manifest version {READ_VERSIONS_TEXT}), and running it here "
+        "would replace that run. Nothing was read or written.",
         [output.as_posix()],
         f"Use {use} (install the current release of the MorphoBricks tool you are using, "
         "which brings its own preprocessing), or choose a new output folder.",

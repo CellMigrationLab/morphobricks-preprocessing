@@ -9,13 +9,17 @@ not refused: it is logged as a warning.
 
 import json
 import logging
+import shutil
+from dataclasses import replace
 
 import pytest
 
 from morphobricks_preprocessing import plan_preprocessing, run_experiment
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.dataset_masks import validate_masks
+from morphobricks_preprocessing.discovery import default_output_folder
 from morphobricks_preprocessing.manifest import MANIFEST_FILENAME
+from morphobricks_preprocessing.run.mask_step import prepare_mask_step
 from morphobricks_preprocessing.run.newer_run import (
     NEWER_RUN,
     newer_release,
@@ -64,6 +68,7 @@ def _snapshot(output):
         ("0.11.0rc1", "0.11.0"),
         ("0.11.0", "0.11.0.post1"),
         ("0.11.0.post1.dev2", "0.11.0.post1"),
+        ("0.11.0", "0.11.0.post1.dev2"),
         ("0.11.0", "1.0"),
     ],
 )
@@ -91,14 +96,18 @@ def test_run_refuses_a_newer_run_and_writes_nothing(clean, capsys, record):
     assert main(["run", str(clean.experiment), "--output", str(clean.output)]) == 1
     out = capsys.readouterr().out
     message = next(line for line in out.splitlines() if "newer preprocessing" in line)
-    made_by = record.get("release", INSTALLED)
-    version = record.get("manifest_version", "7")
+    if "release" in record:
+        made_by = f"{record['release']}, run manifest version 7"
+        use = f"Use preprocessing {record['release']} or later"
+    else:
+        made_by = f"run manifest version {record['manifest_version']}"
+        use = f"Use a preprocessing that reads run manifest version {record['manifest_version']}"
     assert (
-        f"The output folder holds a run made by a newer preprocessing ({made_by}, run manifest "
-        f"version {version}); this one is {INSTALLED} (it reads run manifest version 7 or 6 "
-        "or 5), and running it here would replace that run. Nothing was read or written."
+        f"The output folder holds a run made by a newer preprocessing ({made_by}); this one is "
+        f"{INSTALLED} (it reads run manifest version 7 or 6 or 5), and running it here would "
+        "replace that run. Nothing was read or written."
     ) in message
-    assert f"Use preprocessing {made_by} or later" in out
+    assert use in out
     assert "or choose a new output folder" in out
     assert _snapshot(clean.output) == before  # no lock, log, report or publication
 
@@ -116,12 +125,25 @@ def test_the_python_run_its_plan_and_the_mask_step_refuse_it(clean):
     assert _snapshot(clean.output) == before
 
 
-def test_a_newer_manifest_without_a_recorded_release_is_refused(clean, capsys):
-    _record(clean, manifest_version="8", drop=True)
+@pytest.mark.parametrize("drop", [True, False], ids=["no-release", "same-release"])
+def test_a_newer_manifest_alone_names_only_the_manifest_version(clean, capsys, drop):
+    _record(clean, manifest_version="8", drop=drop)
     assert main(["run", str(clean.experiment), "--output", str(clean.output)]) == 1
     out = capsys.readouterr().out
-    assert "newer preprocessing (an unknown release, run manifest version 8)" in out
-    assert "Use a newer one" in out
+    assert f"newer preprocessing (run manifest version 8); this one is {INSTALLED} " in out
+    assert "Use a preprocessing that reads run manifest version 8 (install" in out
+    assert " or later" not in out
+
+
+def test_the_mask_step_refuses_it_in_the_default_output_folder(clean):
+    default = default_output_folder(clean.experiment)
+    shutil.move(clean.output, default)
+    clean = replace(clean, output=default)
+    _record(clean, release="99.0.0")
+    before = _snapshot(default)
+    step = prepare_mask_step(clean.experiment, None, masks_folder=clean.masks)
+    assert step.refusal is not None and step.refusal.code == NEWER_RUN
+    assert _snapshot(default) == before
 
 
 @pytest.mark.parametrize("release", [None, "0.1.0", "0.10.1rc1"])
