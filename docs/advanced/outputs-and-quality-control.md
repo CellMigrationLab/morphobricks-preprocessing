@@ -204,9 +204,9 @@ The default output folder is next to the experiment folder:
   share their camera settings. They are for review only: nothing is excluded because of them. A
   blank value means the metric is not defined for that plane, never zero; the `blank_reasons`
   column says why for each (for example a plane of one value, or no pixel pair that far apart).
-  Planes read in blocks are marked `read_in_blocks`; their neighbour metrics leave out the pixel
-  pairs across block edges, which can matter for an image with a seam on a block edge, and
-  another memory limit recomputes them. Definitions in [contract.md](contract.md) §19.
+  Planes read in blocks are marked `read_in_blocks`; their values are the whole plane's (the
+  same bytes for images of 8 or 16 bits), so the memory limit does not change them; a float
+  image's can differ in the last digits. Definitions in [contract.md](contract.md) §19.
 - **`experiment_design.csv`:** one row per biological-repeat folder of each condition: its
   repeat group, whether its condition is a control, its image and technical-repeat counts,
   and whether and when the repeat group was confirmed. Derived from the saved description and

@@ -192,9 +192,11 @@ comparability and declared masks. Nothing is guessed from names.
 `run/rows.py` computes the table's rows, one per XYC plane (every channel at one Z and T), with
 `morphobricks_normalization.histogram.histogram_with_range_check` and the bin count from
 normalization's `dtypes`. In the same pass `image_qc` measures each channel's QC metrics (Otsu
-share, entropy, focus measures, neighbour correlation, tile variation; `image_qc_sums`,
-`image_qc_moments`), written to `image_qc.csv` by `image_qc_table` and recorded in the manifest
-by `image_qc_record` (contract §19). An undefined metric is blank, never zero.
+share, entropy, focus measures, neighbour correlation, tile variation; `image_qc_sums` for a
+block, `image_qc_seams` for the pairs across block edges, `image_qc_moments`), written to
+`image_qc.csv` by `image_qc_table` and recorded in the manifest by `image_qc_record` (contract
+§19). The values do not depend on the blocks (`plane_blocks`) a plane is read in. An undefined
+metric is blank, never zero.
 
 After the rows, `intensity.check_intensities` and `channel_identity.check_channel_identity`
 compare images, repeats and units through normalization's summaries; they change no row.

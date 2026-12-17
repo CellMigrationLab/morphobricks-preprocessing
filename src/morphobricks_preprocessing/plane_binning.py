@@ -16,6 +16,7 @@ from morphobricks_normalization.histogram import estimate_histogram_memory
 from morphobricks_normalization.ranges import HistogramSettings
 
 from .image_qc import qc_memory
+from .image_qc_seams import seam_memory
 
 
 @dataclass(frozen=True)
@@ -36,22 +37,25 @@ class Binning:
     settings: HistogramSettings | None = None
     histogram: bool = True
 
-    def memory(self, rows: int, cols: int, dtype: np.dtype, transposed: bool = False) -> int:
+    def memory(self, rows: int, cols: int, dtype: np.dtype, plane_cols: int | None = None) -> int:
         """Temporary memory of measuring ``rows`` x ``cols`` pixels (none when only read).
 
         Parameters
         ----------
         rows, cols
-            The part measured, as stored; the QC sums work on it as (Y, X).
+            The part measured, as stored (the QC sums work on it as stored).
         dtype
             Its pixel type.
-        transposed
-            True when the stored rows are the plane's X (the part is turned before it is
-            measured, so the QC band runs along the stored columns).
+        plane_cols
+            For a block of a plane read in blocks: the plane's stored columns. The QC sums
+            then also keep the rows and columns around the block that the pairs and the
+            Laplacian across its edges need (:func:`.image_qc_seams.seam_memory`).
         """
         if not self.histogram:
             return 0
-        qc = qc_memory(*((cols, rows) if transposed else (rows, cols)), dtype.kind == "f")
+        qc = qc_memory(rows, cols, dtype.kind == "f")
+        if plane_cols is not None:
+            qc += seam_memory(rows, cols, plane_cols, dtype.itemsize)
         histogram = estimate_histogram_memory(
             rows * cols, dtype, self.bin_count, settings=self.settings, range_check=True
         )

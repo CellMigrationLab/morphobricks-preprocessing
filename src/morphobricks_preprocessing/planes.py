@@ -60,6 +60,7 @@ from morphobricks_normalization.ranges import HistogramSettings
 from .axes import PLANE_ROLES, AxisMapping, AxisReview
 from .codec_bounds import FIX, READ, refusal_text, unbounded
 from .plane_binning import Binning
+from .plane_blocks import Block, BlockReader
 from .plane_errors import CompressionNotBoundedError, PlaneMemoryError, PlaneReadError
 from .tiff_pieces import _Blocking, _largest_piece, _read_tiff_box, _tiff_blocking, page_array
 from .tiff_runs import has_series, page_to_read
@@ -82,42 +83,6 @@ DEFAULT_MEMORY_LIMIT = 2**30
 
 PREVIEW_SIDE = 4096
 """A reduced preview of a plane read in blocks has at most this many pixels per side."""
-
-
-@dataclass(frozen=True)
-class Block:
-    """A rectangle of a plane.
-
-    Attributes
-    ----------
-    y, x
-        Plane row and column of the block's first pixel.
-    pixels
-        The block as a (Y, X) array in native byte order.
-    """
-
-    y: int
-    x: int
-    pixels: np.ndarray
-
-
-@dataclass(frozen=True)
-class BlockReader:
-    """Reads a plane that is too large to hold whole, block by block.
-
-    Attributes
-    ----------
-    shape
-        (Y, X) shape of the whole plane.
-    dtype
-        Pixel type, in native byte order.
-    read
-        Called to read the blocks; each call reads them again from the file.
-    """
-
-    shape: tuple[int, int]
-    dtype: np.dtype
-    read: Callable[[], Iterator[Block]] = field(repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -1029,7 +994,7 @@ def _block_memory(
     pixels = rows * cols
     memory = (
         pixels * layout.dtype.itemsize
-        + binning.memory(rows, cols, layout.dtype, not blocking.rows_are_y)
+        + binning.memory(rows, cols, layout.dtype, plane_cols=layout.shape[blocking.cols])
         + binning.finished(layout.dtype, layout.channel_count)
     )
     unit_rows, unit_cols = blocking.unit
@@ -1082,7 +1047,10 @@ def _block_plane(
     position: Mapping[int, int],
     read: Callable[[int, int, int, int], np.ndarray],
 ) -> Plane:
-    reader = BlockReader(layout.plane_shape, layout.dtype, lambda: _iter_blocks(layout, read))
+    transposed = not layout.blocking.rows_are_y
+    reader = BlockReader(
+        layout.plane_shape, layout.dtype, lambda: _iter_blocks(layout, read), transposed
+    )
     return Plane(pixels=None, reader=reader, **_coordinates(mapping, position))
 
 

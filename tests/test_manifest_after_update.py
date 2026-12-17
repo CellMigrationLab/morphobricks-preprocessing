@@ -175,7 +175,7 @@ def test_the_values_a_mask_entry_can_have_are_the_ones_written():
 REPLACES = "Update morphobricks-preprocessing first. Do not run this version again"
 
 
-@pytest.mark.parametrize("version, fix", [("2", REPLACES), ("0", "rebuilt by running")])
+@pytest.mark.parametrize("version, fix", [("3", REPLACES), ("1", "rebuilt by running")])
 def test_a_run_of_another_qc_version_opens_without_its_rows_being_read(
     run, monkeypatch, version, fix
 ):
@@ -190,7 +190,7 @@ def test_a_run_of_another_qc_version_opens_without_its_rows_being_read(
     opened = RunInputs.open(out)
     assert len(opened.fovs()) == 2
     with pytest.raises(
-        RunInputsError, match=f"is of QC version {version}; .* reads QC version 1.*{fix}"
+        RunInputsError, match=f"is of QC version {version}; .* reads QC version 2.*{fix}"
     ):
         opened.image_qc()
     table.write_text("changed\n", encoding="utf-8")
@@ -200,7 +200,7 @@ def test_a_run_of_another_qc_version_opens_without_its_rows_being_read(
 
 def test_a_later_qc_version_opens_a_run_of_today(run, monkeypatch):
     for module in (image_qc, manifest_closed, checks):
-        monkeypatch.setattr(module, "QC_VERSION", "2")
+        monkeypatch.setattr(module, "QC_VERSION", "3")
     assert len(RunInputs.open(run[1]).fovs()) == 2
 
 

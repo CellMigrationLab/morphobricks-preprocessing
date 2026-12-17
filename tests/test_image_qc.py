@@ -2,8 +2,8 @@
 
 Known values are worked out by hand on tiny planes; the synthetic tests check the direction
 each metric moves under a known distortion (blur, brightness, emptiness, uneven
-illumination), and that a plane read in blocks gives the whole plane's values up to the
-documented edge effect.
+illumination), and that a plane read in blocks gives the whole plane's values: the same bytes
+for a pixel type of at most 16 bits, whatever the blocks.
 """
 
 import math
@@ -36,7 +36,7 @@ SHAPE = (
     "tile_mean_cv",
 )
 NEIGHBOUR = ("tenengrad", "laplacian_variance", "correlation_1", "correlation_4", "correlation_16")
-"""The metrics of neighbour pairs: a block edge leaves some pairs out."""
+"""The metrics of neighbour pairs, whose pairs cross block edges."""
 
 
 def measure(pixels, block=None):
@@ -295,25 +295,70 @@ def test_a_left_right_illumination_ramp_raises_tile_mean_cv():
 # Blocks ---------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("block", [(64, 256), (50, 64), (256, 40), (17, 33)])
-def test_blocks_give_the_whole_plane_values_up_to_the_edge_effect(block):
-    pixels = cells(seed=11)
+BLOCKS = [(64, 96), (50, 64), (96, 40), (17, 33), (16, 96), (1, 96), (5, 7), (2, 3)]
+
+
+def measure_transposed(pixels, block):
+    """Measure a plane read along X: bands of ``block`` (columns, rows) from the left."""
+    qc = PlaneQc(pixels.shape, pixels.dtype, transposed=True)
+    stored = pixels.T
+    rows, cols = block
+    for y in range(0, stored.shape[0], rows):
+        for x in range(0, stored.shape[1], cols):
+            qc.add(x, y, stored[y : y + rows, x : x + cols].T)
+    return qc.finish(compute_plane_histogram(pixels))
+
+
+@pytest.mark.parametrize("dtype", [np.uint16, np.uint8, np.int16])
+@pytest.mark.parametrize("block", BLOCKS)
+def test_blocks_give_the_whole_plane_values_to_the_last_bit(block, dtype):
+    pixels = cells(seed=11, side=96, count=8).astype(np.int32)
+    pixels = (pixels // 8 if dtype == np.uint8 else pixels - 600 * (dtype == np.int16)).astype(
+        dtype
+    )
+    whole = measure(pixels)
+    assert measure(pixels, block) == whole  # every metric and reason, exactly
+    assert measure_transposed(pixels, block) == whole
+
+
+def test_sums_over_2_to_the_53_are_exact_in_any_blocks():
+    # Two halves 60,000 apart: the sums of squares pass 2**53, where float64 sums would round
+    # differently for each set of blocks. The 16-bit sums are added as integers.
+    rng = np.random.default_rng(5)
+    pixels = rng.integers(0, 3000, (2400, 2400)).astype(np.uint16)
+    pixels[1200:] += 60000
+    whole = measure(pixels)
+    assert measure(pixels, (600, 2400)) == whole and measure(pixels, (777, 1000)) == whole
+
+
+def test_single_pixel_blocks_give_the_whole_plane_values():
+    pixels = cells(seed=12, side=20, count=2)
+    assert measure(pixels, (1, 1)) == measure(pixels) == measure_transposed(pixels, (1, 1))
+
+
+@pytest.mark.parametrize("block", [(17, 33), (1, 256), (5, 7)])
+def test_float_blocks_give_the_whole_plane_values_up_to_rounding(block):
+    pixels = cells(seed=11).astype(np.float32) / np.float32(7)
     whole, blocks = measure(pixels), measure(pixels, block)
-    for name in SHAPE:
-        if name.startswith("correlation"):  # pairs at the lag that cross an edge are left out
-            expected = pytest.approx(getattr(whole, name), abs=0.05)
-        else:
-            expected = pytest.approx(getattr(whole, name), rel=0.05 if name in NEIGHBOUR else 1e-9)
-        assert getattr(blocks, name) == expected, name
-    for name in HISTOGRAM_METRICS:
-        assert getattr(blocks, name) == getattr(whole, name)
+    for name in METRICS:
+        assert getattr(blocks, name) == pytest.approx(getattr(whole, name), rel=1e-7), name
+    assert blocks.reasons == whole.reasons
 
 
-def test_full_width_bands_give_the_whole_plane_values_except_pairs_across_band_edges():
-    pixels = cells(seed=12)
-    whole, bands = measure(pixels), measure(pixels, (128, 256))
-    assert bands.correlation_1 != whole.correlation_1  # vertical pairs across the edge are out
-    assert bands.correlation_1 == pytest.approx(whole.correlation_1, rel=1e-3)
+def test_a_step_exactly_at_a_block_edge_is_measured_as_in_the_whole_plane():
+    rng = np.random.default_rng(0)
+    pixels = rng.integers(95, 105, (64, 64)).astype(np.uint16)
+    pixels[16:] += 900  # the step lies between row 15 and row 16: a band edge
+    whole = measure(pixels)
+    assert measure(pixels, (16, 64)) == whole and measure(pixels, (16, 16)) == whole
+
+
+def test_blocks_out_of_raster_order_are_refused():
+    pixels = cells(seed=13, side=32)
+    qc = PlaneQc(pixels.shape, pixels.dtype)
+    qc.add(0, 0, pixels[:16, :16])
+    with pytest.raises(ValueError, match="raster order"):
+        qc.add(16, 0, pixels[16:, :16])  # the band's second block was skipped
 
 
 def test_finish_refuses_when_the_blocks_do_not_cover_the_plane():

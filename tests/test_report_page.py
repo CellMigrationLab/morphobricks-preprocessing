@@ -153,10 +153,10 @@ def test_a_qc_table_of_another_qc_version_is_not_shown_with_the_metrics_of_this_
     _copy(run.output, out)
     path = out / "run_manifest.json"
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["image_qc"]["qc_version"] == data["image_qc"]["settings"]["qc_version"] == "1"
-    data["image_qc"]["qc_version"] = data["image_qc"]["settings"]["qc_version"] = "2"
+    assert data["image_qc"]["qc_version"] == data["image_qc"]["settings"]["qc_version"] == "2"
+    data["image_qc"]["qc_version"] = data["image_qc"]["settings"]["qc_version"] = "3"
     path.write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(ReportSourceError, match="is of QC version 2; .* explains QC version 1"):
+    with pytest.raises(ReportSourceError, match="is of QC version 3; .* explains QC version 2"):
         recorded_page_inputs(out, run.experiment, ((), (None, "")))
 
 

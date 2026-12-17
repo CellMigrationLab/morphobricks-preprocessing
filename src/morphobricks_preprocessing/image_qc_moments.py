@@ -1,9 +1,8 @@
-"""Combinable statistics of the image QC metrics: moments and co-moments (contract §19).
+"""Moments and co-moments of the image QC metrics (contract §19).
 
-Each block of a plane gives a count, means and centred sums of squares and products; two
-such results combine exactly into the result of the union (Chan, Golub and LeVeque's
-pairwise update), so a plane read in blocks gives the whole plane's statistics, up to the
-neighbour pairs that cross a block edge (:mod:`.image_qc`).
+A count, means and centred sums of squares and products, made from the plane's sums about an
+offset (:meth:`Moments.of_sums`, :meth:`CoMoments.of_sums`). :mod:`.image_qc` adds the sums of a
+plane's blocks first and makes the moments once, so they do not depend on the blocks.
 """
 
 from __future__ import annotations
@@ -27,17 +26,6 @@ class Moments:
             return cls()
         shift = total / n
         return cls(n, offset + shift, max(0.0, total_sq - total * shift))
-
-    def merged(self, other: Moments) -> Moments:
-        """Return the moments of both sets together."""
-        if other.n == 0:
-            return self
-        if self.n == 0:
-            return other
-        n = self.n + other.n
-        delta = other.mean - self.mean
-        mean = self.mean + delta * other.n / n
-        return Moments(n, mean, self.m2 + other.m2 + delta * delta * self.n * other.n / n)
 
     @property
     def variance(self) -> float | None:
@@ -74,24 +62,6 @@ class CoMoments:
             max(0.0, saa - sa * sa / n),
             max(0.0, sbb - sb * sb / n),
             sab - sa * sb / n,
-        )
-
-    def merged(self, other: CoMoments) -> CoMoments:
-        """Return the co-moments of both sets of pairs together."""
-        if other.n == 0:
-            return self
-        if self.n == 0:
-            return other
-        n = self.n + other.n
-        weight = self.n * other.n / n
-        da, db = other.mean_a - self.mean_a, other.mean_b - self.mean_b
-        return CoMoments(
-            n,
-            self.mean_a + da * other.n / n,
-            self.mean_b + db * other.n / n,
-            self.caa + other.caa + da * da * weight,
-            self.cbb + other.cbb + db * db * weight,
-            self.cab + other.cab + da * db * weight,
         )
 
     @property
