@@ -230,6 +230,14 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **Image QC values no longer depend on the memory limit (owner decision Q4 of 16 December 2026;
+  `qc_version` 2).** A plane read in blocks now also counts the pixel pairs and Laplacian
+  centres across block edges, and 8- and 16-bit sums are exact, so the same image gives the same
+  `image_qc.csv` values whole or in any blocks (float images: last digits only). Planes read
+  whole keep their values bit for bit; planes read in blocks change slightly (test kit: up to
+  0.3 % for `tenengrad` and `laplacian_variance`, 0.9 % for `correlation_16`, which is no longer
+  blank in thin bands). Every QC row is recomputed once. Blocks may be a little smaller. §19.
+
 - **The report page's pictures are larger and drawn by the shared rendering code (roadmap A4,
   owner decision 5 of 15 December 2026).** Up to 512 pixels a side instead of 320, and each pixel
   is now the average of the image pixels it stands for, not one of them, so fine texture is no

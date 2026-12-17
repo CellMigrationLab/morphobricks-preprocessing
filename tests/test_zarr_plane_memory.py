@@ -13,7 +13,8 @@ chunks in larger shards (EBI S-BIAD1083). The peak is measured with ``tracemallo
 process (``zarr_plane_peaks``) and must never be over the plan, nor the plan over the limit. The
 values stay zarr's: a whole plane equals the array's plane, a preview its ``[::step, ::step]``.
 
-A run's layout (with a histogram) is left as it was: its block shapes set the image QC values.
+A run's layout (with a histogram) is left as it was, but for the rows and columns the image QC
+keeps around a block (contract §19); its block shapes no longer change the QC values.
 """
 
 import hashlib
@@ -110,14 +111,15 @@ def test_the_plan_bounds_the_peak_of_an_ome_zarr_plane_read(tmp_path, name, limi
 @pytest.mark.parametrize(
     ("name", "whole", "block_shape", "block"),
     [
-        ("one chunk per plane", 13_336_576, (9, 512), 4_178_176),
-        ("small chunks in shards", 156_188_672, (128, 128), 3_543_040),
+        ("one chunk per plane", 13_336_576, (4, 512), 4_175_616),
+        ("small chunks in shards", 156_188_672, (128, 128), 3_735_808),
     ],
 )
 def test_a_runs_plan_of_an_ome_zarr_plane_is_unchanged(tmp_path, name, whole, block_shape, block):
     # Only reads without a histogram count zarr's copies (#569). A run's estimate (the figures
-    # of main before #569) stays the plane, every chunk once and the binning's arrays: its
-    # block shapes set the image QC values (contract §19).
+    # of main before #569) stays the plane, every chunk once and the binning's arrays, with the
+    # rows the image QC keeps around a block (contract §19; before: 9 rows and 4,178,176 bytes,
+    # and 3,543,040 bytes): the blocks no longer change the QC values.
     path, axes, _ = _store(tmp_path, name)
     mapping = prefill_mapping(axes)
     found = plane_layout(path, mapping, memory_limit=2**30)

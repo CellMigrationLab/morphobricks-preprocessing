@@ -21,6 +21,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import tifffile
 from morphobricks_normalization.histogram import PlaneHistogram
 from morphobricks_normalization.parquet_io import read_plane_histograms
 from morphobricks_normalization.records import PlaneRecord
@@ -36,6 +37,7 @@ from morphobricks_preprocessing import (
 from morphobricks_preprocessing.manifest import file_sha256
 from morphobricks_preprocessing.report import group_summaries, group_table
 from plane_table_rows import text_rows
+from tiff_tree import write_data
 
 # Reference column -> current column of the channel with ID c (schema version 6).
 CHANNEL_COLUMNS = {
@@ -79,8 +81,19 @@ def needs_zarr(dtype):
 
 
 def smallest_blocks_limit(root, mapping, bins):
-    """A memory limit at which every image of the experiment is read in blocks."""
+    """A memory limit at which every image of the experiment is read in blocks.
+
+    The image QC keeps rows and columns around a block (contract §19), so a plane only a little
+    larger than one tile costs more in blocks than whole: such a TIFF is written again, the same
+    pixels in zlib strips of 4 rows, so that it can be read in blocks.
+    """
     review = review_axes(preflight(root).metadata, mapping)
+    for rel, m in review.file_mappings.items():
+        layout = plane_layout(root / rel, m, memory_limit=1, bin_count=bins)
+        if layout.block_memory_estimate >= layout.memory_estimate:
+            with tifffile.TiffFile(root / rel) as tif:
+                data, axes = tif.asarray(), tif.series[0].axes
+            write_data(root / rel, data, axes=axes, compression="zlib", rowsperstrip=4)
     return max(
         plane_layout(root / rel, m, memory_limit=1, bin_count=bins).block_memory_estimate
         for rel, m in review.file_mappings.items()

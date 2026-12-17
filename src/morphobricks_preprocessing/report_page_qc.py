@@ -22,10 +22,6 @@ OFFSET = (
     "Divided by the plane's mean or its square: a background offset or pedestal changes it, "
     "so compare it only between images with the same offset (same camera and settings)."
 )
-BLOCKS = (
-    "Planes read in blocks leave out the pixel pairs that cross a block edge; compare it only "
-    "between planes read the same way."
-)
 
 
 @dataclass(frozen=True)
@@ -74,7 +70,7 @@ def _correlation(lag: int) -> MetricInfo:
         "-1 to 1",
         "Near 0 for an empty field of camera noise, high for fields with structure; optics "
         "and binning can correlate noise, so read it as a flag, not a verdict. Not "
-        "CellProfiler's texture correlation. " + BLOCKS,
+        "CellProfiler's texture correlation.",
     )
 
 
@@ -124,7 +120,7 @@ QC_METRICS = {
             "Mean squared central difference in X and Y over the squared mean.",
             "0 or more",
             "Descriptive: structure, background, acquisition and block-wise reading change it, "
-            "not focus alone; not the Sobel Tenengrad. " + OFFSET + " " + BLOCKS,
+            "not focus alone; not the Sobel Tenengrad. " + OFFSET,
             log_scale=True,
         ),
         MetricInfo(
@@ -133,7 +129,7 @@ QC_METRICS = {
             "Variance of the 4-neighbour Laplacian over the squared mean.",
             "0 or more",
             "Descriptive: structure, background, acquisition and block-wise reading change it, "
-            "not focus alone. " + OFFSET + " " + BLOCKS,
+            "not focus alone. " + OFFSET,
             log_scale=True,
         ),
         _correlation(1),
