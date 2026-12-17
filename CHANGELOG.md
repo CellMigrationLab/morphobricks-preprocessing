@@ -230,12 +230,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
-- **A run folder made by a newer preprocessing is refused (owner decision of 16 December 2026,
-  Spec ADR 0007 A14, Q-A14).** `run`, its plan and the mask step stop before anything is read or
-  written when the folder's run records a later preprocessing version (PEP 440) or a later run
-  manifest version (`run_folder_newer`), naming both versions: use that version, or a new output
-  folder. Same and older runs work as before; a version that cannot be compared is not refused,
-  only logged. Contract §9.2.
+- **A run folder made by a newer preprocessing is refused (owner decisions of 16 and 17 December
+  2026, Spec ADR 0007 A14, Q-A14).** `run`, its plan and the mask step stop before anything is
+  read or written when the folder's run manifest has a later `manifest_version`
+  (`RUN_FOLDER_VERSION`, with A14's message: update first, do not run this preprocessing into the
+  folder). The preprocessing release a run records is not compared. Same and older runs work as
+  before. Contract §9.2.
 
 - **Image QC values no longer depend on the memory limit (owner decision Q4 of 16 December 2026;
   `qc_version` 2).** A plane read in blocks now also counts the pixel pairs and Laplacian

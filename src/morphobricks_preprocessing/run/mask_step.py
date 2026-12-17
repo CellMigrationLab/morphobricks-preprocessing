@@ -207,7 +207,7 @@ def prepare_mask_step(
     MaskStep
         With ``refusal`` set when no experiment folder was given or recorded, or when the
         output folder holds no published description (``A_DESCRIPTION_REQUIRED``; nothing is
-        read), or a run made by a newer preprocessing (``run_folder_newer``, :mod:`.newer_run`).
+        read), or a run made by a newer preprocessing (``RUN_FOLDER_VERSION``, :mod:`.newer_run`).
 
     Raises
     ------

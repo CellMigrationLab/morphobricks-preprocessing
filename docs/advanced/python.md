@@ -318,11 +318,9 @@ file is removed.
 
 **A run made by a newer version.** An older preprocessing never runs into an output folder whose
 run was made by a newer one: the run, its plan and the mask step stop before anything is read or
-written (`run_folder_newer`), naming both versions. Use that version or a later one (install the
-current release of the MorphoBricks tool you are using), or choose a new output folder. A run of
-the same or an older version is used as before. When a version cannot be compared (for example
-`0.0.0+unknown`, from a source folder that was not installed), the run goes on and a warning is
-logged.
+written (`RUN_FOLDER_VERSION`), naming both run manifest versions. Update first (install the
+current release of the MorphoBricks tool you are using), or choose a new output folder. Newer
+means a later run manifest version only; a run of the same or an older version is used as before.
 
 ## Masks
 
