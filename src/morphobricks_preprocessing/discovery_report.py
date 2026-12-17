@@ -49,7 +49,7 @@ STOPPED = "stopped"
 MISSING_CHUNKS = "missing_chunks"
 """The key, under ``masks``, of the OME-Zarr masks with chunks that have no file (#739)."""
 LEFT_OUT = "image_chunks_left_out"
-"""The key of the OME-Zarr images' chunks likely left out as empty (#739, pyramid rule)."""
+"""The key of the OME-Zarr images' chunks probably left out as empty (#739, pyramid rule)."""
 WRITTEN = "written"
 
 _SHOWN = 20
@@ -243,7 +243,7 @@ def build_report(
 
 
 def with_left_out(report: DiscoveryReport, left_out: Sequence[MissingChunks]) -> DiscoveryReport:
-    """Return ``report`` with the OME-Zarr images' chunks likely left out as empty (#739).
+    """Return ``report`` with the OME-Zarr images' chunks probably left out as empty (#739).
 
     Under ``image_chunks_left_out``, only when there are some: a complete store's report is
     unchanged.
@@ -536,7 +536,7 @@ def missing_chunk_lines(masks: Mapping) -> list[str]:
 
 
 def left_out_lines(data: Mapping) -> list[str]:
-    """Return one line per OME-Zarr image with chunks likely left out as empty, from the data."""
+    """Return one line per OME-Zarr image with chunks probably left out as empty, from the data."""
     return [
         MissingChunks.from_data(path, n).left_out_text()
         for path, n in sorted(data.get(LEFT_OUT, {}).items())

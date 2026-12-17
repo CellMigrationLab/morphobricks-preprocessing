@@ -8,8 +8,10 @@ missing chunk is never refused. It is counted (owner decision, 16 December 2026)
 - an **image** with missing chunks gets the warning ``missing_zarr_chunks`` in ``check`` and
   ``run`` (:func:`chunk_warnings`); the run goes on, and the missing chunks are read as the fill
   value. With pyramid levels (owner decision, 17 December 2026), only the chunks whose region the
-  next level holds data for (a stored chunk or shard there) are warned about, as likely lost; the
-  others, whose region is empty at the next level too, were likely left out as empty and get a
+  next level stores data for (a stored chunk or shard there, smaller than the whole array or,
+  with level 0 in shards, than the level-0 shard) are warned about, as chunks that may be lost;
+  the others, for which the next level gives no sign of data, were probably left out as empty and
+  get a
   line in the report (:func:`left_out`), as a mask does;
 - a **mask** (a label image) with missing chunks gets a line in the report
   (:attr:`.masks.MaskInventory.missing_chunks`, ``discovery_report.json``, ``report.html`` and
@@ -91,7 +93,7 @@ def count_missing(array: object) -> ChunkCount | None:
 class ImageChunks:
     """An OME-Zarr image with chunks that are not stored, at level 0.
 
-    ``lost`` is how many of them the next pyramid level holds data for; None without a level 1.
+    ``lost`` is how many of them may be lost (the next level stores data there); None without one.
     """
 
     path: str
@@ -100,12 +102,12 @@ class ImageChunks:
 
     @property
     def warned(self) -> int:
-        """The chunks the warning counts: the likely lost ones, or all without a pyramid."""
+        """The chunks the warning counts: those that may be lost, or all without a pyramid."""
         return self.count.missing if self.lost is None else self.lost
 
     @property
     def left_out(self) -> MissingChunks | None:
-        """The chunks likely left out as empty, for the report; None when there are none."""
+        """The chunks probably left out as empty, for the report; None when there are none."""
         if self.lost is None or self.count.missing == self.lost:
             return None
         count = self.count
@@ -131,7 +133,7 @@ def chunk_warnings(images: Iterable[ImageChunks]) -> list[ValidationIssue]:
 
 
 def left_out(images: Iterable[ImageChunks]) -> tuple[MissingChunks, ...]:
-    """Return the images' chunks likely left out as empty (pyramid rule), for the report."""
+    """Return the images' chunks probably left out as empty (pyramid rule), for the report."""
     return tuple(image.left_out for image in images if image.left_out is not None)
 
 
@@ -167,10 +169,15 @@ def _image_count(path: Path, rel: str) -> ImageChunks | None:
         count = count_missing(level0)
         if count is None or not count.missing:
             return None
-        return ImageChunks(rel, count, _lost(level0, ngff_level(path, 1)))
     except (NgffError, ZarrUnavailableError, OSError, ValueError):
         logger.debug("Cannot count the chunks of %s", path, exc_info=True)
         return None
+    try:
+        lost = _lost(level0, ngff_level(path, 1))
+    except (NgffError, OSError, ValueError):  # the count stands: every chunk is in the warning
+        logger.warning("Cannot compare %s with its next pyramid level", rel, exc_info=True)
+        lost = None
+    return ImageChunks(rel, count, lost)
 
 
 def _image_warning(image: ImageChunks) -> ValidationIssue:
@@ -184,9 +191,11 @@ def _image_warning(image: ImageChunks) -> ValidationIssue:
             "chunks, and the files do not tell which."
         )
     else:
-        they = "it was" if n == 1 else "they were"
-        said += f" where the next pyramid level holds data, so {they} likely lost"
-        why = "An interrupted copy or download loses chunks."
+        said += " where the next pyramid level stores data"
+        why = (
+            "Writers usually leave out empty regions, also next to data, but these may be lost: "
+            "an interrupted copy or download loses chunks."
+        )
     return warning(
         CODE,
         f"The OME-Zarr image {image.path}: {said}; zarr reads them as "
@@ -198,29 +207,49 @@ def _image_warning(image: ImageChunks) -> ValidationIssue:
 
 
 def _lost(level0: object, level1: object | None) -> int | None:
-    """Return how many level-0 chunks not stored the next level holds data for; None without it.
+    """Return how many level-0 chunks not stored may be lost; None without a next level.
 
-    The next level holds data for a chunk when a chunk (or shard) of it that covers part of the
-    chunk's region is stored. Regions are mapped by the ratio of the two levels' shapes.
+    A chunk may be lost when the next level stores a chunk (or shard) file that covers part of
+    its region, by the ratio of the two levels' shapes. A file is no evidence when it covers the
+    whole array, or, with level 0 in shards, the whole level-0 shard: its data may come from
+    elsewhere in that region. Raises ``ValueError`` when the levels do not have the same axes.
     """
     zero = _layout(level0)
     one = None if level1 is None else _layout(level1)
-    if zero is None or one is None or len(one.shape) != len(zero.shape):
+    if zero is None or one is None:
         return None
+    if len(one.shape) != len(zero.shape):
+        raise ValueError(f"level 1 has {len(one.shape)} axes, level 0 {len(zero.shape)}")
     ratio = [a / b for a, b in zip(zero.shape, one.shape, strict=True)]
+    if all(-(-s // u) == 1 for s, u in zip(one.shape, one.units, strict=True)):
+        return 0  # one file holds the whole level: no evidence about any region
+    sharded = zero.units != zero.chunks
     lost = 0
     for place in itertools.product(*(range(n) for n in zero.chunk_grid)):
-        if zero.unit_of(place) in zero.present:
+        unit = zero.unit_of(place)
+        if unit in zero.present:
             continue
         spans = []
-        for p, c, size, f, unit, end in zip(
+        for p, c, size, f, width, end in zip(
             place, zero.chunks, zero.shape, ratio, one.units, one.shape, strict=True
         ):
             low = min(int(p * c / f), end - 1)
             high = max(low + 1, min(math.ceil(min((p + 1) * c, size) / f), end))
-            spans.append(range(low // unit, (high - 1) // unit + 1))
-        lost += any(cover in one.present for cover in itertools.product(*spans))
+            spans.append(range(low // width, (high - 1) // width + 1))
+        covers = (q for q in itertools.product(*spans) if q in one.present)
+        lost += any(not (sharded and _holds(zero, unit, one, q, ratio)) for q in covers)
     return lost
+
+
+def _holds(zero: _Layout, unit: tuple, one: _Layout, cover: tuple, ratio: list) -> bool:
+    """Return whether level 1's file at ``cover`` covers the whole level-0 shard at ``unit``."""
+    for u, w0, s0, q, w1, s1, f in zip(
+        unit, zero.units, zero.shape, cover, one.units, one.shape, ratio, strict=True
+    ):
+        low, high = u * w0, min((u + 1) * w0, s0)
+        if q * w1 * f > low or min((q + 1) * w1, s1) * f < high:
+            return False
+    return True
 
 
 @dataclass(frozen=True)

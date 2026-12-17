@@ -265,7 +265,7 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
 
 
 def _left_out(report: Mapping) -> str:
-    """Return the OME-Zarr images' chunks likely left out as empty (pyramid rule, #739)."""
+    """Return the OME-Zarr images' chunks probably left out as empty (pyramid rule, #739)."""
     lines = left_out_lines(report)
     if not lines:
         return ""
@@ -275,8 +275,8 @@ def _left_out(report: Mapping) -> str:
         + "</ul>"
         + _note(
             "Writers usually leave out empty regions, and zarr reads them as the fill value. "
-            "These are not warnings: the next pyramid level holds no data there either. Chunks "
-            "the next level does hold data for are the warning missing_zarr_chunks."
+            "These are not warnings: the next pyramid level gives no sign of data there. Chunks "
+            "the next level stores data for may be lost: the warning missing_zarr_chunks."
         )
     )
 

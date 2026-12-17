@@ -2,9 +2,9 @@
 
 :mod:`.zarr_missing` counts them from the store's listing. Writers usually leave out empty
 regions (zarr reads them as the fill value), and a bad copy loses chunks too. For an image with
-pyramid levels, a chunk whose region the next level holds data for is likely lost (the image's
-warning); one whose region is empty there too was likely left out as empty (a report line, as
-for a mask).
+pyramid levels, a chunk whose region the next level stores data for may be lost (the image's
+warning); one for which the next level gives no sign of data was probably left out as empty (a
+report line, as for a mask).
 """
 
 from __future__ import annotations
@@ -43,8 +43,8 @@ class MissingChunks(NamedTuple):
         """Return an image's report line: chunks the next pyramid level is empty for too."""
         return (
             f"{self.path}: {self.missing:,} of {self.total:,} chunks {are(self.missing)} not "
-            f"stored, read as {read_as(self.fill_value)}; the next pyramid level is empty there "
-            "too, so they were likely left out as empty"
+            f"stored, read as {read_as(self.fill_value)}; the next pyramid level gives no sign of "
+            "data there, so they were probably left out as empty"
         )
 
     def to_data(self) -> dict:

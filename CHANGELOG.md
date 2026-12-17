@@ -15,9 +15,10 @@ v0.5.1: no run before v0.5.1 is read.)
   out empty regions, but a bad copy loses chunks too. `check` and `run` warn `missing_zarr_chunks`,
   naming each image and how many of its chunks are missing; the run goes on. For an image with
   pyramid levels (owner decision of 17 December 2026) the warning counts only the chunks the next
-  level stores data for (likely lost); the others, empty at the next level too, were likely left
-  out as empty and are a line of the report and the run's summary (`image_chunks_left_out` in
-  `discovery_report.json`, only then). For an OME-Zarr mask
+  level stores data for (they may be lost; empty chunks next to data are left out too); the
+  others were probably left out as empty and are a line of the report and the run's summary
+  (`image_chunks_left_out` in `discovery_report.json`, only then). A level-1 file covering the
+  whole array, or the whole level-0 shard, is no sign of data. No chunk data is read. For an OME-Zarr mask
   (label image) the report, `report.html` and the run's summary name the mask and the number
   (`missing_chunks` under `masks` in `discovery_report.json`, only then). Counted from the folder's
   listing only (in a sharded array, whole shard files); remote stores are not counted. A damaged

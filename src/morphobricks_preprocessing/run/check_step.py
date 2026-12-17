@@ -100,7 +100,7 @@ def write_check_report(
         Further issues ``check`` found besides the preflight's (an undeclared mask type,
         ``R_MASK_TYPE_NOT_DECLARED``), recorded in the report with them.
     left_out
-        The OME-Zarr images' chunks likely left out as empty (#739), a line of the report.
+        The OME-Zarr images' chunks probably left out as empty (#739), a line of the report.
 
     Returns
     -------

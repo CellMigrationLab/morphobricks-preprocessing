@@ -93,8 +93,9 @@ class RunResult:
         The OME-Zarr masks (label images) with chunks that have no file, which zarr reads as
         the fill value (#739): a line of the summary and the report, never an issue.
     image_chunks_left_out
-        The chunks not stored of OME-Zarr images whose next pyramid level is empty there too:
-        likely left out as empty (#739), a line of the summary and the report, never an issue.
+        The chunks not stored of OME-Zarr images where the next pyramid level gives no sign of
+        data: probably left out as empty (#739), a line of the summary and the report, never an
+        issue.
     """
 
     output_folder: Path
