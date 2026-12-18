@@ -29,6 +29,7 @@ from ..discovery_report import (
     DiscoveryReport,
     RunOutcome,
     build_report,
+    with_left_out,
 )
 from ..fingerprint import Fingerprint
 from ..intensity import IntensityReport, check_intensities
@@ -46,6 +47,7 @@ from ..planes import DEFAULT_MEMORY_LIMIT
 from ..required_description import is_published, undescribed_issues
 from ..source_content import content_changed
 from ..validation import ValidationIssue, has_errors, warning
+from ..zarr_missing import left_out
 from .arguments import check_arguments as _check_arguments
 from .arguments import masks_argument as _masks_argument
 from .consumer_step import consumer_recheck, with_consumer
@@ -329,7 +331,14 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     if has_errors(checked.issues):
         return _stop(run, base, rows)
     told = replace(run, checking=options.checking)  # the report page's pictures
-    return _publish(told, base, rows, (settings, options.workers))
+    return _with_masks(_publish(told, base, rows, (settings, options.workers)), run)
+
+
+def _with_masks(result: RunResult, run: RunState) -> RunResult:
+    """Return ``result`` with the OME-Zarr masks and images whose chunks are not stored (#739)."""
+    masks = () if run.pre.masks is None else run.pre.masks.missing_chunks
+    images = left_out(run.checked.image_chunks)
+    return replace(result, mask_missing_chunks=masks, image_chunks_left_out=images)
 
 
 def _fitted(pre: Preflight, checked: Checked) -> Preflight:
@@ -409,7 +418,7 @@ def _report(run: RunState, outcome: RunOutcome, checks: _Checks | None = None) -
     found = []
     if checks is not None:
         found = [*map(_as_warning, checks[0].warnings), *checks[1].validation_issues()]
-    return build_report(
+    report = build_report(
         run.pre,
         run.output,
         [*run.checked.issues, *found],
@@ -419,6 +428,7 @@ def _report(run: RunState, outcome: RunOutcome, checks: _Checks | None = None) -
         outcome=outcome,
         unit_records=None if run.description is None else unit_entries(run.description),
     )
+    return with_left_out(report, left_out(run.checked.image_chunks))
 
 
 def _as_warning(issue: object) -> ValidationIssue:

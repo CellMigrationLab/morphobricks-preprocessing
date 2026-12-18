@@ -35,8 +35,9 @@ from ..zarr_input import (
     ZarrUnavailableError,
     ngff_label_names,
 )
+from ..zarr_missing import label_counts
 from .checks import _header_issues
-from .model import FOLDER, OME_ZARR, MaskFile, MaskInventory
+from .model import FOLDER, OME_ZARR, MaskFile, MaskInventory, MissingChunks
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +128,16 @@ def find_masks(
         files=tuple(files),
         issues=tuple(sorted(issues, key=lambda issue: (not issue.is_error, issue.code))),
         ambiguous_excluded=tuple(sorted(of_excluded)),
+        missing_chunks=_missing_chunks(discovery.root, files),
+    )
+
+
+def _missing_chunks(root: Path, files: Iterable[MaskFile]) -> tuple[MissingChunks, ...]:
+    """Count the chunks with no file of every label image (#739): names listed, none read."""
+    labels = [f.path for f in files if f.source == OME_ZARR]
+    return tuple(
+        MissingChunks(path, count.missing, count.total, count.fill_value)
+        for path, count in label_counts(root, labels)
     )
 
 

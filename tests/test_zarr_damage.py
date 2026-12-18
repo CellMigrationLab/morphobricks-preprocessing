@@ -15,7 +15,7 @@ import logging
 import numpy as np
 import pytest
 
-from damaged_zarr import DAMAGES, STORES, damage, pieces, write_store
+from damaged_zarr import DAMAGES, STORES, damage, labelled_experiment, pieces, write_store
 from described_tree import run_described
 from morphobricks_preprocessing import AxisMapping, MaskFile, prefill_mapping, read_mask
 from morphobricks_preprocessing.cli import main
@@ -247,13 +247,7 @@ def test_a_refused_read_leaves_no_message_of_python_behind(tmp_path, caplog):
 @pytest.fixture
 def experiment(tmp_path):
     """An experiment of two images, each with a label image of 64 objects."""
-    labels = np.kron(np.arange(1, 65).reshape(8, 8), np.ones((32, 32))).astype(np.uint16)
-    for name in "ab":
-        pixels = np.random.default_rng(1).integers(1, 900, (2, 256, 256)).astype(np.uint16)
-        path = tmp_path / "exp/ctrl/rep1" / f"{name}.ome.zarr"
-        write_ngff(path, pixels, "cyx", chunks=(1, 64, 64))
-        write_labels(path, {"cells": labels}, "yx", chunks=(64, 64))
-    return tmp_path / "exp", tmp_path / "out"
+    return labelled_experiment(tmp_path)
 
 
 @pytest.mark.parametrize("limit", ["1GiB", "2MiB"])  # whole planes, and bands

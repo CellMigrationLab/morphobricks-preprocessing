@@ -2,8 +2,9 @@
 
 zarr and its codecs raise errors of many types, whose texts change with their versions and name
 no file ("error during blosc decompression: -1"). The readers name the image or the mask and add
-these texts, as they do for TIFF files. A chunk or shard with no file is not looked for here: the
-format lets a writer leave out one that holds only the fill value (#739).
+these texts, as they do for TIFF files. A chunk or shard with no file is not damage here: the
+format lets a writer leave out one that holds only the fill value; :mod:`.zarr_missing` counts
+them (#739).
 """
 
 from __future__ import annotations
@@ -149,9 +150,8 @@ def _files(array: object, selection: tuple) -> Iterator[tuple[str, Path]]:
 
     Nothing for a store that is not a folder.
     """
-    store = array.store
-    root = getattr(store, "root", None) or getattr(store, "path", None)
-    if root is None:
+    folder = array_folder(array)
+    if folder is None:
         return
     spans = []
     units = getattr(array, "shards", None) or array.chunks
@@ -159,10 +159,24 @@ def _files(array: object, selection: tuple) -> Iterator[tuple[str, Path]]:
         span = chosen if isinstance(chosen, slice) else slice(chosen, chosen + 1)
         start, stop, _ = span.indices(size)
         spans.append(range(start // unit, -(-stop // unit)))
-    prefix = f"{array.path}/" if array.path else ""
     for place in itertools.product(*spans):
-        if hasattr(array, "_chunk_key"):  # zarr 2
-            key = array._chunk_key(place).removeprefix(prefix)
-        else:
-            key = array.metadata.encode_chunk_key(place)
-        yield key, Path(root, prefix, key)
+        key = chunk_key(array, place)
+        yield key, folder / key
+
+
+def array_folder(array: object) -> Path | None:
+    """Return the folder of an array's chunks, or None for a store that is not a folder."""
+    store = array.store
+    root = getattr(store, "root", None) or getattr(store, "path", None)
+    return None if root is None else Path(root, array.path or "")
+
+
+def chunk_key(array: object, place: tuple[int, ...]) -> str:
+    """Return the key of the chunk, or shard, at ``place`` in the grid, inside the array's folder.
+
+    For example ``"0.1"`` (Zarr format 2) or ``"c/0/1"`` (format 3), with zarr 2 or 3.
+    """
+    if hasattr(array, "_chunk_key"):  # zarr 2
+        prefix = f"{array.path}/" if array.path else ""
+        return array._chunk_key(place).removeprefix(prefix)
+    return array.metadata.encode_chunk_key(place)

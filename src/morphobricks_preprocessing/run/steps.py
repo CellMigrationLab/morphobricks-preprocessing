@@ -29,6 +29,7 @@ from ..planes import check_planes
 from ..source_content import with_content
 from ..validation import ValidationIssue, error, has_errors, plural
 from ..window_chunks import check_window_chunks
+from ..zarr_missing import ImageChunks, chunk_warnings, image_chunks
 from .entries import Comparison, compare_with_previous, file_entries
 from .modes import FULL
 from .phases import CONTENTS
@@ -68,6 +69,8 @@ class Checked:
         checked (:func:`.description_run.with_channels`).
     channel_ids
         Every channel ID the description declares, sorted: the table's header IDs.
+    image_chunks
+        The OME-Zarr images with chunks that are not stored (#739).
     """
 
     review: AxisReview | None
@@ -77,6 +80,7 @@ class Checked:
     bins: int | None = None
     channels: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     channel_ids: tuple[str, ...] = ()
+    image_chunks: tuple[ImageChunks, ...] = ()
 
 
 def header_checks(
@@ -145,7 +149,10 @@ def header_checks(
         )
         # Chunks too large for a later brick's windows are named before the run (v0.10.1).
         issues.extend(check_window_chunks(root, review, memory_limit=memory_limit))
-    return Checked(review, type_review, design, issues, bins)
+    # OME-Zarr chunks with no file, read as the fill value: counted, never refused (#739).
+    chunks = () if has_errors(issues) else image_chunks(root, review)
+    issues.extend(chunk_warnings(chunks))
+    return Checked(review, type_review, design, issues, bins, image_chunks=chunks)
 
 
 def _bins(pre: Preflight, inputs: ResolvedInputs, issues: list[ValidationIssue]) -> int | None:
