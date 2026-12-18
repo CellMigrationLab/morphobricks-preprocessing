@@ -326,6 +326,17 @@ def test_regularity_is_judged_within_five_percent_of_the_mean_step(tmp_path):
     assert "compared within 1%" in text and "within 5% of the mean step" in text
 
 
+def test_one_long_step_makes_frames_irregular_although_the_shortest_is_near_the_mean(tmp_path):
+    root = tmp_path / "exp"
+    times = [0, *(10 * k for k in range(1, 10)), 90 + 11.2]  # nine steps of 10, one of 11.2
+    write_ome(root / "ctrl/rep1/a.tif", None, times, frames=11)
+    _, report = run(root, tmp_path / "out")
+    entry = report[FIELD]["images"]["ctrl/rep1/a.tif"]
+    shortest, mean, longest = (entry["delta_t"][k] for k in ("shortest", "mean", "longest"))
+    assert mean - shortest <= 0.05 * mean < longest - mean  # only the longest step is off
+    assert entry["regular"] is False
+
+
 def test_a_stated_step_that_disagrees_with_the_mean_delta_t_is_a_report_line(tmp_path):
     root = tmp_path / "exp"
     write_ome(root / "ctrl/rep1/a.tif", 10, (0, 12, 24))  # stated 10 s, mean 12 s
