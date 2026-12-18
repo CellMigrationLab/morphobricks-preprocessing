@@ -6,7 +6,7 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
-## v0.11.0 (18 December 2026)
+## Unreleased
 
 ### Added
 
@@ -25,6 +25,11 @@ v0.5.1: no run before v0.5.1 is read.)
   frames and a stated step that differs from the mean `DeltaT` by more than 1 % are report lines
   (owner answers of 18 December 2026). `frame_intervals` in `discovery_report.json` (only when some image has a T role), a line
   of `discovery_report.txt` and a table of *The data* in `report.html`.
+
+## v0.11.0 (18 December 2026)
+
+### Added
+
 - **OME-Zarr chunks that are not stored are counted, not read as zeros in silence (#739; owner
   decision of 16 December 2026).** zarr reads such a chunk as the fill value. Writers usually leave
   out empty regions, but a bad copy loses chunks too. `check` and `run` warn `missing_zarr_chunks`,
