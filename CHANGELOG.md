@@ -6,7 +6,7 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
-## v0.11.0 (18 December 2026)
+## Unreleased
 
 ### Added
 
@@ -27,6 +27,11 @@ v0.5.1: no run before v0.5.1 is read.)
   that says only Z stacks are unsupported (#438). `segmentation_cellpose.non_2d_images` is
   replaced by `z_stack_images` and `time_lapse_images`; the label checks moved to
   `segmentation_mask_stack` (`segmentation_handoff.INT32_MAX` is still there). Contract §15.5.
+
+## v0.11.0 (18 December 2026)
+
+### Added
+
 - **OME-Zarr chunks that are not stored are counted, not read as zeros in silence (#739; owner
   decision of 16 December 2026).** zarr reads such a chunk as the fill value. Writers usually leave
   out empty regions, but a bad copy loses chunks too. `check` and `run` warn `missing_zarr_chunks`,
