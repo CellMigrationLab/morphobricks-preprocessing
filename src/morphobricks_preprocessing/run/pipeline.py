@@ -61,6 +61,7 @@ from .expected import expected_issues
 from .generation import REMOVABLE, staged_generation
 from .lock import OutputLockedError, lock_issue, output_lock
 from .modes import RESTART, RunMode, run_mode
+from .newer_run import newer_output_issues
 from .output_guard import output_masks_issues
 from .outputs import recorded_warnings, replaced_files, write_generation
 from .preflight import Preflight, fit_calibration, preflight
@@ -150,8 +151,7 @@ def run_experiment(  # noqa: PLR0913
     missing_as_singleton
         The user confirmed that files lacking some axes have one plane along them.
     exclude
-        Relative paths of images to leave out. Their rows from earlier runs are
-        removed.
+        Relative paths of images to leave out; their rows from earlier runs are removed.
     mode
         ``"restart"`` (default) reuses the rows of unchanged files; ``"full"`` recomputes
         every row. Both keep the user's confirmations and publish only on success. A file
@@ -206,6 +206,8 @@ def run_experiment(  # noqa: PLR0913
         # Before the recorded run or any image is read: only where the folders are is said.
         issues = undescribed_issues(experiment_root, Path(output_folder).resolve(), masks_folder)
         return RunResult(Path(output_folder).resolve(), False, _sorted(issues), mode=mode)
+    if newer := newer_output_issues(experiment_root, output_folder):  # Spec A14, before reading
+        return RunResult(Path(newer[0].paths[0]).parent, False, tuple(newer), mode=mode)
     output, root = _folders(experiment_root, output_folder)
     if not is_published(output):  # the default output folder next to the experiment
         issues = undescribed_issues(root, output, masks_folder)

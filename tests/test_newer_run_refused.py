@@ -119,6 +119,36 @@ def test_masks_with_only_the_output_folder_gives_a14s_message(clean, capsys, cap
     assert _snapshot(clean.output) == before
 
 
+def test_the_python_run_with_only_the_output_folder_gives_a14s_message(clean, caplog):
+    """Review of #747 (F1): refused before the recorded experiment is read from that manifest."""
+    _record(clean, manifest_version="8")
+    before = _snapshot(clean.output)
+    result = run_experiment(output_folder=clean.output)
+    assert not result.written
+    assert [(i.code, i.message) for i in result.issues] == [
+        (NEWER_RUN, _a14(clean.output / MANIFEST_FILENAME, "8"))
+    ]
+    assert "Cannot read" not in caplog.text
+    assert _snapshot(clean.output) == before
+
+
+def test_the_plan_with_only_the_output_folder_gives_a14s_message(clean, caplog):
+    """Review of #747 (F1): not experiment_not_recorded."""
+    _record(clean, manifest_version="8")
+    refusal = plan_preprocessing(None, clean.output).refusal
+    manifest = clean.output / MANIFEST_FILENAME
+    assert (refusal.code, refusal.message) == (NEWER_RUN, _a14(manifest, "8"))
+    assert "Cannot read" not in caplog.text
+
+
+def test_the_python_run_does_not_read_the_newer_manifest_for_its_masks(clean, caplog):
+    """Review of #747 (F2): refused before the recorded masks folder is read from it."""
+    _record(clean, manifest_version="8")
+    result = run_experiment(clean.experiment, output_folder=clean.output)
+    assert [i.code for i in result.issues] == [NEWER_RUN]
+    assert "Cannot read" not in caplog.text
+
+
 def test_the_mask_step_refuses_it_in_the_default_output_folder(clean):
     default = default_output_folder(clean.experiment)
     shutil.move(clean.output, default)

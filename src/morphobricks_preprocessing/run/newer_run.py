@@ -19,10 +19,13 @@ The refusal is ``RUN_FOLDER_VERSION`` with A14's message for a newer run
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
+from ..discovery import default_output_folder
 from ..manifest import MANIFEST_FILENAME
 from ..manifest_versions import MANIFEST_VERSION, READ_VERSIONS_TEXT, is_later
+from ..required_description import is_published
 from ..run_folder_errors import VERSION, run_folder_version_newer
 from ..validation import ValidationIssue, error
 
@@ -72,3 +75,19 @@ def newer_run_issues(output: Path, installed: str | None = None) -> list[Validat
         manifest, "run manifest", found, READ_VERSIONS_TEXT, installed
     )
     return [error(refusal.code, str(refusal), [manifest.as_posix()])]
+
+
+def newer_output_issues(
+    experiment: str | os.PathLike | None, output_folder: str | os.PathLike | None
+) -> list[ValidationIssue]:
+    """Refuse a newer run in the folder a run or its plan will write to, before it is read.
+
+    The output folder given, else the default one next to ``experiment``. Called before the
+    experiment folder or the masks folder the run recorded are read from its manifest (review
+    of #747). A folder without a published description is left to that refusal, which comes
+    first; with neither folder given there is nothing to check.
+    """
+    if output_folder is None and experiment is None:
+        return []
+    output = Path(output_folder or default_output_folder(Path(experiment).resolve())).resolve()
+    return newer_run_issues(output) if is_published(output) else []
