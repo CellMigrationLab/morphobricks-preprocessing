@@ -85,10 +85,10 @@ def test_any_other_version_is_refused_naming_the_fix(experiment, version):
     data = _data(out)
     data["manifest_version"] = version
     _write(out, data)
-    with pytest.raises(ManifestFormatError, match=f"'{version}' is not supported") as refused:
+    with pytest.raises(ManifestFormatError, match=f"run manifest version {version};") as refused:
         read_manifest(out / "run_manifest.json")
-    # A later version's run is never to be replaced by this one: update first.
-    fix = "Update morphobricks-preprocessing first" if version == "8" else "Run preprocessing again"
+    # A later version's run is never to be replaced by this one: update first (Spec A14).
+    fix = "Update first" if version == "8" else "again into the same output folder"
     assert fix in str(refused.value)
     with pytest.raises(RunInputsError, match=f"run manifest version {version};") as raised:
         RunInputs.open(out)
