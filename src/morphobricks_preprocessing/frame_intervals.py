@@ -15,9 +15,15 @@ and whether the frames are regular, or that none is recorded (``frame_intervals`
   repeats) of each time;
 - conditions whose times differ from each other (each condition whose images agree).
 
-Both are the warning ``different_frame_intervals``; the run goes on. An image with no
-recorded time is reported, never a warning, and never compared. Single-frame images have no
-time between frames.
+Both are the warning ``different_frame_intervals``; the run goes on. A time-lapse where
+only some images record a time is the warning ``missing_frame_interval`` (the others cannot be
+compared); where none does, the report says so and nothing is flagged. An image with no
+recorded time is never compared. Single-frame images have no time between frames.
+
+Two tolerances, both recorded in the report (owner answers of 18 December 2026): images and
+conditions are compared within 1 % (a fixed constant, not a setting), and the frames of one
+image are regular when every step is within 5 % of the mean step. The mean ``DeltaT`` step
+is also compared with a stated step, and a difference beyond 1 % is a line of the report.
 """
 
 from __future__ import annotations
@@ -37,10 +43,15 @@ if TYPE_CHECKING:
     from .run.preflight import Preflight
 
 CODE = "different_frame_intervals"
+MISSING_CODE = "missing_frame_interval"
 FRAME_INTERVAL_TOLERANCE = 0.01
 """Two times between frames within this relative difference of the larger are the same."""
+REGULARITY_TOLERANCE = 0.05
+"""The frames of one image are regular when every step is within this of the mean step."""
 FIELD = "frame_intervals"
 """The key of the report's data; left out when no image is read with a T role."""
+
+MEAN_SOURCE = "OME Plane DeltaT (mean)"
 
 ACTION = (
     "No action needed if the images were acquired at different rates on purpose: compare "
@@ -66,11 +77,22 @@ class ImageInterval:
 
     @property
     def regular(self) -> bool | None:
-        """True when the ``DeltaT`` steps agree within the tolerance; None without them."""
+        """True when every ``DeltaT`` step is within 5 % of the mean step; None without them."""
         if self.delta_t is None:
             return None
-        low, _, high = self.delta_t
-        return low > 0 and same_time(low, high)
+        low, mean, high = self.delta_t
+        limit = REGULARITY_TOLERANCE * mean
+        return low > 0 and mean - low <= limit and high - mean <= limit
+
+    @property
+    def step_agrees(self) -> bool | None:
+        """Whether a stated time step and the mean ``DeltaT`` step agree within 1 %.
+
+        None unless the image states a step and has ``DeltaT`` times.
+        """
+        if self.delta_t is None or self.seconds is None or self.source == MEAN_SOURCE:
+            return None
+        return same_time(self.seconds, self.delta_t[1])
 
     def to_data(self) -> dict:
         """Return the image's entry of the report's data."""
@@ -83,6 +105,7 @@ class ImageInterval:
             if self.delta_t is None
             else {"shortest": shortest, "mean": mean, "longest": longest},
             "regular": self.regular,
+            "step_agrees": self.step_agrees,
         }
 
 
@@ -124,7 +147,7 @@ def _interval(meta: TiffMetadata, labels: tuple[str, str, str], frames: int) -> 
     if sizes.known("T") and factor is not None:
         return ImageInterval(path, labels, frames, sizes.t * factor, sizes.time_from, delta_t)
     if delta_t is not None and delta_t[1] > 0:
-        return ImageInterval(path, labels, frames, delta_t[1], "OME Plane DeltaT (mean)", delta_t)
+        return ImageInterval(path, labels, frames, delta_t[1], MEAN_SOURCE, delta_t)
     return ImageInterval(path, labels, frames, None, None, delta_t)
 
 
@@ -144,14 +167,40 @@ def interval_warnings(intervals: Iterable[ImageInterval]) -> list[ValidationIssu
         found.append(
             warning(
                 CODE,
-                f"The time between frames differs between the images of the condition "
-                f"{condition}: {parts}{_within()}",
+                f"The time between frames differs between the images of "
+                f"{_condition_name(condition)}: {parts}{_within()}",
                 sorted(image.path for group in groups[1:] for image in group),
                 ACTION,
             )
         )
     found.extend(_between(agreed))
+    found.extend(_missing(intervals))
     return found
+
+
+def _missing(intervals: Iterable[ImageInterval]) -> list[ValidationIssue]:
+    """Warn when some time series record a time between frames and others do not."""
+    series = [i for i in intervals if i.frames > 1]
+    unknown = sorted(i.path for i in series if i.seconds is None)
+    if not unknown or len(unknown) == len(series):
+        return []  # none records a time: the report says so, nothing is flagged
+    return [
+        warning(
+            MISSING_CODE,
+            f"The time between frames is recorded for {len(series) - len(unknown)} of "
+            f"{plural(len(series), 'time series', 'time series')} but not for "
+            f"{plural(len(unknown), 'other')}, so these cannot be compared with the rest.",
+            unknown,
+            "If you know the time between frames, export these images again with their "
+            "metadata (OME TimeIncrement or ImageJ finterval). If not, there is nothing to do; "
+            "compare rates in time units only where the time is known.",
+        )
+    ]
+
+
+def _condition_name(condition: str) -> str:
+    """Return ``"the condition a"``, or the experiment folder for an empty label."""
+    return f"the condition {condition}" if condition else "the experiment folder"
 
 
 def _between(agreed: Mapping[str, Sequence[ImageInterval]]) -> list[ValidationIssue]:
@@ -244,6 +293,7 @@ def interval_data(pre: Preflight, mappings: Mapping[str, AxisMapping]) -> dict |
         return None
     return {
         "tolerance": FRAME_INTERVAL_TOLERANCE,
+        "regularity_tolerance": REGULARITY_TOLERANCE,
         "images": {image.path: image.to_data() for image in intervals},
     }
 
@@ -258,7 +308,7 @@ def interval_rows(data: Mapping) -> list[tuple[str, str, str, str]]:
 
 def _entry_texts(entry: Mapping) -> tuple[str, str]:
     """Return an image's time between frames and where it comes from, in words."""
-    if entry["frames"] < 2 and entry["seconds"] is None:
+    if entry["frames"] < 2:
         return "single frame", ""
     if entry["seconds"] is None:
         return "not recorded", "no time step in the image metadata"
@@ -268,6 +318,8 @@ def _entry_texts(entry: Mapping) -> tuple[str, str]:
         times = f"{time_text(found['shortest'])} to {time_text(found['longest'])}"
         state = "regular" if entry["regular"] else "not regular"
         source += f"; frame times (OME DeltaT) {state}, {times} apart"
+        if entry.get("step_agrees") is False:
+            source += f"; the stated step differs from the mean DeltaT, {time_text(found['mean'])}"
     return time_text(entry["seconds"]), source
 
 
@@ -286,11 +338,22 @@ def interval_lines(data: Mapping) -> list[str]:
         line += f" ({_time_text([e['seconds'] for e in timed])})"
     if len(images) > len(series):
         line += f"; {plural(len(images) - len(series), 'single-frame image')}"
+    line += (
+        f". Images and conditions are compared within {FRAME_INTERVAL_TOLERANCE:.0%}; frames "
+        f"are regular when every step is within {REGULARITY_TOLERANCE:.0%} of the mean step"
+    )
     lines = [line]
     lines.extend(
         f"  {path}: frames not regular ({_entry_texts(entry)[1]})"
         for path, entry in sorted(series.items())
         if entry["regular"] is False
+    )
+    lines.extend(
+        f"  {path}: the stated time step ({time_text(entry['seconds'])}) and the mean DeltaT "
+        f"({time_text(entry['delta_t']['mean'])}) differ by more than "
+        f"{FRAME_INTERVAL_TOLERANCE:.0%}"
+        for path, entry in sorted(series.items())
+        if entry.get("step_agrees") is False
     )
     lines.extend(
         f"  {path}: no time between frames recorded"
@@ -304,6 +367,8 @@ __all__ = [
     "CODE",
     "FIELD",
     "FRAME_INTERVAL_TOLERANCE",
+    "MISSING_CODE",
+    "REGULARITY_TOLERANCE",
     "ImageInterval",
     "image_intervals",
     "interval_data",

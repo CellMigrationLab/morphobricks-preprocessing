@@ -9,7 +9,12 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping, Sequence
 
-from .frame_intervals import FRAME_INTERVAL_TOLERANCE, interval_lines, interval_rows
+from .frame_intervals import (
+    FRAME_INTERVAL_TOLERANCE,
+    REGULARITY_TOLERANCE,
+    interval_lines,
+    interval_rows,
+)
 from .manifest_files import FileEntry
 from .report_kit import esc, table_html
 
@@ -38,7 +43,9 @@ def frame_interval_html(report: Mapping) -> str:
         "Read from the image metadata, never guessed. Times within "
         f"{FRAME_INTERVAL_TOLERANCE:.0%} of each other count as the same; images and conditions "
         "with different times are the warning different_frame_intervals (the run goes on). "
-        "An image without a recorded time is not compared."
+        "An image without a recorded time is not compared; a time-lapse where only some images "
+        "record one is the warning missing_frame_interval. Frames are regular when every step is "
+        f"within {REGULARITY_TOLERANCE:.0%} of the mean step."
     )
     return (
         f"<h3>Time between frames</h3><ul>{lines}</ul>"

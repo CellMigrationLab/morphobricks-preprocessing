@@ -18,8 +18,12 @@ v0.5.1: no run before v0.5.1 is read.)
   mean is the time between frames when no step is stated). An image without a recorded time is
   said plainly, never guessed and never compared; single-frame images have none. `check` and
   `run` warn `different_frame_intervals` when images of one condition (naming the repeat
-  folders of each time) or conditions differ by more than 1 % of the larger time; the run goes
-  on. `frame_intervals` in `discovery_report.json` (only when some image has a T role), a line
+  folders of each time) or conditions differ by more than 1 % of the larger time (a fixed,
+  recorded constant); the run goes on. A time-lapse where only some images record a time is the
+  warning `missing_frame_interval`; where none does, only a report line. Frames are regular when
+  every step is within 5 % of the mean step (recorded as `regularity_tolerance`); irregular
+  frames and a stated step that differs from the mean `DeltaT` by more than 1 % are report lines
+  (owner answers of 18 December 2026). `frame_intervals` in `discovery_report.json` (only when some image has a T role), a line
   of `discovery_report.txt` and a table of *The data* in `report.html`.
 - **OME-Zarr chunks that are not stored are counted, not read as zeros in silence (#739; owner
   decision of 16 December 2026).** zarr reads such a chunk as the fill value. Writers usually leave

@@ -11,7 +11,16 @@ import tifffile
 from described_tree import run_described
 from morphobricks_preprocessing import prefill_mapping, read_physical_sizes
 from morphobricks_preprocessing.cli import main
-from morphobricks_preprocessing.frame_intervals import CODE, FIELD, time_text
+from morphobricks_preprocessing.frame_intervals import (
+    CODE,
+    FIELD,
+    MISSING_CODE,
+    ImageInterval,
+    interval_rows,
+    interval_warnings,
+    same_time,
+    time_text,
+)
 from morphobricks_preprocessing.frame_times import plane_steps
 from zarr_tree import write_ngff
 
@@ -71,6 +80,10 @@ def warnings(result):
     return [issue for issue in result.issues if issue.code == CODE]
 
 
+def missing(result):
+    return [issue for issue in result.issues if issue.code == MISSING_CODE]
+
+
 def test_a_uniform_interval_is_reported_and_not_a_warning(tmp_path):
     root = tmp_path / "exp"
     for rel in ("ctrl/rep1/a.tif", "ctrl/rep2/b.tif", "drug/rep1/c.tif"):
@@ -86,6 +99,7 @@ def test_a_uniform_interval_is_reported_and_not_a_warning(tmp_path):
         "source": "ImageJ finterval",
         "delta_t": None,
         "regular": None,
+        "step_agrees": None,
     }
     assert report[FIELD]["tolerance"] == 0.01
     text = (out / "discovery_report.txt").read_text(encoding="utf-8")
@@ -153,7 +167,9 @@ def test_missing_metadata_is_reported_not_compared_nor_refused(tmp_path):
     write_imagej(root / "drug/rep1/b.tif", None)
     out = tmp_path / "out"
     result, report = run(root, out)
-    assert not warnings(result)
+    assert not warnings(result)  # no different_frame_intervals: b is not compared
+    (partial,) = missing(result)  # some record a time, others do not: a warning (18 Dec)
+    assert not partial.is_error and partial.paths == ("drug/rep1/b.tif",)
     entry = report[FIELD]["images"]["drug/rep1/b.tif"]
     assert (entry["seconds"], entry["source"]) == (None, None)
     text = (out / "discovery_report.txt").read_text(encoding="utf-8")
@@ -230,6 +246,11 @@ def test_irregular_frames_are_reported_and_delta_t_gives_the_mean(tmp_path):
 @pytest.mark.parametrize(
     ("planes", "expected"),
     [
+        (  # the TheZ filter: other depths' times must not mix in
+            '<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="10"/>'
+            '<Plane TheT="0" TheZ="1" DeltaT="3"/><Plane TheT="1" TheZ="1" DeltaT="99"/>',
+            (10, 10, 10),
+        ),
         ('<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="2" DeltaTUnit="min"/>', (120,) * 3),
         ('<Plane TheT="1" TheC="1" DeltaT="5"/><Plane TheT="0" DeltaT="0"/>', None),
         ('<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="2" DeltaTUnit="d"/>', None),
@@ -264,3 +285,74 @@ def test_an_ome_zarr_time_scale_is_read_with_its_source(tmp_path):
 )
 def test_times_are_shown_in_a_readable_unit(seconds, text):
     assert time_text(seconds) == text
+
+
+def test_exactly_one_percent_is_the_same_time_and_beyond_it_is_not():
+    assert same_time(100, 99) and same_time(99, 100)  # the edge: <= not <
+    assert not same_time(100, 98.9)
+
+
+def test_exactly_one_percent_in_a_run_is_not_a_warning(tmp_path):
+    root = tmp_path / "exp"
+    write_imagej(root / "ctrl/rep1/a.tif", 100)
+    write_imagej(root / "drug/rep1/b.tif", 99)
+    result, _ = run(root, tmp_path / "out")
+    assert not warnings(result)
+
+
+def test_none_recording_a_time_is_a_report_line_only(tmp_path):
+    root = tmp_path / "exp"
+    write_imagej(root / "ctrl/rep1/a.tif", None)
+    write_imagej(root / "drug/rep1/b.tif", None)
+    out = tmp_path / "out"
+    result, _ = run(root, out)
+    assert not warnings(result) and not missing(result)
+    text = (out / "discovery_report.txt").read_text(encoding="utf-8")
+    assert "Time between frames: 0 of 2 time series recorded" in text
+    assert "  drug/rep1/b.tif: no time between frames recorded" in text
+
+
+def test_regularity_is_judged_within_five_percent_of_the_mean_step(tmp_path):
+    root = tmp_path / "exp"
+    write_ome(root / "ctrl/rep1/a.tif", None, (0, 10, 20.4))  # steps 10, 10.4: 2 % of 10.2
+    write_ome(root / "ctrl/rep1/b.tif", None, (0, 10, 21.5))  # steps 10, 11.5: 7 % of 10.75
+    out = tmp_path / "out"
+    _, report = run(root, out)
+    images = report[FIELD]["images"]
+    assert images["ctrl/rep1/a.tif"]["regular"] is True  # not regular at 1 %
+    assert images["ctrl/rep1/b.tif"]["regular"] is False
+    assert (report[FIELD]["tolerance"], report[FIELD]["regularity_tolerance"]) == (0.01, 0.05)
+    text = (out / "discovery_report.txt").read_text(encoding="utf-8")
+    assert "compared within 1%" in text and "within 5% of the mean step" in text
+
+
+def test_a_stated_step_that_disagrees_with_the_mean_delta_t_is_a_report_line(tmp_path):
+    root = tmp_path / "exp"
+    write_ome(root / "ctrl/rep1/a.tif", 10, (0, 12, 24))  # stated 10 s, mean 12 s
+    write_ome(root / "ctrl/rep1/b.tif", 10, (0, 10, 20))  # agree
+    out = tmp_path / "out"
+    result, report = run(root, out)
+    images = report[FIELD]["images"]
+    assert images["ctrl/rep1/a.tif"]["step_agrees"] is False
+    assert images["ctrl/rep1/b.tif"]["step_agrees"] is True
+    assert images["ctrl/rep1/a.tif"]["seconds"] == 10  # the stated step still counts
+    assert not warnings(result)
+    text = (out / "discovery_report.txt").read_text(encoding="utf-8")
+    assert "ctrl/rep1/a.tif: the stated time step (10 s) and the mean DeltaT (12 s)" in text
+    assert "ctrl/rep1/b.tif: the stated" not in text
+
+
+def test_a_single_frame_image_with_a_time_increment_shows_single_frame():
+    entry = {"frames": 1, "seconds": 600.0, "source": "OME TimeIncrement", "delta_t": None}
+    assert interval_rows({FIELD: {"images": {"s.tif": entry}}}) == [
+        ("s.tif", "1", "single frame", "")
+    ]
+
+
+def test_an_empty_condition_label_names_the_experiment_folder():
+    images = [
+        ImageInterval("a.tif", ("", "", ""), 3, 60.0, "ImageJ finterval"),
+        ImageInterval("b.tif", ("", "", ""), 3, 30.0, "ImageJ finterval"),
+    ]
+    (issue,) = interval_warnings(images)
+    assert "the experiment folder: " in issue.message and "condition :" not in issue.message
