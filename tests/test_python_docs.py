@@ -151,7 +151,7 @@ def test_the_settings_workflow_is_the_same_from_python_and_the_cli(tmp_path, mon
                              ("outlier_limit = 3.0", "outlier_limit = 4.0")):  # fmt: skip
                 assert text.count(old) == 1, old
                 text = text.replace(old, new)
-            (folder / "lab.toml").write_text(text, encoding="utf-8")
+            (folder / "lab.toml").write_text(text, encoding="utf-8", newline="\n")  # as saved
             run_command(second)
         saved[route] = (folder / "lab.toml").read_bytes()
         manifest = mp.read_manifest(folder / OUT / "run_manifest.json")

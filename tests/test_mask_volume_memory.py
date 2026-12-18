@@ -219,6 +219,8 @@ def test_vc9_a_mask_cut_while_its_planes_are_read_is_refused(tmp_path, monkeypat
 @pytest.mark.parametrize("stored_as", ["a page per plane", "one chunk"])
 @pytest.mark.parametrize("when", ["before it is opened", "after the first plane"])
 def test_vc9_a_mask_deleted_while_it_is_read_is_refused(tmp_path, monkeypatch, stored_as, when):
+    if os.name == "nt" and stored_as == "a page per plane" and when == "after the first plane":
+        pytest.skip("Windows deletes no file that is open: the mask is held open for its planes")
     run, name = _run(tmp_path, LAYOUTS[stored_as][0])
     path = tmp_path / "masks/Nuclei" / name
     if stored_as == "one chunk":
