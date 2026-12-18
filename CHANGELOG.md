@@ -447,6 +447,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **On Windows, a full-resolution inspection picture could be written through a dangling link
+  out of the inspection folder.** Windows creates the target of such a link where POSIX refuses
+  the name; the writer now refuses any name that already exists, a link too, before it writes
+  (`full` pictures and `inspection.json`). New in this release; v0.10.1 is not affected.
+- **On Windows, a consumer package file that is a folder is refused as "not a regular file".**
+  It was refused before too, but as "Permission denied", the error of opening a folder there.
 - **A mask file whose header points to no pixels was read as a mask without objects, without a
   warning (#731).** Now it is refused, for one mask and for each depth slice or time point of a
   stack, and the message says to save the mask again. Such a file is rare: it comes from a save

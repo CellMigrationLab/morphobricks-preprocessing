@@ -97,7 +97,7 @@ def test_a_protected_name_linking_out_of_the_output_is_refused(clean, tmp_path, 
     name = "calibration.csv"
     assert name in PROTECTED_OUTPUTS and not (clean.output / name).exists()
     outside = tmp_path / "elsewhere.txt"
-    outside.write_text("user file\n")
+    outside.write_bytes(b"user file\n")
     _link(clean.output / name, outside)
     assert main_described(_run(clean, "--log", str(clean.output / name))) == 1
     assert f"the run's {name}" in _refused(capsys, outside, b"user file\n")
