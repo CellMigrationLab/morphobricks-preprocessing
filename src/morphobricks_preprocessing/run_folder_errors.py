@@ -15,7 +15,8 @@ The family:
   built by :mod:`.run_inputs_stopped`), their texts unchanged;
 - ``RUN_FOLDER_VERSION`` (:func:`run_folder_version`): the run manifest, the histogram table,
   the conversion record or, since the owner's answer to ADR 0007 question 8, the run report of a
-  version this preprocessing does not read;
+  version this preprocessing does not read; for a newer run manifest, ``run`` uses
+  :func:`run_folder_version_newer` (Spec ADR 0007 A14);
 - ``RUN_FOLDER_STALE`` (:func:`run_folder_stale`): a file the run recorded changed, was added
   (``calibration.csv``) or is gone; ``paths`` and ``reason`` say which and how (issue #598), and
   ``reasons`` how for each file: a file only touched (its content SHA-256 the recorded one) is
@@ -185,6 +186,30 @@ def run_folder_version(
         (str(path),),
         f"{what} version {shown}",
     )
+
+
+def run_folder_version_newer(
+    path: str | Path, what: str, found: object, expected: str, release: str | None = None
+) -> RunFolderError:
+    """Return ``RUN_FOLDER_VERSION`` for a file written by a **newer** preprocessing.
+
+    Spec ADR 0007 A14 (accepted by the owner on 17 December 2026), its first row: update first,
+    and do not run this preprocessing into the folder, which would replace the newer run. The
+    code, ``paths``, ``reason`` and parameters are :func:`run_folder_version`'s. ``run`` raises
+    it for a newer run manifest (:mod:`.run.newer_run`); the readers still give
+    :func:`run_folder_version`'s message (A14's other rows are not implemented yet).
+    """
+    older = run_folder_version(path, what, found, expected, release)
+    if release is None:
+        from . import __version__ as release
+    shown = older.reason.removeprefix(f"{what} version ")
+    message = (
+        f"{VERSION}: {path} was written by a newer preprocessing ({what} version {shown}; this "
+        f"one, {release}, reads {expected}). Update first: install the current release of the "
+        "MorphoBricks tool you are using, which brings its own preprocessing. Do not run "
+        f"preprocessing {release} into this folder: it would replace the newer run. {_NOTHING}"
+    )
+    return RunFolderError(VERSION, message, older.paths, older.reason)
 
 
 def strongest_reason(reasons: Iterable[str]) -> str:

@@ -34,6 +34,7 @@ from ..manifest_closed import normalization_misfit
 from ..planes import format_bytes
 from ..validation import ValidationIssue, error
 from .modes import FULL
+from .newer_run import newer_run_issues
 
 logger = logging.getLogger(__name__)
 
@@ -48,8 +49,13 @@ _NOT_A_FILE = "not a file"
 
 
 def blocked_run_issues(output: Path) -> list[ValidationIssue]:
-    """Refuse a run that could not be published or opened, before anything is read or written."""
-    return [*manifest_not_a_file_issues(output), *_normalization_issues()]
+    """Refuse a run that could not be published or opened, before anything is read or written.
+
+    Also a folder holding a run made by a newer preprocessing (:mod:`.newer_run`, Spec A14):
+    running here would replace it.
+    """
+    issues = [*manifest_not_a_file_issues(output), *newer_run_issues(output)]
+    return [*issues, *_normalization_issues()]
 
 
 def _normalization_issues() -> list[ValidationIssue]:

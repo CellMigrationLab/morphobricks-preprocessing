@@ -57,7 +57,7 @@ from .report import (
 )
 from .required_description import description_required_issue, is_published
 from .run import MODES, Preflight
-from .run.reuse import blocked_run_issues, recorded_experiment_root
+from .run.reuse import blocked_run_issues, newer_run_issues, recorded_experiment_root
 from .run_request import (
     WORKER_KEYS,
     RunRequest,
@@ -83,12 +83,15 @@ def description_refusal(args: argparse.Namespace) -> ValidationIssue | None:
     needs a published ``morphobricks.toml`` (Spec ADR 0002 AR10). ``run`` also refuses a
     folder at ``run_manifest.json`` here (``run_manifest_not_a_file``: "Nothing was read or
     written") and an installed normalization that does not fit, before the log is opened or a
-    stale lock removed (review pb M1); the plan and the Python run refuse it too.
+    stale lock removed (review pb M1); the plan and the Python run refuse it too. ``masks``
+    refuses a run made by a newer preprocessing here (``RUN_FOLDER_VERSION``, Spec ADR 0007
+    A14), before its recorded experiment is read from that run's manifest.
     """
     output = Path(args.output) if args.output else default_output_folder(Path(args.experiment))
     if not is_published(output):
         return description_required_issue(output.resolve())
-    blocked = blocked_run_issues(output) if args.command == "run" else []
+    check = {"run": blocked_run_issues, "masks": newer_run_issues}.get(args.command)
+    blocked = check(output) if check else []
     return blocked[0] if blocked else None
 
 

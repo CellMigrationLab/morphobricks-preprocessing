@@ -1,0 +1,93 @@
+"""Refuse an output folder whose run was made by a newer preprocessing (Spec ADR 0007 A14).
+
+Owner decisions of 16 and 17 December 2026 (Spec ADR 0007 A14, Q-A14, accepted 17 December):
+``run``, its plan and the mask step refuse an output folder that holds a run made by a newer
+preprocessing, before anything is read or written, so that an older preprocessing never replaces
+a newer run. Same and older runs are taken as before.
+
+A run is **newer** when its ``manifest_version`` is a whole number, written as text, above the
+one this package writes (:func:`.manifest_versions.is_later`), as A14 defines it. The
+preprocessing release the run records (``versions``) is not compared: a later release with the
+same ``manifest_version`` is not newer (owner, 17 December 2026). A ``manifest_version`` that
+is not a whole number is not newer either, and a manifest that cannot be read at all: both are
+left to the readers, as before.
+
+The refusal is ``RUN_FOLDER_VERSION`` with A14's message for a newer run
+(:func:`.run_folder_errors.run_folder_version_newer`).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+from ..discovery import default_output_folder
+from ..manifest import MANIFEST_FILENAME
+from ..manifest_versions import MANIFEST_VERSION, READ_VERSIONS_TEXT, is_later
+from ..required_description import is_published
+from ..run_folder_errors import VERSION, run_folder_version_newer
+from ..validation import ValidationIssue, error
+
+NEWER_RUN = VERSION
+"""The code of an output folder whose run was made by a newer preprocessing:
+``RUN_FOLDER_VERSION`` (Spec ADR 0007 A14)."""
+
+
+def recorded_manifest_version(output: Path) -> object:
+    """Return the ``manifest_version`` the run in ``output`` records, or None.
+
+    Only this key is read, so a manifest of a later version is still understood. None when
+    there is no manifest file, or it is not a JSON object (the readers refuse it).
+    """
+    path = Path(output) / MANIFEST_FILENAME
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_bytes().decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return data.get("manifest_version") if isinstance(data, dict) else None
+
+
+def newer_run_issues(output: Path, installed: str | None = None) -> list[ValidationIssue]:
+    """Refuse an output folder holding a run made by a newer preprocessing (Spec A14, Q-A14).
+
+    Parameters
+    ----------
+    output
+        The output folder.
+    installed
+        This preprocessing's release, as the message names it; the installed package's by
+        default.
+
+    Returns
+    -------
+    list of ValidationIssue
+        ``[RUN_FOLDER_VERSION]`` with A14's newer-run message, or empty (no run, or not a
+        newer one).
+    """
+    found = recorded_manifest_version(output)
+    if not is_later(found, MANIFEST_VERSION):
+        return []
+    manifest = Path(output) / MANIFEST_FILENAME
+    refusal = run_folder_version_newer(
+        manifest, "run manifest", found, READ_VERSIONS_TEXT, installed
+    )
+    return [error(refusal.code, str(refusal), [manifest.as_posix()])]
+
+
+def newer_output_issues(
+    experiment: str | os.PathLike | None, output_folder: str | os.PathLike | None
+) -> list[ValidationIssue]:
+    """Refuse a newer run in the folder a run or its plan will write to, before it is read.
+
+    The output folder given, else the default one next to ``experiment``. Called before the
+    experiment folder or the masks folder the run recorded are read from its manifest (review
+    of #747). A folder without a published description is left to that refusal, which comes
+    first; with neither folder given there is nothing to check.
+    """
+    if output_folder is None and experiment is None:
+        return []
+    output = Path(output_folder or default_output_folder(Path(experiment).resolve())).resolve()
+    return newer_run_issues(output) if is_published(output) else []

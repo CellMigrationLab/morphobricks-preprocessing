@@ -42,6 +42,7 @@ from .required_description import description_required_issue, is_published
 from .run import Preflight, RunResult, preflight, run_experiment
 from .run.description_run import load_description, published_image_type
 from .run.modes import RESTART, run_mode
+from .run.newer_run import newer_output_issues
 from .run.recorded import usable
 from .run.reuse import EARLIER_RUN_CHANGED as EARLIER_RUN_CHANGED  # for the notebook (G8)
 from .run.reuse import (
@@ -203,6 +204,8 @@ def plan_preprocessing(
     checked = experiment if isinstance(experiment, Preflight) else None
     if checked is not None:
         experiment = checked.discovery.root
+    if experiment is None and (newer := newer_output_issues(None, output_folder)):  # Spec A14
+        return PreprocessingPlan(None, Path(newer[0].paths[0]).parent, refusal=newer[0])
     root, output, missing = _folders(experiment, output_folder)
     if missing is not None:
         return PreprocessingPlan(None, output, refusal=missing)
