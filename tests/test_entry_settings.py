@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pickle
 import tomllib
+from pathlib import Path
 
 import pytest
 
@@ -22,6 +23,7 @@ from spec_pin import fixtures
 
 VALID = {item.name.split("_")[0]: item for item in fixtures("valid")}
 CITED = SPEC_DEFAULTS["keep_border_objects"].citation
+GATES = Path(__file__).resolve().parents[1] / "tools" / "gates"
 
 DEFAULTS = {
     "settings_version": 1,
@@ -240,6 +242,7 @@ def test_the_closed_list_is_the_adrs():
         "device": ("string", None),
         "fov_subset": ("fov_subset", "all"),
         "keep_border_objects": ("boolean", False),
+        "inspection": ("string", "thumbnails"),
     }
 
 
@@ -285,3 +288,37 @@ def test_the_output_and_identity_refusals_have_their_texts_and_pickle():
         errors.entry_identity_uncertain("/o", "x", "other")
     with pytest.raises(ValueError):
         errors.entry_setting_missing("demo", [])
+
+
+def test_mask_other_rule_has_the_adrs_text_and_pickles():
+    # Spec ADR 0007 (catalogue entry of 6 December 2026) and ADR 0015 I4; issue #662.
+    error = errors.entry_mask_other_rule(
+        "tissue_region", "HETissue", "he_tissue_v1", "he_tissue_v2", "run.region_mask"
+    )
+    assert error.code == errors.MASK_OTHER_RULE == "ENTRY_MASK_OTHER_RULE"
+    assert errors.ENTRY_CODES[-1] == errors.MASK_OTHER_RULE and len(errors.ENTRY_CODES) == 7
+    assert str(error) == (
+        "ENTRY_MASK_OTHER_RULE: the run needs a tissue_region mask; HETissue was made by "
+        "he_tissue_v1 and this run would make it with he_tissue_v2. Name the mask in the "
+        'settings (run.region_mask = "HETissue") to use it, or generate a new mask with '
+        "he_tissue_v2 under another mask ID. Nothing was read or written."
+    )
+    assert error.subjects == ("HETissue", "run.region_mask")
+    assert pickle.loads(pickle.dumps(error)).as_json() == error.as_json()
+    assert error.as_json()["fix"] in str(error)
+
+
+def test_every_coded_entry_refusal_is_in_the_vendored_register():
+    with open(GATES / "refusal_codes.toml", "rb") as handle:
+        register = tomllib.load(handle)["codes"]
+    assert {code for code in errors.ENTRY_CODES} <= set(register)
+    assert {code for code in register if code.startswith("ENTRY_")} == set(errors.ENTRY_CODES)
+
+
+def test_the_closed_list_is_the_vendored_gates():
+    with open(GATES / "spec_defaults.toml", "rb") as handle:
+        rows = tomllib.load(handle)["defaults"]
+    assert set(rows) == set(SPEC_DEFAULTS)
+    for name, row in rows.items():
+        assert (SPEC_DEFAULTS[name].type, SPEC_DEFAULTS[name].value) == (row["type"],
+                row.get("value"))  # fmt: skip

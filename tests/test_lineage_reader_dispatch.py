@@ -17,7 +17,11 @@ import numpy as np
 import pytest
 
 from conversion_tree import APART, expected_line, file
-from morphobricks_preprocessing.lineage_schema import BM15_LINE_KEYS, rule_sha256
+from morphobricks_preprocessing.lineage_schema import (
+    BM15_LINE_KEYS,
+    BM15_LINE_KEYS_V0,
+    rule_sha256,
+)
 from morphobricks_preprocessing.mask_lineage import LINEAGE_FILENAME, read_lineage
 
 
@@ -53,6 +57,7 @@ def bm15():
         },
         "output": file("HETissue", "HETissue/CTRL/rep1/a.tif", "YX", APART),
         "operation": "he_tissue_mask",
+        "purpose": "tissue_region",
         "rule": rule,
         "rule_sha256": rule_sha256(rule),
         "code": {
@@ -96,6 +101,29 @@ NOT_A_RECORD = "line 1 is not a mask lineage record"
 def test_both_schemas_read_side_by_side(tmp_path):
     found = read(tmp_path, line(bm12()), line(bm15()))
     assert [item.record["operation"] for item in found] == ["binary_to_instances", "he_tissue_mask"]
+    assert found[1].record["purpose"] == "tissue_region"  # Spec ADR 0015 I3
+
+
+def test_a_bm15_line_written_before_adr_0015_without_purpose_is_still_read(tmp_path):
+    old = {key: value for key, value in bm15().items() if key != "purpose"}
+    assert tuple(old) == BM15_LINE_KEYS_V0
+    (found,) = read(tmp_path, line(old))
+    assert "purpose" not in found.record
+
+
+@pytest.mark.parametrize("purpose", ["cells", "fibres", None, "Tissue_region"])
+def test_a_bm15_line_with_another_purpose_than_its_operations_is_refused(tmp_path, purpose):
+    record = bm15()
+    record["purpose"] = purpose
+    with pytest.raises(ValueError, match="he_tissue_mask makes a tissue_region mask"):
+        read(tmp_path, line(record))
+
+
+def test_a_purpose_out_of_its_place_is_refused(tmp_path):
+    record = bm15()
+    moved = {**{k: v for k, v in record.items() if k != "purpose"}, "purpose": "tissue_region"}
+    with pytest.raises(ValueError, match=NOT_A_RECORD):
+        read(tmp_path, line(moved))
 
 
 @pytest.mark.parametrize(

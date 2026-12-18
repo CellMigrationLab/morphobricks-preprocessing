@@ -30,10 +30,15 @@ FILE_KEYS = ("root", "mask_id", "path", "axes", "shape", "dtype", "content_sha25
 BM12_OPERATIONS = ("binary_to_instances", "classes_to_binary")
 BM15_OPERATIONS = ("he_tissue_mask",)
 """The operations of the derived region masks (Spec ADR 0005 BM15), one per rule family."""
+PURPOSES = ("tissue_region", "cells", "nuclei", "fibres")
+"""A registered mask's ``purpose``, a closed list (Spec ADR 0015 I3), in its producer record."""
+OPERATION_PURPOSES = {"he_tissue_mask": "tissue_region"}
+"""The purpose of the mask each BM15 operation makes."""
 BM15_LINE_KEYS = (
     "source",
     "output",
     "operation",
+    "purpose",
     "rule",
     "rule_sha256",
     "code",
@@ -48,6 +53,8 @@ BM15_LINE_KEYS = (
     "helper",
     "helper_version",
 )
+BM15_LINE_KEYS_V0 = tuple(key for key in BM15_LINE_KEYS if key != "purpose")
+"""The keys of a BM15 line written before ADR 0015 I3 (no ``purpose``): read, never written."""
 BM15_SOURCE_KEYS = ("root", "image", "axes", "shape", "dtype", "content_sha256")
 CODE_KEYS = ("preprocessing", "normalization")
 IDENTITY_KEYS = ("distribution", "version", "verified", "record_sha256", "vcs_commit", "reason")
@@ -105,11 +112,18 @@ def check_bm15(record: Mapping[str, object], where: str) -> None:
     ValueError
         For other keys or another key order (BM12's ``connectivity`` or ``class_value``
         included), a ``source`` that is not an experiment image's record, an ``output`` that is
-        not a masks-folder file record, a ``rule_sha256`` that is not the digest of ``rule``, or
-        a ``code``, ``reusable``, ``rgb_header_override`` or ``fractions`` of another form.
+        not a masks-folder file record, a ``purpose`` other than its operation's, a
+        ``rule_sha256`` that is not the digest of ``rule``, or a ``code``, ``reusable``,
+        ``rgb_header_override`` or ``fractions`` of another form. A line without ``purpose``
+        (:data:`BM15_LINE_KEYS_V0`, written before ADR 0015 I3) is read.
     """
-    if tuple(record) != BM15_LINE_KEYS:
+    if tuple(record) not in (BM15_LINE_KEYS, BM15_LINE_KEYS_V0):
         raise ValueError(f"{where} is not a mask lineage record")
+    if "purpose" in record and record["purpose"] != OPERATION_PURPOSES[record["operation"]]:
+        raise ValueError(
+            f"{where} has the purpose {record['purpose']!r}; {record['operation']} makes a "
+            f"{OPERATION_PURPOSES[record['operation']]} mask"
+        )
     source, output = record["source"], record["output"]
     if not isinstance(source, dict) or tuple(source) != BM15_SOURCE_KEYS:
         raise ValueError(f"{where} has no complete source record")

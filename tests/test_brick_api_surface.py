@@ -510,3 +510,67 @@ def test_the_inspection_render_records_and_constants_are_pinned():
     assert (render.LOW_PERCENTILE, render.HIGH_PERCENTILE) == (0.5, 99.5)
     assert len(render.OVERLAY_PALETTE) == 7
     assert issubclass(render.RenderError, ValueError)
+
+
+INSPECTION_OUTPUT_SIGNATURES = {
+    "write_image_key": (
+        f"(root: '{PATH}', key: 'ImageKey', items: 'Sequence[InspectionItem]', *, "
+        "inventory: 'InspectionInventory', values: 'Mapping[str, object]', "
+        "channels: 'Sequence[str]', container: 'str' = 'ome-tiff') -> 'dict[str, str]'"
+    ),
+    "check_inspection": (
+        f"(root: '{PATH}', *, inventory: 'InspectionInventory', "
+        "values: 'Mapping[str, object]', keys: 'Mapping[ImageKey, Sequence[str]]', "
+        "outputs: 'Mapping[str, str] | None' = None, outputs_prefix: 'str' = 'inspection/') "
+        "-> 'list[str]'"
+    ),
+    "inspection_root": f"(output: '{PATH}') -> 'Path'",
+    "inspection_kept": "(record: 'Mapping[str, object]', requested: 'object') -> 'str | None'",
+    "expected_files": (
+        "(inventory: 'InspectionInventory', values: 'Mapping[str, object]', "
+        "channels: 'Sequence[str]', mode: 'str') -> 'tuple[str, ...]'"
+    ),
+}
+
+
+@pytest.mark.parametrize("name", sorted(INSPECTION_OUTPUT_SIGNATURES))
+def test_the_inspection_writer_is_pinned(name):
+    # Spec ADR 0015 I1, I1a, I2: every brick's orchestration writes inspection/ through these.
+    from morphobricks_preprocessing import inspection_outputs
+
+    function = getattr(inspection_outputs, name)
+    assert str(inspect.signature(function)) == INSPECTION_OUTPUT_SIGNATURES[name]
+    assert name in inspection_outputs.__all__
+
+
+def test_the_inspection_writer_records_and_constants_are_pinned():
+    from morphobricks_preprocessing import inspection_outputs as out
+
+    fields = {
+        "InspectionItem": [
+            ("name", "str"),
+            ("thumbnail", "Thumbnail"),
+            ("source", "Mapping[str, object]"),
+            ("channel", "str | None"),
+            ("full", "FullImage | None"),
+        ],
+        "FullImage": [("array", "np.ndarray")],
+        "ImageKey": [
+            ("fov_key", "tuple[str, str, str, str]"),
+            ("t", "int | None"),
+            ("z", "int | None"),
+        ],
+    }
+    for name, expected in fields.items():
+        cls = getattr(out, name)
+        assert [(f.name, f.type) for f in dataclasses.fields(cls)] == expected, name
+        assert cls.__dataclass_params__.frozen
+    assert out.MODES == ("thumbnails", "none", "full") and out.THUMBNAILS == "thumbnails"
+    assert (out.FOLDER, out.RECORD_FILENAME, out.SETTING_KEY) == (
+        "inspection",
+        "inspection.json",
+        "common.inspection",
+    )
+    assert (out.INSPECTION_VERSION, out.CONTAINERS) == (1, ("ome-tiff", "ome-zarr"))
+    assert issubclass(out.InspectionError, ValueError)
+    assert issubclass(out.InventoryError, ValueError)

@@ -20,17 +20,21 @@ read **only** by window, through one ``RunInputs.window_reader`` of the source (
    summed over the cores, and normalization's floored fraction of each grid window is turned
    back into its count once per window. Tiles may run in threads; their results are written
    in tile order, so the output is the same for any number of workers.
-3. **Output (TM7).** The cores are written at their place in an uncompressed TIFF laid out
-   exactly as the whole-plane route writes it (the same bytes for the same pixels). The file is
-   then re-read by row bands through a window reader: its digest is computed in C order and
-   every core's digest is compared with the one computed in memory, so a file that does not
-   hold what was computed is never published.
+3. **Output (TM7; Spec ADR 0015 I3).** The cores are written at their place in an uncompressed
+   scratch TIFF beside the output (a temporary file mask discovery skips), which is then copied,
+   by full-width row bands top to bottom, into the deflate-compressed TIFF the whole-plane route
+   writes (:func:`.mask_tiff.write_strips`: the same bytes for the same pixels), and removed.
+   The compressed file is then re-read by row bands through a window reader: its digest is
+   computed in C order and every core's digest is compared with the one computed in memory, so
+   a file that does not hold what was computed is never published.
 """
 
 from __future__ import annotations
 
 import functools
 import hashlib
+import os
+import tempfile
 import threading
 from collections import OrderedDict, deque
 from collections.abc import Callable, Iterator, Mapping
@@ -46,7 +50,8 @@ from .axes import AxisMapping
 from .he_tissue_compute import window_components
 from .he_tissue_rule import COMPONENT_NAMES, clean_up, joint_histogram, white_from_histogram
 from .he_tissue_tiled import Bounds, TiledPlan, context_bounds, grid
-from .mask_lineage import digest_start
+from .mask_lineage import TEMP_SUFFIX, digest_start
+from .mask_tiff import write_strips
 from .run_inputs_error import RunInputsError
 from .window_reader import WindowReader
 
@@ -57,7 +62,7 @@ if TYPE_CHECKING:
 OUTPUT_MAPPING = AxisMapping("YX", "YX")
 """How the written ``(Y, X)`` mask is read back by window."""
 OUTPUT_CACHE = 1 << 20
-"""The output re-read's cache: an uncompressed file is read from the file, not cached."""
+"""The output re-read's cache of compressed strips."""
 BITS = {name: bit for bit, name in enumerate(COMPONENT_NAMES)}
 """Each component's bit in the per-pixel cache's packed bytes."""
 
@@ -270,6 +275,43 @@ def write_tiles(
     if set(cache.floored) != set(grid(plan.shape, plan.sub_window)):
         raise ValueError(f"{found.relative_path}: a window of the plane was not computed (a bug)")
     return TileTotals(counts, sum(cache.floored.values()), tuple(digests))
+
+
+def write_compressed(
+    temporary: Path,
+    reader: RunWindowReader,
+    found: Fov,
+    record: Mapping[str, Any],
+    plan: TiledPlan,
+    white: tuple[float, float, float] | None,
+) -> TileTotals:
+    """Run the computing pass into a scratch TIFF, then write ``temporary`` compressed from it.
+
+    The scratch file (uncompressed, in ``temporary``'s folder, named like the helpers'
+    temporary files) is read back by row bands of :attr:`TiledPlan.band_rows` and removed,
+    whatever happens.
+    """
+    handle, name = tempfile.mkstemp(
+        prefix=f"{temporary.name}.scratch.", suffix=TEMP_SUFFIX, dir=temporary.parent
+    )
+    os.close(handle)
+    scratch = Path(name)
+    try:
+        totals = write_tiles(scratch, reader, found, record, plan, white)
+        height, _width = plan.shape
+        pixels = tifffile.memmap(scratch, mode="r")
+        bands = None
+        try:
+            bands = (
+                np.array(pixels[top : top + plan.band_rows])
+                for top in range(0, height, plan.band_rows)
+            )
+            write_strips(temporary, plan.shape, bands)
+        finally:
+            del bands, pixels
+    finally:
+        scratch.unlink(missing_ok=True)
+    return totals
 
 
 def output_digest(path: Path, plan: TiledPlan, tile_sha256: tuple[str, ...] | None) -> str:

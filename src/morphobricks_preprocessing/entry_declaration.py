@@ -5,7 +5,9 @@ ADR 0011 ``defaults.toml`` (``default``, ``unit``, ``help``) plus a static ``ent
 keyed ``<section>.<key>`` with what the defaults file does not hold (``type``, ``allowed``,
 ``required``, ``affects_values``, ``recorded_fact``). The two key sets are equal, except the
 closed-list keys, which ``entry_settings.json`` may declare alone; a ``default`` in it is allowed
-only on a row of :data:`SPEC_DEFAULTS` (row E5).
+only on a row of :data:`SPEC_DEFAULTS` (row E5). Its one key that is not a setting,
+``inspection``, is the brick's inspection inventory (Spec ADR 0015 I1a,
+:mod:`.inspection_inventory`), declared with the setting ``common.inspection`` and only with it.
 """
 
 from __future__ import annotations
@@ -18,6 +20,10 @@ from pathlib import Path
 from types import MappingProxyType
 
 from . import _brick_settings as brick_settings
+from .inspection_inventory import INSPECTION_KEY, SETTING_KEY, InventoryError
+from .inspection_inventory import InspectionInventory as InspectionInventory
+from .inspection_inventory import check_setting as check_inspection_setting
+from .inspection_inventory import read_inventory as read_inventory
 
 TYPES = ("string", "integer", "number", "boolean", "list", "table", "fov_subset")
 """The declaration types; a ``list`` may name its items as ``list[<type>]``."""
@@ -58,6 +64,12 @@ SPEC_DEFAULTS = MappingProxyType(
                 "boolean",
                 False,
                 "ADR 0007 revision R1 (owner decision of 30 November 2026); ADR 0012 FP9",
+            ),
+            SpecDefault(
+                "inspection",
+                "string",
+                "thumbnails",
+                "ADR 0015 I2 (accepted by the owner on 6 December 2026)",
             ),
         )
     }
@@ -130,11 +142,16 @@ class SettingDeclaration:
 
 @dataclass(frozen=True)
 class EntryDeclaration:
-    """A brick's entry declaration: its ``brick_id`` and every setting, by key."""
+    """A brick's entry declaration: its ``brick_id``, every setting by key, its inspection.
+
+    ``inspection`` is the declared inspection inventory (Spec ADR 0015 I1a), or None for a
+    brick that declares no ``common.inspection``.
+    """
 
     brick: str
     settings: Mapping[str, SettingDeclaration]
     defaults: Mapping = field(default_factory=dict, repr=False)
+    inspection: InspectionInventory | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "settings", MappingProxyType(dict(self.settings)))
@@ -276,7 +293,8 @@ def read_declaration(
         table = brick_settings.read_defaults(defaults)
     except brick_settings.SettingsError as exc:
         raise DeclarationError(f"defaults.toml: {exc}") from exc
-    data = _read_json(entry_settings)
+    data = dict(_read_json(entry_settings))
+    block = data.pop(INSPECTION_KEY, None)
     keys = {f"{section}.{name}" for section, entries in table.items() for name in entries}
     declared = set(data)
     malformed = sorted(key for key in declared if key.count(".") != 1 or "" in key.split("."))
@@ -292,4 +310,30 @@ def read_declaration(
     for key in sorted(declared):
         section, name = key.split(".", 1)
         settings[key] = _declared(key, data[key], table.get(section, {}).get(name))
-    return EntryDeclaration(brick, settings, table)
+    return EntryDeclaration(brick, settings, table, _inspection(data, block))
+
+
+def _inspection(data: Mapping, block: object) -> InspectionInventory | None:
+    """Return the declared inspection inventory, refusing a setting without its block or reverse.
+
+    The setting is ``common.inspection`` only, declared as ADR 0015 I2 says
+    (:func:`.inspection_inventory.check_setting`).
+    """
+    elsewhere = sorted(
+        key for key in data if key.split(".", 1)[1] == INSPECTION_KEY and key != SETTING_KEY
+    )
+    if elsewhere:
+        raise DeclarationError(f"{elsewhere[0]}: the inspection setting is {SETTING_KEY} only")
+    if (SETTING_KEY in data) != (block is not None):
+        raise DeclarationError(
+            f"{SETTING_KEY} and the inspection block are declared together (Spec ADR 0015 I1a): "
+            f"the setting is {'' if SETTING_KEY in data else 'not '}declared, the block "
+            f"{'is' if block is not None else 'is not'}"
+        )
+    if block is None:
+        return None
+    try:
+        check_inspection_setting(data[SETTING_KEY], SPEC_DEFAULTS[INSPECTION_KEY].citation)
+        return read_inventory(block, set(data))
+    except InventoryError as exc:
+        raise DeclarationError(str(exc)) from exc

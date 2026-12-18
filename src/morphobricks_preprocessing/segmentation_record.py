@@ -12,6 +12,12 @@ the provenance of the batch that wrote it (the latest written entry of an image 
 that holds). The file is provenance only: nothing in preprocessing reads it back to decide
 anything, and a mask is a mask whether or not a record exists.
 
+Since Spec ADR 0015 I3 (owner answer 1 of 6 December 2026) a batch records its masks'
+``purpose`` (:data:`PURPOSES`: ``cells`` or ``nuclei``, the output the user chose; null when the
+caller stated none, never guessed), and the record is version 2. A version 1 record (no
+``purpose``) is still read; once a batch is added it is written as version 2, its earlier
+batches with ``purpose`` null (not recorded).
+
 The record is versioned (:data:`RECORD_VERSION`). :func:`read_record` checks everything it
 reads and refuses a version it does not know, an unknown key, a wrong type, a value outside
 its allowed set, a batch ID twice and an image twice in one batch; nothing is repaired or
@@ -22,7 +28,6 @@ defaulted. A mask type is checked with the rules every brick applies to a name
 from __future__ import annotations
 
 import json
-import re
 import unicodedata
 import uuid
 from collections.abc import Iterator
@@ -33,12 +38,16 @@ from pathlib import Path
 from typing import Any
 
 from ._io import file_sha256, write_text_atomic
-from .discovery import IdentityError, check_identity_text
 from .lock_file import LockHeldError, exclusive_lock
-from .name_issues import is_nfc
+from .segmentation_record_check import DEVICES as DEVICES
+from .segmentation_record_check import PURPOSES as PURPOSES
+from .segmentation_record_check import READ_VERSIONS as READ_VERSIONS
+from .segmentation_record_check import RECORD_VERSION as RECORD_VERSION
+from .segmentation_record_check import STATUSES as STATUSES
+from .segmentation_record_check import SegmentationError as SegmentationError
+from .segmentation_record_check import check_batch, check_record_data
+from .segmentation_record_check import check_mask_type as check_mask_type
 
-RECORD_VERSION = 1
-"""The version of the record this module writes and reads."""
 RECORD_FILENAME = "segmentation_record.json"
 """The record's name, directly inside the mask type's folder."""
 RECORD_LOCK_FILENAME = ".segmentation_record.lock"
@@ -47,15 +56,6 @@ WRITE_LOCK_FILENAME = ".segmentation_write.lock"
 """The lock a writer holds in a type folder from the twin check to the published mask (the
 Cellpose writer, and a mask conversion from its collision check to its lineage line, #382). A
 dot-file, so the run's masks discovery skips it like the record's lock."""
-DEVICES = ("cuda", "cpu", "mps")
-"""The device the tool ran on, always stated (no silent fallback)."""
-STATUSES = ("written", "skipped", "failed")
-"""What happened to one image."""
-_SHA256 = re.compile(r"[0-9a-f]{64}")
-
-
-class SegmentationError(ValueError):
-    """A segmentation hand-off or record that is refused; the message says what to do."""
 
 
 @dataclass(frozen=True)
@@ -112,6 +112,9 @@ class SegmentationBatch:
         The SHA-256 of that run's ``run_manifest.json`` when the images were read.
     images
         One entry per image handled, each image once.
+    purpose
+        What the masks are (:data:`PURPOSES`), as the user chose the output; None when not
+        stated (and for a batch of a version 1 record).
     """
 
     batch_id: str
@@ -126,10 +129,11 @@ class SegmentationBatch:
     run_manifest_sha256: str
     images: tuple[SegmentedImage, ...] = ()
     model_file: str | None = None
+    purpose: str | None = None
 
     def __post_init__(self) -> None:
         """Refuse a batch that could not be read back (the same checks as reading)."""
-        _batch(self.to_dict())
+        check_batch(self.to_dict())
 
     def to_dict(self) -> dict[str, Any]:
         """Return the batch as the JSON object kept in the file."""
@@ -147,6 +151,7 @@ class SegmentationBatch:
             "device": self.device,
             "run_folder": self.run_folder,
             "run_manifest_sha256": self.run_manifest_sha256,
+            "purpose": self.purpose,
             "images": [
                 {
                     "image": i.image,
@@ -159,9 +164,15 @@ class SegmentationBatch:
         }
 
     @classmethod
-    def from_dict(cls, data: object) -> SegmentationBatch:
-        """Build a batch from a JSON object, checking all of it (:class:`SegmentationError`)."""
-        data = _batch(data)
+    def from_dict(cls, data: object, version: int = RECORD_VERSION) -> SegmentationBatch:
+        """Build a batch of a record ``version`` from a JSON object, checking all of it.
+
+        Raises
+        ------
+        SegmentationError
+            As :func:`read_record`.
+        """
+        data = check_batch(data, version)
         model = data["model"]
         return cls(
             batch_id=data["batch_id"],
@@ -175,6 +186,7 @@ class SegmentationBatch:
             device=data["device"],
             run_folder=data["run_folder"],
             run_manifest_sha256=data["run_manifest_sha256"],
+            purpose=data.get("purpose"),
             images=tuple(
                 SegmentedImage(i["image"], i["status"], i["message"], i["mask_sha256"])
                 for i in data["images"]
@@ -204,7 +216,7 @@ class SegmentationRecord:
 
     def __post_init__(self) -> None:
         """Refuse a record that could not be read back (the same checks as reading)."""
-        _check(self.to_dict())
+        check_record_data(self.to_dict())
 
     def to_dict(self) -> dict[str, Any]:
         """Return the record as the JSON object written to the file."""
@@ -224,9 +236,11 @@ class SegmentationRecord:
             For an unknown ``record_version``, a missing or unknown key, a value of the wrong
             type or outside its allowed set, a batch ID twice, or an image twice in a batch.
         """
-        data = _check(data)
+        data = check_record_data(data)
+        version = data["record_version"]
         return cls(
-            data["mask_type"], tuple(SegmentationBatch.from_dict(b) for b in data["batches"])
+            data["mask_type"],
+            tuple(SegmentationBatch.from_dict(b, version) for b in data["batches"]),
         )
 
     def latest(self, image: str) -> tuple[SegmentationBatch, SegmentedImage] | None:
@@ -239,168 +253,6 @@ class SegmentationRecord:
                 if entry.image == image and entry.status == "written":
                     return batch, entry
         return None
-
-
-_KEYS = frozenset({"record_version", "mask_type", "batches"})
-_BATCH_KEYS = frozenset(
-    {
-        "batch_id",
-        "tool",
-        "tool_version",
-        "model",
-        "parameters",
-        "channel_ids",
-        "device",
-        "run_folder",
-        "run_manifest_sha256",
-        "images",
-    }
-)
-_MODEL_KEYS = frozenset({"name", "file", "sha256"})
-_IMAGE_KEYS = frozenset({"image", "status", "message", "mask_sha256"})
-
-
-def _check(data: object) -> dict[str, Any]:
-    """Return ``data`` if it is a version 1 record, else refuse (module docstring)."""
-    if not isinstance(data, dict):
-        raise SegmentationError("The segmentation record is not a JSON object.")
-    version = data.get("record_version")
-    if version != RECORD_VERSION or isinstance(version, bool):
-        raise SegmentationError(
-            f"The segmentation record has version {version!r}; this release reads version "
-            f"{RECORD_VERSION} only. Segment again with this release, or use the release "
-            "that wrote it."
-        )
-    _keys(data, _KEYS, "the record")
-    check_mask_type(data["mask_type"])
-    if not isinstance(data["batches"], (list, tuple)):
-        raise SegmentationError("batches must be a list.")
-    for batch in data["batches"]:
-        _batch(batch)
-    ids = [b["batch_id"] for b in data["batches"]]
-    if len(set(ids)) != len(ids):
-        raise SegmentationError("The record names a batch ID twice.")
-    return data
-
-
-def _batch(data: object) -> dict[str, Any]:
-    """Return ``data`` if it is a valid batch, else refuse."""
-    data = _keys(data, _BATCH_KEYS, "a batch")
-    for key in ("batch_id", "tool", "tool_version", "run_folder"):
-        _text(data[key], key)
-    _hash(data["run_manifest_sha256"], "run_manifest_sha256")
-    if data["device"] not in DEVICES:
-        raise SegmentationError(
-            f"device must be one of {', '.join(DEVICES)}, not {data['device']!r}."
-        )
-    if not isinstance(data["parameters"], dict):
-        raise SegmentationError("parameters must be a JSON object.")
-    try:
-        json.dumps(data["parameters"], allow_nan=False)
-    except (TypeError, ValueError) as exc:
-        raise SegmentationError(f"parameters must be plain JSON values ({exc}).") from None
-    _model(data["model"])
-    ids = data["channel_ids"]
-    if not isinstance(ids, (list, tuple)) or not ids:
-        raise SegmentationError("channel_ids must list at least one channel ID.")
-    for channel_id in ids:
-        _text(channel_id, "a channel ID")
-    if len(set(ids)) != len(ids):
-        raise SegmentationError("channel_ids names a channel twice.")
-    if not isinstance(data["images"], (list, tuple)):
-        raise SegmentationError("images must be a list.")
-    for entry in data["images"]:
-        _image(entry)
-    seen: set[str] = set()
-    repeated: set[str] = set()
-    for entry in data["images"]:
-        (repeated if entry["image"] in seen else seen).add(entry["image"])
-    twice = sorted(repeated)
-    if twice:
-        raise SegmentationError(
-            f"The batch {data['batch_id']!r} has more than one entry for {', '.join(twice)}; "
-            "an image has one status in a batch."
-        )
-    return data
-
-
-def _keys(data: object, expected: frozenset[str], what: str) -> dict[str, Any]:
-    """Return ``data`` if it is an object with exactly the ``expected`` keys, else refuse."""
-    if not isinstance(data, dict):
-        raise SegmentationError(f"{what} must be a JSON object.")
-    missing, extra = sorted(expected - data.keys()), sorted(data.keys() - expected)
-    if missing or extra:
-        found = [f"missing {', '.join(missing)}"] * bool(missing)
-        found += [f"unknown {', '.join(map(str, extra))}"] * bool(extra)
-        raise SegmentationError(f"{what} has the wrong keys: {'; '.join(found)}.")
-    return data
-
-
-def _text(value: object, what: str) -> None:
-    """Refuse anything but a non-empty string."""
-    if not isinstance(value, str) or not value.strip():
-        raise SegmentationError(f"{what} must be a non-empty text, not {value!r}.")
-
-
-def _hash(value: object, what: str) -> None:
-    """Refuse anything but 64 lowercase hexadecimal characters."""
-    if not isinstance(value, str) or not _SHA256.fullmatch(value):
-        raise SegmentationError(f"{what} must be a SHA-256 (64 lowercase hexadecimal digits).")
-
-
-def _model(model: object) -> None:
-    """Refuse a model entry without a name and a SHA-256 (a file or None)."""
-    model = _keys(model, _MODEL_KEYS, "model")
-    _text(model["name"], "the model name")
-    _hash(model["sha256"], "the model sha256")
-    if model["file"] is not None:
-        _text(model["file"], "the model file")
-
-
-def _image(entry: object) -> None:
-    """Refuse an entry with an unknown status, a failure without a message, or a bad hash."""
-    entry = _keys(entry, _IMAGE_KEYS, "an image entry")
-    _text(entry["image"], "the image path")
-    if entry["status"] not in STATUSES:
-        raise SegmentationError(
-            f"status must be one of {', '.join(STATUSES)}, not {entry['status']!r}."
-        )
-    if not isinstance(entry["message"], str):
-        raise SegmentationError("an image entry's message must be a text.")
-    if entry["status"] == "failed" and not entry["message"].strip():
-        raise SegmentationError(f"{entry['image']} failed without a message; say why.")
-    if entry["status"] == "written":
-        _hash(entry["mask_sha256"], f"the mask_sha256 of {entry['image']}")
-    elif entry["mask_sha256"] is not None:
-        raise SegmentationError(
-            f"{entry['image']} is {entry['status']}, so it has no mask_sha256 of its own."
-        )
-
-
-def check_mask_type(mask_type: str) -> None:
-    """Refuse a mask type that preprocessing would refuse, or that is not one folder name.
-
-    The rules are the ones the masks step applies to a discovered type: text with no leading
-    or trailing whitespace that does not read as a missing value in tables (``NA``, ``nan``,
-    ...) (:func:`.discovery.check_identity_text`), in Unicode NFC (never converted), and the
-    name of one folder (no separator, not ``.`` or ``..``).
-
-    Raises
-    ------
-    SegmentationError
-        Naming what is wrong.
-    """
-    try:
-        check_identity_text(mask_type, "mask type")
-    except IdentityError as exc:
-        raise SegmentationError(f"{exc}. Choose another mask type.") from None
-    if not is_nfc(mask_type):
-        raise SegmentationError(
-            f"The mask type {mask_type!r} is not in Unicode NFC form (an accent stored as a "
-            "separate character). Retype it, or choose another mask type."
-        )
-    if mask_type in {".", ".."} or Path(mask_type).name != mask_type or "\\" in mask_type:
-        raise SegmentationError(f"{mask_type!r} is not a mask type: it names one folder.")
 
 
 def check_mask_type_folder(masks_root: str | Path, mask_type: str) -> None:

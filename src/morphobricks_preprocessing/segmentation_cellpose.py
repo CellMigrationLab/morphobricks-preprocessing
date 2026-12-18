@@ -429,6 +429,7 @@ def _batch(job: SegmentationJob, batch_id: str, images: list[SegmentedImage]) ->
         run_folder=os.fspath(job.inputs.output_folder),
         run_manifest_sha256=job.run_manifest_sha256,  # pinned, never the file's now (aq B2)
         images=tuple(images),
+        purpose=job.output,  # the output chosen, cells or nuclei; None when none was stated
     )
 
 

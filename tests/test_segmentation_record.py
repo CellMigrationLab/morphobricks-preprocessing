@@ -67,7 +67,7 @@ def test_the_record_round_trips_through_its_file(tmp_path):
     path = write_record(tmp_path, "Cells", first)
     assert path == tmp_path / "Cells" / RECORD_FILENAME
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["record_version"] == 1 and [b["batch_id"] for b in data["batches"]] == [
+    assert data["record_version"] == 2 and [b["batch_id"] for b in data["batches"]] == [
         first.batch_id
     ]
     original = SegmentationRecord("Cells", (first,))
@@ -161,7 +161,7 @@ def test_the_same_batch_id_in_a_file_twice_is_refused(tmp_path):
 
 def test_an_unknown_record_version_is_refused(tmp_path):
     path = write_record(tmp_path, "Cells", batch())
-    for version in (2, 0, "1", True, None):
+    for version in (3, 0, "1", "2", True, None):
         data = json.loads(path.read_text(encoding="utf-8"))
         data["record_version"] = version
         path.write_text(json.dumps(data), encoding="utf-8")

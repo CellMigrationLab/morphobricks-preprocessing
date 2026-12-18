@@ -55,7 +55,7 @@ from .he_tissue_tiled import (
     tiled_plan,
     whole_plane_estimate,
 )
-from .he_tissue_tiles import check_unchanged, output_digest, source_passes, write_tiles
+from .he_tissue_tiles import check_unchanged, output_digest, source_passes, write_compressed
 from .lineage_schema import BM15_LINE_KEYS, EXPERIMENT_ROOT
 from .mask_lineage import digest_record, publish_file, roll_back_pending
 from .planes import DEFAULT_MEMORY_LIMIT, PlaneReadError
@@ -219,7 +219,7 @@ def _tiled_mask(
     totals: list = []
 
     def write(temporary: object) -> None:
-        totals.append(write_tiles(temporary, reader, found, record, plan, facts.white))
+        totals.append(write_compressed(temporary, reader, found, record, plan, facts.white))
 
     def finish(temporary: object) -> Mapping[str, Any]:
         check_unchanged(run, found, "while it was read")

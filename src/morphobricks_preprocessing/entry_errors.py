@@ -31,6 +31,7 @@ OUTPUT_PLACE = "ENTRY_OUTPUT_PLACE"
 OUTPUT_EXISTS = "ENTRY_OUTPUT_EXISTS"
 OUTPUT_INCOMPLETE = "ENTRY_OUTPUT_INCOMPLETE"
 IDENTITY_UNCERTAIN = "ENTRY_IDENTITY_UNCERTAIN"
+MASK_OTHER_RULE = "ENTRY_MASK_OTHER_RULE"
 ENTRY_CODES = (
     SETTING_MISSING,
     SETTING_INVALID,
@@ -38,8 +39,10 @@ ENTRY_CODES = (
     OUTPUT_EXISTS,
     OUTPUT_INCOMPLETE,
     IDENTITY_UNCERTAIN,
+    MASK_OTHER_RULE,
 )
-"""Every code of the family, in the order of ADR 0007's table."""
+"""Every code of the family, in the order of ADR 0007's table (``ENTRY_MASK_OTHER_RULE``
+added 6 December 2026 by ADR 0015 I4)."""
 
 UNCERTAIN_CODE = "code"
 """ADR 0007 ``ENTRY_IDENTITY_UNCERTAIN`` cases (a)-(c): the installed code."""
@@ -311,4 +314,37 @@ def entry_identity_uncertain(
         f"so it is neither reused nor overwritten. {fix}",
         fix,
         (str(output),),
+    )
+
+
+def entry_mask_other_rule(
+    purpose: str, mask_id: str, rule: str, wanted_rule: str, key: str
+) -> EntryError:
+    """Return ``ENTRY_MASK_OTHER_RULE``: the declared mask of a purpose was made by another rule.
+
+    Spec ADR 0015 I4 (ADR 0007's catalogue since 6 December 2026): a registered mask of the
+    purpose the run needs exists, but it was made by ``rule`` and this run would make it with
+    ``wanted_rule``; it is never substituted silently. Raised before any pixel is read.
+
+    Parameters
+    ----------
+    purpose
+        The purpose the run needs (``tissue_region``, ``cells``, ``nuclei`` or ``fibres``).
+    mask_id
+        The declared registered mask of that purpose.
+    rule, wanted_rule
+        The rule that made it, and the rule this run would use.
+    key
+        The setting that names a mask (``<section>.<key>``, for example ``run.region_mask``).
+    """
+    fix = (
+        f'Name the mask in the settings ({key} = "{mask_id}") to use it, or generate a new mask '
+        f"with {wanted_rule} under another mask ID."
+    )
+    return EntryError(
+        MASK_OTHER_RULE,
+        f"{MASK_OTHER_RULE}: the run needs a {purpose} mask; {mask_id} was made by {rule} and "
+        f"this run would make it with {wanted_rule}. {fix} {_NOTHING}",
+        fix,
+        (mask_id, key),
     )

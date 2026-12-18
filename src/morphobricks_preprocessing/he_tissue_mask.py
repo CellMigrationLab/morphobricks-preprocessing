@@ -32,8 +32,9 @@ white (:func:`.he_tissue_rule.plane_white`, :func:`.he_tissue_rule.measured_pixe
 HED matrix is only looked up by the preset's own name for it, to hash it into the rule record.
 
 **Output and publication.** The file goes to ``<masks folder>/<output mask ID>/<the image's
-folders>/<position ID>.tif`` with its line of ``mask_lineage.jsonl`` (the BM15 schema,
-:mod:`.lineage_schema`), published by :func:`.mask_lineage.publish_output`. An all-zero mask is
+folders>/<position ID>.tif``, deflate-compressed (:mod:`.mask_tiff`; Spec ADR 0015 I3), with
+its line of ``mask_lineage.jsonl`` (the BM15 schema, :mod:`.lineage_schema`, with ``purpose =
+"tissue_region"``), published by :func:`.mask_lineage.publish_output`. An all-zero mask is
 written as computed (a valid empty region). The mask is a **region**: declare it
 ``representation = "binary"``, run preprocessing and the masks step again, and request it as a
 region; in memory, never pass it as cell-mode labels (it would be one object, label 1).
@@ -42,8 +43,9 @@ region; in memory, never pass it as cell-mode labels (it would be one object, la
 a no-op returning it, only when both lines are ``reusable`` (both code identities verified),
 they are equal in every key except ``output.content_sha256`` and ``fractions``, and the file
 still has its digest. Anything else is refused, never overwritten: another source, code
-identity, library version or rule record (a provisional and a frozen record included), and
-every unverified line. Freezing a rule therefore needs a **new output mask ID**.
+identity, library version or rule record (a provisional and a frozen record included), every
+unverified line, and a line written before ADR 0015 I3 (no ``purpose``). Freezing a rule
+therefore needs a **new output mask ID**.
 """
 
 from __future__ import annotations
@@ -75,7 +77,13 @@ from .he_tissue_rule import (
 )
 from .he_tissue_run_facts import override_record, pixel_size_record
 from .he_tissue_tiled import refuse_whole_plane, whole_plane_estimate
-from .lineage_schema import BM15_LINE_KEYS, CODE_KEYS, EXPERIMENT_ROOT, rule_sha256
+from .lineage_schema import (
+    BM15_LINE_KEYS,
+    CODE_KEYS,
+    EXPERIMENT_ROOT,
+    OPERATION_PURPOSES,
+    rule_sha256,
+)
 from .mask_conversion import _digest_of, output_target
 from .mask_lineage import (
     LineageLine,
@@ -399,7 +407,7 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
         raise _collision(relative, _differences(existing.record, line))
     output = computed.preview.components.keep.astype(np.uint8)
     roll_back_pending(run.masks_root, relative)
-    publish_output(run.masks_root, relative, output, line)
+    publish_output(run.masks_root, relative, output, line, compressed=True)
     return published_result(run, found.relative_path, relative)
 
 
@@ -535,6 +543,7 @@ def _planned(
         "source": {"root": EXPERIMENT_ROOT, "image": found.relative_path, "axes": SOURCE_AXES},
         "output": {"root": "masks", "mask_id": output_id, "path": relative, "axes": OUTPUT_AXES},
         "operation": OPERATION,
+        "purpose": OPERATION_PURPOSES[OPERATION],
         "rule": record,
         "rule_sha256": rule_sha256(record),
         "code": {key: dict(code[key]) for key in CODE_KEYS},

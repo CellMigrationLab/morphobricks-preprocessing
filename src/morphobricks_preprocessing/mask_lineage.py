@@ -46,6 +46,7 @@ from .lineage_schema import (
     check_bm15,
     parse_line,
 )
+from .mask_tiff import write_array
 
 LINEAGE_FILENAME = "mask_lineage.jsonl"
 """The lineage file of one mask-type folder: one JSON line per output file."""
@@ -272,7 +273,12 @@ def read_written(path: Path, axes: str) -> np.ndarray:
 
 
 def publish_output(
-    masks_root: Path, relative: str, pixels: np.ndarray, record: Mapping[str, object]
+    masks_root: Path,
+    relative: str,
+    pixels: np.ndarray,
+    record: Mapping[str, object],
+    *,
+    compressed: bool = False,
 ) -> None:
     """Publish one output file and its lineage line (steps (1)-(3) above).
 
@@ -290,6 +296,9 @@ def publish_output(
         The array to write, in the stored axis order ``record["output"]["axes"]``.
     record
         The lineage record; its ``output.content_sha256`` must be the digest of ``pixels``.
+    compressed
+        False: an uncompressed TIFF (the conversions, BM12). True: a ``uint8`` ``(Y, X)``
+        region mask, deflate-compressed by :func:`.mask_tiff.write_array` (Spec ADR 0015 I3).
 
     Raises
     ------
@@ -302,7 +311,10 @@ def publish_output(
     axes = str(record["output"]["axes"])
 
     def write(temporary: Path) -> None:
-        tifffile.imwrite(temporary, pixels, photometric="minisblack", metadata={"axes": axes})
+        if compressed:
+            write_array(temporary, pixels)
+        else:
+            tifffile.imwrite(temporary, pixels, photometric="minisblack", metadata={"axes": axes})
 
     def finish(temporary: Path) -> Mapping[str, object]:
         if (
