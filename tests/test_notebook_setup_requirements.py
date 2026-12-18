@@ -40,7 +40,7 @@ def test_normalization_of_another_version_is_installed_at_the_pin(cell_1, monkey
     state = cell_1
     monkeypatch.delitem(sys.modules, "morphobricks_normalization", raising=False)  # no restart
     url, commit = state.normalization
-    state.versions[NORMALIZATION] = "0.12.0"
+    state.versions[NORMALIZATION] = "0.11.0"
     state.direct_urls[NORMALIZATION] = git_record("3" * 40, url)
     state.start(INSTALL)
     _installed_target(state)

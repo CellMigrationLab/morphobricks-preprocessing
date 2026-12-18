@@ -245,7 +245,9 @@ v0.5.1: no run before v0.5.1 is read.)
 
 - **morphobricks-normalization is pinned to its release v0.12.0** (commit `b861476f4d4851a3c18ecc5793de9124edbb0ccf`,
   the merge commit the annotated tag v0.12.0 names), in the core dependencies and the `he-mask`
-  extra; before, the pin was the commit `eaa3e08` of the v0.11 line.
+  extra; before, the pin was the commit `eaa3e08` of the v0.11 line. The histogram-parts reader
+  (`REVIEWED_NORMALIZATION`) is reviewed for 0.12.0: normalization's private row checks, digest
+  serialisers and merge are unchanged since v0.11.0.
 
 - **A run folder made by a newer preprocessing is refused (owner decisions of 16 and 17 December
   2026, Spec ADR 0007 A14, Q-A14).** `run`, its plan and the mask step stop before anything is
