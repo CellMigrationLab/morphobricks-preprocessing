@@ -6,6 +6,22 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## Unreleased
+
+### Changed
+
+- **Opening a run of another version says what to do for each case (#751; Spec ADR 0007
+  A14a-d).** `RunInputs.open`, `read_manifest` and the histogram table readers give A14's
+  `RUN_FOLDER_VERSION` messages, word for word: a newer run manifest, histogram table,
+  conversion record or run report says to update first and not to run this preprocessing into
+  the folder; an older (or unreadable-version) run manifest or run report says to run again
+  into the same folder, the description is kept and everything else must be given again; an
+  older histogram table says to run again, the description and settings are kept; an older
+  conversion record says to convert the original images again into a new folder. The code,
+  `paths`, `reason` and the order of the checks are unchanged; `read_manifest`'s
+  `ManifestVersionError` now carries the same text. A corrupt or missing manifest is refused as
+  before. Contract §9, §21.1.
+
 ## v0.11.0 (18 December 2026)
 
 ### Added
@@ -255,17 +271,6 @@ v0.5.1: no run before v0.5.1 is read.)
   (`RUN_FOLDER_VERSION`, with A14's message: update first, do not run this preprocessing into the
   folder). The preprocessing release a run records is not compared. Same and older runs work as
   before. Contract §9.2.
-- **Opening a run of another version says what to do for each case (#751; Spec ADR 0007
-  A14a-d).** `RunInputs.open`, `read_manifest` and the histogram table readers give A14's
-  `RUN_FOLDER_VERSION` messages, word for word: a newer run manifest, histogram table,
-  conversion record or run report says to update first and not to run this preprocessing into
-  the folder; an older (or unreadable-version) run manifest or run report says to run again
-  into the same folder, the description is kept and everything else must be given again; an
-  older histogram table says to run again, the description and settings are kept; an older
-  conversion record says to convert the original images again into a new folder. The code,
-  `paths`, `reason` and the order of the checks are unchanged; `read_manifest`'s
-  `ManifestVersionError` now carries the same text. A corrupt or missing manifest is refused as
-  before. Contract §9, §21.1.
 - **Image QC values no longer depend on the memory limit (owner decision Q4 of 16 December 2026;
   `qc_version` 2).** A plane read in blocks now also counts the pixel pairs and Laplacian
   centres across block edges, and 8- and 16-bit sums are exact, so the same image gives the same
