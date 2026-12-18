@@ -34,6 +34,7 @@ from .axes import AxisMapping, AxisReview
 from .dataset_scan import path_list
 from .description_run_text import physical_issues
 from .discovery import default_output_folder
+from .frame_intervals import image_intervals, interval_warnings
 from .image_type import ImageTypeReview, review_image_type
 from .manifest import RunManifest
 from .physical_check import undeclared_mask_types
@@ -257,7 +258,12 @@ def check_findings(
     if review is not None:
         root = pre.discovery.root
         images = image_chunks(root, review)  # #739
-        chunks = (*check_window_chunks(root, review), *chunk_warnings(images))
+        times = image_intervals(pre.metadata.files, pre.discovery.leaves, review.file_mappings)
+        chunks = (
+            *check_window_chunks(root, review),
+            *chunk_warnings(images),
+            *interval_warnings(times),  # #749
+        )
         kind = review_image_type(pre.metadata, review, declared=published_image_type(output))
     if write:
         extra = [*undeclared, *chunks]

@@ -7,10 +7,11 @@ with, grouped from the run manifest's file entries; nothing is computed but coun
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
+from .frame_intervals import FRAME_INTERVAL_TOLERANCE, interval_lines, interval_rows
 from .manifest_files import FileEntry
-from .report_kit import table_html
+from .report_kit import esc, table_html
 
 MAX_ROWS = 500
 """Rows of the channels table at most; the manifest records them all."""
@@ -22,6 +23,28 @@ def _size(entry: FileEntry, role: str) -> tuple[str, str]:
         if size.role == role and size.value is not None:
             return f"{size.value:g} {size.unit or ''}".strip(), size.source or ""
     return "not recorded", ""
+
+
+def frame_interval_html(report: Mapping) -> str:
+    """Return the time between frames of each image with a T role, from the run's report (#749).
+
+    Empty when the report records none (no image has a T role).
+    """
+    rows = interval_rows(report)
+    if not rows:
+        return ""
+    lines = "".join(f"<li>{esc(line.strip())}</li>" for line in interval_lines(report))
+    note = (
+        "Read from the image metadata, never guessed. Times within "
+        f"{FRAME_INTERVAL_TOLERANCE:.0%} of each other count as the same; images and conditions "
+        "with different times are the warning different_frame_intervals (the run goes on). "
+        "An image without a recorded time is not compared."
+    )
+    return (
+        f"<h3>Time between frames</h3><ul>{lines}</ul>"
+        + table_html(("image", "frames", "time between frames", "from"), rows, numeric=(1,))
+        + f'<p class="note">{esc(note)}</p>'
+    )
 
 
 def calibrated(files: Sequence[FileEntry]) -> int:

@@ -28,6 +28,7 @@ from xml.etree import ElementTree
 import tifffile
 
 # The shared unit rule (contract §16), re-exported where it was before its own module.
+from .frame_times import plane_steps
 from .length_units import _MICROMETERS, _SPACE_UNITS, to_micrometers
 from .length_units import SPACE_UNITS as SPACE_UNITS
 from .length_units import UnsupportedUnitError as UnsupportedUnitError
@@ -95,6 +96,13 @@ class PhysicalSizes:
         are None (never substituted), and the folder check names the image
         (``invalid_physical_calibration``, issue #94). For information only, not part of
         equality.
+    time_from
+        Where the time step ``t`` comes from (``"OME TimeIncrement"``, ``"ImageJ finterval"``,
+        ``"OME-NGFF scale"``); None without one. For information only, not part of equality.
+    delta_t
+        The shortest, mean and longest time between frames in seconds from an OME-TIFF's
+        ``Plane`` ``DeltaT`` (:func:`.frame_times.plane_steps`, #749); None when not given.
+        For information only, not part of equality.
 
     Two sizes are equal when their sizes, ``space_unit`` and resolved units are.
     """
@@ -110,6 +118,8 @@ class PhysicalSizes:
     z_unit: str | None = None
     unsupported_units: tuple[tuple[str, str], ...] = ()
     invalid: str | None = None
+    time_from: str | None = None
+    delta_t: tuple[float, float, float] | None = None
 
     def _space_units(self) -> tuple[str | None, str | None, str | None]:
         """Return the units of X, Y and Z, each falling back to ``space_unit``."""
@@ -469,7 +479,12 @@ def ngff_physical_sizes(multiscale: dict, axes: str) -> PhysicalSizes:
         t_unit,
         [*_unsupported({letter: sizes[letter][0] for letter in "XYZ"}, written), *t_unsupported],
     )
-    return _with_invalid(found, [invalid])
+    return _with_invalid(_timed(found, "OME-NGFF scale"), [invalid])
+
+
+def _timed(sizes: PhysicalSizes, source: str, delta_t: tuple | None = None) -> PhysicalSizes:
+    """Return ``sizes`` with where its time step comes from and the frame times (#749)."""
+    return replace(sizes, time_from=source if sizes.t is not None else None, delta_t=delta_t)
 
 
 def _with_invalid(sizes: PhysicalSizes, problems: Sequence[str | None]) -> PhysicalSizes:
@@ -532,6 +547,7 @@ def _ome_sizes(xml: str) -> PhysicalSizes:
         time_unit,
         [*_unsupported(sizes, written), *step_unit],
     )
+    found = _timed(found, "OME TimeIncrement", plane_steps(pixels))
     return _with_invalid(found, [problem for _, problem in read.values()])
 
 
@@ -570,4 +586,4 @@ def _imagej_sizes(tif: tifffile.TiffFile) -> PhysicalSizes:
     named = [problem for axis, (_, problem) in read.items() if units[axis] or written[axis]]
     unit = next((_written(given[a]) for a in "XY" if units[a]), None)
     lost = _missing_resolution(page.tags, unit) if unit else None
-    return _with_invalid(found, [*named, lost, step[1]])
+    return _with_invalid(_timed(found, "ImageJ finterval"), [*named, lost, step[1]])

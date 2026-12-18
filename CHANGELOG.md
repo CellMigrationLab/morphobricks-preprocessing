@@ -10,6 +10,17 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The time between frames is reported, and differences are flagged without stopping the run
+  (#749; owner request of 17 December 2026).** For every image read with a T role, the report
+  gives the time between frames as the metadata record it (OME `TimeIncrement`, ImageJ
+  `finterval`, the OME-Zarr scale of the t axis), where it comes from, and, for an OME-TIFF with
+  `Plane` `DeltaT`, whether the frames are regular (their shortest, mean and longest spacing; the
+  mean is the time between frames when no step is stated). An image without a recorded time is
+  said plainly, never guessed and never compared; single-frame images have none. `check` and
+  `run` warn `different_frame_intervals` when images of one condition (naming the repeat
+  folders of each time) or conditions differ by more than 1 % of the larger time; the run goes
+  on. `frame_intervals` in `discovery_report.json` (only when some image has a T role), a line
+  of `discovery_report.txt` and a table of *The data* in `report.html`.
 - **OME-Zarr chunks that are not stored are counted, not read as zeros in silence (#739; owner
   decision of 16 December 2026).** zarr reads such a chunk as the fill value. Writers usually leave
   out empty regions, but a bad copy loses chunks too. `check` and `run` warn `missing_zarr_chunks`,

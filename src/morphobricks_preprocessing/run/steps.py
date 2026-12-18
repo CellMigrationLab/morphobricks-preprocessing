@@ -21,6 +21,7 @@ from ..dataset import check_dataset
 from ..design import DesignTable, design_issues, reconcile_design
 from ..discovery_report import RunOutcome
 from ..fingerprint import unchanged_confirmation
+from ..frame_intervals import image_intervals, interval_warnings
 from ..image_qc_table import QcRow
 from ..image_type import ImageTypeReview, image_type_issues, review_image_type
 from ..manifest import FileEntry, NarrowRange, RunManifest, RunSettings
@@ -152,6 +153,9 @@ def header_checks(
     # OME-Zarr chunks with no file, read as the fill value: counted, never refused (#739).
     chunks = () if has_errors(issues) else image_chunks(root, review)
     issues.extend(chunk_warnings(chunks))
+    # The time between frames compared within and between conditions: never refused (#749).
+    leaves, files = pre.discovery.leaves, pre.metadata.files
+    issues.extend(interval_warnings(image_intervals(files, leaves, review.file_mappings)))
     return Checked(review, type_review, design, issues, bins, image_chunks=chunks)
 
 
