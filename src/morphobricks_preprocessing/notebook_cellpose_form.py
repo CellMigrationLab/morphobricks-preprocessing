@@ -389,6 +389,9 @@ class CellposeNotebook(CellposeWorkflow):
         once a model is loaded.
         """
         image = widgets.Dropdown(options=[], description="Image", layout=FIELD, style=STYLE)
+        time_point = widgets.BoundedIntText(
+            value=1, min=1, max=1_000_000, description="Time point", layout=FIELD, style=STYLE
+        )
         cards = [
             ui.card(
                 "Example image",
@@ -397,6 +400,11 @@ class CellposeNotebook(CellposeWorkflow):
                     ui.help_text(
                         "Every image of the run, by its path in the run; it starts on the first "
                         "image without a mask. Nothing is written."
+                    ),
+                    time_point,
+                    ui.help_text(
+                        "For a time-lapse: the time point shown, from 1. Each time point is "
+                        "segmented on its own. Leave 1 for other images."
                     ),
                 ],
             )
@@ -410,8 +418,8 @@ class CellposeNotebook(CellposeWorkflow):
             cards,
             "Preview",
             "eye",
-            lambda: self._preview_from_form(image.value or ""),
-            {"preview_image": image},
+            lambda: self._preview_from_form(image.value or "", time_point.value),
+            {"preview_image": image, "preview_time_point": time_point},
         )
         # Under the button's output (the model's loading), the last Preview's result only.
         form.body.children = [*form.body.children, self.preview_box]
@@ -422,7 +430,7 @@ class CellposeNotebook(CellposeWorkflow):
         if "preview" not in self.forms:
             super()._mount_preview()
 
-    def _preview_from_form(self, image: str) -> None:
+    def _preview_from_form(self, image: str, time_point: int = 1) -> None:
         """Press of **Preview**: take the last result off first, then load if needed and preview.
 
         Cleared before the model is checked or loaded, so a refused or failed load leaves no
@@ -430,7 +438,7 @@ class CellposeNotebook(CellposeWorkflow):
         """
         self.clear_preview()
         self._previewed_with = None
-        self._with_form_settings(lambda: self._preview_and_note(image))
+        self._with_form_settings(lambda: self._preview_and_note(image, time_point))
 
     def segment_form(self) -> StepForm:
         """Show the form of cell 7: overwrite (off by default) and the button that segments."""
@@ -462,9 +470,9 @@ class CellposeNotebook(CellposeWorkflow):
         )
         return self._keep("segment", form)
 
-    def _preview_and_note(self, image: str) -> None:
-        """Preview ``image``, then keep what it used, for the Segment step's line."""
-        self.preview(image)
+    def _preview_and_note(self, image: str, time_point: int = 1) -> None:
+        """Preview ``image`` (at ``time_point``), then keep what it used, for Segment's line."""
+        self.preview(image, time_point)
         model = self.forms.get("model")
         self._previewed_with = None if model is None else used(model.fields)
         self._refresh_summary()

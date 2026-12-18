@@ -109,7 +109,8 @@ def test_the_notebook_is_an_introduction_and_seven_explained_code_cells():
     for text in (
         "Cellpose 4.2.1.1",
         "Hugging Face",
-        "2D images only",
+        "one time point at a time",
+        "more than one Z plane fails",
         "at most three",
         "native scale",
     ):

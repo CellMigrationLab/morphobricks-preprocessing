@@ -10,6 +10,23 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **Cellpose segments time-lapses, one time point at a time (#744).** `workflow.segment_dataset`
+  and the two Cellpose notebooks refused every image with more than one time point, although the
+  run and the mask step accept time-lapses. Each time point is now segmented on its own and
+  written as one plane of the image's mask: one `int32` TIFF page per time point, axes named
+  `TYX`, so `register_masks`, the rerun and `validate_masks` need no `mask_axes`. The planes are
+  segmented and compressed one at a time (one plane in memory, whatever the number of time
+  points), into a temporary file finished before the type's write lock is taken; the image is
+  recorded once all its planes are written, so a stopped batch starts it again from its first
+  time point. Labels are not linked across time points (not tracks); the record's entry says so
+  in its `message`, with the number of time points (`record_version` stays 1).
+  `segment_dataset` and `run_batch` take `plane_progress(image, done, time points)`; the
+  notebooks' progress line names the time point, Preview has a **Time point** field, and *Open
+  the run* counts the time-lapses. `write_mask` takes a `(T, Y, X)` array or an iterable of
+  planes for a time-lapse. Images with more than one Z plane are still refused, with a message
+  that says only Z stacks are unsupported (#438). `segmentation_cellpose.non_2d_images` is
+  replaced by `z_stack_images` and `time_lapse_images`; the label checks moved to
+  `segmentation_mask_stack` (`segmentation_handoff.INT32_MAX` is still there). Contract §15.5.
 - **OME-Zarr chunks that are not stored are counted, not read as zeros in silence (#739; owner
   decision of 16 December 2026).** zarr reads such a chunk as the fill value. Writers usually leave
   out empty regions, but a bad copy loses chunks too. `check` and `run` warn `missing_zarr_chunks`,

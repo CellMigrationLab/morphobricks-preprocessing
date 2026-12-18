@@ -486,14 +486,14 @@ def test_a_failed_image_does_not_stop_the_batch_and_the_next_batch_lists_it(run,
     assert left.relative_path == run.inputs.fovs()[0].relative_path
 
 
-def test_an_image_with_z_or_t_above_one_fails_with_the_2d_message(run, stub):
+def test_an_image_with_z_above_one_fails_with_the_z_stack_message(run, stub):
     fovs = list(run.inputs.fovs())
     deep = dataclasses.replace(fovs[0], z_count=3)
     result = cp.run_batch(make_job(run), fovs=[deep, *fovs[1:]], batch_id="b1")
     status, message = result.rows()[0][1:]
-    assert status == "failed" and "2D only" in message
+    assert status == "failed" and "does not support Z stacks" in message
     assert result.counts()["written"] == len(fovs) - 1
-    assert cp.non_2d_images(run.inputs) == ()
+    assert cp.z_stack_images(run.inputs) == () and cp.time_lapse_images(run.inputs) == ()
 
 
 def test_overwrite_replaces_masks_and_adds_a_batch_without_erasing_the_first(run, stub):

@@ -233,7 +233,9 @@ Derived masks:
   `he_tissue_inspection` (I1, I2), and needs the `he-mask` extra; `he_tissue_array` applies the
   rule to an array with no run. Design: [he-tissue-mask.md](design/he-tissue-mask.md).
 - **Cellpose (optional).** Cellpose is not a dependency. `segmentation_handoff` gives a
-  segmentation tool the images by channel ID and writes its masks; `segmentation_cellpose*`
+  segmentation tool the images by channel ID and writes its masks (`segmentation_mask_stack`
+  checks the labels and builds a time-lapse's `TYX` mask one plane at a time, #744);
+  `segmentation_cellpose*`
   load a pinned model on the named device with no silent substitution, and
   `segmentation_record` keeps `segmentation_record.json`. `dataset_segment.segment_dataset` is
   the headless batch; `cellpose_install` and the `notebook_cellpose*` modules serve the

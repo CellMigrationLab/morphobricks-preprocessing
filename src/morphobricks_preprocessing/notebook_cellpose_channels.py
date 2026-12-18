@@ -44,6 +44,16 @@ def _card(kind: str, title: str, lines: tuple[str, ...] = (), *, raw: bool = Fal
     return widgets.HTML(f"<div class='mb-root'>{status(kind, title, lines, raw=raw)}</div>")
 
 
+def output_mask_types(output: str, mask_type: str, nuclei_mask_type: str = "") -> dict[str, str]:
+    """Return the mask type of each output segmented for ``output`` (two for Both).
+
+    For Both, ``mask_type`` names the cell masks and ``nuclei_mask_type`` the nuclei masks.
+    """
+    if output == cp.BOTH_OUTPUT:
+        return {cp.CELL_OUTPUT: mask_type, cp.NUCLEI_OUTPUT: nuclei_mask_type}
+    return {output: mask_type}
+
+
 @dataclass(frozen=True)
 class MaskTarget:
     """One mask an output makes: what it is, the channels Cellpose reads, and their plan.

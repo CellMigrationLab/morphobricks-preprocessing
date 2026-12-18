@@ -38,8 +38,9 @@ hand-off's own (:mod:`.segmentation_handoff`, :mod:`.segmentation_record`); noth
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -92,9 +93,10 @@ from .segmentation_cellpose_run import (
     check_channel_count,
     check_manifest,
     next_step_line,
-    non_2d_images,
     open_run,
     pinned_manifest,
+    time_lapse_images,
+    z_stack_images,
 )
 from .segmentation_cellpose_settings import (
     BOTH_NEEDS,
@@ -123,6 +125,7 @@ from .segmentation_handoff import (
     stray_backups,
     write_mask,
 )
+from .segmentation_mask_stack import time_lapse_note, time_points
 from .segmentation_record import (
     SegmentationBatch,
     SegmentationError,
@@ -150,7 +153,8 @@ __all__ = [
     "MAX_CHANNELS",
     "channel_coverage",
     "check_channel_count",
-    "non_2d_images",
+    "time_lapse_images",
+    "z_stack_images",
     "next_step_line",
     "open_run",
     "BUILTIN_MODELS",
@@ -337,8 +341,31 @@ class BatchResult:
         return {s: statuses.count(s) for s in ("written", "skipped", NEEDS_ATTENTION, "failed")}
 
 
+def _labels(
+    job: SegmentationJob, fov: Fov, plane_progress: Callable[[str, int, int], None] | None
+) -> np.ndarray | Iterator[np.ndarray]:
+    """Return the labels of one image: one plane, or a time-lapse's planes segmented when asked.
+
+    A time-lapse (#744) is segmented one time point at a time, each on its own, as
+    ``write_mask`` writes its pages, so one plane is in memory at a time;
+    ``plane_progress(image, done, time points)`` is told before each and after the last.
+    """
+    if fov.t_count == 1:
+        return segment_image(job.loaded, job.settings, job.plan.read(fov))
+    told = None if plane_progress is None else partial(plane_progress, fov.relative_path)
+
+    def segment(t: int) -> np.ndarray:
+        return segment_image(job.loaded, job.settings, job.plan.read(fov, t=t))
+
+    return time_points(segment, fov.t_count, told)
+
+
 def _segment_one(
-    job: SegmentationJob, fov: Fov, batch_id: str, entries: list[SegmentedImage]
+    job: SegmentationJob,
+    fov: Fov,
+    batch_id: str,
+    entries: list[SegmentedImage],
+    plane_progress: Callable[[str, int, int], None] | None = None,
 ) -> tuple[SegmentedImage, str]:
     """Segment, write, hash and record one image; return its entry and why to stop (or "").
 
@@ -349,16 +376,18 @@ def _segment_one(
     or recording fails, even by an interrupt (``KeyboardInterrupt``: the notebook's stop button),
     ``write_mask`` rolls the write back under that lock (an overwritten mask restored, a new one
     removed) and the batch stops; an interrupt is raised again. A failure before anything was
-    published is a ``failed`` entry and the batch goes on.
+    published is a ``failed`` entry and the batch goes on. A time-lapse's entry says how many
+    time points its mask has, each segmented on its own (:func:`time_lapse_note`).
     """
     image = fov.relative_path
+    note = time_lapse_note(fov.t_count) if fov.t_count > 1 else ""
     state: dict[str, Any] = {}
     root, kind = job.masks_root, job.mask_type
     strays = frozenset(stray_backups(root, kind))
 
     def commit(path: Path) -> None:  # under the type's write lock, right after the publish
         try:
-            entry = SegmentedImage(image, "written", mask_sha256=mask_sha256(path))
+            entry = SegmentedImage(image, "written", note, mask_sha256(path))
             state["replaced"] = replaced_earlier_mask(root, kind, strays)  # exact, under the lock
             check_newest(root, kind, batch_id, image)
             check_manifest(job.inputs, job.run_manifest_sha256)  # the run opened, still (aq B2)
@@ -376,7 +405,7 @@ def _segment_one(
             raise
 
     try:
-        labels = segment_image(job.loaded, job.settings, job.plan.read(fov))
+        labels = _labels(job, fov, plane_progress)
         write_mask(
             job.masks_root,
             job.mask_type,
@@ -470,6 +499,7 @@ def run_batch(
     *,
     progress: Callable[[int, int, str], None] | None = None,
     batch_id: str | None = None,
+    plane_progress: Callable[[str, int, int], None] | None = None,
 ) -> BatchResult:
     """Segment images one at a time, write each mask and record every outcome.
 
@@ -483,7 +513,9 @@ def run_batch(
     its latest recorded entry, else ``needs_attention`` in the table (recorded ``skipped`` with
     the reason: no provenance, another SHA-256, or not checked).
     Any other image that fails is ``failed`` with the error and the batch goes on. The record is
-    written even when the batch is interrupted, with the images done so far.
+    written even when the batch is interrupted, with the images done so far. A time-lapse is
+    segmented one time point at a time into one mask with a plane per time point, recorded
+    once all its planes are written (an interrupted batch starts it again).
 
     Parameters
     ----------
@@ -495,6 +527,9 @@ def run_batch(
         Called as ``progress(done, total, image)`` before each image and once at the end.
     batch_id
         The record's batch ID; by default :func:`.segmentation_record.new_batch_id`.
+    plane_progress
+        Called as ``plane_progress(image, done, time points)`` before each time point of a
+        time-lapse and once after its last.
 
     Raises
     ------
@@ -529,7 +564,7 @@ def run_batch(
             elif stopped:
                 entries.append(SegmentedImage(image, "failed", f"not started: {stopped}"))
             else:
-                entry, stop = _segment_one(job, fov, started, entries)
+                entry, stop = _segment_one(job, fov, started, entries, plane_progress)
                 entries.append(entry)
                 if stop:
                     stopped = f"the batch stopped at {image}: {stop}"

@@ -425,6 +425,9 @@ whose channels include `ACTIN` and `DNA`. It goes the whole way: segment the cel
 folder, and validate the masks. Every choice is yours and recorded: the channels and their roles,
 the model, the device and the settings ([Cellpose settings](settings.md#cellpose-settings-cellpose)).
 The device is never replaced: `"cuda"` without a GPU is refused, not run on the CPU.
+A time-lapse is segmented one time point at a time, each on its own, into one mask with a plane
+per time point (axes `TYX`, so no `mask_axes` is needed); its labels are not linked across time
+points. An image with more than one Z plane fails.
 
 <details>
 <summary><strong>Python — Segment with Cellpose and register the masks</strong></summary>

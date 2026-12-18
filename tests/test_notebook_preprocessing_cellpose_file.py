@@ -58,7 +58,7 @@ def test_an_introduction_five_explained_code_cells_and_the_citation():
         assert cell["metadata"].get("jupyter", {}).get("source_hidden") is True
         assert cell["metadata"].get("cellView") == "form"
     intro = "".join(cells[0]["source"])
-    for text in ("Cellpose 4.2.1.1", "2D images only", "Cells 1 to 3 are exactly those"):
+    for text in ("Cellpose 4.2.1.1", "one time point at a time", "Cells 1 to 3 are exactly those"):
         assert text in intro
 
 
