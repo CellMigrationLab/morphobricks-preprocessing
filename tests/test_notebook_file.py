@@ -152,6 +152,8 @@ RELEASE_CALLS = {
     "ef629dec5751ca204a2c3642f0ab5bd663373e33": "PreprocessingNotebook()",
     # v0.11.0 with normalization v0.12.0: the same call.
     "d158a976b21f4f7ff80f8af8e5e4e57d2934478c": "PreprocessingNotebook()",
+    # v0.11.0 with histogram_parts reviewed for normalization v0.12.0: the same call.
+    "1c252f3c23454dba7ea1f9aa1733be6cda62a618": "PreprocessingNotebook()",
 }
 CHECKOUT_CALL = "PreprocessingNotebook()"
 """The call of this checkout's code (every run described, no ``describe`` argument)."""
