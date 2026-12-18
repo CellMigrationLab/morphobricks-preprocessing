@@ -6,6 +6,8 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## Unreleased
+
 ## v0.11.0 (18 December 2026)
 
 ### Added
