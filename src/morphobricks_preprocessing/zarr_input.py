@@ -192,6 +192,18 @@ def open_ngff(path: str | os.PathLike) -> NgffImage:
     return _level0(group, meta, prefix, image_count)
 
 
+def ngff_level(path: str | os.PathLike, level: int) -> object | None:
+    """Return the array of pyramid level ``level`` of the first image (not read), or None.
+
+    None when the image has fewer levels. Raises as :func:`open_ngff`.
+    """
+    _, group, meta, _ = _image_group(path)
+    datasets = ((meta.get("multiscales") or [{}])[0] or {}).get("datasets") or []
+    if level >= len(datasets):
+        return None
+    return _child(group, str(datasets[level]["path"]), f"the level-{level} array")
+
+
 def ngff_label_names(path: str | os.PathLike) -> tuple[str, ...]:
     """Return the names of the label images of the first image in an OME-Zarr store.
 

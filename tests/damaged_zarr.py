@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from zarr_tree import Unwritten, write_ngff, zarr_major
+from zarr_tree import Unwritten, write_labels, write_ngff, zarr_major
 
 V2 = ("blosc", "zstd", "gzip", "none")
 STORES = [*(f"v2 {c}" for c in V2), *(f"v3 {c}" for c in V2), "v3 shard"]
@@ -72,3 +72,17 @@ def damage(path, how):
         "chunk": lambda: b"\xff" * 40 + content[40:],
     }
     path.write_bytes(made[how]())
+
+
+def labelled_experiment(tmp_path):
+    """Two images in chunks of 64 x 64 (32 each), each with a label image of 64 objects.
+
+    Returns the experiment folder and an output folder beside it.
+    """
+    labels = np.kron(np.arange(1, 65).reshape(8, 8), np.ones((32, 32))).astype(np.uint16)
+    for name in "ab":
+        pixels = np.random.default_rng(1).integers(1, 900, (2, 256, 256)).astype(np.uint16)
+        path = tmp_path / "exp/ctrl/rep1" / f"{name}.ome.zarr"
+        write_ngff(path, pixels, "cyx", chunks=(1, 64, 64))
+        write_labels(path, {"cells": labels}, "yx", chunks=(64, 64))
+    return tmp_path / "exp", tmp_path / "out"

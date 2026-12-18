@@ -51,6 +51,7 @@ from .run.reuse import read_previous
 from .unit_consistency import unit_checked
 from .validation import ValidationIssue, has_errors
 from .window_chunks import check_window_chunks
+from .zarr_missing import chunk_warnings, image_chunks, left_out
 
 
 @dataclass(frozen=True)
@@ -252,12 +253,15 @@ def check_findings(
     if is_published(output):
         pre, layout = described(pre, output)
         undeclared = (*layout, *undeclared_masks(pre, output))
-    chunks, kind, path, refused = (), None, None, None
+    chunks, kind, path, refused, images = (), None, None, None, ()
     if review is not None:
-        chunks = tuple(check_window_chunks(pre.discovery.root, review))
+        root = pre.discovery.root
+        images = image_chunks(root, review)  # #739
+        chunks = (*check_window_chunks(root, review), *chunk_warnings(images))
         kind = review_image_type(pre.metadata, review, declared=published_image_type(output))
     if write:
-        path, refused = write_check_report(pre, output, review, extra=[*undeclared, *chunks])
+        extra = [*undeclared, *chunks]
+        path, refused = write_check_report(pre, output, review, extra, left_out(images))
     return DatasetCheck(
         pre.discovery.root,
         output,

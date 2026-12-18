@@ -10,7 +10,7 @@ the run's own (or recomputed with the recorded settings, and said so).
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from morphobricks_normalization.checks import MIN_REPEATS_JUDGED
@@ -24,6 +24,7 @@ from morphobricks_normalization.issues import (
 
 from .channel_identity_text import channel_identity_summary, not_compared_text
 from .channel_identity_text import describe_settings as identity_limits
+from .discovery_report import left_out_lines
 from .intensity import IMAGE_CODES, IntensityReport, RepeatBox, describe_settings, repeat_boxes
 from .report_kit import esc, table_html, tabs_html
 from .report_page_data import (
@@ -257,9 +258,27 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
         body += "<h3>Files left out</h3>" + table_html(
             ("file",), [(scrub(str(e), inputs.roots),) for e in excluded]
         )
+    body += _left_out(report)
     headline = found + (f"{plural(len(issues), 'warning')}" if issues else "no warning")
     headline += f" and {plural(len(notes), 'note')} recorded." if notes else " recorded."
     return body, findings_chips(len(issues) - errors + missing, errors), headline + unsized
+
+
+def _left_out(report: Mapping) -> str:
+    """Return the OME-Zarr images' chunks probably left out as empty (pyramid rule, #739)."""
+    lines = left_out_lines(report)
+    if not lines:
+        return ""
+    return (
+        "<h3>OME-Zarr chunks not stored</h3><ul>"
+        + "".join(f"<li>{esc(line)}</li>" for line in lines)
+        + "</ul>"
+        + _note(
+            "Writers usually leave out empty regions, and zarr reads them as the fill value. "
+            "These are not warnings: the next pyramid level gives no sign of data there. Chunks "
+            "the next level stores data for may be lost: the warning missing_zarr_chunks."
+        )
+    )
 
 
 def _name(path: str) -> str:

@@ -15,8 +15,9 @@ from pathlib import Path
 
 from ..axes import AxisReview
 from ..axis_review import review_axes
+from ..chunk_counts import MissingChunks
 from ..discovery import check_output_folder, default_output_folder
-from ..discovery_report import RunOutcome, build_report
+from ..discovery_report import RunOutcome, build_report, with_left_out
 from ..validation import ValidationIssue
 from .lock import OutputLockedError, lock_issue, output_lock
 from .output_guard import output_masks_issues
@@ -80,6 +81,7 @@ def write_check_report(
     output_folder: str | os.PathLike | None = None,
     review: AxisReview | None = None,
     extra: Sequence[ValidationIssue] = (),
+    left_out: Sequence[MissingChunks] = (),
 ) -> tuple[Path | None, ValidationIssue | None]:
     """Write the report of ``check`` (status ``"stopped"``) to the output folder.
 
@@ -97,6 +99,8 @@ def write_check_report(
     extra
         Further issues ``check`` found besides the preflight's (an undeclared mask type,
         ``R_MASK_TYPE_NOT_DECLARED``), recorded in the report with them.
+    left_out
+        The OME-Zarr images' chunks probably left out as empty (#739), a line of the report.
 
     Returns
     -------
@@ -120,6 +124,7 @@ def write_check_report(
     output.mkdir(parents=True, exist_ok=True)
     issues = [*pre.issues, *extra]
     report = build_report(pre, output, issues, review=review, outcome=RunOutcome("check"))
+    report = with_left_out(report, left_out)
     try:
         with output_lock(output):
             return write_report(report, output), None
