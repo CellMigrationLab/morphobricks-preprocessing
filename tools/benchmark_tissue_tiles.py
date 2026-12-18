@@ -80,14 +80,13 @@ def one(folder: Path, route: str, rule: str, workers: int, tile: int, sub_window
 
 
 def _peak_rss() -> int:
-    """Return this process's peak resident memory in bytes (``VmHWM``; reset by ``exec``).
+    """Return this process's peak resident memory in bytes (0 when the system gives none)."""
+    from benchmark_memory import peak_rss  # tools/, next to this script
 
-    ``ru_maxrss`` is not used: after ``fork`` it can report the parent's peak.
-    """
-    for line in Path("/proc/self/status").read_text().splitlines():
-        if line.startswith("VmHWM:"):
-            return int(line.split()[1]) * 1024
-    raise RuntimeError("no VmHWM in /proc/self/status (Linux only)")
+    try:
+        return peak_rss()[0]
+    except OSError:
+        return 0
 
 
 def stages() -> dict:
