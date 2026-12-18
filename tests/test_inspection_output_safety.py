@@ -75,6 +75,20 @@ def test_a_full_file_is_never_written_through_a_dangling_link(run, tmp_path):
     assert not target.exists()
 
 
+def test_inspection_json_is_never_written_through_a_dangling_link(run, tmp_path):
+    writer = _full_writer(run, tmp_path)
+    target = tmp_path / "outside.json"
+    folder = tmp_path / "i"
+    folder.mkdir()
+    try:
+        (folder / "inspection.json").symlink_to(target)
+    except OSError:
+        pytest.skip("symbolic links cannot be created here")
+    with pytest.raises(FileExistsError):
+        writer.finish([])
+    assert not target.exists()
+
+
 @pytest.mark.parametrize("linked", ["key", "full", "root"])
 def test_an_inspection_folder_that_is_a_link_is_refused(run, tmp_path, linked):
     writer = _full_writer(run, tmp_path)
