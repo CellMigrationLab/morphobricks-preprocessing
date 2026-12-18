@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -204,7 +205,7 @@ def stop(monkeypatch, at):
 
     def step(name):
         def call(source, target):
-            if FOLDER in str(source) + str(target) and next(count) == at:
+            if FOLDER in Path(source).as_posix() + Path(target).as_posix() and next(count) == at:
                 dead.append(True)
                 raise Stopped
             return real[name](source, target)
@@ -285,7 +286,7 @@ def test_pictures_that_cannot_be_put_in_place_leave_the_folder_as_it_was(run, mo
     real = os.rename
 
     def refused(source, target):
-        if str(target).endswith(KEYS[B].path):
+        if Path(target).as_posix().endswith(KEYS[B].path):
             raise OSError("rename refused")
         return real(source, target)
 

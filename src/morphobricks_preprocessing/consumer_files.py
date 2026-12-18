@@ -144,6 +144,8 @@ def _identity(path: Path, *, last: bool) -> tuple[int, int]:
         raise UnsafeFile(f"{path} is a symbolic link")
     if not last and not stat.S_ISDIR(found.st_mode):
         raise UnsafeFile(f"{path} is not a folder")
+    if last and not stat.S_ISREG(found.st_mode):  # Windows opens no folder to say so
+        raise UnsafeFile(f"{path} is not a regular file")
     if found.st_ino == 0:
         raise UnsafeFile(f"{path}: containment cannot be established (no stable file ID)")
     return found.st_dev, found.st_ino

@@ -156,7 +156,8 @@ def test_the_settings_examples_save_the_same_file_and_run_the_same(tmp_path, mon
             # The edit the page asks for, between the two commands.
             text = (folder / "run.toml").read_text(encoding="utf-8")
             assert text.count('mode = "restart"') == 1
-            (folder / "run.toml").write_text(text.replace('mode = "restart"', 'mode = "full"'))
+            edited = text.replace('mode = "restart"', 'mode = "full"')
+            (folder / "run.toml").write_text(edited, encoding="utf-8", newline="\n")  # as saved
             assert main(second[1:]) == 0
         saved[route] = (folder / "run.toml").read_bytes()
         execution = json.loads((folder / OUTPUT / "run_execution.json").read_text("utf-8"))
