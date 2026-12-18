@@ -105,10 +105,13 @@ def one(folder: Path, route: str, limit: int) -> dict:
 
 
 def _hwm() -> int:
-    for line in Path("/proc/self/status").read_text().splitlines():
-        if line.startswith("VmHWM:"):
-            return int(line.split()[1]) * 1024
-    return 0
+    """Return this process's peak resident memory in bytes (0 when the system gives none)."""
+    from benchmark_memory import peak_rss  # tools/, next to this script
+
+    try:
+        return peak_rss()[0]
+    except OSError:
+        return 0
 
 
 def stages() -> dict:
