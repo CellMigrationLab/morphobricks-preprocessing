@@ -87,6 +87,7 @@ from .narrow_ranges import NarrowRange
 from .projection_run import KEY as PROJECTION_KEY
 from .projection_run import recorded_projection
 from .records_file import unique_object
+from .run_folder_errors import run_folder_version
 from .versions import package_versions as package_versions  # re-exported (moved)
 
 MANIFEST_FILENAME = "run_manifest.json"
@@ -578,7 +579,11 @@ def parse_manifest(raw: bytes, path: str | os.PathLike) -> RunManifest:
             f"The run manifest holds the key {repeated[0]} twice in one object: the file was "
             f"changed. {RERUN}"
         )
-    return RunManifest.from_dict(data)
+    try:
+        return RunManifest.from_dict(data)
+    except ManifestVersionError as exc:  # Spec ADR 0007 A14: the readers' message, for the path
+        refusal = run_folder_version(path, "run manifest", exc.found, READ_VERSIONS_TEXT)
+        raise ManifestVersionError(str(refusal), exc.found) from exc
 
 
 def _object(repeated: list[str], pairs: list[tuple[str, object]]) -> dict:

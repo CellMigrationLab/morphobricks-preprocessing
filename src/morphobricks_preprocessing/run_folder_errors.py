@@ -15,8 +15,8 @@ The family:
   built by :mod:`.run_inputs_stopped`), their texts unchanged;
 - ``RUN_FOLDER_VERSION`` (:func:`run_folder_version`): the run manifest, the histogram table,
   the conversion record or, since the owner's answer to ADR 0007 question 8, the run report of a
-  version this preprocessing does not read; for a newer run manifest, ``run`` uses
-  :func:`run_folder_version_newer` (Spec ADR 0007 A14);
+  version this preprocessing does not read, with Spec ADR 0007 A14's message for the case (a
+  newer file: :func:`run_folder_version_newer`; else by file kind);
 - ``RUN_FOLDER_STALE`` (:func:`run_folder_stale`): a file the run recorded changed, was added
   (``calibration.csv``) or is gone; ``paths`` and ``reason`` say which and how (issue #598), and
   ``reasons`` how for each file: a file only touched (its content SHA-256 the recorded one) is
@@ -40,6 +40,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
+from .manifest_versions import is_later
 from .run_inputs_error import RunInputsError
 
 NOT_A_RUN = "RUN_FOLDER_NOT_A_RUN"
@@ -155,10 +156,42 @@ def run_folder_not_a_run(path: str | Path) -> RunFolderError:
     )
 
 
+_GIVE_AGAIN = (
+    " The experiment description (morphobricks.toml) is kept. Give everything else again: the "
+    "axes, the excluded images, the masks folder and any setting you changed."
+)
+_KEPT = {
+    "run manifest": _GIVE_AGAIN,
+    "run report": _GIVE_AGAIN,
+    "histogram table": " The experiment description (morphobricks.toml) and the settings of the "
+    "old run are kept.",
+}
+"""What running again keeps, after "nothing is converted.", by file kind (Spec ADR 0007 A14,
+the not-newer rows); the conversion record has its own advice."""
+VERSION_KINDS = ("run manifest", "histogram table", "conversion record", "run report")
+"""The files a ``RUN_FOLDER_VERSION`` names (``what``), as A14 names them."""
+
+
+def is_newer(found: object, expected: str) -> bool:
+    """Return whether ``found`` is newer than every version of ``expected`` (Spec A14).
+
+    Newer: a whole number, written as text, above every version read (``expected``, the
+    versions joined by " or ", ``"7 or 6 or 5"``). A lower number, and a value that is not a
+    version at all, are not newer.
+    """
+    return is_later(found, max(expected.split(" or "), key=int))
+
+
 def run_folder_version(
     path: str | Path, what: str, found: object, expected: str, release: str | None = None
 ) -> RunFolderError:
     """Return ``RUN_FOLDER_VERSION``: a file of a version this preprocessing does not read.
+
+    The message is Spec ADR 0007 A14's for the case: a newer file
+    (:func:`run_folder_version_newer`: update first), else by file kind: a run manifest or run
+    report (run again; the description is kept, give everything else again), a histogram
+    table (run again; the description and the settings are kept), a conversion record
+    (convert the original images again into a new folder).
 
     Parameters
     ----------
@@ -166,23 +199,41 @@ def run_folder_version(
         The file (the run manifest, the histogram table, the conversion record or the run
         report).
     what
-        Its kind, as the message names it: ``"run manifest"``, ``"histogram table"``,
+        Its kind, one of :data:`VERSION_KINDS`: ``"run manifest"``, ``"histogram table"``,
         ``"conversion record"`` or ``"run report"``.
     found
         The version the file records (shown with ``repr`` when it is not text).
     expected
-        The version this preprocessing reads.
+        The versions this preprocessing reads, joined by " or " (``"7 or 6 or 5"``).
     release
-        The preprocessing release to run again; this package's version by default.
+        The installed preprocessing release; this package's version by default.
+
+    Raises
+    ------
+    ValueError
+        For a ``what`` not in :data:`VERSION_KINDS`.
     """
+    if what not in VERSION_KINDS:
+        raise ValueError(f"{what!r} is not one of {VERSION_KINDS}")
+    if is_newer(found, expected):
+        return run_folder_version_newer(path, what, found, expected, release)
     if release is None:
         from . import __version__ as release
     shown = found if isinstance(found, str) else repr(found)
+    if what == "conversion record":
+        advice = (
+            "Convert the original images again into a new folder, then run preprocessing "
+            f"{release} on that folder."
+        )
+    else:
+        advice = (
+            f"Run preprocessing {release} again into the same output folder; nothing is "
+            f"converted.{_KEPT[what]}"
+        )
     return RunFolderError(
         VERSION,
         f"{VERSION}: {path} was written by another preprocessing ({what} version {shown}; this "
-        f"one reads {expected}). Run preprocessing {release} again into the same output folder; "
-        f"nothing is converted. {_NOTHING}",
+        f"one reads {expected}). {advice} {_NOTHING}",
         (str(path),),
         f"{what} version {shown}",
     )
@@ -195,21 +246,20 @@ def run_folder_version_newer(
 
     Spec ADR 0007 A14 (accepted by the owner on 17 December 2026), its first row: update first,
     and do not run this preprocessing into the folder, which would replace the newer run. The
-    code, ``paths``, ``reason`` and parameters are :func:`run_folder_version`'s. ``run`` raises
-    it for a newer run manifest (:mod:`.run.newer_run`); the readers still give
-    :func:`run_folder_version`'s message (A14's other rows are not implemented yet).
+    code, ``paths``, ``reason`` and parameters are :func:`run_folder_version`'s, which gives
+    this message for every newer file; ``run`` and the mask step raise it for a newer run
+    manifest (:mod:`.run.newer_run`).
     """
-    older = run_folder_version(path, what, found, expected, release)
     if release is None:
         from . import __version__ as release
-    shown = older.reason.removeprefix(f"{what} version ")
+    shown = found if isinstance(found, str) else repr(found)
     message = (
         f"{VERSION}: {path} was written by a newer preprocessing ({what} version {shown}; this "
         f"one, {release}, reads {expected}). Update first: install the current release of the "
         "MorphoBricks tool you are using, which brings its own preprocessing. Do not run "
         f"preprocessing {release} into this folder: it would replace the newer run. {_NOTHING}"
     )
-    return RunFolderError(VERSION, message, older.paths, older.reason)
+    return RunFolderError(VERSION, message, (str(path),), f"{what} version {shown}")
 
 
 def strongest_reason(reasons: Iterable[str]) -> str:

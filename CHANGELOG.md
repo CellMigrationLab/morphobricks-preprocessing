@@ -8,6 +8,20 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ## Unreleased
 
+### Changed
+
+- **Opening a run of another version says what to do for each case (#751; Spec ADR 0007
+  A14a-d).** `RunInputs.open`, `read_manifest` and the histogram table readers give A14's
+  `RUN_FOLDER_VERSION` messages, word for word: a newer run manifest, histogram table,
+  conversion record or run report says to update first and not to run this preprocessing into
+  the folder; an older (or unreadable-version) run manifest or run report says to run again
+  into the same folder, the description is kept and everything else must be given again; an
+  older histogram table says to run again, the description and settings are kept; an older
+  conversion record says to convert the original images again into a new folder. The code,
+  `paths`, `reason` and the order of the checks are unchanged; `read_manifest`'s
+  `ManifestVersionError` now carries the same text. A corrupt or missing manifest is refused as
+  before. Contract §9, §21.1.
+
 ## v0.11.0 (18 December 2026)
 
 ### Added
