@@ -15,7 +15,7 @@ from pathlib import Path
 
 DISTRIBUTION = "morphobricks-preprocessing"
 NORMALIZATION = "morphobricks-normalization"
-PINNED_VERSION = "0.10.1"
+PINNED_VERSION = "0.11.0"
 """The version both notebooks' RELEASE_REF commits hold."""
 
 
@@ -151,7 +151,7 @@ def requirements_double(state, root):
 
     state.requires = release_requirements(root)
     state.direct_urls = getattr(state, "direct_urls", {})
-    state.pinned_normalization = state.versions.setdefault(NORMALIZATION, "0.11.0")
+    state.pinned_normalization = state.versions.setdefault(NORMALIZATION, "0.12.0")
     for text in state.requires:
         wanted = Requirement(text)
         module = sys.modules.get(wanted.name.replace("-", "_"))
