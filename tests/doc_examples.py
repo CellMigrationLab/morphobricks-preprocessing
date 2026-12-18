@@ -155,7 +155,10 @@ def same_conversion(*copies: Path) -> None:
                     for k, v in value.items()}  # fmt: skip
         if isinstance(value, list):
             return [masked(item, root) for item in value]
-        return value.replace(root, "<ROOT>") if isinstance(value, str) else value
+        if not isinstance(value, str):
+            return value
+        # A record names a folder as a POSIX path (``source_root``), on Windows too.
+        return value.replace(root, "<ROOT>").replace(Path(root).as_posix(), "<ROOT>")
 
     records, pixels = [], []
     for folder in copies:
@@ -168,7 +171,8 @@ def same_conversion(*copies: Path) -> None:
         found += [(p.relative_to(folder), *_zarr_image(p)) for p in stores]
         pixels.append(found)
     assert pixels[0] and all(found == pixels[0] for found in pixels[1:])  # the same copies
-    assert all(record == records[0] for record in records[1:])
+    for record in records[1:]:
+        assert record == records[0]  # pytest shows the difference
 
 
 def assert_same(routes: dict) -> None:

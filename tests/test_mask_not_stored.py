@@ -111,7 +111,7 @@ def test_the_masks_command_says_what_to_do(tmp_path, capsys, monkeypatch, limit,
     folders = [str(root), "--masks", str(folder), "--output", str(tmp_path / "out")]
     assert main_described(["masks", *folders, "--memory-limit", limit]) != 0
     said = " ".join("".join(capsys.readouterr()).split())
-    assert "Cells/ctrl/a.tif" in said
+    assert "Cells/ctrl/a.tif" in said.replace("\\", "/")  # a full path on Windows too
     assert ("one of its pages stores no pixels" in said) == (damage == "not stored")
 
 

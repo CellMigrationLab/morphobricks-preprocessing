@@ -33,14 +33,14 @@ def test_the_matching_release_installs_nothing(cell_1, capsys):  # noqa: F811
     state = cell_1
     state.start(INSTALL)
     assert state.installs == []
-    assert "Ready: preprocessing 0.10.1" in capsys.readouterr().out
+    assert "Ready: preprocessing 0.11.0" in capsys.readouterr().out
 
 
 def test_normalization_of_another_version_is_installed_at_the_pin(cell_1, monkeypatch, capsys):  # noqa: F811
     state = cell_1
     monkeypatch.delitem(sys.modules, "morphobricks_normalization", raising=False)  # no restart
     url, commit = state.normalization
-    state.versions[NORMALIZATION] = "0.12.0"
+    state.versions[NORMALIZATION] = "0.11.0"
     state.direct_urls[NORMALIZATION] = git_record("3" * 40, url)
     state.start(INSTALL)
     _installed_target(state)

@@ -241,8 +241,10 @@ def test_a_missing_linked_or_folder_init_is_unsafe(tmp_path, kind):
     chosen = _chosen(site)
     assert chosen.outcome == INVALID and str(init) in chosen.text()
     assert "E_CONSUMER_SOURCE_UNSAFE" in chosen.text()
-    said = {"deleted": "No such file", "link": "is a symbolic link", "folder": "not a regular"}
-    assert said[kind] in chosen.text()
+    # A missing file is the system's own words: "No such file" or, on Windows, "cannot find".
+    said = {"deleted": ("No such file", "cannot find the file"), "link": ("is a symbolic link",),
+            "folder": ("not a regular",)}  # fmt: skip
+    assert any(words in chosen.text() for words in said[kind])
 
 
 @needs_links
@@ -278,12 +280,12 @@ def test_without_descriptors_a_component_changed_while_read_is_refused(tmp_path,
     swapped = []
 
     def swapping(path, flags, *args, **kwargs):
-        handle = real(path, flags, *args, **kwargs)
+        # Swapped just before it is opened: Windows renames no file that is open.
         if str(path).endswith("morphobricks_consumer.toml") and not swapped:
             swapped.append(path)
             (site / "toolx" / "morphobricks_consumer.toml").rename(tmp_path / "old.toml")
             (site / "toolx" / "morphobricks_consumer.toml").write_bytes(b"other")
-        return handle
+        return real(path, flags, *args, **kwargs)
 
     monkeypatch.setattr(consumer_files, "_open", swapping)
     chosen = _chosen(site)
