@@ -6,7 +6,7 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
-## Unreleased
+## v0.11.0 (18 December 2026)
 
 ### Added
 
@@ -243,6 +243,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **morphobricks-normalization is pinned to its release v0.12.0** (commit `b861476f4d4851a3c18ecc5793de9124edbb0ccf`,
+  the merge commit the annotated tag v0.12.0 names), in the core dependencies and the `he-mask`
+  extra; before, the pin was the commit `eaa3e08` of the v0.11 line. The histogram-parts reader
+  (`REVIEWED_NORMALIZATION`) is reviewed for 0.12.0: normalization's private row checks, digest
+  serialisers and merge are unchanged since v0.11.0.
+
 - **A run folder made by a newer preprocessing is refused (owner decisions of 16 and 17 December
   2026, Spec ADR 0007 A14, Q-A14).** `run`, its plan and the mask step stop before anything is
   read or written when the folder's run manifest has a later `manifest_version`
@@ -458,6 +464,12 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **On Windows, a full-resolution inspection picture could be written through a dangling link
+  out of the inspection folder.** Windows creates the target of such a link where POSIX refuses
+  the name; the writer now refuses any name that already exists, a link too, before it writes
+  (`full` pictures and `inspection.json`). New in this release; v0.10.1 is not affected.
+- **On Windows, a consumer package file that is a folder is refused as "not a regular file".**
+  It was refused before too, but as "Permission denied", the error of opening a folder there.
 - **A mask file whose header points to no pixels was read as a mask without objects, without a
   warning (#731).** Now it is refused, for one mask and for each depth slice or time point of a
   stack, and the message says to save the mask again. Such a file is rare: it comes from a save

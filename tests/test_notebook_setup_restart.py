@@ -244,7 +244,7 @@ def test_a_loaded_version_other_than_the_installed_one_needs_a_restart(cell_1, m
 def test_normalization_loaded_from_outside_the_install_is_refused(cell_1, monkeypatch, tmp_path):  # noqa: F811
     state = cell_1
     local = tmp_path / "src/morphobricks_normalization/__init__.py"
-    module = SimpleNamespace(__version__="0.11.0", __file__=str(local))
+    module = SimpleNamespace(__version__="0.12.0", __file__=str(local))
     monkeypatch.setitem(sys.modules, "morphobricks_normalization", module)
     with pytest.raises(RuntimeError, match="imports morphobricks-normalization from") as stop:
         state.start(INSTALL)
