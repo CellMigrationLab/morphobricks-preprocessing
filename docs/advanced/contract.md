@@ -638,10 +638,11 @@ It gives:
   pieces are sized from the headers of the very pages and pieces the read decodes (its channels'
   pages at its T and Z), never from the first page's; `windows.window_plan` and
   `WindowReader.window_plan` given neither `z` nor `t` plan a window of any plane, sized from
-  the series' largest piece (so does `mask_window_plan`, which takes no plane). A window's `memory_estimate` is an upper bound of the
-  read's peak, checked by measurement for the codecs of `codec_bounds.TIFF_BOUNDED` and the
-  OME-Zarr codecs of `codec_bounds.ZARR_MEASURED` (a TIFF stored with any other compression is
-  refused, *Codecs* below): the result, the pieces, the decode's buffers, the codec's state, the parsed header and,
+  the series' largest piece (so does `mask_window_plan`, which takes no plane). A window's `memory_estimate` is meant as an upper bound of the
+  read's peak, checked by measurement for the codecs of `codec_bounds.TIFF_BOUNDED` and, for
+  OME-Zarr, an estimate held by the measured stores of `codec_bounds.ZARR_MEASURED`, not an upper
+  bound for every store (*Codecs* below; a TIFF stored with any other compression is
+  refused): the result, the pieces, the decode's buffers, the codec's state, the parsed header and,
   through a cache, the frozen copy of a kept piece. Both readers have `close()`, `closed` and are context
   managers: closing drops the cache at once (also when the `with` block fails), a later window or
   plan is `window_reader.WindowReaderClosedError`, a window being read meanwhile finishes bitwise
@@ -720,11 +721,24 @@ It gives:
   chunks it decodes (zarr's merging of a shard's byte ranges across gaps is turned off for it,
   `zarr_input.without_coalescing`), and the plan adds what zarr reads hold whatever their
   size (`window_memory.ZARR_OPEN_BYTES`, 768 KiB, as a window's does) and, for each chunk smaller
-  than 3 KiB, zarr's own objects for it (`window_memory.zarr_objects`, #701). That plan
-  bounds the read's traced peak (`tests/test_zarr_plane_memory.py`), and the plane is read
-  whole only when it fits the limit. Windows (`read_window`, a `WindowReader`, `read_mask_window`)
+  than 3 KiB, zarr's own objects for it (`window_memory.zarr_objects`, #701). That plan is an
+  **estimate, not an upper bound** (owner, 19 December 2026; ChatGPT review fd of #690): it held
+  the traced peak (`tracemalloc`, warmed reads) of the stores measured
+  (`tests/test_zarr_plane_memory.py`: OME-NGFF 0.4 and 0.5 with the default codecs, sharded and
+  not), and the plane is read whole only when it fits the limit, but it does not count, so far:
+  a sharded array's whole shard index, which zarr reads and decodes in full (two 8-byte integers
+  per inner chunk of the shard, also of the time points, depth slices and channels not read: a
+  tall shard of tiny chunks can need more than the plan); the list of block ranges a reduced
+  preview builds for the whole plane before its first block (one pair per block); codec
+  pipelines other than `codec_bounds.ZARR_MEASURED`, or that turn off partial shard reads (a
+  whole shard is then decoded); and memory outside Python's allocators (codec libraries, first
+  use of zarr). Measured overshoots are tracked: #692 (`RunInputs.read_plane`, 1.06 times on a
+  sharded store), #721 (a run's block, below), #743 (previews with many tiny reads); #693 is
+  the opposite (about 3 times too high on unsharded multi-chunk planes). Planning these terms
+  is later work. Windows (`read_window`, a `WindowReader`, `read_mask_window`)
   and every channel of a plane at once (`RunInputs.read_plane`) also fetch only the chunks they
-  decode (#691), so a sharded store stays within their plans (`tests/test_zarr_shard_memory.py`);
+  decode (#691), so a sharded store held their estimates where measured
+  (`tests/test_zarr_shard_memory.py`; the same terms are not counted);
   a plane's channels are read one after the other, each let go before the next (#692). A sharded
   image is then read in more, smaller reads (1,284 instead of 16 for one plane measured), which
   is slower on slow or remote storage: copy sharded images to the local disk first. A run's

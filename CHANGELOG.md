@@ -62,6 +62,17 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **Documentation: the OME-Zarr read plans are estimates, not upper bounds (owner, 19 December
+  2026; ChatGPT review fd of #690).** The contract said the plan of an OME-Zarr plane read
+  without a histogram (`planes.read_plane`, whole or as a reduced preview) "bounds the read's
+  traced peak", and that sharded windows "stay within their plans". The plans are estimates
+  that held for the stores measured; they do not yet count a sharded array's whole shard index
+  (read in full by zarr, for every inner chunk of the shard), a preview's list of block ranges,
+  unmeasured codec pipelines (or ones that turn off partial shard reads) and memory outside
+  Python's allocators. The text now says so and names the tracked overshoots (#692, #721, #743)
+  and the over-estimate (#693). Planning those terms is later work. No code or value changes.
+  Contract §9.1; `window_memory` docstring.
+
 - **The report page draws a mask outline only from the masks folder the run recorded (ChatGPT
   review fr F1 of #700).** When the mask step was run on another masks folder, the refreshed page
   refused the mask relationships but could still draw the other folder's mask over the run's
