@@ -32,6 +32,7 @@ from .report_page_data import (
     calibration_table,
     channels_table,
     dimensions_table,
+    frame_interval_html,
 )
 from .report_page_design import (
     design_text,
@@ -258,7 +259,7 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
         body += "<h3>Files left out</h3>" + table_html(
             ("file",), [(scrub(str(e), inputs.roots),) for e in excluded]
         )
-    body += _left_out(report)
+    body += _left_out(report) + frame_interval_html(report)
     headline = found + (f"{plural(len(issues), 'warning')}" if issues else "no warning")
     headline += f" and {plural(len(notes), 'note')} recorded." if notes else " recorded."
     return body, findings_chips(len(issues) - errors + missing, errors), headline + unsized

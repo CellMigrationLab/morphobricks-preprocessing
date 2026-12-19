@@ -8,6 +8,24 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ## Unreleased
 
+### Added
+
+- **The time between frames is reported, and differences are flagged without stopping the run
+  (#749; owner request of 17 December 2026).** For every image read with a T role, the report
+  gives the time between frames as the metadata record it (OME `TimeIncrement`, ImageJ
+  `finterval`, the OME-Zarr scale of the t axis), where it comes from, and, for an OME-TIFF with
+  `Plane` `DeltaT`, whether the frames are regular (their shortest, mean and longest spacing; the
+  mean is the time between frames when no step is stated). An image without a recorded time is
+  said plainly, never guessed and never compared; single-frame images have none. `check` and
+  `run` warn `different_frame_intervals` when images of one condition (naming the repeat
+  folders of each time) or conditions differ by more than 1 % of the larger time (a fixed,
+  recorded constant); the run goes on. A time-lapse where only some images record a time is the
+  warning `missing_frame_interval`; where none does, only a report line. Frames are regular when
+  every step is within 5 % of the mean step (recorded as `regularity_tolerance`); irregular
+  frames and a stated step that differs from the mean `DeltaT` by more than 1 % are report lines
+  (owner answers of 18 December 2026). `frame_intervals` in `discovery_report.json` (only when some image has a T role), a line
+  of `discovery_report.txt` and a table of *The data* in `report.html`.
+
 ### Changed
 
 - **Opening a run of another version says what to do for each case (#751; Spec ADR 0007

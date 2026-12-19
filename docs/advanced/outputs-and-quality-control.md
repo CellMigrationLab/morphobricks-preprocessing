@@ -82,6 +82,13 @@ Read it as a description, not a verdict:
   them as the fill value, in a mask the background. A bad copy loses objects with them. For images
   the same finding is the warning `missing_zarr_chunks`; with pyramid levels, only for chunks the
   next level stores data for (they may be lost). The others are listed in "The data".
+- For time-lapse images, "The data" lists the time between frames of each image, where the
+  metadata give it (OME `TimeIncrement`, ImageJ `finterval`, the OME-Zarr scale of t) and, for
+  an OME-TIFF with plane times, whether the frames are regular. An image without a recorded
+  time is said plainly. Images or conditions whose times differ by more than 1 % are the
+  warning `different_frame_intervals`; the run goes on. Some images with a time and some without
+  is the warning `missing_frame_interval`. Frames are regular when every step is within 5 % of
+  the mean step; a stated step that differs from the mean plane time by more than 1 % is a line.
 - Channel identity is the consistency of intensity signatures, not proof of what was imaged.
 - The QC measures, the repeats' pooled intensities and the condition overview describe; nothing
   is tested, ranked or excluded. In the condition overview each biological repeat is one point,
