@@ -81,7 +81,7 @@ def request_from(
     """Return the request a Python caller's keywords make; None for the default (nothing)."""
     if consumer is None and not no_consumer and not consumer_manifests:
         return None
-    return ConsumerRequest(consumer, no_consumer, tuple(consumer_manifests))
+    return ConsumerRequest(consumer, no_consumer, consumer_manifests)  # a mapping refused (M3)
 
 
 __all__ = ["BundledManifests", "ConsumerRequest", "bundle_declarations", "request_from"]

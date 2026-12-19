@@ -68,6 +68,9 @@ ENTRY_POINT = "E_CONSUMER_ENTRY_POINT"
 ID_MISMATCH = "E_CONSUMER_ID_MISMATCH"
 SNAPSHOT_STALE = "E_CONSUMER_SNAPSHOT_STALE"
 
+_QUALNAME = type.__dict__["__qualname__"]
+"""A class's stored name, read without asking the class (no foreign code)."""
+
 
 @dataclass(frozen=True, order=True)
 class Source:
@@ -220,9 +223,20 @@ def discover(
         )
     except Exception as exc:  # noqa: BLE001 (fail closed: every consumer unavailable)
         # Discovery runs for every run, with or without a pick: a run with no consumer named
-        # must never fail because of it (owner answer O1).
-        why = f"discovery failed: {type(exc).__name__}: {str(exc)[:200]}"
-        return Discovery(unknown=(why,))
+        # must never fail because of it (owner answer O1). The bundles declared stay named,
+        # unavailable, never "not found" (ChatGPT fc M2); the text is the exception's own only
+        # for an exception of Python's (never a foreign __str__).
+        said = str(exc)[:200] if type(exc).__module__ == "builtins" else ""
+        why = f"discovery failed: {_QUALNAME.__get__(type(exc))}: {said}"
+        why = why if type(why) is str else "discovery failed"
+        try:
+            known = [
+                Candidate(consumer, Source.bundled(path), UNREADABLE, reasons=(why,))
+                for consumer, path in dict.fromkeys(declared)
+            ]
+            return Discovery(classify(known, [why]), (why,))
+        except Exception:  # noqa: BLE001 (classify itself failed: nothing is available)
+            return Discovery(unknown=(why,))
 
 
 def _discovered(
@@ -252,6 +266,9 @@ def bundle_candidate(consumer: str, path: str) -> Candidate:
     reasons = tuple(issue.text() for issue in token_issues(consumer, "bundle ID"))
     try:
         data = safe_read(Path(path), MAX_BYTES)
+    except (ValueError, TypeError) as exc:  # a path the system cannot open (NUL, ...): fc M2
+        why = f"{UNSAFE_SOURCE}: unreadable bundle {path!r}: {type(exc).__name__}"
+        return Candidate(consumer, source, UNREADABLE, reasons=(*reasons, why))
     except UnsafeFile as exc:
         return Candidate(consumer, source, UNSAFE, reasons=(*reasons, f"{UNSAFE_SOURCE}: {exc}"))
     except OSError as exc:
@@ -316,10 +333,17 @@ def _irrelevant(found: Scan, candidates: Sequence[Candidate]) -> list[str]:
 
 
 def _ambiguous(distributions: Iterable[Distribution]) -> dict[str, list[Path]]:
-    """Return the ``*.dist-info`` folders of every normalized name read more than once."""
+    """Return the ``*.dist-info`` folders of every normalized name read more than once.
+
+    A folder counts under its ``METADATA`` name and under its folder's own name (Python indexes
+    the latter), so a folder whose two names disagree still makes either name ambiguous
+    (ChatGPT fc B2).
+    """
     places: dict[str, list[Path]] = {}
     for distribution in distributions:
-        places.setdefault(distribution.name, []).append(distribution.path)
+        names = {distribution.name, normalized_distribution(distribution.folder_name)} - {""}
+        for name in names:
+            places.setdefault(name, []).append(distribution.path)
     return {name: found for name, found in places.items() if len(found) > 1}
 
 
