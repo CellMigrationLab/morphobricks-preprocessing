@@ -72,6 +72,17 @@ v0.5.1: no run before v0.5.1 is read.)
   another masks folder than the one the run recorded". Image previews are unchanged. Contract
   §9.5.
 
+- **A masks folder, or a folder below it, that cannot be listed is an error, never an empty
+  folder (ChatGPT review fe B1 of #694; #563).** Listing it (permissions, an I/O error, a
+  disconnected drive) used to be logged at debug level only, so its masks were missed without a
+  word. `check` and `run` now report the error `masks_folder_unreadable`, naming each such
+  folder relative to the masks folder (`.` for the masks folder itself); a 3-D projection
+  refuses with `projection_masks_unverified` naming it; and `RunInputs.open` (the check of
+  unrecorded masks) raises `MasksFolderUnreadableError` for a folder below the masks folder, as
+  it already did for the masks folder given as `masks_root`. Masks in readable folders are still
+  found; an empty readable masks folder is still a folder without masks. Contract §9.1, §15,
+  §17; user guide.
+
 ## v0.11.0 (18 December 2026)
 
 ### Added

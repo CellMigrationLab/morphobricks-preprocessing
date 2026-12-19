@@ -62,6 +62,21 @@ class LinkRefusedError(ValueError):
     """A folder holds links or mount points that are refused; the message names them."""
 
 
+def sorted_entries(folder: Path, unreadable: list[str], name: str) -> list[os.DirEntry] | None:
+    """Return the entries of ``folder`` sorted by name, or None when it cannot be listed.
+
+    A folder that cannot be listed (permissions, an I/O error, a disconnected drive) is
+    logged and ``name`` appended to ``unreadable``, for the walker's error: never taken for an
+    empty folder (the experiment's walk and the masks folder's, #563).
+    """
+    try:
+        return sorted(os.scandir(folder), key=lambda entry: entry.name)
+    except OSError:
+        logger.debug("Cannot list %s", folder, exc_info=True)
+        unreadable.append(name)
+        return None
+
+
 def is_link(entry: os.DirEntry) -> bool:
     """Return True for a symbolic link, or a directory junction on Windows.
 
@@ -185,6 +200,7 @@ class LinkGuard:
         self.mounted: list[str] = []
         self.hard_linked: list[str] = []
         self.unlisted: list[str] = []
+        self.unreadable: list[str] = []
 
     def relative(self, path: Path) -> str:
         """Return a path of the walk relative to the root, with ``/`` separators."""
@@ -247,14 +263,12 @@ class LinkGuard:
         """Yield ``(path, real path)`` of every file below ``folder``, sorted by path.
 
         Folders and files whose name ``skip`` accepts are left out; links are followed under
-        this guard's rule, and a folder that cannot be listed is left out (logged).
+        this guard's rule. A folder that cannot be listed (``folder`` itself or one below it)
+        yields nothing and is recorded in :attr:`unreadable` (relative to the root, ``"."``
+        for the root): the walker reports it, never takes it for an empty folder (#563).
         """
-        try:
-            entries = sorted(os.scandir(folder), key=lambda entry: entry.name)
-        except OSError:
-            logger.debug("Cannot list %s", folder, exc_info=True)
-            return
-        for entry in entries:
+        entries = sorted_entries(folder, self.unreadable, self.relative(folder))
+        for entry in entries or ():
             if skip(entry.name):
                 continue
             real = self.real(entry, folder)

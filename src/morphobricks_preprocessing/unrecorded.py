@@ -20,7 +20,9 @@ discovers them itself, so an image added after the run would be left out without
   instead of passing (owner, 2 November 2026);
 - links: a link that leaves the experiment or masks folder, leads back to a folder holding
   it, or is a second path to a file is never passed over: the check raises
-  :class:`.links.LinkRefusedError` (issue #81), as the run refuses it.
+  :class:`.links.LinkRefusedError` (issue #81), as the run refuses it; a folder of the masks
+  folder that cannot be listed raises :class:`.run_inputs_error.MasksFolderUnreadableError`
+  (``masks_folder_unreadable``), never read as one without masks.
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ from .manifest import RunManifest
 from .mask_lineage import conversion_outputs
 from .masks import FOLDER
 from .masks.files import _folder_masks
+from .run_inputs_error import MasksFolderUnreadableError
 from .zarr_input import NgffError, is_zarr_name, ngff_label_names
 
 
@@ -97,6 +100,9 @@ def unrecorded_files(
     LinkRefusedError
         When the experiment or masks folder holds a link the run refuses (the message names
         each link).
+    MasksFolderUnreadableError
+        When a folder of the masks folder cannot be listed (``masks_folder_unreadable``): the
+        masks in it would be missed (the message names each such folder).
     """
     recorded = {entry.relative_path for entry in manifest.files}
     discovery = discover_experiment(experiment_root, output_folder)
@@ -123,6 +129,12 @@ def _folder_mask_paths(
         return set()
     found, issues = _folder_masks(masks_root, discovery, recorded)
     refuse_links(issues)
+    for issue in issues:  # its masks would be missed: never a folder without unrecorded masks
+        if issue.code == "masks_folder_unreadable":
+            listed = "".join(f"\n  - {path}" for path in issue.paths)
+            raise MasksFolderUnreadableError(
+                f"masks_folder_unreadable: {issue.message}{listed}\n{issue.action}"
+            )
     return {m.path for m in found if m.source == FOLDER and m.mask_type not in ignored}
 
 
