@@ -34,7 +34,7 @@ from .inspection_display import (
 from .inspection_reduce import Grid
 from .manifest_files import FileEntry
 from .mask_binding import mask_fingerprint
-from .masks import MaskFile, MaskInventory
+from .masks import FOLDER, MaskFile, MaskInventory
 from .masks.labels import check_labels
 from .masks.window import open_mask_windows
 from .planes import plane_layout, read_plane
@@ -120,9 +120,12 @@ class _Reader:
         self.outlined = outlined_masks(inputs)
         files = () if masks is None else masks.files
         self.mask_files = {(m.image, m.path): m for m in files}
-        recorded = (inputs.manifest.masks or {}).get("files", [])
+        recorded = inputs.manifest.masks or {}
+        self.recorded_folder = recorded.get("folder") or None
         self.recorded_masks = {
-            (f["image"], f["path"]): Fingerprint.recorded(f) for f in recorded if f.get("image")
+            (f["image"], f["path"]): (Fingerprint.recorded(f), f)
+            for f in recorded.get("files", [])
+            if f.get("image")
         }
 
     def read(self, shot: Shot, least: int = 1) -> _Read:
@@ -211,9 +214,13 @@ class _Reader:
         mask: MaskFile | None = self.mask_files.get((shot.path, path))
         if mask is None or self.masks is None:
             raise _Refused("its mask is not among the masks the run recorded")
-        folder, recorded = self.masks.folder, self.recorded_masks.get((shot.path, path))
-        if recorded is None or mask.bound != recorded:
+        folder = self.masks.folder
+        recorded, entry = self.recorded_masks.get((shot.path, path), (None, {}))
+        if recorded is None or mask.bound != recorded or not _same_record(mask, entry):
             raise _Refused("its mask is not the one the run recorded")
+        if mask.source == FOLDER and not _same_folder(folder, self.recorded_folder):
+            # Same relative path and fingerprint is no proof: a copy keeps both (ChatGPT fr F1).
+            raise _Refused("its mask is in another masks folder than the one the run recorded")
         if mask_fingerprint(mask, folder, self.root) != recorded:
             raise _Refused("its mask changed since the run read it")
         z, t = (
@@ -232,6 +239,27 @@ class _Reader:
         if mask_fingerprint(mask, folder, self.root) != recorded:
             raise _Refused("its mask changed while it was read")
         return labels
+
+
+def _same_record(mask: MaskFile, entry: Mapping) -> bool:
+    """Return True when the mask has the recorded entry's type, source and roles."""
+    roles = entry.get("roles", entry.get("axes"))
+    return (entry.get("type"), entry.get("source"), roles) == (
+        mask.mask_type,
+        mask.source,
+        mask.axes,
+    )
+
+
+def _same_folder(folder: str | Path | None, recorded: str | None) -> bool:
+    """Return True when the masks folder read, resolved, is the one the run recorded.
+
+    The run records the folder resolved (:meth:`.masks.MaskInventory.to_manifest`), so the
+    recorded path is taken as written: a link made there since does not lead elsewhere.
+    """
+    if folder is None or recorded is None:
+        return False
+    return Path(folder).resolve() == Path(recorded)
 
 
 def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Picture:

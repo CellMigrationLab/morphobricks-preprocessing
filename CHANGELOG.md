@@ -62,6 +62,16 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **The report page draws a mask outline only from the masks folder the run recorded (ChatGPT
+  review fr F1 of #700).** When the mask step was run on another masks folder, the refreshed page
+  refused the mask relationships but could still draw the other folder's mask over the run's
+  image, when it had the same relative path and the same fingerprint (size and modification
+  time, kept by a copy). A picture's outline is now drawn only when the mask's image, type, path,
+  source and roles are the recorded ones and, for a masks-folder mask, its folder is the
+  recorded masks folder; otherwise the picture is not shown and the page says "its mask is in
+  another masks folder than the one the run recorded". Image previews are unchanged. Contract
+  §9.5.
+
 - **A masks folder, or a folder below it, that cannot be listed is an error, never an empty
   folder (ChatGPT review fe B1 of #694; #563).** Listing it (permissions, an I/O error, a
   disconnected drive) used to be logged at debug level only, so its masks were missed without a
