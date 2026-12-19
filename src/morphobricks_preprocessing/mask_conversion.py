@@ -64,13 +64,13 @@ from .mask_lineage import (
 from .mask_representation import CHECKED, file_status, predates_value_rule, read_checked
 from .masks import FOLDER, MaskFile
 from .masks.binary import CONNECTIVITY, label_binary
-from .masks.files import _folder_masks
 from .masks.labels import LARGEST_LABEL
 from .masks.read import read_mask_planes
 from .planes import DEFAULT_MEMORY_LIMIT
 from .run_inputs_error import MaskUncheckedError
 from .run_inputs_request import unchecked_refusal
 from .segmentation_record import WRITE_LOCK_FILENAME, hold_lock
+from .unrecorded import listed_masks
 
 if TYPE_CHECKING:
     from .manifest import RunManifest
@@ -424,7 +424,7 @@ class ConversionInputs:
         _check_representation(operation, mask_id, recorded["path"], declared)
         table = read_checked(self.output_folder)
         key = (table, mask_id, declared.source_type, declared.representation)
-        status = file_status(*key, recorded)
+        status = file_status(*key, recorded, (self.manifest.masks or {}).get("folder"))
         try:
             now = Fingerprint.of(self.masks_root / recorded["path"])
         except FileNotFoundError:
@@ -444,7 +444,7 @@ class ConversionInputs:
         """Return the masks-folder files discovery pairs under a mask type (any case)."""
         images = {entry.relative_path for entry in self.manifest.files}
         discovery = discover_experiment(self.experiment_root, self.output_folder)
-        found, _ = _folder_masks(self.masks_root, discovery, images)
+        found = listed_masks(self.masks_root, discovery, images)  # a folder unlisted: refused
         recorded = (self.manifest.masks or {}).get("files", ())
         paths = {m.path for m in found if m.mask_type.casefold() == mask_type.casefold()}
         paths.update(

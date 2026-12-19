@@ -37,7 +37,13 @@ from pathlib import Path
 
 from ..description import Description
 from ..discovery import default_output_folder
-from ..mask_representation import BINARY, binary_refusals, check_representation
+from ..manifest import MANIFEST_FILENAME, read_manifest
+from ..mask_representation import (
+    BINARY,
+    REPRESENTATION_FILENAME,
+    binary_refusals,
+    check_representation,
+)
 from ..mask_scan import MASK_REPORT_FILENAME, MaskReport, scan_masks, write_mask_report
 from ..mask_scan_windows import plan_reads
 from ..masks import FOLDER, MaskInventory
@@ -359,18 +365,58 @@ def describe_masks(
                 verify_content=step.verify_content,
                 memory_limit=limit,
             )
-            checked = check_representation(
-                described.description, step.masks, root, output, refused=refused
-            )
-            issues = checked.issues
+            own = _recorded_folder(output, step.masks)
+            if own:
+                checked = check_representation(
+                    described.description, step.masks, root, output, refused=refused
+                )
+                issues = checked.issues
+            else:  # another folder's checks never stand for the run's masks (ChatGPT ix B1)
+                issues = (*refused.values(), _status_kept(output, step.masks))
             large = over_read_limit(step.masks, root, limit)
             path = write_mask_report(report, output / MASK_REPORT_FILENAME)
             # The report page last, from the verified generation; until then the page carries
             # the notice mark_page_pending added.
-            refresh_page(output, root, (step.masks, issues, report), checking)
+            # Another folder's refusals are not the recorded masks' (named by path only).
+            refresh_page(output, root, (step.masks, issues if own else (), report), checking)
     except OutputLockedError as exc:
         return MaskStepResult(report=None, path=None, refusal=lock_issue(exc))
     return MaskStepResult(report, path, issues=(*issues, *large), description=described.description)
+
+
+STATUS_KEPT = "mask_status_not_recorded"
+"""The warning of a mask step on another masks folder than the run recorded (ix B1)."""
+
+
+def _recorded_folder(output: Path, masks: MaskInventory) -> bool:
+    """Return True unless the output's run recorded another masks folder than the step's.
+
+    The run records its masks folder resolved, and it is compared as written (a link made
+    there since does not lead elsewhere), as the report's pictures compare it. Without a
+    readable run manifest there is nothing to compare: the status is written, bound to its
+    folder (:func:`..mask_representation.file_status`).
+    """
+    try:
+        recorded = read_manifest(output / MANIFEST_FILENAME).masks
+    except (OSError, ValueError):
+        return True
+    given = None if masks.folder is None else Path(masks.folder).resolve()
+    folder = (recorded or {}).get("folder")
+    return (folder is None) == (given is None) and (given is None or Path(folder) == given)
+
+
+def _status_kept(output: Path, masks: MaskInventory) -> ValidationIssue:
+    """Say that the run's mask statuses were left as they were."""
+    return warning(
+        STATUS_KEPT,
+        f"The masks were read from {masks.folder or 'no masks folder'}, not from the masks "
+        "folder the run in this output folder recorded, so their checks are not recorded as "
+        f"the run's: {REPRESENTATION_FILENAME} is left as it was, and the report shows no "
+        "relationships for them.",
+        (),
+        "To check the run's masks, run the mask step on the masks folder the run recorded; "
+        "to use these masks, run preprocessing with this masks folder, then the mask step.",
+    )
 
 
 OVER_READ_LIMIT = "mask_over_read_limit"

@@ -54,3 +54,19 @@ def test_labels_of_the_first_image_in_a_bioformats2raw_folder(tmp_path):
     write_labels(path / "0", {"cells": labels_of((2, 4, 5), 1)}, "zyx")
     assert ngff_label_names(path) == ("cells",)
     assert open_ngff_labels(path, "cells").dataset_path == "0/labels/cells/0"
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_an_array_named_labels_is_malformed_not_no_labels(tmp_path, version):
+    """An array at the reserved ``labels`` key is refused, never "no label images" (ix S3)."""
+    import zarr
+
+    path = write_ngff(
+        tmp_path / "a.ome.zarr", np.zeros((4, 5), dtype=np.uint8), "yx", version=version
+    )
+    assert ngff_label_names(path) == ()  # absent: no label images
+    group = zarr.open_group(str(path), mode="a")
+    make = getattr(group, "create_array", None) or group.create_dataset
+    make("labels", shape=(2, 2), dtype="u1")
+    with pytest.raises(NgffError, match='"labels" is an array'):
+        ngff_label_names(path)

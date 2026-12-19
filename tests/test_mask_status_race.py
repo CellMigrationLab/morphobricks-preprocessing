@@ -36,10 +36,10 @@ REPLACEMENTS = {
 
 
 def _recorded(out, path):
-    """The fingerprint the status file records for ``path``, or None."""
+    """The fingerprint the status file records for ``path`` (not its folder), or None."""
     for entry in read_checked(out)["TumorRegion"]["files"]:
         if entry["path"] == path:
-            return {key: value for key, value in entry.items() if key != "path"}
+            return {key: value for key, value in entry.items() if key not in ("path", "folder")}
     return None
 
 
