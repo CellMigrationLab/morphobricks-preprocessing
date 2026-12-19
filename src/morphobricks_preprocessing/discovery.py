@@ -34,7 +34,7 @@ from morphobricks_normalization.records import LEVELS, SINGLE
 
 from . import validation
 from .image_names import is_image_file_name, is_system_name, position_id
-from .links import LinkGuard, relative_inside
+from .links import LinkGuard, relative_inside, sorted_entries
 from .mask_names import mask_name_issues
 from .validation import ValidationIssue, agree, error, has_errors, plural, warning
 from .zarr_input import is_zarr_name
@@ -371,11 +371,8 @@ class _Walker:
         """Sort the entries of ``folder`` (labels ``names``), following links by the guard."""
         if self.progress is not None:
             self.progress(self.relative(folder))
-        try:
-            entries = sorted(os.scandir(folder), key=lambda entry: entry.name)
-        except OSError:
-            logger.debug("Cannot list %s", folder, exc_info=True)
-            self.unreadable.append(self.relative(folder))
+        entries = sorted_entries(folder, self.unreadable, self.relative(folder))
+        if entries is None:
             return
 
         subfolders: list[Path] = []

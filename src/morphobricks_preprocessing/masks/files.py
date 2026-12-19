@@ -222,7 +222,7 @@ def _folder_masks(
         else:
             (ambiguous if found else unpaired).append(mask_path)
     issues = [*links.issues(), *_layout_issues(loose, unpaired), *_excluded_issues(excluded)]
-    issues += _hidden_issues(hidden)
+    issues += _hidden_issues(hidden) + _unreadable_issues(folder, links.unreadable)
     if ambiguous:
         issues.append(
             error(
@@ -235,6 +235,29 @@ def _folder_masks(
             )
         )
     return files, issues
+
+
+def _unreadable_issues(folder: Path, unreadable: list[str]) -> list[ValidationIssue]:
+    """Return ``masks_folder_unreadable`` for the folders of the masks folder not listed.
+
+    A folder that cannot be listed (permissions, an I/O error, a disconnected drive) is never
+    taken for an empty one: the masks in it would be missed (ChatGPT fe B1, #563). Paths are
+    relative to the masks folder, ``"."`` for the masks folder itself.
+    """
+    if not unreadable:
+        return []
+    return [
+        error(
+            "masks_folder_unreadable",
+            f"{plural(len(unreadable), 'folder')} of the masks folder {folder} could not be "
+            f'listed ("." is the masks folder itself), so the masks in '
+            f"{agree(unreadable, 'it', 'them')} would be missed; "
+            f"{agree(unreadable, 'it is', 'they are')} not taken for empty.",
+            unreadable,
+            "Check the permissions of these folders (and that the drive is connected), then "
+            "check again.",
+        )
+    ]
 
 
 def _in_inspection_folder(folder: Path, relative: Path, seen: dict[str, Collection | None]) -> bool:
