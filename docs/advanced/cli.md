@@ -890,7 +890,8 @@ morphobricks-preprocessing convert my_experiment --to my_experiment_max --axes Z
   2-D masks stay where they are and are used as they are, with the warning
   `masks_on_projected_images`: check that they were made on, or for, the projection. With
   `--masks`, masks of the images to project that could not be looked at (a masks folder that is
-  missing, a mask that could belong to two images or whose header cannot be read) stop the
+  missing or cannot be listed, a mask that could belong to two images or whose header cannot be
+  read) stop the
   projection too (`projection_masks_unverified`): a mask not looked at is not taken for 2-D.
   A mask that could only belong to excluded images is ignored.
 - OME-Zarr source images are not projected in this release (`projection_zarr_not_supported`):

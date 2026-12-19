@@ -9,7 +9,8 @@ guessed), refuses the whole projection. 2-D masks are left where they are.
 
 A scan that could not look at every mask of the images to project is no proof that they
 are 2-D (issue #563): the masks folder missing or refused (:data:`UNSCANNED_CODES`), masks
-that could not be paired with one image or were not followed (:data:`UNPAIRED_CODES`), or a
+that could not be paired with one image, were not followed or are in a folder that could not
+be listed (:data:`UNPAIRED_CODES`), or a
 mask of an image to project whose header could not be read (unreadable, or stored with a
 lossy codec) refuse the projection too (``projection_masks_unverified``). A mask that could
 belong to several images is ignored when all of them are excluded, and refuses the projection
@@ -38,9 +39,10 @@ from .validation import ValidationIssue
 UNSCANNED_CODES = FOLDER_CODES
 """The masks-folder errors after which no mask of the folder is looked at."""
 
-UNPAIRED_CODES = frozenset({"ambiguous_mask", *LINK_CODES})
-"""The errors about mask files that are not paired with one image, or not followed: any of
-them could be a mask of an image to project (an ambiguous mask of excluded images only is no
+UNPAIRED_CODES = frozenset({"ambiguous_mask", "masks_folder_unreadable", *LINK_CODES})
+"""The errors about mask files that are not paired with one image, not followed, or in a
+folder of the masks folder that could not be listed: any of them could be a mask of an
+image to project (an ambiguous mask of excluded images only is no
 error: :attr:`.masks.MaskInventory.ambiguous_excluded`)."""
 
 
