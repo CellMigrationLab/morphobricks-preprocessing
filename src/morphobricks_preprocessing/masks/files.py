@@ -105,7 +105,7 @@ def find_masks(
         folder = Path(masks_folder).resolve()
         issues.extend(_folder_issues(folder, discovery.root, output_folder))
         if not has_errors(issues):
-            found, extra = _folder_masks(folder, discovery, images, of_excluded)
+            found, extra = _folder_masks(folder, discovery, images, of_excluded, ignore)
             files.extend(found)
             issues.extend(extra)
     found, unreadable = _label_masks(discovery.root, images)
@@ -161,6 +161,7 @@ def _folder_masks(
     discovery: DiscoveryResult,
     images: Collection[str],
     ambiguous_excluded: list[str] | None = None,
+    ignore: Collection[str] = (),
 ) -> tuple[list[MaskFile], list[ValidationIssue]]:
     """Pair the TIFF files of the masks folder with the images, in either layout.
 
@@ -180,6 +181,12 @@ def _folder_masks(
     §15.5); the same name anywhere else is an unpaired file and warns. ``tissue-mask``'s pictures
     (``<type>/inspection/``) are skipped; a TIFF file among them that is not one of them is the
     warning ``mask_in_inspection_folder``.
+
+    A folder that cannot be listed is the error ``masks_folder_unreadable``, except one in the
+    type folder of a mask type in ``ignore`` (``ignored_masks.toml``) when no image folder of
+    the experiment has that name: it can hold only that type's masks, which the run skips
+    (#763 item 2). A type folder that is also an image folder's name may hold masks of the
+    other layout, so it is still an error.
     """
     by_key, by_leaf = {}, {}
     for leaf in discovery.leaves:
@@ -222,7 +229,8 @@ def _folder_masks(
         else:
             (ambiguous if found else unpaired).append(mask_path)
     issues = [*links.issues(), *_layout_issues(loose, unpaired), *_excluded_issues(excluded)]
-    issues += _hidden_issues(hidden) + _unreadable_issues(folder, links.unreadable)
+    issues += _hidden_issues(hidden)
+    issues += _unreadable_issues(folder, _not_ignored(links.unreadable, discovery, ignore))
     if ambiguous:
         issues.append(
             error(
@@ -235,6 +243,28 @@ def _folder_masks(
             )
         )
     return files, issues
+
+
+def _not_ignored(
+    unreadable: list[str], discovery: DiscoveryResult, ignore: Collection[str]
+) -> list[str]:
+    """Return the unlisted folders, less those inside an ignored mask type's own folder."""
+    if not ignore:
+        return unreadable
+    image_folders = {
+        leaf.relative_path.split("/", 1)[0].casefold()
+        for leaf in discovery.leaves
+        if leaf.relative_path != "."
+    }
+    return [
+        path
+        for path in unreadable
+        if not (
+            (top := path.split("/", 1)[0]) in ignore
+            and top != "."
+            and top.casefold() not in image_folders
+        )
+    ]
 
 
 def _unreadable_issues(folder: Path, unreadable: list[str]) -> list[ValidationIssue]:

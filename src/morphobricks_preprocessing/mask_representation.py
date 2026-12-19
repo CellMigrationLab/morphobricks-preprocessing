@@ -54,7 +54,7 @@ from .mask_rules import (
     check_binary_values,
 )
 from .mask_scan_windows import WINDOWED, ImageReads, plan_file, windowed_masks
-from .masks import MaskFile, MaskInventory
+from .masks import FOLDER, MaskFile, MaskInventory
 from .masks.read import read_mask_plane
 from .planes import DEFAULT_MEMORY_LIMIT
 from .validation import ValidationIssue, error
@@ -263,7 +263,11 @@ def check_representation(
             if mask.representation == BINARY and found.path in refused:
                 issues.append(refused[found.path])
                 continue
-            files.append({"path": found.path, **_verified(found, inventory.folder, root)})
+            item = {"path": found.path, **_verified(found, inventory.folder, root)}
+            if found.source == FOLDER and inventory.folder is not None:
+                # The folder it was read from: a copy elsewhere is not the run's (ix B1).
+                item["folder"] = str(Path(inventory.folder).resolve())
+            files.append(item)
         entry: dict[str, object] = {
             "source_type": mask.source_type,
             "representation": mask.representation,
@@ -333,13 +337,17 @@ def file_status(
     source_type: str,
     representation: str,
     entry: Mapping,
+    folder: str | os.PathLike | None = None,
 ) -> str:
     """Return ``checked`` or ``not yet checked`` for one recorded mask file.
 
     ``entry`` is the file's record (manifest ``masks.files`` entry or the like) with its
     ``path`` and fingerprint; it is checked only if the status file holds that path with the
     same fingerprint, for the same representation and source type, and, for a ``binary``
-    mask, by the current value rule (:func:`predates_value_rule`).
+    mask, by the current value rule (:func:`predates_value_rule`). ``folder`` is the masks
+    folder the run recorded (manifest ``masks.folder``): a status that names the folder it
+    was read from (v0.11.1) counts only for that folder, so a copy's check never stands for
+    the run's mask (ChatGPT ix B1). A status written before v0.11.1 names no folder.
     """
     found = table.get(mask_id)
     if (
@@ -353,6 +361,8 @@ def file_status(
         for item in found.get("files", ()):
             if item["path"] == entry["path"]:
                 same = Fingerprint.recorded(item) == Fingerprint.recorded(entry)
+                if "folder" in item and entry.get("source", FOLDER) == FOLDER:
+                    same = same and folder is not None and Path(item["folder"]) == Path(folder)
                 return CHECKED if same else NOT_CHECKED
     except (KeyError, TypeError, ValueError):
         return NOT_CHECKED

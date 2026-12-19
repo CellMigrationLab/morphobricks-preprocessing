@@ -353,7 +353,7 @@ def _level0(group, meta: dict, prefix: str, image_count: int) -> NgffImage:  # n
 
 
 def _labels_group(group):  # noqa: ANN001, ANN202
-    """Return the ``labels`` group next to an image, or None when it has none."""
+    """Return the ``labels`` group next to an image, None without; an array there: NgffError."""
     try:
         labels = group["labels"]
     except KeyError:
@@ -361,7 +361,9 @@ def _labels_group(group):  # noqa: ANN001, ANN202
     except Exception as exc:
         said = metadata_problem("the metadata of its labels group cannot be read", exc)
         raise NgffError(said) from exc
-    return labels if hasattr(labels, "group_keys") else None
+    if not hasattr(labels, "group_keys"):
+        raise NgffError('"labels" is an array, not a group: its label images cannot be listed')
+    return labels
 
 
 def ngff_axes(axes: Any, version: str = "") -> str:  # noqa: ANN401
