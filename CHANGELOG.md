@@ -45,6 +45,17 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **morphobricks-normalization is pinned to its release v0.12.1** (commit
+  `558731826aa9f887921547f30e0ec6295fafc9e3`, the merge commit the annotated tag v0.12.1 names), in
+  the core dependencies and the `he-mask` extra; before, v0.12.0 (`b861476`). v0.12.1 fixes the
+  repeat check (equal repeats never warn; the result no longer depends on the order of the files;
+  external review fl B1-B3, preprocessing finding fo F6), so saved settings do not reproduce
+  v0.12.0's `repeat_intensity_shift` warnings where those changed. The report's table read in
+  parts (`histogram_parts`, `histogram_pools`) now uses normalization's public names
+  (`content_digest.column_chunk_bytes`, `table_rows.TableCheckState`,
+  `table_rows.check_batch_records`, `pooling.merge_counts`) instead of private ones (MorphoBricks
+  roadmap GR1), reviewed against v0.12.1 (`REVIEWED_NORMALIZATION`). No output changes.
+
 - **Opening a run of another version says what to do for each case (#751; Spec ADR 0007
   A14a-d).** `RunInputs.open`, `read_manifest` and the histogram table readers give A14's
   `RUN_FOLDER_VERSION` messages, word for word: a newer run manifest, histogram table,

@@ -19,8 +19,8 @@ caller reads the table whole instead, so a refusal names the row and rule normal
 reader names (the order in which a table breaking several rules is refused depends on its
 parts). Nothing is written.
 
-Both functions use normalization's private row checks and serialisers, reviewed for the version
-:data:`REVIEWED_NORMALIZATION` only: with any other installed version (a new whole-table rule
+Both functions use normalization's row checks and serialiser (public since v0.12.1), reviewed
+for the version :data:`REVIEWED_NORMALIZATION` only: with any other installed version (a new whole-table rule
 would be missed here) they raise :class:`PartsUnusable` and the table is read whole. A pin bump
 fails ``tests/test_histogram_parts.py`` until this module is reviewed again and the constant
 moved. A renamed or changed internal (``AttributeError``, ``TypeError``) is
@@ -38,9 +38,9 @@ from pathlib import Path
 
 from morphobricks_normalization import content_digest, parquet_io, table_format, table_rows
 
-REVIEWED_NORMALIZATION = "0.12.0"
-"""The morphobricks-normalization version whose private row checks, digest serialisers and
-merging (``pooling._merge``) this module and :mod:`.histogram_pools` were reviewed against."""
+REVIEWED_NORMALIZATION = "0.12.1"
+"""The morphobricks-normalization version whose row checks, digest serialiser and merging
+(``pooling.merge_counts``) this module and :mod:`.histogram_pools` were reviewed against."""
 
 PART_BYTES = 64 * 2**20
 """The dense histograms of one part at most, in bytes: the counts and their representative
@@ -93,9 +93,9 @@ def record_parts(
         ids, _ = table_rows.check_table(head, path)  # the header, and the first row's version
         bins = int(head.column("bin_count")[0].as_py())
         rows = part_rows(len(ids), bins, PART_BYTES if budget is None else budget)
-        state, start = table_rows._TableState(), 0
+        state, start = table_rows.TableCheckState(), 0
         for batch in file.iter_batches(batch_size=rows):
-            records = table_rows._batch_records(batch, ids, path, start, state)
+            records = table_rows.check_batch_records(batch, ids, path, start, state)
             start += batch.num_rows
             yield ids, records
     except (table_format.PlaneHistogramsError, *_errors()) as exc:
@@ -138,11 +138,7 @@ def content_sha256_in_parts(path: str | Path, rows: int) -> str:
 
 def _column_bytes(chunk: object, kind: str) -> bytes:
     """Return one part of a column as :func:`content_digest.content_sha256_of` serialises it."""
-    if kind in content_digest._NUMBERS:
-        return content_digest._number_bytes(chunk, content_digest._NUMBERS[kind])
-    if kind == content_digest.STRING:
-        return content_digest._string_bytes(chunk.to_pylist())
-    return content_digest._list_bytes(chunk, content_digest._ELEMENTS[kind])
+    return content_digest.column_chunk_bytes(chunk, kind)
 
 
 def _open(path: str | Path) -> object:

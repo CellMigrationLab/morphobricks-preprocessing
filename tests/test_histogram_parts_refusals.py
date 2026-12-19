@@ -243,8 +243,8 @@ def test_a_renamed_row_check_sends_the_page_to_the_whole_read(run, monkeypatch, 
     renamed = SimpleNamespace(
         check_table=table_rows.check_table,
         type_name=table_rows.type_name,
-        _TableState=table_rows._TableState,
-        _check_batch=table_rows._batch_records,
+        TableCheckState=table_rows.TableCheckState,
+        renamed_check_batch=table_rows.check_batch_records,
     )
     monkeypatch.setattr(histogram_parts, "table_rows", renamed)
     _falls_back(run, monkeypatch, caplog, "AttributeError")
@@ -256,7 +256,7 @@ def test_a_changed_merge_sends_the_page_to_the_whole_read(run, monkeypatch, capl
         NoValidPixelsError = histogram_pools.pooling.NoValidPixelsError
 
         @staticmethod
-        def _merge(values, counts, order):
+        def merge_counts(values, counts, order):
             raise AssertionError("not called with three arguments")
 
     monkeypatch.setattr(histogram_pools, "pooling", Changed)
