@@ -5,12 +5,22 @@ preprocessing should then stay at for a while. After it come the quick quality c
 one open part of the experiment schema. Finished work is in the changelog; earlier plans are in
 the [history](README.md#history).
 
+**Ecosystem goals served** ([Spec roadmap §0](https://github.com/CellMigrationLab/MorphoBricks-Spec/blob/main/docs/roadmap.md#0-ecosystem-goals-owner-19-december-2026), owner, 19 December 2026): goal 1 (preprocessing
+refuses only what a named consumer cannot consume, otherwise reports and registers; ends in
+Stable 2), goal 3 (the data-flow gate, workstream E) and goal 5 (growing runs for smart
+microscopy, after Stable 2); goal 3 comes right after goal 1 in the owner's priority order and
+adds a function index. Work packages: PP1 (v0.11.1), PP2 (refusal audit, workstream I),
+PP3 and PP4 (Z-stacks, Stable 2), GATE1 (the gate's pilot here), LIVE1. The order across the
+repositories is kept there, not here.
+
 ## Stable 2 (owner, 2026-12-12)
 
 **Goal:** a version of preprocessing that stays stable for a while. Stable 2 is reached when every
 item below is done, released under one tag and checked in Colab.
 
-Preprocessing at Stable 2:
+Preprocessing at Stable 2 (ecosystem goal 1: nothing is refused at description for
+preprocessing's own sake; a refusal comes only from a named consumer's manifest or from a
+data-integrity failure, and everything else is described, recorded and reported):
 
 - **reports** what it recorded and checked, in one HTML report (`report.html`) written by every
   route;
@@ -28,18 +38,31 @@ Preprocessing at Stable 2:
   dead ends, Flow IDs, role tags;
 - has a **notebook tested on Colab, JupyterLab and LabConstrictor**, without leftover display code;
 - has **no open bug that can change a result or lose data**;
+- has **no refusal left that is neither a consumer requirement nor a data-integrity failure**
+  (workstream I, the refusal audit);
 - keeps its **run settings in `[common]` and `[entry]`** (Spec ADR 0013, amended 16 December 2026),
   like the other bricks in the same release;
 - has **one tagged commit** that the README, the notebooks' `RELEASE_REF` and the release notes
   name.
 
-### Where it stands (2026-12-12)
+### Where it stands (2026-12-19)
+
+v0.11.0 is tagged (19 December 2026). The v0.11.1 fixes are under way: #761 and #762 merged,
+#763 and the remaining review follow-ups open. The Z-stack work (C3-C7, A2) follows the owner's
+Z-stack plan of 17 December 2026 (Z1 plane read check, Z2 volumes written behind the closed
+gate, Z3 the gate opened with a keep-or-project choice, Z4 report, Z5 notebook, Z6 other bricks'
+manifests and guards, Z7 public test data, Z8 documentation). Owner's priority order of
+19 December 2026 (Spec roadmap §0): preprocessing comes second, right after the ongoing work:
+PP1 (v0.11.1), then PP2 (refusal audit) and PP3 (Z6/Z7) in parallel, then PP4 (Z1-Z5, Z8)
+and Stable 2, so that downstream analysis is unblocked; the data-flow gate's pilot with the
+function index (goal 3) follows right after Stable 2. The table below is the state of 12 December 2026 with the later
+changes marked.
 
 | Area | State |
 |---|---|
 | Shared entry pages (Organise your data, Register your dataset) | Merged (#655) |
 | HTML report (#573) | Merged (#656); to be tested on the lab's datasets and in the notebook hosts |
-| Volumes (ADR 0010, accepted 2026-12-03) | Draft #617, in conflict with `main`; may land only after MorphoFeature's guard against Z and mixed runs (ADR 0009 P-2) |
+| Volumes (ADR 0010, accepted 2026-12-03) | Draft #617, in conflict with `main`; MorphoFeature's guard (ADR 0009 P-2, C0) is merged; rebuilt in parts as Z1-Z8 of the Z-stack plan (19 Dec) |
 | Consumer manifest (ADR 0009, accepted 2026-12-03) | Not implemented; two PRs planned by the ADR |
 | Inspection outputs (ADR 0015, accepted 2026-12-06) | Rendering code (B1) merged (#660), contract §23; `inspection = "thumbnails"` in `SPEC_DEFAULTS` (#664); the setting, inventory, folder and `inspection.json` (B2) on `claude/b2-inspection-setting` |
 | Data-flow gate (Spec #118) | Proposal; after the coordinated release |
@@ -146,15 +169,17 @@ noted.
   guard earlier, the stubbed install of cell 1 as shipped in the D4/D5 change).
 - D5. Notebook setup integrity: #532, #533 (S–M; done in the D4/D5 change).
 
-**E. Data-flow gate (Spec #118, once the Spec adopts it)**
+**E. Data-flow gate (Spec #118; the pilot here right after Stable 2, owner, 19 December 2026)**
 - E1. Re-vendor the gates through the existing process (S).
 - E2. Declare the entries: CLI commands, the notebook launcher and cells, and the public API other
   bricks import (S–M).
 - E3. Audit run; remove the dead ends or justify them (M).
 - E4. Flow IDs on every function and class, about 4,700, scripted in one PR (M).
 - E5. Role-tag findings: orchestration code that computes (M).
+- E6. The function index (goal 3): every function tagged with its category and aim, beside its
+  Flow ID; the generated index that sessions search before writing code (M).
 
-**F. Correctness and data integrity.** First confirm each issue still applies on `main` (S), then
+**F. Correctness and data integrity.** (19 December 2026: every issue listed below is closed.) First confirm each issue still applies on `main` (S), then
 fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, #540, #564 and
 #638 outside this list):
 - calibration and metadata: #555, #388, #452;
@@ -170,6 +195,13 @@ fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, 
 - G4. #294: the SVS baseline step (reopened by the owner on 12 December 2026, narrowed to
   `.svs`; implemented on `claude/svs-baseline`, awaiting review). NDPI stays separate (S–M).
 
+**I. Refusal audit (ecosystem goal 1, owner, 19 December 2026)**
+- I1. List every refusal preprocessing raises at `describe`, `run`, the hand-off and the
+  notebook, and class each: a named consumer's requirement (manifest, ADR 0009), a data-integrity
+  failure, or neither (S-M).
+- I2. Turn each "neither" into a description, a record and a report line, or ask the owner to
+  keep it with a reason (one PR per group, S each).
+
 **H. Release**
 - H1. One commit for the tag, the notebooks' `RELEASE_REF` and the README (#597) (S).
 - H2. The Colab release check ([`colab-release-check.md`](colab-release-check.md)) on the tagged
@@ -180,13 +212,17 @@ fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, 
 ### Order
 
 ```text
-Now:      A1 lab datasets                      F confirm, then fix
+Now (19 Dec): v0.11.1 (#763 and the review follow-ups)
+
+Then:     A1 lab datasets                      F confirm, then fix
           D1 run-through, D3-D5   A4 (B1 done, #660; B2 done, #683; B3 in review)
           B5 review
           C1 consumer manifest, then C2
 
-Next:     C3, C4, C6, C7, A2 (Z-stacks, in Stable 2; C0 merged)
-          Spec adopts #118          then E1-E5
+Next:     I1-I2 refusal audit (PP2) with Z6/Z7 (PP3), then
+          C3, C4, C6, C7, A2 (Z-stacks as Z1-Z5, Z8: PP4; C0 merged)
+After:    Spec #118 pilot here right after Stable 2 (GATE1): E1-E5 and the
+          function index (every function tagged by category and aim)
 
 Last:     H1-H4, after every other item
 ```
@@ -215,7 +251,10 @@ Last:     H1-H4, after every other item
 
 ### Not in Stable 2
 
-Kept open, not blocking:
+Beyond the seven goals (kept by the owner, 19 December 2026); not blocking. The consolidation
+audits go with the gate's clean-up (GATE2), the performance audit with the per-brick
+performance package after GATE2, #164 and #166 with the live work (LIVE1, LIVE2); the rest are
+per-brick packages after the release wave, ordered by the owner:
 - the performance audit findings;
 - the consolidation audits: #592, #593, #595, #596, #598, #601, #602, #603;
 - mask relationship enhancements: #644, #164, #166, #108;
@@ -223,6 +262,9 @@ Kept open, not blocking:
 - experimental metadata expansion: #172;
 - conversion enhancements: #141, #144;
 - the quick quality checks Q1 and Q2 below.
+
+Also beyond the seven goals (kept by the owner, 19 December 2026): owner decision 10 above
+(linked OME-TIFF sets, full-size stain maps #714) and the quick quality checks below.
 
 ## Quick quality checks before analysis (owner, 2026-11-02)
 
@@ -338,14 +380,10 @@ Not started: no code and no issue yet. **Dependencies:** MorphoEmbed and MorphoO
 default model and per-FOV time budget of Q1 (it needs a benchmark), and whether the checks
 belong in preprocessing or a MorphoFeature "quick QC" preset.
 
-## Mixed image types in one experiment (experiment schema, Stage 2)
+## Not planned (owner, 19 December 2026)
 
-**Objective:** accept an experiment whose units are of different image types (RGB beside
-fluorescence channels). **Status:** not started; the experiment schema (MorphoBricks-Spec#1) is
-implemented otherwise: the TOML description, the semantic channel API and different channel
-lists per unit. Mixed image types are refused today with `R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`.
-**Dependencies:** a dataset that needs it. **Main unresolved decision:** the owner's, whether to
-enable it at all. **Issue:** none (#172, experimental metadata expansion, is related).
+Mixed image types in one experiment (RGB units beside fluorescence units, refused with
+`R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`): not planned.
 
 The explicit projection step (formerly P1) is built (`projection.py`); its open follow-ups are
 in workstream C4 and the list above.
