@@ -96,6 +96,7 @@ def test_the_forms_start_with_the_former_defaults():
         "nuclei_cellprob_threshold": 0.0,
         "nuclei_batch_size": 8,
         "preview_image": None,  # no run is open: the dropdown is empty
+        "preview_time_point": 1,  # a time-lapse's time point, from 1 (#744)
         "overwrite": False,
     }
     assert set(forms["model"].fields["device"].options) == set(DEVICES)
@@ -131,6 +132,7 @@ def test_every_field_reaches_the_workflow_as_given(monkeypatch):
         "nuclei_cellprob_threshold": 0.0,
         "nuclei_batch_size": 2,
         "preview_image": "a/b.tif",
+        "preview_time_point": 7,
         "overwrite": True,
     }
     monkeypatch.setattr(CellposeNotebook, "_fill_images", lambda self, dropdown: None)  # no run
@@ -145,7 +147,7 @@ def test_every_field_reaches_the_workflow_as_given(monkeypatch):
         ("choose_channels", ("Nuclear", "nuclei", "Nuclear2")),
         ("set_settings", ("17.5", 0.7, -1.5, 3)),
         ("load", ("cpdino", "/models/mine", "mps")),
-        ("preview", ("a/b.tif",)),
+        ("preview", ("a/b.tif", 7)),
         ("run", (True,)),
     ]
 

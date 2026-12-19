@@ -122,14 +122,20 @@ def test_no_channel_or_a_channel_twice_is_refused(run, ids):
         segmentation_input(run.inputs, ids, run.inputs.fovs()[0])
 
 
-@pytest.mark.parametrize("counts", [{"z_count": 3}, {"t_count": 2}])
-def test_an_image_with_z_or_t_above_one_is_refused(run, counts):
-    fov = dataclasses.replace(run.inputs.fovs()[0], **counts)
-    with pytest.raises(SegmentationError, match="2D only"):
+def test_an_image_with_z_above_one_is_refused(run):
+    fov = dataclasses.replace(run.inputs.fovs()[0], z_count=3)
+    with pytest.raises(SegmentationError, match="does not support Z stacks"):
         segmentation_input(run.inputs, ("DNA",), fov)
-    with pytest.raises(SegmentationError, match="2D only"):
+    with pytest.raises(SegmentationError, match="does not support Z stacks"):
         write_mask(run.masks, "Cells", fov, labels_like(run, fov), run.inputs)
     assert not run.masks.exists()
+
+
+def test_a_time_lapse_needs_one_label_plane_per_time_point(run):
+    fov = dataclasses.replace(run.inputs.fovs()[0], t_count=2)  # a 2D plane is refused (#744)
+    with pytest.raises(SegmentationError, match=r"one label plane per time point, \(2, Y, X\)"):
+        write_mask(run.masks, "Cells", fov, labels_like(run, fov), run.inputs)
+    assert not list(run.masks.rglob("*.tif*"))
 
 
 # images_to_segment and mask_path -----------------------------------------------------------
@@ -572,8 +578,8 @@ def test_a_plan_refuses_as_the_resolver_does_and_as_the_wrapper_does(run):
         with pytest.raises(SegmentationError, match="at least one channel"):
             resolve_segmentation(run.inputs, ids)
     plan = resolve_segmentation(run.inputs, ("DNA",))
-    fov = dataclasses.replace(run.inputs.fovs()[0], t_count=2)
-    with pytest.raises(SegmentationError, match="2D only"):
+    fov = dataclasses.replace(run.inputs.fovs()[0], z_count=2)
+    with pytest.raises(SegmentationError, match="does not support Z stacks"):
         plan.read(fov)
     other = dataclasses.replace(run.inputs.fovs()[0], relative_path="nowhere.tif")
     with pytest.raises(SegmentationError, match="not an image of this run"):

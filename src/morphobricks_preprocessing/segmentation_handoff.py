@@ -12,14 +12,16 @@ imports no segmentation tool (contract §15.5):
 - :func:`mask_path` and :func:`write_mask`: one label image per image at
   ``<masks>/<type>/<image's folders>/<image name>.tif``, checked against the image, written as
   a compressed ``int32`` TIFF, atomically, and never over a mask that is already there unless
-  asked;
+  asked; a time-lapse gets one label plane per time point (``TYX``), written plane by plane
+  (:mod:`.segmentation_mask_stack`, #744);
 - the provenance file of the type (:mod:`.segmentation_record`).
 
 Nothing is guessed. A channel is resolved by :meth:`.run_inputs.RunInputs.resolve_request`,
 whose refusals pass through unchanged (a channel that some images lack is
-``A_SCOPE_INCOMPLETE``: choose channels every image has). Images with more than one Z plane or
-time point are refused: this hand-off is 2D only. A mask is never filled, rescaled or
-converted: wrong labels are refused before anything is written.
+``A_SCOPE_INCOMPLETE``: choose channels every image has). Images with more than one Z plane are
+refused (#438); a time-lapse is read and written one time point at a time, each segmented on its
+own (labels are not linked across time points). A mask is never filled, rescaled or converted:
+wrong labels are refused before anything is written.
 """
 
 from __future__ import annotations
@@ -50,6 +52,8 @@ from .masks.model import MaskFile
 from .metadata import OME_ZARR, TiffMetadata
 from .run_inputs import Fov, RunInputs
 from .run_inputs_request import FovSelection, Request
+from .segmentation_mask_stack import INT32_MAX as INT32_MAX  # re-exported
+from .segmentation_mask_stack import checked_labels, stage_stack
 from .segmentation_record import (
     WRITE_LOCK_FILENAME,
     SegmentationError,
@@ -58,9 +62,6 @@ from .segmentation_record import (
     hold_lock,
 )
 from .zarr_input import is_zarr_name
-
-INT32_MAX = 2_147_483_647
-"""The largest label every brick accepts (contract §15, §16)."""
 
 
 def images_to_segment(
@@ -120,18 +121,18 @@ class SegmentationPlan:
     selections: dict[str, FovSelection]
 
     def read(self, fov: Fov, z: int = 0, t: int = 0) -> np.ndarray:
-        """Read the planned channels of one image as a ``(C, Y, X)`` array of stored values.
+        """Read the planned channels of one plane as a ``(C, Y, X)`` array of stored values.
 
         Each channel is read at the C index this image stores it at
         (``FovSelection.index_of``), in the order of :attr:`channel_ids`; nothing is scaled
-        or converted.
+        or converted. ``t`` is the time point (0 to ``fov.t_count - 1``) of a time-lapse.
 
         Raises
         ------
         SegmentationError
-            For an image with more than one Z plane or time point, or one not in the run.
+            For an image with more than one Z plane, or one not in the run.
         """
-        _check_2d(fov)
+        _check_no_z(fov)
         chosen = self.selections.get(fov.relative_path)
         if chosen is None:
             raise SegmentationError(f"{fov.relative_path} is not an image of this run.")
@@ -183,17 +184,17 @@ def segmentation_input(
     fov
         The image (one of ``inputs.fovs()``).
     z, t
-        The plane; 0 for the only plane of a 2D image.
+        The plane; 0 for the only plane of a 2D image (``t``: the time point of a time-lapse).
 
     Raises
     ------
     SegmentationError
-        For no channel, a channel twice, or an image with more than one Z plane or time point.
+        For no channel, a channel twice, or an image with more than one Z plane.
     RunInputsError
         The resolver's refusal, with its code and message unchanged (``A_SCOPE_INCOMPLETE``
         for a channel some images lack, ``A_RGB_NOT_SUPPORTED``, ...).
     """
-    _check_2d(fov)
+    _check_no_z(fov)
     return resolve_segmentation(inputs, channel_ids).read(fov, z=z, t=t)
 
 
@@ -227,10 +228,15 @@ def write_mask(
     The labels must be 2D with the image's Y and X (header only; no pixel is read), of an
     integer or boolean type, with values from 0 to 2,147,483,647. They are written as a
     zlib-compressed ``int32`` TIFF with the axes named ``YX``, to a temporary file and then
-    moved into place, so a reader never sees half a mask. Nothing is converted other than the
-    integer width and nothing is filled. One writer at a time works on a mask type: its write
-    lock is held from the check for another mask of the image to the published file, in both
-    modes, so an overwriting writer and a default one can never replace each other's mask.
+    moved into place, so a reader never sees half a mask. For a time-lapse (``fov.t_count``
+    above 1) ``labels`` is one such plane per time point, in order: a ``(T, Y, X)`` array or
+    any iterable of planes, read one plane at a time while the temporary file is written
+    (:func:`.segmentation_mask_stack.stage_stack`: one page per time point, axes ``TYX``); that
+    file is finished before the write lock is taken, so a long time-lapse never holds it.
+    Nothing is converted other than the integer width and nothing is filled. One writer at a
+    time works on a mask type: its write lock is held from the check for another mask of the
+    image to the published file, in both modes, so an overwriting writer and a default one can
+    never replace each other's mask.
 
     Parameters
     ----------
@@ -267,8 +273,9 @@ def write_mask(
     Raises
     ------
     SegmentationError
-        For labels that are not 2D, not the image's size, floating point or complex, negative
-        or too large; an image with more than one Z plane or time point; a mask that exists
+        For labels that are not 2D (one per time point of a time-lapse), not the image's size,
+        floating point or complex, negative or too large; an image with more than one Z
+        plane; a mask that exists
         without ``overwrite`` (or another TIFF of the same name); a masks folder inside the
         experiment or the output folder; a mask type that differs only in case from an entry of
         the masks folder (#459); or another writer holding the type's write lock
@@ -277,25 +284,36 @@ def write_mask(
     """
     target = mask_path(masks_root, mask_type, fov)
     check_masks_folder(inputs, masks_root)
-    _check_2d(fov)
-    data = _checked_labels(labels, inputs.plane_shape(fov), fov.relative_path)
+    _check_no_z(fov)
+    shape = inputs.plane_shape(fov)
+    data = None if fov.t_count > 1 else checked_labels(labels, shape, fov.relative_path)
     type_folder = Path(masks_root) / mask_type
     _refuse_twins(inputs, masks_root, mask_type, fov, target, overwrite)  # nothing made if refused
     check_mask_type_folder(masks_root, mask_type)  # cells/ beside Cells: nothing made (#459)
-    with hold_lock(type_folder / WRITE_LOCK_FILENAME, f"The {mask_type} masks in {masks_root}"):
-        # one writer per type for the twin check, the claim and the publish, in both modes
-        _refuse_twins(inputs, masks_root, mask_type, fov, target, overwrite)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        what = f"The {mask_type} mask of {fov.relative_path}"
-        backup = _keep_backup(target) if overwrite and target.is_file() else None
-        _write_and_publish(data, target, overwrite, what, backup)  # rolls itself back on failure
-        if on_published is not None:
-            try:
-                on_published(target)  # still under the lock
-            except BaseException:
-                _roll_back(target, backup)  # still under the lock; loud if it cannot
-                raise
-        _drop_backup(backup, target)
+    staged = None  # a time-lapse: built plane by plane, outside the lock (#744)
+    if data is None:
+        staged = stage_stack(target, labels, fov.t_count, shape, fov.relative_path)
+    try:
+        with hold_lock(type_folder / WRITE_LOCK_FILENAME, f"The {mask_type} masks in {masks_root}"):
+            # one writer per type for the twin check, the claim and the publish, in both modes
+            _refuse_twins(inputs, masks_root, mask_type, fov, target, overwrite)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            what = f"The {mask_type} mask of {fov.relative_path}"
+            backup = _keep_backup(target) if overwrite and target.is_file() else None
+            if staged is None:
+                _write_and_publish(data, target, overwrite, what, backup)  # rolls back on failure
+            else:
+                _publish_staged(staged, target, overwrite, what, backup)  # rolls back on failure
+            if on_published is not None:
+                try:
+                    on_published(target)  # still under the lock
+                except BaseException:
+                    _roll_back(target, backup)  # still under the lock; loud if it cannot
+                    raise
+            _drop_backup(backup, target)
+    finally:
+        if staged is not None:  # published (moved away), or refused: never left behind
+            staged.unlink(missing_ok=True)
     return target
 
 
@@ -304,25 +322,41 @@ def _write_and_publish(
 ) -> None:
     """Write ``data`` to a temporary file beside ``target``, then publish it there.
 
-    On any failure (``KeyboardInterrupt`` too) whether the publish happened is read from the
-    file system, not from whether the call returned: if ``target`` is now the temporary file
-    (same inode) the earlier mask is restored (or the new one removed); otherwise the backup
-    is dropped, the earlier mask never left. The backup is kept until that is decided.
+    A write that fails drops the backup (the earlier mask never left); the publish is
+    :func:`_publish_staged`.
     """
     handle, temporary = tempfile.mkstemp(
         prefix=f".{target.name}.", suffix=".tmp", dir=target.parent
     )
     os.close(handle)
-    inode = None
     try:
         tifffile.imwrite(
             temporary, data, photometric="minisblack", compression="zlib", metadata={"axes": "YX"}
         )
-        give_output_mode(temporary, target)
-        inode = os.stat(temporary).st_ino
-        _publish(Path(temporary), target, overwrite, what)
     except BaseException:
         Path(temporary).unlink(missing_ok=True)
+        _drop_backup(backup, target)
+        raise
+    _publish_staged(Path(temporary), target, overwrite, what, backup)
+
+
+def _publish_staged(
+    temporary: Path, target: Path, overwrite: bool, what: str, backup: Path | None
+) -> None:
+    """Publish the finished ``temporary`` file at ``target`` (:func:`_publish`).
+
+    On any failure (``KeyboardInterrupt`` too) whether the publish happened is read from the
+    file system, not from whether the call returned: if ``target`` is now the temporary file
+    (same inode) the earlier mask is restored (or the new one removed); otherwise the backup
+    is dropped, the earlier mask never left. The backup is kept until that is decided.
+    """
+    inode = None
+    try:
+        give_output_mode(temporary, target)
+        inode = os.stat(temporary).st_ino
+        _publish(temporary, target, overwrite, what)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
         if inode is not None and _is_inode(target, inode):
             _roll_back(target, backup)  # published, then interrupted before returning
         else:
@@ -519,41 +553,14 @@ def _paired(inputs: RunInputs, masks_root: str | os.PathLike, mask_type: str) ->
     return [m for m in found if m.mask_type == mask_type]
 
 
-def _checked_labels(labels: np.ndarray, shape: tuple[int, int], image: str) -> np.ndarray:
-    """Return ``labels`` as an int32 array, or refuse them (see :func:`write_mask`)."""
-    array = np.asarray(labels)
-    if array.ndim != 2:
+def _check_no_z(fov: Fov) -> None:
+    """Refuse an image with several Z planes (#438); a time-lapse is segmented plane by plane."""
+    if fov.z_count > 1:
         raise SegmentationError(
-            f"The labels for {image} have {array.ndim} dimension(s); a mask is 2D (Y, X)."
-        )
-    if array.shape != tuple(shape):
-        raise SegmentationError(
-            f"The labels for {image} are {array.shape[0]} x {array.shape[1]} (Y x X) but the "
-            f"image is {shape[0]} x {shape[1]}. Segment the image as it is; never resize a mask."
-        )
-    if array.dtype.kind not in "iub":
-        raise SegmentationError(
-            f"The labels for {image} are {array.dtype}; a mask holds integer labels (or "
-            "boolean). Convert them yourself if they really are whole numbers."
-        )
-    low, high = int(array.min()), int(array.max())
-    if low < 0:
-        raise SegmentationError(f"The labels for {image} hold a negative value ({low}).")
-    if high > INT32_MAX:
-        raise SegmentationError(
-            f"The labels for {image} hold {high}, above the limit {INT32_MAX:,} (int32) that "
-            "every brick shares."
-        )
-    return array.astype(np.int32)
-
-
-def _check_2d(fov: Fov) -> None:
-    """Refuse an image with several Z planes or time points (2D only for now)."""
-    if fov.z_count > 1 or fov.t_count > 1:
-        raise SegmentationError(
-            f"{fov.relative_path} has {fov.z_count} Z plane(s) and {fov.t_count} time "
-            "point(s). Segmentation here is 2D only: images with Z or T above 1 are not "
-            "supported yet."
+            f"{fov.relative_path} has {fov.z_count} Z planes. Segmentation here does not "
+            "support Z stacks yet (time-lapses are supported: each time point is segmented on "
+            "its own). Leave this image out, or segment it with another tool and register "
+            "its masks."
         )
 
 

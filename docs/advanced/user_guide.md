@@ -610,8 +610,8 @@ Cellpose is available in the notebooks only. There is no command line for it. Py
 `workflow.segment_dataset`. The combined notebook has two more cells after the app.
 
 **Prerequisites:** a finished run (step 7). Cellpose 4.2.1.1 and PyTorch, which cell 4 installs
-when you tick its box. Cellpose reads **2D images only** and at most three channels. A GPU
-is advised on Google Colab.
+when you tick its box. Cellpose reads at most three channels, and images with one Z plane
+(a time-lapse is segmented one time point at a time). A GPU is advised on Google Colab.
 
 **Cell 4: Segment with Cellpose.** It segments the run the app just finished, in the masks
 folder the run uses. It shows four steps, one at a time:
@@ -971,10 +971,15 @@ banner then says "commit unknown" and that the override is on). Then:
 - **Normalisation** is always Cellpose's own, per image (each channel to its 1st to 99th
   percentile); it is not a choice, and images are never sent to Cellpose unnormalised. The full
   normalisation is written to the record.
-- **2D only.** An image with more than one Z plane or time point fails with a message that
-  says so.
+- **Time-lapses are segmented one time point at a time.** Each time point is segmented on its
+  own and becomes one plane of the image's mask (one page per time point, axes `TYX`), so the
+  mask step needs no mask axes for it. Labels are not linked across time points: they are not
+  tracks. The progress line names the time point being segmented, Preview has a **Time point**
+  field, and an image is recorded only once all its time points are written (a stopped batch
+  starts that image again). An image with more than one Z plane fails with a message that says
+  so.
 - **Result.** One mask per image at `<masks>/<type>/<the image's folders>/<image>.tif`
-  (2D, `int32`, 0 is background, the image's width and height), never over an existing mask
+  (`int32`, 0 is background, the image's width and height; one plane per time point), never over an existing mask
   unless you tick overwrite, and `<masks>/<type>/segmentation_record.json` with the model's
   file name and SHA-256, every setting (the full normalisation and the flow iterations included), where the weights come from (`weights_repository`, `weights_revision`, `weights_source`) and whether they were downloaded now (`weights_downloaded`), for a `cpdino` model the DINOv3 commit and source and whether it was installed now, the channels, the device and each image as written,
   skipped or failed. The final table lists every image, with the error of a failed one.

@@ -109,6 +109,7 @@ def segment_dataset(
     images: Sequence[str] | None = None,
     loaded: LoadedModel | None = None,
     progress: Callable[[int, int, str], None] | None = None,
+    plane_progress: Callable[[str, int, int], None] | None = None,
 ) -> DatasetSegmentation:
     """Segment the run's images with Cellpose and record every outcome.
 
@@ -127,6 +128,11 @@ def segment_dataset(
         it across mask types); it must be ``choice.model`` on ``choice.device``.
     progress
         ``progress(done, total, image)`` before each image and once at the end.
+    plane_progress
+        ``plane_progress(image, done, time points)`` before each time point of a time-lapse
+        and once after its last. A time-lapse (T > 1) is segmented one time point at a time,
+        each on its own, into one mask with one label plane per time point (axes ``TYX``),
+        recorded once all its planes are written; an image with Z > 1 is ``failed``.
 
     Raises
     ------
@@ -166,7 +172,7 @@ def segment_dataset(
         choice.output,
         run_manifest_sha256=pinned,
     )
-    batch = run_batch(job, fovs, progress=progress)
+    batch = run_batch(job, fovs, progress=progress, plane_progress=plane_progress)
     return DatasetSegmentation(inputs.output_folder, job.masks_root, choice.mask_type, batch)
 
 

@@ -5,6 +5,7 @@ Split from :mod:`.segmentation_cellpose`, which re-exports them, to keep each fi
 
 from __future__ import annotations
 
+import numbers
 import os
 from collections.abc import Sequence
 from pathlib import Path
@@ -13,7 +14,7 @@ from ._io import file_sha256
 from .content_memo import ContentMemo
 from .manifest import MANIFEST_FILENAME
 from .open_checks import Checking, quiet
-from .run_inputs import RunInputs, open_checked
+from .run_inputs import Fov, RunInputs, open_checked
 from .segmentation_cellpose_model import CELLPOSE_VERSION
 from .segmentation_record import SegmentationError, check_mask_type
 
@@ -129,9 +130,33 @@ def channel_coverage(inputs: RunInputs) -> dict[str, tuple[int, int]]:
     return {c: (sum(c in (f.channel_ids or ()) for f in fovs), len(fovs)) for c in order}
 
 
-def non_2d_images(inputs: RunInputs) -> tuple[str, ...]:
-    """Return the images with more than one Z plane or time point (refused: 2D only for now)."""
-    return tuple(f.relative_path for f in inputs.fovs() if f.z_count > 1 or f.t_count > 1)
+def z_stack_images(inputs: RunInputs) -> tuple[str, ...]:
+    """Return the images with more than one Z plane (refused: Z stacks are not supported, #438)."""
+    return tuple(f.relative_path for f in inputs.fovs() if f.z_count > 1)
+
+
+def time_lapse_images(inputs: RunInputs) -> tuple[str, ...]:
+    """Return the images with more than one time point: each time point is segmented on its own."""
+    return tuple(f.relative_path for f in inputs.fovs() if f.t_count > 1)
+
+
+def time_index(fov: Fov, time_point: int) -> int:
+    """Return the index (from 0) of ``time_point`` (from 1, as typed) of ``fov``.
+
+    Raises
+    ------
+    SegmentationError
+        For a time point that is not a whole number from 1 to the image's time points.
+    """
+    count = fov.t_count
+    if isinstance(time_point, bool) or not isinstance(time_point, numbers.Integral):
+        raise SegmentationError(f"The time point must be a whole number, not {time_point!r}.")
+    if not 1 <= time_point <= count:
+        raise SegmentationError(
+            f"{fov.relative_path} has {count} time point(s): choose a time point from 1 to "
+            f"{count}, not {time_point}."
+        )
+    return int(time_point) - 1
 
 
 def check_channel_count(channel_ids: Sequence[str]) -> None:

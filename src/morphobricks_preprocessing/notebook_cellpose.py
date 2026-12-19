@@ -28,6 +28,7 @@ from .notebook_cellpose_channels import (
     ChannelPicker,
     MaskTarget,
     _card,
+    output_mask_types,
 )
 from .notebook_cellpose_download import DownloadLine, quiet_cellpose
 from .notebook_cellpose_preview import MaskResult, preview_images
@@ -41,6 +42,7 @@ from .segmentation_cellpose_run import (
     check_manifest,
     numbered_layout,
     open_pinned,
+    time_index,
 )
 from .segmentation_handoff import check_masks_folder, images_to_segment, stray_backups
 from .segmentation_record import SegmentationError, check_mask_type
@@ -71,16 +73,6 @@ def stops(method: Callable[P, T]) -> Callable[P, T]:
             raise CellStop(str(exc)) from exc
 
     return wrapper
-
-
-def output_mask_types(output: str, mask_type: str, nuclei_mask_type: str = "") -> dict[str, str]:
-    """Return the mask type of each output segmented for ``output`` (two for Both).
-
-    For Both, ``mask_type`` names the cell masks and ``nuclei_mask_type`` the nuclei masks.
-    """
-    if output == cp.BOTH_OUTPUT:
-        return {cp.CELL_OUTPUT: mask_type, cp.NUCLEI_OUTPUT: nuclei_mask_type}
-    return {output: mask_type}
 
 
 NEEDED = {
@@ -224,11 +216,16 @@ class CellposeWorkflow:
             if len(layouts) == 1 and None not in layouts
             else "Channel numbers differ between images: choose the channels by tag."
         )
-        deep = cp.non_2d_images(inputs)
+        deep, lapses = cp.z_stack_images(inputs), cp.time_lapse_images(inputs)
         if deep:
             lines.append(
-                f"{len(deep)} image(s) have Z or T above 1 and will fail: segmentation here is "
-                f"2D only ({deep[0]}...)."
+                f"{len(deep)} image(s) have more than one Z plane and will fail: Z stacks are "
+                f"not supported yet ({deep[0]}...)."
+            )
+        if lapses:
+            lines.append(
+                f"{len(lapses)} image(s) are time-lapses: each time point is segmented on its "
+                f"own, one mask plane per time point ({lapses[0]}...)."
             )
         self._show(
             _card(
@@ -399,8 +396,10 @@ class CellposeWorkflow:
         return loaded
 
     @stops
-    def preview(self, image: str = "") -> None:
+    def preview(self, image: str = "", time_point: int = 1) -> None:
         """Segment one image and show it with the outlines; nothing is written (cell 6).
+
+        ``time_point`` (from 1) is the time point of a time-lapse shown; 1 for other images.
 
         For Both, the image is segmented twice, the cells and the nuclei, each shown. Every
         result of an earlier Preview is taken off the screen first (:meth:`clear_preview`), and
@@ -410,12 +409,12 @@ class CellposeWorkflow:
         self.clear_preview()
         self._mount_preview()
         try:
-            self._preview(image)
+            self._preview(image, time_point)
         except BaseException:  # a refusal, any error or an interrupt: no result is shown
             self.clear_preview()
             raise
 
-    def _preview(self, image: str) -> None:
+    def _preview(self, image: str, time_point: int = 1) -> None:
         """Segment ``image`` and put this Preview's result in :attr:`preview_box`."""
         self._need("model")
         targets = self.picker.current_targets()
@@ -427,22 +426,24 @@ class CellposeWorkflow:
                 f"such as {fovs[0].relative_path}."
             )
         fov = by_path[image.strip()] if image.strip() else (self.first_without_mask() or fovs[0])
+        t, where = time_index(fov, time_point), fov.relative_path
+        where += f", time point {time_point} of {fov.t_count}" if fov.t_count > 1 else ""
         check_manifest(self.inputs, self.run_manifest_sha256)  # the run opened, still
         models = [self.model_for(target.output) for target in targets]
         running = widgets.HTML()  # which model runs on which image, with its time (#574 item 4)
         self.preview_box.children = (running,)
         results, lines = [], []
         for target, (loaded, settings) in zip(targets, models, strict=True):
-            stack = target.plan.read(fov)
+            stack = target.plan.read(fov, t=t)
             wait = Wait(running, bar=False)
-            wait.start(f"Running {loaded.name} on {fov.relative_path}…")
+            wait.start(f"Running {loaded.name} on {where}…")
             with wait.ticking():
                 labels, flows = cp.evaluate(loaded, settings, stack)
             named = tuple(zip(target.channel_ids, target.roles, strict=True))
             result = MaskResult(OUTPUT_NAMES[target.output], stack, named, labels, flows)
             results.append(result)
             lines.append(f"{result.name}: {result.objects} objects; diameter {_diameter(settings)}")
-        card = _card("info", f"Preview of {fov.relative_path} (nothing is written)", tuple(lines))
+        card = _card("info", f"Preview of {where} (nothing is written)", tuple(lines))
         try:
             pictures = preview_images(results)
         except ValueError as exc:
@@ -520,19 +521,18 @@ class CellposeWorkflow:
         """Run one batch with a progress line, then show its summary and table."""
         bar = widgets.HTML()
         display(bar)
-        started = time.monotonic()
+        started, images = time.monotonic(), [0, 0]  # images done and to do
+        what = f"Running {job.loaded.name}" + (f" for {job.mask_type}" if titled else "")
 
         def progress(done: int, total: int, item: str) -> None:
-            what = f"Running {job.loaded.name}" + (f" for {job.mask_type}" if titled else "")
-            bar.value = progress_html(
-                what,
-                done,
-                total,
-                item,
-                time.monotonic() - started,
-            )
+            images[:] = done, total
+            bar.value = progress_html(what, done, total, item, time.monotonic() - started)
 
-        result = cp.run_batch(job, progress=progress)
+        def planes(image: str, done: int, total: int) -> None:  # a time-lapse's time points
+            item = f"{image}, time point {min(done + 1, total)} of {total}"
+            bar.value = progress_html(what, *images, item, time.monotonic() - started)
+
+        result = cp.run_batch(job, progress=progress, plane_progress=planes)
         counts = result.counts()
         rows = [["Image", "Status", "Message"], *map(list, result.rows())]
         if result.stopped:

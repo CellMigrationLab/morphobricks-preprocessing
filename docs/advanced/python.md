@@ -346,7 +346,9 @@ is on the [masks page](masks.md#he-tissue-masks).
 
 `wf.segment_dataset(output_folder, wf.SegmentationChoice(...), masks_folder=...)` segments a
 registered dataset with Cellpose (installed separately; never on the command line), its channels
-chosen by channel ID; the device is never replaced by the CPU. The complete example is on the
+chosen by channel ID; the device is never replaced by the CPU. A time-lapse is segmented one
+time point at a time into one mask plane per time point (`TYX`; `plane_progress` is told each
+time point); an image with more than one Z plane fails. The complete example is on the
 [masks page](masks.md#cellpose), and the settings on the [settings page](settings.md).
 
 ## Calibration and conversion

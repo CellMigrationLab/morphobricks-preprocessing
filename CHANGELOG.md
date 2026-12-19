@@ -25,6 +25,23 @@ v0.5.1: no run before v0.5.1 is read.)
   frames and a stated step that differs from the mean `DeltaT` by more than 1 % are report lines
   (owner answers of 18 December 2026). `frame_intervals` in `discovery_report.json` (only when some image has a T role), a line
   of `discovery_report.txt` and a table of *The data* in `report.html`.
+- **Cellpose segments time-lapses, one time point at a time (#744).** `workflow.segment_dataset`
+  and the two Cellpose notebooks refused every image with more than one time point, although the
+  run and the mask step accept time-lapses. Each time point is now segmented on its own and
+  written as one plane of the image's mask: one `int32` TIFF page per time point, axes named
+  `TYX`, so `register_masks`, the rerun and `validate_masks` need no `mask_axes`. The planes are
+  segmented and compressed one at a time (one plane in memory, whatever the number of time
+  points), into a temporary file finished before the type's write lock is taken; the image is
+  recorded once all its planes are written, so a stopped batch starts it again from its first
+  time point. Labels are not linked across time points (not tracks); the record's entry says so
+  in its `message`, with the number of time points (`record_version` stays 1).
+  `segment_dataset` and `run_batch` take `plane_progress(image, done, time points)`; the
+  notebooks' progress line names the time point, Preview has a **Time point** field, and *Open
+  the run* counts the time-lapses. `write_mask` takes a `(T, Y, X)` array or an iterable of
+  planes for a time-lapse. Images with more than one Z plane are still refused, with a message
+  that says only Z stacks are unsupported (#438). `segmentation_cellpose` gains
+  `z_stack_images` and `time_lapse_images`; the label checks moved to `segmentation_mask_stack`
+  (`segmentation_handoff.INT32_MAX` is still there). Contract §15.5.
 
 ### Changed
 
@@ -39,6 +56,9 @@ v0.5.1: no run before v0.5.1 is read.)
   `paths`, `reason` and the order of the checks are unchanged; `read_manifest`'s
   `ManifestVersionError` now carries the same text. A corrupt or missing manifest is refused as
   before. Contract §9, §21.1.
+- **Breaking (API): `segmentation_cellpose.non_2d_images` is removed (#744).** It listed the
+  images with Z or T above 1, which the hand-off no longer refuses together. Use
+  `z_stack_images` (still refused) and `time_lapse_images` (segmented one time point at a time).
 
 ## v0.11.0 (18 December 2026)
 
