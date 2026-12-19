@@ -93,7 +93,7 @@ JupyterLab or LabConstrictor and answer its seven steps.
 
 ## Limitations
 
-- Pre-alpha; the current release is v0.10.1. Interfaces and file formats may still change
+- Pre-alpha; the current release is v0.11.0. Interfaces and file formats may still change
   between releases; there is no backward compatibility before the first pipeline release
   ([upgrading](docs/advanced/installation.md#upgrading)).
 - Only 2-D planes are analysed; Z-stacks must be projected first (see Supported inputs).
@@ -126,7 +126,7 @@ JupyterLab or LabConstrictor and answer its seven steps.
 ## Contributing
 
 Coding conventions, the checks a pull request must pass and the development install are in
-[docs/developer/development.md](docs/developer/development.md). Planned work after v0.10.1 is in
+[docs/developer/development.md](docs/developer/development.md). Planned work after v0.11.0 is in
 [docs/developer/roadmap.md](docs/developer/roadmap.md).
 
 ## License

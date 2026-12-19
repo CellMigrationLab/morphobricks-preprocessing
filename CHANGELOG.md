@@ -10,6 +10,21 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **The time between frames is reported, and differences are flagged without stopping the run
+  (#749; owner request of 17 December 2026).** For every image read with a T role, the report
+  gives the time between frames as the metadata record it (OME `TimeIncrement`, ImageJ
+  `finterval`, the OME-Zarr scale of the t axis), where it comes from, and, for an OME-TIFF with
+  `Plane` `DeltaT`, whether the frames are regular (their shortest, mean and longest spacing; the
+  mean is the time between frames when no step is stated). An image without a recorded time is
+  said plainly, never guessed and never compared; single-frame images have none. `check` and
+  `run` warn `different_frame_intervals` when images of one condition (naming the repeat
+  folders of each time) or conditions differ by more than 1 % of the larger time (a fixed,
+  recorded constant); the run goes on. A time-lapse where only some images record a time is the
+  warning `missing_frame_interval`; where none does, only a report line. Frames are regular when
+  every step is within 5 % of the mean step (recorded as `regularity_tolerance`); irregular
+  frames and a stated step that differs from the mean `DeltaT` by more than 1 % are report lines
+  (owner answers of 18 December 2026). `frame_intervals` in `discovery_report.json` (only when some image has a T role), a line
+  of `discovery_report.txt` and a table of *The data* in `report.html`.
 - **Cellpose segments time-lapses, one time point at a time (#744).** `workflow.segment_dataset`
   and the two Cellpose notebooks refused every image with more than one time point, although the
   run and the mask step accept time-lapses. Each time point is now segmented on its own and
@@ -30,6 +45,17 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **Opening a run of another version says what to do for each case (#751; Spec ADR 0007
+  A14a-d).** `RunInputs.open`, `read_manifest` and the histogram table readers give A14's
+  `RUN_FOLDER_VERSION` messages, word for word: a newer run manifest, histogram table,
+  conversion record or run report says to update first and not to run this preprocessing into
+  the folder; an older (or unreadable-version) run manifest or run report says to run again
+  into the same folder, the description is kept and everything else must be given again; an
+  older histogram table says to run again, the description and settings are kept; an older
+  conversion record says to convert the original images again into a new folder. The code,
+  `paths`, `reason` and the order of the checks are unchanged; `read_manifest`'s
+  `ManifestVersionError` now carries the same text. A corrupt or missing manifest is refused as
+  before. Contract §9, §21.1.
 - **Breaking (API): `segmentation_cellpose.non_2d_images` is removed (#744).** It listed the
   images with Z or T above 1, which the hand-off no longer refuses together. Use
   `z_stack_images` (still refused) and `time_lapse_images` (segmented one time point at a time).
