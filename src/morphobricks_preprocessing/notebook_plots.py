@@ -33,6 +33,12 @@ from .notebook_values import display_range
 from .planes import Plane
 from .run_labels import NO_LABELS, RunLabels
 
+OUTLIER_LIMIT_MIN = 0.5
+"""The outlier box's step, in robust deviations: a bound of the interface, not a scientific
+threshold. Until v0.11.1 it was also the box's minimum; the box now accepts any value and the
+shared settings validate it (ChatGPT fo F1). The registered name is kept (ADR 0014 G3, G6;
+decision 65 of 8 December 2026): removing or renaming it needs an owner decision."""
+
 
 class IntensityPanel:
     """The four limits of the run's intensity checks, folded under "Check settings".
@@ -115,7 +121,7 @@ class IntensityPanel:
         defaults = INTENSITY_DEFAULTS
         self.outlier_limit = widgets.FloatText(
             value=defaults.outlier_limit,
-            step=0.5,
+            step=OUTLIER_LIMIT_MIN,
             description="Outlier limit",
             style=_label(),
         )

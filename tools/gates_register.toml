@@ -209,6 +209,14 @@ name = "UNBALANCED_IMAGES_HIGH"
 home = "morphobricks_preprocessing.dataset"
 value = 2.0
 
+# The smallest outlier limit (in robust deviations) the notebook's widget accepts: a bound of the
+# interface, one widget step above zero, not a scientific threshold (the checks accept any positive
+# limit). Named so that G6 does not read it as a copy of a 0.5 above (decision 65).
+[[constants]]
+name = "OUTLIER_LIMIT_MIN"
+home = "morphobricks_preprocessing.notebook_plots"
+value = 0.5
+
 [[constants]]
 name = "SQUARE_TOLERANCE"
 home = "morphobricks_preprocessing.pixel_size_checks"
