@@ -66,6 +66,17 @@ def mask_manifest(inventory: MaskInventory, experiment_root: str | os.PathLike) 
     return data
 
 
+def recorded_roles(entry: Mapping) -> str | None:
+    """Return what a recorded mask's axes are read as: its ``roles``, else its ``axes``.
+
+    The one reading of a recorded mask's roles for every comparison with a mask found now
+    (:attr:`.masks.MaskFile.axes` holds the roles): ``axes`` keeps the header's letters
+    (``IYX``), ``roles`` the stated reading (``TYX``); a record older than ``roles`` (v0.5)
+    stored the roles in ``axes`` (ChatGPT ix S2).
+    """
+    return entry.get("roles", entry.get("axes"))
+
+
 def shared_mask_text(records: Iterable[Mapping]) -> str | None:
     """Say why recorded masks shared by every plane of their image are refused, or None.
 

@@ -188,7 +188,12 @@ class ResolvingInputs:
             recorded[path]["path"]
             for path in present
             if file_status(
-                table, mask_id, declared.source_type, declared.representation, recorded[path]
+                table,
+                mask_id,
+                declared.source_type,
+                declared.representation,
+                recorded[path],
+                (self.manifest.masks or {}).get("folder"),
             )
             != CHECKED
         ]

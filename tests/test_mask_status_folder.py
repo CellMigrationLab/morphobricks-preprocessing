@@ -1,0 +1,73 @@
+"""A mask step on another masks folder never checks the run's masks (ChatGPT ix B1, #762).
+
+The mask status (``mask_representation.json``) kept each file's path and fingerprint only, and
+a copy of the masks folder keeps both: the mask step given that copy wrote its checks into the
+run's output folder, where they counted for the run's own masks (``mask_check_status``, the
+``A_MASK_UNCHECKED`` gate, the report). The step now leaves the status as it was for another
+folder than the run recorded, and each status names the folder it was read from.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+
+import pytest
+
+from morphobricks_preprocessing import RunInputs
+from morphobricks_preprocessing.mask_representation import REPRESENTATION_FILENAME
+from morphobricks_preprocessing.run.mask_step import STATUS_KEPT, describe_masks, prepare_mask_step
+from morphobricks_preprocessing.testing import make_clean_run
+
+
+@pytest.fixture
+def clean(tmp_path):
+    return make_clean_run(tmp_path, mask_types=("Cells",))
+
+
+def statuses(clean):
+    inputs = RunInputs.open(clean.output)
+    return {f.relative_path: inputs.mask_check_status("Cells", f) for f in inputs.fovs()}
+
+
+def test_the_status_names_the_folder_it_was_read_from(clean):
+    status = json.loads((clean.output / REPRESENTATION_FILENAME).read_text())
+    files = status["masks"]["Cells"]["files"]
+    assert files and {f["folder"] for f in files} == {str(clean.masks.resolve())}
+    assert set(statuses(clean).values()) == {"checked"}
+
+
+def test_a_step_on_a_copy_leaves_the_status_as_it_was(clean, tmp_path):
+    other = tmp_path / "copy"
+    shutil.copytree(clean.masks, other)  # same paths, sizes and times
+    path = clean.output / REPRESENTATION_FILENAME
+    before = path.read_bytes()
+    result = describe_masks(prepare_mask_step(clean.experiment, clean.output, masks_folder=other))
+    assert STATUS_KEPT in {issue.code for issue in result.issues}
+    assert path.read_bytes() == before
+    assert set(statuses(clean).values()) == {"checked"}
+
+
+def test_a_step_on_a_copy_never_checks_the_run_masks(clean, tmp_path):
+    other = tmp_path / "copy"
+    shutil.copytree(clean.masks, other)
+    (clean.output / REPRESENTATION_FILENAME).unlink()
+    assert set(statuses(clean).values()) == {"not yet checked"}
+    describe_masks(prepare_mask_step(clean.experiment, clean.output, masks_folder=other))
+    assert not (clean.output / REPRESENTATION_FILENAME).exists()
+    assert set(statuses(clean).values()) == {"not yet checked"}
+    describe_masks(prepare_mask_step(clean.experiment, clean.output))  # the run's own folder
+    assert set(statuses(clean).values()) == {"checked"}
+
+
+def test_a_status_read_from_another_folder_does_not_count(clean, tmp_path):
+    path = clean.output / REPRESENTATION_FILENAME
+    status = json.loads(path.read_text())
+    for item in status["masks"]["Cells"]["files"]:
+        item["folder"] = str(tmp_path / "copy")
+    path.write_text(json.dumps(status))
+    assert set(statuses(clean).values()) == {"not yet checked"}
+    for item in status["masks"]["Cells"]["files"]:
+        del item["folder"]  # written before v0.11.1: by path and fingerprint, as then
+    path.write_text(json.dumps(status))
+    assert set(statuses(clean).values()) == {"checked"}

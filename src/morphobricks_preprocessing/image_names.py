@@ -67,15 +67,21 @@ IMAGE_FILE_SUFFIXES = (*TIFF_SUFFIXES, ".svs")
 
 # Files and folders created by operating systems and tools, not by users. They
 # are skipped without a warning so that copying an experiment from a Mac or
-# opening it in Jupyter does not flood the preflight with messages.
-SYSTEM_NAMES = frozenset({"thumbs.db", "desktop.ini", "__macosx"})
+# opening it in Jupyter does not flood the preflight with messages. A Windows drive's root
+# holds "System Volume Information" and "$RECYCLE.BIN", which a user cannot list: an
+# experiment or masks folder at a drive's root would otherwise be refused (#763 item 3).
+SYSTEM_NAMES = frozenset(
+    {"thumbs.db", "desktop.ini", "__macosx", "system volume information", "$recycle.bin"}
+)
 
 
 def is_system_name(name: str) -> bool:
     """Return True for system files and folders that are skipped silently.
 
     These are dot-files and dot-folders (``.DS_Store``, ``._image.tif``,
-    ``.ipynb_checkpoints``), ``Thumbs.db``, ``desktop.ini`` and ``__MACOSX``.
+    ``.ipynb_checkpoints``), ``Thumbs.db``, ``desktop.ini``, ``__MACOSX``, and the folders
+    Windows keeps at a drive's root, ``System Volume Information`` and ``$RECYCLE.BIN``
+    (any case).
     """
     return name.startswith(".") or name.lower() in SYSTEM_NAMES
 
