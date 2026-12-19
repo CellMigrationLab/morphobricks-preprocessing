@@ -60,6 +60,18 @@ v0.5.1: no run before v0.5.1 is read.)
   images with Z or T above 1, which the hand-off no longer refuses together. Use
   `z_stack_images` (still refused) and `time_lapse_images` (segmented one time point at a time).
 
+### Fixed
+
+- **The report page draws a mask outline only from the masks folder the run recorded (ChatGPT
+  review fr F1 of #700).** When the mask step was run on another masks folder, the refreshed page
+  refused the mask relationships but could still draw the other folder's mask over the run's
+  image, when it had the same relative path and the same fingerprint (size and modification
+  time, kept by a copy). A picture's outline is now drawn only when the mask's image, type, path,
+  source and roles are the recorded ones and, for a masks-folder mask, its folder is the
+  recorded masks folder; otherwise the picture is not shown and the page says "its mask is in
+  another masks folder than the one the run recorded". Image previews are unchanged. Contract
+  §9.5.
+
 ## v0.11.0 (18 December 2026)
 
 ### Added
