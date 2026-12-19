@@ -19,13 +19,13 @@ caller reads the table whole instead, so a refusal names the row and rule normal
 reader names (the order in which a table breaking several rules is refused depends on its
 parts). Nothing is written.
 
-Both functions use normalization's row checks and serialiser (public since v0.12.1), reviewed
-for the version :data:`REVIEWED_NORMALIZATION` only: with any other installed version (a new whole-table rule
-would be missed here) they raise :class:`PartsUnusable` and the table is read whole. A pin bump
-fails ``tests/test_histogram_parts.py`` until this module is reviewed again and the constant
-moved. A renamed or changed internal (``AttributeError``, ``TypeError``) is
-:class:`PartsUnusable` too. Only modules are imported from normalization here, so a removed name
-never breaks importing this module.
+Both functions use normalization's row checks and serialiser (public since v0.12.1), reviewed for
+the version :data:`REVIEWED_NORMALIZATION` only: with any other installed version (a new whole-table
+rule would be missed here) they raise :class:`PartsUnusable` and the table is read whole. A pin bump
+fails ``tests/test_histogram_parts.py`` until this module is reviewed again and the constant moved.
+A renamed or changed internal (``AttributeError``, ``TypeError``) is :class:`PartsUnusable` too.
+Only modules are imported from normalization here, so a removed name never breaks importing this
+module.
 """
 
 from __future__ import annotations
