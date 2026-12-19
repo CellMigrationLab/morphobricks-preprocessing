@@ -107,17 +107,27 @@ def stage_stack(
     )
     os.close(handle)
     size = count * shape[0] * shape[1] * np.dtype(np.int32).itemsize
+    given = iter(planes)
     try:
         tifffile.imwrite(
             temporary,
-            _checked_planes(planes, count, shape, image),
+            _checked_planes(given, count, shape, image),
             shape=(count, *shape),
             dtype=np.int32,
             photometric="minisblack",
             compression="zlib",
             metadata={"axes": "TYX"},
             bigtiff=size >= _BIGTIFF_AT,
+            # One thread: tifffile's compression pool reads the whole iterator before it writes
+            # a page, which would hold every plane in memory (and segment them all first).
+            maxworkers=1,
         )
+        # Asked only once every page is written, so a generator's "done" comes after the last.
+        if next(given, None) is not None:
+            raise SegmentationError(
+                f"More than {count} label planes were given for {image}, which has {count} "
+                "time points: a time-lapse mask has one label plane per time point."
+            )
     except BaseException:
         Path(temporary).unlink(missing_ok=True)
         raise
@@ -125,21 +135,15 @@ def stage_stack(
 
 
 def _checked_planes(
-    planes: Iterable[np.ndarray], count: int, shape: tuple[int, int], image: str
+    given: Iterator[np.ndarray], count: int, shape: tuple[int, int], image: str
 ) -> Iterator[np.ndarray]:
-    """Yield exactly ``count`` checked planes; refuse fewer or more (before the last is written)."""
-    given = iter(planes)
+    """Yield exactly ``count`` checked planes, refusing fewer (more: :func:`stage_stack`)."""
     for t in range(count):
         plane = next(given, None)
         if plane is None:
             raise SegmentationError(
                 f"Only {t} label plane(s) were given for {image}, which has {count} time "
                 "points: a time-lapse mask has one label plane per time point."
-            )
-        if t == count - 1 and next(given, None) is not None:
-            raise SegmentationError(
-                f"More than {count} label planes were given for {image}, which has {count} "
-                "time points: a time-lapse mask has one label plane per time point."
             )
         yield checked_labels(plane, shape, f"{image} (time point {t + 1} of {count})")
 

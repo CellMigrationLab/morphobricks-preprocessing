@@ -175,18 +175,48 @@ def test_write_mask_takes_one_plane_per_time_point_and_refuses_any_other_count(l
 
 
 def test_a_staged_stack_is_written_one_plane_at_a_time(tmp_path):
-    asked = []
+    """Segmenting and writing alternate: each plane is on disk before the next is segmented."""
+    target, noise = tmp_path / "Nuclei" / "a.tif", np.random.default_rng(0)
+    sizes, done = [], []
+
+    def written():  # the bytes of the temporary file so far (incompressible planes)
+        (temporary,) = target.parent.glob(".a.tif.*.tmp")
+        return temporary.stat().st_size
 
     def segment(t):
-        asked.append(t)
-        return np.full((4, 4), t + 1, np.uint8)
+        sizes.append(written())
+        return noise.integers(0, 2**31 - 1, (128, 128), dtype=np.int32)
 
-    target = tmp_path / "Nuclei" / "a.tif"
-    staged = stage_stack(target, time_points(segment, 5), 5, (4, 4), "a.tif")
-    assert asked == [0, 1, 2, 3, 4] and staged.parent == target.parent
-    assert staged.name.startswith(".a.tif.") and not target.exists()
+    def progress(n, total):
+        if n == total:
+            done.append(written())
+
+    planes = time_points(segment, 5, progress)
+    staged = stage_stack(target, planes, 5, (128, 128), "a.tif")
+    assert all(b > a for a, b in zip(sizes, sizes[1:], strict=False))  # a list(planes) fails
+    (at_done,) = done
+    assert at_done - sizes[-1] > 128 * 128  # "done" came once the last plane was on disk
+    assert staged.parent == target.parent and not target.exists()
     with tifffile.TiffFile(staged) as tif:
         assert tif.series[0].axes == "TYX" and len(tif.pages) == 5
+
+
+def test_a_twin_published_while_a_stack_is_staged_is_refused_and_leaves_no_file(lapse):
+    inputs = mp.RunInputs.open(lapse.out)
+    fov = inputs.fovs()[0]
+    target = mask_path(lapse.masks, "Nuclei", fov)
+
+    def segment(t):
+        if t == 1:  # another writer publishes this image's mask meanwhile
+            tifffile.imwrite(
+                target, np.zeros((TIMES, SIZE, SIZE), np.int32), photometric="minisblack"
+            )
+        return np.ones((SIZE, SIZE), np.int32)
+
+    with pytest.raises(SegmentationError, match="already exists"):
+        write_mask(lapse.masks, "Nuclei", fov, time_points(segment, TIMES), inputs)
+    assert not list(lapse.masks.rglob(".*.tmp"))  # the finished stack is not left behind
+    assert not tifffile.imread(target).any()  # the other writer's mask is untouched
 
 
 def test_an_image_with_several_z_planes_is_still_refused(lapse):

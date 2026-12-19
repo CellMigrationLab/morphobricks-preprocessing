@@ -24,9 +24,15 @@ v0.5.1: no run before v0.5.1 is read.)
   notebooks' progress line names the time point, Preview has a **Time point** field, and *Open
   the run* counts the time-lapses. `write_mask` takes a `(T, Y, X)` array or an iterable of
   planes for a time-lapse. Images with more than one Z plane are still refused, with a message
-  that says only Z stacks are unsupported (#438). `segmentation_cellpose.non_2d_images` is
-  replaced by `z_stack_images` and `time_lapse_images`; the label checks moved to
-  `segmentation_mask_stack` (`segmentation_handoff.INT32_MAX` is still there). Contract §15.5.
+  that says only Z stacks are unsupported (#438). `segmentation_cellpose` gains
+  `z_stack_images` and `time_lapse_images`; the label checks moved to `segmentation_mask_stack`
+  (`segmentation_handoff.INT32_MAX` is still there). Contract §15.5.
+
+### Changed
+
+- **Breaking (API): `segmentation_cellpose.non_2d_images` is removed (#744).** It listed the
+  images with Z or T above 1, which the hand-off no longer refuses together. Use
+  `z_stack_images` (still refused) and `time_lapse_images` (segmented one time point at a time).
 
 ## v0.11.0 (18 December 2026)
 
