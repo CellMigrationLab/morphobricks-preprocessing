@@ -73,6 +73,8 @@ class Declaration:
     line: int
 
 
+_LINE_END = re.compile(r"\r\n|\r|\n")
+"""A line end of a ``METADATA`` header block (the email parser's)."""
 _NAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?")
 """A valid distribution name (the core metadata ``Name`` grammar)."""
 
@@ -152,14 +154,19 @@ def scan(path_entries: object, meta_path: object) -> Scan:
             unknown.append(f"unsupported sys.path entry {index} ({kind})")
             continue
         try:
-            _root(Path(text or "."), done, found, not_read, unknown)
+            _root(Path(text or "."), text, done, found, not_read, unknown)
         except _ROOT_ERRORS as exc:
             unknown.append(f"unreadable root {text}: {getattr(exc, 'strerror', None) or exc}")
     return Scan(tuple(found), tuple(not_read), tuple(unknown))
 
 
 def _root(
-    path: Path, done: dict, found: list[Distribution], not_read: list[NotRead], unknown: list[str]
+    path: Path,
+    written: str,
+    done: dict,
+    found: list[Distribution],
+    not_read: list[NotRead],
+    unknown: list[str],
 ) -> None:
     """Read one root: a folder or a zip archive; a missing path contributes nothing.
 
@@ -173,7 +180,10 @@ def _root(
     except (FileNotFoundError, NotADirectoryError):
         return
     root = Path(os.path.realpath(path))
-    rules = {"plain", "egg"} if path.name.lower().endswith(".egg") else {"plain"}
+    # Python's search names the root by os.path.basename of the entry as written ("x.egg/" is
+    # "", not an egg): the same rule here (fc B1).
+    egg = os.path.basename(written).lower().endswith(".egg")
+    rules = {"plain", "egg"} if egg else {"plain"}
     keys = [root] + ([(info.st_dev, info.st_ino)] if info.st_ino else [])
     seen = set().union(*(done.get(key, set()) for key in keys))
     new = rules - seen
@@ -307,7 +317,9 @@ def metadata_headers(data: bytes) -> dict[str, str]:
             raise ValueError("the METADATA header block is longer than 1 MiB")
     headers: dict[str, str] = {}
     last = None
-    for line in b"".join(block).decode("utf-8").splitlines():
+    # Lines end at \r, \n or \r\n only, as the email parser splits them: str.splitlines would
+    # also split at \x0c, \x1c, \x85 or \u2028 inside a value.
+    for line in _LINE_END.split(b"".join(block).decode("utf-8").rstrip("\r\n")):
         if line[:1] in (" ", "\t"):  # a folded continuation of the header before
             if last in ("name", "version"):
                 raise ValueError(f"the METADATA header {last!r} is folded over several lines")

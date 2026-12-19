@@ -330,3 +330,83 @@ def test_a_display_name_of_spaces_only_is_refused_by_the_file():
 def test_a_mapping_of_bundles_is_refused_by_request_from():
     with pytest.raises(TypeError, match="never a mapping"):
         request_from(consumer_manifests={"toolx": "a.toml"})
+
+
+# Review of #768 ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("char", ["\x0c", "\x1c", "\x85", "\u2028", "\x0b"])
+def test_a_line_break_other_than_cr_lf_stays_inside_its_header(char):
+    data = f"Name: tool_x\nVersion: 1.0\nLicense: GPL{char}more\n\n".encode()
+    assert metadata_headers(data) == {"name": "tool_x", "version": "1.0"}
+
+
+def test_a_name_after_a_unicode_line_separator_is_not_a_header(tmp_path):
+    data = "Name: foo\nVersion: 1.0\nSummary: x\u2028Name: evil\n\n".encode()
+    assert metadata_headers(data) == {"name": "foo", "version": "1.0"}
+    site = tmp_path / "site"
+    _metadata(site, "Name: tool_x\nVersion: 1.0\nSummary: x\u2028Name: evil\n\n")
+    info = site / "tool_x-1.0.dist-info"
+    assert importlib.metadata.PathDistribution(info).metadata["Name"] == "tool_x"
+    assert _chosen(site)[0].outcome == AVAILABLE
+
+
+def test_a_trailing_slash_makes_an_egg_path_no_egg_as_for_python(tmp_path):
+    plain, alias = _egg_info_folder(tmp_path)
+    written = str(alias) + "/"
+    assert [d for d in importlib.metadata.distributions(path=[written])] == []
+    assert _chosen(written)[0] is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '"a\nb.py",,\nc.py,,\n',  # a quoted path holding a line break
+        '"a.py"x,,\n',  # text after a closing quote in the path field
+    ],
+)
+def test_a_record_path_field_is_one_strict_csv_field(text):
+    with pytest.raises(ValueError, match="malformed inventory"):
+        parse_record(text)
+
+
+def _fail_with(monkeypatch, exc):
+    def broken(*args, **kwargs):
+        raise exc
+
+    monkeypatch.setattr(consumer_discovery, "package_candidates", broken)
+
+
+def test_a_builtin_exception_with_foreign_arguments_is_not_formatted(tmp_path, monkeypatch):
+    calls = []
+
+    class Arg:
+        def __str__(self):
+            calls.append("__str__")
+            return "x"
+
+        def __repr__(self):
+            calls.append("__repr__")
+            return "x"
+
+    _fail_with(monkeypatch, RuntimeError(Arg()))
+    found = discover(path_entries=[str(tmp_path)], meta_path=[])
+    assert calls == [] and found.unknown == ("discovery failed: RuntimeError: ",)
+
+
+def test_an_exception_class_with_a_module_property_is_never_asked(tmp_path, monkeypatch):
+    calls = []
+
+    class Meta(type):
+        @property
+        def __module__(cls):
+            calls.append("__module__")
+            return "builtins"
+
+    class Odd(Exception, metaclass=Meta):
+        pass
+
+    Odd.__qualname__ = "RuntimeError"  # even named like a builtin, it is not one
+    _fail_with(monkeypatch, Odd("text"))
+    found = discover(path_entries=[str(tmp_path)], meta_path=[])
+    assert calls == [] and found.unknown == ("discovery failed: RuntimeError: ",)

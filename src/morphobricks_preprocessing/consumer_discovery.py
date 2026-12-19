@@ -35,6 +35,7 @@ two different byte contents: the bundle never wins, O2), else **invalid**
 
 from __future__ import annotations
 
+import builtins
 import os
 import sys
 from collections.abc import Iterable, Mapping, Sequence
@@ -70,6 +71,10 @@ SNAPSHOT_STALE = "E_CONSUMER_SNAPSHOT_STALE"
 
 _QUALNAME = type.__dict__["__qualname__"]
 """A class's stored name, read without asking the class (no foreign code)."""
+_MODULE = type.__dict__["__module__"]
+"""A class's stored module name, read through ``type``'s own descriptor."""
+_ARGS = BaseException.__dict__["args"]
+"""An exception's stored arguments, read through ``BaseException``'s own descriptor."""
 
 
 @dataclass(frozen=True, order=True)
@@ -226,9 +231,7 @@ def discover(
         # must never fail because of it (owner answer O1). The bundles declared stay named,
         # unavailable, never "not found" (ChatGPT fc M2); the text is the exception's own only
         # for an exception of Python's (never a foreign __str__).
-        said = str(exc)[:200] if type(exc).__module__ == "builtins" else ""
-        why = f"discovery failed: {_QUALNAME.__get__(type(exc))}: {said}"
-        why = why if type(why) is str else "discovery failed"
+        why = _failure(exc)
         try:
             known = [
                 Candidate(consumer, Source.bundled(path), UNREADABLE, reasons=(why,))
@@ -237,6 +240,26 @@ def discover(
             return Discovery(classify(known, [why]), (why,))
         except Exception:  # noqa: BLE001 (classify itself failed: nothing is available)
             return Discovery(unknown=(why,))
+
+
+def _failure(exc: BaseException) -> str:
+    """Return a failed discovery's reason, reading only stored values (ChatGPT fc B3).
+
+    The exception's own text is given only for an exception class of Python's own (the
+    ``builtins`` class of its stored name, exactly) whose arguments are each exactly ``str``:
+    nothing of the exception is asked for, so no foreign ``__str__``, ``__repr__``,
+    ``__format__`` or metaclass property runs.
+    """
+    kind = type(exc)
+    name = _QUALNAME.__get__(kind)
+    if type(name) is not str:
+        return "discovery failed"
+    module = _MODULE.__get__(kind)
+    args = _ARGS.__get__(exc)
+    own = type(module) is str and module == "builtins" and vars(builtins).get(name) is kind
+    plain = own and type(args) is tuple and all(type(arg) is str for arg in args)
+    said = "; ".join(args)[:200] if plain else ""
+    return f"discovery failed: {name}: {said}"
 
 
 def _discovered(
