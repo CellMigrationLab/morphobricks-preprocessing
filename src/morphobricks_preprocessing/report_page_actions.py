@@ -32,7 +32,7 @@ from .report_page_findings import (
 from .report_page_model import NO_LONGER, REFUSED, Action, PageInputs, Picture, Shot, scrub
 from .report_page_more import mask_content_lines
 from .report_page_objects import objects_card
-from .report_page_repeats import fold_text, measure_name
+from .report_page_repeats import fold_text, limit_text, measure_name
 from .report_page_sections import Section
 from .report_page_shots import (
     PAIRS,
@@ -167,8 +167,8 @@ def _other_repeats(
         Action(
             "check",
             f"Repeats {'also ' if shifts else ''}differ in {more}",
-            f"{plural(len(others), 'difference')} of {limit:g}-fold or more between the repeats of "
-            "the same condition.",
+            f"{plural(len(others), 'difference')} of {limit_text(limit)}-fold or more between "
+            "the repeats of the same condition.",
             (
                 "See the map of repeats below: which channel, which condition?",
                 "Look at the images of those repeats: fewer cells, a different focus or a "

@@ -27,7 +27,7 @@ from .report_kit import esc, tabs_html
 from .report_page_findings import SharedShift, StandOut, recorded_value
 from .report_page_model import PageInputs
 from .report_page_plots import Point, allocate
-from .report_page_repeats import MEDIAN, fold_text, measure_name
+from .report_page_repeats import MEDIAN, fold_text, limit_text, measure_name
 from .validation import plural
 
 MAX_STRIP = 1500
@@ -271,14 +271,15 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
                 ", ".join(ends),
             )
             short = f"{found.fold:.1f}" if found.fold < 99.5 else shown
-            short = shown if not intensity.is_named(found) and float(short) >= limit else short
+            if short != shown and (float(short) >= limit) != intensity.is_named(found):
+                short = shown  # one decimal would contradict the naming (ChatGPT fo F3)
             strong = " strong" if intensity.is_named(found) else ""
             body.append(f'<rect class="q{step}" {box}{tip}/>')
             body.append(_text(middle, y + 21, f"{short}×", kind=f"on-q{step}{strong}"))
     caption = (
         "The brightest repeat divided by the dimmest, in the median or the "
         f"{measure_name(intensity, 'p_high')}, whichever differs more. Bold: named, from "
-        f"{limit:g}-fold."
+        f"{limit_text(limit)}-fold."
     )
     plot = _svg(
         left + cell * len(conditions) + 4, 28 + 34 * len(intensity.channel_ids), body,

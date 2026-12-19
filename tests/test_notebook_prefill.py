@@ -371,4 +371,4 @@ def test_recorded_limits_below_the_usual_least_are_shown_and_kept(experiment):
     panel.min_images.value = 4  # another limit edited: these two stay as recorded
     assert panel.settings() == replace(recorded, min_images=4)
     panel.restore_defaults()
-    assert (panel.outlier_limit.min, panel.repeat_fold_limit.min) == (0.5, 1.1)
+    assert panel.settings() == IntensityCheckSettings()

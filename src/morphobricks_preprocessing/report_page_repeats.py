@@ -8,9 +8,12 @@ Pure: nothing is measured here, and which repeat is unusual is never said.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
+from dataclasses import dataclass
 
-from morphobricks_normalization.repeat_comparison import RepeatComparison
+import numpy as np
+from morphobricks_normalization.repeat_comparison import MIN_REPEATS_JUDGED, RepeatComparison
 
 from .intensity import IntensityReport
 from .report_kit import esc, table_html
@@ -19,6 +22,7 @@ from .validation import plural
 
 MEDIAN = "median"
 HIGH = "p_high"
+NO_VALUES = "no image of the condition has pixels in the channel"
 
 
 def measure_name(intensity: IntensityReport, statistic: str) -> str:
@@ -46,6 +50,51 @@ def by_measurement(intensity: IntensityReport) -> dict[tuple[str, str], list[Rep
     return groups
 
 
+@dataclass(frozen=True)
+class Assessed:
+    """What the repeat section says it assessed (:func:`assessed`, ChatGPT fo F4)."""
+
+    compared: int
+    unassessed: int
+    coverage: str
+    counts: tuple[tuple[str, int], ...]
+    table: str
+
+
+def assessed(intensity: IntensityReport, notes: bool) -> Assessed:
+    """Return the conditions compared (with a ratio), those not assessed, and the table of why.
+
+    ``coverage`` is ``none`` without any ratio, ``partial`` with a condition of one repeat, a
+    measurement without a ratio or a note (``notes``), else ``full``: never green without a ratio.
+    """
+    few = intensity.conditions_with_few_repeats()
+    conditions = {s.condition for s in intensity.summaries}
+    with_ratio, missing = coverage(intensity)
+    compared = len(with_ratio)
+    partial = few or notes or missing
+    counts = (
+        ("conditions", len(conditions)),
+        (f"with {MIN_REPEATS_JUDGED} or more repeats", len(conditions) - len(few)),
+        ("compared (a ratio in at least one measurement)", compared),
+    )
+    table = (
+        "<h3>Not assessed</h3>"
+        + table_html(
+            ("condition", "channel", "measurement", "why no ratio"),
+            [(c, ch, measure_name(intensity, st), why) for c, ch, st, why in missing],
+        )
+        if missing
+        else ""
+    )
+    return Assessed(
+        compared,
+        len(conditions) - len(few) - compared,
+        "none" if compared == 0 else "partial" if partial else "full",
+        counts,
+        table,
+    )
+
+
 def shared_differences(inputs: PageInputs, intensity: IntensityReport) -> list[str]:
     """Return one sentence per channel and measurement with a named difference.
 
@@ -54,14 +103,21 @@ def shared_differences(inputs: PageInputs, intensity: IntensityReport) -> list[s
     counts; no cause is named as certain.
     """
     lines = []
+    _, missing = coverage(intensity)
     for (channel, statistic), compared in by_measurement(intensity).items():
         named = [c for c in compared if intensity.is_named(c)]
         if named:
-            lines.append(
-                f"{channel}, {measure_name(intensity, statistic)}: "
-                + _difference(inputs, named, len(compared), intensity.settings.repeat_fold_limit)
-            )
+            limit = intensity.settings.repeat_fold_limit
+            text = _difference(inputs, named, len(compared), limit)
+            if unassessed := _unassessed(missing, channel, statistic):
+                text = text[:-1] + f"; not assessed in {plural(unassessed, 'condition')}."
+            lines.append(f"{channel}, {measure_name(intensity, statistic)}: {text}")
     return lines
+
+
+def _unassessed(missing: Sequence[tuple[str, str, str, str]], channel: str, statistic: str) -> int:
+    """Return how many conditions have no ratio in one measurement."""
+    return sum(1 for _, ch, st, _ in missing if (ch, st) == (channel, statistic))
 
 
 def dimmest_repeat(inputs: PageInputs, compared: Sequence[RepeatComparison]) -> str | None:
@@ -86,27 +142,73 @@ def found_everywhere(inputs: PageInputs, intensity: IntensityReport) -> list[str
     compared: one condition shows nothing shared.
     """
     shared = {}
-    for (channel, _), compared in by_measurement(intensity).items():
+    _, missing = coverage(intensity)
+    for (channel, statistic), compared in by_measurement(intensity).items():
         dimmest = dimmest_repeat(inputs, compared)
         if len(compared) > 1 and dimmest and all(map(intensity.is_named, compared)):
-            shared[f"{channel} ({dimmest} the dimmest)"] = None
+            # Scoped to the measurement and its conditions with a ratio (ChatGPT fo F4).
+            n, unassessed = len(compared), _unassessed(missing, channel, statistic)
+            scope = f"{n} of {n} conditions compared"
+            scope += f"; not assessed in {unassessed}" if unassessed else ""
+            measure = measure_name(intensity, statistic)
+            shared[f"{channel}, {measure} ({dimmest} the dimmest in {scope})"] = None
     return list(shared)
 
 
-def fold_text(found: RepeatComparison, limit: float) -> str:
-    """Return a ratio with 3 digits, or as many as show that it does not reach ``limit``.
+def limit_text(limit: float) -> str:
+    """Return the fold limit exactly as set: the shortest text that reads back as the same float.
 
-    Normalization's own rule says whether it does: a ratio equal to the limit but for rounding
-    reaches it, and is written as the limit.
+    ``:g`` rounds to six digits, so a custom limit such as 1.000005 would show as 1 (fo F3).
+    """
+    return np.format_float_positional(limit, trim="-")
+
+
+def fold_text(found: RepeatComparison, limit: float) -> str:
+    """Return a ratio rounded so that it never contradicts whether it reaches ``limit``.
+
+    Three significant digits, or as many more as keep a named ratio at or above the limit and an
+    unnamed one below it (ChatGPT fo F3; never in scientific notation). Normalization's own rule
+    says whether it reaches it: a ratio below the limit but equal to it within float rounding
+    reaches it, and is written ``≈`` the exact limit. A ratio past float64 says so.
     """
     fold = found.fold or 0.0
-    if fold >= 999.5:
-        return f"{fold:.0f}"
-    for digits in range(3, 17):
-        text = f"{fold:.{digits}g}"
-        if found.reaches(limit) or float(text) < limit:
+    if not math.isfinite(fold):
+        return "past float64 (more than 1.8e308)"
+    named = found.reaches(limit)
+    if named and fold < limit:  # equal but for rounding (normalization's ROUNDING)
+        return "≈" + limit_text(limit)
+    for digits in range(max(3, len(str(int(fold)))), 18):  # whole digits at least
+        text = np.format_float_positional(fold, precision=digits, fractional=False, trim="-")
+        if (float(text) >= limit) == named:
             return text
     return repr(fold)
+
+
+def coverage(intensity: IntensityReport) -> tuple[set[str], list[tuple[str, str, str, str]]]:
+    """Return the conditions with a ratio, and every measurement of a condition left without one.
+
+    A condition counts as compared only when at least one of its channels and measurements has
+    a ratio (ChatGPT fo F4): two repeats whose channel is blank in every image, missing from all
+    but one, or not above 0 give none. Each measurement of a condition with two or more repeats
+    and no ratio is ``(condition, channel, statistic, why)``; conditions with one repeat are
+    listed apart (:meth:`.intensity.IntensityReport.conditions_with_few_repeats`).
+    """
+    few = {condition for condition, _ in intensity.conditions_with_few_repeats()}
+    channels: dict[str, set[str]] = {}
+    for summary in intensity.summaries:
+        channels.setdefault(summary.condition, set()).update(summary.channels)
+    found = {(c.condition, c.channel, c.statistic): c for c in intensity.comparisons}
+    compared, missing = set(), []
+    for condition in sorted(set(channels) - few):
+        for channel in sorted(channels[condition]):
+            for statistic in (MEDIAN, HIGH):
+                comparison = found.get((condition, channel, statistic))
+                if comparison is not None and comparison.fold is not None:
+                    compared.add(condition)
+                    continue
+                why = comparison.reason if comparison is not None else NO_VALUES
+                missing.append((condition, channel, statistic, why))
+    return compared, missing
 
 
 def _difference(
@@ -170,13 +272,17 @@ def differences_html(inputs: PageInputs, intensity: IntensityReport) -> str:
 
 __all__ = [
     "HIGH",
+    "Assessed",
     "MEDIAN",
+    "assessed",
     "by_measurement",
     "comparisons_table",
+    "coverage",
     "differences_html",
     "dimmest_repeat",
     "fold_text",
     "found_everywhere",
+    "limit_text",
     "measure_name",
     "named_repeats",
     "shared_differences",

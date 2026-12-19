@@ -62,6 +62,30 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **The repeat check's limit, provenance, printed ratios and coverage (ChatGPT review fo of
+  #699, F1-F4).** F1: the notebook's check settings no longer clamp a limit the command line and
+  Python accept: the four limits are plain number boxes checked by normalization's
+  `IntensityCheckSettings` (a limit out of its range is refused with its message, never moved
+  to a bound), so a recorded or typed fold limit of 150 (or 1.05) is used as it is; each limit
+  set from a settings file or an earlier run is kept exactly while its box is unedited, whatever
+  the other boxes do (an edited fewest-images box no longer turns a recorded 150 into the
+  widget's 100). The "Fewest images" help says it is for the outlier check only.
+  (`notebook_plots.OUTLIER_LIMIT_MIN` and `REPEAT_FOLD_MIN` are removed.) F2: a run whose
+  manifest records the intensity limits but not `repeat_fold_limit` (older than the fold
+  check) reads it as the default 1.5 as before, but it is no longer taken as the run's recorded
+  setting (`RunManifest.intensity_defaulted`, never written), and a report page recomputed for
+  such a run says its repeat findings use the current fold-based check, not the original run's.
+  F3: a ratio on the report page is rounded so that it never contradicts whether it was named
+  (three significant digits or more as needed, never scientific notation; `999.6` with a
+  limit of 1000 is no longer printed `1000`), a ratio equal to the limit but for float rounding
+  is written `≈` the limit, a ratio past float64 says so, and the limit is shown exactly as
+  set (`1.000005`, not `1`). F4: a condition counts as compared only when at least one of its
+  channels and measurements has a ratio (two repeats whose channel is blank everywhere, missing
+  from one repeat, or not above 0 have none); such a section is "not assessed", never green;
+  each measurement without a ratio is listed under *Not assessed* with why; and a named
+  difference says in how many conditions it was not assessed. The CLI's own repeat warning
+  text and normalization's equal-repeats and near-1-limit edge cases (fo F6, normalization fl
+  B1/B2) are normalization's: not fixed here (see below).
 - **The report page draws a mask outline only from the masks folder the run recorded (ChatGPT
   review fr F1 of #700).** When the mask step was run on another masks folder, the refreshed page
   refused the mask relationships but could still draw the other folder's mask over the run's
@@ -82,6 +106,14 @@ v0.5.1: no run before v0.5.1 is read.)
   it already did for the masks folder given as `masks_root`. Masks in readable folders are still
   found; an empty readable masks folder is still a folder without masks. Contract §9.1, §15,
   §17; user guide.
+
+### Known issues
+
+- **Inherited from normalization v0.12.0 (fo F6 / fl B1-B2; fixed in a normalization
+  patch release).** Two equal non-positive repeat means give a fold of 1, a limit just above 1
+  can name two identical repeats, and a NaN mean can make the comparison depend on file order.
+  Preprocessing shows normalization's comparisons as they are; the fix needs the normalization
+  patch and a re-pin.
 
 ## v0.11.0 (18 December 2026)
 

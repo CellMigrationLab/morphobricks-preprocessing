@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 
@@ -41,6 +41,7 @@ from .ignored_masks import MANIFEST_KEY as IGNORED_KEY
 from .ignored_masks import recorded_ignored
 from .image_qc_record import KEY as IMAGE_QC_KEY
 from .image_qc_record import recorded_image_qc
+from .intensity_defaults import defaulted_limits
 from .lab_links import KEY as LAB_LINKS_KEY
 from .lab_links import recorded_lab_links
 from .manifest_checks import recorded_checks
@@ -175,8 +176,7 @@ class RunManifest:
         True when the channel axis is the RGB samples axis of images stored as
         RGB colour; None in manifests written before it was recorded.
     intensity_checks
-        The limits of the intensity checks run on the table (:mod:`.intensity`);
-        None in manifests written before they were recorded.
+        The intensity checks' limits (:mod:`.intensity`); None in manifests older than them.
     channel_identity
         The limits of the channel-identity check (:mod:`.channel_identity`); None before it.
     narrow_ranges
@@ -253,6 +253,7 @@ class RunManifest:
     small_copies: None = None
     schema_version: str = str(SCHEMA_VERSION)
     manifest_version: str = MANIFEST_VERSION
+    intensity_defaulted: tuple[str, ...] = field(default=(), compare=False)  # read only, fo F2
 
     @property
     def leaves(self) -> dict[str, tuple[str, str, str]]:
@@ -362,7 +363,7 @@ class RunManifest:
         if self.manifest_version == MANIFEST_VERSION:
             if problem := closed_problem(data, self.to_dict()):
                 raise ManifestFormatError(problem)
-        return self
+        return replace(self, intensity_defaulted=defaulted_limits(data.get("intensity_checks")))
 
     @classmethod
     def from_dict(cls, data: dict) -> RunManifest:
