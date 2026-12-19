@@ -8,7 +8,8 @@ the [history](README.md#history).
 **Ecosystem goals served** ([Spec roadmap §0](https://github.com/CellMigrationLab/MorphoBricks-Spec/blob/main/docs/roadmap.md#0-ecosystem-goals-owner-19-december-2026), owner, 19 December 2026): goal 1 (preprocessing
 refuses only what a named consumer cannot consume, otherwise reports and registers; ends in
 Stable 2), goal 3 (the data-flow gate, workstream E) and goal 5 (growing runs for smart
-microscopy, after Stable 2). Work packages: PP1 (v0.11.1), PP2 (refusal audit, workstream I),
+microscopy, after Stable 2); goal 3 comes right after goal 1 in the owner's priority order and
+adds a function index. Work packages: PP1 (v0.11.1), PP2 (refusal audit, workstream I),
 PP3 and PP4 (Z-stacks, Stable 2), GATE1 (the gate's pilot here), LIVE1. The order across the
 repositories is kept there, not here.
 
@@ -50,8 +51,11 @@ v0.11.0 is tagged (19 December 2026). The v0.11.1 fixes are under way: #761 and 
 #763 and the remaining review follow-ups open. The Z-stack work (C3-C7, A2) follows the owner's
 Z-stack plan of 17 December 2026 (Z1 plane read check, Z2 volumes written behind the closed
 gate, Z3 the gate opened with a keep-or-project choice, Z4 report, Z5 notebook, Z6 other bricks'
-manifests and guards, Z7 public test data, Z8 documentation) and starts after the fiberfeatures
-release (Spec roadmap §0). The table below is the state of 12 December 2026 with the later
+manifests and guards, Z7 public test data, Z8 documentation). Owner's priority order of
+19 December 2026 (Spec roadmap §0): preprocessing comes second, right after the ongoing work:
+PP1 (v0.11.1), then PP2 (refusal audit) and PP3 (Z6/Z7) in parallel, then PP4 (Z1-Z5, Z8)
+and Stable 2, so that downstream analysis is unblocked; the data-flow gate's pilot with the
+function index (goal 3) follows right after Stable 2. The table below is the state of 12 December 2026 with the later
 changes marked.
 
 | Area | State |
@@ -165,13 +169,15 @@ noted.
   guard earlier, the stubbed install of cell 1 as shipped in the D4/D5 change).
 - D5. Notebook setup integrity: #532, #533 (S–M; done in the D4/D5 change).
 
-**E. Data-flow gate (Spec #118, once the Spec adopts it)**
+**E. Data-flow gate (Spec #118; the pilot here right after Stable 2, owner, 19 December 2026)**
 - E1. Re-vendor the gates through the existing process (S).
 - E2. Declare the entries: CLI commands, the notebook launcher and cells, and the public API other
   bricks import (S–M).
 - E3. Audit run; remove the dead ends or justify them (M).
 - E4. Flow IDs on every function and class, about 4,700, scripted in one PR (M).
 - E5. Role-tag findings: orchestration code that computes (M).
+- E6. The function index (goal 3): every function tagged with its category and aim, beside its
+  Flow ID; the generated index that sessions search before writing code (M).
 
 **F. Correctness and data integrity.** (19 December 2026: every issue listed below is closed.) First confirm each issue still applies on `main` (S), then
 fix the confirmed ones (#559, #554 and #431 are fixed by #658, with #411, #525, #540, #564 and
@@ -213,9 +219,10 @@ Then:     A1 lab datasets                      F confirm, then fix
           B5 review
           C1 consumer manifest, then C2
 
-Next:     C3, C4, C6, C7, A2 (Z-stacks as Z1-Z8, in Stable 2; C0 merged;
-          after the fiberfeatures release)    I1-I2 refusal audit
-          Spec adopts #118          then E1-E5
+Next:     I1-I2 refusal audit (PP2) with Z6/Z7 (PP3), then
+          C3, C4, C6, C7, A2 (Z-stacks as Z1-Z5, Z8: PP4; C0 merged)
+After:    Spec #118 pilot here right after Stable 2 (GATE1): E1-E5 and the
+          function index (every function tagged by category and aim)
 
 Last:     H1-H4, after every other item
 ```
@@ -244,9 +251,10 @@ Last:     H1-H4, after every other item
 
 ### Not in Stable 2
 
-Outside the seven goals (owner to decide) unless marked; kept open, not blocking (19 December
-2026: the consolidation audits are goal 3; #164 and #166 belong to goal 5; the entry wording
-can go with the refusal audit, I):
+Beyond the seven goals (kept by the owner, 19 December 2026); not blocking. The consolidation
+audits go with the gate's clean-up (GATE2), the performance audit with the per-brick
+performance package after GATE2, #164 and #166 with the live work (LIVE1, LIVE2); the rest are
+per-brick packages after the release wave, ordered by the owner:
 - the performance audit findings;
 - the consolidation audits: #592, #593, #595, #596, #598, #601, #602, #603;
 - mask relationship enhancements: #644, #164, #166, #108;
@@ -255,9 +263,8 @@ can go with the refusal audit, I):
 - conversion enhancements: #141, #144;
 - the quick quality checks Q1 and Q2 below.
 
-Also outside the seven goals (owner to decide): owner decision 10 above (linked OME-TIFF
-sets, full-size stain maps #714), the quick quality checks below and the mixed image types at
-the end of this page.
+Also beyond the seven goals (kept by the owner, 19 December 2026): owner decision 10 above
+(linked OME-TIFF sets, full-size stain maps #714) and the quick quality checks below.
 
 ## Quick quality checks before analysis (owner, 2026-11-02)
 
@@ -373,14 +380,10 @@ Not started: no code and no issue yet. **Dependencies:** MorphoEmbed and MorphoO
 default model and per-FOV time budget of Q1 (it needs a benchmark), and whether the checks
 belong in preprocessing or a MorphoFeature "quick QC" preset.
 
-## Mixed image types in one experiment (experiment schema, Stage 2)
+## Not planned (owner, 19 December 2026)
 
-**Objective:** accept an experiment whose units are of different image types (RGB beside
-fluorescence channels). **Status:** not started; the experiment schema (MorphoBricks-Spec#1) is
-implemented otherwise: the TOML description, the semantic channel API and different channel
-lists per unit. Mixed image types are refused today with `R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`.
-**Dependencies:** a dataset that needs it. **Main unresolved decision:** the owner's, whether to
-enable it at all. **Issue:** none (#172, experimental metadata expansion, is related).
+Mixed image types in one experiment (RGB units beside fluorescence units, refused with
+`R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`): not planned.
 
 The explicit projection step (formerly P1) is built (`projection.py`); its open follow-ups are
 in workstream C4 and the list above.
