@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import io
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 from morphobricks_normalization.checks import IntensityCheckSettings
@@ -220,6 +220,26 @@ class IntensityPanel:
         self.min_images.value = settings.min_images
         self.repeat_fold_limit.value = settings.repeat_fold_limit
         self._used = (self._shown(), settings)
+
+    def use_given(self, given: Mapping[str, object]) -> None:
+        """Show the limits ``given`` names, leave the others as typed; never raises.
+
+        A box holding an out-of-range limit does not stop the given ones from being shown: the
+        error card is shown or cleared for the boxes as they are afterwards.
+        """
+        try:
+            self.use(IntensityCheckSettings(**{**self.values(), **given}))
+        except ValueError:  # another box is out of range: only the named ones are set
+            if "outlier_limit" in given:
+                self.outlier_limit.value = given["outlier_limit"]
+            if "saturation_limit" in given:
+                self.saturation_percent.value = 100 * given["saturation_limit"]
+            if "min_images" in given:
+                self.min_images.value = given["min_images"]
+            if "repeat_fold_limit" in given:
+                self.repeat_fold_limit.value = given["repeat_fold_limit"]
+            self._used = None
+        self.checked()  # the error card follows the boxes as they now are
 
     def restore_defaults(self) -> None:
         """Set the default limits again."""

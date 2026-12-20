@@ -73,6 +73,14 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **Two follow-ups of the independent reviews of #766 and #767.** Loading given settings into the
+  notebook no longer raises while a check-limit box holds an out-of-range value: the given limits
+  are shown (`IntensityPanel.use_given`) and the error card is shown or cleared for the boxes as
+  they are. A mask step on a masks folder other than the run recorded (warning
+  `mask_status_not_recorded`) no longer writes `mask_relationships.json` into the run's output
+  folder, where the report generation would have kept the other folder's relationships; the
+  warning now says so.
+
 - **The repeat check's limit, provenance, printed ratios and coverage (ChatGPT review fo of
   #699, F1-F4).** F1: the notebook's check settings no longer clamp a limit the command line and
   Python accept: the four limits are plain number boxes checked by normalization's
