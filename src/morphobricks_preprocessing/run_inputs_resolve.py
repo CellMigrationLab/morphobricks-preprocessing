@@ -43,13 +43,7 @@ from typing import TYPE_CHECKING
 
 from .description import Description
 from .manifest import RunManifest
-from .mask_representation import (
-    CHECKED,
-    file_status,
-    predates_value_rule,
-    read_checked,
-    trusted_folder,
-)
+from .mask_representation import CHECKED, file_status, predates_value_rule, read_checked
 from .run_inputs_request import (
     RESOLVER_VERSION,
     RGB,
@@ -89,6 +83,10 @@ class ResolvingInputs:
     output_folder: Path
     manifest: RunManifest
     masks_root: Path | None
+
+    def _trusted_folder(self) -> str | None:  # pragma: no cover - SemanticInputs provides it
+        """Return the masks folder a recorded check stands for (``SemanticInputs``)."""
+        raise NotImplementedError
 
     def description(self) -> Description:  # pragma: no cover - SemanticInputs provides it
         """Return the published description (``SemanticInputs``)."""
@@ -200,7 +198,7 @@ class ResolvingInputs:
                 declared.source_type,
                 declared.representation,
                 recorded[path],
-                trusted_folder(self.manifest, self.masks_root),
+                self._trusted_folder(),
             )
             != CHECKED
         ]

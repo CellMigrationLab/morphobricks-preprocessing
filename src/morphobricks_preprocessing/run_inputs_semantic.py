@@ -384,8 +384,12 @@ class SemanticInputs:
         relative = str(getattr(fov, "relative_path", fov))
         recorded = self._mask_entry(relative, mask.source_type)
         table = read_checked(self.output_folder)
-        folder = trusted_folder(self.manifest, self.masks_root)
+        folder = self._trusted_folder()
         return file_status(table, mask_id, mask.source_type, mask.representation, recorded, folder)
+
+    def _trusted_folder(self) -> str | None:
+        """Return the masks folder a recorded check stands for (:func:`.trusted_folder`)."""
+        return trusted_folder(self.manifest, self.masks_root)
 
     def _mask_entry(self, image: str, mask_type: str) -> Mapping:
         """Return the recorded mask of an image and type."""
@@ -405,7 +409,7 @@ class SemanticInputs:
         for mask_id, mask in description.masks.items():
             if mask.source_type != mask_type:
                 continue
-            folder = trusted_folder(self.manifest, self.masks_root)
+            folder = self._trusted_folder()
             state = file_status(table, mask_id, mask_type, mask.representation, recorded, folder)
             if state != CHECKED and predates_value_rule(
                 table, mask_id, mask_type, mask.representation
