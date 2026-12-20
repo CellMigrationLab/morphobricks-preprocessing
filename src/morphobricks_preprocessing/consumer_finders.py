@@ -209,6 +209,7 @@ def _instance_dict(entry: object, applied: tuple[type, ...]) -> None:
 def _name(cls: type) -> str:
     """Return ``module.qualname`` from the stored values only; ``<module not text>`` otherwise."""
     qualname = _QUALNAME.__get__(cls)
+    qualname = qualname if type(qualname) is str else "<name not text>"  # never formatted (fc B3)
     namespace = _NAMESPACE.__get__(cls)
     module = "<module not text>"
     for key in _keys(namespace):

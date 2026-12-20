@@ -73,6 +73,23 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **Consumer discovery closes the gaps of ChatGPT review fc (v0.11.1).** An `.egg` alias of
+  an ordinary folder or archive on `sys.path` is searched as Python searches it (its
+  `EGG-INFO` is read and refused as an unsupported source), in any order of aliases (B1).
+  `METADATA` headers are matched without regard to case, first kept, lines split at `\r`/`\n`
+  only; a malformed name or a missing name or version is "malformed distribution metadata"
+  (a version's syntax is not checked), never an invented identity, and a
+  `*.dist-info` folder whose names disagree makes its folder name ambiguous too (B2). An
+  unsupported `sys.path` entry is compared by identity only and a class name that is not text
+  is never formatted, and a failed discovery reads its exception only through stored values,
+  so none of these runs foreign code; the path list is read once (B3). A
+  `RECORD` is one row per line with strict quoting, real digests (43 characters for `sha256`)
+  and decimal sizes (leading zeros allowed) (M1). An incomplete search verifies no
+  `[snapshot]`; a bundle path the system cannot open is an unreadable bundle, and a failed
+  discovery keeps the declared bundles named and unavailable, never "not found" (M2). A
+  `display_name` of spaces only is refused by the file, as the record refuses it, and
+  `request_from` refuses a mapping of bundles (M3). Deferred, stated in the contract: carrying
+  the checked file identity into the read and holding the root open (B5, B6).
 - **The repeat check's limit, provenance, printed ratios and coverage (ChatGPT review fo of
   #699, F1-F4).** F1: the notebook's check settings no longer clamp a limit the command line and
   Python accept: the four limits are plain number boxes checked by normalization's

@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import re
 import stat
 import sys
 import zipfile
@@ -72,11 +73,19 @@ class Declaration:
     line: int
 
 
+_LINE_END = re.compile(r"\r\n|\r|\n")
+"""A line end of a ``METADATA`` header block (the email parser's)."""
+_NAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?")
+"""A valid distribution name (the core metadata ``Name`` grammar)."""
+
+
 @dataclass(frozen=True)
 class Distribution:
     """A read ``*.dist-info``: its root, folder, normalized name, version and entry points.
 
-    ``problem`` is "ambiguous distribution" when ``METADATA`` disagrees with the folder name.
+    ``problem`` is "ambiguous distribution" when ``METADATA`` disagrees with the folder name,
+    "malformed distribution metadata" when its name or version is missing or not valid.
+    ``folder_name`` is the name in the folder's own name, as Python indexes it.
     """
 
     root: Path
@@ -85,6 +94,7 @@ class Distribution:
     version: str
     declarations: tuple[Declaration, ...]
     problem: str | None = None
+    folder_name: str = ""
 
     @property
     def path(self) -> Path:
@@ -132,50 +142,72 @@ def scan(path_entries: object, meta_path: object) -> Scan:
     if type(path_entries) is not list:
         unknown.append("sys.path is not a list: its roots cannot be accounted for")
         return Scan(unknown=tuple(unknown))
-    found, not_read, done = [], [], set()
-    for index, entry in enumerate(path_entries):
+    found, not_read, done = [], [], {}
+    for index, entry in enumerate(list.copy(path_entries)):  # one snapshot of the list
         if type(entry) is str:
             text = entry
-        elif type(entry) in _PATH_CLASSES:
+        elif any(type(entry) is cls for cls in _PATH_CLASSES):  # identity: no foreign __eq__
             text = str(entry)
         else:
             kind = _QUALNAME.__get__(type(entry))
+            kind = kind if type(kind) is str else "<class name not text>"  # fc B3
             unknown.append(f"unsupported sys.path entry {index} ({kind})")
             continue
         try:
-            _root(Path(text or "."), done, found, not_read, unknown)
+            _root(Path(text or "."), text, done, found, not_read, unknown)
         except _ROOT_ERRORS as exc:
             unknown.append(f"unreadable root {text}: {getattr(exc, 'strerror', None) or exc}")
     return Scan(tuple(found), tuple(not_read), tuple(unknown))
 
 
 def _root(
-    path: Path, done: set, found: list[Distribution], not_read: list[NotRead], unknown: list[str]
+    path: Path,
+    written: str,
+    done: dict,
+    found: list[Distribution],
+    not_read: list[NotRead],
+    unknown: list[str],
 ) -> None:
-    """Read one root: a folder or a zip archive; a missing path contributes nothing."""
+    """Read one root: a folder or a zip archive; a missing path contributes nothing.
+
+    A root met again (the same real path, or the same file by a nonzero device and inode) is
+    read once, but every alias keeps its own search rule: Python indexes a root's ``EGG-INFO``
+    when the path as written ends in ``.egg``, whatever it resolves to, so an ``.egg`` alias of
+    a root already read adds that one child (ChatGPT fc B1).
+    """
     try:
         info = os.stat(path)
     except (FileNotFoundError, NotADirectoryError):
         return
     root = Path(os.path.realpath(path))
-    if (info.st_dev, info.st_ino) in done or root in done:
+    # Python's search names the root by os.path.basename of the entry as written ("x.egg/" is
+    # "", not an egg): the same rule here (fc B1).
+    egg = os.path.basename(written).lower().endswith(".egg")
+    rules = {"plain", "egg"} if egg else {"plain"}
+    keys = [root] + ([(info.st_dev, info.st_ino)] if info.st_ino else [])
+    seen = set().union(*(done.get(key, set()) for key in keys))
+    new = rules - seen
+    if not new:
         return
-    done.update({(info.st_dev, info.st_ino), root})
+    for key in keys:
+        done[key] = seen | rules
     if stat.S_ISDIR(info.st_mode):
         for name in sorted(os.listdir(root)):
-            if _is_entry(name, root.name):
+            if _is_entry(name, new):
                 _entry(root, name, found, not_read, unknown)
     elif stat.S_ISREG(info.st_mode):
         with open(root, "rb") as stream:
             if zipfile.is_zipfile(stream):
-                _zip_root(root, stream, not_read, unknown)
+                _zip_root(root, stream, new, not_read, unknown)
+    else:
+        unknown.append(f"unsupported root {path}: neither a folder nor a regular file")
 
 
-def _is_entry(name: str, root_name: str) -> bool:
-    """Return whether a root's child is metadata Python's search indexes."""
-    if name.lower().endswith(_ENTRIES):
+def _is_entry(name: str, rules: set[str]) -> bool:
+    """Return whether a root's child is metadata Python's search indexes under these rules."""
+    if "plain" in rules and name.lower().endswith(_ENTRIES):
         return True
-    return name.lower() == "egg-info" and root_name.lower().endswith(".egg")
+    return "egg" in rules and name.lower() == "egg-info"
 
 
 def _entry(
@@ -248,26 +280,31 @@ def _distribution(root: Path, name: str) -> Distribution:
     declarations = entry_points(points.decode("utf-8"))
     stem = name[: -len(".dist-info")]
     folder_name, _, folder_version = stem.partition("-")
-    meta_name = normalized_distribution(headers.get("Name", ""))
-    version = headers.get("Version", "")
+    raw_name, version = headers.get("name", ""), headers.get("version", "")
+    meta_name = normalized_distribution(raw_name)
     problem = None
-    if meta_name != normalized_distribution(folder_name) or version != folder_version:
+    if not _NAME.fullmatch(raw_name) or not version or not _NAME.fullmatch(folder_name):
+        # No identity is invented for missing or malformed metadata (ChatGPT fc B2).
+        problem = f"malformed distribution metadata {root / name}"
+    elif meta_name != normalized_distribution(folder_name) or version != folder_version:
         problem = f"ambiguous distribution {root / name}"
     distribution = meta_name or normalized_distribution(folder_name)
-    return Distribution(root, name, distribution, version, declarations, problem)
+    return Distribution(root, name, distribution, version, declarations, problem, folder_name)
 
 
 def metadata_headers(data: bytes) -> dict[str, str]:
-    """Return the first ``Name`` and ``Version`` of a ``METADATA`` header block.
+    """Return the first ``name`` and ``version`` of a ``METADATA`` header block (keys lower case).
 
     Only the header block is decoded (it ends at the first empty line), so a long description
-    cut at the bound is never decoded.
+    cut at the bound is never decoded. Header names are matched without regard to case and the
+    first occurrence is kept, as Python's email-style metadata parser does (ChatGPT fc B2).
 
     Raises
     ------
     ValueError
-        When the header block does not end within the bytes read (longer than 1 MiB), or is
-        not UTF-8.
+        When the header block does not end within the bytes read (longer than 1 MiB), is not
+        UTF-8, holds a line that is not ``Key: value``, or folds a ``Name`` or ``Version``
+        header over more lines (syntax this reader does not follow: never a guessed identity).
     """
     lines = data.splitlines(keepends=True)
     block = []
@@ -278,11 +315,21 @@ def metadata_headers(data: bytes) -> dict[str, str]:
     else:
         if len(data) >= METADATA_BYTES:
             raise ValueError("the METADATA header block is longer than 1 MiB")
-    headers = {}
-    for line in b"".join(block).decode("utf-8").splitlines():
+    headers: dict[str, str] = {}
+    last = None
+    # Lines end at \r, \n or \r\n only, as the email parser splits them: str.splitlines would
+    # also split at \x0c, \x1c, \x85 or \u2028 inside a value.
+    for line in _LINE_END.split(b"".join(block).decode("utf-8").rstrip("\r\n")):
+        if line[:1] in (" ", "\t"):  # a folded continuation of the header before
+            if last in ("name", "version"):
+                raise ValueError(f"the METADATA header {last!r} is folded over several lines")
+            continue
         key, colon, value = line.partition(":")
-        if colon and key in ("Name", "Version") and key not in headers:
-            headers[key] = value.strip()
+        if not colon or not key.strip() or key != key.strip():
+            raise ValueError(f"a METADATA header line is not 'Key: value': {line[:80]!r}")
+        last = key.lower()
+        if last in ("name", "version") and last not in headers:
+            headers[last] = value.strip()
     return headers
 
 
@@ -317,13 +364,15 @@ def entry_points(text: str) -> tuple[Declaration, ...]:
     return tuple(out)
 
 
-def _zip_root(root: Path, stream: object, not_read: list[NotRead], unknown: list[str]) -> None:
+def _zip_root(
+    root: Path, stream: object, rules: set[str], not_read: list[NotRead], unknown: list[str]
+) -> None:
     """Read a zip root's metadata entries: none is read as a distribution (relevance only)."""
     with zipfile.ZipFile(stream) as archive:
         members = {info.filename: info for info in archive.infolist()}
         children = sorted({name.split("/", 1)[0] for name in members})
         for child in children:
-            if not _is_entry(child, root.name):
+            if not _is_entry(child, rules):
                 continue
             info = members.get(f"{child}/entry_points.txt")
             if info is None:

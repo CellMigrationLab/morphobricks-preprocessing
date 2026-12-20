@@ -89,7 +89,7 @@ def test_a_protected_file_that_differs_from_its_size_is_unsafe(tmp_path):
             [
                 "toolx/__init__.py,,",
                 "toolx/morphobricks_consumer.toml,,",
-                "toolx/./morphobricks_consumer.toml,sha256=x,1",
+                "toolx/./morphobricks_consumer.toml,sha256=" + "A" * 43 + ",1",
             ],
             "ambiguous inventory entry: toolx/morphobricks_consumer.toml and "
             "toolx/./morphobricks_consumer.toml",
