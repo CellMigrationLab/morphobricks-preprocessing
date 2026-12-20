@@ -51,17 +51,13 @@ from ..zarr_missing import left_out
 from .arguments import check_arguments as _check_arguments
 from .arguments import masks_argument as _masks_argument
 from .consumer_step import consumer_recheck, with_consumer
-from .description_run import (
-    load_description,
-    run_checks,
-    unit_entries,
-)
+from .description_run import load_description, run_checks, unit_entries
 from .execution import execution_record, write_execution
 from .expected import expected_issues
 from .generation import REMOVABLE, staged_generation
 from .lock import OutputLockedError, lock_issue, output_lock
 from .modes import RESTART, RunMode, run_mode
-from .newer_run import newer_output_issues
+from .newer_run import NewerRunRefused, newer_output_issues
 from .output_guard import output_masks_issues
 from .outputs import recorded_warnings, replaced_files, write_generation
 from .preflight import Preflight, fit_calibration, preflight
@@ -256,6 +252,8 @@ def run_experiment(  # noqa: PLR0913
             return _earlier_run_changed(output, options) or _locked_run(given, output, options)
     except OutputLockedError as exc:
         return RunResult(output, False, (lock_issue(exc),), mode=mode)
+    except NewerRunRefused as exc:  # Spec A14 under the lock: published since checked (ip-B1)
+        return RunResult(output, False, (exc.issue,), mode=mode)
 
 
 def _earlier_run_changed(output: Path, options: RunOptions) -> RunResult | None:

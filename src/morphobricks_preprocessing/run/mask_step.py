@@ -55,7 +55,7 @@ from ..required_description import description_required_issue, is_published
 from ..validation import ValidationIssue, has_errors, warning
 from .description_run import RunDescription, load_description
 from .lock import OutputLockedError, lock_issue, output_lock
-from .newer_run import newer_run_issues
+from .newer_run import NewerRunRefused, newer_run_issues
 from .preflight import Preflight, preflight
 from .recorded import GivenInputs, InputChange, resolve_inputs, usable
 from .report_step import mark_page_pending, refresh_page
@@ -326,7 +326,9 @@ def describe_masks(
     -------
     MaskStepResult
         The masks are read and the report written holding the output folder's lock;
-        ``refusal`` when another run holds it (no mask is read, nothing is written).
+        ``refusal`` when another run holds it, or (``RUN_FOLDER_VERSION``, Spec A14) when it
+        holds a run made by a newer preprocessing, published since the step was prepared: no
+        mask is read, nothing is written.
 
     Raises
     ------
@@ -381,6 +383,8 @@ def describe_masks(
             refresh_page(output, root, (step.masks, issues if own else (), report), checking)
     except OutputLockedError as exc:
         return MaskStepResult(report=None, path=None, refusal=lock_issue(exc))
+    except NewerRunRefused as exc:  # Spec A14 under the lock: a stale step (ChatGPT ip-B1)
+        return MaskStepResult(report=None, path=None, refusal=exc.issue)
     return MaskStepResult(report, path, issues=(*issues, *large), description=described.description)
 
 

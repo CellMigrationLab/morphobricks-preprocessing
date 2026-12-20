@@ -20,6 +20,7 @@ from ..discovery import check_output_folder, default_output_folder
 from ..discovery_report import RunOutcome, build_report, with_left_out
 from ..validation import ValidationIssue
 from .lock import OutputLockedError, lock_issue, output_lock
+from .newer_run import NewerRunRefused
 from .output_guard import output_masks_issues
 from .preflight import Preflight, fit_calibration
 from .publish import write_report
@@ -130,3 +131,5 @@ def write_check_report(
             return write_report(report, output), None
     except OutputLockedError as exc:
         return None, lock_issue(exc)
+    except NewerRunRefused as exc:  # Spec A14, under the lock (ChatGPT ip-B1)
+        return None, exc.issue

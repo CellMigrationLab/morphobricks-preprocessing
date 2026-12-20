@@ -46,7 +46,7 @@ from .notebook_description_view import (
 )
 from .notebook_names import _NameRows, _updated
 from .notebook_strict_draft import _StrictDraft
-from .run import OutputLockedError
+from .run import NewerRunRefused, OutputLockedError
 from .run.draft_file import (
     NO_DRAFT,
     UNREAD,
@@ -313,7 +313,7 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
                     "error", "Not saved: the draft changed.", [str(exc)]
                 )
                 return False
-            except (OutputInsideMasksError, DraftFileError, DraftError) as exc:
+            except (OutputInsideMasksError, DraftFileError, DraftError, NewerRunRefused) as exc:
                 self._save_problem = str(exc)
                 self._names_refusal = ui.status("error", "Not saved.", [str(exc)])
                 return False
