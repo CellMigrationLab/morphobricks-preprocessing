@@ -28,6 +28,7 @@ from ..ignored_masks import IGNORED_FILENAME
 from ..image_qc_table import QcRow
 from ..intensity import IntensityReport
 from ..manifest import MANIFEST_FILENAME
+from ..mask_record import recorded_roles
 from ..mask_representation import REPRESENTATION_FILENAME
 from ..mask_scan import MASK_REPORT_FILENAME, MaskReport
 from ..masks import MaskInventory
@@ -195,7 +196,8 @@ def mark_page_pending(output: Path) -> None:
 def _same_masks(recorded: Mapping | None, inventory: MaskInventory, root: Path) -> bool:
     """Return True when the step's masks are the run's recorded inventory.
 
-    Folder, and for every file its image, type, path, source and axes, with the fingerprint
+    Folder, and for every file its image, type, path, source and roles (as the picture reader
+    compares them, :func:`..mask_record.recorded_roles`), with the fingerprint
     bound when the step read its header (not a fingerprint taken now) equal to the recorded one.
     """
     if not recorded:
@@ -206,7 +208,7 @@ def _same_masks(recorded: Mapping | None, inventory: MaskInventory, root: Path) 
         return False
     try:
         files = {
-            (f["image"], f["type"], f["path"], f["source"], f.get("axes", "")): (
+            (f["image"], f["type"], f["path"], f["source"], recorded_roles(f) or ""): (
                 Fingerprint.recorded(f)
             )
             for f in recorded.get("files", [])

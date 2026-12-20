@@ -185,7 +185,10 @@ def mask_page(
         for mask_id, mask in sorted(declared.items()):
             if mask.source_type != entry["type"]:
                 continue
-            state = file_status(table, mask_id, mask.source_type, mask.representation, entry)
+            folder = (manifest.masks or {}).get("folder")
+            state = file_status(
+                table, mask_id, mask.source_type, mask.representation, entry, folder
+            )
             message, changed = "", False
             if state == CHECKED and not _unchanged(manifest, entry):
                 state, changed = NO_LONGER, True

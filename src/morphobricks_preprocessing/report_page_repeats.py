@@ -177,11 +177,12 @@ def fold_text(found: RepeatComparison, limit: float) -> str:
     named = found.reaches(limit)
     if named and fold < limit:  # equal but for rounding (normalization's ROUNDING)
         return "≈" + limit_text(limit)
-    for digits in range(max(3, len(str(int(fold)))), 18):  # whole digits at least
+    whole = len(str(int(fold)))
+    for digits in range(max(3, whole), max(18, whole + 1)):  # whole digits at least
         text = np.format_float_positional(fold, precision=digits, fractional=False, trim="-")
         if (float(text) >= limit) == named:
             return text
-    return repr(fold)
+    return np.format_float_positional(fold, trim="-")  # every digit, never scientific
 
 
 def coverage(intensity: IntensityReport) -> tuple[set[str], list[tuple[str, str, str, str]]]:

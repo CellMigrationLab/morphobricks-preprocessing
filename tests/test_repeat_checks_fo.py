@@ -196,3 +196,52 @@ def test_mixed_coverage_is_partial_and_scoped(inputs):
     assert everywhere and all("not assessed in 1" in e for e in everywhere)
     assert "Not assessed" in shown.body and ">C<" in shown.body
     assert comparisons_table(inputs, found).count("<tr>") == 1 + 4  # ratios only
+
+
+# Review of #767 ---------------------------------------------------------------------------
+
+
+def test_a_saturation_limit_comes_back_exactly_when_another_box_is_edited():
+    saturation = 0.013
+    assert (100 * saturation) / 100 != saturation  # the percentage does not round-trip
+    panel = IntensityPanel("checks", "")
+    panel.use(IntensityCheckSettings(saturation_limit=saturation))
+    panel.outlier_limit.value = 4.0
+    assert panel.settings().saturation_limit == saturation
+    panel.saturation_percent.value = 2.0  # edited: taken as typed
+    assert panel.settings().saturation_limit == 0.02
+
+
+def test_a_ratio_of_more_than_eighteen_whole_digits_is_written_out():
+    text, named = shown(1e20, 1.5)
+    assert named and "e" not in text and float(text) == 1e20
+
+
+def test_a_recomputed_page_of_a_run_without_the_fold_limit_says_so(clean, monkeypatch):
+    from morphobricks_preprocessing.run_inputs import RunInputs
+
+    real = RunInputs._read.__func__
+
+    def legacy(cls, *args, **kwargs):
+        found = real(cls, *args, **kwargs)
+        checks = found.manifest.to_dict()["intensity_checks"]
+        del checks["repeat_fold_limit"]  # as a run older than the fold check wrote it
+        old = {**found.manifest.to_dict(), "intensity_checks": checks}
+        manifest = replace(found.manifest, manifest_version="6")._as_recorded(old)
+        return replace(found, manifest=replace(manifest, manifest_version="7"))
+
+    monkeypatch.setattr(RunInputs, "_read", classmethod(legacy))
+    found = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")))
+    assert found.findings.source == RECOMPUTED
+    assert found.findings.defaulted == ("repeat_fold_limit",)
+    assert "not the original run" in _source_note(found)
+
+
+def test_the_fold_map_never_rounds_a_named_ratio_below_the_limit(inputs):
+    from morphobricks_preprocessing.report_page_svg import fold_map
+
+    found = report({"A": {"r1": (100, 100), "r2": (154.01, 100)}}, limit=1.54)
+    (comparison,) = [c for c in found.comparisons if c.statistic == "median"]
+    assert found.is_named(comparison)
+    drawn = fold_map(inputs, found)
+    assert "1.54×" in drawn and "1.5×" not in drawn

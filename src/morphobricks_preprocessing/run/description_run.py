@@ -357,7 +357,10 @@ def mask_records(
     for mask_id, mask in sorted(description.masks.items()):
         files = []
         for entry in (e for e in recorded if e["type"] == mask.source_type):
-            state = file_status(table, mask_id, mask.source_type, mask.representation, entry)
+            folder = (masks or {}).get("folder")
+            state = file_status(
+                table, mask_id, mask.source_type, mask.representation, entry, folder
+            )
             files.append({**entry, "status": state})
         files.sort(key=lambda item: item["path"])
         done = bool(files) and all(f["status"] != NOT_CHECKED for f in files)

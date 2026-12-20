@@ -58,9 +58,12 @@ class IntensityPanel:
     def __init__(self, title: str, explanation: str):  # noqa: ANN204
         self.records: list[PlaneRecord] = []
         self._used: tuple[tuple, IntensityCheckSettings] | None = None
+        self.problem = widgets.HTML("")
         self._build_settings_box()
         self.card = ui.card(title, [ui.help_text(explanation), self.settings_box])
         self.defaults_button.on_click(lambda _: self.restore_defaults())
+        for box in self._boxes():
+            box.observe(lambda _: self.checked(), names="value")
 
     def _build_settings_box(self) -> None:
         """Build the folded "Check settings": the four limits and "Restore the defaults"."""
@@ -105,6 +108,7 @@ class IntensityPanel:
                             "report fewer."
                         ),
                         self.defaults_button,
+                        self.problem,
                     ]
                 )
             ],
@@ -150,17 +154,45 @@ class IntensityPanel:
             self.repeat_fold_limit.value,
         )
 
-    def settings(self) -> IntensityCheckSettings:
-        """Return the limits as currently set.
+    def _boxes(self) -> tuple[widgets.Widget, ...]:
+        """Return the four limit boxes, in settings order."""
+        return (
+            self.outlier_limit,
+            self.saturation_percent,
+            self.min_images,
+            self.repeat_fold_limit,
+        )
 
-        Each limit set by :meth:`use` is kept exactly while its widget is unedited, whatever
-        the other widgets do (a fraction shown as a percentage does not always come back as
-        the same float; ChatGPT fo F1).
+    def settings(self) -> IntensityCheckSettings:
+        """Return the limits as currently set, checked; an out-of-range one is shown and raised.
 
         Raises
         ------
         ValueError
-            For a limit outside its range (the shared settings class's message).
+            For a limit outside its range (the shared settings class's message), also shown
+            under the boxes until the limits are valid again.
+        """
+        try:
+            found = IntensityCheckSettings(**self.values())
+        except ValueError as exc:
+            self.problem.value = ui.status("error", "A check limit cannot be used", [str(exc)])
+            raise
+        self.problem.value = ""
+        return found
+
+    def checked(self) -> IntensityCheckSettings | None:
+        """Return the limits checked, or None for an out-of-range one (shown under the boxes)."""
+        try:
+            return self.settings()
+        except ValueError:
+            return None
+
+    def values(self) -> dict[str, object]:
+        """Return the limits as currently set, by settings key, not checked.
+
+        Each limit set by :meth:`use` is kept exactly while its widget is unedited, whatever
+        the other widgets do (a fraction shown as a percentage does not always come back as
+        the same float; ChatGPT fo F1).
         """
         shown = self._shown()
         typed = (shown[0], shown[1] / 100, shown[2], shown[3])
@@ -178,12 +210,8 @@ class IntensityPanel:
                 k if now == before else new
                 for now, before, k, new in zip(shown, was, kept, typed, strict=True)
             )
-        return IntensityCheckSettings(
-            outlier_limit=values[0],
-            saturation_limit=values[1],
-            min_images=values[2],
-            repeat_fold_limit=values[3],
-        )
+        keys = ("outlier_limit", "saturation_limit", "min_images", "repeat_fold_limit")
+        return dict(zip(keys, values, strict=True))
 
     def use(self, settings: IntensityCheckSettings) -> None:
         """Show ``settings`` as the limits, e.g. those an earlier run recorded."""
