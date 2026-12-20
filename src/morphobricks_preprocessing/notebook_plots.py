@@ -57,7 +57,8 @@ class IntensityPanel:
 
     def __init__(self, title: str, explanation: str):  # noqa: ANN204
         self.records: list[PlaneRecord] = []
-        self._used: tuple[tuple, IntensityCheckSettings] | None = None
+        # (the values shown, the exact values they were set from), in settings order
+        self._used: tuple[tuple, tuple] | None = None
         self.problem = widgets.HTML("")
         self._build_settings_box()
         self.card = ui.card(title, [ui.help_text(explanation), self.settings_box])
@@ -199,13 +200,7 @@ class IntensityPanel:
         if self._used is None:
             values = typed
         else:
-            was, used = self._used
-            kept = (
-                used.outlier_limit,
-                used.saturation_limit,
-                used.min_images,
-                used.repeat_fold_limit,
-            )
+            was, kept = self._used
             values = tuple(
                 k if now == before else new
                 for now, before, k, new in zip(shown, was, kept, typed, strict=True)
@@ -219,7 +214,15 @@ class IntensityPanel:
         self.saturation_percent.value = 100 * settings.saturation_limit
         self.min_images.value = settings.min_images
         self.repeat_fold_limit.value = settings.repeat_fold_limit
-        self._used = (self._shown(), settings)
+        self._used = (
+            self._shown(),
+            (
+                settings.outlier_limit,
+                settings.saturation_limit,
+                settings.min_images,
+                settings.repeat_fold_limit,
+            ),
+        )
 
     def use_given(self, given: Mapping[str, object]) -> None:
         """Show the limits ``given`` names, leave the others as typed; never raises.
@@ -227,18 +230,16 @@ class IntensityPanel:
         A box holding an out-of-range limit does not stop the given ones from being shown: the
         error card is shown or cleared for the boxes as they are afterwards.
         """
-        try:
-            self.use(IntensityCheckSettings(**{**self.values(), **given}))
-        except ValueError:  # another box is out of range: only the named ones are set
-            if "outlier_limit" in given:
-                self.outlier_limit.value = given["outlier_limit"]
-            if "saturation_limit" in given:
-                self.saturation_percent.value = 100 * given["saturation_limit"]
-            if "min_images" in given:
-                self.min_images.value = given["min_images"]
-            if "repeat_fold_limit" in given:
-                self.repeat_fold_limit.value = given["repeat_fold_limit"]
-            self._used = None
+        keys = ("outlier_limit", "saturation_limit", "min_images", "repeat_fold_limit")
+        kept = list(self.values().values())  # each exact while its box is unedited, unchecked
+        for i, key in enumerate(keys):
+            if key in given:
+                kept[i] = given[key]
+        self.outlier_limit.value = kept[0]
+        self.saturation_percent.value = 100 * kept[1]
+        self.min_images.value = kept[2]
+        self.repeat_fold_limit.value = kept[3]
+        self._used = (self._shown(), tuple(kept))
         self.checked()  # the error card follows the boxes as they now are
 
     def restore_defaults(self) -> None:

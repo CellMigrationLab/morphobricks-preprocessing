@@ -247,3 +247,14 @@ def test_loading_given_settings_never_raises_over_an_invalid_box(experiment, tmp
     assert nb.run_checks.min_images.value == 9
     assert nb.run_checks.saturation_percent.value == 500.0
     assert nb.run_checks.problem.value
+
+
+def test_given_limits_stay_exact_when_another_box_is_invalid(experiment, tmp_path):
+    """Review of #771: a given 0.007 is not recomputed from the percentage shown."""
+    nb = ready(experiment)
+    nb.run_checks.min_images.value = -5  # out of range at load time
+    _load(nb, _settings_file(tmp_path / "exact.toml", "saturation_limit = 0.007"))
+    assert nb.run_checks.problem.value
+    nb.run_checks.min_images.value = 4  # corrected
+    assert nb.run_checks.settings().saturation_limit == 0.007
+    assert nb.run_checks.values()["saturation_limit"] == 0.007
