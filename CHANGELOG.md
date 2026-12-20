@@ -10,6 +10,16 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **Public Z-stack test data, pinned and fetched on demand (Z-stack plan step Z7).**
+  `tools/public_volumes.py` (standard library only) fetches IDR idr0062A/6001240, BBBC050 and the
+  OME sample tubhiswt-4D (about 315 MB) into a cache folder, each file checked against its pinned
+  size and SHA-256; a difference stops the fetch and keeps nothing, and archives are unpacked
+  once, refusing members outside their folder. `tests/test_public_volumes.py` runs on them only
+  when `MORPHOBRICKS_PUBLIC_VOLUMES` names the cache (Colab or a workstation): it pins what the
+  headers give and, with the description gate still closed, that every stack is refused by name.
+  BBBC050's Z step is per group (1.75 µm `train`, 2.0 µm `test`; `bbbc050_z_um`). Nothing is
+  committed and local CI does not download. See
+  [docs/developer/testing/public-volumes.md](docs/developer/testing/public-volumes.md).
 - **The time between frames is reported, and differences are flagged without stopping the run
   (#749; owner request of 17 December 2026).** For every image read with a T role, the report
   gives the time between frames as the metadata record it (OME `TimeIncrement`, ImageJ
@@ -80,6 +90,13 @@ v0.5.1: no run before v0.5.1 is read.)
   `mask_status_not_recorded`) no longer writes `mask_relationships.json` into the run's output
   folder, where the report generation would have kept the other folder's relationships; the
   warning now says so.
+- **Partial OME frame times are no longer reported as a regular interval (ip-B2, #753).**
+  `plane_steps` subtracted neighbouring `TheT` times that were present, so SizeT=3 with times at
+  T=0 and T=2 only gave 20 s "regular" for what is a two-frame span, a repeated `TheT` kept the
+  last time, and times that went backwards gave a positive mean. The frame times now count only
+  when every one of the `SizeT` frames has exactly one time and the times strictly increase;
+  otherwise the image has no `Plane` `DeltaT` interval (the stated `TimeIncrement`, if any, is
+  unchanged). Nothing is divided by an index gap or estimated.
 - **Consumer discovery closes the gaps of ChatGPT review fc (v0.11.1).** An `.egg` alias of
   an ordinary folder or archive on `sys.path` is searched as Python searches it (its
   `EGG-INFO` is read and refused as an unsupported source), in any order of aliases (B1).
