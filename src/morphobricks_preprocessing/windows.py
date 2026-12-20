@@ -33,7 +33,8 @@ bitwise the same as that slice of the whole plane read by :func:`.planes.read_pl
   piece at a time, written straight into the result; for OME-Zarr, every chunk the window
   intersects and zarr's copy of the channels read together), the decode's buffers, the
   codec's state and the open header (:mod:`.window_memory`, which states for which codecs it
-  is a measured upper bound). A window over the limit is refused (:class:`WindowMemoryError`).
+  is a measured upper bound for TIFF, an estimate for OME-Zarr: contract §9.1). A window over
+  the limit is refused (:class:`WindowMemoryError`).
 
 What a caller records with a window (it is never worked out again later): the source
 fingerprint the run recorded for the image (size, modification time and, for OME-Zarr, the

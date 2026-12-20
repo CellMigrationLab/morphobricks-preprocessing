@@ -83,6 +83,16 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **Documentation: the OME-Zarr read plans are estimates, not upper bounds (owner, 19 December
+  2026; ChatGPT review fd of #690).** The contract said the plan of an OME-Zarr plane read
+  without a histogram (`planes.read_plane`, whole or as a reduced preview) "bounds the read's
+  traced peak", and that sharded windows "stay within their plans". The plans are estimates
+  that held for the stores measured; they do not yet count a sharded array's whole shard index
+  (read in full by zarr, for every inner chunk of the shard), a preview's list of block ranges,
+  unmeasured codec pipelines (or ones that turn off partial shard reads) and memory outside
+  Python's allocators. The text now says so and names the tracked overshoots (#692, #721, #743)
+  and the over-estimate (#693). Planning those terms is later work. No code or value changes.
+  Contract §9.1; `window_memory` docstring.
 - **Two follow-ups of the independent reviews of #766 and #767.** Loading given settings into the
   notebook no longer raises while a check-limit box holds an out-of-range value: the given limits
   are shown (`IntensityPanel.use_given`) and the error card is shown or cleared for the boxes as

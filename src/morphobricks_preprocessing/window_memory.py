@@ -2,7 +2,10 @@
 
 :func:`.windows.window_plan` estimates a window read from the header before any pixel is read.
 The estimate is meant as an **upper bound** of the read's peak working memory, so a consumer can
-plan with it. Besides the result and the stored pieces, a read holds:
+plan with it. For OME-Zarr it is an estimate held by the measured stores, not an upper bound
+(owner, 19 December 2026): a sharded array's whole shard index, codec pipelines other than the
+measured ones and memory outside Python's allocators are not counted (contract §9.1,
+*Codecs*). Besides the result and the stored pieces, a read holds:
 
 - **the open file's header** (:func:`header_bytes`): tifffile's parsed pages and tags, and the
   offsets and byte counts of every strip or tile of the page (Python integers); zarr's metadata;
