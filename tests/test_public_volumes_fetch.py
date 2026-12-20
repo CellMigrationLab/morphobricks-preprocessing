@@ -1,6 +1,7 @@
-"""``tools/public_volumes.py``: the pinned public Z-stack data is fetched, checked and unpacked, or the run stops.
+"""``tools/public_volumes.py``: the pinned public Z-stacks are fetched, checked and unpacked.
 
-No network: the downloads are ``file:`` URLs of files written here. The pins themselves are checked for form
+Or the run stops. No network: the downloads are ``file:`` URLs of files written here. The pins
+themselves are checked for form
 (Z-stack plan step Z7: URLs, sizes and SHA-256 pinned in the repository).
 """
 
@@ -22,7 +23,9 @@ import public_volumes as pv  # noqa: E402
 
 def _pinned(path: Path, name: str | None = None, unpack: bool = False) -> pv.PinnedFile:
     data = path.read_bytes()
-    return pv.PinnedFile(name or path.name, path.as_uri(), len(data), hashlib.sha256(data).hexdigest(), unpack)
+    return pv.PinnedFile(
+        name or path.name, path.as_uri(), len(data), hashlib.sha256(data).hexdigest(), unpack
+    )
 
 
 def _source(tmp_path: Path, name: str = "a.tif", data: bytes = b"stack" * 100) -> Path:
@@ -53,10 +56,16 @@ def test_a_download_is_kept_when_its_size_and_digest_are_the_pinned_ones(tmp_pat
 @pytest.mark.parametrize("change", ["sha256", "size"])
 def test_a_download_that_is_not_the_pinned_file_stops_the_run_and_keeps_nothing(tmp_path, change):
     pinned = _pinned(_source(tmp_path))
-    wrong = replace(pinned, sha256="0" * 64) if change == "sha256" else replace(pinned, size=pinned.size + 1)
+    wrong = (
+        replace(pinned, sha256="0" * 64)
+        if change == "sha256"
+        else replace(pinned, size=pinned.size + 1)
+    )
     with pytest.raises(pv.FetchError, match="Nothing was kept") as caught:
         pv.download(wrong, tmp_path / "cache")
-    assert pinned.url in str(caught.value) and ("SHA-256" if change == "sha256" else "bytes") in str(caught.value)
+    assert pinned.url in str(caught.value) and (
+        "SHA-256" if change == "sha256" else "bytes"
+    ) in str(caught.value)
     assert not any((tmp_path / "cache").iterdir())
 
 
@@ -79,7 +88,9 @@ def test_a_cached_file_is_checked_again_never_trusted(tmp_path):
         pv.download(pinned, cache / "d")
     dataset = pv.Dataset("d", "t", "https://x", "CC BY 4.0", (pinned,), "")
     assert "SHA-256" in pv.verify(dataset, cache)[0]
-    assert pv.verify(replace(dataset, id="other"), cache) == [f"{cache / 'other' / 'a.tif'}: missing"]
+    assert pv.verify(replace(dataset, id="other"), cache) == [
+        f"{cache / 'other' / 'a.tif'}: missing"
+    ]
 
 
 def _zip(path: Path, members: dict[str, bytes]) -> Path:
@@ -95,7 +106,9 @@ def test_an_archive_is_unpacked_once_into_its_own_folder(tmp_path):
     folder = pv.fetch(dataset, tmp_path / "cache")
     unpacked = folder / "Images"
     assert (unpacked / "Images" / "sub" / "b.tif").read_bytes() == b"b"
-    (unpacked / "Images" / "a.tif").write_bytes(b"changed")  # not unpacked again: the marker holds the digest
+    (unpacked / "Images" / "a.tif").write_bytes(
+        b"changed"
+    )  # not unpacked again: the marker holds the digest
     pv.fetch(dataset, tmp_path / "cache")
     assert (unpacked / "Images" / "a.tif").read_bytes() == b"changed"
 

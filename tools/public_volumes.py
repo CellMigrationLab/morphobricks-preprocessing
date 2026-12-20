@@ -9,7 +9,7 @@ into a cache folder.
 
     python tools/public_volumes.py list
     python tools/public_volumes.py fetch [--cache DIR] [ID ...]    # download, check, unpack
-    python tools/public_volumes.py verify [--cache DIR] [ID ...]   # check what is there, no download
+    python tools/public_volumes.py verify [--cache DIR] [ID ...]   # check, no download
 
 The cache is ``--cache``, else ``$MORPHOBRICKS_PUBLIC_VOLUMES``, else
 ``~/.cache/morphobricks/public_volumes``; each dataset has its own folder ``<cache>/<id>``. A file
@@ -45,7 +45,7 @@ UNPACKED = ".unpacked"
 
 
 class FetchError(RuntimeError):
-    """A download or a cached file that is not the pinned one, or an unsafe archive: the run stops."""
+    """A file that is not the pinned one, or an unsafe archive: the run stops."""
 
 
 @dataclass(frozen=True)
@@ -72,13 +72,17 @@ class Dataset:
     notes: str = ""
 
 
-_IDR = "https://ftp.ebi.ac.uk/pub/databases/IDR/idr0062-blin-nuclearsegmentation/20190429-ftp/Blastocysts"
+_IDR = (
+    "https://ftp.ebi.ac.uk/pub/databases/IDR/idr0062-blin-nuclearsegmentation/"
+    "20190429-ftp/Blastocysts"
+)
 _BBBC = "https://data.broadinstitute.org/bbbc/BBBC050"
 
 DATASETS = (
     Dataset(
         id="idr0062a_6001240",
-        title="IDR idr0062A image 6001240 (B1_C1.tif): mouse blastocyst nuclei, NesSys (Blin et al. 2019)",
+        title="IDR idr0062A image 6001240 (B1_C1.tif): mouse blastocyst nuclei, NesSys "
+        "(Blin et al. 2019)",
         source="https://idr.openmicroscopy.org/webclient/?show=image-6001240",
         licence="CC BY 4.0 (IDR study idr0062)",
         files=(
@@ -95,15 +99,18 @@ DATASETS = (
                 "3175bcd67fd9dfb1e226897307c33720622ca5a76a84b72851a6c2abd19f1d98",
             ),
         ),
-        tests="a two-channel confocal Z-stack (Z 236, 275 x 271, X/Y 0.3604 µm, Z 0.5002 µm in IDR) and its "
+        tests="a two-channel confocal Z-stack (Z 236, 275 x 271, X/Y 0.3604 µm, Z 0.5002 µm) "
+        "and its "
         "manual 3-D nuclear labels: TIFF volumes, header calibration, a 3-D mask",
-        notes="The study's original files from the EBI FTP (their SHA-1 equal the study's SHASUMS). The "
-        "OME-Zarr copy (https://uk1s3.embassy.ebi.ac.uk/idr/zarr/v0.4/idr0062A/6001240.zarr) is not "
+        notes="The study's original files from the EBI FTP (their SHA-1 equal the study's "
+        "SHASUMS). The OME-Zarr copy "
+        "(https://uk1s3.embassy.ebi.ac.uk/idr/zarr/v0.4/idr0062A/6001240.zarr) is not "
         "pinned: its host refused connections from the machine these pins were made on.",
     ),
     Dataset(
         id="bbbc050",
-        title="BBBC050: nuclei of mouse embryos, 3-D time series with 3-D label masks (Tokuoka et al. 2020)",
+        title="BBBC050: nuclei of mouse embryos, 3-D time series with 3-D label masks "
+        "(Tokuoka et al. 2020)",
         source="https://bbbc.broadinstitute.org/BBBC050",
         licence="CC BY 3.0",
         files=(
@@ -122,7 +129,8 @@ DATASETS = (
                 unpack=True,
             ),
         ),
-        tests="TIFF volumes without a Z step in the files (0.8 x 0.8 x 1.75 µm on the page only), 3-D label "
+        tests="TIFF volumes without a Z step in the files (0.8 x 0.8 x 1.75 µm on the page "
+        "only), 3-D label "
         "masks: an unknown Z step, then calibration.csv",
     ),
     Dataset(
@@ -139,14 +147,15 @@ DATASETS = (
                 unpack=True,
             ),
         ),
-        tests="a linked OME-TIFF set (one file per channel and time point), and one file alone with Z",
+        tests="a linked OME-TIFF set (one file per channel and time point), and one file "
+        "alone with Z",
     ),
 )
 BY_ID = {dataset.id: dataset for dataset in DATASETS}
 
 
 def cache_folder(given: str | os.PathLike | None = None) -> Path:
-    """Return the cache folder: ``given``, else ``$MORPHOBRICKS_PUBLIC_VOLUMES``, else the default."""
+    """Return the cache: ``given``, else ``$MORPHOBRICKS_PUBLIC_VOLUMES``, else the default."""
     found = given if given is not None else os.environ.get(ENVIRONMENT) or DEFAULT_CACHE
     return Path(found).expanduser()
 
@@ -176,7 +185,9 @@ def check_file(pinned: PinnedFile, path: Path) -> None:
     with open(path, "rb") as handle:
         problem = _mismatch(pinned, str(path), *_digest(handle))
     if problem:
-        raise FetchError(f"{problem}. Delete it and fetch again; if it persists the source has changed.")
+        raise FetchError(
+            f"{problem}. Delete it and fetch again; if it persists the source has changed."
+        )
 
 
 Opener = Callable[[str], BinaryIO]
@@ -185,7 +196,7 @@ Opener = Callable[[str], BinaryIO]
 def _open_url(url: str) -> BinaryIO:
     """Open ``url`` for reading (HTTPS; a ``file:`` URL in tests)."""
     request = urllib.request.Request(url, headers={"User-Agent": "morphobricks-public-volumes"})
-    return urllib.request.urlopen(request, timeout=TIMEOUT)  # noqa: S310 - pinned URLs, checked digests
+    return urllib.request.urlopen(request, timeout=TIMEOUT)  # noqa: S310 - pinned, checked
 
 
 def download(pinned: PinnedFile, folder: Path, opener: Opener = _open_url) -> Path:
@@ -208,11 +219,15 @@ def download(pinned: PinnedFile, folder: Path, opener: Opener = _open_url) -> Pa
             size, sha256 = _digest(response, sink)
     except OSError as error:
         part.unlink(missing_ok=True)
-        raise FetchError(f"{pinned.url}: the download failed ({error}). Nothing was kept.") from error
+        raise FetchError(
+            f"{pinned.url}: the download failed ({error}). Nothing was kept."
+        ) from error
     problem = _mismatch(pinned, pinned.url, size, sha256)
     if problem:
         part.unlink()
-        raise FetchError(f"{problem}. Nothing was kept: the source has changed or the download is damaged.")
+        raise FetchError(
+            f"{problem}. Nothing was kept: the source has changed or the download is damaged."
+        )
     part.replace(target)
     return target
 
@@ -252,7 +267,7 @@ def unpack(pinned: PinnedFile, archive_path: Path) -> Path:
 
 
 def fetch(dataset: Dataset, cache: Path, opener: Opener = _open_url) -> Path:
-    """Download, check and unpack every file of ``dataset`` into ``cache/<id>``; return that folder."""
+    """Download, check and unpack ``dataset`` into ``cache/<id>``; return that folder."""
     folder = cache / dataset.id
     for pinned in dataset.files:
         path = download(pinned, folder, opener)
@@ -262,7 +277,7 @@ def fetch(dataset: Dataset, cache: Path, opener: Opener = _open_url) -> Path:
 
 
 def verify(dataset: Dataset, cache: Path) -> list[str]:
-    """Return the problems of ``dataset`` in ``cache`` (empty when every file is there and pinned)."""
+    """Return the problems of ``dataset`` in ``cache`` (empty when all is there and pinned)."""
     problems = []
     for pinned in dataset.files:
         path = cache / dataset.id / pinned.name
@@ -292,7 +307,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("list", help="One line per dataset.")
     for name in ("fetch", "verify"):
         command = commands.add_parser(name)
-        command.add_argument("--cache", default=None, help=f"Default: ${ENVIRONMENT}, else {DEFAULT_CACHE}.")
+        command.add_argument(
+            "--cache", default=None, help=f"Default: ${ENVIRONMENT}, else {DEFAULT_CACHE}."
+        )
         command.add_argument("ids", nargs="*", help="Dataset IDs (default: all).")
     args = parser.parse_args(argv)
     if args.command == "list":
