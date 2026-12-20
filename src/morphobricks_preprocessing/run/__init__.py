@@ -38,6 +38,7 @@ from .mask_step import (
     recorded_masks,
 )
 from .modes import FULL, MODES, RESTART, RunMode
+from .newer_run import NewerRunRefused
 from .pipeline import run_experiment
 from .preflight import Preflight, SamplePlane, preflight, sample_planes
 from .result import RunResult
@@ -50,6 +51,7 @@ __all__ = [
     "LockHolder",
     "MaskStep",
     "MaskStepResult",
+    "NewerRunRefused",
     "OutputLockedError",
     "Preflight",
     "RecordedMasks",

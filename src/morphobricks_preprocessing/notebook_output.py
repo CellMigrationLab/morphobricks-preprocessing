@@ -26,6 +26,7 @@ from .discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
 from .report_view import report_html
 from .run import (
     LockHolder,
+    NewerRunRefused,
     OutputLockedError,
     Preflight,
     read_lock,
@@ -271,5 +272,5 @@ def _record_headers(pre: Preflight, output: Path) -> None:
             write_check_record(
                 output, pre.discovery.root, pre.header_fingerprints, pre.metadata.files
             )
-    except (OSError, OutputLockedError):
+    except (OSError, OutputLockedError, NewerRunRefused):
         logging.getLogger(__name__).warning("Cannot record the check's headers", exc_info=True)

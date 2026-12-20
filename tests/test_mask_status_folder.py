@@ -16,6 +16,7 @@ import pytest
 
 from morphobricks_preprocessing import RunInputs
 from morphobricks_preprocessing.mask_representation import REPRESENTATION_FILENAME
+from morphobricks_preprocessing.mask_scan import MASK_REPORT_FILENAME
 from morphobricks_preprocessing.run.mask_step import STATUS_KEPT, describe_masks, prepare_mask_step
 from morphobricks_preprocessing.testing import make_clean_run
 
@@ -71,3 +72,19 @@ def test_a_status_read_from_another_folder_does_not_count(clean, tmp_path):
         del item["folder"]  # written before v0.11.1: by path and fingerprint, as then
     path.write_text(json.dumps(status))
     assert set(statuses(clean).values()) == {"checked"}
+
+
+def test_a_step_on_a_copy_writes_no_relationships_into_the_run(clean, tmp_path):
+    """Review of #766: the other folder's relationships are written nowhere in the output."""
+    other = tmp_path / "copy"
+    shutil.copytree(clean.masks, other)
+    report = clean.output / MASK_REPORT_FILENAME
+    report.unlink(missing_ok=True)
+    result = describe_masks(prepare_mask_step(clean.experiment, clean.output, masks_folder=other))
+    assert result.report is not None and result.path is None
+    assert not report.exists()
+    assert not list(clean.output.rglob(MASK_REPORT_FILENAME))
+    warning = next(i for i in result.issues if i.code == STATUS_KEPT)
+    assert "no mask_relationships.json is written" in warning.message
+    own = describe_masks(prepare_mask_step(clean.experiment, clean.output))
+    assert own.path == report and report.is_file()
