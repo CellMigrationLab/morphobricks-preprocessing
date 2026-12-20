@@ -48,7 +48,10 @@ DEFAULT_BOUND = 1024 * 1024
 MAX_PROTECTED = 16 * 1024 * 1024
 """The largest size a ``RECORD`` row may record for a protected file (16 MiB): a larger one
 is refused as too large before the number is converted or anything is read."""
-_HASH = re.compile(r"([A-Za-z0-9_]+)=([A-Za-z0-9_\-]*)")
+_HASH = re.compile(r"([A-Za-z0-9_]+)=([A-Za-z0-9_\-]+)")
+"""``algorithm=digest``: a non-empty unpadded URL-safe base64 digest (ChatGPT fc M1)."""
+_SHA256_DIGEST = re.compile(r"[A-Za-z0-9_\-]{42}[AEIMQUYcgkosw048]")
+"""An unpadded URL-safe base64 SHA-256: 43 characters, the last carrying 2 bits."""
 _SIZE = re.compile(r"[0-9]+")
 
 
@@ -66,7 +69,11 @@ class Row:
 
 
 def parse_record(text: str) -> tuple[Row, ...]:
-    """Parse a ``RECORD``'s text strictly.
+    """Parse a ``RECORD``'s text strictly: one row per line (ChatGPT fc M1).
+
+    Each physical line is one row, parsed by ``csv`` in strict mode (a quoted field may hold a
+    comma, never a line break); a hash is ``algorithm=digest`` with a non-empty unpadded
+    URL-safe base64 digest (43 characters for ``sha256``); a size is decimal digits.
 
     Raises
     ------
@@ -74,14 +81,29 @@ def parse_record(text: str) -> tuple[Row, ...]:
         "malformed inventory" for a row that is not exactly a path, a hash and a size.
     """
     rows = []
-    for number, fields in enumerate(csv.reader(io.StringIO(text, newline="")), start=1):
+    lines = text.split("\n")
+    if lines[-1] == "":
+        lines.pop()  # the newline that ends the last row
+    for number, line in enumerate((line.removesuffix("\r") for line in lines), start=1):
+        try:
+            (fields,) = csv.reader([line], strict=True)
+        except (csv.Error, ValueError) as exc:
+            raise ValueError(f"malformed inventory: row {number} is not one CSV row") from exc
         if len(fields) != 3 or not fields[0]:
             raise ValueError(f"malformed inventory: row {number} is not path,hash,size")
         path, digest, size = fields
-        if (digest and not _HASH.fullmatch(digest)) or (size and not _SIZE.fullmatch(size)):
+        if (digest and not _digest_ok(digest)) or (size and not _SIZE.fullmatch(size)):
             raise ValueError(f"malformed inventory: row {number} has a malformed hash or size")
         rows.append(Row(path, digest, size))
     return tuple(rows)
+
+
+def _digest_ok(digest: str) -> bool:
+    """Return whether a ``RECORD`` hash is well formed (a ``sha256`` one of its exact length)."""
+    match = _HASH.fullmatch(digest)
+    if match is None:
+        return False
+    return match[1] != "sha256" or bool(_SHA256_DIGEST.fullmatch(match[2]))
 
 
 class Inventories:
@@ -240,20 +262,21 @@ def _identity(path: Path) -> os.stat_result | None:
 def _verified(owner: Distribution, row: Row, bound: int | None) -> bytes:
     """Read one protected file below the root; compare it with its row's hash and size."""
     path = owner.root / row.path
-    if row.size and (len(row.size) > len(str(MAX_PROTECTED)) or int(row.size) > MAX_PROTECTED):
-        shown = row.size if len(row.size) <= 20 else f"a {len(row.size)}-digit number of"
+    digits = row.size.lstrip("0") or "0"  # leading zeros are a valid decimal (fc M1)
+    if row.size and (len(digits) > len(str(MAX_PROTECTED)) or int(digits) > MAX_PROTECTED):
+        shown = digits if len(digits) <= 20 else f"a {len(digits)}-digit number of"
         raise InventoryRefusal(
             f"{path} is too large: {owner.path}/RECORD records {shown} bytes, more than "
             f"{MAX_PROTECTED}"
         )
-    limit = bound if bound is not None else int(row.size) if row.size else DEFAULT_BOUND
+    limit = bound if bound is not None else int(digits) if row.size else DEFAULT_BOUND
     data = read_below(owner.root, row.path, limit)
     if row.digest:
         written = row.digest.partition("=")[2]
         digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=")
         if digest.decode("ascii") != written:
             raise InventoryRefusal(f"{path}: its SHA-256 differs from {owner.path}/RECORD")
-    if row.size and int(row.size) != len(data):
+    if row.size and int(digits) != len(data):
         raise InventoryRefusal(f"{path}: its size differs from {owner.path}/RECORD")
     return data
 
