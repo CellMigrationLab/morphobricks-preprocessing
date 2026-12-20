@@ -57,6 +57,9 @@ def verify(
 ) -> Verified:
     """Verify a ``[snapshot]`` against the installed members of its group.
 
+    Verified members only from a complete scan: with any unknown source the snapshot is not
+    verified (``members`` None), the reasons known kept (ChatGPT fc M2).
+
     Parameters
     ----------
     snapshot
@@ -96,6 +99,8 @@ def verify(
     stale = _differences(written, installed, refused)
     if stale:
         reasons.append(f"{SNAPSHOT_STALE}: the [snapshot] of {group} is stale: {'; '.join(stale)}")
+    # An incomplete search proves no snapshot: a source not read may hold a member (fc M2).
+    reasons += [f"{SOURCE_UNSAFE}: members not all known: {why}" for why in found.unknown]
     if reasons:
         return Verified(None, tuple(reasons))
     return Verified(tuple(installed[name] for name in sorted(installed)))
