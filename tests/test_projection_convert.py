@@ -483,7 +483,7 @@ def test_a_mask_ambiguous_between_an_excluded_image_and_one_in_use_is_refused(tm
     assert _ambiguous_refusal(result, copies).paths == ("ctrl/r1/a_b_cells.tif",)
 
 
-def test_a_mask_behind_a_link_out_of_the_folder_stops_the_projection(tmp_path):
+def test_a_mask_behind_a_link_out_of_the_folder_is_read_and_stops_the_projection(tmp_path):
     stack_experiment(tmp_path / "exp", names=NAMES[:1])
     outside = tmp_path / "elsewhere" / "a.tif"
     write_mask(outside, (5, 8, 9), "ZYX")
@@ -494,7 +494,10 @@ def test_a_mask_behind_a_link_out_of_the_folder_stops_the_projection(tmp_path):
     except OSError:
         pytest.skip("symbolic links are not available here")
     result, copies = _project_with_masks(tmp_path, tmp_path / "masks")
-    assert "link_outside_folder" in _unverified(result, copies).message
+    # The link is followed (PP2): the mask behind it is read, found 3-D, and that stops it.
+    assert not result.written and codes(result.issues) == ["projection_masks_3d"]
+    assert "Nuclei" in result.issues[0].message
+    assert not copies.exists() or not tree_files(copies)
 
 
 def test_masks_of_other_images_and_missing_masks_do_not_stop_the_projection(tmp_path):

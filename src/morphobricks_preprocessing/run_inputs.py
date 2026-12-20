@@ -108,7 +108,7 @@ from .run_inputs_semantic import (
     with_identity,
 )
 from .run_inputs_statistics import StatisticsInputs
-from .run_inputs_stopped import stopped_run_refusal
+from .run_inputs_stopped import followed_links, stopped_run_refusal
 from .run_inputs_text import _ZARR_MISSING, _labels_unreadable_text, _without_axes_text
 from .run_inputs_tissue import TissueMaskInputs
 from .run_inputs_window import WindowInputs
@@ -398,7 +398,11 @@ class RunInputs(
         checking("unrecorded", 0, 0, "")
         try:
             unrecorded = unrecorded_files(
-                self.manifest, self.experiment_root, self.masks_root, self.output_folder
+                self.manifest,
+                self.experiment_root,
+                self.masks_root,
+                self.output_folder,
+                followed_links(self.output_folder, self.manifest_sha256),
             )
         except ZarrUnavailableError as exc:
             raise ZarrNotInstalledError(_ZARR_MISSING) from exc

@@ -1,7 +1,8 @@
-"""#558: a link to a path inside a mount point below the folder is refused like the mount.
+"""#558: a link to a path inside a mount point below the folder is entered like the mount.
 
 A same-device bind mount has the device of the selected folder, so only the mount table tells
-it; a link onto a folder or file below such a mount point read its data before the fix.
+it; a link onto a folder or file below such a mount point is the warning ``mounted_folder``
+(PP2, 20 December 2026: entered and reported), its files listed.
 """
 
 import os
@@ -34,30 +35,33 @@ def hidden(tree):  # noqa: F811
     return root
 
 
-def test_a_folder_link_below_a_mount_point_is_refused(hidden, mounted):  # noqa: F811
+def test_a_folder_link_below_a_mount_point_is_entered_with_a_warning(hidden, mounted):  # noqa: F811
     _link(hidden / "drug/rep2", hidden / ".mounted/sub", directory=True)
     mounted(hidden / ".mounted")
     found = discover_experiment(hidden)
     assert _issue(found.issues, "mounted_folder").paths == ("drug/rep2",)
-    assert "drug/rep2/b.tif" not in found.images
+    assert _errors(found.issues) == []
+    assert "drug/rep2/b.tif" in found.images
 
 
-def test_a_file_link_below_a_mount_point_is_refused(hidden, mounted):  # noqa: F811
+def test_a_file_link_below_a_mount_point_is_followed_with_a_warning(hidden, mounted):  # noqa: F811
     (hidden / "drug/rep2").mkdir()
     _link(hidden / "drug/rep2/b.tif", hidden / ".mounted/sub/b.tif")
     mounted(hidden / ".mounted")
     found = discover_experiment(hidden)
     assert _issue(found.issues, "mounted_folder").paths == ("drug/rep2/b.tif",)
-    assert "drug/rep2/b.tif" not in found.images
+    assert _errors(found.issues) == []
+    assert "drug/rep2/b.tif" in found.images
 
 
-def test_a_chain_of_links_below_a_mount_point_is_refused(hidden, mounted):  # noqa: F811
+def test_a_chain_of_links_below_a_mount_point_is_followed_with_a_warning(hidden, mounted):  # noqa: F811
     _link(hidden / "ctrl/hop", hidden / ".mounted/sub", directory=True)
     _link(hidden / "drug/rep2", hidden / "ctrl/hop", directory=True)
     mounted(hidden / ".mounted")
     found = discover_experiment(hidden)
-    assert set(_issue(found.issues, "mounted_folder").paths) == {"ctrl/hop", "drug/rep2"}
-    assert not any(name.endswith("b.tif") for name in found.images)
+    assert {"ctrl/hop", "drug/rep2"} <= set(_issue(found.issues, "mounted_folder").paths)
+    assert _errors(found.issues) == ["linked_twice"]  # both chains end at the one file
+    assert "ctrl/hop/b.tif" in found.images and "drug/rep2/b.tif" in found.images
 
 
 def test_a_link_into_an_ordinary_hidden_folder_is_still_read(hidden, mounted):  # noqa: F811
@@ -76,7 +80,7 @@ def test_links_below_a_mounted_experiment_folder_are_still_read(hidden, mounted)
     assert "drug/rep2/b.tif" in found.images
 
 
-def test_a_mask_link_below_a_mount_point_is_refused(tmp_path, mounted):  # noqa: F811
+def test_a_mask_link_below_a_mount_point_is_a_warning(tmp_path, mounted):  # noqa: F811
     clean = make_clean_run(tmp_path / "run", axes="YX", shape=(16, 20), mask_types=("Cells",))
     mask = next(p for p in sorted((clean.masks / "Cells").rglob("*.tif")) if p.is_file())
     kept = clean.masks / ".mounted/sub" / mask.name
@@ -89,7 +93,7 @@ def test_a_mask_link_below_a_mount_point_is_refused(tmp_path, mounted):  # noqa:
     assert issue.paths == (mask.relative_to(clean.masks).as_posix(),)
 
 
-def test_a_link_inside_an_ome_zarr_store_below_a_mount_point_is_refused(hidden, mounted):  # noqa: F811
+def test_a_link_inside_an_ome_zarr_store_below_a_mount_point_is_a_warning(hidden, mounted):  # noqa: F811
     pytest.importorskip("zarr")
     from zarr_tree import write_ngff
 
@@ -98,6 +102,7 @@ def test_a_link_inside_an_ome_zarr_store_below_a_mount_point_is_refused(hidden, 
     mounted(hidden / ".mounted")
     found = discover_experiment(hidden)
     assert _issue(found.issues, "mounted_folder").paths == ("ctrl/rep1/z.ome.zarr/extra",)
+    assert _errors(found.issues) == []
 
 
 def test_a_path_by_path_check_refuses_below_a_mount_point(hidden, mounted):  # noqa: F811

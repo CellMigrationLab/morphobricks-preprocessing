@@ -4,9 +4,9 @@ A mount point below the folder the user selected brings in the files of another 
 another file system, or (a Linux bind mount) another folder of the same file system. To
 the walk it is an ordinary folder, not a link, so the rule of :mod:`.links` ("nothing
 outside the selected folder is read") would not see it. A folder (or file) below the
-experiment folder or the masks folder that these rules find to be a mount point is refused
-and named: the error ``mounted_folder`` (:class:`.links.LinkGuard`). The selected folder
-itself may be on any mount.
+experiment folder or the masks folder that these rules find to be a mount point is entered
+and named once in the warning ``mounted_folder`` (PP2, owner 20 December 2026;
+:class:`.links.LinkGuard`). The selected folder itself may be on any mount.
 
 A path below the selected folder is a mount point (:class:`MountCheck`) when
 
@@ -32,7 +32,7 @@ another device. On Windows a mounted folder is also a mount-point reparse point,
 Refused although not mounted: on an overlay file system (``overlayfs``, as in many
 containers) whose layers are on different file systems and that is mounted with
 ``xino=off``, files (not folders) may report another device (``st_dev``) than the selected
-folder, and are then refused as ``mounted_folder``. Copy the experiment to an ordinary
+folder, and are then named in the warning ``mounted_folder``. Copy the experiment to an ordinary
 folder, or mount the overlay with ``xino=on`` (or ``auto``).
 """
 
