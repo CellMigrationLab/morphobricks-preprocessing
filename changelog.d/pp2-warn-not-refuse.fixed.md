@@ -1,0 +1,1 @@
+- The report page shows a recorded mask check as `checked` only for the masks folder the consumer gates trust (`mask_representation.trusted_folder`): after a mask step on another masks folder the page no longer says `checked` while `RunInputs.mask_check_status` says `not yet checked` (#777 review).

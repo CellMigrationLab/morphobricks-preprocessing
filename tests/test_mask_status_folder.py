@@ -82,7 +82,10 @@ def test_a_v0_11_0_status_without_a_folder_is_not_yet_checked(clean):
     assert set(statuses(clean).values()) == {"not yet checked"}
     inputs = RunInputs.open(clean.output)
     page = mask_page(
-        read_manifest(clean.output / "run_manifest.json"), inputs.description(), clean.output
+        read_manifest(clean.output / "run_manifest.json"),
+        inputs.description(),
+        clean.output,
+        masks_root=clean.masks,
     )
     assert {(f.state, f.message) for f in page.files} == {("not yet checked", LEGACY_NOTE)}
     describe_masks(prepare_mask_step(clean.experiment, clean.output))
@@ -103,3 +106,22 @@ def test_a_step_on_a_copy_writes_no_relationships_into_the_run(clean, tmp_path):
     assert "no mask_relationships.json is written" in warning.message
     own = describe_masks(prepare_mask_step(clean.experiment, clean.output))
     assert own.path == report and report.is_file()
+
+
+def test_the_report_trusts_a_mask_check_only_where_the_consumer_gates_do(clean, tmp_path):
+    """#777 review: the page used the recorded folder, so it said "checked" for masks read from
+    another folder while ``mask_check_status`` (``trusted_folder``) said "not yet checked"."""
+    from morphobricks_preprocessing.report_page_source import recorded_page_inputs
+
+    other = tmp_path / "copy"
+    shutil.copytree(clean.masks, other)
+    gates = RunInputs.open(clean.output, masks_root=other)
+    assert {gates.mask_check_status("Cells", f) for f in gates.fovs()} == {"not yet checked"}
+    page = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")), other)
+    assert page.masks.files and "checked" not in {f.state for f in page.masks.files}
+    own = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")))
+    assert {f.state for f in own.masks.files} == {"checked"}
+    # The page the mask step writes after a step on the copy says the same as the gates.
+    describe_masks(prepare_mask_step(clean.experiment, clean.output, masks_folder=other))
+    html = (clean.output / "report.html").read_text(encoding="utf-8")
+    assert "validation no longer applies" in html
