@@ -424,7 +424,7 @@ class ConversionInputs:
         _check_representation(operation, mask_id, recorded["path"], declared)
         table = read_checked(self.output_folder)
         key = (table, mask_id, declared.source_type, declared.representation)
-        status = file_status(*key, recorded, (self.manifest.masks or {}).get("folder"))
+        status = file_status(*key, recorded, self._trusted_folder())
         try:
             now = Fingerprint.of(self.masks_root / recorded["path"])
         except FileNotFoundError:

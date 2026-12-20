@@ -32,6 +32,7 @@ library objects already installed are not detected.
 
 from __future__ import annotations
 
+import codecs
 import os
 import pathlib
 import re
@@ -73,8 +74,23 @@ class Declaration:
     line: int
 
 
+# zipfile decodes member names without the UTF-8 flag as CP437. Looking the codec up the first
+# time imports ``encodings.cp437`` through ``sys.meta_path``, a foreign finder's callback: it is
+# looked up here, when this module is imported, never during a scan (ChatGPT ji B1).
+codecs.lookup("cp437")
+
 _LINE_END = re.compile(r"\r\n|\r|\n")
 """A line end of a ``METADATA`` header block (the email parser's)."""
+_FIELD = re.compile(r"[\x21-\x39\x3b-\x7e]+")
+"""A header field name as Python's email parser reads one: printable ASCII but ``:`` (RFC 5322
+``ftext``). A line before the empty line that starts otherwise ends the headers for that parser,
+so the ``Name`` and ``Version`` after it would be body text (ChatGPT ji B3)."""
+
+
+class MalformedMetadata(ValueError):  # noqa: N818 - a ValueError, as the callers catch
+    """A ``METADATA`` header block this reader refuses rather than guess an identity from."""
+
+
 _NAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?")
 """A valid distribution name (the core metadata ``Name`` grammar)."""
 
@@ -272,7 +288,13 @@ def _readable_dist_info(child: Path) -> bool:
 def _distribution(root: Path, name: str) -> Distribution:
     """Read one ``*.dist-info``: ``METADATA``'s name and version, then its entry points."""
     header = read_below(root, f"{name}/METADATA", METADATA_BYTES, prefix=True)
-    headers = metadata_headers(header)
+    try:
+        headers = metadata_headers(header)
+    except MalformedMetadata as exc:  # no identity is read from it (ChatGPT ji B3)
+        headers = {}
+        malformed = f": {exc}"
+    else:
+        malformed = ""
     try:
         points = read_below(root, f"{name}/entry_points.txt", METADATA_BYTES)
     except FileNotFoundError:
@@ -285,7 +307,7 @@ def _distribution(root: Path, name: str) -> Distribution:
     problem = None
     if not _NAME.fullmatch(raw_name) or not version or not _NAME.fullmatch(folder_name):
         # No identity is invented for missing or malformed metadata (ChatGPT fc B2).
-        problem = f"malformed distribution metadata {root / name}"
+        problem = f"malformed distribution metadata {root / name}{malformed}"
     elif meta_name != normalized_distribution(folder_name) or version != folder_version:
         problem = f"ambiguous distribution {root / name}"
     distribution = meta_name or normalized_distribution(folder_name)
@@ -303,8 +325,11 @@ def metadata_headers(data: bytes) -> dict[str, str]:
     ------
     ValueError
         When the header block does not end within the bytes read (longer than 1 MiB), is not
-        UTF-8, holds a line that is not ``Key: value``, or folds a ``Name`` or ``Version``
-        header over more lines (syntax this reader does not follow: never a guessed identity).
+        UTF-8 (as :class:`ValueError`); or, as :class:`MalformedMetadata`, when a line is not
+        ``Key: value`` with a field name Python's email parser reads as one (printable ASCII but
+        ``:``; ChatGPT ji B3), a ``Name`` or ``Version`` header is folded over more lines, or its
+        value ends in white space Python would keep (syntax this reader does not follow: never
+        a guessed or rewritten identity).
     """
     lines = data.splitlines(keepends=True)
     block = []
@@ -322,14 +347,17 @@ def metadata_headers(data: bytes) -> dict[str, str]:
     for line in _LINE_END.split(b"".join(block).decode("utf-8").rstrip("\r\n")):
         if line[:1] in (" ", "\t"):  # a folded continuation of the header before
             if last in ("name", "version"):
-                raise ValueError(f"the METADATA header {last!r} is folded over several lines")
+                raise MalformedMetadata(f"the METADATA header {last!r} is folded over lines")
             continue
         key, colon, value = line.partition(":")
-        if not colon or not key.strip() or key != key.strip():
-            raise ValueError(f"a METADATA header line is not 'Key: value': {line[:80]!r}")
+        if not colon or not _FIELD.fullmatch(key):
+            raise MalformedMetadata(f"a METADATA header line is not 'Key: value': {line[:80]!r}")
         last = key.lower()
         if last in ("name", "version") and last not in headers:
-            headers[last] = value.strip()
+            value = value.lstrip(" \t")  # what Python's parser drops; it keeps the rest
+            if value != value.strip():
+                raise MalformedMetadata(f"the METADATA header {last!r} ends in white space")
+            headers[last] = value
     return headers
 
 
@@ -397,6 +425,7 @@ __all__ = [
     "METADATA_BYTES",
     "Declaration",
     "Distribution",
+    "MalformedMetadata",
     "NotRead",
     "Scan",
     "entry_points",

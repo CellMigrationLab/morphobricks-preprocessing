@@ -333,3 +333,17 @@ def test_a_mask_link_out_tells_to_move_the_mask_into_the_masks_folder(clean):
     issue = _issue(pre.masks.issues, "link_outside_folder")
     assert "Move (do not copy) the data into the masks folder" in issue.action
     assert "select that folder as the masks folder" in issue.action
+
+
+def test_the_conversion_listing_refuses_a_mask_link_added_after_the_run(clean, tmp_path):
+    """jf-B2: listed_masks refuses links as the other two listings of unrecorded.py do."""
+    from morphobricks_preprocessing.links import LinkRefusedError
+    from morphobricks_preprocessing.unrecorded import listed_masks
+
+    discovery = discover_experiment(clean.experiment)
+    assert listed_masks(clean.masks, discovery, discovery.images)  # no link: listed
+    outside = tmp_path / "far.tif"
+    (clean.masks / "Cells/ctrl/rep1/a.tif").rename(outside)
+    (clean.masks / "Cells/ctrl/rep1/a.tif").symlink_to(outside)
+    with pytest.raises(LinkRefusedError, match="link"):
+        listed_masks(clean.masks, discovery, discovery.images)

@@ -82,6 +82,11 @@ class ResolvingInputs:
 
     output_folder: Path
     manifest: RunManifest
+    masks_root: Path | None
+
+    def _trusted_folder(self) -> str | None:  # pragma: no cover - SemanticInputs provides it
+        """Return the masks folder a recorded check stands for (``SemanticInputs``)."""
+        raise NotImplementedError
 
     def description(self) -> Description:  # pragma: no cover - SemanticInputs provides it
         """Return the published description (``SemanticInputs``)."""
@@ -193,7 +198,7 @@ class ResolvingInputs:
                 declared.source_type,
                 declared.representation,
                 recorded[path],
-                (self.manifest.masks or {}).get("folder"),
+                self._trusted_folder(),
             )
             != CHECKED
         ]

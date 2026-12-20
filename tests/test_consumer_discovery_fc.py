@@ -143,6 +143,29 @@ def test_a_missing_or_malformed_identity_is_never_available(tmp_path, text, fold
     assert "malformed distribution metadata" in chosen.text()
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Bad Key: junk\nName: tool_x\nVersion: 1.0\n\n",  # ji B3, reproduced
+        "Metadata-Version: 2.1\nK\u00e9y: x\nName: tool_x\nVersion: 1.0\n\n",
+        "Bad\tKey: junk\nName: tool_x\nVersion: 1.0\n\n",
+        "Name: tool_x\nVersion: 1.0 \n\n",  # Python reads '1.0 ', not '1.0'
+        "Name: tool_x \nVersion: 1.0\n\n",
+    ],
+)
+def test_a_malformed_header_line_makes_the_metadata_malformed(tmp_path, text):
+    """ji B3: Python's email parser stops its headers at a malformed field name, so the
+    ``Name`` and ``Version`` after it are no identity; nor is one with trailing space."""
+    site = tmp_path / "site"
+    _metadata(site, text, "tool_x-1.0.dist-info")
+    if not text.startswith("Name"):
+        distribution = importlib.metadata.PathDistribution(site / "tool_x-1.0.dist-info")
+        assert distribution.metadata["Name"] is None  # what Python reads: no name
+    chosen, _ = _chosen(site)
+    assert chosen.outcome == INVALID
+    assert "malformed distribution metadata" in chosen.text()
+
+
 def test_a_folder_named_like_a_consumer_distribution_makes_it_ambiguous(tmp_path):
     site = tmp_path / "site"
     install_package(site, manifest_text(), hashes=True)
@@ -410,3 +433,40 @@ def test_an_exception_class_with_a_module_property_is_never_asked(tmp_path, monk
     _fail_with(monkeypatch, Odd("text"))
     found = discover(path_entries=[str(tmp_path)], meta_path=[])
     assert calls == [] and found.unknown == ("discovery failed: RuntimeError: ",)
+
+
+def test_scanning_a_zip_root_calls_no_finder_with_the_codec_cold(tmp_path):
+    """ji B1: in a fresh process, a ZIP member name decoded as CP437 imports nothing."""
+    import subprocess
+    import sys
+    import textwrap
+    import zipfile
+
+    archive = tmp_path / "root.zip"
+    with zipfile.ZipFile(archive, "w") as out:
+        out.writestr("x-1.0.dist-info/entry_points.txt", "[console_scripts]\nx = x:main\n")
+    (tmp_path / "recorder.py").write_text(
+        "calls = []\n\nclass Recorder:\n    @classmethod\n"
+        "    def find_spec(cls, name, path=None, target=None):\n"
+        "        calls.append(name)\n        return None\n",
+        encoding="utf-8",
+    )
+    code = textwrap.dedent(
+        f"""
+        import sys
+        sys.modules.pop("encodings.cp437", None)
+        import codecs, encodings
+        encodings._cache.pop("cp437", None)
+        from morphobricks_preprocessing.consumer_metadata import scan
+        sys.path.insert(0, {str(tmp_path)!r})
+        import recorder
+        sys.meta_path.insert(0, recorder.Recorder)
+        scan([{str(archive)!r}], [])
+        print(recorder.calls)
+        """
+    )
+    found = subprocess.run(
+        [sys.executable, "-I", "-c", code], capture_output=True, text=True, check=False
+    )
+    assert found.returncode == 0, found.stderr
+    assert found.stdout.strip() == "[]"

@@ -153,6 +153,33 @@ def test_v08_binary_mask_as_a_region_is_accepted(tmp_path):
     assert resolved.selections[0].channel_indices == ()
 
 
+def test_v08_a_check_counts_only_when_its_folder_the_recorded_and_the_actual_agree(
+    tmp_path, monkeypatch
+):
+    """jf-B1 (owner: strict relocation trust): a same-bytes copy given as masks_root is not
+    checked by the run's check, at every consumer gate."""
+    import shutil
+
+    inputs, run = _open(tmp_path, "v08", masks=("Nuclei", "TumorRegion"))
+    request = Request(("DNA",), (MaskRequest("Nuclei"), MaskRequest("TumorRegion", role="region")))
+    assert not inputs.resolve_request(request).refused  # the run's own folder: checked
+    copy = tmp_path / "moved_masks"
+    shutil.copytree(inputs.masks_root, copy)  # same paths, sizes and times
+    moved = RunInputs.open(inputs.output_folder, masks_root=copy)
+    resolved = moved.resolve_request(request)
+    assert _codes(resolved) == [("A_MASK_UNCHECKED", "Nuclei"), ("A_MASK_UNCHECKED", "TumorRegion")]
+    fov = moved.fovs()[0]
+    assert moved.mask_check_status("TumorRegion", fov) == "not yet checked"
+    with pytest.raises(MaskUncheckedError):
+        moved.read_mask(fov, "tumor_region", z=0, t=0)
+    with pytest.raises(MaskUncheckedError):
+        moved.binary_to_instances(fov, "TumorRegion", output_mask_id="TumorObjects")
+    # The conversion helpers' own gate refuses too, without the read gate behind it.
+    monkeypatch.setattr(RunInputs, "require_checked", lambda *args, **kwargs: None)
+    with pytest.raises(MaskUncheckedError):
+        moved.binary_to_instances(fov, "TumorRegion", output_mask_id="TumorObjects")
+
+
 def test_v08_p28_unchecked_masks_are_refused_with_k_of_n_files(tmp_path):
     inputs, _ = _open(tmp_path, "v08", masks=("Nuclei", "TumorRegion"), mask_step=False)
     request = Request(("DNA",), (MaskRequest("Nuclei"), MaskRequest("TumorRegion", role="region")))

@@ -14,6 +14,7 @@ from described_tree import check_masks, run_described
 from morphobricks_preprocessing import DESIGN_FILENAME, AxisMapping, prefill_mapping
 from morphobricks_preprocessing.manifest import MANIFEST_FILENAME, ManifestFormatError
 from morphobricks_preprocessing.run_inputs import RunInputs, RunInputsError
+from morphobricks_preprocessing.run_inputs_error import MaskUncheckedError
 from morphobricks_preprocessing.testing import make_clean_run
 from tiff_tree import write_data, write_plain
 from zarr_tree import write_labels, write_ngff
@@ -304,7 +305,11 @@ def test_a_mask_changed_or_moved_before_opening_is_refused(stated, tmp_path):
     with pytest.raises(RunInputsError, match="RUN_FOLDER_MOVED: none of the 1 masks.*masks_root"):
         RunInputs.open(output)
     inputs = RunInputs.open(output, masks_root=moved)
-    np.testing.assert_array_equal(inputs.read_mask("ctrl/a.tif", "Cells", t=2), labels[2])
+    # Strict relocation trust (jf-B1, owner 20 December 2026): opened, but the run's check
+    # stands for its recorded folder only, so the moved masks are not yet checked.
+    assert inputs.mask_check_status("Cells", "ctrl/a.tif") == "not yet checked"
+    with pytest.raises(MaskUncheckedError, match="A_MASK_UNCHECKED"):
+        inputs.read_mask("ctrl/a.tif", "Cells", t=2)
     write_plain(moved / "Cells/ctrl/a.tif", labels + 1)
     with pytest.raises(RunInputsError, match="Cells/ctrl/a.tif"):
         RunInputs.open(output, masks_root=moved)

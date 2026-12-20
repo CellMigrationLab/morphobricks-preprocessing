@@ -18,6 +18,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from morphobricks_preprocessing.links import LinkRefusedError
+
 pytest.importorskip("skimage")
 
 from he_tissue_tiles_tree import he_like  # noqa: E402
@@ -356,6 +358,11 @@ def _edit(folder, change):
 def test_a_folder_that_is_not_exactly_tissue_masks_is_refused(run, monkeypatch, change):
     make(run, A)
     _edit(run.masks_root / FOLDER, change)
+    if change == "a link":  # the masks-folder listing refuses the loop, for every image (jf-B2)
+        refused_before_any_read(run, monkeypatch, "leads back to a folder that holds it")
+        with pytest.raises(LinkRefusedError):
+            make(run, A)
+        return
     refused_before_any_read(run, monkeypatch, "is not exactly an inspection folder tissue-mask")
     assert not make(run, A).published  # a reused mask needs nothing of the folder
     assert make(run, B, inspection="none").published  # nor does a mask without pictures
@@ -558,15 +565,21 @@ def test_a_folder_that_cannot_be_removed_keeps_its_entries(run, monkeypatch):
     assert not inspection_append.drop_pending(folder, "tissue-mask").pending  # once it can be
 
 
-def test_a_folder_named_as_a_temporary_record_is_ignored(run):
+def test_files_and_folders_named_as_a_temporary_record_are_kept_and_ignored(run):
+    """IO2: only the temporary files this process made are removed (by write_text_atomic)."""
     make(run, A)
     mine = run.masks_root / FOLDER / ".inspection.json.mine.tmp"
     mine.mkdir()
     (mine / "x").write_text("1", encoding="utf-8")
+    notes = run.masks_root / FOLDER / ".inspection.json.notes.tmp"
+    notes.write_bytes(b"a user's notes\n")
     left = run.masks_root / FOLDER / ".inspection.json.abcd1234.tmp"
-    left.write_text("{", encoding="utf-8")  # write_text_atomic's, stopped
+    left.write_text("{", encoding="utf-8")  # as a stopped write_text_atomic leaves it
+    before = {path: path.read_bytes() for path in (notes, left)}
     assert make(run, B).published
-    assert (mine / "x").is_file() and not left.exists()
+    assert (mine / "x").is_file()
+    assert {path: path.read_bytes() for path in (notes, left)} == before
+    assert make(run, C).published  # still ignored on the next image
 
 
 def test_the_room_is_checked_again_just_before_the_pictures_are_moved(run, monkeypatch):

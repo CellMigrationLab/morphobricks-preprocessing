@@ -85,7 +85,9 @@ code describe the present; report the discrepancy instead of choosing silently.
    file formats, scientific rules, public interfaces, dependencies, defaults.
 3. Make one bounded change. A bug fix comes with a regression test that fails without it.
 4. Update the documentation the change affects: the contract for a guarantee, the task page
-   and its tested example for a user-visible change, the changelog for a release.
+   and its tested example for a user-visible change. For the changelog, a PR adds
+   `changelog.d/<branch-or-PR>.<added|changed|fixed|removed>.md`, never edits CHANGELOG.md
+   (`tools/changelog.py assemble VERSION DATE` merges them at a release; `changelog.d/README.md`).
 5. Run the checks below. Report exactly what passed, what was skipped and what was not run.
 6. Commit and open a pull request only when the owner asks; never merge without passing CI.
 
