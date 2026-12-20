@@ -18,6 +18,7 @@ from pathlib import Path
 from ..lock_file import LockHeldError, LockHolder, exclusive_lock, read_holder
 from ..validation import ValidationIssue, error
 from .generation import finish_publication
+from .newer_run import refuse_newer_run
 
 LOCK_FILENAME = ".morphobricks-preprocessing.lock"
 
@@ -56,7 +57,9 @@ def output_lock(output_folder: str | os.PathLike) -> Iterator[LockHolder]:
     runs can never both hold it, and removed when the block ends, also on an error. Once
     it is held, a publication an earlier run left unfinished is finished, or discarded
     when it was never committed (:func:`.generation.finish_publication`), so whatever
-    holds the lock works on one whole generation of the outputs.
+    holds the lock works on one whole generation of the outputs. Before that, a folder
+    holding a run made by a newer preprocessing is refused (Spec A14, ChatGPT ip-B1): every
+    write into a run folder checks it here, under the lock, whatever it checked before.
 
     Parameters
     ----------
@@ -72,10 +75,14 @@ def output_lock(output_folder: str | os.PathLike) -> Iterator[LockHolder]:
     ------
     OutputLockedError
         When another run holds the lock.
+    NewerRunRefused
+        ``RUN_FOLDER_VERSION``: the folder holds a run made by a newer preprocessing; the
+        lock is released and nothing in the folder was read or written but its manifest.
     PublicationIncompleteError
         When an unfinished publication's files cannot be moved into place.
     """
     with folder_lock(output_folder) as holder:
+        refuse_newer_run(Path(output_folder))  # Spec A14, under the lock (ChatGPT ip-B1)
         finish_publication(Path(output_folder))
         yield holder
 

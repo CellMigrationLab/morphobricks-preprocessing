@@ -77,6 +77,35 @@ def newer_run_issues(output: Path, installed: str | None = None) -> list[Validat
     return [error(refusal.code, str(refusal), [manifest.as_posix()])]
 
 
+class NewerRunRefused(ValueError):
+    """``RUN_FOLDER_VERSION``: the output folder holds a run made by a newer preprocessing.
+
+    Raised by :func:`.lock.output_lock` once the lock is held, before anything in the folder
+    is read or written (ChatGPT ip-B1): a step prepared before a newer run was published, or a
+    newer run published between a caller's own check and the lock, never writes over it. The
+    ``str()`` is the issue's message, A14's, the same as :func:`newer_run_issues` gives.
+
+    Attributes
+    ----------
+    issue
+        The refusal, as :func:`newer_run_issues` returns it.
+    """
+
+    def __init__(self, issue: ValidationIssue) -> None:
+        super().__init__(issue.message)
+        self.issue = issue
+
+
+def refuse_newer_run(output: Path) -> None:
+    """Raise :class:`NewerRunRefused` when ``output`` holds a run made by a newer preprocessing.
+
+    Called under the output folder's lock (:func:`.lock.output_lock`), so the run checked is
+    the one the caller then writes into (Spec A14, ChatGPT ip-B1).
+    """
+    if newer := newer_run_issues(output):
+        raise NewerRunRefused(newer[0])
+
+
 def newer_output_issues(
     experiment: str | os.PathLike | None, output_folder: str | os.PathLike | None
 ) -> list[ValidationIssue]:
