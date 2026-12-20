@@ -347,7 +347,9 @@ def file_status(
     mask, by the current value rule (:func:`predates_value_rule`). ``folder`` is the masks
     folder the run recorded (manifest ``masks.folder``): a status that names the folder it
     was read from (v0.11.1) counts only for that folder, so a copy's check never stands for
-    the run's mask (ChatGPT ix B1). A status written before v0.11.1 names no folder.
+    the run's mask (ChatGPT ix B1). A status written before v0.11.1 (by v0.11.0) names no
+    folder and is not accepted: its masks are ``not yet checked`` (owner, 20 December 2026; see
+    :func:`written_by_older_version`), so the mask step is run once more. Never raises.
     """
     found = table.get(mask_id)
     if (
@@ -361,12 +363,47 @@ def file_status(
         for item in found.get("files", ()):
             if item["path"] == entry["path"]:
                 same = Fingerprint.recorded(item) == Fingerprint.recorded(entry)
-                if "folder" in item and entry.get("source", FOLDER) == FOLDER:
-                    same = same and folder is not None and Path(item["folder"]) == Path(folder)
+                if entry.get("source", FOLDER) == FOLDER:
+                    # No folder recorded (v0.11.0): not grandfathered, checked again once.
+                    same = (
+                        same
+                        and "folder" in item
+                        and folder is not None
+                        and Path(item["folder"]) == Path(folder)
+                    )
                 return CHECKED if same else NOT_CHECKED
     except (KeyError, TypeError, ValueError):
         return NOT_CHECKED
     return NOT_CHECKED
+
+
+LEGACY_NOTE = (
+    "the check on record was written by an older version (v0.11.0) and names no masks folder: "
+    "run the mask step again"
+)
+"""Why a file is ``not yet checked`` when its status names no folder (v0.11.0, owner, 20 Dec)."""
+
+
+def written_by_older_version(
+    table: Mapping[str, Mapping], mask_id: str, entry: Mapping, source_type: str | None = None
+) -> bool:
+    """Return True when the status holds the file's path with no ``folder`` (written by v0.11.0).
+
+    Only a masks-folder file counts (a label inside an OME-Zarr image names none); a record
+    that is malformed is False. It is a reason for ``not yet checked``, never an error.
+    """
+    found = table.get(mask_id)
+    if (
+        not isinstance(found, Mapping)
+        or entry.get("source", FOLDER) != FOLDER
+        or (source_type is not None and found.get("source_type") != source_type)
+    ):
+        return False
+    files = found.get("files", ())
+    return isinstance(files, list) and any(
+        isinstance(f, Mapping) and f.get("path") == entry.get("path") and "folder" not in f
+        for f in files
+    )
 
 
 def predates_value_rule(

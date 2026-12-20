@@ -163,9 +163,10 @@ v0.5.1: no run before v0.5.1 is read.)
   `mask_status_not_recorded`. Each checked masks-folder file in `mask_representation.json` now
   also names the masks folder it was read from (`folder`, resolved; an additive key, the
   file's `version` stays `"1"`), and counts as checked only when that is the folder the run
-  recorded. A status written before v0.11.1 names no folder and is read as before (residual: a
-  v0.11.0 mask step on a same-fingerprint copy is not detected; run the mask step again on the
-  run's masks folder to rewrite it). Contract §15.2; user guide.
+  recorded. A status written before v0.11.1 (by v0.11.0) names no folder and is not accepted
+  (owner decision, 20 December 2026: no grandfathering): its masks are `not yet checked`, the
+  report page says why ("written by an older version"), and the mask step is run once more on
+  every existing run. Nothing is raised. Contract §15.2; user guide.
 - **Folders that cannot be listed: the follow-ups of #761 (#763).** The conversion helpers'
   check of an output mask type's folder (`convert_mask`, `tissue_mask`'s target) dropped the
   `masks_folder_unreadable` issue, so another tool's masks of that type in a folder it could not
