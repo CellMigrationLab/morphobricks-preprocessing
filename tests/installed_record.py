@@ -151,7 +151,7 @@ def requirements_double(state, root):
 
     state.requires = release_requirements(root)
     state.direct_urls = getattr(state, "direct_urls", {})
-    state.pinned_normalization = state.versions.setdefault(NORMALIZATION, "0.12.0")
+    state.pinned_normalization = state.versions.setdefault(NORMALIZATION, "0.12.1")
     for text in state.requires:
         wanted = Requirement(text)
         module = sys.modules.get(wanted.name.replace("-", "_"))

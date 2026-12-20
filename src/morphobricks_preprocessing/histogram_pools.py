@@ -6,7 +6,7 @@ merged ``(value, count)`` pairs so far (at most one pair per distinct value: the
 channel), the tails' moments and the extrema. :meth:`PoolBuilder.pooled` returns a
 ``PooledHistogram`` with the same attributes, bit for bit, as the one built from the whole list:
 merging sorts the distinct values and adds their counts as integers, which gives the same arrays
-whatever the parts are (normalization ``pooling._merge``); the tails keep their order. A value
+whatever the parts are (normalization ``pooling.merge_counts``); the tails keep their order. A value
 ``-0.0`` is the one case where merging in parts could keep the other zero's sign:
 :class:`PoolOrderError` is raised then, and the caller pools the whole list.
 
@@ -72,7 +72,9 @@ class _Merged:
             parts = [(self.values, self.counts)] if self.merged else []
             parts += self.pending
             self.merged = True
-            self.values, self.counts = pooling._merge([v for v, _ in parts], [c for _, c in parts])
+            self.values, self.counts = pooling.merge_counts(
+                [v for v, _ in parts], [c for _, c in parts]
+            )
             self.pending, self.waiting = [], 0
         return self.values, self.counts
 

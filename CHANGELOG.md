@@ -45,6 +45,17 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **morphobricks-normalization is pinned to its release v0.12.1** (commit
+  `558731826aa9f887921547f30e0ec6295fafc9e3`, the merge commit the annotated tag v0.12.1 names), in
+  the core dependencies and the `he-mask` extra; before, v0.12.0 (`b861476`). v0.12.1 fixes the
+  repeat check (equal repeats never warn; the result no longer depends on the order of the files;
+  external review fl B1-B3, preprocessing finding fo F6), so saved settings do not reproduce
+  v0.12.0's `repeat_intensity_shift` warnings where those changed. The report's table read in
+  parts (`histogram_parts`, `histogram_pools`) now uses normalization's public names
+  (`content_digest.column_chunk_bytes`, `table_rows.TableCheckState`,
+  `table_rows.check_batch_records`, `pooling.merge_counts`) instead of private ones (MorphoBricks
+  roadmap GR1), reviewed against v0.12.1 (`REVIEWED_NORMALIZATION`). No output changes.
+
 - **Opening a run of another version says what to do for each case (#751; Spec ADR 0007
   A14a-d).** `RunInputs.open`, `read_manifest` and the histogram table readers give A14's
   `RUN_FOLDER_VERSION` messages, word for word: a newer run manifest, histogram table,
@@ -73,6 +84,49 @@ v0.5.1: no run before v0.5.1 is read.)
   and the over-estimate (#693). Planning those terms is later work. No code or value changes.
   Contract §9.1; `window_memory` docstring.
 
+- **A mask step on another masks folder no longer checks the run's masks (ChatGPT review ix
+  B1 of #762).** `mask_representation.json` kept each checked file's path and fingerprint only,
+  which a copy of the masks folder keeps: the mask step given that copy wrote its checks into
+  the run's output folder, where they counted for the run's own masks (`mask_check_status`, the
+  `A_MASK_UNCHECKED` gate of every read and of `resolve_request`, the manifest's and the
+  report's mask status), and a file the copy refused could be named against the run's mask of
+  the same path. When the step reads another masks folder than the run in the output folder
+  recorded, it now leaves `mask_representation.json` as it was, shows none of its refusals on
+  the report page (its relationships were already withheld), and returns the new warning
+  `mask_status_not_recorded`. Each checked masks-folder file in `mask_representation.json` now
+  also names the masks folder it was read from (`folder`, resolved; an additive key, the
+  file's `version` stays `"1"`), and counts as checked only when that is the folder the run
+  recorded. A status written before v0.11.1 names no folder and is read as before (residual: a
+  v0.11.0 mask step on a same-fingerprint copy is not detected; run the mask step again on the
+  run's masks folder to rewrite it). Contract §15.2; user guide.
+- **Folders that cannot be listed: the follow-ups of #761 (#763).** The conversion helpers'
+  check of an output mask type's folder (`convert_mask`, `tissue_mask`'s target) dropped the
+  `masks_folder_unreadable` issue, so another tool's masks of that type in a folder it could not
+  list were missed; it now raises `MasksFolderUnreadableError` (and `ExperimentFolderUnreadableError`
+  for an experiment folder it cannot list). The check of unrecorded files of a later brick
+  (`RunInputs.open`) refused only the link issues of the experiment walk, so an experiment
+  folder it could not list hid images added after the run; it now raises the new
+  `ExperimentFolderUnreadableError` (`code = "unreadable_folder"`, the run's own error). A
+  recorded masks folder that is no longer a folder (removed, a file, a link to nothing) was read
+  as a folder without masks when the run recorded no masks in it; it now raises
+  `MasksFolderNotFoundError` (ChatGPT ix S1). A folder that cannot be listed inside the type
+  folder of a mask type `ignored_masks.toml` lists no longer stops `check`, `run` and
+  `RunInputs.open`: it can hold only masks the run skips, unless an image folder of the
+  experiment has the same name (masks named after the images could be in it), where it is still
+  `masks_folder_unreadable`. The folders Windows keeps at a drive's root, `System Volume
+  Information` and `$RECYCLE.BIN` (any case), are system folders, skipped like `Thumbs.db`: an
+  experiment or masks folder at a drive's root is no longer refused for them. Contract §2, §9.1,
+  §15; user guide.
+- **The mask step's relationships compare a mask's roles, as its outline does (ChatGPT ix S2).**
+  The check that the step's masks are the run's recorded ones compared the recorded header
+  letters (`axes`, `IYX` for a plain stack) with the roles the mask is read as (`TYX` when
+  stated), so the relationships of a stack with stated axis roles were withheld on a correct
+  re-read; both now compare the recorded `roles` (`axes` for a record older than roles),
+  through one function (`mask_record.recorded_roles`).
+- **An array named `labels` in an OME-Zarr image is malformed label metadata, not "no label
+  images" (ChatGPT ix S3).** It was read as an image without labels, so its label images were
+  neither checked nor refused; it is now an `NgffError` (`unreadable_mask` at `check`, a refusal
+  at `RunInputs.open`). A missing `labels` key is still an image without label images.
 - **The report page draws a mask outline only from the masks folder the run recorded (ChatGPT
   review fr F1 of #700).** When the mask step was run on another masks folder, the refreshed page
   refused the mask relationships but could still draw the other folder's mask over the run's

@@ -72,9 +72,15 @@ def test_a_mask_of_another_folder_with_the_same_fingerprint_is_not_drawn(
     assert again[shot.key].png is not None, again[shot.key].reason
 
 
-def test_a_mask_recorded_with_another_type_is_not_drawn(run, inputs):
+@pytest.mark.parametrize(
+    "changed",
+    [{"type": "Other"}, {"source": "ome-zarr"}, {"roles": "TYX"}],
+    ids=["type", "source", "roles"],
+)
+def test_a_mask_recorded_with_another_identity_is_not_drawn(run, inputs, changed):
+    """Type, source and roles are each bound, not only the type (#763 item 5)."""
     shot = next(s for s in plan(inputs) if s.masks)
-    files = [{**f, "type": "Other"} for f in inputs.manifest.masks["files"]]
+    files = [{**f, **changed} for f in inputs.manifest.masks["files"]]
     manifest = replace(inputs.manifest, masks={**inputs.manifest.masks, "files": files})
     found = prepare_mask_step(run.experiment, run.output).masks
     other = replace(inputs, manifest=manifest)
