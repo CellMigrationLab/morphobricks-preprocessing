@@ -160,9 +160,10 @@ def _gone(folder: Path) -> bool:
 def drop_pending(folder: Path, brick: str) -> HeldFolder | None:
     """Remove what a stopped :func:`put_image` left, and return what the folder holds.
 
-    The entries of the pending images, their empty folders and the temporary files of
-    ``inspection.json`` are removed. A folder only system files are left in stays, without its
-    entries; one that cannot be removed stays with them, so that the folder is still the brick's.
+    The entries of the pending images and their empty folders are removed; no other file is (a
+    temporary file named as ``inspection.json``'s may be a user's, and stays). A folder only
+    system files are left in stays, without its entries; one that cannot be removed stays with
+    them, so that the folder is still the brick's.
 
     Raises
     ------
@@ -172,9 +173,9 @@ def drop_pending(folder: Path, brick: str) -> HeldFolder | None:
     held = read_folder(folder, brick)
     if held is None:
         return None
-    for leftover in folder.glob(f".{FILE}.*.tmp"):  # write_text_atomic's
-        if not leftover.is_dir():  # a folder named so is not ours: ignored as a system one
-            leftover.unlink(missing_ok=True)
+    # No ``.inspection.json.*.tmp`` file is removed (IO2): write_text_atomic removes the one it
+    # makes when it fails, and a file of that name it did not make (a stopped process's, or a
+    # user's) is not known to be ours. Such dot-files are system names, ignored when read.
     if not held.pending:
         return held
     kept_folders = parent_folders(set().union(*held.images.values()))

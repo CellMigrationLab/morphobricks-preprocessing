@@ -161,9 +161,12 @@ def listed_masks(masks_root: Path, discovery: DiscoveryResult, images: Collectio
 
     For the conversion helpers' check of an output type's folder (#763 item 1): a folder of
     the experiment or masks folder that cannot be listed could hold another tool's masks of
-    the type, so it raises (:func:`refuse_unreadable`), never read as one without them.
+    the type, so it raises (:func:`refuse_unreadable`), never read as one without them. A
+    link the run refuses raises too (:func:`refuse_links`, as the other two listings do): one
+    added since the run opened could lead conversion out of the masks folder (jf-B2).
     """
     found, issues = _folder_masks(masks_root, discovery, images)
+    refuse_links([*discovery.issues, *issues])
     refuse_unreadable([*discovery.issues, *issues])
     return found
 

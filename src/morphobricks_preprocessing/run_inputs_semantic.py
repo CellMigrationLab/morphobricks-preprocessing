@@ -37,7 +37,13 @@ from .description_write import section_digests as published_digests
 from .fov_identity import FovIdentity, checked_images, fov_identity
 from .manifest import FileEntry, ManifestFormatError, RunManifest, file_sha256
 from .manifest_checks import compute_checks
-from .mask_representation import CHECKED, file_status, predates_value_rule, read_checked
+from .mask_representation import (
+    CHECKED,
+    file_status,
+    predates_value_rule,
+    read_checked,
+    trusted_folder,
+)
 from .mask_rules import stale_check_message
 from .run_folder_errors import run_folder_stale
 from .run_inputs_error import (
@@ -256,6 +262,7 @@ class SemanticInputs:
 
     output_folder: Path
     manifest: RunManifest
+    masks_root: Path | None
 
     def description(self) -> Description:
         """Return the published description the run read.
@@ -377,7 +384,7 @@ class SemanticInputs:
         relative = str(getattr(fov, "relative_path", fov))
         recorded = self._mask_entry(relative, mask.source_type)
         table = read_checked(self.output_folder)
-        folder = (self.manifest.masks or {}).get("folder")
+        folder = trusted_folder(self.manifest, self.masks_root)
         return file_status(table, mask_id, mask.source_type, mask.representation, recorded, folder)
 
     def _mask_entry(self, image: str, mask_type: str) -> Mapping:
@@ -398,7 +405,7 @@ class SemanticInputs:
         for mask_id, mask in description.masks.items():
             if mask.source_type != mask_type:
                 continue
-            folder = (self.manifest.masks or {}).get("folder")
+            folder = trusted_folder(self.manifest, self.masks_root)
             state = file_status(table, mask_id, mask_type, mask.representation, recorded, folder)
             if state != CHECKED and predates_value_rule(
                 table, mask_id, mask_type, mask.representation

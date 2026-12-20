@@ -331,6 +331,25 @@ def _parsed_checked(data: bytes) -> Mapping[str, Mapping]:
         return {}
 
 
+def trusted_folder(manifest: object, masks_root: str | os.PathLike | None) -> str | None:
+    """Return the masks folder a recorded mask check may stand for, or None (jf-B1).
+
+    That is the folder the run recorded (manifest ``masks.folder``), and only when it is the
+    folder the masks are now read from (``masks_root``): a mask check is trusted only when
+    its own folder, the recorded folder and the actual folder agree (owner, 20 December 2026:
+    strict relocation trust). A masks folder given elsewhere leaves every mask ``not yet
+    checked``, so the mask step is run on it. Never raises.
+    """
+    recorded = (getattr(manifest, "masks", None) or {}).get("folder")
+    if recorded is None or masks_root is None:
+        return None
+    try:
+        same = Path(recorded).resolve() == Path(masks_root).resolve()
+    except (OSError, RuntimeError, TypeError, ValueError):
+        return None
+    return recorded if same else None
+
+
 def file_status(
     table: Mapping[str, Mapping],
     mask_id: str,

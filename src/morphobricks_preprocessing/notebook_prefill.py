@@ -190,7 +190,8 @@ class _Prefill:
             self.exclude.value = values["exclude"]
             if values["exclude"]:
                 self.exclude_box.selected_index = 0  # an exclusion is never hidden
-            self.run_checks.use(replace(intensity, **{k: values[k] for k in INTENSITY_KEYS}))
+            # Never raises (jh-B1): a saved limit out of range is shown with its error card.
+            self.run_checks.use_given({k: values[k] for k in INTENSITY_KEYS})
             self.verify_content.value = values["verify_content"]
 
     def _bins_at_default(self) -> bool:

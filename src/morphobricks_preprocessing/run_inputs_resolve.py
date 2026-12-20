@@ -43,7 +43,13 @@ from typing import TYPE_CHECKING
 
 from .description import Description
 from .manifest import RunManifest
-from .mask_representation import CHECKED, file_status, predates_value_rule, read_checked
+from .mask_representation import (
+    CHECKED,
+    file_status,
+    predates_value_rule,
+    read_checked,
+    trusted_folder,
+)
 from .run_inputs_request import (
     RESOLVER_VERSION,
     RGB,
@@ -82,6 +88,7 @@ class ResolvingInputs:
 
     output_folder: Path
     manifest: RunManifest
+    masks_root: Path | None
 
     def description(self) -> Description:  # pragma: no cover - SemanticInputs provides it
         """Return the published description (``SemanticInputs``)."""
@@ -193,7 +200,7 @@ class ResolvingInputs:
                 declared.source_type,
                 declared.representation,
                 recorded[path],
-                (self.manifest.masks or {}).get("folder"),
+                trusted_folder(self.manifest, self.masks_root),
             )
             != CHECKED
         ]

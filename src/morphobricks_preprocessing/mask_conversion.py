@@ -61,7 +61,13 @@ from .mask_lineage import (
     read_written,
     roll_back_pending,
 )
-from .mask_representation import CHECKED, file_status, predates_value_rule, read_checked
+from .mask_representation import (
+    CHECKED,
+    file_status,
+    predates_value_rule,
+    read_checked,
+    trusted_folder,
+)
 from .masks import FOLDER, MaskFile
 from .masks.binary import CONNECTIVITY, label_binary
 from .masks.labels import LARGEST_LABEL
@@ -424,7 +430,7 @@ class ConversionInputs:
         _check_representation(operation, mask_id, recorded["path"], declared)
         table = read_checked(self.output_folder)
         key = (table, mask_id, declared.source_type, declared.representation)
-        status = file_status(*key, recorded, (self.manifest.masks or {}).get("folder"))
+        status = file_status(*key, recorded, trusted_folder(self.manifest, self.masks_root))
         try:
             now = Fingerprint.of(self.masks_root / recorded["path"])
         except FileNotFoundError:

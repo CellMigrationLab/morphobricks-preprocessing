@@ -72,6 +72,22 @@ def test_edits_are_kept_when_another_existing_output_folder_is_chosen(experiment
     assert nb.histogram_range.value == "minmax"
 
 
+def test_an_invalid_limit_edited_never_raises_when_the_output_folder_changes(experiment, tmp_path):
+    """jh-B1 / jk-S1: the saved intent rebinds through use_given, never a checked replace."""
+    other = tmp_path / "other_out"
+    _cli(experiment, tmp_path, A_SETTINGS)
+    _cli(experiment, tmp_path, B_SETTINGS, "--output", other, name="b.toml")
+    nb = ready(experiment)
+    nb.run_checks.repeat_fold_limit.value = 0.5  # out of range (a fold limit is above 1)
+    assert nb.run_checks.checked() is None
+    nb.output.value = str(other)  # before: ValueError, the notebook half rebound
+    assert nb.run_checks.repeat_fold_limit.value == 0.5  # the user's, still shown
+    assert nb.run_checks.checked() is None and nb.run_checks.problem.value
+    assert nb.run_checks.values()["min_images"] == 7  # B's, rebound with the rest
+    nb.run_checks.repeat_fold_limit.value = 2.0
+    assert nb.run_checks.settings().min_images == 7
+
+
 def test_an_empty_output_folder_sets_back_every_key_not_chosen(experiment, tmp_path):
     """Counterexample 2: one histogram control edited, then an output folder without a run."""
     _cli(experiment, tmp_path, A_SETTINGS)

@@ -28,7 +28,8 @@ def plane_steps(pixels: Element) -> tuple[float, float, float] | None:
     In seconds, from the planes of the first channel and depth (``TheC`` and ``TheZ`` 0), in
     order of ``TheT``. None unless every one of the ``SizeT`` frames has exactly one such time
     (a missing, repeated or out-of-range ``TheT`` is refused, never bridged: a gap would turn
-    a span of several frames into one step), the times strictly increase, and each is a finite
+    a span of several frames into one step; a plane without ``TheC``, ``TheZ`` or ``TheT``, all
+    required by the OME schema, is not timed), the times strictly increase, and each is a finite
     number in a known time unit (``DeltaTUnit``, seconds when left out). Fewer than two frames
     have no step.
     """
@@ -40,11 +41,14 @@ def plane_steps(pixels: Element) -> tuple[float, float, float] | None:
     for plane in pixels:
         if plane.tag.rsplit("}", 1)[-1] != "Plane" or "DeltaT" not in plane.attrib:
             continue
-        if plane.get("TheC", "0") != "0" or plane.get("TheZ", "0") != "0":
+        indices = [plane.get(name) for name in ("TheC", "TheZ", "TheT")]
+        if None in indices:
+            continue  # the OME schema requires all three: a plane without one is not timed
+        if indices[0] != "0" or indices[1] != "0":
             continue
         factor = SECONDS.get(_TIME_UNITS.get(plane.get("DeltaTUnit", "s"), ""))
         try:
-            frame, value = int(plane.get("TheT", "0")), float(plane.get("DeltaT"))
+            frame, value = int(indices[2]), float(plane.get("DeltaT"))
         except ValueError:
             return None
         if factor is None or not math.isfinite(value * factor):
@@ -52,9 +56,10 @@ def plane_steps(pixels: Element) -> tuple[float, float, float] | None:
         if frame in times:
             return None
         times[frame] = value * factor
-    if size < 2 or sorted(times) != list(range(size)):
+    # SizeT is untrusted: compare counts and ranges, never build a list of SizeT items.
+    if size < 2 or len(times) != size or any(not 0 <= frame < size for frame in times):
         return None
-    ordered = [times[frame] for frame in range(size)]
+    ordered = [times[frame] for frame in sorted(times)]
     steps = [b - a for a, b in zip(ordered, ordered[1:], strict=False)]
     if any(not step > 0 for step in steps):
         return None

@@ -305,7 +305,46 @@ def test_plane_steps_need_every_frame_once_and_known_finite_increasing_times(
     from xml.etree import ElementTree
 
     size = "" if frames is None else f' SizeT="{frames}"'
-    assert plane_steps(ElementTree.fromstring(f"<Pixels{size}>{planes}</Pixels>")) == expected
+    pixels = ElementTree.fromstring(f"<Pixels{size}>{planes}</Pixels>")
+    for plane in pixels:  # schema-valid coordinates: the cases leave out only the zero ones
+        plane.attrib.setdefault("TheC", "0")
+        plane.attrib.setdefault("TheZ", "0")
+    assert plane_steps(pixels) == expected
+
+
+@pytest.mark.parametrize("missing", ["TheC", "TheZ", "TheT"])
+def test_a_plane_without_a_required_index_is_not_timed(missing):
+    """jj-B2: a missing TheC, TheZ or TheT is not read as 0, which would complete a series."""
+    from xml.etree import ElementTree
+
+    planes = [
+        {"TheC": "0", "TheZ": "0", "TheT": "0", "DeltaT": "0"},
+        {"TheC": "0", "TheZ": "0", "TheT": "1", "DeltaT": "10"},
+    ]
+    pixels = ElementTree.fromstring('<Pixels SizeT="2"/>')
+    for attributes in planes:
+        ElementTree.SubElement(pixels, "Plane", attributes)
+    assert plane_steps(pixels) == (10, 10, 10)
+    del pixels[0].attrib[missing]
+    assert plane_steps(pixels) is None
+
+
+def test_an_untrusted_size_t_allocates_nothing_in_proportion():
+    """jj-B1: SizeT is read from the file, so it must never size a list."""
+    import tracemalloc
+    from xml.etree import ElementTree
+
+    pixels = ElementTree.fromstring(
+        '<Pixels SizeT="5000000"><Plane TheC="0" TheZ="0" TheT="0" DeltaT="0"/>'
+        '<Plane TheC="0" TheZ="0" TheT="1" DeltaT="10"/></Pixels>'
+    )
+    tracemalloc.start()
+    try:
+        assert plane_steps(pixels) is None
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 1_000_000
 
 
 def test_an_ome_zarr_time_scale_is_read_with_its_source(tmp_path):
