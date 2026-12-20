@@ -25,9 +25,9 @@ Rules (design note §5.3):
 - **Memory.** At most ``max_in_flight`` windows are submitted and not yet delivered. While the
   next is asked, the consumer still holds the one last delivered (a ``for`` loop's variable), so
   ``max_in_flight + 1`` can be alive at once. The plan's ``memory_estimate`` is the upper bound
-  of the ``max_in_flight`` windows' read memory (``window_plan``), one more window as delivered
-  and the cache. What ``fn`` allocates and the results the consumer keeps beyond the last one
-  are the consumer's to add.
+  (for OME-Zarr, an estimate: contract §9.1) of the ``max_in_flight`` windows' read memory
+  (``window_plan``), one more window as delivered and the cache. What ``fn``
+  allocates and the results the consumer keeps beyond the last one are the consumer's to add.
 - **Errors and early stop.** The first error in window order is re-raised, its type unchanged,
   with a note naming the window; results of the windows before it are delivered first. Then,
   as when the consumer stops early (``break``, :meth:`WindowMap.close`, leaving its ``with``
@@ -90,8 +90,9 @@ class MapPlan:
         while the next is read (for :func:`map_windows`, a bound of a result that keeps its
         window).
     memory_estimate
-        ``in_flight_bytes + held_bytes + cache_bytes``: an upper bound of the windows' memory, the
-        function's own memory and the results kept by the consumer not included.
+        ``in_flight_bytes + held_bytes + cache_bytes``: an upper bound of the windows' memory (for
+        OME-Zarr, an estimate: contract §9.1), the function's own memory and the results kept by
+        the consumer not included.
     reader
         The reader the plan is for (not part of the plan's comparison or text).
     """

@@ -680,7 +680,8 @@ It gives:
   header and the recorded axes only: no pixel is read and no content digest computed; the
   fingerprint is checked as for every read;
 - *Codecs* (owner decision of 18 November 2026): the readers that plan their memory from
-  stated upper bounds before any pixel is read (window reads and their plans, `read_window`,
+  stated upper bounds before any pixel is read (for OME-Zarr, estimates: see below; window reads
+  and their plans, `read_window`,
   `window_reader`, `window_cache_plan`, `map_plan` and the mask windows below; `read_plane`'s
   read of every channel; planes over the memory limit read in blocks, in `check`, `run`,
   `convert` and a reduced preview) decode only the TIFF codecs whose bound is measured, listed in
@@ -726,9 +727,9 @@ It gives:
   the traced peak (`tracemalloc`, warmed reads) of the stores measured
   (`tests/test_zarr_plane_memory.py`: OME-NGFF 0.4 and 0.5 with the default codecs, sharded and
   not), and the plane is read whole only when it fits the limit, but it does not count, so far:
-  a sharded array's whole shard index, which zarr reads and decodes in full (two 8-byte integers
-  per inner chunk of the shard, also of the time points, depth slices and channels not read: a
-  tall shard of tiny chunks can need more than the plan); the list of block ranges a reduced
+  a sharded array's whole shard index, which zarr reads and decodes in full (at least two 8-byte
+  integers per inner chunk of the shard, for every shard fetched, also of the time points, depth
+  slices and channels not read: a tall shard of tiny chunks can need more than the plan); the list of block ranges a reduced
   preview builds for the whole plane before its first block (one pair per block); codec
   pipelines other than `codec_bounds.ZARR_MEASURED`, or that turn off partial shard reads (a
   whole shard is then decoded); and memory outside Python's allocators (codec libraries, first

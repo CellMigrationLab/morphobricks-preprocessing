@@ -59,7 +59,7 @@ or clipped: bounds outside the plane are refused.
 
 **Memory for planning.** `window_plan` (and a reader's, which adds its `cache_bytes`) is an
 **upper bound** of a window read's peak working memory, taken from the header before any pixel
-is read, and a read over its limit is refused before any pixel is read
+is read (for OME-Zarr an estimate, not an upper bound: contract §9.1), and a read over its limit is refused before any pixel is read
 (`window_memory`; review of this PR, finding 1). It is the plan of the plane read: a
 compressed TIFF window's pieces are sized from the headers of the pages and pieces that read
 decodes, not from the first page's (#356, P1: a blank first time point next to a noisy one was
@@ -165,7 +165,7 @@ are tifffile's and the standard library's); the whole-plane reader (`planes.read
 plane within the memory limit, the run's histograms, the conversion), whose estimate is not
 stated as an upper bound for any codec, so it reads every codec tifffile decodes, as before
 (for OME-Zarr, `planes.read_plane` and its reduced preview now count the window read's terms and
-bound the traced peak, #569; the run's histogram estimates are unchanged, and a block of about
+estimate the traced peak, #569; the run's histogram estimates are unchanged, and a block of about
 one chunk can go over them, #721); the
 block reader's own estimate (`planes._tiff_piece_memory`, now sized from the series' largest
 piece) and `objects_read_plan`, not measured here. (The run's
