@@ -6,7 +6,13 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
-## Unreleased
+## v0.11.1 (2026-12-20)
+
+Patch release: follow-ups to v0.11.0 from external review (consumer discovery, the repeat check,
+mask folder identity, partial OME frame times, a newer run refused under the output folder's lock,
+v0.11.0 mask checks that name no folder are checked again), public Z-stack test data (opt-in), OME-
+Zarr memory figures stated as estimates, and the pin of morphobricks-normalization v0.12.1. See the
+entries below.
 
 ### Added
 
