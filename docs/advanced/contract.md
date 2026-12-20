@@ -1394,8 +1394,9 @@ after its fingerprint; label images inside an OME-Zarr image name none. A file c
 only when its `folder` is the masks folder the run's manifest records (`masks.folder`, compared
 as written), so a copy of the masks folder with the same paths and fingerprints never checks the
 run's masks; a masks folder given as `masks_root` (a moved folder) does not change it. The key is
-additive and the `version` stays `"1"`: a record without it (written before v0.11.1) is read by
-path and fingerprint as before. The mask step on another masks folder than the run in the output
+additive and the `version` stays `"1"`: a record without it (written by v0.11.0) is not accepted:
+its masks are `not yet checked` (the report page notes that it was written by an older version)
+until the mask step is run again (owner, 20 December 2026; never an error). The mask step on another masks folder than the run in the output
 folder recorded (or with none recorded) writes no `mask_representation.json` and leaves an earlier
 one as it was, shows none of its refusals on the report page, and returns the warning
 `mask_status_not_recorded`.
