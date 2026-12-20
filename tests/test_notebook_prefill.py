@@ -371,4 +371,30 @@ def test_recorded_limits_below_the_usual_least_are_shown_and_kept(experiment):
     panel.min_images.value = 4  # another limit edited: these two stay as recorded
     assert panel.settings() == replace(recorded, min_images=4)
     panel.restore_defaults()
-    assert (panel.outlier_limit.min, panel.repeat_fold_limit.min) == (0.5, 1.1)
+    assert panel.settings() == IntensityCheckSettings()
+
+
+@pytest.mark.parametrize(
+    ("box", "value"),
+    [
+        ("outlier_limit", 0.0),
+        ("repeat_fold_limit", 1.0),
+        ("min_images", 1),
+        ("saturation_percent", 100.0),
+    ],
+)
+def test_an_out_of_range_limit_is_said_never_raised_by_the_notebook(experiment, box, value):
+    """Review of #767: typing a limit the settings refuse stops nothing but the run."""
+    run_described(experiment, prefill_mapping("TYX"))
+    nb = ready(experiment)
+    getattr(nb.run_checks, box).value = value
+    assert "A check limit cannot be used" in nb.run_checks.problem.value
+    nb.bins.value = 32  # another edit: its observers read the limits
+    nb.verify_content.value = not nb.verify_content.value
+    nb._refresh_run_step()
+    assert nb._planned_changes(output_of(experiment).resolve()) == ()
+    assert nb.run() is None
+    assert "The settings cannot be used." in nb.run_status.value
+    nb.run_checks.restore_defaults()
+    assert nb.run_checks.problem.value == ""
+    assert nb.run().written

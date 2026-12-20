@@ -55,6 +55,17 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Changed
 
+- **morphobricks-normalization is pinned to its release v0.12.1** (commit
+  `558731826aa9f887921547f30e0ec6295fafc9e3`, the merge commit the annotated tag v0.12.1 names), in
+  the core dependencies and the `he-mask` extra; before, v0.12.0 (`b861476`). v0.12.1 fixes the
+  repeat check (equal repeats never warn; the result no longer depends on the order of the files;
+  external review fl B1-B3, preprocessing finding fo F6), so saved settings do not reproduce
+  v0.12.0's `repeat_intensity_shift` warnings where those changed. The report's table read in
+  parts (`histogram_parts`, `histogram_pools`) now uses normalization's public names
+  (`content_digest.column_chunk_bytes`, `table_rows.TableCheckState`,
+  `table_rows.check_batch_records`, `pooling.merge_counts`) instead of private ones (MorphoBricks
+  roadmap GR1), reviewed against v0.12.1 (`REVIEWED_NORMALIZATION`). No output changes.
+
 - **Opening a run of another version says what to do for each case (#751; Spec ADR 0007
   A14a-d).** `RunInputs.open`, `read_manifest` and the histogram table readers give A14's
   `RUN_FOLDER_VERSION` messages, word for word: a newer run manifest, histogram table,
@@ -72,6 +83,48 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **Consumer discovery closes the gaps of ChatGPT review fc (v0.11.1).** An `.egg` alias of
+  an ordinary folder or archive on `sys.path` is searched as Python searches it (its
+  `EGG-INFO` is read and refused as an unsupported source), in any order of aliases (B1).
+  `METADATA` headers are matched without regard to case, first kept, lines split at `\r`/`\n`
+  only; a malformed name or a missing name or version is "malformed distribution metadata"
+  (a version's syntax is not checked), never an invented identity, and a
+  `*.dist-info` folder whose names disagree makes its folder name ambiguous too (B2). An
+  unsupported `sys.path` entry is compared by identity only and a class name that is not text
+  is never formatted, and a failed discovery reads its exception only through stored values,
+  so none of these runs foreign code; the path list is read once (B3). A
+  `RECORD` is one row per line with strict quoting, real digests (43 characters for `sha256`)
+  and decimal sizes (leading zeros allowed) (M1). An incomplete search verifies no
+  `[snapshot]`; a bundle path the system cannot open is an unreadable bundle, and a failed
+  discovery keeps the declared bundles named and unavailable, never "not found" (M2). A
+  `display_name` of spaces only is refused by the file, as the record refuses it, and
+  `request_from` refuses a mapping of bundles (M3). Deferred, stated in the contract: carrying
+  the checked file identity into the read and holding the root open (B5, B6).
+- **The repeat check's limit, provenance, printed ratios and coverage (ChatGPT review fo of
+  #699, F1-F4).** F1: the notebook's check settings no longer clamp a limit the command line and
+  Python accept: the four limits are plain number boxes checked by normalization's
+  `IntensityCheckSettings` (a limit out of its range is refused with its message, never moved
+  to a bound), so a recorded or typed fold limit of 150 (or 1.05) is used as it is; each limit
+  set from a settings file or an earlier run is kept exactly while its box is unedited, whatever
+  the other boxes do (an edited fewest-images box no longer turns a recorded 150 into the
+  widget's 100). The "Fewest images" help says it is for the outlier check only.
+  (`notebook_plots.REPEAT_FOLD_MIN` is removed; `OUTLIER_LIMIT_MIN`, 0.5, is now the outlier
+  box's step, no longer its minimum.) F2: a run whose
+  manifest records the intensity limits but not `repeat_fold_limit` (older than the fold
+  check) reads it as the default 1.5 as before, but it is no longer taken as the run's recorded
+  setting (`RunManifest.intensity_defaulted`, never written), and a report page recomputed for
+  such a run says its repeat findings use the current fold-based check, not the original run's.
+  F3: a ratio on the report page is rounded so that it never contradicts whether it was named
+  (three significant digits or more as needed, never scientific notation; `999.6` with a
+  limit of 1000 is no longer printed `1000`), a ratio equal to the limit but for float rounding
+  is written `≈` the limit, a ratio past float64 says so, and the limit is shown exactly as
+  set (`1.000005`, not `1`). F4: a condition counts as compared only when at least one of its
+  channels and measurements has a ratio (two repeats whose channel is blank everywhere, missing
+  from one repeat, or not above 0 have none); such a section is "not assessed", never green;
+  each measurement without a ratio is listed under *Not assessed* with why; and a named
+  difference says in how many conditions it was not assessed. The CLI's own repeat warning
+  text and normalization's equal-repeats and near-1-limit edge cases (fo F6, normalization fl
+  B1/B2) are normalization's, fixed there and taken by the normalization re-pin.
 - **A mask step on another masks folder no longer checks the run's masks (ChatGPT review ix
   B1 of #762).** `mask_representation.json` kept each checked file's path and fingerprint only,
   which a copy of the masks folder keeps: the mask step given that copy wrote its checks into

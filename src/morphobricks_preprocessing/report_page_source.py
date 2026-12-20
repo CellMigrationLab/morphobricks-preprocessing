@@ -469,7 +469,7 @@ def _findings(manifest: object, rows: _Rows) -> Findings:
         return unavailable
     intensity = rows.intensity(manifest.intensity_checks)
     identity = check_channel_identity(intensity.summaries, manifest.channel_identity)
-    return Findings(RECOMPUTED, intensity, identity)
+    return Findings(RECOMPUTED, intensity, identity, defaulted=manifest.intensity_defaulted)
 
 
 __all__ = [
