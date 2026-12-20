@@ -34,13 +34,10 @@ from .planes import Plane
 from .run_labels import NO_LABELS, RunLabels
 
 OUTLIER_LIMIT_MIN = 0.5
-"""The smallest outlier limit, in robust deviations, the notebook's widget accepts. A bound of
-the interface, not a scientific threshold: the checks accept any positive limit, and the
-widget stops at one step (0.5) above zero. Registered in ``tools/gates_register.toml``
-(ADR 0014 G3, G6; decision 65 of 8 December 2026)."""
-REPEAT_FOLD_MIN = 1.1
-"""The smallest fold limit the notebook's widget accepts: one step (0.1) above 1. A bound of the
-interface, not a scientific threshold: the check accepts any limit above 1."""
+"""The outlier box's step, in robust deviations: a bound of the interface, not a scientific
+threshold. Until v0.11.1 it was also the box's minimum; the box now accepts any value and the
+shared settings validate it (ChatGPT fo F1). The registered name is kept (ADR 0014 G3, G6;
+decision 65 of 8 December 2026): removing or renaming it needs an owner decision."""
 
 
 class IntensityPanel:
@@ -61,9 +58,12 @@ class IntensityPanel:
     def __init__(self, title: str, explanation: str):  # noqa: ANN204
         self.records: list[PlaneRecord] = []
         self._used: tuple[tuple, IntensityCheckSettings] | None = None
+        self.problem = widgets.HTML("")
         self._build_settings_box()
         self.card = ui.card(title, [ui.help_text(explanation), self.settings_box])
         self.defaults_button.on_click(lambda _: self.restore_defaults())
+        for box in self._boxes():
+            box.observe(lambda _: self.checked(), names="value")
 
     def _build_settings_box(self) -> None:
         """Build the folded "Check settings": the four limits and "Restore the defaults"."""
@@ -94,52 +94,52 @@ class IntensityPanel:
                         ),
                         self.min_images,
                         ui.help_text(
-                            "Comparisons with fewer images are skipped, since a few images say "
-                            "little about what is usual. Default 5."
+                            "For the outlier check only: an image is compared with the others "
+                            "of its condition and biological repeat when they are at least "
+                            "this many, since a few images say little about what is usual. "
+                            "Default 5. The repeat check below does not use it."
                         ),
                         self.repeat_fold_limit,
                         ui.help_text(
                             "Two biological repeats of a condition are reported when the "
                             "brightest is this many times the dimmest, in the images' median "
-                            "or high percentile. Compared from 2 repeats on. Default 1.5; "
-                            "larger values report fewer."
+                            "or high percentile. Compared from 2 repeats on, whatever their "
+                            "number of images. Any limit above 1; default 1.5; larger values "
+                            "report fewer."
                         ),
                         self.defaults_button,
+                        self.problem,
                     ]
                 )
             ],
         )
 
     def _build_limits(self) -> None:
-        """Build the four limits of the checks, at their default values."""
+        """Build the four limits of the checks, at their default values.
+
+        The widgets take any number, never clamped to a range (ChatGPT fo F1): the shared
+        settings class checks the limits (:meth:`settings` raises ``ValueError`` for one out of
+        its range, as the command line and Python do), so a limit valid there is never changed
+        by the notebook.
+        """
         defaults = INTENSITY_DEFAULTS
-        self.outlier_limit = widgets.BoundedFloatText(
+        self.outlier_limit = widgets.FloatText(
             value=defaults.outlier_limit,
-            min=OUTLIER_LIMIT_MIN,
-            max=100,
-            step=0.5,
+            step=OUTLIER_LIMIT_MIN,
             description="Outlier limit",
             style=_label(),
         )
-        self.saturation_percent = widgets.BoundedFloatText(
+        self.saturation_percent = widgets.FloatText(
             value=100 * defaults.saturation_limit,
-            min=0,
-            max=99.9,
             step=0.5,
             description="Saturated pixels (%)",
             style=_label(),
         )
-        self.min_images = widgets.BoundedIntText(
-            value=defaults.min_images,
-            min=2,
-            max=100_000,
-            description="Fewest images",
-            style=_label(),
+        self.min_images = widgets.IntText(
+            value=defaults.min_images, description="Fewest images", style=_label()
         )
-        self.repeat_fold_limit = widgets.BoundedFloatText(
+        self.repeat_fold_limit = widgets.FloatText(
             value=defaults.repeat_fold_limit,
-            min=REPEAT_FOLD_MIN,
-            max=100,
             step=0.1,
             description="Repeats differ (fold)",
             style=_label(),
@@ -154,25 +154,67 @@ class IntensityPanel:
             self.repeat_fold_limit.value,
         )
 
-    def settings(self) -> IntensityCheckSettings:
-        """Return the limits as currently set."""
-        shown = self._shown()
-        # The limits set by :meth:`use`, exactly, while unedited: a fraction shown as a
-        # percentage does not always come back as the same float.
-        if self._used is not None and shown == self._used[0]:
-            return self._used[1]
-        return IntensityCheckSettings(
-            outlier_limit=self.outlier_limit.value,
-            saturation_limit=self.saturation_percent.value / 100,
-            min_images=self.min_images.value,
-            repeat_fold_limit=self.repeat_fold_limit.value,
+    def _boxes(self) -> tuple[widgets.Widget, ...]:
+        """Return the four limit boxes, in settings order."""
+        return (
+            self.outlier_limit,
+            self.saturation_percent,
+            self.min_images,
+            self.repeat_fold_limit,
         )
+
+    def settings(self) -> IntensityCheckSettings:
+        """Return the limits as currently set, checked; an out-of-range one is shown and raised.
+
+        Raises
+        ------
+        ValueError
+            For a limit outside its range (the shared settings class's message), also shown
+            under the boxes until the limits are valid again.
+        """
+        try:
+            found = IntensityCheckSettings(**self.values())
+        except ValueError as exc:
+            self.problem.value = ui.status("error", "A check limit cannot be used", [str(exc)])
+            raise
+        self.problem.value = ""
+        return found
+
+    def checked(self) -> IntensityCheckSettings | None:
+        """Return the limits checked, or None for an out-of-range one (shown under the boxes)."""
+        try:
+            return self.settings()
+        except ValueError:
+            return None
+
+    def values(self) -> dict[str, object]:
+        """Return the limits as currently set, by settings key, not checked.
+
+        Each limit set by :meth:`use` is kept exactly while its widget is unedited, whatever
+        the other widgets do (a fraction shown as a percentage does not always come back as
+        the same float; ChatGPT fo F1).
+        """
+        shown = self._shown()
+        typed = (shown[0], shown[1] / 100, shown[2], shown[3])
+        if self._used is None:
+            values = typed
+        else:
+            was, used = self._used
+            kept = (
+                used.outlier_limit,
+                used.saturation_limit,
+                used.min_images,
+                used.repeat_fold_limit,
+            )
+            values = tuple(
+                k if now == before else new
+                for now, before, k, new in zip(shown, was, kept, typed, strict=True)
+            )
+        keys = ("outlier_limit", "saturation_limit", "min_images", "repeat_fold_limit")
+        return dict(zip(keys, values, strict=True))
 
     def use(self, settings: IntensityCheckSettings) -> None:
         """Show ``settings`` as the limits, e.g. those an earlier run recorded."""
-        # A recorded limit below a widget's usual least value is shown as it is, not raised.
-        self.outlier_limit.min = min(OUTLIER_LIMIT_MIN, settings.outlier_limit)
-        self.repeat_fold_limit.min = min(REPEAT_FOLD_MIN, settings.repeat_fold_limit)
         self.outlier_limit.value = settings.outlier_limit
         self.saturation_percent.value = 100 * settings.saturation_limit
         self.min_images.value = settings.min_images

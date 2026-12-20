@@ -344,14 +344,6 @@
    "size": 56,
    "what": "clone ~ src/morphobricks_preprocessing/windows.py::window_plan"
   },
-  "G6 src/morphobricks_preprocessing/notebook_plots.py::IntensityPanel._build_limits literal WHITE_PERCENTILE": {
-   "file": "src/morphobricks_preprocessing/notebook_plots.py",
-   "function": "IntensityPanel._build_limits",
-   "gate": "G6",
-   "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 1,
-   "what": "literal WHITE_PERCENTILE"
-  },
   "G8 src/morphobricks_preprocessing/cli.py::<imports> imports morphobricks_preprocessing.discovery": {
    "file": "src/morphobricks_preprocessing/cli.py",
    "function": "<imports>",

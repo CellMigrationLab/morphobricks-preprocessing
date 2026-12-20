@@ -105,7 +105,8 @@ def test_every_comparison_is_listed_with_its_values(inputs):
 def test_the_section_draws_the_measurement_in_which_a_difference_is_named(inputs):
     shown, figures = section(inputs, SAME_DAY)
     assert shown.headline == (
-        "3 differences between repeats named; in every condition compared: DNA (day2 the dimmest)"
+        "3 differences between repeats named; in every condition compared: DNA, 99.8th "
+        "percentile (day2 the dimmest in 3 of 3 conditions compared)"
     )
     assert "check" in shown.chips
     assert [s["id"] for s in figures.specs][:2] == ["repeats-0", "repeats-0-high"]
@@ -152,8 +153,8 @@ def test_a_ratio_equal_to_the_limit_but_for_rounding_is_named_and_written_as_it(
     (named,) = [c for c in found.comparisons if found.is_named(c)]
     assert named.fold < 1.5  # 1.4999999999999998
     (line,) = shared_differences(inputs, found)
-    assert "DNA, median: 1.5-fold in 1 of 1 condition compared" in line
-    assert ">1.5<" in comparisons_table(inputs, found) and "1.4999" not in comparisons_table(
+    assert "DNA, median: ≈1.5-fold in 1 of 1 condition compared" in line  # fo F3
+    assert ">≈1.5<" in comparisons_table(inputs, found) and "1.4999" not in comparisons_table(
         inputs, found
     )
 

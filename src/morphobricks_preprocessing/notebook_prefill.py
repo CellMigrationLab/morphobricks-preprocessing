@@ -111,7 +111,7 @@ class _Prefill:
             return self.histogram_range.value
         if key == "min_central_bins":
             return self._histogram_base.min_central_bins
-        return getattr(self.run_checks.settings(), key)
+        return self.run_checks.values()[key]  # not checked: an out-of-range limit is shown
 
     def _prefill_from_output(self) -> None:
         """Fill the inputs from the earlier run, when the output folder changed."""
@@ -364,7 +364,7 @@ class _Prefill:
                 self.robust_low.value,
                 self.robust_high.value,
             ),
-            "intensity": self.run_checks.settings(),
+            "intensity": self.run_checks.values(),
             "singleton": self.missing_as_singleton.value,
             "verify_content": self.verify_content.value,
             "memory": self.memory_gib.value,  # set back by ticking "recommended"

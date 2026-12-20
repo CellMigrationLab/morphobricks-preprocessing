@@ -209,7 +209,11 @@ def _structure(doc: Mapping[str, object]) -> list[ConsumerIssue]:
     if "consumer" in doc:
         out += _text(doc["consumer"], "consumer", empty=True)  # "" is the Token rule's
     if "display_name" in doc:
-        out += _text(doc["display_name"], "display_name")
+        # Only spaces is empty, as the checked record refuses it (one predicate; fc M3).
+        shown = doc["display_name"]
+        blank = type(shown) is str and shown != "" and not shown.strip()
+        out += [ConsumerIssue("E_TEXT_EMPTY", "display_name", shown)] if blank else []
+        out += _text(shown, "display_name")
     if "dimensions" in doc:
         out += _dimensions(doc["dimensions"])
     if "snapshot" in doc:
