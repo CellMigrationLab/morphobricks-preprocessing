@@ -22,7 +22,13 @@ discovers them itself, so an image added after the run would be left out without
   it, or is a second path to a file is never passed over: the check raises
   :class:`.links.LinkRefusedError` (issue #81), as the run refuses it; a folder of the masks
   folder that cannot be listed raises :class:`.run_inputs_error.MasksFolderUnreadableError`
-  (``masks_folder_unreadable``), never read as one without masks.
+  (``masks_folder_unreadable``), never read as one without masks, unless it is inside the
+  type folder of a mask type the run skipped (#763 item 2); a recorded masks folder that is
+  no longer a folder (removed, replaced by a file or a broken link) raises
+  :class:`.run_inputs_error.MasksFolderNotFoundError` (``masks_folder_not_found``), never read
+  as one without masks (ChatGPT ix S1); a folder of the experiment that cannot be listed
+  raises :class:`.run_inputs_error.ExperimentFolderUnreadableError` (``unreadable_folder``,
+  the run's own error), never read as one without new images (#763 item 4).
 """
 
 from __future__ import annotations
@@ -38,7 +44,12 @@ from .manifest import RunManifest
 from .mask_lineage import conversion_outputs
 from .masks import FOLDER
 from .masks.files import _folder_masks
-from .run_inputs_error import MasksFolderUnreadableError
+from .run_inputs_error import (
+    ExperimentFolderUnreadableError,
+    MasksFolderNotFoundError,
+    MasksFolderUnreadableError,
+)
+from .validation import ValidationIssue
 from .zarr_input import NgffError, is_zarr_name, ngff_label_names
 
 
@@ -107,6 +118,7 @@ def unrecorded_files(
     recorded = {entry.relative_path for entry in manifest.files}
     discovery = discover_experiment(experiment_root, output_folder)
     refuse_links(discovery.issues)
+    refuse_unreadable(discovery.issues)
     images = set(discovery.images) - recorded - set(manifest.settings.exclude)
     recorded_masks = {m["path"] for m in (manifest.masks or {}).get("files", ())}
     ignored = ignored_types(manifest)  # skipped by the run as ignored_masks.toml lists them
@@ -124,18 +136,58 @@ def _folder_mask_paths(
     recorded: Collection[str],
     ignored: Collection[str] = (),
 ) -> set[str]:
-    """Return the masks-folder files that pair with a recorded image, by the run's rules."""
-    if masks_root is None or not masks_root.is_dir():
+    """Return the masks-folder files that pair with a recorded image, by the run's rules.
+
+    No masks folder (None) has no files; a masks folder that is not a folder (any more) is
+    refused, never read as one without masks (ChatGPT ix S1).
+    """
+    if masks_root is None:
         return set()
-    found, issues = _folder_masks(masks_root, discovery, recorded)
+    if not masks_root.is_dir():
+        raise MasksFolderNotFoundError(
+            f"masks_folder_not_found: the masks folder {masks_root} is not a folder any more "
+            "(removed, moved, replaced by a file, or a link to nothing), so masks added to it "
+            "since the run could not be checked. Put the masks folder back, or give "
+            "masks_root= the folder that now holds the masks."
+        )
+    found, issues = _folder_masks(masks_root, discovery, recorded, ignore=ignored)
     refuse_links(issues)
-    for issue in issues:  # its masks would be missed: never a folder without unrecorded masks
-        if issue.code == "masks_folder_unreadable":
-            listed = "".join(f"\n  - {path}" for path in issue.paths)
-            raise MasksFolderUnreadableError(
-                f"masks_folder_unreadable: {issue.message}{listed}\n{issue.action}"
-            )
+    refuse_unreadable(issues)
     return {m.path for m in found if m.source == FOLDER and m.mask_type not in ignored}
+
+
+def listed_masks(masks_root: Path, discovery: DiscoveryResult, images: Collection[str]) -> list:
+    """Return the masks-folder files paired with ``images``, refusing a folder not listed.
+
+    For the conversion helpers' check of an output type's folder (#763 item 1): a folder of
+    the experiment or masks folder that cannot be listed could hold another tool's masks of
+    the type, so it raises (:func:`refuse_unreadable`), never read as one without them.
+    """
+    found, issues = _folder_masks(masks_root, discovery, images)
+    refuse_unreadable([*discovery.issues, *issues])
+    return found
+
+
+def refuse_unreadable(issues: Collection[ValidationIssue]) -> None:
+    """Raise for a folder of the experiment or masks folder that could not be listed.
+
+    The files in it would be missed: never a folder without new images or masks.
+
+    Raises
+    ------
+    MasksFolderUnreadableError
+        For ``masks_folder_unreadable`` (the message names each folder).
+    ExperimentFolderUnreadableError
+        For the experiment walk's ``unreadable_folder`` (the message names each folder).
+    """
+    errors = {
+        "masks_folder_unreadable": MasksFolderUnreadableError,
+        "unreadable_folder": ExperimentFolderUnreadableError,
+    }
+    for issue in issues:
+        if issue.code in errors:
+            listed = "".join(f"\n  - {path}" for path in issue.paths)
+            raise errors[issue.code](f"{issue.code}: {issue.message}{listed}\n{issue.action}")
 
 
 def _label_paths(

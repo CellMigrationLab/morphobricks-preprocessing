@@ -34,6 +34,7 @@ from .inspection_display import (
 from .inspection_reduce import Grid
 from .manifest_files import FileEntry
 from .mask_binding import mask_fingerprint
+from .mask_record import recorded_roles
 from .masks import FOLDER, MaskFile, MaskInventory
 from .masks.labels import check_labels
 from .masks.window import open_mask_windows
@@ -243,8 +244,7 @@ class _Reader:
 
 def _same_record(mask: MaskFile, entry: Mapping) -> bool:
     """Return True when the mask has the recorded entry's type, source and roles."""
-    roles = entry.get("roles", entry.get("axes"))
-    return (entry.get("type"), entry.get("source"), roles) == (
+    return (entry.get("type"), entry.get("source"), recorded_roles(entry)) == (
         mask.mask_type,
         mask.source,
         mask.axes,

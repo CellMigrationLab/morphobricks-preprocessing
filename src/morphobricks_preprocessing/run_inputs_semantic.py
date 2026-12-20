@@ -377,7 +377,8 @@ class SemanticInputs:
         relative = str(getattr(fov, "relative_path", fov))
         recorded = self._mask_entry(relative, mask.source_type)
         table = read_checked(self.output_folder)
-        return file_status(table, mask_id, mask.source_type, mask.representation, recorded)
+        folder = (self.manifest.masks or {}).get("folder")
+        return file_status(table, mask_id, mask.source_type, mask.representation, recorded, folder)
 
     def _mask_entry(self, image: str, mask_type: str) -> Mapping:
         """Return the recorded mask of an image and type."""
@@ -397,7 +398,8 @@ class SemanticInputs:
         for mask_id, mask in description.masks.items():
             if mask.source_type != mask_type:
                 continue
-            state = file_status(table, mask_id, mask_type, mask.representation, recorded)
+            folder = (self.manifest.masks or {}).get("folder")
+            state = file_status(table, mask_id, mask_type, mask.representation, recorded, folder)
             if state != CHECKED and predates_value_rule(
                 table, mask_id, mask_type, mask.representation
             ):

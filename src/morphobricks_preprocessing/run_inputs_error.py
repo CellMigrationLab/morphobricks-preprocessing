@@ -20,7 +20,10 @@ cannot be read, or is of a version this preprocessing does not read).
 A masks folder given explicitly as ``masks_root`` that is not an existing, listable folder is
 refused with the codes the run itself uses for a masks folder (issue #487):
 :class:`MasksFolderNotFoundError` (``masks_folder_not_found``) and
-:class:`MasksFolderUnreadableError` (``masks_folder_unreadable``).
+:class:`MasksFolderUnreadableError` (``masks_folder_unreadable``); so is the recorded masks
+folder when it is no longer a folder or cannot be listed. A folder of the experiment that the
+check of unrecorded files cannot list is :class:`ExperimentFolderUnreadableError`
+(``unreadable_folder``, #763).
 
 A manifest whose recorded description section digests are not those of the published
 description the run read is refused with :class:`SectionDigestMismatchError`
@@ -117,6 +120,16 @@ class MasksFolderUnreadableError(RunInputsError):
     """
 
     code = "masks_folder_unreadable"
+
+
+class ExperimentFolderUnreadableError(RunInputsError):
+    """A folder of the experiment cannot be listed by the check of unrecorded files (#763).
+
+    Images added to it since the run would be missed, so it is refused, never read as empty;
+    the code is the run's own ``unreadable_folder`` and the message names each folder.
+    """
+
+    code = "unreadable_folder"
 
 
 class SectionDigestMismatchError(RunInputsError):
