@@ -13,7 +13,8 @@
   folder the masks are read from agree (ChatGPT jf-B1; owner: strict relocation trust).** At the
   four consumer gates (`mask_check_status`, `require_checked`, `resolve_request`, the conversion
   helpers), a masks folder given as `masks_root=` elsewhere leaves its masks `not yet checked`
-  (`A_MASK_UNCHECKED`) until the mask step runs on it, even for a same-bytes copy.
+  (`A_MASK_UNCHECKED`), even for a same-bytes copy: a run whose masks folder moved is opened
+  with `masks_root=`, but its masks are read only after preprocessing is run again.
 - **Consumer discovery: a malformed `METADATA` header line is "malformed distribution metadata"
   (ChatGPT ji-B3).** A field name that Python's email parser does not read as one (`Bad Key:`,
   non-ASCII, control characters) ends Python's headers, so no `Name` or `Version` after it is
