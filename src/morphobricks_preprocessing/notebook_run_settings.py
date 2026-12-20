@@ -302,7 +302,7 @@ class _RunSettingsFile:
             )
         intensity = {key: given[key] for key in INTENSITY_KEYS if key in given}
         if intensity:
-            self.run_checks.use(replace(self.run_checks.settings(), **intensity))
+            self.run_checks.use_given(intensity)  # never raises, whatever a box holds
         if "workers" in given or "max_ram" in given:
             self._show_workers(*workers)
         self._note_given(given)

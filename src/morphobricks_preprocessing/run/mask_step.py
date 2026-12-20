@@ -376,7 +376,9 @@ def describe_masks(
             else:  # another folder's checks never stand for the run's masks (ChatGPT ix B1)
                 issues = (*refused.values(), _status_kept(output, step.masks))
             large = over_read_limit(step.masks, root, limit)
-            path = write_mask_report(report, output / MASK_REPORT_FILENAME)
+            # Another folder's relationships are written nowhere in the run's output folder (a
+            # kept file would outlive the page, which hides them).
+            path = write_mask_report(report, output / MASK_REPORT_FILENAME) if own else None
             # The report page last, from the verified generation; until then the page carries
             # the notice mark_page_pending added.
             # Another folder's refusals are not the recorded masks' (named by path only).
@@ -415,8 +417,9 @@ def _status_kept(output: Path, masks: MaskInventory) -> ValidationIssue:
         STATUS_KEPT,
         f"The masks were read from {masks.folder or 'no masks folder'}, not from the masks "
         "folder the run in this output folder recorded, so their checks are not recorded as "
-        f"the run's: {REPRESENTATION_FILENAME} is left as it was, and the report shows no "
-        "relationships for them.",
+        f"the run's: {REPRESENTATION_FILENAME} and any earlier mask_relationships.json are left "
+        "as they were, no mask_relationships.json is written for these masks, and the report "
+        "shows no relationships for them.",
         (),
         "To check the run's masks, run the mask step on the masks folder the run recorded; "
         "to use these masks, run preprocessing with this masks folder, then the mask step.",

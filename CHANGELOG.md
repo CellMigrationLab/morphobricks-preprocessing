@@ -83,6 +83,13 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **Two follow-ups of the independent reviews of #766 and #767.** Loading given settings into the
+  notebook no longer raises while a check-limit box holds an out-of-range value: the given limits
+  are shown (`IntensityPanel.use_given`) and the error card is shown or cleared for the boxes as
+  they are. A mask step on a masks folder other than the run recorded (warning
+  `mask_status_not_recorded`) no longer writes `mask_relationships.json` into the run's output
+  folder, where the report generation would have kept the other folder's relationships; the
+  warning now says so.
 - **Partial OME frame times are no longer reported as a regular interval (ip-B2, #753).**
   `plane_steps` subtracted neighbouring `TheT` times that were present, so SizeT=3 with times at
   T=0 and T=2 only gave 20 s "regular" for what is a two-frame span, a repeated `TheT` kept the
