@@ -15,7 +15,8 @@ Write the date, the commit and any failure (as an issue number) next to each ite
   separate objects and, if at hand, one of grouped labels such as mitochondria by cell), and
   one folder whose images have an extra stain (for example three channels in most folders and
   four in one).
-- **Z-stacks:** a small experiment of Z-stacks (a few images are enough).
+- **Z-stacks:** a small experiment of Z-stacks (a few images are enough). The public ones of
+  [testing/public-volumes.md](testing/public-volumes.md) will do (`tools/public_volumes.py fetch`).
 - **Time-lapse:** a small experiment of time-lapse images (optional; the tests cover it).
 
 **Before opening it.** `RELEASE_REF` in cell 1 is the release preparation commit, and cell 3's

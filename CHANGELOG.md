@@ -10,6 +10,16 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Added
 
+- **Public Z-stack test data, pinned and fetched on demand (Z-stack plan step Z7).**
+  `tools/public_volumes.py` (standard library only) fetches IDR idr0062A/6001240, BBBC050 and the
+  OME sample tubhiswt-4D (about 315 MB) into a cache folder, each file checked against its pinned
+  size and SHA-256; a difference stops the fetch and keeps nothing, and archives are unpacked
+  once, refusing members outside their folder. `tests/test_public_volumes.py` runs on them only
+  when `MORPHOBRICKS_PUBLIC_VOLUMES` names the cache (Colab or a workstation): it pins what the
+  headers give and, with the description gate still closed, that every stack is refused by name.
+  BBBC050's Z step is per group (1.75 µm `train`, 2.0 µm `test`; `bbbc050_z_um`). Nothing is
+  committed and local CI does not download. See
+  [docs/developer/testing/public-volumes.md](docs/developer/testing/public-volumes.md).
 - **The time between frames is reported, and differences are flagged without stopping the run
   (#749; owner request of 17 December 2026).** For every image read with a T role, the report
   gives the time between frames as the metadata record it (OME `TimeIncrement`, ImageJ
