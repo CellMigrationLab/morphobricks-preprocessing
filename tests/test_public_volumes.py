@@ -108,6 +108,8 @@ def test_bbbc050_stacks_have_no_z_step_and_are_refused_once_their_z_is_confirmed
         )
         mask = inspect_tiff(labels / Path(relative).name)
         assert mask.shape == header.shape and mask.dtype.kind == "u"  # 3-D labels, one per stack
+    assert {pv.bbbc050_z_um(f) for f in files.values()} == {2.0}  # the test group: not 1.75
+    assert {pv.bbbc050_z_um(f) for f in (images.parent.parent / "train").rglob("*.tif")} == {1.75}
     assert Z_STACK not in {issue.code for issue in report.issues}  # the planes are not named Z yet
     review = review_axes(report, AxisMapping("QYX", "ZYX"))
     assert _issue(review.issues, Z_STACK).paths == tuple(sorted(files))

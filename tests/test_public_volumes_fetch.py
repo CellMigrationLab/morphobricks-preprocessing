@@ -46,6 +46,16 @@ def test_every_pin_is_an_https_url_with_a_size_and_a_sha256():
             assert pinned.unpack == pinned.name.endswith(".zip")
 
 
+def test_bbbc050_z_is_the_group_s_not_one_value_for_the_archive():
+    assert pv.BBBC050_Z_UM == {"train": 1.75, "test": 2.0}
+    assert pv.bbbc050_z_um("Images/Images/train/Images/Emb1_t001.tif") == 1.75
+    assert pv.bbbc050_z_um("GroundTruth/GroundTruth/test/GroundTruth_QCANet/Emb1_t001.tif") == 2.0
+    # a cache folder called "test" above the archive's own group folder does not decide
+    assert pv.bbbc050_z_um("/home/test/cache/bbbc050/Images/Images/train/Images/a.tif") == 1.75
+    with pytest.raises(ValueError, match="BBBC050 group"):
+        pv.bbbc050_z_um("/cache/bbbc050/Images/Images/other/a.tif")
+
+
 def test_a_download_is_kept_when_its_size_and_digest_are_the_pinned_ones(tmp_path):
     source = _source(tmp_path)
     pinned = _pinned(source)

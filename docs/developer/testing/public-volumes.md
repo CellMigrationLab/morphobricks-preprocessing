@@ -8,7 +8,7 @@ folder, into which it fetches them with `tools/public_volumes.py`.
 | ID | Dataset | Files (pinned) | Licence | What it tests |
 |---|---|---|---|---|
 | `idr0062a_6001240` | IDR idr0062A image 6001240, `B1_C1.tif` (NesSys, Blin et al. 2019), from the study's EBI FTP folder | `B1_C1.tif` 70.8 MB, `B1_C1_Manual.tif` 70.4 MB | CC BY 4.0 | a two-channel confocal stack (`ZCYX` 236 x 2 x 275 x 271, uint16), X/Y 0.3604 µm and Z 0.5002 µm in the header; its manual 3-D labels (float32) |
-| `bbbc050` | BBBC050, nuclei of mouse embryos (Tokuoka et al. 2020) | `Images.zip` 134.1 MB, `GroundTruth.zip` 2.1 MB | CC BY 3.0 | TIFF stacks whose depth is not named (`QYX`, for example 51 x 114 x 112) and carry no size; 3-D labels of the same shape. The voxel size (0.8 x 0.8 x 1.75 µm) is on the dataset page only: an unknown Z step, then `calibration.csv` |
+| `bbbc050` | BBBC050, nuclei of mouse embryos (Tokuoka et al. 2020) | `Images.zip` 134.1 MB, `GroundTruth.zip` 2.1 MB | CC BY 3.0 | TIFF stacks whose depth is not named (`QYX`, for example 51 x 114 x 112) and carry no size; 3-D labels of the same shape. The voxel size is on the dataset page only and differs by group (0.8 x 0.8 x 1.75 µm for the `train` folders, 0.8 x 0.8 x 2.0 µm for the `test` folders; `bbbc050_z_um` in `tools/public_volumes.py` maps a file to its group's Z by its folder): an unknown Z step, then `calibration.csv` per group |
 | `ome_tubhiswt_4d` | OME sample `tubhiswt-4D` | `tubhiswt-4D.zip` 108.5 MB | CC BY 4.0 | a linked OME-TIFF set (86 files, one per channel and time point, Z 10): the set is one image over several files; a lone file opens as the whole set |
 
 Each file is pinned in `tools/public_volumes.py` by its URL, size and SHA-256 (the IDR files'

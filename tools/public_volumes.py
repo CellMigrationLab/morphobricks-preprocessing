@@ -129,9 +129,11 @@ DATASETS = (
                 unpack=True,
             ),
         ),
-        tests="TIFF volumes without a Z step in the files (0.8 x 0.8 x 1.75 µm on the page "
-        "only), 3-D label "
+        tests="TIFF volumes without a Z step in the files (0.8 x 0.8 x 1.75 µm for the training "
+        "group and 0.8 x 0.8 x 2.0 µm for the test group, on the page only), 3-D label "
         "masks: an unknown Z step, then calibration.csv",
+        notes="The Z step differs by group (see BBBC050_Z_UM, bbbc050_z_um): the archives keep "
+        "the groups in their train/ and test/ folders.",
     ),
     Dataset(
         id="ome_tubhiswt_4d",
@@ -152,6 +154,24 @@ DATASETS = (
     ),
 )
 BY_ID = {dataset.id: dataset for dataset in DATASETS}
+
+
+BBBC050_Z_UM = {"train": 1.75, "test": 2.0}
+"""BBBC050's Z step in µm by group, as the dataset page states it (X and Y are 0.8 µm in both)."""
+
+
+def bbbc050_z_um(path: str | os.PathLike) -> float:
+    """Return the Z step (µm) of a BBBC050 image or label file, by the group folder it is in.
+
+    The archives unpack to ``Images/Images/<group>/Images`` and
+    ``GroundTruth/GroundTruth/<group>/...`` with ``<group>`` ``train`` or ``test``; the last such
+    folder in the path is the group (a cache folder above may be called ``test``). A path in
+    neither group raises :class:`ValueError`: no Z step is assumed.
+    """
+    groups = [part for part in Path(path).parts if part in BBBC050_Z_UM]
+    if not groups:
+        raise ValueError(f"{path}: not in a BBBC050 group folder {sorted(BBBC050_Z_UM)}")
+    return BBBC050_Z_UM[groups[-1]]
 
 
 def cache_folder(given: str | os.PathLike | None = None) -> Path:

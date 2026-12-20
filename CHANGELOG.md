@@ -17,7 +17,8 @@ v0.5.1: no run before v0.5.1 is read.)
   once, refusing members outside their folder. `tests/test_public_volumes.py` runs on them only
   when `MORPHOBRICKS_PUBLIC_VOLUMES` names the cache (Colab or a workstation): it pins what the
   headers give and, with the description gate still closed, that every stack is refused by name.
-  Nothing is committed and local CI does not download. See
+  BBBC050's Z step is per group (1.75 µm `train`, 2.0 µm `test`; `bbbc050_z_um`). Nothing is
+  committed and local CI does not download. See
   [docs/developer/testing/public-volumes.md](docs/developer/testing/public-volumes.md).
 - **The time between frames is reported, and differences are flagged without stopping the run
   (#749; owner request of 17 December 2026).** For every image read with a T role, the report
