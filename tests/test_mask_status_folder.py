@@ -17,6 +17,7 @@ import pytest
 from morphobricks_preprocessing import RunInputs
 from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.mask_representation import LEGACY_NOTE, REPRESENTATION_FILENAME
+from morphobricks_preprocessing.mask_scan import MASK_REPORT_FILENAME
 from morphobricks_preprocessing.report_page_source import mask_page
 from morphobricks_preprocessing.run.mask_step import STATUS_KEPT, describe_masks, prepare_mask_step
 from morphobricks_preprocessing.testing import make_clean_run
@@ -86,3 +87,19 @@ def test_a_v0_11_0_status_without_a_folder_is_not_yet_checked(clean):
     assert {(f.state, f.message) for f in page.files} == {("not yet checked", LEGACY_NOTE)}
     describe_masks(prepare_mask_step(clean.experiment, clean.output))
     assert set(statuses(clean).values()) == {"checked"}
+
+
+def test_a_step_on_a_copy_writes_no_relationships_into_the_run(clean, tmp_path):
+    """Review of #766: the other folder's relationships are written nowhere in the output."""
+    other = tmp_path / "copy"
+    shutil.copytree(clean.masks, other)
+    report = clean.output / MASK_REPORT_FILENAME
+    report.unlink(missing_ok=True)
+    result = describe_masks(prepare_mask_step(clean.experiment, clean.output, masks_folder=other))
+    assert result.report is not None and result.path is None
+    assert not report.exists()
+    assert not list(clean.output.rglob(MASK_REPORT_FILENAME))
+    warning = next(i for i in result.issues if i.code == STATUS_KEPT)
+    assert "no mask_relationships.json is written" in warning.message
+    own = describe_masks(prepare_mask_step(clean.experiment, clean.output))
+    assert own.path == report and report.is_file()

@@ -227,3 +227,34 @@ def test_loading_only_the_hidden_min_central_bins_unticks_recommended(experiment
     assert not nb.recommended.value  # before: ticked over a value it does not recommend
     nb.recommended.value = True
     assert nb._histogram_settings() == HistogramSettings()
+
+
+def test_loading_given_settings_never_raises_over_an_invalid_box(experiment, tmp_path):
+    """Review of #767: the given limits are shown whatever a box holds; the card follows."""
+    nb = ready(experiment)
+    nb.run_checks.outlier_limit.value = -3.0  # out of range: the card is shown
+    assert nb.run_checks.checked() is None and nb.run_checks.problem.value
+    path = _settings_file(tmp_path / "given.toml", "outlier_limit = 2.5\nmin_images = 7")
+    _load(nb, path)
+    assert nb.run_checks.outlier_limit.value == 2.5
+    assert nb.run_checks.min_images.value == 7
+    assert not nb.run_checks.problem.value  # valid now: the error is cleared
+    assert nb.run_checks.settings().outlier_limit == 2.5
+    # Another box invalid, a different one given: no exception, the invalid one stays shown
+    nb.run_checks.saturation_percent.value = 500.0
+    path = _settings_file(tmp_path / "given2.toml", "min_images = 9")
+    _load(nb, path)
+    assert nb.run_checks.min_images.value == 9
+    assert nb.run_checks.saturation_percent.value == 500.0
+    assert nb.run_checks.problem.value
+
+
+def test_given_limits_stay_exact_when_another_box_is_invalid(experiment, tmp_path):
+    """Review of #771: a given 0.007 is not recomputed from the percentage shown."""
+    nb = ready(experiment)
+    nb.run_checks.min_images.value = -5  # out of range at load time
+    _load(nb, _settings_file(tmp_path / "exact.toml", "saturation_limit = 0.007"))
+    assert nb.run_checks.problem.value
+    nb.run_checks.min_images.value = 4  # corrected
+    assert nb.run_checks.settings().saturation_limit == 0.007
+    assert nb.run_checks.values()["saturation_limit"] == 0.007

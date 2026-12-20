@@ -83,6 +83,13 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **Two follow-ups of the independent reviews of #766 and #767.** Loading given settings into the
+  notebook no longer raises while a check-limit box holds an out-of-range value: the given limits
+  are shown (`IntensityPanel.use_given`) and the error card is shown or cleared for the boxes as
+  they are. A mask step on a masks folder other than the run recorded (warning
+  `mask_status_not_recorded`) no longer writes `mask_relationships.json` into the run's output
+  folder, where the report generation would have kept the other folder's relationships; the
+  warning now says so.
 - **Partial OME frame times are no longer reported as a regular interval (ip-B2, #753).**
   `plane_steps` subtracted neighbouring `TheT` times that were present, so SizeT=3 with times at
   T=0 and T=2 only gave 20 s "regular" for what is a two-frame span, a repeated `TheT` kept the
@@ -107,6 +114,18 @@ v0.5.1: no run before v0.5.1 is read.)
   `display_name` of spaces only is refused by the file, as the record refuses it, and
   `request_from` refuses a mapping of bundles (M3). Deferred, stated in the contract: carrying
   the checked file identity into the read and holding the root open (B5, B6).
+
+- **A run made by a newer preprocessing is refused again under the output folder's lock, on
+  every write (ChatGPT ip-B1, Spec ADR 0007 A14).** The newer-run refusal was checked only
+  before the lock (`run`, its plan, `prepare_mask_step`), so a mask step prepared before a newer
+  run was published, or a newer run published between that check and the lock, could write
+  over it. `output_lock` now checks once it holds the lock, before finishing a publication or
+  writing anything, and raises `NewerRunRefused` (a `ValueError` carrying the same
+  `RUN_FOLDER_VERSION` issue and A14's message). The run, the mask step and the check report
+  return that issue as their refusal; publishing a description, saving or publishing a draft,
+  `calibration.csv` (`write_calibration`, `update_calibration`), the ignored-mask list and the
+  check's header record refuse too. Nothing in the folder changes.
+
 - **The repeat check's limit, provenance, printed ratios and coverage (ChatGPT review fo of
   #699, F1-F4).** F1: the notebook's check settings no longer clamp a limit the command line and
   Python accept: the four limits are plain number boxes checked by normalization's
