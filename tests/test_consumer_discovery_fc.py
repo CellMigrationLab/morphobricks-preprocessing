@@ -38,8 +38,8 @@ def _egg_info_folder(tmp_path):
     """An ordinary folder holding ``EGG-INFO`` (indexed only through an ``.egg`` path)."""
     plain = tmp_path / "plain"
     (plain / "EGG-INFO").mkdir(parents=True)
-    (plain / "EGG-INFO" / "PKG-INFO").write_text("Name: tool_x\nVersion: 1.0\n\n")
-    (plain / "EGG-INFO" / "entry_points.txt").write_text(POINTS)
+    (plain / "EGG-INFO" / "PKG-INFO").write_text("Name: tool_x\nVersion: 1.0\n\n", encoding="utf-8")
+    (plain / "EGG-INFO" / "entry_points.txt").write_text(POINTS, encoding="utf-8")
     alias = tmp_path / "tool_x-1.0.egg"
     alias.symlink_to(plain, target_is_directory=True)
     return plain, alias
@@ -97,7 +97,7 @@ def _metadata(site, text, folder="tool_x-1.0.dist-info"):
     if folder != info.name:
         info.rename(site / folder)
         info = site / folder
-    (info / "METADATA").write_text(text)
+    (info / "METADATA").write_text(text, encoding="utf-8")
 
 
 def test_headers_are_matched_without_regard_to_case_first_kept():
@@ -148,7 +148,7 @@ def test_a_folder_named_like_a_consumer_distribution_makes_it_ambiguous(tmp_path
     install_package(site, manifest_text(), hashes=True)
     other = site / "tool_x-2.0.dist-info"
     other.mkdir()
-    (other / "METADATA").write_text("Name: other\nVersion: 2.0\n\n")
+    (other / "METADATA").write_text("Name: other\nVersion: 2.0\n\n", encoding="utf-8")
     chosen, _ = _chosen(site)
     assert chosen.outcome == INVALID and "ambiguous distribution tool-x" in chosen.text()
 
@@ -257,7 +257,7 @@ def test_a_size_with_leading_zeros_is_its_decimal_value(tmp_path):
     rows = record.read_text().splitlines()
     path, digest, size = rows[1].split(",")
     rows[1] = f"{path},{digest},{'0' * 30}{size}"
-    record.write_text("\n".join(rows) + "\n")
+    record.write_text("\n".join(rows) + "\n", encoding="utf-8")
     assert _chosen(site)[0].outcome == AVAILABLE
 
 
