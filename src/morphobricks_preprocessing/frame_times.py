@@ -26,10 +26,17 @@ def plane_steps(pixels: Element) -> tuple[float, float, float] | None:
     """Return the shortest, mean and longest time between frames from OME ``Plane`` ``DeltaT``.
 
     In seconds, from the planes of the first channel and depth (``TheC`` and ``TheZ`` 0), in
-    order of ``TheT``. None with fewer than two such times, or when any of them is not a
-    finite number in a known time unit (``DeltaTUnit``, seconds when left out).
+    order of ``TheT``. None unless every one of the ``SizeT`` frames has exactly one such time
+    (a missing, repeated or out-of-range ``TheT`` is refused, never bridged: a gap would turn
+    a span of several frames into one step), the times strictly increase, and each is a finite
+    number in a known time unit (``DeltaTUnit``, seconds when left out). Fewer than two frames
+    have no step.
     """
-    times = {}
+    try:
+        size = int(pixels.get("SizeT", ""))
+    except ValueError:
+        return None
+    times: dict[int, float] = {}
     for plane in pixels:
         if plane.tag.rsplit("}", 1)[-1] != "Plane" or "DeltaT" not in plane.attrib:
             continue
@@ -42,11 +49,15 @@ def plane_steps(pixels: Element) -> tuple[float, float, float] | None:
             return None
         if factor is None or not math.isfinite(value * factor):
             return None
+        if frame in times:
+            return None
         times[frame] = value * factor
-    if len(times) < 2:
+    if size < 2 or sorted(times) != list(range(size)):
         return None
-    ordered = [times[frame] for frame in sorted(times)]
+    ordered = [times[frame] for frame in range(size)]
     steps = [b - a for a, b in zip(ordered, ordered[1:], strict=False)]
+    if any(not step > 0 for step in steps):
+        return None
     found = min(steps), (ordered[-1] - ordered[0]) / len(steps), max(steps)
     return found if all(math.isfinite(step) for step in found) else None
 

@@ -244,24 +244,68 @@ def test_irregular_frames_are_reported_and_delta_t_gives_the_mean(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("planes", "expected"),
+    ("planes", "frames", "expected"),
     [
         (  # the TheZ filter: other depths' times must not mix in
             '<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="10"/>'
             '<Plane TheT="0" TheZ="1" DeltaT="3"/><Plane TheT="1" TheZ="1" DeltaT="99"/>',
+            2,
             (10, 10, 10),
         ),
-        ('<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="2" DeltaTUnit="min"/>', (120,) * 3),
-        ('<Plane TheT="1" TheC="1" DeltaT="5"/><Plane TheT="0" DeltaT="0"/>', None),
-        ('<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="2" DeltaTUnit="d"/>', None),
-        ('<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="NaN"/>', None),
-        ('<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="1e308" DeltaTUnit="h"/>', None),
+        (  # a full regular series
+            '<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="10"/>'
+            '<Plane TheT="2" DeltaT="20"/>',
+            3,
+            (10, 10, 10),
+        ),
+        (  # out of file order is fine when every frame is there once
+            '<Plane TheT="2" DeltaT="20"/><Plane TheT="0" DeltaT="0"/>'
+            '<Plane TheT="1" DeltaT="10"/>',
+            3,
+            (10, 10, 10),
+        ),
+        (
+            '<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="2" DeltaTUnit="min"/>',
+            2,
+            (120,) * 3,
+        ),
+        # ip-B2: a missing middle frame must not make a two-frame span one step
+        ('<Plane TheT="0" DeltaT="0"/><Plane TheT="2" DeltaT="20"/>', 3, None),
+        ('<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="10"/>', 3, None),  # last missing
+        ('<Plane TheT="1" DeltaT="10"/><Plane TheT="2" DeltaT="20"/>', 3, None),  # first missing
+        (  # duplicate T entries, conflicting or not
+            '<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="10"/>'
+            '<Plane TheT="1" DeltaT="30"/><Plane TheT="2" DeltaT="20"/>',
+            3,
+            None,
+        ),
+        (
+            '<Plane TheT="0" DeltaT="0"/><Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="10"/>',
+            2,
+            None,
+        ),
+        ('<Plane TheT="0" DeltaT="0"/><Plane TheT="5" DeltaT="10"/>', 2, None),  # out of range
+        (  # not increasing
+            '<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="30"/>'
+            '<Plane TheT="2" DeltaT="20"/>',
+            3,
+            None,
+        ),
+        ('<Plane TheT="0" DeltaT="5"/><Plane TheT="1" DeltaT="5"/>', 2, None),
+        ('<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="10"/>', None, None),  # no SizeT
+        ('<Plane TheT="1" TheC="1" DeltaT="5"/><Plane TheT="0" DeltaT="0"/>', 2, None),
+        ('<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="2" DeltaTUnit="d"/>', 2, None),
+        ('<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="NaN"/>', 2, None),
+        ('<Plane TheT="0" DeltaT="0"/><Plane TheT="1" DeltaT="1e308" DeltaTUnit="h"/>', 2, None),
     ],
 )
-def test_plane_steps_read_only_known_finite_times(planes, expected):
+def test_plane_steps_need_every_frame_once_and_known_finite_increasing_times(
+    planes, frames, expected
+):
     from xml.etree import ElementTree
 
-    assert plane_steps(ElementTree.fromstring(f"<Pixels>{planes}</Pixels>")) == expected
+    size = "" if frames is None else f' SizeT="{frames}"'
+    assert plane_steps(ElementTree.fromstring(f"<Pixels{size}>{planes}</Pixels>")) == expected
 
 
 def test_an_ome_zarr_time_scale_is_read_with_its_source(tmp_path):

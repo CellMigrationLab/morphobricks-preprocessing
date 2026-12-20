@@ -73,6 +73,13 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **Partial OME frame times are no longer reported as a regular interval (ip-B2, #753).**
+  `plane_steps` subtracted neighbouring `TheT` times that were present, so SizeT=3 with times at
+  T=0 and T=2 only gave 20 s "regular" for what is a two-frame span, a repeated `TheT` kept the
+  last time, and times that went backwards gave a positive mean. The frame times now count only
+  when every one of the `SizeT` frames has exactly one time and the times strictly increase;
+  otherwise the image has no `Plane` `DeltaT` interval (the stated `TimeIncrement`, if any, is
+  unchanged). Nothing is divided by an index gap or estimated.
 - **Consumer discovery closes the gaps of ChatGPT review fc (v0.11.1).** An `.egg` alias of
   an ordinary folder or archive on `sys.path` is searched as Python searches it (its
   `EGG-INFO` is read and refused as an unsupported source), in any order of aliases (B1).
