@@ -95,15 +95,17 @@ def test_a_range_that_does_not_fit_exits_1_and_writes_nothing(tmp_path, capsys):
     assert "No copies were written" in text and not (tmp_path / "c").exists()
 
 
-def test_a_3d_mask_stops_the_command_and_a_2d_mask_does_not(tmp_path, capsys):
+def test_a_3d_mask_is_reported_not_carried_and_the_images_projected(tmp_path, capsys):
+    """PP2 Q8 (owner, 20 December 2026): the command projects and says the mask is not carried."""
     exp, masks = tmp_path / "exp", tmp_path / "masks"
     stack_experiment(exp, names=("ctrl/r1/a.tif",))
     write_mask(masks / "Nuclei" / "ctrl" / "r1" / "a.tif", (5, 8, 9), "ZYX")
     code = convert(exp, tmp_path / "c", "--project", "max", "--masks", str(masks))
-    assert code == 1 and "Masks are never projected" in capsys.readouterr().out
-    assert not (tmp_path / "c").exists()
+    text = capsys.readouterr().out
+    assert code == 0 and "Masks are never projected" in text and "not carried" in text
+    assert (tmp_path / "c" / "ctrl" / "r1" / "a.tif").is_file()
     write_mask(masks / "Nuclei" / "ctrl" / "r1" / "a.tif", (8, 9), "YX")
-    assert convert(exp, tmp_path / "c", "--project", "max", "--masks", str(masks)) == 0
+    assert convert(exp, tmp_path / "d", "--project", "max", "--masks", str(masks)) == 0
 
 
 def test_another_method_into_the_same_folder_is_refused_naming_both(tmp_path, capsys):

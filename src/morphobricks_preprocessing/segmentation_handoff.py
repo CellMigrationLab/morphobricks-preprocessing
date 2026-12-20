@@ -39,7 +39,7 @@ import tifffile
 from ._io import give_output_mode
 from .discovery import discover_experiment
 from .folder_rules import masks_folder_issues
-from .links import relative_inside
+from .links import FOLLOWED_CODES, relative_inside
 from .masks import FOLDER
 from .masks.files import (
     _description_name_issues,
@@ -508,8 +508,10 @@ def _paired(inputs: RunInputs, masks_root: str | os.PathLike, mask_type: str) ->
     (:func:`.masks.files._label_masks`), then the run's own checks on them
     (:func:`.masks.files._name_issues`, :func:`.masks.files._description_name_issues`,
     :func:`.masks.files._duplicate_issues`), so the rules are the run's and exist once. Refused
-    here as the run refuses them: an ambiguous mask or a link leaving the folder (any error of
-    the pairing), a label group that cannot be read, any discovered mask type that cannot be a
+    here as the run refuses them: an ambiguous mask (any error of the pairing), and a link
+    leaving the folder or a mount point in it, which the run follows with a warning (PP2) but
+    which a mask written here could leave the folder through, a label group that cannot be
+    read, any discovered mask type that cannot be a
     ``source_type`` (``R_MASK_TYPE_NAME_INVALID``, a decomposed name), the type spelled in two
     ways (``mask_names_differ_in_case``, ``mask_type`` itself counted) and an image with two
     masks of one type (``duplicate_mask``), whichever the two sources.
@@ -545,7 +547,9 @@ def _paired(inputs: RunInputs, masks_root: str | os.PathLike, mask_type: str) ->
         *_description_name_issues(found),
         *_duplicate_issues(found),
     ]
-    refusing = [issue for issue in issues if issue.is_error]
+    # A link leaving the masks folder, or a mount point in it, is followed by the run with a
+    # warning (PP2); masks are written here, so it is refused, as the conversion helpers do.
+    refusing = [issue for issue in issues if issue.is_error or issue.code in FOLLOWED_CODES]
     if refusing:
         first = refusing[0]
         named = f" ({', '.join(first.paths)})" if first.paths else ""
