@@ -33,7 +33,7 @@ def test_the_matching_release_installs_nothing(cell_1, capsys):  # noqa: F811
     state = cell_1
     state.start(INSTALL)
     assert state.installs == []
-    assert "Ready: preprocessing 0.11.1" in capsys.readouterr().out
+    assert "Ready: preprocessing 0.11.2" in capsys.readouterr().out
 
 
 def test_normalization_of_another_version_is_installed_at_the_pin(cell_1, monkeypatch, capsys):  # noqa: F811

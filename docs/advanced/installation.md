@@ -9,13 +9,15 @@ You need Python 3.11 or newer, Git and an internet connection. We recommend inst
 new Python virtual environment. JupyterLab is not required for command-line use.
 
 ```bash
-python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.1"
+python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.2"
 ```
+
+Upcoming release: v0.11.2 is not tagged yet (the latest tag is v0.11.1).
 
 For OME-Zarr images or the H&E tissue mask, install the extras too:
 
 ```bash
-python -m pip install "morphobricks-preprocessing[zarr,he-mask] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.1"
+python -m pip install "morphobricks-preprocessing[zarr,he-mask] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.2"
 ```
 
 For development, from a clone:
@@ -25,7 +27,7 @@ pip install -e ".[dev]"
 ```
 
 The optional `notebook` extra installs the widget dependencies for the notebook
-(`python -m pip install "morphobricks-preprocessing[notebook] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.1"`).
+(`python -m pip install "morphobricks-preprocessing[notebook] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.2"`).
 The notebook's first code cell (**1. Install**) can set this up automatically: it uses a nearby
 checkout or an installed package only when it is the pinned `RELEASE_REF` commit (never by version alone),
 and installs missing requirements into the active kernel. A standalone
@@ -90,12 +92,12 @@ To install everything manually instead, run these commands in the environment us
 your notebook kernel:
 
 ```bash
-python -m pip install "morphobricks-preprocessing[notebook] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.1"
+python -m pip install "morphobricks-preprocessing[notebook] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.2"
 python -m pip install jupyterlab
 ```
 
 To read OME-Zarr images, install the `zarr` extra too:
-`python -m pip install "morphobricks-preprocessing[notebook,zarr] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.1"`.
+`python -m pip install "morphobricks-preprocessing[notebook,zarr] @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.2"`.
 
 Start JupyterLab with `jupyter lab` and open the notebook. **Browse…** opens your computer's
 folder dialog; where no dialog can open (Google Colab, a remote server), it says so and you
