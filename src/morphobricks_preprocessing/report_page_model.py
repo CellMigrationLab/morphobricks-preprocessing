@@ -51,6 +51,8 @@ class Findings:
     intensity: IntensityReport | None = None
     identity: ChannelIdentityReport | None = None
     reason: str = ""
+    defaulted: tuple[str, ...] = ()
+    """Limits the run did not record, recomputed with their defaults (ChatGPT fo F2)."""
 
 
 @dataclass(frozen=True)

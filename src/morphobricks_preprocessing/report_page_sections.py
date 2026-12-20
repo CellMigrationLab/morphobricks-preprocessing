@@ -13,7 +13,6 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from morphobricks_normalization.checks import MIN_REPEATS_JUDGED
 from morphobricks_normalization.issues import (
     CHANNEL_WITHOUT_FINITE_PIXELS,
     IMAGE_OUTLIER_NOT_ASSESSABLE,
@@ -48,9 +47,11 @@ from .report_page_pooled import pooled_panel
 from .report_page_repeats import (
     HIGH,
     MEDIAN,
+    assessed,
     comparisons_table,
     differences_html,
     found_everywhere,
+    limit_text,
     measure_name,
     named_repeats,
 )
@@ -166,6 +167,13 @@ def _note(text: str) -> str:
 def _source_note(inputs: PageInputs) -> str:
     """Say where the intensity and identity findings come from."""
     findings = inputs.findings
+    if findings.source == RECOMPUTED and "repeat_fold_limit" in findings.defaulted:
+        return _note(
+            "Recomputed when this page was written, from the recorded histogram table, with the "
+            "current fold-based repeat check (default limit 1.5, not recorded by this run, "
+            "which used the earlier repeat-spread rule) and the run's other recorded settings. "
+            "The repeat findings are not the original run's."
+        )
     if findings.source == RECOMPUTED:
         return _note(
             "Recomputed when this page was written, from the recorded histogram table with the "
@@ -389,22 +397,16 @@ def repeats_section(inputs: PageInputs, figures: Figures) -> Section:
     shifts = [i for i in intensity.warnings if i.code == REPEAT_INTENSITY_SHIFT]
     notes = [i for i in intensity.notes if i.code == REPEAT_SHIFT_NOT_ASSESSABLE]
     few = intensity.conditions_with_few_repeats()
-    conditions = {s.condition for s in intensity.summaries}
-    compared = len(conditions) - len(few)
-    coverage = "none" if compared == 0 else "partial" if few or notes else "full"
-    body = _source_note(inputs) + counts_line(
-        (
-            ("conditions", len(conditions)),
-            (f"with {MIN_REPEATS_JUDGED} or more repeats (compared)", compared),
-            ("differences named", len(shifts)),
-        )
-    )
+    seen = assessed(intensity, bool(notes))  # a ratio in some measurement (ChatGPT fo F4)
+    compared, unassessed, coverage = seen.compared, seen.unassessed, seen.coverage
+    body = _source_note(inputs) + counts_line((*seen.counts, ("differences named", len(shifts))))
     body += _note(
         f"Each repeat's value is the mean of its images' values, for the median and for the "
         f"{measure_name(intensity, HIGH)} (the bright pixels, for a stain that covers less than "
-        f"half of an image). Named from {intensity.settings.repeat_fold_limit:g}-fold. The "
-        "values include the camera's offset and the background."
+        f"half of an image). Named from {limit_text(intensity.settings.repeat_fold_limit)}-fold "
+        "(the limit set; default 1.5). The values include the camera's offset and the background."
     )
+    body += seen.table
     if few:
         body += _note(
             "Not compared, with one biological repeat: "
@@ -421,9 +423,11 @@ def repeats_section(inputs: PageInputs, figures: Figures) -> Section:
         else "no difference named among the conditions compared"
         if compared
         else "not compared: each condition has one biological repeat"
+        if not unassessed
+        else "not assessed: no ratio could be computed"
     )
     if everywhere := found_everywhere(inputs, intensity):
-        headline += "; in every condition compared: " + ", ".join(everywhere)
+        headline += "; in every condition compared: " + "; ".join(everywhere)
     chips = findings_chips(len(shifts), coverage=coverage)
     return Section("repeats", "Biological repeats", chips, headline, intro, body)
 

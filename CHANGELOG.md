@@ -73,6 +73,31 @@ v0.5.1: no run before v0.5.1 is read.)
 
 ### Fixed
 
+- **The repeat check's limit, provenance, printed ratios and coverage (ChatGPT review fo of
+  #699, F1-F4).** F1: the notebook's check settings no longer clamp a limit the command line and
+  Python accept: the four limits are plain number boxes checked by normalization's
+  `IntensityCheckSettings` (a limit out of its range is refused with its message, never moved
+  to a bound), so a recorded or typed fold limit of 150 (or 1.05) is used as it is; each limit
+  set from a settings file or an earlier run is kept exactly while its box is unedited, whatever
+  the other boxes do (an edited fewest-images box no longer turns a recorded 150 into the
+  widget's 100). The "Fewest images" help says it is for the outlier check only.
+  (`notebook_plots.REPEAT_FOLD_MIN` is removed; `OUTLIER_LIMIT_MIN`, 0.5, is now the outlier
+  box's step, no longer its minimum.) F2: a run whose
+  manifest records the intensity limits but not `repeat_fold_limit` (older than the fold
+  check) reads it as the default 1.5 as before, but it is no longer taken as the run's recorded
+  setting (`RunManifest.intensity_defaulted`, never written), and a report page recomputed for
+  such a run says its repeat findings use the current fold-based check, not the original run's.
+  F3: a ratio on the report page is rounded so that it never contradicts whether it was named
+  (three significant digits or more as needed, never scientific notation; `999.6` with a
+  limit of 1000 is no longer printed `1000`), a ratio equal to the limit but for float rounding
+  is written `≈` the limit, a ratio past float64 says so, and the limit is shown exactly as
+  set (`1.000005`, not `1`). F4: a condition counts as compared only when at least one of its
+  channels and measurements has a ratio (two repeats whose channel is blank everywhere, missing
+  from one repeat, or not above 0 have none); such a section is "not assessed", never green;
+  each measurement without a ratio is listed under *Not assessed* with why; and a named
+  difference says in how many conditions it was not assessed. The CLI's own repeat warning
+  text and normalization's equal-repeats and near-1-limit edge cases (fo F6, normalization fl
+  B1/B2) are normalization's, fixed there and taken by the normalization re-pin.
 - **A mask step on another masks folder no longer checks the run's masks (ChatGPT review ix
   B1 of #762).** `mask_representation.json` kept each checked file's path and fingerprint only,
   which a copy of the masks folder keeps: the mask step given that copy wrote its checks into
