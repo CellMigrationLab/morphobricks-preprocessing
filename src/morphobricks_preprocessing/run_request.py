@@ -303,7 +303,12 @@ def _recorded_applied(plan: PreprocessingPlan) -> dict[str, Any]:
     applied: dict[str, Any] = {"verify_content": settings.verify_content}
     applied |= {key: getattr(settings.histogram, key) for key in HISTOGRAM_KEYS}
     if recorded.intensity_checks is not None:
-        applied |= {key: getattr(recorded.intensity_checks, key) for key in INTENSITY_KEYS}
+        defaulted = getattr(recorded, "intensity_defaulted", ())  # not recorded: a default
+        applied |= {
+            key: getattr(recorded.intensity_checks, key)
+            for key in INTENSITY_KEYS
+            if key not in defaulted
+        }
     pre = plan.preflight
     dtype = None if pre is None or pre.metadata.dtype is None else pre.metadata.dtype.name
     if settings.bin_count is not None and dtype is not None and recorded.dtype == dtype:

@@ -209,9 +209,10 @@ name = "UNBALANCED_IMAGES_HIGH"
 home = "morphobricks_preprocessing.dataset"
 value = 2.0
 
-# The smallest outlier limit (in robust deviations) the notebook's widget accepts: a bound of the
-# interface, one widget step above zero, not a scientific threshold (the checks accept any positive
-# limit). Named so that G6 does not read it as a copy of a 0.5 above (decision 65).
+# The notebook's outlier box step (in robust deviations): a bound of the interface, not a scientific
+# threshold. Until v0.11.1 also the box's minimum; the box now accepts any value and the shared
+# settings check it (ChatGPT fo F1). Named so that G6 does not read it as a copy of a 0.5 above
+# (decision 65); a rename (e.g. OUTLIER_LIMIT_STEP) awaits an owner decision.
 [[constants]]
 name = "OUTLIER_LIMIT_MIN"
 home = "morphobricks_preprocessing.notebook_plots"

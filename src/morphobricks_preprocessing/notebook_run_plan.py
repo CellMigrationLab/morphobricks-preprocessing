@@ -120,8 +120,8 @@ class _RunPlan:
 
     def _planned_changes(self, output: Path) -> tuple[InputChange, ...]:
         """Return the input changes the run would report, from the run's own functions."""
-        if not output.is_dir():
-            return ()
+        if not output.is_dir() or self.run_checks.checked() is None:
+            return ()  # an out-of-range limit is shown under the check settings (fo F1)
         return planned_changes(
             self._given_inputs(),
             output,
