@@ -3,9 +3,11 @@
 Masks are never projected: a maximum, mean or sum of a label image merges different objects
 that lie at the same Y, X, and a sum is not a label. So before anything is written, the
 masks folder is scanned for the masks of the images to project, from their headers only
-(:func:`.masks.find_masks`, no pixels). A mask with more than one depth slice (Z), or with
-axes that are not named although it has more than Y and X (it might be 3-D, and no axis is
-guessed), refuses the whole projection. 2-D masks are left where they are.
+(:func:`.masks.find_masks`, no pixels). A mask with more than one depth slice (Z) is the
+warning ``projection_masks_3d``: the images are projected and the mask is not carried (PP2,
+owner 20 December 2026; a run pairing it with a copy refuses it). A mask with axes that are
+not named although it has more than Y and X (it might be 3-D, and no axis is guessed)
+refuses the whole projection. 2-D masks are left where they are.
 
 A scan that could not look at every mask of the images to project is no proof that they
 are 2-D (issue #563): the masks folder missing or refused (:data:`UNSCANNED_CODES`), masks
@@ -52,7 +54,7 @@ def projection_mask_issues(
     headers: Iterable[TiffMetadata],
     images: Collection[str],
 ) -> list[ValidationIssue]:
-    """Return the errors for masks of the projected images that are, or may be, 3-D.
+    """Return the issues for masks of the projected images that are, or may be, 3-D.
 
     Parameters
     ----------

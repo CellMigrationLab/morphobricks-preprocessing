@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .folder_rules import FOLDER_RULE_CODES
 from .projection import Projection, ProjectionRefused
-from .validation import ValidationIssue, error, plural
+from .validation import ValidationIssue, error, plural, warning
 
 FOLDER_CODES = frozenset({"masks_folder_not_found", *FOLDER_RULE_CODES})
 """The masks-folder errors after which no mask of the folder is looked at (issue #563)."""
@@ -99,19 +99,22 @@ def zarr_issue(paths: Sequence[str]) -> ValidationIssue:
 
 
 def masks_3d_issue(by_type: Mapping[str, Sequence[str]]) -> ValidationIssue:
-    """Refuse a projection while masks of the images have depth slices (Z)."""
+    """Warn that masks of the projected images have depth slices (Z) and are not carried.
+
+    PP2 (owner, 20 December 2026): the images are projected; the masks stay where they are.
+    A run that pairs them with the projected copies refuses them (their sizes differ).
+    """
     paths = sorted({p for found in by_type.values() for p in found})
     types = ", ".join(sorted(by_type))
-    return error(
+    return warning(
         "projection_masks_3d",
         f"Masks of type {types} for {plural(len(paths), 'mask')} have depth slices (Z). "
-        "Masks are never projected: a projected label image merges different objects. "
-        "Nothing was written.",
+        "Masks are never projected (a projected label image merges different objects): the "
+        "images were projected, these masks were not carried to the copies.",
         paths,
-        "Existing 3-D masks cannot be used with this projection. Keep the original masks "
-        "separately, outside the masks folder, then convert the images without those 3-D masks. "
-        "Create new 2-D masks from the projected images and register them with the new "
-        "experiment.",
+        "Create new 2-D masks from the projected images and give them to the run on the "
+        "copies. Keep the 3-D masks with the original images: a run that pairs them with "
+        "the projected copies refuses them.",
     )
 
 

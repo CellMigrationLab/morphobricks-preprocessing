@@ -344,15 +344,26 @@ def write_mask(path, shape, axes):
     tifffile.imwrite(path, labels, photometric="minisblack", metadata={"axes": axes})
 
 
-def test_a_3d_mask_stops_the_projection_before_anything_is_written(tmp_path):
+def test_a_3d_mask_is_a_warning_the_images_are_projected_and_the_mask_not_carried(tmp_path):
+    """PP2 Q8 (owner, 20 December 2026): project the images, report the masks not carried."""
     exp, masks, copies = tmp_path / "exp", tmp_path / "masks", tmp_path / "copies"
     stack_experiment(exp, names=NAMES[:1])
-    write_mask(masks / "Nuclei" / "ctrl" / "r1" / "a.tif", (5, 8, 9), "ZYX")
+    mask = masks / "Nuclei" / "ctrl" / "r1" / "a.tif"
+    write_mask(mask, (5, 8, 9), "ZYX")
+    before = mask.read_bytes()
     result = convert_experiment(exp, ZCYX, copies, projection=Projection("max"),
                                 masks_folder=masks)  # fmt: skip
-    assert not result.written and codes(result.issues) == ["projection_masks_3d"]
-    assert "Nuclei" in result.issues[0].message and "never projected" in result.issues[0].message
-    assert not copies.exists() or not tree_files(copies)
+    assert result.written, result.issues
+    (issue,) = [i for i in result.issues if i.code == "projection_masks_3d"]
+    assert not issue.is_error and issue.paths == ("Nuclei/ctrl/r1/a.tif",)
+    assert "Nuclei" in issue.message and "not carried" in issue.message
+    assert "ctrl/r1/a.tif" in tree_files(copies)
+    assert not any("Nuclei" in path for path in tree_files(copies))
+    assert mask.read_bytes() == before
+    # The refusal comes downstream: a run pairing the 3-D mask with the 2-D copy refuses it.
+    run = run_described(copies, AxisMapping("CYX", tuple("CYX")), output_folder=tmp_path / "out",
+                        masks_folder=masks)  # fmt: skip
+    assert not run.written and any(i.is_error for i in run.issues), run.issues
 
 
 def test_a_mask_of_unknown_axes_with_more_than_yx_is_refused_not_guessed(tmp_path):
@@ -483,7 +494,7 @@ def test_a_mask_ambiguous_between_an_excluded_image_and_one_in_use_is_refused(tm
     assert _ambiguous_refusal(result, copies).paths == ("ctrl/r1/a_b_cells.tif",)
 
 
-def test_a_mask_behind_a_link_out_of_the_folder_is_read_and_stops_the_projection(tmp_path):
+def test_a_mask_behind_a_link_out_of_the_folder_is_read_and_reported_3d(tmp_path):
     stack_experiment(tmp_path / "exp", names=NAMES[:1])
     outside = tmp_path / "elsewhere" / "a.tif"
     write_mask(outside, (5, 8, 9), "ZYX")
@@ -494,10 +505,9 @@ def test_a_mask_behind_a_link_out_of_the_folder_is_read_and_stops_the_projection
     except OSError:
         pytest.skip("symbolic links are not available here")
     result, copies = _project_with_masks(tmp_path, tmp_path / "masks")
-    # The link is followed (PP2): the mask behind it is read, found 3-D, and that stops it.
-    assert not result.written and codes(result.issues) == ["projection_masks_3d"]
-    assert "Nuclei" in result.issues[0].message
-    assert not copies.exists() or not tree_files(copies)
+    # The link is followed (PP2): the mask behind it is read and found 3-D (a warning).
+    assert result.written, result.issues
+    assert "projection_masks_3d" in {i.code for i in result.issues if not i.is_error}
 
 
 def test_masks_of_other_images_and_missing_masks_do_not_stop_the_projection(tmp_path):
