@@ -136,6 +136,48 @@ def test_a_moved_masks_file_replaced_by_a_link_is_still_refused(clean, tmp_path)
         RunInputs.open(clean.output, experiment_root=experiment, masks_root=masks)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="symbolic links need privileges on Windows")
+@pytest.mark.parametrize("given", [False, True])
+@pytest.mark.parametrize("copied", [False, True])
+def test_a_link_left_at_the_recorded_masks_folder_does_not_carry_the_check(
+    clean, tmp_path, copied, given
+):
+    """jn-B1: the recorded folder is compared as written, so a link put there is not followed."""
+    moved = tmp_path / "elsewhere" / "masks"
+    shutil.copytree(clean.masks, moved, copy_function=shutil.copy2)
+    if copied:
+        clean.masks.rename(tmp_path / "kept")
+    else:
+        shutil.rmtree(clean.masks)
+    clean.masks.symlink_to(moved, target_is_directory=True)
+    inputs = RunInputs.open(clean.output, masks_root=moved if given else None)
+    status, fov = _checked(inputs)
+    assert status == "not yet checked"
+    with pytest.raises(MaskUncheckedError, match="A_MASK_UNCHECKED"):
+        inputs.read_mask(fov, "Cells")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symbolic links need privileges on Windows")
+def test_a_link_to_the_recorded_masks_folder_keeps_the_check(clean, tmp_path):
+    link = tmp_path / "shortcut"
+    link.symlink_to(clean.masks, target_is_directory=True)
+    status, fov = _checked(RunInputs.open(clean.output, masks_root=link))
+    assert status == "checked"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symbolic links need privileges on Windows")
+def test_trusted_folder_with_a_redirected_parent(tmp_path):
+    (tmp_path / "b" / "masks").mkdir(parents=True)
+    (tmp_path / "b" / "experiment").mkdir()
+    (tmp_path / "a").symlink_to(tmp_path / "b", target_is_directory=True)
+    was = _manifest(tmp_path / "x" / "experiment", tmp_path / "a" / "masks")
+    assert trusted_folder(was, tmp_path / "a" / "masks", tmp_path / "x" / "experiment") is None
+    # The experiment behind the same link moved with its masks: they keep their checks.
+    was = _manifest(tmp_path / "a" / "experiment", tmp_path / "a" / "masks")
+    recorded = str(tmp_path / "a" / "masks")
+    assert trusted_folder(was, recorded, tmp_path / "a" / "experiment") == recorded
+
+
 def _manifest(root, folder):
     return SimpleNamespace(experiment_root=str(root), masks={"folder": str(folder)})
 
