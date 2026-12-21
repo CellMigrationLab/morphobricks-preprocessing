@@ -30,7 +30,10 @@ _INTEGER = re.compile(r"[ \t\r\n]*([+-]?[0-9]+)[ \t\r\n]*")
 def _integer(text: str | None) -> int | None:
     """Return the integer an XML attribute holds, or None when it is missing or not one."""
     found = _INTEGER.fullmatch(text or "")
-    return None if found is None else int(found[1])
+    try:
+        return None if found is None else int(found[1])
+    except ValueError:  # more digits than Python converts
+        return None
 
 
 def plane_steps(pixels: Element) -> tuple[float, float, float] | None:

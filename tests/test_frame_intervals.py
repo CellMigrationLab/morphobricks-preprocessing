@@ -362,6 +362,20 @@ def test_a_malformed_frame_number_refuses_the_times_even_beside_a_complete_set()
     assert plane_steps(pixels) is None
 
 
+@pytest.mark.parametrize("name", ["TheC", "TheZ", "TheT", "SizeT"])
+def test_an_index_with_more_digits_than_python_converts_is_not_an_integer(name):
+    """``int`` raises above 4,300 digits: untrusted metadata must not stop the reading."""
+    from xml.etree import ElementTree
+
+    pixels = ElementTree.fromstring(
+        '<Pixels SizeT="2"><Plane TheC="0" TheZ="0" TheT="0" DeltaT="0"/>'
+        '<Plane TheC="0" TheZ="0" TheT="1" DeltaT="10"/></Pixels>'
+    )
+    assert plane_steps(pixels) == (10.0, 10.0, 10.0)
+    (pixels if name == "SizeT" else pixels[1]).set(name, "1" * 5000)
+    assert plane_steps(pixels) is None
+
+
 def test_an_untrusted_size_t_allocates_nothing_in_proportion():
     """jj-B1: SizeT is read from the file, so it must never size a list."""
     import tracemalloc
