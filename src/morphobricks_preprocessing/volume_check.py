@@ -228,7 +228,9 @@ def _where(path: str | os.PathLike, coordinates: dict) -> str:
     return f"{Path(path).name} ({named or 'its only plane'}; channel is c, 0-based)"
 
 
-def _read_all(path, mapping, layout, pictures: _Pictures | None) -> int:  # noqa: ANN001
+def _read_all(
+    path: str | os.PathLike, mapping: AxisMapping, layout: PlaneLayout, pictures: _Pictures | None
+) -> int:
     """Read every plane once, ticking off its coordinates; return how many were read."""
     expected = expected_positions(layout, mapping)
     wanted, seen = set(expected), set()
@@ -271,7 +273,7 @@ def _read_all(path, mapping, layout, pictures: _Pictures | None) -> int:  # noqa
     return len(seen)
 
 
-def _key(mapping, layout, got: dict, where: dict) -> tuple[int, ...]:  # noqa: ANN001
+def _key(mapping: AxisMapping, layout: PlaneLayout, got: dict, where: dict) -> tuple[int, ...]:
     """Return the position of a plane read, from its coordinates (``where`` for other axes)."""
     skipped = {mapping.index_of("Y"), mapping.index_of("X")}
     roles = {mapping.index_of(r): r.lower() for r in "TZC" if mapping.index_of(r) is not None}

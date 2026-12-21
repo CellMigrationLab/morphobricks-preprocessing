@@ -315,8 +315,7 @@ def plane_layout(
         Largest working memory allowed for one plane, in bytes; planes above it
         are read in blocks when possible.
     measure
-        False when the planes are only read (the volume read check): no histogram or QC
-        memory in the estimate.
+        False for planes only read (no histogram or QC memory in the estimate).
 
     Raises
     ------
@@ -362,7 +361,7 @@ def iter_planes(
         Histogram range of the run, for the memory estimate, which always
         includes the range check; the minimum to maximum if None.
     measure
-        False when the planes are only read: as :func:`plane_layout`.
+        As :func:`plane_layout`.
 
     Yields
     ------
