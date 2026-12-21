@@ -117,7 +117,7 @@ def setup_environment(tmp_path, monkeypatch):
         drive=tmp_path / "content/drive",
         namespace={},
         versions={
-            "morphobricks-preprocessing": "0.11.1",
+            "morphobricks-preprocessing": "0.11.2",
             "morphobricks-normalization": "0.12.1",
             "ipywidgets": "7.7.1",
         },
@@ -183,7 +183,7 @@ def checkout_at(path):
     package.mkdir(parents=True)
     (package / "__init__.py").write_text("", encoding="utf-8")
     (path / "pyproject.toml").write_text(
-        '[project]\nname = "morphobricks-preprocessing"\nversion = "0.11.1"\n',
+        '[project]\nname = "morphobricks-preprocessing"\nversion = "0.11.2"\n',
         encoding="utf-8",
     )
     return path
@@ -199,8 +199,8 @@ def test_setup_installs_missing_package_from_the_exact_commit(setup_environment,
     target = command[5]
     assert target.startswith("morphobricks-preprocessing[notebook] @ git+")
     assert target.endswith("@" + namespace["RELEASE_REF"])
-    assert namespace["RELEASE_REF"] == "62f11e0598131ef12c653a345f987da4e914222b"
-    assert "pinned v0.11.1 candidate" in capsys.readouterr().out
+    assert namespace["RELEASE_REF"] == "1c5e0e6af4cae60ef406e9d3af5f57cecc85bb34"
+    assert "pinned v0.11.2 candidate" in capsys.readouterr().out
 
 
 def test_setup_prefers_a_nearby_checkout(setup_environment, tmp_path, monkeypatch, capsys):
@@ -283,7 +283,7 @@ def test_an_explicit_development_override_uses_the_checkout_and_says_so(
     assert sys.path[0] == str(checkout / "src")
     assert f"commit {OTHER_COMMIT}, uncommitted changes" in out
     assert "DEVELOPMENT OVERRIDE is on" in out
-    assert "DEVELOPMENT OVERRIDE on" in out.split("Notebook 0.11.1")[1]
+    assert "DEVELOPMENT OVERRIDE on" in out.split("Notebook 0.11.2")[1]
     record = namespace["SETUP_RECORD"]
     assert record["checkout_commit"] == OTHER_COMMIT
     assert record["checkout_has_uncommitted_changes"] is True
@@ -427,7 +427,7 @@ def test_cell_1_installs_without_mounting_drive_or_showing_the_app(
     assert namespace["SETUP_RECORD"]["release_ref"] == RELEASE_REF
     out = capsys.readouterr().out
     assert (
-        f"Ready: preprocessing 0.11.1 (commit {RELEASE_REF}); normalization 0.12.1; "
+        f"Ready: preprocessing 0.11.2 (commit {RELEASE_REF}); normalization 0.12.1; "
         "ipywidgets 7.7.1." in out
     )
     assert "Next: run cell 2 (Mount Google Drive), then cell 3 (Run preprocessing)." in out
@@ -445,8 +445,8 @@ def test_running_cell_1_again_installs_nothing_more(setup_environment, capsys):
     assert len(state.installs) == 1
     assert "Installing notebook requirements" in first
     assert "Installing notebook requirements" not in again
-    assert "Ready: preprocessing 0.11.1" in again
-    assert state.namespace["SETUP_RECORD"]["preprocessing_version"] == "0.11.1"
+    assert "Ready: preprocessing 0.11.2" in again
+    assert state.namespace["SETUP_RECORD"]["preprocessing_version"] == "0.11.2"
     assert record["release_ref"] == state.namespace["SETUP_RECORD"]["release_ref"]
 
 
