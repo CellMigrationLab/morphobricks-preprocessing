@@ -12,29 +12,22 @@ import pytest
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
-from test_notebook_check_save import add_folder, answer_all, opened, saved_nb  # noqa: E402
-
-FOLDERS = ["ctrl/rep1", "ctrl/rep2", "ctrl/rep3", "drug/rep1", "drug/rep2", "drug/rep3"]
+from test_notebook_check_save import add_folder, answer_all, exp, opened, saved_nb  # noqa: E402, F401
+from test_notebook_tag_by_repeat_recheck import _recheck  # noqa: E402
 
 
 @pytest.fixture
-def exp3(tmp_path):
-    root, masks = tmp_path / "exp", tmp_path / "masks"
-    for i, folder in enumerate(FOLDERS):
-        add_folder(root, masks, folder, i + 1)
-    return root, masks, tmp_path / "out"
+def exp3(exp):  # noqa: F811
+    """The experiment of ``test_notebook_check_save`` with a third repeat in each condition."""
+    root, masks, _ = exp
+    for i, folder in enumerate(("ctrl/rep3", "drug/rep3")):
+        add_folder(root, masks, folder, 10 + i)
+    return exp
 
 
 def _remove(root, masks, folder):
     shutil.rmtree(root / folder)
     shutil.rmtree(masks / "Nuclei" / folder)
-
-
-def _recheck(nb):
-    nb.check_button.click()
-    nb.preview_checked.set(True)
-    nb.show_preview()
-    nb.confirm_button.click()
 
 
 def test_a_click_does_not_confirm_folders_removed_after_it(exp3):
