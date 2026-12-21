@@ -12,7 +12,7 @@ import pytest
 
 from described_tree import check_masks, run_described
 from morphobricks_preprocessing import AxisMapping, RunInputs
-from morphobricks_preprocessing.report_page_source import ReportSourceError, recorded_page_inputs
+from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.run.modes import RunMode
 from morphobricks_preprocessing.run_folder_errors import RunFolderError
 from morphobricks_preprocessing.run_inputs_error import RunInputsError
@@ -106,7 +106,7 @@ def test_an_earlier_runs_table_not_removed_yet_is_not_read(tmp_path):
     assert len(RunInputs.open(out).fovs()) == 2
 
 
-def test_the_report_page_of_such_a_run_is_refused_by_name_until_it_has_its_section(tmp_path):
+def test_the_report_page_of_such_a_run_has_no_qc_rows_and_is_not_an_error(tmp_path):
     out, _ = _run(tmp_path)
-    with pytest.raises(ReportSourceError, match="records no image QC table"):
-        recorded_page_inputs(out, tmp_path / "exp", ((), (None, "no mask")))
+    page = recorded_page_inputs(out, tmp_path / "exp", ((), (None, "no mask")))
+    assert page.qc_rows == () and len(page.manifest.files) == 2
