@@ -268,7 +268,7 @@ def _discovered(
     """Find and classify every candidate: the metadata reader's, then the bundles."""
     found = scan(path_entries, meta_path)
     inventories = Inventories(found.distributions)
-    ambiguous = _ambiguous(found.distributions)
+    ambiguous = _ambiguous(found)
     candidates = package_candidates(found, inventories, ambiguous)
     notes, seen = [], set()
     for consumer, path in declared:
@@ -278,7 +278,7 @@ def _discovered(
         seen.add((consumer, path))
         candidates.append(bundle_candidate(consumer, path))
     candidates = _snapshots_verified(candidates, found, inventories, ambiguous)
-    notes += _irrelevant(found, candidates)
+    notes += _irrelevant(found, candidates, ambiguous)
     unknown = list(found.unknown)
     return Discovery(classify(candidates, unknown), tuple(unknown), tuple(notes))
 
@@ -337,11 +337,14 @@ def _snapshots_verified(
     return out
 
 
-def _irrelevant(found: Scan, candidates: Sequence[Candidate]) -> list[str]:
+def _irrelevant(
+    found: Scan, candidates: Sequence[Candidate], ambiguous: Mapping[str, Sequence[Path]]
+) -> list[str]:
     """Return the notes naming metadata entries not read that declare nothing relevant.
 
     Relevant: a consumer entry point, or an entry point of a group some found ``[snapshot]``
-    names (those are refused by :func:`package_candidates` and the snapshot verification).
+    names (those are refused by :func:`package_candidates` and the snapshot verification),
+    or a name found more than once (ChatGPT ji B2: it can shadow a distribution).
     """
     groups = {GROUP}
     for candidate in candidates:
@@ -352,22 +355,31 @@ def _irrelevant(found: Scan, candidates: Sequence[Candidate]) -> list[str]:
         f"irrelevant metadata source {entry.path}"
         for entry in found.not_read
         if not any(item.group in groups for item in entry.declarations)
+        and not any(name in ambiguous for name in entry.names)
     ]
 
 
-def _ambiguous(distributions: Iterable[Distribution]) -> dict[str, list[Path]]:
-    """Return the ``*.dist-info`` folders of every normalized name read more than once.
+def _ambiguous(found: Scan) -> dict[str, list[Path]]:
+    """Return the metadata entries of every normalized name found more than once.
 
-    A folder counts under its ``METADATA`` name and under its folder's own name (Python indexes
-    the latter), so a folder whose two names disagree still makes either name ambiguous
-    (ChatGPT fc B2).
+    A read folder counts under its ``METADATA`` name and under its folder's own name (Python
+    indexes the latter), so a folder whose two names disagree still makes either name
+    ambiguous (ChatGPT fc B2). A metadata entry not read counts under every name Python finds
+    it by, declaring something or not: Python's global ``entry_points()`` keeps only the first
+    distribution of a name, so a same-name ``*.egg-info``, zip entry, linked folder or
+    ``EGG-INFO`` decides which one Python treats as installed. Two distinct entries are never
+    one because their bytes agree, and no first one wins (ChatGPT ji B2). One root reached
+    twice is read once (:func:`.consumer_metadata.scan`): its entries are not found twice.
     """
     places: dict[str, list[Path]] = {}
-    for distribution in distributions:
+    for distribution in found.distributions:
         names = {distribution.name, normalized_distribution(distribution.folder_name)} - {""}
         for name in names:
             places.setdefault(name, []).append(distribution.path)
-    return {name: found for name, found in places.items() if len(found) > 1}
+    for entry in found.not_read:
+        for name in entry.names:
+            places.setdefault(name, []).append(Path(entry.path))
+    return {name: paths for name, paths in places.items() if len(paths) > 1}
 
 
 def package_candidates(
@@ -387,9 +399,7 @@ def package_candidates(
         if declared:
             candidates += _located(distribution, declared, inventories, ambiguous)
     for entry in found.not_read:
-        stem = Path(entry.path).name.rpartition(".")[0]
-        name, _, version = stem.partition("-")
-        source = Source.package(normalized_distribution(name), version)
+        source = Source.package(entry.names[0] if entry.names else "", entry.version)
         why = f"{UNSAFE_SOURCE}: unsupported metadata source {entry.path}"
         for item in entry.declarations:
             if item.group == GROUP:
