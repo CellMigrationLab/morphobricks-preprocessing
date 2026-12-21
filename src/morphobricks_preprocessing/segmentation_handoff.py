@@ -5,9 +5,8 @@ is everything the tool's notebook needs from preprocessing, with numpy and tifff
 imports no segmentation tool (contract §15.5):
 
 - :func:`images_to_segment`: the run's images that have no mask of a mask type yet;
-- :func:`stray_backups`: hidden copies of earlier masks left by a killed overwrite, and
-  :func:`stray_temporaries`: unfinished hidden masks left by a killed write (#760; both
-  reported, never deleted);
+- :func:`stray_backups`: hidden copies of earlier masks left by a killed overwrite (reported,
+  never deleted; unfinished masks: :mod:`.segmentation_left_over`, #760);
 - :func:`segmentation_input`: the channels asked for **by canonical channel ID**, as a
   ``(C, Y, X)`` array of the stored values in the order asked, never by position;
 - :func:`mask_path` and :func:`write_mask`: one label image per image at
@@ -28,7 +27,6 @@ wrong labels are refused before anything is written.
 from __future__ import annotations
 
 import os
-import re
 import shutil
 import tempfile
 from collections.abc import Callable
@@ -52,7 +50,6 @@ from .masks.files import (
 )
 from .masks.model import MaskFile
 from .metadata import OME_ZARR, TiffMetadata
-from .planes import format_bytes
 from .run_inputs import Fov, RunInputs
 from .run_inputs_request import FovSelection, Request
 from .segmentation_mask_stack import INT32_MAX as INT32_MAX  # re-exported
@@ -70,8 +67,6 @@ STAGED_LOCK_WAIT = 120.0
 """Seconds a finished time-lapse stack waits for the type's write lock before it is refused
 (#759): segmenting it may have taken an hour, so another writer's brief hold does not throw it
 away. A 2-D mask is written under the lock and never waits."""
-_TEMPORARY = re.compile(r"\..+\.tiff?\..+\.tmp", re.IGNORECASE)
-"""A hidden mask being written: ``.<name>.tif.<random>.tmp`` (:func:`write_mask`)."""
 
 
 def images_to_segment(
@@ -396,32 +391,6 @@ def stray_backups(masks_root: str | os.PathLike, mask_type: str) -> tuple[Path, 
     check_mask_type(mask_type)
     folder = Path(masks_root, mask_type)
     return tuple(sorted(folder.rglob(".*.previous.*"))) if folder.is_dir() else ()
-
-
-def stray_temporaries(masks_root: str | os.PathLike, mask_type: str) -> tuple[Path, ...]:
-    """Return the hidden ``.<name>.tif.<random>.tmp`` files left in the type's folder (#760).
-
-    A process killed while a mask was being written (a time-lapse is staged plane by plane, for
-    up to an hour) leaves its unfinished file; the masks step skips dot-files and the image is
-    segmented again, but the file stays. They are only reported, never deleted: a writer that
-    is still running has one too.
-    """
-    check_mask_type(mask_type)
-    folder = Path(masks_root, mask_type)
-    if not folder.is_dir():
-        return ()
-    return tuple(sorted(p for p in folder.rglob(".*.tmp") if _TEMPORARY.fullmatch(p.name)))
-
-
-def file_size(path: Path) -> str:
-    """Return the size of a left-over file for a message (``"2.0 KiB"``), or ``"gone"``.
-
-    A file listed by :func:`stray_temporaries` may be finished and moved by its writer meanwhile.
-    """
-    try:
-        return format_bytes(path.stat().st_size)
-    except OSError:
-        return "gone"
 
 
 def _keep_backup(target: Path) -> Path:

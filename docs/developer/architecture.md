@@ -236,6 +236,7 @@ Derived masks:
 - **Cellpose (optional).** Cellpose is not a dependency. `segmentation_handoff` gives a
   segmentation tool the images by channel ID and writes its masks (`segmentation_mask_stack`
   checks the labels and builds a time-lapse's `TYX` mask one plane at a time, #744);
+  `segmentation_left_over` reports what a killed run left, never deleting it (#760);
   `segmentation_cellpose*`
   load a pinned model on the named device with no silent substitution, and
   `segmentation_record` keeps `segmentation_record.json`. `dataset_segment.segment_dataset` is

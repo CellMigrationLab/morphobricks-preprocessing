@@ -30,9 +30,9 @@ from morphobricks_preprocessing.segmentation_handoff import (
     mask_path,
     resolve_segmentation,
     stray_backups,
-    stray_temporaries,
     write_mask,
 )
+from morphobricks_preprocessing.segmentation_left_over import stray_temporaries
 from morphobricks_preprocessing.segmentation_mask_stack import stage_stack, time_points
 from morphobricks_preprocessing.segmentation_record import (
     WRITE_LOCK_FILENAME,

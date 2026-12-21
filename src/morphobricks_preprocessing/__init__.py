@@ -273,7 +273,6 @@ from .segmentation_handoff import (
     resolve_segmentation,
     segmentation_input,
     stray_backups,
-    stray_temporaries,
     write_mask,
 )
 from .segmentation_record import (
@@ -577,7 +576,6 @@ __all__ = [
     "scan_masks",
     "segmentation_input",
     "stray_backups",
-    "stray_temporaries",
     "series_axes_from_metadata",
     "space_unit",
     "to_micrometers",
