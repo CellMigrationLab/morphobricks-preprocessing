@@ -6,6 +6,22 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## v0.11.3 (2026-12-21)
+
+Patch release: a run moved or copied together with its masks keeps its mask checks (v0.11.2
+had left them `not yet checked`). See the entry below.
+
+### Fixed
+
+- A whole experiment moved or copied together with its masks folder (to another disk, to
+  Colab) keeps its mask checks again: a recorded check counts when the masks folder sits,
+  relative to the experiment folder read now, where the recorded one sat relative to the
+  recorded experiment, and the files' fingerprints match the recorded ones (owner, 21 December
+  2026). v0.11.2's strict relocation trust (jf-B1) had left such masks `not yet checked`, so
+  CellPatcher refused them with `A_MASK_UNCHECKED`. A masks folder given anywhere else still
+  stays `not yet checked`, and changed files and links leading outside the folder are still
+  refused (`mask_representation.trusted_folder`).
+
 ## v0.11.2 (2026-12-20)
 
 Patch release: hardening fixes from external review of v0.11.1 (notebook check limits, OME frame
