@@ -422,8 +422,8 @@ def check_metadata(
     and images with different numbers of channels (``different_channel_counts``; the C axis,
     or the RGB samples without one, until the axis roles are confirmed), and channel names
     that differ at the same channel (``channel_names_differ``), and images whose header names
-    a Z axis of more than one depth slice (``z_stack_not_supported``: MorphoBricks v1
-    analyses 2-D planes; a plain stack is checked once its roles are confirmed). OME-Zarr
+    a Z axis of more than one depth slice (``z_stacks_not_chosen``: the choice to keep
+    or project them is not made; a plain stack is checked once its roles are confirmed). OME-Zarr
     images declare their axes, so their arrangement is checked by role during the axis
     review instead.
 
@@ -442,7 +442,7 @@ def check_metadata(
     files
         Headers from :func:`inspect_image`.
     allow_z
-        True for a tool that reads Z-stacks: ``z_stack_not_supported`` is not reported and
+        True for a tool that reads Z-stacks: ``z_stacks_not_chosen`` is not reported and
         every other check runs unchanged (default False). ``case_conflict`` is not checked
         here: it comes from folder discovery (:func:`discover_experiment`).
 

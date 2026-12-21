@@ -18,6 +18,7 @@ from ..axis_review import review_axes
 from ..chunk_counts import MissingChunks
 from ..discovery import check_output_folder, default_output_folder
 from ..discovery_report import RunOutcome, build_report, with_left_out
+from ..size_checks import Z_STACK_CODE
 from ..validation import ValidationIssue
 from .lock import OutputLockedError, lock_issue, output_lock
 from .newer_run import NewerRunRefused
@@ -27,7 +28,7 @@ from .publish import write_report
 
 
 def suggested_review(
-    pre: Preflight, *, missing_as_singleton: bool = False
+    pre: Preflight, *, missing_as_singleton: bool = False, keep_z_stacks: bool = False
 ) -> tuple[Preflight, AxisReview | None]:
     """Review the suggested axis roles, and fit the pixel sizes to them, as ``check`` does.
 
@@ -47,6 +48,9 @@ def suggested_review(
     missing_as_singleton
         The user confirmed that images lacking some of the suggested mapping's axes have
         one plane along them (``check --missing-as-singleton``, the notebook's answer).
+    keep_z_stacks
+        The user chose to keep the 3-D stacks (``check --keep-z-stacks``): the headers'
+        ``z_stacks_not_chosen`` is then not reported.
 
     Returns
     -------
@@ -57,8 +61,14 @@ def suggested_review(
     """
     if pre.suggested_mapping is None:
         return pre, None
+    if keep_z_stacks:
+        issues = tuple(issue for issue in pre.metadata.issues if issue.code != Z_STACK_CODE)
+        pre = replace(pre, metadata=replace(pre.metadata, issues=issues))
     review = review_axes(
-        pre.metadata, pre.suggested_mapping, missing_as_singleton=missing_as_singleton
+        pre.metadata,
+        pre.suggested_mapping,
+        missing_as_singleton=missing_as_singleton,
+        keep_z_stacks=keep_z_stacks,
     )
     fitted = fit_calibration(pre, review)[0]
     found = fitted.metadata.issues

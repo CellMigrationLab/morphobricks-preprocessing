@@ -1,6 +1,6 @@
-"""MorphoBricks v1 is 2-D per plane (owner decision of 5 November 2026, tracker row 36).
+"""Z-stacks without a choice, and 2-D masks (owner decision of 5 November 2026, ADR 0010 VZ32).
 
-1. An image with more than one depth slice is refused (``z_stack_not_supported``) before
+1. An image with more than one depth slice is refused (``z_stacks_not_chosen``) before
    anything but the report is written, whatever route names its Z axis: an ImageJ
    hyperstack, an OME-TIFF, tifffile's shaped metadata, an OME-Zarr image, or a plain
    stack whose roles the user confirms. Every such image is named. Z = 1 is accepted.
@@ -30,7 +30,7 @@ from morphobricks_preprocessing.run_inputs import RunInputs
 from older_manifests import as_version_6
 from tiff_tree import write_data, write_plain
 
-Z_STACK = "z_stack_not_supported"
+Z_STACK = "z_stacks_not_chosen"
 SHARED = "shared_mask_not_supported"
 TCYX = AxisMapping("TCYX", "TCYX")
 

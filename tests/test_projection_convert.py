@@ -65,9 +65,9 @@ def test_project_max_makes_a_z_stack_analysable(tmp_path):
     source = exp / NAMES[0]
     before = file_sha256(source)
     # Without a projection the stack is still refused, by the check and by convert.
-    assert "z_stack_not_supported" in codes(preflight(exp, tmp_path / "o").metadata.issues)
+    assert "z_stacks_not_chosen" in codes(preflight(exp, tmp_path / "o").metadata.issues)
     refused = convert_experiment(exp, ZCYX, tmp_path / "plain")
-    assert not refused.written and "z_stack_not_supported" in codes(refused.issues)
+    assert not refused.written and "z_stacks_not_chosen" in codes(refused.issues)
     assert not (tmp_path / "plain").exists() or not tree_files(tmp_path / "plain")
 
     result = convert_experiment(exp, ZCYX, copies, projection=Projection("max"))
@@ -79,8 +79,8 @@ def test_project_max_makes_a_z_stack_analysable(tmp_path):
     assert (copy == data[NAMES[0]].max(axis=0)).all()
     with tifffile.TiffFile(copies / NAMES[0]) as tif:
         assert tif.series[0].axes == "CYX"
-    # The copy has no Z-stack: the check on the tree has no z_stack_not_supported.
-    assert "z_stack_not_supported" not in codes(preflight(copies, tmp_path / "o2").metadata.issues)
+    # The copy has no Z-stack: the check on the tree has no z_stacks_not_chosen.
+    assert "z_stacks_not_chosen" not in codes(preflight(copies, tmp_path / "o2").metadata.issues)
     record, _ = read_conversion_record(copies)
     entry = record.entry(NAMES[0])
     assert entry.action == PROJECTED and record.projection == Projection("max")
@@ -187,7 +187,7 @@ def test_another_method_or_range_into_the_same_tree_is_refused(tmp_path):
     for other in (Projection("mean"), Projection("max", (0, 3)), None):
         result = convert_experiment(exp, ZCYX, copies, projection=other)
         assert not result.written, other
-        assert "copy_differs" in codes(result.issues) or "z_stack_not_supported" in codes(
+        assert "copy_differs" in codes(result.issues) or "z_stacks_not_chosen" in codes(
             result.issues
         )
     result = convert_experiment(exp, ZCYX, copies, projection=Projection("mean"))

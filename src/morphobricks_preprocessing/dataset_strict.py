@@ -62,7 +62,8 @@ def _counts(scan: DatasetScan, draft: object, axes: object, missing: bool) -> tu
     pre = found.checked
     if axes is None:
         return pre, None, {}
-    review = review_axes(pre.metadata, axes, missing_as_singleton=missing)
+    # Describing asks for no choice about Z-stacks: the run does (ADR 0010 VZ1, VZ32).
+    review = review_axes(pre.metadata, axes, missing_as_singleton=missing, keep_z_stacks=True)
     return pre, review, unit_channel_counts(draft_unit_layouts(draft, pre, review))
 
 

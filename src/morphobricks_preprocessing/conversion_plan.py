@@ -99,7 +99,7 @@ def plan_conversion(
         As :func:`convert_experiment`.
     projection
         As :func:`convert_experiment`: every image is planned as a projected copy, and
-        ``z_stack_not_supported`` no longer stops the plan (the projection is what it asks
+        ``z_stacks_not_chosen`` no longer stops the plan (the projection is what it asks
         for); the refusals of :func:`.projection_plan.plan_projection` and of the masks
         (``masks_folder``, :func:`.projection_masks.projection_mask_issues`) do.
     masks_folder

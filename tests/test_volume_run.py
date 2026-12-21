@@ -1,9 +1,9 @@
-"""Z2: a run writes volumes behind the closed gate (Z-stack plan §5, §11 A2; ADR 0010 VC1).
+"""Z2: a run keeps 3-D stacks as volumes (Z-stack plan §5, §11 A2; ADR 0010 VC1).
 
 Every plane of every volume is read once per run (no histogram, normalization or QC); the check
 and its pictures are staged bound to the input, reused only on resume of an interrupted run
 while the file, its masks and the check's algorithm are what they were; a run of volumes only
-writes no table and removes an earlier run's (P99). The gate is opened by ``z_gate.open_gate``.
+writes no table and removes an earlier run's (P99).
 """
 
 from __future__ import annotations
@@ -25,7 +25,6 @@ from morphobricks_preprocessing.run.modes import RunMode
 from morphobricks_preprocessing.run.staging import STAGING_FOLDER
 from tiff_tree import write_data, write_plain
 from volume_tree import write_ome
-from z_gate import open_gate
 
 A, B = "ctrl/rep1/a.ome.tif", "drug/rep1/b.ome.tif"
 ZYX = AxisMapping("ZYX", "ZYX")
@@ -39,7 +38,6 @@ def _write(root, paths=(A, B), z=5, seed=0):
 
 @pytest.fixture
 def gate(monkeypatch):
-    open_gate(monkeypatch)
     return monkeypatch
 
 
@@ -64,7 +62,7 @@ def _manifest(out):
 
 def _run(tmp_path, **kwargs):
     """Run the experiment, one image at a time (an interrupted run stops at a known image)."""
-    kwargs.setdefault("mode", RunMode("restart", workers=1))
+    kwargs.setdefault("mode", RunMode("restart", workers=1, keep_z_stacks=True))
     return run_described(tmp_path / "exp", ZYX, output_folder=tmp_path / "out", **kwargs)
 
 

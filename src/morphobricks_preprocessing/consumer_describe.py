@@ -100,7 +100,9 @@ def describe_gate(
     mapping = axes if axes is not None else named_mapping(pre)
     if mapping is None:
         return DescribeGate(first_check(request, None), blockers=(ROLES_NEEDED,))
-    review = review_axes(pre.metadata, mapping, missing_as_singleton=missing_as_singleton)
+    review = review_axes(
+        pre.metadata, mapping, missing_as_singleton=missing_as_singleton, keep_z_stacks=True
+    )  # a volume is the consumer's to take or refuse; the choice is the run's (ADR 0010)
     if not review.ok:  # preprocessing's own refusals come first (ADR 0009, precedence)
         return DescribeGate(first_check(request, None), blockers=(ROLES_REFUSED,))
     pre, _ = fit_calibration(pre, review)

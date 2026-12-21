@@ -51,8 +51,8 @@ more.*
 - Optional masks in a separate folder outside the experiment folder; label images inside
   OME-Zarr images are found automatically.
 
-Analysis is of 2-D planes. A Z-stack is refused (`z_stack_not_supported`): make 2-D projected
-copies first, as described in
+Most tools analyse 2-D planes. For Z-stacks you choose: keep them as volumes for tools that analyse
+volumes (`run --keep-z-stacks`, command line and Python), or make 2-D projected copies, as described in
 [calibration, axes and conversion](docs/advanced/calibration-and-conversion.md#projecting-z-stacks).
 Every rule is in the [user guide](docs/advanced/user_guide.md#reference-c-supported-images).
 

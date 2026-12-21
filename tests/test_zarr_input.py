@@ -468,7 +468,7 @@ def test_review_of_a_mixed_experiment():
     assert confirmed.file_mappings["c.ome.zarr"].singleton_roles == ("C",)
     # Read as one channel, c.ome.zarr differs from the two channels of the others (N43).
     assert issue(confirmed.issues, "different_channel_counts").paths == ("c.ome.zarr",)
-    assert sorted(codes(confirmed.issues)) == ["different_channel_counts", "z_stack_not_supported"]
+    assert sorted(codes(confirmed.issues)) == ["different_channel_counts", "z_stacks_not_chosen"]
 
 
 # Reading planes ------------------------------------------------------------------------

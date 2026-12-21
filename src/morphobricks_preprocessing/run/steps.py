@@ -118,7 +118,12 @@ def header_checks(
     root = pre.discovery.root
     # A plain stack changed since its roles were confirmed is not covered (audit 2 B-1).
     mapping = unchanged_confirmation(inputs.mapping, root)
-    review = review_axes(pre.metadata, mapping, missing_as_singleton=inputs.missing_as_singleton)
+    review = review_axes(
+        pre.metadata,
+        mapping,
+        missing_as_singleton=inputs.missing_as_singleton,
+        keep_z_stacks=inputs.keep_z_stacks,
+    )
     type_review = review_image_type(pre.metadata, review)
     dataset, design_problems = pre.dataset, []
     if design is not None:

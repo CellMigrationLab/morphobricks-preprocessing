@@ -264,7 +264,7 @@ record. Your originals are only read. The roles you confirm are recorded by the 
 | `axes_not_confirmed` | No roles were given and no earlier run recorded them. | Give `--axes`, or confirm the roles in the notebook. |
 | `axes_contradict_header` | Your roles contradict the axes the header names. | Use the header's roles, or save named-axis copies. |
 | `axes_yx_swapped`, `axes_x_before_y` | Your roles would read the image transposed. Nothing is ever transposed. | Correct the roles, or save copies with Y before X (`convert`). |
-| `z_stack_not_supported` | An image has more than one depth slice. | Make 2D projections with `convert --project max` (or `mean`, `sum`) and use the copies. |
+| `z_stacks_not_chosen` | An image has more than one depth slice, and no choice was made. | Keep the stacks as volumes with `--keep-z-stacks` (command line or Python), or make 2D projections with `convert --project max` (or `mean`, `sum`) and use the copies. |
 | `inconsistent_dimensions` | Images store their dimensions in different orders. `convert` keeps each image's order and cannot fix this. | Export them the same way, or process them separately. |
 | `calibration_target_not_found` | `calibration.csv` names a folder or image that is not in the experiment. | Correct the target or remove the line. |
 | `calibration_differs_from_header` (warning) | A stated size differs from the metadata. The stated size is used. | Remove the statement if the metadata are right. |
@@ -1095,10 +1095,12 @@ run the experiment in the app of cell 3. Then:
   separately or exclude it.
 - **Pixel types:** 8-, 16-, 32- and 64-bit signed or unsigned integers, 32- and 64-bit
   floats. All images of an experiment must have the same pixel type.
-- **2-D planes only:** MorphoBricks v1 analyses 2-D planes. An image with more than one
-  depth slice (a Z-stack) is refused (`z_stack_not_supported`), every such image named:
-  make recorded 2-D projected copies first with `convert --project max|mean|sum` (below),
-  and use the copies. A Z axis of one slice is fine. Time-lapses are supported.
+- **Z-stacks:** an image with more than one depth slice needs your choice; without one the run
+  stops (`z_stacks_not_chosen`), every such image named. Keep the stacks as volumes
+  (`run --keep-z-stacks`): only for tools that analyse volumes, and no histogram, normalization
+  or QC metric is computed for them. Or make recorded 2-D projected copies with
+  `convert --project max|mean|sum` (below), and use the copies. The notebook offers only the
+  copies so far. A Z axis of one slice is fine. Time-lapses are supported.
 - **Dimensions:** every image is split into planes along T (time); a plane holds every
   channel (C) of the image at that time point, one row of the table. All TIFF
   images must have their dimensions in the same order; the number of slices, time points
@@ -1484,8 +1486,9 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    plain text of `discovery_report.txt` folded last).
 
 **Time-lapses and Z-stacks.** A time-lapse goes through the steps as it is: each time point
-is a plane of its own, and the viewer's **t** slider shows any of them. A Z-stack is refused
-(`z_stack_not_supported`: MorphoBricks analyses 2-D planes), and the Axes step then shows
+is a plane of its own, and the viewer's **t** slider shows any of them. The notebook does
+not keep Z-stacks yet (`z_stacks_not_chosen`; the command line does, with `--keep-z-stacks`), and
+the Axes step then shows
 **Z-stacks: save the dataset as projections**. Look at the stack with the viewer's **z**
 slider, choose the **Projection** (maximum, mean or sum; there is no default) and, if not all,
 the slices used; **Show this projection of the image above** draws it for looking. After
@@ -1496,7 +1499,7 @@ a 2-D copy of every image, with the conversion record, into the output folder
 again, a line says what they are copies of, and you confirm their axes and go on. Masks are
 never projected. The original stacks are only read, never changed or deleted, and the record
 lists each one (folder, path, fingerprint, SHA-256, slices used). **Keep the 3-D stacks for
-3-D-capable tools (fiberfeatures)** is shown greyed out: 3-D analysis is not enabled yet.
+3-D-capable tools (fiberfeatures)** is shown greyed out: the notebook does not offer it yet.
 When you open the stacks again with the same output folder, the copies written earlier are
 offered (**Continue with the copies written earlier**). Copies whose conversion record cannot
 be used (one written before v0.5.2, of version 3) are not offered, and a line says so and why:
@@ -1618,7 +1621,7 @@ continues.
 | `missing_xy_axis`, `duplicate_axis_role` | Error | X/Y missing or a role used twice. Correct the axis roles. |
 | `unassigned_axis` | Error | A dimension with several planes has no role. Choose Z, C or T. |
 | `unsupported_axis` | Error | A position or tile dimension. Export each position separately. |
-| `z_stack_not_supported` | Error | Images have more than one depth slice (Z-stacks); every such image is named with its number of slices. MorphoBricks v1 analyses 2-D planes. Make 2-D projected copies first (`convert EXPERIMENT --to FOLDER --axes ROLES --project max|mean|sum`; the originals are only read) and run on the copies; or exclude the images. A Z axis of one slice is accepted. Found from the header's Z axis, and again from the axis roles you confirm (a plain stack given a Z role). |
+| `z_stacks_not_chosen` | Error | Images have more than one depth slice (Z-stacks) and no choice was made; every such image is named with its number of slices. Keep them as volumes (`--keep-z-stacks`, `RunMode(keep_z_stacks=True)`), for tools that analyse volumes. Or make 2-D projected copies first (`convert EXPERIMENT --to FOLDER --axes ROLES --project max|mean|sum`; the originals are only read) and run on the copies; or exclude the images. A Z axis of one slice is accepted. Found from the header's Z axis, and again from the axis roles you confirm (a plain stack given a Z role). |
 | `plane_over_memory_limit` | Error | A plane cannot be read within the memory limit, not even in blocks (for example, it is stored compressed in one piece). Raise the limit, or save the images again as tiled or uncompressed TIFF files or as OME-Zarr with smaller chunks. |
 | `compression_not_bounded` | Error | Planes too large to read whole within the memory limit are stored with a TIFF compression whose decoding memory has not been measured (old-style JPEG, PackBits, Zstandard, WebP, JPEG 2000, ..., or JPEG in another form than 8-bit greyscale, RGB or YCbCr), so they are not read in blocks: only uncompressed, deflate (zlib), LZW, LZMA and 8-bit greyscale, RGB or YCbCr JPEG TIFF images are (decoded by imagecodecs, a required dependency: an image is also refused when the installed imagecodecs is missing, older than 2024.12.30 or, for JPEG, not built on libjpeg-turbo 3, and the message says so). The message names the compression. Save the images again as uncompressed, deflate, LZW or LZMA TIFF files (tiled, for large images) or as OME-Zarr, or raise the memory limit so that their planes are read whole. The same refusal, from the header and before any pixel is read, stops window reads and `RunInputs.read_plane` of such an image whatever its size. |
 | `unsupported_layout` | Error | The image cannot be read one plane at a time. Check the axis roles or export again. |

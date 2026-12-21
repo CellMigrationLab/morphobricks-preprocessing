@@ -22,7 +22,7 @@ def meta(path, shape, axes, dtype="uint16"):
     return TiffMetadata(path, True, tuple(shape), np.dtype(dtype), axes, 1, 1)
 
 
-Z_STACK = "z_stack_not_supported"
+Z_STACK = "z_stacks_not_chosen"
 """Refused beside the axis rules tested here since the owner decision of 5 November 2026
 (``test_2d_planes_only.py``); these tests set it aside."""
 

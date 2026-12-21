@@ -91,7 +91,7 @@ def test_p130_the_z_step_concerns_no_plane_image_and_volumes_stay_refused(tree):
     write_ome(tree[0] / "ctrl/rep1/v.ome.tif", stack(z=3), "ZYX", **CALIBRATED)
     result = run(tree, "z")
     assert not result.written
-    assert "z_stack_not_supported" in {i.code for i in result.issues}
+    assert "z_stacks_not_chosen" in {i.code for i in result.issues}
 
 
 def test_p72c_p115_the_size_stated_in_calibration_csv_passes_and_is_fingerprinted(tree):

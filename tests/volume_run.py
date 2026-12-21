@@ -1,8 +1,8 @@
 """A run folder that holds Z-stacks, made from a real run of time-lapses (Spec ADR 0010 tests).
 
-No run writes a Z-stack yet, so this renames the ``T`` of some images to ``Z`` everywhere the run
-recorded it, and takes their rows out of the histogram and QC tables, as a run that kept them
-would have written it. The files are unchanged: their planes, masks and fingerprints are real.
+This renames the ``T`` of some images to ``Z`` everywhere the run
+recorded it, and takes their rows out of the histogram and QC tables, as a run that keeps
+them writes it. The files are unchanged: their planes, masks and fingerprints are real.
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ from morphobricks_normalization.parquet_io import (
     write_plane_histograms,
 )
 
-from morphobricks_preprocessing import RunInputs, run_inputs
 from morphobricks_preprocessing._io import file_sha256
 from morphobricks_preprocessing.description_file import read_description
 from morphobricks_preprocessing.fov_identity import checked_images
@@ -61,13 +60,6 @@ def _without_rows(out, paths, data):
     data["histogram_table_sha256"] = file_sha256(table)
     data["histogram_table_content_sha256"] = content_sha256(table)
     data["image_qc"]["sha256"] = file_sha256(qc)
-
-
-def open_volumes(monkeypatch, out):
-    """Open a run that holds Z-stacks, as if ``RunInputs.open`` did not refuse it."""
-    with monkeypatch.context() as patch:
-        patch.setattr(run_inputs, "refuse_volumes", lambda manifest: None)
-        return RunInputs.open(out)
 
 
 def only(inputs, path):

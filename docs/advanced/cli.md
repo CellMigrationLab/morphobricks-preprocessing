@@ -300,6 +300,7 @@ images or masks than the earlier run used, give `check` the `--exclude`, `--mask
 | `--masks FOLDER` | The masks folder (see [`run`](#computing-the-histograms-run)) | the earlier run's |
 | `--mask-axes TYPE=ROLES` | The axes of a mask type (see [`run`](#computing-the-histograms-run); repeatable) | the earlier run's |
 | `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that an image lacking a dimension has size 1 along it | the earlier run's answer, else no |
+| `--keep-z-stacks`, `--no-keep-z-stacks` | Keep images with several depth slices as volumes: every plane is read once, no histogram or QC metric is computed for them | the earlier run's choice, else none: Z-stacks stop with `z_stacks_not_chosen` |
 | `--remove-stale-lock` | Remove the lock of a stopped run ([locks](#locks-logs-and-pasted-commands)) | off |
 
 Outputs and exit status: `discovery_report.json` and `discovery_report.txt` in the output folder.
@@ -325,9 +326,10 @@ morphobricks-preprocessing run --output my_experiment_MorphoBricks_Preprocessing
 stored as channels, then rows, then columns; `check` prints the suggested value. Roles are never
 taken from metadata without being stated: `--axes` is needed only when some images are plain
 stacks whose metadata do not name their axes. When every image names all its axes, `run` uses
-those roles without `--axes`, and still checks them. A Z axis is allowed only with one slice:
-multi-slice Z-stacks are refused (`z_stack_not_supported`); make 2-D projections with
-[`convert --project`](#projecting-z-stacks).
+those roles without `--axes`, and still checks them. Images with several depth slices need a
+choice: keep them as volumes with `--keep-z-stacks`, or make 2-D projections with
+[`convert --project`](#projecting-z-stacks); without one, `check` and `run` stop
+(`z_stacks_not_chosen`).
 
 `run` checks the axes with the roles given. When all is well it says that every image names its
 axes and the roles agree, and names the plain stacks whose roles are recorded as confirmed;
@@ -380,7 +382,8 @@ the run (`rgb_not_possible`).
 | `--masks FOLDER` | The external masks folder (see below) | the earlier run's |
 | `--no-masks` | Stop using the recorded masks folder, with the mask axes stated for its masks (those of OME-Zarr label images are kept); deletes no file | off |
 | `--mask-axes TYPE=ROLES` | The axes of a mask type (see below; repeatable) | the earlier run's |
-| `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that a dimension absent from an image has size 1. Reconciles missing length-1 dimensions; does not permit multi-slice Z-stacks | the earlier run's answer, else no |
+| `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that a dimension absent from an image has size 1. Reconciles missing length-1 dimensions; does not keep Z-stacks (`--keep-z-stacks` does) | the earlier run's answer, else no |
+| `--keep-z-stacks`, `--no-keep-z-stacks` | Keep images with several depth slices as volumes: every plane is read once, no histogram or QC metric is computed for them | the earlier run's choice, else none: Z-stacks stop with `z_stacks_not_chosen` |
 | `--mode restart\|full` | `restart` reuses the rows of unchanged images; `full` recomputes every row and check. Both keep your confirmations and replace the results only when the run succeeds | `restart` |
 | `--verify-content`, `--no-verify-content` | Reuse rows (earlier or staged) only when each image's content SHA-256 is the recorded one, not only its size and modification time; every image is read once more. Turning it on or off recomputes every row; the manifest records an opt-out | the earlier run's choice, else on |
 | `--settings FILE` | A settings file (TOML, or JSON by its `.json` suffix; see [`settings`](#writing-a-settings-file-settings)). Each `[common]` key it names is used, the others keep the earlier run's value, else the default. Options on the command line win over the file | none |
@@ -862,8 +865,9 @@ morphobricks-preprocessing run my_experiment_zarr
 
 ### Projecting Z-stacks
 
-A Z-stack is refused by `check` and `run` (`z_stack_not_supported`). To analyse one, make a
-projected copy first with `--project max`, `mean` or `sum`; there is no default method, and
+`check` and `run` stop at Z-stacks until you choose (`z_stacks_not_chosen`): keep them as volumes
+(`--keep-z-stacks`), for tools that analyse volumes, or, to analyse them in 2-D, make projected
+copies with `--project max`, `mean` or `sum`; there is no default method, and
 `--project` without one is an invalid command line (exit 2). `--z-range 2:10` uses only those
 slices of every image, zero-based with the end excluded (`4:5` is slice 4 alone); every image
 must have them. `--z-range` without `--project` is refused (exit 2). In Python:

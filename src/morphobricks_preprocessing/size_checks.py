@@ -7,10 +7,10 @@ after the axis review, :meth:`.axes.AxisReview.combined_issues` measures each im
 confirmed roles instead (issue #74): the header letters of a plain stack are only where its
 pages, rows and columns are stored, so they are never used for these warnings.
 
-The error ``z_stack_not_supported`` (:func:`z_stack_issues`, owner decision of 5 November
-2026) refuses every image with more than one depth slice, measured the same two ways:
-MorphoBricks v1 analyses 2-D planes, and a projection is an explicit, recorded step
-(``convert --project``), never made implicitly when an image is read.
+The error ``z_stacks_not_chosen`` (:func:`z_stack_issues`, Spec ADR 0010 VZ32) names every
+image with more than one depth slice, measured the same two ways, until the user chooses:
+keep the 3-D stacks (``run --keep-z-stacks``), or make projected 2-D copies
+(``convert --project``). There is no default, and nothing is projected when an image is read.
 """
 
 from __future__ import annotations
@@ -43,16 +43,16 @@ def lettered_plane_counts(axes: str, shape: Sequence[int]) -> dict[str, int]:
     return counts
 
 
-Z_STACK_CODE = "z_stack_not_supported"
-"""The error of an image with more than one depth slice (owner decision of 5 November 2026)."""
+Z_STACK_CODE = "z_stacks_not_chosen"
+"""The error of Z-stacks without the choice to keep them (ADR 0010 VZ32; before step Z3
+``z_stack_not_supported``, which refused every Z-stack)."""
 
 
 def z_stack_issues(slices: Mapping[str, int]) -> list[ValidationIssue]:
-    """Refuse every image with more than one depth slice (Z): v1 analyses 2-D planes.
+    """Name every image with more than one depth slice (Z), for which a choice is needed.
 
-    A Z axis of one slice, or none, is accepted as it is. Nothing is projected or squeezed:
-    the user makes recorded 2-D projected copies first with ``convert --project`` (owner
-    decisions of 5 and 7 November 2026; contract §2, §17).
+    Called only when the user has not chosen to keep the stacks. A Z axis of one slice, or
+    none, is accepted as it is. Nothing is projected or squeezed (contract §2, §17).
 
     Parameters
     ----------
@@ -75,12 +75,14 @@ def z_stack_issues(slices: Mapping[str, int]) -> list[ValidationIssue]:
         error(
             Z_STACK_CODE,
             f"{plural(len(stacks), 'image')} {agree(stacks, 'is a Z-stack', 'are Z-stacks')} "
-            f"(more than one depth slice, Z): {listed}{more}. MorphoBricks v1 analyses 2-D "
-            "planes, so Z-stacks are not analysed.",
+            f"(more than one depth slice, Z): {listed}{more}. What to do with Z-stacks has not "
+            "been chosen, and there is no default.",
             [path for path, _ in stacks],
-            "Make 2-D projected copies first: convert EXPERIMENT --to FOLDER --axes ROLES "
-            "--project max|mean|sum (the originals are only read), then run on the copies; "
-            "or exclude these images.",
+            "Keep the 3-D stacks for tools that analyse volumes: check and run with "
+            "--keep-z-stacks (RunMode(keep_z_stacks=True) in Python; not in the notebook yet). "
+            "Or make 2-D projected copies: convert EXPERIMENT --to FOLDER --axes ROLES "
+            "--project max|mean|sum (the originals are only read), then run on the copies. "
+            "Or exclude these images.",
         )
     ]
 

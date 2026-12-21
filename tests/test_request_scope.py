@@ -32,7 +32,7 @@ from morphobricks_preprocessing.run_inputs_scope import check_subset, check_z_in
 from morphobricks_preprocessing.testing import described_images, make_described_run
 from morphobricks_preprocessing.testing_described import description_of
 from spec_pin import fixtures
-from volume_run import as_volumes, open_volumes
+from volume_run import as_volumes
 from volume_tree import stack, write_ome
 
 RUN = tuple(
@@ -67,8 +67,7 @@ def stacks(tmp_path_factory):
     out = folder / "out"
     assert run_described(folder / "exp", AxisMapping("TYX", "TYX"), output_folder=out).written
     as_volumes(out, {FIVE, SEVEN})
-    with pytest.MonkeyPatch.context() as patch:
-        return open_volumes(patch, out)
+    return RunInputs.open(out)
 
 
 @pytest.fixture(scope="module")

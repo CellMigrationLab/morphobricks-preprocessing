@@ -1,7 +1,7 @@
 """Z and T in the shipped notebook (owner, 11 November 2026).
 
 A time-lapse goes through the steps as it is (one plane per time point). A Z-stack is refused
-as before (``z_stack_not_supported``) and the Axes step offers the recorded way on: the user
+as before (``z_stacks_not_chosen``) and the Axes step offers the recorded way on: the user
 chooses the projection (no default), one click writes the projected copies with their
 conversion record into the output folder, and the later steps use the copies. The original
 stacks are only read and stay recorded; the 3-D option is shown greyed with its reason.

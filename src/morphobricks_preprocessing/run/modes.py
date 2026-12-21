@@ -28,7 +28,7 @@ file's and the command line's ``workers`` and ``max_ram`` into these.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from ..consumer_request import ConsumerRequest
@@ -129,6 +129,12 @@ class RunMode:
         (:class:`..consumer_request.ConsumerRequest`, Spec ADR 0009): refused early, before any
         pixel is read, and again just before publication. Never a recorded input: None (the
         default) checks nothing and records the consumers available.
+    keep_z_stacks
+        The choice to keep the 3-D stacks (Spec ADR 0010 VZ32): True, each image with several
+        depth slices is recorded as a volume and every plane of it read once; no histogram or
+        QC metric of it is computed. False: not kept, a run with Z-stacks is refused
+        (``z_stacks_not_chosen``). None (the default): as the earlier run recorded
+        (``z_handling`` ``"kept"``), else no choice was made and it is refused.
     """
 
     name: str = RESTART
@@ -141,6 +147,7 @@ class RunMode:
     expected: ExpectedSources | None = field(default=None, compare=False)
     recorded_manifest: str | None = field(default=None, compare=False)
     consumer: ConsumerRequest | None = field(default=None, compare=False)
+    keep_z_stacks: bool | None = None
 
 
 def run_mode(mode: object) -> RunMode:
@@ -159,9 +166,9 @@ def run_mode(mode: object) -> RunMode:
     Raises
     ------
     ValueError
-        For an unknown mode, a ``verify_content`` that is not True, False or None,
-        ``lab_links`` that are not :class:`..lab_links.LabLinks` or None, or ``workers`` and
-        ``max_ram`` that :func:`check_workers` refuses.
+        For an unknown mode, a ``verify_content`` or ``keep_z_stacks`` that is not True,
+        False or None, ``lab_links`` that are not :class:`..lab_links.LabLinks` or None, or
+        ``workers`` and ``max_ram`` that :func:`check_workers` refuses.
     """
     if not isinstance(mode, RunMode):
         return RunMode(check_mode(mode))
@@ -183,18 +190,9 @@ def run_mode(mode: object) -> RunMode:
         raise ValueError(f"recorded_manifest must be a SHA-256 text or None; found {bound!r}")
     if mode.consumer is not None and not isinstance(mode.consumer, ConsumerRequest):
         raise ValueError(f"consumer must be a ConsumerRequest or None; found {mode.consumer!r}")
-    return RunMode(
-        check_mode(mode.name),
-        mode.verify_content,
-        links,
-        mode.workers,
-        mode.max_ram,
-        mode.checking,
-        mode.memo,
-        mode.expected,
-        mode.recorded_manifest,
-        mode.consumer,
-    )
+    if mode.keep_z_stacks is not None and not isinstance(mode.keep_z_stacks, bool):
+        raise ValueError(f"keep_z_stacks must be True, False or None; found {mode.keep_z_stacks!r}")
+    return replace(mode, name=check_mode(mode.name))
 
 
 def check_workers(workers: object, max_ram: object) -> None:
