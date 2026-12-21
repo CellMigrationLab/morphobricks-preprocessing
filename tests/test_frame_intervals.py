@@ -329,6 +329,24 @@ def test_a_plane_without_a_required_index_is_not_timed(missing):
     assert plane_steps(pixels) is None
 
 
+@pytest.mark.parametrize("name", ["TheC", "TheZ", "TheT"])
+@pytest.mark.parametrize(
+    ("zero", "read"),
+    [("00", True), ("+0", True), ("-0", True), (" 0\n", True)]
+    + [("0.0", False), ("0_0", False), ("\u0660", False), ("", False), ("-1", False), ("x", False)],
+)
+def test_an_index_is_read_as_the_xml_integer_it_is(name, zero, read):
+    """jn-S1: every spelling of 0 the OME schema allows is 0, and nothing else is."""
+    from xml.etree import ElementTree
+
+    pixels = ElementTree.fromstring(
+        '<Pixels SizeT="2"><Plane TheC="0" TheZ="0" TheT="0" DeltaT="0"/>'
+        '<Plane TheC="0" TheZ="0" TheT="1" DeltaT="10"/></Pixels>'
+    )
+    pixels[0].attrib[name] = zero
+    assert plane_steps(pixels) == ((10, 10, 10) if read else None)
+
+
 def test_an_untrusted_size_t_allocates_nothing_in_proportion():
     """jj-B1: SizeT is read from the file, so it must never size a list."""
     import tracemalloc

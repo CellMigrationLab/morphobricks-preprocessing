@@ -107,7 +107,16 @@ def test_headers_are_matched_without_regard_to_case_first_kept():
 
 @pytest.mark.parametrize(
     "block",
-    [b"Name: a\n b\nVersion: 1\n\n", b"Name: a\nnot a header\n\n"],
+    [
+        b"Name: a\n b\nVersion: 1\n\n",
+        b"Name: a\nnot a header\n\n",
+        # jn-B2: a line of white space continues the header; only an empty line ends the block.
+        b"Name: a\nVersion: 1\n \n\n",
+        b"Name: a\r\n\t\r\nVersion: 1\r\n\r\n",
+        b"Name: a\rVersion: 1\r \r\r",
+        b"Name: a\nVersion: 1\n\x0b\n\n",
+        b"Name: a\nVersion: 1\n\x0c\n\n",
+    ],
 )
 def test_a_folded_name_or_a_line_not_a_header_is_refused(block):
     with pytest.raises(ValueError):
@@ -117,6 +126,21 @@ def test_a_folded_name_or_a_line_not_a_header_is_refused(block):
 def test_a_folded_header_other_than_name_and_version_is_read():
     data = b"Name: a\nVersion: 1\nLicense: MIT\n        more text\n\nbody"
     assert metadata_headers(data) == {"name": "a", "version": "1"}
+
+
+@pytest.mark.parametrize("end", ["\n", "\r\n", "\r"])
+def test_a_line_of_white_space_in_another_header_does_not_end_the_block(end):
+    lines = ["License: MIT", " ", "\t", " more", "Name: a", "Version: 1", "", "Version: 2", ""]
+    assert metadata_headers(end.join(lines).encode()) == {"name": "a", "version": "1"}
+
+
+def test_a_version_folded_by_a_line_of_white_space_is_no_identity(tmp_path):
+    """Python reads this version as "1.0\\n": the distribution is malformed, never ``1.0``."""
+    site = tmp_path / "site"
+    _metadata(site, "Name: tool_x\nVersion: 1.0\n \n\n")
+    (folder,) = scan([str(site)], []).distributions
+    assert "malformed distribution metadata" in folder.problem
+    assert "folded over lines" in folder.problem
 
 
 def test_lower_case_headers_are_read_as_python_reads_them(tmp_path):
