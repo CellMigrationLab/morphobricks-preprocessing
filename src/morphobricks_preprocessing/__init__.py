@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from importlib.metadata import PackageNotFoundError, version
 
-from . import pixel_shapes, resolver_versions, settings, workflow
+from . import entry_identity, pixel_shapes, resolver_versions, settings, workflow
 from .axes import (
     AxisMapping,
     AxisReview,
@@ -592,8 +592,8 @@ __all__ = [
     "validate_dataset",
     "workflow",
 ]
-__all__ += [  # declared by .cross_brick_names
+__all__ += [  # declared by .cross_brick_names, and a namespace
     "BINARY_MASK_POLICIES", "PLACEHOLDER", "InvalidSetting", "MissingSetting", "entry_error_json",
     "entry_setting_invalid", "entry_setting_missing", "output_files", "recorded_settings",
-    "resolver_part", "run_folder_part", "source_part",
+    "resolver_part", "run_folder_part", "source_part", "entry_identity",
 ]  # fmt: skip
