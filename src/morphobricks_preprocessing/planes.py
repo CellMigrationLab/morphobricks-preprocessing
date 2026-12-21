@@ -477,9 +477,8 @@ def read_plane(
         blocks (only every n-th pixel along Y and X, see :attr:`Plane.step`)
         instead of raising :class:`PlaneMemoryError`.
     piece_limit
-        With ``preview``: when not even one compressed TIFF piece can be read within
-        ``memory_limit``, read piece by piece all the same if that needs at most this. The
-        preview keeps the size ``memory_limit`` gives it.
+        With ``preview``: when no compressed TIFF piece fits ``memory_limit``, read piece by
+        piece if that needs at most this. The preview keeps the size ``memory_limit`` gives.
 
     Raises
     ------
