@@ -1,4 +1,3 @@
-# ruff: noqa: F405  (names of .cross_brick_names come from its star import)
 """MorphoBricks preprocessing: one exact histogram per channel of every plane (:mod:`.workflow`)."""
 
 from __future__ import annotations
@@ -46,7 +45,6 @@ from .conversion_plan import ConversionPreview, preview_conversion
 from .conversion_record import RECORD_FILENAME as CONVERSION_RECORD_FILENAME
 from .conversion_record import ConversionRecord, ConversionRecordError
 from .conversion_record import read_record as read_conversion_record
-from .cross_brick_names import *  # noqa: F403  (the entry kit; see that module)
 from .dataset import (
     CONSISTENCY_CODES,
     BalanceCell,
@@ -84,7 +82,6 @@ from .discovery import (
     discover_experiment,
 )
 from .entry_errors import ENTRY_CODES, EntryError
-from .entry_record import ENTRY_FILENAME  # a code-like name: bound here for the ADR 0014 G13 gate
 from .entry_settings import (
     SPEC_DEFAULTS,
     EntryDeclaration,
@@ -293,6 +290,16 @@ from .zarr_input import (
     open_ngff_labels,
     zarr_available,
 )
+
+# isort: off
+from .cross_brick_names import (
+    BINARY_MASK_POLICIES, ENTRY_FILENAME, PLACEHOLDER, EntryIdentityWarning, EntryResult,
+    InvalidSetting, MissingSetting, brick_identity, build_record, check_entry_record,
+    check_output_place, default_output, entry_error_json, entry_setting_invalid,
+    entry_setting_missing, identity_warning, output_files, publish, recorded_settings,
+    resolver_part, reuse_or_refuse, run_folder_part, source_part, staging_folder,
+    write_entry_record,
+)  # fmt: skip
 
 try:
     __version__ = version("morphobricks-preprocessing")
@@ -589,4 +596,4 @@ __all__ += [  # declared by .cross_brick_names
     "BINARY_MASK_POLICIES", "PLACEHOLDER", "InvalidSetting", "MissingSetting", "entry_error_json",
     "entry_setting_invalid", "entry_setting_missing", "output_files", "recorded_settings",
     "resolver_part", "run_folder_part", "source_part",
-]
+]  # fmt: skip
