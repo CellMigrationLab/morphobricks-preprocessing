@@ -1,3 +1,4 @@
+# ruff: noqa: F405  (names of .cross_brick_names come from its star import)
 """MorphoBricks preprocessing: one exact histogram per channel of every plane (:mod:`.workflow`)."""
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ from .conversion_plan import ConversionPreview, preview_conversion
 from .conversion_record import RECORD_FILENAME as CONVERSION_RECORD_FILENAME
 from .conversion_record import ConversionRecord, ConversionRecordError
 from .conversion_record import read_record as read_conversion_record
+from .cross_brick_names import *  # noqa: F403  (the entry kit; see that module)
 from .dataset import (
     CONSISTENCY_CODES,
     BalanceCell,
@@ -81,37 +83,9 @@ from .discovery import (
     default_output_folder,
     discover_experiment,
 )
-from .entry_errors import (
-    ENTRY_CODES,
-    EntryError,
-    InvalidSetting,
-    MissingSetting,
-    entry_setting_invalid,
-    entry_setting_missing,
-)
-from .entry_record import (
-    ENTRY_FILENAME,
-    EntryIdentityWarning,
-    EntryResult,
-    brick_identity,
-    build_record,
-    check_entry_record,
-    check_output_place,
-    default_output,
-    entry_error_json,
-    identity_warning,
-    output_files,
-    publish,
-    recorded_settings,
-    resolver_part,
-    reuse_or_refuse,
-    run_folder_part,
-    source_part,
-    staging_folder,
-    write_entry_record,
-)
+from .entry_errors import ENTRY_CODES, EntryError
+from .entry_record import ENTRY_FILENAME  # a code-like name: bound here for the ADR 0014 G13 gate
 from .entry_settings import (
-    PLACEHOLDER,
     SPEC_DEFAULTS,
     EntryDeclaration,
     EntrySettings,
@@ -260,7 +234,6 @@ from .run_inputs_error import (
 from .run_inputs_groups import RepeatGroups
 from .run_inputs_refusals import FovNotInRunError, ZIndexNotInImageError
 from .run_inputs_request import (
-    BINARY_MASK_POLICIES,
     PARENT_LABELS_AS_AREA,
     RESOLVER_VERSION,
     Capabilities,
@@ -329,7 +302,6 @@ except PackageNotFoundError:  # running from a source checkout without installin
 __all__ = [
     "AXIS_CHECK_CODES",
     "AXIS_ERROR_CODES",
-    "BINARY_MASK_POLICIES",
     "CALIBRATION_FILENAME",
     "CANONICAL_ID_COLUMNS",
     "CHANNEL_IDENTITY_CODES",
@@ -355,7 +327,6 @@ __all__ = [
     "MISSING_TEXT",
     "OPEN_AXIS",
     "PIXEL_SIZE_TOLERANCE",
-    "PLACEHOLDER",
     "PLACEHOLDER_AXES",
     "PARENT_LABELS_AS_AREA",
     "RESOLVER_VERSION",
@@ -452,13 +423,11 @@ __all__ = [
     "ConsumerDimensionsNotAllowedError",
     "FovNotInRunError",
     "FovSelection",
-    "InvalidSetting",
     "MaskConversion",
     "MaskConversionResult",
     "ConvertedMask",
     "MaskRequest",
     "MaskSelection",
-    "MissingSetting",
     "PlaneSelection",
     "Provenance",
     "Refusal",
@@ -474,20 +443,12 @@ __all__ = [
     "check_output_place",
     "checked_labels",
     "default_output",
-    "entry_error_json",
-    "entry_setting_invalid",
-    "entry_setting_missing",
     "fit_scaling",
-    "output_files",
     "publish",
     "read_declaration",
-    "recorded_settings",
     "resolve_settings",
-    "resolver_part",
     "reuse_or_refuse",
-    "run_folder_part",
     "settings_template",
-    "source_part",
     "staging_folder",
     "unrecorded_files",
     "Fov",
@@ -623,4 +584,9 @@ __all__ = [
     "settings",
     "validate_dataset",
     "workflow",
+]
+__all__ += [  # declared by .cross_brick_names
+    "BINARY_MASK_POLICIES", "PLACEHOLDER", "InvalidSetting", "MissingSetting", "entry_error_json",
+    "entry_setting_invalid", "entry_setting_missing", "output_files", "recorded_settings",
+    "resolver_part", "run_folder_part", "source_part",
 ]
