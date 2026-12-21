@@ -80,3 +80,29 @@ def test_complete_stacks_are_still_readable(tmp_path, kind):
     path = write_data(tmp_path / "a.tif", DATA, "TYX", photometric="minisblack", **STACKS[kind])
     meta = inspect_tiff(path)
     assert meta.readable and meta.shape == DATA.shape
+
+
+@pytest.mark.parametrize("how", [{"imagej": True}, {"ome": True}])
+def test_a_cut_rgb_stack_is_unreadable(tmp_path, how):
+    # Samples (S) are part of the one plane: a cut TYXS stack opens as YXS, and is refused too.
+    path = tmp_path / "a.tif"
+    rgb = np.stack([DATA.astype(np.uint8)] * 3, -1)
+    tifffile.imwrite(path, rgb, photometric="rgb", **how)
+    _cut(path, 0.5)
+    meta = inspect_tiff(path)
+    assert not meta.readable and "incomplete" in meta.error
+
+
+@pytest.mark.parametrize("rows", [1, 2, 63])
+def test_an_imagej_stack_cut_just_past_its_first_plane_is_unreadable(tmp_path, rows):
+    # One page for every plane: the file holds the first plane and a few rows of the second.
+    path = write_data(
+        tmp_path / "a.tif", DATA, "TYX", photometric="minisblack", imagej=True, truncate=True
+    )
+    with tifffile.TiffFile(path) as tif:
+        start = tif.pages.first.dataoffsets[0]
+    plane, row = DATA[0].nbytes, DATA[0, 0].nbytes
+    content = path.read_bytes()
+    path.write_bytes(content[: start + plane + rows * row])
+    meta = inspect_tiff(path)
+    assert not meta.readable and "incomplete" in meta.error
