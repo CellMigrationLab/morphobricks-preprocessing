@@ -52,6 +52,7 @@ from .masks.files import (
 )
 from .masks.model import MaskFile
 from .metadata import OME_ZARR, TiffMetadata
+from .planes import format_bytes
 from .run_inputs import Fov, RunInputs
 from .run_inputs_request import FovSelection, Request
 from .segmentation_mask_stack import INT32_MAX as INT32_MAX  # re-exported
@@ -410,6 +411,17 @@ def stray_temporaries(masks_root: str | os.PathLike, mask_type: str) -> tuple[Pa
     if not folder.is_dir():
         return ()
     return tuple(sorted(p for p in folder.rglob(".*.tmp") if _TEMPORARY.fullmatch(p.name)))
+
+
+def file_size(path: Path) -> str:
+    """Return the size of a left-over file for a message (``"2.0 KiB"``), or ``"gone"``.
+
+    A file listed by :func:`stray_temporaries` may be finished and moved by its writer meanwhile.
+    """
+    try:
+        return format_bytes(path.stat().st_size)
+    except OSError:
+        return "gone"
 
 
 def _keep_backup(target: Path) -> Path:

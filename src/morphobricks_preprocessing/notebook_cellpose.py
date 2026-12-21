@@ -36,7 +36,6 @@ from .notebook_progress import Wait, progress_html
 from .notebook_stop import CellStop
 from .notebook_style import STYLE_CSS, table, tiles
 from .open_checks import Checking, quiet
-from .planes import format_bytes
 from .run_inputs import Fov, RunInputs
 from .segmentation_cellpose_run import (
     channel_layouts,
@@ -47,6 +46,7 @@ from .segmentation_cellpose_run import (
 )
 from .segmentation_handoff import (
     check_masks_folder,
+    file_size,
     images_to_segment,
     stray_backups,
     stray_temporaries,
@@ -547,7 +547,7 @@ class CellposeWorkflow:
             names = ", ".join(p.name for p in strays)
             self._show(_card("warn", f"Copies of earlier masks left by a stopped run: {names}"))
         if temporaries := stray_temporaries(self.masks_root, job.mask_type):  # never deleted
-            names = ", ".join(f"{p.name} ({_size(p)})" for p in temporaries)
+            names = ", ".join(f"{p.name} ({file_size(p)})" for p in temporaries)
             self._show(
                 _card(
                     "warn",
@@ -592,14 +592,6 @@ def _diameter(settings: cp.Settings) -> str:
     if settings.diameter is not None:
         return f"{settings.diameter:g} pixels"
     return "blank = " + cp.NATIVE_SCALE
-
-
-def _size(path: Path) -> str:
-    """Return the size of ``path`` for a message, or say it is gone (its writer finished)."""
-    try:
-        return format_bytes(path.stat().st_size)
-    except OSError:
-        return "gone"
 
 
 def _named(exc: BaseException) -> str:
