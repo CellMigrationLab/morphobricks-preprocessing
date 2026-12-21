@@ -46,7 +46,6 @@ from .notebook_stepper import Step, Stepper, about
 from .notebook_viewers import VIEW_HELP, _Viewers
 from .notebook_zarr_copy import _ZarrCopyCard
 from .run import Preflight
-from .size_checks import Z_STACK_CODE
 
 AXES_INTRO = (
     "<b>Why this matters:</b> every image is cut into flat 2D planes, one per depth slice, "
@@ -337,7 +336,7 @@ class _StepsFlow(
     def _confirm_blockers(self) -> list[str]:
         """Name the projection card when Z-stacks are all that stops the confirmation."""
         blockers = super()._confirm_blockers()
-        if getattr(self, "_review_errors", ()) == (Z_STACK_CODE.replace("_", " "),) and blockers:
+        if getattr(self, "_review_errors", ()) == ("z stacks not chosen",) and blockers:
             blockers[0] = (
                 "the images are Z-stacks: choose a projection under Z-stacks below and "
                 "continue with the projected copies"

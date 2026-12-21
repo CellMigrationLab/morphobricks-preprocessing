@@ -188,6 +188,26 @@ def _folders(
     return (None if missing else root), output or Path.cwd(), missing
 
 
+def _reviewed(
+    pre: Preflight,
+    roles: AxisMapping | ConfirmedAxes | None,
+    used: RunInputsUsed,
+    output: Path,
+) -> tuple[AxisReview | None, ImageTypeReview | None]:
+    """Return the review of the roles and of the image type; None twice without roles."""
+    roles = roles.mapping if isinstance(roles, ConfirmedAxes) else roles
+    if roles is None:
+        return None, None
+    review = review_axes(
+        pre.metadata,
+        roles,
+        missing_as_singleton=used.missing_as_singleton,
+        keep_z_stacks=used.keep_z_stacks,
+    )
+    declared = published_image_type(output)
+    return review, review_image_type(pre.metadata, review, declared=declared)
+
+
 def plan_preprocessing(
     experiment: str | os.PathLike | Preflight | None = None,
     output_folder: str | os.PathLike | None = None,
@@ -236,18 +256,8 @@ def plan_preprocessing(
         mask_axes=used.mask_axes or None,
     )
     mapping, source, problem = resolve_axes(pre, recorded, axes)
-    review, type_review = None, None
     roles = mapping or (recorded.mapping if recorded is not None else None)
-    roles = roles.mapping if isinstance(roles, ConfirmedAxes) else roles
-    if roles is not None:
-        review = review_axes(
-            pre.metadata,
-            roles,
-            missing_as_singleton=used.missing_as_singleton,
-            keep_z_stacks=used.keep_z_stacks,
-        )
-        declared = published_image_type(output)
-        type_review = review_image_type(pre.metadata, review, declared=declared)
+    review, type_review = _reviewed(pre, roles, used, output)
     found, _ = load_description(output)
     kind, kind_source = run_image_type(
         image_type,
