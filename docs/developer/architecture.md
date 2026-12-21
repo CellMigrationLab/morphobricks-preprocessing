@@ -188,7 +188,8 @@ comparability and declared masks. Nothing is guessed from names.
   half the memory available when the run starts, falling back to one image at a time; an image
   whose estimate exceeds the cap is refused (`image_over_max_ram`). Workers are operational:
   they enter no key, manifest or table, and `run/execution.py` records them separately in
-  `run_execution.json`.
+  `run_execution.json`. The memory figures come from `process_memory`, shared with the bricks
+  (contract §16).
 - **Viewing.** `image_view` and `preview` read planes for display only.
 
 ## 8. Histograms and image QC
