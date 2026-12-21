@@ -43,16 +43,17 @@ def test_confirmed_yxc_compares_the_real_heights(tmp_path):
     assert sizes.paths == ("b.tif",)
 
 
-@pytest.mark.parametrize(("role", "name"), [("Z", "depth slices (Z)"), ("T", "time points")])
-def test_a_plain_stack_confirmed_as_depth_or_time(tmp_path, role, name):
+def test_a_plain_stack_confirmed_as_depth_or_time(tmp_path):
     write_data(tmp_path / "a.tif", np.zeros((3, 8, 8), np.uint8))
     write_data(tmp_path / "b.tif", np.zeros((5, 8, 8), np.uint8))
     report = inspect_images(tmp_path, ["a.tif", "b.tif"])
     assert "different_plane_counts" not in codes(report.issues)
-    review = review_axes(report, AxisMapping("QYX", f"{role}YX"))
+    depth = review_axes(report, AxisMapping("QYX", "ZYX")).combined_issues(report)
+    assert "different_plane_counts" not in codes(depth)  # volumes have no pooled statistics
+    review = review_axes(report, AxisMapping("QYX", "TYX"))
     issues = review.combined_issues(report)
     planes = issue(issues, "different_plane_counts")
-    assert f"{name}: 3 (1 image), 5 (1 image)" in planes.message
+    assert "time points: 3 (1 image), 5 (1 image)" in planes.message
     assert "planes along Q" not in planes.message and planes.paths == ("b.tif",)
     assert "different_sizes" not in codes(issues)
 
@@ -120,9 +121,7 @@ def test_contradicted_roles_are_never_used_for_the_warnings(tmp_path):
     review = review_axes(report, AxisMapping("ZYX", "TYX"))
     issues = review.combined_issues(report)
     assert "ome_zarr_axes_mismatch" in codes(issues)
-    planes = issue(issues, "different_plane_counts")
-    assert "depth slices (Z): 3 (1 image), 5 (1 image)" in planes.message
-    assert "time points" not in planes.message
+    assert "different_plane_counts" not in codes(issues)  # Z-stacks: nothing to pool
 
 
 def test_an_image_with_an_axis_error_is_measured_by_its_header(tmp_path):

@@ -9,8 +9,8 @@ decided is listed as unchecked instead of passing.
 Order within one unit (§8): ``R_UNIT_NOT_HOMOGENEOUS`` is reported first and replaces
 ``R_CHANNEL_COUNT_MISMATCH`` and ``R_HEADER_CONTRADICTION`` for that unit. An image type that
 contradicts the header also replaces them for its unit: the layout cannot be read until the
-declaration is right. Homogeneity compares the interpreted axes with ``T`` left out (a
-time-lapse may have any number of time points, owner decision Q7), the channel count, the
+declaration is right. Homogeneity compares the confirmed roles with ``Z`` and ``T`` left out (any
+number of depth slices or time points, Spec ADR 0010 VC11), the channel count, the
 **effective** image type (after a valid RGB header override every image of the unit is ``rgb``,
 experiment-v1 4.4b) and the raw header name at each C index (equal after NFC, never trimmed).
 In a unit that declares ``rgb_header_override = true``, ``R_RGB_OVERRIDE_NOT_THREE_SAMPLES`` is

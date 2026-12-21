@@ -703,7 +703,8 @@ the lock, or when a statement or the file is refused (`Nothing was changed`).
 `convert` writes copies of the images in a new folder; the originals are only read. Use it when
 the metadata of some images name their axes wrongly (the errors `axes_yx_swapped`,
 `axes_contradict_header`, `axes_x_before_y`) or not at all (the warning `axes_not_named`) and you
-are sure of the roles; to save images as OME-Zarr; or to project Z-stacks to 2-D. The reasons and
+are sure of the roles; to save images as OME-Zarr; or to project Z-stacks to 2-D (without
+`--project` their copies keep every slice). The reasons and
 worked examples are on [Calibration, axes and conversion](calibration-and-conversion.md).
 Prerequisite: none; it works on the original experiment.
 

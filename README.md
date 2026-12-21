@@ -96,7 +96,8 @@ JupyterLab or LabConstrictor and answer its seven steps.
 - Pre-alpha; the current release is v0.11.3. Interfaces and file formats may still change
   between releases; there is no backward compatibility before the first pipeline release
   ([upgrading](docs/advanced/installation.md#upgrading)).
-- Only 2-D planes are analysed; Z-stacks must be projected first (see Supported inputs).
+- Z-stacks can be kept as volumes (command line and Python), but no histogram or QC metric is
+  computed for them, and most tools analyse 2-D planes only (see Supported inputs).
 - Images are not corrected (no flat-field or background subtraction) and not normalised.
 - Intensity warnings are prompts to look at the images, not verdicts: they never change a result
   and never stop a run. With very noisy data, false warnings are frequent.

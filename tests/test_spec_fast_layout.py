@@ -408,12 +408,11 @@ def test_p39c_the_override_refusal_keeps_its_priority_and_is_not_listed_twice(tm
     assert [i.path for i in report.issues] == ["CTRL/rep1/FOV009.ome.tif"]
 
 
-def test_fast_unit_axes_stay_a_homogeneity_rule(tmp_path):
+def test_a_depth_axis_of_any_size_leaves_a_unit_homogeneous(tmp_path):
+    # Spec ADR 0010 VC11 and VZ8: Z, like T, is left out; volumes and planes may share a unit.
     root = _tree(tmp_path / "exp", V41)
     _ome(root / "CTRL/rep2/FOV009.ome.tif", MATCH, axes="CZYX")
-    report = _check(root, V41)
-    assert "R_UNIT_NOT_HOMOGENEOUS" in report.codes
-    assert not report.codes - {"R_UNIT_NOT_HOMOGENEOUS", FAST}
+    assert "R_UNIT_NOT_HOMOGENEOUS" not in _check(root, V41).codes
 
 
 def test_the_run_manifest_records_fast_layout_images_per_fast_unit(tmp_path):

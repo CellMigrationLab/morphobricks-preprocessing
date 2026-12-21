@@ -34,6 +34,7 @@ from .image_qc_record import IMAGE_QC_FILENAME
 from .image_qc_table import ImageQcFormatError, QcRow, read_image_qc
 from .intensity import IntensityReport, check_intensities
 from .manifest import file_sha256
+from .manifest_volume import ARTIFACTS_NOT_COMPUTED
 from .mask_representation import (
     BINARY,
     BINARY_VALUE_RULE,
@@ -431,6 +432,8 @@ def _groups(rows: _Rows, findings: Findings) -> RepeatGroups:
 def _qc_rows(output: Path, manifest: object, identities: list) -> tuple[QcRow, ...]:
     """Return the recorded QC rows, checked against the manifest and the histogram rows."""
     entry = manifest.image_qc
+    if entry is None and manifest.statistics_artifacts == ARTIFACTS_NOT_COMPUTED:
+        return ()  # a run of volumes only writes no table (ADR 0010 VC1): nothing is missing
     if entry is None:
         raise ReportSourceError("the run manifest records no image QC table")
     if entry["qc_version"] != QC_VERSION:  # the page explains this version's metrics only

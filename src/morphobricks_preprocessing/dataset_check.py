@@ -39,7 +39,7 @@ from .image_type import ImageTypeReview, review_image_type
 from .manifest import RunManifest
 from .physical_check import undeclared_mask_types
 from .required_description import description_required_issue, is_published
-from .run.check_step import suggested_review, write_check_report
+from .run.check_step import mixed_kinds, suggested_review, write_check_report
 from .run.description_run import (
     check_description,
     described_preflight,
@@ -276,6 +276,7 @@ def check_findings(
             *check_window_chunks(root, review),
             *chunk_warnings(images),
             *interval_warnings(times),  # #749
+            *mixed_kinds(pre, review),
         )
         kind = review_image_type(pre.metadata, review, declared=published_image_type(output))
     if write:

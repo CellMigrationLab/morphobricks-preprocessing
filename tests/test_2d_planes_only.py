@@ -162,15 +162,6 @@ def test_an_ome_zarr_z_stack_is_refused(tmp_path):
     assert not result.written and Z_STACK in errors(result.issues)
 
 
-def test_convert_refuses_a_z_stack_too(tmp_path, capsys):
-    root = tmp_path / "exp"
-    write_plain(root / "ctrl/a.tif", np.zeros((3, 6, 8), np.uint8))
-    args = ["convert", str(root), "--to", str(tmp_path / "copies"), "--axes", "ZYX"]
-    assert main_described(args) == 1
-    assert "1 image is a Z-stack" in capsys.readouterr().out
-    assert not (tmp_path / "copies/ctrl/a.tif").exists()
-
-
 # Z = 1 stays allowed ---------------------------------------------------------------------
 
 
