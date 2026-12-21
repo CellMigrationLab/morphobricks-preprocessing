@@ -9,11 +9,13 @@ the description and the run's report record; no image is judged and no condition
 
 from __future__ import annotations
 
+import base64
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 
+from .report_kit import esc
 from .report_page_data import calibrated
-from .report_page_model import PageInputs, repeat_ids
+from .report_page_model import PageInputs, Picture, repeat_ids
 from .validation import plural
 
 NOTE_CODES = frozenset(
@@ -197,12 +199,38 @@ def sort_issues(issues: Sequence[Mapping]) -> tuple[list[Mapping], list[Mapping]
     return [i for i in issues if i not in notes], notes
 
 
+def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool = False) -> str:
+    """Return one picture with its caption, or why it is not shown; empty without a picture."""
+    if picture is None:
+        return ""
+    name = picture.shot.path.rsplit("/", 1)[-1]
+    lines = [name, *(p for p in (picture.plane, note, picture.note) if p)]
+    caption = f"<strong>{esc(title)}</strong><br>{esc(' · '.join(lines))}"
+    if picture.png is None:
+        return (
+            f'<figure class="shown"><p class="note">Not shown: {esc(picture.reason)}.</p>'
+            f"<figcaption>{caption}</figcaption></figure>"
+        )
+    data = base64.b64encode(picture.png).decode("ascii")
+    masks = [
+        f"{m.mask_id} {'tinted outside' if m.region else 'outlined'}" for m in picture.shot.masks
+    ]
+    label = f"{title}: {name}, {', '.join((*picture.shot.channels, *masks))}"
+    if picture.note:
+        label += f" ({picture.note})"
+    return (
+        f'<figure class="shown{" hot" if hot else ""}"><img src="data:image/png;base64,{data}" '
+        f'alt="{esc(label)}" loading="lazy"><figcaption>{caption}</figcaption></figure>'
+    )
+
+
 __all__ = [
     "NOTE_CODES",
     "channel_gaps",
     "comparison_text",
     "design_text",
     "named",
+    "picture_html",
     "pixel_size_text",
     "projection_headline",
     "projection_text",

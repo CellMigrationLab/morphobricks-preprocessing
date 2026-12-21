@@ -332,7 +332,7 @@ def _report_issues(issues: Sequence[dict], roots: Sequence[str]) -> str:
 
 def identity_section(inputs: PageInputs) -> Section:
     """Return "Channel identity": declared channels, header names, the consistency check."""
-    body = _declared_channels(inputs)
+    body = declared_channels_html(inputs)
     body += "<h3>Channels by acquisition</h3>" + channels_table(inputs.manifest.files)
     identity = inputs.findings.identity
     intro = (
@@ -362,7 +362,7 @@ def identity_section(inputs: PageInputs) -> Section:
     )
 
 
-def _declared_channels(inputs: PageInputs) -> str:
+def declared_channels_html(inputs: PageInputs) -> str:
     """Return the declared channels and the header names recorded for them."""
     names: dict[str, set[str]] = {}
     for f in inputs.manifest.files:

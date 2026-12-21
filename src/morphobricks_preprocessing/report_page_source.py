@@ -138,10 +138,9 @@ def _records_used(
     ``report`` is the discovery report file whose warnings the page shows, None when it shows
     none, :data:`RUN_OWN` on a page the run writes (its own report, from memory).
     """
-    used = [
-        ("run_manifest.json", sha256),
-        ("plane_histograms.parquet", manifest.histogram_table_sha256),
-    ]
+    used = [("run_manifest.json", sha256)]
+    if manifest.histogram_table_sha256 is not None:  # none when every image is a Z-stack
+        used.append(("plane_histograms.parquet", manifest.histogram_table_sha256))
     if manifest.experiment_description is not None:
         used.append(("morphobricks.toml", manifest.experiment_description["sha256"]))
     if manifest.image_qc is not None:

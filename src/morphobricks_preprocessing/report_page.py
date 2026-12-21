@@ -16,6 +16,7 @@ from functools import cache
 from pathlib import Path
 
 from .discovery_report import REPORT_HTML_FILENAME
+from .manifest_volume import VOLUME
 from .report_kit import card, chip, esc, fold, json_island, page_html, row_html
 from .report_page_actions import action_card, actions, picture_html, todo_card
 from .report_page_design import comparison_text
@@ -39,6 +40,7 @@ from .report_page_sections import (
 )
 from .report_page_shots import field_shots
 from .report_page_svg import fold_map, image_map
+from .report_page_volumes import LOOK, stacks_overview, stacks_section, without_statistics
 
 ASSET = Path(__file__).with_name("report_assets") / "plotly-cartesian.min.js"
 MAX_PAGE_BYTES = 8 * 1024 * 1024
@@ -91,6 +93,8 @@ def _overview(key: str, title: str, intro: str, body: str) -> str:
 def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
     """Return ``(anchor, title, card)`` of the overview plots; ``shown`` when fields are."""
     found = []
+    if stacks := stacks_overview(inputs):
+        found.append((*stacks[:2], _overview(*stacks)))
     intensity = inputs.findings.intensity
     if intensity is not None and intensity.summaries:
         shifts = shared_shifts(inputs, intensity)
@@ -116,7 +120,7 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
         )
         if fields:
             title = "One image per condition"
-            count = len({f.labels[0] for f in inputs.manifest.files})
+            count = len({f.labels[0] for f in inputs.manifest.files if f.image_kind != VOLUME})
             intro = "One example of each condition, each with its own display range."
             if count > len(shots):
                 intro += f" The first {len(shots)} of {count} conditions."
@@ -186,8 +190,11 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
         limits_section(),
         provenance_section(inputs, outputs),
     ]
+    if stacks := stacks_section(inputs):
+        sections = [sections[0], stacks, *without_statistics(inputs, sections[1:])]
     found = actions(inputs, sections)
-    overviews = _overviews(inputs, any(a.kind == "look" for a in found))
+    looks = any(a.kind == "look" and a.title != LOOK for a in found)
+    overviews = _overviews(inputs, looks)
     cards = [todo_card(found), _checked_card(sections, comparison_text(inputs))]
     cards += [action_card(a, i, len(found)) for i, a in enumerate(found, 1)]
     cards += [markup for _, _, markup in overviews]

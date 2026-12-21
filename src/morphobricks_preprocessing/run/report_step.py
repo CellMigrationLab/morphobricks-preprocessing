@@ -37,7 +37,7 @@ from ..report_kit import mark_pending
 from ..report_page import REPORT_HTML_FILENAME, failure_page, render_page
 from ..report_page_groups import repeat_groups
 from ..report_page_model import RUN, Findings, PageInputs, scrub
-from ..report_page_pictures import read_pictures
+from ..report_page_pictures import MAX_PNG, MAX_TOTAL_PNG, read_pictures
 from ..report_page_shots import plan
 from ..report_page_source import (
     ReportSourceError,
@@ -45,10 +45,12 @@ from ..report_page_source import (
     page_inputs,
     recorded_page_inputs,
 )
+from ..report_page_volume_pictures import kept_pictures, run_pictures
 from ..validation import ValidationIssue
 from .generation import MOVED_IN_ORDER, PUBLISH_FOLDER
 from .phases import PICTURES
 from .state import RunState
+from .volume_staging import StagedVolume
 
 logger = logging.getLogger(__name__)
 
@@ -105,12 +107,14 @@ def write_run_page(
     qc: Sequence[QcRow],
     removes: Sequence[str] = (),
     records: Sequence[object] = (),
+    volumes: Mapping[str, StagedVolume] | None = None,
 ) -> Path:
     """Write the page of the generation staged in ``staged``; return its path.
 
     ``report`` is the run's report as data, with the manifest's SHA-256; ``checks`` the
     intensity and channel identity reports the manifest records; ``qc`` the QC rows;
-    ``records`` the histogram rows, for each repeat's pooled pixels.
+    ``records`` the histogram rows, for each repeat's pooled pixels; ``volumes`` the Z-stacks'
+    read checks and pictures.
     """
     pre = run.pre
     root = pre.discovery.root
@@ -134,6 +138,7 @@ def write_run_page(
         rows = (qc, states)
         inputs = page_inputs(manifest_path, described, report, findings, rows, roots, groups)
         inputs = _with_pictures(inputs, root, pre.masks, roots, verify=False, checking=run.checking)
+        inputs = run_pictures(inputs, volumes or {}, (MAX_PNG, MAX_TOTAL_PNG))
         page = render_page(inputs, _outputs(run.output, staged, removes))
     except Exception as exc:  # a reading aid never stops a publication (design section 9)
         logger.warning("The report page could not be built; a short page says so", exc_info=True)
@@ -175,6 +180,7 @@ def refresh_page(
         page_in = _with_pictures(
             page_in, experiment_root, inventory, roots, verify=verify, checking=checking
         )
+        page_in = kept_pictures(page_in, _published_page(output))
         page = render_page(page_in, _outputs(output))
     except ReportSourceError as exc:
         problem = scrub(f"The recorded outputs could not be verified: {exc}", roots)
@@ -184,6 +190,17 @@ def refresh_page(
         logger.warning("The report page could not be written again", exc_info=True)
         return None
     return write_text_atomic(output / REPORT_HTML_FILENAME, page)
+
+
+def _published_page(output: Path) -> str | None:
+    """Return the page being replaced, None without one that can be read."""
+    path = output / REPORT_HTML_FILENAME
+    if path.is_symlink():
+        return None
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
 
 
 def mark_page_pending(output: Path) -> None:

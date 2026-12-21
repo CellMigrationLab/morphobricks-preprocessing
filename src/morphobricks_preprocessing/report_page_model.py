@@ -150,6 +150,35 @@ class Picture:
 
 
 @dataclass(frozen=True)
+class StackPicture:
+    """One orientation picture of a Z-stack, by its key in :attr:`PageInputs.pictures`.
+
+    ``title`` is what it shows, ``label`` the run's own caption (source coordinates and use),
+    ``masks`` those outlined on it.
+    """
+
+    key: str
+    path: str
+    channel: str
+    title: str
+    label: str
+    masks: tuple[DrawnMask, ...] = ()
+
+
+@dataclass(frozen=True)
+class StackPictures:
+    """The Z-stacks' pictures in page order, and why an image or the whole page has none.
+
+    ``parts`` is, by image, how many of an OME-Zarr image's parts (chunks) are stored.
+    """
+
+    pictures: tuple[StackPicture, ...] = ()
+    left_out: Mapping[str, str] = field(default_factory=dict)
+    parts: Mapping[str, str] = field(default_factory=dict)
+    note: str = ""
+
+
+@dataclass(frozen=True)
 class Action:
     """One thing to look at: ``kind`` is a :data:`.report_kit.CHIPS` kind.
 
@@ -218,6 +247,8 @@ class PageInputs:
         ``(file, SHA-256 or note)`` of every record the page was built from.
     groups
         Each biological repeat's pixels pooled per channel, from the histogram rows.
+    stacks
+        The Z-stacks' orientation pictures (:mod:`.report_page_volume_pictures`).
     """
 
     manifest: RunManifest
@@ -234,6 +265,7 @@ class PageInputs:
     roots: tuple[str, ...] = ()
     records_used: tuple[tuple[str, str], ...] = ()
     groups: RepeatGroups = field(default_factory=RepeatGroups)
+    stacks: StackPictures = field(default_factory=StackPictures)
 
     def repeat(self, condition: str, folder: str) -> str:
         """Return how a biological-repeat folder is shown: its declared ID, else the folder."""
@@ -304,5 +336,7 @@ __all__ = [
     "Picture",
     "RepeatGroups",
     "Shot",
+    "StackPicture",
+    "StackPictures",
     "scrub",
 ]
