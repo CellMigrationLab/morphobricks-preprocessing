@@ -264,7 +264,7 @@ def _members(archive: zipfile.ZipFile, destination: Path) -> list[zipfile.ZipInf
     return archive.infolist()
 
 
-def unpack(pinned: PinnedFile, archive_path: Path) -> Path:
+def unpack(archive_path: Path) -> Path:
     """Return the folder ``archive_path`` (checked) is unpacked into, unpacked afresh.
 
     A folder left by an earlier fetch is never reused: its members could have been edited,
@@ -292,7 +292,7 @@ def fetch(dataset: Dataset, cache: Path, opener: Opener = _open_url) -> Path:
     for pinned in dataset.files:
         path = download(pinned, folder, opener)
         if pinned.unpack:
-            unpack(pinned, path)
+            unpack(path)
     return folder
 
 
