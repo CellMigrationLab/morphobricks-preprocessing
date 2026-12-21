@@ -202,7 +202,7 @@ from .planes import (
     read_plane,
     read_sample_plane,
 )
-from .projection import Projection, ProjectionRefused
+from .projection import Projection, ProjectionRefused, project_stack
 from .recorded_sizes import RecordedSize
 from .report import GroupSummary, group_summaries
 from .run import (
@@ -592,8 +592,8 @@ __all__ = [
     "validate_dataset",
     "workflow",
 ]
-__all__ += [  # declared by .cross_brick_names
+__all__ += [  # declared by .cross_brick_names, and project_stack
     "BINARY_MASK_POLICIES", "PLACEHOLDER", "InvalidSetting", "MissingSetting", "entry_error_json",
     "entry_setting_invalid", "entry_setting_missing", "output_files", "recorded_settings",
-    "resolver_part", "run_folder_part", "source_part",
+    "resolver_part", "run_folder_part", "source_part", "project_stack",
 ]  # fmt: skip
