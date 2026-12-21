@@ -134,28 +134,73 @@ def _replay(monkeypatch, change):
     original = vc.iter_planes
 
     def replayed(*args, **kwargs):
-        return iter(change(list(original(*args, **kwargs))))
+        yield from change(list(original(*args, **kwargs)))
 
     monkeypatch.setattr(vc, "iter_planes", replayed)
 
 
 @pytest.mark.parametrize(
-    "change",
+    ("change", "message"),
     [
-        pytest.param(lambda planes: [*planes[:-1], planes[0]], id="first-read-twice"),
-        pytest.param(lambda planes: planes[:-1], id="last-never-read"),
-        pytest.param(lambda planes: [*planes, planes[-1]], id="one-more"),
         pytest.param(
-            lambda planes: [*planes[:-1], Plane(9, 0, 0, planes[-1].pixels)], id="not-in-image"
+            lambda planes: [*planes[:-1], planes[0]],
+            "v.tif (t = 0, z = 0, c = 0; channel is c, 0-based) was read twice.",
+            id="first-read-twice",
+        ),
+        pytest.param(
+            lambda planes: planes[:-1],
+            "v.tif: 2 of 3 planes were read; the check needs every plane once.",
+            id="last-never-read",
+        ),
+        pytest.param(
+            lambda planes: [*planes, planes[-1]],
+            "v.tif: more planes were read than the image has; the check needs every plane once.",
+            id="one-more",
+        ),
+        pytest.param(
+            lambda planes: [*planes[:-1], Plane(9, 0, 0, planes[-1].pixels)],
+            "v.tif (t = 0, z = 9, c = 0; channel is c, 0-based) is not a plane of the image.",
+            id="not-in-image",
         ),
     ],
 )
-def test_every_plane_must_be_read_exactly_once(tmp_path, monkeypatch, change):
+def test_every_plane_must_be_read_exactly_once(tmp_path, monkeypatch, change, message):
     path, mapping = _tiff(tmp_path, _volume((1, 3, 1, 8, 8)), axes="TZCYX")
     _replay(monkeypatch, change)
     with pytest.raises(vc.VolumeCheckError) as caught:
         vc.check_volume(path, mapping)
     assert caught.value.code == vc.PLANES_INCOMPLETE
+    assert str(caught.value) == message
+
+
+def test_a_failed_check_closes_its_planes(tmp_path, monkeypatch):
+    path, mapping = _tiff(tmp_path, _volume((1, 3, 1, 8, 8)), axes="TZCYX")
+    original, closed = vc.iter_planes, []
+
+    def watched(*args, **kwargs):
+        planes = original(*args, **kwargs)
+        try:
+            yield next(planes)
+            yield next(planes)  # the first again below: refused
+        finally:
+            closed.append(True)
+            planes.close()
+
+    def twice(*args, **kwargs):
+        inner = watched(*args, **kwargs)
+        first = next(inner)
+        yield first
+        yield first
+        yield from inner
+
+    monkeypatch.setattr(vc, "iter_planes", twice)
+    try:
+        vc.check_volume(path, mapping)
+    except vc.VolumeCheckError as error:
+        assert closed == [True], "still open while the error is handled"  # noqa: PT017
+        assert error.code == vc.PLANES_INCOMPLETE
+    else:
+        pytest.fail("the check passed")
 
 
 @pytest.mark.parametrize("dtype", ["int16", "float32"])

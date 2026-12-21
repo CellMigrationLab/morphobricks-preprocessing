@@ -32,6 +32,7 @@ from __future__ import annotations
 import math
 import os
 from collections.abc import Iterator, Sequence
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,9 +49,9 @@ from .planes import (
     iter_planes,
     plane_layout,
 )
+from .projection import PlaneAccumulator, ProjectionRefused
 from .volume_pictures import (
     PlaneChoice,
-    RunningMaximum,
     VolumeMask,
     VolumePicture,
     choose_plane,
@@ -68,8 +69,21 @@ PLANES_INCOMPLETE = "volume_planes_incomplete"
 CHECK_MEMORY = "volume_check_memory"
 """The codes of :class:`VolumeCheckError`."""
 
-RENDER_COPIES = 2
-"""Float64 working copies of a plane the area average may hold (8 bytes a pixel each)."""
+RENDER_BYTES = 64
+"""Working bytes per thumbnail pixel of rendering one channel's two pictures: the area average,
+the colour map, the PNG and the pictures already made. Measured with :mod:`tracemalloc` (#787
+review): 60 to 63 bytes for 1 to 2 channels from 512 x 512 to 4096 x 4096 pixels."""
+
+OVERLAY_BYTES = 56
+"""Working bytes per thumbnail pixel of drawing outlines over the shown plane: the colour
+picture and the blend. Measured: 48 bytes with one mask."""
+
+REGION_BYTES = 8
+"""Bytes per thumbnail pixel of each mask's reduced region (float64), all kept while drawing.
+Measured: 8 bytes a region."""
+
+RENDER_FIXED = 2**20
+"""Bytes rendering uses whatever the size (PNG encoder, array headers). Measured: 0.47 MiB."""
 
 
 class VolumeCheckError(PlaneReadError):
@@ -158,7 +172,8 @@ def plan_memory(
     pixels = math.prod(layout.plane_shape)
     thumbnail = min(pixels, MAX_SIDE * MAX_SIDE)
     mask = max((m.plane_nbytes + pixels for m in masks), default=0)  # its plane and its booleans
-    render = RENDER_COPIES * 8 * pixels + 4 * 8 * thumbnail
+    per_pixel = RENDER_BYTES + (OVERLAY_BYTES + REGION_BYTES * len(masks) if masks else 0)
+    render = per_pixel * thumbnail + RENDER_FIXED
     held = 2 * layout.channel_count * plane  # the running maximum and the shown plane
     needed = held + mask + render
     limit = layout.memory_limit
@@ -194,7 +209,7 @@ class _Pictures:
     def __init__(self, layout: PlaneLayout, choice: PlaneChoice) -> None:
         self.choice = choice
         count, shape, dtype = layout.channel_count, layout.plane_shape, layout.dtype
-        self.maxima = [RunningMaximum(shape, dtype) for _ in range(count)]
+        self.maxima = [PlaneAccumulator(shape, dtype, "max", choice.z_count) for _ in range(count)]
         self.shown: list[np.ndarray | None] = [None] * count
         self.shape, self.dtype = shape, dtype
 
@@ -208,7 +223,7 @@ class _Pictures:
             if keep:
                 rows, cols = block.pixels.shape
                 self.shown[c][block.y : block.y + rows, block.x : block.x + cols] = block.pixels
-        self.maxima[c].end_plane()
+        self.maxima[c].end_slice()
 
 
 def _coordinates(mapping: AxisMapping, layout: PlaneLayout, position: tuple[int, ...]) -> dict:
@@ -232,9 +247,21 @@ def _read_all(
     path: str | os.PathLike, mapping: AxisMapping, layout: PlaneLayout, pictures: _Pictures | None
 ) -> int:
     """Read every plane once, ticking off its coordinates; return how many were read."""
+    planes = iter_planes(path, mapping, memory_limit=layout.memory_limit, measure=False)
+    with closing(planes):  # a failure closes the file at once (Windows handles)
+        return _tick_off(path, mapping, layout, pictures, planes)
+
+
+def _tick_off(
+    path: str | os.PathLike,
+    mapping: AxisMapping,
+    layout: PlaneLayout,
+    pictures: _Pictures | None,
+    planes: Iterator[Plane],
+) -> int:
+    """Take each plane of ``planes`` once, in the expected order; return how many."""
     expected = expected_positions(layout, mapping)
     wanted, seen = set(expected), set()
-    planes = iter_planes(path, mapping, memory_limit=layout.memory_limit, measure=False)
     for position in expected:
         where = _coordinates(mapping, layout, position)
         try:
@@ -243,11 +270,8 @@ def _read_all(
             got = {"t": plane.t, "z": plane.z, "c": plane.c}
             key = _key(mapping, layout, got, where)
             if key in seen or key not in wanted:
-                raise VolumeCheckError(
-                    PLANES_INCOMPLETE,
-                    f"{_where(path, got)} was read twice or is not a plane of the image.",
-                    **got,
-                )
+                why = "was read twice" if key in seen else "is not a plane of the image"
+                raise VolumeCheckError(PLANES_INCOMPLETE, f"{_where(path, got)} {why}.", **got)
             seen.add(key)
             if pictures is not None and plane.t in (None, 0):
                 pictures.add(plane, blocks)
@@ -264,7 +288,13 @@ def _read_all(
             raise VolumeCheckError(
                 PLANE_UNREADABLE, f"{_where(path, where)} cannot be read: {error}", **where
             ) from error
-    if seen != wanted or next(planes, None) is not None:
+    if seen == wanted and next(planes, None) is not None:
+        raise VolumeCheckError(
+            PLANES_INCOMPLETE,
+            f"{Path(path).name}: more planes were read than the image has; the check needs "
+            "every plane once.",
+        )
+    if seen != wanted:
         raise VolumeCheckError(
             PLANES_INCOMPLETE,
             f"{Path(path).name}: {len(seen)} of {len(wanted)} planes were read; the check "
@@ -340,9 +370,14 @@ def check_volume(
     chunks = chunk_inventory(path)
     plan = plan_memory(layout, masks, pictures=pictures)
     choice = choose_plane(sizes[1], masks) if plan.pictures_fit else None
-    kept = _Pictures(layout, choice) if choice is not None else None
+    kept, left_out = None, plan.reason
+    if choice is not None:
+        try:
+            kept = _Pictures(layout, choice)
+        except ProjectionRefused as error:  # a pixel type no maximum is taken of
+            left_out = f"The pictures were left out: {error}"
     read = _read_all(path, mapping, layout, kept)
-    made, left_out = (), plan.reason
+    made = ()
     if kept is not None:
         names = channel_names or [f"c{c}" for c in range(layout.channel_count)]
         maxima = [m.result() for m in kept.maxima]
