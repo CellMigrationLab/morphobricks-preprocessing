@@ -5,3 +5,8 @@
   pictures from the same pass (`volume_pictures`: the middle plane, or the plane nearest the middle
   with a labelled pixel in any registered mask, and the exact maximum over Z, rendered through
   `inspection_render`). `plane_layout` and `iter_planes` take `measure=False` for planes only read.
+- The volume check's maximum over Z is taken by `projection.PlaneAccumulator` (new `add_block`
+  and `end_slice`, the same bytes as whole slices), not a second implementation. Its memory plan
+  counts rendering from measured bytes per thumbnail pixel (`RENDER_BYTES`, `OVERLAY_BYTES`,
+  `REGION_BYTES`), checked against `tracemalloc` at a limit just above the plan. More masks than
+  outline colours: the label says the outlines were left out.

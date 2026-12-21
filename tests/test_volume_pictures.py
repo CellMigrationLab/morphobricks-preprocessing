@@ -78,26 +78,20 @@ def test_labels_name_the_coordinates_and_say_orientation_only():
     )
 
 
-@pytest.mark.parametrize("dtype", ["uint8", "int16", "float32", "float64"])
-def test_the_running_maximum_equals_numpy_in_blocks(dtype):
-    rng = np.random.default_rng(3)
-    stack = (rng.normal(-100, 50, (4, 10, 12))).astype(dtype)
-    running = vp.RunningMaximum((10, 12), np.dtype(dtype))
-    for plane in stack:
-        for y in (0, 5):
-            for x in (0, 7):
-                running.add_block(y, x, plane[y : y + 5, x : x + 7])
-        running.end_plane()
-    assert running.result().tobytes() == stack.max(axis=0).tobytes()
-
-
-def test_a_nan_propagates_as_in_numpy():
-    stack = np.array([[[1.0, np.nan]], [[2.0, 0.5]]], np.float32)
-    running = vp.RunningMaximum((1, 2), np.dtype("float32"))
-    for plane in stack:
-        running.add_block(0, 0, plane)
-        running.end_plane()
-    assert running.result().tobytes() == stack.max(axis=0).tobytes()
+def test_more_masks_than_colours_leave_the_outlines_out_and_say_so():
+    plane = np.arange(64, dtype=np.uint16).reshape(8, 8)
+    count = len(vp.OVERLAY_PALETTE) + 1
+    masks = [vp.VolumeMask(f"m{i}", lambda z: np.ones((8, 8), np.uint8), 64) for i in range(count)]
+    choice = vp.choose_plane(3, masks)
+    made, reason = vp.render_pictures(choice, [plane], [plane], ["c0"], masks)
+    assert reason is None
+    shown = made[0]
+    assert shown.thumbnail.regions == 0
+    assert shown.label.endswith(
+        f"Outlines left out: {count} masks, more than the {count - 1} outline colours."
+    )
+    fewer = vp.render_pictures(choice, [plane], [plane], ["c0"], masks[:-1])[0][0]
+    assert fewer.thumbnail.regions == count - 1 and "Outlines left out" not in fewer.label
 
 
 def test_a_picture_that_cannot_be_drawn_is_left_out_with_a_reason():

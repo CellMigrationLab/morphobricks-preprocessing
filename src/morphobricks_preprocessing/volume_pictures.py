@@ -10,12 +10,15 @@ module in a run yet.
   tie goes to the lower index. No other time point is searched. No mask, or every mask empty at
   t = 0: the middle plane, and the label says why.
 - **The maximum.** Exact, in the source pixel type, over every plane of t = 0, started from the
-  first plane (never from 0, so signed and negative float values are kept). NaN propagates as in
-  :func:`numpy.maximum` (and :class:`.projection.PlaneAccumulator`). It is taken at full size,
-  then reduced for display (never reduced first).
+  first plane (never from 0, so signed and negative float values are kept), by
+  :class:`.projection.PlaneAccumulator` (``"max"``, block by block: the one maximum of the brick,
+  the projected copies' own). NaN propagates as in :func:`numpy.maximum`. It is taken at full
+  size, then reduced for display (never reduced first). A pixel type no projection takes (64-bit
+  integers) leaves the pictures out, with the reason.
 - **Rendering** through :mod:`.inspection_render` (area average, 8-bit PNG, longest side at most
   :data:`.inspection_render.MAX_SIDE`, display-only limits, deterministic). Mask outlines on the
-  shown plane only, one region per mask in the order given; none on the maximum.
+  shown plane only, one region per mask in the order given; none on the maximum. More masks than
+  :data:`.inspection_render.OVERLAY_PALETTE` has colours: no outline, and the label says so.
 
 Pictures are for orientation only. A picture that cannot be made is left out with a reason; it
 is never a validation error.
@@ -135,44 +138,6 @@ def projection_label(z_count: int, channel: str) -> str:
     return f"Maximum over Z of {z_count} planes at t = 0, channel {channel}. {PROJECTION_NOTE}"
 
 
-class RunningMaximum:
-    """The exact maximum over Z of one channel, kept at full size in the source pixel type.
-
-    Fed block by block (:class:`.plane_blocks.Block`); the first plane is copied, later planes
-    are combined with :func:`numpy.maximum`. A plane is complete when :meth:`end_plane` is
-    called after its blocks.
-    """
-
-    def __init__(self, shape: tuple[int, int], dtype: np.dtype) -> None:
-        """Hold nothing until the first block arrives."""
-        self.shape = (int(shape[0]), int(shape[1]))
-        self.dtype = np.dtype(dtype)
-        self.planes = 0
-        self._running: np.ndarray | None = None
-
-    def add_block(self, y: int, x: int, pixels: np.ndarray) -> None:
-        """Add one block of the current plane at row ``y``, column ``x``."""
-        if pixels.dtype != self.dtype:
-            raise ValueError(f"a block is {pixels.dtype}, not {self.dtype} as the volume")
-        if self._running is None:
-            self._running = np.empty(self.shape, dtype=self.dtype)
-        place = (slice(y, y + pixels.shape[0]), slice(x, x + pixels.shape[1]))
-        if self.planes == 0:
-            self._running[place] = pixels
-        else:
-            np.maximum(self._running[place], pixels, out=self._running[place])
-
-    def end_plane(self) -> None:
-        """Count the plane whose blocks were just added."""
-        self.planes += 1
-
-    def result(self) -> np.ndarray:
-        """Return the maximum over the planes added."""
-        if self._running is None or self.planes == 0:
-            raise ValueError("no plane was added")
-        return self._running
-
-
 @dataclass(frozen=True)
 class VolumePicture:
     """One rendered picture: ``kind`` is ``"plane"`` or ``"maximum"``."""
@@ -185,9 +150,14 @@ class VolumePicture:
 
 def _regions(choice: PlaneChoice, masks: Sequence[VolumeMask]) -> list:
     """Return the shown plane's mask regions, reduced; none when they cannot be drawn."""
-    if choice.reason not in (MIDDLE, NEAREST_MASK) or len(masks) > len(OVERLAY_PALETTE):
+    if choice.reason not in (MIDDLE, NEAREST_MASK) or _too_many(masks):
         return []
     return [reduce_array(np.asarray(mask.read(choice.z)) != 0)[0] for mask in masks]
+
+
+def _too_many(masks: Sequence[VolumeMask]) -> bool:
+    """Return True when the masks are more than the outline colours."""
+    return len(masks) > len(OVERLAY_PALETTE)
 
 
 def render_pictures(
@@ -213,7 +183,13 @@ def render_pictures(
                 if regions
                 else render_channel(shown, DISPLAY_ONLY)
             )
-            pictures.append(VolumePicture("plane", c, plane_label(choice, name), drawn))
+            label = plane_label(choice, name)
+            if _too_many(masks) and choice.reason in (MIDDLE, NEAREST_MASK):
+                label += (
+                    f" Outlines left out: {len(masks)} masks, more than the "
+                    f"{len(OVERLAY_PALETTE)} outline colours."
+                )
+            pictures.append(VolumePicture("plane", c, label, drawn))
             top = render_channel(reduce_array(maximum, undefined="nan")[0], DISPLAY_ONLY)
             label = projection_label(choice.z_count, name)
             pictures.append(VolumePicture("maximum", c, label, top))
