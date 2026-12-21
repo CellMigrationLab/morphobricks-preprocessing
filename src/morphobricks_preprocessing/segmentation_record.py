@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import unicodedata
 import uuid
 from collections.abc import Iterator
@@ -47,6 +48,8 @@ WRITE_LOCK_FILENAME = ".segmentation_write.lock"
 """The lock a writer holds in a type folder from the twin check to the published mask (the
 Cellpose writer, and a mask conversion from its collision check to its lineage line, #382). A
 dot-file, so the run's masks discovery skips it like the record's lock."""
+LOCK_POLL = 0.5
+"""Seconds between two tries of a held lock that :func:`hold_lock` is told to wait for."""
 DEVICES = ("cuda", "cpu", "mps")
 """The device the tool ran on, always stated (no silent fallback)."""
 STATUSES = ("written", "skipped", "failed")
@@ -455,25 +458,36 @@ def new_batch_id() -> str:
 
 
 @contextmanager
-def hold_lock(lock: Path, what: str) -> Iterator[None]:
-    """Hold the exclusive lock file ``lock`` for the block; refuse at once if it is held.
+def hold_lock(lock: Path, what: str, wait: float = 0.0) -> Iterator[None]:
+    """Hold the exclusive lock file ``lock`` for the block; refuse if it is held.
 
     The run's own lock (:func:`.lock_file.exclusive_lock`): created with ``O_CREAT | O_EXCL``,
-    removed at the end (also on an error) while it still names this writer, never waited on.
-    It protects the writers of one computer; a file system shared by several computers (a
-    Drive folder open in two Colab sessions) does not make the exclusive create reliable.
-    ``what`` names what is being written, for the refusal that names the holder.
+    removed at the end (also on an error) while it still names this writer. By default it is
+    never waited on: a held lock is refused at once. With ``wait`` (seconds, above 0) a held
+    lock is tried again every :data:`LOCK_POLL` seconds until ``wait`` has passed, then refused
+    the same way (#759: a finished time-lapse stack is not thrown away because another writer
+    briefly holds the lock). It protects the writers of one computer; a file system shared by
+    several computers (a Drive folder open in two Colab sessions) does not make the exclusive
+    create reliable. ``what`` names what is being written, for the refusal that names the holder.
     """
     lock.parent.mkdir(parents=True, exist_ok=True)
     stack = ExitStack()
-    try:
-        stack.enter_context(exclusive_lock(lock))
-    except LockHeldError as held:
-        raise SegmentationError(
-            f"{what} is being written by {held.holder.describe()} "
-            f"({held.path.name} exists). Wait for it to finish and write again; if no writer "
-            f"is running (it was killed), delete {held.path} yourself."
-        ) from None
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            stack.enter_context(exclusive_lock(lock))
+            break
+        except LockHeldError as held:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                waited = f" (waited {wait:g} s)" if wait > 0 else ""
+                raise SegmentationError(
+                    f"{what} is being written by {held.holder.describe()} "
+                    f"({held.path.name} exists){waited}. Wait for it to finish and write "
+                    f"again; if no writer is running (it was killed), delete {held.path} "
+                    "yourself."
+                ) from None
+            time.sleep(min(LOCK_POLL, left))
     with stack:
         yield
 

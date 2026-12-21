@@ -1,13 +1,10 @@
-"""MorphoBricks preprocessing brick: one exact histogram per channel of every plane.
-
-From Python, the dataset workflow is :mod:`.workflow` (``scan_dataset`` to ``preprocess_dataset``).
-"""
+"""MorphoBricks preprocessing: one exact histogram per channel of every plane (:mod:`.workflow`)."""
 
 from __future__ import annotations
 
 from importlib.metadata import PackageNotFoundError, version
 
-from . import settings, workflow
+from . import pixel_shapes, resolver_versions, settings, workflow
 from .axes import (
     AxisMapping,
     AxisReview,
@@ -85,21 +82,6 @@ from .discovery import (
     discover_experiment,
 )
 from .entry_errors import ENTRY_CODES, EntryError
-from .entry_record import (
-    ENTRY_FILENAME,
-    EntryIdentityWarning,
-    EntryResult,
-    brick_identity,
-    build_record,
-    check_entry_record,
-    check_output_place,
-    default_output,
-    identity_warning,
-    publish,
-    reuse_or_refuse,
-    staging_folder,
-    write_entry_record,
-)
 from .entry_settings import (
     SPEC_DEFAULTS,
     EntryDeclaration,
@@ -308,6 +290,16 @@ from .zarr_input import (
     open_ngff_labels,
     zarr_available,
 )
+
+# isort: off
+from .cross_brick_names import (
+    BINARY_MASK_POLICIES, ENTRY_FILENAME, PLACEHOLDER, EntryIdentityWarning, EntryResult,
+    InvalidSetting, MissingSetting, brick_identity, build_record, check_entry_record,
+    check_output_place, default_output, entry_error_json, entry_setting_invalid,
+    entry_setting_missing, identity_warning, output_files, publish, recorded_settings,
+    resolver_part, reuse_or_refuse, run_folder_part, source_part, staging_folder,
+    write_entry_record,
+)  # fmt: skip
 
 try:
     __version__ = version("morphobricks-preprocessing")
@@ -594,7 +586,14 @@ __all__ = [
     "preprocess_dataset",
     "register_dataset",
     "scan_dataset",
+    "pixel_shapes",
+    "resolver_versions",
     "settings",
     "validate_dataset",
     "workflow",
 ]
+__all__ += [  # declared by .cross_brick_names
+    "BINARY_MASK_POLICIES", "PLACEHOLDER", "InvalidSetting", "MissingSetting", "entry_error_json",
+    "entry_setting_invalid", "entry_setting_missing", "output_files", "recorded_settings",
+    "resolver_part", "run_folder_part", "source_part",
+]  # fmt: skip

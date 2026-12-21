@@ -84,6 +84,8 @@ jobs:
           python-version: "3.11"
       - name: The vendored gates are the Spec's at their pin
         run: python spec/tools/vendor_gates.py --into . --check
+      - name: The vendored changelog tool is the Spec's at its pin
+        run: python spec/tools/vendor_changelog.py --into . --check
 
   # Runs on every pull request: it takes under a minute and is the only job where the
   # code-identity tests check an installed (non-editable) package; they skip in the test job.

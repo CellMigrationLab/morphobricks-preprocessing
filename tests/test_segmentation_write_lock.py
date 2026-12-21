@@ -4,10 +4,12 @@ Fixtures and helpers are those of ``test_segmentation_handoff``.
 """
 
 import os
+import time
 
 import pytest
 import tifffile
 
+from morphobricks_preprocessing import segmentation_handoff as handoff
 from morphobricks_preprocessing.lock_file import exclusive_lock
 from morphobricks_preprocessing.segmentation_handoff import (
     WRITE_LOCK_FILENAME,
@@ -55,6 +57,18 @@ def test_a_held_write_lock_refuses_the_writer_in_both_modes(run, overwrite):
         files = [p for p in run.masks.rglob("*") if p.is_file()]
         assert files == [lock]  # nothing was written, and the other writer's lock stays
     assert not lock.exists()
+
+
+def test_a_2d_mask_never_waits_for_a_held_lock(run, monkeypatch):
+    monkeypatch.setattr(handoff, "STAGED_LOCK_WAIT", 5.0)  # only a finished time-lapse waits
+    fov = run.inputs.fovs()[0]
+    lock = run.masks / "Cells" / WRITE_LOCK_FILENAME
+    lock.parent.mkdir(parents=True)
+    with exclusive_lock(lock):
+        started = time.monotonic()
+        with pytest.raises(SegmentationError, match="is being written by process"):
+            write_mask(run.masks, "Cells", fov, labels_like(run, fov), run.inputs)
+        assert time.monotonic() - started < 2
 
 
 def test_a_default_writer_never_replaces_a_concurrent_overwriting_writers_mask(run, monkeypatch):

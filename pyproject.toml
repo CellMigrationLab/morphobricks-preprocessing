@@ -82,6 +82,9 @@ allow-direct-references = true
 [tool.hatch.build.targets.wheel]
 packages = ["src/morphobricks_preprocessing"]
 
+[tool.morphobricks.changelog]
+heading = "## v{version} ({date})"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
@@ -91,7 +94,7 @@ line-length = 100
 target-version = "py311"
 src = ["src", "tests", "tools"]
 # The vendored Spec files are byte-exact copies (tests/spec_fixtures/README.md).
-extend-exclude = ["tests/guard_fixtures", "tests/spec_fixtures", "tools/gates"]
+extend-exclude = ["tests/guard_fixtures", "tests/spec_fixtures", "tools/gates", "tools/changelog.py"]
 
 [tool.ruff.lint]
 select = [
@@ -173,6 +176,7 @@ baseline = "tools/code_rules_baseline.json"
 "morphobricks_preprocessing.entry_errors" = "pure"
 "morphobricks_preprocessing.entry_settings" = "io"
 "morphobricks_preprocessing.entry_record" = "io"
+"morphobricks_preprocessing.cross_brick_names" = "io"
 "morphobricks_preprocessing.notebook_entry_card" = "ui"
 "morphobricks_preprocessing.entry_declaration" = "io"
 "morphobricks_preprocessing.entry_identity" = "io"
@@ -226,6 +230,7 @@ baseline = "tools/code_rules_baseline.json"
 "morphobricks_preprocessing.testing_folder_states" = "orchestration"
 "morphobricks_preprocessing.tiff_colour" = "io"
 "morphobricks_preprocessing.tiff_axes" = "io"
+"morphobricks_preprocessing.tiff_incomplete" = "io"
 "morphobricks_preprocessing.svs_slide" = "io"
 "morphobricks_preprocessing.rgb_override" = "pure"
 "morphobricks_preprocessing.jpeg_stream" = "pure"
@@ -485,6 +490,8 @@ baseline = "tools/code_rules_baseline.json"
 "morphobricks_preprocessing.fingerprint" = "io"
 "morphobricks_preprocessing.narrow_ranges" = "pure"
 "morphobricks_preprocessing.recorded_sizes" = "pure"
+"morphobricks_preprocessing.pixel_shapes" = "pure"
+"morphobricks_preprocessing.resolver_versions" = "pure"
 "morphobricks_preprocessing.record_values" = "pure"
 "morphobricks_preprocessing.run_inputs" = "io"
 "morphobricks_preprocessing.run_inputs_window" = "io"
@@ -522,6 +529,7 @@ baseline = "tools/code_rules_baseline.json"
 "morphobricks_preprocessing.segmentation_cellpose_runtime" = "io"
 "morphobricks_preprocessing.segmentation_handoff" = "io"
 "morphobricks_preprocessing.segmentation_mask_stack" = "io"
+"morphobricks_preprocessing.segmentation_left_over" = "orchestration"
 "morphobricks_preprocessing.segmentation_record" = "io"
 "morphobricks_preprocessing.lock_file" = "io"
 "morphobricks_preprocessing.mask_conversion" = "io"

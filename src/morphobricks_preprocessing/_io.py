@@ -5,11 +5,10 @@ then moved over the target with :func:`os.replace`, so a reader never sees half 
 and an interrupted write leaves the earlier file as it was (contract §9). One function
 does it, so the rule is not copied per output file.
 
-A temporary file is created readable by its owner only, so before it replaces the target
-it is given the mode the file is to have (:func:`give_output_mode`): the mode of the file
-it replaces, kept as the user set it, or for a new file the mode a plain ``open()`` gives,
-``0666`` without the process's umask, so colleagues can read the results in a shared
-folder. On Windows, where files have no such modes, nothing is changed.
+The writer and the mode rule are the Spec's shared ones (``_brick_settings``): a temporary file
+is given the mode the file is to have (:func:`give_output_mode`) before it replaces the target:
+the mode of the file it replaces, or for a new file ``0666`` without the process's umask. On
+Windows, where files have no such modes, nothing is changed.
 """
 
 from __future__ import annotations
@@ -17,13 +16,9 @@ from __future__ import annotations
 import hashlib
 import os
 import shutil
-import stat
-import tempfile
-import threading
 from pathlib import Path
 
-_UMASK_LOCK = threading.Lock()
-"""Serialises reading the umask by setting it, the only portable way to read it."""
+from ._brick_settings import output_mode, write_atomic
 
 
 def write_text_atomic(
@@ -31,13 +26,15 @@ def write_text_atomic(
 ) -> Path:
     """Write UTF-8 text to ``path`` atomically, with the line endings as given.
 
+    The shared writer (:func:`morphobricks_preprocessing._brick_settings.write_atomic`, Spec
+    ADR 0011, owner D3); this adds only ``parents``.
+
     Parameters
     ----------
     path
         The file to write; replaced only once the whole text is written.
     text
-        The content. Line endings are written as they are (no translation), so a text
-        with LF line endings gives LF on every platform.
+        The content. Line endings are written as they are (no translation).
     parents
         Create the missing parent folders first.
     sync
@@ -51,70 +48,22 @@ def write_text_atomic(
     path = Path(path)
     if parents:
         path.parent.mkdir(parents=True, exist_ok=True)
-    handle, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    try:
-        with os.fdopen(handle, "w", newline="", encoding="utf-8") as stream:
-            stream.write(text)
-            if sync:
-                stream.flush()
-                os.fsync(stream.fileno())
-        give_output_mode(temporary, path)
-        os.replace(temporary, path)
-    except BaseException:
-        Path(temporary).unlink(missing_ok=True)
-        raise
-    return path
+    return write_atomic(path, text, sync=sync)
 
 
 def new_file_mode() -> int:
-    """Return the mode a plain ``open()`` gives a new file: ``0666`` without the umask.
-
-    Returns
-    -------
-    int
-        The permission bits, e.g. ``0o644`` with the usual umask ``022``.
-    """
-    return 0o666 & ~_umask()
-
-
-def _umask() -> int:
-    """Return the process's umask, reading it without changing it where the system can.
-
-    Linux gives it in ``/proc/self/status``. Elsewhere it is read by setting it, under a
-    lock; while it is set, it is the most restrictive one, so a file another thread
-    creates meanwhile is never more readable than asked.
-    """
-    try:
-        with open("/proc/self/status", encoding="ascii") as status:
-            for line in status:
-                if line.startswith("Umask:"):
-                    return int(line.split()[1], 8)
-    except (OSError, ValueError, IndexError):
-        pass
-    with _UMASK_LOCK:
-        umask = os.umask(0o077)
-        os.umask(umask)
-    return umask
+    """Return the mode a plain ``open()`` gives a new file: ``0666`` without the umask."""
+    return output_mode("/nonexistent-folder/new-file")  # no such file: the new-file rule
 
 
 def give_output_mode(temporary: str | os.PathLike, target: str | os.PathLike) -> None:
     """Give a temporary file the mode it is to have once it replaces ``target``.
 
-    Parameters
-    ----------
-    temporary
-        The finished temporary file.
-    target
-        The file it replaces: its mode is kept when it exists, else the mode a plain
-        ``open()`` would give (:func:`new_file_mode`). Nothing is changed on Windows.
+    The mode is the shared rule (:func:`morphobricks_preprocessing._brick_settings.output_mode`):
+    that of the file it replaces, else ``0666`` without the umask. Nothing is changed on Windows.
     """
-    if os.name != "posix":
-        return
-    try:
-        wanted = stat.S_IMODE(os.stat(target).st_mode)
-    except OSError:  # no such file (or a link to none): a new file
-        wanted = new_file_mode()
-    os.chmod(temporary, wanted)
+    if os.name == "posix":
+        os.chmod(temporary, output_mode(target))
 
 
 def free_space(path: str | os.PathLike) -> int | None:

@@ -15,7 +15,7 @@ import tempfile
 import pytest
 
 from draft_file_support import COUNTS, PATHS, complete, snapshot
-from morphobricks_preprocessing import _io as io_module
+from morphobricks_preprocessing import _brick_settings as io_module
 from morphobricks_preprocessing import design as design_module
 from morphobricks_preprocessing import discover_experiment
 from morphobricks_preprocessing.description import description_from_bytes

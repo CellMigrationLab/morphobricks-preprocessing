@@ -1,0 +1,65 @@
+"""Whether a TIFF stack that opens as one plane lost its end (masks #712, images #716).
+
+An interrupted copy or download of an uncompressed ImageJ or OME-TIFF stack (or a full disk) can
+still open, as its first plane alone: a 2-D image like any other. Its header shows what is
+missing: the link to a next page that is not in the file, or the ImageJ count of several planes
+over more pixels than the one page holds. A complete 2-D image whose description was copied from
+a stack has neither. Not noticed: an ImageJ stack with one page for all planes that ends less than
+one row of pixels after its first plane.
+"""
+
+from __future__ import annotations
+
+import struct
+
+import tifffile
+
+
+def lost_end(tif: tifffile.TiffFile) -> bool:
+    """Return whether an open TIFF file that reads as one plane should hold more.
+
+    Call it once the first series is read; it reads a few header bytes, no pixels. Errors from a
+    damaged header are left to the caller.
+    """
+    return _next_page_lost(tif) or _planes_lost(tif)
+
+
+def refuse_cut_stack(tif: tifffile.TiffFile, series: tifffile.TiffPageSeries) -> None:
+    """Refuse an image that reads as one plane (Y, X and samples) but lost its end.
+
+    :func:`.metadata.inspect_tiff` reports the file as unreadable then.
+
+    Raises
+    ------
+    ValueError
+        If the series holds one plane and :func:`lost_end` says more should follow.
+    """
+    axes, shape = str(series.axes), tuple(series.shape)
+    if any(n > 1 for a, n in zip(axes, shape, strict=True) if a not in "YXS"):
+        return
+    if lost_end(tif):
+        raise ValueError(
+            "the file is incomplete: it opens as one plane, but its header says more follow and "
+            "the end of the file is missing (an interrupted copy or download, or a full disk). "
+            "Copy or save it again"
+        )
+
+
+def _next_page_lost(tif: tifffile.TiffFile) -> bool:
+    """Return whether the last page read links to another one, which the file does not hold."""
+    size = tif.tiff.offsetsize
+    tif.filehandle.seek(tif.pages.next_page_offset)
+    link = tif.filehandle.read(size)
+    return len(link) < size or struct.unpack(tif.tiff.offsetformat, link)[0] != 0
+
+
+def _planes_lost(tif: tifffile.TiffFile) -> bool:
+    """Return whether an ImageJ file counts several planes and holds part of a second one."""
+    counts = tif.imagej_metadata
+    if not counts or max(int(counts.get(k, 1)) for k in ("slices", "frames", "channels")) < 2:
+        return False
+    page = tif.pages.first
+    ends = [o + n for o, n in zip(page.dataoffsets, page.databytecounts, strict=True)]
+    ends += [tag.valueoffset + tag.valuebytecount for tag in page.tags]
+    ends.append(tif.pages.next_page_offset + tif.tiff.offsetsize)
+    return tif.filehandle.size - max(ends) >= page.nbytes // max(page.imagelength, 1)

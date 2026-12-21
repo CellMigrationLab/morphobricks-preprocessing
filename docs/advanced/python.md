@@ -348,8 +348,10 @@ is on the [masks page](masks.md#he-tissue-masks).
 registered dataset with Cellpose (installed separately; never on the command line), its channels
 chosen by channel ID; the device is never replaced by the CPU. A time-lapse is segmented one
 time point at a time into one mask plane per time point (`TYX`; `plane_progress` is told each
-time point); an image with more than one Z plane fails. The complete example is on the
-[masks page](masks.md#cellpose), and the settings on the [settings page](settings.md).
+time point); an image with more than one Z plane fails. The result's `left_over` lists the hidden
+files a killed run left in the type's folder (`stray_backups` and
+`segmentation_left_over.stray_temporaries`; reported, never deleted). The complete example is on
+the [masks page](masks.md#cellpose), and the settings on the [settings page](settings.md).
 
 ## Calibration and conversion
 

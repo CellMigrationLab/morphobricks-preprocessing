@@ -44,7 +44,8 @@ from .segmentation_cellpose_run import (
     open_pinned,
     time_index,
 )
-from .segmentation_handoff import check_masks_folder, images_to_segment, stray_backups
+from .segmentation_handoff import check_masks_folder, images_to_segment
+from .segmentation_left_over import left_over_lines
 from .segmentation_record import SegmentationError, check_mask_type
 
 __all__ = [
@@ -537,9 +538,8 @@ class CellposeWorkflow:
         rows = [["Image", "Status", "Message"], *map(list, result.rows())]
         if result.stopped:
             self._show(_card("error", "The batch stopped early", (result.stopped,)))
-        if strays := stray_backups(self.masks_root, job.mask_type):  # reported, never deleted
-            names = ", ".join(p.name for p in strays)
-            self._show(_card("warn", f"Copies of earlier masks left by a stopped run: {names}"))
+        for line in left_over_lines(self.masks_root, job.mask_type):  # reported, never deleted
+            self._show(_card("warn", line))
         heading = f"<h4>Mask type {html.escape(job.mask_type)}</h4>" if titled else ""
         self._show(
             widgets.HTML(

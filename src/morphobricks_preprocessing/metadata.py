@@ -45,6 +45,7 @@ from .size_checks import (
 from .svs_slide import associated_images, series_issues
 from .tiff_axes import series_axes_from_metadata
 from .tiff_colour import colour_header
+from .tiff_incomplete import refuse_cut_stack
 from .validation import ValidationIssue, error, has_errors, plural
 from .zarr_input import (
     NgffError,
@@ -299,6 +300,7 @@ def inspect_tiff(path: str | os.PathLike, relative_path: str | None = None) -> T
             if not series:
                 raise ValueError("the file contains no image data")
             first, ignored = series[0], associated_images(tif, path.name)
+            refuse_cut_stack(tif, first)  # unreadable, not read as its first plane (#716)
             return TiffMetadata(
                 relative_path=relative_path,
                 readable=True,
