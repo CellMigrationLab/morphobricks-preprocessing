@@ -80,11 +80,6 @@ def nothing_read(monkeypatch):
     assert plane_channels.read_xyc_plane is not read
 
 
-def test_a_run_with_a_z_stack_is_still_not_opened(mixed):
-    with pytest.raises(RunInputsError, match="records Z-stacks"):
-        RunInputs.open(mixed.output_folder)
-
-
 # VC6, P64: plane statistics ----------------------------------------------------------------------
 
 

@@ -265,8 +265,7 @@ def test_a_z_stack_is_still_refused_by_the_run(tmp_path):
     assert not result.written and not (out / "run_manifest.json").exists()
 
 
-def test_a_recorded_volume_is_refused_before_anything_is_served(plane_run):
-    # A run of a later version, or an edited one: consistent, but not handed to a brick yet.
+def test_a_record_edited_into_volumes_is_refused_by_its_checks(plane_run):
     def volumes(data):
         for found in data["files"]:
             count = found["shape"][0]
@@ -280,8 +279,8 @@ def test_a_recorded_volume_is_refused_before_anything_is_served(plane_run):
 
     edited(plane_run, volumes)
     assert read_manifest(plane_run / "run_manifest.json").files[0].image_kind == "volume"
-    with pytest.raises(RunInputsError, match="records Z-stacks"):
-        RunInputs.open(plane_run)
+    with pytest.raises(ManifestFormatError, match="checks are not the ones its images give"):
+        RunInputs.open(plane_run)  # its warnings are still those of the plane images
     # Without tables ``image_qc`` is null, so only this rule tells a key left out from that.
     edited(plane_run, lambda data: data.pop("image_qc"))
     with pytest.raises(ManifestFormatError, match="incomplete: it has no 'image_qc'"):

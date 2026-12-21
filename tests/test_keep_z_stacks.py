@@ -6,9 +6,14 @@ stacks (or projects them), before any pixel is read; the choice is recorded and 
 
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pytest
+import tifffile
 
+import morphobricks_preprocessing as mp
+from consumer_tree import manifest_text, write_bundle
 from described_tree import main_described, run_described
 from morphobricks_preprocessing import (
     AxisMapping,
@@ -18,8 +23,10 @@ from morphobricks_preprocessing import (
     read_manifest,
     validate_dataset,
 )
+from morphobricks_preprocessing.consumer_request import ConsumerRequest
 from morphobricks_preprocessing.run import resume
 from morphobricks_preprocessing.run.modes import RunMode, run_mode
+from test_python_api import _strict_answers
 from volume_tree import write_ome
 
 A, B = "ctrl/rep1/a.ome.tif", "drug/rep1/b.ome.tif"
@@ -105,3 +112,55 @@ def test_keeping_changes_nothing_for_plane_images(tmp_path):
         manifest = read_manifest(out / "run_manifest.json")
         runs.append((manifest.z_handling, manifest.histogram_table_sha256))
     assert runs[0] == runs[1] and runs[0][0] is None and runs[0][1]
+
+
+def _mode(app, support, **more):
+    """A run that keeps the stacks, for a consumer with that ``volume_support``."""
+    text = manifest_text(volume_support=f'"{support}"', **more)
+    asked = ConsumerRequest("toolx", False, (("toolx", write_bundle(app, text)),))
+    return RunMode(consumer=asked, keep_z_stacks=True)
+
+
+def test_keeping_does_not_get_past_an_app_that_takes_no_volumes(tree, monkeypatch):
+    root, out = tree
+    with monkeypatch.context() as closed:
+        closed.setattr(resume, "_read_volume_between", lambda *a, **k: pytest.fail("a read"))
+        app = root.parent / "none"
+        refused = run_described(root, ZYX, output_folder=out, mode=_mode(app, "none"))
+    assert not refused.written
+    assert errors(refused.issues) == ["R_CONSUMER_DIMENSIONS_NOT_ALLOWED"]
+    (issue,) = [i for i in refused.issues if i.is_error]
+    assert issue.paths == (A, B) and "Tool X" in issue.message
+    taken = _mode(root.parent / "volumes", "volumes")
+    assert run_described(root, ZYX, output_folder=out, mode=taken).written
+
+
+def test_stacks_and_plane_images_together_are_kept_with_a_warning(tree):
+    root, out = tree
+    write_ome(root / "drug/rep2/c.ome.tif", np.ones((1, 16, 16), np.uint16), "ZYX")
+    given = {"mode": RunMode(keep_z_stacks=True), "missing_as_singleton": True}
+    result = run_described(root, ZYX, output_folder=out, **given)
+    assert result.written, errors(result.issues)
+    recorded = json.loads((out / "run_manifest.json").read_text(encoding="utf-8"))["checks"]
+    assert "W_MIXED_PLANES_AND_VOLUMES" in {check["code"] for check in recorded}
+    assert [f.z_count for f in RunInputs.open(out).fovs()] == [5, 4, 1]
+
+
+def test_a_strict_description_of_stacks_asks_for_no_choice(tmp_path):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    names = {"Channel": {"Name": ["DAPI", "Actin"]}}
+    for j in (1, 2):
+        path = root / "ctrl" / "repeat_1" / f"i{j}.ome.tif"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        data = np.full((3, 2, 16, 16), j, np.uint8)
+        tifffile.imwrite(
+            path, data, ome=True, photometric="minisblack", metadata={"axes": "ZCYX", **names}
+        )
+    scan = mp.scan_dataset(root, out)
+    answers = _strict_answers(scan, {"ctrl": ("DNA", "ACTIN")})
+    app = _mode(tmp_path / "app", "volumes").consumer
+    asked = {"consumer": app.consumer, "consumer_manifests": list(app.manifests)}
+    axes = AxisMapping("ZCYX", ("Z", "C", "Y", "X"))
+    for more in ({}, asked):
+        found = mp.describe_dataset(scan, answers, axes=axes, **more)
+        assert found.ready, (found.blockers, found.issues)

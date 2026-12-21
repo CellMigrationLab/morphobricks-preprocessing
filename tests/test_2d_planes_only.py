@@ -84,7 +84,7 @@ def test_a_named_z_stack_is_refused_from_its_header(tmp_path, route):
     issue = one(pre.metadata.issues, Z_STACK)  # before any role is confirmed
     assert issue.is_error and issue.paths == ("ctrl/r1/a.tif", "ctrl/r1/b.tif")
     assert "ctrl/r1/a.tif: 3 slices" in issue.message and "b.tif: 4 slices" in issue.message
-    assert "2-D planes" in issue.message and "project" in issue.action.lower()
+    assert "has not been chosen" in issue.message and "project" in issue.action.lower()
     result = run_described(root, AxisMapping("ZCYX", "ZCYX"), output_folder=out)
     assert not result.written and Z_STACK in errors(result.issues)
     # Nothing but the report: no table, no manifest.

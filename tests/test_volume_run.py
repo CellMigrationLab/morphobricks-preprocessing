@@ -115,7 +115,8 @@ def test_tables_of_an_earlier_plane_run_are_removed_when_it_becomes_all_volumes(
     as_time = AxisMapping("IYX", "TYX")  # read as time-lapses: plane images
     assert run_described(root, as_time, output_folder=out).written
     assert (out / "plane_histograms.parquet").exists() and (out / "image_qc.csv").exists()
-    result = run_described(root, AxisMapping("IYX", "ZYX"), output_folder=out)
+    kept = RunMode(keep_z_stacks=True)
+    result = run_described(root, AxisMapping("IYX", "ZYX"), output_folder=out, mode=kept)
     assert result.written
     assert not (out / "plane_histograms.parquet").exists()
     assert not (out / "image_qc.csv").exists()

@@ -1586,6 +1586,9 @@ Raised during review; to be decided before the milestones that need them:
     `RunInputs.open` refuses a manifest recording `shared: true`. Plain-stack masks with
     stated axes (`Cells=TYX`) remain and are checked against the image. (3) The other
     bricks are not changed: their own Z-plane policies stay as a second defence.
+    *Point (1) superseded (Spec ADR 0010 VZ32; Z-stack plan step Z3):* the user chooses, with no
+    default, to keep the stacks as volumes (`--keep-z-stacks`) or to project them; without a
+    choice the run stops with `z_stacks_not_chosen`.
 77. How is a Z-stack turned into a 2-D image deliberately (preprocessing #176)? *Decided
     (owner, 7 November 2026; contract §17, "Projected copies"):* by `convert`, not a new
     command: `convert EXP --to FOLDER --axes ROLES --project max|mean|sum [--z-range A:B]`
