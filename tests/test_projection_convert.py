@@ -64,11 +64,11 @@ def test_project_max_makes_a_z_stack_analysable(tmp_path):
     data = stack_experiment(exp)
     source = exp / NAMES[0]
     before = file_sha256(source)
-    # Without a projection the stack is still refused, by the check and by convert.
+    # Without a projection the check asks for a choice, and convert keeps every slice (VZ35).
     assert "z_stacks_not_chosen" in codes(preflight(exp, tmp_path / "o").metadata.issues)
-    refused = convert_experiment(exp, ZCYX, tmp_path / "plain")
-    assert not refused.written and "z_stacks_not_chosen" in codes(refused.issues)
-    assert not (tmp_path / "plain").exists() or not tree_files(tmp_path / "plain")
+    kept = convert_experiment(exp, ZCYX, tmp_path / "plain")
+    assert kept.written and kept.projected == ()
+    assert (tifffile.imread(tmp_path / "plain" / NAMES[0]) == data[NAMES[0]]).all()
 
     result = convert_experiment(exp, ZCYX, copies, projection=Projection("max"))
 

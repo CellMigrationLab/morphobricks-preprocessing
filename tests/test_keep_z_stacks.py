@@ -7,6 +7,7 @@ stacks (or projects them), before any pixel is read; the choice is recorded and 
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -23,10 +24,15 @@ from morphobricks_preprocessing import (
     read_manifest,
     validate_dataset,
 )
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.consumer_request import ConsumerRequest
+from morphobricks_preprocessing.physical_unit import layout_of
+from morphobricks_preprocessing.report_page_source import ReportSourceError, _qc_rows
 from morphobricks_preprocessing.run import resume
 from morphobricks_preprocessing.run.modes import RunMode, run_mode
+from morphobricks_preprocessing.run.preflight import preflight
 from test_python_api import _strict_answers
+from tiff_tree import write_plain
 from volume_tree import write_ome
 
 A, B = "ctrl/rep1/a.ome.tif", "drug/rep1/b.ome.tif"
@@ -135,15 +141,97 @@ def test_keeping_does_not_get_past_an_app_that_takes_no_volumes(tree, monkeypatc
     assert run_described(root, ZYX, output_folder=out, mode=taken).written
 
 
-def test_stacks_and_plane_images_together_are_kept_with_a_warning(tree):
+MIXED = "W_MIXED_PLANES_AND_VOLUMES"
+
+
+def test_a_stack_and_a_plane_image_of_one_folder_run_with_a_warning(tree, capsys):
+    """Never refused (VC11, VZ8, VZ34), and said at the check, at the run and in its record."""
     root, out = tree
-    write_ome(root / "drug/rep2/c.ome.tif", np.ones((1, 16, 16), np.uint16), "ZYX")
-    given = {"mode": RunMode(keep_z_stacks=True), "missing_as_singleton": True}
-    result = run_described(root, ZYX, output_folder=out, **given)
-    assert result.written, errors(result.issues)
+    write_ome(root / "drug/rep1/c.ome.tif", np.ones((1, 16, 16), np.uint16), "ZYX")
+    folders = [str(root), "--output", str(out), "--keep-z-stacks", "--missing-as-singleton"]
+    for command in ("check", "run"):
+        assert main_described([command, *folders]) == 0, capsys.readouterr().out
+        said = " ".join(capsys.readouterr().out.split())
+        assert "The run holds both 2 volumes (Z-stacks) and 1 plane image." in said
+        assert "Both kinds are in the same condition drug" in said and "MorphoFeature" in said
+        assert "Split it into two experiments, or project the stacks" in said
+        assert "Every plane is still analysed" not in said
+    assert "Wrote 1 plane to" in said
     recorded = json.loads((out / "run_manifest.json").read_text(encoding="utf-8"))["checks"]
-    assert "W_MIXED_PLANES_AND_VOLUMES" in {check["code"] for check in recorded}
+    assert MIXED in {check["code"] for check in recorded}
     assert [f.z_count for f in RunInputs.open(out).fovs()] == [5, 4, 1]
+
+
+def test_a_plain_stack_confirmed_as_depth_joins_a_unit_of_plane_images(tmp_path):
+    """The confirmed roles decide, not the header's letters (VC11, VZ34)."""
+    root, out = tmp_path / "exp", tmp_path / "out"
+    write_ome(root / A, np.ones((16, 16), np.uint16), "YX")
+    write_ome(root / "ctrl/rep1/b.ome.tif", np.ones((3, 16, 16), np.uint16), "ZYX")
+    layouts = [
+        layout_of(meta, roles).axes
+        for meta, roles in zip(preflight(root, out).metadata.files, ("YX", "ZYX"), strict=True)
+    ]
+    assert layouts == ["YX", "YX"]
+    meta = preflight(root, out).metadata.files[1]
+    assert layout_of(meta, ("C", "Y", "X")).axes == "CYX"  # other roles still count
+
+
+def test_a_run_of_stacks_only_says_that_no_statistics_were_computed(tree, capsys):
+    root, out = tree
+    assert main_described(["run", str(root), "--output", str(out), "--keep-z-stacks"]) == 0
+    said = capsys.readouterr().out
+    assert "No histograms or QC metrics were computed: every image is a volume" in said
+    assert "plane_histograms.parquet" not in said and "0 planes" not in said
+    assert "Every plane is still analysed" not in said and "different_plane_counts" not in said
+    assert not (out / "plane_histograms.parquet").exists()
+
+
+def test_checking_masks_afterwards_keeps_the_full_report_page(tree):
+    root, out = tree
+    masks = root.parent / "masks"
+    for path, z in ((A, 5), (B, 4)):
+        labels = np.zeros((z, 16, 16), np.uint16)
+        labels[:, 2:8, 2:8] = 1
+        write_ome(masks / "Nuclei" / path, labels, "ZYX")
+    given = {"masks_folder": masks, "mask_axes": {"Nuclei": "ZYX"}}
+    mode = RunMode(keep_z_stacks=True)
+    result = run_described(root, ZYX, output_folder=out, mode=mode, **given)
+    assert result.written, errors(result.issues)
+    page = out / "report.html"
+    before = page.read_text(encoding="utf-8")
+    assert main_described(["masks", "--output", str(out)]) == 0
+    after = page.read_text(encoding="utf-8")
+    assert "The full report is not available" not in after
+    assert after != before and len(after) > 0.8 * len(before)
+
+
+def test_a_missing_qc_table_of_a_plane_run_is_still_an_error():
+    state = {"state": "computed", "reason": None}
+    manifest = SimpleNamespace(image_qc=None, statistics_artifacts=state)
+    with pytest.raises(ReportSourceError, match="records no image QC table"):
+        _qc_rows(None, manifest, [])
+
+
+def test_the_mode_of_the_run_may_not_contradict_the_plan(tree):
+    """A plan that keeps the stacks, run with a mode that does not: the mode, given last, wins."""
+    root, out = tree
+    run_described(root, ZYX, output_folder=out)  # described
+    plan = plan_preprocessing(root, out, axes="ZYX", keep_z_stacks=True)
+    result = preprocess_dataset(plan, run_options={"mode": RunMode(keep_z_stacks=False)})
+    assert not result.written and errors(result.issues) == [CODE]
+
+
+def test_convert_without_a_projection_keeps_stacks_as_named_axis_copies(tmp_path):
+    """Spec ADR 0010 VZ35."""
+    root, copies = tmp_path / "exp", tmp_path / "copies"
+    pixels = np.arange(5 * 16 * 16, dtype=np.uint16).reshape(5, 16, 16)
+    write_plain(root / "ctrl/rep1/a.tif", pixels)
+    given = [str(root), "--to", str(copies), "--axes"]
+    assert main(["convert", *given, "ZYX"]) == 0
+    (copy,) = copies.rglob("a*.tif")
+    with tifffile.TiffFile(copy) as tif:
+        assert tif.series[0].axes == "ZYX"
+        assert (tif.asarray() == pixels).all()
 
 
 def test_a_strict_description_of_stacks_asks_for_no_choice(tmp_path):

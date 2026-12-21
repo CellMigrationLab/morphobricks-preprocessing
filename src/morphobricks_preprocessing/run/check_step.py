@@ -18,8 +18,10 @@ from ..axis_review import review_axes
 from ..chunk_counts import MissingChunks
 from ..discovery import check_output_folder, default_output_folder
 from ..discovery_report import RunOutcome, build_report, with_left_out
-from ..size_checks import Z_STACK_CODE
-from ..validation import ValidationIssue
+from ..image_names import position_id
+from ..manifest_checks import CheckedImage, compute_checks, mixed_text
+from ..size_checks import Z_STACK_CODE, role_plane_counts
+from ..validation import ValidationIssue, warning
 from .lock import OutputLockedError, lock_issue, output_lock
 from .newer_run import NewerRunRefused
 from .output_guard import output_masks_issues
@@ -78,6 +80,28 @@ def suggested_review(
     missing = [issue for issue in review.issues if issue.code in _MISSING_CODES]
     issues = sorted([*kept, *missing], key=lambda issue: not issue.is_error)
     return replace(fitted, metadata=replace(fitted.metadata, issues=tuple(issues))), review
+
+
+def mixed_kinds(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:
+    """Warn of volumes and plane images together, by the reviewed roles (ADR 0010 VZ31).
+
+    The places are named by their folders; the run names them by the description's IDs.
+    """
+    folders = {image: leaf.labels for leaf in pre.discovery.leaves for image in leaf.images}
+    found = []
+    for meta in pre.metadata.files:
+        path, mapping = meta.relative_path, review.file_mappings.get(meta.relative_path)
+        if mapping is None:
+            continue
+        labels = folders[path]
+        unit = (labels[0], "/".join(labels[:2]), "/".join(labels))
+        z_count = role_plane_counts(meta.shape, mapping.roles)["Z"]
+        found.append(CheckedImage((*labels, position_id(path)), path, z_count, (), unit))
+    return [
+        warning(check["code"], message, [i["path"] for i in check["images"]], action)
+        for check in compute_checks(found)
+        for message, action in [mixed_text(check)]
+    ]
 
 
 MISSING_AXES = "missing_axes"

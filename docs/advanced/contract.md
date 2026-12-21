@@ -1148,6 +1148,11 @@ no pixel size in micrometres*. The terminal shows it before the other messages a
 three images only; the reports name every one. `check` says in one line how many images have no size
 in micrometres, so that it can be stated before the run.
 
+When a run holds plane images and volumes, the report, the terminal and `check` give one warning,
+`W_MIXED_PLANES_AND_VOLUMES` (Spec ADR 0010 VZ31): how many of each, the conditions, biological
+repeats and imaging units holding both (`check` names the folders, the run the description's IDs),
+and the fix. It blocks nothing.
+
 ### 9.4 Staging, resume and publication
 
 | Topic | Rule |
@@ -1248,7 +1253,7 @@ the same number of channels (§2).
 | `non_square_pixels` | Warning | An image's recorded X and Y sizes are both known and differ by more than 1e-3 relative to the larger of the two in micrometres (`pixel_shapes.square_pixels`, owner decision D4: the API itself stays exact; a smaller difference is square, see `near_square_pixels`). The message names each image with both sizes. Bricks that measure lengths (perimeter, Feret diameter, axis lengths) refuse such an image; areas and intensities are exact. The run is not refused. |
 | `near_square_pixels` | Warning (a note) | An image's recorded X and Y sizes differ, but by 1e-3 or less relative to the larger (`|x - y| <= 1e-3 * max(x, y)`, for example 0.5 and 0.5004 µm): square pixels by owner decision D4. Every brick measures at both exact per-axis sizes and records both (B2), never at their mean. No action needed; no recorded value changes. |
 | `different_channel_counts` | Error | The number of channels differs between images of one folder (one acquisition): the `C` dimension, or the RGB samples `S` when there is no `C`; once the axis roles are confirmed, the length of the C axis (1 without one), which replaces the header's count. The images not having the folder's most common number are listed, with each number's image count. Folders may have different channels (§2); the images of one folder must not: move the others into a folder of their own or exclude them. A run names the same problem `R_UNIT_NOT_HOMOGENEOUS` (§2). |
-| `different_plane_counts` | Warning | The number of depth slices (`Z`), time points (`T`) or planes along any other dimension except X, Y, C and S differs between images. A missing dimension counts as 1. Channels are compared by `different_channel_counts`. Before the axis roles are confirmed (`check`, preflight) the axes each header names are compared, and a plain stack (its header names no axes, §2) is left out; once they are confirmed (`run`, the notebook's run, `AxisReview.combined_issues`) each image's depth slices and time points under its confirmed roles are compared instead, and the header version is dropped. An image whose confirmed roles contradict its header (an axis error, never read) is compared by its header. |
+| `different_plane_counts` | Warning | The number of time points (`T`) or planes along any other dimension except X, Y, Z, C and S differs between images. A Z-stack is left out: it has no statistics to pool. A missing dimension counts as 1. Channels are compared by `different_channel_counts`. Before the axis roles are confirmed (`check`, preflight) the axes each header names are compared, and a plain stack (its header names no axes, §2) is left out; once they are confirmed (`run`, the notebook's run, `AxisReview.combined_issues`) each image's time points under its confirmed roles are compared instead, and the header version is dropped. An image whose confirmed roles contradict its header (an axis error, never read) is compared by its header. |
 | `different_sizes` | Warning | The image width or height differs between images (TIFF and OME-Zarr). The other dimensions are compared by `different_plane_counts`. As for `different_plane_counts`, the header's Y and X before the roles are confirmed (a plain stack left out) and the confirmed Y and X after. |
 
 | Rule | Detail |

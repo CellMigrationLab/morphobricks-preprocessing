@@ -1,7 +1,7 @@
 """Image sizes and plane counts across the experiment (contract §11).
 
 The warnings ``different_sizes`` and ``different_plane_counts`` compare, for every image,
-its height and width and its numbers of depth slices, time points and planes along any
+its height and width and, but for a Z-stack, its numbers of time points and planes along any
 other dimension. :mod:`.metadata` measures each image by the letters its header names;
 after the axis review, :meth:`.axes.AxisReview.combined_issues` measures each image by its
 confirmed roles instead (issue #74): the header letters of a plain stack are only where its
@@ -19,7 +19,7 @@ from collections.abc import Callable, Hashable, Mapping, Sequence
 
 from .validation import ValidationIssue, agree, error, plural, warning
 
-_PLANE_NAMES = {"Z": "depth slices (Z)", "T": "time points"}
+_PLANE_NAMES = {"T": "time points"}
 """What the planes along each dimension are called in messages."""
 
 NOT_PLANE_AXES = frozenset("XYSC")
@@ -190,14 +190,15 @@ def plane_count_issues(counts: Mapping[str, Mapping[str, int]]) -> list[Validati
     ----------
     counts
         Planes along each dimension of each image, by relative path; a dimension an image
-        lacks counts as 1.
+        lacks counts as 1. A Z-stack is left out: it has no statistics to pool.
 
     Returns
     -------
     list of ValidationIssue
         The warning ``different_plane_counts``, or nothing.
     """
-    axes = sorted({axis for c in counts.values() for axis in c}, key=lambda a: ("ZT".find(a), a))
+    counts = {path: c for path, c in counts.items() if c.get("Z", 1) <= 1}
+    axes = sorted({axis for c in counts.values() for axis in c}, key=lambda a: (a != "T", a))
     descriptions: list[str] = []
     differing: list[str] = []
     for axis in axes:
@@ -219,7 +220,7 @@ def plane_count_issues(counts: Mapping[str, Mapping[str, int]]) -> list[Validati
             sorted(set(differing)),
             "No action needed if this is expected, for example time series of different "
             "lengths. Otherwise check that these images were acquired with the same "
-            "depth range and time points.",
+            "time points.",
         )
     ]
 

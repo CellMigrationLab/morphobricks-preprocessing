@@ -110,7 +110,7 @@ convert does not check the axis order against the image: look at a copy.""",
         "--missing-as-singleton",
         action="store_true",
         help="confirm that an image without a particular dimension has size 1 along it; "
-        "this does not enable analysis of multi-slice Z-stacks",
+        "it is not the choice to keep Z-stacks (run --keep-z-stacks)",
     )
     _add_folder_options(convert)
     _add_projection_options(convert)

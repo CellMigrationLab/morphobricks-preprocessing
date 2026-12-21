@@ -4,8 +4,9 @@
     with `--keep-z-stacks` on `check` and `run`, or `RunMode(keep_z_stacks=True)` in Python. The
     choice is recorded (`z_handling` `"kept"`) and a later run takes it over. Every plane is read
     once to check it. `RunInputs.open` serves the run: one plane by `z`, the whole volume, 3-D
-    masks. Stacks and plane images can be in one run (its manifest records the warning
-    `W_MIXED_PLANES_AND_VOLUMES`).
+    masks. Stacks and plane images can be in one run, also in one acquisition folder (Z is no
+    longer compared within a unit, Spec ADR 0010 VC11); `check`, the run and its manifest give the
+    warning `W_MIXED_PLANES_AND_VOLUMES`. `convert` without `--project` keeps the slices.
   - *What still stops.* Without a choice, `check` and `run` stop with `z_stacks_not_chosen`, which
     replaces `z_stack_not_supported`; there is no default, and `convert --project` still makes 2-D
     copies. The notebook offers only the projection. No histogram, normalization or QC metric is

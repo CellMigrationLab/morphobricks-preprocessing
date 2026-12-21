@@ -33,7 +33,7 @@ from ..manifest import (
     package_versions,
     write_manifest,
 )
-from ..manifest_checks import compute_checks, uncalibrated_text
+from ..manifest_checks import MIXED, compute_checks, mixed_text, uncalibrated_text
 from ..manifest_versions import MANIFEST_VERSION
 from ..manifest_volume import (
     ARTIFACTS_COMPUTED,
@@ -131,14 +131,14 @@ def _tables(
 
 
 def recorded_warnings(run: RunState, rows: Rows) -> list[ValidationIssue]:
-    """Return the run report's ``W_AXIS_UNCALIBRATED``: the manifest's own record, in words.
+    """Return the manifest's own ``checks`` in words, for the run report and summary.
 
-    One warning for the run, naming every image without a size (Spec ADR 0010 VZ30). It blocks
-    nothing.
+    One warning for the images without a size (Spec ADR 0010 VZ30) and one for a run of plane
+    images and volumes (VZ31). They block nothing.
     """
     found = compute_checks(checked_images(run.description.description, rows.entries.values()))
-    lacking = [check for check in found if check["code"] == AXIS_UNCALIBRATED]
-    return [_warning(check, *uncalibrated_text(check)) for check in lacking]
+    texts = {AXIS_UNCALIBRATED: uncalibrated_text, MIXED: mixed_text}
+    return [_warning(check, *texts[check["code"]](check)) for check in found]
 
 
 def _warning(check: dict, message: str, action: str) -> ValidationIssue:

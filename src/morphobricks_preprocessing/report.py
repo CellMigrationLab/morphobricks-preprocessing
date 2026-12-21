@@ -249,8 +249,11 @@ def run_summary(result: RunResult) -> str:
     """
     if not result.written:
         return _stopped_summary(result)
+    wrote = f"Wrote {plural(result.plane_count, 'plane')} to {result.csv_path}"
+    if not result.plane_count:  # a run of volumes only writes neither table (ADR 0010 VC1)
+        wrote = "No histograms or QC metrics were computed: every image is a volume (Z-stack)"
     lines = [
-        f"Wrote {plural(result.plane_count, 'plane')} to {result.csv_path}",
+        wrote,
         f"Run manifest: {result.manifest_path}",
         f"Report page: {result.output_folder / REPORT_HTML_FILENAME}",
     ]
