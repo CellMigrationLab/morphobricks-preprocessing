@@ -133,20 +133,28 @@ def test_an_archive_is_unpacked_afresh_on_every_fetch_never_trusted(tmp_path):
 
 def test_a_refused_archive_leaves_no_earlier_unpacked_folder(tmp_path):
     good = _zip(tmp_path / "Images.zip", {"a.tif": b"a"})
-    pv.unpack(_pinned(good, unpack=True), good)
+    pv.unpack(good)
     assert (tmp_path / "Images" / "a.tif").is_file()
     bad = _zip(tmp_path / "Images.zip", {"a.tif": b"a", "../escape.tif": b"b"})
     with pytest.raises(pv.FetchError, match="outside its folder"):
-        pv.unpack(_pinned(bad, unpack=True), bad)
+        pv.unpack(bad)
     assert not (tmp_path / "Images").exists()
+
+
+def test_an_archive_that_fails_its_crc_leaves_no_partial_folder(tmp_path):
+    # The first member is written before the second fails its CRC: the staging folder goes.
+    archive = _zip(tmp_path / "Images.zip", {"a.tif": b"a" * 64, "b.tif": b"B" * 64})
+    archive.write_bytes(archive.read_bytes().replace(b"B" * 64, b"C" * 64))
+    with pytest.raises(zipfile.BadZipFile, match="CRC"):
+        pv.unpack(archive)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["Images.zip"]
 
 
 @pytest.mark.parametrize("name", ["../escape.tif", "/abs.tif", "a/../../escape.tif"])
 def test_an_archive_member_outside_its_folder_is_refused_and_nothing_is_unpacked(tmp_path, name):
     archive = _zip(tmp_path / "bad.zip", {"ok.tif": b"a", name: b"b"})
-    pinned = _pinned(archive, unpack=True)
     with pytest.raises(pv.FetchError, match="outside its folder"):
-        pv.unpack(pinned, archive)
+        pv.unpack(archive)
     assert not (tmp_path / "bad").exists() and not (tmp_path / "escape.tif").exists()
 
 

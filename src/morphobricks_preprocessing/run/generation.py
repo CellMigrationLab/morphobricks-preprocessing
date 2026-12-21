@@ -80,11 +80,13 @@ MOVED_IN_ORDER = (
     REPORT_HTML_FILENAME,
 )
 """The files moved into place after the commit, in this order (the manifest is the commit)."""
-REMOVABLE = (MASK_REPORT_FILENAME, EARLIER_FILENAME)
+REMOVABLE = (MASK_REPORT_FILENAME, EARLIER_FILENAME, OUTPUT_FILENAME, IMAGE_QC_FILENAME)
 """The only output files a publication may remove (#398): a record naming any other entry is
-refused, never followed, so a damaged or edited record cannot remove another file. The
+refused, never followed, so a damaged or edited record cannot remove another file; nor can
+it remove a file it publishes itself (it would delete the table it just moved in). The
 schema version 5 ``plane_histograms.csv`` of an earlier run is removed when a run publishes
-``plane_histograms.parquet`` (Spec ADR 0008), so no table of another generation is left."""
+``plane_histograms.parquet`` (Spec ADR 0008), so no table of another generation is left. A run
+whose every image is a volume removes both tables of an earlier run (ADR 0010 VC1, P99, Z2)."""
 
 
 class PublicationIncompleteError(RuntimeError):
@@ -158,8 +160,11 @@ def _commit(
     names = [name for name in (*MOVED_IN_ORDER, MANIFEST_FILENAME) if (staged / name).exists()]
     if MANIFEST_FILENAME not in names:
         raise ValueError("a generation needs its manifest")
-    if _not_removable(removes):
-        raise ValueError(f"a generation removes only {', '.join(REMOVABLE)}, not {removes!r}")
+    if _not_removable(removes, names):
+        raise ValueError(
+            f"a generation removes only {', '.join(REMOVABLE)} and never a file it publishes, "
+            f"not {removes!r}"
+        )
     for name in names:
         _flush(staged / name)
     record = {
@@ -327,13 +332,14 @@ def _finish_committed(output: Path, staged: Path) -> None:
     record = _record(staged)
     if record is None:  # never read as "removes nothing": nothing is moved without it
         raise PublicationIncompleteError(_uncertain_message(output, staged, "cannot be read"))
-    wrong = _not_removable(record["removes"])
+    wrong = _not_removable(record["removes"], record["files"])
     if wrong:
         raise PublicationIncompleteError(
             f"The new results are published ({MANIFEST_FILENAME} names them), but the record "
             f"{staged / PUBLICATION_RECORD} cannot remove {', '.join(map(repr, wrong))}: a run "
-            f"removes only {', '.join(REMOVABLE)}. Nothing was moved or removed. The record was "
-            "damaged or edited: look at it, then delete the folder "
+            f"removes only {', '.join(REMOVABLE)}, never a file it publishes. Nothing was "
+            "moved or removed. The record was damaged or edited: look at it, then delete the "
+            "folder "
             f"{staged} yourself and run again."
         )
     try:
@@ -520,9 +526,18 @@ def _record(staged: Path) -> dict | None:
     return data
 
 
-def _not_removable(removes: Iterable[object]) -> list[object]:
-    """Return the entries of a removal list that are not names of :data:`REMOVABLE`."""
-    return [name for name in removes if not isinstance(name, str) or name not in REMOVABLE]
+def _not_removable(removes: Iterable[object], published: Iterable[str]) -> list[object]:
+    """Return the entries of a removal list that a publication may not remove.
+
+    Those not named in :data:`REMOVABLE`, and those naming a file the same publication
+    publishes (it would remove what it just moved in).
+    """
+    kept = set(published)
+    return [
+        name
+        for name in removes
+        if not isinstance(name, str) or name not in REMOVABLE or name in kept
+    ]
 
 
 def _flush(path: Path) -> None:
