@@ -425,10 +425,15 @@ def test_the_batch_summary_reports_stray_backups_and_deletes_none(cells):
     folder.mkdir(parents=True)
     stray = folder / ".a.tif.previous.k3j2h1"  # left by a killed overwrite
     stray.write_bytes(b"earlier")
+    unfinished = folder / ".b.tif.z9y8x7.tmp"  # left by a killed write (#760)
+    unfinished.write_bytes(b"x" * 2048)
     run_cell(cells.ns, BATCH)
     shown = cells.ns["workflow"].shown
     assert any("Copies of earlier masks" in card and stray.name in card for card in shown)
-    assert stray.read_bytes() == b"earlier"
+    assert any(
+        "Unfinished masks" in card and f"{unfinished.name} (2.0 KiB)" in card for card in shown
+    )
+    assert stray.read_bytes() == b"earlier" and unfinished.stat().st_size == 2048
 
 
 def test_a_preview_names_an_image_of_the_run_or_is_refused(cells):
