@@ -347,6 +347,21 @@ def test_an_index_is_read_as_the_xml_integer_it_is(name, zero, read):
     assert plane_steps(pixels) == ((10, 10, 10) if read else None)
 
 
+def test_a_malformed_frame_number_refuses_the_times_even_beside_a_complete_set():
+    """A plane whose TheT is no integer contradicts the others: nothing is read from them."""
+    from xml.etree import ElementTree
+
+    pixels = ElementTree.fromstring(
+        '<Pixels SizeT="2">'
+        + "".join(
+            f'<Plane TheC="0" TheZ="0" TheT="{t}" DeltaT="{d}"/>'
+            for t, d in ((0, 0), (1, 10), ("1_0", 5))
+        )
+        + "</Pixels>"
+    )
+    assert plane_steps(pixels) is None
+
+
 def test_an_untrusted_size_t_allocates_nothing_in_proportion():
     """jj-B1: SizeT is read from the file, so it must never size a list."""
     import tracemalloc

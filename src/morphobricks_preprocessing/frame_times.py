@@ -52,8 +52,10 @@ def plane_steps(pixels: Element) -> tuple[float, float, float] | None:
         if plane.tag.rsplit("}", 1)[-1] != "Plane" or "DeltaT" not in plane.attrib:
             continue
         channel, depth, frame = (_integer(plane.get(name)) for name in ("TheC", "TheZ", "TheT"))
-        if frame is None or channel != 0 or depth != 0:
+        if channel != 0 or depth != 0 or plane.get("TheT") is None:
             continue  # the OME schema requires all three: a plane without one is not timed
+        if frame is None:
+            return None  # a frame number that is not an integer
         factor = SECONDS.get(_TIME_UNITS.get(plane.get("DeltaTUnit", "s"), ""))
         try:
             value = float(plane.get("DeltaT"))
