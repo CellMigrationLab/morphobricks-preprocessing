@@ -145,7 +145,7 @@ def _drawn(evidence: Mapping, item: object, path: str, paths: Mapping) -> tuple[
 
 def _picture(item: StackPicture, png: bytes | None, reason: str = "") -> Picture:
     """Return a listed picture as the page shows any other."""
-    shot = Shot(item.key, item.path, (item.channel,), item.path, item.masks)
+    shot = Shot(item.key, item.path, (item.channel,), item.path)  # the label names the masks
     return Picture(shot, png, reason=reason, note=item.label)
 
 

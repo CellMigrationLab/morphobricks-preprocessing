@@ -18,7 +18,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 
-from .manifest_checks import MIXED
+from .manifest_checks import MIXED, mixed_text
 from .manifest_files import FileEntry
 from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .recorded_sizes import STATED
@@ -82,8 +82,8 @@ def stacks_section(inputs: PageInputs) -> Section | None:
         "time point, and all of them could be read. This says that the files open, not that the "
         "recording is complete or good."
     )
-    if flat:
-        body += _note(_mixed_text(inputs, len(stacks), flat))
+    if both := _mixed(inputs):
+        body += _note(" ".join(mixed_text(both)))
     body += _note(_next_tool(inputs))
     body += table_html(
         ("Z-stack", "Z planes", "Z step", "Z step from", "time points", "channels", "planes read",
@@ -144,26 +144,9 @@ def _next_tool(inputs: PageInputs) -> str:
     )
 
 
-def _mixed_text(inputs: PageInputs, stacks: int, flat: int) -> str:
-    """Return what a run with both kinds of image means, and where both occur."""
-    recorded = [c for c in inputs.manifest.checks or () if c["code"] == MIXED]
-    words = {
-        "condition": "condition",
-        "biological_repeat": "biological repeat",
-        "imaging_unit": "folder",
-    }
-    places = [
-        f"{words[p['level']]} {' / '.join(p['key'])}"
-        for c in recorded
-        for p in c["places"]
-        if p["level"] in words
-    ]
-    text = (
-        f"This run holds both {plural(stacks, 'Z-stack')} and {plural(flat, 'plane image')}. Only "
-        "the plane images have histograms and image quality measures, and a tool may refuse a "
-        "run that holds both."
-    )
-    return text + (f" Both are in: {named(places)}." if places else "")
+def _mixed(inputs: PageInputs) -> dict | None:
+    """Return the run's recorded check of plane images and Z-stacks together, if it holds both."""
+    return next((c for c in inputs.manifest.checks or () if c["code"] == MIXED), None)
 
 
 def _picture_list(inputs: PageInputs) -> str:
@@ -205,10 +188,12 @@ def stacks_overview(inputs: PageInputs) -> tuple[str, str, str, str] | None:
             "in the table under Z-stacks, in All the details."
         )
     intro = (
-        "To recognise each Z-stack: one plane, and the maximum projection (the brightest value "
-        "through all its planes). For orientation only: nothing was measured on them, and each "
-        "picture has its own display range."
+        "To recognise each Z-stack, at its first time point: one plane, and the maximum "
+        "projection (the brightest value through all its planes). For orientation only: nothing "
+        "was measured on them, and each picture has its own display range."
     )
+    if any(p.masks for p in inputs.stacks.pictures):
+        intro += " Masks are drawn in colour on the plane, not on the maximum projection."
     return OVERVIEW, "Z-stacks: one plane and the maximum projection", intro, body
 
 
@@ -224,6 +209,11 @@ def stacks_cards(inputs: PageInputs) -> tuple[list[Action], set[str]]:
     if lacking := _without_z_step(stacks):
         found.append(_z_step_card(lacking, len(stacks)))
         told.add(AXIS_UNCALIBRATED)  # missing X or Y sizes have their own card (report_page_size)
+    if both := _mixed(inputs):
+        said, step = mixed_text(both)
+        title = "This run holds both Z-stacks and plane images"
+        found.append(Action("check", title, said, (step,), "", (SECTION, "data")))
+        told.add(MIXED)
     outlined = [
         p.key
         for p in inputs.stacks.pictures
