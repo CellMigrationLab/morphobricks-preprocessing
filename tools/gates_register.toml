@@ -219,11 +219,6 @@ home = "morphobricks_preprocessing.notebook_plots"
 value = 0.5
 
 [[constants]]
-name = "SQUARE_TOLERANCE"
-home = "morphobricks_preprocessing.pixel_size_checks"
-value = 0.001
-
-[[constants]]
 name = "FLOW_ITERATIONS"
 home = "morphobricks_preprocessing.segmentation_cellpose_settings"
 value = 200
