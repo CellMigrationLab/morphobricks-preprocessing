@@ -16,6 +16,7 @@ from morphobricks_preprocessing import plane_channels as channels_module
 from morphobricks_preprocessing import prefill_mapping, tiff_pieces
 from morphobricks_preprocessing.plane_binning import Binning
 from morphobricks_preprocessing.plane_channels import read_xyc_plane, xyc_plane_memory
+from morphobricks_preprocessing.plane_memory import PIECE_COPIES
 from morphobricks_preprocessing.planes import (
     PlaneMemoryError,
     _layout,
@@ -319,7 +320,7 @@ def test_the_estimate_bounds_every_kind_of_piece(tmp_path, codec, predictor, dty
             tracemalloc.stop()
             piece = int(np.prod(page.chunks)) * data.itemsize
             # 16 KiB: the predictor's row and Python's own objects (counted in OPEN_BYTES)
-            bound = encoded + channels_module.PIECE_COPIES * piece + 2**14
+            bound = encoded + PIECE_COPIES * piece + 2**14
             assert peak <= bound, (index, peak, bound)
     if codec == "packbits":
         return  # refused by this read (issue #356)

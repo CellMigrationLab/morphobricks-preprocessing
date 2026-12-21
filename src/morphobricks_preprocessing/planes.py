@@ -501,8 +501,9 @@ def read_plane(
     with _open(path) as tif:
         series = tif.series[0]
         layout = _layout(series, mapping, path, Binning(histogram=False), memory_limit)
-        reblock = _tiff_reblock(series, mapping, path)
-        layout = _whole_or_preview(layout, path, preview, reblock, piece_limit)
+        layout = _whole_or_preview(
+            layout, path, preview, _tiff_reblock(series, mapping, path), piece_limit
+        )
         return _whole_or_reduced(_read_one(series, layout, mapping, path, wanted), layout)
 
 
