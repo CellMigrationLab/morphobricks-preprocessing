@@ -331,23 +331,39 @@ def _parsed_checked(data: bytes) -> Mapping[str, Mapping]:
         return {}
 
 
-def trusted_folder(manifest: object, masks_root: str | os.PathLike | None) -> str | None:
+def trusted_folder(
+    manifest: object,
+    masks_root: str | os.PathLike | None,
+    experiment_root: str | os.PathLike | None = None,
+) -> str | None:
     """Return the masks folder a recorded mask check may stand for, or None (jf-B1).
 
-    That is the folder the run recorded (manifest ``masks.folder``), and only when it is the
-    folder the masks are now read from (``masks_root``): a mask check is trusted only when
-    its own folder, the recorded folder and the actual folder agree (owner, 20 December 2026:
-    strict relocation trust). A masks folder given elsewhere leaves every mask ``not yet
-    checked``, so the mask step is run on it. Never raises.
+    That is the folder the run recorded (manifest ``masks.folder``), when the masks are now
+    read (``masks_root``) from that same folder, or from a folder that moved together with
+    the experiment: the masks folder sits, relative to the experiment folder read now
+    (``experiment_root``), where the recorded one sat relative to the recorded experiment
+    (manifest ``experiment_root``). A whole experiment moved or copied with its masks (to
+    another disk, to Colab) so keeps its mask checks (owner, 21 December 2026). A masks folder
+    given anywhere else leaves every mask ``not yet checked``, so the mask step is run on it
+    (strict relocation trust, owner, 20 December 2026). The check still counts only for the
+    file fingerprints it recorded (:func:`file_status`), and the run's own integrity checks
+    (changed files, links) apply wherever the folders are. Never raises.
     """
     recorded = (getattr(manifest, "masks", None) or {}).get("folder")
     if recorded is None or masks_root is None:
         return None
     try:
-        same = Path(recorded).resolve() == Path(masks_root).resolve()
+        now = Path(masks_root).resolve()
+        if Path(recorded).resolve() == now:
+            return recorded
+        was_root = getattr(manifest, "experiment_root", None)
+        if experiment_root is None or was_root is None:
+            return None
+        was = Path(os.path.relpath(recorded, was_root))
+        moved = Path(os.path.relpath(now, Path(experiment_root).resolve()))
     except (OSError, RuntimeError, TypeError, ValueError):
         return None
-    return recorded if same else None
+    return recorded if was == moved else None
 
 
 def file_status(
