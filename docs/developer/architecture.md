@@ -143,7 +143,9 @@ comparability and declared masks. Nothing is guessed from names.
   `zarr_missing` counts its chunks with no file, #739), `frame_intervals` for the time between
   frames (`frame_times` reads OME `DeltaT`, #749), `tiff_axes` and `ome_header` for the axes
   and channel names the metadata states, `physical_sizes` for OME, ImageJ and OME-NGFF pixel
-  sizes, and `svs_slide` for the Aperio SVS baseline rule and `MPP` (contract §2). `dataset` checks the folder balance and repeats (contract §11).
+  sizes, and `svs_slide` for the Aperio SVS baseline rule and `MPP` (contract §2). Shared
+  with the bricks (contract §16): `pixel_shapes` (square pixels from a run's recorded sizes, D4,
+  B1, B2) and `resolver_versions` (a resolver version range within one major, R1). `dataset` checks the folder balance and repeats (contract §11).
 - **Axes.** `axes.AxisMapping` is prefilled from the axes the metadata names and confirmed by the
   user for the experiment; `axis_review.review_axes` resolves it per file and
   `axis_check` reports disagreements with the header. `dataset_run.resolve_axes` decides the
