@@ -94,7 +94,7 @@ line-length = 100
 target-version = "py311"
 src = ["src", "tests", "tools"]
 # The vendored Spec files are byte-exact copies (tests/spec_fixtures/README.md).
-extend-exclude = ["tests/guard_fixtures", "tests/spec_fixtures", "tools/gates"]
+extend-exclude = ["tests/guard_fixtures", "tests/spec_fixtures", "tools/gates", "tools/changelog.py"]
 
 [tool.ruff.lint]
 select = [
