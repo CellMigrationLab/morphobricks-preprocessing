@@ -22,7 +22,6 @@ For standalone Python or command-line use, install into a Python 3.11 or newer e
 python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.3"
 ```
 
-Upcoming release: v0.11.3 is not tagged yet (the latest tag is v0.11.2).
 
 For optional dependencies, including OME-Zarr support, see [Installation in detail](advanced/installation.md).
 

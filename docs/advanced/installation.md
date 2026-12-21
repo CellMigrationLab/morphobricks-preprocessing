@@ -12,7 +12,6 @@ new Python virtual environment. JupyterLab is not required for command-line use.
 python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.3"
 ```
 
-Upcoming release: v0.11.3 is not tagged yet (the latest tag is v0.11.2).
 
 For OME-Zarr images or the H&E tissue mask, install the extras too:
 
