@@ -5,8 +5,9 @@ is everything the tool's notebook needs from preprocessing, with numpy and tifff
 imports no segmentation tool (contract §15.5):
 
 - :func:`images_to_segment`: the run's images that have no mask of a mask type yet;
-- :func:`stray_backups`: hidden copies of earlier masks left by a killed overwrite (reported,
-  never deleted);
+- :func:`stray_backups`: hidden copies of earlier masks left by a killed overwrite, and
+  :func:`stray_temporaries`: unfinished hidden masks left by a killed write (#760; both
+  reported, never deleted);
 - :func:`segmentation_input`: the channels asked for **by canonical channel ID**, as a
   ``(C, Y, X)`` array of the stored values in the order asked, never by position;
 - :func:`mask_path` and :func:`write_mask`: one label image per image at
@@ -27,6 +28,7 @@ wrong labels are refused before anything is written.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import tempfile
 from collections.abc import Callable
@@ -62,6 +64,13 @@ from .segmentation_record import (
     hold_lock,
 )
 from .zarr_input import is_zarr_name
+
+STAGED_LOCK_WAIT = 120.0
+"""Seconds a finished time-lapse stack waits for the type's write lock before it is refused
+(#759): segmenting it may have taken an hour, so another writer's brief hold does not throw it
+away. A 2-D mask is written under the lock and never waits."""
+_TEMPORARY = re.compile(r"\..+\.tiff?\..+\.tmp", re.IGNORECASE)
+"""A hidden mask being written: ``.<name>.tif.<random>.tmp`` (:func:`write_mask`)."""
 
 
 def images_to_segment(
@@ -279,7 +288,8 @@ def write_mask(
         without ``overwrite`` (or another TIFF of the same name); a masks folder inside the
         experiment or the output folder; a mask type that differs only in case from an entry of
         the masks folder (#459); or another writer holding the type's write lock
-        (``<masks>/<type>/.segmentation_write.lock``), which is refused at once and names the
+        (``<masks>/<type>/.segmentation_write.lock``), which is refused at once (a finished
+        time-lapse stack first waits up to :data:`STAGED_LOCK_WAIT` seconds) and names the
         holder; or a rollback that could not restore or remove the mask (naming the files).
     """
     target = mask_path(masks_root, mask_type, fov)
@@ -294,7 +304,11 @@ def write_mask(
     if data is None:
         staged = stage_stack(target, labels, fov.t_count, shape, fov.relative_path)
     try:
-        with hold_lock(type_folder / WRITE_LOCK_FILENAME, f"The {mask_type} masks in {masks_root}"):
+        with hold_lock(
+            type_folder / WRITE_LOCK_FILENAME,
+            f"The {mask_type} masks in {masks_root}",
+            0.0 if staged is None else STAGED_LOCK_WAIT,  # a finished stack waits (#759)
+        ):
             # one writer per type for the twin check, the claim and the publish, in both modes
             _refuse_twins(inputs, masks_root, mask_type, fov, target, overwrite)
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -381,6 +395,21 @@ def stray_backups(masks_root: str | os.PathLike, mask_type: str) -> tuple[Path, 
     check_mask_type(mask_type)
     folder = Path(masks_root, mask_type)
     return tuple(sorted(folder.rglob(".*.previous.*"))) if folder.is_dir() else ()
+
+
+def stray_temporaries(masks_root: str | os.PathLike, mask_type: str) -> tuple[Path, ...]:
+    """Return the hidden ``.<name>.tif.<random>.tmp`` files left in the type's folder (#760).
+
+    A process killed while a mask was being written (a time-lapse is staged plane by plane, for
+    up to an hour) leaves its unfinished file; the masks step skips dot-files and the image is
+    segmented again, but the file stays. They are only reported, never deleted: a writer that
+    is still running has one too.
+    """
+    check_mask_type(mask_type)
+    folder = Path(masks_root, mask_type)
+    if not folder.is_dir():
+        return ()
+    return tuple(sorted(p for p in folder.rglob(".*.tmp") if _TEMPORARY.fullmatch(p.name)))
 
 
 def _keep_backup(target: Path) -> Path:

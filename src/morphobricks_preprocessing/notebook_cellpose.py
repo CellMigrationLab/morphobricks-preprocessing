@@ -36,6 +36,7 @@ from .notebook_progress import Wait, progress_html
 from .notebook_stop import CellStop
 from .notebook_style import STYLE_CSS, table, tiles
 from .open_checks import Checking, quiet
+from .planes import format_bytes
 from .run_inputs import Fov, RunInputs
 from .segmentation_cellpose_run import (
     channel_layouts,
@@ -44,7 +45,12 @@ from .segmentation_cellpose_run import (
     open_pinned,
     time_index,
 )
-from .segmentation_handoff import check_masks_folder, images_to_segment, stray_backups
+from .segmentation_handoff import (
+    check_masks_folder,
+    images_to_segment,
+    stray_backups,
+    stray_temporaries,
+)
 from .segmentation_record import SegmentationError, check_mask_type
 
 __all__ = [
@@ -540,6 +546,15 @@ class CellposeWorkflow:
         if strays := stray_backups(self.masks_root, job.mask_type):  # reported, never deleted
             names = ", ".join(p.name for p in strays)
             self._show(_card("warn", f"Copies of earlier masks left by a stopped run: {names}"))
+        if temporaries := stray_temporaries(self.masks_root, job.mask_type):  # never deleted
+            names = ", ".join(f"{p.name} ({_size(p)})" for p in temporaries)
+            self._show(
+                _card(
+                    "warn",
+                    f"Unfinished masks left by a stopped run (delete them once no run is "
+                    f"writing): {names}",
+                )
+            )
         heading = f"<h4>Mask type {html.escape(job.mask_type)}</h4>" if titled else ""
         self._show(
             widgets.HTML(
@@ -577,6 +592,14 @@ def _diameter(settings: cp.Settings) -> str:
     if settings.diameter is not None:
         return f"{settings.diameter:g} pixels"
     return "blank = " + cp.NATIVE_SCALE
+
+
+def _size(path: Path) -> str:
+    """Return the size of ``path`` for a message, or say it is gone (its writer finished)."""
+    try:
+        return format_bytes(path.stat().st_size)
+    except OSError:
+        return "gone"
 
 
 def _named(exc: BaseException) -> str:

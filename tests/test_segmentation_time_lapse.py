@@ -10,6 +10,8 @@ image with Z > 1 is still refused.
 from __future__ import annotations
 
 import dataclasses
+import threading
+import time
 
 import numpy as np
 import pytest
@@ -18,12 +20,17 @@ import tifffile
 import morphobricks_preprocessing as mp
 from cellpose_stub import install
 from morphobricks_preprocessing import segmentation_cellpose as cp
+from morphobricks_preprocessing import segmentation_handoff as handoff
+from morphobricks_preprocessing import segmentation_record as record
 from morphobricks_preprocessing import workflow as wf
+from morphobricks_preprocessing.lock_file import exclusive_lock
 from morphobricks_preprocessing.notebook_cellpose import CellStop
 from morphobricks_preprocessing.segmentation_handoff import (
     images_to_segment,
     mask_path,
     resolve_segmentation,
+    stray_backups,
+    stray_temporaries,
     write_mask,
 )
 from morphobricks_preprocessing.segmentation_mask_stack import stage_stack, time_points
@@ -253,3 +260,98 @@ def test_the_notebook_previews_a_chosen_time_point_and_segments_every_one(lapse,
     assert workflow.result.counts()["written"] == len(IMAGES)
     assert [int(c.x[0, 0, 0]) for c in lapse.stub.calls] == [10, 20, 30] * len(IMAGES)
     assert tifffile.imread(lapse.masks / "Nuclei" / IMAGES[0]).shape == (TIMES, SIZE, SIZE)
+
+
+# A finished stack waits for a briefly held write lock (#759) -----------------------------------
+
+
+def _held_by_another_writer(lock, release):
+    """Hold ``lock`` in a thread until ``release`` is set; return the thread, once it holds it."""
+    holding = threading.Event()
+
+    def other_writer():
+        with exclusive_lock(lock):
+            holding.set()
+            release.wait(10)
+
+    thread = threading.Thread(target=other_writer)
+    thread.start()
+    assert holding.wait(5)
+    return thread
+
+
+def test_a_finished_stack_waits_for_a_write_lock_released_within_the_bound(lapse, monkeypatch):
+    monkeypatch.setattr(handoff, "STAGED_LOCK_WAIT", 10.0)
+    monkeypatch.setattr(record, "LOCK_POLL", 0.05)
+    inputs = mp.RunInputs.open(lapse.out)
+    fov = inputs.fovs()[0]
+    lock, release = lapse.masks / "Nuclei" / WRITE_LOCK_FILENAME, threading.Event()
+    lock.parent.mkdir(parents=True)
+    thread = _held_by_another_writer(lock, release)
+
+    def segment(t):
+        if t == TIMES - 1:  # the other writer lets go shortly after the stack is finished
+            threading.Timer(0.3, release.set).start()
+        return np.full((SIZE, SIZE), t + 1, np.int32)
+
+    path = write_mask(lapse.masks, "Nuclei", fov, time_points(segment, TIMES), inputs)
+    thread.join()
+    assert tifffile.imread(path)[:, 0, 0].tolist() == [1, 2, 3]
+    assert not lock.exists() and not stray_temporaries(lapse.masks, "Nuclei")
+
+
+def test_a_finished_stack_is_refused_once_the_wait_is_over_and_leaves_no_file(lapse, monkeypatch):
+    monkeypatch.setattr(handoff, "STAGED_LOCK_WAIT", 0.4)
+    monkeypatch.setattr(record, "LOCK_POLL", 0.05)
+    inputs = mp.RunInputs.open(lapse.out)
+    fov = inputs.fovs()[0]
+    lock, release = lapse.masks / "Nuclei" / WRITE_LOCK_FILENAME, threading.Event()
+    lock.parent.mkdir(parents=True)
+    thread = _held_by_another_writer(lock, release)
+    planes = np.ones((TIMES, SIZE, SIZE), np.int32)
+    started = time.monotonic()
+    try:
+        with pytest.raises(SegmentationError, match=r"being written by .*\(waited 0.4 s\)"):
+            write_mask(lapse.masks, "Nuclei", fov, planes, inputs)
+        assert time.monotonic() - started >= 0.4  # it did wait
+        files = [p.name for p in (lapse.masks / "Nuclei").rglob("*") if p.is_file()]
+        assert files == [WRITE_LOCK_FILENAME]  # the stack was not left behind, no mask made
+    finally:
+        release.set()
+        thread.join()
+
+
+def test_a_held_lock_without_a_wait_is_refused_at_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(record, "LOCK_POLL", 5.0)
+    lock = tmp_path / WRITE_LOCK_FILENAME
+    with exclusive_lock(lock):
+        started = time.monotonic()
+        with pytest.raises(SegmentationError, match=r"\)\. Wait for it to finish"):
+            with record.hold_lock(lock, "The test masks"):
+                pass
+        assert time.monotonic() - started < 1  # never slept
+        started = time.monotonic()
+        with pytest.raises(SegmentationError, match=r"\(waited 0.2 s\)"):
+            with record.hold_lock(lock, "The test masks", wait=0.2):
+                pass
+        assert 0.2 <= time.monotonic() - started < 1  # never sleeps past the wait
+
+
+# Unfinished masks of a killed run are reported, never deleted (#760) ---------------------------
+
+
+def test_unfinished_masks_are_reported_with_the_backups_and_never_deleted(lapse):
+    folder = lapse.masks / "Nuclei" / "ctrl" / "repeat_1"
+    folder.mkdir(parents=True)
+    killed = folder / ".image_01.tif.x7k2a9.tmp"  # a staging killed by SIGKILL
+    backup = folder / ".image_02.tif.previous.p0q1r2"  # a killed overwrite
+    others = [folder / ".segmentation_record.json.abc.tmp", folder / ".notes.tmp"]
+    for path in (killed, backup, *others):
+        path.write_bytes(b"left")
+    assert stray_temporaries(lapse.masks, "Nuclei") == (killed,)
+    assert stray_temporaries(lapse.masks, "Cells") == ()  # no such type folder
+    done = wf.segment_dataset(lapse.out, nuclei(), masks_folder=lapse.masks)
+    assert done.complete and done.counts["written"] == len(IMAGES)
+    assert set(done.left_over) == {killed, backup}
+    assert backup in stray_backups(lapse.masks, "Nuclei")
+    assert all(p.read_bytes() == b"left" for p in (killed, backup, *others))

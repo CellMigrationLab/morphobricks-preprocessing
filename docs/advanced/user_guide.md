@@ -974,8 +974,11 @@ banner then says "commit unknown" and that the override is on). Then:
   mask step needs no mask axes for it. Labels are not linked across time points: they are not
   tracks. The progress line names the time point being segmented, Preview has a **Time point**
   field, and an image is recorded only once all its time points are written (a stopped batch
-  starts that image again). An image with more than one Z plane fails with a message that says
-  so.
+  starts that image again). A finished time-lapse waits up to two minutes for another writer
+  of the same mask type to finish before it is refused. Unfinished masks left by a run that was
+  killed (`.<image>.tif.<random>.tmp`) are listed after the batch with their size, never
+  deleted: delete them once no run is writing. An image with more than one Z plane fails with a
+  message that says so.
 - **Result.** One mask per image at `<masks>/<type>/<the image's folders>/<image>.tif`
   (`int32`, 0 is background, the image's width and height; one plane per time point), never over an existing mask
   unless you tick overwrite, and `<masks>/<type>/segmentation_record.json` with the model's

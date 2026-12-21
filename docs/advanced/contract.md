@@ -2050,8 +2050,9 @@ links (a Google Drive mount) too.
 `write_mask` holds one exclusive write lock per mask type, `<masks>/<type>/.segmentation_write.lock`
 (the run's lock file mechanism, `lock_file.exclusive_lock`), from the check for another mask of
 the image to the published file, **in both modes**: an overwriting writer and a default writer
-can never replace each other's mask. A held lock is refused at once, naming its holder, and
-never waited on; a killed writer leaves it, and the message says to delete it. Like the
+can never replace each other's mask. A held lock is refused at once, naming its holder; only a
+finished time-lapse stack (staged before the lock is taken) first waits for it, up to
+`STAGED_LOCK_WAIT` (120 s, #759), then is refused the same way and removed. A killed writer leaves it, and the message says to delete it. Like the
 record's lock it is a dot-file, skipped by the masks step. The optional `on_published(path)` callback runs right after the publish, still under the lock (take a hash and write the provenance there; it is not called when the write is refused). If it raises (any exception, `KeyboardInterrupt` too), the write is **rolled back under the same lock** and the error propagates: with `overwrite=True` the earlier mask was first copied to a hidden file beside it (`.<name>.previous.<random>`, a dot-file the masks step skips, removed once the callback returns) and is moved back over the new one byte for byte, with its mode; a new mask is removed. A rollback that cannot restore or remove is a `SegmentationError` naming both files, and the copy is kept. The rollback is unconditional: it happens on **every** exception from the callback, even one raised after the callback had durably committed its provenance, so a callback that commits must reconcile its own post-commit failures (keep the mask and not raise, or undo its commit) before it raises; `write_mask` has no committed-state protocol. The provenance record is written atomically (a temporary file replaced into place) but **not fsynced**: that protects readers from a half-written record, not a power loss, after which a record or mask may be missing or stale. A lock holder carries a random
 token, so a lock deleted and retaken is never removed by its earlier holder. Limits: the lock
 protects the writers of one computer (not a Drive folder open in two Colab sessions); a

@@ -27,7 +27,7 @@ from .segmentation_cellpose import BatchResult, SegmentationJob, run_batch
 from .segmentation_cellpose_model import LoadedModel, choose_model, load_model
 from .segmentation_cellpose_run import check_channel_count, open_pinned
 from .segmentation_cellpose_settings import Settings
-from .segmentation_handoff import resolve_segmentation
+from .segmentation_handoff import resolve_segmentation, stray_backups, stray_temporaries
 from .segmentation_record import SegmentationError
 
 
@@ -73,12 +73,19 @@ class SegmentationChoice:
 
 @dataclass(frozen=True)
 class DatasetSegmentation:
-    """What :func:`segment_dataset` did: the batch (each image's outcome) and where."""
+    """What :func:`segment_dataset` did: the batch (each image's outcome) and where.
+
+    ``left_over`` lists the hidden files a stopped or killed run left in the type's folder after
+    the batch (:func:`.segmentation_handoff.stray_backups`, copies of earlier masks, and
+    :func:`.segmentation_handoff.stray_temporaries`, unfinished masks; #760): reported, never
+    deleted.
+    """
 
     output_folder: Path
     masks_folder: Path
     mask_type: str
     batch: BatchResult
+    left_over: tuple[Path, ...] = ()
 
     @property
     def counts(self) -> dict[str, int]:
@@ -173,7 +180,9 @@ def segment_dataset(
         run_manifest_sha256=pinned,
     )
     batch = run_batch(job, fovs, progress=progress, plane_progress=plane_progress)
-    return DatasetSegmentation(inputs.output_folder, job.masks_root, choice.mask_type, batch)
+    kind = choice.mask_type
+    left = (*stray_backups(job.masks_root, kind), *stray_temporaries(job.masks_root, kind))
+    return DatasetSegmentation(inputs.output_folder, job.masks_root, kind, batch, tuple(left))
 
 
 __all__ = ["DatasetSegmentation", "SegmentationChoice", "segment_dataset"]
