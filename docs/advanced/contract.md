@@ -847,7 +847,10 @@ It gives:
   the header check refuses a one-plane TIFF whose header shows that more should follow: a link to
   a next page the file does not hold, or an ImageJ count of several planes with part of a second one
   in the file (`masks.header.MaskDamagedError`, a `ValueError`; `unreadable_mask` in `check`, `run`
-  and the mask step);
+  and the mask step). Images get the same header check when their header is read (PR #795, issue
+  #716): `inspect_tiff` reports a one-plane TIFF (Y, X and samples) whose header shows that more
+  should follow as unreadable (`readable=False`; `unreadable_tiff` in `check` and `run`), never
+  as a 2-D image;
 - `z` and `t` are whole numbers (Python or NumPy integers; `read_mask` also takes None); any
   other value, such as a `plane_id`, is a `TypeError` naming the expected arguments. A `z` or
   `t` outside the image (`Fov.z_count`, `Fov.t_count`) is an `IndexError` for both reads.
