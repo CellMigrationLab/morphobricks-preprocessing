@@ -2,17 +2,17 @@
 
 Opt-in: skipped unless ``MB_REAL_VOLUMES`` names the local test-data store's ``datasets`` folder.
 The gate stays closed: ``z_gate.open_gate`` opens it for this test only, and ``RunInputs``'
-refusal of volumes is lifted here alone, to record whether it can open the run (#801).
+refusal of volumes is lifted here alone.
 
 For each input (OpticalFlow3D's synthetic TZYX movie, BBBC050 embryo volumes with their QCANet
 label masks, IDR idr0062A B1_C1 ZCYX):
 
 - the run read-checks every ``(t, z, c)`` once (Z2), stages the check and its pictures, writes no
   statistics table, and publishes;
-- every voxel the run's reader gives (``planes.iter_planes``, the reader the read check uses)
-  equals OpticalFlow3D's own TIFF reader (``image_io.read_frames``, when ``MB_OF3D_SRC`` is
-  given) and ``tifffile``, exactly. ``RunInputs.open`` cannot open a run of volumes only before
-  Z3 (no statistics table; issue #801): its outcome is recorded, not asserted;
+- every voxel ``RunInputs`` gives (opened as step Z3 will open it, #801: ``read_plane`` for
+  every ``(t, z)`` and ``read_image(volume=True)``) equals OpticalFlow3D's own TIFF reader
+  (``image_io.read_frames``, when ``MB_OF3D_SRC`` is given) and ``tifffile``, exactly, and so do
+  the masks ``read_mask_volume`` gives; asking for its statistics is refused by code;
 - each check's peak traced memory stays under the run's memory limit; times are measured.
 
 ``MB_OF3D_RECORD`` names a JSON file for the record (plan §11 A1 fields: inputs with SHA-256,
@@ -37,11 +37,11 @@ import numpy as np
 import pytest
 import tifffile
 
-from described_tree import run_described
+from described_tree import check_masks, run_described
 from morphobricks_preprocessing import AxisMapping, RunInputs, run_inputs
-from morphobricks_preprocessing.planes import iter_planes
 from morphobricks_preprocessing.run import volume_read
 from morphobricks_preprocessing.run.modes import RunMode
+from morphobricks_preprocessing.run_inputs_statistics import VolumeStatisticsNotComputedError
 from z_gate import open_gate
 
 STORE = os.environ.get("MB_REAL_VOLUMES")
@@ -123,41 +123,28 @@ def _run(root: Path, out: Path, mapping: AxisMapping, **kwargs):
     return result, time.perf_counter() - start
 
 
-def _readback(out: Path, root: Path, mapping: AxisMapping, reference) -> dict:
-    """Compare every plane the run's reader gives with ``reference(rel)`` (T, Z, C, Y, X).
+def _readback(out: Path, reference, masks=None) -> dict:
+    """Compare all ``RunInputs`` gives with ``reference(rel)`` (T, Z, C, Y, X), exactly.
 
-    ``RunInputs`` cannot open a run of volumes before Z3 (#801: no statistics table; it stops at
-    the table), so this is recorded, and the planes are read with the reader the read check
-    uses (:func:`.planes.iter_planes`), by file.
+    ``masks`` gives each image's ``Nuclei`` labels (Z, Y, X) as an independent reader reads them.
     """
-    try:
-        RunInputs.open(out)
-        opened = "opened"
-    except Exception as error:  # noqa: BLE001 (recorded as found)
-        opened = f"{type(error).__name__}: {error}"
-    compared = {"run_inputs_open": opened}
-    data = json.loads((out / "run_manifest.json").read_text(encoding="utf-8"))
-    for entry in data["files"]:
-        rel = entry["relative_path"]
-        expected = reference(rel)
-        count = 0
-        for plane in iter_planes(root / rel, mapping, memory_limit=LIMIT, measure=False):
-            t, z, c = (0 if v is None else v for v in (plane.t, plane.z, plane.c))
-            got = plane.pixels if plane.pixels is not None else _assembled(plane)
+    run = RunInputs.open(out if masks is None else check_masks(out))
+    compared = {"run_inputs_open": "opened"}
+    for fov in run.fovs():
+        expected = reference(fov.relative_path)
+        assert (fov.t_count, fov.z_count, fov.c_count) == expected.shape[:3]
+        for t, z in np.ndindex(expected.shape[:2]):
+            got = run.read_plane(fov, z=z, t=t, memory_limit=LIMIT)
             assert got.dtype == expected.dtype
-            assert np.array_equal(got, expected[t, z, c]), (rel, t, z, c)
-            count += 1
-        assert count == int(np.prod(expected.shape[:3]))
-        compared[rel] = list(expected.shape)
+            assert np.array_equal(got, expected[t, z]), (fov.relative_path, t, z)
+        assert np.array_equal(np.asarray(run.read_image(fov, volume=True)), expected)
+        if masks is not None:
+            labels = masks[fov.relative_path]
+            assert np.array_equal(run.read_mask_volume(fov, "Nuclei"), labels)
+        with pytest.raises(VolumeStatisticsNotComputedError):
+            run.histograms([fov])
+        compared[fov.relative_path] = list(expected.shape)
     return compared
-
-
-def _assembled(plane) -> np.ndarray:
-    whole = np.empty(plane.shape, plane.dtype)
-    for block in plane.blocks():
-        rows, columns = block.pixels.shape
-        whole[block.y : block.y + rows, block.x : block.x + columns] = block.pixels
-    return whole
 
 
 def _row(name, inputs, mapping, result, seconds, checks, compared, extra=None):
@@ -268,7 +255,7 @@ def test_of3d_synthetic_tzyx_movie(tmp_path, checks):
         return frames[:, :, None] if frames.ndim == 4 else frames
 
     compared = _readback(
-        out, root, mapping, lambda rel: of3d_reader(rel).reshape(9, 11, 1, 128, 128)
+        out, lambda rel: of3d_reader(rel).reshape(9, 11, 1, 128, 128)
     )
     inputs = [
         {
@@ -285,7 +272,7 @@ def test_of3d_synthetic_tzyx_movie(tmp_path, checks):
 
 def test_bbbc050_embryo_volumes_with_label_masks(tmp_path, checks):
     root, masks, out = tmp_path / "exp", tmp_path / "masks", tmp_path / "out"
-    inputs, reference = [], {}
+    inputs, reference, labels = [], {}, {}
     for name in ("Emb1_t001.tif", "Emb1_t051.tif", "Emb1_t101.tif"):
         image = _pinned("bbbc050", f"Images/Images/test/Images/{name}")
         mask = _pinned("bbbc050", f"GroundTruth/GroundTruth/test/GroundTruth_QCANet/{name}")
@@ -296,6 +283,7 @@ def test_bbbc050_embryo_volumes_with_label_masks(tmp_path, checks):
         shutil.copyfile(mask, masks / "Nuclei" / rel)
         data = tifffile.imread(image)
         reference[rel] = data[None, :, None]
+        labels[rel] = tifffile.imread(mask)
         inputs.append(
             {
                 "file": f"bbbc050/Images/Images/test/Images/{name}",
@@ -311,7 +299,7 @@ def test_bbbc050_embryo_volumes_with_label_masks(tmp_path, checks):
     result, seconds = _run(root, out, mapping, masks_folder=masks, mask_axes={"Nuclei": "ZYX"})
     assert result.ok and result.written, result
     _no_tables(out)
-    compared = _readback(out, root, mapping, lambda rel: reference[rel])
+    compared = _readback(out, lambda rel: reference[rel], labels)
     for check, *_ in checks.values():
         assert check.choice.mask_ids == ("Nuclei",)
     _row("bbbc050_test_emb1", inputs, mapping, result, seconds, checks, compared)
@@ -328,7 +316,7 @@ def test_idr0062a_b1_c1_zcyx(tmp_path, checks):
     result, seconds = _run(root, out, mapping)
     assert result.ok and result.written, result
     _no_tables(out)
-    compared = _readback(out, root, mapping, lambda _: data[None])
+    compared = _readback(out, lambda _: data[None])
     inputs = [
         {
             "file": "idr0062a_6001240/B1_C1.tif",

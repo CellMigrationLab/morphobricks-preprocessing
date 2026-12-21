@@ -342,6 +342,14 @@ def _finish_committed(output: Path, staged: Path) -> None:
             "folder "
             f"{staged} yourself and run again."
         )
+    named = _recorded_in_place(output, record["removes"])
+    if named:
+        raise PublicationIncompleteError(
+            f"The record {staged / PUBLICATION_RECORD} cannot remove {', '.join(named)}: "
+            f"{MANIFEST_FILENAME} in {output} records that very file as one of the new results. "
+            "Nothing was moved or removed. The record was damaged or edited: look at it, then "
+            f"delete the folder {staged} yourself and run again."
+        )
     try:
         for name in MOVED_IN_ORDER:
             if (staged / name).exists():
@@ -361,6 +369,23 @@ def _finish_committed(output: Path, staged: Path) -> None:
     except OSError:
         # Every file is in place: a leftover folder is removed by the next run.
         logger.warning("Cannot remove the publication folder %s", staged, exc_info=True)
+
+
+def _recorded_in_place(output: Path, removes: Iterable[str]) -> list[str]:
+    """Return the files of ``removes`` whose bytes the manifest in place records by SHA-256.
+
+    A record edited to drop a table from ``files`` and add it to ``removes``, once the table was
+    moved into place, would otherwise delete a result of the generation it finishes.
+    """
+    there = [name for name in removes if (output / name).is_file()]
+    if not there:
+        return []
+    try:
+        manifest = json.loads(manifest_bytes(output / MANIFEST_FILENAME).decode("utf-8"))
+    except (OSError, ValueError):  # what it records is not known: nothing is removed
+        return there
+    recorded = _recorded_digests(manifest)
+    return [name for name in there if file_sha256(output / name) in recorded]
 
 
 def _check_payload(output: Path, staged: Path) -> None:

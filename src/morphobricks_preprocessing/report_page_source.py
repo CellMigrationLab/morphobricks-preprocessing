@@ -339,6 +339,8 @@ def _in_parts(output: Path, experiment_root: Path | None) -> tuple[object, _Rows
         inputs = RunInputs._read(output, experiment_root, None, reader)
     except PARTS_ERRORS[1:] as exc:
         raise PartsUnusable(f"{type(exc).__name__}: {exc}") from exc
+    if not found:  # a run of volumes only has no table to read in parts (#801)
+        return _whole(output, experiment_root)
     scan = found["scan"]
     try:
         groups = None if scan.pools is None else pooled_groups(scan.pools)
