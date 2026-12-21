@@ -9,6 +9,8 @@ import shutil
 
 import pytest
 
+from morphobricks_preprocessing.description_file import DESCRIPTION_FILENAME
+
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
@@ -64,3 +66,24 @@ def test_a_recheck_that_changes_nothing_keeps_the_answer(exp3):
     (row,) = nb.removals_box.children
     assert row.children[1].disabled and "removed on" in row.children[0].value
     assert not nb.save_button.disabled, nb.checks.value
+
+
+def test_a_click_does_not_carry_over_to_another_published_file(exp3):
+    # The same folders of the same condition, but the published file is no longer the one the
+    # click was given for (published again, or another output folder's): asked again.
+    root, masks, out = exp3
+    saved_nb(exp3)
+    _remove(root, masks, "ctrl/rep2")
+    nb = opened(root, masks, out)
+    answer_all(nb)
+    (row,) = nb.removals_box.children
+    row.children[1].click()
+    assert not nb.save_button.disabled, nb.checks.value
+    published = out / DESCRIPTION_FILENAME
+    published.write_bytes(published.read_bytes() + b"# published again\n")
+    _recheck(nb)
+    answer_all(nb)
+    (row,) = nb.removals_box.children
+    assert "ctrl/rep2" in row.children[0].value
+    assert not row.children[1].disabled and "removed on" not in row.children[0].value
+    assert "Yes, remove" in nb.todo.value and nb.save_button.disabled
