@@ -1,16 +1,21 @@
 """A committed publication removes only the files a run may remove (#398)."""
 
+import json
 import os
 
 import pytest
 
 from morphobricks_preprocessing import MANIFEST_FILENAME
+from morphobricks_preprocessing.manifest import file_sha256
 from morphobricks_preprocessing.run.generation import (
+    PUBLICATION_RECORD,
     PublicationIncompleteError,
     finish_publication,
 )
 from morphobricks_preprocessing.run.lock import output_lock
 from test_publication import MASK_REPORT, first_generation, staged_copy
+
+TABLE = "plane_histograms.parquet"
 
 
 def files(folder):
@@ -18,8 +23,13 @@ def files(folder):
     return {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
 
 
-def committed(out, removes):
+def committed(out, removes, publishes_table=True):
+    """Leave a committed publication; by default its record publishes the histogram table."""
     leftover = staged_copy(out, removes)
+    if publishes_table:
+        record = json.loads((leftover / PUBLICATION_RECORD).read_text(encoding="utf-8"))
+        record["files"][TABLE] = file_sha256(out / TABLE)
+        (leftover / PUBLICATION_RECORD).write_text(json.dumps(record), encoding="utf-8")
     (leftover / MANIFEST_FILENAME).unlink()  # the manifest moved: committed
     return leftover
 
@@ -28,7 +38,7 @@ def committed(out, removes):
     "removes",
     [
         ["../outside.txt"],
-        ["plane_histograms.parquet"],
+        [TABLE],  # a table the record publishes itself (Z2 review: never removed)
         [MANIFEST_FILENAME],
         [MASK_REPORT, "../outside.txt"],  # one allowed entry does not excuse another
         ["sub/mask_relationships.json"],
@@ -75,3 +85,12 @@ def test_the_mask_report_is_still_removed(tmp_path):
     leftover = committed(out, [MASK_REPORT])
     assert finish_publication(out) == "finished"
     assert not leftover.exists() and not (out / MASK_REPORT).exists()
+
+
+def test_a_record_that_does_not_publish_the_tables_removes_them(tmp_path):
+    # A run whose every image is a volume publishes no table and removes the earlier ones (P99).
+    root, out = first_generation(tmp_path)
+    assert (out / TABLE).exists() and (out / "image_qc.csv").exists()
+    committed(out, [TABLE, "image_qc.csv"], publishes_table=False)
+    finish_publication(out)
+    assert not (out / TABLE).exists() and not (out / "image_qc.csv").exists()
