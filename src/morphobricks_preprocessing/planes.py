@@ -296,6 +296,7 @@ def plane_layout(
     bin_count: int | None = None,
     memory_limit: int = DEFAULT_MEMORY_LIMIT,
     histogram_settings: HistogramSettings | None = None,
+    measure: bool = True,
 ) -> PlaneLayout:
     """Work out from the header how the planes of a file are read.
 
@@ -313,6 +314,9 @@ def plane_layout(
     memory_limit
         Largest working memory allowed for one plane, in bytes; planes above it
         are read in blocks when possible.
+    measure
+        False when the planes are only read (the volume read check): no histogram or QC
+        memory in the estimate.
 
     Raises
     ------
@@ -320,14 +324,11 @@ def plane_layout(
         If the file does not open, the mapping does not fit it, or its planes
         cannot be read one at a time.
     """
+    binning = Binning(bin_count, histogram_settings, histogram=measure)
     if is_zarr_store(path):
-        return _zarr_layout(
-            _open_zarr(path), mapping, path, Binning(bin_count, histogram_settings), memory_limit
-        )
+        return _zarr_layout(_open_zarr(path), mapping, path, binning, memory_limit)
     with _open(path) as tif:
-        return _layout(
-            tif.series[0], mapping, path, Binning(bin_count, histogram_settings), memory_limit
-        )
+        return _layout(tif.series[0], mapping, path, binning, memory_limit)
 
 
 def iter_planes(
@@ -337,6 +338,7 @@ def iter_planes(
     memory_limit: int = DEFAULT_MEMORY_LIMIT,
     bin_count: int | None = None,
     histogram_settings: HistogramSettings | None = None,
+    measure: bool = True,
 ) -> Iterator[Plane]:
     """Yield every 2D plane of a file, one page read at a time.
 
@@ -359,6 +361,8 @@ def iter_planes(
     histogram_settings
         Histogram range of the run, for the memory estimate, which always
         includes the range check; the minimum to maximum if None.
+    measure
+        False when the planes are only read: as :func:`plane_layout`.
 
     Yields
     ------
@@ -371,20 +375,17 @@ def iter_planes(
     PlaneReadError
         If the file cannot be read plane by plane under ``mapping``.
     """
+    binning = Binning(bin_count, histogram_settings, histogram=measure)
     if is_zarr_store(path):
         image = _open_zarr(path)
-        layout = _zarr_layout(
-            image, mapping, path, Binning(bin_count, histogram_settings), memory_limit
-        )
+        layout = _zarr_layout(image, mapping, path, binning, memory_limit)
         _check_limit(layout, path)
         for position in _positions(layout, mapping):
             yield _zarr_plane(image, layout, mapping, position, path)
         return
     with _open(path) as tif:
         series = tif.series[0]
-        layout = _layout(
-            series, mapping, path, Binning(bin_count, histogram_settings), memory_limit
-        )
+        layout = _layout(series, mapping, path, binning, memory_limit)
         _check_limit(layout, path)
         read = _tiff_reader(series, layout, mapping, path)
         for position in _positions(layout, mapping):
