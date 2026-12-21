@@ -82,6 +82,9 @@ allow-direct-references = true
 [tool.hatch.build.targets.wheel]
 packages = ["src/morphobricks_preprocessing"]
 
+[tool.morphobricks.changelog]
+heading = "## v{version} ({date})"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
