@@ -266,7 +266,7 @@ def test_planes_over_the_limit_are_read_in_blocks_and_all_counted(tmp_path, monk
             yield block
 
     monkeypatch.setattr(Plane, "blocks", counting)
-    result = vc.check_volume(path, mapping, memory_limit=64 * 1024)
+    result = vc.check_volume(path, mapping, memory_limit=320 * 1024)
     assert result.planes_read == 3
     assert blocks and all(blocks)  # every plane read in blocks
     assert result.pictures == ()
