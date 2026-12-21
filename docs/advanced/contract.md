@@ -495,7 +495,9 @@ opens the run:
   `ignored_masks.toml` whose SHA-256 is not the manifest's or that is gone, and a
   `calibration.csv` or `ignored_masks.toml` added since the run (`RUN_FOLDER_STALE`); a table
   whose content digest is not the manifest's `histogram_table_content_sha256`, or whose rows name
-  other channels than the manifest records for their image;
+  other channels than the manifest records for their image. A run whose every image is a volume
+  records no table (`statistics_artifacts` `not_computed`): none is looked for, and asking for its
+  statistics is `VOLUME_STATISTICS_NOT_COMPUTED`, never a stale run;
 - for a run on named-axis copies (§17): a conversion record whose SHA-256 is not the manifest's
   `conversion_record_sha256` (changed or gone since the run, `RUN_FOLDER_STALE`) or of another
   version than 4 (`RUN_FOLDER_VERSION`); a copy of a recorded image whose fingerprint or SHA-256

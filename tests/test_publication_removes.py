@@ -2,18 +2,24 @@
 
 import json
 import os
+import shutil
 
+import numpy as np
 import pytest
 
-from morphobricks_preprocessing import MANIFEST_FILENAME
+from described_tree import run_described
+from morphobricks_preprocessing import MANIFEST_FILENAME, AxisMapping
 from morphobricks_preprocessing.manifest import file_sha256
 from morphobricks_preprocessing.run.generation import (
     PUBLICATION_RECORD,
     PublicationIncompleteError,
     finish_publication,
+    staged_generation,
 )
 from morphobricks_preprocessing.run.lock import output_lock
 from test_publication import MASK_REPORT, first_generation, staged_copy
+from tiff_tree import write_plain
+from z_gate import open_gate
 
 TABLE = "plane_histograms.parquet"
 
@@ -87,10 +93,43 @@ def test_the_mask_report_is_still_removed(tmp_path):
     assert not leftover.exists() and not (out / MASK_REPORT).exists()
 
 
-def test_a_record_that_does_not_publish_the_tables_removes_them(tmp_path):
-    # A run whose every image is a volume publishes no table and removes the earlier ones (P99).
+def test_a_generation_that_removes_a_file_it_publishes_is_refused_when_recorded(tmp_path):
     root, out = first_generation(tmp_path)
-    assert (out / TABLE).exists() and (out / "image_qc.csv").exists()
-    committed(out, [TABLE, "image_qc.csv"], publishes_table=False)
-    finish_publication(out)
-    assert not (out / TABLE).exists() and not (out / "image_qc.csv").exists()
+    before = files(out)
+    with (
+        pytest.raises(ValueError, match="never a file it publishes"),
+        staged_generation(out, removes=[TABLE]) as staged,
+    ):
+        for name in (TABLE, MANIFEST_FILENAME):
+            shutil.copy2(out / name, staged / name)
+    assert files(out) == before  # nothing committed, the publication folder discarded
+
+
+@pytest.mark.parametrize("name", [TABLE, "image_qc.csv"])
+def test_a_table_the_manifest_records_is_never_removed(tmp_path, name):
+    # The record edited twice once the table was moved into place: dropped from its files, added
+    # to its removals. The manifest in place still records the table (Z2 review).
+    root, out = first_generation(tmp_path)
+    leftover = committed(out, [MASK_REPORT, name], publishes_table=False)
+    before = files(out)
+    with pytest.raises(PublicationIncompleteError, match=f"cannot remove {name}: "):
+        finish_publication(out)
+    assert files(out) == before and leftover.exists()
+
+
+def test_a_run_of_volumes_removes_the_tables_of_an_earlier_run(tmp_path, monkeypatch):
+    # A run whose every image is a volume publishes no table and removes the earlier ones (P99);
+    # stopped after its commit, the next one finishes the removal.
+    open_gate(monkeypatch)
+    root, out = tmp_path / "exp", tmp_path / "out"
+    for path in ("ctrl/rep1/a.tif", "drug/rep1/b.tif"):
+        write_plain(root / path, np.arange(5 * 16 * 16, dtype=np.uint16).reshape(5, 16, 16))
+    assert run_described(root, AxisMapping("IYX", "TYX"), output_folder=out).written
+    tables = {name: (out / name).read_bytes() for name in (TABLE, "image_qc.csv")}
+    assert run_described(root, AxisMapping("IYX", "ZYX"), output_folder=out).written
+    for name, data in tables.items():
+        assert not (out / name).exists()
+        (out / name).write_bytes(data)
+    committed(out, list(tables), publishes_table=False)
+    assert finish_publication(out) == "finished"
+    assert not any((out / name).exists() for name in tables)
