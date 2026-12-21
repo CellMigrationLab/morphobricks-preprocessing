@@ -254,9 +254,7 @@ def test_of3d_synthetic_tzyx_movie(tmp_path, checks):
         assert np.array_equal(frames, stacks[rel])  # OpticalFlow3D's reader == the written
         return frames[:, :, None] if frames.ndim == 4 else frames
 
-    compared = _readback(
-        out, lambda rel: of3d_reader(rel).reshape(9, 11, 1, 128, 128)
-    )
+    compared = _readback(out, lambda rel: of3d_reader(rel).reshape(9, 11, 1, 128, 128))
     inputs = [
         {
             "file": rel,
