@@ -25,6 +25,7 @@ from ..frame_intervals import image_intervals, interval_warnings
 from ..image_qc_table import QcRow
 from ..image_type import ImageTypeReview, image_type_issues, review_image_type
 from ..manifest import FileEntry, NarrowRange, RunManifest, RunSettings
+from ..manifest_volume import VOLUME
 from ..mask_checks import mask_issues
 from ..planes import check_planes
 from ..source_content import with_content
@@ -39,6 +40,7 @@ from .recorded import ResolvedInputs
 from .resume import FileJob, changed_during_check, new_rows
 from .reuse import _load_previous, _load_previous_qc
 from .rows import _bin_count
+from .volume_staging import StagedVolume
 from .workers import WorkerPlan, Workers
 
 GLOBAL_CHANNEL_CODES = frozenset({"channel_names_differ", "different_channel_counts"})
@@ -245,6 +247,8 @@ class Rows:
         ``image_over_max_ram`` when nothing was read for ``max_ram``, else None.
     plan
         The worker plan the files were read with (:attr:`.resume.NewRows.plan`), or None.
+    volumes
+        ``{volume: its read check and pictures}`` (:attr:`.resume.NewRows.volumes`, Z2).
     """
 
     records: list[PlaneRecord]
@@ -262,6 +266,7 @@ class Rows:
     refused: ValidationIssue | None = None
     qc: list[QcRow] = field(default_factory=list)
     plan: WorkerPlan | None = None
+    volumes: Mapping[str, StagedVolume] = field(default_factory=dict)
 
 
 def compute_rows(
@@ -320,7 +325,9 @@ def compute_rows(
     records: list[PlaneRecord] = []
     narrow: list[NarrowRange] = []
     qc: list[QcRow] = []
-    for rel in found.unchanged if not reason else ():
+    # A volume has no rows to keep: every new run reads every plane of it again (owner, Z2).
+    volumes = {rel for rel, entry in entries.items() if entry.image_kind == VOLUME}
+    for rel in [rel for rel in found.unchanged if rel not in volumes] if not reason else ():
         records.extend(earlier[rel])
         qc.extend(earlier_qc.get(rel, ()))
         # Kept rows keep the range checks they were written with.
@@ -329,10 +336,16 @@ def compute_rows(
     changed = changed_during_check(job)
     to_read = [
         rel
-        for rel in sorted([*found.new, *found.changed, *(found.unchanged if reason else ())])
+        for rel in sorted(
+            {
+                *found.new,
+                *found.changed,
+                *(found.unchanged if reason else volumes & {*found.unchanged}),
+            }
+        )
         if rel not in changed and rel not in unhashed
     ]
-    kept = set(found.unchanged) if not reason else set()
+    kept = set(found.unchanged) - volumes if not reason else set()
     new = new_rows(job, to_read, kept, reporting.reading, workers)
     return Rows(
         [*records, *new.records],
@@ -353,6 +366,7 @@ def compute_rows(
         refused=new.refused,
         qc=[*qc, *new.qc],
         plan=new.plan,
+        volumes=dict(sorted(new.volumes.items())),
     )
 
 

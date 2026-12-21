@@ -54,12 +54,12 @@ from .consumer_step import consumer_recheck, with_consumer
 from .description_run import load_description, run_checks, unit_entries
 from .execution import execution_record, write_execution
 from .expected import expected_issues
-from .generation import REMOVABLE, staged_generation
+from .generation import staged_generation
 from .lock import OutputLockedError, lock_issue, output_lock
 from .modes import RESTART, RunMode, run_mode
 from .newer_run import NewerRunRefused, newer_output_issues
 from .output_guard import output_masks_issues
-from .outputs import recorded_warnings, replaced_files, write_generation
+from .outputs import recorded_warnings, removed_files, replaced_files, write_generation
 from .preflight import Preflight, fit_calibration, preflight
 from .publish import write_report
 from .recorded import (
@@ -471,8 +471,8 @@ def _publish(
     intensity = check_intensities(records, run.inputs.intensity_settings)
     identity = check_channel_identity(intensity.summaries)  # its default limits, recorded
     masks = None if pre.masks is None else mask_manifest(pre.masks, pre.discovery.root)
-    outcome = replace(outcome_of(rows, base), replaced=replaced_files(run, masks))
-    removes = [name for name in REMOVABLE if name in outcome.replaced]
+    outcome = replace(outcome_of(rows, base), replaced=replaced_files(run, masks, rows))
+    removes = removed_files(outcome.replaced)
     final_check = _final_content_check(run, rows, settings)
     if refused := consumer_recheck(run):  # the pinned consumer, just before the commit
         run.checked.issues.extend(refused)

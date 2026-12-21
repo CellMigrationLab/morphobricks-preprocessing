@@ -187,6 +187,22 @@ decision of 17 November 2026); the run report lists every one under `unreadable_
 every failed plane, the same for any number of workers). The issue's
 `paths` are the images.
 
+**Volumes (behind the closed Z-stack gate, step Z2; no run reaches them until Z3 removes
+`z_stack_not_supported`).** A volume has no rows: instead, every plane `(t, z, c)` of it is read
+once in every run (the read check, `volume_check.check_volume`), never kept from an earlier run.
+A plane that cannot be read stops the run with `unreadable_planes`, its failure written
+`<image>: <code>: <message>` with one of three codes: `volume_plane_unreadable` (a plane that
+cannot be decoded, named by `t`, `z` and channel), `volume_planes_incomplete` (a plane read twice,
+not in the image or never read: the check needs every plane exactly once) and
+`volume_check_memory` (a plane that cannot be read within the memory limit even in blocks: the
+check is never skipped). The check and its orientation pictures are staged in
+`.staging/volumes/`, bound to the image's fingerprint (with an OME-Zarr store's file inventory),
+the check's version and the fingerprints of the masks the picture's plane choice read; an
+interrupted run resumes a staged volume only while all of these are unchanged and every picture
+has its recorded SHA-256. A run whose every image is a volume writes no histogram or image QC
+table (`statistics_artifacts` `not_computed`, ADR 0010 VC1) and removes an earlier run's
+(`replaced`: "removed: every image of this run is a volume").
+
 | Rule | Detail |
 |---|---|
 | Reading | The channels of a plane are read and binned one at a time; only one channel's pixels are in memory, next to the finished histograms of the plane's other channels. The memory estimate of a plane includes those histograms' bin counts, and one decision, whole or in blocks, covers every channel of every plane of an image. |
