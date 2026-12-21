@@ -710,14 +710,14 @@ def test_damaged_strip_raises_plane_read_error(tmp_path):
 
 
 def test_preview_of_a_plane_in_blocks_is_reduced(tmp_path):
-    data = random_data((3, 256, 200), "uint16")
+    data = random_data((3, 1024, 512), "uint16")
     path = write_data(tmp_path / "a.tif", data, axes="ZYX", compression="zlib", rowsperstrip=8)
     mapping = prefill_mapping("ZYX")
     limit = (layout := plane_layout(path, mapping)).page_nbytes * 2 + layout.encoded_nbytes - 1
     with pytest.raises(PlaneMemoryError, match="in blocks"):
         read_plane(path, mapping, z=2, memory_limit=limit)
     plane = read_plane(path, mapping, z=2, memory_limit=limit, preview=True)
-    assert plane.step >= 2 and plane.z == 2 and plane.shape == (256, 200)
+    assert plane.step >= 2 and plane.z == 2 and plane.shape == (1024, 512)
     np.testing.assert_array_equal(plane.pixels, data[2, :: plane.step, :: plane.step])
     with pytest.raises(ValueError, match="reduced"):
         next(plane.blocks())
