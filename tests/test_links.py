@@ -6,7 +6,9 @@ them is written. A link added after the run is refused when the run is opened. L
 paths of one file stay errors.
 """
 
+import json
 import os
+import shutil
 
 import numpy as np
 import pytest
@@ -382,4 +384,52 @@ def test_a_link_out_made_before_the_run_is_recorded_and_accepted_when_the_run_is
     assert RunInputs.open(out)  # the link is in the run's discovery report: accepted
     (out / "discovery_report.json").unlink()  # without the record it is a link added since
     with pytest.raises(RunInputsError, match="link"):
+        RunInputs.open(out)
+
+
+def _run_with_a_link_out(tree, tmp_path):
+    """A written run whose experiment holds ``ctrl/rep1/b.tif -> outside/far.tif``."""
+    root, outside = tree
+    (root / "ctrl/rep1/b.tif").symlink_to(outside / "far.tif")
+    out = tmp_path / "out"
+    assert run_described(root, prefill_mapping("YX"), output_folder=out).written
+    assert RunInputs.open(out)
+    return root, outside, out
+
+
+def test_a_recorded_link_retargeted_after_the_run_is_refused(tree, tmp_path):
+    """Review of #780: the run recorded the link *and its target*; another target is refused,
+    even to a byte-equal copy with the same size and time (the fingerprint cannot tell)."""
+    root, outside, out = _run_with_a_link_out(tree, tmp_path)
+    twin = outside / "twin.tif"
+    shutil.copy2(outside / "far.tif", twin)
+    (root / "ctrl/rep1/b.tif").unlink()
+    (root / "ctrl/rep1/b.tif").symlink_to(twin)
+    with pytest.raises(RunInputsError) as raised:
+        RunInputs.open(out)
+    assert not isinstance(raised.value, UnrecordedFilesError)
+    assert f"ctrl/rep1/b.tif -> {twin.resolve()}" in str(raised.value)
+
+
+def test_a_second_link_out_added_after_the_run_is_refused_as_a_link(tree, tmp_path):
+    """Review of #780: one recorded link of a code does not let another of that code through."""
+    root, outside, out = _run_with_a_link_out(tree, tmp_path)
+    write_data(outside / "more.tif", np.ones((4, 4), np.uint8), "YX")
+    (root / "drug/rep1/c.tif").symlink_to(outside / "more.tif")
+    with pytest.raises(RunInputsError) as raised:
+        RunInputs.open(out)
+    assert not isinstance(raised.value, UnrecordedFilesError)
+    text = str(raised.value)
+    assert f"drug/rep1/c.tif -> {(outside / 'more.tif').resolve()}" in text
+    assert "ctrl/rep1/b.tif ->" not in text  # the recorded one is not named
+
+
+def test_a_report_of_another_manifest_records_no_link(tree, tmp_path):
+    """Review of #780: a stale report (naming another manifest) is never the run's record."""
+    _, _, out = _run_with_a_link_out(tree, tmp_path)
+    report = out / "discovery_report.json"
+    data = json.loads(report.read_text(encoding="utf-8"))
+    data["manifest_sha256"] = "0" * 64
+    report.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    with pytest.raises(RunInputsError, match="ctrl/rep1/b.tif ->"):
         RunInputs.open(out)
