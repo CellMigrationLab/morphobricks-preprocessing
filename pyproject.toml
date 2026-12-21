@@ -82,6 +82,9 @@ allow-direct-references = true
 [tool.hatch.build.targets.wheel]
 packages = ["src/morphobricks_preprocessing"]
 
+[tool.morphobricks.changelog]
+heading = "## v{version} ({date})"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
@@ -91,7 +94,7 @@ line-length = 100
 target-version = "py311"
 src = ["src", "tests", "tools"]
 # The vendored Spec files are byte-exact copies (tests/spec_fixtures/README.md).
-extend-exclude = ["tests/guard_fixtures", "tests/spec_fixtures", "tools/gates"]
+extend-exclude = ["tests/guard_fixtures", "tests/spec_fixtures", "tools/gates", "tools/changelog.py"]
 
 [tool.ruff.lint]
 select = [
@@ -525,6 +528,7 @@ baseline = "tools/code_rules_baseline.json"
 "morphobricks_preprocessing.segmentation_cellpose_runtime" = "io"
 "morphobricks_preprocessing.segmentation_handoff" = "io"
 "morphobricks_preprocessing.segmentation_mask_stack" = "io"
+"morphobricks_preprocessing.segmentation_left_over" = "orchestration"
 "morphobricks_preprocessing.segmentation_record" = "io"
 "morphobricks_preprocessing.lock_file" = "io"
 "morphobricks_preprocessing.mask_conversion" = "io"

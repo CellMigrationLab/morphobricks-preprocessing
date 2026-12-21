@@ -159,18 +159,26 @@ def test_partial_and_non_square_pixel_sizes_are_named(tmp_path):
 
 
 def test_near_square_pixel_sizes_get_a_note_not_the_refusal(tmp_path):
-    """Within 1e-3 (relative, to the mean) the sizes are read as square, as MorphoFeature does."""
+    """Within 1e-3 of the larger size (D4) the pixels are square: a note, not the refusal."""
     root = tmp_path / "exp"
-    # |Y - X| / mean: 0.0004 / 0.5002 = 8.0e-4 (near); 0.0006 / 0.5003 = 1.2e-3 (not near).
     write_ome(root / "c/near.ome.tif", axes="YX", PhysicalSizeX=0.5, PhysicalSizeY=0.5004)
     write_ome(root / "c/far.ome.tif", axes="YX", PhysicalSizeX=0.5, PhysicalSizeY=0.5006)
     report = inspect_images(root, ["c/near.ome.tif", "c/far.ome.tif"])
     near = issue(report.issues, "near_square_pixels")
     assert near.paths == ("c/near.ome.tif",) and "0.5004" in near.message
-    assert "read them as square, at their mean" in near.message
-    assert "both recorded sizes are kept" in near.message and "refuse" not in near.message
+    assert "never at their mean" in near.message and "refuse" not in near.message
     far = issue(report.issues, "non_square_pixels")
     assert far.paths == ("c/far.ome.tif",) and "refuse" in far.message
+
+
+def test_boundary_between_tolerance_of_mean_and_of_max_is_square(tmp_path):
+    """1.0 and 1.0010008: the difference is above 1e-3 * mean but within 1e-3 * max (square)."""
+    root = tmp_path / "exp"
+    write_ome(root / "c/edge.ome.tif", axes="YX", PhysicalSizeX=1.0, PhysicalSizeY=1.0010008)
+    write_ome(root / "c/out.ome.tif", axes="YX", PhysicalSizeX=1.0, PhysicalSizeY=1.002)
+    report = inspect_images(root, ["c/edge.ome.tif", "c/out.ome.tif"])
+    assert issue(report.issues, "near_square_pixels").paths == ("c/edge.ome.tif",)
+    assert issue(report.issues, "non_square_pixels").paths == ("c/out.ome.tif",)
 
 
 def test_square_and_uncalibrated_images_are_not_named(tmp_path):
