@@ -2,15 +2,17 @@
 
 Opt-in: skipped unless ``MB_REAL_VOLUMES`` names the local test-data store's ``datasets`` folder.
 The gate stays closed: ``z_gate.open_gate`` opens it for this test only, and ``RunInputs``'
-refusal of volumes is lifted here alone, to read the run back the way OpticalFlow3D would.
+refusal of volumes is lifted here alone, to record whether it can open the run (#801).
 
 For each input (OpticalFlow3D's synthetic TZYX movie, BBBC050 embryo volumes with their QCANet
 label masks, IDR idr0062A B1_C1 ZCYX):
 
 - the run read-checks every ``(t, z, c)`` once (Z2), stages the check and its pictures, writes no
   statistics table, and publishes;
-- every voxel read back through ``RunInputs.read_plane(z=, t=)`` equals OpticalFlow3D's own TIFF
-  reader (``image_io.read_frames``, when ``MB_OF3D_SRC`` is given) and ``tifffile``, exactly;
+- every voxel the run's reader gives (``planes.iter_planes``, the reader the read check uses)
+  equals OpticalFlow3D's own TIFF reader (``image_io.read_frames``, when ``MB_OF3D_SRC`` is
+  given) and ``tifffile``, exactly. ``RunInputs.open`` cannot open a run of volumes only before
+  Z3 (no statistics table; issue #801): its outcome is recorded, not asserted;
 - each check's peak traced memory stays under the run's memory limit; times are measured.
 
 ``MB_OF3D_RECORD`` names a JSON file for the record (plan §11 A1 fields: inputs with SHA-256,
@@ -124,7 +126,7 @@ def _run(root: Path, out: Path, mapping: AxisMapping, **kwargs):
 def _readback(out: Path, root: Path, mapping: AxisMapping, reference) -> dict:
     """Compare every plane the run's reader gives with ``reference(rel)`` (T, Z, C, Y, X).
 
-    ``RunInputs`` cannot open a run of volumes before Z3 (no statistics table: it stops at
+    ``RunInputs`` cannot open a run of volumes before Z3 (#801: no statistics table; it stops at
     the table), so this is recorded, and the planes are read with the reader the read check
     uses (:func:`.planes.iter_planes`), by file.
     """

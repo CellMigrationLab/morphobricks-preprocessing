@@ -8,3 +8,5 @@
   run writes rows for its plane images only. Failures are `unreadable_planes` with the codes
   `volume_plane_unreadable`, `volume_planes_incomplete` and `volume_check_memory`.
 - Golden fixtures freeze the version 7 `checks` algorithm (`tests/data/checks_v7_golden.json`).
+- A publication record may not remove a file it publishes itself (#398 guard, Z2 review): both
+  when it is written and when a committed publication is finished.

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -18,7 +19,8 @@ from morphobricks_normalization.parquet_io import read_plane_histograms
 
 from described_tree import run_described
 from morphobricks_preprocessing import AxisMapping, volume_check
-from morphobricks_preprocessing.run import resume, volume_staging
+from morphobricks_preprocessing.masks.model import FOLDER, MaskFile
+from morphobricks_preprocessing.run import resume, volume_read, volume_staging
 from morphobricks_preprocessing.run.modes import RunMode
 from morphobricks_preprocessing.run.staging import STAGING_FOLDER
 from tiff_tree import write_data, write_plain
@@ -273,3 +275,73 @@ def test_a_volume_interrupted_inside_its_read_is_never_staged(tmp_path, reads, g
     reads.clear()
     assert _run(tmp_path).written
     assert sorted(reads) == [("b.ome.tif", None, z, None) for z in range(5)]
+
+
+def test_a_volume_changed_while_it_is_checked_is_never_staged(tmp_path, reads, gate):
+    root = tmp_path / "exp"
+    _write(root)
+    spied = volume_check.iter_planes
+
+    def touching(path, *args, **kwargs):
+        yield from spied(path, *args, **kwargs)
+        if str(path).endswith("a.ome.tif"):
+            info = os.stat(path)
+            os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns + 10**9))  # changed meanwhile
+
+    gate.setattr(volume_check, "iter_planes", touching)
+    result = _run(tmp_path)
+    assert not result.written
+    assert f"{volume_staging._stem(A)}.json" not in _staged(tmp_path / "out")
+    assert "source_changed_during_run" in {issue.code for issue in result.issues}
+
+
+def test_a_run_refuses_a_two_d_mask_of_a_volume_before_any_plane_is_read(tmp_path, reads, gate):
+    root, masks = tmp_path / "exp", tmp_path / "masks"
+    _write(root)
+    for path in (A, B):
+        labels = np.zeros((16, 16), np.uint16)
+        labels[3:7, 4:9] = 1
+        write_ome(masks / "Cells" / path, labels, "YX")
+    result = _run(tmp_path, masks_folder=masks)
+    assert not result.written and reads == []
+    assert "mask_planes_mismatch" in {issue.code for issue in result.issues}
+
+
+def _mask_file(kind, axes, tmp_path):
+    shape = (5, 16, 16) if "Z" in axes else (16, 16)
+    path = tmp_path / "masks" / kind / A
+    write_ome(path, np.zeros(shape, np.uint16), axes)
+    return MaskFile(A, kind, f"{kind}/{A}", FOLDER, shape, np.dtype("uint16"), axes)
+
+
+def test_only_depth_masks_are_read_and_keyed_and_an_unbound_one_by_its_file(tmp_path):
+    # A 2-D mask never reaches a volume in a run (refused above); the plane choice still reads
+    # and keys only masks with a Z axis. A mask the mask step did not bind is keyed by its
+    # file's fingerprint now, never by nothing (#793 review).
+    found = {
+        kind: _mask_file(kind, axes, tmp_path)
+        for kind, axes in (("Cells", "YX"), ("Nuclei", "ZYX"))
+    }
+    masks = SimpleNamespace(for_image=lambda rel: found, folder=tmp_path / "masks")
+    pre = SimpleNamespace(masks=masks, discovery=SimpleNamespace(root=tmp_path / "exp"))
+    ((kind, path, fingerprint),) = volume_read.mask_identity(pre, A)
+    assert (kind, path) == ("Nuclei", f"Nuclei/{A}")
+    assert "mtime_ns" in fingerprint and "size" in fingerprint
+    os.utime(tmp_path / "masks" / path, ns=(1, 1))
+    assert volume_read.mask_identity(pre, A)[0][2] != fingerprint
+
+
+def test_an_edited_staged_record_is_discarded_and_the_volume_read_again(tmp_path, reads, gate):
+    _write(tmp_path / "exp")
+    original = _interrupt_at(gate, "b.ome.tif")
+    with pytest.raises(_Stop):
+        _run(tmp_path)
+    folder = tmp_path / "out" / STAGING_FOLDER / volume_staging.VOLUMES_FOLDER
+    path = folder / f"{volume_staging._stem(A)}.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["evidence"]["planes_read"] = 1  # edited: its digest no longer matches
+    path.write_text(json.dumps(record, sort_keys=True), encoding="utf-8")
+    gate.setattr(resume, "_read_volume_between", original)
+    reads.clear()
+    assert _run(tmp_path).written
+    assert {name for name, *_ in reads} == {"a.ome.tif", "b.ome.tif"}

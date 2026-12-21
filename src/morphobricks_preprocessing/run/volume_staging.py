@@ -22,6 +22,7 @@ once a run publishes.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from dataclasses import asdict, dataclass
@@ -117,7 +118,14 @@ def stage_volume(output: Path, volume: StagedVolume) -> None:
         "pictures": pictures,
         "pictures_left_out": volume.pictures_left_out,
     }
+    record["record_sha256"] = _digest(record)
     write_text_atomic(folder / f"{stem}.json", json.dumps(record, sort_keys=True) + "\n")
+
+
+def _digest(record: dict) -> str:
+    """Return the SHA-256 of a record's canonical JSON, its own digest left out."""
+    content = {k: v for k, v in record.items() if k != "record_sha256"}
+    return hashlib.sha256(json.dumps(content, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def load_staged_volumes(output: Path) -> tuple[dict[str, StagedVolume], dict[str, str]]:
@@ -152,6 +160,8 @@ def _read(path: Path) -> StagedVolume:
     data = json.loads(path.read_text(encoding="utf-8"))
     if data["staging_version"] != VOLUME_STAGING_VERSION:
         raise ValueError(f"staging version {data['staging_version']!r}")
+    if data["record_sha256"] != _digest(data):
+        raise ValueError("the record is not the one staged (its digest differs)")
     relative = str(data["relative_path"])
     if path.stem != _stem(relative):
         raise ValueError("the record is not its image's")

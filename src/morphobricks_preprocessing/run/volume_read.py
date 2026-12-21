@@ -17,6 +17,7 @@ import math
 import numpy as np
 
 from ..axes import AxisMapping
+from ..fingerprint import current_fingerprint
 from ..manifest import FileEntry
 from ..masks.model import MaskFile
 from ..masks.read import read_mask_plane
@@ -37,8 +38,12 @@ def mask_identity(pre: Preflight, rel: str) -> list[list[str]]:
     """Return ``[type, path, fingerprint]`` of every mask the plane choice reads (A2)."""
     identity = []
     for mask in _depth_masks(pre, rel):
-        bound = None if mask.bound is None else mask.bound.to_data()
-        identity.append([mask.mask_type, mask.path, repr(sorted((bound or {}).items()))])
+        # The fingerprint the mask step bound, else the mask's own now: never none, so a
+        # changed mask is always seen on resume (#793 review).
+        where = mask.location(pre.masks.folder, pre.discovery.root)
+        bound = mask.bound or current_fingerprint(where)
+        known = "gone" if bound is None else repr(sorted(bound.to_data().items()))
+        identity.append([mask.mask_type, mask.path, known])
     return identity
 
 
