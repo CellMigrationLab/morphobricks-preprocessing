@@ -1,13 +1,10 @@
-"""MorphoBricks preprocessing brick: one exact histogram per channel of every plane.
-
-From Python, the dataset workflow is :mod:`.workflow` (``scan_dataset`` to ``preprocess_dataset``).
-"""
+"""MorphoBricks preprocessing: one exact histogram per channel of every plane (:mod:`.workflow`)."""
 
 from __future__ import annotations
 
 from importlib.metadata import PackageNotFoundError, version
 
-from . import settings, workflow
+from . import pixel_shapes, resolver_versions, settings, workflow
 from .axes import (
     AxisMapping,
     AxisReview,
@@ -594,6 +591,8 @@ __all__ = [
     "preprocess_dataset",
     "register_dataset",
     "scan_dataset",
+    "pixel_shapes",
+    "resolver_versions",
     "settings",
     "validate_dataset",
     "workflow",

@@ -75,7 +75,17 @@ RESOLVER_VERSION = 5
 planes a request names, ``z_indices``) with Spec ADR 0002 AR12 (the images it names,
 ``fov_subset``, and the record ``Provenance.fov_scope``). Version 4, AR12 alone, was never
 released. Version 3 (Spec ADR 0005) added the conversion record and mask requests identified by
-``(mask_id, role)``; version 2, parent-label masks."""
+``(mask_id, role)``; version 2, parent-label masks.
+
+Since owner decision R1 (21 December 2026) it is the contract's **major** version: the integer
+5 reads as 5.0, and an added, compatible rule raises only the minor of
+:data:`RESOLVER_CONTRACT_VERSION`, never this number, so a consumer still comparing
+``provenance.resolver_version`` with ``{5}`` keeps working until a breaking change."""
+
+RESOLVER_CONTRACT_VERSION = (RESOLVER_VERSION, 0)
+"""The resolver contract version as ``(major, minor)`` (owner decision R1): the major is
+:data:`RESOLVER_VERSION` and bumps only for a breaking change; the minor bumps for a compatible
+one. A consumer checks it with :func:`.resolver_versions.check_resolver`."""
 
 REGION = "region"
 MASK_ROLES = (OBJECTS, REGION)
