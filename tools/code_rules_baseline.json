@@ -24,7 +24,7 @@
     "src/morphobricks_preprocessing/metadata.py check_metadata: # executable lines (max #)": 70,
     "src/morphobricks_preprocessing/planes.py _tiff_block_plane: private function of # lines without a docstring": 12,
     "src/morphobricks_preprocessing/planes.py _zarr_layout: private function of # lines without a docstring": 40,
-    "src/morphobricks_preprocessing/planes.py: # lines (max #)": 1238,
+    "src/morphobricks_preprocessing/planes.py: # lines (max #)": 1221,
     "src/morphobricks_preprocessing/run/pipeline.py run_experiment: # parameters (max #)": 14,
     "src/morphobricks_preprocessing/run/preflight.py _exclusion_issues: private function of # lines without a docstring": 34,
     "src/morphobricks_preprocessing/run/rows.py _bin_count: private function of # lines without a docstring": 12,
