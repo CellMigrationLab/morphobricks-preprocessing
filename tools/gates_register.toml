@@ -218,6 +218,13 @@ name = "OUTLIER_LIMIT_MIN"
 home = "morphobricks_preprocessing.notebook_plots"
 value = 0.5
 
+# The 0.1 % pixel-size tolerance (owner decision D4, 21 December 2026): X and Y are square when
+# |x - y| <= 1e-3 * max(x, y); the one home, read by pixel_shapes.square_pixels.
+[[constants]]
+name = "PIXEL_SIZE_TOLERANCE"
+home = "morphobricks_preprocessing.physical_sizes"
+value = 0.001
+
 [[constants]]
 name = "FLOW_ITERATIONS"
 home = "morphobricks_preprocessing.segmentation_cellpose_settings"
