@@ -180,6 +180,28 @@ def test_v08_a_check_counts_only_when_its_folder_the_recorded_and_the_actual_agr
         moved.binary_to_instances(fov, "TumorRegion", output_mask_id="TumorObjects")
 
 
+def test_v08_a_check_counts_for_an_experiment_moved_together_with_its_masks(tmp_path):
+    """Owner, 21 December 2026: the experiment and its masks folder moved together (the masks
+    folder at the same place relative to the experiment) keep the run's checks, at every
+    consumer gate."""
+    import shutil
+
+    inputs, run = _open(tmp_path, "v08", masks=("Nuclei", "TumorRegion"))
+    request = Request(("DNA",), (MaskRequest("Nuclei"), MaskRequest("TumorRegion", role="region")))
+    place = tmp_path / "other_disk"
+    experiment = place / inputs.experiment_root.name
+    masks = place / inputs.masks_root.name
+    assert inputs.masks_root.parent == inputs.experiment_root.parent  # side by side
+    shutil.copytree(inputs.experiment_root, experiment, copy_function=shutil.copy2)
+    shutil.copytree(inputs.masks_root, masks, copy_function=shutil.copy2)
+    moved = RunInputs.open(inputs.output_folder, experiment_root=experiment, masks_root=masks)
+    assert not moved.resolve_request(request).refused
+    fov = moved.fovs()[0]
+    assert moved.mask_check_status("TumorRegion", fov) == "checked"
+    moved.read_mask(fov, "tumor_region", z=0, t=0)
+    moved.binary_to_instances(fov, "TumorRegion", output_mask_id="TumorObjects")
+
+
 def test_v08_p28_unchecked_masks_are_refused_with_k_of_n_files(tmp_path):
     inputs, _ = _open(tmp_path, "v08", masks=("Nuclei", "TumorRegion"), mask_step=False)
     request = Request(("DNA",), (MaskRequest("Nuclei"), MaskRequest("TumorRegion", role="region")))

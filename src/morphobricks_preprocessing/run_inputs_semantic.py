@@ -263,6 +263,7 @@ class SemanticInputs:
     output_folder: Path
     manifest: RunManifest
     masks_root: Path | None
+    experiment_root: Path
 
     def description(self) -> Description:
         """Return the published description the run read.
@@ -389,7 +390,7 @@ class SemanticInputs:
 
     def _trusted_folder(self) -> str | None:
         """Return the masks folder a recorded check stands for (:func:`.trusted_folder`)."""
-        return trusted_folder(self.manifest, self.masks_root)
+        return trusted_folder(self.manifest, self.masks_root, self.experiment_root)
 
     def _mask_entry(self, image: str, mask_type: str) -> Mapping:
         """Return the recorded mask of an image and type."""
