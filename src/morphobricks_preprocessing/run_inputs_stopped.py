@@ -73,6 +73,32 @@ def stopped_run_refusal(output: Path) -> RunInputsError | None:
         return _unreadable(path, str(exc))
 
 
+def followed_links(output: Path, manifest_sha256: str | None) -> frozenset[tuple[str, str]]:
+    """Return the links and mount points the run followed, as its report records them (PP2).
+
+    Each is ``(code, path line)`` of a ``link_outside_folder`` or ``mounted_folder`` warning in
+    the run's ``discovery_report.json``, read only when the report says the run was written
+    and names ``manifest_sha256`` (the manifest opened). Without such a report the run recorded
+    none: every link leaving the folder, and every mount point, is then one added since
+    (:func:`.links.refuse_links`). Never raises.
+    """
+    from .links import FOLLOWED_CODES
+
+    try:
+        report = _json((output / REPORT_FILENAME).read_bytes())
+        if report.get("status") != WRITTEN or report.get("manifest_sha256") != manifest_sha256:
+            return frozenset()
+        issues = _issues(report.get("issues"))
+    except (OSError, _Malformed):
+        return frozenset()
+    return frozenset(
+        (issue.code, path)
+        for issue in issues
+        if issue.code in FOLLOWED_CODES and not issue.is_error
+        for path in issue.paths
+    )
+
+
 def _refusal(output: Path, path: Path, data: bytes) -> RunInputsError | None:
     """Return the stopped run's refusal from the report's bytes, None when it did not stop."""
     report = _json(data)

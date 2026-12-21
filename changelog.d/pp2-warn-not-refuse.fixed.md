@@ -1,0 +1,2 @@
+- The report page shows a recorded mask check as `checked` only for the masks folder the consumer gates trust (`mask_representation.trusted_folder`): after a mask step on another masks folder the page no longer says `checked` while `RunInputs.mask_check_status` says `not yet checked` (#777 review).
+- The report page follows the moved-together rule of the consumer gates: masks moved or copied together with their experiment are shown `checked` (their fingerprints are compared where they are read now), and a masks folder relocated alone stays `not yet checked`.

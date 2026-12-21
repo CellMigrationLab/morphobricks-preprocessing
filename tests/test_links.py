@@ -1,10 +1,14 @@
-"""Symbolic links stay inside the experiment and masks folders (issue #81, owner policy "contain").
+"""Symbolic links in the experiment and masks folders (issue #81; PP2 of 20 December 2026).
 
-Every test here failed before the fix: links were followed wherever they led, two paths of
-one file were two images, and a linked folder in the masks folder was skipped silently.
+A link out of the folder is followed and reported: the warning ``link_outside_folder`` names
+each link and its target, the files behind it are listed, read and recorded, and a run with
+them is written. A link added after the run is refused when the run is opened. Loops and two
+paths of one file stay errors.
 """
 
+import json
 import os
+import shutil
 
 import numpy as np
 import pytest
@@ -20,6 +24,7 @@ from morphobricks_preprocessing import (
 from morphobricks_preprocessing.discovery import discover_experiment
 from morphobricks_preprocessing.run import preflight
 from morphobricks_preprocessing.testing import make_clean_run
+from morphobricks_preprocessing.validation import Severity
 from tiff_tree import write_data
 
 
@@ -48,33 +53,47 @@ def _codes(issues):
     return sorted(issue.code for issue in issues if issue.is_error)
 
 
+def _warnings(issues):
+    return sorted(issue.code for issue in issues if issue.severity == Severity.WARNING)
+
+
 def _issue(issues, code):
     return next(issue for issue in issues if issue.code == code)
 
 
-def test_a_file_link_out_of_the_experiment_is_refused_and_not_listed(tree):
+def test_a_file_link_out_of_the_experiment_is_followed_and_listed_with_a_warning(tree):
     root, outside = tree
     (root / "ctrl/rep1/b.tif").symlink_to(outside / "far.tif")
     found = discover_experiment(root)
-    assert _codes(found.issues) == ["link_outside_folder"]
+    assert found.ok and _codes(found.issues) == []
+    assert _warnings(found.issues) == ["link_outside_folder"]
     issue = _issue(found.issues, "link_outside_folder")
     assert issue.paths == (f"ctrl/rep1/b.tif -> {(outside / 'far.tif').resolve()}",)
-    assert "ctrl/rep1/b.tif" not in found.images
+    assert "ctrl/rep1/b.tif" in found.images
 
 
-def test_a_folder_link_out_of_the_experiment_is_refused_and_not_entered(tree):
+def test_a_folder_link_out_of_the_experiment_is_followed_and_entered_with_a_warning(tree):
     root, outside = tree
     (root / "ext").symlink_to(outside, target_is_directory=True)
     found = discover_experiment(root)
-    assert _codes(found.issues) == ["link_outside_folder"]
+    assert _codes(found.issues) == []
+    assert _warnings(found.issues) == ["link_outside_folder"]
     assert _issue(found.issues, "link_outside_folder").paths == (f"ext -> {outside.resolve()}",)
-    assert found.images == ("ctrl/rep1/a.tif", "drug/rep1/a.tif")
+    assert found.images == ("ctrl/rep1/a.tif", "drug/rep1/a.tif", "ext/far.tif")
 
 
-def test_a_broken_link_out_of_the_experiment_is_refused(tree):
+def test_a_broken_link_out_of_the_experiment_is_followed_and_its_file_is_unreadable(tree, tmp_path):
     root, outside = tree
     (root / "ctrl/rep1/b.tif").symlink_to(outside / "gone.tif")
-    assert _codes(discover_experiment(root).issues) == ["link_outside_folder"]
+    found = discover_experiment(root)
+    assert _codes(found.issues) == []  # the walk follows it: the warning, no refusal
+    assert _warnings(found.issues) == ["link_outside_folder"]
+    assert "ctrl/rep1/b.tif" in found.images
+    result = run_described(root, prefill_mapping("YX"), output_folder=tmp_path / "out")
+    assert not result.written  # its reader finds nothing behind the link
+    issue = _issue(result.issues, "unreadable_tiff")
+    assert issue.is_error and issue.paths == ("ctrl/rep1/b.tif",)
+    assert "link_outside_folder" in _warnings(result.issues)
 
 
 def test_links_that_stay_inside_are_followed(tree):
@@ -119,24 +138,26 @@ def test_a_link_back_to_a_folder_above_is_a_loop(tree):
     assert _issue(found.issues, "link_loop").paths == (f"ctrl/loop -> {root.resolve()}",)
 
 
-def test_a_run_with_a_link_out_is_refused_before_any_pixel_is_read(tree, tmp_path):
+def test_a_run_with_a_link_out_is_written_with_a_warning(tree, tmp_path):
     root, outside = tree
     (root / "ctrl/rep1/b.tif").symlink_to(outside / "far.tif")
     result = run_described(root, prefill_mapping("YX"), output_folder=tmp_path / "out")
-    assert not result.written
-    assert "link_outside_folder" in _codes(result.issues)
+    assert result.written
+    assert "link_outside_folder" not in _codes(result.issues)
+    assert "link_outside_folder" in _warnings(result.issues)
 
 
-def test_a_conversion_with_a_link_out_is_refused(tree, tmp_path):
+def test_a_conversion_with_a_link_out_proceeds_with_a_warning(tree, tmp_path):
     root, outside = tree
     (root / "ctrl/rep1/b.tif").symlink_to(outside / "far.tif")
     result = convert_experiment(root, prefill_mapping("YX"), tmp_path / "copies")
-    assert not result.written
-    assert "link_outside_folder" in _codes(result.issues)
-    assert not (tmp_path / "copies" / "ctrl").exists()
+    assert result.written
+    assert "link_outside_folder" not in _codes(result.issues)
+    assert "link_outside_folder" in _warnings(result.issues)
+    assert (tmp_path / "copies" / "ctrl").exists()
 
 
-def test_a_link_out_of_an_ome_zarr_store_is_refused(tree):
+def test_a_link_out_of_an_ome_zarr_store_is_followed_with_a_warning(tree):
     pytest.importorskip("zarr")
     from zarr_tree import write_ngff
 
@@ -144,13 +165,14 @@ def test_a_link_out_of_an_ome_zarr_store_is_refused(tree):
     store = write_ngff(root / "ctrl/rep1/z.ome.zarr", np.zeros((1, 1, 4, 4), np.uint8))
     (store / "extra").symlink_to(outside, target_is_directory=True)
     found = discover_experiment(root)
-    assert _codes(found.issues) == ["link_outside_folder"]
+    assert _codes(found.issues) == []
+    assert _warnings(found.issues) == ["link_outside_folder"]
     assert _issue(found.issues, "link_outside_folder").paths == (
         f"ctrl/rep1/z.ome.zarr/extra -> {outside.resolve()}",
     )
 
 
-def test_a_linked_ome_zarr_store_out_of_the_experiment_is_refused(tree):
+def test_a_linked_ome_zarr_store_out_of_the_experiment_is_followed_with_a_warning(tree):
     pytest.importorskip("zarr")
     from zarr_tree import write_ngff
 
@@ -158,8 +180,9 @@ def test_a_linked_ome_zarr_store_out_of_the_experiment_is_refused(tree):
     write_ngff(outside / "z.ome.zarr", np.zeros((1, 1, 4, 4), np.uint8))
     (root / "ctrl/rep1/z.ome.zarr").symlink_to(outside / "z.ome.zarr", target_is_directory=True)
     found = discover_experiment(root)
-    assert _codes(found.issues) == ["link_outside_folder"]
-    assert "ctrl/rep1/z.ome.zarr" not in found.images
+    assert _codes(found.issues) == []
+    assert _warnings(found.issues) == ["link_outside_folder"]
+    assert "ctrl/rep1/z.ome.zarr" in found.images
 
 
 @pytest.fixture
@@ -177,7 +200,8 @@ def test_a_mask_linked_from_outside_the_masks_folder_is_refused(clean):
     pre = preflight(clean.experiment, clean.output, masks_folder=clean.masks)
     issue = _issue(pre.masks.issues, "link_outside_folder")
     assert issue.paths == (f"Cells/ctrl/rep1/a.tif -> {real.resolve()}",)
-    assert "masks folder" in issue.message
+    assert issue.severity == Severity.WARNING and "masks folder" in issue.message
+    assert "Cells/ctrl/rep1/a.tif" in {mask.path for mask in pre.masks.files}
 
 
 def test_a_linked_folder_inside_the_masks_folder_is_followed(clean):
@@ -293,23 +317,25 @@ def test_a_broken_link_in_the_masks_folder_is_named(clean):
     assert issue.is_error and issue.paths == ("Cells/ctrl/rep1/a.tif",)
 
 
-def _says_why_and_what_to_do(issue):
-    """The refusal says why links out are not followed and what to do instead (4 Dec 2026)."""
-    assert "not found" in issue.message
-    assert "fingerprints and records only what is inside it" in issue.message
-    assert "Move (do not copy) the data into the experiment folder" in issue.action
-    assert "instant" in issue.action and "remove the links" in issue.action
+def _says_what_was_done_and_what_to_do(issue, what="experiment folder"):
+    """The warning says the link was followed, the risk, and how to keep the data (PP2)."""
+    assert issue.severity == Severity.WARNING
+    assert "Followed: the files behind" in issue.message
+    assert "read, fingerprinted and recorded" in issue.message
+    assert "Nothing to do if the targets stay where they are" in issue.action
+    assert f"move (do not copy) it into the {what}" in issue.action
+    assert "remove the links" in issue.action
 
 
-def test_a_file_link_out_says_why_it_is_refused_and_what_to_do(tree):
+def test_a_file_link_out_says_it_is_followed_and_what_to_do(tree):
     root, outside = tree
     (root / "ctrl/rep1/b.tif").symlink_to(outside / "far.tif")
     found = discover_experiment(root)
-    assert "ctrl/rep1/b.tif" not in found.images
-    _says_why_and_what_to_do(_issue(found.issues, "link_outside_folder"))
+    assert "ctrl/rep1/b.tif" in found.images
+    _says_what_was_done_and_what_to_do(_issue(found.issues, "link_outside_folder"))
 
 
-def test_a_linked_ome_zarr_store_says_why_it_is_refused_and_what_to_do(tree):
+def test_a_linked_ome_zarr_store_says_it_is_followed_and_what_to_do(tree):
     """The owner's case: exp/ctrl/rep1/mosaic.zarr -> a store kept elsewhere."""
     pytest.importorskip("zarr")
     from zarr_tree import write_ngff
@@ -318,10 +344,10 @@ def test_a_linked_ome_zarr_store_says_why_it_is_refused_and_what_to_do(tree):
     write_ngff(outside / "mosaic.zarr", np.zeros((3, 4, 4), np.uint16), axes="cyx")
     (root / "ctrl/rep1/mosaic.zarr").symlink_to(outside / "mosaic.zarr", target_is_directory=True)
     found = discover_experiment(root)
-    assert "ctrl/rep1/mosaic.zarr" not in found.images
+    assert "ctrl/rep1/mosaic.zarr" in found.images
     issue = _issue(found.issues, "link_outside_folder")
     assert issue.paths == (f"ctrl/rep1/mosaic.zarr -> {(outside / 'mosaic.zarr').resolve()}",)
-    _says_why_and_what_to_do(issue)
+    _says_what_was_done_and_what_to_do(issue)
 
 
 def test_a_mask_link_out_tells_to_move_the_mask_into_the_masks_folder(clean):
@@ -331,8 +357,7 @@ def test_a_mask_link_out_tells_to_move_the_mask_into_the_masks_folder(clean):
     mask.symlink_to(real)
     pre = preflight(clean.experiment, clean.output, masks_folder=clean.masks)
     issue = _issue(pre.masks.issues, "link_outside_folder")
-    assert "Move (do not copy) the data into the masks folder" in issue.action
-    assert "select that folder as the masks folder" in issue.action
+    _says_what_was_done_and_what_to_do(issue, "masks folder")
 
 
 def test_the_conversion_listing_refuses_a_mask_link_added_after_the_run(clean, tmp_path):
@@ -347,3 +372,64 @@ def test_the_conversion_listing_refuses_a_mask_link_added_after_the_run(clean, t
     (clean.masks / "Cells/ctrl/rep1/a.tif").symlink_to(outside)
     with pytest.raises(LinkRefusedError, match="link"):
         listed_masks(clean.masks, discovery, discovery.images)
+
+
+def test_a_link_out_made_before_the_run_is_recorded_and_accepted_when_the_run_is_opened(
+    tree, tmp_path
+):
+    root, outside = tree
+    (root / "ctrl/rep1/b.tif").symlink_to(outside / "far.tif")
+    out = tmp_path / "out"
+    assert run_described(root, prefill_mapping("YX"), output_folder=out).written
+    assert RunInputs.open(out)  # the link is in the run's discovery report: accepted
+    (out / "discovery_report.json").unlink()  # without the record it is a link added since
+    with pytest.raises(RunInputsError, match="link"):
+        RunInputs.open(out)
+
+
+def _run_with_a_link_out(tree, tmp_path):
+    """A written run whose experiment holds ``ctrl/rep1/b.tif -> outside/far.tif``."""
+    root, outside = tree
+    (root / "ctrl/rep1/b.tif").symlink_to(outside / "far.tif")
+    out = tmp_path / "out"
+    assert run_described(root, prefill_mapping("YX"), output_folder=out).written
+    assert RunInputs.open(out)
+    return root, outside, out
+
+
+def test_a_recorded_link_retargeted_after_the_run_is_refused(tree, tmp_path):
+    """Review of #780: the run recorded the link *and its target*; another target is refused,
+    even to a byte-equal copy with the same size and time (the fingerprint cannot tell)."""
+    root, outside, out = _run_with_a_link_out(tree, tmp_path)
+    twin = outside / "twin.tif"
+    shutil.copy2(outside / "far.tif", twin)
+    (root / "ctrl/rep1/b.tif").unlink()
+    (root / "ctrl/rep1/b.tif").symlink_to(twin)
+    with pytest.raises(RunInputsError) as raised:
+        RunInputs.open(out)
+    assert not isinstance(raised.value, UnrecordedFilesError)
+    assert f"ctrl/rep1/b.tif -> {twin.resolve()}" in str(raised.value)
+
+
+def test_a_second_link_out_added_after_the_run_is_refused_as_a_link(tree, tmp_path):
+    """Review of #780: one recorded link of a code does not let another of that code through."""
+    root, outside, out = _run_with_a_link_out(tree, tmp_path)
+    write_data(outside / "more.tif", np.ones((4, 4), np.uint8), "YX")
+    (root / "drug/rep1/c.tif").symlink_to(outside / "more.tif")
+    with pytest.raises(RunInputsError) as raised:
+        RunInputs.open(out)
+    assert not isinstance(raised.value, UnrecordedFilesError)
+    text = str(raised.value)
+    assert f"drug/rep1/c.tif -> {(outside / 'more.tif').resolve()}" in text
+    assert "ctrl/rep1/b.tif ->" not in text  # the recorded one is not named
+
+
+def test_a_report_of_another_manifest_records_no_link(tree, tmp_path):
+    """Review of #780: a stale report (naming another manifest) is never the run's record."""
+    _, _, out = _run_with_a_link_out(tree, tmp_path)
+    report = out / "discovery_report.json"
+    data = json.loads(report.read_text(encoding="utf-8"))
+    data["manifest_sha256"] = "0" * 64
+    report.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    with pytest.raises(RunInputsError, match="ctrl/rep1/b.tif ->"):
+        RunInputs.open(out)

@@ -195,8 +195,6 @@ headers it read, so reopening does not read unchanged images again).
 | `tiff_outside_leaf` | Images sit in a folder that also holds subfolders. | Move the images into a folder of their own. |
 | `invalid_name` | A folder or image name starts or ends with a space, or reads as a missing value (`NA`, `nan`, `none`, `null`, `n/a`). | Rename it. |
 | `case_conflict` | Two folders of one level differ only in upper or lower case. | Spell each name one way. |
-| `link_outside_folder` | A link leads outside the experiment folder. | Move (do not copy) the data into the folder. |
-| `mounted_folder` | A mounted disk or share sits inside the folder. | Copy the files in, or select the mounted folder itself. |
 | `image_named_as_mask` | An image is named like a mask (`f1_mask.tif` beside `f1.tif`). | Move it to a masks folder, exclude it, or rename it. |
 | `zarr_not_installed` | OME-Zarr images need the `zarr` extra. | Install it, or exclude the OME-Zarr images. |
 | `mixed_dtypes` | Images have different pixel types. | Process them separately, or convert. |
@@ -779,21 +777,20 @@ experiment/
 - Other files (`.txt`, `.csv`, ...) are reported and skipped. System files such as
   `.DS_Store`, `Thumbs.db`, `desktop.ini`, `__MACOSX`, `System Volume Information` and
   `$RECYCLE.BIN` are ignored without a message.
-- Links (symbolic links, and junctions on Windows) are followed only when they stay inside
-  the experiment folder; the same holds for the masks folder. A link to a file or folder
-  outside it is an error (`link_outside_folder`) naming the link and its target, and the
-  images behind it are not found: a run reads, fingerprints and records only what is inside
-  the folder you selected, so a file reached through a link out could change or move without
-  the run seeing it. Move (do not copy) the data into the folder: on the same drive a move is
-  instant, however large the image. Or put the experiment's folders on the drive that holds
-  the data and select that folder. A link back to a folder above it is an error (`link_loop`), and so is one file
-  reached by two paths, a link and its target or two hard links (`linked_twice`): it would
-  count twice.
-- A mounted folder inside the experiment or masks folder (another disk, a network share, or
-  a Linux bind mount of another folder) is an error (`mounted_folder`) naming it: its files
-  come from outside the folder you selected. So is a link onto a mounted folder or onto a
-  folder or file inside one. Copy the files in, or select the mounted folder
-  itself. The selected folder may itself be on any disk or share.
+- Links (symbolic links, and junctions on Windows) are followed. A link to a file or folder
+  outside the experiment folder (or the masks folder) is a warning (`link_outside_folder`)
+  naming the link and its resolved target: the files behind it are read, fingerprinted and
+  recorded as any other, and the run's report keeps the line. They could change or move
+  through their other path: a changed file is refused when the run is opened, and so is a
+  link out added after the run. A link back to a folder above it is an error (`link_loop`),
+  and so is one file reached by two paths, a link and its target or two hard links
+  (`linked_twice`): it would count twice.
+- A mounted folder inside the experiment or masks folder (another disk, a network share such
+  as Colab's Drive, or a Linux bind mount of another folder) is a warning (`mounted_folder`)
+  naming it once: it is entered and its files are recorded as any other. So is a link onto a
+  mounted folder or onto a folder or file inside one. A mount point added after the run is
+  refused when the run is opened. The mask conversion helpers, which write into the masks
+  folder, refuse a link out of it or a mount point in it.
 - An image or mask that has other names (a hard link, perhaps outside the folder) is a
   warning (`hard_linked_file`): it can change through a name the run does not see.
 
@@ -1584,9 +1581,9 @@ continues.
 | `description_unreadable` | Error | `morphobricks.toml` or `morphobricks.records.jsonl` cannot be read; a folder at either path is named as a folder, not a file (#673). A description the reader refuses is reported with its own code (`E_*`, `R_FILE_SYMLINK`) and table path. |
 | `unreadable_folder` | Error | A folder could not be opened. Check permissions. A later brick opening the run (`RunInputs.open`) raises `ExperimentFolderUnreadableError` with this code: images added to that folder since the run would be missed. |
 | `store_unreadable` | Error | A folder inside an OME-Zarr image could not be listed, so whether it holds links or mount points leading outside the selected folder is not known. Check the folder's permissions (and that the drive is connected), then check again. |
-| `link_outside_folder` | Error | A link in the experiment or masks folder leads outside it (the message names each link and its target), so the images or masks behind it are not found: a run reads, fingerprints and records only what is inside the selected folder. Move (do not copy) the data in, instant on the same drive, or put the experiment's folders on the drive that holds the data and select that folder; then remove the link. |
+| `link_outside_folder` | Warning | A link in the experiment or masks folder leads outside it (the message names each link and its resolved target). It is followed (PP2, owner 20 December 2026): the files behind it are read, fingerprinted and recorded as any other, and the run's report keeps the line. A changed file is refused when the run is opened (`RUN_FOLDER_STALE`); a link the run's report does not record (added since the run) is refused when the run is opened, and the mask conversion and segmentation helpers refuse any such link in the masks folder, which they write into. |
 | `link_loop` | Error | A link leads back to a folder that holds it. Remove it. |
-| `mounted_folder` | Error | A folder (or file) in the experiment or masks folder is a mount point: another disk or share, or a bind mount of another folder, so its files come from outside the selected folder; or a link onto such a folder or onto a folder or file inside it. It is named and not entered. Copy the files in, or select the mounted folder itself. Where the system's mount table cannot be read (macOS, Windows), only a mount of another device is seen. |
+| `mounted_folder` | Warning | A folder (or file) in the experiment or masks folder is a mount point: another disk or share (Colab's Drive), or a bind mount of another folder; or a link onto such a folder or onto a folder or file inside it. It is named once and entered (PP2, owner 20 December 2026): its files are read, fingerprinted and recorded as any other, and the run's report keeps the line. A mount point the run's report does not record is refused when the run is opened, and the mask conversion helpers refuse one in the masks folder. Where the system's mount table cannot be read (macOS, Windows), only a mount of another device is seen. |
 | `hard_linked_file` | Warning | An image or mask has other names (hard links; the message gives the number), perhaps outside the folder, so it can change through a name the run does not see. It is read as usual. Replace the hard link with a copy if it may change. |
 | `linked_twice` | Error | One file is reached by two paths (a link and its target, two links, or two hard links), so it would count twice under two names; both are named. Keep one path to each file. |
 | `reserved_folder_name` | Error | A folder is named `single` in another case (`Single`), or a folder named `single` has other folders beside it. Rename it to `single` in lower case, or give it a name of its own. |
@@ -1651,7 +1648,7 @@ continues.
 | `projection_overflow` | Error | `convert` with a projection: a sum overflows to infinity (float64) at the pixels named. Use max, or mean if the values allow it. |
 | `projection_undefined` | Error | `convert` with a projection: a sum adds an infinity to its opposite at the pixels named, which is undefined. Use max. |
 | `projection_over_memory_limit` | Error | `convert` with a projection: one input plane and its running total (with the flags of a float sum or mean and 256 KiB for the arithmetic's temporaries) do not fit the memory limit. Increase `--memory-limit` only if sufficient RAM is available, or export smaller images for projection. |
-| `projection_masks_3d` | Error | `convert` with a projection: masks of the images have depth slices (Z), and masks are never projected. Keep the original masks separately, outside the masks folder, then convert the images without those 3-D masks; create new 2-D masks from the projected images and register them with the new experiment. |
+| `projection_masks_3d` | Warning | `convert` with a projection: masks of the images have depth slices (Z), and masks are never projected. The images are projected (PP2, owner 20 December 2026) and those masks are not carried to the copies; a run that pairs them with the copies refuses them (`mask_planes_mismatch`). Create new 2-D masks from the projected images. |
 | `projection_masks_axes_unknown` | Error | `convert` with a projection: masks have more than Y and X and their axes are not named, so it is not known whether they have depth slices. Check and export the mask axes correctly. If these masks belong to the original 3-D images, keep them separate from the projected experiment. |
 | `projection_masks_unverified` | Error | `convert` with a projection and a masks folder: not every mask of the images to project could be looked at (the masks folder is missing or refused, a mask could belong to two images, at least one of them in use, or is behind a link that is not followed, a folder of the masks folder cannot be listed, or a mask's header could not be read), so it is not known whether they have depth slices. The message names the masks folder or the masks. If the masks folder has moved (also one recorded by the runs on the originals), give its current place with `--masks`; otherwise rename, re-save or remove the masks named. |
 | `projection_zarr_not_supported` | Error | `convert` with a projection: projection of OME-Zarr source images is not supported in this release, and no projected copies were written. Export suitable TIFF copies of these images before projection, or process the TIFF images separately. |

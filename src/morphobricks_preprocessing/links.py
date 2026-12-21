@@ -1,11 +1,15 @@
 """Symbolic links in the experiment and masks folders (issue #81; owner, 2 November 2026).
 
-The rule is **contain**: a link (to a file or a folder) is followed only when its real path
-(every link resolved) stays inside the folder that is walked, the experiment folder or the
-masks folder, itself resolved. Nothing outside the folder the user selected is read:
+Links and mount points are followed and **reported** (owner, PP2 of 20 December 2026:
+preprocessing warns, the refusal comes from the downstream bricks); what would break the
+record's integrity is refused:
 
-- a link whose real path leaves the folder is not followed, and is the error
-  ``link_outside_folder`` naming each link and its target;
+- a link whose real path leaves the folder walked (the experiment folder or the masks folder,
+  itself resolved) is followed, and is the warning ``link_outside_folder`` naming each link and
+  its resolved target. Its files are read, fingerprinted and recorded as any other; the
+  run's report (``discovery_report.json``) keeps the line. A link the run did not record (one
+  added after the run) is still refused where it could make the run's record wrong
+  (:func:`refuse_links`, ``followed=True``: the mask conversion helpers, jf-B2);
 - a link to a folder on the walk's own path (the folder holding it or one above) is not
   followed, and is the error ``link_loop``;
 - two paths of one file (a link and its target, two links to it, or two hard links: the
@@ -13,9 +17,9 @@ masks folder, itself resolved. Nothing outside the folder the user selected is r
   ``linked_twice`` names both (hard links: owner, 2 November 2026);
 - a folder (or file) below the folder that is a mount point (another file system, or a
   bind mount of another folder) brings in files from elsewhere without being a link: one
-  listed in ``/proc/self/mountinfo``, or on another device, is not entered, and is the
-  error ``mounted_folder`` naming it (:mod:`.mounts`, which says what is not seen; owner,
-  3 November 2026). The folder walked may itself be on any mount;
+  listed in ``/proc/self/mountinfo``, or on another device, is entered, and is the warning
+  ``mounted_folder`` naming it (:mod:`.mounts`; Colab's Drive mount is the common case). The
+  folder walked may itself be on any mount;
 - an image or mask whose link count is above 1 (``st_nlink``: it has other names, perhaps
   outside the folder, through which it can change) is the warning ``hard_linked_file``
   naming it and its count (owner, 3 November 2026). It is read and fingerprinted as any
@@ -37,10 +41,11 @@ import logging
 import os
 import stat
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 
 from .mounts import MountCheck
-from .validation import ValidationIssue, agree, error, plural, warning
+from .validation import Severity, ValidationIssue, agree, error, plural, warning
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +57,10 @@ HARD_LINKED = "hard_linked_file"
 STORE_UNREADABLE = "store_unreadable"
 """A folder inside an OME-Zarr store that cannot be listed, so its links are not known (#392)."""
 LINK_CODES = frozenset({LINK_OUTSIDE, LINK_LOOP, LINKED_TWICE, MOUNTED, STORE_UNREADABLE})
-"""The codes of the errors about links and mount points (all errors; the warning
-``hard_linked_file`` is not one of them)."""
+"""The codes about links and mount points. ``link_outside_folder`` and ``mounted_folder`` are
+warnings (followed, PP2); the others are errors. The warning ``hard_linked_file`` is not one."""
+FOLLOWED_CODES = frozenset({LINK_OUTSIDE, MOUNTED})
+"""The warnings of links and mount points the walk followed (PP2)."""
 
 _JUNCTION = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", None)
 
@@ -198,6 +205,7 @@ class LinkGuard:
         self.loops: list[str] = []
         self.twice: list[str] = []
         self.mounted: list[str] = []
+        self._mount_roots: set[Path] = set()  # real paths of the mount points entered
         self.hard_linked: list[str] = []
         self.unlisted: list[str] = []
         self.unreadable: list[str] = []
@@ -210,7 +218,8 @@ class LinkGuard:
         """Return the real path of an entry of ``folder``, or None when it is refused.
 
         ``folder`` is the root or a folder this guard let through. A folder let through can
-        be walked next. Refused: a link that leaves the root or loops, and a mount point.
+        be walked next. Refused: a link that loops. Followed and recorded for the warnings: a
+        link that leaves the root, and a mount point (PP2).
         """
         stack = self._stacks[folder]
         if not is_link(entry):
@@ -218,15 +227,14 @@ class LinkGuard:
         else:
             target = Path(os.path.realpath(entry.path))
             shown = f"{self.relative(Path(entry.path))} -> {target}"
-            if not is_inside(target, self.real_root):
-                self.outside.append(shown)
-                return None
             if target in stack:
                 self.loops.append(shown)
                 return None
-        if self._mounts.is_mount(target, entry):
+            if not is_inside(target, self.real_root):
+                self.outside.append(shown)
+        if self._mounts.is_mount(target, entry) and not self._below_mount(stack):
             self.mounted.append(self.relative(Path(entry.path)))
-            return None
+            self._mount_roots.add(target)
         if entry.is_dir():
             self._stacks[Path(entry.path)] = (*stack, target)
         return target
@@ -249,7 +257,12 @@ class LinkGuard:
         name = self.relative(path)
         if found is not None and stat.S_ISDIR(found.st_mode):
             self.check_store(path)
-        elif found is not None and self._mounts.on_other_device(found):
+        elif (
+            found is not None
+            and self._mounts.on_other_device(found)
+            and not self._below_mount(self._stacks.get(path.parent, ()))
+            and real not in self._mount_roots
+        ):
             self.mounted.append(name)  # a file mounted on its own (review of rc5)
         elif found is not None and found.st_nlink > 1:
             self.hard_linked.append(f"{name} ({found.st_nlink} names)")
@@ -258,6 +271,10 @@ class LinkGuard:
         if first != name:
             self.twice.append(f"{name} (the same file as {first})")
         return name
+
+    def _below_mount(self, stack: tuple[Path, ...]) -> bool:
+        """Return whether a folder of ``stack`` is a mount point already entered (named once)."""
+        return any(folder in self._mount_roots for folder in stack)
 
     def files(self, folder: Path, skip: Callable[[str], bool]) -> Iterator[tuple[Path, Path]]:
         """Yield ``(path, real path)`` of every file below ``folder``, sorted by path.
@@ -303,23 +320,21 @@ class LinkGuard:
                     pending.append(Path(entry.path))
 
     def issues(self) -> list[ValidationIssue]:
-        """Return the errors about the links found so far."""
+        """Return the errors and warnings about the links found so far."""
         issues = []
         if self.outside:
             issues.append(
-                error(
+                warning(
                     LINK_OUTSIDE,
                     f"{plural(len(self.outside), 'link')} in the {self.what} "
-                    f"{agree(self.outside, 'leads', 'lead')} outside it (link -> target), so "
-                    "the images or masks behind them are not found. Links are followed only "
-                    "inside the selected folder: a run reads, fingerprints and records only "
-                    "what is inside it, and a file behind such a link could be changed or "
-                    "moved through its other path without the run seeing it.",
+                    f"{agree(self.outside, 'leads', 'lead')} outside it (link -> resolved "
+                    "target). Followed: the files behind "
+                    f"{agree(self.outside, 'it', 'them')} are read, fingerprinted and recorded "
+                    "as any other, but they could be changed or moved through their other "
+                    "path; a changed file is refused when the run is opened.",
                     self.outside,
-                    f"Move (do not copy) the data into the {self.what}: on the same drive a "
-                    "move is instant, however large the image. Or put the experiment's "
-                    "folders on the drive that holds the data, move the images into them and "
-                    f"select that folder as the {self.what}. Then remove the links.",
+                    f"Nothing to do if the targets stay where they are. To keep the data with "
+                    f"the run, move (do not copy) it into the {self.what} and remove the links.",
                 )
             )
         if self.loops:
@@ -361,19 +376,20 @@ class LinkGuard:
         return issues + self._mount_issues()
 
     def _mount_issues(self) -> list[ValidationIssue]:
-        """Return the error about mount points and the warning about hard-linked files."""
+        """Return the warnings about mount points and hard-linked files."""
         issues = []
         if self.mounted:
             issues.append(
-                error(
+                warning(
                     MOUNTED,
                     f"{plural(len(self.mounted), 'path')} in the {self.what} "
                     f"{agree(self.mounted, 'is a mount point', 'are mount points')} (another "
                     "file system, or a bind mount of another folder), so the files there "
-                    "come from outside the selected folder; not entered.",
+                    "come from outside the selected folder. Entered: they are read, "
+                    "fingerprinted and recorded as any other; a changed file is refused when "
+                    "the run is opened.",
                     self.mounted,
-                    f"Copy the files into the {self.what}, or select the mounted folder "
-                    "itself, then unmount it from inside the folder.",
+                    "Nothing to do if the mount stays connected while the run is used.",
                 )
             )
         if self.hard_linked:
@@ -392,19 +408,50 @@ class LinkGuard:
         return issues
 
 
-def refuse_links(issues: list[ValidationIssue] | tuple[ValidationIssue, ...]) -> None:
+def refuse_links(
+    issues: list[ValidationIssue] | tuple[ValidationIssue, ...],
+    *,
+    followed: bool = False,
+    recorded: frozenset[tuple[str, str]] | None = None,
+) -> None:
     """Raise :class:`LinkRefusedError` when the issues hold an error about links or mounts.
 
     Parameters
     ----------
     issues
         Issues of a walk (discovery's, or the masks folder's).
+    followed
+        Also refuse the warnings of links and mount points the walk followed
+        (:data:`FOLLOWED_CODES`): where a write could leave the folder through them (the mask
+        conversion helpers write into the masks folder, jf-B2).
+    recorded
+        The links and mount points the run followed, ``(code, path line)``
+        (:func:`.run_inputs_stopped.followed_links`): the others of :data:`FOLLOWED_CODES`
+        were added since the run and are refused (jf-B2: integrity, not preference). None
+        refuses none of them unless ``followed``.
 
     Raises
     ------
     LinkRefusedError
         Naming every refused link and mount point.
     """
-    found = [issue for issue in issues if issue.code in LINK_CODES]
+    found = [
+        issue
+        for issue in issues
+        if issue.code in LINK_CODES
+        and (issue.severity == Severity.ERROR or (followed and issue.code in FOLLOWED_CODES))
+    ]
+    if recorded is not None:
+        found += [
+            replace(
+                issue,
+                severity=Severity.ERROR,
+                message="Added since the run (its report does not record it): " + issue.message,
+                paths=added,
+            )
+            for issue in issues
+            if issue.code in FOLLOWED_CODES and issue.severity != Severity.ERROR and not followed
+            if (added := tuple(p for p in issue.paths if (issue.code, p) not in recorded))
+        ]
     if found:
         raise LinkRefusedError("\n".join(str(issue) for issue in found))

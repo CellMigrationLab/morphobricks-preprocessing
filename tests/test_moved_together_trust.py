@@ -154,3 +154,29 @@ def test_trusted_folder_compares_the_place_relative_to_the_experiment(tmp_path):
     no_root = SimpleNamespace(masks={"folder": recorded})
     assert trusted_folder(no_root, *moved) is None
     assert trusted_folder(SimpleNamespace(masks=None), *moved) is None
+
+
+def _page_states(output, experiment, masks):
+    from morphobricks_preprocessing.report_page_source import recorded_page_inputs
+
+    page = recorded_page_inputs(output, experiment, ((), (None, "")), masks)
+    assert page.masks.files
+    return {f.state for f in page.masks.files}
+
+
+def test_the_report_follows_the_moved_together_rule_as_the_gates_do(clean, tmp_path):
+    """#780 on #782: the report page trusts a masks folder moved with its experiment, and
+    still not one relocated alone, exactly as ``mask_check_status``."""
+    alone = tmp_path / "alone"
+    shutil.copytree(clean.masks, alone, copy_function=shutil.copy2)
+    gates = RunInputs.open(clean.output, masks_root=alone)
+    assert gates.mask_check_status("Cells", _image(gates)) == "not yet checked"
+    assert "checked" not in _page_states(clean.output, clean.experiment, alone)
+    place = tmp_path / "other_disk"
+    place.mkdir()
+    experiment, masks = place / clean.experiment.name, place / clean.masks.name
+    shutil.move(clean.experiment, experiment)
+    shutil.move(clean.masks, masks)
+    gates = RunInputs.open(clean.output, experiment_root=experiment, masks_root=masks)
+    assert gates.mask_check_status("Cells", _image(gates)) == "checked"
+    assert _page_states(clean.output, experiment, masks) == {"checked"}

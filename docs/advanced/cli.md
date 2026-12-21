@@ -886,7 +886,9 @@ morphobricks-preprocessing convert my_experiment --to my_experiment_max --axes Z
 - The copy's OME-XML says how it was made, and the conversion record (version 4) holds the
   method, the slices used, the source's SHA-256, the types, the rounding and the dropped Z size of
   every image.
-- Masks are never projected. Masks with depth slices stop the projection (`projection_masks_3d`);
+- Masks are never projected. Masks with depth slices are the warning `projection_masks_3d`: the
+  images are projected and those masks are not carried (a run pairing them with the copies
+  refuses them);
   2-D masks stay where they are and are used as they are, with the warning
   `masks_on_projected_images`: check that they were made on, or for, the projection. With
   `--masks`, masks of the images to project that could not be looked at (a masks folder that is

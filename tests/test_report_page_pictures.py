@@ -240,10 +240,11 @@ def test_a_refused_mask_that_also_changed_is_refused_and_not_called_changed(tmp_
     path = mask.relative_to(clean.masks).as_posix()
     os.utime(mask, ns=(1, 1))  # checked on record, and no longer the file the run recorded
     places = (inputs.manifest, inputs.description, clean.output)
-    states = {f.path: f for f in mask_page(*places).files}
+    folder = {"masks_root": clean.masks}
+    states = {f.path: f for f in mask_page(*places, **folder).files}
     assert (states[path].state, states[path].changed) == (NO_LONGER, True)
     refusal = error("mask_values", "values 1 and 3", [path])
-    states = {f.path: f for f in mask_page(*places, refusals=[refusal]).files}
+    states = {f.path: f for f in mask_page(*places, refusals=[refusal], **folder).files}
     found = states.pop(path)
     assert (found.state, found.message, found.changed) == (REFUSED, "values 1 and 3", False)
     assert {(f.state, f.changed) for f in states.values()} == {(CHECKED, False)}

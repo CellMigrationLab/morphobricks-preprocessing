@@ -124,7 +124,9 @@ def write_run_page(
         from ..manifest import read_manifest
 
         manifest = read_manifest(manifest_path)
-        states = mask_page(manifest, described, run.output)
+        states = mask_page(
+            manifest, described, run.output, masks_root=masks_folder, experiment_root=root
+        )
         findings = Findings(RUN, checks[0], checks[1])
         # verify_content: no content check here, the run's last check before its commit
         # (pipeline._final_content_check) hashes every image after this page is staged.
@@ -166,7 +168,9 @@ def refresh_page(
         manifest = read_manifest(output / MANIFEST_FILENAME)
         same = _same_masks(manifest.masks, inventory, experiment_root)
         relationships = (report, "") if same else (None, OTHER_MASKS)
-        page_in = recorded_page_inputs(output, experiment_root, (tuple(refusals), relationships))
+        page_in = recorded_page_inputs(
+            output, experiment_root, (tuple(refusals), relationships), inventory.folder
+        )
         verify = bool(manifest.settings.verify_content)
         page_in = _with_pictures(
             page_in, experiment_root, inventory, roots, verify=verify, checking=checking
