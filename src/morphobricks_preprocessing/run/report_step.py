@@ -124,7 +124,9 @@ def write_run_page(
         from ..manifest import read_manifest
 
         manifest = read_manifest(manifest_path)
-        states = mask_page(manifest, described, run.output, masks_root=masks_folder)
+        states = mask_page(
+            manifest, described, run.output, masks_root=masks_folder, experiment_root=root
+        )
         findings = Findings(RUN, checks[0], checks[1])
         # verify_content: no content check here, the run's last check before its commit
         # (pipeline._final_content_check) hashes every image after this page is staged.

@@ -166,6 +166,7 @@ def mask_page(
     refusals: Sequence[ValidationIssue] | None = None,
     relationships: tuple[MaskReport | None, str] = (None, RELATIONSHIPS_AT_RUN),
     masks_root: str | os.PathLike | None,
+    experiment_root: str | os.PathLike | None = None,
 ) -> MaskPage:
     """Return the states of the masks ``manifest`` records (design section 5).
 
@@ -174,7 +175,8 @@ def mask_page(
     with why not. ``masks_root`` is the folder the masks are read from now: a recorded check
     stands only for the folder :func:`.mask_representation.trusted_folder` trusts, the rule
     of the consumer gates (#777 review), so the page of a run whose masks folder moved says
-    ``not yet checked`` as they do.
+    ``not yet checked`` as they do. ``experiment_root`` is the experiment folder read now:
+    a masks folder moved together with it keeps its checks, as for the gates.
     """
     recorded = (manifest.masks or {}).get("files", []) if manifest.masks else []
     declared = description.masks if description is not None else {}
@@ -182,7 +184,7 @@ def mask_page(
     record = file_sha256(path) if path.is_file() and not path.is_symlink() else None
     table = read_checked(output)
     refused = {p: i for i in (refusals or ()) for p in i.paths}
-    trusted = trusted_folder(manifest, masks_root)
+    trusted = trusted_folder(manifest, masks_root, experiment_root)
     files = []
     for entry in recorded:
         if not any(mask.source_type == entry["type"] for mask in declared.values()):
@@ -199,14 +201,14 @@ def mask_page(
                 table, mask_id, mask.source_type, mask.representation, entry, trusted
             )
             message, changed = "", False
-            if state == CHECKED and not _unchanged(manifest, entry):
+            if state == CHECKED and not _unchanged(manifest, entry, (experiment_root, masks_root)):
                 state, changed = NO_LONGER, True
             issue = refused.get(entry["path"])
             if state != CHECKED and issue is not None and _concerns(issue, mask.representation):
                 state, message, changed = REFUSED, issue.message, False
             elif (
                 state != CHECKED
-                and _unchanged(manifest, entry)
+                and _unchanged(manifest, entry, (experiment_root, masks_root))
                 and not predates_value_rule(table, mask_id, mask.source_type, mask.representation)
                 and written_by_older_version(table, mask_id, entry, mask.source_type)
             ):
@@ -214,7 +216,7 @@ def mask_page(
                 state, message = NOT_CHECKED, LEGACY_NOTE
             elif state != CHECKED:
                 # A mask step does not list a deleted file, so its record alone would not say so.
-                changed = not _unchanged(manifest, entry)
+                changed = not _unchanged(manifest, entry, (experiment_root, masks_root))
                 stale = changed or _stale(table, mask_id, mask, entry["path"])
                 state = NO_LONGER if stale else NOT_CHECKED
             if state == NO_LONGER:
@@ -241,17 +243,18 @@ def mask_page(
     )
 
 
-def _unchanged(manifest: object, entry: Mapping) -> bool:
+def _unchanged(manifest: object, entry: Mapping, roots: tuple = (None, None)) -> bool:
     """Return True when the mask file still has the fingerprint the run recorded.
 
     The run's own check (:func:`.run_inputs.mask_unchanged`): an embedded label or a suffix
-    mask is checked with its own fingerprint, a masks-folder file under the recorded folder.
+    mask is checked with its own fingerprint, a masks-folder file under the folder read now.
+    ``roots`` are the experiment and masks folders read now; None for either is the one the
+    run recorded.
     """
-    folder = (manifest.masks or {}).get("folder")
+    experiment = roots[0] or manifest.experiment_root
+    folder = roots[1] or (manifest.masks or {}).get("folder")
     try:
-        return mask_unchanged(
-            entry, Path(manifest.experiment_root), Path(folder) if folder else None
-        )
+        return mask_unchanged(entry, Path(experiment), Path(folder) if folder else None)
     except (OSError, KeyError, TypeError, ValueError):
         return False
 
@@ -395,6 +398,7 @@ def _page_from(
         refusals=refusals,
         relationships=relationships,
         masks_root=inputs.masks_root if masks_root is None else masks_root,
+        experiment_root=inputs.experiment_root,
     )
     roots = [str(output), manifest.experiment_root, str((manifest.masks or {}).get("folder") or "")]
     return PageInputs(
