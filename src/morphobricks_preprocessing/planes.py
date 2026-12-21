@@ -464,6 +464,7 @@ def read_plane(
     t: int | None = None,
     memory_limit: int = DEFAULT_MEMORY_LIMIT,
     preview: bool = False,
+    piece_limit: int | None = None,
 ) -> Plane:
     """Read one plane, decoding only the page that holds it.
 
@@ -475,6 +476,10 @@ def read_plane(
         For a plane over the memory limit, return a reduced preview read in
         blocks (only every n-th pixel along Y and X, see :attr:`Plane.step`)
         instead of raising :class:`PlaneMemoryError`.
+    piece_limit
+        With ``preview``: when not even one compressed TIFF piece can be read within
+        ``memory_limit``, read piece by piece all the same if that needs at most this. The
+        preview keeps the size ``memory_limit`` gives it.
 
     Raises
     ------
@@ -496,7 +501,8 @@ def read_plane(
     with _open(path) as tif:
         series = tif.series[0]
         layout = _layout(series, mapping, path, Binning(histogram=False), memory_limit)
-        layout = _whole_or_preview(layout, path, preview, _tiff_reblock(series, mapping, path))
+        reblock = _tiff_reblock(series, mapping, path)
+        layout = _whole_or_preview(layout, path, preview, reblock, piece_limit)
         return _whole_or_reduced(_read_one(series, layout, mapping, path, wanted), layout)
 
 
@@ -1042,6 +1048,7 @@ def _whole_or_preview(
     path,  # noqa: ANN001
     preview: bool,
     reblock: Callable[[int], PlaneLayout],
+    piece_limit: int | None = None,
 ) -> PlaneLayout:
     """Check that a plane can be read whole, or (for a preview) reduced in blocks.
 
@@ -1062,6 +1069,9 @@ def _whole_or_preview(
     step = _preview_step(layout)
     reduced = layout.dtype.itemsize * math.prod(math.ceil(n / step) for n in layout.plane_shape)
     smaller = reblock(layout.memory_limit - reduced)
+    one_piece = smaller.block_memory_estimate
+    if piece_limit and not smaller.in_blocks and one_piece and one_piece + reduced <= piece_limit:
+        smaller = reblock(one_piece)
     if not smaller.in_blocks:
         raise PlaneMemoryError(
             f"Not even a reduced preview of a plane of {Path(path).name} can be read within "
