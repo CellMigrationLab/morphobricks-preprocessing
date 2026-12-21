@@ -65,13 +65,14 @@ def safe_read(path: Path, bound: int) -> bytes:
     return _read_handle(handle, path, bound)[0]
 
 
-def read_followed(path: Path, bound: int) -> bytes:
+def read_followed(path: Path, bound: int, prefix: bool = False) -> bytes:
     """Read a file following links, without blocking, at most ``bound`` (a relevance read).
 
     ADR 0009, metadata reader step 2: a metadata file that is not read as a distribution's is
     read once, following a link only to read those bytes, by the same bounded rules.
+    ``prefix``: return the first ``bound`` bytes of a larger file (a ``METADATA`` header block).
     """
-    return _read_handle(_open(path, _FILE_FLAGS), path, bound)[0]
+    return _read_handle(_open(path, _FILE_FLAGS), path, bound, prefix)[0]
 
 
 def read_below(root: Path, relative: str, bound: int, *, prefix: bool = False) -> bytes:

@@ -22,8 +22,17 @@ reading it as data, or recorded as an **unknown source** with a named reason.
    bytes, only to decide its relevance. Metadata whose relevance cannot be decided, and a
    read ``*.dist-info`` with an unreadable or malformed ``METADATA`` or ``entry_points.txt``,
    is an unknown source ("unreadable metadata").
-3. Ambiguous distributions are judged by discovery, from :attr:`Scan.distributions`.
-4. ``sys.meta_path``: :mod:`.consumer_finders`.
+3. **Identity, apart from relevance** (ChatGPT ji B2). Every metadata entry, read or not,
+   keeps the names Python finds it by: the name its search indexes it under (the folder name's
+   part before ``-``; an ``EGG-INFO``'s, the ``.egg`` root's as written) and the name its
+   global ``entry_points()`` keeps only the first distribution of (that folder name when the
+   entry ends exactly in ``.dist-info`` or ``.egg-info``, else its ``METADATA`` or
+   ``PKG-INFO`` ``Name``). A same-name entry that declares nothing still decides which
+   distribution Python treats as installed. A name that must be read and cannot be is an
+   unknown source ("unreadable metadata"), never a guess.
+4. Ambiguous distributions are judged by discovery, from :attr:`Scan.distributions` and the
+   identities of :attr:`Scan.not_read`.
+5. ``sys.meta_path``: :mod:`.consumer_finders`.
 
 No finder, path hook, loader, ``EntryPoint`` or ``Distribution`` method is called. The
 trusted-interpreter boundary (owner answer O11): audit hooks, tracers and patched standard
@@ -40,7 +49,8 @@ import stat
 import sys
 import zipfile
 import zlib
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .consumer_files import UnsafeFile, read_below, read_followed
@@ -124,10 +134,16 @@ class Distribution:
 
 @dataclass(frozen=True)
 class NotRead:
-    """A metadata entry not read as a distribution, and the groups its bytes declare."""
+    """A metadata entry not read as a distribution, the groups its bytes declare, its identity.
+
+    ``names`` are the normalized names Python finds the entry by (step 3), ``version`` the one
+    its name states.
+    """
 
     path: str
     declarations: tuple[Declaration, ...]
+    names: tuple[str, ...] = ()
+    version: str = ""
 
 
 @dataclass(frozen=True)
@@ -198,7 +214,8 @@ def _root(
     root = Path(os.path.realpath(path))
     # Python's search names the root by os.path.basename of the entry as written ("x.egg/" is
     # "", not an egg): the same rule here (fc B1).
-    egg = os.path.basename(written).lower().endswith(".egg")
+    base = os.path.basename(written).lower()
+    egg = base.endswith(".egg")
     rules = {"plain", "egg"} if egg else {"plain"}
     keys = [root] + ([(info.st_dev, info.st_ino)] if info.st_ino else [])
     seen = set().union(*(done.get(key, set()) for key in keys))
@@ -210,11 +227,11 @@ def _root(
     if stat.S_ISDIR(info.st_mode):
         for name in sorted(os.listdir(root)):
             if _is_entry(name, new):
-                _entry(root, name, found, not_read, unknown)
+                _entry(root, name, base, found, not_read, unknown)
     elif stat.S_ISREG(info.st_mode):
         with open(root, "rb") as stream:
             if zipfile.is_zipfile(stream):
-                _zip_root(root, stream, new, not_read, unknown)
+                _zip_root(root, stream, new, base, not_read, unknown)
     else:
         unknown.append(f"unsupported root {path}: neither a folder nor a regular file")
 
@@ -227,9 +244,17 @@ def _is_entry(name: str, rules: set[str]) -> bool:
 
 
 def _entry(
-    root: Path, name: str, found: list[Distribution], not_read: list[NotRead], unknown: list[str]
+    root: Path,
+    name: str,
+    base: str,
+    found: list[Distribution],
+    not_read: list[NotRead],
+    unknown: list[str],
 ) -> None:
-    """Classify one metadata child of a folder root: read, not read, or unknown."""
+    """Classify one metadata child of a folder root: read, not read, or unknown.
+
+    ``base`` is the root's name as written, in lower case (an ``EGG-INFO``'s identity).
+    """
     child = root / name
     try:
         readable = _readable_dist_info(child)
@@ -249,15 +274,75 @@ def _entry(
     except OSError as exc:
         unknown.append(f"unreadable metadata {child}: {_why(exc)}")
         return
-    _not_read(str(child), data, not_read, unknown)
+    folder = os.path.isdir(child)  # followed: a linked folder is read as its target
+
+    def part(member: str) -> bytes | None:
+        if folder != bool(member):  # a folder's METADATA or PKG-INFO; a file is itself
+            return None
+        try:
+            return read_followed(child / member if member else child, METADATA_BYTES, True)
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+
+    names, version = _identity(name, base, part, str(child), unknown)
+    _not_read(NotRead(str(child), (), names, version), data, not_read, unknown)
 
 
-def _not_read(path: str, data: bytes, not_read: list[NotRead], unknown: list[str]) -> None:
+def _not_read(entry: NotRead, data: bytes, not_read: list[NotRead], unknown: list[str]) -> None:
     """Record a metadata entry not read as a distribution, with what its bytes declare."""
     try:
-        not_read.append(NotRead(path, entry_points(data.decode("utf-8"))))
+        declarations = entry_points(data.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as exc:
-        unknown.append(f"unreadable metadata {path}: {_why(exc)}")
+        unknown.append(f"unreadable metadata {entry.path}: {_why(exc)}")
+        return
+    not_read.append(replace(entry, declarations=declarations))
+
+
+def _identity(
+    child: str,
+    base: str,
+    part: Callable[[str], bytes | None],
+    path: str,
+    unknown: list[str],
+    *,
+    stated: bool = False,
+) -> tuple[tuple[str, ...], str]:
+    """Return the normalized names Python finds a metadata entry by, and its stated version.
+
+    CPython's ``importlib.metadata`` (3.11 to 3.13): its search indexes ``*.dist-info`` and
+    ``*.egg-info`` (any case) under the lower-case folder name's part before ``-``, and an
+    ``.egg`` root's ``EGG-INFO`` under the root's; its global ``entry_points()`` keeps the first
+    distribution of each name, the folder's when the entry ends exactly in ``.dist-info`` or
+    ``.egg-info`` (and that part is not empty) and is not a zip folder (``stated``: its path
+    ends in ``/``), else ``Name`` as ``METADATA``, ``PKG-INFO`` or an ``*.egg-info`` file
+    states it (read by ``part``: a member's bytes, None when missing).
+
+    A name that must be read and is missing, not valid or unreadable is an unknown source
+    (``unknown``, naming ``path``); the names known are still returned (its declarations are
+    still judged).
+    """
+    egg = child.lower() == "egg-info"  # an EGG-INFO: _is_entry let it in by the egg rule
+    stem = (base if egg else child).rpartition(".")[0]
+    index, _, version = stem.partition("-")
+    names = [normalized_distribution(index)]
+    if stated or not names[0] or os.path.splitext(child)[1] not in _ENTRIES:  # EGG-INFO too
+        try:
+            names.append(normalized_distribution(_metadata_name(part)))
+        except (OSError, ValueError) as exc:
+            unknown.append(f"unreadable metadata {path}: {_why(exc)}")
+    return tuple(dict.fromkeys(name for name in names if name)), version
+
+
+def _metadata_name(part: Callable[[str], bytes | None]) -> str:
+    """Return the ``Name`` Python reads: ``METADATA``, else ``PKG-INFO``, else the file itself."""
+    for member in ("METADATA", "PKG-INFO", ""):
+        data = part(member)
+        if data:  # Python takes the first that is not missing or empty
+            name = metadata_headers(data).get("name", "")
+            if not _NAME.fullmatch(name):
+                raise ValueError("its distribution name is missing or not valid")
+            return name
+    raise ValueError("no METADATA or PKG-INFO states its distribution name")
 
 
 def _readable_dist_info(child: Path) -> bool:
@@ -393,9 +478,14 @@ def entry_points(text: str) -> tuple[Declaration, ...]:
 
 
 def _zip_root(
-    root: Path, stream: object, rules: set[str], not_read: list[NotRead], unknown: list[str]
+    root: Path,
+    stream: object,
+    rules: set[str],
+    base: str,
+    not_read: list[NotRead],
+    unknown: list[str],
 ) -> None:
-    """Read a zip root's metadata entries: none is read as a distribution (relevance only)."""
+    """Read a zip root's metadata entries: none is read as a distribution (relevance, identity)."""
     with zipfile.ZipFile(stream) as archive:
         members = {info.filename: info for info in archive.infolist()}
         children = sorted({name.split("/", 1)[0] for name in members})
@@ -411,7 +501,28 @@ def _zip_root(
                 if len(data) > METADATA_BYTES:
                     unknown.append(f"unreadable metadata {root}/{child}: too large")
                     continue
-            _not_read(f"{root}/{child}", data, not_read, unknown)
+            part = _member_reader(archive, members, child)
+            # A zip folder's path ends in "/": Python's global entry_points() names it by its
+            # Name, not by the folder name.
+            folder = any(name.startswith(f"{child}/") for name in members)
+            path = f"{root}/{child}"
+            names, version = _identity(child, base, part, path, unknown, stated=folder)
+            _not_read(NotRead(f"{root}/{child}", (), names, version), data, not_read, unknown)
+
+
+def _member_reader(
+    archive: zipfile.ZipFile, members: dict, child: str
+) -> Callable[[str], bytes | None]:
+    """Return the reader of one zip entry's members (``""``: the entry itself, as a file)."""
+
+    def part(member: str) -> bytes | None:
+        info = members.get(f"{child}/{member}" if member else child)
+        if info is None:
+            return None
+        with archive.open(info) as stream:
+            return stream.read(METADATA_BYTES)
+
+    return part
 
 
 def _why(exc: BaseException) -> str:
