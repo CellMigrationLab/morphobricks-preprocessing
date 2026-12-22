@@ -1,0 +1,12 @@
+- **Z-stacks on every route (real-volume rehearsal of step Z3).**
+  - A folder made with `convert --project` that still holds a Z-stack (one excluded from the
+    projection) is refused by `check` and `run` with a way out (`projected_copies_with_stacks`): a
+    run records one treatment of depth. `check` passed and `run` stopped with a Python error.
+  - `describe --publish` publishes a description of Z-stacks; it asked for a choice that only
+    `check` and `run` take.
+  - A lone file of a linked OME-TIFF set is refused as such, from its header
+    (`linked_files_missing`), and no longer as a damaged file.
+  - `check` exits with 1 when a window or depth check finds an error, as `run` does.
+- **More folders are accepted.** Z and T are left out when the images of one acquisition folder are
+  compared, so these are no longer `R_UNIT_NOT_HOMOGENEOUS`: a stack next to a plane image, and an
+  image with unnamed axes confirmed as time next to a single-plane image.
