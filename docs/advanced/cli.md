@@ -356,6 +356,9 @@ intensity settings.
   included, so later tools that recorded its SHA-256 still accept it; the report records the
   rerun. `written_at` is the only field of a run's outputs excluded from byte identity, given the
   same inputs, settings and output folder path; `run_execution.json` is not a result.
+- The first run after an upgrade of preprocessing or normalization reads every image again and
+  recomputes its histograms and image quality values. `run` says so before it starts, with the
+  reason and roughly how long it takes; the runs after it reuse them.
 - `--lab-links` is never taken over: give it to each run it belongs to.
 
 ### Image type

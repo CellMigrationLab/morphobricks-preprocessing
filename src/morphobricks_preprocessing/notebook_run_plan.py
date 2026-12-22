@@ -23,7 +23,7 @@ from .notebook_options import _PLAN_PATHS, IMAGE_TYPE_NAMES
 from .notebook_render import change_lines
 from .planes import PlaneLayout, format_bytes
 from .run import FULL
-from .run.planned import memory_plan, plane_layouts, planned_changes
+from .run.planned import memory_plan, plane_layouts, planned_changes, reread_text, restart_text
 from .run.recorded import GivenInputs, InputChange
 from .validation import plural
 
@@ -96,6 +96,8 @@ class _RunPlan:
             lines = [self._earlier_run_line(manifest)]
         else:
             lines = ["No earlier run was found: every image will be read (mode <b>restart</b>)."]
+        if (restart := restart_text()) is not None:
+            lines.insert(0, f"<b>{html.escape(restart)}</b>")
         if self._recorded is not None:
             lines.append(
                 "The inputs start from those the earlier run recorded: the excluded images, "
@@ -121,11 +123,15 @@ class _RunPlan:
             earlier = read_manifest(manifest)
         except ManifestFormatError:
             return "An earlier run was found but cannot be read; it will be replaced."
-        return (
+        found = (
             f"An earlier run was found ({plural(len(earlier.files), 'image')}, "
-            f"{html.escape(earlier.written_at or 'unknown date')}). Mode <b>restart</b>: only "
-            "new or changed images will be read; if the bin count, histogram range or axis "
-            "roles changed, every image is read again."
+            f"{html.escape(earlier.written_at or 'unknown date')}). Mode <b>restart</b>: "
+        )
+        if (reread := reread_text(earlier.versions)) is not None:
+            return f"{found}<b>{html.escape(reread)}</b>"
+        return (
+            f"{found}only new or changed images will be read; if the bin count, histogram "
+            "range or axis roles changed, every image is read again."
         )
 
     def _planned_changes(self, output: Path) -> tuple[InputChange, ...]:

@@ -67,7 +67,7 @@ from .run.generation import published_path
 from .run_inputs import mask_unchanged
 from .run_inputs_error import RunInputsError
 from .validation import ValidationIssue
-from .versions import package_versions
+from .versions import other_versions
 
 logger = logging.getLogger(__name__)
 
@@ -75,8 +75,6 @@ PARTS_ERRORS = (PartsUnusable, AttributeError, TypeError, ImportError)
 """What sends the table to the whole read: a table the parts cannot give, or a normalization
 internal the parts use that was renamed or changed (``AttributeError``, ``TypeError``,
 ``ImportError``)."""
-COMPARED_VERSIONS = ("morphobricks-preprocessing", "morphobricks-normalization")
-"""The packages whose versions must be the recorded ones to recompute the run's findings."""
 RUN_NOTE = (
     "The run's own report is no longer in the output folder (a later folder check or a stopped "
     "run replaced it), so its warnings cannot be shown here; run preprocessing again to see "
@@ -473,12 +471,7 @@ def _run_report(output: Path, sha256: str) -> tuple[Mapping | None, str]:
 
 def _unavailable(manifest: object) -> Findings | None:
     """Return why the run's findings cannot be recomputed now, or None when they can."""
-    now = package_versions()
-    differ = [
-        f"{name} {manifest.versions.get(name, 'not recorded')} (now {now.get(name)})"
-        for name in COMPARED_VERSIONS
-        if manifest.versions.get(name) != now.get(name)
-    ]
+    differ = other_versions(manifest.versions)
     if manifest.intensity_checks is None or manifest.channel_identity is None:
         return Findings(
             UNAVAILABLE,
