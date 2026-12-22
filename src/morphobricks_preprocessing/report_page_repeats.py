@@ -37,6 +37,11 @@ def percentile_name(intensity: IntensityReport) -> str:
 
 def measures_note(intensity: IntensityReport) -> str:
     """Return what the page's two measures of brightness are."""
+    if intensity.tissue:
+        return (
+            "Middle brightness: the median of the stained pixels of the image, the bare glass "
+            "left out, so an image with less tissue is not brighter for that."
+        )
     return (
         "Middle brightness: the median of all pixels of the image, background included, so it "
         "also depends on how much of the image cells cover. Brightest pixels: the value that "

@@ -7,9 +7,16 @@ as "not looked at". Pure: the shares are normalization's (:class:`ImageSummary`)
 
 from __future__ import annotations
 
-from .report_kit import esc, table_html
-from .report_page_model import PageInputs
+from morphobricks_normalization.issues import SATURATED_IMAGE
 
+from .intensity import SATURATED_SIGNAL
+from .report_kit import esc, table_html
+from .report_page_model import Action, PageInputs
+from .signal_checks import FIELD
+from .validation import plural
+
+LISTED = 10
+"""Images the card names at most."""
 SHOWN = 500
 """Rows of the table at most; the histogram table has them all."""
 
@@ -24,6 +31,15 @@ def _shares(inputs: PageInputs) -> tuple[list[tuple[float, str, str]], int]:
             else:
                 found.append((float(share), s.source_relative_path, channel))
     return sorted(found, key=lambda f: (-f[0], f[1], f[2])), unknown
+
+
+def _of_signal(inputs: PageInputs) -> dict[tuple[str, str], tuple[float, float | None]]:
+    """Return the recorded share of the image that is signal, and the saturated share of it."""
+    recorded = ((inputs.run_report or {}).get(FIELD) or {}).get("saturation") or {}
+    return {
+        (i["image"], i["channel"]): (i["signal_fraction"], i["saturated_signal_fraction"])
+        for i in recorded.get("images", ())
+    }
 
 
 def percent(share: float) -> str:
@@ -43,10 +59,17 @@ def saturation_line(inputs: PageInputs) -> str:
         text = "No pixel is at the highest value the files can hold (no saturation)"
         return text + (f", in the {len(found)} of {len(found) + unknown} image channels where "
                        "this can be told." if unknown else ".")  # fmt: skip
-    return (
+    text = (
         f"Saturated pixels: at most {percent(share)} of an image ({path.rsplit('/', 1)[-1]}, "
-        f"{channel})."
+        f"{channel})"
     )
+    signal = [(s, key) for key, (_, s) in _of_signal(inputs).items() if s is not None]
+    if not signal:
+        return f"{text}."
+    most, (image, name) = max(signal, key=lambda found: (found[0], found[1]))
+    if (image, name) == (path, channel):
+        return f"{text}, {percent(most)} of its signal."
+    return f"{text}, and {percent(most)} of the signal ({image.rsplit('/', 1)[-1]}, {name})."
 
 
 def saturation_html(inputs: PageInputs) -> str:
@@ -58,7 +81,14 @@ def saturation_html(inputs: PageInputs) -> str:
     note = (
         "The share of all pixels of the image that are at the highest value the files can hold, "
         "the empty background included. Where a stain covers little of the image, the share of "
-        "the stain itself is larger. "
+        "the stain itself is larger"
+    )
+    signal = _of_signal(inputs)
+    note += (
+        ": the share of the signal, the pixels above the image's own threshold (Otsu). It is not "
+        "judged where less than 0.1 % of the image is signal. "
+        if signal
+        else ". "
     )
     note += (
         f"The other {len(found) - len(some):,} of {len(found):,} image channels have none."
@@ -69,15 +99,75 @@ def saturation_html(inputs: PageInputs) -> str:
         note += f" In {unknown:,} it cannot be told (decimal numbers, or no pixel value)."
     body = "<h3>Saturated pixels in every image</h3>"
     if some:
-        rows = [(path, channel, percent(share)) for share, path, channel in some]
+        rows = [
+            (path, channel, percent(share), *_signal_cells(signal.get((path, channel))))
+            for share, path, channel in some
+        ]
         body += table_html(
-            ("image", "channel", "saturated pixels"),
+            (
+                "image",
+                "channel",
+                "saturated, of the image",
+                "saturated, of its signal",
+                "signal, of the image",
+            ),
             rows[:SHOWN],
-            numeric=(2,),
+            numeric=(2, 3, 4),
             total=len(rows),
-            where="plane_histograms.parquet",
+            where="discovery_report.json" if signal else "plane_histograms.parquet",
         )
     return body + f'<p class="note">{esc(note)}</p>'
 
 
-__all__ = ["saturation_html", "saturation_line"]
+def saturation_card(inputs: PageInputs) -> list[Action]:
+    """Return one card for the images either saturation check names; none without any."""
+    intensity = inputs.findings.intensity
+    codes = {SATURATED_IMAGE, SATURATED_SIGNAL}
+    warnings = () if intensity is None else intensity.warnings
+    named = {(path, i.channel) for i in warnings if i.code in codes for path in i.items}
+    if not named:
+        return []
+    signal, lines = _of_signal(inputs), []
+    for share, path, channel in _shares(inputs)[0]:
+        if (path, channel) in named:
+            of_signal = signal.get((path, channel), (0.0, None))[1]
+            lines.append((share if of_signal is None else of_signal, path, channel, share,
+                          of_signal))  # fmt: skip
+    lines.sort(key=lambda line: (-line[0], line[1], line[2]))
+    items = "".join(
+        f"<li>{esc(path)}, {esc(channel)}: "
+        + ("" if of_signal is None else f"{percent(of_signal)} of the signal, ")
+        + f"{percent(share)} of the whole image</li>"
+        for _, path, channel, share, of_signal in lines[:LISTED]
+    )
+    more = len(lines) - LISTED
+    items += f"<li>and {more} more, in the table under “Images to check”</li>" if more > 0 else ""
+    images = plural(len({path for path, _ in named}), "image")
+    return [
+        Action(
+            "check",
+            f"Saturated signal in {images}",
+            "Many of the brightest pixels are at the highest value the files can hold, so their "
+            "true brightness is lost. The signal is what is brighter than the image's own "
+            "threshold; the empty background is left out.",
+            (
+                "Do not compare how bright this stain is in these images. Shape and position can "
+                "still be measured.",
+                "If you image again: lower the exposure or the laser power until no pixel is at "
+                "the highest value.",
+            ),
+            f"<ul>{items}</ul>",
+            ("images",),
+        )
+    ]
+
+
+def _signal_cells(found: tuple[float, float | None] | None) -> tuple[str, str]:
+    """Return the two cells about an image channel's signal; "-" where it was not measured."""
+    if found is None:
+        return "-", "-"
+    above, share = found
+    return "not judged" if share is None else percent(share), percent(above)
+
+
+__all__ = ["saturation_card", "saturation_html", "saturation_line"]

@@ -154,7 +154,8 @@ Coverage of the intensity checks is counted from the summaries and the recorded 
   counts them;
 - biological repeats: conditions with fewer than `MIN_REPEATS_JUDGED` (2) repeats, from
   `IntensityReport.conditions_with_few_repeats` and the `repeat_shift_not_assessable` notes;
-- saturation: `saturation_not_assessable` notes;
+- saturation: `saturation_not_assessable` notes; one card for `saturated_image` and `saturated_signal`,
+  with both shares (contract §14.2);
 - channels without finite pixels: not checked, named.
 
 The group-size count restates normalization's documented rule for display; a test ties it to

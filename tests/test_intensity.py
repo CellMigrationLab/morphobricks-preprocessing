@@ -84,8 +84,10 @@ def test_the_checks_are_the_normalization_bricks(table):
     summaries = image_summaries(table)
     assert report.summaries == tuple(summaries)
     assert report.issues == tuple(intensity_checks(summaries))
-    # Every channel has finite pixels, so the fifth code (normalization #57) is absent.
-    assert set(codes(report.warnings)) == set(INTENSITY_CODES) - {"channel_without_finite_pixels"}
+    # Every channel has finite pixels, so the fifth code (normalization #57) is absent; two are
+    # this brick's own (test_signal_checks.py).
+    other = {"channel_without_finite_pixels", "saturated_signal", "tissue_mostly_lost"}
+    assert set(codes(report.warnings)) == set(INTENSITY_CODES) - other
     # Normalization 0.11.0's info notes, checks that could not be made, are not warnings:
     # solo has one biological repeat, and C1 is the same in every image (zero spread).
     assert set(codes(report.notes)) == {

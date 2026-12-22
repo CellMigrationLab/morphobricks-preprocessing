@@ -207,6 +207,9 @@ metric is blank, never zero.
 
 After the rows, `intensity.check_intensities` and `channel_identity.check_channel_identity`
 compare images, repeats and units through normalization's summaries; they change no row.
+`signal_checks` then looks at the part that holds the signal (saturation of the pixels above the
+threshold; for colour images, the tissue by `he_tissue_share`, with the tissue rule's constants on
+the histograms) and records its values in the run's report (contract §14.2).
 
 ## 9. Masks
 

@@ -285,8 +285,9 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
             body.append(f'<rect class="q{step}" {box}{tip}/>')
             body.append(_text(middle, y + 21, f"{short}×", kind=f"on-q{step}{strong}"))
     caption = (
-        "The brightest repeat divided by the dimmest, in the middle brightness or the "
-        f"{measure_name('p_high')}, whichever differs more. Bold: flagged, from "
+        "The brightest repeat divided by the dimmest, in the middle brightness"
+        + ("" if intensity.tissue else " or the brightest pixels, whichever differs more")
+        + ". Bold: flagged, from "
         f"{limit_text(limit)}-fold."
     )
     plot = _svg(

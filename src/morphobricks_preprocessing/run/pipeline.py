@@ -45,6 +45,7 @@ from ..mask_binding import (
 from ..mask_record import mask_manifest
 from ..planes import DEFAULT_MEMORY_LIMIT
 from ..required_description import is_published, undescribed_issues
+from ..signal_checks import FIELD, signal_checked
 from ..source_content import content_changed
 from ..validation import ValidationIssue, has_errors, warning
 from ..zarr_missing import left_out
@@ -471,6 +472,7 @@ def _publish(
     # From the rows in memory: no image is read again.
     intensity = check_intensities(records, run.inputs.intensity_settings)
     identity = check_channel_identity(intensity.summaries)  # its default limits, recorded
+    intensity, signal = signal_checked(intensity, records, rows.qc, run.inputs.image_type)
     masks = None if pre.masks is None else mask_manifest(pre.masks, pre.discovery.root)
     outcome = replace(outcome_of(rows, base), replaced=replaced_files(run, masks, rows))
     removes = removed_files(outcome.replaced)
@@ -493,7 +495,7 @@ def _publish(
             if changed:
                 raise _SourcesChangedError(changed, masks=True)
             report = replace(_report(run, outcome, (intensity, identity)), status=WRITTEN)
-            report = replace(report, manifest_sha256=sha256)
+            report = replace(report, manifest_sha256=sha256, data={**report.data, FIELD: signal})
             write_report(report, staged)
             # The report page, from this generation only, before the final source check.
             checks, found = (intensity, identity), (records, rows.volumes)
