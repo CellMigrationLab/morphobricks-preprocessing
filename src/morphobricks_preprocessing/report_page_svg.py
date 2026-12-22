@@ -232,6 +232,15 @@ def ranked_bars(
     return f'{key}{plot}<p class="figure-legend">{esc(caption)}</p>'
 
 
+def _fold_caption(intensity: IntensityReport, limit: float) -> str:
+    """Return what the map's numbers are, and from which one a repeat is flagged."""
+    measured = "" if intensity.tissue else " or the brightest pixels, whichever differs more"
+    return (
+        f"The brightest repeat divided by the dimmest, in the middle brightness{measured}. "
+        f"Bold: flagged, from {limit_text(limit)}-fold."
+    )
+
+
 def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
     """Return channels against conditions: how far the repeats differ; empty without a ratio."""
     limit = intensity.settings.repeat_fold_limit
@@ -284,17 +293,11 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
             strong = " strong" if intensity.is_named(found) else ""
             body.append(f'<rect class="q{step}" {box}{tip}/>')
             body.append(_text(middle, y + 21, f"{short}×", kind=f"on-q{step}{strong}"))
-    caption = (
-        "The brightest repeat divided by the dimmest, in the middle brightness"
-        + ("" if intensity.tissue else " or the brightest pixels, whichever differs more")
-        + ". Bold: flagged, from "
-        f"{limit_text(limit)}-fold."
-    )
     plot = _svg(
         left + cell * len(conditions) + 4, 28 + 34 * len(intensity.channel_ids), body,
         "How far biological repeats differ, by channel and condition",
     )  # fmt: skip
-    return f'{plot}<p class="figure-legend">{esc(caption)}</p>'
+    return f'{plot}<p class="figure-legend">{esc(_fold_caption(intensity, limit))}</p>'
 
 
 def image_map(
