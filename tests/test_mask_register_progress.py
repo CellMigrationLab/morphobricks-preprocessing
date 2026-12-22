@@ -235,24 +235,20 @@ def test_one_press_reads_each_image_whole_twice(tmp_path, stub, larger, reads, m
     assert len(images) == len(masks) == 4
     reads.opens.clear(), reads.whole.clear()
     assert registration.register(), registration.status.value
-    # The report page shows one field per condition with its mask outlined (the first image by
-    # path here), so only those two images and masks are read for it.
-    shown, others = [images[0], images[2]], [images[1], images[3]]
-    shown_masks, other_masks = [masks[0], masks[2]], [masks[1], masks[3]]
-    # The page the mask step writes again (#573) hashes each shown image once before reading it
-    # (a strict run's content check): one more whole read. The run's own page takes none: its
-    # last check hashes them. Each of the two pages reads a shown mask's pixels once, which is
-    # whole here (they are small).
-    whole = {**dict.fromkeys(shown, 3), **dict.fromkeys(others, 2)}
-    whole |= {**dict.fromkeys(shown_masks, 7), **dict.fromkeys(other_masks, 5)}
-    assert reads.whole == Counter({**whole, masks[0]: 8})
-    # The two pages open each shown image to read its picture: 5 opens more per image than for
-    # one that is not shown, and one open per page for its mask. The mask step's plan reads each
-    # mask's storage header twice (describe_masks and scan_masks plan before any pixel is read,
-    # review of PR #670): 2 opens more per mask, no whole read more.
-    opens = {**dict.fromkeys(shown, 13), **dict.fromkeys(others, 8)}
-    opens |= {**dict.fromkeys(shown_masks, 12), **dict.fromkeys(other_masks, 10)}
-    assert reads.opens == Counter({**opens, images[0]: 29, masks[0]: 13})
+    # Each of the two pages (the run's, and the mask step's, #573) compares every image with its
+    # mask, in every channel, then shows it with the mask outlined (two images per condition, so
+    # all four here). Whole reads per image: the two checks above; the content check of the mask
+    # step's page, once for the comparison and the picture (one ContentMemo); and the comparison
+    # of each page, which reads all the channels, the whole of these small files.
+    whole = dict.fromkeys(images, 2 + 1 + 2)
+    # Per mask: 5 as before, then its pixels for the comparison and for the picture of each page.
+    whole |= dict.fromkeys(masks, 5 + 2 + 2)
+    assert reads.whole == Counter({**whole, masks[0]: 10})
+    # Opens: the first image is also shown in each of its 3 channels, and was the example the
+    # axes are read from. The mask step's plan reads each mask's storage header twice
+    # (describe_masks and scan_masks plan before any pixel is read, review of PR #670).
+    opens = {**dict.fromkeys(images, 17), **dict.fromkeys(masks, 14)}
+    assert reads.opens == Counter({**opens, images[0]: 45, masks[0]: 15})
 
 
 def test_a_file_changed_mid_press_is_still_caught(tmp_path, stub, monkeypatch):

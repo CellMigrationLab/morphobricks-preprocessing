@@ -20,7 +20,7 @@ from .report_page_model import CHECKED, NO_LONGER, NOT_CHECKED, DrawnMask, PageI
 BINARY = "binary"
 FIELDS = 12
 """Conditions shown with one image at most."""
-PICTURES = 12
+PICTURES = 8
 """Pictures of masks after the first image of each condition, at most in all."""
 IN_COLOUR = 4
 """The same for colour images, whose pictures are about four times larger as files."""
@@ -156,7 +156,9 @@ def _rounds(inputs: PageInputs, named: set[str]) -> Iterator[list[tuple[str, str
         return found
 
     yield nth(main[0], 0)
-    yield [shown for m in examples for shown in least(m)]
+    # Every other mask first: the main one is shown already, in each condition.
+    yield [shown for m in examples if m != main[0] for shown in least(m)]
+    yield least(main[0])
     for n in range(PER_CONDITION):
         for mask in main:
             yield nth(mask, n)
