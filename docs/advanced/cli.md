@@ -492,6 +492,9 @@ or no description is published) writes nothing.
 
 After writing, `run` prints the intensity checks of the table, grouped by kind, each with the
 channel, the image or biological repeat and the values compared, and what to do once per kind.
+It also says how many images were not compared with others because their condition and biological
+repeat has fewer images than `--min-images`: for those, "no intensity warnings" covers only the
+checks of each image on its own.
 Under **Notes** it lists the checks that could not be made (for example the repeat shift check
 of a condition with only one biological repeat); these are not warnings. It draws no plots
 (the report page, `report.html`, does).
