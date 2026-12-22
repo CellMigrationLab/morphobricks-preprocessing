@@ -1,4 +1,4 @@
-"""Real Cellpose on a time-lapse (opt-in): the public route, with the network and the weights.
+"""Real Cellpose on a time-lapse (opt-in): the public route, with the real weights.
 
 Every other Cellpose test runs on a stand-in. This one runs the real Cellpose 4.2.1.1 on the CPU,
 through ``workflow.segment_dataset``, on a small synthetic time-lapse (bright discs that move),
@@ -27,11 +27,15 @@ from morphobricks_preprocessing.segmentation_cellpose import Settings
 from morphobricks_preprocessing.segmentation_record import read_record
 
 MODEL, TIMES, SIZE = "cpsam_v2", 2, 128
+ASKED = os.environ.get("MORPHOBRICKS_REAL_CELLPOSE") == "1"
 
 
 def _weights() -> Path | None:
-    """Return the weights file Cellpose would use, or None (Cellpose not installed or no file)."""
-    if importlib.util.find_spec("cellpose") is None:
+    """Return the weights file Cellpose would use, or None (not asked for, no Cellpose or no file).
+
+    Without the opt-in nothing is imported: importing Cellpose loads PyTorch, on every collection.
+    """
+    if not ASKED or importlib.util.find_spec("cellpose") is None:
         return None
     from cellpose import models
 
@@ -40,10 +44,7 @@ def _weights() -> Path | None:
 
 
 pytestmark = [
-    pytest.mark.skipif(
-        os.environ.get("MORPHOBRICKS_REAL_CELLPOSE") != "1",
-        reason="opt-in: set MORPHOBRICKS_REAL_CELLPOSE=1",
-    ),
+    pytest.mark.skipif(not ASKED, reason="opt-in: set MORPHOBRICKS_REAL_CELLPOSE=1"),
     pytest.mark.skipif(_weights() is None, reason=f"Cellpose or its {MODEL} weights not on disk"),
 ]
 
