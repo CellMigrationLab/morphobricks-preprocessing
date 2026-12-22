@@ -178,8 +178,8 @@ def test_a_tiled_plan_over_the_budget_says_how_to_need_less_memory(tmp_path):
         with pytest.raises(TiledMemoryRefused) as caught:
             make(run, "tiled", memory_limit=1 << 20, inspection=inspection)
         text = str(caught.value)
-        assert "memory_limit, or --memory-limit" in text and "fewer workers" in text
-        assert (without in text) == (inspection == "thumbnails")
+        assert ": Type --memory-limit " in text and "with one worker" in text
+        assert without not in text  # even without pictures it would not fit
 
 
 # Nothing else changes -------------------------------------------------------------------------

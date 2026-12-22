@@ -178,8 +178,7 @@ def test_a_plane_that_cannot_be_read_is_a_refusal_not_a_working_status(tmp_path,
         raise PlaneMemoryError("the plane needs 9 GiB; the limit is 2 GiB")
 
     # What RunInputs.read_plane raises when the plane does not fit the memory limit.
-    for name in ("he_tissue_mask", "preview_he_tissue_mask"):
-        monkeypatch.setattr(cards.RunInputs, name, refuse)
+    monkeypatch.setattr(cards.RunInputs, "read_plane", refuse)
     monkeypatch.setattr(cards.importlib.util, "find_spec", lambda name: True)  # the extra
     run = rgb_run(tmp_path)
     card = cards.TissueMaskCard()
@@ -215,8 +214,8 @@ def test_a_mask_computed_by_tiles_is_shown_as_the_picture_of_the_written_mask(
     card.positions.value = (IMAGE,)
     card.name.value = "HETissue"
     card.button.click()
-    assert f"HETissue/{IMAGE}: kept 73.1 % (tiled route)" in card.result.value
-    assert f"The picture shows the written mask of HETissue/{IMAGE}" in card.result.value
+    assert f"HETissue/{IMAGE}: kept 73.1 % (tiled route with 1 worker)" in card.result.value
+    assert f"The picture shows the written mask of HETissue/{IMAGE}" in card.numbers.value
     assert card.picture.layout.display != "none"
     result = run.he_tissue_mask(IMAGE, output_mask_id="HETissue", route="tiled")  # reused
     assert card.picture.value == tissue_mask_thumbnail(run, result).png

@@ -186,9 +186,10 @@ comparability and declared masks. Nothing is guessed from names.
   volume. `for_image` gives a worker one image's rows. `run_inputs_planes` reads whole planes and
   never chooses a slice of a Z-stack.
 - **Workers.** `run/workers.py` decides how many images a run reads at once, each image in one
-  thread: `workers` (an integer or `"auto"`) and `max_ram`. By default it is `"auto"` under
-  half the memory available when the run starts, falling back to one image at a time; an image
-  whose estimate exceeds the cap is refused (`image_over_max_ram`). Workers are operational:
+  thread: `workers` (an integer or `"auto"`) and `max_ram`. By default it is
+  `"auto"` under half the memory available when the run starts, and one image at a time when the
+  largest has fewer than 4 million pixel values or when that memory is unknown or too small; an image
+  whose estimate exceeds a cap you give is refused (`image_over_max_ram`). Workers are operational:
   they enter no key, manifest or table, and `run/execution.py` records them separately in
   `run_execution.json`. The memory figures come from `memory_figures.process_memory`, shared with the bricks
   (contract §16).

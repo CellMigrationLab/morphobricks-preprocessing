@@ -250,7 +250,7 @@ def test_m2_the_source_passes_stay_within_their_planned_terms(tmp_path):
         gc.collect()
         tracemalloc.start()
         try:
-            he_tissue_tiles.source_passes(run, ready.found, reader, plan, white=1.0)
+            he_tissue_tiles.source_passes(run, ready.found, reader, plan, rule=ready.record)
             peak = tracemalloc.get_traced_memory()[1]
         finally:
             tracemalloc.stop()

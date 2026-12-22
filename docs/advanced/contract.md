@@ -1163,7 +1163,7 @@ and the fix. It blocks nothing.
 | Staging | As soon as a run has read one image, that image's rows are staged in the output folder's `.staging` folder: a `<id>.parquet` with its rows (a small `plane_histograms.parquet` of that image's rows, written and read with the normalization brick's own writer and reader: owner decision of 1 December 2026, after the staging measurement of Spec ADR 0008 on JUMP Target2 and a 2,000-file tree), a `<id>.qc.csv` with its image QC rows (§19) and then `<id>.json` (staging version 3; a record of version 1 or 2, with CSV rows, is discarded and its image read again) naming the image, its staging key and the SHA-256 of both rows files. The staging key is the image's row key (§9: fingerprint, labels, axes, roles, `singleton_roles`, `axes_from`, read path, bins and histogram settings) with the pixel type, the table's schema version, the image QC `qc_version` and the versions of `morphobricks-preprocessing` and `morphobricks-normalization`. A rows file without its record (killed between the two) was never staged. |
 | Resume | A run killed part-way (a crash, a kill, a lost Colab session) is resumed by the next run: each image that needs new rows whose staged key is the key it would have now (and whose fingerprint is still that; with content verification, whose content SHA-256, part of the key, too) takes its staged rows without its pixels being read (`RunResult.resumed`, report `resumed`). Any other staged rows are discarded and reported with the reason (report `staged_discarded`): the image changed since its rows were staged; its roles, labels, folder or row settings changed; the experiment's pixel type changed; another version staged them; they could not be read (reported under the image the record names, else the record's file name); the table already holds its rows; the image is no longer analysed; a `full` run (which reuses no staged row). Nothing is reused when identity is uncertain. A run that stops keeps `.staging`, so the next run resumes; a run that publishes removes it after the commit. Every check still runs over the whole experiment. A resumed table is byte-identical to an uninterrupted run's. |
 | Source changes during a run | Each image's header is read between two fingerprints that must agree (`preflight(bind_headers=True)`), and that fingerprint is the one its manifest entry records; the image must still have it just after its pixels are read (only then are its rows staged); and every analysed image (reused, resumed or read) is fingerprinted again just before the commit (in a `verify_content` run also hashed again, as the last step before the manifest's rename, above). An image that changed or went missing at any of these points is the error `source_changed_during_run` naming it: no scientific outputs are published and sources are untouched; the discovery report is written; the earlier generation is kept, and the rows staged so far stay staged (the changed image's own rows are not staged, or are discarded by the next run). Masks are bound the same way: each mask's header is read between two fingerprints that must agree (`find_masks(bind=True)`, `MaskFile.bound`; else `mask_changed_during_check`), that fingerprint is the one its manifest entry records, and every mask must still have it right before the commit; a mask that changed or went missing is the error `mask_changed_during_run` naming it, with what changed, and nothing is published (`mask_binding`). Source masks are checked as late as practicable (right before the manifest's `os.replace`, in `before_commit`), and ordinary concurrent edits are detected. The source files are not locked and not snapshotted (owner decision of 8 November 2026, issue #222), so a change in the instant between that final check and the manifest replace is not detected: the manifest binds the masks' bytes as they were at that final check. |
-| Workers | `RunMode(workers=..., max_ram=...)` (`run_experiment(mode=...)`, CLI `run --workers N\|auto`, `--max-ram SIZE`): how many images are read at once, each whole (every plane and channel) in its own worker thread. A worker only reads its image with the run's reader and checks it after the read (fingerprint; with content verification, SHA-256), and returns its rows or `failed` / `changed`; the calling thread alone resumes staged rows (before any worker starts), stages each image's rows as soon as its worker returns, aggregates them in the sorted order of the images, runs the dataset-wide checks, publishes and calls `progress`. `None` (default, owner decision of 7 December 2026: every route, the CLI, `RunMode`, `preprocess_dataset` and `defaults.toml`): `run.workers.default_workers()`, that is `"auto"` with `max_ram` half of `run.workers.available_memory()` at the run's start, rounded down to 0.1 GiB, and one image after the other when that is unknown or below 0.5 GiB; with that default cap only, an image whose estimate is over the budget makes the run read one image at a time instead of refusing (the outputs are the same). `1`: one image after the other in the calling thread. A whole number `N`: `N` threads (at most one per image to read). `"auto"`: `min(images to read, CPUs this process may use)` and, with `max_ram` (bytes; only with `"auto"`), at most `(max_ram - 256 MiB) // largest`, where `largest` is the largest image's working-memory estimate from its header (`planes.plane_layout` under the run's memory limit: one plane, or one block when its planes are read in blocks, plus `8 × bins` per 2-D plane for its rows; never the size on disk; 256 MiB are kept for the run itself). Every image is counted as the largest (conservative); an image whose estimate alone is over that budget stops the run before any pixel is read: the error `image_over_max_ram` naming those images. The memory limit itself is never changed. The outputs are byte for byte those of the serial run with any value (every file, the manifest included: `written_at` is the only field excluded from byte identity, see §9); the number of workers is in no row key, staging key, manifest or table (`RunResult.workers` only: the size of the thread pool the images were read with, `min(workers planned, images to read)`, which is the most images read at once and the most distinct threads that read them, not a count of the threads used, since a pool starts a thread only when no idle one is waiting; 1 when they were read in the calling thread or none was read). Failures are the serial ones: `unreadable_planes`, `source_changed_during_run` (never staged), and an unexpected exception in a worker is raised by `run_experiment`, with a note naming the image, once the images not yet started are cancelled and those being read have finished; nothing is published, and what was staged is resumed by the next run. No serial fallback, no process backend, no plane- or channel-level parallelism. The notebook's **Images read at once** (step 3) uses the same default (`available_memory()`: Linux `MemAvailable` lowered to the control group's remaining limit; Windows `GlobalMemoryStatusEx`; elsewhere the physical memory); `--max-ram 0` and `max_ram = 0` in a settings file mean no cap. Once the axis roles give every analysed image's layout, and while the user has changed neither the workers nor the cap, the notebook starts at 1 when that default cap is below what the largest image needs (`run.workers.max_ram_needed`: its working-memory estimate, as above, plus the 256 MiB, so exactly when `"auto"` would refuse with `image_over_max_ram`) and says so ("Images read at once: 1, because the default memory cap (X GiB) is smaller than the largest image (Y GiB); outputs are identical for any number", Y rounded up to 0.1 GiB); values the user set are kept, with their refusal (D4b). Where the figure is the physical memory (`run.workers.memory_is_physical`: macOS), the cap's line says "physical memory". |
+| Workers | `RunMode(workers=..., max_ram=...)` (`run_experiment(mode=...)`, CLI `run --workers N\|auto`, `--max-ram SIZE`): how many images are read at once, each whole (every plane and channel) in its own worker thread. A worker only reads its image with the run's reader and checks it after the read (fingerprint; with content verification, SHA-256), and returns its rows or `failed` / `changed`; the calling thread alone resumes staged rows (before any worker starts), stages each image's rows as soon as its worker returns, aggregates them in the sorted order of the images, runs the dataset-wide checks, publishes and calls `progress`. `None` (default, owner decision of 7 December 2026: every route, the CLI, `RunMode`, `preprocess_dataset` and `defaults.toml`): `run.workers.default_workers()`, that is `"auto"` with `max_ram` half of `run.workers.available_memory()` at the run's start, rounded down to 0.1 GiB, and one image after the other when that is unknown or below 0.5 GiB; with that default cap only, an image whose estimate is over the budget makes the run read one image at a time instead of refusing (the outputs are the same). Within that default cap, small images are read one at a time (owner decision of 22 December 2026, #613; `run.workers.SMALL_IMAGE`): when the largest image still to read has fewer than 4,000,000 pixel values (every plane and channel), recorded as `serial_reason` `small_images`, which is not a warning. A number, or a cap the user gives (`0` included), is not changed by it. `1`: one image after the other in the calling thread. A whole number `N`: `N` threads (at most one per image to read). `"auto"`: `min(images to read, CPUs this process may use)` and, with `max_ram` (bytes; only with `"auto"`), at most `(max_ram - 256 MiB) // largest`, where `largest` is the largest image's working-memory estimate from its header (`planes.plane_layout` under the run's memory limit: one plane, or one block when its planes are read in blocks, plus `8 × bins` per 2-D plane for its rows; never the size on disk; 256 MiB are kept for the run itself). Every image is counted as the largest (conservative); an image whose estimate alone is over that budget stops the run before any pixel is read: the error `image_over_max_ram` naming those images. The memory limit itself is never changed. The outputs are byte for byte those of the serial run with any value (every file, the manifest included: `written_at` is the only field excluded from byte identity, see §9); the number of workers is in no row key, staging key, manifest or table (`RunResult.workers` only: the size of the thread pool the images were read with, `min(workers planned, images to read)`, which is the most images read at once and the most distinct threads that read them, not a count of the threads used, since a pool starts a thread only when no idle one is waiting; 1 when they were read in the calling thread or none was read). Failures are the serial ones: `unreadable_planes`, `source_changed_during_run` (never staged), and an unexpected exception in a worker is raised by `run_experiment`, with a note naming the image, once the images not yet started are cancelled and those being read have finished; nothing is published, and what was staged is resumed by the next run. No serial fallback, no process backend, no plane- or channel-level parallelism. The notebook's **Images read at once** (step 3) uses the same default (`available_memory()`: Linux `MemAvailable` lowered to the control group's remaining limit; Windows `GlobalMemoryStatusEx`; elsewhere the physical memory); `--max-ram 0` and `max_ram = 0` in a settings file mean no cap. Once the axis roles give every analysed image's layout, and while the user has changed neither the workers nor the cap, the notebook starts at 1 when that default cap is below what the largest image needs (`run.workers.max_ram_needed`: its working-memory estimate, as above, plus the 256 MiB, so exactly when `"auto"` would refuse with `image_over_max_ram`) and says so ("Images read at once: 1, because the default memory cap (X GiB) is smaller than the largest image (Y GiB); outputs are identical for any number", Y rounded up to 0.1 GiB); values the user set are kept, with their refusal (D4b). Where the figure is the physical memory (`run.workers.memory_is_physical`: macOS), the cap's line says "physical memory". |
 | Generation | The run's published files: `plane_histograms.parquet`, `image_qc.csv` (§19), `experiment_design.csv` (with a design), `run_manifest.json`, `run_execution.json`, the report files and the report page (`report.html`, §9.5), and the files the generation removes (`mask_relationships.json`, §9.2, and an earlier run's schema version 5 `plane_histograms.csv`). |
 | Publication | (1) The whole new generation is written into `.publish` in the output folder and flushed to disk, then `.publish/publication.json` (publication version 1: each file's SHA-256 and the files removed). (2) **Commit, the one atomic step:** `os.replace` of the new `run_manifest.json` over the old one, then the output folder is flushed (`fsync` of the folder, POSIX), so the commit is on the disk when it returns and a power cut after it keeps the new generation. Nothing in the output folder changes before it. (3) The other files are moved into place (`os.replace` each), the removed files removed, `.publish` deleted, then `.staging`. |
 | Interrupted publication | Whatever next takes the output folder's lock (§9.2 *Lock*) first finishes a committed publication or deletes an uncommitted `.publish`, record first (the earlier generation is then untouched) (`run.generation.finish_publication`). **Committed** means the staged manifest was moved: the record is there, `.publish/run_manifest.json` is not, and the manifest in place is the record's; the remaining moves and removals are then done. A `.publish` that still holds its staged manifest, or holds no record, is not committed, also when the manifest in place is byte-identical to the staged one (an identical rerun refused before its commit); a `.publish` whose record cannot be removed is left whole (its staged manifest keeps it uncommitted) for the next holder of the lock. A failure to move a file after the commit (for example a table held open on Windows) raises `PublicationIncompleteError`: the new generation is current, and the next holder of the lock finishes the moves. A record that is there but cannot be read (not UTF-8 JSON, not an object, another `publication_version`, `files` not an object or `removes` not a list, or not a readable file) while `.publish` holds no staged manifest, or a well-formed record whose manifest is not the one in place (missing, or changed since: a record without its staged manifest exists only after the commit, as a discard removes the record first), is **uncertain** (issue #399): the generation may be committed and `.publish` may hold its only copy of the table, so nothing is moved, removed or discarded, and `PublicationIncompleteError` names the folder for the user to look at (restore the record, or move the files the manifest names into place or delete `.publish`, then run again); a missing record without a staged manifest is what an interrupted discard leaves, and is discarded, except when it may be a committed generation whose record was lost (only a `.publish` still holding `report.html`, which a generation stages after its manifest and moves last; a run interrupted while it staged its files, before its manifest, is discarded): a staged file whose SHA-256 the manifest in place records while the output folder's file of that name is another (its only copy), or a manifest in place that cannot be read, keeps everything as uncertain (`PublicationIncompleteError`, review pa I1). Before a committed publication is finished, every file its record names is checked: in `.publish` with its recorded SHA-256, or, already moved, in the output folder with it; a file that does not match, a file the record names that is not one a run publishes, or a file in `.publish` the record does not name keeps everything (`PublicationIncompleteError` naming them; review pa I2), so a changed staged table never replaces the output's. |
@@ -1762,7 +1762,7 @@ RGB image with a named, versioned, fixed rule whose colour maths is normalizatio
 (`docs/developer/design/he-tissue-mask.md`). `RunInputs.he_tissue_mask(fov, *, output_mask_id,
 rule="he_tissue_v3", route="auto", memory_limit=1 GiB, workers=1)` writes it and returns
 `TissueMaskResult` (`image`, `mask_id`, `path`, `line`, `published`, `reusable`, `fractions`,
-`execution`); `RunInputs.preview_he_tissue_mask(fov, *, rule="he_tissue_v3", memory_limit=1 GiB)`
+`execution`, `glass_found`, `warnings`); `RunInputs.preview_he_tissue_mask(fov, *, rule="he_tissue_v3", memory_limit=1 GiB)`
 computes it in memory and returns `TissueMaskPreview` (`E`, `H`, `od`,
 `od_floored` exactly as normalization returns them, the components, `fractions`, the rule record,
 the code identities and `white`, the white the plane was rescaled to, `None` under v1); it writes nothing. The command `tissue-mask` and the notebook card
@@ -1801,17 +1801,35 @@ the lineage like v1's; the white itself is not a lineage key (it follows from th
 digest and the rule record). v1 and v2 leave out nuclei and red blood cells on purpose, for fibre
 measurements: their kept share is not the tissue area. Both stay offered, unchanged.
 
-**The rule `he_tissue_v3` (the default since v0.12.0; also provisional)** keeps all tissue. Its
-white is, per channel, the median of the pixels whose `R + G + B` is at least 0.95 times the 99.9th
-percentile of `R + G + B` (the same percentile as v2's), at least 1, and the plane is rescaled to it
-as under v2. On the rescaled plane it excludes one component, `background`: `max(OD) < 0.04`,
-opened by a disk of radius 2; then pieces under 800 px removed (they stay tissue); then the
-pieces of the rest under 200 px added (they become background). `keep = not (background)`. No stain
-map takes part (`E` and `H` are still computed, for the preview and the pictures). Record: version
-3, `white.share_of_brightest` `0.95`, the clean-up step `absorb_islands_smaller_than_px`. The
-lineage's `fractions` keep their five keys: `nuclei` and `red_cells` are 0.0, as neither is left
-out. A plane with no bare glass or empty space takes its palest tissue as glass. Areas under
-different rules are not comparable.
+**The rule `he_tissue_v3` (the default since v0.12.0; also provisional)** keeps all tissue. A pixel
+is tissue when its grey is more than 3.5 % darker than the image's bare glass. **The glass** is found
+from the exact joint histogram of the plane (`he_tissue_glass.plane_white`), pixels at 255 in all
+three channels left out: of the levels of `R + G + B` whose band of 2 % on each side holds at least
+1 % of all pixels and no fewer than any level in that band, in which each channel varies by less
+than 4 % of its median (10th to 90th percentile), and which are at least 30 % of the 99.9th
+percentile, the one with the most pixels (the brighter of two equal ones); its colour is the median
+of each channel in the band. Pure white is the glass instead when it holds at least 1 % of the
+pixels and either there is no such level, or the level is at 95 % of pure white or more and holds no
+more pixels. With neither, no glass is found, and the colour is the median of each channel over the
+pixels whose `R + G + B` is at least 0.95 times its 99.9th percentile. **The pixel rule**: one
+component, `background`: `(R + G + B) / (glass R + G + B) >= 0.965`, on the pixels as read, in
+float64; opened by a disk of radius 2; then pieces under 800 px removed (they stay tissue), unless
+the opened background is the whole image (a very small blank image stays empty); then the pieces of
+the rest under 200 px added (they become background). `keep = not (background)`. No stain map takes
+part (`E` and `H` are still computed on the plane rescaled to the glass, for the preview and the
+pictures). Record: version 3, `white.peak`, `white.pure_white` and `white.otherwise`, the quantity
+`(R+G+B)/glass(R+G+B)`, the clean-up steps `fill_gaps_smaller_than_px` and
+`absorb_islands_smaller_than_px`. The lineage's `fractions` keep their five keys: `nuclei` and
+`red_cells` are 0.0, as neither is left out. Limits: a plane with no bare glass takes its palest
+tissue as glass; light that varies by about 8 % or more; narrow gaps. Areas under different rules
+are not comparable.
+
+**Warnings, never refusals.** `warnings` (on `TissueMaskResult`, `TissueMaskPreview`,
+`TissueMaskArray` and, with each image, `TissueMasks`) holds plain sentences, printed by the
+command and shown by the notebook card, also for a reused mask: when `fractions["kept"]` is at
+least 0.95 (any rule), and, under v2 and v3, when the plane shows no bare glass (`glass_found`
+False: the search above found neither a level nor pure white; from the joint histogram, so the same
+on both routes; v2's own white is unchanged). Neither is recorded in the lineage line, and neither changes the mask.
 
 **Inputs, refused before any pixel is read** (a `ValueError` naming the position): the position
 is resolved by its image path from `RunInputs.fovs()`, and a caller's `image_type`, axes, counts
@@ -1867,7 +1885,7 @@ The mask is then computed by core tiles of 4096 px: the per-pixel stage (rescali
 taken from the rule record (v1, v2: nuclei 16, red cells 15, background 1003 px; v3: background
 1002 px; clipped by the image
 border, never padded), and only the core written. A rule step whose reach is not in the reach
-table, a plan over `memory_limit`, a source layout the window reader cannot plan, or a context
+table, a plan that cannot be made to fit `memory_limit` (below), a source layout the window reader cannot plan, or a context
 window, grid window or band of 2^51 pixels or more is refused (`TiledRuleRefused`,
 `TiledMemoryRefused`, `TiledLayoutRefused`, `reason` `rule_step`, `memory`, `layout` or
 `window_size`), never approximated. The source fingerprint is checked before the first pass,
@@ -1883,8 +1901,13 @@ histograms (the sum and one band's) and their counting buffer, the source reader
 the bookkeeping, a fixed 1 KiB for each grid window, core tile and band (their bounds, floored
 counts and digests). The bookkeeping grows with the plane's area, so the plan does too, slowly
 (about 12 MB for a 120 000 x 90 000 px plane); it is counted from the header, never left out.
-The constants are measured, not guessed: `tools/benchmark_tissue_tiles.py --stages` measured
-the per-pixel stage at 89.07, the clean-up at 13.0 and the whole-plane rule at 89.02 bytes per
+A plan over `memory_limit` is made to fit without changing the mask (`he_tissue_tiled.fitted_plan`):
+the source reader's cache (asked: what the image needs, at most an eighth of the budget) is made
+smaller, down to a quarter; then one worker fewer is tried, again from the full cache; the last
+worker may go without a cache. The budget is never raised, nor the tile size or the pictures
+changed. What still does not fit is refused, the message starting with the `--memory-limit` that
+is enough. The constants are measured, not guessed: `tools/benchmark_tissue_tiles.py --stages` measured
+the per-pixel stage at 89.07, the clean-up at 13.0 (v2; v3: 14.0) and the whole-plane rule at 89.02 bytes per
 pixel; the plan uses `b_pixel = 96`, `b_clean = 16` and, for the whole-plane route, 112 bytes per
 pixel (`he_tissue_tiled.B_PIXEL`, `B_CLEAN`, `B_WHOLE`). The clean-up's piece sizes are at most
 one `int64` per 2 x 2 pixels (the most 8-connected pieces a map can hold), within `b_clean`. A
@@ -1901,8 +1924,8 @@ tiled one is published, its stored header is checked against the plan (one page,
 layout is not the mask, even when its planned rectangle holds the same bytes. The inspection
 thumbnail makes the same check. `workers` threads compute tiles on the tiled route; the output does not depend on
 them. `TissueMaskResult.execution` records the route (`route`, `chosen_by`, `memory_estimate`,
-`memory_limit`; on the tiled route also `tile`, `sub_window`, `halos`, `passes`, `workers` and
-`whole_plane_estimate`); nothing about the route is written beside the mask. The preview is
+`memory_limit`; on the tiled route also `tile`, `sub_window`, `halos`, `passes`, `workers`, `workers_asked`,
+`reader_cache`, `reader_cache_asked` and `whole_plane_estimate`); nothing about the route is written beside the mask. The preview is
 whole-plane only and refuses a plane whose whole-plane plan is over `memory_limit`, naming the
 written mask's inspection thumbnail (`he_tissue_thumbnail.tissue_mask_thumbnail(run, result)`,
 the ADR 0015 rendering of the mask read by windows, a `Thumbnail` whose `png` is the picture) as
@@ -2003,6 +2026,20 @@ in their place. So a picture edited under its own name is
 replaced too: keep edits elsewhere. Nothing else is ever removed or overwritten. A new mask with
 `"none"` is refused beside this image's pictures whatever else the folder holds. With pictures, an image in a
 condition folder named `inspection` is refused too: its mask would be in that folder.
+
+**A batch lists the folders once** (`generate_tissue_masks`, the command `tissue-mask` and the
+notebook card; owner decision of 22 December 2026, #468). The files of the output mask type and
+what `inspection/` holds are read before the first image, then kept up with what the batch itself
+writes (`he_tissue_reuse.BatchChecks`). A mask of the same type that another program adds while
+the batch runs is therefore found after the last image, not before the next one: the type folder is
+then listed again and the lineage read once, and a mask without its line, of this call or another's,
+makes the batch fail (exit 1), naming it and what to do (`he_tissue_reuse.lost_lines`). Each image's own mask path, pictures
+folder and lineage lines are still checked before it is computed, so no mask and no picture of
+another program is overwritten. `inspection.json` is the one file the batch writes again for each
+image: it is read again when another program wrote it since the last image, so that the entries of
+another call for the same mask ID are kept (two calls that write it at the same moment can still
+lose entries: one process at a time). An `inspection/` removed while the batch runs is made again, with
+the pictures of the images still to come. `RunInputs.he_tissue_mask` lists the folders at each call.
 
 A reused mask keeps the inspection it was written with (owner answer 3):
 `TissueMaskResult.inspection_note` and the command say so when another was asked (a reused mask
@@ -2782,14 +2819,16 @@ settings, requested)` is the sentence a brick prints then.
 
 **Image by image** (`inspection_append`). A producer that publishes image by image (`tissue-mask`)
 writes each image's pictures with `InspectionWriter` into a staged folder of their own, and
-`put_image(staged, folder, brick, key)` moves them into the one `inspection/`, merging their
+`put_image(staged, folder, brick, key, held=None)` moves them into the one `inspection/`, merging their
 entries into its `inspection.json`: the result is, byte for byte, the folder the writer gives for
 all its images at once, in whatever order they came. `read_folder` refuses a folder that is not
 exactly what its `inspection.json` (of that `brick`) names; system files (`.DS_Store`), and a
 folder they alone are left in, are ignored. The first image's staged folder becomes `inspection/` by one rename; for the next ones
 the record names the pictures first, then their folder is renamed into place. An image named with
 none of its pictures there is *pending* (a stopped process): it is ignored, and `drop_pending`
-removes its entries. One process at a time writes a folder.
+removes its entries. One process at a time writes a folder. `put_image` reads the folder first,
+unless a batch gives what it holds (`held`, the value the call before returned, while
+`HeldFolder.unchanged` says that nobody wrote its `inspection.json` since; §15.3).
 
 ## Where each guarantee is enforced
 

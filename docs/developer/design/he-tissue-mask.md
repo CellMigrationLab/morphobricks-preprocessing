@@ -265,7 +265,7 @@ to 9.4 % of the dark pixels (red under 80 of 255), which are nuclei. Two causes:
    (`H >= 0.05`, dilated) holds nearly every dark pixel. The name, the documentation's "tissue
    region" and the kept share invite another use: the tissue area.
 2. **A fault.** The background limit, `max(OD) < 0.08`, is above the density of pale stroma
-   so v2 also calls stroma empty: 66 % of core 2B_G3 is background under v2, 35 % under v3.
+   so v2 also calls stroma empty: 66 % of core 2B_G3 is background under v2, 29 % under v3.
 
 **What established tools do** (read on 22 December 2026). All look for "darker or more coloured than
 glass", smooth, and drop small pieces; none leaves out nuclei:
@@ -278,38 +278,60 @@ glass", smooth, and drop small pieces; none leaves out nuclei:
 | HistoQC `LightDarkModule` | grey level on a thumbnail, configured limits, or Otsu | other modules |
 | QuPath thresholder | a channel, Gaussian and threshold chosen by the user | small objects and holes |
 
-**The rule.** The bare glass is the plane's white; a pixel is glass when its optical density against
-that white is under 0.04 in every channel (at least 91 % of the glass's brightness), and everything
-else is tissue. Clean-up: the glass is opened by a disk of radius 2, glass pieces under 800 px are
-given to the tissue, tissue pieces under 200 px to the glass. Differences from v2:
+**The rule (owner, 22 December 2026: "Yes, use 3.5 %", after seeing the pictures of the nine
+images).** The bare glass is the most common single colour of the plane; a pixel is tissue when its
+grey (`R + G + B`) is more than 3.5 % darker. Clean-up: the glass is opened by a disk of radius 2,
+glass pieces under 800 px are given to the tissue, tissue pieces under 200 px to the glass. The exact
+definition is contract §15.3. Differences from v2:
 
 - no `nuclei` and no `red_cells` component;
-- the limit 0.04 instead of 0.08. It is about twice the shading and noise of bare
-  glass (95 % of its pixels are under 0.02 in seven of the eight hand-drawn crops below), and pale
-  stroma is mostly above it;
-- **another white**: the median of the pixels whose `R + G + B` is at least 0.95 times the 99.9th
-  percentile, not of those above that percentile. On Hamamatsu-2 the brightest 0.1 % are pink glare
-  in the tissue, (238, 219, 230), while the glass is (221, 225, 219): with v2's white half of the
-  glass has a density above 0.03. With the wider set, the glass itself, as the most common bright
-  colour, decides. At 0.90 and below the set takes in pale stroma (2B_G3) and tissue is lost.
+- **one grey limit instead of an optical density per channel.** The grey of three channels is less
+  noisy than its worst channel, so the limit can be nearer the glass without keeping glass;
+- **another white.** v2's is the colour of the brightest 0.1 % of the pixels. On Hamamatsu-2 those
+  are pink glare in the tissue, (238, 219, 230), while the glass is (221, 225, 219). v3 looks for a
+  narrow peak in the histogram instead. The limits of "narrow" were chosen on 512 px crops of 1B_F3,
+  2B_A6, 2B_G3 and CMU-1: glass varied by 0.4 to 4.8 %, the most uniform tissue by 4.6 %.
+  A level under 30 % of the brightest is never the glass, so a black fill is not taken for it (it
+  changed nothing in the nine images).
 
-It is one threshold per pixel after a per-image white, so it uses the existing functions (the joint
-histogram, `rescale_to_white`, `optical_density`, the clean-up, both routes). The only new step is
-`absorb_islands_smaller_than_px`, the existing piece removal on the complement, with the same reach. The
-glass limit is 800 px, not v2's 1000, so that the two steps together reach no further than v2's
-clean-up (1002 px, against 1003): with 1000, a whole slide needed about 1.1 GiB by tiles and the
-default budget of 1 GiB refused it.
+**What was tried and not taken.** An earlier form of v3 (never released) called a pixel glass when
+its density was under 0.04 in every channel, against the median of the pixels at 95 % of the
+brightest level or more: it lost more pale stroma, and a white border made it keep the glass. A
+limit chosen per image by the triangle method, also with white added round the image, gave nearly the
+same masks as the fixed 3.5 %, with more glass kept (0.56 and 1.03 % for the plain triangle) and
+more to explain. The fixed limit is the same for every image, so masks compare.
+
+It is one threshold per pixel after a colour found per image, so it uses the existing functions (the
+joint histogram, the clean-up, both routes). Two steps are new:
+`absorb_islands_smaller_than_px`, the existing piece removal on the complement, and
+`fill_gaps_smaller_than_px`, the existing piece removal except on a mask that is glass everywhere
+(without it a blank image under 800 px, such as 20 x 20, came out as all tissue). Both reach as far
+as the piece removal. The all-glass case is exact on tiles: a context window under 800 px is the
+whole plane, as the halo is 1002 px. The glass limit is 800 px, not v2's 1000, so that the steps
+together reach no further than v2's clean-up (1002 px, against 1003) and need no more memory.
+
+**Memory on whole slides (December 2026).** The two public slides did not fit the default budget of
+1 GiB by tiles, even with one worker and under v2: the plan was 16 and 19 MiB over it, because the
+inspection pictures and a read cache of 128 MiB came on top of the worker's 670 MiB. The plan now
+shrinks the cache first, then takes fewer workers (contract §15.3); it never raises the budget.
+
+**The two warnings.** `he_tissue_glass` looks for bare glass in the joint histogram: a narrow peak
+whose colour hardly varies. On 512 x 512 crops of the seven cores and two slides, compared with
+the whole image's mask, it found no glass in 60 of the 62 crops with at most 1 % glass, and
+warned of 12 of the 410 with more than 30 %. Of the 27 crops where v3 loses more than 5 points of
+tissue it warned in 25; the two missed are tissue from edge to edge in Hamamatsu-2. All nine whole images show glass. The share kept is warned of from
+95 %: no crop with more than 10 % glass reached it.
 
 **Measured** on the seven cores (2048 x 2048). "Dark" is red under 80. "Tissue" and "glass" are a
 reference **drawn by hand by the author of the rule** (Claude) as polygons on eight 512 x 512 crops,
-where the answer is plain to the eye; the limits were chosen while looking at the same crops, so it
-is a check, not an independent validation. "SHG" is the share of the pixels with second-harmonic
+where the answer is plain to the eye. The limits were chosen while looking at some of these images
+and 3.5 % after seeing all nine, so it is a check, not an independent validation. "SHG" is the share of the pixels with second-harmonic
 signal (collagen, a separate image of the same core) that the mask keeps.
 
 | Rule | Kept, by core (1B_D9, 1B_F3, 2B_A6, 2B_E9, 2B_G3, 2B_G5, 2B_H2) | Dark pixels kept | Tissue kept | Glass kept | SHG kept | Pieces, 7 cores |
 | --- | --- | --- | --- | --- | --- | --- |
 | `he_tissue_v2` | 47, 53, 44, 7, 30, 41, 38 % | 0.2-9.4 % | 56.0 % | 0.24 % | 72 % | 8212 |
-| `he_tissue_v3` | 60, 73, 66, 16, 65, 61, 65 % | 100 % | 97.6 % | 0.37 % | 96 % | 126 |
+| `he_tissue_v3` | 60, 73, 69, 16, 71, 62, 68 % | 100.0 % | 98.7 % | 0.50 % | 98 % | 99 |
 | Otsu, grey level | 47, 67, 33, 11, 18, 24, 39 % | 100 % | 70.7 % | 0.12 % | 59 % | 12827 |
 | Otsu, saturation | 23, 35, 12, 9, 12, 21, 34 % | 99.6-100 % | 53.2 % | 0.06 % | 36 % | 24887 |
 | Otsu, mean OD | 11, 20, 12, 8, 5, 15, 30 % | 99.9-100 % | 36.1 % | 0.01 % | 19 % | 17440 |
@@ -318,12 +340,21 @@ Otsu's threshold separates the two largest groups of values, and in these cores 
 pale tissue, not tissue and glass: it loses the stroma. That is why a plain standard method was not
 taken. CLAM's fixed saturation threshold (after the white correction) kept 88.8 % of the tissue.
 
-**Known faults.** Very pale stroma still has holes (the upper middle of 2B_G3, the left edge of
-2B_H2); thin walls between fat cells are partly lost; gaps and lumens under 800 px count as tissue.
-Hairs, dust over 200 px and cover-slip dirt are kept (CMU-1), and so would be **pen marks**: no test
-image has any, so no pen rule was written. A plane without bare glass takes its palest tissue as
-glass. Glare more than 5 % brighter than the glass, over more than 0.1 % of the plane, is taken as the
-white, and the glass is then kept. Sizes are pixels, so the clean-up is finer on a slide at 0.25 um a pixel than at 0.5.
+With the two slides (reduced copies; kept share 20 % of CMU-1 and 25 % of Hamamatsu-2), the drawn
+tissue kept and glass kept were 98.9 and 0.41 % on the four images used to choose the glass finder,
+98.5 and 0.62 % on the five others. **The second pair is only a partial check on held-out images**: the
+finder was fixed before they were used, but the 3.5 % was chosen after all nine had been seen.
+
+**Known faults.** In a plane without bare glass the palest tissue is taken as glass: the worst such
+crop (2B_G3) loses 38 points. Uneven light keeps glass: a linear fall of 8 % across the image added 8 to 24
+points to the kept share of four of the nine images (2B_A6, 2B_G3, CMU-1, 2B_E9) and little to the
+others; 15 % fails on most. That is worse than the density limit it replaces (up to 3 points at
+8 %), the price of a limit nearer the glass. Gaps and lumens under 800 px count as tissue, and more
+narrow gaps are lost than before (one crop of 2B_H2 is kept to 99 %). Very pale stroma still has
+small holes. Hairs, dust over 200 px and cover-slip dirt are kept (CMU-1), and so would be **pen
+marks**: no test image has any, so no pen rule was written. A white border or fill is harmless with
+clear glass; without it the white is taken as the glass. Sizes are pixels, so the clean-up is finer
+on a slide at 0.25 um a pixel than at 0.5.
 
 **Tests:** `tests/test_he_tissue_v3.py`.
 

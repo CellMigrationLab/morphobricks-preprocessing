@@ -31,8 +31,9 @@ from morphobricks_preprocessing import (  # noqa: E402
 )
 from morphobricks_preprocessing import he_tissue_mask as helper  # noqa: E402
 from morphobricks_preprocessing import he_tissue_route as route_module  # noqa: E402
+from morphobricks_preprocessing.he_tissue_glass import plane_white  # noqa: E402
 from morphobricks_preprocessing.he_tissue_route import TileGeometry, he_tissue_mask  # noqa: E402
-from morphobricks_preprocessing.he_tissue_rule import plane_white  # noqa: E402
+from morphobricks_preprocessing.he_tissue_rule import joint_histogram  # noqa: E402
 from morphobricks_preprocessing.he_tissue_tiled import (  # noqa: E402
     B_WHOLE,
     REASONS,
@@ -99,14 +100,15 @@ def tc4_planes():
     }
 
 
+@pytest.mark.parametrize("rule", ["he_tissue_v2", "he_tissue_v3"])
 @pytest.mark.parametrize("case", list(tc4_planes()))
-def test_tc4_the_tiled_white_and_mask_equal_the_whole_planes(tmp_path, monkeypatch, case):
+def test_tc4_the_tiled_white_and_mask_equal_the_whole_planes(tmp_path, monkeypatch, case, rule):
     rgb = tc4_planes()[case]
     whites = white_watch(monkeypatch)
-    found = both_routes(tmp_path, rgb, "he_tissue_v2", SMALL)
+    found = both_routes(tmp_path, rgb, rule, SMALL)
     pixels = np.ascontiguousarray(np.moveaxis(rgb, -1, 0))
-    record = helper.current_rule("he_tissue_v2")
-    assert whites == [plane_white(pixels, record)]  # floats equal, from the same function
+    white, _glass = plane_white(joint_histogram(pixels), helper.current_rule(rule))
+    assert whites == [white]  # floats equal, from the same function
     assert found["whole_plane"][0] == found["tiled"][0]
     assert found["whole_plane"][1] == found["tiled"][1]
 

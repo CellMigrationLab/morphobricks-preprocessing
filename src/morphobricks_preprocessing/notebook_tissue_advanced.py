@@ -16,6 +16,7 @@ these controls instead of a command-line flag or a Python argument.
 from __future__ import annotations
 
 import argparse
+import re
 from collections.abc import Callable
 
 import ipywidgets as widgets
@@ -56,8 +57,13 @@ _CARD_WORDS = (
 """Where a refusal names a flag or an argument: what the card's control is called instead."""
 
 
+_SIZE_TO_TYPE = re.compile(r"Type --memory-limit (\d+)(MiB|GiB) \(memory_limit=\d+ in Python\)")
+"""The memory a refusal says to type (:func:`.he_tissue_tiled.fitted_plan`)."""
+
+
 def in_card_words(text: str) -> str:
     """Return a refusal's ``text`` naming the card's controls, not a flag or a Python argument."""
+    text = _SIZE_TO_TYPE.sub(rf"Set the {BUDGET} under {TITLE} to \1 \2", text)
     for old, new in _CARD_WORDS:
         text = text.replace(old, new)
     return text
@@ -117,8 +123,9 @@ class AdvancedControls:
             label(WORKERS),
             self.workers,
             ui.help_text(
-                "Pieces of a large slide computed at once (whole slides only); each needs its "
-                "own share of the budget. The masks are the same with any number."
+                "Pieces of a large slide computed at once (whole slides only). Each needs about "
+                "700 MiB more of the budget; fewer are used, and the result says so, when it does "
+                "not hold them all. The masks are the same with any number."
             ),
             label(PICTURES),
             self.pictures,

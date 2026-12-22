@@ -22,7 +22,8 @@ earlier run's recorded value, then the default. A partial file changes only what
 
 **Workers** (owner decision 11 of 7 December 2026): the default is Auto under half the memory
 available when the run starts, one image at a time when that cannot be read
-(:func:`.run.workers.default_workers`); ``workers = "auto"`` without ``max_ram`` is that
+or when the images are small (:data:`.run.workers.SMALL_IMAGE`;
+:func:`.run.workers.default_workers`); ``workers = "auto"`` without ``max_ram`` is that
 default, ``max_ram = 0`` is Auto without a cap (:func:`.run.modes.settings_workers`).
 """
 

@@ -218,6 +218,13 @@ def published_lines(masks_root: Path, folder: Path) -> tuple[LineageLine, ...]:
     return tuple(line for line in read_lineage(folder) if (masks_root / line.output_path).is_file())
 
 
+def without_line(masks_root: Path, folder: Path, paths: Iterable[str], operation: str) -> list[str]:
+    """Return those of ``paths`` that no published line of ``operation`` in ``folder`` names."""
+    lines = published_lines(masks_root, folder)
+    named = {line.output_path for line in lines if line.record["operation"] == operation}
+    return [path for path in paths if path not in named]
+
+
 def conversion_outputs(
     masks_root: Path | None, paths: Iterable[str], recorded_types: Collection[str]
 ) -> set[str]:

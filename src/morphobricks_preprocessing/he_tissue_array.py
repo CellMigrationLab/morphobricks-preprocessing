@@ -148,10 +148,14 @@ class TissueMaskArray:
         BM3), never an object set: never pass it as cell-mode labels.
     record
         What computed it (:class:`TissueMaskArrayRecord`).
+    warnings
+        What to look at before using the mask, in plain sentences (empty when all is well):
+        nearly the whole image kept, or no bare glass found in it.
     """
 
     mask: np.ndarray
     record: TissueMaskArrayRecord
+    warnings: tuple[str, ...] = ()
 
 
 def he_tissue_mask_array(rgb: np.ndarray, *, rule: str = DEFAULT_RULE) -> TissueMaskArray:
@@ -177,7 +181,8 @@ def he_tissue_mask_array(rgb: np.ndarray, *, rule: str = DEFAULT_RULE) -> Tissue
     Returns
     -------
     TissueMaskArray
-        The boolean ``(Y, X)`` mask (``True`` kept) and its :class:`TissueMaskArrayRecord`.
+        The boolean ``(Y, X)`` mask (``True`` kept), its :class:`TissueMaskArrayRecord` and its
+        ``warnings``.
 
     Raises
     ------
@@ -264,4 +269,4 @@ def _computed(rgb: np.ndarray, rule: str) -> TissueMaskArray:
         helper=ARRAY_HELPER,
         helper_version=__version__,
     )
-    return TissueMaskArray(mask=computed.components.keep, record=found)
+    return TissueMaskArray(computed.components.keep, found, computed.warnings)

@@ -19,6 +19,7 @@ identical lineage line, so a mask written by one is reused by the other (BM15's 
 from __future__ import annotations
 
 import dataclasses
+import functools
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,8 +38,8 @@ from .he_tissue_mask import (
     published_result,
     whole_plane_mask,
 )
-from .he_tissue_reuse import collision, differences
-from .he_tissue_rule import COMPONENT_NAMES, DEFAULT_RULE, estimates_white, white_share
+from .he_tissue_reuse import BatchChecks, collision, differences
+from .he_tissue_rule import COMPONENT_NAMES, DEFAULT_RULE, estimates_white
 from .he_tissue_shown import shown_sums
 from .he_tissue_tiled import (
     AUTO,
@@ -50,6 +51,7 @@ from .he_tissue_tiled import (
     TiledRouteRefused,
     band_rows,
     choose_route,
+    fitted_plan,
     inspection_bytes,
     refuse_tiled,
     refuse_whole_plane,
@@ -122,14 +124,33 @@ def he_tissue_mask(
         An image that is not the run's, or that changed since the run or between passes.
     """
     geometry = geometry or TileGeometry()
-    RouteChoice(route, memory_limit, geometry.workers)  # refused first when unknown
-    ready = prepared(run, fov, output_mask_id, rule, check_mode(inspection))
+    choice = RouteChoice(route, memory_limit, geometry.workers)  # refused first when unknown
+    choice = dataclasses.replace(choice, inspection=check_mode(inspection))
+    return write_tissue_mask(run, fov, output_mask_id, rule, choice, geometry)
+
+
+def write_tissue_mask(
+    run: RunInputs,
+    fov: object,
+    output_mask_id: str,
+    rule: str,
+    choice: RouteChoice,
+    geometry: TileGeometry,
+    checks: BatchChecks | None = None,
+) -> TissueMaskResult:
+    """Write one position's tissue mask as :func:`he_tissue_mask`, from its checked settings.
+
+    ``checks`` is what a batch of images checked once (:class:`.he_tissue_reuse.BatchChecks`);
+    None for one image alone.
+    """
+    memory_limit, inspection = choice.memory_limit, choice.inspection
+    ready = prepared(run, fov, output_mask_id, rule, inspection, checks)
     image = ready.found.relative_path
     inspect = ready.existing is None and ready.inspection != NONE
     whole = whole_plane_estimate(
         run.plane_shape(image), white=estimates_white(ready.record), inspection=inspect
     )
-    chosen, why = choose_route(route, whole, memory_limit)
+    chosen, why = choose_route(choice.route, whole, memory_limit)
     if chosen == WHOLE_PLANE:
         if whole > memory_limit:
             raise refuse_whole_plane(image, whole, memory_limit, preview=False)
@@ -149,14 +170,18 @@ def he_tissue_mask(
         inspection=pictures_of(ready.found, ready.relative) if written else None,
         inspection_note=None
         if result.published
-        else kept_note(run, ready.found, result.record, inspection),
+        else kept_note(run, ready.found, result.record, inspection, checks),
     )
 
 
 def _planned_tiles(
     run: RunInputs, ready: Prepared, memory_limit: int, geometry: TileGeometry
 ) -> tuple[TiledPlan, RunWindowReader]:
-    """Plan the tiled route from the rule record and the headers; refuse it before any read."""
+    """Plan the tiled route from the rule record and the headers; refuse it before any read.
+
+    The plan may take a smaller read cache and fewer workers than asked, to stay within
+    ``memory_limit`` (:func:`.he_tissue_tiled.fitted_plan`).
+    """
     found, record = ready.found, ready.record
     image = found.relative_path
     halos = tiled_halos(record, image=image)
@@ -174,16 +199,21 @@ def _planned_tiles(
     pictures = inspection_bytes(shape, inspection=inspect)
     try:  # the reader is closed on every refusal or error once it is open
         reads = _largest_reads(reader, shape, ids, geometry)
-        plan = tiled_plan(
+        planned = functools.partial(
+            tiled_plan,
             shape,
             halos,
             white=estimates_white(record),
             tile=geometry.tile,
             sub_window=geometry.sub_window,
-            workers=geometry.workers,
-            reads={**reads, "cache": cache, "image": image, "inspection": pictures},
             memory_limit=memory_limit,
         )
+        reads |= {"cache": cache, "image": image, "inspection": pictures}
+        plan = fitted_plan(planned, geometry.workers, reads)
+        if plan.parts["reader cache"] < cache:  # nothing was read yet: open it with the smaller one
+            reader.close()
+            cache = plan.parts["reader cache"]
+            reader = run.window_reader(image, cache_bytes=cache, memory_limit=memory_limit)
     except BaseException as exc:
         reader.close()
         if isinstance(exc, (WindowLayoutError, WindowMemoryError)):
@@ -236,10 +266,10 @@ def _tiled_mask(
 ) -> TissueMaskResult:
     """Run the tiled route's passes and publish the mask, or return the existing one (TM2)."""
     found, record, relative = ready.found, ready.record, ready.relative
+    image = found.relative_path
     inspect = ready.existing is None and ready.inspection != NONE
     sums = shown_sums(plan.shape) if inspect else None
-    white = white_share(record) if estimates_white(record) else None
-    facts = source_passes(run, found, reader, plan, white=white, sums=sums)
+    facts = source_passes(run, found, reader, plan, rule=record, sums=sums)
     height, width = plan.shape
     planned = ready.planned
     source = {"root": EXPERIMENT_ROOT, "image": found.relative_path, "axes": SOURCE_AXES}
@@ -255,7 +285,7 @@ def _tiled_mask(
         if not found_differences:
             stored = _stored_file_difference(run, relative, plan, existing.record)
             if stored is None:
-                return _result(found.relative_path, existing.text, published=False)
+                return _result(image, existing.text, published=False, glass=facts.glass)
             found_differences = [stored]
         raise collision(relative, found_differences)
     totals: list = []
@@ -292,8 +322,9 @@ def _tiled_mask(
 
     roll_back_pending(run.masks_root, relative)
     published(run, found, relative, staged,
-              lambda: publish_file(run.masks_root, relative, write, finish))  # fmt: skip
-    return published_result(run, found.relative_path, relative)
+              lambda: publish_file(run.masks_root, relative, write, finish),
+              ready.checks)  # fmt: skip
+    return published_result(run, found.relative_path, relative, facts.glass)
 
 
 def _fractions(totals: object, pixels: int) -> dict[str, float]:

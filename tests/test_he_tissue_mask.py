@@ -109,7 +109,8 @@ def test_it_writes_the_region_and_the_exact_bm15_line(run, verified):
     scalar = stain.to_scalar(pixels, axes="CYX", preset="he_eosin")
     od, floored = optical_density(rgb_yxc(pixels, "CYX"), check_white((255, 255, 255)))
     record = json.loads(lineage(run))
-    expected = tissue_components(scalar.image, scalar.exclusion, od, record["rule"])
+    brightness = rgb.sum(axis=-1) / (3 * 240)  # the glass of the image is (240, 240, 240)
+    expected = tissue_components(scalar.image, scalar.exclusion, od, record["rule"], brightness)
     written = tifffile.imread(run.masks_root / OUT)
     assert written.dtype == np.uint8 and np.array_equal(written, expected.keep.astype(np.uint8))
     assert tuple(record) == BM15_LINE_KEYS

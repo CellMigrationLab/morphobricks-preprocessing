@@ -3,7 +3,7 @@
 Three pictures an image beside the input and the mask of :mod:`.he_tissue_inspection`:
 
 - ``stain_hematoxylin`` and ``stain_eosin``: ``H`` and ``E``, the single-stain signals the rule
-  compares with its limits (for v2 and v3 after the plane is rescaled to its own white), in grey,
+  compares with its limits (for v2 and v3 after the plane is set to its white or glass), in grey,
   with the rule's limit marked on the scale (none for v3, which does not use the stains).
   ``colour_scale`` is ``"display_only"``.
 - ``excluded``: what the mask leaves out (v1, v2: nuclei, red blood cells and empty space; v3:
@@ -100,13 +100,18 @@ def _stain(
 def _excluded(sums: Sums, names: tuple[str, ...]) -> KeyedThumbnail:
     """Return the picture of what the mask leaves out: the rule's components ``names``."""
     overlaps = ("Overlaps: empty space on top, then red blood cells.",) if len(names) > 1 else ()
+    specks = (
+        "Specks the rule ignores are kept."
+        if len(names) > 1
+        else "Small gaps kept, specks left out."
+    )
     words = Key(
         "What the mask leaves out",
         (
             "Outlined: mostly left out, so not analysed.",
             "Paler tint, no outline: at least partly left out.",
             *overlaps,
-            "Green channel. Specks the rule ignores are kept.",
+            "Green channel. " + specks,
         ),
     )
     regions = []
