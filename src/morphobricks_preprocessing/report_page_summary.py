@@ -16,9 +16,11 @@ from collections.abc import Sequence
 from statistics import median
 
 from .description_rules import SINGLE
+from .image_type import RGB
 from .intensity import IMAGE_CODES
 from .report_kit import esc, table_html
 from .report_page_design import (
+    NO_CONDITION,
     channel_orders,
     named,
     picture_html,
@@ -62,7 +64,7 @@ def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
         repeats = len({ids.get((condition, f.labels[1]), f.labels[1]) for f in mine})
         rows.append(
             (
-                "all images (no condition described)" if condition == SINGLE else condition,
+                f"all images ({NO_CONDITION})" if condition == SINGLE else condition,
                 "not described" if repeats_question(inputs) or not ids else repeats,
                 len(mine),
                 *(_spread([c.objects[p] for p in paths if p in c.objects]) for c in counts),
@@ -91,6 +93,8 @@ def _facts(inputs: PageInputs) -> list[str]:
         found.append(
             f"One channel: {ids[0]}."
             if len(ids) == 1
+            else f"Colour images, with the channels {', '.join(ids)}."
+            if inputs.manifest.image_type == RGB
             else f"{len(ids)} channels, in the order of the file (as Fiji shows them): "
             + ", ".join(f"{i} {c}" for i, c in enumerate(ids, 1))
             + ". Elsewhere on this page they are in alphabetical order."
@@ -128,7 +132,7 @@ def experiment_card(inputs: PageInputs) -> str:
     if inputs.findings.intensity is not None:
         said.append(f"{plural(flagged, 'image')} flagged" if flagged else "no image flagged")
     if astray := {i.path for i in inputs.follows.astray()}:
-        said.append(f"{plural(len(astray), 'image')} whose outlines do not match")
+        said.append(f"{plural(len(astray), 'image')} whose outlines may not match")
     body += f"<p><strong>In one line:</strong> {esc('; '.join(said))}.</p>"
     if question := repeats_question(inputs):
         body += f"<p><strong>{esc(question)}</strong></p>"
@@ -146,7 +150,6 @@ def names_card(inputs: PageInputs) -> list[Action]:
     ]
     if not unnamed:
         return []
-    example = ",".join(["DNA", "Actin", "Mito", *(f"Stain{i}" for i in range(4, 99))][: len(ids)])
     return [
         Action(
             "know",
@@ -156,8 +159,11 @@ def names_card(inputs: PageInputs) -> list[Action]:
             "later analysis.",
             (
                 "Look up the stain of each channel, in the order of the file.",
-                "Give the names on the notebook's page for channels, or type: "
-                f"morphobricks-preprocessing describe FOLDER --channels {example}",
+                "In the notebook, open this experiment again. On Channels (step 3) click Change "
+                "the labels, type each stain in its “shown as” box and confirm the list. Then use "
+                "Check and save (step 6).",
+                f"The saved labels ({', '.join(unnamed)}) stay in the tables. To have the stains "
+                "there too, describe the experiment again into a new output folder.",
                 "Run preprocessing again. No pixel value changes.",
             ),
         )

@@ -35,7 +35,7 @@ from ..mask_scan import MASK_REPORT_FILENAME, MaskReport
 from ..masks import MaskInventory
 from ..open_checks import Checking
 from ..report_kit import mark_pending
-from ..report_page import REPORT_HTML_FILENAME, failure_page, render_page
+from ..report_page import NOTEBOOK_BYTES, REPORT_HTML_FILENAME, failure_page, render_page
 from ..report_page_groups import repeat_groups
 from ..report_page_model import RUN, Findings, PageInputs, scrub
 from ..report_page_pictures import (
@@ -273,4 +273,10 @@ def _same_masks(recorded: Mapping | None, inventory: MaskInventory, root: Path) 
     return now == files
 
 
-__all__ = ["REPORT_HTML_FILENAME", "mark_page_pending", "refresh_page", "write_run_page"]
+__all__ = [
+    "NOTEBOOK_BYTES",
+    "REPORT_HTML_FILENAME",
+    "mark_page_pending",
+    "refresh_page",
+    "write_run_page",
+]

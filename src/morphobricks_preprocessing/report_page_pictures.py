@@ -36,7 +36,7 @@ from .inspection_display import (
 from .inspection_reduce import Grid
 from .manifest_files import FileEntry
 from .mask_binding import mask_fingerprint
-from .mask_follow import Follows, ImageFollow, ranked, separation
+from .mask_follow import LEAST, NONE, Follows, ImageFollow, ranked, separation
 from .mask_record import recorded_roles
 from .masks import FOLDER, MaskFile, MaskInventory
 from .masks.labels import check_labels
@@ -44,7 +44,7 @@ from .masks.window import open_mask_windows
 from .planes import plane_layout, read_plane
 from .preview_render import png_bytes
 from .report_page_mask_shots import follow_shots
-from .report_page_model import DrawnMask, PageInputs, Picture, Shot, scrub
+from .report_page_model import LEFT_OUT, DrawnMask, PageInputs, Picture, Shot, scrub
 from .report_page_size import pixel_micrometres
 from .source_content import current_content
 from .window_reader import WindowReader, cache_plan
@@ -58,7 +58,13 @@ FOLLOW_THREADS = 4
 """Images compared at the same time at most, each within its share of the memory limit."""
 RUN_IMAGES = 24
 """The same on the page a run writes: enough to choose the channels. The mask step, the next one,
-compares them all; both would read every image twice."""
+compares them all; both would read every image twice. It too chooses each mask's channel in an
+even sample of this many images, and reads the others in the channels chosen only."""
+FOLLOW_SIDE = 256
+"""Pixels on the long side of the reduced plane compared at most: half the reading time of 512,
+with the same images found (cells, mitochondria, nuclei of the public JUMP set)."""
+SPARSE_SIDE = 512
+"""The same for an image with a mask of few pixels at :data:`FOLLOW_SIDE`, such as nucleoli."""
 FOLLOW_WITHIN = 4096
 """Source pixels compared on each side of the middle of a larger plane at most."""
 CENTRE_SIDE = 960
@@ -82,7 +88,6 @@ MEMORY_BANDS = 6
 """Bands of memory that reducing one takes at most (:func:`.inspection_display.read_shown`)."""
 BAND_BYTES = 64 * 2**20
 """Bytes of source pixels read at once at most (at least one row of a picture's blocks)."""
-LEFT_OUT = "it is over the page's limits for pictures"
 
 
 class _Refused(ValueError):
@@ -374,29 +379,59 @@ def read_follows(
 
     Read as the pictures are (:func:`read_pictures`: the same reader, checks and reduction, the
     first time point), up to :data:`FOLLOW_WITHIN` pixels around the middle of the plane, in up
-    to ``images`` images (:data:`FOLLOW_IMAGES`, :data:`RUN_IMAGES`). An image that cannot be read
+    to ``images`` images (:data:`FOLLOW_IMAGES`, :data:`RUN_IMAGES`): :data:`RUN_IMAGES` of them,
+    evenly chosen, in every channel, the others in the channels their masks follow in those, and
+    in every channel only where a mask does not follow its own. An image that cannot be read
     is not compared: its picture, or the mask step, says why. ``progress`` is called with each
     image as for the pictures; ``memo`` holds the content digests the same page already took.
     """
-    shots = follow_shots(inputs, FOLLOW_WITHIN)
-    chosen, found, compared = shots[:: max(1, -(-len(shots) // images))], [], 0
+    shots = follow_shots(inputs, FOLLOW_WITHIN, FOLLOW_SIDE)
+    chosen = shots[:: max(1, -(-len(shots) // images))]
+    sample = chosen[:: max(1, -(-len(chosen) // RUN_IMAGES))]
+    seen = {shot.key for shot in sample}
+    others = [shot for shot in chosen if shot.key not in seen]
     reader = _Reader(inputs, Path(root), masks, verify, memo)
     threads = min(FOLLOW_THREADS, reader.memory_limit // (MEMORY_BANDS * BAND_BYTES))
-    with ThreadPoolExecutor(max(1, threads)) as pool:  # in order, so the result is the same
-        for done, follows in enumerate(pool.map(partial(_followed, reader), chosen)):
-            if progress is not None:
-                progress(done, len(chosen), chosen[done].path)
-            compared += follows is not None
-            found += follows or []
-    return Follows(tuple(found), len(shots), compared)
+    found: dict[str, list[ImageFollow]] = {}
+    with ThreadPoolExecutor(max(1, threads)) as pool:
+
+        def compare(those: list[Shot], one: Callable[[Shot], list[ImageFollow]]) -> None:
+            for shot, follows in zip(those, pool.map(one, those), strict=True):
+                if progress is not None:
+                    progress(len(found), len(chosen), shot.path)
+                found[shot.path] = follows
+
+        compare(sample, partial(_followed, reader))
+        known = Follows(tuple(f for those in found.values() for f in those))
+        compare(others, partial(_followed_where_known, reader, known))
+    everything = tuple(f for shot in chosen for f in found[shot.path])  # whatever came first
+    return Follows(everything, len(shots), sum(map(bool, found.values())))
 
 
-def _followed(reader: _Reader, shot: Shot) -> list[ImageFollow] | None:
-    """Return what each mask of one image follows; None when the image cannot be read."""
+def _followed_where_known(reader: _Reader, known: Follows, shot: Shot) -> list[ImageFollow]:
+    """Return what each mask of one image follows, read in the channels ``known`` names.
+
+    In every channel when a mask has none there, or does not follow its own in this image.
+    """
+    own = {m.mask_id: known.channel(m.mask_id, shot.channels) for m in shot.masks}
+    if None in own.values():
+        return _followed(reader, shot)
+    kept = tuple(c for c in shot.channels if c in own.values())
+    found = _followed(reader, replace(shot, channels=kept))
+    weak = any(own[f.mask_id] not in f.channels or
+               abs(f.channels[own[f.mask_id]].value) < NONE for f in found)  # fmt: skip
+    return _followed(reader, shot) if weak and kept != shot.channels else found
+
+
+def _followed(reader: _Reader, shot: Shot) -> list[ImageFollow]:
+    """Return what each mask of one image follows; empty when it cannot be read or compared."""
     try:
         read = reader.read(shot)
+        few = any(0 < np.count_nonzero(labels) < LEAST for labels in read.labels)
+        if few and shot.side < SPARSE_SIDE:
+            read = reader.read(replace(shot, side=SPARSE_SIDE))
     except Exception:  # noqa: BLE001 (any reader's error leaves one image out)
-        return None
+        return []
     found = []
     values = {n: _defined(c) for n, c in zip(shot.channels, read.channels, strict=True)}
     ranks = {name: ranked(v) for name, v in values.items()}

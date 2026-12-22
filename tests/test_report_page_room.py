@@ -11,6 +11,7 @@ import pytest
 from morphobricks_preprocessing import report_page
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
+from morphobricks_preprocessing.notebook_report_link import MAX_EMBEDDED
 from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import picture_html
 from morphobricks_preprocessing.report_page_model import DrawnMask, MaskPage, Picture, Shot
@@ -144,3 +145,18 @@ def test_the_text_of_a_picture_names_its_masks_and_what_is_special():
     note = "shown smaller, at 410 × 410 pixels, to keep the page small; 1 non-finite pixel"
     shown = picture_html(Picture(shot, png=b"x", note=note), "ctrl")
     assert f'alt="ctrl: a.tif, DNA, Cells outlined, Tissue tinted outside ({note})"' in shown
+
+
+def test_pictures_are_left_out_until_the_notebook_can_show_the_page(inputs):
+    large = large_run(inputs, 270)
+    shots, noise = plan(large), np.random.default_rng(1)
+    each = 3_700_000 // len(shots)
+    page = render_page(
+        replace(large, pictures={s.key: Picture(s, png=noise.bytes(each)) for s in shots}), ()
+    )
+    assert MAX_EMBEDDED == report_page.NOTEBOOK_BYTES >= len(page.encode())
+    left = page.count(report_page.NO_ROOM)
+    assert 0 < left < len(shots) and figure_data(page) is not None
+    assert f"{left} pictures of {len(shots)} were left out" in page
+    few = render_page(replace(large, pictures={s.key: Picture(s, png=b"x") for s in shots}), ())
+    assert "pictures-left-out" not in few
