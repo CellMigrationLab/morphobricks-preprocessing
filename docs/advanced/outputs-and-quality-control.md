@@ -80,9 +80,10 @@ Read it as a description, not a verdict:
 
 - Each mask is drawn on the channel it follows best, chosen from the pixels: nuclei on the nuclear
   stain, whatever its name. The page says which channel and why.
-- **"The outlines of … do not match the image"** means that no channel is brighter or dimmer inside
-  the outlines than outside in that image, although one is in most others. The mask file may belong
-  to another image. Look at it before you measure. It is not a warning of the run: no exit code, table
+- **"The outlines of … may not match the image"** means that no channel is clearly brighter or
+  dimmer inside the outlines than outside in that image, although one is in most others. This is
+  expected where the stain is absent (a negative control, a knock-out); otherwise the mask file may
+  belong to another image. The check needs most masks of a kind to be right. Look at it before you measure. It is not a warning of the run: no exit code, table
   or exclusion depends on it. A mask that covers nearly the whole image cannot be judged this way,
   and outlines of another image that match by chance are not found, so look at the pictures too.
 - A warning is a reason to look at the images; it is not an error and corrects nothing.

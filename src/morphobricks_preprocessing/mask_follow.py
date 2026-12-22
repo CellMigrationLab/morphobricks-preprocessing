@@ -115,8 +115,10 @@ class ImageFollow:
 class Follows:
     """Every mask compared with every channel of its images.
 
-    ``images`` is how many images have an outline to compare, ``compared`` in how many it was
-    done (large runs: an even sample, see :data:`.report_page_pictures.FOLLOW_IMAGES`).
+    ``images`` is how many images have a mask, ``compared`` in how many a mask was compared (one
+    without any outline cannot be; large runs: an even sample, see
+    :data:`.report_page_pictures.FOLLOW_IMAGES`). In a large run most images are compared with
+    the channel their mask follows only, and with every one where it does not follow that one.
     """
 
     found: tuple[ImageFollow, ...] = ()

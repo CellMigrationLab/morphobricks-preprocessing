@@ -114,7 +114,7 @@ real runs and approved it. The page is now, in this order:
 
 | Action | From | Shown with |
 |---|---|---|
-| The outlines of a mask do not match some images ("Look here first") | The mask follows no channel there although it does in others: section 7. An observation of the page, not a finding of the run | The means inside and outside, here and in the other images; the outlines |
+| The outlines of a mask may not match some images ("Look here first") | The mask follows no channel there although it does in others: section 7. An observation of the page, not a finding of the run | The means inside and outside, here and in the other images; the outlines |
 | One repeat is the dimmest in every condition compared | Normalization's comparisons, all named, the same single dimmest repeat, two or more conditions. Channel-identity warnings of the same channel and repeat are counted here, not listed again. | One point per image; one condition in each repeat with one grey range |
 | Images that stand out | The image outlier warnings, ranked by how many times the image is brighter or dimmer than the median of the others of its repeat, in a measurement the warning names (a value of 0 among images above 0 comes first, without a ratio; two whole-number values below 10 grey levels give no ratio and come last) | Ranked bars; the first 6 beside a typical image, with the number of outlines in each; all in a folded table |
 | Repeats differ in a channel | The other named comparisons | One line per channel and measurement |
@@ -281,7 +281,10 @@ named under the picture.
   reaches 80 (or 20) in at least half of its other images. A mask that covers nearly the whole
   image, or is weak in every image, is therefore never judged. Read as the pictures are: reduced
   pixels, the first time point, at most 4,096 px around the middle, up to 2,000 images (an even
-  sample beyond; 24 on the page of a run, before the mask step). Measured on the public sets
+  sample beyond; 24 on the page of a run, before the mask step). In 24 images, evenly chosen, every
+  channel is compared; the others are read in the channels their masks follow in those 24 only, and
+  in every channel where a mask does not follow its own. Compared at 256 px on the long side, at
+  512 when a mask has fewer than 50 pixels there (nucleoli). Measured on the public sets
   (22 December 2026; 226 images): it names two masks of the HPMEC set, which do belong to another
   image, and one of 216 JUMP images, where most cells have no outline; no other. With each JUMP
   mask replaced by that of another image, it finds 82 % (nuclei, nucleoli, mitochondria; 1,941
@@ -417,7 +420,7 @@ mask step, and that the raw page holds no absolute path before G10's masking.
 | Pictures | Examples chosen by a rule, not representative, not the cause of a warning. |
 | A repeat dimmest in every condition | A fact to look up (staining, exposure); it may also be the samples. With two repeats, nothing says which is the unusual one. |
 | Mask outlines | A few examples to look at; no measure of segmentation accuracy. |
-| Outlines that match nothing | An observation to look at: no warning code, exit code, table or exclusion depends on it. Its absence says nothing about the fit of the masks. |
+| Outlines that may not match | An observation to look at: no warning code, exit code, table or exclusion depends on it. Its absence says nothing about the fit of the masks. |
 
 No significance test, exclusion or recommendation to change a scientific setting. Images that
 stand out are ranked for reading only (section 3b).
@@ -429,7 +432,7 @@ and metric selectors; mask states; bounded verified pictures, with mask outlines
 overview plots (section 3b); limits and provenance; the tests of
 section 13.
 
-Deferred: a measure of how well masks fit (section 7 finds only outlines that match nothing); channel-swap diagrams; new QC warnings; configurable budgets;
+Deferred: a measure of how well masks fit (section 7 finds only outlines that stand out from no channel); channel-swap diagrams; new QC warnings; configurable budgets;
 figure exports; a public rebuild API and data formats; a shared cross-repository kit (a later,
 versioned, vendored MorphoBricks report kit, like the gates); any change to MorphoCoverage.
 
@@ -497,7 +500,7 @@ the typical and large runs needed the half-size encoding.
 | A user's own file in the output folder | The page's file list names only files this package writes; tested. |
 | A relative folder name matched inside ordinary text | The scrubber replaces absolute roots only, on path boundaries; tested. |
 | Mask files of a type no declared mask uses | Listed as "not checked", never dropped from the masks section. |
-| Very large tables | Every table is capped at 2,000 rows with a note naming the file that holds the rest; past 8 MiB pictures are dropped, then the figures, then the details. |
+| Very large tables | Every table is capped at 2,000 rows with a note naming the file that holds the rest; past 5,000,000 bytes, the most the notebook shows, the last pictures planned are left out, and the page says how many. A page that is larger without any picture keeps them up to 8 MiB; then pictures are dropped, then the figures, then the details. |
 
 ### Known limits left after the code review
 
