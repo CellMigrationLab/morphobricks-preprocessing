@@ -78,6 +78,9 @@ def test_headers_without_names_agree_with_nothing(tmp_path, capsys):
         (("A", "B"), (), None),
         (("CD4+", "CD4-"), ("CD4+", "CD4-"), None),
         (("CD4+", "CD4-"), ("CD4-", "CD4+"), ["CD4-", "CD4+"]),
+        (("CD4", "DNA"), ("CD4-", "DNA"), None),
+        (("DNA", "ACTIN"), ("DNA", "DNA"), ["DNA", "DNA"]),
+        (("Alexa-488", "DNA"), ("DNA", "Alexa 488"), ["DNA", "Alexa-488"]),
     ],
 )
 def test_the_order_of_the_header(channels, names, order):
@@ -149,3 +152,30 @@ def test_only_printed_warnings_are_named(tmp_path):
 
     assert "warnings above" in completed_text(tmp_path, warned=True)
     assert "warnings above" not in completed_text(tmp_path, warned=False)
+
+
+def test_a_header_that_repeats_a_name_gives_no_order_to_use(tmp_path, capsys):
+    where = experiment(tmp_path, ["DNA", "DNA"])
+    assert main(["describe", *where, "--channels", "DNA,ACTIN", *PUBLISH]) == 0
+    said = " ".join(capsys.readouterr().out.split())
+    assert "the headers of 2 images name the same channel more than once: DNA, DNA" in said
+    assert "because it repeats a name" in said
+    assert "use its order" not in said and "(--channels" not in said
+
+
+@pytest.mark.parametrize("name", ["CD4-", "CD4+", "CD4\u2212"])
+def test_the_sign_of_a_marker_is_part_of_its_name(tmp_path, capsys, name):
+    where = experiment(tmp_path, [name, "DNA"])
+    assert main(["describe", *where, "--channels", "CD4,DNA", *PUBLISH]) == 0
+    said = " ".join(capsys.readouterr().out.split())
+    assert "channel list agrees" not in said and f"which name them {name}, DNA" in said
+
+
+def test_a_comma_list_is_quoted_on_windows(tmp_path, monkeypatch):
+    """PowerShell reads ``DNA,ACTIN`` as two words."""
+    from morphobricks_preprocessing import channel_order, shell_words
+
+    monkeypatch.setattr(shell_words.os, "name", "nt")
+    issue = channel_order._issue((("ACTIN", "DNA"), ("DNA", "ACTIN")), ["a.tif"])
+    assert '--channels "DNA,ACTIN"' in issue.action
+    assert "the header of 1 image names the same channels in another order" in issue.message

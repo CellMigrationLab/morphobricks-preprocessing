@@ -31,7 +31,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from .cli_describe import NO_AXES, SINGLE_PLANES, SPLIT
+from .cli_next_steps import NO_AXES, SINGLE_PLANES, SPLIT
 from .cli_run import mapping_option, parse_size, print_progress
 from .conversion import ConversionResult, convert_experiment
 from .conversion_record import RECORD_FILENAME
