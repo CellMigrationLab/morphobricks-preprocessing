@@ -365,7 +365,7 @@ what to look at before the analysis, then the sections in the design's reading o
   mask step, under the lock.
 - `report_page_model.PageInputs` holds everything one page shows, all of one generation;
   `report_page.render_page` renders it: the first card (`report_page_summary`,
-  `report_page_front`, `report_page_imaging`), the action cards
+  `report_page_front`, `report_page_imaging`, `report_page_listed`), the action cards
   (`report_page_actions`; the one on the size of the images is `report_page_size`, the one on few
   whole outlines `report_page_objects`, those on the masks `report_page_masks`), the plots
   (`report_page_svg`), the pictures (chosen by `report_page_shots` and `report_page_mask_shots`, read

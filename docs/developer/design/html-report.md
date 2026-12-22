@@ -106,6 +106,13 @@ size of the images (section 3b) when images differ.
 - **Imaging by condition.** A setting is named when two conditions share no value of it: this needs
   no limit. The brightness of each condition is only listed: it differs for biological reasons
   too, so naming it needs a limit that the owner has not set.
+- **Small differences between images** (owner decision of 22 December 2026). The page and the
+  notebook list an image that stands out when it is at least 1.5-fold (`LISTED_FOLD` in
+  `report_page_listed`) brighter or dimmer than the others of its repeat, and an image without a
+  ratio because a value is 0 or below. One line says how many differ less, or only between values
+  close to zero, and names `discovery_report.txt`, which has all of them. The check, its limit,
+  the run's files and the exit code do not change, and every other check is listed whatever its
+  size.
 - **Unpaired design.** Repeats that are each in one condition only are "Know this".
 
 ### 3b. Action first (owner decision of 15 December 2026)
@@ -132,7 +139,7 @@ real runs and approved it. The page is now, in this order:
 |---|---|---|
 | The outlines of a mask do not match some images ("Look here first") | The mask follows no channel there although it does in others: section 7. An observation of the page, not a finding of the run | The means inside and outside, here and in the other images; the outlines |
 | One repeat is the dimmest in every condition compared | Normalization's comparisons, all named, the same single dimmest repeat, two or more conditions. Channel-identity warnings of the same channel and repeat are counted here, not listed again. | One point per image; one condition in each repeat with one grey range |
-| Images that stand out | The image outlier warnings, ranked by how many times the image is brighter or dimmer than the median of the others of its repeat, in a measurement the warning names (a value of 0 among images above 0 comes first, without a ratio; two whole-number values below 10 grey levels give no ratio and come last) | Ranked bars; the first 6 beside a typical image, with the number of outlines in each; all in a folded table |
+| Images that stand out | The image outlier warnings of 1.5-fold or more (section 3c), ranked by how many times the image is brighter or dimmer than the median of the others of its repeat, in a measurement the warning names (a value of 0 among images above 0 comes first, without a ratio; two whole-number values below 10 grey levels give no ratio and are only counted) | Ranked bars; the first 6 beside a typical image, with the number of outlines in each; all in a folded table |
 | Repeats differ in a channel | The other named comparisons | One line per channel and measurement |
 | Channels may be swapped; a channel does not look like itself | The remaining channel-identity findings (a possible swap is never counted under a dim repeat) | Their messages |
 | The images do not show the same area, or the same area with other pixels; the pixel size is missing (one card, `report_page_size`) | Each image's height and width in pixels and its pixel size, from the manifest. "Please check" from 1.25 times the smallest area, else a note (owner decision D53). Without every pixel size, the card asks for it and speaks of pixels | One row per size: area, pixels, size of a pixel, images, conditions |

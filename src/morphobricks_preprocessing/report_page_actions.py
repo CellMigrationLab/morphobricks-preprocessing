@@ -38,6 +38,7 @@ from .report_page_findings import (
     standing_out,
 )
 from .report_page_front import in_named_series, series_card
+from .report_page_listed import LISTED_FOLD
 from .report_page_masks import mask_cards
 from .report_page_model import Action, PageInputs, Picture, scrub
 from .report_page_objects import beside, object_counts, objects_card
@@ -229,14 +230,12 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
     )
     text = (
         f"{len(found)} of {plural(len(intensity.summaries), 'image')} "
-        f"{'is' if len(found) == 1 else 'are'} far from the others of the same repeat. "
+        f"{'is' if len(found) == 1 else 'are'} far from the others of the same repeat "
+        f"({LISTED_FOLD:g}-fold or more). "
         f"{'In none' if not strong else f'In {strong}'} of them the difference is 2-fold or more."
     )
     if without:
-        text += f" {without} {'has' if without == 1 else 'have'} no ratio: a value is 0 or below, "
-        text += "or both are close to zero."
-    if len(found) > strong + without:
-        text += " With many images, some small differences are expected by chance."
+        text += f" {without} {'has' if without == 1 else 'have'} no ratio: a value is 0 or below."
     if any(f.statistic == MEDIAN for f in found):
         text += (
             " The middle brightness is that of the whole image: an image with more cells is "

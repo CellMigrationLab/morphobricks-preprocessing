@@ -43,6 +43,7 @@ from .report_page_design import (
     sort_issues,
 )
 from .report_page_front import quality_gap
+from .report_page_listed import listed_issues, smaller_text
 from .report_page_model import RECOMPUTED, UNAVAILABLE, PageInputs, scrub
 from .report_page_plots import Cluster, Point, curves_figure, figure_block, strip_figure
 from .report_page_pooled import pooled_panel
@@ -254,12 +255,17 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
         chips = findings_chips(missing, coverage="partial")
         return body, chips, f"{found}the run's own warnings are not available.{unsized}"
     issues, notes = sort_issues(report.get("issues", []))
+    smaller = inputs.findings.smaller
+    issues = listed_issues(issues, smaller)
     errors = sum(1 for i in issues if i.get("severity") == "error")
     body = "<h3>The run's warnings</h3>" + (
         _report_issues(issues, inputs.roots)
         if issues
         else _note("None besides the notes below." if notes else "The run recorded none.")
+        if not smaller
+        else ""
     )
+    body += _note(smaller_text(smaller)) if smaller else ""
     if notes:
         body += "<h3>Notes</h3>" + _note(
             "How some files were read. Usually nothing has to be done."
@@ -272,10 +278,14 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
         )
     body += _left_out(report) + frame_interval_html(report)
     headline = found + (f"{plural(len(issues), 'warning')}" if issues else "no warning")
-    headline += f" and {plural(len(notes), 'note')} recorded." if notes else " recorded."
+    headline += f" and {plural(len(notes), 'note')} recorded" if notes else " recorded"
+    headline += (
+        f", besides small differences in {plural(len(smaller), 'image')}." if smaller else "."
+    )
     gap = quality_gap(inputs)
     if issues:
-        headline += " Each warning is in a card above; nothing else was found."
+        headline += " Each warning is in a card above"
+        headline += "." if smaller else "; nothing else was found."
     # Without a check of the images, no green: "no warnings" would be read as "good images".
     chips = findings_chips(len(issues) - errors + missing, errors, "partial" if gap else "full")
     return body, chips, headline + unsized
@@ -523,15 +533,18 @@ def images_section(inputs: PageInputs) -> Section:
     ]
     groups, small = _outlier_groups(intensity)
     flagged = {item for i in found for item in i.items}
+    smaller = inputs.findings.smaller
     body = _source_note(inputs) + counts_line(
         (
             ("groups (condition, repeat, channel)", groups),
             (f"with fewer than {intensity.settings.min_images} images (not compared)", small),
             ("images flagged", len(flagged)),
+            *([("with a small difference, not listed", len(smaller))] if smaller else []),
             ("notes (checks that could not be made)", len(notes)),
         )
     )
     body += _note(f"Limits: {describe_settings(intensity.settings)}.")
+    body += _note(smaller_text(smaller)) if smaller else ""
     if found or notes:
         body += issues_table([*found, *notes], inputs.roots)
     body += saturation_html(inputs)

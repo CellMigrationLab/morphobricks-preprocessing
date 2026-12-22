@@ -55,6 +55,8 @@ class Findings:
     reason: str = ""
     defaulted: tuple[str, ...] = ()
     """Limits the run did not record, recomputed with their defaults (ChatGPT fo F2)."""
+    smaller: tuple[str, ...] = ()
+    """Images left out of ``intensity``: a difference too small to list."""
 
 
 @dataclass(frozen=True)

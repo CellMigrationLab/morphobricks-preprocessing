@@ -157,7 +157,7 @@ def plan(inputs: PageInputs) -> list[Shot]:
         for index, shift in enumerate(shared_shifts(inputs, intensity)[:SHIFTS]):
             shots += [shot for _, shot in shift_shots(inputs, intensity, shift, index)]
         found = standing_out(intensity)
-        named = {f.path for f in found}
+        named = {f.path for f in found} | set(inputs.findings.smaller)
     masks = [m.shot for m in mask_shots(inputs, named)]
     shots += channel_shots(inputs, named)
     shots += masks or [shot for _, shot in field_shots(inputs, named)]
