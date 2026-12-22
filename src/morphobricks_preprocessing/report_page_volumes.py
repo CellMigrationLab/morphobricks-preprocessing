@@ -136,7 +136,7 @@ def _next_tool(inputs: PageInputs) -> str:
     if record.get("consumer") is None:
         return (
             "No next tool was named for this run, so whether it takes Z-stacks was not checked. "
-            "Most MorphoBricks tools analyse 2-D planes only, and refuse a run with Z-stacks."
+            "Few MorphoBricks tools take Z-stacks; the others refuse a run that holds them."
         )
     return (
         f"Checked for {record['display_name']} before any pixel was read: it takes the images of "

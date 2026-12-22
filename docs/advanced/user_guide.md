@@ -266,7 +266,7 @@ record. Your originals are only read. The roles you confirm are recorded by the 
 | `axes_not_confirmed` | No roles were given and no earlier run recorded them. | Give `--axes`, or confirm the roles in the notebook. |
 | `axes_contradict_header` | Your roles contradict the axes the header names. | Use the header's roles, or save named-axis copies. |
 | `axes_yx_swapped`, `axes_x_before_y` | Your roles would read the image transposed. Nothing is ever transposed. | Correct the roles, or save copies with Y before X (`convert`). |
-| `z_stacks_not_chosen` | An image has more than one depth slice, and no choice was made. | Keep the stacks as volumes (the notebook's Axes step, `--keep-z-stacks`, or Python), or make 2D projections with `convert --project max` (or `mean`, `sum`) and use the copies. |
+| `z_stacks_not_chosen` | An image has more than one depth slice, and no choice was made. | [Keep the stacks as volumes or project them](calibration-and-conversion.md#z-stacks-keep-them-or-project-them). |
 | `inconsistent_dimensions` | Images store their dimensions in different orders. `convert` keeps each image's order and cannot fix this. | Export them the same way, or process them separately. |
 | `calibration_target_not_found` | `calibration.csv` names a folder or image that is not in the experiment. | Correct the target or remove the line. |
 | `calibration_differs_from_header` (warning) | A stated size differs from the metadata. The stated size is used. | Remove the statement if the metadata are right. |
@@ -1494,7 +1494,9 @@ choose one; nothing is chosen for you (until then `z_stacks_not_chosen` stops th
 choice of an earlier run in the same output folder is shown again, and the card says so.
 
 **Keep the 3-D stacks, for a next tool that analyses volumes** is the notebook's
-`--keep-z-stacks`. Every plane is read once, to check that the files open; histograms,
+`--keep-z-stacks`
+([which tools take volumes](calibration-and-conversion.md#z-stacks-keep-them-or-project-them)).
+Every plane is read once, to check that the files open; histograms,
 normalization and image quality measures are not computed for Z-stacks. The card says what the
 reading will take before anything is read: the images with their time points, Z planes and
 channels, the planes, the size stored and unpacked, the memory, the disk space used meanwhile, and

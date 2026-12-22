@@ -35,14 +35,15 @@ are `I`, an RGB TIFF's colour samples `S`) and your role for each. On the comman
 
 ## Z-stacks: keep them or project them
 
+A *volume* is a Z-stack kept whole, as one 3-D stack, instead of being reduced to a flat image.
 An image with several depth slices needs your choice; there is no default. Without one, `check`
 and `run` stop (`z_stacks_not_chosen`). Choose by the tool you will use next:
 
 | | Keep the volumes | Project them to 2-D |
 |---|---|---|
 | Tools that take the result | Today only fiberfeatures. CellPatcher, MorphoEmbed, MorphoFeature, MorphoObjects and MorphoRelate refuse the run with a message. | Tools that analyse 2-D planes |
-| What is written | Nothing new beside the images; the run records them as volumes | 2-D copies in a new folder, described and run as their own experiment |
-| Histograms, normalization and quality measures | None: every plane is only read, to check that the file is complete | As for any 2-D image |
+| What is written | No copies. The run folder holds the report and the record that these are volumes | 2-D copies in a new folder, described and run as their own experiment |
+| Histograms, normalization and quality measures | None: every plane is read once, to check that it can be read | As for any 2-D image |
 | When you run again | Every plane is read again | Unchanged images are not recomputed |
 | Notebook | **Axes**: *Keep the 3-D stacks* | **Axes**: *Make flat (2-D) copies* |
 | Python | `plan_preprocessing(..., keep_z_stacks=True)` | `convert_experiment(..., projection=...)` |
@@ -53,7 +54,8 @@ and `run` stop (`z_stacks_not_chosen`). Choose by the tool you will use next:
   `report.html` to look at the stacks.
 - Plane images and kept Z-stacks can be in one run (`W_MIXED_PLANES_AND_VOLUMES`), but today every
   tool, fiberfeatures included, refuses such a run. Put them in two experiments. If you keep them
-  together, confirm the plane images' missing depth with `--missing-as-singleton`.
+  together, confirm the plane images' missing depth with `--missing-as-singleton` on `describe`,
+  `check` and `run`.
 - A mask of a kept Z-stack needs one plane per depth slice.
 - Cellpose does not segment Z-stacks.
 - OME-Zarr Z-stacks can be kept but not projected (`projection_zarr_not_supported`).
