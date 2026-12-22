@@ -179,3 +179,8 @@ def test_pages_a_refused_folder_back_from_colour_after_a_restart_is_not_tagged(
         rows.override.cells[(OTHER, index)].value = tag
     rows.override.confirm_button.click()
     assert not rows.listed() and nb.draft_answers.units[OTHER].channels == PAGE_TAGS
+
+
+def test_colour_to_no_answer_holds_the_unit_back_too():
+    review = with_type(_answers(COLOUR), LAYOUT, None).tag_review
+    assert review.refused == {KEY: RefusedUnit((), KEY, {})} and not review.confirmed

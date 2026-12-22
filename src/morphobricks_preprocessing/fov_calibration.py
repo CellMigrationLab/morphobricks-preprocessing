@@ -48,7 +48,7 @@ import numbers
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from .physical_sizes import UnsupportedUnitError, to_micrometers
+from .physical_sizes import to_micrometers
 from .pixel_shapes import NOT_SQUARE, PARTIAL, SQUARE, UNKNOWN, PixelShape, pixel_shape
 from .recorded_sizes import HEADER, PIXELS, STATED, RecordedSize
 
@@ -234,17 +234,17 @@ def recorded_fov_calibration(sizes: Mapping[str, RecordedSize]) -> FovCalibratio
     Raises
     ------
     FovCalibrationError
-        For a size that cannot be converted to micrometres, or a missing role.
+        For a size that cannot be converted to micrometres, a value on an axis without a length
+        source, or a missing role (what :func:`.pixel_shapes.pixel_shape` refuses).
     """
+    try:
+        pixel_shape(sizes)  # the one rule: a value without a length source is refused
+    except ValueError as error:
+        raise FovCalibrationError(str(error)) from error
     found = {}
     for axis in ("y", "x"):
-        size = sizes.get(axis.upper())
-        if not isinstance(size, RecordedSize):
-            raise FovCalibrationError(f"the recorded sizes give no {axis.upper()} size: {size!r}")
-        try:
-            value = to_micrometers(size.value, size.unit)
-        except (UnsupportedUnitError, ValueError) as error:
-            raise FovCalibrationError(f"the {axis.upper()} pixel size: {error}") from error
+        size = sizes[axis.upper()]
+        value = to_micrometers(size.value, size.unit)
         found[f"{axis}_um"] = value
         found[f"{axis}_source"] = None if size.source == UNKNOWN else size.source
     return FovCalibration(**found)
