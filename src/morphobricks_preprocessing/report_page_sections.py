@@ -570,7 +570,8 @@ def images_section(inputs: PageInputs) -> Section:
     )
     if moving:
         headline += f"; {plural(len(moving), 'time point')} unlike the rest of the repeat"
-    chips = findings_chips(len(found), coverage=coverage)
+    marked = [i for i in found if not i.items or not moving.issuperset(i.items)]
+    chips = findings_chips(len(marked), coverage=coverage)
     return Section("images", "Images to check", chips, headline, intro, body)
 
 

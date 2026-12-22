@@ -189,3 +189,4 @@ def test_both_cards_count_the_time_points_of_a_recording_alike(inputs):
     section = images_section(page)
     assert "no image flagged" in section.headline
     assert "1 time point unlike the rest of the repeat" in section.headline
+    assert "check" not in section.chips  # a note, on both cards
