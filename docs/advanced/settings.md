@@ -47,7 +47,7 @@ or *execution* (how the run works; the results are the same).
 | Setting | Default | Unit | What it does, and when to change it | Affects |
 |---|---|---|---|---|
 | `mode` | `"restart"` | | `restart` reuses eligible histogram rows and computes new or changed ones. Changes to bins, range, axis roles or `verify_content` can require recomputation. Verification may still read source files. `full` recomputes every histogram. | execution |
-| `verify_content` | unset: as the earlier run recorded, `true` without one | | `true` reuses an earlier row only when the image's SHA-256 is the one recorded (every image is read once more to check it); `false` compares size and modification time only. Keep `true` unless reading every image again is too slow and nothing can change an image without changing its modification time. | execution |
+| `verify_content` | unset: as the earlier run recorded, `true` without one | | `true` reuses an earlier row only when the image's SHA-256 is the one recorded (this reads each file whole: twice for an unchanged image, three times more for one the run computes); `false` compares size and modification time only. Keep `true` unless reading every image again is too slow and nothing can change an image without changing its modification time. | execution |
 
 ### Execution and memory
 

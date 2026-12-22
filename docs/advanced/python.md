@@ -197,7 +197,8 @@ print(done.published, done.blockers)
 
 Removed folders are confirmed with `removals=(wf.Removal(question.units, "2026-12-05"),)` for
 each `question` in `scan.removals`; changed image counts need `recorded_on="YYYY-MM-DD"`. Then
-run again: in restart mode, eligible histograms are reused rather than recomputed.
+run again: in restart mode, eligible histograms are reused rather than recomputed, except
+after an upgrade.
 
 ## Validating and preprocessing
 

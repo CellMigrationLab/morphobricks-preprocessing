@@ -22,7 +22,7 @@ from .projection_plan import not_projectable
 from .run.check_step import with_copies_refusal
 from .run.preflight import Preflight, fit_calibration
 from .validation import ValidationIssue, agree, plural
-from .volume_estimate import estimate_lines, estimate_volumes
+from .volume_estimate import HASH_PASSES, estimate_lines, estimate_volumes
 
 TIFF_ONLY = "Making 2-D copies needs TIFF images"
 
@@ -62,10 +62,16 @@ def found_words(depths: Mapping[str, int], images: int) -> str:
 
 
 def reading_cost(
-    pre: Preflight, review: AxisReview, paths: Iterable[str], memory_limit: int | None
+    pre: Preflight,
+    review: AxisReview,
+    paths: Iterable[str],
+    memory_limit: int | None,
+    *,
+    verify_content: bool,
 ) -> tuple[list[str], str]:
-    """Return what reading the Z-stacks once will take, one line each, and what is left out.
+    """Return what reading the Z-stacks will take, one line each, and what is left out.
 
+    ``verify_content``: the run also hashes each file (:data:`.volume_estimate.HASH_PASSES`).
     An image whose stored parts cannot be read is left out: the run names it.
     """
     stacks, left = [], 0
@@ -81,7 +87,7 @@ def reading_cost(
             left += 1
             continue
         stacks.append((layout, mapping, bound.size))
-    found = estimate_volumes(stacks)
+    found = estimate_volumes(stacks, hash_passes=HASH_PASSES if verify_content else 0)
     lines = [] if found is None else estimate_lines(found)
     return lines, f"{plural(left, 'Z-stack')} could not be estimated." if left else ""
 

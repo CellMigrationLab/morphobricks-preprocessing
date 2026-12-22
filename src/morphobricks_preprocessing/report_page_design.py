@@ -175,7 +175,7 @@ def projection_text(inputs: PageInputs) -> str:
         return ""
     method = {"max": "maximum"}.get(record["method"], record["method"])
     counts = _planes_projected(record)
-    planes = sorted(n for n in counts if n > 1)
+    planes = sorted({n for n in counts if n > 1})
     if not planes:
         return "every image had one plane, so none was projected"
     used = f"{planes[0]}" if len(planes) == 1 else f"{planes[0]} to {planes[-1]}"

@@ -238,7 +238,7 @@ def plane_summary_html(
     )
     if kept:
         text = f"The Z-stacks are kept in 3-D. An image has {count} plane(s) of {size} pixels"
-        return ui.status("info", f"{text} (height × width); each is read once.")
+        return ui.status("info", f"{text} (height × width); each is opened to check it.")
     return ui.status(
         "info",
         f"Each image will be split into {count} plane(s) of {size} pixels (height × width).",
