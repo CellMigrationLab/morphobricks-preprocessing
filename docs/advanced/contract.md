@@ -1235,20 +1235,22 @@ C3): it reads the calibration record of §9.
 **Experimental:** the function, its refusal codes, `registered_field.json` and the rules below may
 change in a later release. No other section depends on them.
 
-**Open question, not decided here:** the date in `confirmed_on` was given for a whole repeat, and the
-small run holds one image of it. No ADR says whether the small run may carry that date. It does for
-now, because a run without one is refused. It is not a confirmation of the small run.
+**Provisional** (owner decision, 22 December 2026): the date in `confirmed_on` was given for a whole
+repeat, and the small run holds one image of it. It carries the date for use during the acquisition
+only, and its record says so (`provisional`, `provisional_because`). The run itself is an ordinary
+one: a reader of its output folder alone does not see the mark. The analysis comes from the run of the
+whole experiment.
 
 | Topic | Rule |
 |---|---|
 | What | One TIFF image of an experiment that is described and has a run, in a new folder: `experiment/` holds a copy at the same relative path, `preprocessing/` an ordinary run of it, and `registered_field.json`, written last. A folder without that file is not complete. The experiment and its output folder are only read. |
-| Taken over | The published description's answers for the image's acquisition folder, its repeat's `confirmed_on` unchanged (never the current day; see the open question above); the `calibration.csv` statements that cover the image; the run manifest's image type, `missing_as_singleton`, Z-stack choice and settings (bin count for the same pixel type only). The image's manifest entry equals the one a run of the whole experiment records. A reference condition is left out: its folder is not in the small run. |
+| Taken over | The published description's answers for the image's acquisition folder, its repeat's `confirmed_on` unchanged (never the current day; provisional, as above); the `calibration.csv` statements that cover the image; the run manifest's image type, `missing_as_singleton`, Z-stack choice and settings (bin count for the same pixel type only). The image's manifest entry equals the one a run of the whole experiment records. A reference condition is left out: its folder is not in the small run. |
 | Never guessed | An acquisition folder the description does not hold is refused (`field_not_described`). The axis roles are those the image's header names, else those given. |
 | Finished file | Size and modification time must not change for `settle_seconds`, during the copy, or before the record is written (`field_still_written`); a file whose pixels or first-page header values end beyond the file is refused (`field_not_readable`). |
 | Fits the experiment | An image the experiment's own run would refuse is refused (`field_does_not_fit`, with that run's issues): pixel type, axis roles, channel names and count, a name that differs from another image's only by extension or case. The run's own checks compare it with one recorded image that is unchanged, of the same folder where there is one (`experiment_changed` without any). An image the run excluded is refused (`field_excluded`). |
 | Planes of only zeros | Refused (`field_has_empty_planes`, naming the channels), since they may not be saved yet, unless the caller states that they were measured (`allow_zero_planes=True`). A plane saved in part is not noticed. |
 | The new folder | Created in one step, before the wait, and refused if it exists (`field_folder_exists`). After a refusal or an interrupt only what the call itself wrote is removed. |
-| `registered_field.json` | `record`, `format` (1), `image`, `size` and `mtime_ns` of the original, `experiment_root`, `experiment_run`, and the SHA-256 of the description and run manifest taken over (`description_sha256`, `run_manifest_sha256`). |
+| `registered_field.json` | `record`, `format` (1), `provisional` (always true) and `provisional_because`, `image`, `size` and `mtime_ns` of the original, `experiment_root`, `experiment_run`, and the SHA-256 of the description and run manifest taken over (`description_sha256`, `run_manifest_sha256`). |
 | Refusals | `workflow.FieldRefused` (`code`, `message`, `action`, `issues`). A damaged `calibration.csv` is one of them (`calibration_not_readable`). |
 
 Enforced by `test_dataset_field.py`.

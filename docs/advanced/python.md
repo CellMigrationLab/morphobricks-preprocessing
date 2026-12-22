@@ -315,8 +315,9 @@ print(field.image, inputs.manifest.image_type)
 
 The image takes over your published answers: the identity its folder has in the description, the
 channels, the date you confirmed its repeat, the pixel sizes stated for it and the run's settings.
-Nothing new is asked or guessed. Whether a run of one image may carry the date you gave for the whole
-repeat is still an open question ([contract](contract.md), section 9.7). An image whose header does not name its axes needs `axes="CYX"`.
+Nothing new is asked or guessed. The run is **provisional**: it carries
+the date you gave for the whole repeat, for use during the acquisition only, and its
+`registered_field.json` says so. An image whose header does not name its axes needs `axes="CYX"`.
 The image is copied; the experiment and its run are not changed.
 
 A refusal raises `workflow.FieldRefused` with its `code`, and nothing of the image is kept:

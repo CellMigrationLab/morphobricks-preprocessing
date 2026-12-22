@@ -145,6 +145,13 @@ def test_the_record_names_the_answers_taken_over(tmp_path):
     assert record["run_manifest_sha256"] == mp.file_sha256(out / mp.MANIFEST_FILENAME)
 
 
+def test_the_record_says_the_run_is_provisional(tmp_path):
+    root, out = _experiment(tmp_path)
+    _image(root / NEW, 99)
+    record = json.loads(_register(out, tmp_path / "field").record.read_text("utf-8"))
+    assert record["provisional"] is True and "whole experiment" in record["provisional_because"]
+
+
 def test_the_recorded_settings_are_taken_over(tmp_path):
     settings = {"common": {"bin_count": 64, "robust_quantiles": [0.02, 0.9]}}
     root, out = _experiment(tmp_path, settings=settings)

@@ -14,10 +14,10 @@ images already there, and the new image takes over **your published answers**:
 - its identity: it is copied to the same relative path, so its condition, repeats and position are
   those of the experiment. Its acquisition folder must be in the published description
   (``field_not_described`` otherwise), with the channels stated for it;
-- the comparability of its repeat, with the date you confirmed it. **Open question:** you gave that
-  answer for the whole repeat, and the small run holds one image of it. No ADR says whether it may
-  carry the answer. It does for now, because no run is made without one; do not read it as a
-  confirmation of the small run;
+- the comparability of its repeat, with the date you confirmed it. You gave that
+  answer for the whole repeat, and the small run holds one image of it, so it carries the date
+  **provisionally** (owner decision, 22 December 2026), for use during the acquisition only. Its
+  record says so (:data:`PROVISIONAL`). The run of the whole experiment is the one to analyse;
 - the pixel sizes stated in ``calibration.csv`` that cover it;
 - the run's recorded settings (histogram, intensity limits, content verification).
 
@@ -74,6 +74,11 @@ logger = logging.getLogger(__name__)
 FIELD_FILENAME = "registered_field.json"
 """The record beside the small run: which image it holds and whose answers it took over."""
 FIELD_FORMAT = 1
+PROVISIONAL = (
+    "This run holds one image. It carries the date its whole biological repeat was confirmed, for "
+    "use during the acquisition only. Analyse the run of the whole experiment."
+)
+"""Why a registered field is provisional, as its record says (owner decision, 22 December 2026)."""
 SETTLE_SECONDS = 2.0
 """How long an image must stay unchanged before it is read, unless the caller says otherwise."""
 IMAGES, OUTPUT = "experiment", "preprocessing"
@@ -359,6 +364,8 @@ def _record(source: _Source, image: str, seen: tuple[int, int], folder: Path) ->
     content = {
         "record": "morphobricks-preprocessing registered field",
         "format": FIELD_FORMAT,
+        "provisional": True,
+        "provisional_because": PROVISIONAL,
         "image": image,
         "size": seen[0],
         "mtime_ns": seen[1],
@@ -424,8 +431,9 @@ def register_field(
 ) -> RegisteredField:
     """Register one new image of a described, preprocessed experiment as its own small run.
 
-    **Experimental:** it may change in a later release. Whether the small run may carry the
-    confirmation of a repeat it holds only a part of is an open question (:mod:`.dataset_field`).
+    **Experimental:** it may change in a later release. The run is
+    provisional: it carries the confirmation of a repeat it holds one image of. Use it during the
+    acquisition, and the run of the whole experiment for the analysis.
 
     Parameters
     ----------
