@@ -44,11 +44,11 @@ from . import notebook_style as ui
 from .content_memo import ContentMemo
 from .dataset_tissue import (
     TissueMasksRefused,
+    component_names,
     generate_tissue_masks,
     tissue_mask_picture,
 )
 from .fingerprint import current_fingerprint
-from .he_tissue_rule import component_names
 from .manifest import MANIFEST_FILENAME
 from .mask_conversion import _check_case_collision, _check_output_id
 from .notebook_render import blocked_line

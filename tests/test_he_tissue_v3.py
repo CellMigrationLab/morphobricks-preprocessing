@@ -7,7 +7,7 @@ mask. v3 leaves out glass only.
 - the record: one component, the white's share, v1 and v2 unchanged (their canonical digests);
 - known answers: nuclei, red cells, pale stroma and a dark fold kept; glass, a large lumen and
   dust left out; a small gap filled; the same on white, grey, blue- and green-tinted glass;
-- the limits: the 8-bit colours on each side of the OD limit, pieces of 999/1000 and 199/200 px;
+- the limits: the 8-bit colours on each side of the OD limit, pieces of 799/800 and 199/200 px;
 - the white is the glass's, not that of a few brighter, coloured pixels;
 - a crop of a real core (see ``test_he_tissue_v2.py``): every dark nuclear pixel kept;
 - the tiled route writes the whole-plane route's mask byte for byte.
@@ -21,12 +21,12 @@ import json
 import numpy as np
 import pytest
 import tifffile
+from scipy import ndimage
 
 pytest.importorskip("skimage")
 
 from he_tissue_tiles_tree import (  # noqa: E402
     IMAGE,
-    background_piece,
     bar,
     both_routes,
     he_like,
@@ -43,6 +43,11 @@ from morphobricks_preprocessing.he_tissue_rule import (  # noqa: E402
     joint_histogram,
     rule_record,
     white_from_histogram,
+)
+from morphobricks_preprocessing.he_tissue_tiled import (  # noqa: E402
+    DEFAULT_MEMORY_LIMIT,
+    tiled_halos,
+    tiled_plan,
 )
 from test_he_tissue_v2 import blank, core_crop  # noqa: E402
 
@@ -87,6 +92,17 @@ def section(glass=GLASS["white"], shape=(300, 400)):
     return rgb, parts
 
 
+def glass_piece(shape, top, left, size):
+    """A union of disks of radius 2, so the opening keeps every pixel of it."""
+    height, width = {800: (28, 29), 799: (22, 37)}[size]  # less 3 px a corner, or 6 px at one
+    centres = np.zeros(shape, bool)
+    centres[top + 2 : top + height - 2, left + 2 : left + width - 2] = True
+    centres[top + 2, left + 2] = size == 800
+    piece = ndimage.binary_dilation(centres, disc((5, 5), (2, 2), 2))
+    assert piece.sum() == size
+    return piece
+
+
 # The record -------------------------------------------------------------------------------------
 
 
@@ -100,7 +116,7 @@ def test_v3_is_the_default_and_leaves_out_the_background_only():
             "pixel": [["max(OD_R,OD_G,OD_B)", "<", 0.04]],
             "cleanup": [
                 ["open_disk_radius_px", 2],
-                ["remove_pieces_smaller_than_px", 1000],
+                ["remove_pieces_smaller_than_px", 800],
                 ["absorb_islands_smaller_than_px", 200],
             ],
         }
@@ -108,7 +124,7 @@ def test_v3_is_the_default_and_leaves_out_the_background_only():
     assert v3["combine"] == "keep = not (background)"
     assert v3["white"]["share_of_brightest"] == 0.95
     assert "0.95 * percentile(R+G+B, 99.9" in v3["white"]["estimate"]
-    assert component_halo(v3["components"][0]) == 4 + 999 + 199
+    assert component_halo(v3["components"][0]) == 4 + 799 + 199
 
 
 @pytest.mark.parametrize(
@@ -150,9 +166,9 @@ def test_the_limits_of_the_rule_on_both_sides():
     rgb = np.empty((*shape, 3), np.uint8)
     rgb[:] = PINK
     rgb[100:] = 255  # the glass
-    inside = place(rgb, background_piece(shape, 5, 5, 1000), (255, 233, 255))  # OD 0.0392
-    darker = place(rgb, background_piece(shape, 5, 60, 1000), (255, 232, 255))  # OD 0.0411
-    small = place(rgb, background_piece(shape, 5, 120, 999), (255, 255, 255))
+    inside = place(rgb, glass_piece(shape, 5, 5, 800), (255, 233, 255))  # OD 0.0392
+    darker = place(rgb, glass_piece(shape, 5, 60, 800), (255, 232, 255))  # OD 0.0411
+    small = place(rgb, glass_piece(shape, 5, 120, 799), (255, 255, 255))
     kept, dropped = bar(shape, 140, 10, 200), bar(shape, 170, 10, 199)
     for piece in (kept, dropped):  # three pixels wide, or the opening of the glass covers them
         piece[:] = False
@@ -235,7 +251,7 @@ def test_the_tiled_route_equals_the_whole_plane_route(tmp_path, grey):
     found = both_routes(tmp_path, rgb, V3, TileGeometry(512, 300), workers=3)
     assert found["whole_plane"][0] == found["tiled"][0]
     assert found["whole_plane"][1] == found["tiled"][1]
-    assert found["tiled"][2].execution["halos"] == {"background": 1202}
+    assert found["tiled"][2].execution["halos"] == {"background": 1002}
     assert 0.2 < found["tiled"][2].fractions["kept"] < 0.95
 
 
@@ -275,3 +291,15 @@ def test_the_pictures_show_the_empty_space_only(tmp_path, monkeypatch, route):
         lines = files[f"CTRL/rep1/single/a/stain_{stain}.png"]["key"]["lines"]
         assert lines[0] == "For information: this rule does not use the stains,"
         assert not any("Limits" in line for line in lines)
+
+
+def test_a_whole_slide_fits_the_default_memory_budget_as_v2_does():
+    parts = {"band": 50 << 20, "block": 20 << 20, "output": 100 << 20, "cache": 64 << 20}
+    plans = {
+        rule: tiled_plan(
+            (76288, 79872), tiled_halos(record(rule), image="slide"), white=True, tile=4096,
+            sub_window=1024, workers=1, reads=parts, memory_limit=DEFAULT_MEMORY_LIMIT,
+        ).memory_estimate
+        for rule in (V3, "he_tissue_v2")
+    }  # fmt: skip
+    assert plans[V3] <= plans["he_tissue_v2"]

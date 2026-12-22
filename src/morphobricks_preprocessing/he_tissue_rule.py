@@ -11,7 +11,7 @@ pixel is glass when it is almost as bright as the bare glass of its image in eve
 everything else is tissue. As a record: the plane is rescaled to its own white, which is, per
 channel, the median of the pixels whose R + G + B is at least 95 % of the 99.9th percentile of
 R + G + B; the background is ``max(OD_R, OD_G, OD_B) < 0.04``, opened by a disk of radius 2,
-without its pieces under 1000 px (small gaps in tissue stay tissue), plus the pieces of the rest
+without its pieces under 800 px (small gaps in tissue stay tissue), plus the pieces of the rest
 under 200 px (specks of dust); ``keep = not (background)``.
 
 The two earlier rules leave out more than glass. They were written for fibre measurements and
@@ -164,7 +164,7 @@ _V3["components"] = [
         "pixel": [["max(OD_R,OD_G,OD_B)", "<", 0.04]],
         "cleanup": [
             ["open_disk_radius_px", 2],
-            ["remove_pieces_smaller_than_px", 1000],
+            ["remove_pieces_smaller_than_px", 800],
             ["absorb_islands_smaller_than_px", 200],
         ],
     }
@@ -537,7 +537,7 @@ def step_reach(step: object) -> int:
 def component_halo(component: Mapping[str, object]) -> int:
     """Return a component's halo: the sum of its clean-up steps' reaches, in order (TM5).
 
-    ``he_tissue`` v1 and v2 give nuclei 16, red cells 15 and background 1003; v3 background 1202.
+    ``he_tissue`` v1 and v2 give nuclei 16, red cells 15 and background 1003; v3 background 1002.
 
     Raises
     ------

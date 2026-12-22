@@ -181,7 +181,7 @@ def test_tc7_the_measured_peak_is_within_the_plan_and_does_not_grow_with_the_are
     geometry = TileGeometry(512, 512)
     peaks = {}
     for scale in (1, 2):  # the area quadrupled
-        shape = (3000 * scale, 3000 * scale)  # above one tile and its context
+        shape = (2600 * scale, 2600 * scale)
         run = rgb_run(tmp_path / str(scale), {"a.tif": pink(shape)})
         peak, result = _peak(run, geometry)
         plan = result.execution["memory_estimate"]

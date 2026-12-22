@@ -280,7 +280,7 @@ glass", smooth, and drop small pieces; none leaves out nuclei:
 
 **The rule.** The bare glass is the plane's white; a pixel is glass when its optical density against
 that white is under 0.04 in every channel (at least 91 % of the glass's brightness), and everything
-else is tissue. Clean-up: the glass is opened by a disk of radius 2, glass pieces under 1000 px are
+else is tissue. Clean-up: the glass is opened by a disk of radius 2, glass pieces under 800 px are
 given to the tissue, tissue pieces under 200 px to the glass. Differences from v2:
 
 - no `nuclei` and no `red_cells` component;
@@ -295,7 +295,10 @@ given to the tissue, tissue pieces under 200 px to the glass. Differences from v
 
 It is one threshold per pixel after a per-image white, so it uses the existing functions (the joint
 histogram, `rescale_to_white`, `optical_density`, the clean-up, both routes). The only new step is
-`absorb_islands_smaller_than_px`, the existing piece removal on the complement, with the same reach.
+`absorb_islands_smaller_than_px`, the existing piece removal on the complement, with the same reach. The
+glass limit is 800 px, not v2's 1000, so that the two steps together reach no further than v2's
+clean-up (1002 px, against 1003): with 1000, a whole slide needed about 1.1 GiB by tiles and the
+default budget of 1 GiB refused it.
 
 **Measured** on the seven cores (2048 x 2048). "Dark" is red under 80. "Tissue" and "glass" are a
 reference **drawn by hand by the author of the rule** (Claude) as polygons on eight 512 x 512 crops,
@@ -306,7 +309,7 @@ signal (collagen, a separate image of the same core) that the mask keeps.
 | Rule | Kept, by core (1B_D9, 1B_F3, 2B_A6, 2B_E9, 2B_G3, 2B_G5, 2B_H2) | Dark pixels kept | Tissue kept | Glass kept | SHG kept | Pieces, 7 cores |
 | --- | --- | --- | --- | --- | --- | --- |
 | `he_tissue_v2` | 47, 53, 44, 7, 30, 41, 38 % | 0.2-9.4 % | 56.0 % | 0.24 % | 72 % | 8212 |
-| `he_tissue_v3` | 60, 73, 66, 16, 65, 61, 65 % | 100 % | 97.7 % | 0.37 % | 96 % | 126 |
+| `he_tissue_v3` | 60, 73, 66, 16, 65, 61, 65 % | 100 % | 97.6 % | 0.37 % | 96 % | 126 |
 | Otsu, grey level | 47, 67, 33, 11, 18, 24, 39 % | 100 % | 70.7 % | 0.12 % | 59 % | 12827 |
 | Otsu, saturation | 23, 35, 12, 9, 12, 21, 34 % | 99.6-100 % | 53.2 % | 0.06 % | 36 % | 24887 |
 | Otsu, mean OD | 11, 20, 12, 8, 5, 15, 30 % | 99.9-100 % | 36.1 % | 0.01 % | 19 % | 17440 |
@@ -316,7 +319,7 @@ pale tissue, not tissue and glass: it loses the stroma. That is why a plain stan
 taken. CLAM's fixed saturation threshold (after the white correction) kept 88.8 % of the tissue.
 
 **Known faults.** Very pale stroma still has holes (the upper middle of 2B_G3, the left edge of
-2B_H2); thin walls between fat cells are partly lost; gaps and lumens under 1000 px count as tissue.
+2B_H2); thin walls between fat cells are partly lost; gaps and lumens under 800 px count as tissue.
 Hairs, dust over 200 px and cover-slip dirt are kept (CMU-1), and so would be **pen marks**: no test
 image has any, so no pen rule was written. A plane without bare glass takes its palest tissue as
 glass. Glare more than 5 % brighter than the glass, over more than 0.1 % of the plane, is taken as the

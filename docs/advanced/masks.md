@@ -244,7 +244,7 @@ is tissue: nuclei, dense epithelium, pale stroma, red blood cells and folds are 
 
 | Rule | Keeps | Use it for |
 |---|---|---|
-| `he_tissue_v3` (the default since v0.12.0) | All tissue; leaves out empty glass, lumens and fat holes of 1000 pixels or more, and specks under 200 pixels | Tissue area, anything measured per tissue area, choosing where to look |
+| `he_tissue_v3` (the default since v0.12.0) | All tissue; leaves out empty glass, lumens and fat holes of 800 pixels or more, and specks under 200 pixels | Tissue area, anything measured per tissue area, choosing where to look |
 | `he_tissue_v2` (the default before) | Only the tissue **between** the nuclei: leaves out nuclei and red blood cells as well | Fibre measurements, for example in fiberfeatures, where nuclei would be measured as fibres |
 | `he_tissue_v1` | As `he_tissue_v2`, with the glass taken as pure white (255) | Repeating old runs; it keeps nothing when the glass is grey |
 
@@ -263,7 +263,7 @@ change it.
   an image that is tissue from edge to edge the palest tissue is taken as glass, so check the
   "kept" share. Pen marks, dust, hairs, cover-slip edges and other dirt larger than 200 pixels are
   kept as tissue, because they are darker than the glass. Very pale stroma is lost in places,
-  gaps under 1000 pixels are counted as tissue, and out-of-focus edges can be a few pixels too wide.
+  gaps under 800 pixels are counted as tissue, and out-of-focus edges can be a few pixels too wide.
 - The optical densities, and the stain maps shown in the pictures, are computed by the
   normalization brick.
 - `--image PATH` (repeatable) writes only those images; by default every image of a unit

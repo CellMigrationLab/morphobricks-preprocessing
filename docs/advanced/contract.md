@@ -1776,7 +1776,7 @@ measurements: their kept share is not the tissue area. Both stay offered, unchan
 white is, per channel, the median of the pixels whose `R + G + B` is at least 0.95 times the 99.9th
 percentile of `R + G + B` (the same percentile as v2's), at least 1, and the plane is rescaled to it
 as under v2. On the rescaled plane it excludes one component, `background`: `max(OD) < 0.04`,
-opened by a disk of radius 2; then pieces under 1000 px removed (they stay tissue); then the
+opened by a disk of radius 2; then pieces under 800 px removed (they stay tissue); then the
 pieces of the rest under 200 px added (they become background). `keep = not (background)`. No stain
 map takes part (`E` and `H` are still computed, for the preview and the pictures). Record: version
 3, `white.share_of_brightest` `0.95`, the clean-up step `absorb_islands_smaller_than_px`. The
@@ -1836,7 +1836,7 @@ percentile and median reproduced on counts); the existing output is compared aft
 The mask is then computed by core tiles of 4096 px: the per-pixel stage (rescaling, `E`, `H`,
 `od`) on fixed 1024 px grid windows, each component's clean-up on the core tile with a halo
 taken from the rule record (v1, v2: nuclei 16, red cells 15, background 1003 px; v3: background
-1202 px; clipped by the image
+1002 px; clipped by the image
 border, never padded), and only the core written. A rule step whose reach is not in the reach
 table, a plan over `memory_limit`, a source layout the window reader cannot plan, or a context
 window, grid window or band of 2^51 pixels or more is refused (`TiledRuleRefused`,

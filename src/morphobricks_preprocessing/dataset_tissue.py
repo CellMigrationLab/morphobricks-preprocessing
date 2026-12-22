@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .dataset_scan import path_list
-from .he_tissue_rule import DEFAULT_RULE, RULES
+from .he_tissue_rule import DEFAULT_RULE, RULES, component_names
 from .he_tissue_tiled import AUTO, ROUTES, RouteChoice
 from .inspection_inventory import MODES as INSPECTION_MODES
 from .inspection_inventory import THUMBNAILS
@@ -260,18 +260,19 @@ __all__ = [
     "AUTO",
     "DEFAULT_MEMORY_LIMIT",
     "DEFAULT_RULE",
-    "RULES",
     "INSPECTION_MODES",
     "MASKS_FOLDER_RECORDED",
     "MASKS_FOLDER_REFUSED",
     "NO_RGB",
     "PREREQUISITE",
     "ROUTES",
+    "RULES",
     "THUMBNAILS",
     "RouteChoice",
     "TissueMasks",
     "TissueMasksRefused",
     "check_prerequisites",
+    "component_names",
     "generate_tissue_masks",
     "image_refusal",
     "tissue_mask_picture",
