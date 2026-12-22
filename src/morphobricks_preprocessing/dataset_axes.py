@@ -5,14 +5,15 @@ The run judges the roles it is given with :func:`.axis_review.review_axes`. ``ch
 (:func:`axes_for_run`): first with the suggested roles, then without those of single-plane axes, and
 with any answer for an axis that the headers do not name. They stop only when the run refuses all
 of these, so neither passes a folder that no ``--axes`` fits, nor stops one that some ``--axes``
-does (#831, #833).
+does (#831, #833). An axis with several planes that the headers do not name needs a role before
+any run: the answer then holds the roles the run takes for it, and nothing is chosen.
 """
 
 from __future__ import annotations
 
 import itertools
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .axes import PLANE_ROLES, AxisMapping, prefill_mapping, reference_axes
 from .axis_review import review_axes
@@ -23,6 +24,8 @@ from .validation import ValidationIssue
 
 ASKED_ELSEWHERE = frozenset({Z_STACK_CODE, "different_channel_counts"})
 """What the review also says and the header check reports itself: Z-stacks and channel counts."""
+UNASSIGNED = "unassigned_axis"
+"""The run's refusal of an axis with several planes and no role."""
 
 
 @dataclass(frozen=True)
@@ -33,12 +36,18 @@ class AxisAnswer:
     that the run takes only when they are left out (None: no readable image, or TIFF images
     arranged differently). ``refused`` is why the run takes no roles. ``single_planes`` is True
     when it takes the headers' own roles only with the user's word that images lacking some axes
-    have one plane along them.
+    have one plane along them. ``needs_role`` is the run's refusal of an axis with several planes
+    that the headers do not name, and ``choices`` are the roles it takes once the user says what
+    that axis is. ``stated`` is True when the run needs ``--axes``, because the headers leave an
+    axis without a name.
     """
 
     mapping: AxisMapping | None
     refused: tuple[ValidationIssue, ...] = ()
     single_planes: bool = False
+    needs_role: ValidationIssue | None = None
+    choices: tuple[AxisMapping, ...] = ()
+    stated: bool = False
 
 
 def axes_for_run(
@@ -65,12 +74,35 @@ def axes_for_run(
     suggested = prefill_mapping(axes)
     taken = _taken(files, suggested, missing_as_singleton)
     if taken == suggested:
-        return AxisAnswer(suggested)
+        return _with_choices(files, AxisAnswer(suggested), missing_as_singleton)
     asked = not missing_as_singleton and _taken(files, suggested, True) == suggested
     if taken is not None:
-        return AxisAnswer(taken, single_planes=asked)
-    refused = _refused(files, suggested, missing_as_singleton)
-    return AxisAnswer(suggested, refused, single_planes=asked)
+        answer = AxisAnswer(taken, single_planes=asked)
+    else:
+        refused = _refused(files, suggested, missing_as_singleton)
+        answer = AxisAnswer(suggested, refused, single_planes=asked)
+    return _with_choices(files, answer, missing_as_singleton or asked)
+
+
+def _with_choices(
+    files: list[TiffMetadata], answer: AxisAnswer, missing_as_singleton: bool
+) -> AxisAnswer:
+    """Add the roles the run takes for an axis nobody named, when it has several planes."""
+    mapping = answer.mapping
+    suggested = prefill_mapping(mapping.axes)
+    answer = replace(answer, stated=None in suggested.roles)
+    issues = _refused(files, mapping, missing_as_singleton)
+    needed = next((issue for issue in issues if issue.code == UNASSIGNED), None)
+    if needed is None:
+        return answer
+    taken = [
+        given
+        for given in _answers(suggested, mapping)
+        if not _refused(files, given, missing_as_singleton)
+    ]
+    fewest = max((given.roles.count(None) for given in taken), default=0)  # one plane: no role
+    choices = tuple(given for given in taken if given.roles.count(None) == fewest)
+    return replace(answer, needs_role=needed if choices else None, choices=choices)
 
 
 def _refused(

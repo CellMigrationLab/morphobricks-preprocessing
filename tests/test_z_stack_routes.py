@@ -19,8 +19,9 @@ from file_sets import position_images
 from file_sets import write_ome as write_set
 from morphobricks_preprocessing import AxisMapping, RunMode, preflight, read_manifest
 from morphobricks_preprocessing.cli import main
-from morphobricks_preprocessing.cli_describe import _z_stack_steps
+from morphobricks_preprocessing.cli_next_steps import _z_stack_steps
 from morphobricks_preprocessing.consumer_request import ConsumerRequest
+from morphobricks_preprocessing.dataset_axes import AxisAnswer
 from morphobricks_preprocessing.dataset_describe import (
     DatasetDescription,
     FastStatements,
@@ -397,6 +398,7 @@ def test_projection_is_printed_when_the_ome_zarr_images_are_left_out(tmp_path):
             replace(scan, excluded=given),
             has_z_stacks=True,
             suggested_axes=AxisMapping("ZYX", "ZYX"),
+            run_axes=AxisAnswer(AxisMapping("ZYX", "ZYX")),
         )
         lines = _z_stack_steps(args, list(given), result, "exp")
         assert sum("--project" in line for line in lines) == found

@@ -24,7 +24,8 @@ DESCRIPTION_REQUIRED = "A_DESCRIPTION_REQUIRED"
 """The refusal of a run without a published description (ADR 0002 AR11 ruling 1)."""
 
 _EXAMPLE = (
-    "morphobricks-preprocessing describe my_experiment{output} --channels COL,FN "
+    "morphobricks-preprocessing describe my_experiment{output} --channels "
+    f"{quote_word('COL,FN')} "
     "--image-type channels --accept-ids --comparable --confirmed-on 2026-12-04 --publish"
 )
 _FIX = (
