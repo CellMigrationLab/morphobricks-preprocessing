@@ -251,7 +251,7 @@ def _checked_headline(files: int, checked: int, refused: int, unchecked: int, as
     parts += [f"{refused} refused"] if refused else []
     parts += [f"{unchecked} not checked yet"] if unchecked else []
     text = ", ".join(parts) + "; whether the outlines fit the images was not checked"
-    return text + (f", but in {plural(astray, 'image')} they match nothing" if astray else "")
+    return text + (f", but in {plural(astray, 'image')} they may not match" if astray else "")
 
 
 def _completeness(masks: MaskPage, images: set[str]) -> str:

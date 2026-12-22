@@ -543,15 +543,9 @@ def images_section(inputs: PageInputs) -> Section:
 def _outlier_groups(intensity: IntensityReport) -> tuple[int, int]:
     """Return the groups of the image comparison and those below ``min_images``.
 
-    Normalization compares an image only within its condition, biological repeat and channel,
-    and skips a group with fewer than ``min_images`` images having a value in the channel,
-    without a note (N53); counted here for the page (design section 3), never judged here.
+    Counted here for the page (design section 3), never judged here.
     """
-    sizes: Counter = Counter()
-    for summary in intensity.summaries:
-        for index, channel in enumerate(summary.channels):
-            if summary.median[index] is not None:
-                sizes[(summary.condition, summary.biological_repeat, channel)] += 1
+    sizes = intensity.group_sizes
     small = sum(1 for n in sizes.values() if n < intensity.settings.min_images)
     return len(sizes), small
 

@@ -19,9 +19,9 @@ from .discovery_report import REPORT_HTML_FILENAME
 from .manifest_volume import VOLUME
 from .report_kit import card, chip, esc, fold, json_island, page_html, row_html
 from .report_page_actions import action_card, actions, picture_html, todo_card
-from .report_page_design import comparison_text, left_out_note
+from .report_page_design import comparison_text, condition_text, left_out_note
 from .report_page_findings import shared_shifts, standing_out
-from .report_page_model import PageInputs
+from .report_page_model import LEFT_OUT, PageInputs
 from .report_page_more import (
     conditions_section,
     limits_section,
@@ -43,10 +43,14 @@ from .report_page_summary import ID as SUMMARY
 from .report_page_summary import channels_overview, experiment_card
 from .report_page_svg import fold_map, image_map
 from .report_page_volumes import LOOK, stacks_overview, stacks_section, without_statistics
+from .validation import plural
 
 ASSET = Path(__file__).with_name("report_assets") / "plotly-cartesian.min.js"
 MAX_PAGE_BYTES = 8 * 1024 * 1024
 """The page's size at most (design section 7); past it, pictures, then the figures, are left out."""
+NOTEBOOK_BYTES = 5_000_000
+"""The size up to which the notebook shows the page: pictures are left out to stay within it,
+unless the page is larger without any picture."""
 NO_ROOM = "left out to keep the page within its size limit"
 TITLE = "MorphoBricks preprocessing report"
 
@@ -121,7 +125,9 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
     if not shown:  # without masks to look at, one field per condition
         shots = field_shots(inputs, named)
         fields = "".join(
-            picture_html(inputs.pictures.get(shot.key), condition, ", ".join(shot.channels))
+            picture_html(
+                inputs.pictures.get(shot.key), condition_text(condition), ", ".join(shot.channels)
+            )
             for condition, shot in shots
         )
         if fields:
@@ -135,9 +141,9 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
     return found
 
 
-def _too_large(page: str) -> int:
+def _too_large(page: str, limit: int | None = None) -> int:
     """Return the bytes of ``page`` over its limit (0 or below: it fits)."""
-    return len(page.encode("utf-8")) - MAX_PAGE_BYTES
+    return len(page.encode("utf-8")) - (MAX_PAGE_BYTES if limit is None else limit)
 
 
 def _fewer_pictures(inputs: PageInputs, excess: int) -> PageInputs:
@@ -159,10 +165,25 @@ def _fewer_pictures(inputs: PageInputs, excess: int) -> PageInputs:
     return replace(inputs, pictures=pictures)
 
 
-def _with_room(inputs: PageInputs, made: Callable[[PageInputs], str]) -> str:
+def _left_out(inputs: PageInputs) -> str:
+    """Return how many planned pictures the page has no room for; empty without any."""
+    count = sum(p.reason in (NO_ROOM, LEFT_OUT) for p in inputs.pictures.values())
+    if not count:
+        return ""
+    were = "was" if count == 1 else "were"
+    return (
+        f'<p class="note" id="pictures-left-out">{plural(count, "picture")} of '
+        f"{len(inputs.pictures)} {were} left out to keep this page small enough to open in the "
+        "notebook. The place of each says so.</p>"
+    )
+
+
+def _with_room(
+    inputs: PageInputs, made: Callable[[PageInputs], str], limit: int | None = None
+) -> str:
     """Return the page ``made`` of ``inputs``, with as many of its pictures as fit its limit."""
     page = made(inputs)
-    while (excess := _too_large(page)) > 0 and any(p.png for p in inputs.pictures.values()):
+    while (excess := _too_large(page, limit)) > 0 and any(p.png for p in inputs.pictures.values()):
         inputs = _fewer_pictures(inputs, excess)
         page = made(inputs)
     return page
@@ -171,9 +192,14 @@ def _with_room(inputs: PageInputs, made: Callable[[PageInputs], str]) -> str:
 def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
     """Return the report page of ``inputs``; ``outputs`` are the output folder's file names.
 
-    Over :data:`MAX_PAGE_BYTES`, pictures are left out first, then the figures, then the
-    sections: a plot is worth more than a picture of one image.
+    Pictures are left out until the notebook can show the page (:data:`NOTEBOOK_BYTES`). When
+    it is larger without any, :data:`MAX_PAGE_BYTES` holds: over it, pictures are left out first,
+    then the figures, then the sections: a plot is worth more than a picture of one image.
     """
+    shown_there = min(NOTEBOOK_BYTES, MAX_PAGE_BYTES)
+    page = _with_room(inputs, lambda given: _page(given, outputs, "all"), shown_there)
+    if _too_large(page, shown_there) <= 0:
+        return page
     for shown in ("all", "no figures"):
         page = _with_room(inputs, lambda given, part=shown: _page(given, outputs, part))
         if _too_large(page) <= 0:
@@ -210,7 +236,7 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
     cards = [
         experiment_card(inputs),
         todo_card(found),
-        _checked_card(sections, comparison_text(inputs)),
+        _checked_card(sections, comparison_text(inputs)) + _left_out(inputs),
     ]
     cards += [action_card(a, i, len(found)) for i, a in enumerate(found, 1)]
     cards += [markup for _, _, markup in overviews]
@@ -284,6 +310,7 @@ def failure_page(manifest_sha256: str | None, problem: str) -> str:
 
 __all__ = [
     "MAX_PAGE_BYTES",
+    "NOTEBOOK_BYTES",
     "REPORT_HTML_FILENAME",
     "failure_page",
     "plotly_js",

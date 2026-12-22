@@ -26,6 +26,11 @@ GLASS = (
     "These are colour images: their pixels at the highest value are the bare, white glass. That "
     "says nothing about the stains, and no image is flagged for it."
 )
+FEWER_BITS = (
+    "A camera with fewer bits than the files saturates below that value (a 12-bit camera at "
+    "4,095), which is not seen here."
+)
+"""Said wherever the page speaks of the highest value a file can hold."""
 
 
 def _shares(inputs: PageInputs) -> tuple[list[tuple[float, str, str]], int]:
@@ -65,9 +70,11 @@ def saturation_line(inputs: PageInputs) -> str:
         return ""
     share, path, channel = found[0]
     if share == 0:
-        text = "No pixel is at the highest value the files can hold (no saturation)"
-        return text + (f", in the {len(found)} of {len(found) + unknown} image channels where "
-                       "this can be told." if unknown else ".")  # fmt: skip
+        text = "No pixel is at the highest value the files can hold"
+        if unknown:
+            text += f", in the {len(found)} of {len(found) + unknown} image channels where this "
+            text += "can be told"
+        return f"{text}. {FEWER_BITS}"
     text = (
         f"Saturated pixels: at most {percent(share)} of an image ({path.rsplit('/', 1)[-1]}, "
         f"{channel})"
@@ -105,7 +112,9 @@ def saturation_html(inputs: PageInputs) -> str:
         else f"None of the {len(found):,} image channels has one."
     )
     if inputs.manifest.image_type == RGB:
-        note += f" {GLASS}"
+        note += f" {GLASS if some else ''}".rstrip()
+    else:
+        note += f" {FEWER_BITS}"
     if unknown:
         note += f" In {unknown:,} it cannot be told (decimal numbers, or no pixel value)."
     body = "<h3>Saturated pixels in every image</h3>"

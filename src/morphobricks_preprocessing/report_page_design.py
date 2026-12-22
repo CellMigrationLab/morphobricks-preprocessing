@@ -81,6 +81,14 @@ def undescribed_repeats(inputs: PageInputs) -> bool:
     return bool(files) and all(f.labels[1] == SINGLE for f in files)
 
 
+NO_CONDITION = "no condition described"
+
+
+def condition_text(condition: str) -> str:
+    """Return a condition as a caption names it, also when none is described."""
+    return NO_CONDITION if condition == SINGLE else condition
+
+
 def repeats_question(inputs: PageInputs) -> str:
     """Return the question to ask when the repeats were not described; empty otherwise."""
     most = Counter(f.labels[0] for f in inputs.manifest.files).most_common(1)

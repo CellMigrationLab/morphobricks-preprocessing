@@ -105,6 +105,10 @@ class MaskPage:
     relationships_sha256: str | None = None
 
 
+LEFT_OUT = "it is over the page's limits for pictures"
+"""Why a picture is not shown when the others took the room for pictures."""
+
+
 @dataclass(frozen=True)
 class DrawnMask:
     """One mask drawn on a picture: a region is tinted outside it, else objects are outlined.

@@ -22,7 +22,7 @@ import ipywidgets as widgets
 from . import notebook_style as ui
 from .notebook_plots import intensity_findings_html
 from .run import RunResult
-from .run.report_step import REPORT_HTML_FILENAME
+from .run.report_step import NOTEBOOK_BYTES, REPORT_HTML_FILENAME
 
 
 def _count(n: int, word: str) -> str:
@@ -30,7 +30,7 @@ def _count(n: int, word: str) -> str:
     return f"{n} {word}" + ("" if n == 1 else "s")
 
 
-MAX_EMBEDDED = 5_000_000
+MAX_EMBEDDED = NOTEBOOK_BYTES
 """Bytes of a page embedded in the notebook at most; a larger page is named by its path only."""
 # The first link has no href: Jupyter reads one and puts its own address back after the script.
 # The script finds its links by the page's key, and does each once: two notebooks open in one
@@ -131,6 +131,7 @@ def warnings_summary(result: RunResult) -> str:
     elif intensity is not None:
         made = "" if not intensity.notes else f"; {_count(len(intensity.notes), 'check')} not made"
         lines.append(f"Intensity checks: {_count(len(intensity.warnings), 'warning')}{made}.")
+        lines += intensity.not_compared_lines()
     identity = result.channel_identity
     if identity is not None and not (identity.compared or identity.not_checked):
         lines.append("Channel identity: no channel could be checked.")  # as the command line says
