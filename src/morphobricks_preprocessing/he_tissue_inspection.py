@@ -59,7 +59,7 @@ from .he_tissue_shown import (
     plane_shown,
     shown_pictures,
 )
-from .inspection_append import check_room, drop_pending, put_image, read_folder
+from .inspection_append import HeldFolder, check_room, drop_pending, put_image, read_folder
 from .inspection_inventory import (
     FILE,
     MODES,
@@ -76,6 +76,7 @@ from .mask_lineage import INSPECTION_FOLDER, TEMP_SUFFIX, staging_prefix
 
 if TYPE_CHECKING:
     from .he_tissue_mask import TissueMaskPreview
+    from .he_tissue_reuse import BatchChecks
     from .run_inputs import Fov, RunInputs
 
 BRICK = "tissue-mask"
@@ -125,11 +126,20 @@ def pictures_of(found: Fov, relative: str) -> str:
     return f"{folder_of(relative)}/{ImageKey(found.key).path}"
 
 
-def check_ready(run: RunInputs, found: Fov, relative: str, mode: str, *, new: bool) -> None:
+def check_ready(
+    run: RunInputs,
+    found: Fov,
+    relative: str,
+    mode: str,
+    *,
+    new: bool,
+    checks: BatchChecks | None = None,
+) -> None:
     """Refuse, before any pixel is read, an inspection that cannot be written for this mask.
 
     What a stopped call left in the inspection folder is removed first
-    (:func:`.inspection_append.drop_pending`), for a reused mask too.
+    (:func:`.inspection_append.drop_pending`), for a reused mask too. A batch of images
+    (``checks``) reads the folder once.
 
     Raises
     ------
@@ -144,7 +154,7 @@ def check_ready(run: RunInputs, found: Fov, relative: str, mode: str, *, new: bo
     """
     folder = run.masks_root / folder_of(relative)
     if mode == NONE:
-        _check_none(folder, found, relative, new=new)
+        _check_none(folder, found, relative, new=new, checks=checks)
         return
     try:
         key = ImageKey(found.key)
@@ -154,7 +164,7 @@ def check_ready(run: RunInputs, found: Fov, relative: str, mode: str, *, new: bo
             'mask with inspection = "none" (--inspection none), or rename the folders or image.'
         ) from None
     if not new:
-        _settled(folder)
+        _settled(folder, checks)
         return
     if _inside(relative):
         raise ValueError(
@@ -163,7 +173,7 @@ def check_ready(run: RunInputs, found: Fov, relative: str, mode: str, *, new: bo
             'inspection = "none" (--inspection none), or rename the folder.'
         )
     try:
-        check_room(drop_pending(folder, BRICK), folder, key, mode, _pictures_names(found))
+        check_room(_held(folder, checks), folder, key, mode, _pictures_names(found))
     except InspectionError as exc:
         raise ValueError(
             f"{folder_of(relative)} is already in the masks folder and is not exactly an "
@@ -173,14 +183,19 @@ def check_ready(run: RunInputs, found: Fov, relative: str, mode: str, *, new: bo
         ) from None
 
 
-def _settled(folder: Path) -> None:
+def _held(folder: Path, checks: BatchChecks | None) -> HeldFolder | None:
+    """Return what the inspection folder holds, without what a stopped call left in it."""
+    return drop_pending(folder, BRICK) if checks is None else checks.inspection(folder, BRICK)
+
+
+def _settled(folder: Path, checks: BatchChecks | None) -> None:
     """Remove what a stopped call left in the folder, for a call that adds nothing to it.
 
     A folder that is not exactly ``tissue-mask``'s is left as it is: such a call needs nothing
     of it, so it is refused only to a call that adds pictures.
     """
     try:
-        drop_pending(folder, BRICK)
+        _held(folder, checks)
     except InspectionError:
         return
 
@@ -191,10 +206,12 @@ def _inside(relative: str) -> bool:
     return len(parts) > 2 and parts[1].casefold() == INSPECTION_FOLDER
 
 
-def _check_none(folder: Path, found: Fov, relative: str, *, new: bool) -> None:
+def _check_none(
+    folder: Path, found: Fov, relative: str, *, new: bool, checks: BatchChecks | None
+) -> None:
     """Refuse a new mask written with ``"none"`` that the inspection folder would hide or belie."""
     if not new:
-        _settled(folder)
+        _settled(folder, checks)
         return
     if _inside(relative) and (folder / FILE).is_file():
         raise ValueError(
@@ -202,7 +219,7 @@ def _check_none(folder: Path, found: Fov, relative: str, *, new: bool) -> None:
             f"{folder_of(relative)} holds tissue-mask's pictures: the mask would not be found "
             "there. Write it under another output mask ID, or rename the folder."
         )
-    _settled(folder)
+    _settled(folder, checks)
     if _pictured(folder, found):  # in a folder that is not exactly tissue-mask's too
         raise ValueError(
             f"{pictures_of(found, relative)} holds the pictures of an earlier mask of "
@@ -340,13 +357,18 @@ def _write(
 
 
 def published(
-    run: RunInputs, found: Fov, relative: str, staged: list[Path | None], publish: Callable[[], _T]
+    run: RunInputs,
+    found: Fov,
+    relative: str,
+    staged: list[Path | None],
+    publish: Callable[[], _T],
+    checks: BatchChecks | None = None,
 ) -> _T:
     """Publish the mask with ``publish``, then its staged pictures in the inspection folder.
 
     ``staged`` holds the folder :func:`stage` wrote, before ``publish`` or while it runs (the
     tiled route stages it once the mask is written). A failure before the mask is published
-    removes it (nothing is left).
+    removes it (nothing is left). A batch of images (``checks``) keeps what the folder then holds.
 
     Raises
     ------
@@ -366,16 +388,25 @@ def published(
             continue
         target = run.masks_root / folder_of(relative)
         try:
-            put_image(folder, target, BRICK, ImageKey(found.key))
+            held = None if checks is None else checks.inspection(target, BRICK)
+            held = put_image(folder, target, BRICK, ImageKey(found.key), held)
         except (OSError, InspectionError) as exc:
             raise OSError(
                 f"{relative} was published, but its pictures could not be put in "
                 f"{folder_of(relative)} ({exc}); they are left at {folder}."
             ) from exc
+        if checks is not None:
+            checks.held = held
     return result
 
 
-def kept_note(run: RunInputs, found: Fov, line: Mapping[str, Any], requested: str) -> str | None:
+def kept_note(
+    run: RunInputs,
+    found: Fov,
+    line: Mapping[str, Any],
+    requested: str,
+    checks: BatchChecks | None = None,
+) -> str | None:
     """Return what a reused mask says of its pictures, None when they are those asked for.
 
     The mask keeps the inspection it was written with (owner answer 3 of ADR 0015). ``line`` is
@@ -395,7 +426,7 @@ def kept_note(run: RunInputs, found: Fov, line: Mapping[str, Any], requested: st
         )
     where = pictures_of(found, relative)
     try:
-        held = read_folder(folder, BRICK)
+        held = read_folder(folder, BRICK) if checks is None else _held(folder, checks)
     except InspectionError as exc:
         return (
             f"{relative} is reused as it is. {where} holds pictures, but whether they are of this "

@@ -1960,6 +1960,20 @@ replaced too: keep edits elsewhere. Nothing else is ever removed or overwritten.
 `"none"` is refused beside this image's pictures whatever else the folder holds. With pictures, an image in a
 condition folder named `inspection` is refused too: its mask would be in that folder.
 
+**A batch lists the folders once** (`generate_tissue_masks`, the command `tissue-mask` and the
+notebook card; owner decision of 22 December 2026, #468). The files of the output mask type and
+what `inspection/` holds are read before the first image, then kept up with what the batch itself
+writes (`he_tissue_reuse.BatchChecks`). A mask of the same type that another program adds while
+the batch runs is therefore found after the last image, not before the next one: the type folder is
+then listed again and the lineage read once, and a mask without its line, of this call or another's,
+makes the batch fail (exit 1), naming it and what to do (`he_tissue_reuse.lost_lines`). Each image's own mask path, pictures
+folder and lineage lines are still checked before it is computed, so no mask and no picture of
+another program is overwritten. `inspection.json` is the one file the batch writes again for each
+image: it is read again when another program wrote it since the last image, so that the entries of
+another call for the same mask ID are kept (two calls that write it at the same moment can still
+lose entries: one process at a time). An `inspection/` removed while the batch runs is made again, with
+the pictures of the images still to come. `RunInputs.he_tissue_mask` lists the folders at each call.
+
 A reused mask keeps the inspection it was written with (owner answer 3):
 `TissueMaskResult.inspection_note` and the command say so when another was asked (a reused mask
 without pictures is said to have none, without guessing why). Each picture's `source` names the
@@ -2738,14 +2752,16 @@ settings, requested)` is the sentence a brick prints then.
 
 **Image by image** (`inspection_append`). A producer that publishes image by image (`tissue-mask`)
 writes each image's pictures with `InspectionWriter` into a staged folder of their own, and
-`put_image(staged, folder, brick, key)` moves them into the one `inspection/`, merging their
+`put_image(staged, folder, brick, key, held=None)` moves them into the one `inspection/`, merging their
 entries into its `inspection.json`: the result is, byte for byte, the folder the writer gives for
 all its images at once, in whatever order they came. `read_folder` refuses a folder that is not
 exactly what its `inspection.json` (of that `brick`) names; system files (`.DS_Store`), and a
 folder they alone are left in, are ignored. The first image's staged folder becomes `inspection/` by one rename; for the next ones
 the record names the pictures first, then their folder is renamed into place. An image named with
 none of its pictures there is *pending* (a stopped process): it is ignored, and `drop_pending`
-removes its entries. One process at a time writes a folder.
+removes its entries. One process at a time writes a folder. `put_image` reads the folder first,
+unless a batch gives what it holds (`held`, the value the call before returned, while
+`HeldFolder.unchanged` says that nobody wrote its `inspection.json` since; §15.3).
 
 ## Where each guarantee is enforced
 

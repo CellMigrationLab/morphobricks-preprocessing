@@ -178,8 +178,7 @@ def test_a_plane_that_cannot_be_read_is_a_refusal_not_a_working_status(tmp_path,
         raise PlaneMemoryError("the plane needs 9 GiB; the limit is 2 GiB")
 
     # What RunInputs.read_plane raises when the plane does not fit the memory limit.
-    for name in ("he_tissue_mask", "preview_he_tissue_mask"):
-        monkeypatch.setattr(cards.RunInputs, name, refuse)
+    monkeypatch.setattr(cards.RunInputs, "read_plane", refuse)
     monkeypatch.setattr(cards.importlib.util, "find_spec", lambda name: True)  # the extra
     run = rgb_run(tmp_path)
     card = cards.TissueMaskCard()
