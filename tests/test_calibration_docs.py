@@ -2,9 +2,9 @@
 
 Each runs in a fresh folder holding the inputs the page draws: the registered first analysis
 (calibration), plain stacks that do not name their axes (named-axis copies) or ZCYX Z-stacks
-(kept as volumes, or projected). Python and the command line run on copies of the same images, and every file
-each writes in its output folder is compared (Spec ADR 0014 G10); the stated sizes, the copies'
-recorded conversion and the projection are checked through ``RunInputs``.
+(kept as volumes, or projected). Python and the command line run on copies of the same images,
+and every file each writes in its output folder is compared (Spec ADR 0014 G10); the stated
+sizes, the copies' recorded conversion and the projection are checked through ``RunInputs``.
 """
 
 from __future__ import annotations
