@@ -152,9 +152,8 @@ PUBLISHED_NOTE = (
 
 Z_CHOICE = (
     "Some images are Z-stacks (3-D), and you choose what to do with them. The commands below "
-    "keep them as 3-D volumes (--keep-z-stacks), for tools that analyse volumes. To make 2-D "
-    "copies instead, use convert with --project max, mean or sum, then describe and run the "
-    "copies."
+    "keep them as 3-D volumes, for tools that analyse volumes. To make 2-D copies instead, use "
+    "convert with --project max, mean or sum, then describe and run the copies."
 )
 """Said before the next commands when the published images hold Z-stacks."""
 

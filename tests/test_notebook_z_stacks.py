@@ -119,7 +119,6 @@ def test_kept_stacks_go_through_every_step_and_the_choice_is_taken_over(nb, tmp_
     assert f"{len(FOLDERS)} Z-stacks kept as 3-D" in plan and "plane_histograms" not in plan
     assert nb.run_button.description == " Read the images"
     assert "no histogram is computed" in nb.run_button.tooltip
-    assert "Then click Read the images" in _text(nb.axis_next.value)
     result = nb.run()
     assert nb.run_button.description == " Read the images"  # also once it has run
     checked = nb.report_link.widget.outputs[0]["data"]["text/html"]

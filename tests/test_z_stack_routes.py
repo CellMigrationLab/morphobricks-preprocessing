@@ -198,6 +198,8 @@ def test_no_command_advises_an_option_it_does_not_have(tmp_path, capsys, name, b
         pytest.fail(f"{given} was not understood ({stopped.code})")
     printed = capsys.readouterr()
     text = printed.out + printed.err
+    if command == "describe":  # its next commands are check and run, which take the option
+        text = "\n".join(line for line in text.splitlines() if not line.startswith("  morpho"))
     with pytest.raises(SystemExit):
         main([command, "--help"])
     options_taken = capsys.readouterr().out

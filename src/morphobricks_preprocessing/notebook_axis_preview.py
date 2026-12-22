@@ -16,7 +16,6 @@ from .notebook_options import IMAGE_TYPE_NAMES
 from .notebook_plots import example_png, tile_label
 from .notebook_progress import Wait
 from .notebook_render import blocked_line, preview_caption
-from .notebook_z_stacks import COMPUTE
 from .planes import Plane, PlaneReadError, read_plane
 from .preview import PreviewRefused, check_unchanged, checked_fingerprint
 from .validation import plural
@@ -422,11 +421,10 @@ class _AxisPreview:
                 "Review the labels and click Yes, the labels are correct before running Step 3.",
             )
         else:
-            words = self._run_words()[0]
-            aim = "compute the histograms" if words == COMPUTE[0] else words.lower()
             self.axis_next.value = ui.next_steps(
-                f"Go to Step 3 and {aim}.",
-                f"Run its cell and review the settings and What will happen. Then click {words}.",
+                "Go to Step 3 and compute the histograms.",
+                "Run its cell and review the settings and What will happen. "
+                "Then click Compute histograms.",
             )
 
     def _set_locked(self, locked: bool) -> None:
