@@ -11,8 +11,9 @@ pixel is glass when it is almost as bright as the bare glass of its image in eve
 everything else is tissue. As a record: the plane is rescaled to its own white, which is, per
 channel, the median of the pixels whose R + G + B is at least 95 % of the 99.9th percentile of
 R + G + B; the background is ``max(OD_R, OD_G, OD_B) < 0.04``, opened by a disk of radius 2,
-without its pieces under 800 px (small gaps in tissue stay tissue), plus the pieces of the rest
-under 200 px (specks of dust); ``keep = not (background)``.
+without its pieces under 800 px (small gaps in tissue stay tissue; an image that is glass
+everywhere stays glass), plus the pieces of the rest under 200 px (specks of dust);
+``keep = not (background)``.
 
 The two earlier rules leave out more than glass. They were written for fibre measurements and
 exclude nuclei and red blood cells on purpose, so they are **not** masks of the tissue: on the
@@ -87,6 +88,7 @@ QUANTITIES = ("E", "H", "OD_G-OD_R", "OD_B-OD_R", "max(OD_R,OD_G,OD_B)")
 OPERATORS = (">=", "<")
 CLEANUPS = (
     "remove_pieces_smaller_than_px",
+    "fill_gaps_smaller_than_px",
     "dilate_disk_radius_px",
     "open_disk_radius_px",
     "absorb_islands_smaller_than_px",
@@ -164,7 +166,7 @@ _V3["components"] = [
         "pixel": [["max(OD_R,OD_G,OD_B)", "<", 0.04]],
         "cleanup": [
             ["open_disk_radius_px", 2],
-            ["remove_pieces_smaller_than_px", 800],
+            ["fill_gaps_smaller_than_px", 800],
             ["absorb_islands_smaller_than_px", 200],
         ],
     }
@@ -385,13 +387,12 @@ def white_from_histogram(
 
 
 def plane_white(
-    pixels: np.ndarray, rule: Mapping[str, object]
+    joint: np.ndarray | None, rule: Mapping[str, object]
 ) -> tuple[float, float, float] | None:
-    """Return the white a rule measures a whole ``(3, Y, X)`` plane against, or None (v1: 255)."""
-    if not estimates_white(rule):
+    """Return the white a rule measures a plane against, from its joint histogram (v1: None)."""
+    if joint is None:
         return None
-    count = pixels.shape[1] * pixels.shape[2]
-    return white_from_histogram(joint_histogram(pixels), count, white_share(rule))
+    return white_from_histogram(joint, int(joint[0].sum()), white_share(rule))
 
 
 def measured_pixels(pixels: np.ndarray, white: tuple[float, float, float] | None) -> np.ndarray:
@@ -492,6 +493,8 @@ def clean_up(mask: np.ndarray, steps: list) -> np.ndarray:
     for name, value in steps:
         if name == "remove_pieces_smaller_than_px":
             mask = remove_pieces_smaller_than(mask, int(value))
+        elif name == "fill_gaps_smaller_than_px":  # an image that is all glass has no gap
+            mask = mask if mask.all() else remove_pieces_smaller_than(mask, int(value))
         elif name == "dilate_disk_radius_px":
             mask = dilate(mask, int(value))
         elif name == "open_disk_radius_px":
@@ -505,6 +508,7 @@ def clean_up(mask: np.ndarray, steps: list) -> np.ndarray:
 
 REACHES = {
     "remove_pieces_smaller_than_px": ("pieces of fewer than N px", lambda size: size - 1),
+    "fill_gaps_smaller_than_px": ("pieces of fewer than N px", lambda size: size - 1),
     "dilate_disk_radius_px": ("dilation by a disk of radius r", lambda radius: radius),
     "open_disk_radius_px": ("opening by a disk of radius r", lambda radius: 2 * radius),
     "absorb_islands_smaller_than_px": ("other pieces of fewer than N px", lambda size: size - 1),
@@ -513,9 +517,10 @@ REACHES = {
 
 Removing pieces of fewer than ``N`` px reaches ``N - 1``: a piece reaching that far holds at
 least ``N`` pixels on an 8-connected path; absorbing the pieces of the rest is the same step on
-the complement. A dilation by a disk of radius ``r`` reaches ``r``,
-an opening (an erosion then a dilation) ``2 r``. A step not listed here has no stated reach, so
-the tiled route refuses it (TM8 a)."""
+the complement. Filling gaps is that step too, but for a mask that is True everywhere: with under
+``N`` px such a window is the whole plane, its halo being wider than ``N``. A dilation by a disk of
+radius ``r`` reaches ``r``, an opening (an erosion then a dilation) ``2 r``. A step not listed here
+has no stated reach, so the tiled route refuses it (TM8 a)."""
 
 
 def step_reach(step: object) -> int:

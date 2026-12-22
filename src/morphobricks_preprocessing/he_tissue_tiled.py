@@ -14,11 +14,14 @@ from the rule record and the plane's header before any pixel is read; the execut
   names the whole-plane route; neither route switches to the other by itself (TM10).
 - **Halos (TM5)** come from the rule record (:func:`.he_tissue_rule.component_halo`), never
   from a constant: nuclei 16, red cells 15 and background 1003 px for ``he_tissue`` v1 and v2,
-  background 1202 px for v3.
+  background 1002 px for v3.
 - **Geometry.** Core tiles of :data:`TILE` px in row-major order, each computed on its context
   window (the tile grown by a halo and clipped at the plane edge, ADR 0004 EW5's formula); the
   per-pixel stage on the windows of a fixed grid of :data:`SUB_WINDOW` px (each read as its own
   C-contiguous array, TM4); full-width row bands for the source digest and the histogram.
+- **Fitting the budget.** :func:`fitted_plan` first makes the source reader's cache smaller,
+  then takes fewer workers (neither changes the mask); it never takes more memory than allowed
+  nor another tile size, and refuses what still does not fit.
 - **Memory (TM9).** :func:`tiled_plan` adds up the terms of :attr:`TiledPlan.parts`. Per
   worker, the larger of its two stages, which never overlap within one worker: the per-pixel
   stage ``A + S^2 * (b_pixel + 3)`` plus one window's read, and the clean-up
@@ -41,7 +44,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import Any
 
 from .he_tissue_rule import (
@@ -70,8 +74,8 @@ B_PIXEL = 96
 """Peak bytes per pixel of the per-pixel stage on one window (measured 89.3, uint8 input not
 counted; normalization's float64 OD and the quantities)."""
 B_CLEAN = 16
-"""Peak bytes per pixel of one component's clean-up on its context window (measured 13.0: the
-boolean maps, SciPy's int32 labels and the opening's scratch)."""
+"""Peak bytes per pixel of one component's clean-up on its context window (measured 13.0
+for v2 and 14.0 for v3: the boolean maps, SciPy's int32 labels and the opening's scratch)."""
 B_WHOLE = 112
 """Peak bytes per pixel of the whole-plane route after its read (measured 89.1 for the rule;
 with the plane, its digest copy and the output)."""
@@ -108,6 +112,8 @@ _WHITE_ESTIMATES = {
     "method='linear'), at least 1": 0.95,
 }
 """The white estimates with an exact method on tiles (v2's, v3's), and each one's share."""
+ALLOW_MORE = "Allow more memory (memory_limit, or --memory-limit)."
+"""The advice of a memory refusal whose need is not known (one window over the reader's limit)."""
 _WHY = {
     "rule_step": "the rule holds a step without an exact method on tiles",
     "memory": "the tiled plan needs more memory than the budget",
@@ -139,11 +145,11 @@ class WholePlaneMemoryRefused(PlaneMemoryError):
 
 
 def refuse_tiled(
-    reason: str, *, image: str, detail: str, pictures: bool = False
+    reason: str, *, image: str, detail: str, advice: str = ALLOW_MORE
 ) -> TiledRouteRefused:
     """Return the tiled route's refusal for ``reason``: the one constructor (TM8, BM9's rule).
 
-    A ``memory`` refusal says how to need less: ``pictures`` is True when some were planned.
+    A ``memory`` refusal starts with ``advice``: what to type for the mask to be made.
 
     Raises
     ------
@@ -153,24 +159,27 @@ def refuse_tiled(
     if reason not in REASONS:
         raise ValueError(f"unknown tiled refusal reason {reason!r}")
     cls = {"memory": TiledMemoryRefused, "layout": TiledLayoutRefused}.get(reason, TiledRuleRefused)
+    first = f"{advice} The mask is the same. Why: the" if reason == "memory" else "the"
     error = cls(
-        f"{image}: the tiled route of the H&E tissue mask is refused: {_WHY[reason]} "
-        f"({detail}). Nothing was read or written. The whole-plane route (route "
+        f"{image}: {first} tiled route of the H&E tissue mask is refused: {_WHY[reason]} "
+        f"({detail}). Nothing was read or written for this image. The whole-plane route (route "
         f'"{WHOLE_PLANE}") computes the same mask when the plane fits in memory; the tiled '
         "route never switches to it by itself."
-        + (_less_memory(pictures) if reason == "memory" else "")
     )
     error.reason = reason
     return error
 
 
-def _less_memory(pictures: bool) -> str:
-    """Return what else lets a tiled plan fit the budget (the mask is the same with each)."""
-    without = ', or write no pictures: inspection = "none" (--inspection none)' if pictures else ""
-    return (
-        " Or allow more memory (memory_limit, or --memory-limit), use fewer workers if you asked "
-        f"for more than one{without}. The mask is the same."
-    )
+def _advice(need: int, limit: int, pictures: int) -> str:
+    """Return what to type for a plan that needs ``need`` bytes at the least to fit."""
+    if need > 2**30:
+        count, unit, size = math.ceil(need / 2**30), "GiB", 2**30
+    else:  # a small budget: the next 64 MiB
+        count, unit, size = 64 * math.ceil(need / 2**26), "MiB", 2**20
+    text = f"Type --memory-limit {count}{unit} (memory_limit={count * size} in Python)."
+    if pictures and need - pictures <= limit:
+        text += ' Or write no pictures: inspection = "none" (--inspection none).'
+    return text
 
 
 def refuse_whole_plane(
@@ -279,6 +288,8 @@ class TiledPlan:
     memory_estimate: int
     memory_limit: int
     parts: Mapping[str, int] = field(default_factory=dict)
+    workers_asked: int = 0
+    cache_asked: int = 0
 
     def execution(self) -> dict[str, Any]:
         """Return the execution record of this plan (never part of an identity, TM2)."""
@@ -289,6 +300,9 @@ class TiledPlan:
             "halos": dict(self.halos),
             "passes": self.passes,
             "workers": self.workers,
+            "workers_asked": self.workers_asked or self.workers,
+            "reader_cache": self.parts["reader cache"],
+            "reader_cache_asked": self.cache_asked or self.parts["reader cache"],
             "memory_estimate": self.memory_estimate,
             "memory_limit": self.memory_limit,
         }
@@ -305,7 +319,7 @@ def tiled_plan(
     reads: Mapping[str, int],
     memory_limit: int,
 ) -> TiledPlan:
-    """Return the tiled route's memory plan, refusing it over ``memory_limit`` (TM8 b, d).
+    """Return the tiled route's memory plan, which may be over ``memory_limit`` (TM8 d, TM9).
 
     ``reads`` holds, from the headers, the largest working memory of one window read for the
     bands (``"band"``), the per-pixel windows (``"block"``) and the written output's bands
@@ -317,8 +331,6 @@ def tiled_plan(
     ------
     TiledRuleRefused
         ``window_size``, for a window of :data:`MAX_WINDOW_PIXELS` or more.
-    TiledMemoryRefused
-        ``memory``, for a plan over ``memory_limit``.
     """
     image = reads.get("image", "the image")
     height, width = shape
@@ -359,21 +371,77 @@ def tiled_plan(
     )
     # Three ordered passes for the source digest (the first also counts v2's histogram), then
     # the computing pass; the written output is re-read once more.
-    plan = TiledPlan(
+    return TiledPlan(
         shape, tile, sub_window, dict(halos), workers, 4, rows, blocks, estimate, memory_limit,
         parts,
     )  # fmt: skip
-    if estimate > memory_limit:
-        terms = ", ".join(f"{name} {format_bytes(size)}" for name, size in parts.items() if size)
-        raise refuse_tiled(
-            "memory",
-            image=image,
-            detail=f"about {format_bytes(estimate)} with {workers} worker(s), tiles of {tile} px "
-            f"and halos up to {halo} px ({terms}), over the budget of "
-            f"{format_bytes(memory_limit)}; the tile size is never lowered to fit",
-            pictures=bool(parts["inspection"]),
-        )
-    return plan
+
+
+def fitted_plan(
+    shape: tuple[int, int],
+    halos: Mapping[str, int],
+    *,
+    white: bool,
+    tile: int,
+    sub_window: int,
+    workers: int,
+    reads: Mapping[str, int],
+    memory_limit: int,
+) -> TiledPlan:
+    """Return the plan within ``memory_limit``, or refuse it (TM8 b); the mask is the same.
+
+    A plan (:func:`tiled_plan`, its arguments) over the budget is made to fit by two things that
+    change the time only: the source reader's cache is made smaller, down to a quarter of
+    ``reads["cache"]`` (less, and every worker decodes the same pieces again and again); then one
+    worker fewer is tried, again from the full cache. The last worker may go without a cache. The
+    budget, the tiles and the pictures asked for are never changed. The plan records what was
+    asked (``workers_asked``, ``cache_asked``).
+
+    Raises
+    ------
+    TiledMemoryRefused
+        ``memory``, when one worker without a cache does not fit: the refusal starts with the
+        ``--memory-limit`` to type.
+    """
+    asked = reads["cache"]
+    planned = partial(tiled_plan, shape, halos, white=white, tile=tile, sub_window=sub_window,
+                      memory_limit=memory_limit)  # fmt: skip
+    for count in range(workers, 0, -1):
+        plan = planned(workers=count, reads=reads)
+        least = min(asked, 1 if count == 1 else math.ceil(asked / 4))
+        cache = min(asked, asked - (plan.memory_estimate - memory_limit))
+        if cache >= least:
+            plan = planned(workers=count, reads={**reads, "cache": cache})
+            return replace(plan, workers_asked=workers, cache_asked=asked)
+    need = plan.memory_estimate - asked + 1
+    parts = {**plan.parts, "reader cache": 0}
+    terms = ", ".join(f"{name} {in_mib(size)}" for name, size in parts.items() if size)
+    raise refuse_tiled(
+        "memory",
+        image=reads.get("image", "the image"),
+        detail=f"it needs {in_mib(need)} with one worker and no read cache, over the memory limit "
+        f"of {in_mib(memory_limit)}: {terms}; tiles stay {plan.tile} px, never made smaller to fit",
+        advice=_advice(need, memory_limit, plan.parts["inspection"]),
+    )
+
+
+def in_mib(size: int) -> str:
+    """Return a size in whole MiB, rounded up, so that a need never reads as its limit."""
+    return f"{math.ceil(size / 2**20):,} MiB"
+
+
+def fitted_words(execution: Mapping[str, Any]) -> str:
+    """Return how the tiled route ran, for the user: its workers and what was lowered to fit."""
+    workers, asked = execution["workers"], execution["workers_asked"]
+    text = f"with {workers} worker{'' if workers == 1 else 's'}"
+    cache, cache_asked = execution["reader_cache"], execution["reader_cache_asked"]
+    lowered = [f"{asked} workers asked for"] if workers < asked else []
+    if cache < cache_asked:
+        lowered.append(f"read cache {in_mib(cache)}, not {in_mib(cache_asked)}")
+    if not lowered:
+        return text
+    limit = in_mib(execution["memory_limit"])
+    return f"{text} to stay within the memory limit of {limit} ({'; '.join(lowered)})"
 
 
 def inspection_bytes(shape: tuple[int, int], *, inspection: bool) -> int:

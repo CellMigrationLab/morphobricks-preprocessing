@@ -100,13 +100,18 @@ def _stain(
 def _excluded(sums: Sums, names: tuple[str, ...]) -> KeyedThumbnail:
     """Return the picture of what the mask leaves out: the rule's components ``names``."""
     overlaps = ("Overlaps: empty space on top, then red blood cells.",) if len(names) > 1 else ()
+    specks = (
+        "Specks the rule ignores are kept."
+        if len(names) > 1
+        else "Small gaps kept, specks left out."
+    )
     words = Key(
         "What the mask leaves out",
         (
             "Outlined: mostly left out, so not analysed.",
             "Paler tint, no outline: at least partly left out.",
             *overlaps,
-            "Green channel. Specks the rule ignores are kept.",
+            "Green channel. " + specks,
         ),
     )
     regions = []

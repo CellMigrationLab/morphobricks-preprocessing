@@ -50,11 +50,11 @@ from .he_tissue_tiled import (
     TiledRouteRefused,
     band_rows,
     choose_route,
+    fitted_plan,
     inspection_bytes,
     refuse_tiled,
     refuse_whole_plane,
     tiled_halos,
-    tiled_plan,
     whole_plane_estimate,
 )
 from .he_tissue_tiles import (
@@ -156,7 +156,11 @@ def he_tissue_mask(
 def _planned_tiles(
     run: RunInputs, ready: Prepared, memory_limit: int, geometry: TileGeometry
 ) -> tuple[TiledPlan, RunWindowReader]:
-    """Plan the tiled route from the rule record and the headers; refuse it before any read."""
+    """Plan the tiled route from the rule record and the headers; refuse it before any read.
+
+    The plan may take a smaller read cache and fewer workers than asked, to stay within
+    ``memory_limit`` (:func:`.he_tissue_tiled.fitted_plan`).
+    """
     found, record = ready.found, ready.record
     image = found.relative_path
     halos = tiled_halos(record, image=image)
@@ -174,7 +178,7 @@ def _planned_tiles(
     pictures = inspection_bytes(shape, inspection=inspect)
     try:  # the reader is closed on every refusal or error once it is open
         reads = _largest_reads(reader, shape, ids, geometry)
-        plan = tiled_plan(
+        plan = fitted_plan(
             shape,
             halos,
             white=estimates_white(record),
@@ -184,6 +188,10 @@ def _planned_tiles(
             reads={**reads, "cache": cache, "image": image, "inspection": pictures},
             memory_limit=memory_limit,
         )
+        if plan.parts["reader cache"] < cache:  # nothing was read yet: open it with the smaller one
+            reader.close()
+            cache = plan.parts["reader cache"]
+            reader = run.window_reader(image, cache_bytes=cache, memory_limit=memory_limit)
     except BaseException as exc:
         reader.close()
         if isinstance(exc, (WindowLayoutError, WindowMemoryError)):
@@ -255,7 +263,8 @@ def _tiled_mask(
         if not found_differences:
             stored = _stored_file_difference(run, relative, plan, existing.record)
             if stored is None:
-                return _result(found.relative_path, existing.text, published=False)
+                text = existing.text
+                return _result(found.relative_path, text, published=False, glass=facts.glass)
             found_differences = [stored]
         raise collision(relative, found_differences)
     totals: list = []
@@ -293,7 +302,7 @@ def _tiled_mask(
     roll_back_pending(run.masks_root, relative)
     published(run, found, relative, staged,
               lambda: publish_file(run.masks_root, relative, write, finish))  # fmt: skip
-    return published_result(run, found.relative_path, relative)
+    return published_result(run, found.relative_path, relative, facts.glass)
 
 
 def _fractions(totals: object, pixels: int) -> dict[str, float]:

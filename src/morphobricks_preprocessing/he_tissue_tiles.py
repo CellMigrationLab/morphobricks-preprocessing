@@ -53,6 +53,7 @@ import tifffile
 from .axes import AxisMapping
 from .he_tissue_compute import window_components
 from .he_tissue_file import check_scratch, check_written, write_mask
+from .he_tissue_glass import shows_glass
 from .he_tissue_inspection import reduced_channel
 from .he_tissue_rule import (
     COMPONENT_NAMES,
@@ -82,12 +83,14 @@ BITS = {name: bit for bit, name in enumerate(COMPONENT_NAMES)}
 class SourceFacts:
     """What the source passes give: the source digest, the white and each channel reduced.
 
-    ``white`` is None for v1; ``channels`` None unless the run writes inspection pictures.
+    ``white`` and ``glass`` (:func:`.he_tissue_glass.shows_glass`) are None for v1;
+    ``channels`` None unless the run writes inspection pictures.
     """
 
     content_sha256: str
     white: tuple[float, float, float] | None
     channels: tuple[Reduced, ...] | None = None
+    glass: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -155,7 +158,8 @@ def source_passes(
                 pass
         check_unchanged(run, found, "while it was read")
     found_white = None if joint is None else white_from_histogram(joint, height * width, white)
-    return SourceFacts(digest.hexdigest(), found_white, tuple(reduced) if reduced else None)
+    glass = None if joint is None else shows_glass(joint)
+    return SourceFacts(digest.hexdigest(), found_white, tuple(reduced) if reduced else None, glass)
 
 
 class _PixelCache:

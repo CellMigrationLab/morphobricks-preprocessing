@@ -1733,7 +1733,7 @@ RGB image with a named, versioned, fixed rule whose colour maths is normalizatio
 (`docs/developer/design/he-tissue-mask.md`). `RunInputs.he_tissue_mask(fov, *, output_mask_id,
 rule="he_tissue_v3", route="auto", memory_limit=1 GiB, workers=1)` writes it and returns
 `TissueMaskResult` (`image`, `mask_id`, `path`, `line`, `published`, `reusable`, `fractions`,
-`execution`); `RunInputs.preview_he_tissue_mask(fov, *, rule="he_tissue_v3", memory_limit=1 GiB)`
+`execution`, `glass_found`, `warnings`); `RunInputs.preview_he_tissue_mask(fov, *, rule="he_tissue_v3", memory_limit=1 GiB)`
 computes it in memory and returns `TissueMaskPreview` (`E`, `H`, `od`,
 `od_floored` exactly as normalization returns them, the components, `fractions`, the rule record,
 the code identities and `white`, the white the plane was rescaled to, `None` under v1); it writes nothing. The command `tissue-mask` and the notebook card
@@ -1776,13 +1776,24 @@ measurements: their kept share is not the tissue area. Both stay offered, unchan
 white is, per channel, the median of the pixels whose `R + G + B` is at least 0.95 times the 99.9th
 percentile of `R + G + B` (the same percentile as v2's), at least 1, and the plane is rescaled to it
 as under v2. On the rescaled plane it excludes one component, `background`: `max(OD) < 0.04`,
-opened by a disk of radius 2; then pieces under 800 px removed (they stay tissue); then the
+opened by a disk of radius 2; then pieces under 800 px removed (they stay tissue), unless the
+opened background is the whole image (a very small blank image stays empty); then the
 pieces of the rest under 200 px added (they become background). `keep = not (background)`. No stain
 map takes part (`E` and `H` are still computed, for the preview and the pictures). Record: version
-3, `white.share_of_brightest` `0.95`, the clean-up step `absorb_islands_smaller_than_px`. The
+3, `white.share_of_brightest` `0.95`, the clean-up steps `fill_gaps_smaller_than_px` and
+`absorb_islands_smaller_than_px`. The
 lineage's `fractions` keep their five keys: `nuclei` and `red_cells` are 0.0, as neither is left
 out. A plane with no bare glass or empty space takes its palest tissue as glass. Areas under
 different rules are not comparable.
+
+**Warnings, never refusals.** `warnings` (on `TissueMaskResult`, `TissueMaskPreview`,
+`TissueMaskArray` and, with each image, `TissueMasks`) holds plain sentences, printed by the
+command and shown by the notebook card, also for a reused mask: when `fractions["kept"]` is at
+least 0.95 (any rule), and, under v2 and v3, when the plane shows no bare glass (`glass_found`
+False, `he_tissue_glass.shows_glass`, from the joint histogram, so the same on both routes). Glass
+is found when at least 1 % of the pixels are within 2 % of one level of `R + G + B` and each
+channel there varies by less than 4 % of its median (10th to 90th percentile), or when at least
+1 % are pure white. Neither is recorded in the lineage line, and neither changes the mask.
 
 **Inputs, refused before any pixel is read** (a `ValueError` naming the position): the position
 is resolved by its image path from `RunInputs.fovs()`, and a caller's `image_type`, axes, counts
@@ -1838,7 +1849,7 @@ The mask is then computed by core tiles of 4096 px: the per-pixel stage (rescali
 taken from the rule record (v1, v2: nuclei 16, red cells 15, background 1003 px; v3: background
 1002 px; clipped by the image
 border, never padded), and only the core written. A rule step whose reach is not in the reach
-table, a plan over `memory_limit`, a source layout the window reader cannot plan, or a context
+table, a plan that cannot be made to fit `memory_limit` (below), a source layout the window reader cannot plan, or a context
 window, grid window or band of 2^51 pixels or more is refused (`TiledRuleRefused`,
 `TiledMemoryRefused`, `TiledLayoutRefused`, `reason` `rule_step`, `memory`, `layout` or
 `window_size`), never approximated. The source fingerprint is checked before the first pass,
@@ -1854,8 +1865,13 @@ histograms (the sum and one band's) and their counting buffer, the source reader
 the bookkeeping, a fixed 1 KiB for each grid window, core tile and band (their bounds, floored
 counts and digests). The bookkeeping grows with the plane's area, so the plan does too, slowly
 (about 12 MB for a 120 000 x 90 000 px plane); it is counted from the header, never left out.
-The constants are measured, not guessed: `tools/benchmark_tissue_tiles.py --stages` measured
-the per-pixel stage at 89.07, the clean-up at 13.0 and the whole-plane rule at 89.02 bytes per
+A plan over `memory_limit` is made to fit without changing the mask (`he_tissue_tiled.fitted_plan`):
+the source reader's cache (asked: what the image needs, at most an eighth of the budget) is made
+smaller, down to a quarter; then one worker fewer is tried, again from the full cache; the last
+worker may go without a cache. The budget is never raised, nor the tile size or the pictures
+changed. What still does not fit is refused, the message starting with the `--memory-limit` that
+is enough. The constants are measured, not guessed: `tools/benchmark_tissue_tiles.py --stages` measured
+the per-pixel stage at 89.07, the clean-up at 13.0 (v2; v3: 14.0) and the whole-plane rule at 89.02 bytes per
 pixel; the plan uses `b_pixel = 96`, `b_clean = 16` and, for the whole-plane route, 112 bytes per
 pixel (`he_tissue_tiled.B_PIXEL`, `B_CLEAN`, `B_WHOLE`). The clean-up's piece sizes are at most
 one `int64` per 2 x 2 pixels (the most 8-connected pieces a map can hold), within `b_clean`. A
@@ -1872,8 +1888,8 @@ tiled one is published, its stored header is checked against the plan (one page,
 layout is not the mask, even when its planned rectangle holds the same bytes. The inspection
 thumbnail makes the same check. `workers` threads compute tiles on the tiled route; the output does not depend on
 them. `TissueMaskResult.execution` records the route (`route`, `chosen_by`, `memory_estimate`,
-`memory_limit`; on the tiled route also `tile`, `sub_window`, `halos`, `passes`, `workers` and
-`whole_plane_estimate`); nothing about the route is written beside the mask. The preview is
+`memory_limit`; on the tiled route also `tile`, `sub_window`, `halos`, `passes`, `workers`, `workers_asked`,
+`reader_cache`, `reader_cache_asked` and `whole_plane_estimate`); nothing about the route is written beside the mask. The preview is
 whole-plane only and refuses a plane whose whole-plane plan is over `memory_limit`, naming the
 written mask's inspection thumbnail (`he_tissue_thumbnail.tissue_mask_thumbnail(run, result)`,
 the ADR 0015 rendering of the mask read by windows, a `Thumbnail` whose `png` is the picture) as

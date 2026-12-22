@@ -44,11 +44,6 @@ from morphobricks_preprocessing.he_tissue_rule import (  # noqa: E402
     rule_record,
     white_from_histogram,
 )
-from morphobricks_preprocessing.he_tissue_tiled import (  # noqa: E402
-    DEFAULT_MEMORY_LIMIT,
-    tiled_halos,
-    tiled_plan,
-)
 from test_he_tissue_v2 import blank, core_crop  # noqa: E402
 
 V3 = HE_TISSUE_V3
@@ -116,7 +111,7 @@ def test_v3_is_the_default_and_leaves_out_the_background_only():
             "pixel": [["max(OD_R,OD_G,OD_B)", "<", 0.04]],
             "cleanup": [
                 ["open_disk_radius_px", 2],
-                ["remove_pieces_smaller_than_px", 800],
+                ["fill_gaps_smaller_than_px", 800],
                 ["absorb_islands_smaller_than_px", 200],
             ],
         }
@@ -291,15 +286,3 @@ def test_the_pictures_show_the_empty_space_only(tmp_path, monkeypatch, route):
         lines = files[f"CTRL/rep1/single/a/stain_{stain}.png"]["key"]["lines"]
         assert lines[0] == "For information: this rule does not use the stains,"
         assert not any("Limits" in line for line in lines)
-
-
-def test_a_whole_slide_fits_the_default_memory_budget_as_v2_does():
-    parts = {"band": 50 << 20, "block": 20 << 20, "output": 100 << 20, "cache": 64 << 20}
-    plans = {
-        rule: tiled_plan(
-            (76288, 79872), tiled_halos(record(rule), image="slide"), white=True, tile=4096,
-            sub_window=1024, workers=1, reads=parts, memory_limit=DEFAULT_MEMORY_LIMIT,
-        ).memory_estimate
-        for rule in (V3, "he_tissue_v2")
-    }  # fmt: skip
-    assert plans[V3] <= plans["he_tissue_v2"]

@@ -63,6 +63,7 @@ from morphobricks_normalization import stain
 from .code_identity import code_identity
 from .he_tissue_compute import PRESET, PRESET_VERSION, SOURCE_AXES, colour_maths
 from .he_tissue_file import check_written, publish_mask
+from .he_tissue_glass import shows_glass, tissue_warnings
 from .he_tissue_inspection import check_ready, published, stage, whole_plane_pictures
 from .he_tissue_reuse import (
     collision,
@@ -77,6 +78,7 @@ from .he_tissue_rule import (
     RULES,
     TissueComponents,
     estimates_white,
+    joint_histogram,
     measured_pixels,
     plane_white,
     rule_record,
@@ -145,13 +147,17 @@ class TissueMaskResult:
         How this call computed (or found) the mask, never part of its identity (Spec ADR 0005
         TM2): ``route`` (``"whole_plane"`` or ``"tiled"``), ``chosen_by``, the memory estimate
         and budget and, for the tiled route, the tile and per-pixel window sizes, the halos,
-        the passes and the workers.
+        the passes, the workers and the read cache used and asked for (``workers_asked``,
+        ``reader_cache_asked``: :func:`.he_tissue_tiled.fitted_plan` lowers them to fit).
     inspection
         The folder of the pictures this call wrote, relative to the masks folder
         (Spec ADR 0015 I1; :mod:`.he_tissue_inspection`), or None (``"none"``, or a reused mask).
     inspection_note
         For a reused mask written with another ``inspection``: the sentence that says it keeps
         the inspection it was written with; else None.
+    glass_found
+        Whether the image shows bare glass (:func:`.he_tissue_glass.shows_glass`); None for a
+        rule that does not look for it (v1). Found again by each call, never recorded.
     """
 
     image: str
@@ -165,6 +171,12 @@ class TissueMaskResult:
     execution: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
     inspection: str | None = None
     inspection_note: str | None = None
+    glass_found: bool | None = None
+
+    @property
+    def warnings(self) -> tuple[str, ...]:
+        """What to look at before using the mask (:func:`.he_tissue_glass.tissue_warnings`)."""
+        return tissue_warnings(self.fractions, self.glass_found)
 
     @property
     def record(self) -> dict:
@@ -196,6 +208,8 @@ class TissueMaskPreview:
         The two code identities; ``reusable`` is True only when both are verified.
     white
         The white ``E``, ``H`` and ``od`` were measured against (v2, v3), or ``None`` (v1: 255).
+    glass_found
+        As :attr:`TissueMaskResult.glass_found`.
     """
 
     image: str
@@ -209,6 +223,12 @@ class TissueMaskPreview:
     rule: Mapping[str, Any]
     code: Mapping[str, Mapping[str, object]]
     white: tuple[float, float, float] | None = None
+    glass_found: bool | None = None
+
+    @property
+    def warnings(self) -> tuple[str, ...]:
+        """As :attr:`TissueMaskResult.warnings`."""
+        return tissue_warnings(self.fractions, self.glass_found)
 
     @property
     def reusable(self) -> bool:
@@ -422,6 +442,7 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
     """
     found, relative = ready.found, ready.relative
     computed = _compute(run, found, ready.record, memory_limit)
+    glass = computed.preview.glass_found
     line = _lineage_record(ready.planned, computed)
     existing = ready.existing
     if existing is not None:
@@ -433,7 +454,7 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
             except (OSError, ValueError) as exc:
                 raise collision(relative, [f"the stored file ({exc})"]) from None
             if _digest_of(target, existing.record):
-                return _result(found.relative_path, existing.text, published=False)
+                return _result(found.relative_path, existing.text, published=False, glass=glass)
             found_differences = ["the stored file's pixels (output content_sha256)"]
         raise collision(relative, found_differences)
     keep = computed.preview.components.keep
@@ -443,10 +464,12 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
     output = keep.astype(np.uint8)
     published(run, found, relative, staged,
               lambda: publish_mask(run.masks_root, relative, output, line))  # fmt: skip
-    return published_result(run, found.relative_path, relative)
+    return published_result(run, found.relative_path, relative, glass)
 
 
-def published_result(run: RunInputs, image: str, relative: str) -> TissueMaskResult:
+def published_result(
+    run: RunInputs, image: str, relative: str, glass: bool | None
+) -> TissueMaskResult:
     """Return the result of an output this call published, from its line as stored."""
     folder = run.masks_root / relative.split("/", 1)[0]
     text = next(
@@ -454,7 +477,7 @@ def published_result(run: RunInputs, image: str, relative: str) -> TissueMaskRes
         for item in published_lines(run.masks_root, folder)
         if item.output_path == relative
     )
-    return _result(image, text, published=True)
+    return _result(image, text, published=True, glass=glass)
 
 
 def _compute(run: RunInputs, found: Fov, record: Mapping[str, Any], memory_limit: int) -> _Computed:
@@ -478,7 +501,8 @@ def rule_on_plane(
     computation, never a copy. The caller has checked the plane and the rule
     (:func:`current_rule`). ``image`` labels the plane in the result.
     """
-    white = plane_white(pixels, record)
+    joint = joint_histogram(pixels) if estimates_white(record) else None
+    white = plane_white(joint, record)
     E, H, od, od_floored = colour_maths(measured_pixels(pixels, white))
     components = tissue_components(E, H, od, record)
     fractions = {**components.fractions(), "od_floored": od_floored}
@@ -494,6 +518,7 @@ def rule_on_plane(
         rule=MappingProxyType(record),
         code=code_identities(),
         white=white,
+        glass_found=None if joint is None else shows_glass(joint),
     )
 
 
@@ -549,7 +574,7 @@ def _lineage_record(planned: Mapping[str, Any], computed: _Computed) -> dict:
     return {key: found[key] for key in BM15_LINE_KEYS}
 
 
-def _result(image: str, text: str, *, published: bool) -> TissueMaskResult:
+def _result(image: str, text: str, *, published: bool, glass: bool | None) -> TissueMaskResult:
     """Return the result of one call from its lineage line as stored."""
     record = json.loads(text)
     return TissueMaskResult(
@@ -560,4 +585,5 @@ def _result(image: str, text: str, *, published: bool) -> TissueMaskResult:
         published=published,
         reusable=record["reusable"],
         fractions=MappingProxyType(record["fractions"]),
+        glass_found=glass,
     )

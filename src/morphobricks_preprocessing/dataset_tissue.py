@@ -28,7 +28,7 @@ from pathlib import Path
 
 from .dataset_scan import path_list
 from .he_tissue_rule import DEFAULT_RULE, RULES, component_names
-from .he_tissue_tiled import AUTO, ROUTES, RouteChoice
+from .he_tissue_tiled import AUTO, ROUTES, RouteChoice, fitted_words
 from .inspection_inventory import MODES as INSPECTION_MODES
 from .inspection_inventory import THUMBNAILS
 from .plane_errors import PlaneReadError
@@ -83,6 +83,11 @@ class TissueMasks:
     def empty(self) -> tuple[str, ...]:
         """The images whose mask kept no pixel (inspect them)."""
         return tuple(r.image for r in self.written if r.fractions["kept"] == 0)
+
+    @property
+    def warnings(self) -> tuple[tuple[str, str], ...]:
+        """Each ``(image, what to look at)`` before using the masks; empty when all is well."""
+        return tuple((r.image, text) for r in self.written for text in r.warnings)
 
 
 def check_prerequisites(run: RunInputs, images: Iterable[str], rule: str) -> str | None:
@@ -273,6 +278,7 @@ __all__ = [
     "TissueMasksRefused",
     "check_prerequisites",
     "component_names",
+    "fitted_words",
     "generate_tissue_masks",
     "image_refusal",
     "tissue_mask_picture",

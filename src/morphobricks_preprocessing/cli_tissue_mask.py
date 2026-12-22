@@ -35,6 +35,7 @@ from .dataset_tissue import (
     RouteChoice,
     TissueMasks,
     TissueMasksRefused,
+    fitted_words,
     generate_tissue_masks,
 )
 from .printed_commands import by_hand_text, quote_word
@@ -62,9 +63,12 @@ def add_tissue_mask_parser(commands: argparse._SubParsersAction) -> argparse.Arg
         "(provisional rule; needs the he-mask extra)",
         description="""\
 Create a binary region mask for each selected 8-bit RGB H&E image in a
-completed preprocessing run. A provisional fixed rule attempts to exclude
-nuclei, red blood cells and empty background. Inspect the masks before you use
-them.
+completed preprocessing run. A provisional fixed rule keeps all tissue and
+leaves out empty glass. (For fibre measurements, --rule he_tissue_v2 also leaves
+out nuclei and red blood cells.) Inspect the masks before you use them.
+
+The step is optional: without it, no tissue mask is used, and you can use a mask
+of your own instead.
 
 Requires:
   8-bit RGB images (three colour channels), one depth plane and one time point
@@ -139,8 +143,9 @@ def _with_route(tissue: argparse.ArgumentParser) -> argparse.ArgumentParser:
         type=parse_threads,
         default=1,
         metavar="N",
-        help="threads computing the tiles of the tiled route (default 1); each needs its own "
-        "share of --memory-limit. Does not change the masks",
+        help="threads computing the tiles of the tiled route (default 1). Each needs about "
+        "700 MiB more; fewer are used, and the command says so, when --memory-limit does not "
+        "hold them all. Does not change the masks",
     )
     tissue.add_argument(
         "--inspection",
@@ -249,8 +254,11 @@ def _image_line(image: str, result: object) -> str:
             if result.published
             else f"; reused; checked on the {route} route"
         )
+    if "workers" in result.execution:
+        line += f" {fitted_words(result.execution)}"
     line += _pictures(result)
-    return line if result.reusable else f"{line}; {NOT_REUSED}"
+    line = line if result.reusable else f"{line}; {NOT_REUSED}"
+    return "\n".join([line, *(f"  Warning: {text}" for text in result.warnings)])
 
 
 def _pictures(result: object) -> str:

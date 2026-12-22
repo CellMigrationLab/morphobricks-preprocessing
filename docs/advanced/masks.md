@@ -263,11 +263,23 @@ change it.
 - It is a **fixed rule**, not a trained segmentation. All the rules are provisional and may be
   replaced in a later version; the rule is recorded with each mask. Its sizes are **in pixels**:
   the same rule on images of another magnification leaves out pieces of another physical size.
-- **What `he_tissue_v3` gets wrong.** It needs some bare glass (or an empty lumen) in the image: in
-  an image that is tissue from edge to edge the palest tissue is taken as glass, so check the
-  "kept" share. Pen marks, dust, hairs, cover-slip edges and other dirt larger than 200 pixels are
-  kept as tissue, because they are darker than the glass. Very pale stroma is lost in places,
-  gaps under 800 pixels are counted as tissue, and out-of-focus edges can be a few pixels too wide.
+- **What the rule cannot do.** Look at these masks before you use them, or draw your own:
+    - **Images without bare glass.** The rule needs some empty glass (or an empty lumen) to compare
+      with. In an image that is tissue from edge to edge, the palest tissue is taken as glass and
+      left out.
+    - **Uneven light.** Where the light varies by about 8 % or more across the image, part of the
+      darker glass is kept as tissue; at 15 % this happens in most images.
+    - **Narrow gaps.** Gaps and lumens under 800 pixels count as tissue, and so can narrow empty
+      spaces between fibres or cells.
+    - **A white border or strong glare.** Pixels brighter than the glass can be taken as the glass;
+      the real glass is then kept. Crop the border before you make the masks.
+- **Warnings.** The mask is always written, but `tissue-mask` (and the notebook card, and
+  `warnings` on the Python results) warns you when 95 % or more of the image is kept, and when no
+  clear area of bare glass was found. The second warning is a check on the colours in the image: it
+  can miss an image without glass, and it can also appear when there is glass of uneven colour.
+- **Dirt and faint tissue.** Pen marks, dust, hairs, cover-slip edges and other dirt larger than 200 pixels are
+  kept as tissue, because they are darker than the glass. Very pale stroma is lost in places, and
+  out-of-focus edges can be a few pixels too wide.
 - The optical densities, and the stain maps shown in the pictures, are computed by the
   normalization brick.
 - `--image PATH` (repeatable) writes only those images; by default every image of a unit
@@ -302,7 +314,8 @@ change it.
     area is mostly left out. A paler tint without an outline is at least partly left out: on a
     slide, one point can hold both kept and left-out pixels, so scattered nuclei look pale
     rather than outlined. Where areas overlap, empty space is drawn on top, then red blood
-    cells, then nuclei. Specks the rule ignores are kept in the mask. For the exact pixels,
+    cells, then nuclei. `he_tissue_v3` keeps gaps under 800 pixels and leaves out specks under 200
+    pixels; `he_tissue_v2` and `he_tissue_v1` keep the specks they ignore. For the exact pixels,
     open the mask itself.
 
   That is nine pictures an image, usually 3 to 6 MB together. `--inspection none` (Python
@@ -345,10 +358,15 @@ change it.
   `--route tiled` chooses one; a route that cannot run (over the memory budget, or a file the
   tiled reader cannot read by windows) is refused, naming the other, and never switches by
   itself. `--memory-limit SIZE` (for example `4GiB`) raises the budget, for example to compute
-  at once a large image that cannot be read by windows. The budget bounds the computation's
+  at once a large image that cannot be read by windows. **An ordinary slide needs no option:** to
+  stay within the budget the tiled route first makes its read cache smaller, then uses fewer
+  workers than you asked for, and the command says so. It never uses more memory than the budget
+  by itself, and the mask is the same. If that is still not enough, the refusal starts with the
+  `--memory-limit` to type. The budget bounds the computation's
   working memory, not the whole process: Python and its libraries (about 300 MiB) come on top.
   `--workers N` computes tiles in `N`
-  threads (in Python, `route=RouteChoice(...)` of `dataset_tissue`). The command prints the route each image was computed on (for a mask already saved
+  threads, each needing about 700 MiB more of the budget: for 4 on a whole slide, add
+  `--memory-limit 4GiB` (in Python, `route=RouteChoice(...)` of `dataset_tissue`). The command prints the route each image was computed on (for a mask already saved
   and reused, the route it was checked on); it is not written beside the mask. A saved mask
   whose file is not laid out as written (another size, dtype, compression, strips or tiling) is not
   reused on either route: the command refuses it as a different mask. The preview reads the whole image, so it refuses a whole slide: write the mask instead.

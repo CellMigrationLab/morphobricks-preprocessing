@@ -294,11 +294,25 @@ given to the tissue, tissue pieces under 200 px to the glass. Differences from v
   colour, decides. At 0.90 and below the set takes in pale stroma (2B_G3) and tissue is lost.
 
 It is one threshold per pixel after a per-image white, so it uses the existing functions (the joint
-histogram, `rescale_to_white`, `optical_density`, the clean-up, both routes). The only new step is
-`absorb_islands_smaller_than_px`, the existing piece removal on the complement, with the same reach. The
-glass limit is 800 px, not v2's 1000, so that the two steps together reach no further than v2's
-clean-up (1002 px, against 1003): with 1000, a whole slide needed about 1.1 GiB by tiles and the
-default budget of 1 GiB refused it.
+histogram, `rescale_to_white`, `optical_density`, the clean-up, both routes). Two steps are new:
+`absorb_islands_smaller_than_px`, the existing piece removal on the complement, and
+`fill_gaps_smaller_than_px`, the existing piece removal except on a mask that is glass everywhere
+(without it a blank image under 800 px, such as 20 x 20, came out as all tissue). Both reach as far
+as the piece removal. The all-glass case is exact on tiles: a context window under 800 px is the
+whole plane, as the halo is 1002 px. The glass limit is 800 px, not v2's 1000, so that the steps
+together reach no further than v2's clean-up (1002 px, against 1003) and need no more memory.
+
+**Memory on whole slides (December 2026).** The two public slides did not fit the default budget of
+1 GiB by tiles, even with one worker and under v2: the plan was 16 and 19 MiB over it, because the
+inspection pictures and a read cache of 128 MiB came on top of the worker's 670 MiB. The plan now
+shrinks the cache first, then takes fewer workers (contract §15.3); it never raises the budget.
+
+**The two warnings.** `he_tissue_glass` looks for bare glass in the joint histogram: a narrow peak
+whose colour hardly varies. On 512 x 512 crops of the seven cores and two slides, compared with
+the whole image's mask, it found no glass in 60 of the 62 crops with at most 1 % glass, and
+warned of 12 of the 410 with more than 30 %. Of the crops where v3 loses more than 5 points of
+tissue it warned in 65 of 88. All nine whole images show glass. The share kept is warned of from
+95 %: no crop with more than 10 % glass reached it.
 
 **Measured** on the seven cores (2048 x 2048). "Dark" is red under 80. "Tissue" and "glass" are a
 reference **drawn by hand by the author of the rule** (Claude) as polygons on eight 512 x 512 crops,
@@ -309,7 +323,7 @@ signal (collagen, a separate image of the same core) that the mask keeps.
 | Rule | Kept, by core (1B_D9, 1B_F3, 2B_A6, 2B_E9, 2B_G3, 2B_G5, 2B_H2) | Dark pixels kept | Tissue kept | Glass kept | SHG kept | Pieces, 7 cores |
 | --- | --- | --- | --- | --- | --- | --- |
 | `he_tissue_v2` | 47, 53, 44, 7, 30, 41, 38 % | 0.2-9.4 % | 56.0 % | 0.24 % | 72 % | 8212 |
-| `he_tissue_v3` | 60, 73, 66, 16, 65, 61, 65 % | 100 % | 97.6 % | 0.37 % | 96 % | 126 |
+| `he_tissue_v3` | 60, 73, 66, 16, 65, 61, 65 % | 100 % (all but 13 pixels in 2B_G5) | 97.6 % | 0.37 % | 96 % | 126 |
 | Otsu, grey level | 47, 67, 33, 11, 18, 24, 39 % | 100 % | 70.7 % | 0.12 % | 59 % | 12827 |
 | Otsu, saturation | 23, 35, 12, 9, 12, 21, 34 % | 99.6-100 % | 53.2 % | 0.06 % | 36 % | 24887 |
 | Otsu, mean OD | 11, 20, 12, 8, 5, 15, 30 % | 99.9-100 % | 36.1 % | 0.01 % | 19 % | 17440 |
@@ -320,6 +334,8 @@ taken. CLAM's fixed saturation threshold (after the white correction) kept 88.8 
 
 **Known faults.** Very pale stroma still has holes (the upper middle of 2B_G3, the left edge of
 2B_H2); thin walls between fat cells are partly lost; gaps and lumens under 800 px count as tissue.
+Uneven light keeps glass: a linear fall of 15 % across the image added 12 to 29 points to the kept
+share of the nine test images (8 %: up to 3 points).
 Hairs, dust over 200 px and cover-slip dirt are kept (CMU-1), and so would be **pen marks**: no test
 image has any, so no pen rule was written. A plane without bare glass takes its palest tissue as
 glass. Glare more than 5 % brighter than the glass, over more than 0.1 % of the plane, is taken as the
