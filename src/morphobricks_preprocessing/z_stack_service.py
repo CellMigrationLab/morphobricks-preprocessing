@@ -1,0 +1,83 @@
+"""What an interface needs to ask about Z-stacks before a run: found, cost, and the next tool.
+
+One place for the notebook's card (:mod:`.notebook_z_stacks`); no pixel is read. The cost is
+:mod:`.volume_estimate`'s arithmetic from the headers the folder check bound, and a next tool is
+checked as the run checks it (:func:`.consumer_check.first_check`).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+
+from .axes import AxisReview
+from .consumer_check import first_check, run_state
+from .consumer_discovery import discover
+from .consumer_request import ConsumerRequest
+from .planes import PlaneReadError, plane_layout
+from .run.preflight import Preflight, fit_calibration
+from .validation import ValidationIssue, plural
+from .volume_estimate import estimate_lines, estimate_volumes
+
+
+def stack_depths(pre: Preflight, review: AxisReview) -> dict[str, int]:
+    """Return the depth slices of each image that has several, under its own roles."""
+    found = {}
+    for entry in pre.metadata.files:
+        mapping = review.file_mappings.get(entry.relative_path)
+        dim = None if mapping is None else mapping.index_of("Z")
+        if dim is not None and int(entry.shape[dim]) > 1:
+            found[entry.relative_path] = int(entry.shape[dim])
+    return found
+
+
+def found_words(depths: Mapping[str, int], images: int) -> str:
+    """Return what was found: ``4 Z-stacks of 5 to 9 Z planes, and 2 plane images``."""
+    few, many = min(depths.values()), max(depths.values())
+    planes = f"{few}" if few == many else f"{few} to {many}"
+    flat = images - len(depths)
+    rest = f", and {plural(flat, 'plane image')}" if flat else ""
+    return f"{plural(len(depths), 'Z-stack')} of {planes} Z planes{rest}"
+
+
+def reading_cost(
+    pre: Preflight, review: AxisReview, paths: Iterable[str], memory_limit: int | None
+) -> tuple[list[str], str]:
+    """Return what reading the Z-stacks once will take, one line each, and what is left out.
+
+    An image whose stored parts cannot be read is left out: the run names it.
+    """
+    stacks, left = [], 0
+    for path in paths:
+        mapping, bound = review.file_mappings[path], pre.header_fingerprints.get(path)
+        try:
+            layout = plane_layout(
+                Path(pre.discovery.root) / path, mapping, memory_limit=memory_limit, measure=False
+            )
+        except PlaneReadError:
+            layout = None
+        if layout is None or bound is None:
+            left += 1
+            continue
+        stacks.append((layout, mapping, bound.size))
+    found = estimate_volumes(stacks)
+    lines = [] if found is None else estimate_lines(found)
+    return lines, f"{plural(left, 'Z-stack')} could not be estimated." if left else ""
+
+
+def next_tools() -> list[tuple[str, str]]:
+    """Return ``(name shown, ID)`` of the installed tools that say what images they take."""
+    found = discover(())
+    return [(found.consumers[name].manifest.display_name, name) for name in found.available]
+
+
+def tool_refusals(
+    tool: str, pre: Preflight, review: AxisReview, image_type: str | None
+) -> tuple[ValidationIssue, ...]:
+    """Return why ``tool`` refuses these images, as the run would say it; empty when it fits."""
+    state = run_state(fit_calibration(pre, review)[0], review, image_type)
+    issues = first_check(ConsumerRequest(tool), state).issues
+    return tuple(issue for issue in issues if issue.is_error)
+
+
+__all__ = ["found_words", "next_tools", "reading_cost", "stack_depths", "tool_refusals"]

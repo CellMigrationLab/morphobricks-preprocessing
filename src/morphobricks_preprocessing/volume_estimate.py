@@ -125,6 +125,37 @@ def estimate_volumes(
     )
 
 
+def estimate_lines(found: VolumeEstimate) -> list[str]:
+    """Return what the read check costs, in words, with what the seconds assume."""
+
+    def span(role: str, word: str) -> str:
+        low, high = found.sizes[role]
+        return plural(low, word) if low == high else f"{low} to {plural(high, word)}"
+
+    each = ", ".join((span("T", "time point"), span("Z", "Z plane"), span("C", "channel")))
+    fast, slow = (duration_words(s) for s in found.seconds)
+    return [
+        f"{plural(found.images, 'Z-stack')}, one field of view each: {each}. "
+        f"{found.planes:,} planes to read.",
+        f"Size: {format_bytes(found.stored_bytes)} stored, {format_bytes(found.decoded_bytes)} "
+        "once unpacked.",
+        f"Pieces to unpack (TIFF pages or OME-Zarr chunks): {found.decodes:,}"
+        + (
+            f", for {found.parts:,} stored: a piece that holds several planes is unpacked again "
+            "for each of them."
+            if found.decodes > found.parts
+            else "."
+        ),
+        f"Memory: about {format_bytes(found.memory)} for the largest image, for each image read "
+        "at the same time.",
+        f"Disk space while the run is not finished: up to {format_bytes(found.staging_bytes)}.",
+        f"Time: {fast if fast == slow else f'from {fast} to {slow}'}. An estimate, not a "
+        f"measurement: it assumes one image at a time, a disk that reads {SLOW[0]} to "
+        f"{FAST[0]:,} MB per second and a computer that unpacks {SLOW[1]} to {FAST[1]:,} MB per "
+        "second. A network folder or Google Drive can be much slower.",
+    ]
+
+
 def duration_words(seconds: float) -> str:
     """Return a duration rounded up, in words: ``under a minute``, ``4 minutes``, ``2 hours``."""
     if seconds < 60:

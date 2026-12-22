@@ -47,7 +47,6 @@ from .notebook_viewers import VIEW_HELP, _Viewers
 from .notebook_z_stacks import FLATTEN, TOOL_REFUSES
 from .notebook_zarr_copy import _ZarrCopyCard
 from .run import Preflight
-from .validation import has_errors
 
 AXES_INTRO = (
     "<b>Why this matters:</b> every image is cut into flat 2D planes, one per depth slice, "
@@ -346,7 +345,7 @@ class _StepsFlow(
                 else "the images are Z-stacks: choose under Z-stacks below to keep them or to "
                 "make flat copies"
             )
-        if has_errors(self._next_tool_issues()):
+        if self._next_tool_issues():
             blockers.append(TOOL_REFUSES)
         return blockers
 

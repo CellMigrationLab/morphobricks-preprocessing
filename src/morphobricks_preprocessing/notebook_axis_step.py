@@ -18,7 +18,6 @@ from .axis_check import AXIS_CHECK_CODES, ConfirmedAxes
 from .axis_review import lacking_axes, review_axes
 from .description_layouts import declared_layouts, is_heterogeneous, layout_kinds
 from .image_type import FLUORESCENCE
-from .metadata import MetadataReport
 from .notebook_axes import axis_check_html, header_marks
 from .notebook_options import IMAGE_TYPE_OPTIONS, ROLE_OPTIONS
 from .notebook_render import (
@@ -41,7 +40,7 @@ class _AxisStep:
 
     def _axis_review(
         self,
-        metadata: MetadataReport,
+        metadata: object,
         mapping: AxisMapping | ConfirmedAxes,
         *,
         missing_as_singleton: bool | None = None,

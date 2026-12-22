@@ -7,9 +7,9 @@ only the choice of an earlier run in the same output folder is taken over, and s
 route (:func:`.run.recorded.resolve_inputs`). Keeping shows, before anything is read:
 
 - what the run will and will not do with them;
-- what reading every plane once will cost (:mod:`.volume_estimate`: arithmetic from the headers);
+- what reading every plane once will cost (:mod:`.z_stack_service`: arithmetic from the headers);
 - the **next tool**: optional. The one chosen is checked against these images as the run checks it
-  (:func:`.consumer_check.first_check`), and its refusal is shown here, before the roles can be
+  (:func:`.z_stack_service.tool_refusals`), and its refusal is shown here, before the roles can be
   confirmed.
 
 :meth:`_ZStackChoice._keeps_stacks` is the one answer every axis review, the plan and the run use.
@@ -17,20 +17,11 @@ route (:func:`.run.recorded.resolve_inputs`). Keeping shows, before anything is 
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .axes import AxisReview
-from .consumer_check import first_check, run_state
-from .consumer_discovery import discover
-from .consumer_request import ConsumerRequest
 from .notebook_render import issues_brief_html
-from .planes import PlaneLayout, PlaneReadError, format_bytes, plane_layout
-from .run.preflight import fit_calibration
-from .validation import ValidationIssue, has_errors, plural
-from .volume_estimate import FAST, SLOW, VolumeEstimate, duration_words, estimate_volumes
+from .z_stack_service import found_words, next_tools, reading_cost, stack_depths, tool_refusals
 
 KEEP, FLATTEN = "keep", "flatten"
 CHOICES = [
@@ -52,39 +43,15 @@ NO_TOOL = ("Not decided: do not check", "")
 TOOL_REFUSES = "the next tool you chose does not take these images: see Z-stacks below"
 
 
-def estimate_html(found: VolumeEstimate) -> str:
-    """Return what the read check costs, in words, with what the seconds assume."""
-
-    def span(role: str, word: str) -> str:
-        low, high = found.sizes[role]
-        return plural(low, word) if low == high else f"{low} to {plural(high, word)}"
-
-    each = ", ".join((span("T", "time point"), span("Z", "Z plane"), span("C", "channel")))
-    fast, slow = (duration_words(s) for s in found.seconds)
-    lines = [
-        f"<b>{plural(found.images, 'Z-stack')}</b>, one field of view each: {each}. "
-        f"<b>{found.planes:,} planes</b> to read.",
-        f"Size: {format_bytes(found.stored_bytes)} stored, {format_bytes(found.decoded_bytes)} "
-        "once unpacked.",
-        f"Pieces to unpack (TIFF pages or OME-Zarr chunks): {found.decodes:,}"
-        + (
-            f", for {found.parts:,} stored: a piece that holds several planes is unpacked again "
-            "for each of them."
-            if found.decodes > found.parts
-            else "."
-        ),
-        f"Memory: about {format_bytes(found.memory)} for the largest image, for each image read "
-        "at the same time.",
-        f"Disk space while the run is not finished: up to {format_bytes(found.staging_bytes)}.",
-        f"Time: <b>{fast if fast == slow else f'from {fast} to {slow}'}</b>. An estimate, not a "
-        f"measurement: it assumes one image at a time, a disk that reads {SLOW[0]} to "
-        f"{FAST[0]:,} MB per second and a computer that unpacks {SLOW[1]} to {FAST[1]:,} MB per "
-        "second. A network folder or Google Drive can be much slower.",
-    ]
+def cost_html(lines: list[str], left_out: str) -> str:
+    """Return what the read check costs, in words, and what could not be estimated."""
+    text = ui.status("warn", left_out) if left_out else ""
+    if not lines:
+        return text
     return (
         "<div><b>What reading them will take</b> (worked out from the file headers; no image was "
-        "read)</div><ul>" + "".join(f"<li>{line}</li>" for line in lines) + "</ul>"
-    )
+        "read)</div><ul>" + "".join(f"<li>{html.escape(line)}</li>" for line in lines) + "</ul>"
+    ) + text
 
 
 class _ZStackChoice:
@@ -96,7 +63,7 @@ class _ZStackChoice:
         self._z_adopting = False
         self._z_taken_over = False  # the choice shown is the earlier run's
         self._z_shown: tuple | None = None
-        self._tool_checked: tuple[tuple, tuple[ValidationIssue, ...]] | None = None
+        self._tool_checked: tuple[tuple, tuple] | None = None
         self.z_choice = widgets.RadioButtons(
             options=CHOICES, value=None, layout=widgets.Layout(width="99%")
         )
@@ -148,18 +115,11 @@ class _ZStackChoice:
         if not self._z_adopting and self.preflight is not None and self.confirmed_mapping is None:
             self._mapping_changed()
 
-    def _stack_depths(self, review: AxisReview | None) -> dict[str, int]:
-        """Return each image's depth slices under its own roles, for those with several."""
-        mappings = getattr(review, "file_mappings", None) or {}
-        if self.preflight is None:
+    def _stack_depths(self, review: object) -> dict[str, int]:
+        """Return the depth slices of each image that has several (:func:`stack_depths`)."""
+        if self.preflight is None or getattr(review, "file_mappings", None) is None:
             return {}
-        found = {}
-        for f in self.preflight.metadata.files:
-            mapping = mappings.get(f.relative_path)
-            dim = None if mapping is None else mapping.index_of("Z")
-            if dim is not None and int(f.shape[dim]) > 1:
-                found[f.relative_path] = int(f.shape[dim])
-        return found
+        return stack_depths(self.preflight, review)
 
     def _kept_stacks(self) -> dict[str, int]:
         """Return the Z-stacks the run keeps, with their depth, under the confirmed roles."""
@@ -171,16 +131,10 @@ class _ZStackChoice:
 
     # What keeping means ------------------------------------------------------------------------
 
-    def _refresh_z_choice(self, review: AxisReview, depths: dict[str, int]) -> None:
+    def _refresh_z_choice(self, review: object, depths: dict[str, int]) -> None:
         """Say what was found and, when the stacks are kept, the cost and the next tool."""
-        flat = len(review.file_mappings) - len(depths)
-        few, many = min(depths.values()), max(depths.values())
-        planes = f"{few}" if few == many else f"{few} to {many}"
-        self.z_found.value = (
-            f"<div>Found: <b>{plural(len(depths), 'Z-stack')}</b> of {planes} Z planes"
-            + (f", and {plural(flat, 'plane image')}" if flat else "")
-            + ".</div>"
-        )
+        found = found_words(depths, len(review.file_mappings))
+        self.z_found.value = f"<div>Found: <b>{html.escape(found)}</b>.</div>"
         keep = self._keeps_stacks()
         ui.set_visible(self.keep_box, keep)
         if not keep:
@@ -188,49 +142,18 @@ class _ZStackChoice:
         if self._z_taken_over:
             self.z_found.value += f"<div>{TAKEN_OVER}</div>"
         self._list_next_tools()
-        key = (self._z_check, self.mapping, tuple(depths), self._memory_limit())
+        limit = self._memory_limit()
+        key = (self._z_check, self.mapping, tuple(depths), limit)
         if self._z_shown != key:  # the headers are opened once per check and roles
-            self.z_estimate.value = self._estimate_card(review, depths)
+            self.z_estimate.value = cost_html(*reading_cost(self.preflight, review, depths, limit))
             self._z_shown = key
         self.next_tool_status.value = self._next_tool_html()
-
-    def _stack_layouts(self, review: AxisReview, paths: object) -> dict[str, PlaneLayout]:
-        """Return how each Z-stack is read by the check: its planes only, nothing measured."""
-        root, layouts = Path(self.preflight.discovery.root), {}
-        for path in paths:
-            try:
-                layouts[path] = plane_layout(
-                    root / path,
-                    review.file_mappings[path],
-                    memory_limit=self._memory_limit(),
-                    measure=False,
-                )
-            except PlaneReadError:  # the run names it (unsupported_layout)
-                continue
-        return layouts
-
-    def _estimate_card(self, review: AxisReview, depths: dict[str, int]) -> str:
-        bound = self.preflight.header_fingerprints
-        layouts = self._stack_layouts(review, depths)
-        stacks = [
-            (layout, review.file_mappings[path], bound[path].size)
-            for path, layout in layouts.items()
-            if bound.get(path) is not None
-        ]
-        found = estimate_volumes(stacks)
-        text = "" if found is None else estimate_html(found)
-        if left := len(depths) - len(stacks):
-            text += ui.status("warn", f"{plural(left, 'Z-stack')} could not be estimated.")
-        return text
 
     # The next tool ---------------------------------------------------------------------------
 
     def _list_next_tools(self) -> None:
         """List the installed tools that say what images they take (Spec ADR 0009)."""
-        found = discover(())
-        options = [NO_TOOL]
-        for name in found.available:
-            options.append((found.consumers[name].manifest.display_name, name))
+        options = [NO_TOOL, *next_tools()]
         if tuple(self.next_tool.options) == tuple(options):
             return
         chosen = self.next_tool.value
@@ -245,7 +168,7 @@ class _ZStackChoice:
         """Return the ID of the next tool to check the run for, or None."""
         return (self.next_tool.value or None) if self._keeps_stacks() else None
 
-    def _next_tool_issues(self) -> tuple[ValidationIssue, ...]:
+    def _next_tool_issues(self) -> tuple:
         """Return why the chosen tool refuses these images, as the run would; empty if it fits.
 
         Checked again only when the tool, the folder check (or a pixel size), the roles or the
@@ -260,15 +183,14 @@ class _ZStackChoice:
             review = self._axis_review(pre.metadata, mapping)
             if not review.ok:
                 return ()
-            state = run_state(fit_calibration(pre, review)[0], review, kind)
-            self._tool_checked = (key, tuple(first_check(ConsumerRequest(tool), state).issues))
+            self._tool_checked = (key, tool_refusals(tool, pre, review, kind))
         return self._tool_checked[1]
 
     def _gate_items(self) -> list[tuple[bool, str]]:
         """Add the chosen next tool to what the run waits for."""
         items = super()._gate_items()
         if self._next_tool() is not None:
-            fits = not has_errors(self._next_tool_issues())
+            fits = not self._next_tool_issues()
             items.append((fits, "Choose a next tool that takes these images, or none (step 2)"))
         return items
 
@@ -282,11 +204,11 @@ class _ZStackChoice:
                 else "Choose the tool you will use next to check now that it takes these images."
             ).value
         issues = self._next_tool_issues()
-        if has_errors(issues):
+        if issues:
             return ui.status(
                 "error", "This tool does not take these images; the run would stop."
             ) + issues_brief_html(issues)
         return ui.status("ok", "This tool takes these images.")
 
 
-__all__ = ["CHOICES", "FLATTEN", "INTRO", "KEEP", "NO_TOOL", "_ZStackChoice", "estimate_html"]
+__all__ = ["CHOICES", "FLATTEN", "INTRO", "KEEP", "NO_TOOL", "_ZStackChoice", "cost_html"]
