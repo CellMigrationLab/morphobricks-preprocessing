@@ -58,7 +58,7 @@ from .mask_requests import LABELLER_CONNECTIVITY as LABELLER_CONNECTIVITY
 from .mask_requests import conversion_record as conversion_record
 from .mask_requests import mask_ids as mask_ids
 from .mask_requests import mask_uses as mask_uses
-from .mask_rules import refuse_not_instances, stale_check_message
+from .mask_rules import refuse_not_instances, stale_check_message, unchecked_message
 from .run_inputs_error import RunInputsError
 from .run_inputs_refusals import FovNotInRunError as FovNotInRunError  # re-exported
 from .run_inputs_refusals import Refusal
@@ -518,8 +518,7 @@ def unchecked_refusal(
         mask_id,
         stale_check_message(mask_id, scope)
         if stale
-        else f"The mask {mask_id!r} is not yet checked against its declared representation "
-        f"{scope}. Run the masks step on this output folder first (A_MASK_UNCHECKED).",
+        else unchecked_message(mask_id, scope),
         files,
     )
 

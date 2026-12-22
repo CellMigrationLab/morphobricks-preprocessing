@@ -40,6 +40,7 @@ __all__ = [
     "refuse_binary_values",
     "refuse_not_instances",
     "stale_check_message",
+    "unchecked_message",
 ]
 
 MASK_NOT_INSTANCES = "A_MASK_NOT_INSTANCES"
@@ -218,4 +219,19 @@ def stale_check_message(mask_id: str, scope: str) -> str:
         "masks step older than the binary value rule (Spec ADR 0005 BM11: one positive value "
         "over all the planes of a file), so it is not checked. Run the masks step again on "
         "this output folder (A_MASK_UNCHECKED)."
+    )
+
+
+def unchecked_message(mask_id: str, scope: str) -> str:
+    """Return the ``A_MASK_UNCHECKED`` message of a mask the mask step has not checked.
+
+    ``scope`` says which files, as for :func:`stale_check_message`. The message names both
+    fixes: the masks step, and, when the masks folder was moved without the experiment, a new
+    preprocessing run with ``--masks`` naming the new folder before the masks step (#813).
+    """
+    return (
+        f"The mask {mask_id!r} is not yet checked against its declared representation {scope}. "
+        "Run the masks step on this output folder first. If the masks folder was moved without "
+        "the experiment, run preprocessing again with --masks naming the new folder, then the "
+        "masks step (A_MASK_UNCHECKED)."
     )
