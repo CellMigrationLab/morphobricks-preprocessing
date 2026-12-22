@@ -69,6 +69,22 @@ def _dot(a: np.ndarray, b: np.ndarray, exact: bool = False) -> float | int:
     return found + (int(tail) if exact else float(tail))
 
 
+def bin_dot(counts: np.ndarray, values: np.ndarray) -> float:
+    """Return ``np.dot(counts, values)`` over a histogram's bins, the same for any BLAS threads.
+
+    OpenBLAS shares a dot product of more than 10,000 numbers between its threads, and the last
+    digits of the sum then depend on how many it has: another computer, or a job given fewer
+    processors, wrote another ``otsu_separation``. The product is summed here in pieces of
+    :data:`DOT_LENGTH`, in order, each too short to be shared. Up to that many bins there is one
+    piece, so the result is ``np.dot``'s to the last digit.
+    """
+    found = 0.0  # added in a loop: Python 3.12's sum() of floats rounds otherwise than 3.11's
+    for start in range(0, counts.size, DOT_LENGTH):
+        piece = slice(start, start + DOT_LENGTH)
+        found += float(np.dot(counts[piece], values[piece]))
+    return found
+
+
 @dataclass(frozen=True)
 class Window:
     """A rectangle of base pixels: rows ``y0`` to ``y1 - 1``, columns ``x0`` to ``x1 - 1``."""
