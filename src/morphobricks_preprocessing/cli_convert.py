@@ -175,7 +175,7 @@ def _add_projection_options(convert: argparse.ArgumentParser) -> None:
         "default); Z must be among the roles in --axes. The output has no Z dimension and is "
         "OME-TIFF by default, OME-Zarr with --store ome-zarr. A maximum keeps the pixel type; "
         "a 16-bit sum uses 32-bit values, a mean 64-bit floats. Masks are not projected: "
-        "masks with depth slices stop the projection",
+        "masks with depth slices give a warning and are not carried to the copies",
     )
     convert.add_argument(
         "--z-range",
