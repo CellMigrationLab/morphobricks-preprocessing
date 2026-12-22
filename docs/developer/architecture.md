@@ -21,6 +21,7 @@ ADRs are cited by number.
                                         |
         orchestration: dataset_scan  dataset_describe  dataset_check  dataset_run
                        description_service  run_request  dataset_masks  dataset_tissue
+                       dataset_field
                                         |
    +------------------------------------+---------------------------------------------+
    | 1 scan/describe   scan_dataset, describe_dataset        nothing written           |
@@ -91,6 +92,7 @@ stages are:
 | Validate | `validate_dataset` | `dataset_check`, `run.preflight`, `run.check_step` |
 | Plan | `plan_preprocessing` | `dataset_run`, `run.planned`, `run.recorded`, `run_request` |
 | Preprocess | `preprocess_dataset` | `run.pipeline`, `run.steps`, `run.rows`, `run.resume` |
+| One new image | `register_field` | `dataset_field`, composing the stages above |
 | Open | `RunInputs.open` | `run_inputs`, `run_inputs_resolve`, `sources`, `unrecorded` |
 
 `run.preflight` is pass 1 (folders and headers, no pixels) and `run.run_experiment` is pass 2;

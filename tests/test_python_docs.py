@@ -42,7 +42,7 @@ OUT = "my_experiment_MorphoBricks_Preprocessing"
 # Every marked example of every advanced page, and so every test that runs it: a new example is
 # added here. The masks and calibration examples run in their own test modules.
 DOCUMENTED = {
-    PYTHON: {"quick-start", "changing-description", "reusing"},
+    PYTHON: {"quick-start", "changing-description", "reusing", "one-field"},
     DESCRIBE: {"explicit-ids", "explicit-ids-cli", "explicit-pairing", "strict-layouts"},
     SETTINGS: {"settings-workflow", "settings-workflow-cli"},
     OUTPUTS: {"review-output"},
@@ -80,6 +80,14 @@ def test_changing_a_published_description(tmp_path, monkeypatch):
     run_python(PYTHON, "changing-description")
     published = mp.scan_dataset("my_experiment").description
     assert set(published.repeats) == {"repeat_01", "repeat_02"}
+
+
+def test_one_new_image_is_registered_as_a_run_of_its_own(tmp_path, monkeypatch):
+    registered(tmp_path, monkeypatch)
+    _ome(tmp_path / "my_experiment" / "treated" / "repeat_01" / "field_03.tif", seed=3)
+    found = run_python(PYTHON, "one-field")
+    image = "treated/repeat_01/field_03.tif"
+    assert [f.relative_path for f in found["inputs"].manifest.files] == [image]
 
 
 def test_reusing_a_registered_dataset_reads_nothing_again(tmp_path, monkeypatch):

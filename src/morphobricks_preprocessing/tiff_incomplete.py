@@ -10,6 +10,7 @@ one row of pixels after its first plane.
 
 from __future__ import annotations
 
+import os
 import struct
 
 import tifffile
@@ -43,6 +44,28 @@ def refuse_cut_stack(tif: tifffile.TiffFile, series: tifffile.TiffPageSeries) ->
             "the end of the file is missing (an interrupted copy or download, or a full disk). "
             "Copy or save it again"
         )
+
+
+def header_values_lost(path: str | os.PathLike) -> bool:
+    """Return whether the first page's header names values that lie beyond the end of the file.
+
+    Writers may put the image description (axes, channel names, pixel size) after the pixels. A
+    copy that stops there opens, with every pixel, as a plain stack: ``tifffile`` leaves such a
+    tag out and only logs it. Reads the page's list of tags, no pixels.
+    """
+    with tifffile.TiffFile(path) as tif:
+        layout, handle = tif.tiff, tif.filehandle
+        handle.seek(tif.pages.first.offset)
+        (count,) = struct.unpack(layout.tagnoformat, handle.read(layout.tagnosize))
+        entries = handle.read(count * layout.tagsize)
+        size = handle.size
+    order, wide = layout.byteorder, layout.is_bigtiff
+    entry = struct.Struct(f"{order}HHQQ" if wide else f"{order}HHII")
+    for _, kind, number, offset in entry.iter_unpack(entries):
+        length = number * struct.calcsize(tifffile.TIFF.DATA_FORMATS.get(kind, "1B"))
+        if length > layout.offsetsize and offset + length > size:
+            return True
+    return False
 
 
 def _next_page_lost(tif: tifffile.TiffFile) -> bool:

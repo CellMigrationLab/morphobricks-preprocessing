@@ -31,6 +31,9 @@ Function                    Reads                                       Writes
 :func:`preprocess_dataset`  pixels (new or changed images only)         the run's outputs
 ==========================  ==========================================  ====================
 
+:func:`register_field` registers one new image of a described, preprocessed experiment as a small
+run of its own, while others are still being acquired.
+
 After preprocessing: :func:`register_masks` (``declare-masks``), :func:`validate_masks`
 (``masks``), :func:`generate_tissue_masks` (``tissue-mask``) and :func:`segment_dataset` (the
 Cellpose notebook's batch); stated pixel sizes (:func:`calibration_entry`,
@@ -59,6 +62,7 @@ from .dataset_describe import (
     describe_dataset,
     register_dataset,
 )
+from .dataset_field import FieldRefused, RegisteredField, register_field
 from .dataset_mask_convert import MaskConversion, MasksNotConverted, convert_masks
 from .dataset_masks import (
     NO_MASKS,
@@ -147,6 +151,7 @@ __all__ = [
     "LayoutAnswer",
     "MaskAnswer",
     "MaskConversion",
+    "FieldRefused",
     "MaskDeclaration",
     "MaskRegistration",
     "MasksNotConverted",
@@ -158,6 +163,7 @@ __all__ = [
     "Projection",
     "Publication",
     "PublicationRefused",
+    "RegisteredField",
     "Removal",
     "RemovalQuestion",
     "RepeatAnswer",
@@ -176,6 +182,7 @@ __all__ = [
     "preview_conversion",
     "read_calibration",
     "register_dataset",
+    "register_field",
     "register_masks",
     "review_calibration",
     "scan_dataset",

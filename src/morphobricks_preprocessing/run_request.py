@@ -316,6 +316,19 @@ def _recorded_applied(plan: PreprocessingPlan) -> dict[str, Any]:
     return applied
 
 
+def recorded_values(plan: PreprocessingPlan) -> dict[str, Any]:
+    """Return a recorded run's settings as ``common`` values to give to another run.
+
+    ``plan.recorded`` is the run they come from, ``plan.preflight`` the images they are for (a
+    bin count holds only for the pixel type it was recorded for). Values not recorded are left
+    out, so each is the default.
+    """
+    values = {key: value for key, value in _recorded_applied(plan).items() if value is not None}
+    if "robust_quantiles" in values:  # a settings file's array
+        values["robust_quantiles"] = list(values["robust_quantiles"])
+    return values
+
+
 def _check_effective(
     given: Mapping[str, Any],
     defaults: Mapping[str, Any],
