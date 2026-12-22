@@ -516,9 +516,7 @@ def unchecked_refusal(
     return Refusal(
         "A_MASK_UNCHECKED",
         mask_id,
-        stale_check_message(mask_id, scope)
-        if stale
-        else unchecked_message(mask_id, scope),
+        stale_check_message(mask_id, scope) if stale else unchecked_message(mask_id, scope),
         files,
     )
 

@@ -1,4 +1,4 @@
-"""The ``A_MASK_UNCHECKED`` message names both fixes, in the resolver and in a single read (#813)."""
+"""The ``A_MASK_UNCHECKED`` message names both fixes, in the resolver and a single read (#813)."""
 
 from morphobricks_preprocessing.mask_rules import unchecked_message
 from morphobricks_preprocessing.run_inputs_request import unchecked_refusal

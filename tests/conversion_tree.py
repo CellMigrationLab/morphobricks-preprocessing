@@ -181,8 +181,8 @@ def unchecked(image, mask_id="TumorRegion", folder="tumor_region"):
     return (
         f"The mask {mask_id!r} is not yet checked against its declared representation for 1 of 1 "
         "files. Run the masks step on this output folder first. If the masks folder was moved "
-        "without the experiment, run preprocessing again with --masks naming the new folder, then the "
-        "masks step (A_MASK_UNCHECKED)."
+        "without the experiment, run preprocessing again with --masks naming the new folder, then "
+        "the masks step (A_MASK_UNCHECKED)."
     )
 
 
