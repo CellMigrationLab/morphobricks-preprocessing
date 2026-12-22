@@ -79,7 +79,7 @@ from .reuse import (
     recorded_generation,
 )
 from .rows import _pixel_issues, _range_issues, _row_order
-from .signal_step import FIELD, signal_step
+from .signal_step import FIELD, recorded_signal, signal_step
 from .staging import clear_staging
 from .state import RunOptions, RunState
 from .steps import (
@@ -311,6 +311,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         run = _with_mask_content(run)
         if has_errors(checked.issues):
             return _stop(run, base, None)
+    run = replace(run, signal=recorded_signal(output))  # before its report is replaced
     write_report(replace(_report(run, base), provisional=True), output)
     settings = RunSettings(
         checked.bins,
@@ -469,7 +470,6 @@ def _publish(
     execution = execution_record(workers, rows.plan, rows.workers, len(rows.read))
     output, pre, design = run.output, run.pre, run.checked.design
     records = sorted(rows.records, key=_row_order)
-    # From the rows in memory; only colour images are read again, for their tissue.
     intensity = check_intensities(records, run.inputs.intensity_settings)
     identity = check_channel_identity(intensity.summaries)  # its default limits, recorded
     intensity, signal = signal_step(run, rows, settings, intensity)

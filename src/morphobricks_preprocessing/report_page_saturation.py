@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from morphobricks_normalization.issues import SATURATED_IMAGE
 
+from .image_type import RGB
 from .intensity import SATURATED_SIGNAL
 from .report_kit import esc, table_html
 from .report_page_model import Action, PageInputs
@@ -19,6 +20,12 @@ LISTED = 10
 """Images the card names at most."""
 SHOWN = 500
 """Rows of the table at most; the histogram table has them all."""
+
+
+GLASS = (
+    "These are colour images: their pixels at the highest value are the bare, white glass. That "
+    "says nothing about the stains, and no image is flagged for it."
+)
 
 
 def _shares(inputs: PageInputs) -> tuple[list[tuple[float, str, str]], int]:
@@ -46,13 +53,15 @@ def percent(share: float) -> str:
     """Return a share as a percentage that is 0 only when nothing is saturated."""
     if share == 0:
         return "0 %"
+    if share >= 0.995:
+        return "100 %" if share == 1 else "more than 99 %"
     return "less than 0.001 %" if share < 1e-5 else f"{100 * share:.2g} %"
 
 
 def saturation_line(inputs: PageInputs) -> str:
     """Return the most saturated image in one sentence; empty when no share is known."""
     found, unknown = _shares(inputs)
-    if not found:
+    if not found or inputs.manifest.image_type == RGB:  # the glass: nothing about the stain
         return ""
     share, path, channel = found[0]
     if share == 0:
@@ -95,6 +104,8 @@ def saturation_html(inputs: PageInputs) -> str:
         if some
         else f"None of the {len(found):,} image channels has one."
     )
+    if inputs.manifest.image_type == RGB:
+        note += f" {GLASS}"
     if unknown:
         note += f" In {unknown:,} it cannot be told (decimal numbers, or no pixel value)."
     body = "<h3>Saturated pixels in every image</h3>"

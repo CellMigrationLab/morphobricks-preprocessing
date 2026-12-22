@@ -348,7 +348,7 @@ def cumulative_share(pooled: PooledHistogram) -> np.ndarray:
 CHECK_TITLES = {
     IMAGE_INTENSITY_OUTLIER: "Images far from the others of their biological repeat",
     REPEAT_INTENSITY_SHIFT: "Biological repeats of one condition that differ",
-    TISSUE_MOSTLY_LOST: "Images that have lost most of their tissue",
+    TISSUE_MOSTLY_LOST: "Images with much less tissue than the others",
     SATURATED_IMAGE: "Saturated images",
     SATURATED_SIGNAL: "Images whose signal is saturated",
     NO_INTENSITY_SPREAD: "Images without intensity spread",

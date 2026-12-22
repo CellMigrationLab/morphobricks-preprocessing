@@ -9,7 +9,8 @@ hides what they look for. These look at the signal only:
 - colour images (H&E): the comparison between images and between repeats uses the median of the
   stained pixels instead of the median and the bright end of all pixels, which are those of the
   bare glass; and ``tissue_mostly_lost`` names an image with much less tissue than the others of
-  its repeat (:mod:`.he_tissue_share`; no mask is needed).
+  its repeat (:mod:`.he_tissue_share`; no mask is needed). ``saturated_image`` is not given for
+  them: the pixels at the highest value are the glass.
 
 :func:`signal_data` puts their values together for the run; they are recorded in the run's report;
 :func:`with_signal` turns the recorded values into the findings, for the run and for a page
@@ -18,7 +19,7 @@ written later. Nothing here reads an image, and no finding leaves an image out.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from statistics import median
 
@@ -28,6 +29,7 @@ from morphobricks_normalization.issues import (
     IMAGE_OUTLIER_NOT_ASSESSABLE,
     REPEAT_INTENSITY_SHIFT,
     REPEAT_SHIFT_NOT_ASSESSABLE,
+    SATURATED_IMAGE,
     WARNING,
     Issue,
 )
@@ -60,7 +62,8 @@ SATURATED_ACTION = (
 )
 LOST_ACTION = (
     "Open the image: was the tissue torn off, folded or out of the field? If so, leave the image "
-    "out, or say that only what is left was measured. If the sample is small, keep it."
+    "out, or say that only what is left was measured. If the sample is small, or this field has "
+    "little tissue, keep it."
 )
 
 
@@ -145,6 +148,25 @@ def _tissue(tissue: Mapping[str, TissueShare]) -> dict | None:
     return {"rule": RULE, "glass_from": GLASS_FROM, "limit": TISSUE_LIMIT, "images": images}
 
 
+def recorded_tissue(
+    data: Mapping | None, images: Mapping[str, Sequence[str]]
+) -> dict[str, TissueShare]:
+    """Return the tissue that :func:`signal_data` recorded of ``images`` (``{path: channels}``).
+
+    Empty for values of another version, rule or limit; an image that is not among them, or has
+    other channels, is left out (the report's keys are sorted: their order says nothing).
+    """
+    found = (data or {}).get("tissue") or {}
+    same = (data or {}).get("version") == SIGNAL_CHECKS_VERSION
+    if not same or (found.get("rule"), found.get("glass_from")) != (RULE, GLASS_FROM):
+        return {}
+    return {
+        i["image"]: TissueShare(i["tissue_fraction"], i["glass"], i["median"], i["glass_found"])
+        for i in found["images"]
+        if set(images.get(i["image"], ())) == set(i["glass"]) == set(i["median"])
+    }
+
+
 def signal_checked(
     report: IntensityReport, qc: Iterable[QcRow], image_type: str, tissue: Mapping[str, TissueShare]
 ) -> tuple[IntensityReport, dict]:
@@ -159,12 +181,14 @@ def with_signal(report: IntensityReport, data: Mapping | None) -> IntensityRepor
     For colour images the summaries become those of the stained pixels (their median; no low or
     high percentile, which are the darkest nuclei and the glass), so everything the page says of
     an image's brightness is about its tissue. Saturation, spread and finite pixels stay those
-    of the whole image.
+    of the whole image. ``saturated_image`` is not given for a colour image: its pixels at the
+    highest value are the bare glass, and a stain is dark there.
     """
     if not data or data.get("version") != SIGNAL_CHECKS_VERSION:
         return report
     if data["saturation"]:
         return replace(report, issues=(*report.issues, *_saturation_issues(data["saturation"])))
+    report = replace(report, issues=tuple(i for i in report.issues if i.code != SATURATED_IMAGE))
     if not data["tissue"]:
         return report
     images = {i["image"]: i for i in data["tissue"]["images"]}
@@ -243,6 +267,7 @@ __all__ = [
     "SATURATED_LIMIT",
     "SIGNAL_CHECKS_VERSION",
     "TISSUE_LIMIT",
+    "recorded_tissue",
     "signal_checked",
     "signal_data",
     "with_signal",

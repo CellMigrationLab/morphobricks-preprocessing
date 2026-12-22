@@ -21,7 +21,8 @@ from morphobricks_normalization.issues import (
 
 from .channel_identity_text import finding_issues
 from .description_rules import SINGLE
-from .intensity import CHECK_TITLES, SATURATED_SIGNAL, IntensityReport
+from .image_type import RGB
+from .intensity import CHECK_TITLES, SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
 from .report_kit import chip, esc, row_html, table_html
 from .report_page_design import (
     channel_gaps,
@@ -70,9 +71,16 @@ MORE_CELLS = (
     " The middle brightness is that of whole images, so a repeat with more cells per image is "
     "brighter even when each cell is stained the same."
 )
+ONE_TITLE = {TISSUE_MOSTLY_LOST: "1 image with much less tissue than the others"}
+"""The title of a check's card when it names one image, where it differs."""
 MISSING_CHANNEL = "channel_missing_from_repeats"
 NAMED = 20
 """Images or folders named after one message at most."""
+
+
+def _more_cells_brighter(inputs: PageInputs) -> bool:
+    """Return True when more cells make an image brighter: not in colour, where a stain is dark."""
+    return inputs.manifest.image_type != RGB
 
 
 def _range(pictures: Iterable[Picture | None]) -> str:
@@ -164,7 +172,7 @@ def _other_repeats(
             "the repeats of the same condition."
             + (
                 MORE_CELLS
-                if not intensity.tissue and any(c.statistic == MEDIAN for c in others)
+                if _more_cells_brighter(inputs) and any(c.statistic == MEDIAN for c in others)
                 else ""
             ),
             (
@@ -245,7 +253,7 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
         text += "or both are close to zero."
     if len(found) > strong + without:
         text += " With many images, some small differences are expected by chance."
-    if not intensity.tissue and any(f.statistic == MEDIAN for f in found):
+    if _more_cells_brighter(inputs) and any(f.statistic == MEDIAN for f in found):
         text += (
             " The middle brightness is that of the whole image: an image with more cells is "
             "brighter even when each cell is stained the same."
@@ -365,7 +373,9 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
         cards.append(
             Action(
                 "problem" if errors else "check",
-                CHECK_TITLES.get(code) or code.replace("_", " ").capitalize(),
+                (ONE_TITLE.get(code) if len(issues) == 1 else None)
+                or CHECK_TITLES.get(code)
+                or code.replace("_", " ").capitalize(),
                 f"{said} of this kind ({code}).",
                 (scrub(steps[0], inputs.roots),)
                 if one

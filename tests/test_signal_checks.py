@@ -10,6 +10,7 @@ from morphobricks_normalization.histogram import compute_plane_histogram
 from morphobricks_normalization.records import PlaneRecord
 
 from described_tree import run_described
+from morphobricks_preprocessing import signal_checks
 from morphobricks_preprocessing.axes import prefill_mapping
 from morphobricks_preprocessing.he_tissue_array import he_tissue_mask_array
 from morphobricks_preprocessing.he_tissue_rule import joint_histogram, rule_record
@@ -22,11 +23,15 @@ from morphobricks_preprocessing.intensity import (
     INTENSITY_CODES,
     check_intensities,
 )
+from morphobricks_preprocessing.report_page_actions import ONE_TITLE
 from morphobricks_preprocessing.report_page_repeats import measures_note
+from morphobricks_preprocessing.report_page_saturation import percent
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
+from morphobricks_preprocessing.run import signal_step
 from morphobricks_preprocessing.signal_checks import (
     LEAST_SIGNAL,
     SIGNAL_CHECKS_VERSION,
+    recorded_tissue,
     signal_checked,
     signal_data,
     with_signal,
@@ -305,3 +310,106 @@ def test_16_bit_colour_images_of_a_run_keep_the_checks_of_all_pixels(tmp_path):
     result = run_described(tmp_path / "exp", prefill_mapping("YXS"), image_type="rgb")
     report = json.loads((result.output_folder / "discovery_report.json").read_text("utf-8"))
     assert report["signal_checks"]["tissue"] is None and not result.intensity.tissue
+
+
+def test_white_glass_is_no_saturated_stain():
+    glass = [np.full((SIDE, SIDE), 255, np.uint8) for _ in range(3)]
+    images = {}
+    for i in range(6):
+        planes = [p.copy() for p in glass]
+        for plane, value in zip(planes, (180, 90, 150), strict=True):
+            plane[: SIDE // 2] = value + np.arange(SIDE) % 7
+        images[f"a{i}.tif"] = [tuple(planes)]
+    report, _ = checked(images, "rgb", RGB_IDS)
+    assert report.tissue and named(report, "saturated_image") == []
+    assert all(s.saturated_fraction == (0.5, 0.5, 0.5) for s in report.summaries)
+    wide, data = signal_checked(
+        check_intensities([record(p, stack[0], RGB_IDS) for p, stack in images.items()]),
+        [],
+        "rgb",
+        {},
+    )  # more than 8 bits: no tissue is measured
+    assert data["tissue"] is None and named(wide, "saturated_image") == []
+
+
+def test_the_page_of_colour_images_says_the_glass_is_no_finding(tmp_path):
+    root = tmp_path / "exp"
+    for i in range(6):
+        image = np.full((SIDE, SIDE, 3), 255, np.uint8)
+        image[: SIDE // 2] = (180, 90, 150)
+        image[: SIDE // 2, :, 0] += (np.arange(SIDE) % 7).astype(np.uint8)
+        path = root / "ctrl" / "rep1" / f"core{i}.tif"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tifffile.imwrite(path, image, photometric="rgb")
+    result = run_described(root, prefill_mapping("YXS"), image_type="rgb")
+    page = (result.output_folder / "report.html").read_text("utf-8")
+    assert "Saturated signal in" not in page and "Do not compare how bright" not in page
+    assert "bare, white glass" in page and "no image flagged" in page
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16])
+def test_more_cells_are_never_said_to_be_brighter_in_colour_images(tmp_path, dtype):
+    root = tmp_path / "exp"
+    for i in range(6):
+        for day, scale in (("day1", 1.0), ("day2", 0.5)):
+            image = np.stack(section(0.6), axis=-1).astype(float) * scale
+            path = root / "ctrl" / day / f"core{i}.tif"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            wide = image * (1 if dtype == np.uint8 else 200)
+            tifffile.imwrite(path, wide.astype(dtype), photometric="rgb")
+    result = run_described(root, prefill_mapping("YXS"), image_type="rgb")
+    page = (result.output_folder / "report.html").read_text("utf-8")
+    assert "repeat_intensity_shift" in {i.code for i in result.intensity.warnings}
+    assert "more cells" not in page
+
+
+def test_an_unchanged_image_is_not_read_again_for_its_tissue(tmp_path, monkeypatch):
+    root = tmp_path / "exp" / "ctrl" / "rep1"
+    root.mkdir(parents=True)
+    for i in range(3):
+        image = np.stack(section(0.3 + 0.1 * i), axis=-1)
+        tifffile.imwrite(root / f"core{i}.tif", image, photometric="rgb")
+    read, joint = [], signal_step._joint
+    monkeypatch.setattr(
+        signal_step, "_joint", lambda run, path, s: read.append(path) or joint(run, path, s)
+    )
+
+    def again():
+        read.clear()
+        result = run_described(tmp_path / "exp", prefill_mapping("YXS"), image_type="rgb")
+        assert result.written, [i.message for i in result.issues]
+        report = json.loads((result.output_folder / "discovery_report.json").read_text("utf-8"))
+        return [p.rsplit("/", 1)[-1] for p in read], report["signal_checks"], result
+
+    every = ["core0.tif", "core1.tif", "core2.tif"]
+    first, values, _ = again()
+    second, same, _ = again()
+    assert (first, second) == (every, []) and same == values
+    changed = np.stack(section(0.8), axis=-1)
+    tifffile.imwrite(root / "core1.tif", changed, photometric="rgb", rowsperstrip=5)
+    third, now, _ = again()
+    assert third == ["core1.tif"]
+    assert [i["tissue_fraction"] for i in now["tissue"]["images"]] == [0.3, 0.8, 0.5]
+    monkeypatch.setattr(signal_checks, "RULE", "another_rule")
+    assert again()[0] == every
+
+
+def test_the_recorded_tissue_needs_the_same_version_rule_limit_and_channels():
+    _, data = checked({"a.tif": [section(0.3)]}, "rgb", RGB_IDS)
+    images = {"a.tif": RGB_IDS}
+    assert recorded_tissue(data, images) == shares({"a.tif": [section(0.3)]})
+    assert recorded_tissue(json.loads(json.dumps(data)), images) == recorded_tissue(data, images)
+    assert recorded_tissue(data, {"a.tif": ("R", "G", "X")}) == recorded_tissue(data, {}) == {}
+    assert recorded_tissue(None, images) == recorded_tissue({**data, "version": "0"}, images) == {}
+    for other in ({"rule": "he_tissue_v2"}, {"glass_from": 0.5}):
+        assert recorded_tissue({**data, "tissue": {**data["tissue"], **other}}, images) == {}
+
+
+def test_shares_near_all_pixels_are_written_as_numbers():
+    assert [percent(s) for s in (1, 0.999, 0.42)] == ["100 %", "more than 99 %", "42 %"]
+
+
+def test_one_image_with_little_tissue_has_a_title_of_its_own():
+    assert ONE_TITLE["tissue_mostly_lost"].startswith("1 image with much less tissue")
+    assert CHECK_TITLES["tissue_mostly_lost"].startswith("Images with much less tissue")
+    assert "little tissue" in signal_checks.LOST_ACTION
