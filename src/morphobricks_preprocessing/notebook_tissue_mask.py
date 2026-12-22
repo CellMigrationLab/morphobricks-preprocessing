@@ -178,10 +178,12 @@ class TissueMaskCard:
         """Return the card's widgets in their order."""
         return [
             ui.help_text(
-                "Writes a <b>new</b> region mask of the tissue in H&E images: it leaves out empty "
-                "space, with a fixed rule (<b>he_tissue_v3</b>, provisional; another rule, for "
-                "measuring fibres between the nuclei, is under Advanced; not a trained "
-                "segmentation). The images are only read and nothing "
+                "<b>Optional.</b> If you make no tissue mask, none is used; you can also declare "
+                "your own mask in <b>Describe the masks</b>. "
+                "This card writes a <b>new</b> region mask of the tissue in H&E images: it "
+                "leaves out empty space, with a fixed rule (<b>he_tissue_v3</b>, "
+                "provisional; another rule, for measuring fibres between the nuclei, is under "
+                "Advanced; not a trained segmentation). The images are only read and nothing "
                 "is overwritten. Each file gets a line in <b>mask_lineage.jsonl</b>. Declare the "
                 "new mask as binary, run again and describe the masks before a brick uses it."
             ),

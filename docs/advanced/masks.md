@@ -233,6 +233,10 @@ morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessi
 
 ### H&E tissue masks
 
+**This step is optional.** If you make no tissue mask, none is made and none is used. To use your
+own tissue or region mask instead, declare it as in [Existing masks](#existing-masks); no command
+here changes or overwrites it.
+
 For H&E images (a unit declared `image_type = "rgb"`), the tissue-mask rule writes a binary region
 mask of the tissue. The images must be 8-bit RGB, with three colour channels, one depth plane and
 one time point. Inspect the masks (the notebook's preview, the pictures, or the "kept" share)
