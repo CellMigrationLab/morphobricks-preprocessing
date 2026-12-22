@@ -286,10 +286,9 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         bind_headers=True,
         progress=options.checking,  # minutes on a large experiment: it is reported (v0.9.0)
     )
-    loaded = load_description(output)
     links = options.lab_links  # provenance only (experiment-v1 9.3): checked, never a key
     header = partial(header_checks, pre, inputs, memory_limit=options.memory_limit)
-    checked, described = run_checks(output, pre, loaded, header, links)
+    checked, described = run_checks(output, pre, load_description(output), header, links)
     pre = _fitted(pre, checked)
     calibrated = calibration_change(usable(previous[0]), pre.calibration)
     inputs = replace(inputs, changes=(*inputs.changes, *calibrated))
