@@ -11,6 +11,8 @@ arithmetic is and never reads or writes a file:
   read: nothing wraps, nothing clips.
 - :class:`PlaneAccumulator` adds slices, in ascending order, into one running plane. The
   order is fixed, so the bytes are deterministic.
+- :func:`project_stack` does it for a stack already in memory, for any brick: the same values and
+  type as a projected copy.
 
 The output type (``Z`` slices of the input type in the column, summed or averaged exactly):
 
@@ -353,26 +355,62 @@ class PlaneAccumulator:
                 f"a slice is {plane.shape} {plane.dtype}, not {self._shape} {self._source} "
                 "as declared"
             )
+        self._check_room()
+        self._add_piece((slice(None), slice(None)), plane)
+        self._count += 1
+
+    def add_block(self, y: int, x: int, pixels: np.ndarray) -> None:
+        """Add one block of the current slice at row ``y``, column ``x`` (ascending z).
+
+        The same arithmetic as :meth:`add`, a block at a time, so a slice read in blocks
+        (:class:`.plane_blocks.Block`) is never held whole: the result is the same, byte for
+        byte. Call :meth:`end_slice` after the slice's last block; the blocks of one slice
+        must cover it once.
+
+        Raises
+        ------
+        ValueError
+            If the block has another type than declared, lies outside the plane, or more
+            slices than declared are added.
+        """
+        pixels = np.asarray(pixels)
+        rows, columns = self._shape
+        if pixels.dtype != self._source or pixels.ndim != 2:
+            raise ValueError(f"a block is {pixels.ndim}-D {pixels.dtype}, not 2-D {self._source}")
+        height, width = pixels.shape
+        if y < 0 or x < 0 or y + height > rows or x + width > columns:
+            raise ValueError(f"a block at ({y}, {x}) of {pixels.shape} is outside {self._shape}")
+        self._check_room()
+        self._add_piece((slice(y, y + height), slice(x, x + width)), pixels)
+
+    def end_slice(self) -> None:
+        """Count the slice whose blocks :meth:`add_block` just added."""
+        self._check_room()
+        self._count += 1
+
+    def _check_room(self) -> None:
         if self._count >= self.rule.slices:
             raise ValueError(f"more than the declared {self.rule.slices} slices were added")
+
+    def _add_piece(self, place: tuple[slice, slice], piece: np.ndarray) -> None:
+        """Add ``piece`` of the current slice at ``place`` of the running plane."""
         if self._special is not None:
-            for block in _blocks(self._shape):
-                special, piece = self._special[block], plane[block]
-                special |= np.isnan(piece).astype(np.uint8) * _SPECIAL_NAN
-                special |= np.isinf(piece).astype(np.uint8) * _SPECIAL_INF
+            flags = self._special[place]
+            for block in _blocks(piece.shape):
+                flags[block] |= np.isnan(piece[block]).astype(np.uint8) * _SPECIAL_NAN
+                flags[block] |= np.isinf(piece[block]).astype(np.uint8) * _SPECIAL_INF
         if self._running is None:
             self._running = np.zeros(self._shape, dtype=self.rule.accumulator_dtype)
-            if self.rule.method == "max":
-                self._running[...] = plane
-                self._count = 1
-                return
+        running = self._running[place]
         if self.rule.method == "max":
-            np.maximum(self._running, plane, out=self._running)
+            if self._count == 0:
+                running[...] = piece
+            else:
+                np.maximum(running, piece, out=running)
         else:
             # An infinity from finite numbers is found and refused in result(), not warned.
             with np.errstate(over="ignore", invalid="ignore"):
-                np.add(self._running, plane, out=self._running, casting="safe")
-        self._count += 1
+                np.add(running, piece, out=running, casting="safe")
 
     def result(self) -> np.ndarray:
         """Return the projected plane, in the output type.
@@ -434,3 +472,55 @@ def _blocks(shape: tuple[int, int]) -> list[tuple[slice, slice]]:
         for y in range(0, rows, height)
         for x in range(0, columns, width)
     ]
+
+
+def project_stack(stack: np.ndarray, method: str, *, axis: int) -> np.ndarray:
+    """Project one axis of an array in memory, as a projected copy of it would be.
+
+    The arithmetic is :class:`PlaneAccumulator`'s, the one ``convert --project`` uses, so a brick
+    given an array gets what a run on the projected copy of the same pixels reads.
+
+    Parameters
+    ----------
+    stack
+        The array, with at least three axes (Z and a plane; any others, such as channels, are
+        kept). It is only read.
+    method
+        ``"max"``, ``"mean"`` or ``"sum"``.
+    axis
+        The axis to project (Z). It is never guessed. For a range of slices, give that part of
+        the array.
+
+    Returns
+    -------
+    numpy.ndarray
+        A new array without ``axis``, the other axes in their order, in the type of the table in
+        the module's docstring (a mean, and a sum of floats, is float64).
+
+    Raises
+    ------
+    ProjectionRefused
+        ``cannot_convert_pixel_type`` (64-bit integers among others),
+        ``projection_cannot_be_exact``, ``projection_overflow`` or ``projection_undefined``, as for
+        a projected copy.
+    TypeError
+        If ``stack`` is not a plain NumPy array (a masked array's mask would be ignored), or
+        ``axis`` is not one integer (a boolean is not one).
+    ValueError
+        For an unknown method, an axis the array does not have, fewer than three axes or no slice.
+    """
+    if not isinstance(stack, np.ndarray) or isinstance(stack, np.ma.MaskedArray):
+        raise TypeError(f"a stack must be a plain NumPy array, not {type(stack).__name__}")
+    if isinstance(axis, bool | np.bool_) or not isinstance(axis, int | np.integer):
+        raise TypeError(f"axis must be one integer, not {axis!r}")
+    if stack.ndim < 3:
+        raise ValueError(f"a stack needs Z and a plane, at least 3 axes, not shape {stack.shape}")
+    slices = np.moveaxis(stack, axis, 0)
+    kept = slices.shape[1:]
+    # The arithmetic is per pixel, so the kept axes are one plane of (all but the last, last).
+    plane_shape = (int(np.prod(kept[:-1], dtype=np.int64)), kept[-1])
+    running = PlaneAccumulator(plane_shape, stack.dtype, method, len(slices))
+    native = stack.dtype.newbyteorder("=")
+    for plane in slices:
+        running.add(plane.reshape(plane_shape).astype(native, copy=False))
+    return running.result().reshape(kept)

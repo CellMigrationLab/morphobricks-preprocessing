@@ -39,7 +39,15 @@ from morphobricks_normalization.histogram import PlaneHistogram
 
 from .image_qc_moments import CoMoments, Moments
 from .image_qc_seams import Seams
-from .image_qc_sums import BAND_ROWS, BlockSums, Window, exact_dtype, sum_of, valid_window
+from .image_qc_sums import (
+    BAND_ROWS,
+    BlockSums,
+    Window,
+    bin_dot,
+    exact_dtype,
+    sum_of,
+    valid_window,
+)
 
 QC_VERSION = "2"
 """Version of the metric definitions; a change recomputes every row (contract §19)."""
@@ -513,12 +521,12 @@ def histogram_metrics(histogram: PlaneHistogram) -> dict[str, float | None]:
     found["entropy"] = _entropy(values, counts, histogram)
     if len(values) < 2:
         return found
-    centred = values - float(np.dot(counts, values)) / total
+    centred = values - bin_dot(counts, values) / total
     weight = np.cumsum(counts)[:-1] / total
     moment = np.cumsum(counts * centred)[:-1] / total
     between = moment * moment / (weight * (1.0 - weight))
     best = int(np.argmax(between))
-    variance = float(np.dot(counts, centred * centred)) / total
+    variance = bin_dot(counts, centred * centred) / total
     found["otsu_threshold"] = float(values[best])
     found["otsu_separation"] = min(1.0, float(between[best]) / variance)
     found["foreground_fraction"] = float(1.0 - weight[best])

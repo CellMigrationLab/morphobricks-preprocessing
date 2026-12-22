@@ -35,10 +35,17 @@ from ..manifest import (
 )
 from ..manifest_checks import compute_checks, uncalibrated_text
 from ..manifest_versions import MANIFEST_VERSION
-from ..manifest_volume import AXIS_UNCALIBRATED, artifacts_state, z_handling
+from ..manifest_volume import (
+    ARTIFACTS_COMPUTED,
+    AXIS_UNCALIBRATED,
+    VOLUME,
+    artifacts_state,
+    z_handling,
+)
 from ..mask_scan import MASK_REPORT_FILENAME
 from ..validation import ValidationIssue, warning
 from .description_run import manifest_entry
+from .generation import REMOVABLE
 from .modes import FULL
 from .preflight import Preflight
 from .recorded import usable
@@ -65,10 +72,7 @@ def write_generation(
     entries = _counted(rows.entries, records)
     kinds = [entry.image_kind for entry in entries]
     projection = _projection(pre)
-    table = write_plane_histograms(records, staged / OUTPUT_FILENAME, channel_ids=ids)
-    if problem := coverage_problem(rows.qc, records):  # what the reader refuses (ADR 0010 VC3)
-        raise ValueError(f"the image QC table {problem}")
-    qc_sha256 = file_sha256(write_image_qc(rows.qc, staged / IMAGE_QC_FILENAME))
+    tables = _tables(rows, records, ids, staged, artifacts_state(kinds) == ARTIFACTS_COMPUTED)
     design_sha256 = None
     if design is not None:
         design_sha256 = file_sha256(write_experiment_design(design, staged / DESIGN_FILENAME))
@@ -80,8 +84,8 @@ def write_generation(
         files=entries,
         # Both digests (Spec ADR 0008 PQ6): the file's bytes (integrity, compared by RunInputs
         # and reuse) and the content digest of the table as read back and checked (identity).
-        histogram_table_sha256=file_sha256(table),
-        histogram_table_content_sha256=content_sha256(table),
+        histogram_table_sha256=tables[0],
+        histogram_table_content_sha256=tables[1],
         versions=package_versions(),
         written_at=datetime.now(UTC).isoformat(timespec="seconds"),
         experiment_design_sha256=design_sha256,
@@ -96,7 +100,7 @@ def write_generation(
         projection=projection,
         experiment_description=manifest_entry(described, masks, run.output, len(rows.entries)),
         lab_links=None if run.lab_links is None else run.lab_links.to_dict(),
-        image_qc=image_qc_entry(qc_sha256),
+        image_qc=None if tables[2] is None else image_qc_entry(tables[2]),
         ignored_masks=pre.ignored.to_manifest(),
         consumer_check=run.consumer.record,  # Spec ADR 0009; the unchecked form without a pick
         checks=tuple(compute_checks(checked_images(described.description, entries))),
@@ -106,6 +110,24 @@ def write_generation(
     )
     manifest = _kept_time(manifest, run.previous[0])
     return file_sha256(write_manifest(manifest, staged / MANIFEST_FILENAME))
+
+
+def _tables(
+    rows: Rows, records: list, ids: Sequence[str], staged: Path, computed: bool
+) -> tuple[str | None, str | None, str | None]:
+    """Write the histogram and image QC tables; return their digests (all None without them).
+
+    A run whose every image is a volume writes neither table (ADR 0010 VC1, VZ2): its
+    statistics are ``not_computed``, and the earlier run's tables are removed
+    (:func:`replaced_files`, P99).
+    """
+    if not computed:
+        return None, None, None
+    table = write_plane_histograms(records, staged / OUTPUT_FILENAME, channel_ids=ids)
+    if problem := coverage_problem(rows.qc, records):  # what the reader refuses (ADR 0010 VC3)
+        raise ValueError(f"the image QC table {problem}")
+    qc_sha256 = file_sha256(write_image_qc(rows.qc, staged / IMAGE_QC_FILENAME))
+    return file_sha256(table), content_sha256(table), qc_sha256
 
 
 def recorded_warnings(run: RunState, rows: Rows) -> list[ValidationIssue]:
@@ -160,7 +182,7 @@ def _kept_time(manifest: RunManifest, earlier: RunManifest | None) -> RunManifes
     return same if same.to_dict() == earlier.to_dict() else manifest
 
 
-def replaced_files(run: RunState, masks: dict | None) -> dict[str, str]:
+def replaced_files(run: RunState, masks: dict | None, rows: Rows | None = None) -> dict[str, str]:
     """Return the earlier output files the run replaces or removes, and why.
 
     ``mask_relationships.json`` is removed when the masks changed since the earlier run
@@ -177,6 +199,13 @@ def replaced_files(run: RunState, masks: dict | None) -> dict[str, str]:
     if run.checked.design is not None:
         names.append(DESIGN_FILENAME)
     replaced = {name: "replaced" for name in names if name in run.found}
+    # No statistics: the earlier tables go (ADR 0010 VC1, P99).
+    if rows is not None and _all_volumes(rows):
+        for name in (OUTPUT_FILENAME, IMAGE_QC_FILENAME):
+            if name in run.found:
+                replaced[name] = (
+                    "removed: every image of this run is a volume, so no table is written"
+                )
     if EARLIER_FILENAME in run.found:
         replaced[EARLIER_FILENAME] = (
             f"removed: a schema version 5 table, replaced by {OUTPUT_FILENAME} (schema version 6)"
@@ -188,3 +217,14 @@ def replaced_files(run: RunState, masks: dict | None) -> dict[str, str]:
         elif before is None or before.masks != masks:
             replaced[MASK_REPORT_FILENAME] = "removed: the masks changed since it was written"
     return replaced
+
+
+def _all_volumes(rows: Rows) -> bool:
+    """Return whether every image the run analyses is a volume (no statistics, VC1)."""
+    kinds = [entry.image_kind for entry in rows.entries.values()]
+    return bool(kinds) and all(kind == VOLUME for kind in kinds)
+
+
+def removed_files(replaced: Mapping[str, str]) -> list[str]:
+    """Return the output files a publication removes: those :func:`replaced_files` removes."""
+    return [name for name in REMOVABLE if replaced.get(name, "").startswith("removed")]

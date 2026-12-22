@@ -14,7 +14,8 @@ folder, into which it fetches them with `tools/public_volumes.py`.
 Each file is pinned in `tools/public_volumes.py` by its URL, size and SHA-256 (the IDR files'
 SHA-1 also equal the study's `SHASUMS`). A download that differs, or a cached file that no
 longer matches, stops the fetch with the URL, what was expected and what came; nothing is kept.
-Archives are unpacked once, into a folder of their own, refusing any member outside it.
+Archives are unpacked afresh on every fetch, from the checked archive, into a folder of their own
+(an earlier unpacked folder is replaced, never trusted), refusing any member outside it.
 
 The OME-Zarr copy of idr0062A/6001240 (`https://uk1s3.embassy.ebi.ac.uk/idr/zarr/v0.4/idr0062A/6001240.zarr`)
 is not pinned: its host refused connections from the machine the pins were made on. Pin it from a

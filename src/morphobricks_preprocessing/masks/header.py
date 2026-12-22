@@ -14,6 +14,7 @@ from types import MappingProxyType
 import numpy as np
 import tifffile
 
+from ..tiff_incomplete import lost_end
 from ..zarr_input import (
     NgffError,
     NgffImage,
@@ -183,9 +184,8 @@ def refuse_incomplete(
     An interrupted copy or download of an ImageJ or OME-TIFF stack can still open, as its first
     slice alone: a 2-D mask like any other. Its header shows what is missing: the link to a next
     page that is not in the file, or the ImageJ count of several planes over more pixels than the
-    one page holds. A complete 2-D mask whose description was copied from a stack has neither.
-    Not noticed: an ImageJ stack with one page for all slices that ends less than one row of pixels
-    after its first slice.
+    one page holds (:func:`.tiff_incomplete.lost_end`). A complete 2-D mask whose description was
+    copied from a stack has neither.
 
     Raises
     ------
@@ -195,33 +195,13 @@ def refuse_incomplete(
     if any(n > 1 for a, n in zip(axes, shape, strict=True) if a not in _YX):
         return
     with reading_header(path):
-        lost = _next_page_lost(tif) or _planes_lost(tif)
+        lost = lost_end(tif)
     if lost:
         raise MaskDamagedError(
             f"the mask {path} is incomplete: it opens as one plane, but its header says more "
             "follow and the end of the file is missing (an interrupted copy or download, or a "
             "full disk). Copy or save it again"
         )
-
-
-def _next_page_lost(tif: tifffile.TiffFile) -> bool:
-    """Return whether the last page read links to another one, which the file does not hold."""
-    size = tif.tiff.offsetsize
-    tif.filehandle.seek(tif.pages.next_page_offset)
-    link = tif.filehandle.read(size)
-    return len(link) < size or struct.unpack(tif.tiff.offsetformat, link)[0] != 0
-
-
-def _planes_lost(tif: tifffile.TiffFile) -> bool:
-    """Return whether an ImageJ file counts several planes and holds part of a second one."""
-    counts = tif.imagej_metadata
-    if not counts or max(int(counts.get(k, 1)) for k in ("slices", "frames", "channels")) < 2:
-        return False
-    page = tif.pages.first
-    ends = [o + n for o, n in zip(page.dataoffsets, page.databytecounts, strict=True)]
-    ends += [tag.valueoffset + tag.valuebytecount for tag in page.tags]
-    ends.append(tif.pages.next_page_offset + tif.tiff.offsetsize)
-    return tif.filehandle.size - max(ends) >= page.nbytes // max(page.imagelength, 1)
 
 
 def _mask_header(mask: MaskFile, folder: Path | None, root: Path) -> tuple:

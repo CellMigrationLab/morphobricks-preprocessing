@@ -30,12 +30,22 @@ from ..axes import AxisReview
 from ..fingerprint import Fingerprint, RowKey, current_fingerprint
 from ..image_qc_table import QcRow
 from ..manifest import FileEntry, NarrowRange, RunSettings
+from ..manifest_volume import VOLUME
 from ..planes import PlaneReadError
 from ..source_content import current_content
 from ..validation import ValidationIssue, error, plural
 from .preflight import Preflight
 from .rows import ChannelReadError, _read_file
 from .staging import StagedFile, discard_staged, load_staged, stage_file, staging_key
+from .volume_read import mask_identity, read_volume
+from .volume_staging import (
+    StagedVolume,
+    discard_staged_volume,
+    from_check,
+    load_staged_volumes,
+    stage_volume,
+    volume_key,
+)
 from .workers import WorkerPlan, Workers, plan_workers, serial_plan
 
 logger = logging.getLogger(__name__)
@@ -75,6 +85,8 @@ class NewRows:
     plan
         The worker plan the files were read with, with why the default read one at a time
         (:attr:`.workers.WorkerPlan.serial_reason`, decision 36); None when nothing was planned.
+    volumes
+        ``{volume: its staged read check}`` for every volume read or resumed (no rows, Z2).
     """
 
     records: list[PlaneRecord] = field(default_factory=list)
@@ -89,6 +101,7 @@ class NewRows:
     workers: int = 1
     refused: ValidationIssue | None = None
     plan: WorkerPlan | None = None
+    volumes: dict[str, StagedVolume] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -175,11 +188,17 @@ def new_rows(
     """
     found = NewRows()
     staged, found.discarded = load_staged(job.output)
+    volumes, volumes_discarded = load_staged_volumes(job.output)
+    found.discarded.update(volumes_discarded)
     for rel in sorted(set(staged) - set(to_read)):
         found.discarded[rel] = (
             "the table already holds its rows" if rel in keep else "the image is not analysed"
         )
         discard_staged(job.output, rel)
+    for rel in sorted(set(volumes) - set(to_read)):
+        found.discarded[rel] = "the image is not analysed"
+        discard_staged_volume(job.output, rel)
+    staged = _by_kind(job, staged, volumes, found)
     workers = workers or Workers()
     # The pixel type once: MetadataReport.dtype looks at every header (O(n) per call).
     dtype = job.pre.metadata.dtype.name
@@ -198,27 +217,82 @@ def new_rows(
     return found
 
 
+def _by_kind(
+    job: FileJob, rows: dict[str, StagedFile], volumes: dict[str, StagedVolume], found: NewRows
+) -> dict[str, StagedFile | StagedVolume]:
+    """Keep, per file, the staged form of its kind now; discard the other (a kind changed)."""
+    kept: dict[str, StagedFile | StagedVolume] = {}
+    for rel in sorted({*rows, *volumes}):
+        volume = _is_volume(job, rel)
+        if rel in rows and volume:
+            found.discarded[rel] = "the image is now read as a volume"
+            discard_staged(job.output, rel)
+        if rel in volumes and not volume:
+            found.discarded[rel] = "the image is now read as a plane image"
+            discard_staged_volume(job.output, rel)
+        if (volumes if volume else rows).get(rel) is not None:
+            kept[rel] = (volumes if volume else rows)[rel]
+    return kept
+
+
+def _is_volume(job: FileJob, rel: str) -> bool:
+    """Return whether a file of the run is a volume (its rows are a read check, Z2)."""
+    entry = job.entries.get(rel)
+    return entry is not None and entry.image_kind == VOLUME
+
+
 def _staging_key(job: FileJob, rel: str, dtype: str) -> dict:
-    """Return the staging key of one file's rows in this run (``dtype``: the pixel type's name)."""
+    """Return the staging key of one file in this run (``dtype``: the pixel type's name).
+
+    A volume's key also names the read check's algorithm and its masks' fingerprints (A2).
+    """
     root = job.pre.discovery.root.as_posix()
-    return staging_key(RowKey.of(job.entries[rel], job.settings, root), dtype)
+    key = staging_key(RowKey.of(job.entries[rel], job.settings, root), dtype)
+    return volume_key(key, mask_identity(job.pre, rel)) if _is_volume(job, rel) else key
 
 
-def _resumed(job: FileJob, rel: str, key: dict, earlier: StagedFile | None, found: NewRows) -> bool:
-    """Resume a file's staged rows when they are still valid; discard them otherwise."""
+def _resumed(
+    job: FileJob, rel: str, key: dict, earlier: StagedFile | StagedVolume | None, found: NewRows
+) -> bool:
+    """Resume a file's staged rows (or volume check) when still valid; discard them otherwise.
+
+    The file must still have the fingerprint its entry records (taken with its header in this
+    run) and the staged key must be this run's key, which names that fingerprint: a volume
+    staged before a change of its file, its masks or the check's algorithm is read again.
+    """
     if earlier is None:
         return False
     now = current_fingerprint(job.pre.discovery.root / rel)
     unchanged = now == Fingerprint.recorded(job.entries[rel])
-    if not job.full and earlier.key == key and unchanged:
-        found.records.extend(earlier.records)
-        found.narrow.extend(earlier.narrow)
-        found.qc.extend(earlier.qc)
+    volume = isinstance(earlier, StagedVolume)
+    if not job.full and earlier.key == key and unchanged and volume == _is_volume(job, rel):
+        if volume:
+            found.volumes[rel] = earlier
+        else:
+            found.records.extend(earlier.records)
+            found.narrow.extend(earlier.narrow)
+            found.qc.extend(earlier.qc)
         found.resumed.append(rel)
         return True
-    found.discarded[rel] = _why_discarded(earlier.key, key, job.full, unchanged)
-    discard_staged(job.output, rel)
+    found.discarded[rel] = _why_any_discarded(earlier.key, key, job.full, unchanged)
+    (discard_staged_volume if volume else discard_staged)(job.output, rel)
     return False
+
+
+def _why_any_discarded(staged: dict, now: dict, full: bool, unchanged: bool) -> str:
+    """Say why staged rows or a staged volume check are not reused."""
+    if "volume_check" not in staged and "volume_check" not in now:
+        return _why_discarded(staged, now, full, unchanged)
+    if full or not unchanged or "volume_check" not in staged or "volume_check" not in now:
+        inner = (staged.get("row_key", staged), now.get("row_key", now))
+        if full or not unchanged or inner[0] != inner[1]:
+            return _why_discarded(*inner, full, unchanged)
+        return "the image is now read as another kind (volume or plane image)"
+    if staged["volume_check"] != now["volume_check"]:
+        return "its read check was staged by another version"
+    if staged.get("masks") != now.get("masks"):
+        return "its masks changed since its read check was staged"
+    return _why_discarded(staged["row_key"], now["row_key"], full, unchanged)
 
 
 def _read_in_workers(
@@ -260,9 +334,7 @@ def _read_in_workers(
         for future in as_completed(futures):
             result = future.result()  # a worker's exception is raised here, in this thread
             if result.status == READ:
-                stage_file(
-                    job.output, keys[result.relative_path], result.rows, result.ranges, result.qc
-                )
+                _stage(job, keys[result.relative_path], result)
             results[result.relative_path] = result
             if progress is not None:
                 progress(done, total, result.relative_path)
@@ -290,6 +362,8 @@ class FileRead:
         while it was read: never staged or published).
     rows, ranges, qc
         Its rows, narrow-range checks and image QC rows; empty unless read.
+    volume
+        A volume's read check and pictures, when read (it has no rows).
     failures
         When failed: each plane and channel that could not be measured, with the cause, or
         the file and the cause when it could not be read plane by plane.
@@ -301,6 +375,7 @@ class FileRead:
     ranges: tuple[NarrowRange, ...] = ()
     failures: tuple[str, ...] = ()
     qc: tuple[QcRow, ...] = ()
+    volume: StagedVolume | None = None
 
 
 def _read_checked(job: FileJob, rel: str) -> FileRead:
@@ -323,6 +398,8 @@ def _read_between_fingerprints(job: FileJob, rel: str) -> FileRead:
     # (before or during the read) has another one after the read.
     expected = Fingerprint.recorded(job.entries[rel])
     labels = job.entries[rel].labels
+    if _is_volume(job, rel):
+        return _read_volume_between(job, rel, expected)
     try:
         rows, ranges, qc = _read_file(
             root / rel,
@@ -347,10 +424,34 @@ def _read_between_fingerprints(job: FileJob, rel: str) -> FileRead:
     return FileRead(rel, READ, tuple(rows), tuple(ranges), qc=tuple(qc))
 
 
+def _read_volume_between(job: FileJob, rel: str, expected: Fingerprint) -> FileRead:
+    """Check one volume, and that it did not change while it was read (as a file's rows)."""
+    root = job.pre.discovery.root
+    mapping, entry = job.review.file_mappings[rel], job.entries[rel]
+    check, failure = read_volume(job.pre, rel, mapping, entry, job.settings.memory_limit)
+    if check is None:
+        logger.warning("Cannot read the planes of the volume %s: %s", rel, failure)
+        return FileRead(rel, FAILED, failures=(failure,))
+    if current_fingerprint(root / rel) != expected or (
+        job.settings.verify_content and current_content(root / rel) != entry.content_sha256
+    ):
+        return FileRead(rel, CHANGED)
+    key = _staging_key(job, rel, job.pre.metadata.dtype.name)
+    return FileRead(rel, READ, volume=from_check(rel, key, check))
+
+
+def _stage(job: FileJob, key: dict, result: FileRead) -> None:
+    """Stage a file read: a volume's check and pictures, or a file's rows."""
+    if result.volume is not None:
+        stage_volume(job.output, result.volume)
+    else:
+        stage_file(job.output, key, result.rows, result.ranges, result.qc)
+
+
 def _take(job: FileJob, key: dict, result: FileRead, found: NewRows) -> None:
     """Stage a file's rows when it was read, and add what happened to ``found``."""
     if result.status == READ:
-        stage_file(job.output, key, result.rows, result.ranges, result.qc)
+        _stage(job, key, result)
     _add(result, found)
 
 
@@ -362,6 +463,9 @@ def _add(result: FileRead, found: NewRows) -> None:
         found.failures[rel] = result.failures
     elif result.status == CHANGED:
         found.changed.append(rel)
+    elif result.volume is not None:
+        found.volumes[rel] = result.volume
+        found.read.append(rel)
     else:
         found.records.extend(result.rows)
         found.narrow.extend(result.ranges)

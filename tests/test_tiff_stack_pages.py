@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 import tifffile
 
-from morphobricks_preprocessing import prefill_mapping
+from morphobricks_preprocessing import iter_planes, plane_layout, prefill_mapping
 from morphobricks_preprocessing.mask_lineage import read_written
 from morphobricks_preprocessing.masks import read_mask_file
 from morphobricks_preprocessing.masks.parts import is_contiguous
@@ -77,6 +77,20 @@ def _overwrite(path, tag, value):
             page.aspage().tags[tag].overwrite(value)
 
 
+def _in_blocks(path, z):
+    """Read a plane as a run reads one over its limit, in the smallest blocks."""
+    limit = plane_layout(path, ZYX, memory_limit=1).block_memory_estimate
+    for plane in iter_planes(path, ZYX, memory_limit=limit):
+        if plane.z == z:
+            assert plane.in_blocks
+            whole = np.zeros(plane.shape, plane.dtype)
+            for block in plane.blocks():
+                rows, cols = block.pixels.shape
+                whole[block.y : block.y + rows, block.x : block.x + cols] = block.pixels
+            return whole
+    raise AssertionError(f"no plane {z}")
+
+
 def _cached_window(path, z):
     with WindowReader(path, ZYX, cache_bytes=1 << 20) as reader:
         return reader.read_window(bounds=WHOLE, z=z, channels=[0])[0]
@@ -84,9 +98,7 @@ def _cached_window(path, z):
 
 ROUTES = {
     "plane": lambda path, z: read_plane(path, ZYX, z=z).pixels,
-    "plane in blocks": lambda path, z: (
-        read_plane(path, ZYX, z=z, memory_limit=9000, preview=True).pixels
-    ),
+    "plane in blocks": _in_blocks,
     "channels of a plane": lambda path, z: read_xyc_plane(path, ZYX, z=z)[0],
     "window": lambda path, z: read_window(path, ZYX, bounds=WHOLE, z=z, channels=[0])[0],
     "cached window": _cached_window,
@@ -97,15 +109,12 @@ ROUTES = {
 
 def _all_right(path, expected, absent=None):
     """Compare every route. The plane ``absent`` is not stored: an image of zeros, no mask."""
-    plain = path.with_name("plain.tif")  # the reduced picture is compared with this file's
-    tifffile.imwrite(plain, expected, ome=True, metadata={"axes": "ZYX"}, **STRIPS)
     for name, read in ROUTES.items():
         for z, plane in enumerate(expected):
             if absent is not None and name in ("written mask", "mask plane" if z == absent else ""):
                 with pytest.raises(ValueError, match="stores no pixels"):
                     read(path, z)
                 continue
-            plane = read(plain, z) if name == "plane in blocks" else plane
             np.testing.assert_array_equal(read(path, z), plane, err_msg=f"{name}, z={z}")
 
 

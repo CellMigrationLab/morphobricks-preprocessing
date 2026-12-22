@@ -329,6 +329,53 @@ def test_a_plane_without_a_required_index_is_not_timed(missing):
     assert plane_steps(pixels) is None
 
 
+@pytest.mark.parametrize("name", ["TheC", "TheZ", "TheT"])
+@pytest.mark.parametrize(
+    ("zero", "read"),
+    [("00", True), ("+0", True), ("-0", True), (" 0\n", True)]
+    + [("0.0", False), ("0_0", False), ("\u0660", False), ("", False), ("-1", False), ("x", False)],
+)
+def test_an_index_is_read_as_the_xml_integer_it_is(name, zero, read):
+    """jn-S1: every spelling of 0 the OME schema allows is 0, and nothing else is."""
+    from xml.etree import ElementTree
+
+    pixels = ElementTree.fromstring(
+        '<Pixels SizeT="2"><Plane TheC="0" TheZ="0" TheT="0" DeltaT="0"/>'
+        '<Plane TheC="0" TheZ="0" TheT="1" DeltaT="10"/></Pixels>'
+    )
+    pixels[0].attrib[name] = zero
+    assert plane_steps(pixels) == ((10, 10, 10) if read else None)
+
+
+def test_a_malformed_frame_number_refuses_the_times_even_beside_a_complete_set():
+    """A plane whose TheT is no integer contradicts the others: nothing is read from them."""
+    from xml.etree import ElementTree
+
+    pixels = ElementTree.fromstring(
+        '<Pixels SizeT="2">'
+        + "".join(
+            f'<Plane TheC="0" TheZ="0" TheT="{t}" DeltaT="{d}"/>'
+            for t, d in ((0, 0), (1, 10), ("1_0", 5))
+        )
+        + "</Pixels>"
+    )
+    assert plane_steps(pixels) is None
+
+
+@pytest.mark.parametrize("name", ["TheC", "TheZ", "TheT", "SizeT"])
+def test_an_index_with_more_digits_than_python_converts_is_not_an_integer(name):
+    """``int`` raises above 4,300 digits: untrusted metadata must not stop the reading."""
+    from xml.etree import ElementTree
+
+    pixels = ElementTree.fromstring(
+        '<Pixels SizeT="2"><Plane TheC="0" TheZ="0" TheT="0" DeltaT="0"/>'
+        '<Plane TheC="0" TheZ="0" TheT="1" DeltaT="10"/></Pixels>'
+    )
+    assert plane_steps(pixels) == (10.0, 10.0, 10.0)
+    (pixels if name == "SizeT" else pixels[1]).set(name, "1" * 5000)
+    assert plane_steps(pixels) is None
+
+
 def test_an_untrusted_size_t_allocates_nothing_in_proportion():
     """jj-B1: SizeT is read from the file, so it must never size a list."""
     import tracemalloc

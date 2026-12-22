@@ -31,7 +31,6 @@ from .axes import AxisReview
 from .axis_review import review_axes
 from .description import DescriptionError
 from .description_candidate import CandidateCheck, refused_names, unanswered_references
-from .description_removal import Removal
 from .description_review import comparisons, short_names
 from .description_service import (
     NO_DRAFT,
@@ -80,7 +79,8 @@ class _CheckSaveScreen(_ReplicateBoxes):
         """Build the screen (its content follows the answers)."""
         self._folded = False
         self._pictures_for: object = None
-        self._removals: dict[str, str] = {}
+        # "Yes, remove" days, by the published file and the exact question shown (#549)
+        self._removals: dict[tuple[str, object], str] = {}
         self._saved_on: str | None = None
         self._check: CandidateCheck | None = None
         self.same_way: dict[str, ui.ConfirmToggle] = {}
@@ -312,7 +312,7 @@ class _CheckSaveScreen(_ReplicateBoxes):
             extra += [
                 f"the removal of {q.condition_id}'s folders (Yes, remove)"
                 for q in state.removals
-                if q.condition_id not in self._removals
+                if (state.sha256, q) not in self._removals
             ]
         if self._design_folder() is None:
             extra.append("an output folder that can be written (step 1)")
@@ -356,11 +356,11 @@ class _CheckSaveScreen(_ReplicateBoxes):
         """One orange question per condition with removed folders, with **Yes, remove**."""
         rows = []
         for question in state.removals if state is not None else ():
-            done = self._removals.get(question.condition_id)
+            done = self._removals.get((state.sha256, question))
             button = ui.button(" Yes, remove", style="warning", icon="trash")
             blocked = question.last_member and bool(question.referenced_by)
             button.disabled = done is not None or blocked
-            button.on_click(lambda _, q=question: self._remove(q.condition_id))
+            button.on_click(lambda _, q=(state.sha256, question): self._remove(q))
             said = f" <span class='mb-help'>removed on {done}</span>" if done else ""
             rows.append(widgets.HBox([widgets.HTML(removal_text(question) + said), button]))
         self.removals_box.children = rows
@@ -410,8 +410,9 @@ class _CheckSaveScreen(_ReplicateBoxes):
             self._replicates_built = None  # the clicked box shows an answer that was not taken
         self._refresh_check_save()
 
-    def _remove(self, condition_id: str) -> None:
-        self._removals[condition_id] = date.today().isoformat()
+    def _remove(self, question: tuple[str, object]) -> None:
+        """Date the "Yes, remove" of the question shown: these folders, of this published file."""
+        self._removals[question] = date.today().isoformat()
         self._refresh_check_save()
 
     def _unfold(self) -> None:
@@ -517,9 +518,9 @@ class _CheckSaveScreen(_ReplicateBoxes):
     def _removals_given(self, state: object) -> tuple:
         """Return the removals the user confirmed (Yes, remove), each with its day."""
         return tuple(
-            Removal(q.units, self._removals[q.condition_id])
+            q.answer(self._removals[state.sha256, q])
             for q in state.removals
-            if q.condition_id in self._removals
+            if (state.sha256, q) in self._removals
         )
 
     def _publish(self) -> object:

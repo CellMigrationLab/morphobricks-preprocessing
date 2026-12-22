@@ -35,6 +35,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from .._io import write_text_atomic
 from ..description import Description
 from ..discovery import default_output_folder
 from ..manifest import MANIFEST_FILENAME, read_manifest
@@ -368,17 +369,22 @@ def describe_masks(
                 memory_limit=limit,
             )
             own = _recorded_folder(output, step.masks)
-            if own:
-                checked = check_representation(
-                    described.description, step.masks, root, output, refused=refused
-                )
-                issues = checked.issues
-            else:  # another folder's checks never stand for the run's masks (ChatGPT ix B1)
-                issues = (*refused.values(), _status_kept(output, step.masks))
-            large = over_read_limit(step.masks, root, limit)
-            # Another folder's relationships are written nowhere in the run's output folder (a
-            # kept file would outlive the page, which hides them).
-            path = write_mask_report(report, output / MASK_REPORT_FILENAME) if own else None
+            kept = _status_bytes(output)
+            try:  # the statuses and the report of one generation, or both as they were (#426)
+                if own:
+                    checked = check_representation(
+                        described.description, step.masks, root, output, refused=refused
+                    )
+                    issues = checked.issues
+                else:  # another folder's checks never stand for the run's masks (ix B1)
+                    issues = (*refused.values(), _status_kept(output, step.masks))
+                large = over_read_limit(step.masks, root, limit)
+                # Another folder's relationships are written nowhere in the run's output folder
+                # (a kept file would outlive the page, which hides them).
+                path = write_mask_report(report, output / MASK_REPORT_FILENAME) if own else None
+            except BaseException:
+                _put_status_back(output, kept)
+                raise
             # The report page last, from the verified generation; until then the page carries
             # the notice mark_page_pending added.
             # Another folder's refusals are not the recorded masks' (named by path only).
@@ -388,6 +394,28 @@ def describe_masks(
     except NewerRunRefused as exc:  # Spec A14 under the lock: a stale step (ChatGPT ip-B1)
         return MaskStepResult(report=None, path=None, refusal=exc.issue)
     return MaskStepResult(report, path, issues=(*issues, *large), description=described.description)
+
+
+def _status_bytes(output: Path) -> bytes | None:
+    """Return the bytes of the output's ``mask_representation.json``, or None without one."""
+    try:
+        return (output / REPRESENTATION_FILENAME).read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _put_status_back(output: Path, kept: bytes | None) -> None:
+    """Put the statuses back as they were before the step, beside the report left (#426).
+
+    The two files are each replaced atomically, not together: when the report could not be
+    written, the new statuses would stand beside the previous report.
+    """
+    if _status_bytes(output) == kept:
+        return
+    if kept is None:
+        (output / REPRESENTATION_FILENAME).unlink(missing_ok=True)
+    else:
+        write_text_atomic(output / REPRESENTATION_FILENAME, kept.decode("utf-8"))
 
 
 STATUS_KEPT = "mask_status_not_recorded"

@@ -344,8 +344,11 @@ def trusted_folder(
     (``experiment_root``), where the recorded one sat relative to the recorded experiment
     (manifest ``experiment_root``). A whole experiment moved or copied with its masks (to
     another disk, to Colab) so keeps its mask checks (owner, 21 December 2026). A masks folder
-    given anywhere else leaves every mask ``not yet checked``, so the mask step is run on it
-    (strict relocation trust, owner, 20 December 2026). The check still counts only for the
+    given anywhere else leaves every mask ``not yet checked`` (strict relocation trust, owner,
+    20 December 2026); the mask step does not record its checks as this run's, so preprocessing
+    is run again with that folder, then the mask step. The run records its folder resolved, and
+    it is compared as written: a link put there since leads elsewhere and is not followed, as the
+    mask step compares it (ChatGPT jn B1). The check still counts only for the
     file fingerprints it recorded (:func:`file_status`), and the run's own integrity checks
     (changed files, links) apply wherever the folders are. Never raises.
     """
@@ -354,7 +357,7 @@ def trusted_folder(
         return None
     try:
         now = Path(masks_root).resolve()
-        if Path(recorded).resolve() == now:
+        if Path(recorded) == now:
             return recorded
         was_root = getattr(manifest, "experiment_root", None)
         if experiment_root is None or was_root is None:

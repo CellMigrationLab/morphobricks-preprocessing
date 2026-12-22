@@ -16,8 +16,9 @@ The cache is ``--cache``, else ``$MORPHOBRICKS_PUBLIC_VOLUMES``, else
 already there is checked again, never trusted. A download is written to ``<name>.part`` and kept
 only when its size and SHA-256 are the pinned ones; otherwise the run stops with
 :class:`FetchError`, naming the URL, what was expected and what came, and nothing is kept. A zip
-archive is unpacked into ``<cache>/<id>/<archive name without .zip>`` once checked, refusing any
-member outside it. Standard library only.
+archive is unpacked into ``<cache>/<id>/<archive name without .zip>`` once checked, afresh on
+every fetch (an earlier unpacked folder is removed, never trusted), refusing any member outside
+it. Standard library only.
 """
 
 from __future__ import annotations
@@ -40,8 +41,6 @@ DEFAULT_CACHE = Path.home() / ".cache" / "morphobricks" / "public_volumes"
 CHUNK = 1 << 20
 TIMEOUT = 120
 """Seconds without data before a download is abandoned."""
-UNPACKED = ".unpacked"
-"""The marker written in an unpacked folder, holding the archive's SHA-256."""
 
 
 class FetchError(RuntimeError):
@@ -265,20 +264,21 @@ def _members(archive: zipfile.ZipFile, destination: Path) -> list[zipfile.ZipInf
     return archive.infolist()
 
 
-def unpack(pinned: PinnedFile, archive_path: Path) -> Path:
-    """Return the folder ``archive_path`` (checked) is unpacked into, unpacking it once."""
+def unpack(archive_path: Path) -> Path:
+    """Return the folder ``archive_path`` (checked) is unpacked into, unpacked afresh.
+
+    A folder left by an earlier fetch is never reused: its members could have been edited,
+    added or removed since, and nothing short of unpacking again proves they match the
+    archive (ChatGPT jj-B3; owner default of 20 December 2026: a fresh unpacking per session).
+    """
     destination = archive_path.with_suffix("")
-    marker = destination / UNPACKED
-    if marker.is_file() and marker.read_text(encoding="utf-8").strip() == pinned.sha256:
-        return destination
-    if destination.exists():
-        shutil.rmtree(destination)  # an earlier, interrupted unpacking
     staging = destination.with_name(destination.name + ".unpacking")
-    shutil.rmtree(staging, ignore_errors=True)
+    for folder in (destination, staging):
+        if folder.exists():
+            shutil.rmtree(folder)
     try:
         with zipfile.ZipFile(archive_path) as archive:
             archive.extractall(staging, members=_members(archive, staging))
-        (staging / UNPACKED).write_text(pinned.sha256 + "\n", encoding="utf-8")
         staging.replace(destination)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
@@ -292,7 +292,7 @@ def fetch(dataset: Dataset, cache: Path, opener: Opener = _open_url) -> Path:
     for pinned in dataset.files:
         path = download(pinned, folder, opener)
         if pinned.unpack:
-            unpack(pinned, path)
+            unpack(path)
     return folder
 
 

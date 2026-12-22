@@ -325,7 +325,7 @@
    "function": "_layout",
    "gate": "G5",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 82,
+   "size": 56,
    "what": "clone ~ src/morphobricks_preprocessing/planes.py::_zarr_layout"
   },
   "G5 src/morphobricks_preprocessing/run/description_file.py::publish_description clone ~ src/morphobricks_preprocessing/run/description_file.py::publish_locked": {
@@ -1719,14 +1719,6 @@
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
    "size": 1,
    "what": "imports morphobricks_preprocessing.description"
-  },
-  "G8 src/morphobricks_preprocessing/notebook_check_save.py::<imports> imports morphobricks_preprocessing.description_removal": {
-   "file": "src/morphobricks_preprocessing/notebook_check_save.py",
-   "function": "<imports>",
-   "gate": "G8",
-   "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 1,
-   "what": "imports morphobricks_preprocessing.description_removal"
   },
   "G8 src/morphobricks_preprocessing/notebook_check_save.py::<imports> imports morphobricks_preprocessing.description_review": {
    "file": "src/morphobricks_preprocessing/notebook_check_save.py",
