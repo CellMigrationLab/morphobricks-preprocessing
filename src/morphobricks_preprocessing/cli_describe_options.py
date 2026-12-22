@@ -114,6 +114,12 @@ def _add_fast_options(describe: argparse.ArgumentParser) -> None:
         help="the date on which you confirm the description, written YYYY-MM-DD",
     )
     describe.add_argument(
+        "--missing-as-singleton",
+        action="store_true",
+        help="confirm that an image without a particular dimension has size 1 along it, for "
+        "example a plane image beside Z-stacks; give it to check and run too",
+    )
+    describe.add_argument(
         "--rgb-header-override",
         action="append",
         nargs="?",

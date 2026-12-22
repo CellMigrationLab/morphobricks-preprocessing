@@ -11,14 +11,19 @@ Owner decisions of 21 December 2026, binding for every brick that measures lengt
 - **B1, declared pixels.** X and Y both stated as ``pixels`` (deliberately uncalibrated,
   ``calibration.csv``) are allowed: the status is :data:`PIXELS` and lengths are in pixels.
   Pixels are never mixed with lengths: one axis a length and the other ``pixels`` is partial.
-- **Refused, never guessed** (Spec ADR 0010 I6): an axis that nothing gives a size
-  (``unknown``) is :data:`UNKNOWN`, never read as pixels; one axis a length and the other unknown
-  or ``pixels`` is :data:`PARTIAL`, never completed from the other axis.
+- **Partly calibrated: refused by every brick.** One axis a length and the other unknown or
+  ``pixels`` is :data:`PARTIAL`, never completed from the other axis.
+- **Unknown: reported, and the brick decides.** No axis a length and at least one that nothing
+  gives a size is :data:`UNKNOWN`, never reported as :data:`PIXELS` nor as a size of 1. It blocks
+  only a brick that declares it needs a size (Spec register CAL-011): some bricks measure in
+  pixels and record the size as unknown, and one that chooses its settings by the unit refuses
+  (CAL-017, ADR 0010 I6).
 
 The reader classifies; it does not raise for :data:`UNKNOWN` or :data:`PARTIAL`, because no
-MorphoBricks refusal code exists for them yet (a new code is an owner decision): the caller
-refuses when :attr:`PixelShape.refused` is true, with its own coded error and
-:attr:`PixelShape.reason` as the message. A record that is not a size at all (zero, negative,
+MorphoBricks refusal code exists for them yet (a new code is an owner decision). The caller
+refuses when :attr:`PixelShape.refused` is true (:data:`PARTIAL` only), and for :data:`UNKNOWN`
+when its brick needs a size, with its own coded error and :attr:`PixelShape.reason` as the
+message. A record that is not a size at all (zero, negative,
 NaN, infinite, a boolean, a value in a unit that is not a length) is a ``ValueError``.
 
 The package exports this module as the namespace ``morphobricks_preprocessing.pixel_shapes``::
@@ -26,7 +31,7 @@ The package exports this module as the namespace ``morphobricks_preprocessing.pi
     from morphobricks_preprocessing import pixel_shapes
 
     shape = pixel_shapes.pixel_shape(run.pixel_sizes(fov))
-    if shape.refused:
+    if shape.refused or (needs_a_size and shape.status == pixel_shapes.UNKNOWN):
         raise MyBrickError(shape.reason)  # the brick's own coded refusal
 """
 
@@ -34,6 +39,7 @@ from __future__ import annotations
 
 import math
 import numbers
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -61,7 +67,7 @@ NOT_SQUARE = "not_square"
 UNKNOWN = "unknown"
 PARTIAL = "partial"
 PIXEL_SHAPES = (SQUARE, NOT_SQUARE, PIXELS, UNKNOWN, PARTIAL)
-"""The statuses of :func:`pixel_shape`; :data:`UNKNOWN` and :data:`PARTIAL` are refused."""
+"""The statuses of :func:`pixel_shape`; only :data:`PARTIAL` is always refused."""
 
 _LENGTH_SOURCES = (HEADER, STATED)
 _UNKNOWN_SOURCES = (None, "unknown")  # a version 6 run writes None, a version 7 run "unknown"
@@ -75,15 +81,17 @@ class PixelShape:
     ----------
     status
         One of :data:`PIXEL_SHAPES`: ``"square"`` or ``"not_square"`` (both axes lengths),
-        ``"pixels"`` (both stated as pixels), ``"unknown"`` or ``"partial"`` (refused).
+        ``"pixels"`` (both stated as pixels), ``"unknown"`` (the caller decides) or
+        ``"partial"`` (refused).
     x, y
         The exact recorded sizes in micrometres (``"square"`` and ``"not_square"``), else None.
         Never averaged: inside the tolerance a brick computes at these per-axis sizes (B2).
     unit
-        ``"micrometer"`` for lengths, ``"pixel"`` for declared pixels, None when refused.
+        ``"micrometer"`` for lengths, ``"pixel"`` for declared pixels, None for
+        ``"unknown"`` and ``"partial"``.
     reason
-        For a refused status, why and what to do (plain text for the caller's message); else
-        None.
+        For ``"unknown"`` and ``"partial"``, what is missing and what to do (plain text for the
+        caller's message); else None.
     """
 
     status: str
@@ -94,13 +102,16 @@ class PixelShape:
 
     @property
     def square(self) -> bool | None:
-        """True for square lengths or declared pixels, False when not square, None if refused."""
+        """True for square lengths or declared pixels, False when not square, else None."""
         return {SQUARE: True, PIXELS: True, NOT_SQUARE: False}.get(self.status)
 
     @property
     def refused(self) -> bool:
-        """True when a brick measuring lengths must refuse this image (unknown or partial)."""
-        return self.status in (UNKNOWN, PARTIAL)
+        """True when every brick must refuse this image: a partial calibration.
+
+        False for ``"unknown"``: a brick that needs a size refuses it by its status.
+        """
+        return self.status == PARTIAL
 
 
 def square_pixels(x: float, y: float) -> bool:
@@ -139,21 +150,26 @@ def pixel_shape(sizes: Mapping[str, RecordedSize]) -> PixelShape:
         ``"square"``/``"not_square"`` with the exact sizes in micrometres; ``"pixels"`` when
         both axes are stated as pixels; ``"unknown"`` when either has no size and neither is a
         length; ``"partial"`` when one is a length and the other is not. The caller refuses
-        the last two (:attr:`PixelShape.refused`).
+        ``"partial"`` (:attr:`PixelShape.refused`) and decides on ``"unknown"``.
 
     Raises
     ------
     ValueError
-        If ``X`` or ``Y`` is missing, a source is not one a run records, or a length is not a
-        positive finite size in a length unit.
+        If ``X`` or ``Y`` is missing, a source is not one a run records, a length is not a
+        positive finite size in a length unit, an axis without a length has a value, or the
+        product of the two sizes is not a normal float64 (areas would underflow or overflow).
     """
     x, y = (_role(sizes, role) for role in ("X", "Y"))
-    lengths = [size.source in _LENGTH_SOURCES for size in (x, y)]
-    if all(lengths):
-        x_um, y_um = _micrometres(x), _micrometres(y)
+    x_um, y_um = _micrometres(x), _micrometres(y)
+    if x_um is not None and y_um is not None:
+        if not sys.float_info.min <= x_um * y_um < math.inf:
+            raise ValueError(
+                f"pixel sizes X {x_um!r} um and Y {y_um!r} um: their product is not a normal "
+                "float64, so lengths and areas would underflow or overflow"
+            )
         status = SQUARE if square_pixels(x_um, y_um) else NOT_SQUARE
         return PixelShape(status, x_um, y_um, "micrometer")
-    if any(lengths):
+    if x_um is not None or y_um is not None:
         return PixelShape(PARTIAL, reason=_partial_reason(x, y))
     if x.source == PIXELS and y.source == PIXELS:
         return PixelShape(PIXELS, unit="pixel")
@@ -161,9 +177,9 @@ def pixel_shape(sizes: Mapping[str, RecordedSize]) -> PixelShape:
     return PixelShape(
         UNKNOWN,
         reason=(
-            f"no pixel size is recorded along {unknown}: an unknown size is never read as "
-            "pixels. State both X and Y in calibration.csv (the 'calibrate' command), as "
-            "lengths or both as pixels, and run preprocessing again."
+            f"unknown pixel size: nothing gives the size along {unknown}. State both X and Y in "
+            "calibration.csv (the 'calibrate' command), as lengths or both as pixels, and run "
+            "preprocessing again."
         ),
     )
 
@@ -178,8 +194,12 @@ def _role(sizes: Mapping[str, RecordedSize], role: str) -> RecordedSize:
     return size
 
 
-def _micrometres(size: RecordedSize) -> float:
-    """Return a length's exact size in micrometres; a ValueError when it is not one."""
+def _micrometres(size: RecordedSize) -> float | None:
+    """Return a length's exact size in micrometres, None without one; refuse a size that is not."""
+    if size.source not in _LENGTH_SOURCES:
+        if size.value is not None:
+            raise ValueError(f"the {size.role} pixel size has a value from source {size.source!r}")
+        return None
     if isinstance(size.value, bool) or not isinstance(size.value, numbers.Real):
         raise ValueError(f"the {size.role} pixel size {size.value!r} is not a number")
     if not 0 < size.value < math.inf:

@@ -100,7 +100,7 @@ def test_a_z_stack_offers_the_projection_and_chooses_nothing(tmp_path):
     assert nb.projection_button.disabled and nb.confirm_button.disabled
     said = _text(nb.projection_blocker.value)
     assert "no projection method is chosen" in said and "the example is not ticked" in said
-    assert "choose a projection under Z-stacks below" in _text(nb.confirm_blocker.value)
+    assert "choose a projection under Z-stacks above" in _text(nb.confirm_blocker.value)
     card = _text(
         " ".join(
             getattr(w, "value", "") or ""

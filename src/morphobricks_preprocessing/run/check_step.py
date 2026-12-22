@@ -14,12 +14,13 @@ from dataclasses import replace
 from pathlib import Path
 
 from ..axes import AxisReview
-from ..axis_review import review_axes
+from ..axis_review import depth_slices, review_axes
 from ..chunk_counts import MissingChunks
 from ..discovery import check_output_folder, default_output_folder
 from ..discovery_report import RunOutcome, build_report, with_left_out
 from ..image_names import position_id
 from ..manifest_checks import CheckedImage, compute_checks, mixed_text
+from ..projection_issues import stacks_beside_copies_issue
 from ..size_checks import Z_STACK_CODE, role_plane_counts
 from ..validation import ValidationIssue, warning
 from .lock import OutputLockedError, lock_issue, output_lock
@@ -72,21 +73,50 @@ def suggested_review(
         missing_as_singleton=missing_as_singleton,
         keep_z_stacks=keep_z_stacks,
     )
+    if not keep_z_stacks and stacks_beside_copies(pre, review):  # keeping them is no way out
+        return suggested_review(pre, missing_as_singleton=missing_as_singleton, keep_z_stacks=True)
     fitted = fit_calibration(pre, review)[0]
-    found = fitted.metadata.issues
+    issues = missing_answered(fitted.metadata.issues, review)
+    return replace(fitted, metadata=replace(fitted.metadata, issues=issues)), review
+
+
+def missing_answered(
+    found: tuple[ValidationIssue, ...], review: AxisReview
+) -> tuple[ValidationIssue, ...]:
+    """Return the headers' issues with ``missing_axes`` judged by ``review``, errors first."""
     if not any(issue.code == MISSING_AXES for issue in found):
-        return fitted, review
+        return found
     kept = [issue for issue in found if issue.code != MISSING_AXES]
     missing = [issue for issue in review.issues if issue.code in _MISSING_CODES]
-    issues = sorted([*kept, *missing], key=lambda issue: not issue.is_error)
-    return replace(fitted, metadata=replace(fitted.metadata, issues=tuple(issues))), review
+    return tuple(sorted([*kept, *missing], key=lambda issue: not issue.is_error))
+
+
+def stacks_beside_copies(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:
+    """Refuse Z-stacks in a tree of projected copies, by the reviewed roles (ADR 0010 VZ32)."""
+    projection = None if pre.conversion is None else pre.conversion.projection
+    if projection is None:
+        return []
+    slices = depth_slices(pre.metadata.files, review.file_mappings)
+    return stacks_beside_copies_issue(projection.method, slices)
+
+
+def with_copies_refusal(pre: Preflight, review: AxisReview) -> AxisReview:
+    """Return the review with :func:`stacks_beside_copies` in place of the Z-stacks' choice."""
+    refused = stacks_beside_copies(pre, review)
+    if not refused:
+        return review
+    others = [issue for issue in review.issues if issue.code != Z_STACK_CODE]
+    return replace(review, issues=(*refused, *others))
 
 
 def mixed_kinds(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:
     """Warn of volumes and plane images together, by the reviewed roles (ADR 0010 VZ31).
 
-    The places are named by their folders; the run names them by the description's IDs.
+    The places are named by their folders; the run names them by the description's IDs. In a
+    tree of projected copies, which cannot hold volumes, the refusal instead.
     """
+    if refused := stacks_beside_copies(pre, review):
+        return refused
     folders = {image: leaf.labels for leaf in pre.discovery.leaves for image in leaf.images}
     found = []
     for meta in pre.metadata.files:

@@ -42,7 +42,7 @@ KEPT_MEANS = (
 )
 TAKEN_OVER = "The earlier run in this output folder kept its 3-D stacks, so that is chosen here."
 NO_TOOL = ("Not decided: do not check", "")
-TOOL_REFUSES = "the next tool you chose does not take these images: see Z-stacks below"
+TOOL_REFUSES = "the next tool you chose does not take these images: see Z-stacks above"
 
 
 def cost_html(lines: list[str], left_out: str) -> str:
@@ -65,7 +65,7 @@ class _ZStackChoice:
         self._z_adopting = False
         self._z_taken_over = False  # the choice shown is the earlier run's
         self._z_shown: tuple | None = None
-        self._tool_checked: tuple[tuple, tuple] | None = None
+        self._tool_checked: tuple[object, tuple, tuple] | None = None
         self.z_choice = widgets.RadioButtons(
             options=CHOICES, value=None, layout=widgets.Layout(width="99%")
         )
@@ -180,20 +180,39 @@ class _ZStackChoice:
         if tool is None or mapping is None:
             return ()
         pre, kind = self.preflight, self.confirmed_image_type
-        key = (tool, id(pre), mapping, kind, self.missing_as_singleton.value)
-        if self._tool_checked is None or self._tool_checked[0] != key:
+        key, last = (tool, mapping, kind, self.missing_as_singleton.value), self._tool_checked
+        if last is None or last[0] is not pre or last[1] != key:
             review = self._axis_review(pre.metadata, mapping)
             if not review.ok:
                 return ()
-            self._tool_checked = (key, tool_refusals(tool, pre, review, kind))
-        return self._tool_checked[1]
+            self._tool_checked = (pre, key, tool_refusals(tool, pre, review, kind))
+        return self._tool_checked[2]
+
+    def _calibration_written(self, output: object, written: object) -> None:
+        """Check the next tool again: it may need the pixel size or Z step just changed."""
+        super()._calibration_written(output, written)
+        if self._next_tool() is not None:
+            self.next_tool_status.value = self._next_tool_html()
+            self._update_confirm_button()
+            self._refresh_quick_axes(drawn=True)
+
+    def _set_locked(self, locked: bool) -> None:
+        """Lock the choice and the next tool with the roles; *Change axis roles* frees them."""
+        super()._set_locked(locked)
+        if getattr(self, "z_choice", None) is not None:  # the shipped notebook's steps only
+            self.z_choice.disabled = self.next_tool.disabled = locked
 
     def _gate_items(self) -> list[tuple[bool, str]]:
         """Add the chosen next tool to what the run waits for."""
         items = super()._gate_items()
         if self._next_tool() is not None:
             fits = not self._next_tool_issues()
-            items.append((fits, "Choose a next tool that takes these images, or none (step 2)"))
+            items.append(
+                (
+                    fits,
+                    "Choose a next tool that takes these images, or none (Axes: Change axis roles)",
+                )
+            )
         return items
 
     def _next_tool_html(self) -> str:
@@ -207,9 +226,13 @@ class _ZStackChoice:
             ).value
         issues = self._next_tool_issues()
         if issues:
-            return ui.status(
-                "error", "This tool does not take these images; the run would stop."
-            ) + issues_brief_html(issues)
+            names = {value: name for name, value in self.next_tool.options}
+            said = f"{names[self.next_tool.value]} does not take these images; the run would stop."
+            return (
+                ui.status("error", said)
+                + f"<details><summary>Why, and what to do</summary>{issues_brief_html(issues)}"
+                "</details>"
+            )
         return ui.status("ok", "This tool takes these images.")
 
 

@@ -32,6 +32,7 @@ from ..source_content import with_content
 from ..validation import ValidationIssue, error, has_errors, plural
 from ..window_chunks import check_window_chunks
 from ..zarr_missing import ImageChunks, chunk_warnings, image_chunks
+from .check_step import with_copies_refusal
 from .entries import Comparison, compare_with_previous, file_entries
 from .modes import FULL
 from .phases import CONTENTS
@@ -124,6 +125,7 @@ def header_checks(
         missing_as_singleton=inputs.missing_as_singleton,
         keep_z_stacks=inputs.keep_z_stacks,
     )
+    review = with_copies_refusal(pre, review)
     type_review = review_image_type(pre.metadata, review)
     dataset, design_problems = pre.dataset, []
     if design is not None:

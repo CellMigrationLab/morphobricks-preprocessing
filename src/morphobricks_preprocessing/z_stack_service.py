@@ -11,10 +11,13 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from .axes import AxisReview
+from .axis_review import depth_slices
 from .consumer_check import first_check, run_state
 from .consumer_discovery import discover
 from .consumer_request import ConsumerRequest
 from .planes import PlaneReadError, plane_layout
+from .projection_issues import PROJECTED_WITH_STACKS
+from .run.check_step import with_copies_refusal
 from .run.preflight import Preflight, fit_calibration
 from .validation import ValidationIssue, plural
 from .volume_estimate import estimate_lines, estimate_volumes
@@ -22,13 +25,13 @@ from .volume_estimate import estimate_lines, estimate_volumes
 
 def stack_depths(pre: Preflight, review: AxisReview) -> dict[str, int]:
     """Return the depth slices of each image that has several, under its own roles."""
-    found = {}
-    for entry in pre.metadata.files:
-        mapping = review.file_mappings.get(entry.relative_path)
-        dim = None if mapping is None else mapping.index_of("Z")
-        if dim is not None and int(entry.shape[dim]) > 1:
-            found[entry.relative_path] = int(entry.shape[dim])
-    return found
+    found = depth_slices(pre.metadata.files, review.file_mappings)
+    return {path: slices for path, slices in found.items() if slices > 1}
+
+
+def common_slices(pre: Preflight, review: AxisReview) -> int:
+    """Return the depth slices every image has (the fewest); 1 without a Z-stack."""
+    return min(depth_slices(pre.metadata.files, review.file_mappings).values(), default=1)
 
 
 def found_words(depths: Mapping[str, int], images: int) -> str:
@@ -80,4 +83,5 @@ def tool_refusals(
     return tuple(issue for issue in issues if issue.is_error)
 
 
-__all__ = ["found_words", "next_tools", "reading_cost", "stack_depths", "tool_refusals"]
+__all__ = ["PROJECTED_WITH_STACKS", "common_slices", "found_words", "next_tools", "reading_cost",
+           "stack_depths", "tool_refusals", "with_copies_refusal"]  # fmt: skip
