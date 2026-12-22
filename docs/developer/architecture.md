@@ -365,10 +365,11 @@ what to look at before the analysis, then the sections in the design's reading o
   `report_page.failure_page` and the publication goes on. `refresh_page` rewrites it after the
   mask step, under the lock.
 - `report_page_model.PageInputs` holds everything one page shows, all of one generation;
-  `report_page.render_page` renders it: the action cards (`report_page_actions`; the one on the size of the images is
-  `report_page_size`, the one on few whole objects `report_page_objects`), the plots
-  (`report_page_svg`), the pictures (chosen by `report_page_shots`, read by
-  `report_page_pictures`), the Z-stacks (`report_page_volumes`; their pictures, made by the run,
+  `report_page.render_page` renders it: the first card (`report_page_summary`), the action cards
+  (`report_page_actions`; the one on the size of the images is `report_page_size`, the one on few
+  whole outlines `report_page_objects`, those on the masks `report_page_masks`), the plots
+  (`report_page_svg`), the pictures (chosen by `report_page_shots` and `report_page_mask_shots`, read
+  by `report_page_pictures`, which also compares each mask with each channel, `mask_follow`), the Z-stacks (`report_page_volumes`; their pictures, made by the run,
   `report_page_volume_pictures`) and the sections in `report_page_*.py` and the shared
   kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.
 - The page holds no clock, worker count, duration or absolute path, so it is deterministic.

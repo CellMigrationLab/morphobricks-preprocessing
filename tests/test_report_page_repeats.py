@@ -66,7 +66,7 @@ def section(inputs, values, limit=1.5):
 def test_the_same_repeat_in_every_condition_is_said_once(inputs):
     (line,) = shared_differences(inputs, report(SAME_DAY))
     assert line == (
-        "DNA, 99.8th percentile: 2.59 to 2.8-fold in 3 of 3 conditions compared; day2 is the "
+        "DNA, brightest pixels: 2.59 to 2.8-fold in 3 of 3 conditions compared; day2 is the "
         "dimmest in each, so "
         "look first at what the images of one repeat share: the day, the staining or the "
         "microscope settings."
@@ -81,7 +81,7 @@ def test_a_difference_in_some_conditions_points_to_nothing(inputs):
     assert "look first" not in line
     one = {"A": {"x": (100, 500), "y": (200, 500)}, "B": {"x": (100, 500), "y": (100, 500)}}
     assert shared_differences(inputs, report(one)) == [
-        "DNA, median: 2-fold in 1 of 2 conditions compared (A; x is the dimmest)."
+        "DNA, middle brightness: 2-fold in 1 of 2 conditions compared (A; x is the dimmest)."
     ]
     crossed = {"A": {"x": (100, 500), "y": (200, 500)}, "B": {"x": (200, 500), "y": (100, 500)}}
     (line,) = shared_differences(inputs, report(crossed))
@@ -105,13 +105,13 @@ def test_every_comparison_is_listed_with_its_values(inputs):
 def test_the_section_draws_the_measurement_in_which_a_difference_is_named(inputs):
     shown, figures = section(inputs, SAME_DAY)
     assert shown.headline == (
-        "3 differences between repeats named; in every condition compared: DNA, 99.8th "
-        "percentile (day2 the dimmest in 3 of 3 conditions compared)"
+        "3 differences between repeats flagged; in every condition compared: DNA, brightest "
+        "pixels (day2 the dimmest in 3 of 3 conditions compared)"
     )
     assert "check" in shown.chips
     assert [s["id"] for s in figures.specs][:2] == ["repeats-0", "repeats-0-high"]
     quiet, figures = section(inputs, SAME_DAY, limit=3)
-    assert quiet.headline == "no difference named among the conditions compared"
+    assert quiet.headline == "no difference flagged among the conditions compared"
     assert quiet.chips == ("ok",)
     assert "repeats-0-high" not in [s["id"] for s in figures.specs]
 
@@ -126,7 +126,7 @@ def test_one_repeat_per_condition_is_not_compared_and_never_green(inputs):
 
 def test_two_repeats_are_compared_and_no_repeat_is_called_the_unusual_one(inputs):
     shown, _ = section(inputs, {"A": {"x": (100, 200), "y": (160, 200)}})
-    assert shown.headline == "1 difference between repeats named"
+    assert shown.headline == "1 difference between repeats flagged"
     assert "does not say which repeat is unusual" in shown.intro
     assert "shifted" not in shown.intro + shown.body
 
@@ -134,7 +134,7 @@ def test_two_repeats_are_compared_and_no_repeat_is_called_the_unusual_one(inputs
 def test_equally_dim_repeats_are_not_told_apart(inputs):
     values = {c: {"a": (100, 500), "b": (100, 500), "d": (200, 500)} for c in "AB"}
     assert shared_differences(inputs, report(values)) == [
-        "DNA, median: 2-fold in 2 of 2 conditions compared."
+        "DNA, middle brightness: 2-fold in 2 of 2 conditions compared."
     ]
     assert found_everywhere(inputs, report(values)) == []
 
@@ -153,7 +153,7 @@ def test_a_ratio_equal_to_the_limit_but_for_rounding_is_named_and_written_as_it(
     (named,) = [c for c in found.comparisons if found.is_named(c)]
     assert named.fold < 1.5  # 1.4999999999999998
     (line,) = shared_differences(inputs, found)
-    assert "DNA, median: ≈1.5-fold in 1 of 1 condition compared" in line  # fo F3
+    assert "DNA, middle brightness: ≈1.5-fold in 1 of 1 condition compared" in line  # fo F3
     assert ">≈1.5<" in comparisons_table(inputs, found) and "1.4999" not in comparisons_table(
         inputs, found
     )

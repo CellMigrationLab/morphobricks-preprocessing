@@ -67,7 +67,7 @@ from .run_request import (
     replaced_workers,
     resolve_run_request,
 )
-from .validation import ValidationIssue, error
+from .validation import ValidationIssue, error, plural
 
 REUSED_MISSING = (
     "Images lacking some axes: read with one plane along them, as confirmed for the "
@@ -366,7 +366,12 @@ def print_progress(done: int, total: int, path: str) -> None:
 
 
 def print_pictures(phase: str, done: int, total: int, path: str) -> None:
-    """Print ``Making the report's pictures (3 of 12)``; the run's own checks print nothing."""
+    """Print ``Making the report's pictures (3 of 12)``; the run's own checks print nothing.
+
+    Comparing the masks with the images is one line, not one per image.
+    """
+    if phase == "outlines" and path and done == 0:
+        print(f"Comparing the masks with {plural(total, 'image')} for the report", flush=True)
     if phase == "pictures" and path:
         print(f"Making the report's pictures ({done + 1} of {total})", flush=True)
 

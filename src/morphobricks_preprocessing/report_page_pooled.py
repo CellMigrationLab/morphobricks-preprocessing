@@ -18,7 +18,7 @@ from .report_page_model import PageInputs
 from .report_page_plots import Cluster, Point, figure_block
 
 POOLED_NOTE = (
-    "Each repeat's pixels in the channel are pooled over all its images and planes, so within a "
+    "All pixels of each repeat are taken together, over all its images and planes, so within a "
     "repeat an image with more pixels or more planes (time points, Z) weighs more."
 )
 
@@ -44,7 +44,7 @@ def pooled_panel(
 ) -> str:
     """Return a channel's pooled table and curves, for the "Biological repeats" tab."""
     groups = inputs.groups
-    body = "<h3>Pooled pixels of each repeat</h3>"
+    body = "<h3>All pixels of each repeat together</h3>"
     if groups.note:
         body += f'<p class="note">{esc(groups.note)}</p>'
     rows = [
@@ -85,7 +85,7 @@ def pooled_panel(
         f"One curve per biological repeat: the share of its pooled pixels in {channel} at or below "
         "each intensity, between the 0.1th and 99.9th percentiles. Curves of one condition share a "
         "colour; a dashed curve is the dimmest or the brightest "
-        "repeat where a difference is named. Curves far apart are a difference to "
+        "repeat where a difference is flagged. Curves far apart are a difference to "
         "inspect, not a test."
     )
     if drawn < len(curves):

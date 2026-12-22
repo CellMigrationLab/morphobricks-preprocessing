@@ -10,13 +10,15 @@ the description and the run's report record; no image is judged and no condition
 from __future__ import annotations
 
 import base64
-from collections import defaultdict
+import math
+from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 
+from .description_rules import SINGLE
 from .manifest_volume import VOLUME
 from .report_kit import esc
 from .report_page_data import calibrated
-from .report_page_model import PageInputs, Picture
+from .report_page_model import PageInputs, Picture, scrub
 from .validation import plural
 
 NOTE_CODES = frozenset(
@@ -25,6 +27,10 @@ NOTE_CODES = frozenset(
 """Run warnings the page shows as notes: they say how a file was read, and nothing is wrong."""
 NAMED_AT_MOST = 6
 """Conditions named in one sentence at most."""
+LISTED = 10
+"""Messages of one card shown before the rest is folded."""
+MAX_LISTED = 2000
+"""Messages of one card at most."""
 NOT_COMPUTED = "Histograms, normalization and image quality measures are not computed for Z-stacks."
 
 
@@ -53,7 +59,9 @@ def design_text(inputs: PageInputs) -> str:
     found = repeats_by_condition(inputs)
     if not found:
         conditions = len({f.labels[0] for f in inputs.manifest.files})
-        return f"{plural(conditions, 'condition')}, biological repeats not declared"
+        return f"{plural(conditions, 'condition')}, biological repeats not described"
+    if repeats_question(inputs):
+        return f"{plural(len(found), 'condition')}, biological repeats not described"
     sizes = sorted({len(repeats) for repeats in found.values()})
     if len(sizes) == 1:
         each = " in each" if len(found) > 1 else ""
@@ -61,6 +69,59 @@ def design_text(inputs: PageInputs) -> str:
     return (
         f"{plural(len(found), 'condition')}, {sizes[0]} to {sizes[-1]} biological repeats in each"
     )
+
+
+def undescribed_repeats(inputs: PageInputs) -> bool:
+    """Return True when no folder says what the biological repeats are.
+
+    Every image is then in the one repeat called ``single``, which the description records as
+    one: a count nobody made.
+    """
+    files = inputs.manifest.files
+    return bool(files) and all(f.labels[1] == SINGLE for f in files)
+
+
+NO_CONDITION = "no condition described"
+
+
+def condition_text(condition: str) -> str:
+    """Return a condition as a caption names it, also when none is described."""
+    return NO_CONDITION if condition == SINGLE else condition
+
+
+def repeats_question(inputs: PageInputs) -> str:
+    """Return the question to ask when the repeats were not described; empty otherwise."""
+    most = Counter(f.labels[0] for f in inputs.manifest.files).most_common(1)
+    if not undescribed_repeats(inputs) or most[0][1] < 2:
+        return ""
+    return (
+        "Nobody described the biological repeats, so all images of a condition count as one. Are "
+        "they from separate patients, animals or cultures? Then put the images of each in a "
+        "folder of its own, or describe them as repeats, and run preprocessing again."
+    )
+
+
+def short_comparison(inputs: PageInputs) -> str:
+    """Return in a few words what the design allows (:func:`comparison_text` says it whole)."""
+    found = repeats_by_condition(inputs)
+    if not found:
+        return "the biological repeats are not known"
+    if len(found) == 1:
+        text = "one condition, nothing to compare it with"
+    elif repeats_question(inputs):
+        text = "describe only, the biological repeats are not described"
+    elif all(len(repeats) > 1 for repeats in found.values()):
+        text = "differences between conditions can be checked across repeats"
+    elif any(len(repeats) > 1 for repeats in found.values()):
+        text = "some conditions have one biological repeat, so those can only be described"
+    else:
+        text = "describe only, each condition has one biological repeat"
+    return text
+
+
+def channel_orders(inputs: PageInputs) -> list[tuple[str, ...]]:
+    """Return the distinct lists of channels, each in the order of the file."""
+    return sorted({tuple(f.channel_ids) for f in inputs.manifest.files})
 
 
 def left_out_note(inputs: PageInputs) -> str:
@@ -87,7 +148,12 @@ def comparison_text(inputs: PageInputs) -> str:
         text = "This run has one condition, so there is nothing to compare it with."
         return " ".join([text, *channel_gaps(inputs, found)])
     single = [condition for condition, repeats in found.items() if len(repeats) == 1]
-    if len(single) == len(found):
+    if repeats_question(inputs):
+        text = (
+            "Not known: nobody described the biological repeats (see the question at the top). "
+            "Without them, a difference between conditions can only be described."
+        )
+    elif len(single) == len(found):
         text = (
             "Describe only. Each condition has one biological repeat, so a difference between "
             "conditions cannot be shown to be reproducible."
@@ -163,8 +229,9 @@ def pixel_size_text(inputs: PageInputs) -> str:
         return ""
     return (
         f"The pixel size is missing for {missing} of {plural(len(files), 'image')}: nothing "
-        "in them can be measured in micrometres. If you know it, state it with the calibrate "
-        "command or the notebook's calibration step, then run preprocessing again."
+        "in them can be measured in micrometres. If you know it, state it on the notebook's "
+        "pixel size card, or type: morphobricks-preprocessing calibrate FOLDER --size . XY 0.5 um "
+        "(with your folder and number). Then run preprocessing again."
     )
 
 
@@ -212,6 +279,32 @@ def sort_issues(issues: Sequence[Mapping]) -> tuple[list[Mapping], list[Mapping]
     return [i for i in issues if i not in notes], notes
 
 
+def messages_html(messages: Sequence[str], roots: Sequence[str]) -> str:
+    """Return messages as a list, those past :data:`LISTED` folded."""
+    items = [f"<li>{esc(scrub(m, roots))}</li>" for m in messages]
+    body = f"<ul>{''.join(items[:LISTED])}</ul>"
+    if len(items) > LISTED:
+        rest = items[LISTED:MAX_LISTED]
+        more = f"<summary>{len(items) - LISTED} more</summary><ul>{''.join(rest)}</ul>"
+        if len(items) > MAX_LISTED:
+            more += f'<p class="note">The first {MAX_LISTED:,} of {len(items):,} are listed.</p>'
+        body += f"<details>{more}</details>"
+    return body
+
+
+def _scale_bar(across: float | None) -> str:
+    """Return a scale bar laid over a picture ``across`` micrometres wide; empty when unknown.
+
+    The longest of 1, 2 or 5 times a power of ten that takes at most a quarter of the width.
+    """
+    if across is None or not 0 < across < math.inf:
+        return ""
+    unit = 10.0 ** math.floor(math.log10(across / 4))
+    length = max(m * unit for m in (1, 2, 5) if m * unit <= across / 4 or m == 1)
+    text = f"{length / 1000:g} mm" if length >= 1000 else f"{length:g} µm"
+    return f'<span class="scale" style="width:{100 * length / across:.2f}%">{text}</span>'
+
+
 def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool = False) -> str:
     """Return one picture with its caption, or why it is not shown; empty without a picture."""
     if picture is None:
@@ -232,22 +325,28 @@ def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool 
     if picture.note:
         label += f" ({picture.note})"
     return (
-        f'<figure class="shown{" hot" if hot else ""}"><img src="data:image/png;base64,{data}" '
-        f'alt="{esc(label)}" loading="lazy"><figcaption>{caption}</figcaption></figure>'
+        f'<figure class="shown{" hot" if hot else ""}"><span class="view">'
+        f'<img src="data:image/png;base64,{data}" alt="{esc(label)}" loading="lazy">'
+        f"{_scale_bar(picture.across)}</span><figcaption>{caption}</figcaption></figure>"
     )
 
 
 __all__ = [
     "NOTE_CODES",
+    "NAMED_AT_MOST",
     "channel_gaps",
+    "channel_orders",
     "comparison_text",
     "design_text",
+    "messages_html",
     "named",
     "picture_html",
     "pixel_size_text",
     "projection_headline",
     "projection_text",
     "repeat_count",
+    "repeats_question",
+    "short_comparison",
     "repeats_by_condition",
     "sort_issues",
 ]

@@ -42,6 +42,7 @@ from .mask_text import (
     mask_relationship_rows,
     mask_thresholds_used,
     mask_type_rows,
+    per_plane_note,
     published_columns,
 )
 from .notebook_folder_inputs import has_default_output
@@ -313,6 +314,7 @@ class _MaskStepCard:
                 mask_type_rows(report, ids, kinds),
                 numeric_from=2 if kinds is None else 3,  # from the Images column
             ),
+            f"<div class='mb-help'>{html.escape(per_plane_note(report, ids))}</div>",
             _heading("Relationships found (suggestions to check)"),
             ui.table(relationships, numeric_from=3)
             if len(relationships) > 1

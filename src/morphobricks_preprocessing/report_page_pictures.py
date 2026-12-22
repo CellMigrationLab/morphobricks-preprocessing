@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -27,29 +29,44 @@ from .inspection_display import (
     ShownChannel,
     box_grid,
     draw,
-    read_labels,
+    read_labels_on,
     read_shown,
     shared_limits,
 )
 from .inspection_reduce import Grid
 from .manifest_files import FileEntry
 from .mask_binding import mask_fingerprint
+from .mask_follow import LEAST, NONE, Follows, ImageFollow, ranked, separation
 from .mask_record import recorded_roles
 from .masks import FOLDER, MaskFile, MaskInventory
 from .masks.labels import check_labels
 from .masks.window import open_mask_windows
 from .planes import plane_layout, read_plane
 from .preview_render import png_bytes
-from .report_page_model import PageInputs, Picture, Shot, scrub
-from .report_page_shots import outlined_masks
+from .report_page_mask_shots import follow_shots
+from .report_page_model import LEFT_OUT, DrawnMask, PageInputs, Picture, Shot, scrub
+from .report_page_size import pixel_micrometres
 from .source_content import current_content
 from .window_reader import WindowReader, cache_plan
 from .windows import Bounds, WindowLayoutError, read_window
 
-MAX_READS = 96
+MAX_READS = 160
 """Reads at most: channel planes, masks, and each content check of an image."""
-SIDE = 512
-"""Pixels on the long side of a picture at most."""
+FOLLOW_IMAGES = 2000
+"""Images whose masks are compared with their channels at most; more: an even sample."""
+FOLLOW_THREADS = 4
+"""Images compared at the same time at most, each within its share of the memory limit."""
+RUN_IMAGES = 24
+"""The same on the page a run writes: enough to choose the channels. The mask step, the next one,
+compares them all; both would read every image twice. It too chooses each mask's channel in an
+even sample of this many images, and reads the others in the channels chosen only."""
+FOLLOW_SIDE = 256
+"""Pixels on the long side of the reduced plane compared at most: half the reading time of 512,
+with the same images found (cells, mitochondria, nuclei of the public JUMP set)."""
+SPARSE_SIDE = 512
+"""The same for an image with a mask of few pixels at :data:`FOLLOW_SIDE`, such as nucleoli."""
+FOLLOW_WITHIN = 4096
+"""Source pixels compared on each side of the middle of a larger plane at most."""
 CENTRE_SIDE = 960
 """Source pixels on each side of the middle of a plane shown at most."""
 CENTRE_LEAST = 320
@@ -58,10 +75,11 @@ MAX_PNG = 320_000
 """Bytes of one picture's PNG at most."""
 MAX_TOTAL_PNG = 2_400_000
 """Bytes of all the pictures' PNGs at most (the notebook embeds pages of at most 5 MB)."""
-OUTLINES = ((255, 210, 60), (90, 220, 255))
-"""The outline colours of the first and second mask (yellow and light blue)."""
-OUTSIDE = (10, 60, 110)
-"""The blue laid over what is outside a region (a binary mask)."""
+OUTLINES = ((255, 210, 60), (90, 220, 255), (255, 140, 255), (0, 170, 60))
+"""The outline colours (:data:`.report_page_mask_shots.COLOURS`): green for a colour image."""
+OUTSIDE = ((10, 60, 110), (0, 95, 20))
+"""Laid over what is outside a region (a binary mask): blue on grey, green on a colour image,
+whose stains are often blue."""
 LEVELS = 31
 """Grey levels: the most with which the ten audit runs keep every picture at its size."""
 SAMPLED = 8
@@ -70,7 +88,6 @@ MEMORY_BANDS = 6
 """Bands of memory that reducing one takes at most (:func:`.inspection_display.read_shown`)."""
 BAND_BYTES = 64 * 2**20
 """Bytes of source pixels read at once at most (at least one row of a picture's blocks)."""
-LEFT_OUT = "it is over the page's limits for pictures"
 
 
 class _Refused(ValueError):
@@ -94,7 +111,7 @@ class _Read:
     channels: tuple[ShownChannel, ...]
     labels: list[np.ndarray]
     plane: str
-    note: str
+    across: float | None = None
 
 
 @dataclass(frozen=True)
@@ -108,17 +125,43 @@ class _Place:
     grid: Grid
 
 
+def _part(shot: Shot, height: int, width: int) -> Bounds:
+    """Return the part of a plane a shot shows, as bounds.
+
+    The middle of an object picture is a little smaller when that saves a reduction: a 1,080 px
+    plane is shown at 512 px (512 source pixels), not at 270 px (540 of them).
+    """
+    if shot.centre:
+        side = min(CENTRE_SIDE, max(min(height, width) // 2, min(CENTRE_LEAST, height, width)))
+        factor = -(-side // shot.side)
+        if side < 0.75 * factor * shot.side and factor > 1:
+            side = (factor - 1) * shot.side
+        high, wide = side, side
+    elif shot.within:
+        high, wide = min(height, shot.within), min(width, shot.within)
+    else:
+        return 0, height, 0, width
+    y, x = (height - high) // 2, (width - wide) // 2
+    return y, y + high, x, x + wide
+
+
 class _Reader:
     """Reads shots of one generation."""
 
     def __init__(
-        self, inputs: PageInputs, root: Path, masks: MaskInventory | None, verify: bool
+        self,
+        inputs: PageInputs,
+        root: Path,
+        masks: MaskInventory | None,
+        verify: bool,
+        memo: ContentMemo | None = None,
     ) -> None:
         self.entries = {e.relative_path: e for e in inputs.manifest.files}
         self.root, self.masks = root, masks
         self.verify, self.memory_limit = verify, inputs.manifest.settings.memory_limit
-        self.memo = ContentMemo()  # an unchanged image is hashed once, however often it is read
-        self.outlined = outlined_masks(inputs)
+        self.memo = (
+            memo or ContentMemo()
+        )  # an unchanged image is hashed once, however often it is read
         files = () if masks is None else masks.files
         self.mask_files = {(m.image, m.path): m for m in files}
         recorded = inputs.manifest.masks or {}
@@ -129,8 +172,12 @@ class _Reader:
             if f.get("image")
         }
 
-    def read(self, shot: Shot, least: int = 1) -> _Read:
-        """Return a shot's channels and its masks' labels, reduced at least ``least`` times."""
+    def read(self, shot: Shot, least: int = 1, sparse: int | None = None) -> _Read:
+        """Return a shot's channels and its masks' labels, reduced at least ``least`` times.
+
+        ``sparse`` is the side used in place of the shot's when a mask has few pixels at that one.
+        The masks are read first, once for both sides, so that the image is opened once.
+        """
         entry = self.entries[shot.path]
         path, recorded = self.root / entry.relative_path, Fingerprint.recorded(entry)
         self._same(entry, path, recorded, "changed since the run read it")
@@ -140,22 +187,22 @@ class _Reader:
         z = None if depth is None else layout.shape[depth] // 2
         t = 0 if mapping.index_of("T") is not None else None
         height, width = (layout.shape[mapping.index_of(a)] for a in "YX")
-        box = (0, height, 0, width)
-        if shot.centre:
-            side = min(CENTRE_SIDE, max(min(height, width) // 2, min(CENTRE_LEAST, height, width)))
-            y, x = (height - side) // 2, (width - side) // 2
-            box = (y, y + side, x, x + side)
+        box = _part(shot, height, width)
         ids = list(entry.channel_ids)
         wanted = [ids.index(c) for c in shot.channels]
-        place = _Place(wanted, z, t, box, box_grid(box, SIDE, least))
+        sides = (shot.side,) if sparse is None else (shot.side, sparse)
+        grids = [box_grid(box, side, least) for side in sides]
+        place = _Place(wanted, z, t, box, grids[0])
+        found = [self._labels(shot, m.path, place, grids) for m in shot.masks]
+        few = any(0 < np.count_nonzero(on[0]) < LEAST for on in found)
+        used = -1 if few else 0
+        place, labels = replace(place, grid=grids[used]), [on[used] for on in found]
         channels = self._channels(path, mapping, place, layout.dtype.itemsize)
-        labels = [self._labels(shot, m.path, place) for m in shot.masks]
         self._same(entry, path, recorded, "changed while it was read")
         where = [f"{axis} {i}" for axis, i in (("Z", z), ("T", t)) if i is not None]
-        drawn = {m.mask_id for m in shot.masks}
-        missing = [m for m in self.outlined if m not in drawn] if drawn else []
-        note = f"no {' or '.join(missing)} mask to draw on this image" if missing else ""
-        return _Read(channels, labels, ", ".join(where), note)
+        size = pixel_micrometres(entry)
+        across = None if size is None else size[1] * (box[3] - box[2])
+        return _Read(channels, labels, ", ".join(where), across)
 
     def _rows(self, place: _Place, itemsize: int) -> int:
         """Return the rows of a band: BAND_BYTES at most, its work within the memory limit."""
@@ -210,8 +257,10 @@ class _Reader:
         if self.verify and current_content(path, self.memo) != entry.content_sha256:
             raise _Refused(f"its content {why}")
 
-    def _labels(self, shot: Shot, path: str, place: _Place) -> np.ndarray:
-        """Return one mask's labels on the picture's own pixels (never interpolated)."""
+    def _labels(
+        self, shot: Shot, path: str, place: _Place, grids: Sequence[Grid]
+    ) -> list[np.ndarray]:
+        """Return one mask's labels on the pixels of each grid (never interpolated)."""
         mask: MaskFile | None = self.mask_files.get((shot.path, path))
         if mask is None or self.masks is None:
             raise _Refused("its mask is not among the masks the run recorded")
@@ -236,7 +285,7 @@ class _Reader:
                 check_labels(found, f"the mask {mask.path}")
                 return found
 
-            labels = read_labels(read, place.box, place.grid, rows)
+            labels = read_labels_on(read, place.box, grids, rows)
         if mask_fingerprint(mask, folder, self.root) != recorded:
             raise _Refused("its mask changed while it was read")
         return labels
@@ -262,11 +311,17 @@ def _same_folder(folder: str | Path | None, recorded: str | None) -> bool:
     return Path(folder).resolve() == Path(recorded)
 
 
+def _colour(mask: DrawnMask) -> tuple[int, int, int]:
+    """Return a mask's colour: its outline's, or the tint outside a region."""
+    if mask.region:
+        return OUTSIDE[mask.colour == len(OUTLINES) - 1]
+    return OUTLINES[mask.colour]
+
+
 def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Picture:
     """Return one shot's picture as it was read, whatever the bytes of its PNG."""
     marks = [
-        Mark(found, OUTSIDE if m.region else OUTLINES[m.colour], m.region)
-        for m, found in zip(shot.masks, read.labels, strict=True)
+        Mark(found, _colour(m), m.region) for m, found in zip(shot.masks, read.labels, strict=True)
     ]
     faint = any(c.faint(limits) for c in read.channels)
     # A faint picture has few greys, all dark: every one is kept, in as few bytes.
@@ -276,9 +331,10 @@ def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Pic
         notes.append("dim on the grey range it shares: a weak signal can still look black here")
     if marks and read.channels[0].reduced.grid.factor >= SAMPLED:
         notes.append("small objects can be missing in this reduced picture")
-    note = "; ".join(filter(None, (*notes, read.note)))
+    note = "; ".join(filter(None, notes))
     low, high = made.limits or (None, None)
-    return Picture(shot, png_bytes(made.pixels), low, high, read.plane, note=note)
+    png = png_bytes(made.pixels)
+    return Picture(shot, png, low, high, read.plane, note=note, across=read.across)
 
 
 def _fitted(
@@ -320,6 +376,106 @@ def _unread(
     return Picture(shot, reason=scrub(f"{what}: {exc}", roots))
 
 
+def read_follows(
+    inputs: PageInputs,
+    root: Path,
+    masks: MaskInventory | None,
+    *,
+    verify: bool = False,
+    progress: Callable[[int, int, str], None] | None = None,
+    images: int = FOLLOW_IMAGES,
+    memo: ContentMemo | None = None,
+) -> Follows:
+    """Return how each mask of the plane images stands out in each of their channels.
+
+    Read as the pictures are (:func:`read_pictures`: the same reader, checks and reduction, the
+    first time point), up to :data:`FOLLOW_WITHIN` pixels around the middle of the plane, in up
+    to ``images`` images (:data:`FOLLOW_IMAGES`, :data:`RUN_IMAGES`): :data:`RUN_IMAGES` of them,
+    evenly chosen, in every channel, the others in the channels their masks follow in those, and
+    in every channel only where a mask does not follow its own. An image that cannot be read
+    is not compared: its picture, or the mask step, says why. ``progress`` is called with each
+    image as for the pictures; ``memo`` holds the content digests the same page already took.
+    """
+    shots = follow_shots(inputs, FOLLOW_WITHIN, FOLLOW_SIDE)
+    chosen = shots[:: max(1, -(-len(shots) // images))]
+    sample = chosen[:: max(1, -(-len(chosen) // RUN_IMAGES))]
+    seen = {shot.key for shot in sample}
+    others = [shot for shot in chosen if shot.key not in seen]
+    reader = _Reader(inputs, Path(root), masks, verify, memo)
+    threads = min(FOLLOW_THREADS, reader.memory_limit // (MEMORY_BANDS * BAND_BYTES))
+    found: dict[str, list[ImageFollow]] = {}
+    with ThreadPoolExecutor(max(1, threads)) as pool:
+
+        def compare(those: list[Shot], one: Callable[[Shot], list[ImageFollow]]) -> None:
+            for shot, follows in zip(those, pool.map(one, those), strict=True):
+                if progress is not None:
+                    progress(len(found), len(chosen), shot.path)
+                found[shot.path] = follows
+
+        compare(sample, partial(_followed, reader))
+        known = Follows(tuple(f for those in found.values() for f in those))
+        compare(others, partial(_followed_where_known, reader, known))
+    everything = tuple(f for shot in chosen for f in found[shot.path])  # whatever came first
+    return Follows(everything, len(shots), sum(map(bool, found.values())))
+
+
+def _followed_where_known(reader: _Reader, known: Follows, shot: Shot) -> list[ImageFollow]:
+    """Return what each mask of one image follows, read in the channels ``known`` names.
+
+    In every channel when a mask has none there, or does not follow its own in this image: only
+    then is the image opened a second time, for its other channels.
+    """
+    own = {m.mask_id: known.channel(m.mask_id, shot.channels) for m in shot.masks}
+    if None in own.values():
+        return _followed(reader, shot)
+    kept = replace(shot, channels=tuple(c for c in shot.channels if c in own.values()))
+    try:
+        read = reader.read(kept, sparse=SPARSE_SIDE)
+        found = _compared(kept, read)
+        weak = any(own[f.mask_id] not in f.channels or
+                   abs(f.channels[own[f.mask_id]].value) < NONE for f in found)  # fmt: skip
+        if not weak or kept.channels == shot.channels:
+            return found
+        others = tuple(c for c in shot.channels if c not in kept.channels)
+        least = read.channels[0].reduced.grid.factor
+        more = reader.read(replace(shot, channels=others, masks=(), side=SPARSE_SIDE), least)
+    except Exception:  # noqa: BLE001 (any reader's error leaves one image out)
+        return []
+    both = replace(shot, channels=(*kept.channels, *others))
+    return _compared(both, replace(read, channels=(*read.channels, *more.channels)))
+
+
+def _followed(reader: _Reader, shot: Shot) -> list[ImageFollow]:
+    """Return what each mask of one image follows; empty when it cannot be read or compared."""
+    try:
+        return _compared(shot, reader.read(shot, sparse=SPARSE_SIDE))
+    except Exception:  # noqa: BLE001 (any reader's error leaves one image out)
+        return []
+
+
+def _compared(shot: Shot, read: _Read) -> list[ImageFollow]:
+    """Return what each mask of one image follows, from its channels and labels as read."""
+    values = {n: _defined(c) for n, c in zip(shot.channels, read.channels, strict=True)}
+    ranks = {name: ranked(v) for name, v in values.items()}
+    found = []
+    for mask, labels in zip(shot.masks, read.labels, strict=True):
+        inside = labels != 0
+        channels = {
+            name: s
+            for name, v in values.items()
+            if (s := separation(v, inside, ranks[name])) is not None
+        }
+        if channels:
+            found.append(ImageFollow(mask.mask_id, shot.path, channels, float(inside.mean())))
+    return found
+
+
+def _defined(channel: ShownChannel) -> np.ndarray:
+    """Return a channel's reduced values, NaN where a block holds a non-finite pixel."""
+    values, defined = channel.reduced.values, channel.reduced.defined
+    return values if defined is None else np.where(defined > 0, values, np.nan)
+
+
 def read_pictures(
     inputs: PageInputs,
     shots: Sequence[Shot],
@@ -329,6 +485,7 @@ def read_pictures(
     *,
     verify: bool = False,
     progress: Callable[[int, int, str], None] | None = None,
+    memo: ContentMemo | None = None,
 ) -> Mapping[str, Picture]:
     """Return each shot's picture by key, within the fixed limits and in the shots' order.
 
@@ -341,7 +498,7 @@ def read_pictures(
     beyond :data:`MAX_READS`, while :data:`MAX_TOTAL_PNG` has room for it.
     """
     told = progress or (lambda *_: None)
-    reader = _Reader(inputs, Path(root), masks, verify)
+    reader = _Reader(inputs, Path(root), masks, verify, memo)
     pictures: dict[str, Picture] = {}
     read: dict[str, _Read] = {}
     spent = 0
@@ -386,4 +543,4 @@ def read_pictures(
     return {s.key: pictures[s.key] for s in shots}
 
 
-__all__ = ["MAX_READS", "MAX_TOTAL_PNG", "OUTLINES", "SIDE", "read_pictures"]
+__all__ = ["MAX_READS", "MAX_TOTAL_PNG", "OUTLINES", "read_follows", "read_pictures"]

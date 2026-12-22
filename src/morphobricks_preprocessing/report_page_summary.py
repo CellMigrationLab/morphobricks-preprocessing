@@ -1,0 +1,191 @@
+"""The report page's first card: what the experiment is (design ``html-report.md`` section 3b).
+
+- :func:`experiment_card`: the size of the images, the channels in the order of the file, the
+  highest share of saturated pixels, one row per condition with its repeats, images, outlines per
+  image and flagged images, and one line on what can be compared;
+- :func:`names_card`: asks for channel names when the IDs are only numbers;
+- :func:`channels_overview`: one image in each of its channels.
+
+Counts and recorded values only; conditions are listed, never tested. Pure.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+from statistics import median
+
+from .description_rules import SINGLE
+from .image_type import RGB
+from .intensity import IMAGE_CODES
+from .report_kit import esc, table_html
+from .report_page_design import (
+    NO_CONDITION,
+    channel_orders,
+    named,
+    picture_html,
+    repeats_question,
+    short_comparison,
+)
+from .report_page_model import Action, PageInputs, Shot
+from .report_page_objects import DEPTH, Counts, count_text, object_counts
+from .report_page_saturation import saturation_line
+from .report_page_size import size_text
+from .validation import plural
+
+ID = "experiment"
+_NUMBERED = re.compile(r"(?:ch|c|channel)?[ _-]?\d+", re.IGNORECASE)
+"""A channel ID that says only which channel it is, not what it shows."""
+
+
+def flagged_images(inputs: PageInputs) -> set[str]:
+    """Return the images a check of the run flagged."""
+    intensity = inputs.findings.intensity
+    warnings = () if intensity is None else intensity.warnings
+    return {item for i in warnings if i.code in IMAGE_CODES for item in i.items}
+
+
+def _spread(values: Sequence[float]) -> str:
+    """Return ``middle (lowest to highest)`` of counts; one value alone when all are equal."""
+    if not values:
+        return "no mask"
+    low, high = min(values), max(values)
+    text = count_text(median(values))
+    return text if low == high else f"{text} ({count_text(low)} to {count_text(high)})"
+
+
+def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
+    """Return one row per condition."""
+    files, ids = inputs.manifest.files, inputs.repeat_names
+    flagged, rows = flagged_images(inputs), []
+    for condition in sorted({f.labels[0] for f in files}):
+        mine = [f for f in files if f.labels[0] == condition]
+        paths = [f.relative_path for f in mine]
+        repeats = len({ids.get((condition, f.labels[1]), f.labels[1]) for f in mine})
+        rows.append(
+            (
+                f"all images ({NO_CONDITION})" if condition == SINGLE else condition,
+                "not described" if repeats_question(inputs) or not ids else repeats,
+                len(mine),
+                *(_spread([c.objects[p] for p in paths if p in c.objects]) for c in counts),
+                "not checked"
+                if inputs.findings.intensity is None
+                else sum(p in flagged for p in paths),
+            )
+        )
+    headers = (
+        "condition",
+        "biological repeats",
+        "images",
+        *(f"{c.name} per image" for c in counts),
+        "images flagged",
+    )
+    return table_html(headers, rows, numeric=range(1, len(headers)))
+
+
+def _facts(inputs: PageInputs) -> list[str]:
+    """Return the images' size, their channels in stored order and the most saturated image."""
+    count = plural(len(inputs.manifest.files), "image")
+    found = [f"{count}. {size_text(inputs)}".rstrip()]
+    orders = channel_orders(inputs)
+    if len(orders) == 1:
+        ids = orders[0]
+        found.append(
+            f"One channel: {ids[0]}."
+            if len(ids) == 1
+            else f"Colour images, with the channels {', '.join(ids)}."
+            if inputs.manifest.image_type == RGB
+            else f"{len(ids)} channels, in the order of the file (as Fiji shows them): "
+            + ", ".join(f"{i} {c}" for i, c in enumerate(ids, 1))
+            + ". Elsewhere on this page they are in alphabetical order."
+        )
+    else:
+        found.append(
+            f"The channels, or their order, differ between images ({len(orders)} lists): see "
+            "“Are the stains in the right order?”."
+        )
+    if saturated := saturation_line(inputs):
+        found.append(saturated)
+    return found
+
+
+def experiment_card(inputs: PageInputs) -> str:
+    """Return the first card of the page."""
+    counts, not_counted = object_counts(inputs)
+    body = "<ul>" + "".join(f"<li>{esc(line)}</li>" for line in _facts(inputs)) + "</ul>"
+    body += _table(inputs, counts)
+    if counts:
+        body += (
+            f'<p class="note">{esc(named([c.name for c in counts]))} per image: the outlines in '
+            "the mask files, as the middle image (lowest to highest). A cell without an outline "
+            "is not counted.</p>"
+        )
+    elif inputs.masks.files and inputs.masks.relationships is None:
+        body += '<p class="note">Run the mask step to see the number of cells per image.</p>'
+    if deep := [mask for mask, why in not_counted if why == DEPTH]:
+        body += (
+            f'<p class="note">{esc(named(deep))}: no number per image. The masks of a Z-stack are '
+            "counted plane by plane, and one nucleus spans several planes.</p>"
+        )
+    flagged = len(flagged_images(inputs))
+    said = [short_comparison(inputs)]
+    if inputs.findings.intensity is not None:
+        said.append(f"{plural(flagged, 'image')} flagged" if flagged else "no image flagged")
+    if astray := {i.path for i in inputs.follows.astray()}:
+        said.append(f"{plural(len(astray), 'image')} whose outlines may not match")
+    body += f"<p><strong>In one line:</strong> {esc('; '.join(said))}.</p>"
+    if question := repeats_question(inputs):
+        body += f"<p><strong>{esc(question)}</strong></p>"
+    return f'<section class="card" id="{ID}"><h2>The experiment</h2>{body}</section>'
+
+
+def names_card(inputs: PageInputs) -> list[Action]:
+    """Return the card asking what the channels show; none when a name says it."""
+    declared = {} if inputs.description is None else inputs.description.channels
+    ids = list(dict.fromkeys(c for order in channel_orders(inputs) for c in order))
+    unnamed = [
+        c
+        for c in ids
+        if _NUMBERED.fullmatch(c) and not (c in declared and declared[c].display_name)
+    ]
+    if not unnamed:
+        return []
+    return [
+        Action(
+            "know",
+            f"Name the channels: {named(unnamed)} {'say' if len(unnamed) > 1 else 'says'} "
+            "nothing about the stain",
+            "With names, you and your colleagues can judge each stain on this page and in every "
+            "later analysis.",
+            (
+                "Look up the stain of each channel, in the order of the file.",
+                "In the notebook, open this experiment again. On Channels (step 3) click Change "
+                "the labels, type each stain in its “shown as” box and confirm the list. Then use "
+                "Check and save (step 6).",
+                f"The saved labels ({', '.join(unnamed)}) stay in the tables. To have the stains "
+                "there too, describe the experiment again into a new output folder.",
+                "Run preprocessing again. No pixel value changes.",
+            ),
+        )
+    ]
+
+
+def channels_overview(inputs: PageInputs, shots: Sequence[Shot]) -> tuple[str, str, str, str]:
+    """Return ``(anchor, title, intro, body)`` of one image in each of its channels."""
+    pictures = "".join(
+        picture_html(inputs.pictures.get(s.key), f"{i}. {s.channels[0]}")
+        for i, s in enumerate(shots, 1)
+    )
+    title = "Every channel of one image"
+    intro = (
+        "One example image in each of its channels, in the order of the file. Each picture has "
+        "its own display range, so a weak stain can look as bright as a strong one."
+    )
+    if shots:
+        entry = next(f for f in inputs.manifest.files if f.relative_path == shots[0].path)
+        if len(entry.channel_ids) > len(shots):
+            intro += f" The first {len(shots)} of {len(entry.channel_ids)} channels."
+    return "channels", title, intro, f'<div class="pictures">{pictures}</div>' if pictures else ""
+
+
+__all__ = ["channels_overview", "experiment_card", "flagged_images", "names_card"]

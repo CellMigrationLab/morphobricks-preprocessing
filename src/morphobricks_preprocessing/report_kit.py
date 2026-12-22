@@ -31,11 +31,12 @@ CHIPS = {
     "ok": ("ok", "✅", "No warnings"),
     "check": ("caution", "⚠️", "Please check"),
     "problem": ("problem", "❌", "Problem"),
-    "format": ("na", "➖", "Format checked"),
+    "format": ("na", "➖", "Fit not checked"),
     "partial": ("na", "➖", "Partly checked"),
-    "none": ("na", "➖", "Not assessed"),
+    "none": ("na", "➖", "Not checked"),
     "na": ("na", "➖", "Not applicable"),
     "look": ("na", "👁️", "Look"),
+    "observe": ("caution", "👁️", "Look here first"),
     "know": ("na", "ℹ️", "Know this"),
 }
 TABS_AT_MOST = 12
@@ -144,7 +145,10 @@ def table_html(
     total = len(rows) if total is None else max(total, len(rows))
     rows = list(rows[:MAX_ROWS])
     where = where or "the output folder's files"
-    head = "".join(f"<th>{esc(h)}</th>" for h in headers)
+    head = "".join(
+        f'<th class="num">{esc(h)}</th>' if i in numeric else f"<th>{esc(h)}</th>"
+        for i, h in enumerate(headers)
+    )
     body = "".join(
         "<tr>"
         + "".join(

@@ -48,6 +48,21 @@ def mask_summary(masks: MaskInventory) -> str:
     return "\n".join(lines)
 
 
+PER_PLANE = "objects counted in each plane, then summed; one nucleus spans several planes"
+"""Said beside every number of objects of a mask with depth slices (a Z-stack)."""
+
+
+def counted_per_plane(report: MaskReport) -> list[str]:
+    """Return the mask types with depth slices: their objects are summed over the planes."""
+    return sorted({o.mask_type for o in report.objects if o.planes is None})
+
+
+def per_plane_note(report: MaskReport, ids: Mapping[str, str] | None = None) -> str:
+    """Return which masks' numbers count an object once per plane; empty without Z-stacks."""
+    names = [(ids or {}).get(name, name) for name in counted_per_plane(report)]
+    return f"Z-stacks ({', '.join(names)}): {PER_PLANE}." if names else ""
+
+
 def mask_report_summary(report: MaskReport) -> str:
     """Describe the mask types, their relationships and the hierarchy in plain words.
 
@@ -58,14 +73,17 @@ def mask_report_summary(report: MaskReport) -> str:
         f"Mask properties measured from the pixel values ({plural(report.images, 'image')} "
         "scanned). These properties do not replace the declared mask representation.",
     ]
+    deep = counted_per_plane(report)
     for name, summary in sorted(report.types.items()):
         lines.append(
             f"  {name}: {_MASK_KINDS[summary.kind]}; {plural(summary.objects, 'positive label')}; "
             f"median {summary.median_pieces_per_label:g} connected piece(s) per label"
+            f"{f' ({PER_PLANE})' if name in deep else ''}"
         )
     relationships = [pair for pair in report.relationships if pair.relation != "same_objects"]
     if relationships:
         lines += ["", "Relationships found:"]
+        lines += [f"  {note}" for note in [per_plane_note(report)] if note]
         lines += [_relationship_line(pair) for pair in relationships]
     if report.same_objects:
         lines += ["", "Masks that look like two segmentations of the same objects:"]

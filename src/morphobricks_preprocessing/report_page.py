@@ -19,9 +19,9 @@ from .discovery_report import REPORT_HTML_FILENAME
 from .manifest_volume import VOLUME
 from .report_kit import card, chip, esc, fold, json_island, page_html, row_html
 from .report_page_actions import action_card, actions, picture_html, todo_card
-from .report_page_design import comparison_text, left_out_note
+from .report_page_design import comparison_text, condition_text, left_out_note
 from .report_page_findings import shared_shifts, standing_out
-from .report_page_model import PageInputs
+from .report_page_model import LEFT_OUT, PageInputs
 from .report_page_more import (
     conditions_section,
     limits_section,
@@ -38,13 +38,19 @@ from .report_page_sections import (
     images_section,
     repeats_section,
 )
-from .report_page_shots import field_shots
+from .report_page_shots import channel_shots, field_shots
+from .report_page_summary import ID as SUMMARY
+from .report_page_summary import channels_overview, experiment_card
 from .report_page_svg import fold_map, image_map
 from .report_page_volumes import LOOK, stacks_overview, stacks_section, without_statistics
+from .validation import plural
 
 ASSET = Path(__file__).with_name("report_assets") / "plotly-cartesian.min.js"
 MAX_PAGE_BYTES = 8 * 1024 * 1024
 """The page's size at most (design section 7); past it, pictures, then the figures, are left out."""
+NOTEBOOK_BYTES = 5_000_000
+"""The size up to which the notebook shows the page: pictures are left out to stay within it,
+unless the page is larger without any picture."""
 NO_ROOM = "left out to keep the page within its size limit"
 TITLE = "MorphoBricks preprocessing report"
 
@@ -113,11 +119,15 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
         )
         squares = image_map(inputs, intensity, measured, shifts[0].channel if shifts else None)
         found.append(("image-map", title, _overview("image-map", title, intro, squares)))
+    named = set() if intensity is None else {f.path for f in standing_out(intensity)}
+    if (channels := channels_overview(inputs, channel_shots(inputs, named)))[-1]:
+        found.append((*channels[:2], _overview(*channels)))
     if not shown:  # without masks to look at, one field per condition
-        named = set() if intensity is None else {f.path for f in standing_out(intensity)}
         shots = field_shots(inputs, named)
         fields = "".join(
-            picture_html(inputs.pictures.get(shot.key), condition, ", ".join(shot.channels))
+            picture_html(
+                inputs.pictures.get(shot.key), condition_text(condition), ", ".join(shot.channels)
+            )
             for condition, shot in shots
         )
         if fields:
@@ -131,9 +141,9 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
     return found
 
 
-def _too_large(page: str) -> int:
+def _too_large(page: str, limit: int | None = None) -> int:
     """Return the bytes of ``page`` over its limit (0 or below: it fits)."""
-    return len(page.encode("utf-8")) - MAX_PAGE_BYTES
+    return len(page.encode("utf-8")) - (MAX_PAGE_BYTES if limit is None else limit)
 
 
 def _fewer_pictures(inputs: PageInputs, excess: int) -> PageInputs:
@@ -155,10 +165,25 @@ def _fewer_pictures(inputs: PageInputs, excess: int) -> PageInputs:
     return replace(inputs, pictures=pictures)
 
 
-def _with_room(inputs: PageInputs, made: Callable[[PageInputs], str]) -> str:
+def _left_out(inputs: PageInputs) -> str:
+    """Return how many planned pictures the page has no room for; empty without any."""
+    count = sum(p.reason in (NO_ROOM, LEFT_OUT) for p in inputs.pictures.values())
+    if not count:
+        return ""
+    were = "was" if count == 1 else "were"
+    return (
+        f'<p class="note" id="pictures-left-out">{plural(count, "picture")} of '
+        f"{len(inputs.pictures)} {were} left out to keep this page small enough to open in the "
+        "notebook. The place of each says so.</p>"
+    )
+
+
+def _with_room(
+    inputs: PageInputs, made: Callable[[PageInputs], str], limit: int | None = None
+) -> str:
     """Return the page ``made`` of ``inputs``, with as many of its pictures as fit its limit."""
     page = made(inputs)
-    while (excess := _too_large(page)) > 0 and any(p.png for p in inputs.pictures.values()):
+    while (excess := _too_large(page, limit)) > 0 and any(p.png for p in inputs.pictures.values()):
         inputs = _fewer_pictures(inputs, excess)
         page = made(inputs)
     return page
@@ -167,9 +192,14 @@ def _with_room(inputs: PageInputs, made: Callable[[PageInputs], str]) -> str:
 def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
     """Return the report page of ``inputs``; ``outputs`` are the output folder's file names.
 
-    Over :data:`MAX_PAGE_BYTES`, pictures are left out first, then the figures, then the
-    sections: a plot is worth more than a picture of one image.
+    Pictures are left out until the notebook can show the page (:data:`NOTEBOOK_BYTES`). When
+    it is larger without any, :data:`MAX_PAGE_BYTES` holds: over it, pictures are left out first,
+    then the figures, then the sections: a plot is worth more than a picture of one image.
     """
+    shown_there = min(NOTEBOOK_BYTES, MAX_PAGE_BYTES)
+    page = _with_room(inputs, lambda given: _page(given, outputs, "all"), shown_there)
+    if _too_large(page, shown_there) <= 0:
+        return page
     for shown in ("all", "no figures"):
         page = _with_room(inputs, lambda given, part=shown: _page(given, outputs, part))
         if _too_large(page) <= 0:
@@ -177,10 +207,8 @@ def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
     return _page(inputs, outputs, "summary")
 
 
-def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
-    """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
-    names = sorted(f.relative_path for f in inputs.manifest.files)
-    figures = Figures(names, PAGE_POINTS, [])
+def _sections(inputs: PageInputs, outputs: Sequence[str], figures: Figures) -> list[Section]:
+    """Return the detail sections in the page's order; their plots are added to ``figures``."""
     sections = [
         data_section(inputs),
         identity_section(inputs),
@@ -194,15 +222,31 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
     ]
     if stacks := stacks_section(inputs):
         sections = [sections[0], stacks, *without_statistics(inputs, sections[1:])]
+    return sections
+
+
+def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
+    """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
+    names = sorted(f.relative_path for f in inputs.manifest.files)
+    figures = Figures(names, PAGE_POINTS, [])
+    sections = _sections(inputs, outputs, figures)
     found = actions(inputs, sections)
     looks = any(a.kind == "look" and a.title != LOOK for a in found)
     overviews = _overviews(inputs, looks)
-    cards = [todo_card(found), _checked_card(sections, comparison_text(inputs))]
+    cards = [
+        experiment_card(inputs),
+        todo_card(found),
+        _checked_card(sections, comparison_text(inputs)) + _left_out(inputs),
+    ]
     cards += [action_card(a, i, len(found)) for i, a in enumerate(found, 1)]
     cards += [markup for _, _, markup in overviews]
     cards.append('<h2 class="details-title" id="details">All the details</h2>')
     cards += [fold(s.key, s.title, s.chips, s.intro, s.body) for s in sections]
-    nav = [("todo", "Before you analyse"), ("checked", "What was checked")]
+    nav = [
+        (SUMMARY, "The experiment"),
+        ("todo", "Before you analyse"),
+        ("checked", "What was checked"),
+    ]
     nav += [(f"action-{i}", f"{i}. {a.title}") for i, a in enumerate(found, 1)]
     nav += [(key, title) for key, title, _ in overviews]
     nav += [("details", "All the details")] + [(s.key, s.title) for s in sections]
@@ -210,9 +254,9 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
     header = (
         f"Experiment folder {folder}: what preprocessing recorded, what was checked and what "
         "to inspect before analysis.",
-        f"A snapshot of the run of {inputs.manifest.written_at} (run manifest SHA-256 "
-        f"{inputs.manifest_sha256}), written by {inputs.written_by}. Everything is inside "
-        "this page; it makes no network request.",
+        f"A snapshot of the run of {inputs.manifest.written_at}, written by "
+        f"{inputs.written_by}. Everything is inside this page; it makes no network request. The "
+        "record it describes is named under Provenance and files.",
     )
     sha = inputs.manifest_sha256
     if shown == "all":
@@ -227,7 +271,7 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
             '<p class="note">The figures were left out: with them the page would pass '
             f"{MAX_PAGE_BYTES // 1024**2} MB. Their values are in the output files.</p>",
         )
-        return page_html(TITLE, header, nav, [*cards[:2], note, *cards[2:]], ("", ""), sha)
+        return page_html(TITLE, header, nav, [*cards[:3], note, *cards[3:]], ("", ""), sha)
     note = card(
         "too-large",
         "Details left out",
@@ -236,8 +280,12 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
         '<p class="note">Only the summary is shown: the sections would pass '
         f"{MAX_PAGE_BYTES // 1024**2} MB. Every value is in the output files.</p>",
     )
-    first = [todo_card(found, False), _checked_card(sections, comparison_text(inputs), False)]
-    return page_html(TITLE, header, nav[:2], [*first, note], ("", ""), sha)
+    first = [
+        cards[0],
+        todo_card(found, False),
+        _checked_card(sections, comparison_text(inputs), False),
+    ]
+    return page_html(TITLE, header, nav[:3], [*first, note], ("", ""), sha)
 
 
 def failure_page(manifest_sha256: str | None, problem: str) -> str:
@@ -262,6 +310,7 @@ def failure_page(manifest_sha256: str | None, problem: str) -> str:
 
 __all__ = [
     "MAX_PAGE_BYTES",
+    "NOTEBOOK_BYTES",
     "REPORT_HTML_FILENAME",
     "failure_page",
     "plotly_js",

@@ -1,8 +1,9 @@
 """Which pictures the report page shows, and why (design ``html-report.md`` section 7).
 
 :func:`plan` is deterministic and pure: for each shared difference between repeats, the same
-condition in every repeat; one field per condition, with its mask outlines when masks are
-recorded; and for the images that stand out most, the image beside a typical one of its repeat.
+condition in every repeat; one image in each of its channels; the masks on the channel each
+follows (:mod:`.report_page_mask_shots`), or without masks one image per condition; and for the
+images that stand out most, the image beside a typical one of its repeat.
 :mod:`.report_page_pictures` reads them, in this order, within the page's limits.
 """
 
@@ -12,6 +13,7 @@ from collections.abc import Sequence
 from statistics import median
 
 from .image_qc_table import IDENTITY
+from .image_type import RGB
 from .intensity import IntensityReport
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
@@ -23,7 +25,8 @@ from .report_page_findings import (
     shared_shifts,
     standing_out,
 )
-from .report_page_model import CHECKED, NO_LONGER, NOT_CHECKED, DrawnMask, PageInputs, Shot
+from .report_page_mask_shots import FIELDS, mask_shots
+from .report_page_model import PageInputs, Shot
 
 SHIFTS = 3
 """Shared differences shown with pictures at most."""
@@ -31,12 +34,10 @@ REPEATS = 4
 """Repeats shown for one shared difference at most."""
 PAIRS = 6
 """Images that stand out shown at most, each beside a typical one."""
-FIELDS = 12
-"""Conditions shown with one field at most."""
-MASKS = 2
-"""Masks outlined on one field at most."""
-RGB, BINARY = "rgb", "binary"
-_ORDER = {"instances": 0, BINARY: 1, "parent_labels": 2}
+CHANNELS = 8
+"""Channels of one image shown at most."""
+CHANNEL_SIDE = 360
+"""Pixels on the long side of such a picture at most: it shows the stain, not the detail."""
 
 
 def shown_condition(shift: SharedShift) -> str:
@@ -92,29 +93,14 @@ def pair_shots(
     return this, Shot(f"{group}-typical", _middle(others), (found.channel,), group)
 
 
-def outlined_masks(inputs: PageInputs) -> tuple[str, ...]:
-    """Return the masks outlined on the fields: instances first, then binary, at most two."""
-    files = {mask for mask, _ in mask_files(inputs)}
-    declared = [(m, kind) for m, _, kind in inputs.masks.declared if m in files]
-    return tuple(m for m, kind in sorted(declared, key=lambda d: (_ORDER.get(d[1], 3), d[0])))[
-        :MASKS
-    ]
-
-
-def _field_channel(inputs: PageInputs, masks: Sequence[str], entry: FileEntry) -> tuple[str, ...]:
+def _field_channel(inputs: PageInputs, entry: FileEntry) -> tuple[str, ...]:
     """Return the channel a field is shown in, or the three of a colour image.
 
-    The channel its first mask was made from when that was declared; else the channel with the
-    largest measured foreground, which shows most of each cell.
+    The channel with the largest measured foreground, which shows most of each cell.
     """
     ids = tuple(entry.channel_ids)
     if inputs.manifest.image_type == RGB and len(ids) == 3:
         return ids
-    declared = inputs.description.masks if inputs.description is not None else {}
-    for mask in masks:
-        for channel in (declared[mask].source_channels or ()) if mask in declared else ():
-            if channel in ids:
-                return (channel,)
     measured: dict[str, list[float]] = {}
     for row in inputs.qc_rows or ():
         channel, share = row.identity[IDENTITY.index("channel")], row.qc.foreground_fraction
@@ -125,56 +111,39 @@ def _field_channel(inputs: PageInputs, masks: Sequence[str], entry: FileEntry) -
     return (max(sorted(measured), key=lambda c: median(measured[c])),)
 
 
-def mask_files(inputs: PageInputs) -> dict[tuple[str, str], str]:
-    """Return ``{(mask ID, image path): mask path}`` of the files that may be drawn.
-
-    Never a refused file, nor one that is no longer what the run recorded.
-    """
-    return {
-        (f.mask_id, f.image): f.path
-        for f in inputs.masks.files
-        if f.image
-        and (f.state in (CHECKED, NOT_CHECKED) or (f.state == NO_LONGER and not f.changed))
-    }
+def _examples(inputs: PageInputs, named: set[str]) -> list[tuple[str, FileEntry]]:
+    """Return ``(condition, plane image)``: the first by path that ``named`` does not hold."""
+    found: dict[str, FileEntry] = {}
+    planes = (e for e in inputs.manifest.files if e.image_kind != VOLUME)
+    for entry in sorted(planes, key=lambda e: (e.relative_path in named, e.relative_path)):
+        found.setdefault(entry.labels[0], entry)
+    return sorted(found.items())
 
 
 def field_shots(inputs: PageInputs, named: set[str]) -> list[tuple[str, Shot]]:
-    """Return ``(condition, shot)``: one field per condition, with its masks when there are any.
+    """Return ``(condition, shot)``: one whole image per condition, for a page without masks."""
+    return [
+        (condition, Shot(f"field-{i}", e.relative_path, _field_channel(inputs, e)))
+        for i, (condition, e) in enumerate(_examples(inputs, named)[:FIELDS])
+    ]
 
-    The first image by path that the outlier check does not name and that has the most of the
-    masks drawn; with masks to look at, a condition without one is left out. Objects are shown
-    on the middle of the plane, where single outlines can be followed; a region (a binary mask)
-    on all of it.
+
+def channel_shots(inputs: PageInputs, named: set[str]) -> list[Shot]:
+    """Return one image in each of its channels, in the order of the file.
+
+    None for a colour image or one channel: the page's other pictures show those.
     """
-    masks, files = outlined_masks(inputs), mask_files(inputs)
-    kinds = {m: kind for m, _, kind in inputs.masks.declared}
-    by_condition: dict[str, list[FileEntry]] = {}
-    # The Z-stacks have their own pictures (report_page_volumes).
-    planes = (e for e in inputs.manifest.files if e.image_kind != VOLUME)
-    for entry in sorted(planes, key=lambda e: e.relative_path):
-        by_condition.setdefault(entry.labels[0], []).append(entry)
-    shots: list[tuple[str, Shot]] = []
-    for condition, entries in sorted(by_condition.items()):
-        # The first of the best: min keeps the order.
-        entry = min(
-            entries,
-            key=lambda e: (
-                sum((m, e.relative_path) not in files for m in masks),
-                e.relative_path in named,
-            ),
-        )
-        path = entry.relative_path
-        drawn = tuple(
-            DrawnMask(m, files[m, path], kinds[m] == BINARY, place)
-            for place, m in enumerate(masks)
-            if (m, path) in files
-        )
-        if len(shots) == FIELDS or (masks and not drawn):
-            continue
-        centre = any(not m.region for m in drawn)
-        shown = _field_channel(inputs, masks, entry)
-        shots.append((condition, Shot(f"field-{len(shots)}", path, shown, "", drawn, centre)))
-    return shots
+    examples = _examples(inputs, named)
+    if inputs.manifest.image_type == RGB or not examples:
+        return []
+    # The first condition's example, or the one with the most channels when they differ.
+    entry = max((e for _, e in examples), key=lambda e: len(e.channel_ids))
+    if len(entry.channel_ids) < 2:
+        return []
+    return [
+        Shot(f"channel-{i}", entry.relative_path, (c,), side=CHANNEL_SIDE)
+        for i, c in enumerate(entry.channel_ids[:CHANNELS])
+    ]
 
 
 def plan(inputs: PageInputs) -> list[Shot]:
@@ -188,7 +157,9 @@ def plan(inputs: PageInputs) -> list[Shot]:
             shots += [shot for _, shot in shift_shots(inputs, intensity, shift, index)]
         found = standing_out(intensity)
         named = {f.path for f in found}
-    shots += [shot for _, shot in field_shots(inputs, named)]
+    masks = [m.shot for m in mask_shots(inputs, named)]
+    shots += channel_shots(inputs, named)
+    shots += masks or [shot for _, shot in field_shots(inputs, named)]
     for index, item in enumerate(found[:PAIRS]):
         shots += [s for s in pair_shots(intensity, item, named, index) if s is not None]
     return shots
@@ -197,9 +168,8 @@ def plan(inputs: PageInputs) -> list[Shot]:
 __all__ = [
     "PAIRS",
     "SHIFTS",
+    "channel_shots",
     "field_shots",
-    "mask_files",
-    "outlined_masks",
     "pair_shots",
     "plan",
     "shift_shots",
