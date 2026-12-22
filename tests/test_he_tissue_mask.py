@@ -232,7 +232,7 @@ def test_a_recorded_pixel_size_is_copied_for_information_only(run, verified, mon
     assert record["pixel_size"] == {
         r: {"value": 0.5, "unit": "micrometre", "source": "stated"} for r in ("X", "Y")
     }
-    assert record["rule"]["components"][0]["cleanup"][0] == ["remove_pieces_smaller_than_px", 15]
+    assert record["rule"]["components"][0]["cleanup"][0] == ["open_disk_radius_px", 2]
 
 
 # Refusals before any read (§2) ----------------------------------------------------------------
@@ -292,10 +292,14 @@ def test_other_refusals_before_any_read(run, monkeypatch, tmp_path):
     no_reads(monkeypatch)
     with pytest.raises(RunInputsError, match="CTRL/rep1/z.tif is not an image of this run"):
         run.he_tissue_mask(f"{UNIT}/z.tif", output_mask_id="HETissue")
-    with pytest.raises(ValueError, match="known rules are he_tissue_v1, he_tissue_v2"):
-        run.he_tissue_mask(IMAGE, output_mask_id="HETissue", rule="he_tissue_v3")
+    with pytest.raises(
+        ValueError, match="known rules are he_tissue_v1, he_tissue_v2, he_tissue_v3"
+    ):
+        run.he_tissue_mask(IMAGE, output_mask_id="HETissue", rule="he_tissue_v4")
     # A list of rules is a clear TypeError, not an unhashable one (issue #345).
-    with pytest.raises(TypeError, match="a str such as he_tissue_v1, he_tissue_v2; got list"):
+    with pytest.raises(
+        TypeError, match="a str such as he_tissue_v1, he_tissue_v2, he_tissue_v3; got list"
+    ):
         run.he_tissue_mask(IMAGE, output_mask_id="HETissue", rule=["he_tissue_v1"])
     with pytest.raises(TypeError, match="The rule is one ID, a str"):
         run.preview_he_tissue_mask(IMAGE, rule=["he_tissue_v1"])
@@ -425,7 +429,7 @@ def test_freezing_makes_a_new_mask_under_a_new_id_never_a_relabelled_one(
 ):
     provisional = run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
     before = tree(run.masks_root)
-    monkeypatch.setitem(helper.RULES, "he_tissue_v2", "frozen")
+    monkeypatch.setitem(helper.RULES, "he_tissue_v3", "frozen")
     with pytest.raises(ValueError) as refused:
         run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
     assert "differs in: rule, rule_sha256" in str(refused.value)

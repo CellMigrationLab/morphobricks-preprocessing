@@ -3,10 +3,12 @@
 Three pictures an image beside the input and the mask of :mod:`.he_tissue_inspection`:
 
 - ``stain_hematoxylin`` and ``stain_eosin``: ``H`` and ``E``, the single-stain signals the rule
-  compares with its limits (for v2 after the plane is rescaled to its own white), in grey, with
-  the rule's limit marked on the scale. ``colour_scale`` is ``"display_only"``.
-- ``excluded``: the nuclei, red blood cells and empty space the mask leaves out, after their
-  clean-up (small pieces dropped, edges grown), over the green channel, where both stains show.
+  compares with its limits (for v2 and v3 after the plane is rescaled to its own white), in grey,
+  with the rule's limit marked on the scale (none for v3, which does not use the stains).
+  ``colour_scale`` is ``"display_only"``.
+- ``excluded``: what the mask leaves out (v1, v2: nuclei, red blood cells and empty space; v3:
+  empty space), after their clean-up (small pieces dropped, edges grown), over the green channel,
+  where both stains show.
   Together they are exactly the pixels the mask holds as 0. They may overlap; the last drawn is
   on top.
 
@@ -16,13 +18,14 @@ whole-plane route at once and the tiled route window by window, and give the sam
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping
 from functools import partial
 from typing import Any
 
 import numpy as np
 
-from .he_tissue_rule import COMPONENT_NAMES, TissueComponents
+from .he_tissue_rule import COMPONENT_NAMES, TissueComponents, component_names
 from .inspection_inventory import REGION, TRANSFORM
 from .inspection_key import Key, KeyedThumbnail, keyed_grid, render_named_regions, render_signal
 from .inspection_reduce import BlockSums, Bounds, Reduced
@@ -75,12 +78,18 @@ def _limit(rule: Mapping[str, Any], name: str, quantity: str) -> float:
     return next(float(value) for compared, _operator, value in tests if compared == quantity)
 
 
-def _stain(reduced: Reduced, title: str, mark: float, words: tuple[str, ...]) -> KeyedThumbnail:
-    """Return a stain map; ``{where}`` in ``words`` says if the limit ``mark`` is on the scale."""
-    more = (
-        "Limits are for single pixels; points are averages.",
-        "Brighter = more stain. Scale set for this image.",
-    )
+def _stain(
+    reduced: Reduced, title: str, mark: float | None, words: tuple[str, ...]
+) -> KeyedThumbnail:
+    """Return a stain map; ``{where}`` in ``words`` says if the limit ``mark`` is on the scale.
+
+    ``mark`` is None for a rule without a limit on this stain: nothing is marked.
+    """
+    more = ("Brighter = more stain. Scale set for this image.",)
+    if mark is None:
+        mark = math.inf  # never on the scale
+    else:
+        more = ("Limits are for single pixels; points are averages.", *more)
     on, off = (
         Key(title, (*(line.format(where=where) for line in words), *more))
         for where in ("orange mark", "off this scale")
@@ -88,19 +97,22 @@ def _stain(reduced: Reduced, title: str, mark: float, words: tuple[str, ...]) ->
     return render_signal(reduced, DISPLAY_ONLY, on, mark, off_scale=off)
 
 
-def _excluded(sums: Sums) -> KeyedThumbnail:
-    """Return the picture of what the mask leaves out."""
+def _excluded(sums: Sums, names: tuple[str, ...]) -> KeyedThumbnail:
+    """Return the picture of what the mask leaves out: the rule's components ``names``."""
+    overlaps = ("Overlaps: empty space on top, then red blood cells.",) if len(names) > 1 else ()
     words = Key(
         "What the mask leaves out",
         (
             "Outlined: mostly left out, so not analysed.",
             "Paler tint, no outline: at least partly left out.",
-            "Overlaps: empty space on top, then red blood cells.",
+            *overlaps,
             "Green channel. Specks the rule ignores are kept.",
         ),
     )
     regions = []
     for name, label, colour in _REGIONS:
+        if name not in names:
+            continue
         region = sums.pop(name).reduced()
         none = name == "red_cells" and not region.values.any()
         regions.append((f"{label} (none)" if none else label, colour, region))
@@ -112,6 +124,20 @@ def shown_pictures(sums: Sums, rule: Mapping[str, Any]) -> dict[str, Callable[[]
 
     Each call takes the sums it draws out of ``sums``, so that their memory is freed.
     """
+    names = component_names(rule)
+    excluded = partial(_excluded, sums, names)
+    if names == ("background",):  # v3 compares brightness only: no limit on either stain
+        unused = ("For information: this rule does not use the stains,",
+                  "it leaves out empty space only.")  # fmt: skip
+        return {
+            HEMATOXYLIN: lambda: _stain(
+                sums.pop("H").reduced(), "Hematoxylin signal (blue-purple stain)", None, unused
+            ),
+            EOSIN: lambda: _stain(
+                sums.pop("E").reduced(), "Eosin signal (pink stain)", None, unused
+            ),
+            EXCLUDED: excluded,
+        }
     nuclei, red_cells = _limit(rule, "nuclei", "H"), _limit(rule, "red_cells", "E")
     little = _limit(rule, "red_cells", "H")
     return {
@@ -124,5 +150,5 @@ def shown_pictures(sums: Sums, rule: Mapping[str, Any]) -> dict[str, Callable[[]
             (f"Red blood cells: {red_cells:g} or more ({{where}}),",
              f"strongly red, little hematoxylin (under {little:g})."),
         ),
-        EXCLUDED: partial(_excluded, sums),
+        EXCLUDED: excluded,
     }  # fmt: skip

@@ -38,7 +38,7 @@ from .he_tissue_mask import (
     whole_plane_mask,
 )
 from .he_tissue_reuse import collision, differences
-from .he_tissue_rule import COMPONENT_NAMES, DEFAULT_RULE, estimates_white
+from .he_tissue_rule import COMPONENT_NAMES, DEFAULT_RULE, estimates_white, white_share
 from .he_tissue_shown import shown_sums
 from .he_tissue_tiled import (
     AUTO,
@@ -238,7 +238,8 @@ def _tiled_mask(
     found, record, relative = ready.found, ready.record, ready.relative
     inspect = ready.existing is None and ready.inspection != NONE
     sums = shown_sums(plan.shape) if inspect else None
-    facts = source_passes(run, found, reader, plan, white=estimates_white(record), sums=sums)
+    white = white_share(record) if estimates_white(record) else None
+    facts = source_passes(run, found, reader, plan, white=white, sums=sums)
     height, width = plan.shape
     planned = ready.planned
     source = {"root": EXPERIMENT_ROOT, "image": found.relative_path, "axes": SOURCE_AXES}

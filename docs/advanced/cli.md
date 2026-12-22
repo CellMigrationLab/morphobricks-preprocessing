@@ -1011,8 +1011,9 @@ Exit status: 0 when every image was converted (or was already), 1 at the first r
 ## An H&E tissue mask (`tissue-mask`)
 
 For H&E images (a unit declared `image_type = "rgb"`), `tissue-mask` writes a binary region mask
-designed to exclude nuclei, red blood cells and empty background, so that a tool such as
-fiberfeatures measures the tissue between them. The task, with its preview, is explained on
+of the tissue: everything but the empty glass. For fibre measurements between the nuclei (for
+example in fiberfeatures), add `--rule he_tissue_v2`, which also leaves out nuclei and red blood
+cells. The task, with its preview, is explained on
 [Masks](masks.md#he-tissue-masks).
 
 Prerequisites: a published description and a completed run; 8-bit RGB images with three colour
@@ -1031,7 +1032,7 @@ morphobricks-preprocessing tissue-mask --output my_experiment_MorphoBricks_Prepr
 | `--to NEW_ID` | A new, unused mask ID, such as `HETissue` (required) | |
 | `--image PATH` | Create a mask only for this image, relative to the experiment folder (repeatable); other images receive no mask | every image of a unit declared rgb |
 | `--masks FOLDER` | Only when the run has no masks folder: the new, empty masks folder to create and record | `<experiment>_masks` beside the experiment folder |
-| `--rule RULE` | `he_tissue_v2` (the white measured from each image) or `he_tissue_v1` (the white fixed at 255) | `he_tissue_v2` |
+| `--rule RULE` | `he_tissue_v3` (all tissue), `he_tissue_v2` (the tissue between the nuclei, for fibre measurements) or `he_tissue_v1` (`he_tissue_v2` with the white fixed at 255). Areas of different rules are not comparable | `he_tissue_v3` |
 | `--route ROUTE` | `auto` (the whole image at once when it fits the memory budget, else by tiles), `whole_plane` or `tiled`; both write the same mask, and neither switches by itself after a refusal | `auto` |
 | `--memory-limit SIZE` | The working-memory budget of each mask, for example `4GiB` (read as `run --memory-limit` reads it); a route whose plan is over it is refused | `1GiB` |
 | `--workers N` | Threads computing the tiles of the tiled route; each needs its share of `--memory-limit`. The masks do not depend on it | `1` |

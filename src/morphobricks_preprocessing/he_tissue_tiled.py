@@ -13,7 +13,8 @@ from the rule record and the plane's header before any pixel is read; the execut
   ``2**51`` pixels or more (``window_size``). Each says that nothing was read or written and
   names the whole-plane route; neither route switches to the other by itself (TM10).
 - **Halos (TM5)** come from the rule record (:func:`.he_tissue_rule.component_halo`), never
-  from a constant: nuclei 16, red cells 15 and background 1003 px for ``he_tissue`` v1 and v2.
+  from a constant: nuclei 16, red cells 15 and background 1003 px for ``he_tissue`` v1 and v2,
+  background 1202 px for v3.
 - **Geometry.** Core tiles of :data:`TILE` px in row-major order, each computed on its context
   window (the tile grown by a halo and clipped at the plane edge, ADR 0004 EW5's formula); the
   per-pixel stage on the windows of a fixed grid of :data:`SUB_WINDOW` px (each read as its own
@@ -44,12 +45,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .he_tissue_rule import (
-    COMPONENT_NAMES,
     OPERATORS,
     QUANTITIES,
     SUMS,
     component_halo,
+    component_names,
     estimates_white,
+    white_share,
 )
 from .inspection_inventory import MODES, THUMBNAILS
 from .inspection_key import keyed_grid
@@ -99,11 +101,13 @@ REASONS = ("rule_step", "memory", "layout", "window_size")
 """The closed reasons of :func:`refuse_tiled` (Spec ADR 0005 TM8)."""
 _KNOWN_KEYS = {"id", "version", "status", "input", "colour", "connectivity", "disk"}
 _KNOWN_KEYS |= {"components", "combine", "white"}
-_COMBINE = "keep = not (nuclei or red_cells or background)"
-_WHITE_ESTIMATE = (
+_WHITE_ESTIMATES = {
     "per channel: median of the pixels whose R+G+B >= percentile(R+G+B, 99.9, "
-    "method='linear'), at least 1"
-)
+    "method='linear'), at least 1": 1.0,
+    "per channel: median of the pixels whose R+G+B >= 0.95 * percentile(R+G+B, 99.9, "
+    "method='linear'), at least 1": 0.95,
+}
+"""The white estimates with an exact method on tiles (v2's, v3's), and each one's share."""
 _WHY = {
     "rule_step": "the rule holds a step without an exact method on tiles",
     "memory": "the tiled plan needs more memory than the budget",
@@ -194,8 +198,8 @@ def tiled_halos(record: Mapping[str, Any], *, image: str) -> dict[str, int]:
     """Return each component's halo, refusing a record the tiled route cannot compute exactly.
 
     Every key, quantity, operator, clean-up step and the combination must be ones with a
-    stated exact method on tiles (TM3-TM6); the white estimate must be v2's, whose exact
-    method is the joint histogram. Anything else is refused (``rule_step``) before any read.
+    stated exact method on tiles (TM3-TM6); the white estimate must be v2's or v3's, whose
+    exact method is the joint histogram. Anything else is refused (``rule_step``) before any read.
 
     Raises
     ------
@@ -204,14 +208,16 @@ def tiled_halos(record: Mapping[str, Any], *, image: str) -> dict[str, int]:
     """
     extra = sorted(set(record) - _KNOWN_KEYS)
     problem = f"unknown rule keys {extra}" if extra else None
-    names = tuple(component.get("name") for component in record.get("components", ()))
-    if problem is None and names != COMPONENT_NAMES:
-        problem = f"the components {names}"
-    if problem is None and record.get("combine") != _COMBINE:
+    try:
+        names = component_names(record)
+    except ValueError as exc:
+        names, problem = (), problem or str(exc)
+    if problem is None and record.get("combine") != f"keep = not ({' or '.join(names)})":
         problem = f"the combination {record.get('combine')!r}"
     if problem is None and estimates_white(record):
-        if record["white"].get("estimate") != _WHITE_ESTIMATE:
-            problem = f"the white estimate {record['white'].get('estimate')!r}"
+        estimate = record["white"].get("estimate")
+        if _WHITE_ESTIMATES.get(estimate) != white_share(record):
+            problem = f"the white estimate {estimate!r}"
     halos = {}
     for component in record.get("components", ()) if problem is None else ():
         for quantity, operator, _threshold in component["pixel"]:
