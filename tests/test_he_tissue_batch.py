@@ -1,8 +1,8 @@
 """``generate_tissue_masks`` lists the folders once for all its images (issue #468).
 
 The masks, pictures and records are those of one ``RunInputs.he_tissue_mask`` call per image. A
-file another program adds meanwhile is noticed by the next call (owner decision of 22 December
-2026); each image's own mask and pictures are still checked.
+file another program adds meanwhile is noticed after the last image (owner decision of 22
+December 2026: once per batch); each image's own mask and pictures are still checked.
 """
 
 from __future__ import annotations
@@ -15,8 +15,15 @@ pytest.importorskip("skimage")
 
 from he_tissue_tiles_tree import he_like  # noqa: E402
 from he_tissue_tree import identities, rgb_run  # noqa: E402
-from morphobricks_preprocessing import RunInputs, he_tissue_inspection, inspection_append  # noqa: E402
+from morphobricks_preprocessing import (  # noqa: E402
+    RunInputs,
+    he_tissue_inspection,
+    he_tissue_reuse,
+    inspection_append,
+    mask_lineage,
+)
 from morphobricks_preprocessing import he_tissue_mask as helper  # noqa: E402
+from morphobricks_preprocessing.cli import main  # noqa: E402
 from morphobricks_preprocessing.dataset_tissue import (  # noqa: E402
     RouteChoice,
     generate_tissue_masks,
@@ -65,7 +72,7 @@ def test_a_batch_writes_what_one_call_per_image_writes_and_lists_the_folders_onc
     listed.clear()
     made = generate_tissue_masks(run, mask_id="HET", images=[A, B, C], route=choice)
     assert made.complete and [r.published for r in made.written] == [True, False, True]
-    assert listed.count("_type_files") == 1
+    assert listed.count("_type_files") == 2  # before the first image and after the last
     assert listed.count("read_folder") == (1 if inspection == "thumbnails" else 3)
     found = files(run.masks_root / "HET")
     lines = "mask_lineage.jsonl"  # one line per mask, in the order written
@@ -73,8 +80,8 @@ def test_a_batch_writes_what_one_call_per_image_writes_and_lists_the_folders_onc
     assert found == one_by_one
 
 
-def test_a_batch_leaves_a_mask_added_meanwhile_to_the_next_call(run):
-    """The owner's decision of 22 December 2026: noticed by the next call, never overwritten."""
+def test_a_batch_finds_a_mask_added_meanwhile_after_its_last_image(run):
+    """Not before each image (owner decision of 22 December 2026), and never overwritten."""
     foreign = run.masks_root / "HET" / "CTRL" / "rep1" / "c.tif"
 
     def another_program(so_far):
@@ -82,7 +89,7 @@ def test_a_batch_leaves_a_mask_added_meanwhile_to_the_next_call(run):
             foreign.write_bytes((foreign.parent / "a.tif").read_bytes())
 
     made = generate_tissue_masks(run, mask_id="HET", images=[A, B], before_each=another_program)
-    assert made.complete
+    assert len(made.written) == 2 and not made.complete and made.failed[0] == "HET/CTRL/rep1/c.tif"
     theirs = foreign.read_bytes()
     after = generate_tissue_masks(run, mask_id="HET", images=[A])
     assert not after.written and "that this helper did not write" in after.failed[1]
@@ -167,3 +174,67 @@ def test_an_inspection_record_removed_meanwhile_stops_the_batch_and_says_what_to
     )
     assert [r.image for r in made.written] == [A] and made.failed[0] == B
     assert "Move it away" in made.failed[1] and not record.exists()
+
+
+LINEAGE = "HET/mask_lineage.jsonl"
+
+
+def test_a_line_lost_during_the_batch_is_a_failure_that_says_what_to_do(run):
+    """Two calls at once: the other one wrote the lineage file from its older copy."""
+    lineage, lost = run.masks_root / LINEAGE, "HET/CTRL/rep1/a.tif"
+
+    def another_call():
+        lines = lineage.read_text().splitlines(keepends=True)
+        lineage.write_text("".join(line for line in lines if lost not in line))
+
+    images = [A, B, C]
+    made = generate_tissue_masks(
+        run, mask_id="HET", images=images, before_each=after(2, another_call)
+    )
+    assert len(made.written) == 3 and not made.complete and made.failed[0] == lost
+    assert f"no line in {LINEAGE}" in made.failed[1] and "Move these files" in made.failed[1]
+    (run.masks_root / lost).rename(run.output_folder / "moved.tif")  # what the message says
+    again = generate_tissue_masks(run, mask_id="HET", images=images)
+    assert again.complete and [r.published for r in again.written] == [True, False, False]
+
+
+def test_a_line_of_another_call_dropped_by_the_last_mask_is_a_failure_too(run, monkeypatch):
+    """The other call ended well before; this one then wrote its older copy of the lineage."""
+    original, called = mask_lineage._write_temporary, []
+
+    def write(target, fill):  # after the lineage was read, before it is written
+        if target.name == "c.tif" and not called:
+            called.append(True)
+            other = RunInputs.open(run.output_folder)
+            assert generate_tissue_masks(other, mask_id="HET", images=[D]).complete
+        return original(target, fill)
+
+    monkeypatch.setattr(mask_lineage, "_write_temporary", write)
+    made = generate_tissue_masks(run, mask_id="HET", images=[A, B, C])
+    assert called and len(made.written) == 3 and made.failed[0] == "HET/CTRL/rep1/d.tif"
+
+
+def test_a_lineage_file_that_cannot_be_read_after_the_last_image_is_a_failure(run, monkeypatch):
+    original = he_tissue_reuse.without_line
+
+    def cut(*args):
+        (run.masks_root / LINEAGE).write_text("{")
+        return original(*args)
+
+    monkeypatch.setattr(he_tissue_reuse, "without_line", cut)
+    made = generate_tissue_masks(run, mask_id="HET", images=[A])
+    assert made.failed[0] == LINEAGE and "is not a mask lineage record" in made.failed[1]
+
+
+def test_the_command_exits_1_when_a_line_was_lost(run, monkeypatch, capsys):
+    original = he_tissue_reuse.without_line
+
+    def lose(*args):
+        (run.masks_root / LINEAGE).write_text("")
+        return original(*args)
+
+    monkeypatch.setattr(he_tissue_reuse, "without_line", lose)
+    args = ["tissue-mask", "--output", str(run.output_folder), "--to", "HET", "--image", A]
+    assert main(args) == 1
+    printed = capsys.readouterr().out
+    assert "cannot be used: HET/CTRL/rep1/a.tif" in printed and "declare-masks" not in printed

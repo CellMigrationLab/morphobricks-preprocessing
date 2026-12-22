@@ -60,6 +60,7 @@ from .mask_lineage import (
     published_lines,
     read_written,
     roll_back_pending,
+    without_line,
 )
 from .mask_representation import CHECKED, file_status, predates_value_rule, read_checked
 from .masks import FOLDER, MaskFile
@@ -260,10 +261,8 @@ def output_target(
             "choose another ID: an output never replaces a declared mask"
         )
     _check_case_collision(output_id, declared)
-    lines = published_lines(run.masks_root, run.masks_root / output_id)
-    written = {line.output_path for line in lines if line.record["operation"] == operation}
     listed = (type_files or run._type_files)(output_id)
-    foreign = [path for path in listed if path not in written]
+    foreign = without_line(run.masks_root, run.masks_root / output_id, listed, operation)
     if foreign:
         raise ValueError(
             f"The masks folder holds masks of the type {output_id!r} that {writer} did not "

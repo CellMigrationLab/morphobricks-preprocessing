@@ -1963,8 +1963,10 @@ condition folder named `inspection` is refused too: its mask would be in that fo
 **A batch lists the folders once** (`generate_tissue_masks`, the command `tissue-mask` and the
 notebook card; owner decision of 22 December 2026, #468). The files of the output mask type and
 what `inspection/` holds are read before the first image, then kept up with what the batch itself
-writes (`he_tissue_reuse.BatchChecks`). A file another program adds to them while the batch runs
-is therefore refused by the next call, not by this one. Each image's own mask path, pictures
+writes (`he_tissue_reuse.BatchChecks`). A mask of the same type that another program adds while
+the batch runs is therefore found after the last image, not before the next one: the type folder is
+then listed again and the lineage read once, and a mask without its line, of this call or another's,
+makes the batch fail (exit 1), naming it and what to do (`he_tissue_reuse.lost_lines`). Each image's own mask path, pictures
 folder and lineage lines are still checked before it is computed, so no mask and no picture of
 another program is overwritten. `inspection.json` is the one file the batch writes again for each
 image: it is read again when another program wrote it since the last image, so that the entries of

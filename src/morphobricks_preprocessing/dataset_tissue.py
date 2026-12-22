@@ -6,11 +6,12 @@ rule given (``he_tissue_v1`` or ``he_tissue_v2``, both **provisional**, fixed, n
 threshold), one ``uint8`` binary region mask per image in the run's masks folder, each with its
 line of ``mask_lineage.jsonl``; the image is never changed and nothing is overwritten (a same
 call again reuses the mask). The folders are listed once for the whole batch
-(:class:`.he_tissue_reuse.BatchChecks`): a file another program adds to them meanwhile is
-noticed by the next call. Every image and the rule are checked before anything is written
-or created. A run with no masks folder gets one first (``<experiment>_masks`` beside the
-experiment, or ``masks_folder``), recorded by running preprocessing again with it
-(:func:`.tissue_masks_folder.create_masks_folder`), as the command line does.
+(:class:`.he_tissue_reuse.BatchChecks`): a file another program adds to them meanwhile is found
+after the last image (:func:`.he_tissue_reuse.lost_lines`). Every image and the rule are
+checked before anything is written or created. A run with no masks folder gets one first
+(``<experiment>_masks`` beside the experiment, or ``masks_folder``), recorded by running
+preprocessing again with it (:func:`.tissue_masks_folder.create_masks_folder`), as the command
+line does.
 
 It stops at the first image refused; the masks written before it stay written and are listed
 (:attr:`TissueMasks.complete` is False). The masks are **not** registered or validated here:
@@ -63,7 +64,9 @@ class TissueMasks:
 
     ``written`` holds one :class:`.he_tissue_mask.TissueMaskResult` per image done (its path,
     ``published`` False for a mask already there, ``fractions["kept"]`` the kept share,
-    ``reusable``). ``failed`` is the image refused and why (None when every image was done).
+    ``reusable``). ``failed`` is the image refused and why (None when every image was done);
+    with every image in ``written``, the first mask found without its lineage line after the last
+    image, and what to do (:func:`.he_tissue_reuse.lost_lines`).
     ``created_masks_folder`` is the masks folder created and recorded by this call, if any.
     """
 
@@ -78,7 +81,7 @@ class TissueMasks:
 
     @property
     def complete(self) -> bool:
-        """True when every chosen image has its mask."""
+        """True when every chosen image has its mask, and every mask its lineage line."""
         return self.failed is None
 
     @property
@@ -217,7 +220,7 @@ def generate_tissue_masks(
                 MASKS_FOLDER_REFUSED, f"No tissue mask written. {exc}"
             ) from exc
         run, created = made.run, made.folder
-    from .he_tissue_reuse import BatchChecks  # noqa: PLC0415 - after the extra is checked
+    from .he_tissue_reuse import BatchChecks, lost_lines  # noqa: PLC0415 - after the extra is checked
     from .he_tissue_route import TileGeometry, write_tissue_mask  # noqa: PLC0415
 
     written, checks, geometry = [], BatchChecks(run), TileGeometry(workers=choice.workers)
@@ -236,7 +239,7 @@ def generate_tissue_masks(
             return TissueMasks(**base, written=tuple(written), failed=failed)
     if progress is not None:
         progress(len(chosen), len(chosen), "")
-    return TissueMasks(**base, written=tuple(written))
+    return TissueMasks(**base, written=tuple(written), failed=lost_lines(run, mask_id))
 
 
 def tissue_mask_picture(run: RunInputs, result: object) -> bytes:
