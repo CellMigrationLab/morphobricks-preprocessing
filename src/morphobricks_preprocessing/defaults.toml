@@ -23,7 +23,7 @@ help = "Images read at once, each whole in its own thread: auto (the default on 
 
 [common.max_ram]
 unit = "bytes"
-help = "With workers = auto, the memory the run may use, in bytes; 0: no cap. Unset: half the memory available when the run starts, one image at a time when that cannot be read or cannot hold the largest image, or when the images are small (under 4 million pixel values), and at most two at a time otherwise."
+help = "With workers = auto, the memory the run may use, in bytes; 0: no cap. Unset: half the memory available when the run starts, one image at a time when that cannot be read or cannot hold the largest image, or when the images are small (under 4 million pixel values)."
 
 [common.memory_limit]
 default = 1073741824

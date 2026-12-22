@@ -2,8 +2,8 @@
 
 Unset, the number of images read at once is Auto under half the memory available when the run
 starts, one image at a time when that memory cannot be read (or its half is below 0.5 GiB) or
-when that cap cannot hold the largest image to read, and otherwise one or two at a time by the
-size of the images (issue #613): the rule the notebook starts from
+when that cap cannot hold the largest image to read, and when the images are small (issue
+#613): the rule the notebook starts from
 (``notebook_options.default_max_ram_gib``), now ``run.workers.default_workers`` for the run
 itself, the command line and Python. The outputs are byte-identical for any number
 (``tests/test_run_workers_bytes.py``); here the default is checked to be that rule.
@@ -28,7 +28,6 @@ from morphobricks_preprocessing.run import workers as workers_module
 from morphobricks_preprocessing.run.execution import read_execution
 from morphobricks_preprocessing.run.modes import AUTO, settings_workers
 from morphobricks_preprocessing.run.workers import (
-    DEFAULT_AT_ONCE,
     MIN_DEFAULT_CAP,
     OVER_DEFAULT_CAP,
     PARENT_RESERVE,
@@ -295,7 +294,7 @@ def test_the_default_is_planned_on_the_images_still_to_read(tmp_path, experiment
         write_data(experiment / rel, stack(seed), "TYX")
     _memory(monkeypatch, 2**30)  # a 0.5 GiB cap: the old images (300 MiB) do not fit it
 
-    _values(monkeypatch, SMALL_IMAGE)  # large enough to be read two at a time
+    _values(monkeypatch, SMALL_IMAGE)  # large enough to be read together
     monkeypatch.setattr(workers_module, "image_layout", lambda path, *_: path.name)
     monkeypatch.setattr(
         workers_module,
@@ -308,7 +307,10 @@ def test_the_default_is_planned_on_the_images_still_to_read(tmp_path, experiment
     assert not any(i.code == SERIAL_WARNING for i in result.issues)
 
 
-# The default follows the size of the images (owner decision of 22 December 2026, #613) --------
+# The default reads small images one at a time (owner decision of 22 December 2026, #613) -----
+
+ALL = min(4, len(IMAGES))
+"""The images 4 CPUs read at once: as before the rule."""
 
 
 def _values(monkeypatch, values):
@@ -327,11 +329,11 @@ def test_the_size_of_an_image_counts_every_plane_and_channel(tmp_path):
     ("values", "workers", "reason"),
     [
         (SMALL_IMAGE - 1, 1, SMALL_IMAGES),
-        (SMALL_IMAGE, DEFAULT_AT_ONCE, None),
-        (100 * SMALL_IMAGE, DEFAULT_AT_ONCE, None),
+        (SMALL_IMAGE, ALL, None),
+        (100 * SMALL_IMAGE, ALL, None),
     ],
 )
-def test_the_default_follows_the_size_of_the_images(
+def test_the_default_reads_only_small_images_one_at_a_time(
     tmp_path, experiment, monkeypatch, values, workers, reason
 ):
     _memory(monkeypatch, 16 * 2**30)
@@ -359,7 +361,7 @@ def test_the_users_own_workers_do_not_follow_the_size(tmp_path, experiment, monk
         assert result.written and (result.workers, result.serial_reason) == (3, None)
 
 
-def test_one_large_image_makes_the_default_read_two_at_a_time(tmp_path, experiment, monkeypatch):
+def test_one_large_image_keeps_the_default_reading_many_at_once(tmp_path, experiment, monkeypatch):
     _memory(monkeypatch, 16 * 2**30)
     monkeypatch.setattr(workers_module, "available_cpus", lambda: 4)
     monkeypatch.setattr(workers_module, "image_layout", lambda path, *_: path)
@@ -369,7 +371,7 @@ def test_one_large_image_makes_the_default_read_two_at_a_time(tmp_path, experime
         workers_module, "layout_values", lambda path: SMALL_IMAGE if path == large else 64
     )
     result = run_described(experiment, TYX, output_folder=tmp_path / "out")
-    assert result.written and result.workers == DEFAULT_AT_ONCE
+    assert result.written and result.workers == ALL
 
 
 # The command line's options over a settings file: one choice (decision 10, review fix 4) ------

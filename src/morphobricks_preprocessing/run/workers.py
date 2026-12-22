@@ -20,9 +20,9 @@ route): ``"auto"`` under :func:`default_max_ram`, half the memory available when
 starts; one image at a time when that memory cannot be read (or its half is below
 :data:`MIN_DEFAULT_CAP`), and when that cap cannot hold the largest image to read
 (:func:`default_workers`, :attr:`Workers.fit`). The notebook's *Images read at once* starts
-from the same cap. Within that cap, the default also follows the size of the images (owner
-decision of 22 December 2026, issue #613): one at a time when the largest image to read has
-fewer than :data:`SMALL_IMAGE` pixel values, else at most :data:`DEFAULT_AT_ONCE` at once.
+from the same cap. Within that cap, the default reads small images one at a time (owner decision
+of 22 December 2026, issue #613): when the largest image to read has fewer than
+:data:`SMALL_IMAGE` pixel values. Larger images are read as many at once as the cap allows.
 A number or a cap the user gives is not changed by it.
 
 The number of workers is operational: it is in no row key, staging key, manifest or table,
@@ -63,8 +63,6 @@ SMALL_IMAGES = "small_images"
 SMALL_IMAGE = 4_000_000
 """Pixel values (all planes and channels) below which the default reads one image at a time:
 the staging in the calling thread then outweighs the reading (measured in issue #613)."""
-DEFAULT_AT_ONCE = 2
-"""The most images the default reads at once (issue #613)."""
 SERIAL_REASONS = {
     OVER_DEFAULT_CAP: "the default memory cap cannot hold the largest image to read",
     MEMORY_UNKNOWN: "the memory of this computer could not be read",
@@ -87,8 +85,8 @@ class Workers:
     fit
         The default's own rules (:func:`default_workers`): one image at a time, instead of the
         refusal ``image_over_max_ram``, when ``max_ram`` cannot hold the largest image to read,
-        and the number that suits the images' size (:data:`SMALL_IMAGE`,
-        :data:`DEFAULT_AT_ONCE`). A cap the user gives keeps its refusal and every worker.
+        and when every image to read is small (:data:`SMALL_IMAGE`). A cap the user gives
+        keeps its refusal and every worker.
     """
 
     count: int | Literal["auto"] = 1
@@ -269,7 +267,7 @@ def plan_workers(
     -------
     WorkerPlan
         A whole number given is used as it is. ``"auto"``: the smaller of the CPU and RAM caps,
-        and for the default the number that suits the images' size (module docstring). An image
+        and for the default one when the images are small (module docstring). An image
         whose header cannot be read plane by plane is left out of the estimate: its read opens
         the same header first and fails before reading a pixel.
 
@@ -305,10 +303,8 @@ def plan_workers(
         over = sorted(rel for rel, needed in estimates.items() if needed > budget)
         return WorkerPlan(0, over_max_ram(over, largest, workers.max_ram))
     count = min(count, budget // largest)
-    if workers.fit and count > 1:  # the default follows the images' size (issue #613)
-        if max(map(layout_values, layouts.values())) < SMALL_IMAGE:
-            return WorkerPlan(1, serial_reason=SMALL_IMAGES)
-        count = min(count, DEFAULT_AT_ONCE)
+    if workers.fit and count > 1 and max(map(layout_values, layouts.values())) < SMALL_IMAGE:
+        return WorkerPlan(1, serial_reason=SMALL_IMAGES)  # the default only (issue #613)
     return WorkerPlan(count)
 
 
