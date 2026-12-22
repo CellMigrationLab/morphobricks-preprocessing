@@ -211,13 +211,13 @@ def test_conditions_that_differ_never_share_one_number(inputs):
     assert "4 (3 to 5)" in card and "50 (40 to 60)" in card
 
 
-def test_a_z_stack_has_no_number_of_cells_per_image(inputs):
+def test_a_z_stack_has_the_objects_of_the_whole_stack(inputs):
     report = inputs.masks.relationships
-    objects = tuple(replace(o, planes=None) for o in report.objects)
+    objects = tuple(replace(o, planes=None, volume=(7,)) for o in report.objects)
     masks = replace(inputs.masks, relationships=replace(report, objects=objects))
     card = experiment_card(replace(inputs, masks=masks))
-    assert "Nuclei per image" not in card
-    assert "one nucleus spans several planes" in card
+    assert "Nuclei per image" in card and re.search(r"<td[^>]*>7</td>", card)
+    assert "the different labels in the whole Z-stack" in card
 
 
 def test_undescribed_repeats_are_asked_for_and_not_counted(inputs):
