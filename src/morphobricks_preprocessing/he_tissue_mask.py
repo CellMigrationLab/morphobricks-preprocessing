@@ -3,9 +3,9 @@
 The design is ``docs/developer/design/he-tissue-mask.md``.
 
 ``RunInputs.he_tissue_mask(fov, output_mask_id=...)`` writes one ``uint8`` region mask of one RGB
-position: ``1`` where the fixed rule (:mod:`.he_tissue_rule`, ``he_tissue_v2`` by default,
-``he_tissue_v1`` on request, both **provisional**) keeps the pixel, ``0`` where it leaves out
-nuclei, red blood cells or empty space.
+position: ``1`` where the fixed rule (:mod:`.he_tissue_rule`, ``he_tissue_v3`` by default,
+``he_tissue_v2`` and ``he_tissue_v1`` on request, all **provisional**) keeps the pixel, ``0``
+where it leaves it out: empty space, and under v1 and v2 also nuclei and red blood cells.
 ``RunInputs.preview_he_tissue_mask(fov)`` computes the same in memory and writes nothing. Both
 are reached through :class:`.run_inputs_tissue.TissueMaskInputs`, which imports this module only
 when called: scikit-image, normalization's ``stain`` module and this module stay out of a core
@@ -27,7 +27,7 @@ lineage line is not this same computation as far as it can be told without pixel
 **Colour maths: normalization's, never reimplemented.** ``E`` and ``H`` are
 ``stain.to_scalar(rgb, axes="CYX", preset="he_eosin")``'s ``image`` and ``exclusion``; the
 per-channel optical density is ``optical_density(rgb_yxc(rgb, "CYX"), check_white((255, 255,
-255)))``, unpacked as ``(od, od_floored)``; under ``he_tissue_v2``, of the plane rescaled to its
+255)))``, unpacked as ``(od, od_floored)``; under v2 and v3, of the plane rescaled to its
 white (:func:`.he_tissue_rule.plane_white`, :func:`.he_tissue_rule.measured_pixels`). The
 HED matrix is only looked up by the preset's own name for it, to hash it into the rule record.
 
@@ -195,7 +195,7 @@ class TissueMaskPreview:
     code
         The two code identities; ``reusable`` is True only when both are verified.
     white
-        The white ``E``, ``H`` and ``od`` were measured against (v2), or ``None`` (v1: 255).
+        The white ``E``, ``H`` and ``od`` were measured against (v2, v3), or ``None`` (v1: 255).
     """
 
     image: str

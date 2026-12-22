@@ -77,8 +77,8 @@ def picture(run, name, mask_id="HET"):
 @pytest.mark.parametrize("route", ["whole_plane", "tiled"])
 def test_the_excluded_picture_colours_exactly_what_the_mask_leaves_out(tmp_path, route):
     run = rgb_run(tmp_path, {"a.tif": synthetic_he()[0]})
-    preview = run.preview_he_tissue_mask(IMAGE)
-    make(run, route)
+    preview = run.preview_he_tissue_mask(IMAGE, rule="he_tissue_v2")
+    make(run, route, rule="he_tissue_v2")
     pixels, band, entry = picture(run, "excluded.png")
     green = np.repeat(preview.rgb[1][..., None], 3, axis=2)
     assert np.array_equal((pixels == green).all(axis=2), preview.components.keep)
@@ -96,8 +96,8 @@ def test_the_excluded_picture_colours_exactly_what_the_mask_leaves_out(tmp_path,
 @pytest.mark.parametrize("route", ["whole_plane", "tiled"])
 def test_the_stain_maps_show_the_signals_the_rule_compared(tmp_path, route):
     run = rgb_run(tmp_path, {"a.tif": he_like((200, 260), seed=4)})
-    preview = run.preview_he_tissue_mask(IMAGE)
-    make(run, route)
+    preview = run.preview_he_tissue_mask(IMAGE, rule="he_tissue_v2")
+    make(run, route, rule="he_tissue_v2")
     for name, signal in (("stain_hematoxylin", preview.H), ("stain_eosin", preview.E)):
         pixels, _band, entry = picture(run, f"{name}.png")
         grey, limits = colour_map(reduce_array(signal)[0], "display_only")

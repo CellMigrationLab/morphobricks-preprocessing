@@ -3,9 +3,10 @@
 ``tissue-mask --output FOLDER --to NEW_ID`` writes, for every image of the run in ``--output``
 whose unit is declared ``rgb`` (or only the ``--image`` paths given, repeatable), its H&E tissue
 mask as the new ``binary`` region mask ``NEW_ID`` (``RunInputs.he_tissue_mask``, rule
-``he_tissue_v2`` by default, provisional; ``--route`` auto by default: the whole image at once when
+``he_tissue_v3`` by default, provisional; ``--route`` auto by default: the whole image at once when
 it fits the memory budget, else by tiles, the same mask either way, and the route printed per
-image): nuclei, red blood cells and empty space left out, sizes in pixels. The outputs go to the
+image): empty space left out (``he_tissue_v2`` and ``he_tissue_v1``: nuclei and red blood cells
+too), sizes in pixels. The outputs go to the
 run's masks folder, each with its line of ``mask_lineage.jsonl``; the image is never changed and
 nothing is overwritten. A same call again is a no-op, unless a code identity is unverified: such a
 mask is written but never reused, so a retry is refused. The command prints what it wrote, the kept
@@ -107,8 +108,9 @@ the next commands to run.""",
     tissue.add_argument(
         "--rule",
         default=DEFAULT_RULE,
-        help=f"the fixed rule (default {DEFAULT_RULE}, the white estimated from each image; or "
-        "he_tissue_v1, the white fixed at 255; both provisional)",
+        help=f"the fixed rule (default {DEFAULT_RULE}: all tissue, only empty space left out; "
+        "he_tissue_v2: the tissue between the nuclei, for fibre measurements; he_tissue_v1: "
+        "he_tissue_v2 with the white fixed at 255; all provisional)",
     )
     return _with_route(tissue)
 

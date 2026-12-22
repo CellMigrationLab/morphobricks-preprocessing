@@ -48,7 +48,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 import numpy as np
 
 from .entry_declaration import EntryDeclaration, read_declaration
-from .he_tissue_rule import COMPONENT_NAMES
+from .he_tissue_rule import component_names
 from .he_tissue_shown import (
     EOSIN,
     EXCLUDED,
@@ -314,7 +314,7 @@ def sources(line: Mapping[str, Any]) -> dict[str, dict[str, object]]:
         "mask_sha256": output["content_sha256"],
     }
     stain = {**image, "rule": mask["rule"]}
-    excluded = {**mask, **image, "channel_index": GREEN, "regions": list(COMPONENT_NAMES)}
+    excluded = {**mask, **image, "channel_index": GREEN, "regions": list(component_names(rule))}
     return {
         "input": image,
         "tissue": {**mask, **image},

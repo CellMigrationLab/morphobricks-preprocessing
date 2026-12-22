@@ -1,6 +1,6 @@
 """The H&E tissue mask of an image array in memory, with no run (contract §15.4; roadmap K3).
 
-``he_tissue_mask_array(rgb)`` computes a fixed rule (``he_tissue_v2`` by default, **provisional**)
+``he_tissue_mask_array(rgb)`` computes a fixed rule (``he_tissue_v3`` by default, **provisional**)
 on one ``uint8`` ``(Y, X, 3)`` R, G, B array and returns the boolean mask (``True`` kept) with a
 small immutable record of what computed it. It is for standalone users (a script, another brick's
 folder command) who have pixels but no MorphoBricks run. The computation is the run route's own
@@ -24,9 +24,9 @@ not a plain ``numpy.ndarray`` (``TypeError``; for a subclass the message suggest
 ``Y, X >= 1`` (``ValueError``), a rule that is not a ``str`` (``TypeError``), an unknown rule
 (``ValueError``), and a missing scikit-image (``ImportError`` naming the ``he-mask`` extra). The
 rule takes nothing else from the caller: it has no pixel size (sizes are pixels), its white is
-fixed at 255 and it has no per-call thresholds, exactly as the run route. This module imports
-no scikit-image, normalization ``stain`` module or helper module: they are imported only when the
-function is called past the input checks.
+estimated from the plane (v1: fixed at 255) and it has no per-call thresholds, exactly as the run
+route. This module imports no scikit-image, normalization ``stain`` module or helper module: they
+are imported only when the function is called past the input checks.
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ class TissueMaskArrayRecord:
     Attributes
     ----------
     rule_id
-        The rule asked for (``"he_tissue_v2"`` by default).
+        The rule asked for (``"he_tissue_v3"`` by default).
     operation
         The rule's operation (``"he_tissue_mask"``), as in the run route's lineage.
     rule_text
@@ -113,7 +113,7 @@ class TissueMaskArrayRecord:
 
     @property
     def rule_version(self) -> int:
-        """The rule record's ``version`` (``2`` for ``he_tissue_v2``)."""
+        """The rule record's ``version`` (``3`` for ``he_tissue_v3``)."""
         return self.rule["version"]
 
     @property
@@ -157,8 +157,9 @@ class TissueMaskArray:
 def he_tissue_mask_array(rgb: np.ndarray, *, rule: str = DEFAULT_RULE) -> TissueMaskArray:
     """Compute the H&E tissue mask of one ``uint8`` ``(Y, X, 3)`` R, G, B array in memory.
 
-    The rule (``he_tissue_v2`` by default) is **provisional** and fixed: it leaves out nuclei,
-    red blood cells and empty space, sizes in pixels, colour maths from normalization. The
+    The rule (``he_tissue_v3`` by default) is **provisional** and fixed: it leaves out empty
+    space (v1 and v2 also nuclei and red blood cells), sizes in pixels, colour maths from
+    normalization. The
     computation is ``RunInputs.he_tissue_mask``'s own, so the mask is bitwise equal to the run
     route's for the same pixels. Nothing is written and no run is read; for MorphoBricks runs use
     the run route, which writes the mask with its lineage.
@@ -169,8 +170,9 @@ def he_tissue_mask_array(rgb: np.ndarray, *, rule: str = DEFAULT_RULE) -> Tissue
         A plain ``numpy.ndarray`` of pixel type ``uint8`` and shape ``(Y, X, 3)``, the last axis
         R, G, B. Nothing is converted and no axis is guessed.
     rule
-        The rule ID: ``"he_tissue_v2"`` (the default: the white estimated from the plane) or
-        ``"he_tissue_v1"`` (the white fixed at 255).
+        The rule ID: ``"he_tissue_v3"`` (the default: all tissue), ``"he_tissue_v2"`` (the
+        tissue between the nuclei, for fibre measurements) or ``"he_tissue_v1"`` (v2 with the
+        white fixed at 255).
 
     Returns
     -------

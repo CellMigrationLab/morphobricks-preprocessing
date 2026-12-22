@@ -215,7 +215,7 @@ def _refused(run, monkeypatch, **options):
 
 def test_tc8a_a_step_without_an_exact_tiled_method_is_refused(tmp_path, monkeypatch):
     run = rgb_run(tmp_path, {"a.tif": pink((80, 90))})
-    monkeypatch.setattr(helper, "current_rule", lambda rule: fill_holes(rule))
+    monkeypatch.setattr(helper, "current_rule", lambda rule: fill_holes())
     error = _refused(run, monkeypatch, geometry=SMALL)
     assert error.reason == "rule_step" and isinstance(error, ValueError)
     assert "fill_holes" in str(error)
@@ -319,7 +319,7 @@ def test_tc9_the_whole_plane_route_over_budget_names_the_tiled_route(tmp_path, m
 
 def test_tc9_a_refused_tiled_route_does_not_switch_to_the_whole_plane(tmp_path, monkeypatch):
     run = rgb_run(tmp_path, {"a.tif": pink((80, 90))})
-    monkeypatch.setattr(helper, "current_rule", lambda rule: fill_holes(rule))
+    monkeypatch.setattr(helper, "current_rule", lambda rule: fill_holes())
     error = _refused(run, monkeypatch, geometry=SMALL, memory_limit=BIG)  # whole plane fits
     assert error.reason == "rule_step"
 

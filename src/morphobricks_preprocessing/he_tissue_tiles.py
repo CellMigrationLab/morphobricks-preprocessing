@@ -7,7 +7,7 @@ read **only** by window, through one ``RunInputs.window_reader`` of the source (
 1. **Source passes (TM3, TM7).** Full-width row bands, top to bottom, once per channel: the
    source digest (BM12's ``content_sha256`` of the ``CYX`` plane) is fed the canonical header,
    then every row of R, of G, of B, in that order, never holding a whole channel. The first pass
-   reads the three channels and, for v2, adds each band's exact joint histogram: the white is
+   reads the three channels and, for v2 and v3, adds each band's exact joint histogram: the white is
    :func:`.he_tissue_rule.white_from_histogram` of the sum, the one implementation both routes
    call. The image's fingerprint is checked before the first pass and after each pass.
 2. **Computing pass (TM4-TM6).** Core tiles in row-major order, each on its context window.
@@ -54,7 +54,13 @@ from .axes import AxisMapping
 from .he_tissue_compute import window_components
 from .he_tissue_file import check_scratch, check_written, write_mask
 from .he_tissue_inspection import reduced_channel
-from .he_tissue_rule import COMPONENT_NAMES, clean_up, joint_histogram, white_from_histogram
+from .he_tissue_rule import (
+    COMPONENT_NAMES,
+    clean_up,
+    component_names,
+    joint_histogram,
+    white_from_histogram,
+)
 from .he_tissue_shown import GREEN, Sums, add_stains
 from .he_tissue_tiled import OUTPUT_CACHE, Bounds, TiledPlan, context_bounds, grid
 from .inspection_reduce import Reduced, read_reduced
@@ -74,7 +80,7 @@ BITS = {name: bit for bit, name in enumerate(COMPONENT_NAMES)}
 
 @dataclass(frozen=True)
 class SourceFacts:
-    """What the source passes give: the source digest, v2's white and each channel reduced.
+    """What the source passes give: the source digest, the white and each channel reduced.
 
     ``white`` is None for v1; ``channels`` None unless the run writes inspection pictures.
     """
@@ -111,10 +117,13 @@ def source_passes(
     reader: RunWindowReader,
     plan: TiledPlan,
     *,
-    white: bool,
+    white: float | None,
     sums: Sums | None = None,
 ) -> SourceFacts:
-    """Read the source by full-width row bands once per channel: its digest and v2's white.
+    """Read the source by full-width row bands once per channel: its digest and its white.
+
+    ``white`` is the rule's :func:`.he_tissue_rule.white_share`, or None for a rule with a fixed
+    white (v1), which needs no histogram.
 
     With ``sums`` (a run that writes inspection pictures), each channel's bands are also reduced
     for its thumbnail as they are read (never read again), and the green ones added to ``sums``.
@@ -122,12 +131,12 @@ def source_passes(
     height, width = plan.shape
     ids = tuple(found.channel_ids)
     digest = digest_start("CYX", "|u1", (3, height, width))
-    joint = np.zeros((3, 766, 256), np.int64) if white else None
+    joint = np.zeros((3, 766, 256), np.int64) if white is not None else None
     reduced = []
     check_unchanged(run, found, "since the run")
 
     def bands(channel: int) -> Iterator[tuple[int, np.ndarray]]:
-        asked = list(ids) if channel == 0 and white else [ids[channel]]
+        asked = list(ids) if channel == 0 and joint is not None else [ids[channel]]
         for y0 in range(0, height, plan.band_rows):
             bounds = (y0, min(y0 + plan.band_rows, height), 0, width)
             band = reader.read_window(t=0, z=0, bounds=bounds, channels=asked)
@@ -145,7 +154,7 @@ def source_passes(
             for _ in bands(channel):
                 pass
         check_unchanged(run, found, "while it was read")
-    found_white = None if joint is None else white_from_histogram(joint, height * width)
+    found_white = None if joint is None else white_from_histogram(joint, height * width, white)
     return SourceFacts(digest.hexdigest(), found_white, tuple(reduced) if reduced else None)
 
 
@@ -194,8 +203,8 @@ def _grid_cell(
     stains = None if sums is None else functools.partial(add_stains, sums, bounds)
     components, floored = window_components(pixels, record, white, stains)
     packed = np.zeros(pixels.shape[1:], np.uint8)
-    for name, bit in BITS.items():
-        packed |= components[name].view(np.uint8) << bit
+    for name, inside in components.items():
+        packed |= inside.view(np.uint8) << BITS[name]
     # normalization's fraction of this window back to its count: exact below 2**51 (TM6)
     return packed, int(np.rint(floored * pixels.shape[1] * pixels.shape[2]))
 
@@ -256,11 +265,11 @@ def _tile(
     With ``sums``, the cleaned components of the core are added to them.
     """
     cleaned = _cores(cache, plan, record, core)
-    for name in COMPONENT_NAMES if sums is not None else ():
+    names = component_names(record)
+    for name in names if sums is not None else ():
         sums[name].add(core, cleaned[name])
-    keep = ~(cleaned["nuclei"] | cleaned["red_cells"] | cleaned["background"])
-    counts = {"kept": int(keep.sum())}
-    counts.update({name: int(cleaned[name].sum()) for name in COMPONENT_NAMES})
+    keep = ~np.logical_or.reduce([cleaned[name] for name in names])
+    counts = {"kept": int(keep.sum()), **{name: int(cleaned[name].sum()) for name in names}}
     output = np.ascontiguousarray(keep, dtype=np.uint8)
     return output, counts, hashlib.sha256(output.tobytes()).hexdigest()
 

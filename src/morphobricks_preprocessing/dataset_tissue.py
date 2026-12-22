@@ -1,11 +1,11 @@
 """Generate the H&E tissue masks of a preprocessed dataset: ``tissue-mask``, for Python.
 
-:func:`generate_tissue_masks` runs, for every chosen RGB image of a run, the one per-image
-helper, :meth:`.run_inputs_tissue.TissueMaskInputs.he_tissue_mask` (Spec ADR 0005 BM15): the
-rule given (``he_tissue_v1`` or ``he_tissue_v2``, both **provisional**, fixed, no per-call
-threshold), one ``uint8`` binary region mask per image in the run's masks folder, each with its
-line of ``mask_lineage.jsonl``; the image is never changed and nothing is overwritten (a same
-call again reuses the mask). Every image and the rule are checked before anything is written
+:func:`generate_tissue_masks` runs, for every chosen RGB image of a run, the one per-image helper,
+:meth:`.run_inputs_tissue.TissueMaskInputs.he_tissue_mask` (Spec ADR 0005 BM15): the rule given
+(``he_tissue_v3`` by default, ``he_tissue_v2`` or ``he_tissue_v1``, all **provisional**, fixed, no
+per-call threshold), one ``uint8`` binary region mask per image in the run's masks folder, each
+with its line of ``mask_lineage.jsonl``; the image is never changed and nothing is overwritten (a
+same call again reuses the mask). Every image and the rule are checked before anything is written
 or created. A run with no masks folder gets one first (``<experiment>_masks`` beside the
 experiment, or ``masks_folder``), recorded by running preprocessing again with it
 (:func:`.tissue_masks_folder.create_masks_folder`), as the command line does.
@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .dataset_scan import path_list
-from .he_tissue_rule import DEFAULT_RULE
+from .he_tissue_rule import DEFAULT_RULE, RULES, component_names
 from .he_tissue_tiled import AUTO, ROUTES, RouteChoice
 from .inspection_inventory import MODES as INSPECTION_MODES
 from .inspection_inventory import THUMBNAILS
@@ -166,8 +166,10 @@ def generate_tissue_masks(
         The new, unused mask ID (for example ``"HETissue"``); register it ``binary`` after
         inspecting the masks.
     rule
-        ``"he_tissue_v2"`` (the white estimated from each image) or ``"he_tissue_v1"`` (white
-        at 255); both provisional. The default, ``he_tissue_v2``, is the command line's and the
+        ``"he_tissue_v3"`` (all tissue: only empty space is left out), ``"he_tissue_v2"`` (the
+        tissue between the nuclei, for fibre measurements: nuclei and red blood cells are left
+        out too) or ``"he_tissue_v1"`` (v2 with the white fixed at 255); all provisional. Areas
+        of different rules are not comparable. The default is the command line's and the
         notebook's (ADR 0014 S4: one default on every route); the rule used is recorded.
     images
         Image paths relative to the experiment folder; None: every image declared ``rgb``.
@@ -264,11 +266,13 @@ __all__ = [
     "NO_RGB",
     "PREREQUISITE",
     "ROUTES",
+    "RULES",
     "THUMBNAILS",
     "RouteChoice",
     "TissueMasks",
     "TissueMasksRefused",
     "check_prerequisites",
+    "component_names",
     "generate_tissue_masks",
     "image_refusal",
     "tissue_mask_picture",
