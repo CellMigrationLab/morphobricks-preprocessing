@@ -35,7 +35,7 @@ from ..mask_scan import MASK_REPORT_FILENAME, MaskReport
 from ..masks import MaskInventory
 from ..open_checks import Checking
 from ..report_kit import mark_pending
-from ..report_page import REPORT_HTML_FILENAME, failure_page, render_page
+from ..report_page import NOTEBOOK_BYTES, REPORT_HTML_FILENAME, failure_page, render_page
 from ..report_page_groups import repeat_groups
 from ..report_page_listed import listed, smaller_text
 from ..report_page_model import RUN, Findings, PageInputs, scrub
@@ -284,6 +284,7 @@ def listed_checks(report: IntensityReport) -> tuple[IntensityReport, str]:
 
 
 __all__ = [
+    "NOTEBOOK_BYTES",
     "REPORT_HTML_FILENAME",
     "listed_checks",
     "mark_page_pending",

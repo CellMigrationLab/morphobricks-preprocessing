@@ -15,7 +15,7 @@ from statistics import median
 
 from .mask_follow import FOLLOWS, ImageFollow
 from .report_kit import esc, table_html
-from .report_page_design import messages_html, named, picture_html
+from .report_page_design import condition_text, messages_html, named, picture_html
 from .report_page_mask_shots import (
     COLOUR,
     COLOURS,
@@ -63,7 +63,7 @@ _MASK_STATES = (  # state, changed, kind, title, steps
 )
 _WHY = {
     LEAST: "the image these outlines follow least",
-    NONE_FOLLOWED: "these outlines follow no channel here",
+    NONE_FOLLOWED: "no channel clearly differs inside these outlines",
 }
 
 
@@ -84,6 +84,27 @@ def _mask_states(inputs: PageInputs) -> list[Action]:
                 )
             )
     return found
+
+
+def _empty_card(inputs: PageInputs) -> list[Action]:
+    """Return a card for the masks without any outline in any image; none without one."""
+    counted = [*object_counts(inputs)[0]]
+    empty = [c.name for c in counted if c.objects and not any(c.objects.values())]
+    if not empty:
+        return []
+    return [
+        Action(
+            "check",
+            f"No outline in any image: {named(empty)}",
+            "The mask files can be read, but every pixel in them is 0 (background).",
+            (
+                "Open one of the mask files: does it hold outlines?",
+                "If the segmentation or the export failed, make the masks again, then run "
+                "preprocessing and the mask step again.",
+            ),
+            sections=("masks",),
+        )
+    ]
 
 
 # The images a mask does not follow --------------------------------------------------------------
@@ -108,6 +129,16 @@ def _astray_line(inputs: PageInputs, image: ImageFollow, astray: set[str]) -> st
     )
 
 
+def _other_masks(inputs: PageInputs, found: Sequence[ImageFollow]) -> list[str]:
+    """Return the advice to check the images' masks that are not named; none without any."""
+    named_here = {(i.mask_id, i.path) for i in found}
+    paths = {i.path for i in found}
+    if not any(path in paths and (m, path) not in named_here for m, path in mask_files(inputs)):
+        return []
+    which = "this image" if len(paths) == 1 else "these images"
+    return [f"Check the other masks of {which} too: a wrong one can be missed here."]
+
+
 def _pictures(inputs: PageInputs, shots: Sequence[MaskShot]) -> str:
     """Return pictures of masks, each with its condition, channel and why it is shown."""
     found = []
@@ -116,7 +147,9 @@ def _pictures(inputs: PageInputs, shots: Sequence[MaskShot]) -> str:
         part = "the middle, closer" if m.shot.centre and m.shot.masks[0].region else ""
         note = " · ".join(p for p in (f"{m.mask_id}{shown}", part, _WHY.get(m.why, "")) if p)
         picture = inputs.pictures.get(m.shot.key)
-        found.append(picture_html(picture, m.condition, note, m.why == NONE_FOLLOWED))
+        found.append(
+            picture_html(picture, condition_text(m.condition), note, m.why == NONE_FOLLOWED)
+        )
     return "".join(found)
 
 
@@ -137,23 +170,27 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
         body += f'<div class="pictures large">{pictures}</div>'
     body += (
         '<p class="note">Seen by comparing the pixels inside and outside the outlines in every '
-        "channel. It is not a warning of the run and excludes nothing.</p>"
+        "channel. It is not a warning of the run and excludes nothing. It needs most masks of a "
+        "kind to be right: if most were wrong, this page could not see it.</p>"
     )
     return [
         Action(
             "observe",
-            f"The outlines of {named(masks)} do not match the image in {where}",
-            f"In {'this image' if len(paths) == 1 else 'these images'}, no channel is brighter or "
-            "dimmer inside the outlines than outside. In most other images one is. The mask file "
-            "may belong to another image, or be shifted or turned; or most cells may have no "
-            "outline.",
+            f"The outlines of {named(masks)} may not match the image in {where}",
+            f"In {'this image' if len(paths) == 1 else 'these images'}, no channel is clearly "
+            "brighter or dimmer inside the outlines than outside. In most other images one is. "
+            "This is expected where the stain is absent, such as in a negative control or a "
+            "knock-out. Otherwise the mask file may belong to another image, or be shifted or "
+            "turned; or most cells may have no outline.",
             (
                 "Open the image with its mask: do the outlines lie on the cells, and do most cells "
                 "have one?",
                 "If not, find the right mask file or segment the image again, then run "
                 "preprocessing and the mask step again. Do not measure with this mask.",
                 "If they lie on the cells but many cells have none, count no cells in this image.",
-                "If the outlines are right, for example where a stain failed, keep the mask.",
+                "If the outlines are right, for example where the stain is absent or failed, keep "
+                "the mask.",
+                *_other_masks(inputs, found),
             ),
             body,
             ("masks",),
@@ -258,10 +295,13 @@ def _compared(inputs: PageInputs) -> str:
         return ""
     headers = ("mask", "channel", "pairs of 100", "mean inside", "mean outside", "images")
     some = "" if follows.compared == follows.images else f" of {follows.images:,}"
+    images = "image" if follows.images == 1 else "images"
     note = (
-        f"Middle values over {follows.compared:,}{some} images. Pairs of 100: of 100 random pairs "
-        "of one pixel inside the outlines and one outside, how many differ in the same direction. "
-        "50 is no difference, 100 a complete one. It chooses the channel shown and says nothing "
+        f"Middle values over {follows.compared:,}{some} {images}. Pairs of 100: of 100 random "
+        "pairs of one pixel inside the outlines and one outside, how many differ in the same "
+        "direction. "
+        "50 is no difference, 100 a complete one. In a large run, most images are compared in "
+        "the chosen channel only. It chooses the channel shown and says nothing "
         "about the quality of the masks. Compared on reduced pixels, the first time point, and "
         "the middle of very large images."
     )
@@ -288,7 +328,7 @@ def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
     """Return the masks' cards: images they do not follow, their states, then the outlines."""
     shots = mask_shots(inputs, outliers)
     follows, astray = inputs.follows, astray_card(inputs, shots)
-    found = astray + _mask_states(inputs)
+    found = astray + _mask_states(inputs) + _empty_card(inputs)
     body = ""
     for mask in dict.fromkeys(m.mask_id for m in shots):
         mine = [m for m in shots if m.mask_id == mask and m.why != NONE_FOLLOWED]
@@ -306,7 +346,7 @@ def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
             '<p class="note">Only outlines are counted here. A cell without any outline is in '
             "none of these numbers: look for it in the pictures.</p>"
         )
-    legend = "Images whose outlines match nothing are in the card on them. " if astray else ""
+    legend = "Images whose outlines may not match are in the card on them. " if astray else ""
     legend += "Objects are shown on the middle of the image, regions on the whole image."
     if follows.compared < follows.images:
         legend += (
@@ -320,7 +360,7 @@ def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
             "look",
             "See whether the masks follow the image",
             "Whether a mask file can be used is checked; whether its outlines fit the image is "
-            "for you to see.",
+            "for you to see. The page names an image only when most masks of its kind are right.",
             (
                 "Look for cells that are merged, split, missed or drawn on the background."
                 if any(not m.shot.masks[0].region for m in shots)

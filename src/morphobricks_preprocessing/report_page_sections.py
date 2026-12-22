@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 from morphobricks_normalization.issues import (
     CHANNEL_WITHOUT_FINITE_PIXELS,
+    IMAGE_INTENSITY_OUTLIER,
     IMAGE_OUTLIER_NOT_ASSESSABLE,
     REPEAT_INTENSITY_SHIFT,
     REPEAT_SHIFT_NOT_ASSESSABLE,

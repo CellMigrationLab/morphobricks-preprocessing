@@ -166,6 +166,11 @@ def refuse(
     )
 
 
+def limit_text(needed: int) -> str:
+    """Return a memory limit of at least ``needed`` bytes as ``--memory-limit`` takes it: 22MiB."""
+    return f"{-(-needed // 2**20)}MiB"
+
+
 def plan_image(
     image: str,
     masks: Mapping[str, MaskFile],
@@ -201,12 +206,12 @@ def plan_image(
         height = _yx(next(iter(masks.values())).axes, next(iter(masks.values())).shape)[0]
         low, high = 1, height
         if estimate(1) > budget:
-            needed = format_bytes(min(whole, BAND_SHARE * estimate(1)))
+            needed = limit_text(min(whole, BAND_SHARE * estimate(1)))
             raise refuse(
                 image,
                 f"a band of one row needs about {format_bytes(estimate(1))}, over half the "
                 f"limit of {format_bytes(memory_limit)}",
-                advice=f": at least {needed}. The masks are "
+                advice=f": at least {needed}, and more is faster. The masks are "
                 "already read in parts; saving them in smaller tiles or chunks also helps",
             )
         while low < high:  # the tallest band that fits

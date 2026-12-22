@@ -404,7 +404,9 @@ def test_every_number_of_objects_in_a_z_stack_says_it_is_counted_by_plane(tmp_pa
     report = describe_masks(prepare_mask_step(root, out)).report
     assert report.types["Nuclei"].objects == 3
     (line,) = [i for i in mask_report_summary(report).splitlines() if i.startswith("  Nuclei:")]
-    assert "1 object in 3-D; 3 positive labels" in line and PER_PLANE in line
+    assert (
+        "1 different label in the whole Z-stacks; 3 positive labels" in line and PER_PLANE in line
+    )
     kinds = mask_type_rows(report)
     assert kinds[0][3:5] == ["Objects", "Counted once per slice"]
     assert [r[3:5] for r in kinds[1:]] == [["1", "3"], ["1", "5"]]

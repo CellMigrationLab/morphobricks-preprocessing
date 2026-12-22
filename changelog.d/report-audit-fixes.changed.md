@@ -15,3 +15,8 @@
   the biological repeats, instead of counting one, and asks for channel names when the channels are
   only numbered.
 - `run` and `masks` print one more line, "Comparing the masks with N images for the report".
+- The report page stays within the 5,000,000 bytes the notebook can show: the last pictures planned
+  are left out first, and the page says how many.
+- The report page no longer says "no saturation": it says that a camera with fewer bits than the files (12-bit, up to 4,095) saturates
+  below the highest value a file can hold, which is not seen.
+- A mask without any outline in any image has a card on the report page.

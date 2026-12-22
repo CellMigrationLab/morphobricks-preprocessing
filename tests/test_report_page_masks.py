@@ -17,6 +17,7 @@ import numpy as np
 import pytest
 
 from described_tree import run_described
+from morphobricks_preprocessing import report_page_more as more
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.image_type import RGB
@@ -30,7 +31,11 @@ from morphobricks_preprocessing.report_page_mask_shots import (
 )
 from morphobricks_preprocessing.report_page_masks import astray_card, mask_cards
 from morphobricks_preprocessing.report_page_model import Picture, Shot
-from morphobricks_preprocessing.report_page_saturation import percent, saturation_html
+from morphobricks_preprocessing.report_page_saturation import (
+    percent,
+    saturation_html,
+    saturation_line,
+)
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_summary import experiment_card, names_card
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
@@ -42,7 +47,7 @@ SQUARE = {k: v for k, v in CALIBRATED.items() if "Z" not in k}
 SQUARE |= {"PhysicalSizeY": SQUARE["PhysicalSizeX"], "PhysicalSizeYUnit": "µm"}
 PATHS = ["ctrl/rep1/a.ome.tif", "ctrl/rep2/b.ome.tif", "drug/rep1/c.ome.tif", "drug/rep2/d.ome.tif"]
 WRONG = PATHS[3]
-OBSERVED = "The outlines of Nuclei do not match the image in d.ome.tif"
+OBSERVED = "The outlines of Nuclei may not match the image in d.ome.tif"
 
 
 def text(markup):
@@ -119,14 +124,54 @@ def test_the_observation_is_no_finding_of_the_run(run):
     out = run[0] / "out"
     for name in ("run_manifest.json", "discovery_report.json", "mask_relationships.json"):
         recorded = (out / name).read_text(encoding="utf-8")
-        assert "astray" not in recorded and "do not match" not in recorded
+        assert "astray" not in recorded and "may not match" not in recorded
     assert not json.loads((out / "run_manifest.json").read_text(encoding="utf-8")).get("excluded")
 
 
 def test_masks_that_all_fit_give_no_observation(inputs):
     fits = tuple(i for i in inputs.follows.found if i.path != WRONG)
     fine = replace(inputs, follows=replace(inputs.follows, found=fits))
-    assert not any("do not match" in card.title for card in mask_cards(fine, set()))
+    assert not any("may not match" in card.title for card in mask_cards(fine, set()))
+
+
+def test_the_wrong_mask_card_says_no_more_than_was_measured(inputs):
+    (card,) = astray_card(inputs, [])
+    assert "no channel is clearly brighter or dimmer" in card.found
+    assert "negative control or a knock-out" in card.found
+    assert "needs most masks of a kind to be right" in card.body
+    assert not any("other masks" in step for step in card.steps)  # this run has one mask
+    assert "do not match" not in card.title + card.found + text(experiment_card(inputs))
+    said = more._checked_headline(4, 4, 0, 0, 1)
+    assert said.endswith("but in 1 image they may not match")
+
+
+def test_the_other_masks_of_a_named_image_are_to_be_checked_too(inputs):
+    files = tuple(replace(f, mask_id="Cells") for f in inputs.masks.files)
+    masks = replace(inputs.masks, files=(*inputs.masks.files, *files))
+    (card,) = astray_card(replace(inputs, masks=masks), [])
+    assert card.steps[-1].startswith("Check the other masks of this image too")
+
+
+def test_most_images_are_read_in_the_channel_of_their_mask_only(run, inputs, monkeypatch):
+    folder, read, whole = run[0], [], inputs.follows
+    step = prepare_mask_step(folder / "exp", folder / "out")
+    monkeypatch.setattr(pictures, "RUN_IMAGES", 1)
+    reading = pictures._Reader.read
+    monkeypatch.setattr(
+        pictures._Reader, "read", lambda r, s, *a: read.append(s) or reading(r, s, *a)
+    )
+    found = pictures.read_follows(inputs, folder / "exp", step.masks)
+    first, second = inputs.manifest.files[0].channel_ids
+    paths = sorted(f.relative_path for f in inputs.manifest.files)
+    sampled = [s.path for s in read if s.channels == (first, second)]
+    # the sample, then again in every channel only the image its mask does not follow
+    assert sampled == [paths[0], WRONG] and len(read) == len(paths) + 1
+    assert [i.path for i in found.astray()] == [i.path for i in whole.astray()] == [WRONG]
+    assert (found.images, found.compared) == (4, 4) and found.channel(
+        "Nuclei", (first, second)
+    ) == (second)
+    by_path = {i.path: i for i in whole.found}
+    assert all(i.channels[second] == by_path[i.path].channels[second] for i in found.found)
 
 
 def test_a_run_compares_few_images_and_the_mask_step_all(run, inputs):
@@ -194,7 +239,7 @@ def test_the_first_card_has_a_row_for_each_condition(run, inputs):
         ["ctrl", "2", "2", "12", "0"],
         ["drug", "2", "2", "12", "0"],
     ]
-    assert "no image flagged; 1 image whose outlines do not match" in card
+    assert "no image flagged; 1 image whose outlines may not match" in card
     assert text(run[2]).index("The experiment") < text(run[2]).index("What was checked")
     assert "Run the mask step to see the number of cells per image" in run[1]
 
@@ -240,6 +285,23 @@ def test_channels_named_by_a_number_are_asked_for(inputs):
     assert named("ch0", "ch1") == ["Name the channels: ch0, ch1 say nothing about the stain"]
     assert named("DNA", "C2") == ["Name the channels: C2 says nothing about the stain"]
     assert named("DNA", "H2B", "p53", "CNA35") == []
+    (card,) = names_card(replace(inputs, manifest=_with_ids(inputs, "ch0", "C2"), description=None))
+    steps = " ".join(card.steps)
+    # ``describe --channels`` refuses a published description, which every reader of a page has;
+    # test_notebook_channel_guide_flows.py takes the notebook's route.
+    assert "--channels" not in steps
+    assert "Channels (step 3) click Change the labels" in steps and "“shown as”" in steps
+
+
+def _with_ids(inputs, *ids):
+    files = tuple(replace(f, channel_ids=ids) for f in inputs.manifest.files)
+    return replace(inputs.manifest, files=files)
+
+
+def test_the_channels_of_colour_images_are_not_numbered(inputs):
+    manifest = replace(_with_ids(inputs, "R", "G", "B"), image_type="rgb")
+    card = text(experiment_card(replace(inputs, manifest=manifest)))
+    assert "Colour images, with the channels R, G, B." in card and "Fiji" not in card
 
 
 # Saturation, ratios and the scale bar -------------------------------------------------------------
@@ -254,6 +316,9 @@ def test_the_saturated_share_of_an_image_under_the_limit_is_shown(inputs):
     shown = saturation_html(with_findings(inputs, some))
     assert "0.04 %" in shown and "The other 1 of 2 image channels have none" in shown
     none = saturation_html(with_findings(inputs, found))
+    line = saturation_line(with_findings(inputs, found))
+    for said in (line, none, shown):  # clipped at 4,095 in 16-bit files is not seen here
+        assert "12-bit camera at 4,095" in said and "no saturation" not in said
     assert "None of the 2 image channels has one" in none
     assert [percent(s) for s in (0, 1e-9, 0.01)] == ["0 %", "less than 0.001 %", "1 %"]
 
@@ -278,3 +343,18 @@ def test_the_scale_bar_follows_the_part_of_the_image_shown(run, inputs):
     size = SQUARE["PhysicalSizeX"]
     assert found["whole"].across == pytest.approx(128 * size)
     assert found["part"].across == pytest.approx(64 * size)
+
+
+def test_masks_without_any_outline_are_said(inputs):
+    counts = inputs.masks.relationships
+    none = replace(
+        counts,
+        objects=tuple(
+            replace(o, planes=tuple(replace(p, objects=0, cut=0) for p in o.planes))
+            for o in counts.objects
+        ),
+    )
+    empty = replace(inputs, masks=replace(inputs.masks, relationships=none))
+    titles = [card.title for card in mask_cards(empty, set())]
+    assert "No outline in any image: Nuclei" in titles
+    assert not any("No outline" in card.title for card in mask_cards(inputs, set()))

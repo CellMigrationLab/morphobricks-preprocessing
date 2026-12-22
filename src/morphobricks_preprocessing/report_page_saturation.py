@@ -14,6 +14,13 @@ SHOWN = 500
 """Rows of the table at most; the histogram table has them all."""
 
 
+FEWER_BITS = (
+    "A camera with fewer bits than the files saturates below that value (a 12-bit camera at "
+    "4,095), which is not seen here."
+)
+"""Said wherever the page speaks of the highest value a file can hold."""
+
+
 def _shares(inputs: PageInputs) -> tuple[list[tuple[float, str, str]], int]:
     """Return ``(share, image, channel)``, the largest first, and how many are not known."""
     intensity, found, unknown = inputs.findings.intensity, [], 0
@@ -40,9 +47,11 @@ def saturation_line(inputs: PageInputs) -> str:
         return ""
     share, path, channel = found[0]
     if share == 0:
-        text = "No pixel is at the highest value the files can hold (no saturation)"
-        return text + (f", in the {len(found)} of {len(found) + unknown} image channels where "
-                       "this can be told." if unknown else ".")  # fmt: skip
+        text = "No pixel is at the highest value the files can hold"
+        if unknown:
+            text += f", in the {len(found)} of {len(found) + unknown} image channels where this "
+            text += "can be told"
+        return f"{text}. {FEWER_BITS}"
     return (
         f"Saturated pixels: at most {percent(share)} of an image ({path.rsplit('/', 1)[-1]}, "
         f"{channel})."
@@ -67,6 +76,7 @@ def saturation_html(inputs: PageInputs) -> str:
     )
     if unknown:
         note += f" In {unknown:,} it cannot be told (decimal numbers, or no pixel value)."
+    note += f" {FEWER_BITS}"
     body = "<h3>Saturated pixels in every image</h3>"
     if some:
         rows = [(path, channel, percent(share)) for share, path, channel in some]

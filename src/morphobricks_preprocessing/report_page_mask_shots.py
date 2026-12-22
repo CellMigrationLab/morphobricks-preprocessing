@@ -98,14 +98,18 @@ def _drawn(inputs: PageInputs, mask_id: str, path: str) -> DrawnMask:
     return DrawnMask(mask_id, mask_files(inputs)[mask_id, path], kinds[mask_id] == BINARY, place)
 
 
-def follow_shots(inputs: PageInputs, within: int) -> list[Shot]:
-    """Return one shot per plane image with a mask: every channel and every mask that is drawn."""
+def follow_shots(inputs: PageInputs, within: int, side: int) -> list[Shot]:
+    """Return one shot per plane image with a mask: every channel and every mask that is drawn.
+
+    ``side`` is the long side of the reduced plane its masks are compared on, in pixels at most.
+    """
     masks, files, shots = drawn_masks(inputs), mask_files(inputs), []
     for entry in _planes(inputs):
         path = entry.relative_path
         mine = tuple(DrawnMask(m, files[m, path], False) for m in masks if (m, path) in files)
         if mine:
-            shots.append(Shot(path, path, tuple(entry.channel_ids), masks=mine, within=within))
+            ids = tuple(entry.channel_ids)
+            shots.append(Shot(path, path, ids, masks=mine, side=side, within=within))
     return shots
 
 

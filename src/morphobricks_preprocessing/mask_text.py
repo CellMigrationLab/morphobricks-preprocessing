@@ -67,6 +67,9 @@ def stack_objects(report: MaskReport, mask_type: str) -> int | None:
     return sum(map(sum, found)) if found else None
 
 
+ONLY_IF = "It is the number of objects only if a label keeps its number from slice to slice."
+
+
 def per_plane_note(report: MaskReport, ids: Mapping[str, str] | None = None) -> str:
     """Return which masks' numbers count an object once per plane; empty without Z-stacks."""
     names = [(ids or {}).get(name, name) for name in counted_per_plane(report)]
@@ -74,7 +77,7 @@ def per_plane_note(report: MaskReport, ids: Mapping[str, str] | None = None) -> 
         return ""
     return (
         f"Z-stacks ({', '.join(names)}): Objects is the number of different labels in the whole "
-        "stack. It is the number of objects only if a label keeps its number from slice to slice. "
+        f"stack. {ONLY_IF} "
         f"“{PER_SLICE}” and the relationships below: {PER_PLANE}."
     )
 
@@ -91,13 +94,17 @@ def mask_report_summary(report: MaskReport) -> str:
     ]
     deep = counted_per_plane(report)
     for name, summary in sorted(report.types.items()):
-        whole = f"{plural(stack_objects(report, name) or 0, 'object')} in 3-D; "
+        whole = (
+            f"{plural(stack_objects(report, name) or 0, 'different label')} in the whole Z-stacks; "
+        )
         lines.append(
             f"  {name}: {_MASK_KINDS[summary.kind]}; {whole if name in deep else ''}"
             f"{plural(summary.objects, 'positive label')}; "
             f"median {summary.median_pieces_per_label:g} connected piece(s) per label"
             f"{f' ({PER_PLANE})' if name in deep else ''}"
         )
+    if deep:
+        lines.append(f"  Z-stacks: the different labels of each whole stack are counted. {ONLY_IF}")
     relationships = [pair for pair in report.relationships if pair.relation != "same_objects"]
     if relationships:
         lines += ["", "Relationships found:"]
