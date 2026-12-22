@@ -180,3 +180,18 @@ def test_a_recorded_size_that_is_not_a_length_is_refused():
         recorded_fov_calibration(_sizes((0.5, "furlong", "header"), good))
     with pytest.raises(FovCalibrationError, match="give no X size"):
         recorded_fov_calibration({"Y": RecordedSize("Y", *good)})
+
+
+def test_both_readers_say_the_same_of_every_pair_of_sources():
+    """``pixel_shape`` and this reader: one status, unknown never refused, partial always."""
+    sources = {"header": "length", "stated": "length", "pixels": "pixels", None: None}
+    for y, x in [(a, b) for a in (*sources, "unknown") for b in (*sources, "unknown")]:
+        given = [
+            (0.5, "micrometer", s) if sources.get(s) == "length" else (None, None, s)
+            for s in (y, x)
+        ]
+        shape = pixel_shapes.pixel_shape(_sizes(*given))
+        found = recorded_fov_calibration(_sizes(*given))
+        assert found.status == ("length" if shape.status == "square" else shape.status), (y, x)
+        assert shape.refused is (found.status == fov_calibration.PARTIAL), (y, x)
+        assert (shape.reason is None) is (found.reason is None), (y, x)
