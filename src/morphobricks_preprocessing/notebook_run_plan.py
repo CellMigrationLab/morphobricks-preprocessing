@@ -50,14 +50,24 @@ class _RunPlan:
         """Describe the images to analyse and the files written (HTML lines)."""
         files = self.preflight.metadata.files
         excluded = self.preflight.excluded
+        kept = self._kept_stacks()
+        table = (
+            f"<b>{OUTPUT_FILENAME}</b> (one row per plane, its channels in columns), "
+            if len(kept) < len(files) or not files
+            else ""
+        )
         lines = [
             f"<b>{plural(len(files), 'image')}</b> will be analysed"
             + (f" ({len(excluded):,} excluded)." if excluded else "."),
             f"Output folder: <b>{html.escape(str(output))}</b>",
-            f"Files written: <b>{OUTPUT_FILENAME}</b> (one row per plane, its channels in "
-            f"columns), <b>{MANIFEST_FILENAME}</b> (what was read, with which settings) and "
-            f"the report, <b>{REPORT_TEXT_FILENAME}</b>.",
+            f"Files written: {table}<b>{MANIFEST_FILENAME}</b> (what was read, with which "
+            f"settings) and the report, <b>{REPORT_TEXT_FILENAME}</b>.",
         ]
+        if kept:
+            lines.append(
+                f"<b>{plural(len(kept), 'Z-stack')}</b> kept as 3-D: every plane is read once, "
+                "and no histogram, normalization or image quality measure is computed for them."
+            )
         if self.confirmed_image_type is not None:
             lines.append(
                 f"Image type: <b>{IMAGE_TYPE_NAMES[self.confirmed_image_type]}</b>, recorded in "
@@ -142,6 +152,7 @@ class _RunPlan:
             intensity_settings=self.run_checks.settings(),
             histogram_settings=self._histogram_settings_or_none(),
             verify_content=self.verify_content.value,
+            keep_z_stacks=self._keeps_stacks() or None,
         )
 
     def _plan_layouts(self, review: AxisReview) -> dict[str, PlaneLayout]:

@@ -28,7 +28,6 @@ import ipywidgets as widgets
 
 from . import notebook_style as ui
 from .axes import AxisReview
-from .axis_review import review_axes
 from .description import DescriptionError
 from .description_candidate import CandidateCheck, refused_names, unanswered_references
 from .description_review import comparisons, short_names
@@ -182,11 +181,7 @@ class _CheckSaveScreen(_ReplicateBoxes):
 
     def _review(self) -> AxisReview:
         """Return the axis review of the confirmed roles."""
-        return review_axes(
-            self.preflight.metadata,
-            self.confirmed_mapping,
-            missing_as_singleton=self.missing_as_singleton.value,
-        )
+        return self._axis_review(self.preflight.metadata, self.confirmed_mapping)
 
     # Refresh -----------------------------------------------------------------------------
 

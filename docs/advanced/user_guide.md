@@ -242,8 +242,9 @@ and click **Use for all images**, or leave the images uncalibrated. If the heade
 nothing is chosen for you: state one size for all images, or sizes per folder (**Set per
 imaging unit**).
 
-*Z-stacks.* A Z-stack is refused. The step offers **Z-stacks: save the dataset as
-projections**: choose maximum, mean or sum (there is no default), look at the preview, then
+*Z-stacks.* The step asks **Z-stacks: keep them, or make flat copies**; nothing is chosen for you.
+Keep them for a next tool that analyses volumes: the card says what reading them will take. Or
+make flat copies: choose maximum, mean or sum (there is no default), look at the preview, then
 **Write the projected copies and continue with them**.
 
 *Wrong or missing axis metadata.* If the check reports `axes_yx_swapped`, `axes_contradict_header`
@@ -264,7 +265,7 @@ record. Your originals are only read. The roles you confirm are recorded by the 
 | `axes_not_confirmed` | No roles were given and no earlier run recorded them. | Give `--axes`, or confirm the roles in the notebook. |
 | `axes_contradict_header` | Your roles contradict the axes the header names. | Use the header's roles, or save named-axis copies. |
 | `axes_yx_swapped`, `axes_x_before_y` | Your roles would read the image transposed. Nothing is ever transposed. | Correct the roles, or save copies with Y before X (`convert`). |
-| `z_stacks_not_chosen` | An image has more than one depth slice, and no choice was made. | Keep the stacks as volumes with `--keep-z-stacks` (command line or Python), or make 2D projections with `convert --project max` (or `mean`, `sum`) and use the copies. |
+| `z_stacks_not_chosen` | An image has more than one depth slice, and no choice was made. | Keep the stacks as volumes (the notebook's Axes step, `--keep-z-stacks`, or Python), or make 2D projections with `convert --project max` (or `mean`, `sum`) and use the copies. |
 | `inconsistent_dimensions` | Images store their dimensions in different orders. `convert` keeps each image's order and cannot fix this. | Export them the same way, or process them separately. |
 | `calibration_target_not_found` | `calibration.csv` names a folder or image that is not in the experiment. | Correct the target or remove the line. |
 | `calibration_differs_from_header` (warning) | A stated size differs from the metadata. The stated size is used. | Remove the statement if the metadata are right. |
@@ -1097,10 +1098,10 @@ run the experiment in the app of cell 3. Then:
   floats. All images of an experiment must have the same pixel type.
 - **Z-stacks:** an image with more than one depth slice needs your choice; without one the run
   stops (`z_stacks_not_chosen`), every such image named. Keep the stacks as volumes
-  (`run --keep-z-stacks`): only for tools that analyse volumes, and no histogram, normalization
+  (the notebook's Axes step, or `run --keep-z-stacks`): only for tools that analyse volumes, and
+  no histogram, normalization
   or QC metric is computed for them. Or make recorded 2-D projected copies with
-  `convert --project max|mean|sum` (below), and use the copies. The notebook offers only the
-  copies so far. A Z axis of one slice is fine. Time-lapses are supported.
+  `convert --project max|mean|sum` (below), and use the copies. A Z axis of one slice is fine. Time-lapses are supported.
 - **Dimensions:** every image is split into planes along T (time); a plane holds every
   channel (C) of the image at that time point, one row of the table. All TIFF
   images must have their dimensions in the same order; the number of slices, time points
@@ -1486,11 +1487,25 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    plain text of `discovery_report.txt` folded last).
 
 **Time-lapses and Z-stacks.** A time-lapse goes through the steps as it is: each time point
-is a plane of its own, and the viewer's **t** slider shows any of them. The notebook does
-not keep Z-stacks yet (`z_stacks_not_chosen`; the command line does, with `--keep-z-stacks`), and
-the Axes step then shows
-**Z-stacks: save the dataset as projections**. Look at the stack with the viewer's **z**
-slider, choose the **Projection** (maximum, mean or sum; there is no default) and, if not all,
+is a plane of its own, and the viewer's **t** slider shows any of them. When images have
+several depth slices, the Axes step shows **Z-stacks: keep them, or make flat copies**. You
+choose one; nothing is chosen for you (until then `z_stacks_not_chosen` stops the step). Only the
+choice of an earlier run in the same output folder is shown again, and the card says so.
+
+**Keep the 3-D stacks, for a next tool that analyses volumes** is the notebook's
+`--keep-z-stacks`. Every plane is read once, to check that the files open; histograms,
+normalization and image quality measures are not computed for Z-stacks. The card says what the
+reading will take before anything is read: the images with their time points, Z planes and
+channels, the planes, the size stored and unpacked, the memory, the disk space used meanwhile, and
+a range of time. These are worked out from the file headers. The time is an estimate that assumes
+the disk and computer speeds the card names, so a network folder can take much longer. **Next
+tool (optional)** lists the installed tools that say which images they take: choose yours, and the
+card says at once if it does not take these images, before the axis roles can be confirmed. The
+run records the check, as `--consumer` does. A run of Z-stacks only writes no histogram table, so
+the statistics step stays empty: open the report, then your next tool.
+
+**Make flat (2-D) copies, for tools that analyse planes** writes projections. Look at the stack
+with the viewer's **z** slider, choose the **Projection** (maximum, mean or sum; there is no default) and, if not all,
 the slices used; **Show this projection of the image above** draws it for looking. After
 **Yes, the example looks right**, **Write the projected copies and continue with them** writes
 a 2-D copy of every image, with the conversion record, into the output folder
@@ -1498,8 +1513,7 @@ a 2-D copy of every image, with the conversion record, into the output folder
 --project` does (Reference E), and opens the copies as the experiment: they are scanned and checked
 again, a line says what they are copies of, and you confirm their axes and go on. Masks are
 never projected. The original stacks are only read, never changed or deleted, and the record
-lists each one (folder, path, fingerprint, SHA-256, slices used). **Keep the 3-D stacks for
-3-D-capable tools (fiberfeatures)** is shown greyed out: the notebook does not offer it yet.
+lists each one (folder, path, fingerprint, SHA-256, slices used).
 When you open the stacks again with the same output folder, the copies written earlier are
 offered (**Continue with the copies written earlier**). Copies whose conversion record cannot
 be used (one written before v0.5.2, of version 3) are not offered, and a line says so and why:

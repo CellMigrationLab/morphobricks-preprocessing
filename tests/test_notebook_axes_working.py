@@ -19,7 +19,7 @@ from test_notebook_check_save import exp  # noqa: F401
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
-from morphobricks_preprocessing import notebook_axis_preview  # noqa: E402
+from morphobricks_preprocessing import notebook_axis_preview, notebook_axis_step  # noqa: E402
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
 from test_notebook_axes_quick import stepper  # noqa: E402
@@ -47,14 +47,14 @@ def _types(nb):
 def _spy_first_work(monkeypatch, button, progress):
     """Record the button and its progress line when the first work of the click starts."""
     seen = []
-    real = notebook_axis_preview.review_axes
+    real = notebook_axis_step.review_axes
 
     def spy(*args, **kwargs):
         if not seen:
             seen.append((button.disabled, button.description, progress.value))
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(notebook_axis_preview, "review_axes", spy)
+    monkeypatch.setattr(notebook_axis_step, "review_axes", spy)
     return seen
 
 

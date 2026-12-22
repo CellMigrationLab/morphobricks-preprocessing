@@ -27,7 +27,7 @@ import ipywidgets as widgets
 
 from . import notebook_style as ui
 from .axes import AxisMapping, axis_name, file_mapping_for, prefill_mapping
-from .axis_review import check_mapping, review_axes
+from .axis_review import check_mapping
 from .metadata import TiffMetadata
 from .notebook_image_type_line import MIXED
 from .notebook_options import ROLE_OPTIONS
@@ -233,9 +233,7 @@ class _ScanAxes:
                 "warn", "Axes: no roles can be proposed for all images. See Axes (step 2)."
             )
             return
-        review = review_axes(
-            pre.metadata, mapping, missing_as_singleton=self.missing_as_singleton.value
-        )
+        review = self._axis_review(pre.metadata, mapping)
         chosen = self._scan_roles.get(mapping.axes)
         suggested = pre.suggested_mapping
         source = (

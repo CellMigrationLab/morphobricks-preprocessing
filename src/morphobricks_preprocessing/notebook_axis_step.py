@@ -7,8 +7,14 @@ import html
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .axes import axis_length_ranges, axis_name, plane_count_range
-from .axis_check import AXIS_CHECK_CODES
+from .axes import (
+    AxisMapping,
+    AxisReview,
+    axis_length_ranges,
+    axis_name,
+    plane_count_range,
+)
+from .axis_check import AXIS_CHECK_CODES, ConfirmedAxes
 from .axis_review import lacking_axes, review_axes
 from .description_layouts import declared_layouts, is_heterogeneous, layout_kinds
 from .image_type import FLUORESCENCE
@@ -22,6 +28,7 @@ from .notebook_render import (
 )
 from .run import Preflight
 from .validation import plural
+from .z_stack_service import with_copies_refusal
 
 ROLES_HELP = (
     "One box per dimension, in the order stored in the files. Exactly one Y and one X; a "
@@ -31,6 +38,24 @@ ROLES_HELP = (
 
 class _AxisStep:
     """Step 2's axis roles: the role dropdowns, the axis check and the missing-axes card."""
+
+    def _axis_review(
+        self,
+        metadata: object,
+        mapping: AxisMapping | ConfirmedAxes,
+        *,
+        missing_as_singleton: bool | None = None,
+    ) -> AxisReview:
+        """Return the review of ``mapping`` with the user's answers, as the run makes it.
+
+        The answers: the missing axes, and the Z-stacks kept (:mod:`.notebook_z_stacks`).
+        """
+        lacking = self.missing_as_singleton.value
+        if missing_as_singleton is not None:
+            lacking = missing_as_singleton
+        keep = self._keeps_stacks()
+        review = review_axes(metadata, mapping, missing_as_singleton=lacking, keep_z_stacks=keep)
+        return review if self.preflight is None else with_copies_refusal(self.preflight, review)
 
     # Step 2 ------------------------------------------------------------------------------
 
@@ -141,7 +166,8 @@ class _AxisStep:
                 self.preview_blocker,
             ],
         )
-        self.axis_sizes_slot = widgets.VBox()  # the pixel size card, in the shipped notebook
+        # The pixel size card and the question about Z-stacks, in the shipped notebook.
+        self.axis_sizes_slot, self.z_stacks_slot = widgets.VBox(), widgets.VBox()
         self.roles_help = ui.help_text(ROLES_HELP)  # folded into About this step there
 
     def _build_image_type_card(self) -> None:
@@ -204,6 +230,7 @@ class _AxisStep:
             self.preview_card,
             self.convert_card,
             self.axis_sizes_slot,
+            self.z_stacks_slot,  # above the button its question blocks
             self.confirm_button,
             self.confirm_progress,
             self.confirm_blocker,
@@ -361,20 +388,17 @@ class _AxisStep:
             return
         ranges = axis_length_ranges(self.mapping, self.preflight.metadata.files)
         marks = header_marks(self.mapping, self.preflight.metadata.files)
+        lengths = dict(zip(self.mapping.roles, ranges, strict=True))
+        kept = self._keeps_stacks() and lengths.get("Z", (1, 1))[1] > 1
         for index, (note, role, (low, high)) in enumerate(
             zip(self.role_notes, self.mapping.roles, ranges, strict=True)
         ):
-            note.value = (
-                f"<div class='mb-help'>{role_effect(role, low, high)}</div>{marks.get(index, '')}"
-            )
+            effect = role_effect(role, low, high, kept)
+            note.value = f"<div class='mb-help'>{effect}</div>{marks.get(index, '')}"
         counts = plane_count_range(self.mapping, self.preflight.metadata.files)
-        self.plane_summary.value = plane_summary_html(self.mapping, ranges, counts)
+        self.plane_summary.value = plane_summary_html(self.mapping, ranges, counts, kept)
         self._refresh_missing_card(self.preflight)  # before the review reads its answer (#516)
-        review = review_axes(
-            self.preflight.metadata,
-            self.mapping,
-            missing_as_singleton=self.missing_as_singleton.value,
-        )
+        review = self._axis_review(self.preflight.metadata, self.mapping)
         if review.issues:
             others = [i for i in review.issues if i.code not in AXIS_CHECK_CODES]
             self.axis_status.value = axis_check_html(review) + (

@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 from .axes import (
@@ -393,15 +393,32 @@ def _count_issues(
     and whose roles are confirmed ``T`` is the axis error ``axes_contradict_header``, never
     read, whose fix (named-axis copies, ``convert``) this error would otherwise block.
     """
-    channels, slices = {}, {}
-    for f in readable:
-        mapping = file_mappings.get(f.relative_path)
-        if mapping is None:
-            slices[f.relative_path] = header_depth_slices(f)
-            continue
-        slices[f.relative_path] = role_plane_counts(f.shape, mapping.roles)["Z"]
-        channels[f.relative_path] = channel_count(f, mapping)
+    known = depth_slices(readable, file_mappings)
+    slices = {
+        f.relative_path: known.get(f.relative_path) or header_depth_slices(f) for f in readable
+    }
+    channels = {
+        f.relative_path: channel_count(f, file_mappings[f.relative_path])
+        for f in readable
+        if f.relative_path in known
+    }
     return [*channel_count_issues(channels), *([] if keep_z_stacks else z_stack_issues(slices))]
+
+
+def depth_slices(
+    files: Iterable[TiffMetadata], file_mappings: Mapping[str, AxisMapping]
+) -> dict[str, int]:
+    """Return the depth slices of each image under its own mapping (1 without a Z axis).
+
+    ``file_mappings`` is :attr:`AxisReview.file_mappings`: an image that leaves out a length-1
+    axis (``ZYX`` beside ``ZCYX``) counts its own Z (issue #436). An image the roles do not fit
+    has no mapping and is not in the result; the axis check names it.
+    """
+    return {
+        f.relative_path: role_plane_counts(f.shape, mapping.roles)["Z"]
+        for f in files
+        if (mapping := file_mappings.get(f.relative_path)) is not None
+    }
 
 
 def channel_count(f: TiffMetadata, mapping: AxisMapping) -> int:

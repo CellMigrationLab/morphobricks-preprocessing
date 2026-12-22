@@ -9,7 +9,7 @@
     warning `W_MIXED_PLANES_AND_VOLUMES`. `convert` without `--project` keeps the slices.
   - *What still stops.* Without a choice, `check` and `run` stop with `z_stacks_not_chosen`, which
     replaces `z_stack_not_supported`; there is no default, and `convert --project` still makes 2-D
-    copies. The notebook offers only the projection. No histogram, normalization or QC metric is
+    copies. No histogram, normalization or QC metric is
     computed for a volume, and asking for one is refused (`VOLUME_STATISTICS_NOT_COMPUTED`). A tool
     that analyses only planes refuses the run; today fiberfeatures declares that it takes volumes.
     A 2-D mask is not shared by the slices of a volume.
