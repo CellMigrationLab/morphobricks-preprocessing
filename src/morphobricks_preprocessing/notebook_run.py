@@ -37,6 +37,7 @@ from .notebook_render import _bins_help, _label, blocked_line, change_lines, iss
 from .notebook_report_link import ReportLink, warnings_summary
 from .notebook_run_attempt import _RunAttempt
 from .notebook_run_settings import _RunSettingsFile
+from .notebook_z_stacks import COMPUTE
 from .report import checks_found, rebuild_line
 from .run import Preflight, RunResult
 from .run.modes import AUTO
@@ -63,10 +64,10 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         self.plan = widgets.HTML()
         self.plan_card = ui.card("What will happen", [self.plan])
         self.run_button = ui.button(
-            " Compute histograms",
+            f" {COMPUTE[0]}",
             style="success",
             icon="play",
-            tooltip="Read every new or changed image and write the table",
+            tooltip=COMPUTE[1],
             main=True,
         )
         self.progress = widgets.IntProgress(
@@ -371,7 +372,11 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         else:
             title = ui.status("ok", "Ready to run.")
         self.readiness.value = title + ui.checklist(items)
-        self.run_button.disabled = bool(missing)
+        words, tooltip = self._run_words()
+        self.run_button.disabled, self.run_button.tooltip = bool(missing), tooltip
+        if self.run_button.icon == "play":  # not while it says that it is working
+            self.run_button.description = f" {words}"
+        self.run_lock.again = f"Then click {words} again."
         self.run_blocker.value = blocked_line(
             [f"still to do: {text[0].lower()}{text[1:]}" for text in missing[:1]]
             + ([f"and {len(missing) - 1} more (see Before you run)"] if len(missing) > 1 else [])
@@ -418,7 +423,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         finally:
             if self.run_next.value == BUSY_NOTE:
                 self.run_next.value = ""
-            self._idle(self.run_button, " Compute histograms", "play")
+            self._idle(self.run_button, f" {self._run_words()[0]}", "play")
         self._finish_run(self.result)
         return self.result
 

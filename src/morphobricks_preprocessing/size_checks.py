@@ -15,7 +15,7 @@ keep the 3-D stacks (``run --keep-z-stacks``), or make projected 2-D copies
 
 from __future__ import annotations
 
-from collections.abc import Callable, Hashable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 
 from .validation import ValidationIssue, agree, error, plural, warning
 
@@ -86,6 +86,11 @@ def z_stack_issues(slices: Mapping[str, int]) -> list[ValidationIssue]:
             "Or exclude these images.",
         )
     ]
+
+
+def without_z_question(issues: Iterable[ValidationIssue]) -> tuple[ValidationIssue, ...]:
+    """Return ``issues`` without :data:`Z_STACK_CODE`: the user chose to keep the stacks."""
+    return tuple(issue for issue in issues if issue.code != Z_STACK_CODE)
 
 
 def channel_count_issues(counts: Mapping[str, int]) -> list[ValidationIssue]:

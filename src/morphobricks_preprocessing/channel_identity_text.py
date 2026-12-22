@@ -187,6 +187,8 @@ def channel_identity_summary(report: ChannelIdentityReport) -> str:
     Only the unit channels compared with a reference count; with none, it says that no
     channel could be checked.
     """
+    if not report.compared and not report.not_checked:  # Z-stacks only: no list follows
+        return "no channel could be checked."
     if not report.compared:
         return "no channel could be checked (see the list of what was not checked)."
     compared = plural(report.compared, "unit channel")

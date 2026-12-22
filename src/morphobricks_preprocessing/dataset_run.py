@@ -40,6 +40,7 @@ from .manifest import RunManifest
 from .metadata import header_axes
 from .required_description import description_required_issue, is_published
 from .run import Preflight, RunResult, preflight, run_experiment
+from .run.check_step import with_stacks_kept
 from .run.description_run import load_description, published_image_type
 from .run.modes import RESTART, run_mode
 from .run.newer_run import newer_output_issues
@@ -256,6 +257,8 @@ def plan_preprocessing(
         mask_axes=used.mask_axes or None,
     )
     mapping, source, problem = resolve_axes(pre, recorded, axes)
+    if problem is not None and used.keep_z_stacks:  # its issues are then what is printed
+        pre = with_stacks_kept(pre)
     roles = mapping or (recorded.mapping if recorded is not None else None)
     review, type_review = _reviewed(pre, roles, used, output)
     found, _ = load_description(output)

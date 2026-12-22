@@ -70,6 +70,7 @@ from .printed_commands import by_hand_lines, quote_word
 from .report import format_issues
 from .run.description_file import PublicationRefused
 from .validation import has_errors
+from .z_stack_service import copy_folders
 
 FAST_HINT = (
     "\nFast mode is the default for a new description (one channel list for the experiment, "
@@ -148,6 +149,19 @@ PUBLISHED_NOTE = (
     "description in the notebook and use Check and save."
 )
 """Said whenever describe shows an existing description (review P1.4)."""
+
+
+Z_CHOICE = (
+    "Some images are Z-stacks (3-D). Choose what to do with them; nothing is chosen for you.",
+    "To keep the 3-D stacks, for tools that analyse volumes:",
+    "To make 2-D copies first, run one of these (there is no default method; choose the one that "
+    "fits your analysis):",
+    "Then describe the copies as a new experiment: convert prints the commands.",
+)
+"""The words around the next commands when the published images hold Z-stacks (ADR 0010 VZ32)."""
+HEADER_ROLES = "The --axes roles are those the image headers suggest: review them first."
+NO_COMMANDS = "Some images are Z-stacks (3-D), and no command can be given for these images yet."
+SPLIT_FIRST = "Then describe each experiment again: its next commands are printed then."
 
 
 def describe_command(args: argparse.Namespace) -> int:
@@ -302,7 +316,7 @@ def describe_fast(
     )
     if not _fast_published(result, refused):
         return 1
-    print("\n".join(next_steps(args, list(scan.excluded))))
+    print("\n".join(next_steps(args, list(scan.excluded), result)))
     return 0
 
 
@@ -354,21 +368,57 @@ def _fast_published(result: DatasetDescription | None, refused: Exception | None
     return True
 
 
-def next_steps(args: argparse.Namespace, excluded: list[str]) -> list[str]:
+def next_steps(
+    args: argparse.Namespace, excluded: list[str], result: DatasetDescription
+) -> list[str]:
     """Return the check and run commands after a publication (review P1.2), paths quoted.
 
     The experiment folder is the one given; ``--output`` and ``--exclude`` are kept when given.
+    Z-stacks have both answers instead (:func:`_z_stack_steps`).
     """
     options = f" --output {quote_word(args.output)}" if args.output else ""
     options += "".join(f" --exclude {quote_word(path)}" for path in excluded)
     options += " --missing-as-singleton" if args.missing_as_singleton else ""
     experiment = quote_word(args.experiment)
+    if result.has_z_stacks:
+        return _z_stack_steps(args, excluded, result, f"{experiment}{options}")
     return [
         "Next, check the experiment and run preprocessing:",
         f"  morphobricks-preprocessing check {experiment}{options}",
         f"  morphobricks-preprocessing run {experiment}{options}",
         "If check suggests an --axes value, review it and give it to run.",
         *by_hand_lines(args.experiment, args.output or "", *excluded),
+    ]
+
+
+def _z_stack_steps(
+    args: argparse.Namespace, excluded: list[str], result: DatasetDescription, given: str
+) -> list[str]:
+    """Return the commands that keep the Z-stacks and those that project them, neither chosen.
+
+    ``given``: the experiment and the options every command keeps. The copies go where the
+    notebook puts them, one folder per method.
+    """
+    if result.suggested_axes is None:  # arranged differently: no one --axes fits them all
+        why = [text for issue in result.warnings for text in (issue.message, issue.action)]
+        return [NO_COMMANDS, *why, SPLIT_FIRST]
+    intro, keep, project, after = Z_CHOICE
+    roles = f" --axes {result.suggested_axes.roles_string}"
+    copies = copy_folders(result.scan.output_folder)
+    return [
+        intro,
+        keep,
+        f"  morphobricks-preprocessing check {given} --keep-z-stacks",
+        f"  morphobricks-preprocessing run {given}{roles} --keep-z-stacks",
+        project,
+        *(
+            f"  morphobricks-preprocessing convert {given}{roles} --project {method} "
+            f"--to {quote_word(str(folder))}"
+            for method, folder in copies.items()
+        ),
+        after,
+        HEADER_ROLES,
+        *by_hand_lines(args.experiment, args.output or "", *excluded, *map(str, copies.values())),
     ]
 
 

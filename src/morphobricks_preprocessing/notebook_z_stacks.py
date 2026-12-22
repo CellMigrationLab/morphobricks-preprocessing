@@ -26,14 +26,17 @@ from .notebook_render import issues_brief_html
 from .z_stack_service import found_words, next_tools, reading_cost, stack_depths, tool_refusals
 
 KEEP, FLATTEN = "keep", "flatten"
+COMPUTE = ("Compute histograms", "Read every new or changed image and write the table")
+READ_ONLY = ("Read the images", "Read every plane of every Z-stack once; no histogram is computed")
+"""The run button's text and tooltip; the second when every image is a Z-stack that is kept."""
 CHOICES = [
     ("Keep the 3-D stacks, for a next tool that analyses volumes", KEEP),
     ("Make flat (2-D) copies, for tools that analyse planes", FLATTEN),
 ]
 INTRO = (
-    "These images are Z-stacks (3-D). Most MorphoBricks tools analyse flat planes; some analyse "
-    "volumes. Choose what fits your next step. Nothing is chosen for you, and your images are "
-    "only read either way."
+    "These images are Z-stacks (3-D). Few MorphoBricks tools take Z-stacks; the others refuse a "
+    "run that holds them. Choose what fits your next step. Nothing is chosen for you, and your "
+    "images are only read either way."
 )
 KEPT_MEANS = (
     "Every plane is read once, to check that the files open. Histograms, normalization and "
@@ -130,6 +133,13 @@ class _ZStackChoice:
         return self._stack_depths(
             self._axis_review(self.preflight.metadata, self.confirmed_mapping)
         )
+
+    def _run_words(self) -> tuple[str, str]:
+        """Return the run button's text and tooltip: histograms, or only reading Z-stacks."""
+        files = () if self.preflight is None else self.preflight.metadata.files
+        if files and len(self._kept_stacks()) == len(files):
+            return READ_ONLY
+        return COMPUTE
 
     # What keeping means ------------------------------------------------------------------------
 

@@ -16,6 +16,7 @@ from consumer_tree import install_package, manifest_text  # noqa: E402
 from morphobricks_preprocessing import RunInputs, volume_check, z_stack_service  # noqa: E402
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.axes import AxisMapping  # noqa: E402
+from morphobricks_preprocessing.channel_identity_text import channel_identity_summary  # noqa: E402
 from morphobricks_preprocessing.cli import main  # noqa: E402
 from morphobricks_preprocessing.manifest import read_manifest  # noqa: E402
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
@@ -117,7 +118,14 @@ def test_kept_stacks_go_through_every_step_and_the_choice_is_taken_over(nb, tmp_
     confirm(nb)
     plan = _text(nb.plan.value)
     assert f"{len(FOLDERS)} Z-stacks kept as 3-D" in plan and "plane_histograms" not in plan
+    assert nb.run_button.description == " Read the images"
+    assert "no histogram is computed" in nb.run_button.tooltip
     result = nb.run()
+    assert nb.run_button.description == " Read the images"  # also once it has run
+    checked = nb.report_link.widget.outputs[0]["data"]["text/html"]
+    assert "Intensity is not checked for Z-stacks" in checked and "0 warnings" not in checked
+    assert channel_identity_summary(result.channel_identity) in checked
+    assert "0 findings" not in checked
     assert result.written and result.plane_count == 0, result.issues
     assert read_manifest(out / "run_manifest.json").z_handling == "kept"
     assert {f.z_count for f in RunInputs.open(out).fovs()} == {5}
@@ -174,6 +182,7 @@ def test_plane_images_beside_kept_stacks_keep_their_table(tmp_path):
     confirm(nb)
     plan = _text(nb.plan.value)
     assert "plane_histograms.parquet" in plan and "4 Z-stacks kept as 3-D" in plan
+    assert nb.run_button.description == " Compute histograms"  # some are computed
     result = nb.run()
     assert result.written and result.plane_count == 4, result.issues
     assert "4 planes in the table, 4 Z-stacks read and kept as 3-D" in _text(nb.run_status.value)

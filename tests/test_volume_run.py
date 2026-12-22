@@ -20,6 +20,7 @@ from morphobricks_normalization.parquet_io import read_plane_histograms
 from described_tree import run_described
 from morphobricks_preprocessing import AxisMapping, volume_check
 from morphobricks_preprocessing.masks.model import FOLDER, MaskFile
+from morphobricks_preprocessing.report import run_summary
 from morphobricks_preprocessing.run import resume, volume_read, volume_staging
 from morphobricks_preprocessing.run.modes import RunMode
 from morphobricks_preprocessing.run.staging import STAGING_FOLDER
@@ -88,8 +89,13 @@ def test_every_new_run_reads_every_plane_again(tmp_path, reads):
     assert _run(tmp_path).written
     first = sorted(reads)
     reads.clear()
-    assert _run(tmp_path).ok
+    again = _run(tmp_path)
+    assert again.ok
     assert sorted(reads) == first  # unchanged inputs: read again, never kept
+    # no table was ever written, so none "was changed or replaced"
+    why = "the earlier run held only Z-stacks, which leave no histogram to reuse"
+    assert again.rebuild_reason == why
+    assert f"Every plane was read because {why}." in run_summary(again)
 
 
 def test_a_mixed_run_writes_rows_for_its_plane_images_only(tmp_path, reads):

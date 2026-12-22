@@ -16,11 +16,17 @@ from .consumer_check import first_check, run_state
 from .consumer_discovery import discover
 from .consumer_request import ConsumerRequest
 from .planes import PlaneReadError, plane_layout
+from .projection import COPY_FOLDER_PREFIX, METHODS
 from .projection_issues import PROJECTED_WITH_STACKS
 from .run.check_step import with_copies_refusal
 from .run.preflight import Preflight, fit_calibration
 from .validation import ValidationIssue, plural
 from .volume_estimate import estimate_lines, estimate_volumes
+
+
+def copy_folders(output: Path) -> dict[str, Path]:
+    """Return where the projected copies of each method go: in the output folder, by method."""
+    return {method: output / f"{COPY_FOLDER_PREFIX}{method}" for method in METHODS}
 
 
 def stack_depths(pre: Preflight, review: AxisReview) -> dict[str, int]:
@@ -83,5 +89,5 @@ def tool_refusals(
     return tuple(issue for issue in issues if issue.is_error)
 
 
-__all__ = ["PROJECTED_WITH_STACKS", "common_slices", "found_words", "next_tools", "reading_cost",
-           "stack_depths", "tool_refusals", "with_copies_refusal"]  # fmt: skip
+__all__ = ["PROJECTED_WITH_STACKS", "common_slices", "copy_folders", "found_words", "next_tools",
+           "reading_cost", "stack_depths", "tool_refusals", "with_copies_refusal"]  # fmt: skip

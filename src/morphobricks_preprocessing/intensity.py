@@ -352,14 +352,21 @@ def describe_settings(settings: IntensityCheckSettings) -> str:
     )
 
 
+NOT_CHECKED = "not made. Every image is a Z-stack, and intensity is not checked for Z-stacks."
+"""Said instead of the checks when the run holds no plane image, so no image was checked."""
+
+
 def intensity_text(report: IntensityReport) -> str:
     """Describe the checks as plain text: the summary, the limits, each kind of warning, the notes.
 
     Each kind lists its findings (image or repeat, channel ID and the
     compared values, as the normalization brick words them) and says once what
     to do. The notes (checks that could not be made) follow in their own
-    "Notes" section and are not warnings.
+    "Notes" section and are not warnings. A run of Z-stacks only has no image to
+    check: that is said, never "no warnings".
     """
+    if not report.summaries:
+        return f"Intensity checks: {intensity_summary(report)}"
     lines = [
         f"Intensity checks: {intensity_summary(report)}",
         f"  Limits: {describe_settings(report.settings)}.",
@@ -389,7 +396,10 @@ def intensity_summary(report: IntensityReport) -> str:
 
     Notes, checks that could not be made, are counted apart, e.g.
     ``"12 images checked: no intensity warnings, 1 note."``.
+    Without any image: :data:`NOT_CHECKED`.
     """
+    if not report.summaries:
+        return NOT_CHECKED
     images = plural(len(report.summaries), "image")
     found = (
         plural(len(report.warnings), "intensity warning")
