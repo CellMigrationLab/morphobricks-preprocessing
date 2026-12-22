@@ -326,6 +326,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
     def _settings_edited(self) -> None:
         """Show "What will happen" again after a setting changed: it plans the next run."""
         self._plan_for_next_run = True
+        self._refresh_z_estimate()
         self._refresh_run_step()
 
     def _refresh_plan_card(self) -> None:

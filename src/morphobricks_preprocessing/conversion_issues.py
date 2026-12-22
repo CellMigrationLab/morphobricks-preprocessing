@@ -234,11 +234,14 @@ def differs_issue(dest: Path, paths: list[str]) -> ValidationIssue:
     return error(
         "copy_differs",
         f"{plural(len(paths), 'image')} in {dest} differ from the copies this conversion "
-        "would write: their source or roles changed, the copy was changed, or the image is no "
-        "longer in the experiment. Nothing was overwritten.",
+        "would write: their source or roles changed, the copy was changed, the image is no "
+        "longer in the experiment, or the copies were made by an earlier version of "
+        "preprocessing, which did not keep the name of a single channel. Nothing was overwritten.",
         paths,
-        "Convert into a new, empty folder, or remove these copies first (with the conversion "
-        f"record {RECORD_FILENAME} if you remove the whole folder's contents).",
+        "Results already made from these copies stay usable. To convert again, convert into a "
+        "new, empty folder, then describe the new copies and run preprocessing on them. Or remove "
+        f"these copies first (with the conversion record {RECORD_FILENAME} if you remove the "
+        "whole folder's contents).",
     )
 
 

@@ -307,11 +307,14 @@ def scrub(text: str, roots: Sequence[str]) -> str:
 
 _START = r"(?:/(?=[^\s/][^/\n<>]*/)|[A-Za-z]:[\\/]|\\\\(?=[^\s\\]))"
 """How an absolute path begins: POSIX (of at least two parts), a Windows drive or UNC."""
-_FOLDERS = r"(?:[^\\/\n<>\"`]*[\\/]+)*"
 _KNOWN = "tiff?|zarr|parquet|jsonl?|toml|csv|txt|html|log|png|jpe?g|npy|py|ipynb|partial"
+_SAYS = "is|are|was|were|has|have|holds?|cannot|could|does|do|did|differs?|exists?|already"
+_STOP = rf"(?![:;.,]\s| -> | (?:{_SAYS})\b|\.(?:{_KNOWN})(?:[\s,;:)]|$))"
+"""What a path written without quotes never goes past, so that the message after it stays."""
+_FOLDERS = rf"(?:(?:{_STOP}[^\\/\n<>\"`])*[\\/]+)*"
 _NAME = (
-    rf"(?:(?:(?![:;.,] )[^\\/\n<>\"`])*\.(?:{_KNOWN})\b"  # up to the extension
-    r"|(?:(?![.,]?(?:\s|$))[^\\/\n<>\"'`,;:)]| (?=\S))*)"  # no extension: the whole clause
+    rf"(?:(?:{_STOP}[^\\/\n<>\"`])*\.(?:{_KNOWN})\b"  # up to the extension
+    rf"|(?:{_STOP}(?![.,]?(?:\s|$))[^\\/\n<>\"'`,;:)]|{_STOP} (?=\S))*)"  # no extension: the clause
 )
 _OTHER_PATH = re.compile(
     rf"(?<=')(?={_START})[^'\n]+(?=')|(?<=\")(?={_START})[^\"\n]+(?=\")"
@@ -321,8 +324,10 @@ _OTHER_PATH = re.compile(
 """An absolute path, whole: folder and file names may hold spaces.
 
 In quotes it ends at the quote. Without quotes, where a name with spaces ends cannot be told, so
-it ends at the last known file extension or at the punctuation that closes the clause: some words
-after the path may be hidden too, and no part of the path is shown.
+it ends at the first known file extension, at the punctuation that closes the clause, at an arrow
+or at a verb that messages put after a path (:data:`_STOP`). The price: of a folder name that holds
+one of these (``Dr. Ada``), the part after it is shown. Never more is shown than up to the first
+space, where the path ended before names with spaces were hidden.
 """
 
 

@@ -10,7 +10,10 @@ the point budget, shifted repeats first.
 from __future__ import annotations
 
 import html
+import itertools
 import json
+import re
+import time
 from pathlib import Path
 
 import pytest
@@ -137,20 +140,87 @@ def test_planes_read_in_blocks_are_drawn_as_squares_and_counted():
         ),
         ("No such file: '/home/Ada Test/a b.tif'", "No such file: '<path>'"),
         ('denied: "/home/O\'Test/my x/a.tif" (13)', 'denied: "<path>" (13)'),
-        ("/home/Ada Test cannot be opened. Try again", "<path>. Try again"),
+        ("/home/Ada Test cannot be opened. Try again", "<path> cannot be opened. Try again"),
         ("/home/Ada Test/my.folder v2 final, skipped", "<path>, skipped"),
         ("C:\\Users\\Ada Test\\my img.tif is damaged", "<path> is damaged"),
         ("\\\\server\\my share\\Ada Test\\a.tif: damaged", "<path>: damaged"),
         ("file:///home/Ada Test/a.tif is damaged", "<path> is damaged"),
         ("'/a b/c d' and '/e f/g h'", "'<path>' and '<path>'"),
         ("50 / 60 planes, and 3/4", "50 / 60 planes, and 3/4"),
+        (
+            "The file /data/set.tif is damaged. Images c/r1/a.tif and c/r2/b.tif differ by 12 %",
+            "The file <path> is damaged. Images c/r1/a.tif and c/r2/b.tif differ by 12 %",
+        ),
+        (
+            "/mnt/raw/a.tif: mean intensity 12.5 in c/r1/a.tif",
+            "<path>: mean intensity 12.5 in c/r1/a.tif",
+        ),
+        (
+            "c/r2 -> /mnt/Ada Test/r2; c/r3 -> /mnt/Ada Test/r3; c/r4 -> /mnt/Ada Test/r4",
+            "c/r2 -> <path>; c/r3 -> <path>; c/r4 -> <path>",
+        ),
+        ("/mnt/my raw/a.tif and c/r1/b.tif differ", "<path> and c/r1/b.tif differ"),
+        ("/mnt/my raw has 0.5 um/px in c/r1", "<path> has 0.5 um/px in c/r1"),
+        ("C:\\my raw\\a.tif: 0.5 um/px, 1/2 of c/r1", "<path>: 0.5 um/px, 1/2 of c/r1"),
+        ("\\\\srv\\my raw\\r1 is linked. See c/r1", "<path> is linked. See c/r1"),
+        ("/data/my set.zarr/0/1 is damaged in c/r1", "<path> is damaged in c/r1"),
+        ("'/home/Dr. Ada/a.tif' is damaged", "'<path>' is damaged"),
+        ("/home/Dr. Ada/a.tif: damaged", "<path>. Ada/a.tif: damaged"),  # the known price
     ],
 )
-def test_a_path_with_spaces_is_hidden_whole(message, shown):
-    """Only the part before the first space was hidden."""
+def test_a_path_with_spaces_is_hidden_whole_and_nothing_else(message, shown):
+    """The text up to the last slash of the whole message was hidden with the path."""
     from morphobricks_preprocessing.report_page_model import scrub
 
     assert scrub(message, ("/lab/exp",)) == shown
+
+
+FORMER = re.compile(  # how a path was hidden before names with spaces were
+    r"(?<![\w.<>:/\\-])(?:/(?:[^\s/<>\"'`]+/)+[^\s/<>\"'`,;:)]*"
+    r"|[A-Za-z]:[\\/](?:[^\s\\/<>\"'`]+[\\/])*[^\s\\/<>\"'`,;:)]*"
+    r"|\\\\[^\s\\<>\"'`]+(?:\\[^\s\\<>\"'`,;:)]*)+)"
+)
+
+
+@pytest.mark.parametrize("start", ["/home/", "C:\\Users\\", "D:/", "\\\\srv\\share\\"])
+@pytest.mark.parametrize("quote", ["", "'", '"'])
+def test_no_part_of_a_path_is_shown_that_was_hidden_before(start, quote):
+    from morphobricks_preprocessing.report_page_model import scrub
+
+    names = ["Ada", "Ada Test", "Dr. Ada", "Ada, Test", "Ada is here", "Ada.tif x", "A; B", "A-b.c"]
+    slash = "/" if "/" in start else "\\"
+    for one, two in itertools.product(names, names):
+        for end in ("", ".tif", "/a b.tif", ".zarr/0"):
+            for after in ("", ": damaged", " cannot be read", ", c/r1", ". Then c/r1", ") x"):
+                path = f"{start}{one}{slash}{two}{end.replace('/', slash)}"
+                message = f"in {quote}{path}{quote}{after}"
+                now, before = scrub(message, ()), FORMER.sub("<path>", message)
+                shown, was = (re.sub(r"<path>|\W", "", text) for text in (now, before))
+                assert len(shown) <= len(was), (message, now, before)
+                assert now.endswith(after), (message, now)
+
+
+def test_hiding_paths_takes_no_longer_for_a_long_line():
+    from morphobricks_preprocessing.report_page_model import scrub
+
+    lines = [
+        "/a b" * 20_000,
+        "/a/" + "b " * 40_000,
+        "'/a/b " * 10_000,
+        "/" * 50_000,
+        "a/b " * 20_000,
+    ]
+    start = time.perf_counter()
+    for line in lines:
+        scrub(line, ("/lab/exp",))
+    assert time.perf_counter() - start < 5
+
+
+@pytest.mark.parametrize("message", ["cannot read /home/Ada Test/my data/img 1.tif"])
+def test_a_path_that_ends_the_message_is_hidden_whole(message):
+    from morphobricks_preprocessing.report_page_model import scrub
+
+    assert scrub(message, ()) == "cannot read <path>"
 
 
 @pytest.mark.parametrize(
