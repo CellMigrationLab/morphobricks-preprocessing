@@ -290,7 +290,9 @@ def checks_html(check: CandidateCheck | None) -> str:
             )
         )
     else:
-        parts.append(ui.status("ok", "The images agree with it (headers checked)."))
+        parts.append(
+            ui.status("ok", "The images were checked by their headers.", [check.agreement])
+        )
     if check.warnings:
         parts.append(
             ui.status("warn", "Valid, with warnings:", _issue_lines(check.warnings), raw=True)
