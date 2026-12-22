@@ -164,9 +164,10 @@ class _ZStackChoice:
 
         Also called when a setting changes: checking the content reads every file more often.
         """
-        if self._z_costed is None or self._z_costed[0] is not self.preflight:
+        costed = getattr(self, "_z_costed", None)  # an embedding tool may build no Axes step
+        if costed is None or costed[0] is not self.preflight:
             return
-        _, review, depths = self._z_costed
+        _, review, depths = costed
         limit = self._memory_limit()
         verify = self.verify_content.value
         key = (self._z_check, self.mapping, tuple(depths), limit, verify)

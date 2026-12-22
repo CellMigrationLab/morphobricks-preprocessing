@@ -326,8 +326,8 @@ _OTHER_PATH = re.compile(
 In quotes it ends at the quote. Without quotes, where a name with spaces ends cannot be told, so
 it ends at the first known file extension, at the punctuation that closes the clause, at an arrow
 or at a verb that messages put after a path (:data:`_STOP`). The price: of a folder name that holds
-one of these (``Dr. Ada``), the part after it is shown. Never more is shown than up to the first
-space, where the path ended before names with spaces were hidden.
+one of these (``Dr. Ada``), the part after it is shown. The path is always hidden at least up to its
+first space.
 """
 
 
