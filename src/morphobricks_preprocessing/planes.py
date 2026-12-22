@@ -62,10 +62,11 @@ from .codec_bounds import FIX, READ, refusal_text, unbounded
 from .plane_binning import Binning
 from .plane_blocks import Block, BlockReader
 from .plane_errors import CompressionNotBoundedError, PlaneMemoryError, PlaneReadError
+from .plane_memory import block_memory, read_only_memory, whole_page_memory
 from .tiff_pieces import _Blocking, _largest_piece, _read_tiff_box, _tiff_blocking, page_array
 from .tiff_runs import has_series, page_to_read
 from .validation import ValidationIssue, error, plural, warning
-from .window_memory import block_piece_work, zarr_read_work
+from .window_memory import zarr_read_work
 from .zarr_input import (
     NgffError,
     NgffImage,
@@ -315,7 +316,9 @@ def plane_layout(
         Largest working memory allowed for one plane, in bytes; planes above it
         are read in blocks when possible.
     measure
-        False for planes only read (no histogram or QC memory in the estimate).
+        False for planes only read: no histogram or QC memory in the estimate, which counts
+        all the read holds instead (:mod:`.plane_memory`), for one plane or block at a time:
+        let go of a plane before asking for the next one.
 
     Raises
     ------
@@ -327,7 +330,7 @@ def plane_layout(
     if is_zarr_store(path):
         return _zarr_layout(_open_zarr(path), mapping, path, binning, memory_limit)
     with _open(path) as tif:
-        return _layout(tif.series[0], mapping, path, binning, memory_limit)
+        return _layout(tif.series[0], mapping, path, binning, memory_limit, not measure)
 
 
 def iter_planes(
@@ -384,7 +387,7 @@ def iter_planes(
         return
     with _open(path) as tif:
         series = tif.series[0]
-        layout = _layout(series, mapping, path, binning, memory_limit)
+        layout = _layout(series, mapping, path, binning, memory_limit, not measure)
         _check_limit(layout, path)
         read = _tiff_reader(series, layout, mapping, path)
         for position in _positions(layout, mapping):
@@ -461,6 +464,7 @@ def read_plane(
     t: int | None = None,
     memory_limit: int = DEFAULT_MEMORY_LIMIT,
     preview: bool = False,
+    piece_limit: int | None = None,
 ) -> Plane:
     """Read one plane, decoding only the page that holds it.
 
@@ -472,6 +476,9 @@ def read_plane(
         For a plane over the memory limit, return a reduced preview read in
         blocks (only every n-th pixel along Y and X, see :attr:`Plane.step`)
         instead of raising :class:`PlaneMemoryError`.
+    piece_limit
+        With ``preview``: when no compressed TIFF piece fits ``memory_limit``, read piece by
+        piece if that needs at most this. The preview keeps the size ``memory_limit`` gives.
 
     Raises
     ------
@@ -493,7 +500,9 @@ def read_plane(
     with _open(path) as tif:
         series = tif.series[0]
         layout = _layout(series, mapping, path, Binning(histogram=False), memory_limit)
-        layout = _whole_or_preview(layout, path, preview, _tiff_reblock(series, mapping, path))
+        layout = _whole_or_preview(
+            layout, path, preview, _tiff_reblock(series, mapping, path), piece_limit
+        )
         return _whole_or_reduced(_read_one(series, layout, mapping, path, wanted), layout)
 
 
@@ -694,8 +703,12 @@ def _layout(
     path,  # noqa: ANN001
     binning: Binning,
     memory_limit: int = DEFAULT_MEMORY_LIMIT,
+    bound_whole: bool = False,
 ) -> PlaneLayout:
-    """Work out from a TIFF series' header how its planes are read: whole, or in blocks."""
+    """Work out from a TIFF series' header how its planes are read: whole, or in blocks.
+
+    ``bound_whole``: a whole plane counts all its read holds (:func:`whole_page_memory`).
+    """
     shape = tuple(int(n) for n in series.shape)
     y, x = _check_fit(shape, str(series.axes), mapping, path)
     keyframe = series.keyframe
@@ -730,6 +743,8 @@ def _layout(
         + binning.memory(shape[y], shape[x], dtype)
         + binning.finished(dtype, channels)
     )
+    if bound_whole:
+        memory = whole_page_memory(series, page_nbytes, plane_pixels * dtype.itemsize)
     layout = PlaneLayout(
         shape=shape,
         dtype=dtype,
@@ -748,7 +763,10 @@ def _layout(
         return replace(layout, unbounded_codec=codec)
     # Blocks of any plane are read with this one layout: their pieces are sized from the
     # largest stored piece of the series, not the first page's (issue #356).
-    blocking = _tiff_blocking(keyframe, shape, split, y, x, _largest_piece(series))
+    blocking = _tiff_blocking(keyframe, shape, split, y, x, largest := _largest_piece(series))
+    if blocking is not None:
+        held = read_only_memory(series, largest, blocking.partial_rows)
+        blocking = replace(blocking, read_only=held)
     return _with_blocks(layout, blocking, binning)
 
 
@@ -933,7 +951,7 @@ def _with_blocks(layout: PlaneLayout, blocking: _Blocking | None, binning: Binni
         return layout  # a single piece holds the whole plane: it cannot be split
 
     def cost(block_rows: int, block_cols: int) -> int:
-        return _block_memory(layout, blocking, block_rows, block_cols, binning)
+        return block_memory(layout, blocking, block_rows, block_cols, binning)
 
     size = _choose_block(
         rows, cols, unit_rows, unit_cols, blocking.partial_rows, cost, layout.memory_limit
@@ -987,35 +1005,6 @@ def _choose_block(
     return None
 
 
-def _block_memory(
-    layout: PlaneLayout, blocking: _Blocking, rows: int, cols: int, binning: Binning
-) -> int:
-    """Estimated working memory to read one block and add it to the histogram."""
-    pixels = rows * cols
-    memory = (
-        pixels * layout.dtype.itemsize
-        + binning.memory(rows, cols, layout.dtype, plane_cols=layout.shape[blocking.cols])
-        + binning.finished(layout.dtype, layout.channel_count)
-    )
-    unit_rows, unit_cols = blocking.unit
-    if blocking.kind == "zarr":
-        # zarr decodes every chunk the block touches; the block before it is still held (#569).
-        bands = math.ceil(rows / unit_rows) if rows >= unit_rows else 1
-        chunks, size = bands * math.ceil(cols / unit_cols), blocking.piece_nbytes
-        block = pixels * layout.dtype.itemsize
-        return memory + block + zarr_read_work(block, chunks, size, binning.histogram)
-    return memory + _tiff_piece_memory(blocking, rows)
-
-
-def _tiff_piece_memory(blocking: _Blocking, rows: int) -> int:
-    """Return the working memory of reading TIFF pieces for ``rows`` rows, one at a time."""
-    if blocking.partial_rows:
-        # Uncompressed rows are read straight from the file, then copied into the block.
-        return 2 * min(rows, blocking.unit[0]) * blocking.row_nbytes
-    # One compressed piece at a time is read and decoded, then copied into the block.
-    return block_piece_work(blocking.piece_nbytes, blocking.encoded_nbytes, blocking.decode)
-
-
 def _ranges(length: int, unit: int, size: int) -> list[tuple[int, int]]:
     """Split ``0 .. length`` into blocks of ``size``, never across a piece when smaller."""
     if size >= unit:
@@ -1059,6 +1048,7 @@ def _whole_or_preview(
     path,  # noqa: ANN001
     preview: bool,
     reblock: Callable[[int], PlaneLayout],
+    piece_limit: int | None = None,
 ) -> PlaneLayout:
     """Check that a plane can be read whole, or (for a preview) reduced in blocks.
 
@@ -1079,6 +1069,9 @@ def _whole_or_preview(
     step = _preview_step(layout)
     reduced = layout.dtype.itemsize * math.prod(math.ceil(n / step) for n in layout.plane_shape)
     smaller = reblock(layout.memory_limit - reduced)
+    one_piece = smaller.block_memory_estimate
+    if piece_limit and not smaller.in_blocks and one_piece and one_piece + reduced <= piece_limit:
+        smaller = reblock(one_piece)
     if not smaller.in_blocks:
         raise PlaneMemoryError(
             f"Not even a reduced preview of a plane of {Path(path).name} can be read within "

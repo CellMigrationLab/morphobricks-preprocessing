@@ -57,6 +57,7 @@ import numpy as np
 from . import window_memory
 from .axes import AxisMapping
 from .plane_binning import Binning
+from .plane_memory import tiff_piece_memory
 from .planes import (
     DEFAULT_MEMORY_LIMIT,
     PlaneLayout,
@@ -65,7 +66,6 @@ from .planes import (
     _open,
     _open_zarr,
     _position,
-    _tiff_piece_memory,
     _zarr_layout,
     _zarr_read,
     format_bytes,
@@ -471,7 +471,7 @@ def _plan(
         work = window_memory.zarr_piece_work(pieces, blocking.piece_nbytes, source.cached)
         work += 2 * span * pixels * itemsize
     elif blocking.partial_rows:  # uncompressed rows read straight into the result
-        work = _tiff_piece_memory(blocking, rows[1] - rows[0])
+        work = tiff_piece_memory(blocking, rows[1] - rows[0])
     else:  # one compressed strip or tile at a time, written straight into the result
         # Sized from the pieces the read decodes, not the keyframe's (issue #356).
         box = (*rows, *cols)
