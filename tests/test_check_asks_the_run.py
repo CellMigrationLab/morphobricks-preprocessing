@@ -7,6 +7,7 @@ import shlex
 import numpy as np
 import pytest
 
+from described_tree import main_described
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.dataset_axes import axes_for_run
 from morphobricks_preprocessing.metadata import inspect_images
@@ -142,3 +143,25 @@ def test_a_single_plane_axis_is_left_without_a_role_rather_than_asked_about(tmp_
 def test_no_readable_image_gives_no_answer():
     answer = axes_for_run([])
     assert answer.mapping is None and answer.refused == ()
+
+
+def test_the_commands_convert_prints_work(tmp_path, capsys):
+    """An axis left without a role stays so in the copies: ``--axes=-CYX``, which can be read."""
+    source, _, out = experiment(tmp_path, ["tiff:QCYX"] * 2, channels=2, Q=1)
+    copies = str(tmp_path / "copies")
+    assert main(["convert", source, "--to", copies, "--output", out, "--axes=-CYX"]) == 0
+    describe, check, run = printed(capsys.readouterr().out)
+    assert describe[0] == "describe" and "--axes=-CYX" in run
+    # describe --publish does not take a Q axis, so the description is written by the test
+    assert main_described(check) == 0
+    assert main_described(run) == 0, capsys.readouterr().out
+
+
+def test_the_commands_of_a_projection_with_an_axis_without_a_role_work(tmp_path, capsys):
+    source, _, out = experiment(tmp_path, ["tiff:QZYX"] * 2, z=3, Q=1)
+    copies = str(tmp_path / "copies")
+    made = ["convert", source, "--to", copies, "--output", out, "--axes=-ZYX", "--project", "max"]
+    assert main(made) == 0
+    describe, check, run = printed(capsys.readouterr().out)
+    assert main([*describe, "--channels", "DNA", *PUBLISH]) == 0
+    assert main(check) == 0 and main(run) == 0, capsys.readouterr().out

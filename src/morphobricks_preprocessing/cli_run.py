@@ -365,12 +365,12 @@ def axes_problem_text(problem: str, pre: Preflight, given: str | None) -> str:
         return format_issues(pre.issues) or "No readable images were found."
     if problem == AXES_NEEDED:
         return (
-            "Give the role of each axis with --axes (for example --axes "
-            f"{suggested}); 'check' prints the suggested value. Later runs in the same output "
-            "folder reuse it."
+            "Give the role of each axis with --axes (for example "
+            f"{axes_option(suggested)}); 'check' prints the suggested value. Later runs in "
+            "the same output folder reuse it."
         )
     return (
-        f"--axes {given} does not fit the images, whose axes are {axes}: give one role "
+        f"{axes_option(given)} does not fit the images, whose axes are {axes}: give one role "
         f"(X, Y, Z, C, T or -) for each of the {len(axes)} axes, for example "
         f"{axes_option(suggested)}."
     )
