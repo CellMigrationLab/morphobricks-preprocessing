@@ -5,9 +5,12 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+import tifffile
 from morphobricks_normalization.histogram import compute_plane_histogram
 from morphobricks_normalization.records import PlaneRecord
 
+from described_tree import run_described
+from morphobricks_preprocessing.axes import prefill_mapping
 from morphobricks_preprocessing.he_tissue_rule import plane_white, rule_record
 from morphobricks_preprocessing.he_tissue_share import GLASS_OD, tissue_share
 from morphobricks_preprocessing.image_qc import histogram_metrics
@@ -19,6 +22,7 @@ from morphobricks_preprocessing.intensity import (
     check_intensities,
 )
 from morphobricks_preprocessing.report_page_repeats import measures_note
+from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.signal_checks import (
     LEAST_SIGNAL,
     SIGNAL_CHECKS_VERSION,
@@ -222,3 +226,20 @@ def test_the_recorded_values_give_the_findings_again_and_another_version_none():
 def test_every_code_has_a_title_and_marks_its_image():
     assert set(INTENSITY_CODES) <= set(CHECK_TITLES)
     assert {"saturated_signal", "tissue_mostly_lost"} <= set(IMAGE_CODES)
+
+
+def test_a_run_records_them_and_a_page_written_later_finds_the_same(tmp_path):
+    root = tmp_path / "exp"
+    for i, share in enumerate([0.6, 0.6, 0.6, 0.6, 0.1]):
+        path = root / "ctrl" / "rep1" / f"core{i}.tif"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tifffile.imwrite(path, np.stack(section(share), axis=-1), photometric="rgb")
+    result = run_described(root, prefill_mapping("YXS"), image_type="rgb")
+    assert result.written
+    lost = ["ctrl/rep1/core4.tif"]
+    assert named(result.intensity, "tissue_mostly_lost") == lost
+    recorded = json.loads((result.output_folder / "discovery_report.json").read_text("utf-8"))
+    assert recorded["signal_checks"]["version"] == SIGNAL_CHECKS_VERSION
+    assert "tissue_mostly_lost" in {i["code"] for i in recorded["issues"]}
+    later = recorded_page_inputs(result.output_folder, root, ((), (None, ""))).findings.intensity
+    assert later == result.intensity
