@@ -164,6 +164,11 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
 # The main numbers -----------------------------------------------------------------------------
 
 
+CUT_ONES = (
+    " Large ones are cut more often, so measuring only whole ones leaves out more large ones."
+)
+
+
 def mask_facts(inputs: PageInputs) -> list[str]:
     """Return the main numbers of the masks: cut, empty, and objects without a partner."""
     report = inputs.masks.relationships
@@ -182,8 +187,7 @@ def mask_facts(inputs: PageInputs) -> list[str]:
         if cut:
             found.append(
                 f"{name}: the image border cuts {cut:,} of {total:,} outlines "
-                f"({_share(cut, total)}). Large ones are cut more often, so measuring only whole "
-                "ones favours small ones."
+                f"({_share(cut, total)}).{'' if found else CUT_ONES}"
             )
         numbers = [p.objects for p in planes] + [n for o in mine for n in o.volume]
         if empty := numbers.count(0):

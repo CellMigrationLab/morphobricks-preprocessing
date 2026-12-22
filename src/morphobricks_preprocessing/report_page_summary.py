@@ -124,10 +124,13 @@ def experiment_card(inputs: PageInputs) -> str:
     body = "<ul>" + "".join(f"<li>{esc(line)}</li>" for line in _facts(inputs)) + "</ul>"
     body += _table(inputs, [*counts, *deep])
     if counts:
+        movie = (
+            " A movie counts as its middle time point." if any(c.in_time for c in counts) else ""
+        )
         body += (
             f'<p class="note">{esc(named([c.name for c in counts]))} per image: the outlines in '
             "the mask files, as the middle image (lowest to highest). A cell without an outline "
-            "is not counted.</p>"
+            f"is not counted.{movie}</p>"
         )
     elif inputs.masks.files and inputs.masks.relationships is None:
         body += '<p class="note">Run the mask step to see the number of cells per image.</p>'
