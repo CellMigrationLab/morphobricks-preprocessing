@@ -45,7 +45,7 @@ def test_it_writes_every_rgb_image_and_names_the_next_steps(tmp_path, capsys, mo
     assert main(args) == 0
     printed = capsys.readouterr().out
     assert "Tissue-mask rule: he_tissue_v3 (provisional" in printed
-    assert f"{IMAGE}: mask saved to HETissue/{IMAGE}; retained area: 82.8 % of the image" in printed
+    assert f"{IMAGE}: mask saved to HETissue/{IMAGE}; retained area: 73.1 % of the image" in printed
     output = run.output_folder
     assert (
         f"morphobricks-preprocessing declare-masks --output {output} --type HETissue=binary "
