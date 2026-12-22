@@ -1374,8 +1374,8 @@ same image summaries (owner answers of 21 November 2026): intensity only, no pix
 ### 14.2 The part that holds the signal (`signal_checks`, version 1)
 
 `signal_checks.signal_checked` completes the checks of §14 where a share or a median of **all**
-pixels says more about the empty background than about the sample. It uses the run's own tables; no
-image is read. Its values are in `discovery_report.json` under `signal_checks` (`version`,
+pixels says more about the empty background than about the sample. It uses the run's own tables; only
+the images of an 8-bit colour run are read once more, in every run (`run.signal_step`). Its values are in `discovery_report.json` under `signal_checks` (`version`,
 `saturation`, `tissue`), from which the mask step writes the same findings again. Its warnings are
 prompts to look: no exit code, table column or exclusion depends on them. A run without the field, or
 with another version, keeps the findings of §14 alone.
@@ -1386,7 +1386,7 @@ with another version, keeps the findings of §14 alone.
 | `saturated_signal` | More than 5 % of the signal is at the pixel type's maximum: `saturated_fraction` (all pixels, §14) / `signal_fraction`. `saturated_image` keeps its name, meaning and limit. Values are recorded for every image channel with a saturated pixel. |
 | Not judged | An image channel whose signal is under 0.1 % of the image (a few bright specks would be judged), of one value, or of decimal numbers (no maximum): `saturated_signal_fraction` is null. An image without background is judged on the brighter of the two classes of the threshold. Colour images are not judged: a stain is dark there, and the brightest pixels are bare glass. |
 | Colour images | `image_intensity_outlier` and `repeat_intensity_shift` compare the median grey level of the **stained** pixels, not the median and 99.8th percentile of all pixels, which are those of the bare glass. The message says so. The other checks of §14 stay on all pixels, and the histogram table is unchanged. |
-| Stained, tissue | A pixel is stained in a colour when it is darker than the bare glass by the optical density limit of `he_tissue_v3` (0.04), against that rule's white (§15.3), both applied to each colour's histogram. `tissue_fraction` is the largest of the three stained shares. No mask is needed, and the rule's clean-up is not made. On the seven public H&E cores it equals the share of the rule's pixel test to 0.001. A field without bare glass takes its brightest tissue as glass. |
+| Stained, tissue | The pixel test of `he_tissue_v3` itself (§15.3), on the image's joint histogram of `R + G + B` and each colour: `he_tissue_glass.plane_white` finds the bare glass, and a pixel is stained (tissue) when its `R + G + B` is under 0.965 of the glass's. The histogram table cannot give it, as it holds each colour on its own. `tissue_fraction` is the share of such pixels, `median` their median grey level per colour. No mask is needed, and the rule's clean-up is not made: on the seven public H&E cores the mask keeps 0 to 5 points more. `glass_found` is false when the image shows no clear glass: its palest tissue is then taken for it. |
 | `tissue_mostly_lost` | `tissue_fraction` below half the median of the other images of the condition and biological repeat, from `min_images` images on. |
 | 8-bit only | Colour images of more than 8 bits have no tissue rule: `tissue` is null and the checks of §14 apply as they are. |
 

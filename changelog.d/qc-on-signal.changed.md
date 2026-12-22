@@ -3,3 +3,4 @@
   Before, they used the median and the 99.8th percentile of all pixels. **Do not compare these
   warnings, or their number, with those of an earlier version.** The histogram table, the image QC
   table and the exit codes are unchanged.
+  Tissue is what `he_tissue_v3` calls tissue; each 8-bit colour image is read once more for it.

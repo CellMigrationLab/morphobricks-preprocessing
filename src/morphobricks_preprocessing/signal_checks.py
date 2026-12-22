@@ -11,7 +11,7 @@ hides what they look for. These look at the signal only:
   bare glass; and ``tissue_mostly_lost`` names an image with much less tissue than the others of
   its repeat (:mod:`.he_tissue_share`; no mask is needed).
 
-:func:`signal_data` measures them from the run's own tables and is recorded in the run's report;
+:func:`signal_data` puts their values together for the run; they are recorded in the run's report;
 :func:`with_signal` turns the recorded values into the findings, for the run and for a page
 written later. Nothing here reads an image, and no finding leaves an image out.
 """
@@ -22,7 +22,6 @@ from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from statistics import median
 
-import numpy as np
 from morphobricks_normalization.checks import intensity_checks
 from morphobricks_normalization.issues import (
     IMAGE_INTENSITY_OUTLIER,
@@ -32,12 +31,9 @@ from morphobricks_normalization.issues import (
     WARNING,
     Issue,
 )
-from morphobricks_normalization.pooling import PooledHistogram
-from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.summaries import ImageSummary
 
-from .he_tissue_rule import LEVELS
-from .he_tissue_share import GLASS_OD, RULE, TissueShare, tissue_share
+from .he_tissue_share import GLASS_FROM, RULE, TissueShare
 from .image_qc_table import QcRow
 from .image_type import RGB
 from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
@@ -69,9 +65,9 @@ LOST_ACTION = (
 
 
 def signal_data(
-    records: Iterable[PlaneRecord],
     summaries: Iterable[ImageSummary],
     qc: Iterable[QcRow],
+    tissue: Mapping[str, TissueShare],
     *,
     colour: bool,
 ) -> dict:
@@ -79,19 +75,20 @@ def signal_data(
 
     Parameters
     ----------
-    records
-        The rows of the histogram table.
     summaries
         The images' summaries (:attr:`.intensity.IntensityReport.summaries`).
     qc
         The image QC rows of the same planes.
+    tissue
+        Each colour image's tissue (:func:`.run.signal_step.colour_tissue`), by its path; empty
+        when it was not measured.
     colour
         True for a run of colour images: their tissue is measured, and not their saturation,
         since a stain is dark there and the brightest pixels are bare glass.
     """
     data = {"version": SIGNAL_CHECKS_VERSION, "saturation": None, "tissue": None}
     if colour:
-        data["tissue"] = _tissue(records)
+        data["tissue"] = _tissue(tissue)
     else:
         data["saturation"] = {
             "limit": SATURATED_LIMIT,
@@ -131,43 +128,28 @@ def _saturated(summaries: Iterable[ImageSummary], qc: Iterable[QcRow]) -> list[d
     return images
 
 
-def _tissue(records: Iterable[PlaneRecord]) -> dict | None:
-    """Return each colour image's tissue; None when one has no exact 8-bit histograms."""
-    planes: dict[str, list[PlaneRecord]] = {}
-    for record in records:
-        planes.setdefault(record.source_relative_path, []).append(record)
-    images = []
-    for path, members in planes.items():
-        pooled = {c: PooledHistogram(members, channel=c) for c in members[0].channels}
-        if any(
-            p.max_representative_error or p.minimum < 0 or p.maximum >= LEVELS
-            for p in pooled.values()
-        ):
-            return None
-        found: TissueShare = tissue_share({c: _counts(p) for c, p in pooled.items()})
-        images.append(
-            {
-                "image": path,
-                "tissue_fraction": found.share,
-                "glass": dict(found.glass),
-                "median": dict(found.median),
-            }
-        )
-    return {"rule": RULE, "glass_od": GLASS_OD, "limit": TISSUE_LIMIT, "images": images}
-
-
-def _counts(pooled: PooledHistogram) -> np.ndarray:
-    """Return a pool's pixels at each of the 256 grey levels."""
-    counts = np.zeros(LEVELS, np.int64)
-    counts[pooled.values.astype(np.intp)] = pooled.counts
-    return counts
+def _tissue(tissue: Mapping[str, TissueShare]) -> dict | None:
+    """Return each colour image's tissue as data; None when it was not measured."""
+    if not tissue:
+        return None
+    images = [
+        {
+            "image": path,
+            "tissue_fraction": found.share,
+            "glass_found": found.glass_found,
+            "glass": dict(found.glass),
+            "median": dict(found.median),
+        }
+        for path, found in tissue.items()
+    ]
+    return {"rule": RULE, "glass_from": GLASS_FROM, "limit": TISSUE_LIMIT, "images": images}
 
 
 def signal_checked(
-    report: IntensityReport, records: Iterable[PlaneRecord], qc: Iterable[QcRow], image_type: str
+    report: IntensityReport, qc: Iterable[QcRow], image_type: str, tissue: Mapping[str, TissueShare]
 ) -> tuple[IntensityReport, dict]:
     """Return a run's intensity report with these findings, and the values it records."""
-    data = signal_data(records, report.summaries, qc, colour=image_type == RGB)
+    data = signal_data(report.summaries, qc, tissue, colour=image_type == RGB)
     return with_signal(report, data), data
 
 

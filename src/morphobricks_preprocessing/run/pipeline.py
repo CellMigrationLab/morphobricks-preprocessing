@@ -45,7 +45,6 @@ from ..mask_binding import (
 from ..mask_record import mask_manifest
 from ..planes import DEFAULT_MEMORY_LIMIT
 from ..required_description import is_published, undescribed_issues
-from ..signal_checks import FIELD, signal_checked
 from ..source_content import content_changed
 from ..validation import ValidationIssue, has_errors, warning
 from ..zarr_missing import left_out
@@ -80,6 +79,7 @@ from .reuse import (
     recorded_generation,
 )
 from .rows import _pixel_issues, _range_issues, _row_order
+from .signal_step import FIELD, signal_step
 from .staging import clear_staging
 from .state import RunOptions, RunState
 from .steps import (
@@ -469,10 +469,10 @@ def _publish(
     execution = execution_record(workers, rows.plan, rows.workers, len(rows.read))
     output, pre, design = run.output, run.pre, run.checked.design
     records = sorted(rows.records, key=_row_order)
-    # From the rows in memory: no image is read again.
+    # From the rows in memory; only colour images are read again, for their tissue.
     intensity = check_intensities(records, run.inputs.intensity_settings)
     identity = check_channel_identity(intensity.summaries)  # its default limits, recorded
-    intensity, signal = signal_checked(intensity, records, rows.qc, run.inputs.image_type)
+    intensity, signal = signal_step(run, rows, settings, intensity)
     masks = None if pre.masks is None else mask_manifest(pre.masks, pre.discovery.root)
     outcome = replace(outcome_of(rows, base), replaced=replaced_files(run, masks, rows))
     removes = removed_files(outcome.replaced)
