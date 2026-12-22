@@ -130,6 +130,8 @@ def test_a_same_size_change_with_the_time_put_back_is_found_at_reuse(tmp_path):
     again = convert_experiment(exp, SWAPPED, copies)
     assert not again.written and codes(again.issues) == ["copy_differs"]
     assert again.issues[0].paths == ("ctrl/r1/b.tif",)
+    assert "made by an earlier version of preprocessing" in again.issues[0].message
+    assert "stay usable" in again.issues[0].action
     assert snapshot(copies) == before
 
 

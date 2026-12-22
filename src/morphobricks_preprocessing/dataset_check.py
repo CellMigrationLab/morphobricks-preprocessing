@@ -32,7 +32,7 @@ from typing import Literal
 
 from .axes import AxisMapping, AxisReview
 from .axis_review import review_axes
-from .dataset_axes import axes_for_run
+from .dataset_axes import AxisAnswer, axes_for_run
 from .dataset_scan import path_list
 from .description_run_text import physical_issues
 from .discovery import default_output_folder
@@ -54,7 +54,7 @@ from .run.preflight import Preflight, preflight
 from .run.recorded import GivenInputs, recorded_masks_folder, resolve_inputs, usable
 from .run.reuse import read_previous
 from .unit_consistency import unit_checked
-from .validation import ValidationIssue, has_errors
+from .validation import ValidationIssue, has_errors, warning
 from .window_chunks import check_window_chunks
 from .zarr_missing import chunk_warnings, image_chunks, left_out
 
@@ -89,6 +89,8 @@ class DatasetCheck:
     taken_over: tuple[str, ...] = ()
     report: Path | None = None
     report_refusal: ValidationIssue | None = None
+    run_axes: AxisAnswer | None = None
+    """What the run will say about the axis roles, with those to choose from when one is needed."""
 
     @property
     def suggested_axes(self) -> AxisMapping | None:
@@ -289,7 +291,7 @@ def check_findings(
         clash = (i for i in found.metadata.issues if i.code == ARRANGED_DIFFERENTLY)
         undeclared = (*undeclared, *clash)
     chunks, kind, path, refused, images = (), None, None, None, ()
-    pre, review, undeclared = _as_run(pre, review, undeclared, missing_as_singleton)
+    pre, review, undeclared, answer = _as_run(pre, review, undeclared, missing_as_singleton)
     if review is not None:
         root = pre.discovery.root
         images = image_chunks(root, review)  # #739
@@ -318,6 +320,7 @@ def check_findings(
         keep_z_stacks=keep_z_stacks,
         report=path,
         report_refusal=refused,
+        run_axes=answer,
     )
 
 
@@ -326,11 +329,12 @@ def _as_run(
     review: AxisReview | None,
     said: tuple[ValidationIssue, ...],
     missing_as_singleton: bool,
-) -> tuple[Preflight, AxisReview | None, tuple[ValidationIssue, ...]]:
+) -> tuple[Preflight, AxisReview | None, tuple[ValidationIssue, ...], AxisAnswer]:
     """Take the run's answer on the axis roles (:func:`.dataset_axes.axes_for_run`).
 
-    Returns the check and the review with the roles the run takes, and ``said`` with why it
-    takes none; an error the check already has is not given twice.
+    Returns the check and the review with the roles the run takes, ``said`` with why it takes
+    none, and the answer; an error the check already has is not given twice. An axis that needs
+    a role is a warning here: the folder can be run, and only the run is told the roles.
     """
     answer = axes_for_run(pre.metadata.files, missing_as_singleton=missing_as_singleton)
     if review is not None and answer.mapping != review.mapping:
@@ -340,7 +344,10 @@ def _as_run(
         )
     codes = {issue.code for issue in (*pre.metadata.issues, *said)}
     codes |= set() if review is None else {issue.code for issue in review.axis_errors}
-    return pre, review, (*said, *(i for i in answer.refused if i.code not in codes))
+    said = (*said, *(i for i in answer.refused if i.code not in codes))
+    if (needed := answer.needs_role) is not None:
+        said = (*said, warning(needed.code, needed.message, needed.paths, needed.action))
+    return pre, review, said, answer
 
 
 def validate_dataset(

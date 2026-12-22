@@ -10,6 +10,7 @@ headers say. Only headers are used; nothing is reordered.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection, Iterable, Iterator, Sequence
 
 from .description import Description
@@ -18,6 +19,7 @@ from .discovery import DiscoveryResult
 from .metadata import TiffMetadata
 from .physical_check import declared_units, discovered_units
 from .rgb_override import RGB
+from .shell_words import quote_word
 from .validation import ValidationIssue, agree, plural, warning
 
 CHANNEL_ORDER_DIFFERS = "channel_order_differs_from_header"
@@ -26,9 +28,18 @@ Named = tuple[tuple[str, ...], tuple[str | None, ...]]
 """The channel IDs of an image's unit and the names in its header, both in stored order."""
 
 
+_SIGN = re.compile(r"\+|-(?!\w)")
+"""A sign that is part of a marker's name (``CD4+``, ``CD4-``), not a separator (``Alexa-488``)."""
+
+
 def _key(name: str | None) -> str:
-    """Return a name without case, spaces and punctuation, to compare an ID with a header name."""
-    return "".join(c for c in nfc(name or "").casefold() if c.isalnum())
+    """Return a name without case, spaces and punctuation, to compare an ID with a header name.
+
+    The sign of a marker stays, however a header writes the minus: ``CD4-`` is not ``CD4``.
+    """
+    text = nfc(name or "").casefold().replace("\u2212", "-").replace("\u2013", "-")
+    signs = {found.start() for found in _SIGN.finditer(text)}
+    return "".join(c for i, c in enumerate(text) if c.isalnum() or i in signs)
 
 
 def order_in_header(channels: Sequence[str], names: Sequence[str | None]) -> list[str] | None:
@@ -86,7 +97,8 @@ def header_order_issues(
     -------
     list of ValidationIssue
         One warning ``channel_order_differs_from_header`` per channel list and header order, with
-        its images; it proposes the header's order when the names are the same set.
+        its images; it proposes the header's order when the names are the same set, and never
+        when the header gives two channels the same name.
     """
     groups: dict[Named, list[str]] = {}
     for path, named in _named_images(description, discovery, metadata, excluded):
@@ -100,19 +112,31 @@ def _issue(named: Named, paths: list[str]) -> ValidationIssue:
     channels, names = named
     order = order_in_header(channels, names) or []
     same = sorted(order) == sorted(channels)
+    known = [name for name in order if name != "?"]
+    repeated = len(set(known)) < len(known)
     listed = ", ".join(name or "(no name)" for name in names)
-    fix = f" (--channels {','.join(order)})" if same else ""
+    how = "the same channels in another order" if same else "some of them in another order"
+    fix = f" (--channels {quote_word(','.join(order))})" if same else ""
+    correct = (
+        "before the description is published, describe again with it; after that, correct the "
+        "channels in the notebook, or describe into a new output folder."
+    )
     return warning(
         CHANNEL_ORDER_DIFFERS,
-        f"The channels may be swapped. Your channel list is {', '.join(channels)}, but the header "
+        f"The channels may be swapped. Your channel list is {', '.join(channels)}, but the "
+        f"{agree(paths, 'header', 'headers')} "
         f"of {plural(len(paths), 'image')} {agree(paths, 'names', 'name')} "
-        f"{'the same channels' if same else 'some of them'} in another order: {listed}. Your list "
-        "is used, so if the header is right, the values of each of these channels are another "
+        f"{'the same channel more than once' if repeated else how}: {listed}. Your list is used, "
+        "so if it is in the wrong order, the values of each of these channels are another "
         "channel's.",
         paths,
-        f"If the header is right, use its order{fix}: before the description is published, "
-        "describe again with it; after that, correct the channels in the notebook, or describe "
-        "into a new output folder. If your list is right, nothing needs to be done.",
+        (
+            "The header cannot give the right order, because it repeats a name: look it up where "
+            f"the images were acquired. If your list is wrong, use the right order: {correct} "
+            if repeated
+            else f"If the header is right, use its order{fix}: {correct} "
+        )
+        + "If your list is right, nothing needs to be done.",
     )
 
 

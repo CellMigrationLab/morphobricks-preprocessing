@@ -124,7 +124,7 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 | `EXPERIMENT` | The experiment folder (required) | |
 | `--output FOLDER` | The folder that holds, or will hold, `morphobricks.toml` | `EXPERIMENT_MorphoBricks_Preprocessing` beside the experiment |
 | `--exclude PATH` | Leave out an image, relative to the experiment folder (repeatable) | none |
-| `--channels ID,ID,...` | Channel IDs in stored order, when all acquisitions share them | none |
+| `--channels ID,ID,...` | Channel IDs in stored order, when all acquisitions share them. In PowerShell, put the list in quotes: `--channels "COL,FN"` | none |
 | `--image-type channels\|rgb` | `channels`: separate stains or markers; `rgb`: colour images (then `--channels R,G,B`). Never inferred | none |
 | `--accept-ids` | Accept every proposed ID; review them with a preview first | off |
 | `--id FOLDER=ID` | Give a folder an ID without renaming it (repeatable) | none |
@@ -330,7 +330,9 @@ morphobricks-preprocessing run --output my_experiment_MorphoBricks_Preprocessing
 stored as channels, then rows, then columns; `check` prints the suggested value. Roles are never
 taken from metadata without being stated: `--axes` is needed only when some images are plain
 stacks whose metadata do not name their axes. When every image names all its axes, `run` uses
-those roles without `--axes`, and still checks them. Images with several depth slices need a
+those roles without `--axes`, and still checks them. When an axis has several planes and the headers
+do not name it, `describe` and `check` print one `run` command for each role that fits, and you
+use the right one. Images with several depth slices need a
 choice, `--keep-z-stacks` or [`convert --project`](#projecting-z-stacks); without one, `check` and
 `run` stop (`z_stacks_not_chosen`). See
 [Z-stacks: keep them or project them](calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
