@@ -88,6 +88,7 @@ class _Blocking:
     row_nbytes: int = 0
     stored: tuple[tuple[int, int], ...] = ()  # TIFF: (series dimension, stored dimension)
     decode: PieceDecode = PieceDecode(1)  # TIFF: how a piece is decoded (window_memory)
+    read_only: int = 0  # TIFF: what a read only holds beside its blocks (plane_memory)
 
 
 def _tiff_blocking(
@@ -209,6 +210,7 @@ def _read_tiff_box(
                 region = target[top + a - r0 : top + b - r0, left + ca - c0 : left + cb - c0]
                 region[...] = keyframe.nodata if piece is None else piece[:, ca:cb, s]
             placed += (b - a) * (cb - ca)
+            del piece  # let go before the next piece is decoded: the plans count one (#798)
     _refuse_gaps(placed, (r1 - r0) * (c1 - c0), path)
 
 

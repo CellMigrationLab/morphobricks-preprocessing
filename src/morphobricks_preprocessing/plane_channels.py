@@ -47,6 +47,7 @@ from . import window_memory
 from .axes import AxisMapping
 from .codec_bounds import check_tiff_codec
 from .plane_binning import Binning
+from .plane_memory import piece_decode_memory
 from .planes import (
     DEFAULT_MEMORY_LIMIT,
     PlaneLayout,
@@ -61,7 +62,7 @@ from .planes import (
     _zarr_read,
     format_bytes,
 )
-from .tiff_pieces import piece_decode, whole_samples
+from .tiff_pieces import _largest
 from .tiff_runs import stored_in_one_run
 from .zarr_input import NgffImage, is_zarr_store, without_coalescing
 
@@ -69,10 +70,6 @@ OPEN_BYTES = 2 * window_memory.MIB
 """The open file and the reader's bookkeeping, beside the per-page and per-piece entries."""
 ZARR_COPIES = 3
 """Copies of each chunk a plane touches held at once: stored, decompressed and decoded."""
-PIECE_COPIES = 2
-"""Decoded copies of a TIFF piece of whole samples held at once: as decompressed, then in native
-byte order, or cut or padded to its size. Measured for LZW, deflate, PackBits, LZMA and no
-compression, with tifffile 2026.3.3 and 2026.12.12 (``tests/test_plane_channels.py``)."""
 
 
 def xyc_plane_memory(
@@ -220,15 +217,8 @@ def _decode_memory(
     """
     if stored_in_one_run(page):
         return 0  # read straight into the page array
-    largest = max((int(n) for n in page.databytecounts), default=0)
-    piece = math.prod(int(n) for n in keyframe.chunks) * np.dtype(keyframe.dtype).itemsize
-    decode = piece_decode(keyframe)
-    if whole_samples(keyframe):
-        work = largest + PIECE_COPIES * piece
-    else:
-        work = window_memory.tiff_piece_work(piece, largest, cached=False, decode=decode)
-    state = window_memory.codec_state(decode.compression)  # other codecs are refused (#356)
-    return max(1, int(keyframe.maxworkers)) * (work + state)
+    work = piece_decode_memory(keyframe, _largest(page))  # other codecs are refused (#356)
+    return max(1, int(keyframe.maxworkers)) * work
 
 
 def _zarr_memory(layout: PlaneLayout, count: int) -> int:

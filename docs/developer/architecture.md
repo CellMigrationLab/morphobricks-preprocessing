@@ -168,7 +168,8 @@ comparability and declared masks. Nothing is guessed from names.
   confirmed mapping, one TIFF page or one OME-Zarr plane at a time, never a whole volume. A
   plane whose working memory is over `memory_limit` (default 1 GiB) is read in blocks of rows
   (TIFF strips or tiles through `tiff_pieces`), with identical histograms; `plane_binning`
-  estimates the cost.
+  estimates the cost. `plane_memory` counts what a TIFF read holds besides its pixels (the
+  block before, a piece's decoded copies, the header); a read with no histogram counts it all.
 - **Codecs.** `codec_bounds` names the compressed TIFF codecs whose read memory is measured; the
   bounded readers refuse any other codec from the header, before a pixel is read.
 - **Windows.** `windows.read_window` reads an exact half-open rectangle of one plane (Spec ADR

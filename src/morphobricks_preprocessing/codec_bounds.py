@@ -53,7 +53,9 @@ the record of the evidence; OME-Zarr reads are not refused by codec here.
 Not covered: whole planes read within the memory limit (``planes.read_plane`` of one plane,
 ``iter_planes`` and the run's histograms, the conversion), whose estimate (``planes._layout``)
 is not stated as an upper bound for any codec (it counts no codec state or decoding threads),
-so the owner's rule does not apply to it and nothing changes there.
+so the owner's rule does not apply to it and nothing changes there. A volume's read check
+(``measure=False``) counts them (:func:`.plane_memory.whole_page_memory`, #798), except the
+unknown state of a codec not listed here, which it still reads whole.
 """
 
 from __future__ import annotations
