@@ -7,6 +7,7 @@ with the rest of the OME-XML without importing the axis rules.
 from __future__ import annotations
 
 import math
+import re
 from xml.etree.ElementTree import Element
 
 from .tiff_size_values import _TIME_UNITS
@@ -22,6 +23,19 @@ SECONDS = {
 """Seconds per time unit, by the OME-NGFF names a time step is recorded with."""
 
 
+_INTEGER = re.compile(r"[ \t\r\n]*([+-]?[0-9]+)[ \t\r\n]*")
+"""An XML Schema integer: ``int`` alone would also take ``1_0`` and the digits of other scripts."""
+
+
+def _integer(text: str | None) -> int | None:
+    """Return the integer an XML attribute holds, or None when it is missing or not one."""
+    found = _INTEGER.fullmatch(text or "")
+    try:
+        return None if found is None else int(found[1])
+    except ValueError:  # more digits than Python converts
+        return None
+
+
 def plane_steps(pixels: Element) -> tuple[float, float, float] | None:
     """Return the shortest, mean and longest time between frames from OME ``Plane`` ``DeltaT``.
 
@@ -33,22 +47,21 @@ def plane_steps(pixels: Element) -> tuple[float, float, float] | None:
     number in a known time unit (``DeltaTUnit``, seconds when left out). Fewer than two frames
     have no step.
     """
-    try:
-        size = int(pixels.get("SizeT", ""))
-    except ValueError:
+    size = _integer(pixels.get("SizeT"))
+    if size is None:
         return None
     times: dict[int, float] = {}
     for plane in pixels:
         if plane.tag.rsplit("}", 1)[-1] != "Plane" or "DeltaT" not in plane.attrib:
             continue
-        indices = [plane.get(name) for name in ("TheC", "TheZ", "TheT")]
-        if None in indices:
+        channel, depth, frame = (_integer(plane.get(name)) for name in ("TheC", "TheZ", "TheT"))
+        if channel != 0 or depth != 0 or plane.get("TheT") is None:
             continue  # the OME schema requires all three: a plane without one is not timed
-        if indices[0] != "0" or indices[1] != "0":
-            continue
+        if frame is None:
+            return None  # a frame number that is not an integer
         factor = SECONDS.get(_TIME_UNITS.get(plane.get("DeltaTUnit", "s"), ""))
         try:
-            frame, value = int(indices[2]), float(plane.get("DeltaT"))
+            value = float(plane.get("DeltaT"))
         except ValueError:
             return None
         if factor is None or not math.isfinite(value * factor):

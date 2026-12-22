@@ -117,8 +117,12 @@ def read_plane(
 
     Coordinates left as None default to 0 for the axes the mapping has (as
     :func:`.planes.read_plane`). The read is in blocks whenever the plane is over
-    :data:`READ_BUDGET`; the roles are those of ``mapping``, whoever confirmed them (use
-    :func:`channel_strip` for confirmed roles).
+    :data:`READ_BUDGET`. A compressed TIFF of which not even one strip or tile can be read
+    within it (LZMA, pieces of tens of MB) is still read one piece at a time, reduced as for
+    that budget, within ``memory_limit``; a plane that cannot be split is read whole.
+
+    The roles are those of ``mapping``, whoever confirmed them (use :func:`channel_strip` for
+    confirmed roles).
 
     Raises
     ------
@@ -136,7 +140,14 @@ def read_plane(
     try:
         try:
             plane = read_source_plane(
-                path, mapping, z=z, c=c, t=t, memory_limit=limit, preview=True
+                path,
+                mapping,
+                z=z,
+                c=c,
+                t=t,
+                memory_limit=limit,
+                preview=True,
+                piece_limit=memory_limit,
             )
         except PlaneMemoryError:  # not splittable: whole, but only within the run's limit
             plane = read_source_plane(

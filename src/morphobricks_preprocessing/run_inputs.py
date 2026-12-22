@@ -61,6 +61,7 @@ from .manifest import (
     RunManifest,
     parse_manifest,
 )
+from .manifest_volume import ARTIFACTS_NOT_COMPUTED
 from .mask_conversion import ConversionInputs
 from .mask_record import shared_mask_text
 from .masks import FOLDER
@@ -154,7 +155,8 @@ class Fov:
     relative_path
         The image, relative to the experiment root.
     plane_ids
-        The ``plane_id`` of each of its rows in the table, in table order.
+        The ``plane_id`` of each of its rows in the table, in table order; empty for a volume,
+        which has no rows (read its planes by ``z`` and ``t``).
     axes, roles
         The image's axes and the role of each (``None`` for a length-1 axis without one).
     axes_from
@@ -302,12 +304,18 @@ class RunInputs(
         masks_root: str | os.PathLike | None,
         reader: Callable[[Path, RunManifest], tuple[PlaneRecord, ...]] = read_records,
     ) -> RunInputs:
-        """Read the manifest and the files it names, checking their SHA-256 (the table last)."""
+        """Read the manifest and the files it names, checking their SHA-256 (the table last).
+
+        A run whose every image is a volume names no table: it opens without one, ``reader`` is
+        not called, and its statistics are refused when asked for (``run_inputs_statistics``).
+        """
         manifest, digest = _manifest(output)
         refuse_volumes(manifest)  # recorded, not handed to a brick yet (Spec ADR 0010)
         check_table_version(output, manifest)  # a version 5 run: refused with the fix
-        table = published_path(output, OUTPUT_FILENAME, manifest.histogram_table_sha256)
-        check_sha(table, manifest.histogram_table_sha256)
+        table = None  # a run of volumes only records no table: none is looked for (VC1, #801)
+        if manifest.statistics_artifacts != ARTIFACTS_NOT_COMPUTED:
+            table = published_path(output, OUTPUT_FILENAME, manifest.histogram_table_sha256)
+            check_sha(table, manifest.histogram_table_sha256)
         if manifest.experiment_design_sha256 is not None:
             design = published_path(output, DESIGN_FILENAME, manifest.experiment_design_sha256)
             check_sha(design, manifest.experiment_design_sha256)
@@ -335,7 +343,7 @@ class RunInputs(
             experiment_root=root,
             masks_root=None if masks is None else Path(masks).resolve(),
             manifest=manifest,
-            _records=reader(table, manifest),
+            _records=() if table is None else reader(table, manifest),
             manifest_sha256=digest,
         )
 

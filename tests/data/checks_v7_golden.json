@@ -1,0 +1,972 @@
+[
+ {
+  "name": "calibrated_planes",
+  "images": [
+   {
+    "fov_key": [
+     "ctrl",
+     "rep1",
+     "single",
+     "a"
+    ],
+    "path": "ctrl/a.tif",
+    "z_count": 1,
+    "sizes": [
+     {
+      "role": "X",
+      "value": 0.1,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Y",
+      "value": 0.15,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Z",
+      "value": 0.7,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c1",
+     "r1",
+     "u1"
+    ]
+   },
+   {
+    "fov_key": [
+     "ctrl",
+     "rep1",
+     "single",
+     "b"
+    ],
+    "path": "ctrl/b.tif",
+    "z_count": 1,
+    "sizes": [
+     {
+      "role": "X",
+      "value": 0.1,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Y",
+      "value": 0.15,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Z",
+      "value": 0.7,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c1",
+     "r1",
+     "u1"
+    ]
+   }
+  ],
+  "checks": []
+ },
+ {
+  "name": "calibrated_volumes",
+  "images": [
+   {
+    "fov_key": [
+     "ctrl",
+     "rep1",
+     "single",
+     "a"
+    ],
+    "path": "ctrl/a.tif",
+    "z_count": 3,
+    "sizes": [
+     {
+      "role": "X",
+      "value": 0.1,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Y",
+      "value": 0.15,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Z",
+      "value": 0.7,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c1",
+     "r1",
+     "u1"
+    ]
+   },
+   {
+    "fov_key": [
+     "ctrl",
+     "rep1",
+     "single",
+     "b"
+    ],
+    "path": "ctrl/b.tif",
+    "z_count": 5,
+    "sizes": [
+     {
+      "role": "X",
+      "value": 0.1,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Y",
+      "value": 0.15,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Z",
+      "value": 0.7,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c1",
+     "r1",
+     "u1"
+    ]
+   }
+  ],
+  "checks": []
+ },
+ {
+  "name": "uncalibrated_mixed_order",
+  "images": [
+   {
+    "fov_key": [
+     "ctrl",
+     "rep1",
+     "single",
+     "b"
+    ],
+    "path": "ctrl/b.tif",
+    "z_count": 5,
+    "sizes": [
+     {
+      "role": "X",
+      "value": null,
+      "unit": null,
+      "source": null
+     },
+     {
+      "role": "Y",
+      "value": null,
+      "unit": null,
+      "source": null
+     },
+     {
+      "role": "Z",
+      "value": null,
+      "unit": null,
+      "source": null
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c1",
+     "r1",
+     "u1"
+    ]
+   },
+   {
+    "fov_key": [
+     "ctrl",
+     "rep1",
+     "single",
+     "a"
+    ],
+    "path": "ctrl/a.tif",
+    "z_count": 1,
+    "sizes": [
+     {
+      "role": "X",
+      "value": null,
+      "unit": null,
+      "source": null
+     },
+     {
+      "role": "Y",
+      "value": null,
+      "unit": null,
+      "source": null
+     },
+     {
+      "role": "Z",
+      "value": null,
+      "unit": null,
+      "source": null
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c1",
+     "r1",
+     "u1"
+    ]
+   },
+   {
+    "fov_key": [
+     "ctrl",
+     "rep1",
+     "single",
+     "c"
+    ],
+    "path": "ctrl/c.tif",
+    "z_count": 2,
+    "sizes": [
+     {
+      "role": "X",
+      "value": 0.1,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Y",
+      "value": 0.15,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Z",
+      "value": null,
+      "unit": null,
+      "source": null
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c1",
+     "r1",
+     "u1"
+    ]
+   }
+  ],
+  "checks": [
+   {
+    "code": "W_AXIS_UNCALIBRATED",
+    "axis": null,
+    "counts": {
+     "x": 2,
+     "y": 2,
+     "z": 2
+    },
+    "images": [
+     {
+      "fov_key": [
+       "ctrl",
+       "rep1",
+       "single",
+       "a"
+      ],
+      "path": "ctrl/a.tif",
+      "z_count": 1,
+      "source": null
+     },
+     {
+      "fov_key": [
+       "ctrl",
+       "rep1",
+       "single",
+       "b"
+      ],
+      "path": "ctrl/b.tif",
+      "z_count": 5,
+      "source": null
+     },
+     {
+      "fov_key": [
+       "ctrl",
+       "rep1",
+       "single",
+       "c"
+      ],
+      "path": "ctrl/c.tif",
+      "z_count": 2,
+      "source": null
+     }
+    ],
+    "places": []
+   },
+   {
+    "code": "W_MIXED_PLANES_AND_VOLUMES",
+    "axis": null,
+    "counts": {
+     "planes": 1,
+     "volumes": 2
+    },
+    "images": [
+     {
+      "fov_key": [
+       "ctrl",
+       "rep1",
+       "single",
+       "a"
+      ],
+      "path": "ctrl/a.tif",
+      "z_count": 1,
+      "source": null
+     },
+     {
+      "fov_key": [
+       "ctrl",
+       "rep1",
+       "single",
+       "b"
+      ],
+      "path": "ctrl/b.tif",
+      "z_count": 5,
+      "source": null
+     },
+     {
+      "fov_key": [
+       "ctrl",
+       "rep1",
+       "single",
+       "c"
+      ],
+      "path": "ctrl/c.tif",
+      "z_count": 2,
+      "source": null
+     }
+    ],
+    "places": [
+     {
+      "level": "condition",
+      "key": [
+       "c1"
+      ]
+     },
+     {
+      "level": "biological_repeat",
+      "key": [
+       "r1"
+      ]
+     },
+     {
+      "level": "imaging_unit",
+      "key": [
+       "c1",
+       "r1",
+       "u1"
+      ]
+     },
+     {
+      "level": "run",
+      "key": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "mixed_places",
+  "images": [
+   {
+    "fov_key": [
+     "drug",
+     "rep1",
+     "single",
+     "d"
+    ],
+    "path": "drug/d.tif",
+    "z_count": 5,
+    "sizes": [
+     {
+      "role": "X",
+      "value": 0.1,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Y",
+      "value": 0.15,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Z",
+      "value": 0.7,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c2",
+     "r2",
+     "u2"
+    ]
+   },
+   {
+    "fov_key": [
+     "drug",
+     "rep1",
+     "single",
+     "e"
+    ],
+    "path": "drug/e.tif",
+    "z_count": 1,
+    "sizes": [
+     {
+      "role": "X",
+      "value": 0.1,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Y",
+      "value": 0.15,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Z",
+      "value": 0.7,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c2",
+     "r2",
+     "u2"
+    ]
+   },
+   {
+    "fov_key": [
+     "ctrl",
+     "rep1",
+     "single",
+     "a"
+    ],
+    "path": "ctrl/a.tif",
+    "z_count": 5,
+    "sizes": [
+     {
+      "role": "X",
+      "value": 0.1,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Y",
+      "value": 0.15,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Z",
+      "value": 0.7,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c1",
+     "r1",
+     "u1"
+    ]
+   },
+   {
+    "fov_key": [
+     "ctrl",
+     "rep1",
+     "single",
+     "b"
+    ],
+    "path": "ctrl/b.tif",
+    "z_count": 1,
+    "sizes": [
+     {
+      "role": "X",
+      "value": 0.1,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Y",
+      "value": 0.15,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Z",
+      "value": 0.7,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c1",
+     "r1",
+     "u1"
+    ]
+   },
+   {
+    "fov_key": [
+     "ctrl",
+     "rep1",
+     "single",
+     "c"
+    ],
+    "path": "ctrl/c.tif",
+    "z_count": 1,
+    "sizes": [
+     {
+      "role": "X",
+      "value": 0.1,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Y",
+      "value": 0.15,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Z",
+      "value": 0.7,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c1",
+     "r3",
+     "u3"
+    ]
+   }
+  ],
+  "checks": [
+   {
+    "code": "W_MIXED_PLANES_AND_VOLUMES",
+    "axis": null,
+    "counts": {
+     "planes": 3,
+     "volumes": 2
+    },
+    "images": [
+     {
+      "fov_key": [
+       "ctrl",
+       "rep1",
+       "single",
+       "a"
+      ],
+      "path": "ctrl/a.tif",
+      "z_count": 5,
+      "source": null
+     },
+     {
+      "fov_key": [
+       "ctrl",
+       "rep1",
+       "single",
+       "b"
+      ],
+      "path": "ctrl/b.tif",
+      "z_count": 1,
+      "source": null
+     },
+     {
+      "fov_key": [
+       "ctrl",
+       "rep1",
+       "single",
+       "c"
+      ],
+      "path": "ctrl/c.tif",
+      "z_count": 1,
+      "source": null
+     },
+     {
+      "fov_key": [
+       "drug",
+       "rep1",
+       "single",
+       "d"
+      ],
+      "path": "drug/d.tif",
+      "z_count": 5,
+      "source": null
+     },
+     {
+      "fov_key": [
+       "drug",
+       "rep1",
+       "single",
+       "e"
+      ],
+      "path": "drug/e.tif",
+      "z_count": 1,
+      "source": null
+     }
+    ],
+    "places": [
+     {
+      "level": "condition",
+      "key": [
+       "c1"
+      ]
+     },
+     {
+      "level": "condition",
+      "key": [
+       "c2"
+      ]
+     },
+     {
+      "level": "biological_repeat",
+      "key": [
+       "r1"
+      ]
+     },
+     {
+      "level": "biological_repeat",
+      "key": [
+       "r2"
+      ]
+     },
+     {
+      "level": "imaging_unit",
+      "key": [
+       "c1",
+       "r1",
+       "u1"
+      ]
+     },
+     {
+      "level": "imaging_unit",
+      "key": [
+       "c2",
+       "r2",
+       "u2"
+      ]
+     },
+     {
+      "level": "run",
+      "key": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "mixed_and_uncalibrated",
+  "images": [
+   {
+    "fov_key": [
+     "ctrl",
+     "rep1",
+     "single",
+     "a"
+    ],
+    "path": "ctrl/a.tif",
+    "z_count": 4,
+    "sizes": [
+     {
+      "role": "X",
+      "value": 0.1,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Y",
+      "value": 0.15,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Z",
+      "value": null,
+      "unit": null,
+      "source": null
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c1",
+     "r1",
+     "u1"
+    ]
+   },
+   {
+    "fov_key": [
+     "ctrl",
+     "rep1",
+     "single",
+     "b"
+    ],
+    "path": "ctrl/b.tif",
+    "z_count": 1,
+    "sizes": [
+     {
+      "role": "X",
+      "value": null,
+      "unit": null,
+      "source": null
+     },
+     {
+      "role": "Y",
+      "value": 0.15,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Z",
+      "value": 0.7,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c1",
+     "r1",
+     "u1"
+    ]
+   }
+  ],
+  "checks": [
+   {
+    "code": "W_AXIS_UNCALIBRATED",
+    "axis": null,
+    "counts": {
+     "x": 1,
+     "z": 1
+    },
+    "images": [
+     {
+      "fov_key": [
+       "ctrl",
+       "rep1",
+       "single",
+       "a"
+      ],
+      "path": "ctrl/a.tif",
+      "z_count": 4,
+      "source": null
+     },
+     {
+      "fov_key": [
+       "ctrl",
+       "rep1",
+       "single",
+       "b"
+      ],
+      "path": "ctrl/b.tif",
+      "z_count": 1,
+      "source": null
+     }
+    ],
+    "places": []
+   },
+   {
+    "code": "W_MIXED_PLANES_AND_VOLUMES",
+    "axis": null,
+    "counts": {
+     "planes": 1,
+     "volumes": 1
+    },
+    "images": [
+     {
+      "fov_key": [
+       "ctrl",
+       "rep1",
+       "single",
+       "a"
+      ],
+      "path": "ctrl/a.tif",
+      "z_count": 4,
+      "source": null
+     },
+     {
+      "fov_key": [
+       "ctrl",
+       "rep1",
+       "single",
+       "b"
+      ],
+      "path": "ctrl/b.tif",
+      "z_count": 1,
+      "source": null
+     }
+    ],
+    "places": [
+     {
+      "level": "condition",
+      "key": [
+       "c1"
+      ]
+     },
+     {
+      "level": "biological_repeat",
+      "key": [
+       "r1"
+      ]
+     },
+     {
+      "level": "imaging_unit",
+      "key": [
+       "c1",
+       "r1",
+       "u1"
+      ]
+     },
+     {
+      "level": "run",
+      "key": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "plane_without_z_size",
+  "images": [
+   {
+    "fov_key": [
+     "ctrl",
+     "rep1",
+     "single",
+     "a"
+    ],
+    "path": "ctrl/a.tif",
+    "z_count": 1,
+    "sizes": [
+     {
+      "role": "X",
+      "value": 0.1,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Y",
+      "value": 0.15,
+      "unit": "micrometer",
+      "source": "header"
+     },
+     {
+      "role": "Z",
+      "value": null,
+      "unit": null,
+      "source": null
+     },
+     {
+      "role": "T",
+      "value": null,
+      "unit": null,
+      "source": null
+     }
+    ],
+    "unit": [
+     "c1",
+     "r1",
+     "u1"
+    ]
+   }
+  ],
+  "checks": []
+ }
+]

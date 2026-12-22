@@ -110,25 +110,51 @@ def _zip(path: Path, members: dict[str, bytes]) -> Path:
     return path
 
 
-def test_an_archive_is_unpacked_once_into_its_own_folder(tmp_path):
+def test_an_archive_is_unpacked_afresh_on_every_fetch_never_trusted(tmp_path):
     archive = _zip(tmp_path / "Images.zip", {"Images/a.tif": b"a", "Images/sub/b.tif": b"b"})
     dataset = pv.Dataset("set", "t", "https://x", "CC BY 3.0", (_pinned(archive, unpack=True),), "")
     folder = pv.fetch(dataset, tmp_path / "cache")
     unpacked = folder / "Images"
     assert (unpacked / "Images" / "sub" / "b.tif").read_bytes() == b"b"
-    (unpacked / "Images" / "a.tif").write_bytes(
-        b"changed"
-    )  # not unpacked again: the marker holds the digest
+    # Edit, remove and add members after the first fetch: the next fetch restores the archive.
+    (unpacked / "Images" / "a.tif").write_bytes(b"changed")
+    (unpacked / "Images" / "sub" / "b.tif").unlink()
+    (unpacked / "Images" / "extra.tif").write_bytes(b"x")
     pv.fetch(dataset, tmp_path / "cache")
-    assert (unpacked / "Images" / "a.tif").read_bytes() == b"changed"
+    assert (unpacked / "Images" / "a.tif").read_bytes() == b"a"
+    assert (unpacked / "Images" / "sub" / "b.tif").read_bytes() == b"b"
+    assert sorted(p.relative_to(unpacked).as_posix() for p in unpacked.rglob("*")) == [
+        "Images",
+        "Images/a.tif",
+        "Images/sub",
+        "Images/sub/b.tif",
+    ]
+
+
+def test_a_refused_archive_leaves_no_earlier_unpacked_folder(tmp_path):
+    good = _zip(tmp_path / "Images.zip", {"a.tif": b"a"})
+    pv.unpack(good)
+    assert (tmp_path / "Images" / "a.tif").is_file()
+    bad = _zip(tmp_path / "Images.zip", {"a.tif": b"a", "../escape.tif": b"b"})
+    with pytest.raises(pv.FetchError, match="outside its folder"):
+        pv.unpack(bad)
+    assert not (tmp_path / "Images").exists()
+
+
+def test_an_archive_that_fails_its_crc_leaves_no_partial_folder(tmp_path):
+    # The first member is written before the second fails its CRC: the staging folder goes.
+    archive = _zip(tmp_path / "Images.zip", {"a.tif": b"a" * 64, "b.tif": b"B" * 64})
+    archive.write_bytes(archive.read_bytes().replace(b"B" * 64, b"C" * 64))
+    with pytest.raises(zipfile.BadZipFile, match="CRC"):
+        pv.unpack(archive)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["Images.zip"]
 
 
 @pytest.mark.parametrize("name", ["../escape.tif", "/abs.tif", "a/../../escape.tif"])
 def test_an_archive_member_outside_its_folder_is_refused_and_nothing_is_unpacked(tmp_path, name):
     archive = _zip(tmp_path / "bad.zip", {"ok.tif": b"a", name: b"b"})
-    pinned = _pinned(archive, unpack=True)
     with pytest.raises(pv.FetchError, match="outside its folder"):
-        pv.unpack(pinned, archive)
+        pv.unpack(archive)
     assert not (tmp_path / "bad").exists() and not (tmp_path / "escape.tif").exists()
 
 

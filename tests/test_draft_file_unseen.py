@@ -148,3 +148,28 @@ def test_a_copy_that_cannot_be_written_replaces_nothing(folders, monkeypatch):
     with pytest.raises(draft_file.UnusedDraftNotKept):
         save_draft(out, base, empty, expected=draft_generation(out), keep_previous=True)
     assert snapshot(out) == before
+
+
+@pytest.mark.parametrize("target", ["dangling", "existing"])
+def test_a_symbolic_link_named_like_a_copy_is_never_followed(folders, target):
+    # Issue #412: a dangling link exists() as False, and a copy through it wrote outside the
+    # output folder. A link of either kind takes the name: the copy goes to the next free one.
+    exp, out = folders
+    base = draft_from_discovery(exp)
+    save_draft(out, base, complete())
+    previous = (out / DRAFT_FILENAME).read_bytes()
+    outside = out.parent / "outside.json"
+    if target == "existing":
+        outside.write_bytes(b"not the draft")
+    try:
+        os.symlink(outside, out / UNUSED.format(1))
+    except (OSError, NotImplementedError):
+        pytest.skip("symbolic links cannot be made here")
+    empty = DraftAnswers(ABSENT, SPEC_COMMIT)
+    save_draft(out, base, empty, expected=draft_generation(out), keep_previous=True)
+    assert (out / UNUSED.format(1)).is_symlink()
+    if target == "existing":
+        assert outside.read_bytes() == b"not the draft"
+    else:
+        assert not outside.exists()  # nothing written outside the output folder
+    assert (out / UNUSED.format(2)).read_bytes() == previous
