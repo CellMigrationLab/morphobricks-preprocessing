@@ -198,7 +198,7 @@ tagging the channels again; a saved header name that a new tag drops is confirme
 | Situation | What `describe` prints | Exit |
 |---|---|---|
 | Preview (no `--publish`) | The draft, or the comparison with the published description | 0 |
-| `--publish`, every question answered | Publishes `morphobricks.toml` and prints the next commands (for Z-stacks, those that keep them and those that make 2-D copies; you choose) | 0 |
+| `--publish`, every question answered | Publishes `morphobricks.toml` and prints the next commands (for Z-stacks, those that keep them and those that make 2-D copies; you choose; none when their dimensions are arranged differently, with what to do) | 0 |
 | `--publish` with a question open, or a draft from folders without the fast-mode options | `Not published. What is missing:` and every item | 1 |
 | `--publish`, published description matches the folders | `Nothing to publish` | 0 |
 | `--publish`, published description differs only in the image headers | No answer is missing; the run stops until the headers fit | 1 |

@@ -142,6 +142,26 @@ def test_the_printed_projections_run_and_their_copies_are_described_anew(tmp_pat
         capsys.readouterr()
 
 
+def test_stacks_arranged_differently_get_the_reason_and_no_command(tmp_path, capsys):
+    """No one ``--axes`` fits them, so no command could run, with or without the Z choice."""
+    for name, shape, axes in (("a", (3, 5), "TZYX"), ("b", (5, 3), "ZTYX")):
+        pixels = np.ones((*shape, 16, 16), np.uint16)
+        write_ome(tmp_path / f"exp/c/r/{name}.ome.tif", pixels, axes, **CALIBRATED)
+    where = [str(tmp_path / "exp"), "--output", str(tmp_path / "out")]
+    assert main(["describe", *where, *STATED, "--confirmed-on", "2026-12-01", "--publish"]) == 0
+    out = capsys.readouterr().out
+    assert printed(out) == [] and "ROLES" not in out
+    why = "arranged differently: TZYX (1 image), ZTYX (1 image)"
+    assert why in out and "Export the images again with the same dimension order" in out
+    assert "as a separate experiment" in out and "describe each experiment again" in out
+    for command in (["check", *where], ["run", *where], ["run", *where, "--axes", "TZYX"]):
+        assert main([*command, "--keep-z-stacks"]) == 1
+        text = said(capsys)
+        assert why in text and "has not been chosen" not in text  # it was given
+        assert main(command) == 1
+        assert "has not been chosen" in said(capsys)
+
+
 def test_the_next_commands_of_plane_images_name_no_z_choice(tmp_path, capsys):
     write_ome(tmp_path / "exp/c/r/a.ome.tif", np.ones((16, 16), np.uint16), "YX", **CALIBRATED)
     where = [str(tmp_path / "exp"), "--output", str(tmp_path / "out")]

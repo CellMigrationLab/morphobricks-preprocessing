@@ -132,7 +132,9 @@ def warnings_summary(result: RunResult) -> str:
         made = "" if not intensity.notes else f"; {_count(len(intensity.notes), 'check')} not made"
         lines.append(f"Intensity checks: {_count(len(intensity.warnings), 'warning')}{made}.")
     identity = result.channel_identity
-    if identity is not None:
+    if identity is not None and not (identity.compared or identity.not_checked):
+        lines.append("Channel identity: no channel could be checked.")  # as the command line says
+    elif identity is not None:
         lines.append(f"Channel identity: {_count(len(identity.findings), 'finding')}.")
     if not lines:
         return ""

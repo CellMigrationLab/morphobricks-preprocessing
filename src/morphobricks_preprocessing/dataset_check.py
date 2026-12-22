@@ -35,6 +35,7 @@ from .dataset_scan import path_list
 from .description_run_text import physical_issues
 from .discovery import default_output_folder
 from .frame_intervals import image_intervals, interval_warnings
+from .image_consistency import ARRANGED_DIFFERENTLY
 from .image_type import ImageTypeReview, review_image_type
 from .manifest import RunManifest
 from .mask_checks import mask_issues
@@ -282,6 +283,9 @@ def check_findings(
     if is_published(output):
         pre, layout = described(pre, output)
         undeclared = (*layout, *undeclared_masks(pre, output))
+    if review is None and keep_z_stacks:  # no one --axes fits: the run refuses that too
+        clash = (i for i in found.metadata.issues if i.code == ARRANGED_DIFFERENTLY)
+        undeclared = (*undeclared, *clash)
     chunks, kind, path, refused, images = (), None, None, None, ()
     if review is not None:
         root = pre.discovery.root

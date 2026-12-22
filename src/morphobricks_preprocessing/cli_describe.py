@@ -160,7 +160,8 @@ Z_CHOICE = (
 )
 """The words around the next commands when the published images hold Z-stacks (ADR 0010 VZ32)."""
 HEADER_ROLES = "The --axes roles are those the image headers suggest: review them first."
-UNKNOWN_ROLES = "Replace ROLES with the roles of the images' stored dimensions, for example ZYX."
+NO_COMMANDS = "Some images are Z-stacks (3-D), and no command can be given for these images yet."
+SPLIT_FIRST = "Then describe each experiment again: its next commands are printed then."
 
 
 def describe_command(args: argparse.Namespace) -> int:
@@ -379,9 +380,11 @@ def _z_stack_steps(
     ``given``: the experiment and the options every command keeps. The copies go where the
     notebook puts them, one folder per method.
     """
+    if result.suggested_axes is None:  # arranged differently: no one --axes fits them all
+        why = [text for issue in result.warnings for text in (issue.message, issue.action)]
+        return [NO_COMMANDS, *why, SPLIT_FIRST]
     intro, keep, project, after = Z_CHOICE
-    axes = result.suggested_axes
-    roles = f" --axes {'ROLES' if axes is None else axes.roles_string}"
+    roles = f" --axes {result.suggested_axes.roles_string}"
     copies = copy_folders(result.scan.output_folder)
     return [
         intro,
@@ -395,7 +398,7 @@ def _z_stack_steps(
             for method, folder in copies.items()
         ),
         after,
-        UNKNOWN_ROLES if axes is None else HEADER_ROLES,
+        HEADER_ROLES,
         *by_hand_lines(args.experiment, args.output or "", *excluded, *map(str, copies.values())),
     ]
 

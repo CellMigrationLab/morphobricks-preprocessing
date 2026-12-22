@@ -46,6 +46,7 @@ from .description_run_text import physical_issues
 from .draft import Draft, DraftError
 from .draft_answers import DraftAnswers, UnitKey, description_from_draft
 from .fast_answers import fast_answers, tagged_unit
+from .image_consistency import ARRANGED_DIFFERENTLY
 from .metadata import MetadataReport, header_depth_slices, inspect_images
 from .physical_check import check_physical
 from .run.check_step import missing_answered
@@ -148,7 +149,7 @@ class DatasetDescription:
     mode ``suggested_axes`` are the roles the headers suggest when ``axes`` were not given
     (a suggestion: give them back as ``axes`` only once you confirmed them). ``has_z_stacks``:
     fast mode published images that ``check`` and ``run`` need the user's Z choice for;
-    ``suggested_axes`` are then given too.
+    ``suggested_axes`` are then given too, or None with the reason in ``warnings``.
     """
 
     scan: DatasetScan
@@ -331,12 +332,14 @@ def describe_fast(
 def _with_z_question(made: DatasetDescription, inspected: MetadataReport) -> DatasetDescription:
     """Say whether ``check``, with the roles the headers suggest, will ask for the Z choice."""
     axes = prefill_experiment_mapping(inspected)
-    if axes is None:
+    if axes is None:  # the headers' own refusal, which no --axes and no choice answers
         asked = any(header_depth_slices(found) > 1 for found in inspected.files)
     else:
         review = review_axes(inspected, axes, missing_as_singleton=True)
         asked = any(issue.code == Z_STACK_CODE for issue in review.issues)
-    return replace(made, has_z_stacks=True, suggested_axes=axes) if asked else made
+    clash = tuple(i for i in inspected.issues if i.code == ARRANGED_DIFFERENTLY)
+    asked_of = replace(made, has_z_stacks=True, suggested_axes=axes, warnings=clash)
+    return asked_of if asked else made
 
 
 def _checked_fast(

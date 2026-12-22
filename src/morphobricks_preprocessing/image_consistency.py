@@ -52,6 +52,10 @@ def _is_subsequence(short: str, long: str) -> bool:
     return all(char in remaining for char in short)
 
 
+ARRANGED_DIFFERENTLY = "inconsistent_dimensions"
+"""TIFF images of which no one arrangement holds the others: no one ``--axes`` fits them."""
+
+
 def arrangement_issues(files: Sequence[TiffMetadata]) -> list[ValidationIssue]:
     """Report images whose dimensions are arranged differently.
 
@@ -91,7 +95,7 @@ def arrangement_issues(files: Sequence[TiffMetadata]) -> list[ValidationIssue]:
         ]
     return [
         error(
-            "inconsistent_dimensions",
+            ARRANGED_DIFFERENTLY,
             f"The images have their dimensions arranged differently: {summary}. One "
             "axis mapping cannot describe all of them.",
             minority,

@@ -21,7 +21,7 @@ from ..discovery_report import RunOutcome, build_report, with_left_out
 from ..image_names import position_id
 from ..manifest_checks import CheckedImage, compute_checks, mixed_text
 from ..projection_issues import stacks_beside_copies_issue
-from ..size_checks import Z_STACK_CODE, role_plane_counts
+from ..size_checks import Z_STACK_CODE, role_plane_counts, without_z_question
 from ..validation import ValidationIssue, warning
 from .lock import OutputLockedError, lock_issue, output_lock
 from .newer_run import NewerRunRefused
@@ -59,14 +59,13 @@ def suggested_review(
     -------
     tuple
         The preflight with its sizes fitted and the arrangement issues of the review, and
-        the review of the suggested roles; the preflight unchanged and None when no roles
+        the review of the suggested roles; the preflight not fitted and None when no roles
         can be suggested.
     """
+    if keep_z_stacks:
+        pre = with_stacks_kept(pre)
     if pre.suggested_mapping is None:
         return pre, None
-    if keep_z_stacks:
-        issues = tuple(issue for issue in pre.metadata.issues if issue.code != Z_STACK_CODE)
-        pre = replace(pre, metadata=replace(pre.metadata, issues=issues))
     review = review_axes(
         pre.metadata,
         pre.suggested_mapping,
@@ -78,6 +77,12 @@ def suggested_review(
     fitted = fit_calibration(pre, review)[0]
     issues = missing_answered(fitted.metadata.issues, review)
     return replace(fitted, metadata=replace(fitted.metadata, issues=issues)), review
+
+
+def with_stacks_kept(pre: Preflight) -> Preflight:
+    """Return the preflight without the headers' question on Z-stacks, which the user answered."""
+    issues = without_z_question(pre.metadata.issues)
+    return replace(pre, metadata=replace(pre.metadata, issues=issues))
 
 
 def missing_answered(
