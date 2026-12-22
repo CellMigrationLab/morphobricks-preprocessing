@@ -514,7 +514,9 @@ def _why_discarded(staged: dict, now: dict, full: bool, unchanged: bool) -> str:
         if None in content:
             return "content verification (verify_content) was turned on or off since then"
         return "the image's content (SHA-256) changed since its rows were staged"
-    if not versions_known() or {k: staged.get(k) for k in ("versions", "schema_version")} != {
+    if not versions_known():
+        return "the version in use is unknown (not installed), so no staged row is reused"
+    if {k: staged.get(k) for k in ("versions", "schema_version")} != {
         k: now[k] for k in ("versions", "schema_version")
     }:
         return "its rows were staged by another version"

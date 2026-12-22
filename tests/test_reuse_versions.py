@@ -7,12 +7,16 @@ interrupted run already had: the versions of preprocessing and of normalization
 """
 
 import json
+import subprocess
+import sys
 
 import numpy as np
 import pytest
 
 from described_tree import run_described
 from morphobricks_preprocessing import versions
+from morphobricks_preprocessing.cli import main
+from morphobricks_preprocessing.dataset_run import plan_preprocessing
 from morphobricks_preprocessing.discovery_report import REPORT_FILENAME
 from morphobricks_preprocessing.manifest import MANIFEST_FILENAME, read_manifest
 from morphobricks_preprocessing.run.staging import STAGING_FOLDER
@@ -145,9 +149,58 @@ def test_an_unknown_version_equals_none_itself_included(tmp_path, monkeypatch):
     result = run(experiment, out)
     assert result.resumed == () and sorted(result.read) == sorted(IMAGES)
     report = json.loads((out / REPORT_FILENAME).read_text(encoding="utf-8"))
-    assert report["staged_discarded"][IMAGES[0]] == "its rows were staged by another version"
+    assert report["staged_discarded"][IMAGES[0]] == (
+        "the version in use is unknown (not installed), so no staged row is reused"
+    )
     again = run(experiment, out)
-    assert sorted(again.read) == sorted(IMAGES) and UNKNOWN_VERSION in again.rebuild_reason
+    assert sorted(again.read) == sorted(IMAGES)
+    assert again.rebuild_reason == (
+        "the version of morphobricks-preprocessing in use is unknown (it is run without being "
+        "installed), so earlier rows are never reused; install it with pip to reuse them"
+    )
+    assert "Runs after this one" not in plan_preprocessing(experiment, out).reread
+
+
+def test_a_recorded_unknown_version_is_said_in_words(monkeypatch):
+    now = package_versions()
+    (said,) = other_versions({**now, ROW_PACKAGES[0]: UNKNOWN_VERSION})
+    assert said == f"{ROW_PACKAGES[0]} unknown version (now {now[ROW_PACKAGES[0]]})"
+
+
+def test_a_package_without_installed_metadata_has_an_unknown_version():
+    """``pyarrow``'s is read this way at import, where a missing one must not stop it."""
+    assert versions._installed("no-such-package-of-ours") == UNKNOWN_VERSION
+    code = (
+        "import importlib.metadata as m\n"
+        "real = m.version\n"
+        "def version(name):\n"
+        "    if name == 'pyarrow':\n"
+        "        raise m.PackageNotFoundError(name)\n"
+        "    return real(name)\n"
+        "m.version = version\n"
+        "from morphobricks_preprocessing.versions import package_versions\n"
+        "print(package_versions()['pyarrow'])\n"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.stdout.strip() == UNKNOWN_VERSION, done.stderr
+
+
+def test_the_plan_and_the_command_say_it_before_the_run(earlier, capsys):
+    experiment, out = earlier
+    assert plan_preprocessing(experiment, out).reread is None
+    recorded_by(out, ROW_PACKAGES[0], "0.0.1")
+    said = plan_preprocessing(experiment, out).reread
+    assert said.startswith("Every image will be read again: the earlier rows were computed by")
+    assert f"{ROW_PACKAGES[0]} 0.0.1 (now " in said and "minutes per 1,000 images" in said
+    assert "Runs after this one read only new or changed images." in said
+    assert main(["run", str(experiment), "--output", str(out), "--mode", "full"]) == 0
+    assert "Every image will be read again" not in capsys.readouterr().out  # full: as asked
+    recorded_by(out, ROW_PACKAGES[0], "0.0.1")
+    assert main(["run", str(experiment), "--output", str(out)]) == 0
+    printed = capsys.readouterr().out
+    assert said in printed and printed.index(said) < printed.index("Preprocessing completed")
+    assert main(["run", str(experiment), "--output", str(out)]) == 0
+    assert "Every image will be read again" not in capsys.readouterr().out
 
 
 def notebook_after_a_run(tmp_path):
@@ -166,7 +219,8 @@ def test_the_plan_says_that_every_image_is_read_again_after_an_upgrade(tmp_path,
     name = versions.ROW_PACKAGES[0]
     monkeypatch.setitem(versions._LOADED, name, "99.0.0")  # the next session, after an upgrade
     nb._refresh_run_step()
-    assert "<b>every image will be read again</b>" in nb.plan.value
+    assert "<b>Every image will be read again: " in nb.plan.value
+    assert "minutes per 1,000 images" in nb.plan.value
     assert f"{name} {before[name]} (now 99.0.0)" in nb.plan.value
     assert "Restart the kernel" not in nb.plan.value
     assert len(nb.run().read) == 2

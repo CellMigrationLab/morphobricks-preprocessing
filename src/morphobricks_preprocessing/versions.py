@@ -36,7 +36,7 @@ _INSTALLED_AT_IMPORT = {name: _installed(name) for name in ROW_PACKAGES}
 _LOADED = {
     "morphobricks-preprocessing": _INSTALLED_AT_IMPORT["morphobricks-preprocessing"],
     "morphobricks-normalization": morphobricks_normalization.__version__,
-    "pyarrow": version("pyarrow"),
+    "pyarrow": _installed("pyarrow"),
     "numpy": np.__version__,
     "tifffile": tifffile.__version__,
     "python": platform.python_version(),
@@ -87,10 +87,30 @@ def other_versions(recorded: Mapping[str, str]) -> list[str]:
         when the versions are the same. An unknown version is never the same as another.
     """
     return [
-        f"{name} {recorded.get(name, 'not recorded')} (now {now})"
+        f"{name} {_shown(recorded.get(name, 'not recorded'))} (now {_shown(now)})"
         for name, now in row_versions().items()
         if now == UNKNOWN_VERSION or recorded.get(name) != now
     ]
+
+
+def recompute_reason(recorded: Mapping[str, str]) -> str | None:
+    """Say why no earlier row is kept because of the versions, or None when rows can be.
+
+    ``recorded`` is as for :func:`other_versions`.
+    """
+    if unknown := [name for name, now in row_versions().items() if now == UNKNOWN_VERSION]:
+        return (
+            f"the version of {' and '.join(unknown)} in use is unknown (it is run without being "
+            "installed), so earlier rows are never reused; install it with pip to reuse them"
+        )
+    if differ := other_versions(recorded):
+        return f"the earlier rows were computed by another version: {', '.join(differ)}"
+    return None
+
+
+def _shown(recorded: str) -> str:
+    """Return a version as shown to the user: words for :data:`UNKNOWN_VERSION`."""
+    return "unknown version" if recorded == UNKNOWN_VERSION else recorded
 
 
 def restart_text() -> str | None:
