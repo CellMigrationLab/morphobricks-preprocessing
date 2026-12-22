@@ -224,7 +224,8 @@ def check_description(
         roles={path: mapping.roles for path, mapping in roles.items()},
         mask_types=None if masks is None else masks.types,
     )
-    return replace(found, physical=report), [*units, *physical_issues(report.issues), *order]
+    refused = physical_issues(report.issues)  # an error about the headers says it already
+    return replace(found, physical=report), [*units, *(refused or order)]
 
 
 def published_image_type(output: Path) -> str | None:

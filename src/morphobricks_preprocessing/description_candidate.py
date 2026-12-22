@@ -217,7 +217,9 @@ def check_candidate(
         tuple(changes),
         (*(i for i in problems if not i.is_error), *warned),
         tuple(unchecked),
-        agreement(parsed, pre.discovery, pre.metadata.files, set(pre.excluded)),
+        ""
+        if pre is None
+        else agreement(parsed, pre.discovery, pre.metadata.files, set(pre.excluded)),
     )
 
 
