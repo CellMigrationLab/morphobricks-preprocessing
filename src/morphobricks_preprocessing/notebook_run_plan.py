@@ -23,10 +23,9 @@ from .notebook_options import _PLAN_PATHS, IMAGE_TYPE_NAMES
 from .notebook_render import change_lines
 from .planes import PlaneLayout, format_bytes
 from .run import FULL
-from .run.planned import memory_plan, plane_layouts, planned_changes
+from .run.planned import memory_plan, plane_layouts, planned_changes, planned_versions
 from .run.recorded import GivenInputs, InputChange
 from .validation import plural
-from .versions import other_versions, restart_text, versions_known
 
 
 class _RunPlan:
@@ -87,7 +86,7 @@ class _RunPlan:
             lines = [self._earlier_run_line(manifest)]
         else:
             lines = ["No earlier run was found: every image will be read (mode <b>restart</b>)."]
-        if (restart := restart_text()) is not None:
+        if (restart := planned_versions().restart) is not None:
             lines.insert(0, f"<b>{html.escape(restart)}</b>")
         if self._recorded is not None:
             lines.append(
@@ -118,12 +117,13 @@ class _RunPlan:
             f"An earlier run was found ({plural(len(earlier.files), 'image')}, "
             f"{html.escape(earlier.written_at or 'unknown date')}). Mode <b>restart</b>: "
         )
-        if differ := other_versions(earlier.versions):
+        versions = planned_versions(earlier.versions)
+        if versions.differ:
             later = "Runs after this one read only new or changed images."
             return (
                 f"{found}<b>every image will be read again</b>, because another version "
-                f"computed the earlier results: {html.escape(', '.join(differ))}. "
-                f"{later if versions_known() else ''}"
+                f"computed the earlier results: {html.escape(', '.join(versions.differ))}. "
+                f"{'' if versions.again else later}"
             )
         return (
             f"{found}only new or changed images will be read; if the bin count, histogram "

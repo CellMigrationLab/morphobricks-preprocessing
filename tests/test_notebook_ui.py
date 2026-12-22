@@ -675,35 +675,6 @@ def test_plan_describes_the_run(experiment):
     nb.run()
     nb._refresh_run_step()
     assert "An earlier run was found (3 images" in nb.plan.value
-    assert "only new or changed images will be read" in nb.plan.value
-
-
-def test_the_plan_says_that_every_image_is_read_again_after_an_upgrade(experiment, monkeypatch):
-    from morphobricks_preprocessing import versions
-
-    nb = confirmed(experiment)
-    nb.run()
-    before = dict(versions._LOADED)
-    name = versions.ROW_PACKAGES[0]
-    monkeypatch.setitem(versions._LOADED, name, "99.0.0")  # the next session, after an upgrade
-    nb._refresh_run_step()
-    assert "<b>every image will be read again</b>" in nb.plan.value
-    assert f"{name} {before[name]} (now 99.0.0)" in nb.plan.value
-    assert "Restart the kernel" not in nb.plan.value
-    assert len(nb.run().read) == 3
-
-
-def test_the_plan_asks_for_a_restart_when_a_package_was_replaced_under_the_kernel(
-    experiment, monkeypatch
-):
-    from morphobricks_preprocessing import versions
-
-    nb = confirmed(experiment)
-    nb.run()
-    monkeypatch.setattr(versions, "version", lambda name: "99.0.0")
-    nb._refresh_run_step()
-    assert "Restart the kernel, then run again" in nb.plan.value
-    assert "only new or changed images will be read" in nb.plan.value  # the loaded code's rows
 
 
 def large_planes_experiment(tmp_path, **big_kwargs):

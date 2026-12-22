@@ -8,6 +8,7 @@ interrupted run already had: the versions of preprocessing and of normalization
 
 import json
 
+import numpy as np
 import pytest
 
 from described_tree import run_described
@@ -23,6 +24,8 @@ from morphobricks_preprocessing.versions import (
     restart_text,
 )
 from qc_tree import CTYX, IMAGES, SERIAL, interrupt_at_second_file, make_experiment, run
+from test_notebook_ui import roles_confirmed
+from tiff_tree import write_data
 
 TABLES = ("plane_histograms.parquet", "image_qc.csv")
 
@@ -145,3 +148,35 @@ def test_an_unknown_version_equals_none_itself_included(tmp_path, monkeypatch):
     assert report["staged_discarded"][IMAGES[0]] == "its rows were staged by another version"
     again = run(experiment, out)
     assert sorted(again.read) == sorted(IMAGES) and UNKNOWN_VERSION in again.rebuild_reason
+
+
+def notebook_after_a_run(tmp_path):
+    """The notebook, confirmed and run once, on two small images."""
+    root = tmp_path / "exp"
+    for i, rel in enumerate(("ctrl/rep1/a.tif", "drug/rep1/a.tif")):
+        write_data(root / rel, np.full((2, 16, 16), i + 1, dtype=np.uint8), axes="CYX")
+    nb = roles_confirmed(root)
+    nb.run()
+    return nb
+
+
+def test_the_plan_says_that_every_image_is_read_again_after_an_upgrade(tmp_path, monkeypatch):
+    nb = notebook_after_a_run(tmp_path)
+    before = dict(versions._LOADED)
+    name = versions.ROW_PACKAGES[0]
+    monkeypatch.setitem(versions._LOADED, name, "99.0.0")  # the next session, after an upgrade
+    nb._refresh_run_step()
+    assert "<b>every image will be read again</b>" in nb.plan.value
+    assert f"{name} {before[name]} (now 99.0.0)" in nb.plan.value
+    assert "Restart the kernel" not in nb.plan.value
+    assert len(nb.run().read) == 2
+
+
+def test_the_plan_asks_for_a_restart_when_a_package_was_replaced_under_the_kernel(
+    tmp_path, monkeypatch
+):
+    nb = notebook_after_a_run(tmp_path)
+    monkeypatch.setattr(versions, "version", lambda name: "99.0.0")
+    nb._refresh_run_step()
+    assert "Restart the kernel, then run again" in nb.plan.value
+    assert "only new or changed images will be read" in nb.plan.value  # the loaded code's rows

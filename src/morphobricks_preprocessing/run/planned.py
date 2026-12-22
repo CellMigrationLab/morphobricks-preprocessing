@@ -25,6 +25,7 @@ from morphobricks_normalization.ranges import HistogramSettings
 from ..axes import AxisMapping
 from ..calibration import CalibrationReview
 from ..planes import PlaneLayout, PlaneReadError, plane_layout
+from ..versions import other_versions, restart_text, versions_known
 from .recorded import (
     GivenInputs,
     InputChange,
@@ -171,6 +172,42 @@ def planned_masks(given: GivenInputs, output_folder: str | os.PathLike) -> Plann
         recorded_masks_folder(previous),
         recorded_mask_axes(previous),
     )
+
+
+@dataclass(frozen=True)
+class PlannedVersions:
+    """What the package versions make a run do.
+
+    Attributes
+    ----------
+    differ
+        The packages whose recorded version is not the one in use
+        (:func:`.versions.other_versions`): with any, every image is read again.
+    again
+        True when the next run would read every image too (a version in use is unknown).
+    restart
+        What to say when a package was replaced since it was loaded, or None.
+    """
+
+    differ: tuple[str, ...]
+    again: bool
+    restart: str | None
+
+
+def planned_versions(recorded: Mapping[str, str] | None = None) -> PlannedVersions:
+    """Return what the versions the earlier run recorded make a run in ``restart`` do.
+
+    Parameters
+    ----------
+    recorded
+        :attr:`.manifest.RunManifest.versions` of the earlier run, or None without one.
+
+    Returns
+    -------
+    PlannedVersions
+    """
+    differ = () if recorded is None else tuple(other_versions(recorded))
+    return PlannedVersions(differ, not versions_known(), restart_text())
 
 
 def plane_layouts(
