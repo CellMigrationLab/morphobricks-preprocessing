@@ -3,7 +3,7 @@
 Measurements in micrometres need verified pixel sizes, and every analysis needs to know which
 image dimension is depth, channel, time, Y or X. Preprocessing reads both from the image
 metadata. This page is for images whose metadata lack or contradict what you know, and for
-images that need new copies: Z-stacks to project, axes to name, or a different file format.
+images that need a choice or new copies: Z-stacks, axes to name, or a different file format.
 Each operation needs your decision; nothing is guessed, and the original images are only read.
 It follows [Register your dataset](../usage.md#prepare-your-inputs).
 
@@ -13,7 +13,7 @@ It follows [Register your dataset](../usage.md#prepare-your-inputs).
 |---|---|---|
 | The headers give no pixel size, or a wrong one | Calibration: state the verified sizes | Preprocess again; calibration alone does not change histograms |
 | The images do not name their axes, or name them wrongly | State the roles for the run, or write named-axis copies | Copies: describe and preprocess them |
-| The images are Z-stacks | Projection: write 2-D copies (maximum, mean or sum) | Describe and preprocess the copies |
+| The images are Z-stacks | [Keep them as volumes, or project them](#z-stacks-keep-them-or-project-them) | Kept: run on the stacks. Projected: describe and preprocess the copies |
 | Large images, such as RGB slides, that later tools should read in windows | Conversion: write OME-Zarr copies ([example](#ome-zarr-copies-of-rgb-images)) | Describe and preprocess the copies |
 
 ## Axis roles
@@ -32,6 +32,36 @@ them, which the command line needs before it can publish a description.
 In Python, `AxisMapping` takes the dimensions as the file stores them (a plain stack's pages
 are `I`, an RGB TIFF's colour samples `S`) and your role for each. On the command line,
 `--axes` lists your roles in stored order.
+
+## Z-stacks: keep them or project them
+
+A *volume* is a Z-stack kept whole, as one 3-D stack, instead of being reduced to a flat image.
+An image with several depth slices needs your choice; there is no default. Without one, `check`
+and `run` stop (`z_stacks_not_chosen`). Choose by the tool you will use next:
+
+| | Keep the volumes | Project them to 2-D |
+|---|---|---|
+| Tools that take the result | Today only fiberfeatures. CellPatcher, MorphoEmbed, MorphoFeature, MorphoObjects and MorphoRelate refuse the run with a message. | Tools that analyse 2-D planes |
+| What is written | No copies. The run folder holds the report and the record that these are volumes | 2-D copies in a new folder, described and run as their own experiment |
+| Histograms, normalization and quality measures | None: every plane is read once, to check that it can be read | As for any 2-D image |
+| When you run again | Every plane is read again | Unchanged images are not recomputed |
+| Notebook | **Axes**: *Keep the 3-D stacks* | **Axes**: *Make flat (2-D) copies* |
+| Python | `plan_preprocessing(..., keep_z_stacks=True)` | `convert_experiment(..., projection=...)` |
+| Command line | `check` and `run` with `--keep-z-stacks` | `convert --project max`, `mean` or `sum` |
+
+- The choice is recorded, and a later run in the same output folder takes it over.
+- A run of volumes only writes no `plane_histograms.parquet` and no `image_qc.csv`. Open
+  `report.html` to look at the stacks.
+- Plane images and kept Z-stacks can be in one run (`W_MIXED_PLANES_AND_VOLUMES`), but today every
+  tool, fiberfeatures included, refuses such a run. Put them in two experiments. If you keep them
+  together, confirm the plane images' missing depth with `--missing-as-singleton` on `describe`,
+  `check` and `run`.
+- A mask of a kept Z-stack needs one plane per depth slice.
+- Cellpose does not segment Z-stacks.
+- OME-Zarr Z-stacks can be kept but not projected (`projection_zarr_not_supported`).
+
+Complete examples: [keeping Z-stacks](#keeping-z-stacks) and
+[projecting Z-stacks](#projecting-z-stacks).
 
 ## What you need
 
@@ -77,6 +107,7 @@ original images no longer align. Make or check the masks on the copies.
 | State a pixel size | `wf.calibration_entry`, `wf.update_calibration` | `calibrate EXP --size TARGET AXES SIZE UNIT` |
 | State the roles for a run | `axes=mp.AxisMapping(...)` | `run --axes ROLES` |
 | Write named-axis copies | `wf.convert_experiment(exp, axes, destination)` | `convert EXP --to DEST --axes ROLES` |
+| Keep Z-stacks as volumes | `keep_z_stacks=True` | `--keep-z-stacks` |
 | Project Z-stacks | `projection=wf.Projection("max")` | `--project max` |
 | Write OME-Zarr copies | `store="ome-zarr"` | `--store ome-zarr` |
 | Preview a conversion | `wf.preview_conversion(...)` | printed by `convert` |
@@ -223,10 +254,57 @@ morphobricks-preprocessing run plain_named
 
 </details>
 
+### Keeping Z-stacks
+
+`my_zstacks` holds OME-TIFF Z-stacks of collagen and fibronectin, stored depth, channel, Y, X (its
+folders are drawn [below](#projecting-z-stacks)). They are described and run as they are, for a
+tool that takes volumes:
+
+<details>
+<summary><strong>Python — Register Z-stacks as volumes</strong></summary>
+
+<!-- example: keep-z-stacks -->
+```python
+import morphobricks_preprocessing as mp
+
+statements = mp.FastStatements(
+    channels=["COL", "FN"],
+    image_type="channels",
+    accept_ids=True,  # after reviewing the proposed IDs
+    comparable=True,  # only if each biological repeat was prepared and imaged comparably
+    confirmed_on="2026-12-04",
+)
+registered = mp.register_dataset(mp.scan_dataset("my_zstacks"), statements)
+if not registered.published:
+    raise SystemExit(f"Not published: {registered.blockers} {registered.issues}")
+if not mp.validate_dataset("my_zstacks", keep_z_stacks=True).ok:
+    raise SystemExit("Fix the errors of the check report, then check again.")
+plan = mp.plan_preprocessing("my_zstacks", keep_z_stacks=True)  # your choice, recorded
+if not plan.ready:
+    raise SystemExit("; ".join(plan.problems))
+result = mp.preprocess_dataset(plan)
+if not result.written:
+    raise SystemExit(f"Not written: {[issue.code for issue in result.issues]}")
+print(mp.RunInputs.open(result.output_folder).fovs()[0].z_count)  # the depth slices
+```
+
+</details>
+
+<details>
+<summary><strong>CLI — Register Z-stacks as volumes</strong></summary>
+
+<!-- example: keep-z-stacks-cli -->
+```bash
+morphobricks-preprocessing describe my_zstacks --channels COL,FN --image-type channels --accept-ids --comparable --confirmed-on 2026-12-04 --publish
+morphobricks-preprocessing check my_zstacks --keep-z-stacks
+morphobricks-preprocessing run my_zstacks --keep-z-stacks
+```
+
+</details>
+
 ### Projecting Z-stacks
 
-`my_zstacks` holds OME-TIFF Z-stacks of collagen and fibronectin, stored depth, channel, Y, X.
-Maximum projections are written to `my_zstacks_max`, then described and run as their own
+`my_zstacks` is the same experiment. Maximum projections are written to `my_zstacks_max`, then described and run as their own
 experiment:
 
 ```text

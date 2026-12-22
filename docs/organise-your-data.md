@@ -9,7 +9,7 @@ Arrange your images in folders so that MorphoBricks knows which condition and bi
 - One field of view per image file.
 - The same pixel type throughout the experiment.
 
-Time-lapses are supported. For Z-stacks, make [2-D projections](advanced/calibration-and-conversion.md#projecting-z-stacks), or keep them as volumes with [`--keep-z-stacks`](advanced/cli.md) for tools that analyse volumes.
+Time-lapses are supported. For Z-stacks you choose between keeping the volumes and making 2-D projections, depending on the tool you will use next: see [Z-stacks: keep them or project them](advanced/calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
 
 See [supported images](advanced/user_guide.md#reference-c-supported-images) for detailed requirements.
 

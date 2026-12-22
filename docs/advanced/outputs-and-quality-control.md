@@ -33,12 +33,12 @@ require a new preprocessing run. See
 
 | File | What it holds | Read by later tools |
 |---|---|---|
-| `plane_histograms.parquet` | One row per image plane, with a histogram of each channel and the plane's labels. | Yes ([the histogram table](histogram-table.md)) |
+| `plane_histograms.parquet` | One row per image plane, with a histogram of each channel and the plane's labels. Not written when every image is a Z-stack kept as a volume. | Yes ([the histogram table](histogram-table.md)) |
 | `run_manifest.json` | What was read and with which settings: images and checksums, axes, image type, pixel sizes, check limits, versions. | Yes |
 | `morphobricks.toml` | The published experiment description. | Yes |
 | `mask_representation.json`, `mask_relationships.json` | The mask checks, after [mask validation](masks.md). | Yes |
 | `experiment_design.csv` | The design derived from the description, for people to read. | No |
-| `image_qc.csv` | Image quality measures, one row per plane and channel. | No |
+| `image_qc.csv` | Image quality measures, one row per plane and channel. Not written when every image is a Z-stack kept as a volume. | No |
 | `discovery_report.json`, `.txt` | Every check and message of the last run, also when it stopped. | No |
 | `report.html` | The report page: what the run recorded and checked, for people to read in a browser ([below](#the-report-page)). | No |
 | `run_execution.json` | How the images were read (images at once, memory cap). | No |

@@ -51,9 +51,9 @@ more.*
 - Optional masks in a separate folder outside the experiment folder; label images inside
   OME-Zarr images are found automatically.
 
-Most tools analyse 2-D planes. For Z-stacks you choose: keep them as volumes for tools that analyse
-volumes (the notebook's Axes step, or `run --keep-z-stacks`), or make 2-D projected copies, as
-described in [calibration, axes and conversion](docs/advanced/calibration-and-conversion.md#projecting-z-stacks).
+For Z-stacks you choose: keep them as volumes, or make 2-D projected copies. Today only
+fiberfeatures takes volumes; the other MorphoBricks tools analyse 2-D planes. See
+[Z-stacks: keep them or project them](docs/advanced/calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
 Every rule is in the [user guide](docs/advanced/user_guide.md#reference-c-supported-images).
 
 ## What you get
@@ -96,8 +96,7 @@ JupyterLab or LabConstrictor and answer its seven steps.
 - Pre-alpha; the current release is v0.11.3. Interfaces and file formats may still change
   between releases; there is no backward compatibility before the first pipeline release
   ([upgrading](docs/advanced/installation.md#upgrading)).
-- Z-stacks can be kept as volumes (command line and Python), but no histogram or QC metric is
-  computed for them, and most tools analyse 2-D planes only (see Supported inputs).
+- No histogram, normalization or quality measure is computed for Z-stacks kept as volumes.
 - Images are not corrected (no flat-field or background subtraction) and not normalised.
 - Intensity warnings are prompts to look at the images, not verdicts: they never change a result
   and never stop a run. With very noisy data, false warnings are frequent.

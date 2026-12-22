@@ -2,9 +2,9 @@
 
 Each runs in a fresh folder holding the inputs the page draws: the registered first analysis
 (calibration), plain stacks that do not name their axes (named-axis copies) or ZCYX Z-stacks
-(projection). Python and the command line run on copies of the same images, and every file
-each writes in its output folder is compared (Spec ADR 0014 G10); the stated sizes, the copies'
-recorded conversion and the projection are checked through ``RunInputs``.
+(kept as volumes, or projected). Python and the command line run on copies of the same images,
+and every file each writes in its output folder is compared (Spec ADR 0014 G10); the stated
+sizes, the copies' recorded conversion and the projection are checked through ``RunInputs``.
 """
 
 from __future__ import annotations
@@ -86,16 +86,34 @@ def test_named_axis_copies_from_python_and_the_cli(tmp_path, monkeypatch):
     assert_same({r: written(f / out, *roots[r], generated=True) for r, f in folders.items()})
 
 
-def test_maximum_projections_from_python_and_the_cli(tmp_path, monkeypatch):
+def _stacks(source: Path) -> Path:
+    """Write the page's ``my_zstacks`` (ZCYX, three depth slices) into ``source``."""
     for condition in ("ctrl", "treated"):
         for j in (1, 2):
-            path = tmp_path / "source" / "my_zstacks" / condition / "repeat_01" / f"field_0{j}.tif"
+            path = source / "my_zstacks" / condition / "repeat_01" / f"field_0{j}.tif"
             path.parent.mkdir(parents=True, exist_ok=True)
             data = np.random.default_rng(j).integers(0, 200, (3, 2, 16, 16), dtype=np.uint8)
             metadata = {"axes": "ZCYX", "Channel": {"Name": ["COL", "FN"]}}
             tifffile.imwrite(path, data, ome=True, photometric="minisblack", metadata=metadata)
-    source = tmp_path / "source" / "my_zstacks"
-    folders = _routes(tmp_path, monkeypatch, source, "projection")
+    return source / "my_zstacks"
+
+
+def test_z_stacks_kept_as_volumes_from_python_and_the_cli(tmp_path, monkeypatch):
+    folders = _routes(tmp_path, monkeypatch, _stacks(tmp_path / "source"), "keep-z-stacks")
+    out = "my_zstacks_MorphoBricks_Preprocessing"
+    for folder in folders.values():
+        inputs = mp.RunInputs.open(folder / out)
+        assert inputs.manifest.z_handling == "kept"
+        assert {field.z_count for field in inputs.fovs()} == {3}
+        # What the page says of a run of volumes only: no table and no quality measures.
+        assert not (folder / out / "plane_histograms.parquet").exists()
+        assert not (folder / out / "image_qc.csv").exists()
+        assert (folder / out / "report.html").is_file()
+    assert_same({r: written(f / out, f / "my_zstacks") for r, f in folders.items()})
+
+
+def test_maximum_projections_from_python_and_the_cli(tmp_path, monkeypatch):
+    folders = _routes(tmp_path, monkeypatch, _stacks(tmp_path / "source"), "projection")
     out = "my_zstacks_max_MorphoBricks_Preprocessing"
     for folder in folders.values():
         assert mp.RunInputs.open(folder / out).projection.method == "max"
