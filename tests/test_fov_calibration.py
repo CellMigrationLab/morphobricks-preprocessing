@@ -182,7 +182,7 @@ def test_a_size_a_run_does_not_know_is_reported_as_unknown(source):
 
 def test_a_recorded_size_that_is_not_a_length_is_refused():
     good = (0.5, "micrometer", "header")
-    with pytest.raises(FovCalibrationError, match="the Y pixel size: "):
+    with pytest.raises(FovCalibrationError, match="the Y pixel size 0.5 furlong"):
         recorded_fov_calibration(_sizes((0.5, "furlong", "header"), good))
     with pytest.raises(FovCalibrationError, match="give no X size"):
         recorded_fov_calibration({"Y": RecordedSize("Y", *good)})
@@ -201,3 +201,44 @@ def test_both_readers_say_the_same_of_every_pair_of_sources():
         assert found.status == ("length" if shape.status == "square" else shape.status), (y, x)
         assert shape.refused is (found.status == fov_calibration.PARTIAL), (y, x)
         assert (shape.reason, shape.square) == (found.reason, found.square), (y, x)
+
+
+@pytest.mark.parametrize("source", ["pixels", None, "unknown"])
+@pytest.mark.parametrize("unit", [None, "micrometer"])
+def test_a_value_on_an_axis_without_a_length_source_is_refused(source, unit):
+    """#819: the value was dropped without a word; ``pixel_shape`` refuses it."""
+    good = (0.5, "micrometer", "header")
+    for sizes in (_sizes((0.5, unit, source), good), _sizes(good, (0.5, unit, source))):
+        with pytest.raises(ValueError, match="has a value from source"):
+            pixel_shapes.pixel_shape(sizes)
+        with pytest.raises(FovCalibrationError, match="has a value from source"):
+            recorded_fov_calibration(sizes)
+
+
+def test_both_readers_agree_on_random_recorded_pairs():
+    """Same refusal or same answer for pairs the run could not record, fixed seed (#819)."""
+    import random
+
+    rng = random.Random(819)
+    for _ in range(300):
+        given = [
+            (
+                rng.choice([None, 0.5, 2.0]),
+                rng.choice([None, "micrometer", "nanometer", "furlong"]),
+                rng.choice(["header", "stated", "pixels", None, "unknown"]),
+            )
+            for _ in range(2)
+        ]
+        sizes = _sizes(*given)
+        try:
+            shape = pixel_shapes.pixel_shape(sizes)
+        except ValueError as error:
+            with pytest.raises(FovCalibrationError) as raised:
+                recorded_fov_calibration(sizes)
+            assert str(raised.value) == str(error), given
+        else:
+            found = recorded_fov_calibration(sizes)
+            assert (found.status, found.square) == (
+                "length" if shape.status in ("square", "not_square") else shape.status,
+                shape.square,
+            ), given
