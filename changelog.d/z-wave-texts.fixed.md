@@ -7,3 +7,5 @@
 - Documentation: the contract no longer says that a run with Z-stacks is refused by `fovs()`;
   `usage.md` names `declare-masks`; the troubleshooting page says to find out why a file changed
   before a run replaces the record (`RUN_FOLDER_STALE`).
+- The texts on what a later run reads name the two exceptions everywhere: after an upgrade every
+  image is read again, and kept Z-stacks are read on every run.

@@ -126,7 +126,7 @@ Google Drive is wiped when it disconnects (after some idle time, or after severa
   next to the experiment folder, is right when the experiment is on Drive.
 - Keep both there for every session. The output records where the images were read (their
   full path) and each image's size and modification time; a later run reuses the rows only
-  when the images are read from the same place. Do not copy the experiment to the runtime's
+  when the images are read from the same place, and not after an upgrade. Do not copy the experiment to the runtime's
   own disk to read it faster: the copy is lost when the runtime disconnects, and reading it
   from another place recomputes every row.
 
