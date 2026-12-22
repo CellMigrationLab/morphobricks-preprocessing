@@ -130,8 +130,7 @@ def test_a_plane_that_cannot_be_read_exits_1_with_its_message(tmp_path, capsys, 
         raise PlaneMemoryError("the plane needs 9 GiB; the limit is 2 GiB")
 
     # What RunInputs.read_plane raises when the plane does not fit the memory limit.
-    for name in ("he_tissue_mask", "preview_he_tissue_mask"):
-        monkeypatch.setattr(RunInputs, name, refuse)
+    monkeypatch.setattr(RunInputs, "read_plane", refuse)
     run = rgb_run(tmp_path)
     before = tree(run.masks_root)
     assert main(["tissue-mask", "--output", str(run.output_folder), "--to", "HETissue"]) == 1

@@ -213,7 +213,7 @@ def tissue_mask_command(args: argparse.Namespace) -> int:
         print(made.failed[1])
         if made.created_masks_folder is not None:
             print(f"The registered masks folder {made.masks_folder} remains in place.")
-        if made.written:
+        if 0 < len(made.written) < len(made.images):
             print(
                 f"The masks of {plural(len(made.written), 'earlier image')} remain available. "
                 "Complete the required masks before declaring this mask type."

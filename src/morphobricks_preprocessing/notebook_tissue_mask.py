@@ -424,6 +424,10 @@ class TissueMaskCard:
             self._update_button()
         if made.failed is not None:
             image, why = made.failed
+            if len(made.written) == len(made.images):  # a lineage line was lost meanwhile
+                title = "The masks were written, but some cannot be used."
+                self.status.value = ui.status("error", title, [in_card_words(why)])
+                return None
             self.status.value = ui.status(
                 "error",
                 f"No tissue mask was written for {image}.",

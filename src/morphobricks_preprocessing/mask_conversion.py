@@ -60,6 +60,7 @@ from .mask_lineage import (
     published_lines,
     read_written,
     roll_back_pending,
+    without_line,
 )
 from .mask_representation import CHECKED, file_status, predates_value_rule, read_checked
 from .masks import FOLDER, MaskFile
@@ -242,12 +243,15 @@ class _Source:
     fingerprint: Fingerprint
 
 
-def output_target(run: object, image: str, output_id: str, operation: str, writer: str) -> str:
+def output_target(
+    run: object, image: str, output_id: str, operation: str, writer: str, type_files: object = None
+) -> str:
     """Return a new mask's path after refusing an invalid or colliding output mask ID.
 
     The one rule of every helper that writes a mask into the masks folder (the conversions and
     the H&E tissue mask): the ID is valid, not declared, not a case variant of a declared one,
-    and its type folder holds only files ``writer`` wrote with ``operation``.
+    and its type folder holds only files ``writer`` wrote with ``operation``. ``type_files``
+    lists that folder for a batch of images (None: the run lists it now).
     """
     _check_output_id(output_id, "output mask ID")
     declared = run.description().masks
@@ -257,9 +261,8 @@ def output_target(run: object, image: str, output_id: str, operation: str, write
             "choose another ID: an output never replaces a declared mask"
         )
     _check_case_collision(output_id, declared)
-    lines = published_lines(run.masks_root, run.masks_root / output_id)
-    written = {line.output_path for line in lines if line.record["operation"] == operation}
-    foreign = [path for path in run._type_files(output_id) if path not in written]
+    listed = (type_files or run._type_files)(output_id)
+    foreign = without_line(run.masks_root, run.masks_root / output_id, listed, operation)
     if foreign:
         raise ValueError(
             f"The masks folder holds masks of the type {output_id!r} that {writer} did not "
@@ -445,14 +448,10 @@ class ConversionInputs:
         images = {entry.relative_path for entry in self.manifest.files}
         discovery = discover_experiment(self.experiment_root, self.output_folder)
         found = listed_masks(self.masks_root, discovery, images)  # a folder unlisted: refused
-        recorded = (self.manifest.masks or {}).get("files", ())
-        paths = {m.path for m in found if m.mask_type.casefold() == mask_type.casefold()}
-        paths.update(
-            m["path"]
-            for m in recorded
-            if m["source"] == FOLDER and m["type"].casefold() == mask_type.casefold()
-        )
-        return sorted(paths)
+        kind, masks = mask_type.casefold(), (self.manifest.masks or {}).get("files", ())
+        recorded = [m for m in masks if m["source"] == FOLDER and m["type"].casefold() == kind]
+        paths = {m.path for m in found if m.mask_type.casefold() == kind}
+        return sorted(paths.union(m["path"] for m in recorded))
 
     # Reading, records and publication ------------------------------------------------------
 

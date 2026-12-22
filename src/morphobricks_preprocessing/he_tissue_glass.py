@@ -66,6 +66,18 @@ def shows_glass(joint: np.ndarray) -> bool:
     return False
 
 
+class Warned:
+    """The ``warnings`` of a computed mask: its ``fractions`` and whether glass was found."""
+
+    fractions: Mapping[str, float]
+    glass_found: bool | None
+
+    @property
+    def warnings(self) -> tuple[str, ...]:
+        """What to look at before using the mask (:func:`tissue_warnings`)."""
+        return tissue_warnings(self.fractions, self.glass_found)
+
+
 def tissue_warnings(fractions: Mapping[str, float], glass: bool | None) -> tuple[str, ...]:
     """Return what to look at before using a mask, in plain sentences (none when all is well).
 

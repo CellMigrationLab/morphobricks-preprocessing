@@ -540,7 +540,9 @@ image is a Z-stack that you keep: no histogram is computed then). Settings:
 
 - **Images read at once.** **Auto** by default, on every route (the notebook, the command line
   and Python): as many images at once as the processors and the **Memory cap (GiB)** allow,
-  the cap half of the memory available when the run starts. Until you change the number or the
+  the cap half of the memory available when the run starts. Small images (fewer than 4 million
+  pixel values, all planes and channels) are read one at a time, which is faster, unless you set
+  the cap yourself. Until you change the number or the
   cap, the notebook shows a preview of that default and the run works it out itself when it
   starts, for the images it still has to read; it reads one image at a time when it cannot
   read the available memory or the cap cannot hold the largest of them, and says so
@@ -1461,7 +1463,9 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    again; the plan names any difference from the run now recorded.
    **Images read at once** (in Settings) is **Auto** by default: as many images at once as
    the CPUs allow and the **Memory cap (GiB)** fits (the command line's `--max-ram`), each in
-   its own thread. The cap starts at half of the memory the computer had available when the
+   its own thread. Small images (fewer than 4 million pixel values, all planes and channels) are
+   read one at a time, which is faster, unless you set the cap yourself.
+   The cap starts at half of the memory the computer had available when the
    notebook started (on Linux, also within the limit of its container), rounded down to
    0.1 GiB, and the line under it says the figure; change it if other programs need more or
    less, or set 0 for no cap. Every route has the same default (the command line's
@@ -1484,6 +1488,8 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    yourself are given to the run: an image that alone needs
    more than your cap stops the run before any pixel is read (`image_over_max_ram`): raise
    the cap or choose 1. The result says how many images were read at once.
+   The notebook still shows **Auto** for small images; the run then says "with images this small,
+   reading several at once is slower".
    After the run: its result with the link **Open the report in a new tab** (`report.html`,
    which shows the intensity checks and plots), and collapsed panels for the **intensity
    check limits**, **Compare groups** (pooled statistics and a distribution plot per condition, repeat or
@@ -1643,7 +1649,7 @@ continues.
 | `axes_x_before_y` | Error | The roles you confirmed put X before Y (for example a plain stack confirmed `TXY`). Reading them would transpose every plane, and nothing is ever read transposed. Save the images again with Y before X, or as OME-TIFF copies with Y before X (the `convert` command, Reference E); if the roles are wrong, correct them. |
 | `plain_stack_not_confirmed` | Error | Some images that do not name their axes (plain stacks) are new or changed since you confirmed the axis roles, so the confirmation does not cover them: a plain stack's roles are your statement about the images you checked, and are never applied to others. Check their roles with the preview and confirm them again (on the command line: give `--axes`). |
 | `missing_xy_axis`, `duplicate_axis_role` | Error | X/Y missing or a role used twice. Correct the axis roles. |
-| `unassigned_axis` | Error | A dimension with several planes has no role. Choose Z, C or T. |
+| `unassigned_axis` | Error (a warning in `check`) | A dimension with several planes has no role. Choose Z, C or T. When the image headers do not name it, `check` and `describe` print one `run` command for each role that fits: use the right one. |
 | `unsupported_axis` | Error | A position or tile dimension. Export each position separately. |
 | `z_stacks_not_chosen` | Error | Images have more than one depth slice (Z-stacks) and no choice was made; every such image is named with its number of slices. Keep them as volumes (`--keep-z-stacks`, `RunMode(keep_z_stacks=True)`), for tools that analyse volumes. Or make 2-D projected copies first (`convert EXPERIMENT --to FOLDER --axes ROLES --project max|mean|sum`; the originals are only read) and run on the copies; or exclude the images. A Z axis of one slice is accepted. Found from the header's Z axis, and again from the axis roles you confirm (a plain stack given a Z role). |
 | `plane_over_memory_limit` | Error | A plane cannot be read within the memory limit, not even in blocks (for example, it is stored compressed in one piece). Raise the limit, or save the images again as tiled or uncompressed TIFF files or as OME-Zarr with smaller chunks. |
@@ -1670,7 +1676,7 @@ continues.
 | `conversion_work_folder_unowned` | Error | `convert`: the folder for the copies holds `.mbconv` (or `.morphobricks-conversion.partial`, its earlier name), the name of the folder a conversion writes its copies in, but not as a conversion leaves it: its owner file is missing or not well formed, or it holds something else than that file and the folder `files`. An owner file of NUL bytes only is named as unreadable, possibly left by a power loss, so ownership cannot be proven. Nothing is removed or written. Move or remove it yourself, or choose a new, empty folder. |
 | `conversion_work_folder_not_removed` | Error | `convert`: the folder for the copies holds the work folder of a conversion that was stopped, and it cannot be removed: a file in it may be open in another program (an antivirus, or a sync client such as OneDrive). Nothing is written, and the work folder is named. Close those programs or wait, then convert again; or remove the work folder yourself. |
 | `copy_folder_not_empty` | Error | `convert`: the folder for the copies holds files and no conversion record. Nothing is overwritten; choose a new or empty folder. When the folder also holds the work folder of a stopped conversion, the message says the files named may be copies it had moved into place when it was interrupted: remove them, then convert again. |
-| `copy_differs` | Error | `convert`: images in the folder of copies differ from the copies this conversion would write (an original changed, other roles, a copy changed, an image no longer in the experiment), or the folder holds copies of another experiment. Nothing is overwritten; convert into a new folder, or remove those copies first. |
+| `copy_differs` | Error | `convert`: images in the folder of copies differ from the copies this conversion would write (an original changed, other roles, a copy changed, an image no longer in the experiment, or the copies were made by an earlier version of preprocessing, which did not keep the name of a single channel), or the folder holds copies of another experiment. Nothing is overwritten. Results already made from these copies stay usable if the copies themselves were not changed. To convert again, convert into a new, empty folder, then describe the new copies and run preprocessing on them. |
 | `cannot_convert_pixel_type` | Error | `convert`: images of 64-bit integers cannot be saved as OME-TIFF, and pixel values are never changed to fit. Save them again with named axes in a 32-bit type if their values fit, or correct the roles. |
 | `nothing_to_project` | Error | `convert` with a projection: no image has a depth axis (Z) under the roles you gave. Check the stored axis order: Z must be the axis of the slices of a stack. If these images have no depth dimension, omit `--project`. Nothing was written. |
 | `projection_z_range_outside` | Error | `convert` with a projection: the slice range does not fit every image; the shorter images are named. Give a range every image has, or leave it out. |

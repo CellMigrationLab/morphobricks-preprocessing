@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import html
 import re
+from functools import partial
 
 import numpy as np
 import pytest
@@ -46,9 +47,8 @@ HOW = {"white": True, "tile": 4096, "sub_window": 1024}
 
 def slide_plan(workers=1, limit=DEFAULT_MEMORY_LIMIT, inspection=126 * MIB):
     reads = {**READS, "inspection": inspection, "image": "slide.svs"}
-    return fitted_plan(
-        SLIDE, {"background": 1002}, workers=workers, reads=reads, memory_limit=limit, **HOW
-    )
+    planned = partial(tiled_plan, SLIDE, {"background": 1002}, memory_limit=limit, **HOW)
+    return fitted_plan(planned, workers, reads)
 
 
 # The memory -------------------------------------------------------------------------------------
@@ -132,10 +132,11 @@ def test_the_command_says_what_it_used(tmp_path, capsys, monkeypatch):
     args = ["tissue-mask", "--output", str(run.output_folder), "--route", "tiled"]
     assert main([*args, "--to", "HET", "--workers", "3"]) == 0
     assert "computed on the tiled route with 3 workers" in capsys.readouterr().out
-    real = route_module.fitted_plan
-    monkeypatch.setattr(
-        route_module, "fitted_plan",
-        lambda *a, **k: real(*a, **{**k, "memory_limit": real(*a, **k).memory_estimate - 1}),
+    real, asked = route_module.tiled_plan, []
+    monkeypatch.setattr(  # one byte under what was asked for
+        route_module, "tiled_plan",
+        lambda *a, **k: real(*a, **{**k, "memory_limit": asked[0]})
+        if asked.append(real(*a, **k).memory_estimate - 1) is None else None,
     )  # fmt: skip
     assert main([*args, "--to", "HET2", "--workers", "3"]) == 0
     printed = capsys.readouterr().out

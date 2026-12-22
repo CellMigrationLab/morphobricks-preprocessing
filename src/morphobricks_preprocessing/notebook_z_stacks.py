@@ -68,6 +68,7 @@ class _ZStackChoice:
         self._z_adopting = False
         self._z_taken_over = False  # the choice shown is the earlier run's
         self._z_shown: tuple | None = None
+        self._z_costed: tuple | None = None  # the folder check, review and depths of the estimate
         self._tool_checked: tuple[object, tuple, tuple] | None = None
         self.z_choice = widgets.RadioButtons(
             options=CHOICES, value=None, layout=widgets.Layout(width="99%")
@@ -154,6 +155,19 @@ class _ZStackChoice:
         if self._z_taken_over:
             self.z_found.value += f"<div>{TAKEN_OVER}</div>"
         self._list_next_tools()
+        self._z_costed = (self.preflight, review, depths)
+        self._refresh_z_estimate()
+        self.next_tool_status.value = self._next_tool_html()
+
+    def _refresh_z_estimate(self) -> None:
+        """Say what reading the kept stacks takes with the settings now shown, at once.
+
+        Also called when a setting changes: checking the content reads every file more often.
+        """
+        costed = getattr(self, "_z_costed", None)  # an embedding tool may build no Axes step
+        if costed is None or costed[0] is not self.preflight:
+            return
+        _, review, depths = costed
         limit = self._memory_limit()
         verify = self.verify_content.value
         key = (self._z_check, self.mapping, tuple(depths), limit, verify)
@@ -161,7 +175,6 @@ class _ZStackChoice:
             cost = reading_cost(self.preflight, review, depths, limit, verify_content=verify)
             self.z_estimate.value = cost_html(*cost)
             self._z_shown = key
-        self.next_tool_status.value = self._next_tool_html()
 
     # The next tool ---------------------------------------------------------------------------
 

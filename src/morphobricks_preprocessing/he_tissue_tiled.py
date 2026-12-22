@@ -43,9 +43,8 @@ from the rule record and the plane's header before any pixel is read; the execut
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from functools import partial
 from typing import Any
 
 from .he_tissue_rule import (
@@ -378,24 +377,17 @@ def tiled_plan(
 
 
 def fitted_plan(
-    shape: tuple[int, int],
-    halos: Mapping[str, int],
-    *,
-    white: bool,
-    tile: int,
-    sub_window: int,
-    workers: int,
-    reads: Mapping[str, int],
-    memory_limit: int,
+    planned: Callable[..., TiledPlan], workers: int, reads: Mapping[str, int]
 ) -> TiledPlan:
-    """Return the plan within ``memory_limit``, or refuse it (TM8 b); the mask is the same.
+    """Return the plan within its memory limit, or refuse it (TM8 b); the mask is the same.
 
-    A plan (:func:`tiled_plan`, its arguments) over the budget is made to fit by two things that
-    change the time only: the source reader's cache is made smaller, down to a quarter of
-    ``reads["cache"]`` (less, and every worker decodes the same pieces again and again); then one
-    worker fewer is tried, again from the full cache. The last worker may go without a cache. The
-    budget, the tiles and the pictures asked for are never changed. The plan records what was
-    asked (``workers_asked``, ``cache_asked``).
+    ``planned(workers=..., reads=...)`` is :func:`tiled_plan` with its other arguments given. A
+    plan over the budget is made to fit by two things that change the time only: the source
+    reader's cache is made smaller, down to a quarter of ``reads["cache"]`` (less, and every
+    worker decodes the same pieces again and again); then one worker fewer is tried, again from
+    the full cache. The last worker may go without a cache. The budget, the tiles and the
+    pictures asked for are never changed. The plan records what was asked (``workers_asked``,
+    ``cache_asked``).
 
     Raises
     ------
@@ -404,12 +396,10 @@ def fitted_plan(
         ``--memory-limit`` to type.
     """
     asked = reads["cache"]
-    planned = partial(tiled_plan, shape, halos, white=white, tile=tile, sub_window=sub_window,
-                      memory_limit=memory_limit)  # fmt: skip
     for count in range(workers, 0, -1):
         plan = planned(workers=count, reads=reads)
         least = min(asked, 1 if count == 1 else math.ceil(asked / 4))
-        cache = min(asked, asked - (plan.memory_estimate - memory_limit))
+        cache = min(asked, asked - (plan.memory_estimate - plan.memory_limit))
         if cache >= least:
             plan = planned(workers=count, reads={**reads, "cache": cache})
             return replace(plan, workers_asked=workers, cache_asked=asked)
@@ -420,8 +410,8 @@ def fitted_plan(
         "memory",
         image=reads.get("image", "the image"),
         detail=f"it needs {in_mib(need)} with one worker and no read cache, over the memory limit "
-        f"of {in_mib(memory_limit)}: {terms}; tiles stay {plan.tile} px, never made smaller to fit",
-        advice=_advice(need, memory_limit, plan.parts["inspection"]),
+        f"of {in_mib(plan.memory_limit)}: {terms}; tiles stay {plan.tile} px",
+        advice=_advice(need, plan.memory_limit, plan.parts["inspection"]),
     )
 
 
