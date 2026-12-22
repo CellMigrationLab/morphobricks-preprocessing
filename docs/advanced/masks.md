@@ -415,8 +415,9 @@ as "every image". Use `HETissue` as a region in the next tool, never as cells.
 Cellpose segmentation has no command-line route: use Python, or the notebooks
 [`MorphoBricks_Cellpose.ipynb`](../../notebooks/MorphoBricks_Cellpose.ipynb) and
 [`MorphoBricks_Preprocessing_Cellpose.ipynb`](../../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
-Cellpose 4.2.1.1 must be installed (the notebook's *Install Cellpose*, or yourself), and the
-model's weights are downloaded by Cellpose the first time it is used.
+Cellpose 4.2.1.1 must be installed (the notebook's *Install Cellpose*, or yourself).
+Preprocessing downloads the weights of a built-in model the first time you use it and checks
+them ([details](user_guide.md#reference-b-cellpose-in-detail)).
 
 This example starts from the registered dataset `layouts` of
 [different channel layouts](describe-your-experiment.md#different-channel-layouts-strict-answers),
