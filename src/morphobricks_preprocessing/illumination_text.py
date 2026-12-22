@@ -47,6 +47,13 @@ NOTHING = (
     "Nothing found: no fixed shadow, and no corner more than 20 % darker than the centre, in what "
     "was assessed."
 )
+MEANING = (
+    "Cells at a dark place look dimmer than they are, so part of the difference between cells is "
+    "their place in the image. A camera offset hides part of it: the true loss can be larger.",
+    "Dirt in the light path or the lens gives this. So does a sample that always lies at the "
+    "same place in the image (a pattern, a spheroid, a well edge).",
+)
+"""What a finding means, the same for every repeat."""
 WHAT_TO_DO = (
     "Look at the picture, then at a few images, to see whether the pattern is real.",
     "Clean the light path (camera window, filters, objective) before the next acquisition.",
@@ -109,19 +116,11 @@ def _observation(group: str, entries: Sequence[Mapping], repeats: int) -> Observ
             f"The light is uneven in {_names([entry['channel'] for entry in uneven])}: the "
             f"darkest corner has {span} times the brightness of the centre."
         )
-    sentences.append(
-        "Cells there look dimmer than they are, so part of the difference between cells is "
-        "their place in the image. A camera offset hides part of it: the true loss can be larger."
-    )
     if shadows and repeats > 1:
         sentences.append(
             "The images are grouped by biological repeat, so this shadow and the repeat cannot "
             "be told apart: a difference between repeats can come from the light."
         )
-    sentences.append(
-        "Dirt in the light path or the lens gives this. So does a sample that always lies at the "
-        "same place in the image (a pattern, a spheroid, a well edge)."
-    )
     title = "A fixed shadow in the images" if shadows else "Uneven light"
     shown = next((entry for entry in entries if "picture" in entry), None)
     return Observation(
@@ -174,6 +173,7 @@ def light_lines(data: Mapping) -> list[str]:
         lines.append(f"  {observation.title}")
         lines.extend(f"    {sentence}" for sentence in observation.sentences)
     if told:
+        lines.extend(f"  {sentence}" for sentence in MEANING)
         lines.extend(f"  To do: {step}" for step in WHAT_TO_DO)
     elif assessed:
         lines.append(f"  {NOTHING}")
@@ -181,6 +181,7 @@ def light_lines(data: Mapping) -> list[str]:
 
 
 __all__ = [
+    "MEANING",
     "NOTHING",
     "NOT_IN_RUN",
     "Observation",

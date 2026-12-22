@@ -11,6 +11,7 @@ from collections.abc import Mapping
 
 from .illumination import FIELD
 from .illumination_text import (
+    MEANING,
     NOT_IN_RUN,
     NOTHING,
     WHAT_TO_DO,
@@ -51,6 +52,7 @@ def _body(light: Mapping) -> str:
             body += _picture(told.picture, told.group, told.picture_channel)
         body += "".join(f"<p>{esc(sentence)}</p>" for sentence in told.sentences)
     if found:
+        body += "".join(f"<p>{esc(sentence)}</p>" for sentence in MEANING)
         body += "<p><strong>What to do</strong></p><ol>"
         body += "".join(f"<li>{esc(step)}</li>" for step in WHAT_TO_DO) + "</ol>"
     elif any("shadow" in entry for entry in light["groups"]):
