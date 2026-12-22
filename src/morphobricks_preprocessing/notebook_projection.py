@@ -47,6 +47,7 @@ from .notebook_z_stacks import INTRO as Z_INTRO
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, ZARR_COPY_SUFFIX
 from .projection import COPY_FOLDER_PREFIX, METHODS, Projection
 from .validation import plural
+from .z_stack_service import PROJECTED_WITH_STACKS, common_slices
 
 CHOOSE = "— choose a method —"
 METHOD_OPTIONS = [
@@ -223,7 +224,8 @@ class _ProjectionCard(_ZStackChoice):
             return
         self._forget_projection_of_another_check()
         depths = self._stack_depths(review)
-        offered = bool(depths) and self.confirmed_mapping is None
+        clash = any(i.code == PROJECTED_WITH_STACKS for i in getattr(review, "issues", ()))
+        offered = bool(depths) and self.confirmed_mapping is None and not clash
         ui.set_visible(self.projection_card, offered)
         flatten = self.z_choice.value == FLATTEN
         ui.set_visible(self.projection_box, flatten)
@@ -235,7 +237,7 @@ class _ProjectionCard(_ZStackChoice):
         if not offered:
             return
         self._refresh_z_choice(review, depths)
-        slices = self._stack_slices(review)
+        slices = common_slices(self.preflight, review)  # each image under its own roles (#436)
         if slices != self._z_slices:
             self._z_slices = slices
             for box, value in ((self.projection_first, 0), (self.projection_last, slices - 1)):
@@ -257,25 +259,6 @@ class _ProjectionCard(_ZStackChoice):
         self._projection_check = check
         self.projection_method.value = ""
         self._z_slices = 0  # the slices are set again to the whole stack below
-
-    def _stack_slices(self, review: object) -> int:
-        """Return the smallest number of depth slices among the images, under the roles shown.
-
-        Each image is counted under its own mapping (``review.file_mappings``), the one the
-        conversion projects it with (issue #436): an image that leaves out a length-1 axis
-        (``ZYX`` beside ``ZCYX``) counts its own Z, and an image without a Z role counts one
-        slice. Excluded images are not among the headers. An image the roles do not fit has
-        no mapping; the axis check names it, and the conversion refuses it.
-        """
-        mappings = getattr(review, "file_mappings", None) or {}
-        sizes = []
-        for f in self.preflight.metadata.files:
-            mapping = mappings.get(f.relative_path)
-            if mapping is None:
-                continue
-            dim = mapping.index_of("Z")
-            sizes.append(1 if dim is None else int(f.shape[dim]))
-        return min(sizes, default=1)
 
     def _projection_changed(self) -> None:
         """Say where the copies go and what still stops the click; clear an earlier look."""

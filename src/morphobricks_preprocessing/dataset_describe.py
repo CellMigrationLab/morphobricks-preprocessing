@@ -35,7 +35,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .axes import AxisMapping
+from .axes import AxisMapping, prefill_experiment_mapping
+from .axis_review import review_axes
 from .consumer_describe import describe_gate, gated, rechecked
 from .consumer_request import BundledManifests, ConsumerRequest, request_from
 from .dataset_scan import DatasetScan, id_list, require_bool
@@ -47,6 +48,7 @@ from .draft_answers import DraftAnswers, UnitKey, description_from_draft
 from .fast_answers import fast_answers, tagged_unit
 from .metadata import inspect_images
 from .physical_check import check_physical
+from .run.check_step import missing_answered
 from .run.description_file import Publication, publish_description
 from .run.description_run import without_global_channel_checks
 from .validation import ValidationIssue
@@ -249,7 +251,8 @@ def tagged_headers(scan: DatasetScan, draft: Draft) -> tuple:
     """
     key = tagged_unit(draft)
     images = [image for image in scan.discovery.images if image not in scan.excluded]
-    inspected = inspect_images(scan.discovery.root, images)
+    # Describing asks for no choice about Z-stacks: the run does (ADR 0010 VZ1, VZ32).
+    inspected = inspect_images(scan.discovery.root, images, allow_z=True)
     units = {image: leaf.labels for leaf in scan.discovery.leaves for image in leaf.images}
     tagged = next(
         (m for m in inspected.files if key is not None and units.get(m.relative_path) == key),
@@ -267,6 +270,7 @@ def describe_fast(
     consumer: ConsumerRequest | str | None = None,
     consumer_manifests: BundledManifests = (),
     no_consumer: bool = False,
+    missing_as_singleton: bool = False,
 ) -> DatasetDescription:
     """Check fast-mode statements against the dataset; publish them only with ``publish``.
 
@@ -275,6 +279,8 @@ def describe_fast(
     ``consumer`` (an ID, or a :class:`.consumer_request.ConsumerRequest`),
     ``consumer_manifests`` and ``no_consumer``: the consumer the description is checked for
     (Spec ADR 0009, O7), with the roles the headers name; a refused check publishes nothing.
+    ``missing_as_singleton``: the user's answer that an image lacking some of the axes has one
+    plane along them, judged by the roles the headers suggest, as ``check`` does.
     """
     if not isinstance(consumer, ConsumerRequest):
         consumer = request_from(consumer, consumer_manifests, no_consumer=no_consumer)
@@ -303,7 +309,14 @@ def describe_fast(
         blockers.insert(0, "give the image type of the list (--image-type)")
     if answers is None or blockers:
         return replace(base, blockers=tuple(blockers))
-    refused = [i for i in without_global_channel_checks(inspected.issues) if i.is_error]
+    found = inspected.issues
+    suggested = prefill_experiment_mapping(inspected) if missing_as_singleton else None
+    if suggested is not None:
+        found = missing_answered(
+            found,
+            review_axes(inspected, suggested, missing_as_singleton=True, keep_z_stacks=True),
+        )
+    refused = [i for i in without_global_channel_checks(found) if i.is_error]
     if refused:  # an image whose header cannot be read is never published unchecked
         return replace(base, answers=answers, issues=tuple(refused))
     gate = (consumer, statements.image_type)
@@ -364,10 +377,12 @@ def describe_dataset(
     answers
         :class:`FastStatements` (a new fast-mode description) or the strict
         :class:`.draft_answers.DraftAnswers`.
-    axes, missing_as_singleton
-        Strict answers only: the axis roles the user confirmed for every image, and whether
-        images lacking some axes have one plane along them. Without ``axes`` nothing can be
-        published and :attr:`DatasetDescription.suggested_axes` holds the headers' suggestion.
+    axes
+        Strict answers only: the axis roles the user confirmed for every image. Without them
+        nothing can be published and :attr:`DatasetDescription.suggested_axes` holds the
+        headers' suggestion.
+    missing_as_singleton
+        Whether images lacking some axes have one plane along them.
     removals
         Strict answers only: the user's :class:`.description_removal.Removal` of each group of
         folders gone from a published description (:attr:`.dataset_scan.DatasetScan.removals`).
@@ -440,11 +455,13 @@ def _answered(
     publish: bool,
 ) -> DatasetDescription:
     """Check fast or strict answers (``strict``: axes, singleton, removals, day); publish them."""
+    axes, missing, removals, day = strict
     if isinstance(answers, FastStatements):
-        return describe_fast(scan, answers, publish=publish, consumer=consumer)
+        return describe_fast(
+            scan, answers, publish=publish, consumer=consumer, missing_as_singleton=missing
+        )
     from .dataset_strict import describe_strict
 
-    axes, missing, removals, day = strict
     return describe_strict(
         scan, answers, axes, missing, removals, recorded_on=day, publish=publish, consumer=consumer
     )

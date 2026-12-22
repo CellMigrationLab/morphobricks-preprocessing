@@ -13,6 +13,7 @@ import base64
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 
+from .manifest_volume import VOLUME
 from .report_kit import esc
 from .report_page_data import calibrated
 from .report_page_model import PageInputs, Picture, repeat_ids
@@ -24,6 +25,7 @@ NOTE_CODES = frozenset(
 """Run warnings the page shows as notes: they say how a file was read, and nothing is wrong."""
 NAMED_AT_MOST = 6
 """Conditions named in one sentence at most."""
+NOT_COMPUTED = "Histograms, normalization and image quality measures are not computed for Z-stacks."
 
 
 def repeats_by_condition(inputs: PageInputs) -> dict[str, set[str]]:
@@ -59,6 +61,17 @@ def design_text(inputs: PageInputs) -> str:
     return (
         f"{plural(len(found), 'condition')}, {sizes[0]} to {sizes[-1]} biological repeats in each"
     )
+
+
+def left_out_note(inputs: PageInputs) -> str:
+    """Return what the pages' statistics leave out: the run's Z-stacks; empty without one."""
+    files = inputs.manifest.files
+    stacks = sum(f.image_kind == VOLUME for f in files)
+    if not stacks:
+        return ""
+    if stacks == len(files):
+        return f"{NOT_COMPUTED} Every image of this run is a Z-stack, so nothing is shown here."
+    return f"Plane images only; {plural(stacks, 'Z-stack')} not included. {NOT_COMPUTED}"
 
 
 def comparison_text(inputs: PageInputs) -> str:

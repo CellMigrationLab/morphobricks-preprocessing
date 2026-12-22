@@ -576,6 +576,10 @@ def _number(value: float | None) -> str:
 
 def rebuild_line(result: RunResult) -> str:
     """Say why no earlier row was kept; a resumed run names the rows it resumed (F11)."""
+    if not result.plane_count:  # Z-stacks only: the run makes no row
+        kept = plural(len(result.resumed), "image")
+        some = f" ({kept} by the interrupted run, not again)" if result.resumed else ""
+        return f"Every plane was read{some} because {result.rebuild_reason}."
     if result.resumed:
         return (
             f"No earlier run's rows were kept because {result.rebuild_reason}; the rows "

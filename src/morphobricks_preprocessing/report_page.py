@@ -19,7 +19,7 @@ from .discovery_report import REPORT_HTML_FILENAME
 from .manifest_volume import VOLUME
 from .report_kit import card, chip, esc, fold, json_island, page_html, row_html
 from .report_page_actions import action_card, actions, picture_html, todo_card
-from .report_page_design import comparison_text
+from .report_page_design import comparison_text, left_out_note
 from .report_page_findings import shared_shifts, standing_out
 from .report_page_model import PageInputs
 from .report_page_more import (
@@ -97,17 +97,19 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
         found.append((*stacks[:2], _overview(*stacks)))
     intensity = inputs.findings.intensity
     if intensity is not None and intensity.summaries:
-        shifts = shared_shifts(inputs, intensity)
+        shifts, left_out = shared_shifts(inputs, intensity), left_out_note(inputs)
+        left_out = f" {left_out}" if left_out else ""
         if folds := fold_map(inputs, intensity):
             title = "How far do the repeats differ?"
             intro = "Each square compares the biological repeats of one condition in one channel."
+            intro += left_out
             found.append(("repeat-map", title, _overview("repeat-map", title, intro, folds)))
         measured = {s.channel: s.statistic for s in reversed(shifts)}
-        title = "Every image on one map"
+        title = f"Every {'plane image' if left_out else 'image'} on one map"
         intro = (
             "One square per image, coloured against the middle image of its condition. A dim or "
             "bright repeat shows as a block, a single odd image as one square. Conditions are "
-            "not compared with each other."
+            "not compared with each other." + left_out
         )
         squares = image_map(inputs, intensity, measured, shifts[0].channel if shifts else None)
         found.append(("image-map", title, _overview("image-map", title, intro, squares)))

@@ -17,6 +17,7 @@ from morphobricks_preprocessing import report_page_volume_pictures as pictures
 from morphobricks_preprocessing.consumer_request import ConsumerRequest
 from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.preview_render import png_bytes, png_pixels
+from morphobricks_preprocessing.recorded_sizes import STATED, RecordedSize
 from morphobricks_preprocessing.report_page_model import (
     RUN,
     Findings,
@@ -24,6 +25,8 @@ from morphobricks_preprocessing.report_page_model import (
     MaskPage,
     PageInputs,
 )
+from morphobricks_preprocessing.report_page_pictures import MAX_PNG, MAX_TOTAL_PNG
+from morphobricks_preprocessing.report_page_sections import Section
 from morphobricks_preprocessing.run import report_step
 from morphobricks_preprocessing.run.modes import RunMode
 from volume_tree import CALIBRATED, write_ome
@@ -96,6 +99,8 @@ def test_a_section_made_from_the_tables_never_says_no_warnings(two_stacks):
         assert report_page_volumes.NOT_COMPUTED in section(page, key)
     assert "No warnings" not in section(page, "images")
     assert "not compared" not in section(page, "repeats")
+    assert report_page_volumes.NOT_COMPUTED in section(page, "conditions")
+    assert "has no rows" not in text(page)
     assert "plane_histograms.parquet" not in section(page, "provenance")
 
 
@@ -140,6 +145,34 @@ def test_a_z_step_that_is_not_known_is_asked_for_in_plain_words(tmp_path):
     assert "Z step missing for 2 Z-stacks" in told
 
 
+def test_a_z_step_missing_for_some_stacks_has_one_card(tmp_path):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    write_ome(root / A, stack((3, 16, 16)), "ZYX", **SQUARE)
+    write_ome(root / B, stack((3, 16, 16)), "ZYX", **NO_Z)
+    mode = RunMode("restart", workers=1, keep_z_stacks=True)
+    assert run_described(root, AxisMapping("ZYX", "ZYX"), output_folder=out, mode=mode).written
+    codes = {i["code"] for i in read_manifest(out / "run_manifest.json").checks}
+    page = (out / "report.html").read_text(encoding="utf-8")
+    told = text(page)
+    assert "Give the Z step: 1 of 2 Z-stacks has none" in told, codes
+    assert "Before you analyse: 1 thing to look at" in told
+
+
+def test_the_repeat_map_says_the_stacks_it_leaves_out(tmp_path):
+    images = {A: stack((3, 64, 64))}
+    for repeat in (1, 2):
+        images[f"ctrl/rep{repeat}/p.ome.tif"] = repeat * 10 + stack((1, 64, 64), repeat)
+    _, page = page_of(tmp_path, images)
+    start = page.index('id="repeat-map"')
+    assert "1 Z-stack not included" in text(page[start : page.index("</section>", start)])
+
+
+def test_every_channel_of_a_stack_is_counted(tmp_path):
+    _, page = page_of(tmp_path, {A: stack((2, 3, 16, 16))}, "CZYX")
+    assert "planes read: 6" in section(page, "stacks")
+    assert f"{A} 3 0.7 micrometer image file 1 2 6 4 shown" in section(page, "stacks")
+
+
 def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
     images = {A: stack((3, 16, 16)), "ctrl/rep2/c.ome.tif": stack((1, 16, 16))}
     _, page = page_of(tmp_path, images)
@@ -149,6 +182,11 @@ def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
     for key in ("repeats", "images", "qc", "identity"):
         assert "Plane images only; 1 Z-stack not included." in section(page, key)
         assert "No warnings" not in section(page, key)
+    left_out = "1 Z-stack not included"
+    assert left_out in section(page, "conditions")
+    assert "Every plane image on one map" in told and "Every image on one map" not in told
+    start = page.index('id="image-map"')
+    assert left_out in text(page[start : page.index("</section>", start)])
     fields = page[page.index('id="fields"') : page.index('id="details"')]
     assert fields.count(IMAGE) == 1 and "c.ome.tif" in fields  # the stack has its own pictures
 
@@ -221,6 +259,44 @@ def test_a_picture_over_its_size_is_shown_smaller_and_says_so():
     assert len(small) <= 20_000 and f"{width} × {height} pixels" in note
 
 
+def noisy(channels, side=512):
+    """Return a Z-stack whose pictures cannot be compressed: a plane and a maximum per channel."""
+    png = png_bytes(np.random.default_rng(side).integers(0, 255, (side, side)).astype(np.uint8))
+    made = [
+        SimpleNamespace(kind=kind, channel=c, label=f"{kind} {c}", png=png)
+        for c in range(channels)
+        for kind in ("plane", "maximum")
+    ]
+    return SimpleNamespace(evidence={}, pictures=tuple(made), pictures_left_out=None)
+
+
+@pytest.mark.parametrize(
+    ("conditions", "stacks", "channels", "least"), [(4, 3, 3, 12), (4, 3, 4, 12), (2, 40, 1, 60)]
+)
+def test_more_stacks_get_smaller_pictures(conditions, stacks, channels, least):
+    files = []
+    for i in range(conditions * stacks):
+        made = entry(f"{i:03}.tif", f"c{i % conditions}")
+        made.channel_ids = tuple("ABCD"[:channels])
+        files.append(made)
+    volume, names = noisy(channels), [f.relative_path for f in files]
+    limits = (MAX_PNG, MAX_TOTAL_PNG)
+    found = pictures.run_pictures(inputs_of(files), dict.fromkeys(names, volume), limits)
+    shown = {p.path for p in found.stacks.pictures}
+    assert len(shown) >= min(least, len(files))
+    assert {f.labels[0] for f in files if f.relative_path in shown} == {
+        f"c{i}" for i in range(conditions)
+    }
+    assert sum(len(p.png) for p in found.pictures.values()) <= MAX_TOTAL_PNG
+
+
+def test_every_condition_has_a_stack_when_there_are_many():
+    files = [entry(f"{i:03}.tif", f"c{i // 2}") for i in range(200)]
+    found = {f.relative_path: noisy(1, 256) for f in files}
+    made = pictures.run_pictures(inputs_of(files), found, (MAX_PNG, MAX_TOTAL_PNG))
+    assert {p.path for p in made.stacks.pictures} >= {f"{i:03}.tif" for i in range(0, 200, 2)}
+
+
 def test_stored_parts_of_an_ome_zarr_image_are_told():
     chunks = {"expected": 8, "present": 6, "fill_value": 0}
     made = pictures.run_pictures(
@@ -245,8 +321,26 @@ def test_a_picture_with_a_refused_mask_is_not_kept_and_a_foreign_page_is_not_use
     refused = pictures.kept_pictures(replace(asked, masks=MaskPage(files=(state,))), page)
     plane, maximum = refused.pictures.values()
     assert plane.png is None and plane.reason == pictures.MASK_CHANGED and maximum.png
+    state = replace(state, state="valid", changed=True)  # another file since the run
+    changed = pictures.kept_pictures(replace(asked, masks=MaskPage(files=(state,))), page)
+    plane, maximum = changed.pictures.values()
+    assert plane.png is None and plane.reason == pictures.MASK_CHANGED and maximum.png
     other = pictures.kept_pictures(replace(asked, manifest_sha256="b" * 64), page)
     assert other.stacks.note == pictures.GONE and not other.pictures
+
+
+def test_a_section_without_a_warning_is_not_green_when_stacks_are_left_out():
+    plane = entry("p.tif")
+    plane.image_kind = "plane"
+    green = Section("qc", "Image QC", ("ok",), "No warnings", "", "")
+    (told,) = report_page_volumes.without_statistics(inputs_of([entry("a.tif"), plane]), [green])
+    assert told.chips == ("partial",)
+
+
+def test_a_z_step_you_stated_is_told_from_the_files_own():
+    stack = entry("a.tif")
+    stack.pixel_sizes = (RecordedSize("Z", 0.5, "micrometer", STATED),)
+    assert report_page_volumes._z_step(stack) == ("0.5 micrometer", "stated by you")
 
 
 def test_pixels_of_a_written_png_are_read_back_and_another_png_is_refused():
