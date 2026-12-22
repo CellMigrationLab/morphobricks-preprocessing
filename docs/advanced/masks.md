@@ -163,7 +163,7 @@ wf.register_masks(out, kinds, masks_folder="my_masks")  # updates morphobricks.t
 plan = mp.plan_preprocessing("my_experiment", masks_folder="my_masks")
 if not plan.ready:
     raise SystemExit("; ".join(plan.problems))
-result = mp.preprocess_dataset(plan)  # records the masks; reuses the histograms, except after an upgrade
+result = mp.preprocess_dataset(plan)  # the masks; histograms are reused, except after an upgrade
 if not result.written:
     raise SystemExit(f"Not written: {[issue.code for issue in result.issues]}")
 
