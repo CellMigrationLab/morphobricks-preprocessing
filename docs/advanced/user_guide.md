@@ -1307,7 +1307,9 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    reordered or guessed, and the description is not saved while any acquisition is listed. An
    acquisition changed from colour (RGB) to separate channels is listed too, until you confirm
    its channels: Submit does it when its header names fit the row by themselves, else use the
-   override. An acquisition whose own images disagree is in no row and is listed at Submit. **Saved tags**
+   override. When the experiment was saved with one image type for every folder, another type
+   cannot be saved over it: *Check and save* says so, keeps your draft and says what to do. An
+   acquisition whose own images disagree is in no row and is listed at Submit. **Saved tags**
    then shows what every acquisition holds; to change them, change the rows and Submit again.
    A row filled from your choice in a broader row says so ("check it before Submit"); a row
    whose acquisitions already hold one saved list shows that list instead ("as saved"). With
