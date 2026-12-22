@@ -190,8 +190,9 @@ def convert_experiment(
         where they would be read as masks, nor hold it (``copy_folder_overlaps_masks``).
         Unknown here, a run refuses a masks folder holding copies (``copies_inside_masks``).
         With ``projection`` it is also scanned, from the headers, for masks with depth
-        slices (``projection_masks_3d``), which stop the projection, as do masks of the
-        images to project that could not be looked at (``projection_masks_unverified``).
+        slices (the warning ``projection_masks_3d``: they are not carried) and for masks of
+        the images to project that could not be looked at, which stop the projection
+        (``projection_masks_unverified``).
     projection
         Write every image as a 2-D projection of its Z-stack (:class:`.projection.Projection`:
         a method, no default, and an optional slice range for the whole experiment) instead

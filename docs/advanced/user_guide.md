@@ -109,8 +109,8 @@ particular:
   message. The one refusal the route test compares is the refusal of an undescribed folder
   (`A_DESCRIPTION_REQUIRED`).
 
-This guide does not claim that results are numerically identical beyond what those two tests
-compare.
+This guide does not claim that results are numerically identical beyond what those four
+tests compare.
 
 ## 2. Before you start
 
@@ -604,8 +604,8 @@ the final message says the table was written.
 
 ## 11. Optional: Cellpose (cells 4 and 5)
 
-Cellpose is available in the notebooks only. There is no command line for it. Python has
-`workflow.segment_dataset`. The combined notebook has two more cells after the app.
+Cellpose is available in the notebooks and in Python (`workflow.segment_dataset`). There is no
+command line for it. The combined notebook has two more cells after the app.
 
 **Prerequisites:** a finished run (step 7). Cellpose 4.2.1.1 and PyTorch, which cell 4 installs
 when you tick its box. Cellpose reads at most three channels, and images with one Z plane
@@ -641,7 +641,7 @@ source_type = "Cells"
 representation = "instances"
 ```
 
-Nothing is declared until you tick each one and press **Register the masks**. The app then
+Nothing is declared until you say what each mask is and press **Register the masks**. The app then
 checks the folders again with the masks folder, saves the description, runs again (the
 histograms of unchanged images are reused) and describes the masks, in one press. Cellpose gives
 each object its own number, so only `instances` is registered. Cells and nuclei are never paired
@@ -651,9 +651,9 @@ by label number: a later brick relates them by geometry.
 register or validate them. The complete example, from segmentation to validated masks, is in
 [Masks: Cellpose](masks.md#cellpose).
 
-**Where the routes differ.** The notebook's segmentation and its mask registration are not yet
-built on `segment_dataset` and `register_masks`, and no test compares their masks with
-Python's. Use one route for a given experiment.
+**Where the routes differ.** The notebook's segmentation and its mask registration are not
+built on `segment_dataset` and `register_masks`, and no test compares the masks of cells 4 and 5
+with Python's. Use one route for a given experiment.
 
 **On the command line.** Nothing for segmentation. Masks you already have are declared with
 `declare-masks` (step 4).
@@ -665,9 +665,9 @@ then load the model, 6 Preview one example result, 7 Segment the whole experimen
 register the masks: declare them as in step 4, run preprocessing again with the masks folder, and
 describe the masks.
 
-**What is written.** Masks at `<masks>/<type>/<the image's folders>/<image>.tif` (2D, `int32`,
-0 is the background) and `<masks>/<type>/segmentation_record.json`. Cell 5 then updates
-`morphobricks.toml` and the run.
+**What is written.** Masks at `<masks>/<type>/<the image's folders>/<image>.tif` (`int32`,
+0 is the background; one plane, or one per time point for a time-lapse) and
+`<masks>/<type>/segmentation_record.json`. Cell 5 then updates `morphobricks.toml` and the run.
 
 **Refusals you may meet**
 
@@ -869,7 +869,7 @@ masks/
 
 Masks do not change `plane_histograms.parquet`. They are checked and recorded for the bricks
 that measure objects. If your analysis uses masks, run the `masks` command (Reference E), or
-**Describe the masks** in the notebook's step 3 (Reference D), after preprocessing. It checks the mask
+**Describe the masks** in the notebook's step 4 (Reference D), after preprocessing. It checks the mask
 pixels against their declared representation and reports relationships between mask types.
 Skip this step only if the downstream analysis does not use masks.
 

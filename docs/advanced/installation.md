@@ -179,8 +179,8 @@ LabConstrictor's
    `RELEASE_REF`, rather than moving `main`. A nearby source checkout is preferred for local
    development, but only when it is exactly the `RELEASE_REF` commit with a clean tree; the setup
    shows its commit and tree state, and `DEVELOPMENT_OVERRIDE = True` is the explicit, printed
-   way to use another commit or local edits. A pre-existing remote installation is reused only when its package version
-   matches the notebook.
+   way to use another commit or local edits. An installed package is reused only when pip recorded
+   that it is the `RELEASE_REF` commit ([above](#where-cell-1-installs-from)).
 4. `current_version` and `notebook_name` are the variables LabConstrictor reads;
    [`notebooks/notebook_latest_versions.yaml`](../../notebooks/notebook_latest_versions.yaml) tracks
    the published notebook version. The setup output also reports preprocessing, normalisation

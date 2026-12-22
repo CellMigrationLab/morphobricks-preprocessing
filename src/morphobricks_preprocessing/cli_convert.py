@@ -20,7 +20,8 @@ its Z-stack instead (no default method; ``--z-range START:STOP`` for the whole e
 The projected copies are a different source, so the next commands name a new output folder,
 by default ``<--to folder>_MorphoBricks_Preprocessing``, a new lineage of descriptions;
 ``--output`` and ``--masks`` still say where the runs on the originals recorded their masks,
-which are scanned (headers only) for 3-D masks that stop the projection.
+which are scanned (headers only) for 3-D masks (a warning: they are not carried to the copies)
+and for masks that could not be looked at (these stop the projection).
 """
 
 from __future__ import annotations
@@ -175,7 +176,7 @@ def _add_projection_options(convert: argparse.ArgumentParser) -> None:
         "default); Z must be among the roles in --axes. The output has no Z dimension and is "
         "OME-TIFF by default, OME-Zarr with --store ome-zarr. A maximum keeps the pixel type; "
         "a 16-bit sum uses 32-bit values, a mean 64-bit floats. Masks are not projected: "
-        "masks with depth slices stop the projection",
+        "masks with depth slices give a warning and are not carried to the copies",
     )
     convert.add_argument(
         "--z-range",
