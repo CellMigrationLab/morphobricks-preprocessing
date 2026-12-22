@@ -16,6 +16,7 @@ from .entry_errors import (
 from .entry_record import (
     ENTRY_FILENAME,
     EntryIdentityWarning,
+    EntryRecordError,
     EntryResult,
     brick_identity,
     build_record,
@@ -63,4 +64,5 @@ __all__ = [
     "resolver_part",
     "run_folder_part",
     "source_part",
+    "EntryRecordError",
 ]

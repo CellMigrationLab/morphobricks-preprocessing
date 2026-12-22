@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import math
 import numbers
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -154,16 +155,21 @@ def pixel_shape(sizes: Mapping[str, RecordedSize]) -> PixelShape:
     Raises
     ------
     ValueError
-        If ``X`` or ``Y`` is missing, a source is not one a run records, or a length is not a
-        positive finite size in a length unit.
+        If ``X`` or ``Y`` is missing, a source is not one a run records, a length is not a
+        positive finite size in a length unit, an axis without a length has a value, or the
+        product of the two sizes is not a normal float64 (areas would underflow or overflow).
     """
     x, y = (_role(sizes, role) for role in ("X", "Y"))
-    lengths = [size.source in _LENGTH_SOURCES for size in (x, y)]
-    if all(lengths):
-        x_um, y_um = _micrometres(x), _micrometres(y)
+    x_um, y_um = _micrometres(x), _micrometres(y)
+    if x_um is not None and y_um is not None:
+        if not sys.float_info.min <= x_um * y_um < math.inf:
+            raise ValueError(
+                f"pixel sizes X {x_um!r} um and Y {y_um!r} um: their product is not a normal "
+                "float64, so lengths and areas would underflow or overflow"
+            )
         status = SQUARE if square_pixels(x_um, y_um) else NOT_SQUARE
         return PixelShape(status, x_um, y_um, "micrometer")
-    if any(lengths):
+    if x_um is not None or y_um is not None:
         return PixelShape(PARTIAL, reason=_partial_reason(x, y))
     if x.source == PIXELS and y.source == PIXELS:
         return PixelShape(PIXELS, unit="pixel")
@@ -188,8 +194,12 @@ def _role(sizes: Mapping[str, RecordedSize], role: str) -> RecordedSize:
     return size
 
 
-def _micrometres(size: RecordedSize) -> float:
-    """Return a length's exact size in micrometres; a ValueError when it is not one."""
+def _micrometres(size: RecordedSize) -> float | None:
+    """Return a length's exact size in micrometres, None without one; refuse a size that is not."""
+    if size.source not in _LENGTH_SOURCES:
+        if size.value is not None:
+            raise ValueError(f"the {size.role} pixel size has a value from source {size.source!r}")
+        return None
     if isinstance(size.value, bool) or not isinstance(size.value, numbers.Real):
         raise ValueError(f"the {size.role} pixel size {size.value!r} is not a number")
     if not 0 < size.value < math.inf:

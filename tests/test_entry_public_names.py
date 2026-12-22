@@ -35,7 +35,7 @@ def _section() -> str:
 
 def test_the_contract_names_every_public_entry_name_and_no_other():
     named = {n for n in re.findall(r"`([A-Za-z_0-9]+)", _section()) if hasattr(package, n)}
-    assert named == {*cross_brick_names.__all__, "file_sha256"}
+    assert "EntryRecordError" in named and named == {*cross_brick_names.__all__, "file_sha256"}
     assert named <= set(package.__all__)
 
 

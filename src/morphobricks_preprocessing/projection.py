@@ -504,12 +504,15 @@ def project_stack(stack: np.ndarray, method: str, *, axis: int) -> np.ndarray:
         ``projection_cannot_be_exact``, ``projection_overflow`` or ``projection_undefined``, as for
         a projected copy.
     TypeError
-        If ``stack`` is not a plain NumPy array (a masked array's mask would be ignored).
+        If ``stack`` is not a plain NumPy array (a masked array's mask would be ignored), or
+        ``axis`` is not one integer (a boolean is not one).
     ValueError
         For an unknown method, an axis the array does not have, fewer than three axes or no slice.
     """
     if not isinstance(stack, np.ndarray) or isinstance(stack, np.ma.MaskedArray):
         raise TypeError(f"a stack must be a plain NumPy array, not {type(stack).__name__}")
+    if isinstance(axis, bool | np.bool_) or not isinstance(axis, int | np.integer):
+        raise TypeError(f"axis must be one integer, not {axis!r}")
     if stack.ndim < 3:
         raise ValueError(f"a stack needs Z and a plane, at least 3 axes, not shape {stack.shape}")
     slices = np.moveaxis(stack, axis, 0)

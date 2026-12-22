@@ -7,13 +7,15 @@ own test's folders and expected values are used here.
 
 from __future__ import annotations
 
+import ctypes
 import os
+import struct
+from types import SimpleNamespace
 
 import pytest
 
 import morphobricks_preprocessing as package
-from morphobricks_preprocessing import process_memory as namespace
-from morphobricks_preprocessing.process_memory import process_memory
+from morphobricks_preprocessing import MEMORY_FIGURES, memory_figures, process_memory
 from morphobricks_preprocessing.run.workers import available_memory
 
 GIB = 2**30
@@ -43,11 +45,39 @@ def _machine(tmp_path, membership="", meminfo=MEMINFO, **groups):
     }
 
 
-def test_the_namespace_is_public_and_its_names_are_pinned():
-    assert "process_memory" in package.__all__
-    assert package.process_memory is namespace
-    assert set(namespace.__all__) == {"MEMORY_FIGURES", "process_memory"}
-    assert namespace.MEMORY_FIGURES == ("available", "total")
+def test_the_top_level_name_is_the_function_not_a_module():
+    assert {"process_memory", "MEMORY_FIGURES"} <= set(package.__all__)
+    assert package.process_memory is memory_figures.process_memory and callable(process_memory)
+    assert MEMORY_FIGURES == ("available", "total")
+
+
+class _Kernel32:
+    """Windows' GlobalMemoryStatusEx: it fills MEMORYSTATUSEX by its documented byte offsets."""
+
+    def __init__(self, answers):
+        self.answers = answers
+
+    def GlobalMemoryStatusEx(self, pointer):  # noqa: N802 (Windows' name)
+        status = pointer._obj
+        assert (ctypes.sizeof(status), status.length) == (64, 64)  # else Windows refuses it
+        if self.answers:  # dwLength, dwMemoryLoad, ullTotalPhys, ullAvailPhys, five more
+            values = (64, 50, 32 * GIB, 5 * GIB, 101, 102, 103, 104, 105)
+            ctypes.memmove(pointer, struct.pack("<2I7Q", *values), 64)
+        return int(self.answers)
+
+
+@pytest.mark.parametrize(
+    ("answers", "total", "available"), [(True, 32 * GIB, 5 * GIB), (False, None, None)]
+)
+def test_windows_gives_each_figure_from_its_own_field(
+    tmp_path, monkeypatch, answers, total, available
+):
+    fake = SimpleNamespace(kernel32=_Kernel32(answers))
+    monkeypatch.setattr(ctypes, "windll", fake, raising=False)
+    monkeypatch.setattr(memory_figures, "os", SimpleNamespace(name="nt"))
+    files = _machine(tmp_path, meminfo=None)
+    assert process_memory("total", **files) == total
+    assert process_memory("available", **files) == available
 
 
 @pytest.mark.parametrize(

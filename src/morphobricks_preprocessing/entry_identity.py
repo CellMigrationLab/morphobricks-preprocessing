@@ -37,6 +37,7 @@ from collections.abc import Iterable, Mapping
 from importlib import metadata
 
 from .code_identity import code_identity
+from .lineage_schema import EDITABLE_INSTALL, RECORD_MISSING
 
 __all__ = [
     "EDITABLE_INSTALL",
@@ -61,9 +62,6 @@ THREAD_VARIABLES = (
 """The thread variables MorphoFeature's ``brick_cache`` keys on (its ``threads.py``)."""
 INSTALL_TOOLS = frozenset({"pip", "setuptools", "wheel"})
 """Installers left out of the requirement closure: no brick computes with them (v0.10.1)."""
-EDITABLE_INSTALL = "editable install"
-RECORD_MISSING = "RECORD missing"
-"""Why :func:`library_identity` cannot identify a library (its ``uncertain``)."""
 _REQUIREMENT_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")
 
 

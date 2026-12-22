@@ -108,6 +108,10 @@ def test_a_call_that_makes_no_sense_is_refused():
         project_stack(stack[:0], "max", axis=0)
     with pytest.raises(ValueError, match="axis"):
         project_stack(stack, "max", axis=4)
+    for bad in (True, np.True_, 1.0, None, (0,), "Z"):
+        with pytest.raises(TypeError, match="axis must be one integer"):
+            project_stack(stack, "max", axis=bad)
+    np.testing.assert_array_equal(project_stack(stack, "max", axis=np.int64(1)), stack.max(axis=1))
     for given in (np.ma.masked_equal(stack, 3), stack.tolist()):
         with pytest.raises(TypeError, match="plain NumPy array"):
             project_stack(given, "max", axis=0)

@@ -14,8 +14,8 @@ as deliberately uncalibrated) without one, or None (nothing gives the size) with
 
 **The reader reports; the caller decides.** :attr:`FovCalibration.status` says what was found:
 
-- :data:`LENGTH`: both axes have a size, kept **exact**. Whether they are square is
-  :func:`.pixel_shapes.square_pixels`; they are never averaged (Spec register CAL-016);
+- :data:`LENGTH`: both axes have a size, kept **exact** and never averaged; ``square`` says
+  whether they are square (Spec register CAL-016);
 - :data:`PIXELS`: both axes are stated as pixels;
 - :data:`UNKNOWN`: no axis has a size and nothing gives the size of at least one. An unknown size
   never blocks unless the brick declares that it needs one (CAL-011), so some bricks measure in
@@ -27,6 +27,10 @@ as deliberately uncalibrated) without one, or None (nothing gives the size) with
 Unknown and absent are never turned into stated pixels, nor into a size of 1. A mapping that is not
 a calibration (another shape or version, a size that is not positive and finite, a size its source
 does not allow, two sizes whose product is not a normal float64) is a :class:`FovCalibrationError`.
+
+:func:`.pixel_shapes.pixel_shape` classifies: ``status``, ``square``, ``reason`` and the check of
+the two sizes together are its own, so the two readers cannot say different things of one image.
+This module adds the provider's mapping, the sources and :data:`ABSENT`.
 
 The package exports this module as the namespace ``morphobricks_preprocessing.fov_calibration``::
 
@@ -41,12 +45,11 @@ from __future__ import annotations
 
 import math
 import numbers
-import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 
 from .physical_sizes import UnsupportedUnitError, to_micrometers
-from .pixel_shapes import PARTIAL, UNKNOWN, square_pixels
+from .pixel_shapes import NOT_SQUARE, PARTIAL, SQUARE, UNKNOWN, PixelShape, pixel_shape
 from .recorded_sizes import HEADER, PIXELS, STATED, RecordedSize
 
 __all__ = [
@@ -76,10 +79,6 @@ _SOURCES = (*_LENGTH_SOURCES, PIXELS, None)
 _SHAPE = (
     '{"version": 1, "y": {"size_um", "source"}, "x": {"size_um", "source"}} with sizes in '
     "micrometres"
-)
-_STATE_BOTH = (
-    "State both X and Y in calibration.csv (the 'calibrate' command), as lengths or both as "
-    "pixels, and run preprocessing again."
 )
 
 
@@ -122,23 +121,30 @@ class FovCalibration:
         x = _checked_size(self.x_um, self.x_source, "x")
         if not self.given and (self.y_source, self.x_source) != (None, None):
             raise FovCalibrationError("a calibration that was not given has no size and no source")
-        if y is not None and x is not None and not sys.float_info.min <= y * x < math.inf:
-            raise FovCalibrationError(
-                f"pixel sizes Y {y!r} um and X {x!r} um: their product is not a normal float64, "
-                "so lengths and areas would underflow or overflow"
-            )
         object.__setattr__(self, "y_um", y)
         object.__setattr__(self, "x_um", x)
+        try:
+            self._shape()
+        except ValueError as error:
+            raise FovCalibrationError(str(error)) from error
+
+    def _shape(self) -> PixelShape:
+        """Return the one classification of the two sizes (:func:`.pixel_shapes.pixel_shape`)."""
+        sizes = {"X": (self.x_um, self.x_source), "Y": (self.y_um, self.y_source)}
+        return pixel_shape(
+            {
+                role: RecordedSize(role, value, None if value is None else "micrometer", source)
+                for role, (value, source) in sizes.items()
+            }
+        )
 
     @property
     def status(self) -> str:
         """What was found, one of :data:`FOV_CALIBRATION_STATUSES` (module docstring)."""
         if not self.given:
             return ABSENT
-        sizes = (self.y_um is not None, self.x_um is not None)
-        if any(sizes):
-            return LENGTH if all(sizes) else PARTIAL
-        return PIXELS if self.y_source == self.x_source == PIXELS else UNKNOWN
+        status = self._shape().status
+        return LENGTH if status in (SQUARE, NOT_SQUARE) else status
 
     @property
     def size_um(self) -> tuple[float, float] | None:
@@ -147,8 +153,8 @@ class FovCalibration:
 
     @property
     def square(self) -> bool | None:
-        """Whether two sizes are square (:func:`.pixel_shapes.square_pixels`), else None."""
-        return None if self.size_um is None else square_pixels(*self.size_um)
+        """As :attr:`.pixel_shapes.PixelShape.square`: True for square sizes or declared pixels."""
+        return self._shape().square if self.given else None
 
     @property
     def reason(self) -> str | None:
@@ -156,19 +162,9 @@ class FovCalibration:
 
         A sentence for :data:`UNKNOWN`, :data:`PARTIAL` and :data:`ABSENT`.
         """
-        if self.status == ABSENT:
+        if not self.given:
             return f"no calibration was given: the pixel size is not known. Give {_SHAPE}."
-        if self.status == PARTIAL:
-            known, other = ("Y", self.x_source) if self.x_um is None else ("X", self.y_source)
-            return (
-                f"partial calibration: {known} has a size but the other axis "
-                f"{'is stated as pixels' if other else 'has no size'}. {_STATE_BOTH}"
-            )
-        if self.status == UNKNOWN:
-            axes = (("Y", self.y_source), ("X", self.x_source))
-            named = " and ".join(name for name, source in axes if source is None)
-            return f"unknown pixel size: nothing gives the {named} size. {_STATE_BOTH}"
-        return None
+        return self._shape().reason
 
     def as_mapping(self) -> dict[str, object] | None:
         """Return the calibration version 1 mapping, as a provider is given it.

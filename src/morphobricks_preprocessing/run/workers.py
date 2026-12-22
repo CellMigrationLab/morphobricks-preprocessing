@@ -37,8 +37,8 @@ from typing import Literal
 
 from ..axes import AxisMapping
 from ..manifest import RunSettings
+from ..memory_figures import CGROUP, MEMBERSHIP, MEMINFO, meminfo_bytes, process_memory
 from ..planes import PlaneLayout, PlaneReadError, format_bytes, plane_layout
-from ..process_memory import CGROUP, MEMBERSHIP, MEMINFO, meminfo_bytes, process_memory
 from ..validation import ValidationIssue, error, plural, warning
 from .modes import AUTO, MAX_RAM_ONLY_WITH_AUTO
 
@@ -139,7 +139,7 @@ def available_memory(
 ) -> int | None:
     """Return the bytes of memory this process could still use now, or None when unknown.
 
-    The ``"available"`` figure of :func:`..process_memory.process_memory`, which says how it is
+    The ``"available"`` figure of :func:`..memory_figures.process_memory`, which says how it is
     read; a snapshot, as other programs change it.
     """
     return process_memory("available", meminfo=meminfo, cgroup=cgroup, membership=membership)

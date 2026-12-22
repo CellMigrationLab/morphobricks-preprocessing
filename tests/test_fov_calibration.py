@@ -78,18 +78,24 @@ def test_two_sizes_are_read_exactly_and_never_averaged(y, x, square):
     ("y", "x", "status", "reason"),
     [
         ((None, "pixels"), (None, "pixels"), "pixels", None),
-        ((None, None), (None, None), "unknown", "nothing gives the Y and X size"),
-        ((None, None), (None, "pixels"), "unknown", "nothing gives the Y size"),
-        ((None, "pixels"), (None, None), "unknown", "nothing gives the X size"),
-        ((0.5, "header"), (None, None), "partial", "Y has a size but the other axis has no size"),
-        ((None, "pixels"), (0.5, "stated"), "partial", "X has a size .* is stated as pixels"),
+        ((None, None), (None, None), "unknown", "nothing gives the size along X, Y"),
+        ((None, None), (None, "pixels"), "unknown", "nothing gives the size along Y"),
+        ((None, "pixels"), (None, None), "unknown", "nothing gives the size along X"),
+        ((0.5, "header"), (None, None), "partial", "a length along Y but unknown along X"),
+        (
+            (None, "pixels"),
+            (0.5, "stated"),
+            "partial",
+            "a length along X but stated as pixels along Y",
+        ),
     ],
 )
 def test_a_missing_size_is_reported_and_never_becomes_another_thing(y, x, status, reason):
     """Unknown is neither stated pixels nor a size of 1; the caller refuses or not (CAL-011)."""
     given = _mapping(y[0], x[0], y[1], x[1])
     found = read_fov_calibration(given)
-    assert (found.status, found.size_um, found.square, found.given) == (status, None, None, True)
+    square = True if status == "pixels" else None  # declared pixels are square, as in pixel_shape
+    assert (found.status, found.size_um, found.square, found.given) == (status, None, square, True)
     assert (found.y_um, found.x_um, found.y_source, found.x_source) == (y[0], x[0], y[1], x[1])
     assert found.as_mapping() == given
     if reason is None:
@@ -194,4 +200,4 @@ def test_both_readers_say_the_same_of_every_pair_of_sources():
         found = recorded_fov_calibration(_sizes(*given))
         assert found.status == ("length" if shape.status == "square" else shape.status), (y, x)
         assert shape.refused is (found.status == fov_calibration.PARTIAL), (y, x)
-        assert (shape.reason is None) is (found.reason is None), (y, x)
+        assert (shape.reason, shape.square) == (found.reason, found.square), (y, x)

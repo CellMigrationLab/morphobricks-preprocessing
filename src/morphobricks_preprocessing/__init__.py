@@ -8,7 +8,6 @@ from . import (
     entry_identity,
     fov_calibration,
     pixel_shapes,
-    process_memory,
     resolver_versions,
     settings,
     workflow,
@@ -168,6 +167,7 @@ from .masks import (
 )
 from .masks.binary import label_binary
 from .masks.objects import ObjectsReadPlan
+from .memory_figures import MEMORY_FIGURES, process_memory
 from .metadata import (
     ImageMetadata,
     MetadataReport,
@@ -256,25 +256,6 @@ from .run_inputs_request import (
 )
 from .run_inputs_statistics import VolumeStatisticsNotComputedError
 from .scaling_fit import GroupFit, ScalingFit, fit_scaling
-from .segmentation_handoff import (
-    SegmentationPlan,
-    images_to_segment,
-    mask_path,
-    resolve_segmentation,
-    segmentation_input,
-    stray_backups,
-    write_mask,
-)
-from .segmentation_record import (
-    SegmentationBatch,
-    SegmentationError,
-    SegmentationRecord,
-    SegmentedImage,
-    mask_sha256,
-    new_batch_id,
-    read_record,
-    write_record,
-)
 from .sources import check_sources
 from .unrecorded import UnrecordedFiles, unrecorded_files
 from .validation import Severity, ValidationIssue, has_errors
@@ -306,7 +287,12 @@ from .cross_brick_names import (
     check_output_place, default_output, entry_error_json, entry_setting_invalid,
     entry_setting_missing, identity_warning, output_files, publish, recorded_settings,
     resolver_part, reuse_or_refuse, run_folder_part, source_part, staging_folder,
-    write_entry_record,
+    write_entry_record, EntryRecordError,
+)  # fmt: skip
+from .segmentation_names import (
+    SegmentationBatch, SegmentationError, SegmentationPlan, SegmentationRecord, SegmentedImage,
+    images_to_segment, mask_path, mask_sha256, new_batch_id, read_record, resolve_segmentation,
+    segmentation_input, stray_backups, write_mask, write_record,
 )  # fmt: skip
 
 try:
@@ -600,6 +586,9 @@ __all__ = [
     "validate_dataset",
     "workflow",
 ]
-__all__ += [  # declared by .cross_brick_names, public namespaces and project_stack
-    "BINARY_MASK_POLICIES", "PLACEHOLDER", "InvalidSetting", "MissingSetting", "entry_error_json", "entry_setting_invalid", "entry_setting_missing", "output_files", "recorded_settings", "resolver_part", "run_folder_part", "source_part", "entry_identity", "project_stack", "fov_calibration", "process_memory",
+__all__ += [  # the entry kit (.cross_brick_names), two namespaces, and what bricks copied
+    "BINARY_MASK_POLICIES", "PLACEHOLDER", "InvalidSetting", "MissingSetting", "entry_error_json",
+    "entry_setting_invalid", "entry_setting_missing", "output_files", "recorded_settings",
+    "resolver_part", "run_folder_part", "source_part", "EntryRecordError", "entry_identity",
+    "fov_calibration", "project_stack", "MEMORY_FIGURES", "process_memory",
 ]  # fmt: skip

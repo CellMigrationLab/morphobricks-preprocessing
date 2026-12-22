@@ -13,9 +13,9 @@ Both count the control groups that limit the process (a container, a batch sched
 systemd slice), even without a cgroup namespace: the group ``/proc/self/cgroup`` names, each group
 above it, and the mount itself (a container's own group), in cgroup v2 and v1.
 
-The package exports this module as the namespace ``morphobricks_preprocessing.process_memory``::
+The package exports the function (this module has another name, so the two are never confused)::
 
-    from morphobricks_preprocessing.process_memory import process_memory
+    from morphobricks_preprocessing import process_memory
 
     total = process_memory("total")  # bytes, or None when the platform does not say
 """
@@ -159,8 +159,8 @@ def _windows_memory(field: Literal["avail_phys", "total_phys"]) -> int | None:
 
     class _Status(ctypes.Structure):
         _fields_ = [
-            ("length", ctypes.c_ulong),
-            ("load", ctypes.c_ulong),
+            ("length", ctypes.c_uint32),
+            ("load", ctypes.c_uint32),
             ("total_phys", ctypes.c_ulonglong),
             ("avail_phys", ctypes.c_ulonglong),
             ("total_page", ctypes.c_ulonglong),
