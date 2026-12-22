@@ -70,7 +70,7 @@ from .recorded import (
 )
 from .report_step import write_run_page
 from .result import RunResult
-from .resume import changed_issue, changed_since
+from .resume import changed_issue, changed_since, forget_staged
 from .reuse import (
     blocked_run_issues,
     earlier_run_changed_issue,
@@ -323,7 +323,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     rows = compute_rows(
         pre, checked, settings, output, previous, options.mode, reporting, options.workers
     )
-    checked.issues.extend(_read_issues(rows, settings, options, inputs))
+    checked.issues.extend(_read_issues(rows, options, inputs))
     if rows.refused or rows.changed or rows.failed or has_errors(checked.issues):
         return _stop(run, base, rows)
     checked.issues.extend(_pixel_issues(rows.records))
@@ -375,9 +375,7 @@ def _not_expected(
     )
 
 
-def _read_issues(
-    rows: Rows, settings: RunSettings, options: RunOptions, inputs: object
-) -> list[ValidationIssue]:
+def _read_issues(rows: Rows, options: RunOptions, inputs: object) -> list[ValidationIssue]:
     """Return the errors of reading the images: refused for ``max_ram``, changed, unreadable.
 
     And the warning ``default_cap_read_serially`` when the default read one image at a time
@@ -391,8 +389,7 @@ def _read_issues(
         issues.append(default_cap_serial_issue(rows.plan, options.workers.max_ram))
     issues.extend(_not_expected(options, inputs, None, rows.entries))
     if rows.changed:
-        compared = "fingerprint or content" if settings.verify_content else "fingerprint"
-        issues.append(changed_issue(list(rows.changed), compared))
+        issues.append(changed_issue(list(rows.changed)))
     if rows.failed:
         issues.append(unreadable_issue(rows.failed, rows.failures))
     return issues
@@ -558,6 +555,7 @@ def _final_content_check(
             return
         changed = content_changed(rows.entries.values(), root)
         if changed:
+            forget_staged(run.output, changed)
             raise _SourcesChangedError(changed, "content")
         changed = [] if masks is None else content_changed_masks(masks, root, run.mask_content)
         if changed:

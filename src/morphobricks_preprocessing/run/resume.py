@@ -8,7 +8,9 @@ was read (between two fingerprints that must agree), and the file must still hav
 after its pixels are read. A file that changed is never staged or published: it is listed, and the
 run stops with ``source_changed_during_run`` (:func:`changed_issue`). In a ``verify_content``
 run the row key also holds the file's content SHA-256, so staged rows are resumed only for the
-same content, and a file read must still have that SHA-256 after its pixels are read.
+same content; the content is compared once more right before the commit (:mod:`.pipeline`), not
+after each read (owner decision of 22 December 2026), and the staged rows of a file that no
+longer has it are forgotten (:func:`forget_staged`).
 
 Files may be read in worker threads, one file per worker (issue #107, :mod:`.workers`): a
 worker only reads its file and checks it after the read (:func:`_read_checked`); the calling
@@ -32,7 +34,6 @@ from ..image_qc_table import QcRow
 from ..manifest import FileEntry, NarrowRange, RunSettings
 from ..manifest_volume import VOLUME
 from ..planes import PlaneReadError
-from ..source_content import current_content
 from ..validation import ValidationIssue, error, plural
 from ..versions import versions_known
 from .preflight import Preflight
@@ -418,10 +419,7 @@ def _read_between_fingerprints(job: FileJob, rel: str) -> FileRead:
     except PlaneReadError as exc:
         logger.warning("Cannot read the planes of %s", rel, exc_info=True)
         return FileRead(rel, FAILED, failures=(f"{rel}: {str(exc).replace(str(root / rel), rel)}",))
-    if current_fingerprint(root / rel) != expected or (
-        job.settings.verify_content
-        and current_content(root / rel) != job.entries[rel].content_sha256
-    ):
+    if current_fingerprint(root / rel) != expected:
         return FileRead(rel, CHANGED)
     return FileRead(rel, READ, tuple(rows), tuple(ranges), qc=tuple(qc))
 
@@ -434,12 +432,21 @@ def _read_volume_between(job: FileJob, rel: str, expected: Fingerprint) -> FileR
     if check is None:
         logger.warning("Cannot read the planes of the volume %s: %s", rel, failure)
         return FileRead(rel, FAILED, failures=(failure,))
-    if current_fingerprint(root / rel) != expected or (
-        job.settings.verify_content and current_content(root / rel) != entry.content_sha256
-    ):
+    if current_fingerprint(root / rel) != expected:
         return FileRead(rel, CHANGED)
     key = _staging_key(job, rel, job.pre.metadata.dtype.name)
     return FileRead(rel, READ, volume=from_check(rel, key, check))
+
+
+def forget_staged(output: Path, paths: list[str]) -> None:
+    """Remove the staged rows or volume checks of images whose content changed before the commit.
+
+    They were staged under the content the run hashed first, and may have been read from other
+    bytes: they must not be resumed if the first content comes back.
+    """
+    for rel in paths:
+        discard_staged(output, rel)
+        discard_staged_volume(output, rel)
 
 
 def _stage(job: FileJob, key: dict, result: FileRead) -> None:
@@ -530,9 +537,6 @@ def _why_discarded(staged: dict, now: dict, full: bool, unchanged: bool) -> str:
 
 CHANGE_TEXTS = {
     "fingerprint": "their size, time or files are no longer those the run started with",
-    "fingerprint or content": (
-        "their size, time, files or content (SHA-256) are no longer those the run started with"
-    ),
     "content": (
         "their content (SHA-256) is no longer the one the run checked, even if their size "
         "and time are"
@@ -550,8 +554,7 @@ def changed_issue(paths: list[str], compared: str = "fingerprint") -> Validation
         The images, sorted.
     compared
         What was compared, a key of :data:`CHANGE_TEXTS`: ``"fingerprint"`` (size, time,
-        files), ``"fingerprint or content"`` (an image read in a ``verify_content`` run) or
-        ``"content"`` (a ``verify_content`` run's last check before the commit).
+        files) or ``"content"`` (a ``verify_content`` run's last check before the commit).
 
     Returns
     -------

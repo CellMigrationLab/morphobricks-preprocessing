@@ -146,25 +146,44 @@ def test_staged_rows_of_the_other_mode_are_discarded_with_the_reason(experiment,
     }
 
 
+@pytest.mark.parametrize("workers", [1, 2])
 def test_an_image_whose_content_changes_while_it_is_read_is_never_published(
-    experiment, monkeypatch
+    experiment, tmp_path, monkeypatch, workers
 ):
+    """Found right before the commit; and its rows are not resumed when the image comes back."""
     root, out = experiment
-    assert run_described(root, TYX, output_folder=out, mode=STRICT).written
-    before = (out / "plane_histograms.parquet").read_bytes()
-    write_data(root / "drug/r2/a.tif", stack(7), "TYX")
-    hashed = run_module.resume.current_content
+    reference = reference_table(tmp_path, root)
+    image = root / IMAGES[1]
+    original, before = image.read_bytes(), image.stat()
+    read, hashed, opened, content = run_module.resume._read_file, source_content.file_sha256, [], []
 
-    def changed_after_read(path):
-        return "0" * 64 if path.name == "a.tif" and "r2" in path.parts else hashed(path)
+    def swapped(path, rel, *args):
+        opened.append(rel)
+        if rel == IMAGES[1]:
+            rewrite_keeping_metadata(path)
+        return read(path, rel, *args)
 
-    monkeypatch.setattr(run_module.resume, "current_content", changed_after_read)
-    result = run_described(root, output_folder=out)
-    assert not result.written
+    def counted(path):
+        content.append(path)
+        return hashed(path)
+
+    mode = RunMode("restart", verify_content=True, workers=workers)
+    with monkeypatch.context() as patched:
+        patched.setattr(run_module.resume, "_read_file", swapped)
+        patched.setattr(source_content, "file_sha256", counted)
+        result = run_described(root, TYX, output_folder=out, mode=mode)
+    assert not result.written and not (out / "run_manifest.json").exists()
     (issue,) = [i for i in result.issues if i.code == "source_changed_during_run"]
-    # A strict run compared the content too, and says so (review of #147).
-    assert "(their size, time, files or content (SHA-256) are no longer" in issue.message
-    assert (out / "plane_histograms.parquet").read_bytes() == before
+    assert issue.paths == (IMAGES[1],) and "content (SHA-256) is no longer" in issue.message
+    assert sorted(opened) == IMAGES
+    assert len(content) == 2 * len(IMAGES)  # when its entry is made and before the commit
+
+    image.write_bytes(original)  # the first content comes back, with its size and time
+    os.utime(image, ns=(before.st_atime_ns, before.st_mtime_ns))
+    again = run_described(root, TYX, output_folder=out, mode=mode)
+    assert again.written and again.read == (IMAGES[1],)
+    assert set(again.resumed) == {IMAGES[0], IMAGES[2]}
+    assert again.csv_path.read_bytes() == reference
 
 
 def test_an_image_that_cannot_be_hashed_is_unreadable_and_never_read(experiment, monkeypatch):

@@ -11,8 +11,8 @@ rows only when that SHA-256 is the one recorded with them:
   with ``/``, and its own SHA-256), in path order, over the files its fingerprint covers
   (:func:`.inventory.store_files`: the ``labels`` group left out, contained links followed).
 
-It reads every analysed image whole once more per run (twice for an image whose pixels
-are read: its SHA-256 is taken again after the read and must not have changed).
+It reads every analysed image whole twice more per run: when its entry is made, and right
+before the run publishes, when its SHA-256 must not have changed.
 """
 
 from __future__ import annotations
