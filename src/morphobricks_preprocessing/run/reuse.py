@@ -214,6 +214,8 @@ def _load_previous(
         return {}, changed
     if (manifest.mapping.axes, manifest.mapping.roles) != (mapping.axes, mapping.roles):
         return {}, "the axis mapping changed"
+    if manifest.histogram_table_sha256 is None:  # all_volumes: the earlier run wrote no table
+        return {}, "the earlier run held only Z-stacks, which leave no histogram to reuse"
     if not table_path.exists() or file_sha256(table_path) != manifest.histogram_table_sha256:
         return {}, "the histogram table was changed or replaced after the earlier run"
     try:

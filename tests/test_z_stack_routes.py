@@ -25,6 +25,12 @@ STACK, COPY = "stack/r1/a.ome.tif", "projected/r1/a.ome.tif"
 CLASH = "projected_copies_with_stacks"
 
 
+def printed(out):
+    """Return the arguments of each next command ``out`` prints."""
+    lines = [line.split() for line in out.splitlines()]
+    return [words[1:] for words in lines if words[:1] == ["morphobricks-preprocessing"]]
+
+
 def said(capsys):
     return " ".join(capsys.readouterr().out.split())
 
@@ -88,11 +94,26 @@ def test_the_command_line_describes_checks_and_runs_stacks(tmp_path, capsys):
     assert main(["describe", *where]) == 0
     assert main(["describe", *where, "--strict"]) in (0, 1)  # its answers are the notebook's
     status = main(["describe", *where, *STATED, "--confirmed-on", "2026-12-01", "--publish"])
-    text = said(capsys)
+    out = capsys.readouterr().out
+    text = " ".join(out.split())
     assert status == 0, text
-    assert "Z-stack" not in text and "--keep-z-stacks" not in text
-    assert main(["check", *where, "--keep-z-stacks"]) == 0
-    assert main(["run", *where, "--axes", "ZYX", "--keep-z-stacks"]) == 0
+    # nothing was asked; the next commands hold the choice and run as printed, the other is said
+    assert "you choose what to do with them" in text and "convert with --project" in text
+    for command in printed(out):
+        assert "--keep-z-stacks" in command
+        assert main([*command, *(["--axes", "ZYX"] if command[0] == "run" else [])]) == 0
+    ran = said(capsys)
+    assert "Intensity checks: not made. Every image is a Z-stack" in ran
+    assert "0 images checked" not in ran and "no intensity warnings" not in ran
+
+
+def test_the_next_commands_of_plane_images_name_no_z_choice(tmp_path, capsys):
+    write_ome(tmp_path / "exp/c/r/a.ome.tif", np.ones((16, 16), np.uint16), "YX", **CALIBRATED)
+    where = [str(tmp_path / "exp"), "--output", str(tmp_path / "out")]
+    assert main(["describe", *where, *STATED, "--confirmed-on", "2026-12-01", "--publish"]) == 0
+    out = capsys.readouterr().out
+    assert "Z-stack" not in out and [c[0] for c in printed(out)] == ["check", "run"]
+    assert all("--keep-z-stacks" not in command for command in printed(out))
 
 
 def test_the_command_line_describes_stacks_and_planes_together(tmp_path, capsys):

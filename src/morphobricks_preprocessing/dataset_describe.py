@@ -46,11 +46,12 @@ from .description_run_text import physical_issues
 from .draft import Draft, DraftError
 from .draft_answers import DraftAnswers, UnitKey, description_from_draft
 from .fast_answers import fast_answers, tagged_unit
-from .metadata import inspect_images
+from .metadata import MetadataReport, header_depth_slices, inspect_images
 from .physical_check import check_physical
 from .run.check_step import missing_answered
 from .run.description_file import Publication, publish_description
 from .run.description_run import without_global_channel_checks
+from .size_checks import Z_STACK_CODE
 from .validation import ValidationIssue
 
 ALREADY_PUBLISHED = "description_already_published"
@@ -145,7 +146,8 @@ class DatasetDescription:
     ``description`` is the candidate that would be (or was) published. ``tagged_unit`` and
     ``header_names`` are the fast mode's tagged unit and its header channel names; in strict
     mode ``suggested_axes`` are the roles the headers suggest when ``axes`` were not given
-    (a suggestion: give them back as ``axes`` only once you confirmed them).
+    (a suggestion: give them back as ``axes`` only once you confirmed them). ``has_z_stacks``:
+    fast mode published images that ``check`` and ``run`` need the user's Z choice for.
     """
 
     scan: DatasetScan
@@ -161,6 +163,7 @@ class DatasetDescription:
     warnings: tuple[ValidationIssue, ...] = ()
     refusal: str | None = None
     publication: Publication | None = None
+    has_z_stacks: bool = False
 
     @property
     def ready(self) -> bool:
@@ -320,7 +323,17 @@ def describe_fast(
     if refused:  # an image whose header cannot be read is never published unchecked
         return replace(base, answers=answers, issues=tuple(refused))
     gate = (consumer, statements.image_type)
-    return _checked_fast(replace(base, answers=answers), draft, inspected.files, publish, gate)
+    made = _checked_fast(replace(base, answers=answers), draft, inspected.files, publish, gate)
+    return replace(made, has_z_stacks=made.published and _needs_z_choice(inspected))
+
+
+def _needs_z_choice(inspected: MetadataReport) -> bool:
+    """Return whether ``check``, with the roles the headers suggest, asks for the Z choice."""
+    suggested = prefill_experiment_mapping(inspected)
+    if suggested is None:
+        return any(header_depth_slices(found) > 1 for found in inspected.files)
+    review = review_axes(inspected, suggested, missing_as_singleton=True)
+    return any(issue.code == Z_STACK_CODE for issue in review.issues)
 
 
 def _checked_fast(

@@ -533,7 +533,8 @@ A saved description is written under the output folder's lock, read back, and ch
 
 The run reads every image plane by plane and writes the histogram table.
 
-**In the notebook.** Open **Run** and click **Compute histograms**. Settings:
+**In the notebook.** Open **Run** and click **Compute histograms** (**Read the images** when every
+image is a Z-stack that you keep: no histogram is computed then). Settings:
 
 - **Images read at once.** **Auto** by default, on every route (the notebook, the command line
   and Python): as many images at once as the processors and the **Memory cap (GiB)** allow,

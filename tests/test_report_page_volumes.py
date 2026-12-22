@@ -290,6 +290,17 @@ def test_more_stacks_get_smaller_pictures(conditions, stacks, channels, least):
     assert sum(len(p.png) for p in found.pictures.values()) <= MAX_TOTAL_PNG
 
 
+def test_a_picture_is_never_made_smaller_than_it_can_show_something():
+    """With many Z-stacks some go without; the others keep :data:`.LEAST_PNG` bytes each."""
+    files = [entry(f"{i:03}.tif") for i in range(100)]
+    found, room = dict.fromkeys([f.relative_path for f in files], noisy(1)), 1_000_000
+    assert room // 200 < pictures.LEAST_FIRST_PNG  # an equal share would show nothing
+    made = pictures.run_pictures(inputs_of(files), found, (MAX_PNG, room))
+    sizes = [len(p.png) for p in made.pictures.values()]
+    assert made.stacks.left_out and sum(sizes) <= room
+    assert pictures.LEAST_FIRST_PNG < min(sizes) and max(sizes) <= pictures.LEAST_PNG
+
+
 def test_every_condition_has_a_stack_when_there_are_many():
     files = [entry(f"{i:03}.tif", f"c{i // 2}") for i in range(200)]
     found = {f.relative_path: noisy(1, 256) for f in files}

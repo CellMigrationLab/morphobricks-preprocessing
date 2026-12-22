@@ -150,6 +150,15 @@ PUBLISHED_NOTE = (
 """Said whenever describe shows an existing description (review P1.4)."""
 
 
+Z_CHOICE = (
+    "Some images are Z-stacks (3-D), and you choose what to do with them. The commands below "
+    "keep them as 3-D volumes (--keep-z-stacks), for tools that analyse volumes. To make 2-D "
+    "copies instead, use convert with --project max, mean or sum, then describe and run the "
+    "copies."
+)
+"""Said before the next commands when the published images hold Z-stacks."""
+
+
 def describe_command(args: argparse.Namespace) -> int:
     """Print the draft (or the comparison with the published description); return the status."""
     scan = scan_dataset(args.experiment, args.output, exclude=args.exclude)
@@ -294,7 +303,7 @@ def describe_fast(
         return 0
     if not _fast_published(result, refused):
         return 1
-    print("\n".join(next_steps(args, list(scan.excluded))))
+    print("\n".join(next_steps(args, list(scan.excluded), z_stacks=result.has_z_stacks)))
     return 0
 
 
@@ -335,16 +344,21 @@ def _fast_published(result: DatasetDescription | None, refused: Exception | None
     return True
 
 
-def next_steps(args: argparse.Namespace, excluded: list[str]) -> list[str]:
+def next_steps(
+    args: argparse.Namespace, excluded: list[str], *, z_stacks: bool = False
+) -> list[str]:
     """Return the check and run commands after a publication (review P1.2), paths quoted.
 
     The experiment folder is the one given; ``--output`` and ``--exclude`` are kept when given.
+    ``z_stacks``: the commands keep the Z-stacks, and the other choice is said (ADR 0010 VZ32).
     """
     options = f" --output {quote_word(args.output)}" if args.output else ""
     options += "".join(f" --exclude {quote_word(path)}" for path in excluded)
     options += " --missing-as-singleton" if args.missing_as_singleton else ""
+    options += " --keep-z-stacks" if z_stacks else ""
     experiment = quote_word(args.experiment)
     return [
+        *([Z_CHOICE] if z_stacks else []),
         "Next, check the experiment and run preprocessing:",
         f"  morphobricks-preprocessing check {experiment}{options}",
         f"  morphobricks-preprocessing run {experiment}{options}",

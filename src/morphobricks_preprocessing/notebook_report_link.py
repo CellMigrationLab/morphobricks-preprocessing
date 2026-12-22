@@ -126,7 +126,9 @@ def warnings_summary(result: RunResult) -> str:
     """
     lines = []
     intensity = result.intensity
-    if intensity is not None:
+    if intensity is not None and not intensity.summaries:
+        lines.append("Intensity checks: not made. Intensity is not checked for Z-stacks.")
+    elif intensity is not None:
         made = "" if not intensity.notes else f"; {_count(len(intensity.notes), 'check')} not made"
         lines.append(f"Intensity checks: {_count(len(intensity.warnings), 'warning')}{made}.")
     identity = result.channel_identity
