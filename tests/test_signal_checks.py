@@ -166,7 +166,8 @@ def test_the_tissue_share_is_the_pixel_test_of_the_tissue_rule():
     rule = rule_record("he_tissue_v3", hed_source="", hed_sha256="")
     assert rule["components"][0]["pixel"] == [["(R+G+B)/glass(R+G+B)", ">=", GLASS_FROM]]
     # The mask itself, on one block of tissue whose edges the clean-up leaves alone.
-    assert he_tissue_mask_array(np.moveaxis(image, 0, -1)).record.fractions["kept"] == pytest.approx(0.6, abs=0.001)
+    mask = he_tissue_mask_array(np.moveaxis(image, 0, -1))
+    assert mask.record.fractions["kept"] == pytest.approx(0.6, abs=0.001)
 
 
 def test_the_limit_is_on_the_grey_of_the_three_colours_together():
