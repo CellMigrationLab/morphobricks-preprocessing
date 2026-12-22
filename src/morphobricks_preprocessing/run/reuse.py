@@ -33,7 +33,7 @@ from ..manifest import (
 from ..manifest_closed import normalization_misfit
 from ..planes import format_bytes
 from ..validation import ValidationIssue, error
-from ..versions import other_versions
+from ..versions import other_versions, restart_text
 from .modes import FULL
 from .newer_run import newer_run_issues
 
@@ -198,6 +198,8 @@ def _load_previous(
     ``previous`` is :func:`read_previous`'s answer. In ``full`` mode no row is reused.
     ``blocks_now``: whether this run reads any plane in blocks (see :func:`_settings_changed`).
     """
+    if (restart := restart_text()) is not None:
+        logger.warning(restart)
     manifest, missing = previous
     table_path = output / OUTPUT_FILENAME
     if manifest is None:

@@ -11,10 +11,17 @@ import json
 import pytest
 
 from described_tree import run_described
+from morphobricks_preprocessing import versions
 from morphobricks_preprocessing.discovery_report import REPORT_FILENAME
 from morphobricks_preprocessing.manifest import MANIFEST_FILENAME, read_manifest
 from morphobricks_preprocessing.run.staging import STAGING_FOLDER
-from morphobricks_preprocessing.versions import ROW_PACKAGES, other_versions, package_versions
+from morphobricks_preprocessing.versions import (
+    ROW_PACKAGES,
+    UNKNOWN_VERSION,
+    other_versions,
+    package_versions,
+    restart_text,
+)
 from qc_tree import CTYX, IMAGES, SERIAL, interrupt_at_second_file, make_experiment, run
 
 TABLES = ("plane_histograms.parquet", "image_qc.csv")
@@ -102,3 +109,39 @@ def test_other_versions_names_only_the_packages_that_compute_rows():
     assert other_versions(now) == []
     assert other_versions({**now, "numpy": "0.0.1"}) == []
     assert other_versions({}) == [f"{name} not recorded (now {now[name]})" for name in ROW_PACKAGES]
+
+
+def upgraded_on_disk(monkeypatch):
+    """Install another preprocessing under a running process: its files change, not its code."""
+    real = versions.version
+    monkeypatch.setattr(
+        versions, "version", lambda name: "99.0.0" if name == ROW_PACKAGES[0] else real(name)
+    )
+
+
+def test_an_upgrade_in_a_running_kernel_is_never_recorded_before_the_restart(
+    earlier, monkeypatch, caplog
+):
+    experiment, out = earlier
+    loaded = package_versions()
+    assert restart_text() is None
+    upgraded_on_disk(monkeypatch)
+    result = run(experiment, out)  # still the code that computed the rows: they are kept
+    assert result.read == ()
+    assert dict(read_manifest(out / MANIFEST_FILENAME).versions) == loaded
+    said = f"{ROW_PACKAGES[0]} 99.0.0 is installed, but {loaded[ROW_PACKAGES[0]]} is still running"
+    assert restart_text() == f"Restart the kernel, then run again: {said}."
+    assert restart_text() in caplog.messages
+
+
+def test_an_unknown_version_equals_none_itself_included(tmp_path, monkeypatch):
+    monkeypatch.setitem(versions._LOADED, ROW_PACKAGES[0], UNKNOWN_VERSION)
+    assert other_versions(package_versions())
+    experiment, out = make_experiment(tmp_path), tmp_path / "out"
+    interrupted(experiment, out, monkeypatch)
+    result = run(experiment, out)
+    assert result.resumed == () and sorted(result.read) == sorted(IMAGES)
+    report = json.loads((out / REPORT_FILENAME).read_text(encoding="utf-8"))
+    assert report["staged_discarded"][IMAGES[0]] == "its rows were staged by another version"
+    again = run(experiment, out)
+    assert sorted(again.read) == sorted(IMAGES) and UNKNOWN_VERSION in again.rebuild_reason

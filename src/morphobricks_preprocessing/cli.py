@@ -100,8 +100,8 @@ If the check passes, run preprocessing next (run)."""
 _RUN_DESCRIPTION = """\
 Process a described experiment: validate the description and the axis roles,
 then compute one intensity histogram per channel of every image plane
-(plane_histograms.parquet). A rerun reads only new or changed images and reuses
-the recorded exclusions and masks folder.
+(plane_histograms.parquet). A rerun reads only new or changed images (after
+an upgrade, every image once) and reuses the recorded exclusions and masks folder.
 
 Requires: a published experiment description (describe --publish)."""
 

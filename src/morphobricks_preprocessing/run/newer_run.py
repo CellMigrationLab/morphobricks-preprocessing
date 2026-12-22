@@ -7,8 +7,9 @@ a newer run. Same and older runs are taken as before.
 
 A run is **newer** when its ``manifest_version`` is a whole number, written as text, above the
 one this package writes (:func:`.manifest_versions.is_later`), as A14 defines it. The
-preprocessing release the run records (``versions``) is not compared: a later release with the
-same ``manifest_version`` is not newer (owner, 17 December 2026). A ``manifest_version`` that
+preprocessing release the run records (``versions``) is not compared to refuse a run: a later
+release with the same ``manifest_version`` is not newer (owner, 17 December 2026). A
+``manifest_version`` that
 is not a whole number is not newer either, and a manifest that cannot be read at all: both are
 left to the readers, as before.
 

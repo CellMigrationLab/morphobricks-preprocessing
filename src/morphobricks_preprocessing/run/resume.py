@@ -34,6 +34,7 @@ from ..manifest_volume import VOLUME
 from ..planes import PlaneReadError
 from ..source_content import current_content
 from ..validation import ValidationIssue, error, plural
+from ..versions import versions_known
 from .preflight import Preflight
 from .rows import ChannelReadError, _read_file
 from .staging import StagedFile, discard_staged, load_staged, stage_file, staging_key
@@ -265,7 +266,8 @@ def _resumed(
     now = current_fingerprint(job.pre.discovery.root / rel)
     unchanged = now == Fingerprint.recorded(job.entries[rel])
     volume = isinstance(earlier, StagedVolume)
-    if not job.full and earlier.key == key and unchanged and volume == _is_volume(job, rel):
+    same = earlier.key == key and versions_known()  # an unknown version equals none
+    if not job.full and same and unchanged and volume == _is_volume(job, rel):
         if volume:
             found.volumes[rel] = earlier
         else:
@@ -512,7 +514,7 @@ def _why_discarded(staged: dict, now: dict, full: bool, unchanged: bool) -> str:
         if None in content:
             return "content verification (verify_content) was turned on or off since then"
         return "the image's content (SHA-256) changed since its rows were staged"
-    if {k: staged.get(k) for k in ("versions", "schema_version")} != {
+    if not versions_known() or {k: staged.get(k) for k in ("versions", "schema_version")} != {
         k: now[k] for k in ("versions", "schema_version")
     }:
         return "its rows were staged by another version"

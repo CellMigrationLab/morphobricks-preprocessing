@@ -61,8 +61,8 @@ RESTART = (
 """The stop when ``pip`` replaced a loaded package (``{changed}``: what changed, and how;
 ``{again}``: :data:`AGAIN`)."""
 AGAIN = (
-    "run cells 1 to 3 again (in cell 3, run preprocessing again: the histograms are reused) "
-    "and then this cell"
+    "run cells 1 to 3 again (in cell 3, run preprocessing again: the histograms are reused, except "
+    "after an upgrade) and then this cell"
 )
 """What to run after a restart in the combined notebook: its cells 1 to 3, then cell 4."""
 
