@@ -26,7 +26,7 @@ from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .physical_sizes import same_pixel_size
 from .report_kit import esc, table_html
 from .report_page_data import calibrated
-from .report_page_design import named
+from .report_page_design import channel_orders, named, projection_text
 from .report_page_model import Action, PageInputs
 from .size_checks import role_size
 from .validation import plural
@@ -385,7 +385,38 @@ def _table(sizes: _Sizes) -> str:
     return f"<details><summary>{esc(f'All {len(rows)} sizes')}</summary>{table}</details>"
 
 
+def data_facts(inputs: PageInputs) -> list[tuple[str, str]]:
+    """Return the rows of what the run recorded about its images as a whole."""
+    m = inputs.manifest
+    files = m.files
+    return [
+        ("Pixel type", m.dtype or "mixed"),
+        ("Image type", m.image_type or "fluorescence channels (no RGB declared)"),
+        (
+            "Z projection",
+            projection_text(inputs)
+            or "not known: this run did not project the images, and does not record whether "
+            "that was done before",
+        ),
+        ("Stored axes", ", ".join(sorted({f.axes for f in files}))),
+        (
+            "Channels, in the order of the file",
+            "; or ".join(", ".join(order) for order in channel_orders(inputs)),
+        ),
+        ("Size of the images", size_text(inputs) or "not recorded, or not a plane image"),
+        ("Pixel size of X and Y recorded", f"{calibrated(files)} of {plural(len(files), 'image')}"),
+        ("Calibration file", "used" if m.calibration_sha256 else "none"),
+        ("Experiment folder", _name(m.experiment_root)),
+    ]
+
+
+def _name(path: str) -> str:
+    """Return the last part of a recorded folder (never the whole path)."""
+    return path.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1] if path else "not recorded"
+
+
 __all__ = [
+    "data_facts",
     "LARGER_AREA",
     "SAME_AREA",
     "pixel_micrometres",
