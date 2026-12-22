@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+import tifffile
 
-from described_tree import main_described
+from described_tree import describe_tree, main_described
 from morphobricks_preprocessing.cli import main
 from volume_tree import CALIBRATED, write_ome
 
@@ -60,6 +61,29 @@ def test_check_answers_as_run_does(tmp_path, capsys, kind):
     assert (checked, ran) == ((0, 0) if accepted else (1, 1)), said
     lines = [line for line in said.splitlines() if line.startswith(("Error:", "Warning:"))]
     assert len(lines) == len(set(lines))  # one finding is said once
+
+
+def test_unnamed_axes_are_left_to_the_run(tmp_path, capsys):
+    """Only the run is told that a plain stack is a time-lapse, so check does not judge its mask."""
+    image, mask = tmp_path / "exp/ctrl/rep1/a.tif", tmp_path / "masks/Cells/ctrl/rep1/a.ome.tif"
+    image.parent.mkdir(parents=True)
+    tifffile.imwrite(image, np.full((3, 16, 16), 7, np.uint16), photometric="minisblack")
+    write_ome(mask, np.ones((3, 16, 16), np.uint8), "TYX")
+    given = [str(tmp_path / "exp"), "--output", str(tmp_path / "out")]
+    given += ["--masks", str(tmp_path / "masks")]
+    describe_tree(tmp_path / "exp", tmp_path / "out", "TYX", masks_folder=tmp_path / "masks")
+    assert main(["check", *given]) == 0, capsys.readouterr().out
+    assert main(["run", *given, "--axes", "TYX"]) == 0
+
+
+def test_a_projected_tree_that_still_holds_a_stack_is_refused_by_both(tmp_path):
+    _write(tmp_path, ["ZYX", "ZYX"], None)
+    source, copies = str(tmp_path / "exp"), str(tmp_path / "copies")
+    made = ["convert", source, "--to", copies, "--axes", "ZYX", "--project", "max"]
+    assert main([*made, "--exclude", "ctrl/rep1/b.ome.tif"]) == 0
+    given = [copies, "--output", str(tmp_path / "out"), KEEP, SINGLE]
+    assert main_described(["check", *given]) == 1
+    assert main(["run", *given, "--axes", "ZYX"]) == 1
 
 
 def test_the_advice_for_a_mask_names_the_axes_of_its_image(tmp_path, capsys):
