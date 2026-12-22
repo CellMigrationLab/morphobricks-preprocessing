@@ -129,6 +129,31 @@ def test_planes_read_in_blocks_are_drawn_as_squares_and_counted():
 
 
 @pytest.mark.parametrize(
+    ("message", "shown"),
+    [
+        (
+            "cannot read /home/Ada Test/my data/img 1.tif: truncated",
+            "cannot read <path>: truncated",
+        ),
+        ("No such file: '/home/Ada Test/a b.tif'", "No such file: '<path>'"),
+        ('denied: "/home/O\'Test/my x/a.tif" (13)', 'denied: "<path>" (13)'),
+        ("/home/Ada Test cannot be opened. Try again", "<path>. Try again"),
+        ("/home/Ada Test/my.folder v2 final, skipped", "<path>, skipped"),
+        ("C:\\Users\\Ada Test\\my img.tif is damaged", "<path> is damaged"),
+        ("\\\\server\\my share\\Ada Test\\a.tif: damaged", "<path>: damaged"),
+        ("file:///home/Ada Test/a.tif is damaged", "<path> is damaged"),
+        ("'/a b/c d' and '/e f/g h'", "'<path>' and '<path>'"),
+        ("50 / 60 planes, and 3/4", "50 / 60 planes, and 3/4"),
+    ],
+)
+def test_a_path_with_spaces_is_hidden_whole(message, shown):
+    """Only the part before the first space was hidden."""
+    from morphobricks_preprocessing.report_page_model import scrub
+
+    assert scrub(message, ("/lab/exp",)) == shown
+
+
+@pytest.mark.parametrize(
     "message",
     [
         "cannot read /home/maya/elsewhere/x.tif: truncated",

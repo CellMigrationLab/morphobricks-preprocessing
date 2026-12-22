@@ -49,7 +49,12 @@ from pathlib import Path
 
 from .cli_consumer import consumer_keywords, consumer_options_given
 from .cli_describe_options import add_describe_parser as add_describe_parser
-from .dataset_describe import DatasetDescription, FastStatements, tagged_headers
+from .dataset_describe import (
+    CHANNEL_ORDER_DIFFERS,
+    DatasetDescription,
+    FastStatements,
+    tagged_headers,
+)
 from .dataset_describe import describe_fast as describe_fast_dataset
 from .dataset_scan import DatasetScan, scan_dataset
 from .describe_ids import apply_ids
@@ -64,9 +69,9 @@ from .description_reconcile import (
     Status,
     UnitFolders,
 )
-from .draft import Draft
+from .draft import Draft, draft_from_discovery
 from .draft_answers import valid_day
-from .printed_commands import by_hand_lines, quote_word
+from .printed_commands import axes_option, by_hand_lines, quote_word
 from .report import format_issues
 from .run.description_file import PublicationRefused
 from .validation import has_errors
@@ -166,20 +171,28 @@ NO_COMMANDS = "Some images are Z-stacks (3-D), and no command can be given for t
 SPLIT_FIRST = "Then describe each experiment again: its next commands are printed then."
 
 
-def describe_command(args: argparse.Namespace) -> int:
-    """Print the draft (or the comparison with the published description); return the status."""
-    scan = scan_dataset(args.experiment, args.output, exclude=args.exclude)
+def _scan_refused(scan: DatasetScan) -> bool:
+    """Print what the scan found; return True when it stops the command."""
     if has_errors(scan.issues):
         print(format_issues(scan.issues))
-        return 1
+        return True
     if scan.issues:
         print(format_issues(scan.issues), end="\n\n")
     if scan.description_issues:
         print(format_issues(scan.description_issues))
+    return bool(scan.description_issues)
+
+
+def describe_command(args: argparse.Namespace) -> int:
+    """Print the draft (or the comparison with the published description); return the status."""
+    scan = scan_dataset(args.experiment, args.output, exclude=args.exclude)
+    if _scan_refused(scan):
         return 1
     root, output = scan.experiment, scan.output_folder
     found = scan.published
     if found is not None:
+        if (again := _described_again(args, scan)) is not None:
+            return again
         lines = reconciliation_lines(scan.reconciliation, output)
         blockers = reconciliation_blockers(scan.reconciliation)
     else:
@@ -198,8 +211,7 @@ def describe_command(args: argparse.Namespace) -> int:
         return 1
     print("\n".join(lines))
     if found is not None:
-        print()
-        print(PUBLISHED_NOTE)
+        print(f"\n{PUBLISHED_NOTE}")
     if not args.publish:
         if found is None:
             print()
@@ -219,6 +231,36 @@ def describe_command(args: argparse.Namespace) -> int:
     print("Not published. What is missing:")
     print("\n".join(f"  - {item}" for item in blockers))
     return 1
+
+
+UNCHANGED = "Nothing changed: {path} already holds exactly this description. Nothing was written."
+
+
+def _described_again(args: argparse.Namespace, scan: DatasetScan) -> int | None:
+    """Return the status of a command that repeats the published fast-mode description.
+
+    None when it states something else, or no channel list: a change is refused as before.
+    The statements are checked as for a new description, with its draft; nothing is written.
+    """
+    if args.strict or args.channels is None:
+        return None
+    draft, refusals = apply_ids(draft_from_discovery(scan.discovery, scan.excluded), args.id)
+    if refusals:
+        return None
+    result = describe_fast_dataset(
+        scan,
+        _statements(args),
+        publish=False,
+        draft=draft,
+        missing_as_singleton=args.missing_as_singleton,
+        **consumer_keywords(args),
+    )
+    if not result.unchanged:
+        return None
+    print(UNCHANGED.format(path=scan.output_folder / "morphobricks.toml"))
+    if args.publish:
+        _print_next(args, scan, result)
+    return 0
 
 
 def _ignored_options(args: argparse.Namespace, *, published: bool, output: Path) -> str | None:
@@ -249,6 +291,28 @@ def _named(args: argparse.Namespace, draft: Draft) -> Draft | None:
     return named
 
 
+def _statements(args: argparse.Namespace) -> FastStatements:
+    """Return the fast-mode statements of the command's options."""
+    return FastStatements(
+        channels=[c for c in (args.channels or "").split(",") if c],
+        image_type=args.image_type or "",
+        comparable=args.comparable,
+        confirmed_on=args.confirmed_on,
+        accept_ids=args.accept_ids,
+        rgb_header_override=args.rgb_header_override,
+    )
+
+
+def _print_next(args: argparse.Namespace, scan: DatasetScan, result: DatasetDescription) -> None:
+    """Print the commands to go on with, or why no one ``--axes`` fits the images."""
+    answer = result.run_axes
+    if answer.refused and not answer.single_planes:
+        print("\n".join([NO_AXES, format_issues(answer.refused), SPLIT]))
+        return
+    args.missing_as_singleton = args.missing_as_singleton or answer.single_planes
+    print("\n".join(next_steps(args, list(scan.excluded), result)))
+
+
 def describe_fast(
     args: argparse.Namespace, scan: DatasetScan, draft: Draft, lines: list[str]
 ) -> int:
@@ -262,19 +326,11 @@ def describe_fast(
     list before anything is written, and a contradiction lists every image
     (``R_FAST_LAYOUT_CONTRADICTION``), with nothing published.
     """
-    statements = FastStatements(
-        channels=[c for c in (args.channels or "").split(",") if c],
-        image_type=args.image_type or "",
-        comparable=args.comparable,
-        confirmed_on=args.confirmed_on,
-        accept_ids=args.accept_ids,
-        rgb_header_override=args.rgb_header_override,
-    )
     result, refused = None, None
     try:
         result = describe_fast_dataset(
             scan,
-            statements,
+            _statements(args),
             publish=args.publish,
             draft=draft,
             missing_as_singleton=args.missing_as_singleton,
@@ -306,19 +362,13 @@ def describe_fast(
     print("\n".join(lines))
     print()
     if not args.publish:
+        if result is not None and _print_order(result):
+            print()
         print(PREVIEW_NOTE)
         return 0
-    answer = result.run_axes if result is not None else None
-    if answer is not None and answer.refused and not answer.single_planes:
-        _fast_published(result, refused)
-        print("\n".join([NO_AXES, format_issues(answer.refused), SPLIT]))
-        return 0
-    args.missing_as_singleton = getattr(args, "missing_as_singleton", False) or (
-        answer is not None and answer.single_planes
-    )
     if not _fast_published(result, refused):
         return 1
-    print("\n".join(next_steps(args, list(scan.excluded), result)))
+    _print_next(args, scan, result)
     return 0
 
 
@@ -362,12 +412,20 @@ def _fast_published(result: DatasetDescription | None, refused: Exception | None
         return False
     print(
         f"Experiment description saved to {result.path}. Channels, in their stored "
-        f"order: {', '.join(result.description.channel_layout.channels)}. The channel list "
-        "agrees with the image headers checked during publication."
+        f"order: {', '.join(result.description.channel_layout.channels)}. {result.agreement}"
     )
+    _print_order(result)
     if result.run_axes.single_planes:
         print(SINGLE_PLANES)
     return True
+
+
+def _print_order(result: DatasetDescription) -> bool:
+    """Print the warning that the headers name the channels in another order, if there is one."""
+    found = [issue for issue in result.warnings if issue.code == CHANNEL_ORDER_DIFFERS]
+    if found:
+        print(format_issues(found))
+    return bool(found)
 
 
 def next_steps(
@@ -402,10 +460,11 @@ def _z_stack_steps(
     notebook puts them, one folder per method.
     """
     if result.suggested_axes is None:  # arranged differently: no one --axes fits them all
-        why = [text for issue in result.warnings for text in (issue.message, issue.action)]
+        clash = [issue for issue in result.warnings if issue.code != CHANNEL_ORDER_DIFFERS]
+        why = [text for issue in clash for text in (issue.message, issue.action)]
         return [NO_COMMANDS, *why, SPLIT_FIRST]
     intro, keep, project, after = Z_CHOICE
-    roles = f" --axes {result.suggested_axes.roles_string}"
+    roles = f" {axes_option(result.suggested_axes.roles_string)}"
     scan = result.scan
     kept = [
         keep,

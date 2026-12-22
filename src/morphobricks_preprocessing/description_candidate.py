@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from .channel_order import agreement
 from .description import Description, from_document
 from .description_file import sha256_hex
 from .description_read import read_description_bytes
@@ -73,8 +74,9 @@ _LAYOUT_DATE_TEXT = (
 class CandidateCheck:
     """What the checks found; ``physical_run`` is False when the axis roles are not confirmed.
 
-    ``warnings`` are the strict reader's warnings of the bytes (experiment-v1 4.3 and 5: valid,
-    never blocking; shown on *Check and save*, issue #252).
+    ``warnings`` are the run's own (channels that the headers name in another order) and the
+    strict reader's warnings of the bytes (experiment-v1 4.3 and 5: valid, never blocking; shown
+    on *Check and save*, issue #252).
     """
 
     description: Description | None
@@ -85,6 +87,8 @@ class CandidateCheck:
     warnings: tuple[ValidationIssue, ...] = ()
     unchecked: tuple[str, ...] = ()
     """Images the physical checks could not check (header unreadable, count not stated)."""
+    agreement: str = ""
+    """What the image headers say about the channel list (:func:`.channel_order.agreement`)."""
 
     @property
     def fast_refusals(self) -> tuple[str, ...]:
@@ -206,7 +210,14 @@ def check_candidate(
     physical = checked.physical is not None
     unchecked = checked.physical.unchecked if physical else ()
     return CandidateCheck(
-        parsed, refused, tuple(problems), physical, tuple(changes), warned, tuple(unchecked)
+        parsed,
+        refused,
+        tuple(i for i in problems if i.is_error),
+        physical,
+        tuple(changes),
+        (*(i for i in problems if not i.is_error), *warned),
+        tuple(unchecked),
+        agreement(parsed, pre.discovery, pre.metadata.files, set(pre.excluded)),
     )
 
 

@@ -25,6 +25,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import astuple, dataclass, replace
 from pathlib import Path
 
+from ..channel_order import header_order_issues
 from ..channel_plan import declared_channel_ids, file_channel_ids
 from ..description import Description, DescriptionError, description_from_bytes
 from ..description_file import (
@@ -181,6 +182,9 @@ def check_description(
 ) -> tuple[RunDescription, list[ValidationIssue]]:
     """Return the description with its physical report, and every refusal that applies.
 
+    Also the warning about channels that the headers name in another order
+    (:func:`..channel_order.header_order_issues`).
+
     The layouts are checked first: with units of different image types the run stops with
     ``R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`` and the physical checks do not run. Units with
     different channel lists of one image type are accepted (Stage 3, S3.3): each image is
@@ -206,8 +210,11 @@ def check_description(
     units = declared_type_issues(found.description, pre)
     if is_heterogeneous(layouts):
         return found, [heterogeneous_issue(layouts), *units]
+    order = header_order_issues(
+        found.description, pre.discovery, pre.metadata.files, set(pre.excluded)
+    )
     if roles is None:
-        return found, units
+        return found, [*units, *order]
     masks = pre.masks
     report = check_physical(
         found.description,
@@ -217,7 +224,7 @@ def check_description(
         roles={path: mapping.roles for path, mapping in roles.items()},
         mask_types=None if masks is None else masks.types,
     )
-    return replace(found, physical=report), [*units, *physical_issues(report.issues)]
+    return replace(found, physical=report), [*units, *physical_issues(report.issues), *order]
 
 
 def published_image_type(output: Path) -> str | None:
