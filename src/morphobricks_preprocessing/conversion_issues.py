@@ -238,10 +238,9 @@ def differs_issue(dest: Path, paths: list[str]) -> ValidationIssue:
         "longer in the experiment, or the copies were made by an earlier version of "
         "preprocessing, which did not keep the name of a single channel. Nothing was overwritten.",
         paths,
-        "Results already made from these copies stay usable. To convert again, convert into a "
-        "new, empty folder, then describe the new copies and run preprocessing on them. Or remove "
-        f"these copies first (with the conversion record {RECORD_FILENAME} if you remove the "
-        "whole folder's contents).",
+        "Results already made from these copies stay usable if the copies themselves were not "
+        "changed. To convert again, convert into a new, empty folder, then describe the new "
+        "copies and run preprocessing on them.",
     )
 
 

@@ -175,6 +175,69 @@ def test_a_path_with_spaces_is_hidden_whole_and_nothing_else(message, shown):
     assert scrub(message, ("/lab/exp",)) == shown
 
 
+PATHS = [
+    "/lab/exp2",
+    "/lab/Ada Test/my data",
+    "/lab/my raw/a b.tif",
+    "C:\\Users\\Ada Test\\my data",
+    "\\\\srv\\my share\\r 1",
+]
+SENTENCES = [  # the messages of this package that go on after a path
+    "1 source image changed or went missing in {} after these named-axis copies were made.",
+    "The projected copies in {} were made. Run again",
+    "2 images in {} differ from the copies this conversion would write: c/r1/a.tif",
+    "{} already holds exactly this description. Nothing was written",
+    "{} already exists and is not an empty folder.",
+    "{} holds named-axis copies of another experiment (c/r1). Nothing was overwritten.",
+    "{} cannot be read ([Errno 13] denied), so c/r1 is not checked",
+    "{} could not be copied (disk full). The copies c/r1 were removed",
+    "{} (the same file as c/r1/a.tif)",
+    "{} can be read within the memory limit of 2 GiB, c/r1",
+    "{} changed while it was read; nothing is written.",
+    "{} contains no image data. See c/r1",
+    "{} does not lie where it was planned",
+    "{} has no published experiment description (morphobricks.toml): describe c/r1",
+    "{} line 12 is not JSON in c/r1",
+    "{} must hold a table at the top level",
+    "{} names the files c/r1/a.tif",
+    "{} needs about 2 GiB of c/r1",
+    "{} reaches the folder c/r1",
+    "{} recorded no content hashes (the run had verify_content off)",
+    "{} records that very file as one of the new results.",
+    "{} remains in place. See c/r1",
+    "{} given as masks_root= cannot be listed (denied)",
+    "in {} may name the files still in {}). Nothing was moved",
+    "names the files in {}, move them into the output folder yourself, else delete {}, and run",
+    "then delete the folder {} yourself and run again.",
+    "{} while it was opened. Run again once it has finished.",
+    "check {} before retrying. See c/r1",
+    "The weights file {} could not be copied to {} for loading (OSError: c/r1)",
+    "restored from {} to {} after the caller failed (denied); {} holds the new mask",
+    "Move {} to {} by hand.",
+    "Use {} as the input folder for your next analysis of c/r1.",
+    "declare-masks --output {} --masks {} --type c/r1",
+    "names a -> {}; b -> {}",
+]
+
+
+@pytest.mark.parametrize("path", PATHS)
+@pytest.mark.parametrize("sentence", SENTENCES)
+def test_the_sentence_after_a_path_stays(path, sentence):
+    from morphobricks_preprocessing.report_page_model import scrub
+
+    assert scrub(sentence.replace("{}", path), ("/lab/exp",)) == sentence.replace("{}", "<path>")
+
+
+def test_the_real_message_of_changed_sources_stays():
+    from morphobricks_preprocessing.conversion_record import _source_issue
+    from morphobricks_preprocessing.report_page_model import scrub
+
+    for root in PATHS:
+        (issue,) = _source_issue(["c/r1/a.tif"], root)
+        shown = scrub(issue.message, ("/lab/exp",))
+        assert shown == issue.message.replace(root, "<path>")
+
+
 FORMER = re.compile(  # how a path was hidden before names with spaces were
     r"(?<![\w.<>:/\\-])(?:/(?:[^\s/<>\"'`]+/)+[^\s/<>\"'`,;:)]*"
     r"|[A-Za-z]:[\\/](?:[^\s\\/<>\"'`]+[\\/])*[^\s\\/<>\"'`,;:)]*"
