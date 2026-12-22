@@ -155,10 +155,10 @@ def add_run_settings(run: argparse.ArgumentParser) -> None:
         "--workers",
         type=parse_workers,
         metavar="N|auto",
-        help="images read in parallel (default auto on every route: as many as the CPUs allow "
-        "under half the available memory; one at a time, reported, when it cannot be read or "
-        "cannot hold the largest image); 1: one after another; a number drops the --settings "
-        "file's max_ram. Does not change the scientific results",
+        help="images read in parallel (default auto on every route: one at a time if small, "
+        "else two, under half the available memory; one, reported, when that is unknown or too "
+        "little; with --max-ram, as many as the CPUs and it allow); 1: one after another; a number "
+        "drops the --settings file's max_ram. Does not change the scientific results",
     )
     run.add_argument(
         "--max-ram",
