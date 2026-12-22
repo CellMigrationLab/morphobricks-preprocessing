@@ -219,13 +219,18 @@ def check_room(
         raise InspectionError(f"{key.path} does not hold exactly the pictures of this image")
 
 
-def put_image(staged: Path, folder: Path, brick: str, key: ImageKey) -> None:
+def put_image(
+    staged: Path, folder: Path, brick: str, key: ImageKey, held: HeldFolder | None = None
+) -> HeldFolder:
     """Move one image's staged inspection folder into ``folder``, and remove the staged one.
 
     ``staged`` is a whole inspection folder of the image ``key`` alone, written and checked by
     :class:`.inspection_output.InspectionWriter` on the same file system as ``folder``. Pictures
     the folder names for this image are replaced, when they are exactly the same files: the
     caller decides that (:func:`check_room`, before it computes anything).
+
+    ``held`` is what the folder holds, for a caller that adds many images in one call and read
+    it before the first (None: it is read now). What it holds with this image is returned.
 
     Raises
     ------
@@ -235,17 +240,19 @@ def put_image(staged: Path, folder: Path, brick: str, key: ImageKey) -> None:
         From the file system. What the folder held for other images is unchanged, and ``staged``
         is left.
     """
-    held = drop_pending(folder, brick)
+    held = drop_pending(folder, brick) if held is None else held
+    new = _record(staged, brick)
+    names = frozenset(new["files"])
     if held is None:
         os.rename(staged, folder)
-        return
-    new = _record(staged, brick)
-    check_room(held, folder, key, new["inspection"], frozenset(new["files"]))
+        return HeldFolder(new, {key.path: names}, {})
+    check_room(held, folder, key, new["inspection"], names)
+    files = {**held.record["files"], **new["files"]}
     target = folder / key.path
     try:
         if key.path in held.images:
             os.rename(target, staged / _REPLACED)
-        _write_record(folder, new, {**held.record["files"], **new["files"]})
+        _write_record(folder, new, files)
         target.parent.mkdir(parents=True, exist_ok=True)
         if target.is_dir():  # an empty one a stopped process left
             target.rmdir()
@@ -257,6 +264,7 @@ def put_image(staged: Path, folder: Path, brick: str, key: ImageKey) -> None:
             logger.warning("%s is repaired by the next call (now: %s)", folder, exc)
         raise
     shutil.rmtree(staged, ignore_errors=True)  # published: a leftover is the next call's
+    return HeldFolder({**new, "files": files}, {**held.images, key.path: names}, {})
 
 
 __all__ = ["HeldFolder", "check_room", "drop_pending", "put_image", "read_folder"]

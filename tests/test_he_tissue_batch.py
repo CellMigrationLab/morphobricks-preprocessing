@@ -1,0 +1,104 @@
+"""``generate_tissue_masks`` lists the folders once for all its images (issue #468).
+
+The masks, pictures and records are those of one ``RunInputs.he_tissue_mask`` call per image. A
+file another program adds meanwhile is noticed by the next call (owner decision of 22 December
+2026); each image's own mask and pictures are still checked.
+"""
+
+from __future__ import annotations
+
+import shutil
+
+import pytest
+
+pytest.importorskip("skimage")
+
+from he_tissue_tiles_tree import he_like  # noqa: E402
+from he_tissue_tree import identities, rgb_run  # noqa: E402
+from morphobricks_preprocessing import RunInputs, inspection_append  # noqa: E402
+from morphobricks_preprocessing import he_tissue_mask as helper  # noqa: E402
+from morphobricks_preprocessing.dataset_tissue import (  # noqa: E402
+    RouteChoice,
+    generate_tissue_masks,
+)
+from morphobricks_preprocessing.inspection_output import ImageKey  # noqa: E402
+
+A, B, C = (f"CTRL/rep1/{name}.tif" for name in "abc")
+FOLDER = "HET/inspection"
+PICTURES_OF_B = f"{FOLDER}/{ImageKey(('CTRL', 'rep1', 'single', 'b')).path}"
+
+
+@pytest.fixture(autouse=True)
+def verified(monkeypatch):
+    monkeypatch.setattr(helper, "code_identities", identities)
+
+
+@pytest.fixture
+def run(tmp_path):
+    images = {f"{name}.tif": he_like((90 + 5 * n, 80), seed=n) for n, name in enumerate("abc")}
+    return rgb_run(tmp_path, images)
+
+
+def files(folder):
+    return {p.relative_to(folder).as_posix(): p.read_bytes()
+            for p in folder.rglob("*") if p.is_file()}  # fmt: skip
+
+
+@pytest.mark.parametrize("inspection", ("thumbnails", "none"))
+def test_a_batch_writes_what_one_call_per_image_writes_and_lists_the_folders_once(
+    run, monkeypatch, inspection
+):
+    for image in (A, B, C):
+        run.he_tissue_mask(image, output_mask_id="HET", inspection=inspection)
+    one_by_one = files(run.masks_root / "HET")
+    shutil.rmtree(run.masks_root / "HET")
+    listed = []
+
+    def count(owner, name):
+        original = getattr(owner, name)
+        monkeypatch.setattr(owner, name, lambda *a: listed.append(name) or original(*a))
+
+    count(RunInputs, "_type_files")
+    choice = RouteChoice(inspection=inspection)
+    generate_tissue_masks(run, mask_id="HET", images=[B], route=choice)
+    count(inspection_append, "read_folder")  # from here on, a folder with pictures is there
+    listed.clear()
+    made = generate_tissue_masks(run, mask_id="HET", images=[A, B, C], route=choice)
+    assert made.complete and [r.published for r in made.written] == [True, False, True]
+    assert listed.count("_type_files") == 1
+    assert listed.count("read_folder") == (1 if inspection == "thumbnails" else 3)
+    found = files(run.masks_root / "HET")
+    lines = "mask_lineage.jsonl"  # one line per mask, in the order written
+    assert sorted(found.pop(lines).splitlines()) == sorted(one_by_one.pop(lines).splitlines())
+    assert found == one_by_one
+
+
+def test_a_batch_leaves_a_mask_added_meanwhile_to_the_next_call(run):
+    """The owner's decision of 22 December 2026: noticed by the next call, never overwritten."""
+    foreign = run.masks_root / "HET" / "CTRL" / "rep1" / "c.tif"
+
+    def another_program(so_far):
+        if len(so_far.written) == 1:
+            foreign.write_bytes((foreign.parent / "a.tif").read_bytes())
+
+    made = generate_tissue_masks(run, mask_id="HET", images=[A, B], before_each=another_program)
+    assert made.complete
+    theirs = foreign.read_bytes()
+    after = generate_tissue_masks(run, mask_id="HET", images=[A])
+    assert not after.written and "that this helper did not write" in after.failed[1]
+    assert foreign.read_bytes() == theirs
+
+
+def test_a_batch_still_checks_each_image_s_own_mask_and_pictures(run):
+    theirs = run.masks_root / PICTURES_OF_B / "theirs.png"
+
+    def another_program(so_far):
+        if len(so_far.written) == 1:
+            theirs.parent.mkdir(parents=True)
+            theirs.write_bytes(b"theirs")
+
+    made = generate_tissue_masks(run, mask_id="HET", images=[A, B, C], before_each=another_program)
+    assert [r.image for r in made.written] == [A] and made.failed[0] == B
+    assert (
+        theirs.read_bytes() == b"theirs" and not (run.masks_root / "HET/CTRL/rep1/b.tif").exists()
+    )

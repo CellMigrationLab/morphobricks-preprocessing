@@ -1,11 +1,13 @@
 """Generate the H&E tissue masks of a preprocessed dataset: ``tissue-mask``, for Python.
 
 :func:`generate_tissue_masks` runs, for every chosen RGB image of a run, the one per-image
-helper, :meth:`.run_inputs_tissue.TissueMaskInputs.he_tissue_mask` (Spec ADR 0005 BM15): the
+helper of :meth:`.run_inputs_tissue.TissueMaskInputs.he_tissue_mask` (Spec ADR 0005 BM15): the
 rule given (``he_tissue_v1`` or ``he_tissue_v2``, both **provisional**, fixed, no per-call
 threshold), one ``uint8`` binary region mask per image in the run's masks folder, each with its
 line of ``mask_lineage.jsonl``; the image is never changed and nothing is overwritten (a same
-call again reuses the mask). Every image and the rule are checked before anything is written
+call again reuses the mask). The folders are listed once for the whole batch
+(:class:`.he_tissue_reuse.BatchChecks`): a file another program adds to them meanwhile is
+noticed by the next call. Every image and the rule are checked before anything is written
 or created. A run with no masks folder gets one first (``<experiment>_masks`` beside the
 experiment, or ``masks_folder``), recorded by running preprocessing again with it
 (:func:`.tissue_masks_folder.create_masks_folder`), as the command line does.
@@ -98,9 +100,10 @@ def check_prerequisites(run: RunInputs, images: Iterable[str], rule: str) -> str
         current_rule(rule)
     except (TypeError, ValueError, ImportError) as exc:
         return f"No tissue mask written; nothing was created. {exc}"
+    positions = {item.relative_path: item for item in run.fovs()}
     for image in images:
         try:
-            resolved_fov(run, image)
+            resolved_fov(run, image, positions)
         except ValueError as exc:  # RunInputsError included
             return image_refusal(image, exc)
     return None
@@ -214,7 +217,10 @@ def generate_tissue_masks(
                 MASKS_FOLDER_REFUSED, f"No tissue mask written. {exc}"
             ) from exc
         run, created = made.run, made.folder
-    written = []
+    from .he_tissue_reuse import BatchChecks  # noqa: PLC0415 - after the extra is checked
+    from .he_tissue_route import TileGeometry, write_tissue_mask  # noqa: PLC0415
+
+    written, checks, geometry = [], BatchChecks(run), TileGeometry(workers=choice.workers)
     base = dict(output_folder=Path(run.output_folder).resolve(), mask_id=mask_id, rule=rule)
     base |= {"masks_folder": run.masks_root, "created_masks_folder": created, "images": chosen}
     for done, image in enumerate(chosen):
@@ -223,17 +229,7 @@ def generate_tissue_masks(
         if before_each is not None:
             before_each(TissueMasks(**base, written=tuple(written)))
         try:
-            written.append(
-                run.he_tissue_mask(
-                    image,
-                    output_mask_id=mask_id,
-                    rule=rule,
-                    route=choice.route,
-                    memory_limit=choice.memory_limit,
-                    workers=choice.workers,
-                    inspection=choice.inspection,
-                )
-            )
+            written.append(write_tissue_mask(run, image, mask_id, rule, choice, geometry, checks))
         # Every refusal: RunInputsError, a missing extra, and a plane that cannot be read (#469).
         except (ValueError, ImportError, PlaneReadError, OSError) as exc:
             failed = (image, image_refusal(image, exc))

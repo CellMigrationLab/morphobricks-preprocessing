@@ -16,15 +16,54 @@ type removed). Its lines are still read (ADR 0005, owner decision 13).
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from .he_tissue_rule import OPERATION
+from .inspection_append import HeldFolder, drop_pending
 from .lineage_schema import BM15_LINE_KEYS, is_earlier_bm15
 from .mask_lineage import LineageLine, published_lines
 
 if TYPE_CHECKING:
-    from .run_inputs import RunInputs
+    from .run_inputs import Fov, RunInputs
+
+
+@dataclass
+class BatchChecks:
+    """What one ``generate_tissue_masks`` call checked in the folders, for all its images (#468).
+
+    Listing the experiment, the masks folder and the inspection folder again for every image
+    grows with the square of their number. The owner decided (22 December 2026) that a batch
+    lists them once, before its first image, and keeps up with what it writes itself: a file
+    another program adds meanwhile is noticed by the next call. One object serves one call, one
+    run and one mask ID. Each image's own mask, pictures and lineage line are still checked.
+    """
+
+    run: RunInputs
+    positions: Mapping[str, Fov] | None = None
+    files: list[str] | None = None
+    held: HeldFolder | None = None
+
+    def fovs(self) -> Mapping[str, Fov]:
+        """Return the run's positions by image path."""
+        if self.positions is None:
+            self.positions = {item.relative_path: item for item in self.run.fovs()}
+        return self.positions
+
+    def type_files(self, mask_id: str) -> list[str]:
+        """Return the masks of the type that were there before the batch wrote any."""
+        if self.files is None:
+            self.files = self.run._type_files(mask_id)
+        return self.files
+
+    def inspection(self, folder: Path, brick: str) -> HeldFolder | None:
+        """Return what the inspection folder holds, read until there is one."""
+        if self.held is None:
+            self.held = drop_pending(folder, brick)
+        return self.held
+
 
 PRE_READ_IGNORED = MappingProxyType(
     {"source": ("shape", "content_sha256"), "output": ("shape", "content_sha256")}
