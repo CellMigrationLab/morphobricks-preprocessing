@@ -76,13 +76,19 @@ def suggested_review(
     if not keep_z_stacks and stacks_beside_copies(pre, review):  # keeping them is no way out
         return suggested_review(pre, missing_as_singleton=missing_as_singleton, keep_z_stacks=True)
     fitted = fit_calibration(pre, review)[0]
-    found = fitted.metadata.issues
+    issues = missing_answered(fitted.metadata.issues, review)
+    return replace(fitted, metadata=replace(fitted.metadata, issues=issues)), review
+
+
+def missing_answered(
+    found: tuple[ValidationIssue, ...], review: AxisReview
+) -> tuple[ValidationIssue, ...]:
+    """Return the headers' issues with ``missing_axes`` judged by ``review``, errors first."""
     if not any(issue.code == MISSING_AXES for issue in found):
-        return fitted, review
+        return found
     kept = [issue for issue in found if issue.code != MISSING_AXES]
     missing = [issue for issue in review.issues if issue.code in _MISSING_CODES]
-    issues = sorted([*kept, *missing], key=lambda issue: not issue.is_error)
-    return replace(fitted, metadata=replace(fitted.metadata, issues=tuple(issues))), review
+    return tuple(sorted([*kept, *missing], key=lambda issue: not issue.is_error))
 
 
 def stacks_beside_copies(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:

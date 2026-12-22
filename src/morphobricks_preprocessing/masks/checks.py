@@ -250,7 +250,7 @@ def mask_plane_issues(
     """
     headers = {meta.relative_path: meta for meta in images}
     skip = set(skip)
-    mismatched = []
+    mismatched, wanted = [], set()
     for mask in inventory.files:
         mapping = file_mappings.get(mask.image)
         unchecked = not mask.axes or mask.image in skip
@@ -263,23 +263,33 @@ def mask_plane_issues(
             planes[axis] = 1 if index is None else int(shape[index])
         if planes != mask.planes:
             mismatched.append(mask.path)
-    if not mismatched:
-        return []
-    return [
-        error(
-            "mask_planes_mismatch",
-            f"{plural(len(mismatched), 'mask')} "
-            f"{agree(mismatched, 'does', 'do')} not have the time points (T) and depth "
-            f"slices (Z) of {agree(mismatched, 'its', 'their')} image. MorphoBricks v1 "
-            "analyses 2-D planes: the masks of a time-lapse must have the same T as their "
-            "image, one mask plane per time point, and a 2-D mask fits only an image with one "
-            "plane (it is never shared by several planes).",
-            mismatched,
-            "Save one mask plane for every time point of the image, with the axes named in "
-            "the mask's metadata (TYX) or stated for its type (for example --mask-axes "
-            "Cells=TYX), or check the image's axis roles.",
-        )
+            wanted.add("".join(axis for axis in "TZ" if planes[axis] > 1))
+    return [_planes_mismatch(mismatched, wanted)] if mismatched else []
+
+
+_PLANES = {"T": "time point", "Z": "depth slice", "TZ": "depth slice of every time point"}
+"""What the masks of an image with several planes need one plane for, by its long axes."""
+
+
+def _planes_mismatch(mismatched: list[str], wanted: set[str]) -> ValidationIssue:
+    """Say which masks do not fit, and what the ``wanted`` long axes of their images need."""
+    advice = [
+        f"Save one mask plane for every {_PLANES[axes]} of the image, with the axes named in the "
+        f"mask's metadata ({axes}YX) or stated for its type (for example --mask-axes "
+        f"Cells={axes}YX)."
+        for axes in sorted(wanted - {""})
     ]
+    if "" in wanted:
+        advice.append("Save a 2-D mask for an image with one plane.")
+    return error(
+        "mask_planes_mismatch",
+        f"{plural(len(mismatched), 'mask')} {agree(mismatched, 'does', 'do')} not have the time "
+        f"points (T) and depth slices (Z) of {agree(mismatched, 'its', 'their')} image. The masks "
+        "of a time-lapse must have the same T as their image, those of a Z-stack the same Z, and "
+        "a 2-D mask fits only an image with one plane (it is never shared by several planes).",
+        mismatched,
+        " ".join([*advice, "Or check the image's axis roles."]),
+    )
 
 
 def _image_yx(meta: TiffMetadata) -> tuple[int, int] | None:
