@@ -91,12 +91,15 @@ def test_both_axes_stated_as_pixels_are_allowed_in_pixels():
 
 
 @pytest.mark.parametrize("unknown", [None, "unknown"])
-def test_an_unknown_axis_is_refused_never_read_as_pixels(unknown):
+def test_an_unknown_size_is_reported_for_the_caller_to_decide(unknown):
+    """Unknown is a fact, not a refusal, and never "pixels" (Spec register CAL-011, CAL-017)."""
     for other in (RecordedSize("Y", source=PIXELS), RecordedSize("Y", source=unknown)):
         shape = pixel_shape(_sizes(RecordedSize("X", source=unknown), other))
-        assert shape.status == UNKNOWN and shape.refused and shape.square is None
+        assert shape.status == UNKNOWN and not shape.refused and shape.square is None
         assert shape.x is shape.y is shape.unit is None
-        assert "never read as pixels" in shape.reason and "calibration.csv" in shape.reason
+        assert (
+            "nothing gives the size along X" in shape.reason and "calibration.csv" in shape.reason
+        )
 
 
 @pytest.mark.parametrize("other", [PIXELS, None, "unknown"])
