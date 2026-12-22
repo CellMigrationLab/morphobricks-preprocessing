@@ -1,11 +1,13 @@
 """How the objects of two masks of one plane overlap: best parents and one-to-one matches.
 
 Pure helpers of :func:`.mask_scan.pair_counts` (``docs/advanced/contract.md`` §15.1), moved from
-:mod:`.mask_scan`: the counts of a pair from its sizes and overlaps (:func:`overlap_counts`, which
-the whole-plane and the windowed mask step both call, roadmap B5), each child's parent with the
-largest overlap, a tie giving none (:func:`best_parents`, plan §12 question 74), and the maximum
-matching of ``same_objects`` (:func:`one_to_one_matches`, issue #67). Every count they give is
-independent of the label numbering. No files are read or written.
+:mod:`.mask_scan`: the sizes and overlaps of the labels of two whole planes
+(:func:`label_overlaps`), the counts of a pair from them (:func:`overlap_counts`, which the
+whole-plane and the windowed mask step both call, roadmap B5) in both directions
+(:func:`counts_both_ways`, issue #69), each child's parent with the largest overlap, a tie giving
+none (:func:`best_parents`, plan §12 question 74), and the maximum matching of ``same_objects``
+(:func:`one_to_one_matches`, issue #67). Every count they give is independent of the label
+numbering. No files are read or written.
 """
 
 from __future__ import annotations
@@ -22,6 +24,8 @@ __all__ = [
     "PAIR_COUNTS",
     "PIECE_STRUCTURE",
     "best_parents",
+    "counts_both_ways",
+    "label_overlaps",
     "match_counts",
     "one_to_one_matches",
     "overlap_counts",
@@ -146,6 +150,44 @@ def match_counts(kid: np.ndarray, host: np.ndarray, children: int, parents: int)
             np.count_nonzero(np.bincount(host, minlength=parents) > 1)
         ),
     }
+
+
+def label_overlaps(child: np.ndarray, parent: np.ndarray) -> tuple:
+    """Return the sizes of both masks' labels, their overlaps and the pixels of equal label.
+
+    The first arguments of :func:`overlap_counts`; the overlaps are sorted by the
+    child's label, then the parent's.
+    """
+    on = child != 0
+    child_labels, child_of = np.unique(child[on], return_inverse=True)
+    parent_labels, parent_sizes = np.unique(parent[parent != 0], return_counts=True)
+    child_sizes = np.bincount(child_of, minlength=child_labels.size)
+    under = parent[on]
+    with_label = int(np.count_nonzero(child[on] == under))
+    covered = under != 0
+    slots = parent_labels.size
+    pairs, shared = np.unique(
+        child_of[covered] * slots + np.searchsorted(parent_labels, under[covered]),
+        return_counts=True,
+    )
+    kid, host = (pairs // slots, pairs % slots) if slots else (pairs, pairs)
+    return child_sizes, parent_sizes, (kid, host, shared), with_label
+
+
+def counts_both_ways(
+    one: np.ndarray, other: np.ndarray, limits: Mapping[str, float]
+) -> tuple[dict[str, int], dict[str, int]]:
+    """Return the counts of ``one`` in ``other`` and of ``other`` in ``one``, from one overlap.
+
+    Both are planes of checked labels. The arrays of the first direction are freed before the
+    second is counted: the memory plan of the mask step counts on it.
+    """
+    sizes, other_sizes, (kid, host, shared), same = label_overlaps(one, other)
+    there = overlap_counts(sizes, other_sizes, (kid, host, shared), same, limits)
+    order = np.lexsort((kid, host))  # by the other mask's label, then this one's
+    kid, host, shared = kid[order], host[order], shared[order]
+    del order
+    return there, overlap_counts(other_sizes, sizes, (host, kid, shared), same, limits)
 
 
 def overlap_counts(
