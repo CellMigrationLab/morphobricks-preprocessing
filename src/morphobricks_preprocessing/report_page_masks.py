@@ -31,6 +31,7 @@ from .report_page_mask_shots import (
 )
 from .report_page_model import NO_LONGER, REFUSED, Action, PageInputs
 from .report_page_more import mask_content_lines
+from .report_page_objects import DEPTH, object_counts
 from .report_page_svg import number
 from .validation import plural
 
@@ -158,6 +159,47 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
             ("masks",),
         )
     ]
+
+
+# The main numbers -----------------------------------------------------------------------------
+
+
+def mask_facts(inputs: PageInputs) -> list[str]:
+    """Return the main numbers of the masks: cut, empty, and objects without a partner."""
+    report = inputs.masks.relationships
+    if report is None:
+        return []
+    images = {f.relative_path for f in inputs.manifest.files}
+    counted, not_counted = object_counts(inputs)
+    names = {c.name for c in counted} | {name for name, why in not_counted if why == DEPTH}
+    found = []
+    for name, source, _ in inputs.masks.declared:
+        mine = [o for o in report.objects if o.mask_type == source and o.image in images]
+        if name not in names or not mine:
+            continue
+        planes = [p for o in mine for p in o.planes or ()]
+        total, cut = sum(p.objects for p in planes), sum(p.cut for p in planes)
+        if cut:
+            found.append(
+                f"{name}: the image border cuts {cut:,} of {total:,} outlines "
+                f"({_share(cut, total)}). Large ones are cut more often, so measuring only whole "
+                "ones favours small ones."
+            )
+        numbers = [p.objects for p in planes] + [n for o in mine for n in o.volume]
+        if empty := numbers.count(0):
+            movie = len(numbers) > len(mine)
+            found.append(
+                f"{name}: no outline in {empty:,} of "
+                f"{plural(len(numbers), 'time point' if movie else 'image')}."
+            )
+    return found + [
+        f"{line}." for line in mask_content_lines(inputs.masks) if " without any " in line
+    ]
+
+
+def _share(n: int, of: int) -> str:
+    share = round(100 * n / of)
+    return "less than 1 %" if share == 0 else f"{share} %"
 
 
 # The pictures of the outlines -------------------------------------------------------------------
@@ -291,4 +333,4 @@ def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
     return found
 
 
-__all__ = ["astray_card", "mask_cards"]
+__all__ = ["astray_card", "mask_cards", "mask_facts"]

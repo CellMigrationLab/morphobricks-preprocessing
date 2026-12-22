@@ -28,6 +28,7 @@ from .mask_text import (
 )
 from .report_kit import esc, table_html, tabs_html
 from .report_page_design import comparison_text, design_text, left_out_note
+from .report_page_imaging import condition_names, imaging_table
 from .report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -71,7 +72,7 @@ def qc_section(inputs: PageInputs, figures: Figures) -> Section:
     body = counts_line(
         (
             ("channel planes", len(rows)),
-            ("read in blocks", blocks),
+            *([("large, read in parts", blocks)] if blocks else []),
             ("metrics", len(metrics)),
         )
     )
@@ -381,16 +382,22 @@ def _relationship_tables(masks: MaskPage) -> str:
 def conditions_section(inputs: PageInputs, figures: object) -> Section:
     """Return "Conditions": a descriptive overview, the unit of each count named."""
     files = inputs.manifest.files
-    reference = {}
+    reference, names = {}, condition_names(inputs)
     if inputs.description is not None:
-        for condition in inputs.description.conditions.values():
-            reference[condition.source_folder] = condition.reference or ""
+        described = inputs.description.conditions
+        for condition in described.values():
+            other = described.get(condition.reference or "")
+            reference[condition.source_folder] = (
+                condition.reference or ""
+                if other is None
+                else names.get(other.source_folder, other.source_folder)
+            )
     rows = []
     for condition in sorted({f.labels[0] for f in files}):
         mine = [f for f in files if f.labels[0] == condition]
         rows.append(
             (
-                condition,
+                names.get(condition, condition),
                 reference.get(condition, ""),
                 len({f.labels[1] for f in mine}),
                 len({(f.labels[1], f.labels[2]) for f in mine}),
@@ -417,6 +424,12 @@ def conditions_section(inputs: PageInputs, figures: object) -> Section:
         "The biological repeat is the unit of replication: images and planes are observations "
         "within a repeat, and a condition with more images is not better replicated."
     )
+    if imaging := imaging_table(inputs, names):
+        body += "<h3>How each condition was imaged</h3>" + imaging
+        body += _note(
+            "Settings that differ between images, and the middle image's brightness. A difference "
+            "between conditions can come from the microscope, the staining or the condition."
+        )
     body += "<h3>Intensity of each repeat, by condition</h3>"
     left_out = left_out_note(inputs)
     body += _note(left_out) if left_out else ""

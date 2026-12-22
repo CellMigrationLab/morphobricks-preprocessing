@@ -42,6 +42,7 @@ from .report_page_design import (
     repeats_question,
     sort_issues,
 )
+from .report_page_front import quality_gap
 from .report_page_model import RECOMPUTED, UNAVAILABLE, PageInputs, scrub
 from .report_page_plots import Cluster, Point, curves_figure, figure_block, strip_figure
 from .report_page_pooled import pooled_panel
@@ -203,7 +204,12 @@ def data_section(inputs: PageInputs) -> Section:
             ),
             ("technical repeats, all conditions", len(units)),
             ("images", len(files)),
-            ("planes", sum(f.plane_count for f in files)),
+            (
+                "time points x slices, all images"
+                if any(f.plane_count > 1 for f in files)
+                else "planes",
+                sum(f.plane_count for f in files),
+            ),
             ("channels", len(channel_ids)),
         )
     )
@@ -267,9 +273,12 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
     body += _left_out(report) + frame_interval_html(report)
     headline = found + (f"{plural(len(issues), 'warning')}" if issues else "no warning")
     headline += f" and {plural(len(notes), 'note')} recorded." if notes else " recorded."
+    gap = quality_gap(inputs)
     if issues:
         headline += " Each warning is in a card above; nothing else was found."
-    return body, findings_chips(len(issues) - errors + missing, errors), headline + unsized
+    # Without a check of the images, no green: "no warnings" would be read as "good images".
+    chips = findings_chips(len(issues) - errors + missing, errors, "partial" if gap else "full")
+    return body, chips, headline + unsized
 
 
 def _left_out(report: Mapping) -> str:

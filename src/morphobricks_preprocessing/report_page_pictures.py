@@ -178,7 +178,7 @@ class _Reader:
         channels = self._channels(path, mapping, place, layout.dtype.itemsize)
         labels = [self._labels(shot, m.path, place) for m in shot.masks]
         self._same(entry, path, recorded, "changed while it was read")
-        where = [f"{axis} {i}" for axis, i in (("Z", z), ("T", t)) if i is not None]
+        where = [f"{n} {i + 1}" for n, i in (("slice", z), ("time point", t)) if i is not None]
         size = pixel_micrometres(entry)
         across = None if size is None else size[1] * (box[3] - box[2])
         return _Read(channels, labels, ", ".join(where), across)

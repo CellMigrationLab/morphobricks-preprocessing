@@ -16,7 +16,8 @@ from collections.abc import Sequence
 from statistics import median
 
 from .description_rules import SINGLE
-from .intensity import IMAGE_CODES
+from .intensity import IMAGE_CODES, IMAGE_INTENSITY_OUTLIER
+from .manifest_volume import VOLUME
 from .report_kit import esc, table_html
 from .report_page_design import (
     channel_orders,
@@ -25,6 +26,9 @@ from .report_page_design import (
     repeats_question,
     short_comparison,
 )
+from .report_page_front import in_named_series, quality_gap, series_facts
+from .report_page_imaging import condition_names, setting_facts
+from .report_page_masks import mask_facts
 from .report_page_model import Action, PageInputs, Shot
 from .report_page_objects import Counts, count_text, object_counts, stack_counts
 from .report_page_saturation import saturation_line
@@ -37,10 +41,17 @@ _NUMBERED = re.compile(r"(?:ch|c|channel)?[ _-]?\d+", re.IGNORECASE)
 
 
 def flagged_images(inputs: PageInputs) -> set[str]:
-    """Return the images a check of the run flagged."""
+    """Return the images a check flagged, without the time points only unlike their repeat."""
     intensity = inputs.findings.intensity
     warnings = () if intensity is None else intensity.warnings
-    return {item for i in warnings if i.code in IMAGE_CODES for item in i.items}
+    moving = in_named_series(inputs)
+    return {
+        item
+        for i in warnings
+        if i.code in IMAGE_CODES
+        for item in i.items
+        if i.code != IMAGE_INTENSITY_OUTLIER or item not in moving
+    }
 
 
 def _spread(values: Sequence[float]) -> str:
@@ -55,20 +66,21 @@ def _spread(values: Sequence[float]) -> str:
 def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
     """Return one row per condition."""
     files, ids = inputs.manifest.files, inputs.repeat_names
-    flagged, rows = flagged_images(inputs), []
+    checked = any(f.image_kind != VOLUME for f in files) and inputs.findings.intensity is not None
+    flagged, names, rows = flagged_images(inputs), condition_names(inputs), []
     for condition in sorted({f.labels[0] for f in files}):
         mine = [f for f in files if f.labels[0] == condition]
         paths = [f.relative_path for f in mine]
         repeats = len({ids.get((condition, f.labels[1]), f.labels[1]) for f in mine})
         rows.append(
             (
-                "all images (no condition described)" if condition == SINGLE else condition,
+                "all images (no condition described)"
+                if condition == SINGLE
+                else names.get(condition, condition),
                 "not described" if repeats_question(inputs) or not ids else repeats,
                 len(mine),
                 *(_spread([c.objects[p] for p in paths if p in c.objects]) for c in counts),
-                "not checked"
-                if inputs.findings.intensity is None
-                else sum(p in flagged for p in paths),
+                "not checked" if not checked else sum(p in flagged for p in paths),
             )
         )
     headers = (
@@ -100,6 +112,7 @@ def _facts(inputs: PageInputs) -> list[str]:
             f"The channels, or their order, differ between images ({len(orders)} lists): see "
             "“Are the stains in the right order?”."
         )
+    found += series_facts(inputs) + setting_facts(inputs)
     if saturated := saturation_line(inputs):
         found.append(saturated)
     return found
@@ -124,10 +137,15 @@ def experiment_card(inputs: PageInputs) -> str:
             "in the whole Z-stack, as the middle image (lowest to highest). This is the number of "
             "objects only if a label keeps its number from slice to slice.</p>"
         )
+    if facts := mask_facts(inputs):
+        body += "<h3>Masks</h3><ul>" + "".join(f"<li>{esc(line)}</li>" for line in facts) + "</ul>"
     flagged = len(flagged_images(inputs))
     said = [short_comparison(inputs)]
-    if inputs.findings.intensity is not None:
+    planes = any(f.image_kind != VOLUME for f in inputs.manifest.files)
+    if inputs.findings.intensity is not None and planes:
         said.append(f"{plural(flagged, 'image')} flagged" if flagged else "no image flagged")
+    if quality_gap(inputs):
+        said.append("image quality not, or not fully, checked")
     if astray := {i.path for i in inputs.follows.astray()}:
         said.append(f"{plural(len(astray), 'image')} whose outlines do not match")
     body += f"<p><strong>In one line:</strong> {esc('; '.join(said))}.</p>"

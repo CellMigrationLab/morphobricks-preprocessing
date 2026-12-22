@@ -191,9 +191,9 @@ def channel_identity_summary(report: ChannelIdentityReport) -> str:
         return "no channel could be checked."
     if not report.compared:
         return "no channel could be checked (see the list of what was not checked)."
-    compared = plural(report.compared, "unit channel")
+    compared = f"{plural(report.compared, 'channel')} of single technical repeats"
     if not report.issues:
-        return f"{compared} compared: each looks like the same channel of the other units."
+        return f"{compared} compared: each looks like the same channel of the other repeats."
     return f"{compared} compared: {plural(len(report.issues), 'channel warning')}."
 
 

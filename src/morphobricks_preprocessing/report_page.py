@@ -21,6 +21,7 @@ from .report_kit import card, chip, esc, fold, json_island, page_html, row_html
 from .report_page_actions import action_card, actions, picture_html, todo_card
 from .report_page_design import comparison_text, left_out_note
 from .report_page_findings import shared_shifts, standing_out
+from .report_page_front import quality_gap
 from .report_page_model import PageInputs
 from .report_page_more import (
     conditions_section,
@@ -204,12 +205,12 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
     names = sorted(f.relative_path for f in inputs.manifest.files)
     figures = Figures(names, PAGE_POINTS, [])
     sections = _sections(inputs, outputs, figures)
-    found = actions(inputs, sections)
+    found, gap = actions(inputs, sections), quality_gap(inputs)
     looks = any(a.kind == "look" and a.title != LOOK for a in found)
     overviews = _overviews(inputs, looks)
     cards = [
         experiment_card(inputs),
-        todo_card(found),
+        todo_card(found, gap=gap),
         _checked_card(sections, comparison_text(inputs)),
     ]
     cards += [action_card(a, i, len(found)) for i, a in enumerate(found, 1)]
@@ -256,7 +257,7 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
     )
     first = [
         cards[0],
-        todo_card(found, False),
+        todo_card(found, False, gap),
         _checked_card(sections, comparison_text(inputs), False),
     ]
     return page_html(TITLE, header, nav[:3], [*first, note], ("", ""), sha)
