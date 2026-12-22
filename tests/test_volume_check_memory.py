@@ -64,25 +64,9 @@ def test_the_whole_plane_check_route_stays_within_its_reading_estimate(volume):
     assert not layout.in_blocks
     result, peak = _peak(lambda: vc.check_volume(volume, MAPPING, pictures=False))
     assert result.planes_read == 8
-    # Measured: 0.98 to 1.12 times the estimate (tile decoding varies); the plane readers'
-    # terms (#742) under-count by up to 12 % here, noted for them, guarded at 1.25.
-    assert peak <= 1.25 * layout.memory_estimate, (peak, layout.memory_estimate)
+    assert peak <= layout.memory_estimate, (peak, layout.memory_estimate)
 
 
-def test_the_block_check_route_overshoot_is_bounded(volume):
-    limit = 2**20
-    result, peak = _peak(
-        lambda: vc.check_volume(volume, MAPPING, memory_limit=limit, pictures=False)
-    )
-    assert result.planes_read == 8
-    assert peak <= 2 * limit, (peak, limit)  # measured 1.43 times; see the strict xfail below
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="Reading in blocks peaks at about twice the block estimate of the plane readers "
-    "(#787 review: 1.5 MB at a 1 MiB limit); the plane readers' terms (#742), not this check.",
-)
 def test_the_block_check_route_stays_within_its_limit(volume):
     limit = 2**20
     layout = vc.plane_layout(volume, MAPPING, memory_limit=limit, measure=False)
