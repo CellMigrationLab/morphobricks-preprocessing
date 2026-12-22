@@ -9,7 +9,9 @@ saved pairing puts that folder name of different conditions into different biolo
 the row is flagged with each condition's repeat and fills nothing.
 
 Each unit's header is still checked against the row: a unit whose header contradicts it is
-listed with the contradiction and not filled, never guessed. A listed unit leaves the list only
+listed with the contradiction and not filled, never guessed. A unit set from colour (RGB) to
+separate channels is listed too, whatever its history, until its channels are confirmed (issue
+#430, :func:`.channel_answers.with_type`). A listed unit leaves the list only
 by an explicit action on that unit: its editor's Confirm, a one-click confirmation, a hand-tag
 of it (each recorded as its confirmation) or a row click that fills it. A header or aliases that
 fit later never release it, and only a unit removed from the folder drops its record. While any
@@ -130,7 +132,8 @@ class RepeatRows(ReviewMemory):
                 continue  # gone (dropped by :meth:`reconcile`), or colour or unusable now
             if not self._released(key, layout, answers):
                 lapsed = relapsed(self.override.confirmed.get(key), layout)
-                out[key] = refusal.text or (RELAPSED if lapsed else UNCONFIRMED)
+                unread = UNCONFIRMED if refusal.tags else RETYPED
+                out[key] = refusal.text or (RELAPSED if lapsed else unread)
         return out
 
     def _released(self, key: UnitKey, layout: UnitLayout, answers: DraftAnswers) -> bool:
@@ -227,6 +230,8 @@ class RepeatRows(ReviewMemory):
             found = found or differences(layout, own, lead, grid.labels, answers.channels)
             why = UNTRUSTED if grid.same_channels.value else "its own tags are incomplete"
             why = _found_text(found) if found else (why if None in own else UNCONFIRMED)
+            if not old.tags and not found:  # no row refused it: it was colour, or not uniform
+                why = RETYPED
             # a confirmed one is kept too: the source of the one-click offer
             kept[key] = Refusal(why, layout, lead, old.tags, old.channels)
         self.refused = kept
@@ -302,7 +307,8 @@ class RepeatRows(ReviewMemory):
         listed = ui.status(
             "error",
             f"{len(lines)} imaging unit(s) not filled: their header contradicts their repeat "
-            "folder's row, or their images do not agree with each other. Nothing is reordered "
+            "folder's row, their images do not agree with each other, or they were colour (RGB) "
+            "before and their channels are not confirmed yet. Nothing is reordered "
             "or guessed. Each leaves this list only by an action on it: confirm its tags "
             "(override it) or tag it by hand; a header or alias that fits later never releases "
             "it. Correct or separate the images of a unit whose images disagree. The "
@@ -514,6 +520,10 @@ AGREED = (
 UNCONFIRMED = (
     "refused by its repeat folder's row and not confirmed since: a header or aliases that fit "
     "now never release it; confirm its tags"
+)
+RETYPED = (
+    "its channels are not confirmed since it was colour (RGB) or its images disagreed: choose "
+    "them again and confirm them; they are never read from its header or from other folders"
 )
 UNTRUSTED = (
     "its own tags are incomplete: a refused unit is never tagged from its header, even one that "
