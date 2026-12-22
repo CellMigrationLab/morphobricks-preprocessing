@@ -52,6 +52,13 @@ def number(value: float) -> str:
     return f"{value:,.0f}" if 100 <= abs(value) < 1e9 else f"{value:.3g}"
 
 
+def ratio_text(item: StandOut) -> str:
+    """Return how an image compares with the others of its repeat, for a label."""
+    if item.near_zero:
+        return f"{number(item.value)} against {number(item.reference)}, both close to zero"
+    return times(item.ratio)
+
+
 def times(ratio: float | None) -> str:
     """Return a ratio for a label: 2 digits, 3 near 1 and whole from 100; "no ratio" for None."""
     if ratio is None:
@@ -117,7 +124,7 @@ def _clusters(
 
 def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedShift) -> str:
     """Return one point per image and repeat of ``shift``'s channel, its dimmest repeat marked."""
-    channel, measure = shift.channel, measure_name(intensity, shift.statistic)
+    channel, measure = shift.channel, measure_name(shift.statistic)
     clusters = _clusters(inputs, intensity, channel, shift.statistic)
     conditions = list(dict.fromkeys(c for c, _ in clusters))
     paths = [[Point(v, i) for i, (_, v) in enumerate(m)] for m in clusters.values()]
@@ -199,8 +206,8 @@ def ranked_bars(
         tip = _tip(
             f"{i + 1}. {_short(item.path)}",
             f"{where[0]}, {inputs.repeat(*where)}",
-            f"{item.channel} {measure_name(intensity, item.statistic)}: {times(item.ratio)}",
-            "" if item.ratio is None else "of the middle of the other images",
+            f"{item.channel} {measure_name(item.statistic)}: {ratio_text(item)}",
+            "" if item.ratio is None else "the middle of the other images",
         )
         body.append(
             f'<rect class="{"hot" if i < shown else "calm"}" x="{46 + i * wide:.1f}" '
@@ -217,7 +224,8 @@ def ranked_bars(
     if any(f.ratio is not None and f.change > top for f in found):
         caption += f" The tallest bars are cut at {2**top:.2g}×."
     if without := sum(f.ratio is None for f in found):
-        caption += f" {plural(without, 'image')} without a ratio: a value is 0 or below."
+        caption += f" {plural(without, 'image')} without a ratio: a value is 0 or below, or both "
+        caption += "are close to zero."
     if total > len(found):
         caption += f" The first {len(found)} of {total} images."
     plot = _svg(width, 138, body, "How far each image is from the others of its repeat")
@@ -267,7 +275,7 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
             shown = fold_text(found, limit)
             tip = _tip(
                 f"{channel}, {condition}: {shown}-fold",
-                f"in the {measure_name(intensity, found.statistic)}",
+                f"in the {measure_name(found.statistic)}",
                 ", ".join(ends),
             )
             short = f"{found.fold:.1f}" if found.fold < 99.5 else shown
@@ -277,8 +285,8 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
             body.append(f'<rect class="q{step}" {box}{tip}/>')
             body.append(_text(middle, y + 21, f"{short}×", kind=f"on-q{step}{strong}"))
     caption = (
-        "The brightest repeat divided by the dimmest, in the median or the "
-        f"{measure_name(intensity, 'p_high')}, whichever differs more. Bold: named, from "
+        "The brightest repeat divided by the dimmest, in the middle brightness or the "
+        f"{measure_name('p_high')}, whichever differs more. Bold: flagged, from "
         f"{limit_text(limit)}-fold."
     )
     plot = _svg(
@@ -308,7 +316,7 @@ def image_map(
         '<p class="plot-key"><span>dimmer '
         + "".join(f'<i class="swatch d{i}"></i>' for i in range(7))
         + " brighter than the middle image of its condition (ends: 2.4× or more)</span><span>"
-        '<i class="swatch d3 named"></i>named by an image check</span></p>'
+        '<i class="swatch d3 named"></i>flagged by an image check</span></p>'
     )
     panels = [(c, key + _one_map(inputs, intensity, c, measured.get(c, MEDIAN))) for c in channels]
     return tabs_html("image-map", panels, "Channels")
@@ -330,7 +338,7 @@ def _one_map(inputs: PageInputs, intensity: IntensityReport, channel: str, stati
     block = max(per * 17 + 18, 16 + _LETTER * max(map(len, names.values())))
     left = 18 + _LETTER * max(map(len, rows))
     body = [_text(left + i * block, 12, names[r], "start") for i, r in enumerate(repeats)]
-    flagged, measure, y = intensity.flagged_images(channel), measure_name(intensity, statistic), 22
+    flagged, measure, y = intensity.flagged_images(channel), measure_name(statistic), 22
     for condition, found in rows.items():
         values = [v for members in found.values() for _, v in members if v is not None and v > 0]
         centre, deep = median(values) if values else None, 1
@@ -356,7 +364,7 @@ def _one_map(inputs: PageInputs, intensity: IntensityReport, channel: str, stati
                     f"{channel} {measure} {number(value)}: {2**change:.2f}× its condition's middle"
                 )
                 named = path in flagged
-                tip = _tip(_short(path), where, text, "named by an image check" if named else "")
+                tip = _tip(_short(path), where, text, "flagged by an image check" if named else "")
                 body.append(f'<rect class="d{step}{" named" if named else ""}" {box}{tip}/>')
         y += deep * 17 + 8
     counts = Counter(len(g) for g in groups.values())
@@ -373,6 +381,7 @@ __all__ = [
     "fold_map",
     "image_map",
     "number",
+    "ratio_text",
     "times",
     "ranked_bars",
     "repeat_strip",

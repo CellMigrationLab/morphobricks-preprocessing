@@ -1,0 +1,274 @@
+"""What the report page shows of the masks and of the whole experiment (design 3b and 7).
+
+One small experiment with a known truth: nuclei are bright in the second channel only, three images
+have their own outlines and one has those of another image. What these tests hold: the outlines are
+drawn on the channel they follow, whatever its name; the wrong mask file is named, as an
+observation that changes no result of the run; and the first card's numbers are those of the files.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import replace
+from html import unescape
+
+import numpy as np
+import pytest
+
+from described_tree import run_described
+from morphobricks_preprocessing import report_page_pictures as pictures
+from morphobricks_preprocessing.axes import AxisMapping
+from morphobricks_preprocessing.image_type import RGB
+from morphobricks_preprocessing.report_page_design import picture_html, repeats_question
+from morphobricks_preprocessing.report_page_mask_shots import (
+    IN_COLOUR,
+    PER_CONDITION,
+    PICTURES,
+    mask_shots,
+)
+from morphobricks_preprocessing.report_page_masks import astray_card, mask_cards
+from morphobricks_preprocessing.report_page_model import Picture, Shot
+from morphobricks_preprocessing.report_page_saturation import percent, saturation_html
+from morphobricks_preprocessing.report_page_source import recorded_page_inputs
+from morphobricks_preprocessing.report_page_summary import experiment_card, names_card
+from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
+from morphobricks_preprocessing.run.modes import RunMode
+from report_page_fixtures import intensity, with_findings
+from volume_tree import CALIBRATED, write_ome
+
+SQUARE = {k: v for k, v in CALIBRATED.items() if "Z" not in k}
+SQUARE |= {"PhysicalSizeY": SQUARE["PhysicalSizeX"], "PhysicalSizeYUnit": "µm"}
+PATHS = ["ctrl/rep1/a.ome.tif", "ctrl/rep2/b.ome.tif", "drug/rep1/c.ome.tif", "drug/rep2/d.ome.tif"]
+WRONG = PATHS[3]
+OBSERVED = "The outlines of Nuclei do not match the image in d.ome.tif"
+
+
+def text(markup):
+    markup = re.sub(r"<(script|style).*?</\1>", " ", markup, flags=re.S)
+    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", markup)))
+
+
+def scene(seed):
+    """Return ``(image, labels)``: two channels, nuclei bright in the second one only."""
+    random = np.random.default_rng(seed)
+    image, labels = random.integers(80, 120, (2, 128, 128)), np.zeros((128, 128), np.uint16)
+    for n, place in enumerate(random.permutation(64)[:12], 1):
+        y, x = 16 * (place // 8) + 3, 16 * (place % 8) + 3
+        labels[y : y + 9, x : x + 9] = n
+    image[1][labels > 0] += 700
+    return image.astype(np.uint16), labels
+
+
+@pytest.fixture(scope="module")
+def run(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("masks")
+    for seed, path in enumerate(PATHS):
+        image, labels = scene(seed)
+        write_ome(folder / "exp" / path, image, "CYX", **SQUARE)
+        labels = scene(99)[1] if path == WRONG else labels
+        write_ome(folder / "masks" / "Nuclei" / path, labels, "YX")
+    result = run_described(
+        folder / "exp",
+        AxisMapping("CYX", "CYX"),
+        output_folder=folder / "out",
+        masks_folder=folder / "masks",
+        mode=RunMode("restart", workers=1),
+    )
+    assert result.written, result.issues
+    before = (folder / "out" / "report.html").read_text(encoding="utf-8")
+    describe_masks(prepare_mask_step(folder / "exp", folder / "out"))
+    return folder, before, (folder / "out" / "report.html").read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def inputs(run):
+    folder = run[0]
+    step = prepare_mask_step(folder / "exp", folder / "out")
+    found = recorded_page_inputs(folder / "out", folder / "exp", ((), (step_report(step), "")))
+    follows = pictures.read_follows(found, folder / "exp", step.masks)
+    return replace(found, follows=follows)
+
+
+def step_report(step):
+    return describe_masks(step).report
+
+
+def test_nuclei_are_drawn_on_the_channel_they_follow_without_its_name(inputs):
+    shots = mask_shots(inputs, set())
+    assert {m.shot.channels for m in shots} == {(inputs.manifest.files[0].channel_ids[1],)}
+    (_, strongest), (_, other) = inputs.follows.channels("Nuclei")
+    assert strongest > 0.99 and other < 0.2
+
+
+def test_the_wrong_mask_file_is_named_and_shown_first(run, inputs):
+    assert [i.path for i in inputs.follows.astray()] == [WRONG]
+    for page in run[1:]:  # after the run, and after the mask step
+        assert f"<h2>{OBSERVED}</h2>" in page
+        assert "Look here first" in page and "It is not a warning of the run" in page
+    shown = text(run[2])
+    first = shown.index("Before you analyse:")
+    assert shown.index(OBSERVED, first) < shown.index("See whether the masks", first)
+    assert mask_shots(inputs, set())[0].shot.path == WRONG
+    (card,) = astray_card(inputs, [])
+    assert re.search(rf"{WRONG}: Nuclei\. In \w+ the mean is \d+ inside", card.body)
+
+
+def test_the_observation_is_no_finding_of_the_run(run):
+    out = run[0] / "out"
+    for name in ("run_manifest.json", "discovery_report.json", "mask_relationships.json"):
+        recorded = (out / name).read_text(encoding="utf-8")
+        assert "astray" not in recorded and "do not match" not in recorded
+    assert not json.loads((out / "run_manifest.json").read_text(encoding="utf-8")).get("excluded")
+
+
+def test_masks_that_all_fit_give_no_observation(inputs):
+    fits = tuple(i for i in inputs.follows.found if i.path != WRONG)
+    fine = replace(inputs, follows=replace(inputs.follows, found=fits))
+    assert not any("do not match" in card.title for card in mask_cards(fine, set()))
+
+
+def test_a_run_compares_few_images_and_the_mask_step_all(run, inputs):
+    folder = run[0]
+    step = prepare_mask_step(folder / "exp", folder / "out")
+    some = pictures.read_follows(inputs, folder / "exp", step.masks, images=2)
+    assert (some.images, some.compared, len(some.found)) == (4, 2, 2)
+    shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(inputs, set())}
+    cards = mask_cards(replace(inputs, follows=some, pictures=shown), set())
+    assert "2 of 4 images were compared with their outlines" in cards[-1].body
+
+
+def many(inputs, conditions, each):
+    """The inputs with this many images, each with a mask file that fits."""
+    base, mask = inputs.manifest.files[0], inputs.masks.files[0]
+    files = tuple(
+        replace(base, relative_path=f"c{c:02}/r{i}/x.tif", labels=(f"c{c:02}", f"r{i}", "single"))
+        for c in range(conditions)
+        for i in range(each)
+    )
+    masks = tuple(replace(mask, path=f"m/{f.relative_path}", image=f.relative_path) for f in files)
+    return replace(
+        inputs,
+        manifest=replace(inputs.manifest, files=files),
+        masks=replace(inputs.masks, files=masks),
+        follows=type(inputs.follows)(),
+    )
+
+
+def test_each_condition_has_several_images_within_the_limit(inputs):
+    three = mask_shots(many(inputs, 3, 8), set())
+    assert [sum(m.condition == f"c{c:02}" for m in three) for c in range(3)] == [PER_CONDITION] * 3
+    assert len({m.shot.path for m in three}) == 9  # another repeat each time
+    large = mask_shots(many(inputs, 40, 3), set())
+    assert len({m.condition for m in large}) == len(large) <= PICTURES
+    colour = many(inputs, 1, 9)
+    colour = replace(
+        colour,
+        manifest=replace(
+            colour.manifest,
+            image_type=RGB,
+            files=tuple(replace(f, channel_ids=("R", "G", "B")) for f in colour.manifest.files),
+        ),
+    )
+    shots = mask_shots(colour, set())
+    assert len(shots) <= IN_COLOUR
+    assert {m.shot.masks[0].colour for m in shots} == {3}  # never the blue of a stain
+
+
+# The first card -----------------------------------------------------------------------------------
+
+
+def test_the_first_card_has_a_row_for_each_condition(run, inputs):
+    card = experiment_card(inputs)
+    assert "Every image has 128 × 128 pixels (height × width)" in card
+    ids = inputs.manifest.files[0].channel_ids
+    assert f"in the order of the file (as Fiji shows them): 1 {ids[0]}, 2 {ids[1]}" in card
+    rows = re.findall(r"<tr>(.*?)</tr>", card.split("<tbody>")[1])
+    assert [re.findall(r"<td[^>]*>(.*?)</td>", r) for r in rows] == [
+        ["ctrl", "2", "2", "12", "0"],
+        ["drug", "2", "2", "12", "0"],
+    ]
+    assert "no image flagged; 1 image whose outlines do not match" in card
+    assert text(run[2]).index("The experiment") < text(run[2]).index("What was checked")
+    assert "Run the mask step to see the number of cells per image" in run[1]
+
+
+def test_conditions_that_differ_never_share_one_number(inputs):
+    counts = [3, 5, 40, 60]
+    report = inputs.masks.relationships
+    objects = tuple(
+        replace(o, planes=(replace(o.planes[0], objects=n),))
+        for o, n in zip(sorted(report.objects, key=lambda o: o.image), counts, strict=True)
+    )
+    masks = replace(inputs.masks, relationships=replace(report, objects=objects))
+    card = experiment_card(replace(inputs, masks=masks))
+    assert "4 (3 to 5)" in card and "50 (40 to 60)" in card
+
+
+def test_a_z_stack_has_no_number_of_cells_per_image(inputs):
+    report = inputs.masks.relationships
+    objects = tuple(replace(o, planes=None) for o in report.objects)
+    masks = replace(inputs.masks, relationships=replace(report, objects=objects))
+    card = experiment_card(replace(inputs, masks=masks))
+    assert "Nuclei per image" not in card
+    assert "one nucleus spans several planes" in card
+
+
+def test_undescribed_repeats_are_asked_for_and_not_counted(inputs):
+    files = tuple(
+        replace(f, labels=("single", "single", "single"), relative_path=f"{i}.tif")
+        for i, f in enumerate(inputs.manifest.files)
+    )
+    page = replace(inputs, manifest=replace(inputs.manifest, files=files))
+    assert "separate patients, animals or cultures?" in repeats_question(page)
+    assert "not described" in experiment_card(page)
+    assert repeats_question(inputs) == ""
+
+
+def test_channels_named_by_a_number_are_asked_for(inputs):
+    def named(*ids):
+        files = tuple(replace(f, channel_ids=ids) for f in inputs.manifest.files)
+        page = replace(inputs, manifest=replace(inputs.manifest, files=files), description=None)
+        return [a.title for a in names_card(page)]
+
+    assert named("ch0", "ch1") == ["Name the channels: ch0, ch1 say nothing about the stain"]
+    assert named("DNA", "C2") == ["Name the channels: C2 says nothing about the stain"]
+    assert named("DNA", "H2B", "p53", "CNA35") == []
+
+
+# Saturation, ratios and the scale bar -------------------------------------------------------------
+
+
+def test_the_saturated_share_of_an_image_under_the_limit_is_shown(inputs):
+    found = intensity({"A": {"day1": [(100, 900), (100, 900)]}})
+    some = replace(
+        found,
+        summaries=(replace(found.summaries[0], saturated_fraction=(0.0004,)), found.summaries[1]),
+    )
+    shown = saturation_html(with_findings(inputs, some))
+    assert "0.04 %" in shown and "The other 1 of 2 image channels have none" in shown
+    none = saturation_html(with_findings(inputs, found))
+    assert "None of the 2 image channels has one" in none
+    assert [percent(s) for s in (0, 1e-9, 0.01)] == ["0 %", "less than 0.001 %", "1 %"]
+
+
+@pytest.mark.parametrize(
+    ("across", "said", "width"),
+    [(100.0, "20 µm", "20.00%"), (4.1, "1 µm", "24.39%"), (12_000.0, "2 mm", "16.67%")],
+)
+def test_the_scale_bar_has_the_length_it_says(across, said, width):
+    shot = Shot("k", "a.tif", ("c",))
+    shown = picture_html(Picture(shot, png=b"x", across=across), "a")
+    assert f'style="width:{width}">{said}<' in shown
+    assert 'class="scale"' not in picture_html(Picture(shot, png=b"x"), "a")
+
+
+def test_the_scale_bar_follows_the_part_of_the_image_shown(run, inputs):
+    folder = run[0]
+    path = inputs.manifest.files[0].relative_path
+    channel = inputs.manifest.files[0].channel_ids[:1]
+    shots = [Shot("whole", path, channel), Shot("part", path, channel, within=64)]
+    found = pictures.read_pictures(inputs, shots, folder / "exp", None)
+    size = SQUARE["PhysicalSizeX"]
+    assert found["whole"].across == pytest.approx(128 * size)
+    assert found["part"].across == pytest.approx(64 * size)

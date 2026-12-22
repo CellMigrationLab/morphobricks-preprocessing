@@ -93,7 +93,7 @@ def test_a_described_run_names_the_plot_tabs_and_titles_by_channel_id(tmp_path):
     nb, out = described(tmp_path)
     assert nb.run().written
     labels = sorted(s["ylabel"] for s in _repeat_figures(out))
-    assert labels == [f"median intensity, {tag}" for tag in sorted(TAGS)]
+    assert labels == [f"middle brightness, {tag}" for tag in sorted(TAGS)]
 
 
 # --- 2. replicate IDs on the report page -------------------------------------------------------

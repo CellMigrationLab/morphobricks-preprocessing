@@ -191,7 +191,7 @@ def test_the_mask_step_writes_the_page_again(tmp_path):
     describe_masks(step)
     page = _page(clean.output)
     assert "written by the mask step" in page
-    assert "4 of 4 files checked and as declared in format" in page
+    assert "4 of 4 files can be opened and hold what was declared" in page
     relationships = clean.output / "mask_relationships.json"
     digest = hashlib.sha256(relationships.read_bytes()).hexdigest()
     assert f"Written to mask_relationships.json, SHA-256 {digest}" in page

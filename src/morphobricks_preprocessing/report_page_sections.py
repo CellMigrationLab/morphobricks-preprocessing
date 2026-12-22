@@ -30,15 +30,18 @@ from .report_page_data import (
     calibrated,
     calibration_table,
     channels_table,
+    declared_channels_html,
     dimensions_table,
     frame_interval_html,
 )
 from .report_page_design import (
+    channel_orders,
     design_text,
     pixel_size_text,
     projection_headline,
     projection_text,
     repeat_count,
+    repeats_question,
     sort_issues,
 )
 from .report_page_model import RECOMPUTED, UNAVAILABLE, PageInputs, scrub
@@ -53,10 +56,14 @@ from .report_page_repeats import (
     found_everywhere,
     limit_text,
     measure_name,
+    measures_note,
     named_repeats,
 )
-from .report_page_size import size_note
+from .report_page_saturation import saturation_html
+from .report_page_size import size_note, size_text
 from .validation import plural
+
+IDENTITY_TITLE = "Are the stains in the right order?"
 
 
 @dataclass(frozen=True)
@@ -193,7 +200,10 @@ def data_section(inputs: PageInputs) -> Section:
     counts = counts_line(
         (
             ("conditions", len({f.labels[0] for f in files})),
-            ("biological repeats", "not declared" if repeats is None else repeats),
+            (
+                "biological repeats",
+                "not described" if repeats is None or repeats_question(inputs) else repeats,
+            ),
             ("technical repeats, all conditions", len(units)),
             ("images", len(files)),
             ("planes", sum(f.plane_count for f in files)),
@@ -203,9 +213,18 @@ def data_section(inputs: PageInputs) -> Section:
     facts = [
         ("Pixel type", m.dtype or "mixed"),
         ("Image type", m.image_type or "fluorescence channels (no RGB declared)"),
-        ("Z projection", projection_text(inputs) or "none recorded"),
+        (
+            "Z projection",
+            projection_text(inputs)
+            or "not known: this run did not project the images, and does not record whether "
+            "that was done before",
+        ),
         ("Stored axes", ", ".join(axes)),
-        ("Channel IDs", ", ".join(channel_ids)),
+        (
+            "Channels, in the order of the file",
+            "; or ".join(", ".join(order) for order in channel_orders(inputs)),
+        ),
+        ("Size of the images", size_text(inputs) or "not recorded, or not a plane image"),
         ("Pixel size of X and Y recorded", f"{calibrated(files)} of {plural(len(files), 'image')}"),
         ("Calibration file", "used" if m.calibration_sha256 else "none"),
         ("Experiment folder", _name(m.experiment_root)),
@@ -270,6 +289,8 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
     body += _left_out(report) + frame_interval_html(report)
     headline = found + (f"{plural(len(issues), 'warning')}" if issues else "no warning")
     headline += f" and {plural(len(notes), 'note')} recorded." if notes else " recorded."
+    if issues:
+        headline += " Each warning is in a card above; nothing else was found."
     return body, findings_chips(len(issues) - errors + missing, errors), headline + unsized
 
 
@@ -336,14 +357,14 @@ def identity_section(inputs: PageInputs) -> Section:
     body += "<h3>Channels by acquisition</h3>" + channels_table(inputs.manifest.files)
     identity = inputs.findings.identity
     intro = (
-        "Whether each channel of each unit (condition, biological repeat, technical repeat) "
-        "looks like the same channel elsewhere, from its intensity signature. This is "
+        "Channel identity: whether each channel of each well or dish (one technical repeat) "
+        "looks like the same channel elsewhere, from its typical brightness pattern. This is "
         "consistency, not proof of what was imaged: a swap made the same way in every unit "
         "is not seen. If a channel is flagged, open its images and check the acquisition."
     )
     if identity is None:
         body += _note(inputs.findings.reason)
-        return Section("identity", "Channel identity", ("none",), "not available", intro, body)
+        return Section("identity", IDENTITY_TITLE, ("none",), "not available", intro, body)
     body += _source_note(inputs) + _note("Result: " + channel_identity_summary(identity))
     if identity.issues:
         body += "<h3>Findings</h3>" + issues_table(identity.issues, inputs.roots)
@@ -358,28 +379,8 @@ def identity_section(inputs: PageInputs) -> Section:
     coverage = "none" if not identity.compared else "partial" if identity.not_checked else "full"
     chips = findings_chips(len(identity.issues), coverage=coverage)
     return Section(
-        "identity", "Channel identity", chips, channel_identity_summary(identity), intro, body
+        "identity", IDENTITY_TITLE, chips, channel_identity_summary(identity), intro, body
     )
-
-
-def declared_channels_html(inputs: PageInputs) -> str:
-    """Return the declared channels and the header names recorded for them."""
-    names: dict[str, set[str]] = {}
-    for f in inputs.manifest.files:
-        for i, channel in enumerate(f.channel_ids):
-            if i < len(f.channel_names) and f.channel_names[i]:
-                names.setdefault(channel, set()).add(f.channel_names[i])
-    declared = inputs.description.channels if inputs.description is not None else {}
-    ids = sorted(set(declared) | {c for f in inputs.manifest.files for c in f.channel_ids})
-    rows = [
-        (
-            channel,
-            (declared[channel].display_name or "") if channel in declared else "not declared",
-            ", ".join(sorted(names.get(channel, ()))) or "none in the headers",
-        )
-        for channel in ids
-    ]
-    return table_html(("channel ID", "declared name", "names in the image headers"), rows)
 
 
 def repeats_section(inputs: PageInputs, figures: Figures) -> Section:
@@ -399,11 +400,12 @@ def repeats_section(inputs: PageInputs, figures: Figures) -> Section:
     few = intensity.conditions_with_few_repeats()
     seen = assessed(intensity, bool(notes))  # a ratio in some measurement (ChatGPT fo F4)
     compared, unassessed, coverage = seen.compared, seen.unassessed, seen.coverage
-    body = _source_note(inputs) + counts_line((*seen.counts, ("differences named", len(shifts))))
+    body = _source_note(inputs) + counts_line((*seen.counts, ("differences flagged", len(shifts))))
+    limit = limit_text(intensity.settings.repeat_fold_limit)
     body += _note(
-        f"Each repeat's value is the mean of its images' values, for the median and for the "
-        f"{measure_name(intensity, HIGH)} (the bright pixels, for a stain that covers less than "
-        f"half of an image). Named from {limit_text(intensity.settings.repeat_fold_limit)}-fold "
+        "Each repeat's value is the mean of its images' values, for the middle brightness and for "
+        "the brightest pixels (for a stain that covers less than half of an image). "
+        f"{measures_note(intensity)} Flagged from {limit}-fold "
         "(the limit set; default 1.5). The values include the camera's offset and the background."
     )
     body += seen.table
@@ -418,10 +420,12 @@ def repeats_section(inputs: PageInputs, figures: Figures) -> Section:
         body += issues_table(notes, inputs.roots)
     body += _repeat_figures(inputs, intensity, figures)
     headline = (
-        f"{plural(len(shifts), 'difference')} between repeats named"
+        f"{plural(len(shifts), 'difference')} between repeats flagged"
         if shifts
-        else "no difference named among the conditions compared"
+        else "no difference flagged among the conditions compared"
         if compared
+        else "not compared: nobody described the biological repeats"
+        if repeats_question(inputs)
         else "not compared: each condition has one biological repeat"
         if not unassessed
         else "not assessed: no ratio could be computed"
@@ -448,7 +452,7 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
             named = named_repeats(intensity, channel, statistic)
             if statistic == MEDIAN or named:
                 figure = (f"repeats-{index}" + ("" if statistic == MEDIAN else "-high"), statistic)
-                name = measure_name(intensity, statistic)
+                name = measure_name(statistic)
                 body += _repeat_figure(inputs, figures, figure, (channel, name), (boxes, named))
         rows = [
             (
@@ -469,8 +473,8 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
                 "condition",
                 "biological repeat",
                 "image",
-                "median",
-                measure_name(intensity, HIGH),
+                measure_name(MEDIAN),
+                measure_name(HIGH),
                 "warnings",
             ),
             rows[:2000],
@@ -506,11 +510,11 @@ def _repeat_figure(
         )
         for b in boxes
     ]
-    drawn, total, left_out = figures.add(figure_id, f"{name} intensity, {channel}", clusters)
+    drawn, total, left_out = figures.add(figure_id, f"{name}, {channel}", clusters)
     caption = (
         f"One point per image: its {name} intensity in {channel} over all its planes. Images "
-        "circled are named by a warning; ⚠ marks the dimmest and the brightest repeat of a "
-        "condition where the difference is named. "
+        "circled are flagged; ⚠ marks the dimmest and the brightest repeat of a "
+        "condition where the difference is flagged. "
     )
     caption += drawn_note(drawn, total, left_out, "images").lstrip()
     return figure_block(figure_id, caption)
@@ -541,22 +545,23 @@ def images_section(inputs: PageInputs) -> Section:
         (
             ("groups (condition, repeat, channel)", groups),
             (f"with fewer than {intensity.settings.min_images} images (not compared)", small),
-            ("images named by a warning", len(flagged)),
+            ("images flagged", len(flagged)),
             ("notes (checks that could not be made)", len(notes)),
         )
     )
     body += _note(f"Limits: {describe_settings(intensity.settings)}.")
     if found or notes:
         body += issues_table([*found, *notes], inputs.roots)
+    body += saturation_html(inputs)
     # Saturation and the finite-pixel checks are per image: some coverage always remains.
     coverage = "partial" if small or notes else "full"
     headline = (
-        f"{plural(len(flagged), 'image')} named by a warning"
+        f"{plural(len(flagged), 'image')} flagged"
         if flagged
         else "images not compared with each other (no group has "
         f"{intensity.settings.min_images} images or more); each was checked on its own"
         if groups and small == groups
-        else "no image named among the comparisons made"
+        else "no image flagged among the comparisons made"
     )
     chips = findings_chips(len(found), coverage=coverage)
     return Section("images", "Images to check", chips, headline, intro, body)

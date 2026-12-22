@@ -38,7 +38,9 @@ from .report_page_sections import (
     images_section,
     repeats_section,
 )
-from .report_page_shots import field_shots
+from .report_page_shots import channel_shots, field_shots
+from .report_page_summary import ID as SUMMARY
+from .report_page_summary import channels_overview, experiment_card
 from .report_page_svg import fold_map, image_map
 from .report_page_volumes import LOOK, stacks_overview, stacks_section, without_statistics
 
@@ -113,8 +115,10 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
         )
         squares = image_map(inputs, intensity, measured, shifts[0].channel if shifts else None)
         found.append(("image-map", title, _overview("image-map", title, intro, squares)))
+    named = set() if intensity is None else {f.path for f in standing_out(intensity)}
+    if (channels := channels_overview(inputs, channel_shots(inputs, named)))[-1]:
+        found.append((*channels[:2], _overview(*channels)))
     if not shown:  # without masks to look at, one field per condition
-        named = set() if intensity is None else {f.path for f in standing_out(intensity)}
         shots = field_shots(inputs, named)
         fields = "".join(
             picture_html(inputs.pictures.get(shot.key), condition, ", ".join(shot.channels))
@@ -177,10 +181,8 @@ def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
     return _page(inputs, outputs, "summary")
 
 
-def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
-    """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
-    names = sorted(f.relative_path for f in inputs.manifest.files)
-    figures = Figures(names, PAGE_POINTS, [])
+def _sections(inputs: PageInputs, outputs: Sequence[str], figures: Figures) -> list[Section]:
+    """Return the detail sections in the page's order; their plots are added to ``figures``."""
     sections = [
         data_section(inputs),
         identity_section(inputs),
@@ -194,15 +196,31 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
     ]
     if stacks := stacks_section(inputs):
         sections = [sections[0], stacks, *without_statistics(inputs, sections[1:])]
+    return sections
+
+
+def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
+    """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
+    names = sorted(f.relative_path for f in inputs.manifest.files)
+    figures = Figures(names, PAGE_POINTS, [])
+    sections = _sections(inputs, outputs, figures)
     found = actions(inputs, sections)
     looks = any(a.kind == "look" and a.title != LOOK for a in found)
     overviews = _overviews(inputs, looks)
-    cards = [todo_card(found), _checked_card(sections, comparison_text(inputs))]
+    cards = [
+        experiment_card(inputs),
+        todo_card(found),
+        _checked_card(sections, comparison_text(inputs)),
+    ]
     cards += [action_card(a, i, len(found)) for i, a in enumerate(found, 1)]
     cards += [markup for _, _, markup in overviews]
     cards.append('<h2 class="details-title" id="details">All the details</h2>')
     cards += [fold(s.key, s.title, s.chips, s.intro, s.body) for s in sections]
-    nav = [("todo", "Before you analyse"), ("checked", "What was checked")]
+    nav = [
+        (SUMMARY, "The experiment"),
+        ("todo", "Before you analyse"),
+        ("checked", "What was checked"),
+    ]
     nav += [(f"action-{i}", f"{i}. {a.title}") for i, a in enumerate(found, 1)]
     nav += [(key, title) for key, title, _ in overviews]
     nav += [("details", "All the details")] + [(s.key, s.title) for s in sections]
@@ -210,9 +228,9 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
     header = (
         f"Experiment folder {folder}: what preprocessing recorded, what was checked and what "
         "to inspect before analysis.",
-        f"A snapshot of the run of {inputs.manifest.written_at} (run manifest SHA-256 "
-        f"{inputs.manifest_sha256}), written by {inputs.written_by}. Everything is inside "
-        "this page; it makes no network request.",
+        f"A snapshot of the run of {inputs.manifest.written_at}, written by "
+        f"{inputs.written_by}. Everything is inside this page; it makes no network request. The "
+        "record it describes is named under Provenance and files.",
     )
     sha = inputs.manifest_sha256
     if shown == "all":
@@ -227,7 +245,7 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
             '<p class="note">The figures were left out: with them the page would pass '
             f"{MAX_PAGE_BYTES // 1024**2} MB. Their values are in the output files.</p>",
         )
-        return page_html(TITLE, header, nav, [*cards[:2], note, *cards[2:]], ("", ""), sha)
+        return page_html(TITLE, header, nav, [*cards[:3], note, *cards[3:]], ("", ""), sha)
     note = card(
         "too-large",
         "Details left out",
@@ -236,8 +254,12 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
         '<p class="note">Only the summary is shown: the sections would pass '
         f"{MAX_PAGE_BYTES // 1024**2} MB. Every value is in the output files.</p>",
     )
-    first = [todo_card(found, False), _checked_card(sections, comparison_text(inputs), False)]
-    return page_html(TITLE, header, nav[:2], [*first, note], ("", ""), sha)
+    first = [
+        cards[0],
+        todo_card(found, False),
+        _checked_card(sections, comparison_text(inputs), False),
+    ]
+    return page_html(TITLE, header, nav[:3], [*first, note], ("", ""), sha)
 
 
 def failure_page(manifest_sha256: str | None, problem: str) -> str:

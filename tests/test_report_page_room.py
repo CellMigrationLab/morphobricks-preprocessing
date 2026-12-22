@@ -105,7 +105,10 @@ def picture_of(planes, limits=None, masks=(), labels=(), box=None):
     """Return the picture of ``(C, Y, X)`` planes, without a file."""
     box = box or (0, planes.shape[1], 0, planes.shape[2])
     channels = read_shown(
-        lambda b: planes[:, b[0] : b[1], b[2] : b[3]], box, box_grid(box, pictures.SIDE), 64
+        lambda b: planes[:, b[0] : b[1], b[2] : b[3]],
+        box,
+        box_grid(box, Shot("k", "a", ()).side),
+        64,
     )
     shot = Shot("k", "a.tif", ("c",) * len(planes), masks=masks)
     return pictures._picture(shot, pictures._Read(channels, list(labels), "", ""), limits)

@@ -37,7 +37,14 @@ from ..report_kit import mark_pending
 from ..report_page import REPORT_HTML_FILENAME, failure_page, render_page
 from ..report_page_groups import repeat_groups
 from ..report_page_model import RUN, Findings, PageInputs, scrub
-from ..report_page_pictures import MAX_PNG, MAX_TOTAL_PNG, read_pictures
+from ..report_page_pictures import (
+    FOLLOW_IMAGES,
+    MAX_PNG,
+    MAX_TOTAL_PNG,
+    RUN_IMAGES,
+    read_follows,
+    read_pictures,
+)
 from ..report_page_shots import plan
 from ..report_page_source import (
     ReportSourceError,
@@ -48,7 +55,7 @@ from ..report_page_source import (
 from ..report_page_volume_pictures import kept_pictures, run_pictures
 from ..validation import ValidationIssue
 from .generation import MOVED_IN_ORDER, PUBLISH_FOLDER
-from .phases import PICTURES
+from .phases import OUTLINES, PICTURES
 from .state import RunState
 from .volume_staging import StagedVolume
 
@@ -91,10 +98,20 @@ def _with_pictures(
     *,
     verify: bool,
     checking: Checking | None = None,
+    compared: int = FOLLOW_IMAGES,
 ) -> PageInputs:
-    """Return ``inputs`` with the pictures its page shows, read from the images and masks."""
-    progress = None if checking is None else partial(checking, PICTURES)
-    told = {"verify": verify, "progress": progress}
+    """Return ``inputs`` with the pictures its page shows, read from the images and masks.
+
+    First each mask is compared with the channels of its images, in up to ``compared`` images,
+    which says where it is drawn.
+    """
+    told, comparing = (
+        {"verify": verify, "progress": None if checking is None else partial(checking, phase)}
+        for phase in (PICTURES, OUTLINES)
+    )
+    inputs = replace(
+        inputs, follows=read_follows(inputs, root, masks, images=compared, **comparing)
+    )
     pictures = read_pictures(inputs, plan(inputs), root, masks, roots, **told)
     return replace(inputs, pictures=pictures)
 
@@ -137,7 +154,15 @@ def write_run_page(
         groups = repeat_groups(records)
         rows = (qc, states)
         inputs = page_inputs(manifest_path, described, report, findings, rows, roots, groups)
-        inputs = _with_pictures(inputs, root, pre.masks, roots, verify=False, checking=run.checking)
+        inputs = _with_pictures(
+            inputs,
+            root,
+            pre.masks,
+            roots,
+            verify=False,
+            checking=run.checking,
+            compared=RUN_IMAGES,
+        )
         inputs = run_pictures(inputs, volumes or {}, (MAX_PNG, MAX_TOTAL_PNG))
         page = render_page(inputs, _outputs(run.output, staged, removes))
     except Exception as exc:  # a reading aid never stops a publication (design section 9)
@@ -157,7 +182,7 @@ def refresh_page(
     """Write the page again after the mask step (the caller holds the output folder's lock).
 
     ``found`` is the inventory the step read, its refusals and its report; ``checking`` is told
-    each picture (:data:`.phases.PICTURES`). Returns the page,
+    each picture (:data:`.phases.OUTLINES`, :data:`.phases.PICTURES`). Returns the page,
     or None when there is no completed run or the page could not be built (logged).
     """
     if not (output / MANIFEST_FILENAME).is_file() or (output / PUBLISH_FOLDER).exists():

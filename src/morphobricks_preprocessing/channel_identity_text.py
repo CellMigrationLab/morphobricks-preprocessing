@@ -206,11 +206,13 @@ def not_compared_text(report: ChannelIdentityReport) -> str | None:
 
 
 def channel_identity_text(report: ChannelIdentityReport) -> str:
-    """Describe the check as plain ASCII text: summary, limits, warnings by kind, not checked."""
-    lines = [
-        f"Channel identity: {channel_identity_summary(report)}",
-        f"  Limits: {describe_settings(report.settings)}.",
-    ]
+    """Describe the check as plain ASCII text: summary, limits, warnings by kind, not checked.
+
+    The limits only when a channel was compared: without one they decided nothing.
+    """
+    lines = [f"Channel identity: {channel_identity_summary(report)}"]
+    if report.compared:
+        lines.append(f"  Limits: {describe_settings(report.settings)}.")
     for code in CHANNEL_IDENTITY_CODES:
         found = [issue for issue in report.issues if issue.code == code]
         if found:

@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from statistics import median
 
+import numpy as np
 from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER
 from morphobricks_normalization.repeat_comparison import RepeatComparison
 from morphobricks_normalization.summaries import ImageSummary
@@ -23,9 +24,11 @@ from morphobricks_normalization.summaries import ImageSummary
 from .channel_identity_model import ChannelFinding
 from .intensity import IntensityReport
 from .report_page_model import PageInputs
-from .report_page_repeats import HIGH, MEDIAN, by_measurement, dimmest_repeat, measure_name
+from .report_page_repeats import HIGH, MEDIAN, by_measurement, dimmest_repeat, percentile_name
 
 UNLIKE_OTHERS = "channel_unlike_others"
+NEAR_ZERO = 10
+"""Grey levels: two values below this give no ratio on the page (3 against 0.5 is not "6x")."""
 
 
 def recorded_value(summary: ImageSummary, channel: str, statistic: str) -> float | None:
@@ -110,9 +113,18 @@ class StandOut:
         return self.summary.source_relative_path
 
     @property
+    def near_zero(self) -> bool:
+        """True when both values are so few grey levels that their ratio says nothing.
+
+        Whole-number images only: a decimal number has no smallest step to compare with.
+        """
+        whole = np.dtype(self.summary.dtype).kind in "iu"
+        return whole and max(self.value, self.reference) < NEAR_ZERO
+
+    @property
     def ratio(self) -> float | None:
-        """The image's value over the others'."""
-        if self.value <= 0 or self.reference <= 0:
+        """The image's value over the others'; None when one is 0 or below, or both near it."""
+        if self.value <= 0 or self.reference <= 0 or self.near_zero:
             return None
         return self.value / self.reference
 
@@ -121,10 +133,13 @@ class StandOut:
         """The size of the difference, brighter or dimmer, in doublings.
 
         Without a ratio: infinite when one side is above 0 and the other not (an empty image
-        among others), else 0, so that such an image is never ranked by a ratio it lacks.
+        among others), else 0, so that such an image is never ranked by a ratio it lacks. Two
+        values near zero are 0 too: 3 grey levels against 0.5 is no large difference.
         """
         if self.ratio is not None:
             return abs(math.log2(self.ratio))
+        if self.near_zero:
+            return 0.0
         return math.inf if (self.value > 0) != (self.reference > 0) else 0.0
 
 
@@ -145,7 +160,7 @@ def _named_in(intensity: IntensityReport) -> dict[str, dict[str, set[str]]]:
     The warning says the measurement only in its message, whose start is fixed by the image,
     the channel and the measurement's name; a message that starts otherwise counts for both.
     """
-    names = {MEDIAN: "median intensity", HIGH: measure_name(intensity, HIGH)}
+    names = {MEDIAN: "median intensity", HIGH: percentile_name(intensity)}
     found: dict[str, dict[str, set[str]]] = {}
     for issue in intensity.warnings:
         if issue.code != IMAGE_INTENSITY_OUTLIER or issue.channel is None:
