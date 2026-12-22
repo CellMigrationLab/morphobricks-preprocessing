@@ -112,6 +112,16 @@ def test_keeping_shows_the_cost_before_any_pixel_is_read(nb, monkeypatch):
     assert not nb._keeps_stacks() and "z stacks not chosen" in _text(nb.axis_status.value)
 
 
+def test_the_cost_follows_the_content_check_box_at_once(nb):
+    nb.z_choice.value = "keep"
+    nb.verify_content.value = False
+    once = nb.z_estimate.value
+    nb.verify_content.value = True
+    assert nb.z_estimate.value != once
+    nb.verify_content.value = False
+    assert nb.z_estimate.value == once
+
+
 def test_kept_stacks_go_through_every_step_and_the_choice_is_taken_over(nb, tmp_path):
     out = tmp_path / "out"
     nb.z_choice.value = "keep"

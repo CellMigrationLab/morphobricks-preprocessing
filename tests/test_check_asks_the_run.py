@@ -236,3 +236,53 @@ def test_the_commands_of_a_projection_with_an_axis_without_a_role_work(tmp_path,
     describe, check, run = printed(capsys.readouterr().out)
     assert main([*describe, "--channels", "DNA", *PUBLISH]) == 0
     assert main(check) == 0 and main(run) == 0, capsys.readouterr().out
+
+
+OPEN = [
+    ("tiff:QCYX", {"Q": 3}, {"ZCYX", "TCYX"}),
+    ("tiff:QZCYX", {"Q": 3, "z": 2}, {"TZCYX"}),
+]
+
+
+@pytest.mark.parametrize(("image", "sizes", "roles"), OPEN, ids=[o[0] for o in OPEN])
+def test_an_unnamed_axis_with_several_planes_needs_a_role(tmp_path, capsys, image, sizes, roles):
+    """``--axes=-CYX`` was suggested, which ``run`` refuses; every command now printed works."""
+    where = experiment(tmp_path, [image] * 2, channels=2, **sizes)
+    out = described(capsys, where, 2)
+    keep = ["--keep-z-stacks"] if "Z" in image else []
+    assert main(["check", *where, *keep]) == 0
+    checked = capsys.readouterr().out
+    assert "unassigned_axis" in (tmp_path / "out/discovery_report.json").read_text()
+    for text in (out, checked):
+        assert "The axis Q (more than one plane) needs a role" in " ".join(text.split())
+        assert "--axes=-" not in text and "Suggested option for 'run'" not in text
+        runs = [command for command in printed(text) if command[0] == "run"]
+        assert {command[command.index("--axes") + 1] for command in runs} == roles
+        for command in runs:
+            assert main([*command, "--mode", "full"]) == 0, capsys.readouterr().out
+        capsys.readouterr()
+
+
+def test_the_run_of_a_single_plane_axis_without_a_name_is_printed_with_its_roles(tmp_path, capsys):
+    where = experiment(tmp_path, ["tiff:QCYX"] * 2, channels=2, Q=1)
+    check, run = printed(described(capsys, where, 2))
+    assert "--axes=-CYX" in run
+    assert main(check) == 0 and main(run) == 0, capsys.readouterr().out
+
+
+def test_copies_with_one_plane_along_an_unnamed_axis_can_be_described(tmp_path, capsys):
+    """One plane cannot be several channels, so the header states one channel."""
+    source, _, out = experiment(tmp_path, ["tiff:QYX"] * 2, Q=1)
+    made = ["convert", source, "--to", str(tmp_path / "copies"), "--output", out, "--axes=-YX"]
+    assert main(made) == 0
+    describe, check, run = printed(capsys.readouterr().out)
+    assert main([*describe, "--channels", "DNA", *PUBLISH]) == 0, capsys.readouterr().out
+    assert main(check) == 0 and main(run) == 0, capsys.readouterr().out
+
+
+def test_an_unnamed_axis_with_several_planes_may_be_the_channels(tmp_path, capsys):
+    where = experiment(tmp_path, ["tiff:QYX"] * 2, Q=3)
+    assert main(["describe", *where, "--channels", "DNA", *PUBLISH]) == 1
+    assert "name their axes" in " ".join(capsys.readouterr().out.split())
+    (one, *_) = headers(tmp_path / "again", ("tiff:QYX", "tiff:QYX"), Q=3)
+    assert {m.roles_string for m in axes_for_run([one]).choices} == {"ZYX", "CYX", "TYX"}

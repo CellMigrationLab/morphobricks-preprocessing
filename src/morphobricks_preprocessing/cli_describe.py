@@ -49,6 +49,7 @@ from pathlib import Path
 
 from .cli_consumer import consumer_keywords, consumer_options_given
 from .cli_describe_options import add_describe_parser as add_describe_parser
+from .cli_next_steps import NO_AXES, SINGLE_PLANES, SPLIT, next_steps
 from .dataset_describe import (
     CHANNEL_ORDER_DIFFERS,
     DatasetDescription,
@@ -71,11 +72,9 @@ from .description_reconcile import (
 )
 from .draft import Draft, draft_from_discovery
 from .draft_answers import valid_day
-from .printed_commands import axes_option, by_hand_lines, quote_word
 from .report import format_issues
 from .run.description_file import PublicationRefused
 from .validation import has_errors
-from .z_stack_service import copy_folders, why_no_copies
 
 FAST_HINT = (
     "\nFast mode is the default for a new description (one channel list for the experiment, "
@@ -154,21 +153,6 @@ PUBLISHED_NOTE = (
     "description in the notebook and use Check and save."
 )
 """Said whenever describe shows an existing description (review P1.4)."""
-
-
-STACKS_FOUND = "Some images are Z-stacks (3-D)."
-Z_CHOICE = (
-    f"{STACKS_FOUND} Choose what to do with them; nothing is chosen for you.",
-    "To keep the 3-D stacks, for tools that analyse volumes:",
-    "To make 2-D copies first, run one of these (there is no default method; choose the one that "
-    "fits your analysis):",
-    "Then describe the copies as a new experiment: convert prints the commands.",
-)
-"""The words around the next commands when the published images hold Z-stacks (ADR 0010 VZ32)."""
-TIFF_COPIES = "For tools that analyse planes, export TIFF images and describe them instead."
-HEADER_ROLES = "The --axes roles are those the image headers suggest: review them first."
-NO_COMMANDS = "Some images are Z-stacks (3-D), and no command can be given for these images yet."
-SPLIT_FIRST = "Then describe each experiment again: its next commands are printed then."
 
 
 def _scan_refused(scan: DatasetScan) -> bool:
@@ -372,15 +356,6 @@ def describe_fast(
     return 0
 
 
-NO_AXES = "No next command can be given yet: no one --axes fits all these images."
-SPLIT = "Then describe each experiment again: its next commands are printed then."
-SINGLE_PLANES = (
-    "Some images lack dimensions that the others have. The commands below read them as having one "
-    "plane along each (--missing-as-singleton). Use them only if that is right for these images."
-)
-"""Said before the next commands, by the run's answer on the axis roles (:mod:`.dataset_axes`)."""
-
-
 def _fast_published(result: DatasetDescription | None, refused: Exception | None) -> bool:
     """Print what stopped the publication, or what was published; return whether it was."""
     if refused is not None:
@@ -426,71 +401,6 @@ def _print_order(result: DatasetDescription) -> bool:
     if found:
         print(format_issues(found))
     return bool(found)
-
-
-def next_steps(
-    args: argparse.Namespace, excluded: list[str], result: DatasetDescription
-) -> list[str]:
-    """Return the check and run commands after a publication (review P1.2), paths quoted.
-
-    The experiment folder is the one given; ``--output`` and ``--exclude`` are kept when given.
-    Z-stacks have both answers instead (:func:`_z_stack_steps`).
-    """
-    options = f" --output {quote_word(args.output)}" if args.output else ""
-    options += "".join(f" --exclude {quote_word(path)}" for path in excluded)
-    options += " --missing-as-singleton" if args.missing_as_singleton else ""
-    experiment = quote_word(args.experiment)
-    if result.has_z_stacks:
-        return _z_stack_steps(args, excluded, result, f"{experiment}{options}")
-    return [
-        "Next, check the experiment and run preprocessing:",
-        f"  morphobricks-preprocessing check {experiment}{options}",
-        f"  morphobricks-preprocessing run {experiment}{options}",
-        "If check suggests an --axes value, review it and give it to run.",
-        *by_hand_lines(args.experiment, args.output or "", *excluded),
-    ]
-
-
-def _z_stack_steps(
-    args: argparse.Namespace, excluded: list[str], result: DatasetDescription, given: str
-) -> list[str]:
-    """Return the commands that keep the Z-stacks and those that project them, neither chosen.
-
-    ``given``: the experiment and the options every command keeps. The copies go where the
-    notebook puts them, one folder per method.
-    """
-    if result.suggested_axes is None:  # arranged differently: no one --axes fits them all
-        clash = [issue for issue in result.warnings if issue.code != CHANNEL_ORDER_DIFFERS]
-        why = [text for issue in clash for text in (issue.message, issue.action)]
-        return [NO_COMMANDS, *why, SPLIT_FIRST]
-    intro, keep, project, after = Z_CHOICE
-    roles = f" {axes_option(result.suggested_axes.roles_string)}"
-    scan = result.scan
-    kept = [
-        keep,
-        f"  morphobricks-preprocessing check {given} --keep-z-stacks",
-        f"  morphobricks-preprocessing run {given}{roles} --keep-z-stacks",
-    ]
-    stopped = why_no_copies(
-        scan.experiment, set(scan.discovery.images) - {*excluded, *scan.excluded}
-    )
-    if stopped:
-        by_hand = by_hand_lines(args.experiment, args.output or "", *excluded)
-        return [STACKS_FOUND, *kept, f"{stopped}. {TIFF_COPIES}", HEADER_ROLES, *by_hand]
-    copies = copy_folders(scan.output_folder)
-    return [
-        intro,
-        *kept,
-        project,
-        *(
-            f"  morphobricks-preprocessing convert {given}{roles} --project {method} "
-            f"--to {quote_word(str(folder))}"
-            for method, folder in copies.items()
-        ),
-        after,
-        HEADER_ROLES,
-        *by_hand_lines(args.experiment, args.output or "", *excluded, *map(str, copies.values())),
-    ]
 
 
 def _fast_options_given(args: argparse.Namespace) -> list[str]:
