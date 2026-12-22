@@ -50,10 +50,10 @@ QUESTION_WORDS = {
 }
 
 NEW_TYPE_WORDS = (
-    "{subject}: nothing is saved yet, and your draft is kept. Give every folder the same image "
-    "type (Channels). To keep different types, name the channels there, answer “No” to “Is the "
-    "channel order the same for the whole dataset?”, tag them and Submit; but a run takes one "
-    "image type only"
+    "{subject}: nothing is saved yet, and your draft is kept. Either give every folder the type "
+    "{list_type} again (Channels). Or, to use another type for some or all folders, name the "
+    "channels there, answer “No” to “Is the channel order the same for the whole dataset?”, tag "
+    "them and Submit; but a run takes one image type only"
 )
 """``unit_type_not_kept`` for an experiment that was never saved: its list can still change."""
 
@@ -133,12 +133,19 @@ TODO_SHOWN = 8
 """The most missing answers listed at once on *Check and save*; the others are folded."""
 
 
-def todo_html(questions: Sequence[OpenQuestion], extra: Sequence[str], *, new: bool = False) -> str:
-    """Return what is still to answer before saving, or nothing (``new``: never saved before)."""
-    words = {**QUESTION_WORDS, "unit_type_not_kept": NEW_TYPE_WORDS} if new else QUESTION_WORDS
+def todo_html(
+    questions: Sequence[OpenQuestion], extra: Sequence[str], *, new_list_type: str = ""
+) -> str:
+    """Return what is still to answer before saving, or nothing.
+
+    ``new_list_type``: the channel list's image type in words, for an experiment never saved.
+    """
+    new = {"unit_type_not_kept": NEW_TYPE_WORDS} if new_list_type else {}
+    words = {**QUESTION_WORDS, **new}
     lines = [
         words.get(q.code, "{subject}").format(
-            subject=q.subject.replace("repeat ", "replicate ", 1).replace(" / single", "")
+            subject=q.subject.replace("repeat ", "replicate ", 1).replace(" / single", ""),
+            list_type=new_list_type,
         )
         for q in questions
     ]

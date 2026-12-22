@@ -36,6 +36,7 @@ from .description import (
 )
 from .description_structure import valid_day as valid_day  # the one day check
 from .draft import Draft, DraftError, OpenQuestion
+from .image_type import type_words as type_words  # the notebook says the same words
 from .repeat_review import TagReview
 
 CHANNELS = "channels"
@@ -70,9 +71,6 @@ class RepeatAnswer:
     id: str | None = None
     confirmed_on: str | None = None
     display_name: str | None = None
-
-
-TYPE_WORDS = {"channels": "separate channels", "rgb": "colour (RGB)"}
 
 
 @dataclass(frozen=True)
@@ -439,10 +437,9 @@ def missing_confirmations(
     channel is ``unit_channels_stale`` (the user retags it) and a unit without a count is
     ``unit_channel_count_unknown``. :func:`.run.draft_file.publish_draft` always gives them.
 
-    A unit that follows the channel list but was answered another image type than the list's is
-    ``unit_type_not_kept``: publishing would write the list's type over the answer (#825).
+    A unit that follows the channel list but was answered another type is ``unit_type_not_kept``.
     """
-    out, given = list(draft.open_questions()), answers.units
+    out, given = list(draft.open_questions()), answers.units  # as answered, before the list (#825)
     answers = fast_units(draft, answers)
     declared = set(answers.channels)
     undeclared: set[str] = set()
@@ -454,8 +451,8 @@ def missing_confirmations(
             out.append(OpenQuestion("unit_channels_missing", " / ".join(key)))
             continue
         if key in given and given[key].image_type not in (None, answer.image_type):
-            words = (TYPE_WORDS[given[key].image_type], TYPE_WORDS[answer.image_type])
-            where = "{} (answered {}, but the channel list is {})".format(" / ".join(key), *words)
+            said, listed = type_words(given[key].image_type), type_words(answer.image_type)
+            where = f"{' / '.join(key)} (answered {said}, but the channel list is {listed})"
             out.append(OpenQuestion("unit_type_not_kept", where))
             continue
         count = channel_counts.get(key) if checked else None
@@ -595,5 +592,6 @@ __all__ = [
     "fast_units",
     "missing_confirmations",
     "mode_problems",
+    "type_words",
     "valid_day",
 ]

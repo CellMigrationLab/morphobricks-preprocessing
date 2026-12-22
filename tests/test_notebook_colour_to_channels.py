@@ -24,6 +24,7 @@ from morphobricks_preprocessing.draft_answers import (
     DraftAnswers,
     DraftIncomplete,
     UnitAnswer,
+    type_words,
 )
 from morphobricks_preprocessing.draft_format import answers_from_bytes
 from morphobricks_preprocessing.repeat_review import Override, RefusedUnit, TagReview
@@ -242,6 +243,7 @@ def test_step_by_step_a_type_unlike_the_list_of_a_new_experiment_says_what_to_pr
     assert not nb.save_experiment()
     said = nb.todo.value
     assert "nothing is saved yet" in said and SAME_QUESTION in said
+    assert "give every folder the type colour (RGB) again" in said
     assert "was saved with" not in said and "new output folder" not in said
     set_labels(nb, TAGS)  # what the message says to press
     guide = nb.channel_grid.guide
@@ -280,3 +282,37 @@ def test_a_type_wrong_for_every_folder_is_described_again_with_a_new_output_fold
     step.finish(nb)
     assert nb.save_experiment()
     assert nb.run().written
+
+
+def test_step_by_step_a_new_experiment_changed_to_channels_everywhere_saves_after_no(tmp_path):
+    # "Yes" keeps the draft's colour list (header colour), so the message says to answer "No".
+    exp = step.experiment(tmp_path, rgb=lambda key: True)
+    nb = step.opened(*exp, [])
+    step.finish(nb)
+    for key in step.UNITS:
+        _set_type(nb, key, "channels")
+    set_labels(nb, TAGS)
+    guide = nb.channel_grid.guide
+    guide.same.value = "yes"
+    step.choose(nb, ("whole", 3), TAGS)
+    assert guide.submit()
+    step.finish(nb)
+    assert not nb.save_experiment() and SAME_QUESTION in nb.todo.value
+    _submit_repeats(nb)  # "No", then one row per repeat folder
+    step.finish(nb)
+    assert nb.save_experiment()
+    channels = step.unit_channels(step.published(exp[2]))
+    assert [tags for tags, _ in channels.values()] == [TAGS] * len(step.UNITS)
+
+
+@pytest.mark.parametrize(
+    ("kind", "words"),
+    [
+        ("rgb", "colour (RGB)"),
+        ("channels", "separate channels"),
+        ("x", "x"),
+        (None, "not answered"),
+    ],
+)
+def test_an_image_type_always_has_words(kind, words):
+    assert type_words(kind) == words
