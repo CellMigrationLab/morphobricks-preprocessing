@@ -42,7 +42,7 @@ from .report_page_design import (
     repeats_question,
     sort_issues,
 )
-from .report_page_front import quality_gap
+from .report_page_front import in_named_series, quality_gap
 from .report_page_listed import listed_issues, smaller_text
 from .report_page_model import RECOMPUTED, UNAVAILABLE, PageInputs, scrub
 from .report_page_plots import Cluster, Point, curves_figure, figure_block, strip_figure
@@ -532,13 +532,22 @@ def images_section(inputs: PageInputs) -> Section:
         if i.code in (IMAGE_OUTLIER_NOT_ASSESSABLE, SATURATION_NOT_ASSESSABLE)
     ]
     groups, small = _outlier_groups(intensity)
-    flagged = {item for i in found for item in i.items}
+    # As on the first card: time points saved as files of their own have a note, no flag.
+    series = in_named_series(inputs)
+    flagged = {
+        item
+        for i in found
+        for item in i.items
+        if i.code != IMAGE_INTENSITY_OUTLIER or item not in series
+    }
+    moving = {item for i in found for item in i.items} - flagged
     smaller = inputs.findings.smaller
     body = _source_note(inputs) + counts_line(
         (
             ("groups (condition, repeat, channel)", groups),
             (f"with fewer than {intensity.settings.min_images} images (not compared)", small),
             ("images flagged", len(flagged)),
+            *([("time points unlike the others", len(moving))] if moving else []),
             *([("with a small difference, not listed", len(smaller))] if smaller else []),
             ("notes (checks that could not be made)", len(notes)),
         )
@@ -558,6 +567,8 @@ def images_section(inputs: PageInputs) -> Section:
         if groups and small == groups
         else "no image flagged among the comparisons made"
     )
+    if moving:
+        headline += f"; {plural(len(moving), 'time point')} unlike the rest of the repeat"
     chips = findings_chips(len(found), coverage=coverage)
     return Section("images", "Images to check", chips, headline, intro, body)
 
@@ -565,15 +576,9 @@ def images_section(inputs: PageInputs) -> Section:
 def _outlier_groups(intensity: IntensityReport) -> tuple[int, int]:
     """Return the groups of the image comparison and those below ``min_images``.
 
-    Normalization compares an image only within its condition, biological repeat and channel,
-    and skips a group with fewer than ``min_images`` images having a value in the channel,
-    without a note (N53); counted here for the page (design section 3), never judged here.
+    Counted here for the page (design section 3), never judged here.
     """
-    sizes: Counter = Counter()
-    for summary in intensity.summaries:
-        for index, channel in enumerate(summary.channels):
-            if summary.median[index] is not None:
-                sizes[(summary.condition, summary.biological_repeat, channel)] += 1
+    sizes = intensity.group_sizes
     small = sum(1 for n in sizes.values() if n < intensity.settings.min_images)
     return len(sizes), small
 

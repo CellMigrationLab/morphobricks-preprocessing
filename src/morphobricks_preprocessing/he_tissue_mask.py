@@ -65,6 +65,7 @@ from .he_tissue_compute import PRESET, PRESET_VERSION, SOURCE_AXES, colour_maths
 from .he_tissue_file import check_written, publish_mask
 from .he_tissue_inspection import check_ready, published, stage, whole_plane_pictures
 from .he_tissue_reuse import (
+    BatchChecks,
     collision,
     differences,
     existing_line,
@@ -304,11 +305,12 @@ def current_rule(rule: str) -> dict:
     return rule_record(rule, hed_source=source, hed_sha256=digest)
 
 
-def resolved_fov(run: RunInputs, fov: object) -> Fov:
+def resolved_fov(run: RunInputs, fov: object, positions: Mapping[str, Fov] | None = None) -> Fov:
     """Return the run's own position for an image path, refusing one this helper cannot take.
 
     Only the path is taken from ``fov`` (a ``Fov``'s ``relative_path``, or the text); its other
-    attributes are ignored. Nothing is read.
+    attributes are ignored. Nothing is read. ``positions`` are the run's by image path, for a
+    caller that takes many (None: ``RunInputs.fovs()`` now).
 
     Raises
     ------
@@ -321,7 +323,9 @@ def resolved_fov(run: RunInputs, fov: object) -> Fov:
     relative = fov if isinstance(fov, str) else getattr(fov, "relative_path", None)
     if not isinstance(relative, str):
         raise ValueError("The position must be a Fov of the run or its image path (text)")
-    found = {item.relative_path: item for item in run.fovs()}.get(relative)
+    if positions is None:
+        positions = {item.relative_path: item for item in run.fovs()}
+    found = positions.get(relative)
     if found is None:
         raise RunInputsError(f"{relative} is not an image of this run.")
     if found.image_type != "rgb":
@@ -378,12 +382,21 @@ class Prepared:
     planned: Mapping[str, Any]
     existing: LineageLine | None
     inspection: str = THUMBNAILS
+    checks: BatchChecks | None = None
 
 
 def prepared(
-    run: RunInputs, fov: object, output_mask_id: str, rule: str, inspection: str = THUMBNAILS
+    run: RunInputs,
+    fov: object,
+    output_mask_id: str,
+    rule: str,
+    inspection: str = THUMBNAILS,
+    checks: BatchChecks | None = None,
 ) -> Prepared:
     """Run every refusal of the module docstring that needs no pixel (both routes).
+
+    ``checks`` holds what a batch of images checked once (:class:`.he_tissue_reuse.BatchChecks`);
+    None for one image: everything is checked now.
 
     Raises
     ------
@@ -393,7 +406,7 @@ def prepared(
         that cannot be written (:func:`.he_tissue_inspection.check_ready`) and an existing
         output that is not this computation as far as can be told without pixels.
     """
-    found = resolved_fov(run, fov)
+    found = resolved_fov(run, fov, None if checks is None else checks.fovs())
     if run.masks_root is None:
         raise ValueError(
             f"{found.relative_path}: the run has no masks folder; the H&E tissue mask is written "
@@ -401,13 +414,15 @@ def prepared(
             "creates and records one)"
         )
     record = current_rule(rule)
-    relative = output_target(run, found.relative_path, output_mask_id, OPERATION, "this helper")
+    listed = None if checks is None else checks.type_files
+    target = (found.relative_path, output_mask_id, OPERATION, "this helper", listed)
+    relative = output_target(run, *target)
     refuse_earlier(run, output_mask_id)
     planned = _planned(run, found, relative, output_mask_id, record)
     existing = existing_line(run, relative, planned, before_read=True)
-    check_ready(run, found, relative, inspection, new=existing is None)
+    check_ready(run, found, relative, inspection, new=existing is None, checks=checks)
     remove_staged(run.masks_root, relative)  # a stopped publication's (the mask may be kept)
-    return Prepared(found, record, relative, planned, existing, inspection)
+    return Prepared(found, record, relative, planned, existing, inspection, checks)
 
 
 def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> TissueMaskResult:
@@ -441,8 +456,14 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
     staged = [stage(run, found, line, ready.inspection,
                     lambda: whole_plane_pictures(computed.preview))]  # fmt: skip
     output = keep.astype(np.uint8)
-    published(run, found, relative, staged,
-              lambda: publish_mask(run.masks_root, relative, output, line))  # fmt: skip
+    published(
+        run,
+        found,
+        relative,
+        staged,
+        lambda: publish_mask(run.masks_root, relative, output, line),
+        ready.checks,
+    )
     return published_result(run, found.relative_path, relative)
 
 

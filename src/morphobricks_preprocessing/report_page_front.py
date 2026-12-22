@@ -23,7 +23,7 @@ from .manifest_volume import VOLUME
 from .report_kit import table_html
 from .report_page_findings import StandOut
 from .report_page_model import Action, PageInputs
-from .validation import plural
+from .validation import agree, plural
 
 _TIME = re.compile(r"(?<=[_\-. ])t(\d+)(?=[_\-. ]|$)", re.IGNORECASE)
 """A time point in an image's name, such as ``embryo1_t051``."""
@@ -56,10 +56,10 @@ def series_facts(inputs: PageInputs) -> list[str]:
             f"{_who(movies, files)} a movie: {_span([f.t_count for f in movies])} time points."
         )
         rows = interval_rows(inputs.run_report or {})
-        if any(time == "not recorded" for _, _, time, _ in rows):
+        if lacking := sum(time == "not recorded" for _, _, time, _ in rows):
             found.append(
                 "The time between time points is not recorded"
-                + (" in every movie" if len(movies) > 1 else "")
+                + (f" in {lacking} of {len(movies)} movies" if len(movies) > 1 else "")
                 + ": without it, no speed can be given."
             )
     if stacks:
@@ -104,7 +104,8 @@ def series_card(found: Sequence[StandOut], total: int) -> list[Action]:
     return [
         Action(
             "know",
-            f"{plural(len(found), 'time point')} differ in brightness from the rest of the repeat",
+            f"{plural(len(found), 'time point')} {agree(found, 'differs', 'differ')} in brightness "
+            "from the rest of the repeat",
             f"{len(found)} of {plural(total, 'image')}. By their names these images are time "
             "points of recordings. A sample changes with time (cells divide, tissue grows), so "
             "they are not listed as images that may be faulty.",

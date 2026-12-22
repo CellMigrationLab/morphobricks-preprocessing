@@ -132,6 +132,7 @@ def warnings_summary(result: RunResult) -> str:
         intensity, smaller = listed_checks(intensity)
         made = "" if not intensity.notes else f"; {_count(len(intensity.notes), 'check')} not made"
         lines.append(f"Intensity checks: {_count(len(intensity.warnings), 'warning')}{made}.")
+        lines += intensity.not_compared_lines()
         if smaller:
             lines.append(smaller)
     identity = result.channel_identity

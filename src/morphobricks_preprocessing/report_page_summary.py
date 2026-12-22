@@ -125,7 +125,9 @@ def experiment_card(inputs: PageInputs) -> str:
     body += _table(inputs, [*counts, *deep])
     if counts:
         movie = (
-            " A movie counts as its middle time point." if any(c.in_time for c in counts) else ""
+            " A movie counts as the middle value of its time points."
+            if any(c.in_time for c in counts)
+            else ""
         )
         body += (
             f'<p class="note">{esc(named([c.name for c in counts]))} per image: the outlines in '
