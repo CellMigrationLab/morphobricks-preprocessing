@@ -21,6 +21,7 @@ import tifffile
 import morphobricks_preprocessing as package
 from described_tree import run_described
 from description_tree import MAPPING, build_experiment
+from morphobricks_preprocessing import run_inputs_stopped
 from morphobricks_preprocessing.description import description_from_bytes
 from morphobricks_preprocessing.discovery_report import _issue_dict
 from morphobricks_preprocessing.run_folder_errors import run_folder_version
@@ -328,3 +329,11 @@ def test_a_manifest_published_while_the_report_was_read_makes_open_read_again(tm
     (out / "run_manifest.json").write_text("{}", encoding="utf-8")
     with pytest.raises(FileNotFoundError):
         stopped_run_refusal(out)
+
+
+def test_every_key_given_twice_is_named_once_in_order():
+    pairs = [("b", 1), ("a", 1), ("c", 1), ("b", 2), ("a", 2), ("a", 3)]
+    with pytest.raises(run_inputs_stopped._Malformed) as refused:
+        run_inputs_stopped._no_duplicates(pairs)
+    assert str(refused.value) == "it gives 'a', 'b' twice"
+    assert run_inputs_stopped._no_duplicates(pairs[:3]) == {"b": 1, "a": 1, "c": 1}

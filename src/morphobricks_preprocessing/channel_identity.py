@@ -42,8 +42,9 @@ is guessed or filled in.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
+from functools import cache, partial
 from typing import NamedTuple
 
 import numpy as np
@@ -83,6 +84,7 @@ OFFSET_FRACTION = 0.003
 """The offset added before the log, as a fraction of the channel's median high percentile."""
 _Pools = Mapping[tuple[str, str], list[ChannelSignature]]
 _Reference = tuple[np.ndarray, np.ndarray, bool]
+_References = Callable[[Unit, str, str], _Reference | None]
 
 
 def check_channel_identity(
@@ -110,9 +112,11 @@ def check_channel_identity(
     for signature in signatures:
         pools.setdefault((signature.dtype, signature.channel), []).append(signature)
     unit_channels = unit_presence(summaries)
+    # One reference per unit and channel, whichever of the unit's channels is compared with it.
+    references = cache(partial(_reference, pools, settings))
     places: dict[tuple[Unit, str], _Place] = {}
     for signature in signatures:
-        own = _reference(pools, signature, signature.channel, settings)
+        own = references(signature.unit, signature.dtype, signature.channel)
         if own is None:
             reason = (
                 f"fewer than {plural(settings.min_reference, 'other unit')} of its pixel type "
@@ -120,7 +124,7 @@ def check_channel_identity(
             )
             not_checked.append(NotChecked(signature.unit, signature.channel, reason))
             continue
-        place = _place(pools, signature, own, settings, unit_channels[signature.unit])
+        place = _place(pools, signature, references, settings, unit_channels[signature.unit])
         places[(signature.unit, signature.channel)] = place
     compared = len(places)
     findings = _findings(places, settings)
@@ -267,20 +271,19 @@ def _others(pool: list[ChannelSignature], unit: Unit) -> list[ChannelSignature]:
 
 
 def _reference(
-    pools: _Pools, signature: ChannelSignature, channel: str, settings: ChannelIdentitySettings
+    pools: _Pools, settings: ChannelIdentitySettings, unit: Unit, dtype: str, channel: str
 ) -> _Reference | None:
-    """Return the centre, the robust spread and "across conditions" of ``channel``'s reference.
+    """Return the centre, robust spread and "across conditions" of ``unit``'s for ``channel``.
 
     The reference is ``channel`` in the other units of the same condition and pixel type, or,
     with fewer than ``min_reference`` of them, in the other units of that pixel type; None when
     there are fewer still.
     """
-    unit = signature.unit
-    others = _others(pools.get((signature.dtype, channel), []), unit)
+    others = _others(pools.get((dtype, channel), []), unit)
     within = [s for s in others if s.unit.condition == unit.condition]
     for members, across in ((within, False), (others, True)):
         if len(members) >= settings.min_reference:
-            values = np.array([s.values for s in members])
+            values = np.array([(s.level, s.bright, s.spread) for s in members])
             centre = np.median(values, axis=0)
             spread = MAD_SCALE * np.median(np.abs(values - centre), axis=0)
             return centre, np.maximum(spread, settings.mad_floor), across
@@ -308,7 +311,7 @@ class _Place(NamedTuple):
 def _place(
     pools: _Pools,
     signature: ChannelSignature,
-    own: _Reference,
+    references: _References,
     settings: ChannelIdentitySettings,
     channels: set[str],
 ) -> _Place:
@@ -319,6 +322,7 @@ def _place(
     unit's values are summarised again with that channel's offset (from its pool), so a
     channel's data are compared with another channel on that channel's scale.
     """
+    own = references(signature.unit, signature.dtype, signature.channel)
     values, limit = signature.values, settings.outlier_limit
     differences = values - own[0]
     off = tuple(
@@ -329,7 +333,7 @@ def _place(
     others = {}
     for dtype, channel in sorted(pools):
         if dtype == signature.dtype and channel != signature.channel:
-            other = _reference(pools, signature, channel, settings)
+            other = references(signature.unit, dtype, channel)
             if other is not None:
                 offset = pools[(dtype, channel)][0].offset
                 again = log_values(signature.raw, offset)

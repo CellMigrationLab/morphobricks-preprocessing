@@ -20,7 +20,7 @@ from described_tree import run_described
 from morphobricks_preprocessing import AxisMapping, RunInputs
 from morphobricks_preprocessing.lab_links import LabLinks
 from morphobricks_preprocessing.manifest import ManifestFormatError, RunManifest, parse_manifest
-from morphobricks_preprocessing.manifest_closed import MASK_FILE
+from morphobricks_preprocessing.manifest_closed import MASK_FILE, _differences
 from morphobricks_preprocessing.mask_declare import ignore_masks
 from morphobricks_preprocessing.run.modes import RunMode
 from older_manifests import as_version_6
@@ -327,3 +327,31 @@ def test_the_contract_lists_every_key(real):
         *MASK_FILE,
         "inventory_sha256",
     }
+
+
+def test_equal_values_of_two_json_types_are_told_apart():
+    def places(found, known):
+        return [where for where, _, _ in _differences({"a": [found]}, {"a": [known]}, "")]
+
+    values = [
+        "1",
+        "",
+        "\u00e9",
+        "\ud800",
+        0,
+        1,
+        True,
+        False,
+        None,
+        1.0,
+        0.0,
+        -0.0,
+        0.1,
+        [],
+        {},
+        [1],
+    ]
+    for found in values:
+        for known in values:
+            same = json.dumps(found) == json.dumps(known)
+            assert places(found, known) == ([] if same else ["a[0]"]), (found, known)

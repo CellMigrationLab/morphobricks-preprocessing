@@ -6,6 +6,7 @@ Moved from ``run.py`` (PP-3).
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from pathlib import Path
 
 from morphobricks_normalization.parquet_io import read_plane_histograms
@@ -20,6 +21,8 @@ from morphobricks_normalization.table_format import (
 from ..axes import (
     AxisMapping,
 )
+from ..histogram_parts import PartsUnusable, record_parts
+from ..histogram_pools import compact
 from ..image_qc_record import IMAGE_QC_FILENAME, same_metrics
 from ..image_qc_table import ImageQcFormatError, QcRow, read_image_qc
 from ..manifest import (
@@ -224,7 +227,7 @@ def _load_previous(
     if not table_path.exists() or file_sha256(table_path) != manifest.histogram_table_sha256:
         return {}, "the histogram table was changed or replaced after the earlier run"
     try:
-        rows = read_plane_histograms(table_path)
+        rows = _compact_rows(table_path)
     except PlaneHistogramsError:
         logger.warning("Cannot read %s", table_path, exc_info=True)
         return {}, "the earlier histogram table could not be read"
@@ -232,6 +235,23 @@ def _load_previous(
     for record in rows:
         by_file.setdefault(record.source_relative_path, []).append(record)
     return by_file, None
+
+
+def _compact_rows(table: Path) -> list[PlaneRecord]:
+    """Return the table's rows, each histogram held as its occupied bins (#77).
+
+    Read in parts, so that the dense histograms are never all in memory; a table that cannot be
+    read in parts is read whole, which says why if it is refused.
+    """
+    try:
+        return [_compact(row) for _, rows in record_parts(table) for row in rows]
+    except PartsUnusable:
+        return [_compact(row) for row in read_plane_histograms(table)]
+
+
+def _compact(row: PlaneRecord) -> PlaneRecord:
+    """Return the row with compact histograms."""
+    return replace(row, histograms=tuple(map(compact, row.histograms)))
 
 
 def _load_previous_qc(
