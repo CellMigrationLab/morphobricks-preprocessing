@@ -182,7 +182,7 @@ def describe_settings(settings: ChannelIdentitySettings) -> str:
 
 
 def channel_identity_summary(report: ChannelIdentityReport) -> str:
-    """Describe the check in one line, e.g. ``"24 unit channels compared: 1 channel warning."``.
+    """Describe the check in one line: the channels compared and the number of warnings.
 
     Only the unit channels compared with a reference count; with none, it says that no
     channel could be checked.

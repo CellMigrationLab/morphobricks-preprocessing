@@ -92,6 +92,22 @@ size of the images (section 3b) when images differ.
 | well or dish | imaging unit: condition, biological repeat, technical repeat |
 | are the stains in the right order? | channel identity |
 
+### 3c. The first facts (readers' audit of 22 December 2026)
+
+`report_page_front` and `report_page_imaging` use only what the run and the mask step recorded.
+
+- **No false all-clear.** `quality_gap` says at the top which images had no check of quality, in
+  grey; "The data" is then "Partly checked", never green.
+- **Movies.** Time points and slices are in the first card. `named_series` finds recordings saved
+  as one file per time point by their names; their outliers become one "Know this" card, without
+  pairs of pictures, and are not in "images flagged". The recorded warnings do not change.
+- **Masks.** Outlines cut by the border (of all, not of the middle image), images or time points
+  without an outline, and objects without a partner are in the first card.
+- **Imaging by condition.** A setting is named when two conditions share no value of it: this needs
+  no limit. The brightness of each condition is only listed: it differs for biological reasons
+  too, so naming it needs a limit that the owner has not set.
+- **Unpaired design.** Repeats that are each in one condition only are "Know this".
+
 ### 3b. Action first (owner decision of 15 December 2026)
 
 The owner asked for "actionable items and plots" in place of long tables, saw a prototype on two

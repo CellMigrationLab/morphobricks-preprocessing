@@ -67,7 +67,7 @@ def test_an_unreadable_mask_shows_the_middle_and_says_why():
 
 def test_labels_name_the_coordinates_and_say_orientation_only():
     assert vp.plane_label(vp.choose_plane(5), "dapi") == (
-        "Middle slice: slice 3 of 5, first time point, channel dapi. No mask registered. "
+        "Slice 3 of 5, first time point, channel dapi: the middle slice. No mask registered. "
         "For orientation only."
     )
     empty = vp.choose_plane(5, [_mask("cells", set())])
@@ -75,8 +75,8 @@ def test_labels_name_the_coordinates_and_say_orientation_only():
         empty, "dapi"
     )
     assert vp.projection_label(5, "dapi") == (
-        "Maximum over Z of 5 slices at the first time point, channel dapi. For orientation only: not a "
-        "result, not used by any step."
+        "Maximum over Z of 5 slices at the first time point, channel dapi. "
+        "For orientation only: not a result, not used by any step."
     )
 
 

@@ -58,8 +58,9 @@ def series_facts(inputs: PageInputs) -> list[str]:
         rows = interval_rows(inputs.run_report or {})
         if any(time == "not recorded" for _, _, time, _ in rows):
             found.append(
-                "The time between time points is not recorded in every movie: without it, no "
-                "speed can be given."
+                "The time between time points is not recorded"
+                + (" in every movie" if len(movies) > 1 else "")
+                + ": without it, no speed can be given."
             )
     if stacks:
         found.append(

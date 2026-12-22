@@ -123,7 +123,7 @@ def plane_label(choice: PlaneChoice, channel: str) -> str:
             f"(slice {middle_plane(choice.z_count) + 1}) with a mask."
         )
     else:
-        head = f"Middle slice: {where}."
+        head = f"{where[0].upper()}{where[1:]}: the middle slice."
         if choice.reason == NO_MASK:
             masks = " No mask registered."
         elif choice.reason == EMPTY_MASKS:
