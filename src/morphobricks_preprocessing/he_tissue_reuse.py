@@ -16,15 +16,60 @@ type removed). Its lines are still read (ADR 0005, owner decision 13).
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from .he_tissue_rule import OPERATION
+from .inspection_append import HeldFolder, drop_pending
 from .lineage_schema import BM15_LINE_KEYS, is_earlier_bm15
-from .mask_lineage import LineageLine, published_lines
+from .mask_lineage import LINEAGE_FILENAME, LineageLine, published_lines, without_line
 
 if TYPE_CHECKING:
-    from .run_inputs import RunInputs
+    from .run_inputs import Fov, RunInputs
+
+
+@dataclass
+class BatchChecks:
+    """What one ``generate_tissue_masks`` call checked in the folders, for all its images (#468).
+
+    Listing the experiment, the masks folder and the inspection folder again for every image
+    grows with the square of their number. The owner decided (22 December 2026) that a batch
+    lists them once, before its first image, and keeps up with what it writes itself: a file
+    another program adds meanwhile is noticed after the last image
+    (:func:`lost_lines`). One object serves one call, one
+    run and one mask ID. Each image's own mask, pictures and lineage line are still checked, and
+    so is whether another call wrote the ``inspection.json`` the batch adds to.
+    """
+
+    run: RunInputs
+    positions: Mapping[str, Fov] | None = None
+    files: list[str] | None = None
+    held: HeldFolder | None = None
+
+    def fovs(self) -> Mapping[str, Fov]:
+        """Return the run's positions by image path."""
+        if self.positions is None:
+            self.positions = {item.relative_path: item for item in self.run.fovs()}
+        return self.positions
+
+    def type_files(self, mask_id: str) -> list[str]:
+        """Return the masks of the type that were there before the batch wrote any."""
+        if self.files is None:
+            self.files = self.run._type_files(mask_id)
+        return self.files
+
+    def inspection(self, folder: Path, brick: str) -> HeldFolder | None:
+        """Return what the inspection folder holds, read again only when it was changed.
+
+        Another call for the same mask ID may have added its pictures since the last image: its
+        entries are kept. A folder removed meanwhile is made again, for the images still to come.
+        """
+        if self.held is None or not self.held.unchanged(folder):
+            self.held = drop_pending(folder, brick)
+        return self.held
+
 
 PRE_READ_IGNORED = MappingProxyType(
     {"source": ("shape", "content_sha256"), "output": ("shape", "content_sha256")}
@@ -103,6 +148,32 @@ def refuse_earlier(run: RunInputs, mask_id: str) -> None:
             f"{mask_id} from the masks folder (and its declaration) and run tissue-mask again. "
             "Nothing was read or written."
         )
+
+
+def lost_lines(run: RunInputs, mask_id: str) -> tuple[str, str] | None:
+    """Return the first mask of the type without its lineage line, and what to do; else None.
+
+    Asked once, after the last image of a batch: two calls that write one mask ID at the same
+    time each write the lineage file from the copy they read, so either can drop the other's
+    line. Every mask of the type is looked at, not this batch's only, for the last to finish may
+    have dropped the other's. The folder is listed before the lineage is read: a mask is put in
+    place after its line, so one that another call is writing now is no false alarm.
+    """
+    lineage = f"{mask_id}/{LINEAGE_FILENAME}"
+    try:
+        found = without_line(
+            run.masks_root, run.masks_root / mask_id, run._type_files(mask_id), OPERATION
+        )
+    except (ValueError, OSError) as exc:
+        return lineage, f"The masks were written, but {lineage} could not be checked. {exc}"
+    if not found:
+        return None
+    return found[0], (
+        f"These masks have no line in {lineage}, so they cannot be used: {', '.join(found)}. "
+        f"Another program probably wrote masks of {mask_id!r} at the same time. Move these files "
+        "out of the masks folder, then run tissue-mask again, one at a time for a mask ID: it "
+        "writes the masks that are missing and keeps the others."
+    )
 
 
 def existing_line(

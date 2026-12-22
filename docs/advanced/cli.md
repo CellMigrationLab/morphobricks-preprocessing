@@ -400,7 +400,7 @@ the run (`rgb_not_possible`).
 | `--histogram-range minmax\|robust` | Range of histograms that are not exact (float images, integer images with more values than bins): each plane's minimum to maximum, or between the robust quantiles with the pixels outside counted separately. 8- and 16-bit histograms are the same either way | `minmax` |
 | `--robust-quantiles LOW HIGH` | Quantiles in percent of the robust range, also used by the range check | `0.01 99.99` |
 | `--memory-limit SIZE` | Working-memory limit per plane, such as `2GiB` or `1.5GiB`: a whole number of bytes above 0 (`1.5` or `0.5B` are refused before anything is read) | `1GiB` |
-| `--workers N\|auto` | How many images are read at once, each in its own thread; `1` reads one after another. A number drops a `max_ram` from the `--settings` file. Results are identical with any value; it is not recorded and changes nothing on the next run | `auto` |
+| `--workers N\|auto` | How many images are read at once, each in its own thread; `1` reads one after another. `auto` without `--max-ram` reads small images (fewer than 4 million pixel values, all planes and channels) one at a time. A number drops a `max_ram` from the `--settings` file. Results are identical with any value; it is not recorded and changes nothing on the next run | `auto` |
 | `--max-ram SIZE` | The memory budget of `auto` workers, such as `8GiB` (256 MiB of it kept for the run itself); `0` for no cap. Refused with a number of workers | half the memory available at the start, rounded down to 0.1 GiB |
 | `--lab-links FILE` | Record lab-tool provenance from a JSON file (see below); changes no result | none |
 | `--confirm-repeat-codes` | Confirm the `repeat_codes` of `--lab-links` for this run | off |
@@ -416,10 +416,11 @@ the run (`rgb_not_possible`).
 What each setting changes, and the matching settings-file keys, are on [Settings](settings.md).
 
 Workers and memory: with `auto`, at most the number of CPUs, and as many images as the largest
-image's estimated working memory fits in the memory cap. When the available memory cannot be
-read, or the default cap cannot hold the largest image, images are read one at a time and this is
-reported. An image that alone needs more than a `--max-ram` you give stops the run before any
-pixel is read (`image_over_max_ram`).
+image's estimated working memory fits in the memory cap. Without `--max-ram`, small images are
+read one at a time. When the available memory cannot be read, or the default cap cannot hold
+the largest image, images are read one at a time and this is reported. An image that alone
+needs more than a `--max-ram` you give stops the run before any pixel is read
+(`image_over_max_ram`).
 
 `--exclude` and `--no-exclude` together are an invalid command line (exit 2).
 
@@ -491,6 +492,9 @@ or no description is published) writes nothing.
 
 After writing, `run` prints the intensity checks of the table, grouped by kind, each with the
 channel, the image or biological repeat and the values compared, and what to do once per kind.
+It also says how many images were not compared with others because their condition and biological
+repeat has fewer images than `--min-images`: for those, "no intensity warnings" covers only the
+checks of each image on its own.
 Under **Notes** it lists the checks that could not be made (for example the repeat shift check
 of a condition with only one biological repeat); these are not warnings. It draws no plots
 (the report page, `report.html`, does).

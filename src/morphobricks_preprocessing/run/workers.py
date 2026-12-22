@@ -20,7 +20,10 @@ route): ``"auto"`` under :func:`default_max_ram`, half the memory available when
 starts; one image at a time when that memory cannot be read (or its half is below
 :data:`MIN_DEFAULT_CAP`), and when that cap cannot hold the largest image to read
 (:func:`default_workers`, :attr:`Workers.fit`). The notebook's *Images read at once* starts
-from the same cap.
+from the same cap. Within that cap, the default reads small images one at a time (owner decision
+of 22 December 2026, issue #613): when the largest image to read has fewer than
+:data:`SMALL_IMAGE` pixel values. Larger images are read as many at once as the cap allows.
+A number or a cap the user gives is not changed by it.
 
 The number of workers is operational: it is in no row key, staging key, manifest or table,
 so the same images give byte-identical outputs with any value.
@@ -55,11 +58,16 @@ now, the physical memory (macOS: other programs' use not taken off), or none."""
 OVER_DEFAULT_CAP = "largest_image_over_default_cap"
 MEMORY_UNKNOWN = "memory_unknown"
 CAP_TOO_SMALL = "default_cap_below_minimum"
+SMALL_IMAGES = "small_images"
 """Why the default reads one image at a time (:attr:`WorkerPlan.serial_reason`, decision 36)."""
+SMALL_IMAGE = 4_000_000
+"""Pixel values (all planes and channels) below which the default reads one image at a time:
+the staging in the calling thread then outweighs the reading (measured in issue #613)."""
 SERIAL_REASONS = {
     OVER_DEFAULT_CAP: "the default memory cap cannot hold the largest image to read",
     MEMORY_UNKNOWN: "the memory of this computer could not be read",
     CAP_TOO_SMALL: "half the memory available is below 0.5 GiB",
+    SMALL_IMAGES: "with images this small, reading several at once is slower",
 }
 """Each reason, in words (the execution record and the report)."""
 
@@ -75,9 +83,10 @@ class Workers:
     max_ram
         With ``"auto"``, the bytes of memory the run may use, or None for no RAM cap.
     fit
-        The default's own rule (:func:`default_workers`): one image at a time, instead of the
-        refusal ``image_over_max_ram``, when ``max_ram`` cannot hold the largest image to read.
-        A cap the user gives keeps its refusal.
+        The default's own rules (:func:`default_workers`): one image at a time, instead of the
+        refusal ``image_over_max_ram``, when ``max_ram`` cannot hold the largest image to read,
+        and when every image to read is small (:data:`SMALL_IMAGE`). A cap the user gives
+        keeps its refusal and every worker.
     """
 
     count: int | Literal["auto"] = 1
@@ -145,6 +154,17 @@ def available_memory(
     return process_memory("available", meminfo=meminfo, cgroup=cgroup, membership=membership)
 
 
+def image_layout(path: Path, mapping: AxisMapping, settings: RunSettings) -> PlaneLayout:
+    """Return how the run reads one image, from its header (:func:`..planes.plane_layout`)."""
+    return plane_layout(
+        path,
+        mapping,
+        bin_count=settings.bin_count,
+        memory_limit=settings.memory_limit,
+        histogram_settings=settings.histogram,
+    )
+
+
 def image_memory(path: Path, mapping: AxisMapping, settings: RunSettings) -> int:
     """Return the working memory of reading one image, from its header (not its file size).
 
@@ -157,14 +177,7 @@ def image_memory(path: Path, mapping: AxisMapping, settings: RunSettings) -> int
     PlaneReadError
         If the header cannot be read plane by plane.
     """
-    layout = plane_layout(
-        path,
-        mapping,
-        bin_count=settings.bin_count,
-        memory_limit=settings.memory_limit,
-        histogram_settings=settings.histogram,
-    )
-    return layout_memory(layout, settings.bin_count)
+    return layout_memory(image_layout(path, mapping, settings), settings.bin_count)
 
 
 def layout_memory(layout: PlaneLayout, bin_count: int) -> int:
@@ -175,6 +188,12 @@ def layout_memory(layout: PlaneLayout, bin_count: int) -> int:
     """
     plane = layout.block_memory_estimate if layout.in_blocks else layout.memory_estimate
     return plane + layout.plane_count * 8 * bin_count
+
+
+def layout_values(layout: PlaneLayout) -> int:
+    """Return the number of pixel values of one image: every 2-D plane, channels included."""
+    height, width = layout.plane_shape
+    return height * width * layout.plane_count
 
 
 def max_ram_needed(layouts: Iterable[PlaneLayout], bin_count: Callable[[PlaneLayout], int]) -> int:
@@ -247,9 +266,10 @@ def plan_workers(
     Returns
     -------
     WorkerPlan
-        A whole number given is used as it is. ``"auto"``: the smaller of the CPU and RAM caps
-        (module docstring). An image whose header cannot be read plane by plane is left out of
-        the estimate: its read opens the same header first and fails before reading a pixel.
+        A whole number given is used as it is. ``"auto"``: the smaller of the CPU and RAM caps,
+        and for the default one when the images are small (module docstring). An image
+        whose header cannot be read plane by plane is left out of the estimate: its read opens
+        the same header first and fails before reading a pixel.
 
     Raises
     ------
@@ -265,14 +285,15 @@ def plan_workers(
     count = max(1, min(len(to_read), available_cpus()))
     if workers.max_ram is None or not to_read:
         return WorkerPlan(count)
-    estimates = {}
+    layouts = {}
     for rel in to_read:
         try:
-            estimates[rel] = image_memory(root / rel, mappings[rel], settings)
+            layouts[rel] = image_layout(root / rel, mappings[rel], settings)
         except PlaneReadError:
             logger.debug("No memory estimate for %s", rel, exc_info=True)
-    if not estimates:
+    if not layouts:
         return WorkerPlan(count)
+    estimates = {rel: layout_memory(found, settings.bin_count) for rel, found in layouts.items()}
     largest = max(estimates.values())
     budget = workers.max_ram - PARENT_RESERVE
     if largest > budget and workers.fit:  # the default: one at a time, recorded (decision 36)
@@ -281,7 +302,10 @@ def plan_workers(
     if largest > budget:
         over = sorted(rel for rel, needed in estimates.items() if needed > budget)
         return WorkerPlan(0, over_max_ram(over, largest, workers.max_ram))
-    return WorkerPlan(min(count, budget // largest))
+    count = min(count, budget // largest)
+    if workers.fit and count > 1 and max(map(layout_values, layouts.values())) < SMALL_IMAGE:
+        return WorkerPlan(1, serial_reason=SMALL_IMAGES)  # the default only (issue #613)
+    return WorkerPlan(count)
 
 
 def serial_plan(workers: Workers) -> WorkerPlan:
