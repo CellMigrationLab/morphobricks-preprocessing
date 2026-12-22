@@ -41,6 +41,7 @@ sections below follow, folded, under "All the details".
 |---|---|---|
 | 1 | Before you analyse; What was checked | Section 3b. |
 | 2 | The data | Conditions, repeats, images, image type, calibration (X and Y both recorded; sizes and sources), dimensions (stored axes, roles, planes per image; a manifest before version 7 records no plane size in pixels, and only then the page says so), completeness; the run's metadata warnings. |
+| 2a | Z-stacks | Only in a run that keeps Z-stacks: section 7a. |
 | 3 | Channel identity | Declared channels, header names when recorded, the channels each technical repeat was read with (channel IDs and header names, in stored order), the consistency check's findings, what it did not compare, and its limits. |
 | 4 | Biological repeats | The repeat-level intensity check; image medians per repeat; each repeat's pooled percentiles (`report.group_summaries`) and cumulative distribution (`intensity.repeat_distributions`, thinned to 128 points), one channel per tab. A channel in only some planes of a repeat is not pooled (`A_SCOPE_INCOMPLETE`), and said so. |
 | 5 | Images to check | Flagged images with their reasons and values (their pictures are in section 3b's card). |
@@ -275,6 +276,37 @@ named under the picture.
   is not shown, and the reason is.
 - **Wording:** a picture is an example chosen by a rule, never evidence of the cause.
 - A refused picture is not a validation error and does not stop the run.
+
+## 7a. Z-stacks (Z-stack plan, step Z4)
+
+A page whose manifest holds a volume has a section *Z-stacks* after *The data*, and a card with
+pictures before the overview plots (`report_page_volumes`, `report_page_volume_pictures`). A run
+of plane images has none of it.
+
+- **Section:** per Z-stack the Z planes, the Z step in the recorded unit and its source, the time
+  points, channels and planes read; "not computed" for histograms, normalization and quality
+  measures; the read check (every plane was read; never a claim that the recording is complete),
+  with the stored parts of an OME-Zarr image; the next tool's check, or that none was named; a run
+  with both kinds of image (`manifest_checks.mixed_text`).
+- **Sections made from the tables** (channel identity, repeats, images to check, image QC): *Not
+  assessed* when every image is a Z-stack. With plane images too, they say how many Z-stacks they
+  leave out and are never green; so do the map of the images, the map of the repeats and the
+  plot of *Conditions*.
+- **Pictures:** the run's own (`volume_pictures`: one plane, the nearest the middle with a mask,
+  and the maximum over Z, at t = 0, per channel) with their own labels; none is read for the page.
+  One Z-stack per condition first, then by path, all of a stack's pictures or none, within section
+  7's limits (320 kB each; 2.4 MB with the page's other pictures). The room is shared: the more
+  pictures, the smaller each (at least 20 kB, and 6 kB for the first stack of each condition),
+  reduced again when over. A stack
+  without pictures gives the reason. They are the first left out over the page limit.
+- **After the mask step** the pictures are taken from the page being replaced: they are in no
+  other output file, and making them again would read every plane. Only a page naming the same
+  manifest is used, and only a PNG with the SHA-256 that page lists. A picture drawn with a mask
+  file since refused or changed is dropped, with the reason. Without such a page, the page says
+  to run preprocessing again.
+- **Cards:** a missing Z step (it answers for `W_AXIS_UNCALIBRATED` along Z, and
+  for `missing_pixel_size` when every X and Y size is known), both kinds of
+  image in one run (`W_MIXED_PLANES_AND_VOLUMES`), and the masks to look at.
 
 ## 8. Visual kit, security and size
 

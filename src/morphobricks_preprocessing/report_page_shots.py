@@ -14,6 +14,7 @@ from statistics import median
 from .image_qc_table import IDENTITY
 from .intensity import IntensityReport
 from .manifest_files import FileEntry
+from .manifest_volume import VOLUME
 from .report_page_findings import (
     SharedShift,
     StandOut,
@@ -148,7 +149,9 @@ def field_shots(inputs: PageInputs, named: set[str]) -> list[tuple[str, Shot]]:
     masks, files = outlined_masks(inputs), mask_files(inputs)
     kinds = {m: kind for m, _, kind in inputs.masks.declared}
     by_condition: dict[str, list[FileEntry]] = {}
-    for entry in sorted(inputs.manifest.files, key=lambda e: e.relative_path):
+    # The Z-stacks have their own pictures (report_page_volumes).
+    planes = (e for e in inputs.manifest.files if e.image_kind != VOLUME)
+    for entry in sorted(planes, key=lambda e: e.relative_path):
         by_condition.setdefault(entry.labels[0], []).append(entry)
     shots: list[tuple[str, Shot]] = []
     for condition, entries in sorted(by_condition.items()):

@@ -1,8 +1,8 @@
 """The report's orientation pictures of a volume: one plane and the maximum over Z (Z1).
 
 Z-stack plan §6 and its amendment A4 (MorphoFeature ``docs/restart/PLAN-2026-12-17-ZSTACKS.md``;
-owner answers of 19 and 20 December 2026). Behind the closed Z-stack gate: nothing calls this
-module in a run yet.
+owner answers of 19 and 20 December 2026). Made in the run's one read of every plane
+(:mod:`.volume_check`) and shown on the report page (:mod:`.report_page_volume_pictures`).
 
 - **The plane.** At the first time point (t = 0), the same ``z`` for every channel. The lower
   middle ``(n - 1) // 2`` by default. When the volume has registered masks, the plane shown is the

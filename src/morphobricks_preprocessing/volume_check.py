@@ -2,8 +2,7 @@
 
 Z-stack plan §5 and its amendments A2, A3, A6 and A8 (MorphoFeature
 ``docs/restart/PLAN-2026-12-17-ZSTACKS.md``; owner answers of 16, 19 and 20 December 2026).
-Behind the closed Z-stack gate: nothing calls this module in a run yet (Z2 wires it into the
-run's staging, Z4 into the report).
+The run stages what it returns (:mod:`.run.volume_staging`) and shows it on the report page.
 
 - **What is checked.** Every logical sample plane ``(t, z, c)`` of the image is decoded once,
   through :func:`.planes.iter_planes` (one page or plane at a time, in blocks when a plane is over

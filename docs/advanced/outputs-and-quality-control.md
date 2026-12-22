@@ -89,6 +89,11 @@ Read it as a description, not a verdict:
   warning `different_frame_intervals`; the run goes on. Some images with a time and some without
   is the warning `missing_frame_interval`. Frames are regular when every step is within 5 % of
   the mean step; a stated step that differs from the mean plane time by more than 1 % is a line.
+- In a run that keeps Z-stacks, "Z-stacks" lists the planes, the Z step and its source of each,
+  and says that every plane was read. Histograms, normalization and quality measures are not
+  computed for them, so the other sections say what they leave out. The two pictures of a Z-stack
+  (one plane and the maximum projection) are for orientation only. If you delete `report.html`,
+  the mask step cannot make them again: run preprocessing again.
 - Channel identity is the consistency of intensity signatures, not proof of what was imaged.
 - The QC measures, the repeats' pooled intensities and the condition overview describe; nothing
   is tested, ranked or excluded. In the condition overview each biological repeat is one point,

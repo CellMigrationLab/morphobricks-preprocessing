@@ -10,7 +10,6 @@ changed here.
 
 from __future__ import annotations
 
-import base64
 import re
 from collections.abc import Iterable, Mapping, Sequence
 
@@ -19,7 +18,13 @@ from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER, REPEAT_IN
 from .channel_identity_text import finding_issues
 from .intensity import CHECK_TITLES, IntensityReport
 from .report_kit import chip, esc, row_html, table_html
-from .report_page_design import channel_gaps, named, repeats_by_condition, sort_issues
+from .report_page_design import (
+    channel_gaps,
+    named,
+    picture_html,
+    repeats_by_condition,
+    sort_issues,
+)
 from .report_page_findings import (
     UNLIKE_OTHERS,
     SharedShift,
@@ -46,6 +51,7 @@ from .report_page_shots import (
 )
 from .report_page_size import size_card, told_codes
 from .report_page_svg import number, ranked_bars, repeat_strip, times
+from .report_page_volumes import stacks_cards
 from .validation import plural
 
 MISSING_CHANNEL = "channel_missing_from_repeats"
@@ -55,31 +61,6 @@ NAMED = 20
 """Images or folders named after one message at most."""
 MAX_LISTED = 2000
 """Messages of one card at most."""
-
-
-def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool = False) -> str:
-    """Return one picture with its caption, or why it is not shown; empty without a picture."""
-    if picture is None:
-        return ""
-    name = picture.shot.path.rsplit("/", 1)[-1]
-    lines = [name, *(p for p in (picture.plane, note, picture.note) if p)]
-    caption = f"<strong>{esc(title)}</strong><br>{esc(' · '.join(lines))}"
-    if picture.png is None:
-        return (
-            f'<figure class="shown"><p class="note">Not shown: {esc(picture.reason)}.</p>'
-            f"<figcaption>{caption}</figcaption></figure>"
-        )
-    data = base64.b64encode(picture.png).decode("ascii")
-    masks = [
-        f"{m.mask_id} {'tinted outside' if m.region else 'outlined'}" for m in picture.shot.masks
-    ]
-    label = f"{title}: {name}, {', '.join((*picture.shot.channels, *masks))}"
-    if picture.note:
-        label += f" ({picture.note})"
-    return (
-        f'<figure class="shown{" hot" if hot else ""}"><img src="data:image/png;base64,{data}" '
-        f'alt="{esc(label)}" loading="lazy"><figcaption>{caption}</figcaption></figure>'
-    )
 
 
 def _range(pictures: Iterable[Picture | None]) -> str:
@@ -512,7 +493,9 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     if identity is not None:
         handled |= {f.code for f in identity.findings}
     found += size_card(inputs)
-    handled |= told_codes(inputs)
+    stacks, stack_codes = stacks_cards(inputs)
+    found += stacks
+    handled |= told_codes(inputs) | stack_codes
     gaps = _channels(inputs, codes)
     handled |= {MISSING_CHANNEL} if gaps else set()
     found += _general(inputs, handled) + gaps
