@@ -415,12 +415,12 @@ the run (`rgb_not_possible`).
 
 What each setting changes, and the matching settings-file keys, are on [Settings](settings.md).
 
-Workers and memory: with `auto`, at most the number of CPUs, and as many images as the largest image's estimated working memory fits in the
-memory cap. Without `--max-ram`, small images are read one at a time. When
-the available memory cannot be
-read, or the default cap cannot hold the largest image, images are read one at a time and this is
-reported. An image that alone needs more than a `--max-ram` you give stops the run before any
-pixel is read (`image_over_max_ram`).
+Workers and memory: with `auto`, at most the number of CPUs, and as many images as the largest
+image's estimated working memory fits in the memory cap. Without `--max-ram`, small images are
+read one at a time. When the available memory cannot be read, or the default cap cannot hold
+the largest image, images are read one at a time and this is reported. An image that alone
+needs more than a `--max-ram` you give stops the run before any pixel is read
+(`image_over_max_ram`).
 
 `--exclude` and `--no-exclude` together are an invalid command line (exit 2).
 
