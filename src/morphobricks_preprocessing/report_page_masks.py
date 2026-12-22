@@ -144,12 +144,15 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
             f"The outlines of {named(masks)} do not match the image in {where}",
             f"In {'this image' if len(paths) == 1 else 'these images'}, no channel is brighter or "
             "dimmer inside the outlines than outside. In most other images one is. The mask file "
-            "may belong to another image, or be shifted or turned.",
+            "may belong to another image, or be shifted or turned; or most cells may have no "
+            "outline.",
             (
-                "Open the image with its mask: do the outlines lie on the cells?",
+                "Open the image with its mask: do the outlines lie on the cells, and do most cells "
+                "have one?",
                 "If not, find the right mask file or segment the image again, then run "
                 "preprocessing and the mask step again. Do not measure with this mask.",
-                "If they do, for example where a stain failed, keep it.",
+                "If they lie on the cells but many cells have none, count no cells in this image.",
+                "If the outlines are right, for example where a stain failed, keep the mask.",
             ),
             body,
             ("masks",),
