@@ -21,8 +21,9 @@ earlier run's recorded value, then the default. A partial file changes only what
   ``memory_limit``; not given, they are the defaults of ``defaults.toml``.
 
 **Workers** (owner decision 11 of 7 December 2026): the default is Auto under half the memory
-available when the run starts, one image at a time when that cannot be read
-(:func:`.run.workers.default_workers`); ``workers = "auto"`` without ``max_ram`` is that
+available when the run starts, one image at a time when that cannot be read,
+and otherwise one or two by the size of the images (:data:`.run.workers.SMALL_IMAGE`;
+:func:`.run.workers.default_workers`); ``workers = "auto"`` without ``max_ram`` is that
 default, ``max_ram = 0`` is Auto without a cap (:func:`.run.modes.settings_workers`).
 """
 

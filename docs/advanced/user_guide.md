@@ -538,8 +538,10 @@ The run reads every image plane by plane and writes the histogram table.
 image is a Z-stack that you keep: no histogram is computed then). Settings:
 
 - **Images read at once.** **Auto** by default, on every route (the notebook, the command line
-  and Python): as many images at once as the processors and the **Memory cap (GiB)** allow,
-  the cap half of the memory available when the run starts. Until you change the number or the
+  and Python): small images (fewer than 4 million pixel values, all planes and channels) one at a
+  time, which is faster, and larger ones two at a time, within a **Memory cap (GiB)** of half the
+  memory available when the run starts. If you set the cap yourself, Auto reads as many at once as
+  the processors and your cap allow. Until you change the number or the
   cap, the notebook shows a preview of that default and the run works it out itself when it
   starts, for the images it still has to read; it reads one image at a time when it cannot
   read the available memory or the cap cannot hold the largest of them, and says so
@@ -1458,12 +1460,14 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    the settings you did not change now show the run just published, those you changed stay,
    and the next press runs them. The missing-axes answer and the image type are not filled
    again; the plan names any difference from the run now recorded.
-   **Images read at once** (in Settings) is **Auto** by default: as many images at once as
-   the CPUs allow and the **Memory cap (GiB)** fits (the command line's `--max-ram`), each in
-   its own thread. The cap starts at half of the memory the computer had available when the
+   **Images read at once** (in Settings) is **Auto** by default: small images (fewer
+   than 4 million pixel values, all planes and channels) one at a time and larger ones two at a
+   time, each in its own thread, within the **Memory cap (GiB)** (the command line's `--max-ram`).
+   The cap starts at half of the memory the computer had available when the
    notebook started (on Linux, also within the limit of its container), rounded down to
    0.1 GiB, and the line under it says the figure; change it if other programs need more or
-   less, or set 0 for no cap. Every route has the same default (the command line's
+   less, or set 0 for no cap. With a cap you set (0 included), Auto reads as many images at
+   once as the CPUs and that cap allow. Every route has the same default (the command line's
    `--workers auto`, Python's `preprocess_dataset`), and until you change the number or the
    cap the notebook only previews it: the run works it out when it starts, from the memory
    available then and the images it still has to read. Choose 1 to read one image after
@@ -1483,6 +1487,8 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    yourself are given to the run: an image that alone needs
    more than your cap stops the run before any pixel is read (`image_over_max_ram`): raise
    the cap or choose 1. The result says how many images were read at once.
+   The notebook still shows **Auto** for small images; the run then says "with images this small,
+   reading several at once is slower".
    After the run: its result with the link **Open the report in a new tab** (`report.html`,
    which shows the intensity checks and plots), and collapsed panels for the **intensity
    check limits**, **Compare groups** (pooled statistics and a distribution plot per condition, repeat or
