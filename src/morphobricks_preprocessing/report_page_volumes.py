@@ -78,7 +78,7 @@ def stacks_section(inputs: PageInputs) -> Section | None:
     body = counts_line([*counts, ("plane images", flat)] if flat else counts)
     body += f"<p><strong>{esc(NOT_COMPUTED)}</strong></p>"
     body += _note(
-        "Every plane of every Z-stack was read once in this run, in every channel and at every "
+        "Every plane of every Z-stack was opened in this run, in every channel and at every "
         "time point, and all of them could be read. This says that the files open, not that the "
         "recording is complete or good."
     )

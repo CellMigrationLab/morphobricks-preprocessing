@@ -131,7 +131,7 @@ class RunMode:
         default) checks nothing and records the consumers available.
     keep_z_stacks
         The choice to keep the 3-D stacks (Spec ADR 0010 VZ32): True, each image with several
-        depth slices is recorded as a volume and every plane of it read once; no histogram or
+        depth slices is recorded as a volume and every plane of it decoded once; no histogram or
         QC metric of it is computed. False: not kept, a run with Z-stacks is refused
         (``z_stacks_not_chosen``). None (the default): as the earlier run recorded
         (``z_handling`` ``"kept"``), else no choice was made and it is refused.

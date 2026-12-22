@@ -1497,10 +1497,11 @@ choice of an earlier run in the same output folder is shown again, and the card 
 **Keep the 3-D stacks, for a next tool that analyses volumes** is the notebook's
 `--keep-z-stacks`
 ([which tools take volumes](calibration-and-conversion.md#z-stacks-keep-them-or-project-them)).
-Every plane is read once, to check that the files open; histograms,
+Every run opens every plane, to check that the files can be read; histograms,
 normalization and image quality measures are not computed for Z-stacks. The card says what the
 reading will take before anything is read: the images with their time points, Z planes and
-channels, the planes, the size stored and unpacked, the memory, the disk space used meanwhile, and
+channels, the planes, the size stored and unpacked, how much is read from the disk (a file is
+read four times when its content is checked), the memory, the disk space used meanwhile, and
 a range of time. These are worked out from the file headers. The time is an estimate that assumes
 the disk and computer speeds the card names, so a network folder can take much longer. **Next
 tool (optional)** lists the installed tools that say which images they take: choose yours, and the

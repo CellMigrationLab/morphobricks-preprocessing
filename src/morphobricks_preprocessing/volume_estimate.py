@@ -9,6 +9,8 @@ sizes the folder check already has.
 - **Parts decoded.** A plane is read through the parts that hold it: a TIFF page, or the chunks of
   an OME-Zarr image. A part that holds several planes is decoded once for each of them, so
   ``decodes`` counts more than ``parts``.
+- **Bytes read.** The decoding reads each stored part it needs. When the run also checks the
+  content, the whole file is read :data:`HASH_PASSES` times more.
 - **Seconds.** A range between two stated speeds (:data:`FAST`, :data:`SLOW`), one image at a time.
   They are assumptions about a computer's own disk, not a measurement: a network folder or Google
   Drive can be far slower. Downloads are not included.
@@ -33,6 +35,9 @@ FAST = (1000, 1000)
 SLOW = (50, 100)
 """The same on a slow one."""
 MEGABYTE = 1_000_000
+HASH_PASSES = 3
+"""How often a ``verify_content`` run reads a file whole to hash it, besides decoding it: before
+the first read, straight after its own, and just before the results are published."""
 
 
 @dataclass(frozen=True)
@@ -52,6 +57,10 @@ class VolumeEstimate:
         Size of all their pixels.
     stored_bytes
         Size of the files; for an OME-Zarr image, of all its files, smaller copies included.
+    read_bytes
+        What is read from the disk in all, the passes that hash each file included.
+    hash_passes
+        How often each file is read whole to hash it.
     parts, decodes
         TIFF pages or OME-Zarr chunks to read, and how many times one is decoded in all.
     staging_bytes
@@ -67,6 +76,8 @@ class VolumeEstimate:
     planes: int
     decoded_bytes: int
     stored_bytes: int
+    read_bytes: int
+    hash_passes: int
     parts: int
     decodes: int
     staging_bytes: int
@@ -88,25 +99,27 @@ def _seconds(read: float, decoded: float, speed: tuple[int, int]) -> float:
 
 
 def estimate_volumes(
-    stacks: Sequence[tuple[PlaneLayout, AxisMapping, int]],
+    stacks: Sequence[tuple[PlaneLayout, AxisMapping, int]], *, hash_passes: int = 0
 ) -> VolumeEstimate | None:
     """Return the estimate of ``(layout, axis mapping, stored bytes)`` per Z-stack.
 
-    ``layout`` is worked out with ``measure=False``: no histogram is made of a Z-stack. None
-    without any.
+    ``layout`` is worked out with ``measure=False``: no histogram is made of a Z-stack.
+    ``hash_passes``: how often each file is read whole besides (:data:`HASH_PASSES`). None
+    without any stack.
     """
     if not stacks:
         return None
     lengths, memory = [], 0
     planes = decoded = stored = parts = decodes = staging = 0
-    fast = slow = 0.0
+    fast = slow = all_read = 0.0
     for layout, mapping, size in stacks:
         t, z, c = volume_sizes(layout, mapping)
         lengths.append((t, z, c))
         count = t * z * c
         pixels = math.prod(layout.plane_shape)
         of_image, times, work = _parts(layout, count, mapping)
-        read = size * times / of_image
+        read = size * (times / of_image + hash_passes)
+        all_read += read
         fast += _seconds(read, work, FAST)
         slow += _seconds(read, work, SLOW)
         planes += count
@@ -122,7 +135,18 @@ def estimate_volumes(
         for i, role in enumerate("TZC")
     }
     return VolumeEstimate(
-        len(stacks), ranges, planes, decoded, stored, parts, decodes, staging, memory, (fast, slow)
+        len(stacks),
+        ranges,
+        planes,
+        decoded,
+        stored,
+        math.ceil(all_read),
+        hash_passes,
+        parts,
+        decodes,
+        staging,
+        memory,
+        (fast, slow),
     )
 
 
@@ -140,6 +164,15 @@ def estimate_lines(found: VolumeEstimate) -> list[str]:
         f"{found.planes:,} planes to read.",
         f"Size: {format_bytes(found.stored_bytes)} stored, {format_bytes(found.decoded_bytes)} "
         "once unpacked.",
+        f"Read from the disk: {format_bytes(found.read_bytes)}"
+        + (
+            f". Each file is read {found.hash_passes + 1} times: once to open its planes and "
+            f"{found.hash_passes} times to check that its content did not change (a setting of "
+            "the run)."
+            if found.hash_passes
+            else ", to open the planes. The content of the files is not checked (a setting of the "
+            "run)."
+        ),
         f"Pieces to unpack (TIFF pages or OME-Zarr chunks): {found.decodes:,}"
         + (
             f", for {found.parts:,} stored: a piece that holds several planes is unpacked again "
@@ -167,4 +200,12 @@ def duration_words(seconds: float) -> str:
     return f"{math.ceil(minutes / 60)} hours"
 
 
-__all__ = ["FAST", "SLOW", "VolumeEstimate", "duration_words", "estimate_lines", "estimate_volumes"]
+__all__ = [
+    "FAST",
+    "HASH_PASSES",
+    "SLOW",
+    "VolumeEstimate",
+    "duration_words",
+    "estimate_lines",
+    "estimate_volumes",
+]

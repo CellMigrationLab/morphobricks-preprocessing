@@ -66,7 +66,7 @@ from .description_reconcile import (
 )
 from .draft import Draft
 from .draft_answers import valid_day
-from .printed_commands import by_hand_lines, quote_word
+from .printed_commands import axes_option, by_hand_lines, quote_word
 from .report import format_issues
 from .run.description_file import PublicationRefused
 from .validation import has_errors
@@ -405,7 +405,7 @@ def _z_stack_steps(
         why = [text for issue in result.warnings for text in (issue.message, issue.action)]
         return [NO_COMMANDS, *why, SPLIT_FIRST]
     intro, keep, project, after = Z_CHOICE
-    roles = f" --axes {result.suggested_axes.roles_string}"
+    roles = f" {axes_option(result.suggested_axes.roles_string)}"
     scan = result.scan
     kept = [
         keep,
