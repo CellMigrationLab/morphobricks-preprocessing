@@ -190,7 +190,7 @@ def test_mixed_coverage_is_partial_and_scoped(inputs):
     assert compared == {"A", "B"} and {c for c, *_ in missing} == {"C"}
     shown = section(inputs, values)
     assert "partial" in shown.chips
-    (line,) = [x for x in shared_differences(inputs, found) if x.startswith("DNA, median")]
+    (line,) = [x for x in shared_differences(inputs, found) if x.startswith("DNA, middle brightness")]
     assert "in 2 of 2 conditions compared" in line and "not assessed in 1 condition" in line
     everywhere = found_everywhere(inputs, found)
     assert everywhere and all("not assessed in 1" in e for e in everywhere)
