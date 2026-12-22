@@ -70,7 +70,7 @@ from .printed_commands import by_hand_lines, quote_word
 from .report import format_issues
 from .run.description_file import PublicationRefused
 from .validation import has_errors
-from .z_stack_service import copy_folders
+from .z_stack_service import copy_folders, why_no_copies
 
 FAST_HINT = (
     "\nFast mode is the default for a new description (one channel list for the experiment, "
@@ -151,14 +151,16 @@ PUBLISHED_NOTE = (
 """Said whenever describe shows an existing description (review P1.4)."""
 
 
+STACKS_FOUND = "Some images are Z-stacks (3-D)."
 Z_CHOICE = (
-    "Some images are Z-stacks (3-D). Choose what to do with them; nothing is chosen for you.",
+    f"{STACKS_FOUND} Choose what to do with them; nothing is chosen for you.",
     "To keep the 3-D stacks, for tools that analyse volumes:",
     "To make 2-D copies first, run one of these (there is no default method; choose the one that "
     "fits your analysis):",
     "Then describe the copies as a new experiment: convert prints the commands.",
 )
 """The words around the next commands when the published images hold Z-stacks (ADR 0010 VZ32)."""
+TIFF_COPIES = "For tools that analyse planes, export TIFF images and describe them instead."
 HEADER_ROLES = "The --axes roles are those the image headers suggest: review them first."
 NO_COMMANDS = "Some images are Z-stacks (3-D), and no command can be given for these images yet."
 SPLIT_FIRST = "Then describe each experiment again: its next commands are printed then."
@@ -385,12 +387,22 @@ def _z_stack_steps(
         return [NO_COMMANDS, *why, SPLIT_FIRST]
     intro, keep, project, after = Z_CHOICE
     roles = f" --axes {result.suggested_axes.roles_string}"
-    copies = copy_folders(result.scan.output_folder)
-    return [
-        intro,
+    scan = result.scan
+    kept = [
         keep,
         f"  morphobricks-preprocessing check {given} --keep-z-stacks",
         f"  morphobricks-preprocessing run {given}{roles} --keep-z-stacks",
+    ]
+    stopped = why_no_copies(
+        scan.experiment, set(scan.discovery.images) - {*excluded, *scan.excluded}
+    )
+    if stopped:
+        by_hand = by_hand_lines(args.experiment, args.output or "", *excluded)
+        return [STACKS_FOUND, *kept, f"{stopped}. {TIFF_COPIES}", HEADER_ROLES, *by_hand]
+    copies = copy_folders(scan.output_folder)
+    return [
+        intro,
+        *kept,
         project,
         *(
             f"  morphobricks-preprocessing convert {given}{roles} --project {method} "

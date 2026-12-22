@@ -32,6 +32,7 @@ from morphobricks_preprocessing.notebook_projection import (  # noqa: E402
 )
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
 from test_notebook_check_save import FOLDERS, answer_all  # noqa: E402
+from zarr_tree import write_ngff  # noqa: E402
 
 # the per-unit grid driven through the stepper (the guided step is pinned by its own tests)
 pytestmark = pytest.mark.usefixtures("legacy_grid")
@@ -330,3 +331,25 @@ def test_a_projection_chosen_for_one_folder_is_not_chosen_for_another(tmp_path):
     assert nb.projection_button.disabled
     assert "no projection method is chosen" in _text(nb.projection_blocker.value)
     assert not list(out.glob("projected_*"))
+
+
+def test_ome_zarr_stacks_cannot_be_projected_and_the_card_says_so_before_the_click(tmp_path):
+    """The click was offered, and only then refused (``projection_zarr_not_supported``)."""
+    root = tmp_path / "exp"
+    for folder in FOLDERS:
+        (root / folder).mkdir(parents=True)
+        write_ngff(root / folder / "a.ome.zarr", np.ones((5, 16, 16), np.uint16), "zyx")
+    nb = PreprocessingNotebook(str(root), output_folder=str(tmp_path / "out"))
+    nb.steps()
+    nb.scan_button.click()
+    nb.check_button.click()
+    nb.z_choice.value = "flatten"
+    said = _text(nb.projection_blocker.value)
+    assert "Making 2-D copies needs TIFF images" in said and "Keep the 3-D stacks" in said
+    assert "no projection method" not in said  # choosing one would not help
+    nb.projection_method.value = "max"
+    nb.preview_checked.button.click()
+    assert nb.projection_button.disabled and nb.projection_look.disabled
+    assert "choose a projection" not in _text(nb.confirm_blocker.value)
+    nb.z_choice.value = "keep"
+    assert "TIFF" not in _text(nb.confirm_blocker.value)

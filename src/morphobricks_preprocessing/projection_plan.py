@@ -10,7 +10,7 @@ together, and then nothing is planned and nothing is written.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path
 
@@ -35,6 +35,15 @@ from .projection_layout import ProjectedLayout, projected_layout
 from .projection_record import NAN_POLICY, ProjectionEntry
 from .validation import ValidationIssue
 from .zarr_input import is_zarr_store
+
+
+def not_projectable(root: Path, paths: Iterable[str]) -> list[str]:
+    """Return the images no projection takes, for their format: the OME-Zarr ones, sorted.
+
+    One of them refuses the whole projection (:func:`plan_projection`), so an interface asks this
+    before it offers one.
+    """
+    return sorted(rel for rel in paths if is_zarr_store(root / rel))
 
 
 def plan_projection(
@@ -72,7 +81,7 @@ def plan_projection(
     tuple
         The planned copies by relative path (empty when there is an error), and the errors.
     """
-    zarrs = sorted(rel for rel in headers if is_zarr_store(root / rel))
+    zarrs = not_projectable(root, headers)
     if zarrs:
         return {}, [zarr_issue(zarrs)]
     layouts = {rel: projected_layout(meta, mappings[rel]) for rel, meta in headers.items()}

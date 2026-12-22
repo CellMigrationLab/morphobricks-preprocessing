@@ -18,10 +18,22 @@ from .consumer_request import ConsumerRequest
 from .planes import PlaneReadError, plane_layout
 from .projection import COPY_FOLDER_PREFIX, METHODS
 from .projection_issues import PROJECTED_WITH_STACKS
+from .projection_plan import not_projectable
 from .run.check_step import with_copies_refusal
 from .run.preflight import Preflight, fit_calibration
-from .validation import ValidationIssue, plural
+from .validation import ValidationIssue, agree, plural
 from .volume_estimate import estimate_lines, estimate_volumes
+
+TIFF_ONLY = "Making 2-D copies needs TIFF images"
+
+
+def why_no_copies(root: Path, paths: Iterable[str]) -> str | None:
+    """Return why 2-D copies of these images cannot be made, or None when they can."""
+    stores = not_projectable(root, paths)
+    if not stores:
+        return None
+    found = f"{plural(len(stores), 'image')} here {agree(stores, 'is', 'are')}"
+    return f"{TIFF_ONLY}, and {found} OME-Zarr"
 
 
 def copy_folders(output: Path) -> dict[str, Path]:
@@ -90,4 +102,5 @@ def tool_refusals(
 
 
 __all__ = ["PROJECTED_WITH_STACKS", "common_slices", "copy_folders", "found_words", "next_tools",
-           "reading_cost", "stack_depths", "tool_refusals", "with_copies_refusal"]  # fmt: skip
+           "reading_cost", "stack_depths", "tool_refusals", "why_no_copies",
+           "with_copies_refusal"]  # fmt: skip
