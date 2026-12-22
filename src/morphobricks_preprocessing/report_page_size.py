@@ -103,7 +103,8 @@ class _Sizes:
 
 def pixel_micrometres(entry: FileEntry) -> tuple[float, float] | None:
     """Return an image's pixel size along Y and X in µm, or None when one is not known."""
-    sizes = {s.role: to_micrometers(s.value, s.unit) for s in entry.pixel_sizes}
+    # Only X and Y: the step along T is a time, which is no length.
+    sizes = {s.role: to_micrometers(s.value, s.unit) for s in entry.pixel_sizes if s.role in "YX"}
     found = (sizes.get("Y"), sizes.get("X"))
     return None if None in found else found
 
