@@ -34,10 +34,10 @@ QUESTION_WORDS = {
     "channel_undeclared": "the label {subject} is used but not declared (Channels)",
     "unit_image_type_unanswered": "the image type of {subject} is not answered (Channels)",
     "unit_type_not_kept": (
-        "the new image type of {subject} cannot be saved: this experiment was saved with one "
-        "image type for every folder. Your draft is kept. Set the folder back to the earlier "
-        "image type (Channels); if that type was wrong for every folder, describe the images "
-        "again with a new output folder"
+        "{subject}: this cannot be saved, because the experiment was saved with one image type "
+        "for every folder. Your draft is kept. Give the folders their saved image type back "
+        "(Channels). If that type was wrong for every folder, describe the images again with a "
+        "new output folder; the run still refuses a type that the image headers contradict"
     ),
     "unit_channels_stale": (
         "the tags of {subject} were saved for another image: tag its channels again (Channels)"
@@ -48,6 +48,14 @@ QUESTION_WORDS = {
         "channels"
     ),
 }
+
+NEW_TYPE_WORDS = (
+    "{subject}: nothing is saved yet, and your draft is kept. Give every folder the same image "
+    "type (Channels). To keep different types, name the channels there, answer “No” to “Is the "
+    "channel order the same for the whole dataset?”, tag them and Submit; but a run takes one "
+    "image type only"
+)
+"""``unit_type_not_kept`` for an experiment that was never saved: its list can still change."""
 
 
 def comparisons_html(sentences: Sequence[str]) -> str:
@@ -125,10 +133,11 @@ TODO_SHOWN = 8
 """The most missing answers listed at once on *Check and save*; the others are folded."""
 
 
-def todo_html(questions: Sequence[OpenQuestion], extra: Sequence[str]) -> str:
-    """Return what is still to answer before saving, or nothing."""
+def todo_html(questions: Sequence[OpenQuestion], extra: Sequence[str], *, new: bool = False) -> str:
+    """Return what is still to answer before saving, or nothing (``new``: never saved before)."""
+    words = {**QUESTION_WORDS, "unit_type_not_kept": NEW_TYPE_WORDS} if new else QUESTION_WORDS
     lines = [
-        QUESTION_WORDS.get(q.code, "{subject}").format(
+        words.get(q.code, "{subject}").format(
             subject=q.subject.replace("repeat ", "replicate ", 1).replace(" / single", "")
         )
         for q in questions

@@ -72,6 +72,9 @@ class RepeatAnswer:
     display_name: str | None = None
 
 
+TYPE_WORDS = {"channels": "separate channels", "rgb": "colour (RGB)"}
+
+
 @dataclass(frozen=True)
 class UnitAnswer:
     """The channel ID of each C index of one imaging unit, in order, and its image type.
@@ -451,7 +454,9 @@ def missing_confirmations(
             out.append(OpenQuestion("unit_channels_missing", " / ".join(key)))
             continue
         if key in given and given[key].image_type not in (None, answer.image_type):
-            out.append(OpenQuestion("unit_type_not_kept", " / ".join(key)))
+            words = (TYPE_WORDS[given[key].image_type], TYPE_WORDS[answer.image_type])
+            where = "{} (answered {}, but the channel list is {})".format(" / ".join(key), *words)
+            out.append(OpenQuestion("unit_type_not_kept", where))
             continue
         count = channel_counts.get(key) if checked else None
         out += _unit_questions(" / ".join(key), answer, count, checked)

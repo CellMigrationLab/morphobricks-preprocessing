@@ -213,7 +213,7 @@ class _CheckSaveScreen(_ReplicateBoxes):
         self._check = None
         if not todo[0] and not todo[1]:
             self._check = self._candidate_check(answers)
-        self.todo.value = todo_html(*todo)
+        self.todo.value = todo_html(*todo, new=answers.base_sha256 == "absent")
         self.checks.value = checks_html(self._check) or self._blocked(state)
         rows = self.channel_grid.by_repeat.listed()  # a repeat folder's row left units unfilled
         ready = (

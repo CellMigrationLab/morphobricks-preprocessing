@@ -13,13 +13,21 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import numpy as np
 import pytest
+import tifffile
 
-from morphobricks_preprocessing.channel_answers import with_type
+from morphobricks_preprocessing.channel_answers import with_override, with_type
 from morphobricks_preprocessing.channel_labels import UnitLayout
-from morphobricks_preprocessing.draft_answers import ChannelAnswer, DraftAnswers, UnitAnswer
+from morphobricks_preprocessing.draft_answers import (
+    ChannelAnswer,
+    DraftAnswers,
+    DraftIncomplete,
+    UnitAnswer,
+)
 from morphobricks_preprocessing.draft_format import answers_from_bytes
 from morphobricks_preprocessing.repeat_review import Override, RefusedUnit, TagReview
+from morphobricks_preprocessing.run.draft_file import publish_draft
 
 KEY = ("drug", "rep2", "single")
 LAYOUT = UnitLayout(KEY, "drug/rep2/a.tif", 3, ("P", "Q", "Ch3"))
@@ -66,6 +74,8 @@ pytest.importorskip("matplotlib")
 
 import test_notebook_channel_step_acceptance as step  # noqa: E402
 from morphobricks_preprocessing.description_file import DRAFT_FILENAME  # noqa: E402
+from morphobricks_preprocessing.notebook_channels_guide import SAME_QUESTION  # noqa: E402
+from morphobricks_preprocessing.notebook_channels_view import save_change  # noqa: E402
 from test_notebook_channels import set_labels  # noqa: E402
 from test_notebook_check_save import answer_all  # noqa: E402
 from test_notebook_check_save import opened as opened_pages  # noqa: E402
@@ -208,8 +218,11 @@ def test_step_by_step_a_type_the_saved_list_overrides_stops_the_save(tmp_path, c
     assert not nb.save_experiment()
     assert "Saved" not in nb.save_status.value
     said = nb.todo.value
-    assert "the new image type of ctrl / rep1 cannot be saved" in said
-    assert "Set the folder back" in said and "not declared" not in said
+    assert "ctrl / rep1 (answered separate channels, but the channel list is colour (RGB))" in said
+    assert "the experiment was saved with one image type for every folder" in said
+    assert "nothing is saved yet" not in said and "not declared" not in said
+    with pytest.raises(DraftIncomplete, match=r"unit_type_not_kept: ctrl / rep1 / single \(answ"):
+        publish_draft(exp[2], nb._draft_base, channel_counts=nb._channel_counts())  # Python
     assert (exp[2] / step.DESCRIPTION_FILENAME).read_bytes() == published
     draft = answers_from_bytes((exp[2] / DRAFT_FILENAME).read_bytes())
     assert all(draft.units[key].image_type == "channels" for key in changed)  # kept
@@ -217,3 +230,53 @@ def test_step_by_step_a_type_the_saved_list_overrides_stops_the_save(tmp_path, c
         _set_type(nb, key, "rgb")
     step.finish(nb)
     assert nb.save_experiment()
+
+
+def test_step_by_step_a_type_unlike_the_list_of_a_new_experiment_says_what_to_press(tmp_path):
+    # Nothing was ever saved: the words of a saved experiment (a new output folder) are wrong.
+    exp = step.experiment(tmp_path, rgb=lambda key: True)
+    nb = step.opened(*exp, [])
+    step.finish(nb)
+    _set_type(nb, step.UNITS[0], "channels")
+    step.finish(nb)
+    assert not nb.save_experiment()
+    said = nb.todo.value
+    assert "nothing is saved yet" in said and SAME_QUESTION in said
+    assert "was saved with" not in said and "new output folder" not in said
+    set_labels(nb, TAGS)  # what the message says to press
+    guide = nb.channel_grid.guide
+    guide.same.value, guide.narrow.value = "no", "repeat"
+    step.choose(nb, ("repeat", "rep1", 3), TAGS)
+    assert guide.submit()
+    step.finish(nb)
+    assert nb.save_experiment()
+    channels = step.unit_channels(step.published(exp[2]))
+    assert channels["ctrl/rep1"][0] == TAGS and channels["drug/rep1"][0] == ["R", "G", "B"]
+
+
+def test_a_type_wrong_for_every_folder_is_described_again_with_a_new_output_folder(tmp_path):
+    # The way the message of a saved experiment advises, from start to end, on images whose
+    # header does not say colour (three samples per pixel, the RGB header override).
+    exp = step.experiment(tmp_path)
+    for path in exp[0].rglob("*.tif"):
+        pixels = np.random.default_rng(1).integers(0, 255, (64, 64, 3), np.uint8)
+        tifffile.imwrite(path, pixels, photometric="minisblack", planarconfig="contig")
+    nb = step.opened(*exp, [], typed=False)
+    for key in step.UNITS:
+        _set_type(nb, key, "rgb")
+
+    def override(answers):
+        for layout in nb.channel_types.layouts:
+            answers = with_override(answers, layout, True)
+        return answers
+
+    assert save_change(nb.channel_types.store, override)
+    step.finish(nb)
+    assert nb.save_experiment()
+    nb = step.opened(exp[0], exp[1], tmp_path / "again", TAGS)  # every folder separate channels
+    nb.channel_grid.guide.same.value = "yes"
+    step.choose(nb, ("whole", 3), TAGS)
+    assert nb.channel_grid.guide.submit()
+    step.finish(nb)
+    assert nb.save_experiment()
+    assert nb.run().written
