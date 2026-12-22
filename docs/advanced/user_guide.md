@@ -420,7 +420,7 @@ for conversions and generated masks the new files in the masks folder with a
 |---|---|---|
 | `R_MASK_TYPE_NOT_DECLARED` | A mask type was found that the description does not declare. | Declare it (`--type TYPE=instances`, `binary` or `parent_labels`), or skip it (`--ignore TYPE`). |
 | `R_MASK_CONTRADICTS_REPRESENTATION` | A mask declared `binary` is stored as floats, or holds a negative value or two or more different positive values. | Declare it `instances` if every value is an object, or correct the file. |
-| `A_MASK_UNCHECKED` | The masks step has not read this mask, or it changed since. | Run the masks step again. |
+| `A_MASK_UNCHECKED` | The masks step has not read this mask, or it changed since. | If the masks folder was moved without the experiment, first run preprocessing again with `--masks` naming the new folder. Then, or if nothing was moved, run the masks step on this output folder. |
 | `mask_planes_mismatch` | The mask does not have its image's time points or depth slices. A 2D mask is never used for every plane of a time-lapse or Z-stack. | Save one mask plane per time point (or depth slice). |
 | `mask_size_mismatch` | A mask does not have the width and height of its image. | Check it was made from that image at full resolution. |
 | `mask_missing` (warning) | Some images have no mask of a kind others have. | Add the masks, or exclude the images. |
@@ -1498,10 +1498,11 @@ choice of an earlier run in the same output folder is shown again, and the card 
 **Keep the 3-D stacks, for a next tool that analyses volumes** is the notebook's
 `--keep-z-stacks`
 ([which tools take volumes](calibration-and-conversion.md#z-stacks-keep-them-or-project-them)).
-Every plane is read once, to check that the files open; histograms,
+Every run opens every plane, to check that the files can be read; histograms,
 normalization and image quality measures are not computed for Z-stacks. The card says what the
 reading will take before anything is read: the images with their time points, Z planes and
-channels, the planes, the size stored and unpacked, the memory, the disk space used meanwhile, and
+channels, the planes, the size stored and unpacked, how much is read from the disk (a file is
+read four times when its content is checked), the memory, the disk space used meanwhile, and
 a range of time. These are worked out from the file headers. The time is an estimate that assumes
 the disk and computer speeds the card names, so a network folder can take much longer. **Next
 tool (optional)** lists the installed tools that say which images they take: choose yours, and the

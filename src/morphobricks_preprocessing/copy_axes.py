@@ -20,7 +20,8 @@ copy's own header names every axis. :func:`copy_layout` works it out from the he
   the sizes of Y and X, and a z-step is never written as a time step. A plain stack's
   positional Y and X keep the header's Y and X sizes when confirmed Y before X.
 - **Channel names** are carried when the channel axis keeps its role and every channel is
-  named; the significant bits are carried as they are.
+  named, and the one name of an image without a C role; the significant bits are carried as
+  they are.
 
 Nothing here reads pixels or files.
 """
@@ -241,9 +242,15 @@ def _y_x_equal(header: Mapping[str, RecordedSize], letter: str, role: str) -> bo
 
 
 def _channel_names(meta: TiffMetadata, mapping: AxisMapping) -> tuple[str, ...]:
-    """Return the channel names when the C axis keeps its role and every channel is named."""
+    """Return the channel names when the C axis keeps its role and every channel is named.
+
+    An image of one channel may have no C axis, or one without a role: its one name is kept.
+    """
     c = mapping.index_of("C")
     names = meta.channel_names
+    if c is None and len(names) == 1 and names[0]:
+        moved = "C" in meta.axes and mapping.roles[meta.axes.index("C")] is not None
+        return () if moved else (names[0],)
     if c is None or len(names) != meta.shape[c]:
         return ()
     if meta.axes[c] != "C" and not (meta.axes[c] == "S" and "C" not in meta.axes):

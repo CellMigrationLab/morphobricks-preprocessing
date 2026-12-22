@@ -206,6 +206,24 @@ estimates beside the plane, and at most 0.67 of `READ_FACTOR` times `plane_read_
 | 72 | 10 | 74.5 ms (73.2–79.3) | 0.4 MiB |
 | 400 | 5 | 731 ms (712–793) | 2.1 MiB |
 
+## Histograms held by a run (#77, 22 December 2026)
+
+A run holds every plane's histogram until it publishes, as its occupied bins
+(`histogram_pools.compact`): the rows it computes, those of the earlier run and those staged by a
+stopped run. 1,000 synthetic `uint16` images, 3 channels, 64 x 64, 1 worker, Python 3.11; peak
+memory of the whole process.
+
+| Run | Whole histograms | Occupied bins | Measured in |
+|---|---:|---:|---|
+| First run | 6.8 GB | 0.86 GB | #846 |
+| Unchanged rerun | 5.8 GB | 0.90 GB | #846 |
+| Resumed run (990 images staged, 10 read) | 6.73 GB | 1.10 GB | the change after #846 |
+
+The published table is byte-identical in each pair. The price is time, because the arrays are made
+again whenever they are read. The review of #846 found an unchanged rerun about 10 % slower, and
+a first run on images that use every value about 10 to 20 % slower. The resumed run took 34 s with
+occupied bins and 35 s without (one run each, on a busy machine: no difference can be claimed).
+
 ## Strict description reader (#505)
 
 `read_description_bytes` of a canonical description with two conditions (two members per

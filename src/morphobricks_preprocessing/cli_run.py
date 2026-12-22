@@ -147,9 +147,9 @@ def add_keep_z_stacks(parser: argparse.ArgumentParser) -> None:
         "--keep-z-stacks",
         action=argparse.BooleanOptionalAction,
         help="keep images with several depth slices (Z) as 3-D volumes, for tools that analyse "
-        "volumes: every plane is read once, and no histogram or quality metric is computed for "
-        "them. Default: as in the earlier run; else Z-stacks stop the run until you choose this "
-        "or make 2-D copies with 'convert --project'",
+        "volumes: every run opens every plane to check it, and no histogram or quality metric is "
+        "computed for them. Default: as in the earlier run; else Z-stacks stop the run until you "
+        "choose this or make 2-D copies with 'convert --project'",
     )
 
 
@@ -276,17 +276,25 @@ def run_command(args: argparse.Namespace) -> int:
     if result.channel_identity is not None:
         print(f"\n{channel_identity_text(result.channel_identity)}")
     if result.written:
-        print(f"\n{completed_text(result.output_folder)}")
+        print(f"\n{completed_text(result.output_folder, warned=_warned(result))}")
     return 0 if result.written else 1
 
 
-def completed_text(output: Path) -> str:
+def _warned(result: object) -> bool:
+    """Return True when the ``RunResult`` has a warning of its checks or of the intensity checks."""
+    found = result.intensity
+    return bool(result.issues) or (found is not None and bool(found.warnings))
+
+
+def completed_text(output: Path, *, warned: bool) -> str:
     """Return the hand-off of a run that wrote its outputs (review 7.1): which folder to give on.
 
     Parameters
     ----------
     output
         The run's output folder.
+    warned
+        True when warnings were printed above: only then does the text send the user to them.
 
     Returns
     -------
@@ -295,8 +303,8 @@ def completed_text(output: Path) -> str:
     folder = quote_word(str(output))
     return "\n".join(
         [
-            f"Preprocessing completed. Review the warnings above. Use {output} as the input "
-            "folder for your next MorphoBricks analysis.",
+            f"Preprocessing completed. {'Review the warnings above. ' if warned else ''}Use "
+            f"{output} as the input folder for your next MorphoBricks analysis.",
             "If your analysis uses masks, check their pixel values and relationships first:",
             f"  morphobricks-preprocessing masks --output {folder}",
             *by_hand_lines(str(output)),

@@ -285,6 +285,32 @@ def test_an_unsupported_resolver_version_is_refused(run):
         entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(4,))
 
 
+@pytest.mark.parametrize(("made_with", "word"), [(4, "an earlier"), (6, "a later")])
+def test_an_output_of_another_version_is_named_not_the_installation(run, made_with, word):
+    """#841: the text sent the user to the installation, although only the folder is old."""
+    output = entry.default_output(run.output, "demo")
+    _compute(run, output)
+    path = output / entry.ENTRY_FILENAME
+    record = json.loads(path.read_text("utf-8"))
+    record["resolver"]["resolver_version"] = made_with
+    record["identity"] = entry.identity_digest(record)
+    path.write_text(json.dumps(record), "utf-8")
+    with pytest.raises(ResolverVersionError) as raised:
+        entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(5,))
+    said = str(raised.value)
+    assert said.startswith("RESOLVER_VERSION_UNSUPPORTED: the output folder")
+    assert str(output) in said and f"made with {word} version" in said
+    assert "another --output" in said and "Install the" not in said
+    assert (raised.value.found, raised.value.supported) == (made_with, (5,))
+
+
+def test_an_unsupported_installed_resolver_keeps_its_text(run):
+    output = entry.default_output(run.output, "demo")
+    _compute(run, output)
+    with pytest.raises(ResolverVersionError, match="the installed morphobricks-preprocessing"):
+        entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(6,))
+
+
 def test_a_moved_experiment_is_reused_only_when_content_verified(run, tmp_path, monkeypatch):
     output = entry.default_output(run.output, "demo")
     _compute(run, output)

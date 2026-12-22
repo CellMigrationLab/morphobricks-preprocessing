@@ -57,7 +57,7 @@ def test_on_windows_a_word_is_bare_or_in_double_quotes(windows, word, quoted):
 def test_on_windows_the_printed_commands_name_the_folders_in_double_quotes(windows):
     folder = r"C:\Users\Jane Doe\exp"
     run = Path("runs") / "my run"
-    assert f'masks --output "{run}"' in completed_text(run)
+    assert f'masks --output "{run}"' in completed_text(run, warned=True)
     args = argparse.Namespace(
         experiment=folder, output=r"C:\out", exclude=["a b.tif"], masks=None, mask_axes=None
     )
@@ -170,7 +170,7 @@ def test_on_windows_a_printed_command_holds_nothing_a_shell_expands(windows, fol
     )
     texts = [
         check_status(args, None, blocked=False, roles="YX", missing=False),
-        completed_text(Path(folder)),
+        completed_text(Path(folder), warned=True),
         fix_text(folder),
     ]
     for text in texts:
@@ -188,7 +188,7 @@ def test_on_windows_a_printed_command_holds_nothing_a_shell_expands(windows, fol
 @pytest.mark.skipif(os.name == "nt", reason="the POSIX quoting")
 def test_elsewhere_no_line_is_added():
     assert shell_words.by_hand_lines(r"/data/$(calc)") == []
-    assert completed_text(Path("/data/$x")).count("\n") == 2
+    assert completed_text(Path("/data/$x"), warned=False).count("\n") == 2
 
 
 _RECORD = "import json, sys; print(json.dumps(sys.argv[1:]))"

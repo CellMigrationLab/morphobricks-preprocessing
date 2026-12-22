@@ -244,13 +244,13 @@ def _compact_rows(table: Path) -> list[PlaneRecord]:
     read in parts is read whole, which says why if it is refused.
     """
     try:
-        return [_compact(row) for _, rows in record_parts(table) for row in rows]
+        return [compact_row(row) for _, rows in record_parts(table) for row in rows]
     except PartsUnusable:
-        return [_compact(row) for row in read_plane_histograms(table)]
+        return [compact_row(row) for row in read_plane_histograms(table)]
 
 
-def _compact(row: PlaneRecord) -> PlaneRecord:
-    """Return the row with compact histograms."""
+def compact_row(row: PlaneRecord) -> PlaneRecord:
+    """Return the row with compact histograms (also a staged row, :mod:`.staging`)."""
     return replace(row, histograms=tuple(map(compact, row.histograms)))
 
 
