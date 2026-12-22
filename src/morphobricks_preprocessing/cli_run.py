@@ -148,8 +148,8 @@ def add_keep_z_stacks(parser: argparse.ArgumentParser) -> None:
         action=argparse.BooleanOptionalAction,
         help="keep images with several depth slices (Z) as 3-D volumes, for tools that analyse "
         "volumes: every run opens every plane to check it, and no histogram or quality metric is "
-        "computed for them. Default: as in the earlier run; else Z-stacks stop the run until you choose this "
-        "or make 2-D copies with 'convert --project'",
+        "computed for them. Default: as in the earlier run; else Z-stacks stop the run until you "
+        "choose this or make 2-D copies with 'convert --project'",
     )
 
 

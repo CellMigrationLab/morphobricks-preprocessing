@@ -420,7 +420,7 @@ for conversions and generated masks the new files in the masks folder with a
 |---|---|---|
 | `R_MASK_TYPE_NOT_DECLARED` | A mask type was found that the description does not declare. | Declare it (`--type TYPE=instances`, `binary` or `parent_labels`), or skip it (`--ignore TYPE`). |
 | `R_MASK_CONTRADICTS_REPRESENTATION` | A mask declared `binary` is stored as floats, or holds a negative value or two or more different positive values. | Declare it `instances` if every value is an object, or correct the file. |
-| `A_MASK_UNCHECKED` | The masks step has not read this mask, or it changed since. | Run the masks step again. |
+| `A_MASK_UNCHECKED` | The masks step has not read this mask, or it changed since. | If the masks folder was moved without the experiment, first run preprocessing again with `--masks` naming the new folder. Then, or if nothing was moved, run the masks step on this output folder. |
 | `mask_planes_mismatch` | The mask does not have its image's time points or depth slices. A 2D mask is never used for every plane of a time-lapse or Z-stack. | Save one mask plane per time point (or depth slice). |
 | `mask_size_mismatch` | A mask does not have the width and height of its image. | Check it was made from that image at full resolution. |
 | `mask_missing` (warning) | Some images have no mask of a kind others have. | Add the masks, or exclude the images. |
