@@ -63,7 +63,7 @@ from .dataset_scan import DatasetScan, scan_dataset
 from .draft_answers import DraftAnswers
 from .field_files import FieldRefused, place, stated, unchanged
 from .field_fit import experiment_issues, zero_planes
-from .field_masks import check_masks, find_masks_of, stated_mask_axes
+from .field_masks import FieldMasks, check_masks, declared_masks, stated_mask_axes
 from .links import is_inside
 from .manifest import RunManifest
 from .published_answers import published_answers, reopen
@@ -149,6 +149,30 @@ def _source(experiment_run: Path) -> _Source:
         )
     root, sizes = Path(recorded.experiment_root), _stated_sizes(experiment_run)
     return _Source(root, experiment_run, described, recorded, generation, sizes)
+
+
+def _declared_masks(source: _Source, masks: Iterable[str]) -> FieldMasks:
+    """Return where the experiment's masks of these IDs are found, or refuse them."""
+    folder = recorded_masks_folder(source.recorded)
+    return declared_masks(source.described.description, folder, source.output, masks)
+
+
+def experiment_masks(experiment_run: str | os.PathLike[str], masks: Iterable[str]) -> FieldMasks:
+    """Return where :func:`register_field` looks for a new image's masks, to wait for them.
+
+    Parameters
+    ----------
+    experiment_run
+        The output folder of the experiment's run, as :func:`register_field` takes it.
+    masks
+        The mask IDs, as :func:`register_field` takes them.
+
+    Raises
+    ------
+    FieldRefused
+        When the experiment has no usable run, does not declare a mask, or has no masks folder.
+    """
+    return _declared_masks(_source(Path(experiment_run).resolve()), masks)
 
 
 def _stated_sizes(experiment_run: Path) -> Calibration | None:
@@ -467,8 +491,8 @@ def register_field(
             f"{relative} was excluded from the experiment's run.",
             "Preprocess the experiment again with the image included, if you want it analysed.",
         )
-    root = recorded_masks_folder(source.recorded)
-    found = find_masks_of(source.described.description, root, source.output, relative, masks)
+    declared = _declared_masks(source, masks)
+    found, root = declared.required(relative), declared.folder
     wanted = _Wanted(relative, found, axes, allow_zero_planes)
     folder = _new_folder(field_folder, source)
     files = {path: folder / IMAGES / relative}
@@ -484,4 +508,10 @@ def register_field(
     return RegisteredField(relative, folder / OUTPUT, record, result)
 
 
-__all__ = ["FIELD_FILENAME", "FieldRefused", "RegisteredField", "register_field"]
+__all__ = [
+    "FIELD_FILENAME",
+    "FieldRefused",
+    "RegisteredField",
+    "experiment_masks",
+    "register_field",
+]

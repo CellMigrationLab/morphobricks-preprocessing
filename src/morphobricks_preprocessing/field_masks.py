@@ -12,6 +12,7 @@ run does.
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from .dataset_scan import id_list
@@ -52,20 +53,45 @@ def stated_mask_axes(recorded: RunManifest, types: Iterable[str]) -> Mapping[str
     return {name: axes for name, axes in stated.items() if name in asked} or None
 
 
-def find_masks_of(
-    described: Description, folder: Path | None, output: Path, image: str, masks: Iterable[str]
-) -> dict[str, tuple[str, ...]]:
-    """Return mask ID -> the image's files in the masks folder; refuse a mask that is not there."""
+@dataclass(frozen=True)
+class FieldMasks:
+    """Where an experiment's new images have their masks: a caller can wait for them with this.
+
+    ``folder`` is the masks folder the experiment's run recorded, ``types`` mask ID -> its type,
+    the name its files have there.
+    """
+
+    folder: Path
+    types: Mapping[str, str]
+
+    def files(self, image: str) -> dict[str, tuple[str, ...]]:
+        """Return mask ID -> the image's files there, relative to the folder; none if not yet."""
+        return {name: masks_of(self.folder, image, kind) for name, kind in self.types.items()}
+
+    def required(self, image: str) -> dict[str, tuple[str, ...]]:
+        """Return :meth:`files`; refuse the image when one of its masks is not there."""
+        found = self.files(image)
+        if missing := [self.types[name] for name, files in found.items() if not files]:
+            raise FieldRefused(
+                "field_mask_missing",
+                f"{image} has no mask {', '.join(missing)} in {self.folder} yet.",
+                f"Save it as {missing[0]}/{image}, then register the image again.",
+            )
+        return found
+
+
+def declared_masks(
+    described: Description, folder: Path | None, output: Path, masks: Iterable[str]
+) -> FieldMasks:
+    """Return where these mask IDs are found; refuse one the experiment does not have."""
     asked = tuple(dict.fromkeys(id_list("masks", masks)))
-    if not asked:
-        return {}
     if unknown := [name for name in asked if name not in described.masks]:
         raise FieldRefused(
             "mask_not_described",
             f"The description of {output} declares no mask {', '.join(unknown)}.",
             "Declare the mask type, then preprocess the experiment with its masks folder.",
         )
-    if folder is None or not folder.is_dir():
+    if asked and (folder is None or not folder.is_dir()):
         raise FieldRefused(
             "masks_folder_not_found",
             f"The run in {output} recorded no masks folder."
@@ -73,15 +99,7 @@ def find_masks_of(
             else f"The masks folder {folder} is not there.",
             "Preprocess the experiment with its masks folder, or connect its drive.",
         )
-    types = {name: described.masks[name].source_type for name in asked}
-    found = {name: masks_of(folder, image, kind) for name, kind in types.items()}
-    if missing := [types[name] for name, files in found.items() if not files]:
-        raise FieldRefused(
-            "field_mask_missing",
-            f"{image} has no mask {', '.join(missing)} in {folder} yet.",
-            f"Save it as {missing[0]}/{image}, then register the image again.",
-        )
-    return found
+    return FieldMasks(folder or Path(), {name: described.masks[name].source_type for name in asked})
 
 
 def check_masks(image: str, issues: Iterable[ValidationIssue], ok: bool) -> None:
@@ -96,4 +114,4 @@ def check_masks(image: str, issues: Iterable[ValidationIssue], ok: bool) -> None
         )
 
 
-__all__ = ["check_masks", "find_masks_of", "masks_of", "stated_mask_axes"]
+__all__ = ["FieldMasks", "check_masks", "declared_masks", "masks_of", "stated_mask_axes"]

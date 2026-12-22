@@ -14,7 +14,7 @@ import pytest
 import tifffile
 
 import morphobricks_preprocessing as mp
-from morphobricks_preprocessing import field_files
+from morphobricks_preprocessing import dataset_field, field_files
 from morphobricks_preprocessing import workflow as wf
 from test_dataset_field import NEW, _experiment, _files, _image, _refused, _register
 
@@ -94,6 +94,16 @@ def test_the_image_waits_for_every_mask_asked_for(tmp_path):
     assert refused.code == "field_mask_missing" and "Cells" not in refused.message
     assert not folder.exists()
     assert _register(out, folder, masks=["Cells"]).output_folder.is_dir()  # only those asked for
+
+
+def test_a_caller_can_look_for_the_masks_of_any_image(tmp_path):
+    root, out, masks = _masked(tmp_path)
+    found = dataset_field.experiment_masks(out, ["Cells", "Tissue"])
+    assert found.folder == masks and found.files(NEW) == {"Cells": (), "Tissue": ()}
+    _mask(masks / "Cells" / NEW)
+    assert found.files(NEW) == {"Cells": (f"Cells/{NEW}",), "Tissue": ()}
+    with pytest.raises(dataset_field.FieldRefused, match="mask_not_described"):
+        dataset_field.experiment_masks(out, ["Nuclei"])
 
 
 def test_without_masks_the_image_alone_is_registered(tmp_path):
