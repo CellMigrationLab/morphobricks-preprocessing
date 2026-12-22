@@ -44,7 +44,7 @@ from .mask_representation import (
     read_checked,
     trusted_folder,
 )
-from .mask_rules import stale_check_message
+from .mask_rules import stale_check_message, unchecked_message
 from .run_folder_errors import run_folder_stale
 from .run_inputs_error import (
     ChannelCoverageMismatchError,
@@ -417,8 +417,4 @@ class SemanticInputs:
             ):
                 raise MaskUncheckedError(stale_check_message(mask_id, f"({recorded['path']})"))
             if state != CHECKED:
-                raise MaskUncheckedError(
-                    f"The mask {mask_id!r} ({recorded['path']}) is not yet checked against "
-                    f"its declared representation ({mask.representation}). Run the masks "
-                    "step on this output folder first (A_MASK_UNCHECKED)."
-                )
+                raise MaskUncheckedError(unchecked_message(mask_id, f"({recorded['path']})"))
