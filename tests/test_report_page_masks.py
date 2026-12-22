@@ -22,6 +22,7 @@ from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.report_page_design import picture_html, repeats_question
 from morphobricks_preprocessing.report_page_mask_shots import (
+    FIELDS,
     IN_COLOUR,
     PER_CONDITION,
     PICTURES,
@@ -157,10 +158,15 @@ def many(inputs, conditions, each):
 
 def test_each_condition_has_several_images_within_the_limit(inputs):
     three = mask_shots(many(inputs, 3, 8), set())
-    assert [sum(m.condition == f"c{c:02}" for m in three) for c in range(3)] == [PER_CONDITION] * 3
-    assert len({m.shot.path for m in three}) == 9  # another repeat each time
+    each = [sum(m.condition == f"c{c:02}" for m in three) for c in range(3)]
+    assert each == [2] * 3 and len(three) <= PICTURES
+    assert len({m.shot.path for m in three}) == 6  # another repeat each time
+    two = mask_shots(many(inputs, 2, 8), set())
+    assert [sum(m.condition == f"c{c:02}" for m in two) for c in range(2)] == [PER_CONDITION] * 2
     large = mask_shots(many(inputs, 40, 3), set())
-    assert len({m.condition for m in large}) == len(large) <= PICTURES
+    assert (
+        len({m.condition for m in large}) == len(large) == FIELDS
+    )  # the first round is always whole
     colour = many(inputs, 1, 9)
     colour = replace(
         colour,
@@ -205,13 +211,13 @@ def test_conditions_that_differ_never_share_one_number(inputs):
     assert "4 (3 to 5)" in card and "50 (40 to 60)" in card
 
 
-def test_a_z_stack_has_no_number_of_cells_per_image(inputs):
+def test_a_z_stack_has_the_objects_of_the_whole_stack(inputs):
     report = inputs.masks.relationships
-    objects = tuple(replace(o, planes=None) for o in report.objects)
+    objects = tuple(replace(o, planes=None, volume=(7,)) for o in report.objects)
     masks = replace(inputs.masks, relationships=replace(report, objects=objects))
     card = experiment_card(replace(inputs, masks=masks))
-    assert "Nuclei per image" not in card
-    assert "one nucleus spans several planes" in card
+    assert "Nuclei per image" in card and re.search(r"<td[^>]*>7</td>", card)
+    assert "the different labels in the whole Z-stack" in card
 
 
 def test_undescribed_repeats_are_asked_for_and_not_counted(inputs):

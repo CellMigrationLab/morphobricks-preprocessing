@@ -144,12 +144,19 @@ class _Reader:
     """Reads shots of one generation."""
 
     def __init__(
-        self, inputs: PageInputs, root: Path, masks: MaskInventory | None, verify: bool
+        self,
+        inputs: PageInputs,
+        root: Path,
+        masks: MaskInventory | None,
+        verify: bool,
+        memo: ContentMemo | None = None,
     ) -> None:
         self.entries = {e.relative_path: e for e in inputs.manifest.files}
         self.root, self.masks = root, masks
         self.verify, self.memory_limit = verify, inputs.manifest.settings.memory_limit
-        self.memo = ContentMemo()  # an unchanged image is hashed once, however often it is read
+        self.memo = (
+            memo or ContentMemo()
+        )  # an unchanged image is hashed once, however often it is read
         files = () if masks is None else masks.files
         self.mask_files = {(m.image, m.path): m for m in files}
         recorded = inputs.manifest.masks or {}
@@ -361,6 +368,7 @@ def read_follows(
     verify: bool = False,
     progress: Callable[[int, int, str], None] | None = None,
     images: int = FOLLOW_IMAGES,
+    memo: ContentMemo | None = None,
 ) -> Follows:
     """Return how each mask of the plane images stands out in each of their channels.
 
@@ -368,11 +376,11 @@ def read_follows(
     first time point), up to :data:`FOLLOW_WITHIN` pixels around the middle of the plane, in up
     to ``images`` images (:data:`FOLLOW_IMAGES`, :data:`RUN_IMAGES`). An image that cannot be read
     is not compared: its picture, or the mask step, says why. ``progress`` is called with each
-    image as for the pictures.
+    image as for the pictures; ``memo`` holds the content digests the same page already took.
     """
     shots = follow_shots(inputs, FOLLOW_WITHIN)
     chosen, found, compared = shots[:: max(1, -(-len(shots) // images))], [], 0
-    reader = _Reader(inputs, Path(root), masks, verify)
+    reader = _Reader(inputs, Path(root), masks, verify, memo)
     threads = min(FOLLOW_THREADS, reader.memory_limit // (MEMORY_BANDS * BAND_BYTES))
     with ThreadPoolExecutor(max(1, threads)) as pool:  # in order, so the result is the same
         for done, follows in enumerate(pool.map(partial(_followed, reader), chosen)):
@@ -419,6 +427,7 @@ def read_pictures(
     *,
     verify: bool = False,
     progress: Callable[[int, int, str], None] | None = None,
+    memo: ContentMemo | None = None,
 ) -> Mapping[str, Picture]:
     """Return each shot's picture by key, within the fixed limits and in the shots' order.
 
@@ -431,7 +440,7 @@ def read_pictures(
     beyond :data:`MAX_READS`, while :data:`MAX_TOTAL_PNG` has room for it.
     """
     told = progress or (lambda *_: None)
-    reader = _Reader(inputs, Path(root), masks, verify)
+    reader = _Reader(inputs, Path(root), masks, verify, memo)
     pictures: dict[str, Picture] = {}
     read: dict[str, _Read] = {}
     spent = 0

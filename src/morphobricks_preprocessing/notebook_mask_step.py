@@ -229,8 +229,8 @@ class _MaskStepCard:
                 "The masks are too large to read within the memory limit.",
                 [
                     checked.detail,
-                    "Change what the message says (the memory limit is under step 3: Memory "
-                    "limit), then retry.",
+                    "Raise the memory limit (step 3: Memory limit), or do what else the "
+                    "message says, then retry.",
                 ],
             )
             return None
