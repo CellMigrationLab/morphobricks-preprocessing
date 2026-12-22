@@ -11,6 +11,8 @@ arithmetic is and never reads or writes a file:
   read: nothing wraps, nothing clips.
 - :class:`PlaneAccumulator` adds slices, in ascending order, into one running plane. The
   order is fixed, so the bytes are deterministic.
+- :func:`project_stack` does it for a stack already in memory, for any brick: the same values and
+  type as a projected copy.
 
 The output type (``Z`` slices of the input type in the column, summed or averaged exactly):
 
@@ -470,3 +472,52 @@ def _blocks(shape: tuple[int, int]) -> list[tuple[slice, slice]]:
         for y in range(0, rows, height)
         for x in range(0, columns, width)
     ]
+
+
+def project_stack(stack: np.ndarray, method: str, *, axis: int) -> np.ndarray:
+    """Project one axis of an array in memory, as a projected copy of it would be.
+
+    The arithmetic is :class:`PlaneAccumulator`'s, the one ``convert --project`` uses, so a brick
+    given an array gets what a run on the projected copy of the same pixels reads.
+
+    Parameters
+    ----------
+    stack
+        The array, with at least three axes (Z and a plane; any others, such as channels, are
+        kept). It is only read.
+    method
+        ``"max"``, ``"mean"`` or ``"sum"``.
+    axis
+        The axis to project (Z). It is never guessed. For a range of slices, give that part of
+        the array.
+
+    Returns
+    -------
+    numpy.ndarray
+        A new array without ``axis``, the other axes in their order, in the type of the table in
+        the module's docstring (a mean, and a sum of floats, is float64).
+
+    Raises
+    ------
+    ProjectionRefused
+        ``cannot_convert_pixel_type`` (64-bit integers among others),
+        ``projection_cannot_be_exact``, ``projection_overflow`` or ``projection_undefined``, as for
+        a projected copy.
+    TypeError
+        If ``stack`` is not a plain NumPy array (a masked array's mask would be ignored).
+    ValueError
+        For an unknown method, an axis the array does not have, fewer than three axes or no slice.
+    """
+    if not isinstance(stack, np.ndarray) or isinstance(stack, np.ma.MaskedArray):
+        raise TypeError(f"a stack must be a plain NumPy array, not {type(stack).__name__}")
+    if stack.ndim < 3:
+        raise ValueError(f"a stack needs Z and a plane, at least 3 axes, not shape {stack.shape}")
+    slices = np.moveaxis(stack, axis, 0)
+    kept = slices.shape[1:]
+    # The arithmetic is per pixel, so the kept axes are one plane of (all but the last, last).
+    plane_shape = (int(np.prod(kept[:-1], dtype=np.int64)), kept[-1])
+    running = PlaneAccumulator(plane_shape, stack.dtype, method, len(slices))
+    native = stack.dtype.newbyteorder("=")
+    for plane in slices:
+        running.add(plane.reshape(plane_shape).astype(native, copy=False))
+    return running.result().reshape(kept)
