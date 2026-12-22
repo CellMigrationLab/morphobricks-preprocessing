@@ -37,6 +37,7 @@ from .discovery import default_output_folder
 from .frame_intervals import image_intervals, interval_warnings
 from .image_type import ImageTypeReview, review_image_type
 from .manifest import RunManifest
+from .mask_checks import mask_issues
 from .physical_check import undeclared_mask_types
 from .required_description import description_required_issue, is_published
 from .run.check_step import mixed_kinds, suggested_review, write_check_report
@@ -248,6 +249,14 @@ def check_folder(
     return FolderCheck(preflight(experiment, output_folder, **options))
 
 
+def _mask_planes(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:
+    """Return the run's mask findings by the reviewed roles that the header check did not give."""
+    if pre.masks is None:
+        return []
+    said = set(pre.masks.issues)
+    return [i for i in mask_issues(pre.masks, pre.metadata, review) if i not in said]
+
+
 def check_findings(
     found: Preflight,
     output: Path,
@@ -278,6 +287,7 @@ def check_findings(
             *chunk_warnings(images),
             *interval_warnings(times),  # #749
             *mixed_kinds(pre, review),
+            *_mask_planes(pre, review),
         )
         kind = review_image_type(pre.metadata, review, declared=published_image_type(output))
     if write:

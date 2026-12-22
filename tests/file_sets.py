@@ -21,10 +21,22 @@ def position_images(number=1, t=1, z=1, c=1, side=32):
     return [(noise[p] + planes + 1000 * (p + 1)).astype(np.uint16) for p in range(number)]
 
 
-def write_ome(folder, images, name_of, *, master=False, uuids=True, renamed=None, skip=(), **how):
+def write_ome(
+    folder,
+    images,
+    name_of,
+    *,
+    master=False,
+    uuids=True,
+    renamed=None,
+    skip=(),
+    written=None,
+    **how,
+):
     """Write an OME-TIFF set; every file describes all images, with ``master`` the first only.
 
     ``name_of(position, t, z, c)`` is the file of a plane, ``renamed`` the name on disk of some;
+    ``skip`` are files not written, ``written`` how many of a file's planes are;
     ``how`` goes to tifffile (tiles, compression).
     """
     pages, place = {}, {}
@@ -58,7 +70,7 @@ def write_ome(folder, images, name_of, *, master=False, uuids=True, renamed=None
         path = folder / (renamed or {}).get(name, name)
         path.parent.mkdir(parents=True, exist_ok=True)
         with tifffile.TiffWriter(path) as tif:
-            for number, page in enumerate(stored):
+            for number, page in enumerate(stored[:written]):
                 text = f'<?xml version="1.0"?><OME xmlns="{SCHEMA}"{own}>{text}</OME>'
                 tif.write(
                     page,

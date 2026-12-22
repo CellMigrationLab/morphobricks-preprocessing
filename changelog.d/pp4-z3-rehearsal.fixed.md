@@ -6,6 +6,13 @@
     `check` and `run` take.
   - A lone file of a linked OME-TIFF set is refused as such, from its header
     (`linked_files_missing`), and no longer as a damaged file.
+  - `check` compares each mask's time points and depth slices with its image, by the roles the
+    headers suggest, and exits with 1 when they differ (`mask_planes_mismatch`). It passed such
+    masks before, also for time-lapses, and `run` refused them. The advice names the axes the
+    image needs (`TYX`, `ZYX` or `TZYX`).
+  - `describe` takes `--missing-as-singleton`, so a folder of Z-stacks and plane images can be
+    published from the command line; `describe_dataset` and `register_dataset` now use
+    `missing_as_singleton` for fast-mode statements too.
   - `check` exits with 1 when a window or depth check finds an error, as `run` does.
 - **More folders are accepted.** Z and T are left out when the images of one acquisition folder are
   compared, so these are no longer `R_UNIT_NOT_HOMOGENEOUS`: a stack next to a plane image, and an

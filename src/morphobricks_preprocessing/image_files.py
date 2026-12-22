@@ -15,6 +15,7 @@ import re
 import unicodedata
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
+from xml.etree import ElementTree
 
 import tifffile
 
@@ -81,18 +82,25 @@ def read_with_others(tif: tifffile.TiffFile) -> bool:
 
 
 def missing_files(tif: tifffile.TiffFile, series: tifffile.TiffPageSeries) -> tuple[str, ...]:
-    """Return the files that an OME-TIFF header names for its first image and that are not there.
+    """Return the files that an OME-TIFF header names for the image opened and that are not there.
 
     Empty when every plane of the image is found: another image (a position) of the same
-    acquisition may be missing. The header is gone through only when it names other files.
+    acquisition may be missing. The file itself is never named, also when it was renamed: the
+    header knows it by its UUID. The header is gone through only when it names other files.
     """
     if not tif.is_ome or not read_with_others(tif) or all(page is not None for page in series):
         return ()
     folder = os.path.dirname(os.path.abspath(tif.filehandle.path))
-    text = tif.ome_metadata or ""
-    first = text[: text.find("</Image>")] if "</Image>" in text else text
-    names = {found[1] or found[2] for found in _FILE_NAME.finditer(first)} - {tif.filename}
-    return tuple(sorted(n for n in names if n and not os.path.exists(os.path.join(folder, n))))
+    root = ElementTree.fromstring(tif.ome_metadata)  # tifffile read the image from this text
+    own_id = root.get("UUID")
+    for image in root.iterfind("{*}Image"):
+        named = {(found.text, found.get("FileName", "")) for found in image.iterfind(".//{*}UUID")}
+        own = {n for text, n in named if text == own_id or n.lower() == tif.filename.lower()}
+        others = {name for _, name in named if name} - own
+        missing = {n for n in others if not os.path.exists(os.path.join(folder, n))}
+        if own or missing != others:  # the first image with a plane there: the one opened
+            return tuple(sorted(missing))
+    return ()
 
 
 def shared_image_issues(files: Iterable[TiffMetadata]) -> list[ValidationIssue]:
