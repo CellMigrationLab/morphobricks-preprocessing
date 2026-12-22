@@ -28,7 +28,8 @@ STEPS = {
     "run": "Checking the run cell 4 segmented and its images",
     "folders": "Checking the folders again with the masks folder",
     "save": "Answering each mask and saving the description",
-    "rerun": "Running again (the histograms of unchanged images are reused)",
+    "rerun": "Running again (the histograms of unchanged images are reused, except after an "
+    "upgrade)",
     "describe": "Describing the masks",
 }
 """The steps of **Register the masks**, in order; the folder check is made only when needed."""

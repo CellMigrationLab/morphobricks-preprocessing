@@ -550,8 +550,9 @@ image is a Z-stack that you keep: no histogram is computed then). Settings:
   run recorded it, so an earlier run's opt-out stays unticked). Reuses earlier rows only when
   the image's SHA-256 is the one recorded, and reads every image once more. Untick it to
   compare size and modification time only. The manifest records the choice.
-- **Mode.** `restart` (the default) reuses the rows of unchanged images. `full` recomputes
-  everything.
+- **Mode.** `restart` (the default) reuses the rows of unchanged images, when the installed
+  version computed them: the first run after an upgrade reads every image again. `full`
+  recomputes everything.
 - **Use the recommended settings.** Ticking it sets back the bin count, the histogram range and
   quantiles and the memory limit to their defaults; it also resets the hidden
   `min_central_bins` (set only from a settings file) to its default.
@@ -646,8 +647,8 @@ representation = "instances"
 
 Nothing is declared until you say what each mask is and press **Register the masks**. The app then
 checks the folders again with the masks folder, saves the description, runs again (the
-histograms of unchanged images are reused) and describes the masks, in one press. Cellpose gives
-each object its own number, so only `instances` is registered. Cells and nuclei are never paired
+histograms of unchanged images are reused, except after an upgrade) and describes the masks, in
+one press. Cellpose gives each object its own number, so only `instances` is registered. Cells and nuclei are never paired
 by label number: a later brick relates them by geometry.
 
 **In Python.** `workflow.segment_dataset` writes the masks and their record; it does not
@@ -1018,7 +1019,7 @@ run the experiment in the app of cell 3. Then:
   Cellpose 4.2.1.1 and PyTorch are installed, only when you tick **Install Cellpose 4.2.1.1
   (with PyTorch) now** and press the button; if the installation changes `numpy` or `opencv`
   while they are loaded, restart the runtime, run cells 1 to 3 again (run preprocessing again
-  in cell 3: the histograms are reused), then cell 4. Then four steps, one on screen at a
+  in cell 3: the histograms are reused, except after an upgrade), then cell 4. Then four steps, one on screen at a
   time as in the preprocessing app (a strip of steps, **Back** and **Next**; answers are kept
   when you move): **Folders** (the run and the masks folder, checked there, and the run's
   images in the preprocessing image viewer), **Output and channels**, **Model and preview**
@@ -1041,7 +1042,7 @@ run the experiment in the app of cell 3. Then:
   declaration it adds (`[masks.Cells]` with `source_type = "Cells"` and `representation =
   "instances"`) is shown folded under the question. Answer each one and press **Register the
   masks**: the app of cell 3 then pairs the masks folder, answers the mask on **Masks**, saves
-  the description, runs again (the histograms of unchanged images are reused) and describes the
+  the description, runs again (the histograms of unchanged images are reused, except after an upgrade) and describes the
   masks, in **one press** (v0.9.1). When nothing changed since cell 3 checked the folders (the
   same images, each with the size and modification time its header was read at, and the axes
   confirmed), only the masks' headers are read (cell 3's **Check the masks again**) and the

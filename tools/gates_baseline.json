@@ -69,7 +69,7 @@
    "function": "#1. Install MorphoBricks preprocessing",
    "gate": "G5",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 2817,
+   "size": 2842,
    "what": "clone ~ notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb#1. Install MorphoBricks preprocessing"
   },
   "G5 notebooks/MorphoBricks_Preprocessing.ipynb::#2. Mount Google Drive clone ~ notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb#2. Mount Google Drive": {
@@ -3589,7 +3589,7 @@
    "function": "#1. Install MorphoBricks preprocessing",
    "gate": "G9",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 537,
+   "size": 541,
    "what": "lines"
   },
   "G9 notebooks/MorphoBricks_Preprocessing.ipynb::#1. Install MorphoBricks preprocessing loop": {
@@ -3709,7 +3709,7 @@
    "function": "#1. Install MorphoBricks preprocessing",
    "gate": "G9",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 537,
+   "size": 541,
    "what": "lines"
   },
   "G9 notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb::#1. Install MorphoBricks preprocessing loop": {

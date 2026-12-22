@@ -25,6 +25,8 @@ from morphobricks_normalization.ranges import HistogramSettings
 from ..axes import AxisMapping
 from ..calibration import CalibrationReview
 from ..planes import PlaneLayout, PlaneReadError, plane_layout
+from ..versions import recompute_reason, versions_known
+from ..versions import restart_text as restart_text  # for the notebook (G8)
 from .recorded import (
     GivenInputs,
     InputChange,
@@ -36,6 +38,12 @@ from .recorded import (
     usable,
 )
 from .reuse import read_previous, recorded_generation
+
+REREAD_TIME = (
+    "This took about 7 to 17 minutes per 1,000 images of 3 channels and 2048 x 2048 pixels in "
+    "our tests; larger images and network drives take longer."
+)
+"""Roughly how long reading every image takes (measured on local files, pull request #823)."""
 
 
 def planned_changes(
@@ -171,6 +179,26 @@ def planned_masks(given: GivenInputs, output_folder: str | os.PathLike) -> Plann
         recorded_masks_folder(previous),
         recorded_mask_axes(previous),
     )
+
+
+def reread_text(recorded: Mapping[str, str]) -> str | None:
+    """Say, before a ``restart`` run, that the versions make it read every image again, or None.
+
+    Parameters
+    ----------
+    recorded
+        :attr:`.manifest.RunManifest.versions` of the earlier run.
+
+    Returns
+    -------
+    str or None
+        What will happen, why (:func:`.versions.recompute_reason`) and roughly how long.
+    """
+    reason = recompute_reason(recorded)
+    if reason is None:
+        return None
+    later = " Runs after this one read only new or changed images." if versions_known() else ""
+    return f"Every image will be read again: {reason}. {REREAD_TIME}{later}"
 
 
 def plane_layouts(
