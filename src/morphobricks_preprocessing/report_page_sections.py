@@ -35,11 +35,9 @@ from .report_page_data import (
     frame_interval_html,
 )
 from .report_page_design import (
-    channel_orders,
     design_text,
     pixel_size_text,
     projection_headline,
-    projection_text,
     repeat_count,
     repeats_question,
     sort_issues,
@@ -60,7 +58,7 @@ from .report_page_repeats import (
     named_repeats,
 )
 from .report_page_saturation import saturation_html
-from .report_page_size import size_note, size_text
+from .report_page_size import data_facts, size_note
 from .validation import plural
 
 IDENTITY_TITLE = "Are the stains in the right order?"
@@ -195,7 +193,6 @@ def data_section(inputs: PageInputs) -> Section:
     files = m.files
     units = Counter((f.labels[0], f.labels[1], f.labels[2]) for f in files)
     repeats = repeat_count(inputs)
-    axes = sorted({f.axes for f in files})
     channel_ids = sorted({c for f in files for c in f.channel_ids})
     counts = counts_line(
         (
@@ -210,28 +207,9 @@ def data_section(inputs: PageInputs) -> Section:
             ("channels", len(channel_ids)),
         )
     )
-    facts = [
-        ("Pixel type", m.dtype or "mixed"),
-        ("Image type", m.image_type or "fluorescence channels (no RGB declared)"),
-        (
-            "Z projection",
-            projection_text(inputs)
-            or "not known: this run did not project the images, and does not record whether "
-            "that was done before",
-        ),
-        ("Stored axes", ", ".join(axes)),
-        (
-            "Channels, in the order of the file",
-            "; or ".join(", ".join(order) for order in channel_orders(inputs)),
-        ),
-        ("Size of the images", size_text(inputs) or "not recorded, or not a plane image"),
-        ("Pixel size of X and Y recorded", f"{calibrated(files)} of {plural(len(files), 'image')}"),
-        ("Calibration file", "used" if m.calibration_sha256 else "none"),
-        ("Experiment folder", _name(m.experiment_root)),
-    ]
     missing = pixel_size_text(inputs)
     body = counts + (f"<p><strong>{esc(missing)}</strong></p>" if missing else "")
-    body += table_html(("", "recorded"), facts)
+    body += table_html(("", "recorded"), data_facts(inputs))
     body += "<h3>Pixel sizes</h3>" + calibration_table(files)
     body += "<h3>Dimensions</h3>" + dimensions_table(files)
     if any(f.shape is None for f in files):  # before manifest version 7
@@ -309,11 +287,6 @@ def _left_out(report: Mapping) -> str:
             "the next level stores data for may be lost: the warning missing_zarr_chunks."
         )
     )
-
-
-def _name(path: str) -> str:
-    """Return the last part of a recorded folder (never the whole path)."""
-    return path.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1] if path else "not recorded"
 
 
 def _declared_counts(inputs: PageInputs, units: Counter) -> str:
