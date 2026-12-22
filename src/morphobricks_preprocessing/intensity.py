@@ -157,6 +157,55 @@ class IntensityReport:
         return shifted
 
     @cached_property
+    def group_sizes(self) -> dict[tuple[str, str, str], int]:
+        """Images with a value per ``(condition, biological_repeat, channel)``.
+
+        These are the groups of the image comparison: normalization compares an image only within
+        its group, and skips a group below ``min_images`` without a note (its contract, N53).
+        """
+        sizes: dict[tuple[str, str, str], int] = {}
+        for summary in self.summaries:
+            for key in _groups_of(summary):
+                sizes[key] = sizes.get(key, 0) + 1
+        return sizes
+
+    def not_compared(self) -> tuple[int, int]:
+        """Return how many images were compared in no channel, and in only some of theirs.
+
+        Only for lack of images in their groups (:attr:`group_sizes`). An image without a value
+        in any channel is not counted: its own warning names it.
+        """
+        none = some = 0
+        for summary in self.summaries:
+            groups = _groups_of(summary)
+            small = sum(self.group_sizes[key] < self.settings.min_images for key in groups)
+            none += bool(groups) and small == len(groups)
+            some += 0 < small < len(groups)
+        return none, some
+
+    def not_compared_lines(self) -> list[str]:
+        """Say how many images were not compared with others, and why; nothing when all were.
+
+        For the command line and the notebook (issue #852).
+        """
+        none, some = self.not_compared()
+        why = (
+            f"fewer than {self.settings.min_images} images in their condition and biological repeat"
+        )
+        lines = []
+        if none:
+            lines.append(
+                f"{plural(none, 'image')} not compared with others: {why}. "
+                "Only checks of each image on its own were made for them."
+            )
+        if some:
+            lines.append(
+                f"{plural(some, 'image')} compared with others in only some channels: {why} "
+                "have the other channels."
+            )
+        return lines
+
+    @cached_property
     def comparisons(self) -> tuple[RepeatComparison, ...]:
         """Every comparison of the biological repeats of a condition, reported or not."""
         return tuple(compare_repeats(self.summaries))
@@ -168,6 +217,15 @@ class IntensityReport:
     def validation_issues(self) -> list[ValidationIssue]:
         """Return the warnings as this brick's validation issues, for printing and showing."""
         return [warning(i.code, i.message, i.items, i.action) for i in self.warnings]
+
+
+def _groups_of(summary: ImageSummary) -> list[tuple[str, str, str]]:
+    """Return the comparison groups of one image: one per channel in which it has a value."""
+    return [
+        (summary.condition, summary.biological_repeat, channel)
+        for channel, median in zip(summary.channels, summary.median, strict=True)
+        if median is not None
+    ]
 
 
 @dataclass(frozen=True)
@@ -359,6 +417,10 @@ NOT_CHECKED = "not made. Every image is a Z-stack, and intensity is not checked 
 def intensity_text(report: IntensityReport) -> str:
     """Describe the checks as plain text: the summary, the limits, each kind of warning, the notes.
 
+    Images not compared with others for lack of images are counted right after the summary
+    (:meth:`IntensityReport.not_compared_lines`), so "no
+    intensity warnings" never stands for a check not made.
+
     Each kind lists its findings (image or repeat, channel ID and the
     compared values, as the normalization brick words them) and says once what
     to do. The notes (checks that could not be made) follow in their own
@@ -369,6 +431,7 @@ def intensity_text(report: IntensityReport) -> str:
         return f"Intensity checks: {intensity_summary(report)}"
     lines = [
         f"Intensity checks: {intensity_summary(report)}",
+        *(f"  {line}" for line in report.not_compared_lines()),
         f"  Limits: {describe_settings(report.settings)}.",
     ]
     lines += _kinds_text(report.warnings, INTENSITY_CODES, "")
