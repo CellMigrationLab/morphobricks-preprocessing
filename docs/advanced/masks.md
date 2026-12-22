@@ -293,6 +293,8 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
 - **One `tissue-mask` at a time per mask ID.** Two commands writing the same mask ID at once can
   lose lines of `mask_lineage.jsonl`, and a mask without its line is refused later. Run them one
   after the other, or give each its own `--to`.
+- **Do not add files while it runs.** The experiment and masks folders are listed once, before the
+  first image. A file added to them meanwhile is noticed the next time you run `tissue-mask`.
 - **Masks already saved.** A mask already saved and reused keeps the pictures it was written
   with; the command says so when you asked for others, or when the pictures there are of an
   earlier mask.
