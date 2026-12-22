@@ -250,10 +250,15 @@ def check_folder(
 
 
 def _mask_planes(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:
-    """Return the run's mask findings by the reviewed roles that the header check did not give."""
+    """Return the run's mask findings by the reviewed roles that the header check did not give.
+
+    An image with an axis that has no role yet is left to the run, which is told the roles.
+    """
     if pre.masks is None:
         return []
     said = set(pre.masks.issues)
+    named = {path: m for path, m in review.file_mappings.items() if None not in m.roles}
+    review = replace(review, file_mappings=named)
     return [i for i in mask_issues(pre.masks, pre.metadata, review) if i not in said]
 
 
