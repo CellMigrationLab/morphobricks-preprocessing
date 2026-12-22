@@ -129,6 +129,7 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 | `--confirmed-on YYYY-MM-DD` | The date of your statements | none |
 | `--rgb-header-override [FOLDER]` | The three interleaved samples are R, G, B although the TIFF header does not say RGB (repeatable with a folder) | off |
 | `--strict` | Per-acquisition channel descriptions, completed and published in the notebook | off (fast mode) |
+| `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that a dimension absent from an image has size 1, for example plane images beside Z-stacks | off |
 | `--publish` | Validate and save the description; without it, show a preview only | off |
 | `--consumer ID` / `--no-consumer` | Fast mode only: check the description for the app that will read the run (below) / check none | none: nothing is checked |
 | `--consumer-manifest ID=PATH` | A bundled consumer manifest (repeatable) | none |
@@ -310,7 +311,7 @@ Exit 0 when no error was found, 1 when an error is reported (warnings do not cha
 
 `run` validates the description and the confirmed axis roles, then computes one intensity
 histogram per channel of every image plane (`plane_histograms.parquet`). A rerun reads only new
-or changed images. Prerequisite: a published description (`A_DESCRIPTION_REQUIRED`, nothing
+or changed images, and every Z-stack kept as a volume. Prerequisite: a published description (`A_DESCRIPTION_REQUIRED`, nothing
 written, exit 1 otherwise). The files it writes are described on
 [Outputs and quality control](outputs-and-quality-control.md).
 
@@ -327,9 +328,9 @@ stored as channels, then rows, then columns; `check` prints the suggested value.
 taken from metadata without being stated: `--axes` is needed only when some images are plain
 stacks whose metadata do not name their axes. When every image names all its axes, `run` uses
 those roles without `--axes`, and still checks them. Images with several depth slices need a
-choice: keep them as volumes with `--keep-z-stacks`, or make 2-D projections with
-[`convert --project`](#projecting-z-stacks); without one, `check` and `run` stop
-(`z_stacks_not_chosen`).
+choice, `--keep-z-stacks` or [`convert --project`](#projecting-z-stacks); without one, `check` and
+`run` stop (`z_stacks_not_chosen`). See
+[Z-stacks: keep them or project them](calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
 
 `run` checks the axes with the roles given. When all is well it says that every image names its
 axes and the roles agree, and names the plain stacks whose roles are recorded as confirmed;
@@ -866,10 +867,9 @@ morphobricks-preprocessing run my_experiment_zarr
 
 ### Projecting Z-stacks
 
-`check` and `run` stop at Z-stacks until you choose (`z_stacks_not_chosen`): keep them as volumes
-(`--keep-z-stacks`), for tools that analyse volumes, or, to analyse them in 2-D, make projected
-copies with `--project max`, `mean` or `sum`; there is no default method, and
-`--project` without one is an invalid command line (exit 2). `--z-range 2:10` uses only those
+Whether to project Z-stacks or keep them is
+[your choice](calibration-and-conversion.md#z-stacks-keep-them-or-project-them). `--project max`, `mean` or
+`sum` writes projected copies; there is no default method, and `--project` without one is an invalid command line (exit 2). `--z-range 2:10` uses only those
 slices of every image, zero-based with the end excluded (`4:5` is slice 4 alone); every image
 must have them. `--z-range` without `--project` is refused (exit 2). In Python:
 `convert_experiment(..., projection=Projection("max", (2, 10)))`.

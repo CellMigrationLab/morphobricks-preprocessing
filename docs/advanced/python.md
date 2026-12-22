@@ -290,7 +290,8 @@ The same rules hold for the notebook, Python (`preprocess_dataset`) and the comm
 
 Run the notebook or `run` again after adding, changing or removing images:
 
-- only new and changed images are read; rows of unchanged images are kept;
+- only new and changed images are read; rows of unchanged images are kept (Z-stacks kept as
+  volumes are read again every time);
 - rows of deleted or renamed images are removed (a renamed image counts as removed and
   added);
 - everything is recomputed when the bin count, the histogram range, the axis roles or the

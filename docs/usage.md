@@ -74,7 +74,7 @@ Follow the instructions in the app:
 
 **Images → Axes → Channels → Masks → Design → Check and save → Run**
 
-Leave the optional mask step empty if you do not have masks.
+Leave the optional mask step empty if you do not have masks. If your images are Z-stacks, the Axes step asks whether to [keep or project them](advanced/calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
 
 For more help, see the [detailed notebook instructions](advanced/user_guide.md#3-notebook-cells-1-to-3-install-drive-open-the-app).
 
@@ -99,7 +99,7 @@ my_experiment/
 
 </details>
 
-Before running an example, change the experiment folder, channel names and order, image type and confirmation date to match your data.
+Before running an example, change the experiment folder, channel names and order, image type and confirmation date to match your data. The same commands work for time-lapses. Z-stacks need one more choice: [keep or project them](advanced/calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
 
 Review the proposed identities and description before publishing. Confirm [comparability](advanced/describe-your-experiment.md#comparability) only when scientifically justified.
 

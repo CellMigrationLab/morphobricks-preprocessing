@@ -124,8 +124,8 @@ types are always your answers. Suggestions are shown for you to review.
 default is a folder next to it, `<experiment>_MorphoBricks_Preprocessing`), and the scientific
 information listed in [Register your dataset](../usage.md#prepare-your-inputs). The exact folder
 rules are in [Reference A](#reference-a-the-experiment-folder-and-the-masks-folder) and the
-supported images in [Reference C](#reference-c-supported-images): only 2D planes are analysed,
-so a Z-stack is projected first (step 2), and a time-lapse gives one plane per time point.
+supported images in [Reference C](#reference-c-supported-images). A time-lapse gives one plane per
+time point; for a Z-stack you choose in step 2 whether to keep it or project it.
 Installation is in [Installation in detail](installation.md).
 
 ## 3. Notebook cells 1 to 3: install, Drive, open the app
@@ -213,7 +213,7 @@ on the page [Calibration, axes and conversion](calibration-and-conversion.md).
 
 **Prerequisite:** step 1 has read all headers.
 
-An image is cut into flat 2D planes. This step says what each stored dimension is: `X`, `Y`,
+An image is read as flat 2D planes. This step says what each stored dimension is: `X`, `Y`,
 `Z` (depth), `C` (channel), `T` (time), or `-` for a length-1 dimension with no role. It also
 records the pixel size.
 
@@ -229,7 +229,7 @@ Examples (the order is the stored order of the dimensions):
 |---|---|---|
 | channels, rows, columns | `CYX` | a two-channel fluorescence image |
 | rows, columns, colour samples | `YXC` | an RGB colour TIFF (colour is stored last) |
-| depth, channels, rows, columns | `ZCYX` | a Z-stack (project it first, see below) |
+| depth, channels, rows, columns | `ZCYX` | a Z-stack (keep it or project it, see below) |
 
 **In the notebook.** Open **Axes**. One box per dimension shows its role, and the viewer
 redraws the image as the roles read it: a wrong role looks wrong. Click **Confirm these
@@ -243,7 +243,8 @@ nothing is chosen for you: state one size for all images, or sizes per folder (*
 imaging unit**).
 
 *Z-stacks.* The step asks **Z-stacks: keep them, or make flat copies**; nothing is chosen for you.
-Keep them for a next tool that analyses volumes: the card says what reading them will take. Or
+[Which to choose, and which tools take volumes](calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
+If you keep them, the card says what reading them will take. To
 make flat copies: choose maximum, mean or sum (there is no default), look at the preview, then
 **Write the projected copies and continue with them**.
 
@@ -1097,11 +1098,9 @@ run the experiment in the app of cell 3. Then:
 - **Pixel types:** 8-, 16-, 32- and 64-bit signed or unsigned integers, 32- and 64-bit
   floats. All images of an experiment must have the same pixel type.
 - **Z-stacks:** an image with more than one depth slice needs your choice; without one the run
-  stops (`z_stacks_not_chosen`), every such image named. Keep the stacks as volumes
-  (the notebook's Axes step, or `run --keep-z-stacks`): only for tools that analyse volumes, and
-  no histogram, normalization
-  or QC metric is computed for them. Or make recorded 2-D projected copies with
-  `convert --project max|mean|sum` (below), and use the copies. A Z axis of one slice is fine. Time-lapses are supported.
+  stops (`z_stacks_not_chosen`), every such image named. See
+  [Z-stacks: keep them or project them](calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
+  A Z axis of one slice is fine. Time-lapses are supported.
 - **Dimensions:** every image is split into planes along T (time); a plane holds every
   channel (C) of the image at that time point, one row of the table. All TIFF
   images must have their dimensions in the same order; the number of slices, time points
@@ -1700,7 +1699,7 @@ continues.
 | `chunks_too_large_for_windows` | Warning | `check` and `run`: an OME-Zarr image is stored in chunks so large that a later brick reading it in windows (a patch-window route, through `RunInputs.window_reader`) cannot read even one window within the memory limit: a chunk is decoded whole for any window it holds, so a store in one chunk per plane is decoded whole for every window. Preprocessing itself reads it (in blocks). The same image is refused when a window reader is opened on it, with the same advice. If it is an OME-Zarr copy written by `convert --store ome-zarr` or the notebook before v0.10.1 (one chunk per plane), convert the original images again into a new folder (copies are now written in chunks of 1024 x 1024 pixels); otherwise save it again with chunks of at most 1024 x 1024 pixels along Y and X. |
 | `missing_zarr_chunks` | Warning | `check` and `run`: chunks of an OME-Zarr image are not stored. The message names the image and how many of its chunks are missing. Writers usually leave out empty regions (zarr 3, ome-zarr-py, napari, ngff-zarr and dask do by default), and zarr reads such a chunk as the fill value (usually 0; undefined values for an array without one), so those pixels count as that value in the histograms and the image QC; the run goes on. An interrupted copy or download also loses chunks, and the files do not tell which: if the image was copied or downloaded, compare its number of files and bytes with the original's and copy it again if they differ. Only shard files are compared in a sharded array, and a store that is not a folder (a remote store) is not counted. A damaged chunk file is not this warning: it is refused when read (`unreadable_planes`). For an image with pyramid levels the warning counts only the chunks whose region the next level stores data for (a chunk or shard file there, not one covering the whole array or the whole level-0 shard): they may be lost, although empty chunks next to data are left out too. The others were probably left out as empty: they are a line of the report (*The data*) and of the run's summary, not a warning. For masks (OME-Zarr label images) missing chunks are not a warning but a line of the report and of the run's summary. In a sharded pyramid whose levels share the shard shape, a lost shard file usually shows only in the left-out line, not in the warning: after a copy, compare the file count and size with the original. |
 | `different_sizes` | Warning | Images have different widths or heights. Usually expected; otherwise check the camera settings. For a plain stack (no axes in its file), the sizes are compared once you confirm its axis roles, with those roles. |
-| `W_MIXED_PLANES_AND_VOLUMES` | Warning | The run holds plane images and Z-stacks kept as volumes. Tools that need one kind per run, such as MorphoFeature, refuse it: split it into two experiments, or project the stacks. |
+| `W_MIXED_PLANES_AND_VOLUMES` | Warning | The run holds plane images and Z-stacks kept as volumes. Today every tool refuses such a run: split it into two experiments, or project the stacks. |
 | `different_plane_counts` | Warning | Images have different numbers of time points or other planes (Z-stacks are left out: they have no pooled statistics). Images with more planes weigh more in pooled statistics. Check the acquisition if this is not expected. For a plain stack, compared with its confirmed axis roles, as `different_sizes`. |
 | `different_frame_intervals` | Warning | `check` and `run`: the time between frames differs between the images of one condition, or between conditions, by more than 1 %. The message gives each time with its images (and their repeat folders) or conditions. Anything measured per frame, such as a speed, then means something different in those images: compare rates in time units. Check the acquisition settings or the metadata if this is not intended; the run goes on. Images without a recorded time are listed in the report (*The data*, "Time between frames"), not compared. |
 | `missing_frame_interval` | Warning | `check` and `run`: some time-lapse images record the time between frames and others do not. If you know it, export these images again with their metadata; the run goes on. When no image records a time, the report says so and there is no warning. |
