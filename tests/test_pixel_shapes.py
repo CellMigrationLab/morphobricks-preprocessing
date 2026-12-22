@@ -91,12 +91,15 @@ def test_both_axes_stated_as_pixels_are_allowed_in_pixels():
 
 
 @pytest.mark.parametrize("unknown", [None, "unknown"])
-def test_an_unknown_axis_is_refused_never_read_as_pixels(unknown):
+def test_an_unknown_size_is_reported_for_the_caller_to_decide(unknown):
+    """Unknown is a fact, not a refusal, and never "pixels" (Spec register CAL-011, CAL-017)."""
     for other in (RecordedSize("Y", source=PIXELS), RecordedSize("Y", source=unknown)):
         shape = pixel_shape(_sizes(RecordedSize("X", source=unknown), other))
-        assert shape.status == UNKNOWN and shape.refused and shape.square is None
+        assert shape.status == UNKNOWN and not shape.refused and shape.square is None
         assert shape.x is shape.y is shape.unit is None
-        assert "never read as pixels" in shape.reason and "calibration.csv" in shape.reason
+        assert (
+            "nothing gives the size along X" in shape.reason and "calibration.csv" in shape.reason
+        )
 
 
 @pytest.mark.parametrize("other", [PIXELS, None, "unknown"])
@@ -120,6 +123,18 @@ def test_a_recorded_length_that_is_not_positive_and_finite_is_refused(value):
 def test_a_length_in_a_unit_that_is_not_one_is_refused():
     with pytest.raises(ValueError, match="not a length"):
         pixel_shape(_sizes(_length("X", 0.65, "second"), _length("Y", 0.65)))
+
+
+def test_two_sizes_without_a_normal_product_are_refused():
+    """As a provider's calibration: an area would underflow or overflow."""
+    for size in (1e-200, 1e200):
+        with pytest.raises(ValueError, match="product is not a normal float64"):
+            pixel_shape(_sizes(_length("X", size), _length("Y", size)))
+
+
+def test_an_axis_without_a_length_has_no_value():
+    with pytest.raises(ValueError, match="a value from source 'pixels'"):
+        pixel_shape(_sizes(_length("X", 0.5, source=PIXELS), RecordedSize("Y", source=PIXELS)))
 
 
 def test_a_missing_axis_or_unknown_source_is_refused():

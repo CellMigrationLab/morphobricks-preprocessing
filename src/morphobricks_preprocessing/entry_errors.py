@@ -25,6 +25,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from .lineage_schema import RECORD_MISSING
+
 SETTING_MISSING = "ENTRY_SETTING_MISSING"
 SETTING_INVALID = "ENTRY_SETTING_INVALID"
 OUTPUT_PLACE = "ENTRY_OUTPUT_PLACE"
@@ -291,7 +293,7 @@ def uncertain_code_fix(
         )
     name, version, why = library
     pinned = f"{name}=={version}" if version else name
-    if why == "RECORD missing":
+    if why == RECORD_MISSING:
         return (
             f"The library {name} {version or ''}".rstrip()
             + " is installed without a RECORD file (conda and setup.py installs write none), "

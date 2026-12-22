@@ -68,6 +68,9 @@ BM15_SOURCE_KEYS = ("root", "image", "axes", "shape", "dtype", "content_sha256")
 CODE_KEYS = ("preprocessing", "normalization")
 IDENTITY_KEYS = ("distribution", "version", "verified", "record_sha256", "vcs_commit", "reason")
 """The keys of one code identity (Spec ADR 0005 BM15 "Code identity"), in order."""
+EDITABLE_INSTALL = "editable install"
+RECORD_MISSING = "RECORD missing"
+"""Two of its reasons, also a library's ``uncertain`` (:mod:`.entry_identity`)."""
 FRACTION_KEYS = ("kept", "nuclei", "red_cells", "background", "od_floored")
 OVERRIDE_KEYS = ("declared", "image")
 

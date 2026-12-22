@@ -110,7 +110,8 @@ class DatasetCheck:
         if self.refusal is not None or self.report_refusal is not None:
             return False
         axis_errors = () if self.axis_review is None else self.axis_review.axis_errors
-        return self.preflight.ok and not axis_errors and not has_errors(self.description_issues)
+        others = (*self.description_issues, *self.window_issues)  # the run stops on both
+        return self.preflight.ok and not axis_errors and not has_errors(others)
 
     @property
     def errors(self) -> tuple[ValidationIssue, ...]:

@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 import tifffile
 
 from .axis_names import POSITION_AXES
-from .validation import ValidationIssue, error, plural
+from .validation import ValidationIssue, agree, error, plural
 
 if TYPE_CHECKING:
     from .metadata import TiffMetadata
@@ -80,6 +80,21 @@ def read_with_others(tif: tifffile.TiffFile) -> bool:
     return any((found[1] or found[2]) != tif.filename for found in named)
 
 
+def missing_files(tif: tifffile.TiffFile, series: tifffile.TiffPageSeries) -> tuple[str, ...]:
+    """Return the files that an OME-TIFF header names for its first image and that are not there.
+
+    Empty when every plane of the image is found: another image (a position) of the same
+    acquisition may be missing. The header is gone through only when it names other files.
+    """
+    if not tif.is_ome or not read_with_others(tif) or all(page is not None for page in series):
+        return ()
+    folder = os.path.dirname(os.path.abspath(tif.filehandle.path))
+    text = tif.ome_metadata or ""
+    first = text[: text.find("</Image>")] if "</Image>" in text else text
+    names = {found[1] or found[2] for found in _FILE_NAME.finditer(first)} - {tif.filename}
+    return tuple(sorted(n for n in names if n and not os.path.exists(os.path.join(folder, n))))
+
+
 def shared_image_issues(files: Iterable[TiffMetadata]) -> list[ValidationIssue]:
     """Refuse images that would be counted several times, or be read from another file.
 
@@ -96,6 +111,7 @@ def shared_image_issues(files: Iterable[TiffMetadata]) -> list[ValidationIssue]:
     list of ValidationIssue
         ``image_of_another_file``: files that open as an image of which they store no plane.
         ``same_image_listed_twice``: files whose images have planes in common.
+        ``linked_files_missing``: any other file whose image has planes in files not there.
     """
     files = [f for f in files if _one_position(f)]
     foreign = [f for f in files if f.stored_in and f.relative_path not in f.stored_in]
@@ -105,6 +121,9 @@ def shared_image_issues(files: Iterable[TiffMetadata]) -> list[ValidationIssue]:
         issues.append(_foreign_issue(foreign))
     if groups:
         issues.append(_shared_issue(groups))
+    named = {path for issue in issues for path in issue.paths}
+    if lone := [f for f in files if f.missing_files and f.relative_path not in named]:
+        issues.append(_missing_issue(lone))
     return issues
 
 
@@ -177,4 +196,19 @@ def _shared_issue(groups: list[list[TiffMetadata]]) -> ValidationIssue:
     )
 
 
-__all__ = ["other_files", "read_with_others", "shared_image_issues"]
+def _missing_issue(lone: list[TiffMetadata]) -> ValidationIssue:
+    """Say which files are parts of a linked set whose other files are not there."""
+    said = _some([f"{f.relative_path} (not found: {_some(list(f.missing_files))})" for f in lone])
+    return error(
+        "linked_files_missing",
+        f"{plural(len(lone), 'file')} {agree(lone, 'is', 'are')} part of a linked set: the header "
+        f"says that other planes of the image are in files that are not beside it: {said}. The "
+        "image is not complete without them.",
+        [f.relative_path for f in lone],
+        "Put all files of the image in one folder outside the experiment. In Fiji, open one of "
+        "them with File > Import > Bio-Formats: the whole image opens. Save it with File > Save "
+        "As > OME-TIFF, and put the new file in the experiment folder instead of the part.",
+    )
+
+
+__all__ = ["missing_files", "other_files", "read_with_others", "shared_image_issues"]
