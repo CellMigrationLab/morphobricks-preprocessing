@@ -27,8 +27,8 @@ Use it whenever images from several conditions, biological repeats or acquisitio
 compared fairly. The recorded description tells every later tool which image belongs to which
 condition and repeat, which channel is which, and which masks go with it. The histograms let a
 later tool derive intensity normalisation parameters per image, per biological repeat or per
-condition from the histograms, without recomputing them, and the intensity checks point at repeats or images that may have
-been stained or acquired differently.
+condition without reading the images again. The intensity checks point at repeats or images that
+may have been stained or acquired differently.
 
 ![One JUMP Cell Painting field (DNA channel) and the DNA histogram of each of 27 fields written by preprocessing](docs/images/application.png)
 
@@ -126,7 +126,7 @@ JupyterLab or LabConstrictor and answer its seven steps.
 ## Contributing
 
 Coding conventions, the checks a pull request must pass and the development install are in
-[docs/developer/development.md](docs/developer/development.md). Planned work after v0.11.0 is in
+[docs/developer/development.md](docs/developer/development.md). Planned work is in
 [docs/developer/roadmap.md](docs/developer/roadmap.md).
 
 ## License
