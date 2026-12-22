@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import sys
 
 import numpy as np
 import pytest
+import tifffile
 
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
@@ -18,6 +20,7 @@ from morphobricks_preprocessing.cli import main  # noqa: E402
 from morphobricks_preprocessing.manifest import read_manifest  # noqa: E402
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
 from morphobricks_preprocessing.planes import plane_layout  # noqa: E402
+from morphobricks_preprocessing.report import REPORT_FILENAME  # noqa: E402
 from morphobricks_preprocessing.volume_estimate import (  # noqa: E402
     FAST,
     SLOW,
@@ -315,3 +318,39 @@ def test_a_chunk_that_holds_several_planes_is_counted_once_per_plane(tmp_path):
 def test_durations_are_rounded_up_in_words():
     said = [duration_words(s) for s in (3, 61, 89 * 60, 5 * 3600 + 1)]
     assert said == ["under a minute", "2 minutes", "89 minutes", "6 hours"]
+
+
+# Masks of stacks that do not name their axes ---------------------------------------------------
+
+
+@pytest.mark.parametrize("role", ["T", "Z"])
+def test_a_correct_mask_of_an_unnamed_stack_is_no_error(tmp_path, role):
+    """The folder check cannot know the axis yet; the user's roles then settle it."""
+    root, masks, out = tmp_path / "exp", tmp_path / "masks", tmp_path / "out"
+    for folder in FOLDERS:
+        path = root / folder / "a.tif"
+        path.parent.mkdir(parents=True)
+        tifffile.imwrite(path, np.full((5, 16, 16), 7, np.uint16))
+        labels = np.ones((5, 16, 16), np.uint8)
+        write_ome(masks / "Nuclei" / folder / "a.ome.tif", labels, f"{role}YX")
+    nb = PreprocessingNotebook(str(root), output_folder=str(out))
+    nb.steps()
+    nb.masks_folder.value = str(masks)
+    nb.scan_button.click()
+    nb.check_button.click()
+
+    def errors():
+        assert nb.preflight is not None
+        shown = nb.folder_status.value + nb.masks_status.value + nb.masks_issues.value
+        report = json.loads((out / REPORT_FILENAME).read_text(encoding="utf-8"))
+        masks_refused = [i for i in report["issues"] if "mask" in i["code"]]
+        return "mb-error" in shown or masks_refused
+
+    assert not errors(), _text(nb.masks_issues.value)
+    nb.role_dropdowns[0].value = role
+    if role == "Z":
+        nb.z_choice.value = "keep"
+    nb.preview_checked.button.click()
+    assert not nb.confirm_button.disabled, nb.confirm_blocker.value
+    nb.confirm_button.click()
+    assert not errors(), _text(nb.masks_issues.value)

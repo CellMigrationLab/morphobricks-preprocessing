@@ -199,7 +199,8 @@ class _ZStackChoice:
     def _set_locked(self, locked: bool) -> None:
         """Lock the choice and the next tool with the roles; *Change axis roles* frees them."""
         super()._set_locked(locked)
-        self.z_choice.disabled = self.next_tool.disabled = locked
+        if getattr(self, "z_choice", None) is not None:  # the shipped notebook's steps only
+            self.z_choice.disabled = self.next_tool.disabled = locked
 
     def _gate_items(self) -> list[tuple[bool, str]]:
         """Add the chosen next tool to what the run waits for."""
