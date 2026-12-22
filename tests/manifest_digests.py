@@ -71,11 +71,12 @@ def _lines(text: str) -> list[str]:
 def _page(text: str) -> list[str]:
     """Return the manifest SHA-256s a report page names: its ``<meta>`` and its text.
 
-    The text is read without its tags; every word following "manifest SHA-256" (any case) is
-    a reference, so a page cannot show one digest while its ``<meta>`` names another.
+    The text is read without its tags and scripts; every word following "manifest SHA-256" (any
+    case) is a reference, so a page cannot show one digest while its ``<meta>`` names another.
     """
     meta = re.findall(rf'<meta name="{MANIFEST_META}" content="([^"]*)">', text)
-    plain = html.unescape(re.sub(r"<[^>]*>", " ", text.split("<script", 1)[0]))
+    unscripted = re.sub(r"<script.*?</script>", " ", text, flags=re.DOTALL)
+    plain = html.unescape(re.sub(r"<[^>]*>", " ", unscripted))
     shown = re.findall(r"manifest SHA-256(?: is)?\s+([^\s).,;]+)", plain, flags=re.IGNORECASE)
     return [html.unescape(value) for value in meta] + shown
 
