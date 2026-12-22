@@ -7,11 +7,18 @@ import html
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .axes import axis_length_ranges, axis_name, plane_count_range
-from .axis_check import AXIS_CHECK_CODES
+from .axes import (
+    AxisMapping,
+    AxisReview,
+    axis_length_ranges,
+    axis_name,
+    plane_count_range,
+)
+from .axis_check import AXIS_CHECK_CODES, ConfirmedAxes
 from .axis_review import lacking_axes, review_axes
 from .description_layouts import declared_layouts, is_heterogeneous, layout_kinds
 from .image_type import FLUORESCENCE
+from .metadata import MetadataReport
 from .notebook_axes import axis_check_html, header_marks
 from .notebook_options import IMAGE_TYPE_OPTIONS, ROLE_OPTIONS
 from .notebook_render import (
@@ -31,6 +38,23 @@ ROLES_HELP = (
 
 class _AxisStep:
     """Step 2's axis roles: the role dropdowns, the axis check and the missing-axes card."""
+
+    def _axis_review(
+        self,
+        metadata: MetadataReport,
+        mapping: AxisMapping | ConfirmedAxes,
+        *,
+        missing_as_singleton: bool | None = None,
+    ) -> AxisReview:
+        """Return the review of ``mapping`` with the user's answers, as the run makes it.
+
+        The answers: the missing axes, and the Z-stacks kept (:mod:`.notebook_z_stacks`).
+        """
+        lacking = self.missing_as_singleton.value
+        if missing_as_singleton is not None:
+            lacking = missing_as_singleton
+        keep = self._keeps_stacks()
+        return review_axes(metadata, mapping, missing_as_singleton=lacking, keep_z_stacks=keep)
 
     # Step 2 ------------------------------------------------------------------------------
 
@@ -370,11 +394,7 @@ class _AxisStep:
         counts = plane_count_range(self.mapping, self.preflight.metadata.files)
         self.plane_summary.value = plane_summary_html(self.mapping, ranges, counts)
         self._refresh_missing_card(self.preflight)  # before the review reads its answer (#516)
-        review = review_axes(
-            self.preflight.metadata,
-            self.mapping,
-            missing_as_singleton=self.missing_as_singleton.value,
-        )
+        review = self._axis_review(self.preflight.metadata, self.mapping)
         if review.issues:
             others = [i for i in review.issues if i.code not in AXIS_CHECK_CODES]
             self.axis_status.value = axis_check_html(review) + (

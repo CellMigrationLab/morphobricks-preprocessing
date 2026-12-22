@@ -44,8 +44,10 @@ from .notebook_scan_axes import _ScanAxes
 from .notebook_step_states import _StepStates
 from .notebook_stepper import Step, Stepper, about
 from .notebook_viewers import VIEW_HELP, _Viewers
+from .notebook_z_stacks import FLATTEN, TOOL_REFUSES
 from .notebook_zarr_copy import _ZarrCopyCard
 from .run import Preflight
+from .validation import has_errors
 
 AXES_INTRO = (
     "<b>Why this matters:</b> every image is cut into flat 2D planes, one per depth slice, "
@@ -334,13 +336,18 @@ class _StepsFlow(
         self._refresh_zarr_card()
 
     def _confirm_blockers(self) -> list[str]:
-        """Name the projection card when Z-stacks are all that stops the confirmation."""
+        """Name the Z-stacks card when it is all that stops the confirmation."""
         blockers = super()._confirm_blockers()
         if getattr(self, "_review_errors", ()) == ("z stacks not chosen",) and blockers:
             blockers[0] = (
                 "the images are Z-stacks: choose a projection under Z-stacks below and "
                 "continue with the projected copies"
+                if self.z_choice.value == FLATTEN
+                else "the images are Z-stacks: choose under Z-stacks below to keep them or to "
+                "make flat copies"
             )
+        if has_errors(self._next_tool_issues()):
+            blockers.append(TOOL_REFUSES)
         return blockers
 
     def _refresh_type_rows(self) -> None:

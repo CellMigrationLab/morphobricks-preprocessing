@@ -24,7 +24,6 @@ from pathlib import Path
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .axis_review import review_axes
 from .calibration import (
     CALIBRATION_FILENAME,
     EXPERIMENT,
@@ -350,11 +349,7 @@ class _CalibrationCard:
         pre = self.preflight if output is None else recalibrated(self.preflight, output)
         if self.confirmed_mapping is None:
             return pre, None
-        review = review_axes(
-            pre.metadata,
-            self.confirmed_mapping,
-            missing_as_singleton=self.missing_as_singleton.value,
-        )
+        review = self._axis_review(pre.metadata, self.confirmed_mapping)
         roles = {path: mapping.roles for path, mapping in review.file_mappings.items()}
         return fit_calibration(pre, review)[0], roles
 

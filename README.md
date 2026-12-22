@@ -52,8 +52,8 @@ more.*
   OME-Zarr images are found automatically.
 
 Most tools analyse 2-D planes. For Z-stacks you choose: keep them as volumes for tools that analyse
-volumes (`run --keep-z-stacks`, command line and Python), or make 2-D projected copies, as described in
-[calibration, axes and conversion](docs/advanced/calibration-and-conversion.md#projecting-z-stacks).
+volumes (the notebook's Axes step, or `run --keep-z-stacks`), or make 2-D projected copies, as
+described in [calibration, axes and conversion](docs/advanced/calibration-and-conversion.md#projecting-z-stacks).
 Every rule is in the [user guide](docs/advanced/user_guide.md#reference-c-supported-images).
 
 ## What you get

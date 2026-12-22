@@ -78,8 +78,9 @@ def z_stack_issues(slices: Mapping[str, int]) -> list[ValidationIssue]:
             f"(more than one depth slice, Z): {listed}{more}. What to do with Z-stacks has not "
             "been chosen, and there is no default.",
             [path for path, _ in stacks],
-            "Keep the 3-D stacks for tools that analyse volumes: check and run with "
-            "--keep-z-stacks (RunMode(keep_z_stacks=True) in Python; not in the notebook yet). "
+            "Keep the 3-D stacks for tools that analyse volumes: choose it on the notebook's "
+            "Axes step, or check and run with --keep-z-stacks (RunMode(keep_z_stacks=True) in "
+            "Python). "
             "Or make 2-D projected copies: convert EXPERIMENT --to FOLDER --axes ROLES "
             "--project max|mean|sum (the originals are only read), then run on the copies. "
             "Or exclude these images.",

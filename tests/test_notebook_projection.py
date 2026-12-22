@@ -4,7 +4,7 @@ A time-lapse goes through the steps as it is (one plane per time point). A Z-sta
 as before (``z_stacks_not_chosen``) and the Axes step offers the recorded way on: the user
 chooses the projection (no default), one click writes the projected copies with their
 conversion record into the output folder, and the later steps use the copies. The original
-stacks are only read and stay recorded; the 3-D option is shown greyed with its reason.
+stacks are only read and stay recorded. Keeping them as 3-D: test_notebook_z_stacks.py.
 """
 
 import hashlib
@@ -26,8 +26,6 @@ pytest.importorskip("matplotlib")
 
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.notebook_projection import (  # noqa: E402
-    KEEP_3D,
-    NOT_ENABLED,
     copies_folder,
     earlier_projections,
     projection_words,
@@ -71,6 +69,7 @@ def started(tmp_path, axes, shape):
     nb.steps()
     nb.scan_button.click()
     nb.check_button.click()
+    nb.z_choice.value = "flatten"
     return nb, root, out, data
 
 
@@ -102,8 +101,6 @@ def test_a_z_stack_offers_the_projection_and_chooses_nothing(tmp_path):
     said = _text(nb.projection_blocker.value)
     assert "no projection method is chosen" in said and "the example is not ticked" in said
     assert "choose a projection under Z-stacks below" in _text(nb.confirm_blocker.value)
-    keep = nb.projection_keep  # 3-D kept compatible: shown, greyed, with its reason
-    assert keep.description == KEEP_3D and keep.disabled and not keep.value
     card = _text(
         " ".join(
             getattr(w, "value", "") or ""
@@ -111,7 +108,7 @@ def test_a_z_stack_offers_the_projection_and_chooses_nothing(tmp_path):
             if isinstance(getattr(w, "value", None), str)
         )
     )
-    assert NOT_ENABLED in card and "never changed, moved or deleted" in card
+    assert "never changed, moved or deleted" in card
     assert nb._write_projection() is None and not out.joinpath("projected_max").exists()
     nb.projection_method.value = "max"
     assert nb.projection_button.disabled  # the roles are the user's: the example first

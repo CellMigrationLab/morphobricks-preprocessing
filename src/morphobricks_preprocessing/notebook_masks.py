@@ -27,7 +27,6 @@ import ipywidgets as widgets
 
 from . import notebook_style as ui
 from .axes import AxisReview
-from .axis_review import review_axes
 from .discovery import default_output_folder
 from .fingerprint import current_fingerprint
 from .manifest import MANIFEST_FILENAME
@@ -210,11 +209,7 @@ class _MasksCard:
         if masks is None:
             return []
         if review is None and self.confirmed_mapping is not None:
-            review = review_axes(
-                self.preflight.metadata,
-                self.confirmed_mapping,
-                missing_as_singleton=self.missing_as_singleton.value,
-            )
+            review = self._axis_review(self.preflight.metadata, self.confirmed_mapping)
         if review is None:
             return list(masks.issues)
         return mask_issues(masks, self.preflight.metadata, review)
@@ -275,7 +270,11 @@ class _MasksCard:
             f"{plural(len(masks.images), 'image')}, paired with their images and recorded in "
             f"<b>run_manifest.json</b> with their axes"
             + (", from the masks folder of the earlier run" if reused else "")
-            + ". No mask pixel is read."
+            + (
+                ". The masks of a Z-stack are read once, to choose the plane its picture shows."
+                if self._keeps_stacks()
+                else ". No mask pixel is read."
+            )
         )
 
     def _show_recorded_masks(self, plan: PlannedMasks | None) -> None:
