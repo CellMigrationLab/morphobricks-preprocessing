@@ -132,7 +132,7 @@ def model_class(state):
                 state.fail(x)
             shape = x.shape[1:]
             flows = [np.full((*shape, 3), 7, np.uint8), np.zeros((2, *shape), np.float32)]
-            return labels_for(shape), flows, []
+            return (state.labels or (lambda _: labels_for(shape)))(x), flows, []
 
     return Model
 
@@ -215,7 +215,8 @@ def install(monkeypatch, tmp_path, **options):
     Switches (set on the returned state before loading): ``cuda`` / ``mps`` availability,
     ``substitute`` (the path every loaded model reports, whatever was asked), ``params`` /
     ``buffers`` (the device types of the network's tensors, when not the requested one),
-    ``no_net``, ``fail`` (a function of the stack that raises), ``version``,
+    ``no_net``, ``fail`` (a function of the stack that raises), ``labels`` (a function of the stack
+    that returns its labels; None: the fixed ones), ``version``,
     ``dinov3_commit`` (None: no DINOv3 installed; ``install_dinov3`` then installs the pinned
     one and records it in ``dinov3_installs``), ``dinov3_present`` (a DINOv3 of unknown commit),
     ``dinov3_import_problem`` (why ``dinov3.hub.backbones`` would not import; None: it would)
@@ -243,6 +244,7 @@ def install(monkeypatch, tmp_path, **options):
         buffers=None,
         no_net=False,
         fail=None,
+        labels=None,
         version="4.2.1.1",
         dinov3_commit=model_module.DINOV3_COMMIT,
         has_cpdino=True,

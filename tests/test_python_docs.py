@@ -15,6 +15,7 @@ from __future__ import annotations
 import pytest
 
 import morphobricks_preprocessing as mp
+from cellpose_stub import install
 from doc_examples import (
     ADVANCED,
     assert_same,
@@ -29,6 +30,7 @@ from doc_examples import (
     run_python,
     written,
 )
+from morphobricks_preprocessing import workflow as wf
 from same_memory import same_memory  # noqa: F401 (autouse: every route the same memory)
 from test_python_api import _ome
 
@@ -42,7 +44,7 @@ OUT = "my_experiment_MorphoBricks_Preprocessing"
 # Every marked example of every advanced page, and so every test that runs it: a new example is
 # added here. The masks and calibration examples run in their own test modules.
 DOCUMENTED = {
-    PYTHON: {"quick-start", "changing-description", "reusing", "one-field"},
+    PYTHON: {"quick-start", "changing-description", "reusing", "one-field", "one-field-cellpose"},
     DESCRIBE: {"explicit-ids", "explicit-ids-cli", "explicit-pairing", "strict-layouts"},
     SETTINGS: {"settings-workflow", "settings-workflow-cli"},
     OUTPUTS: {"review-output"},
@@ -88,6 +90,24 @@ def test_one_new_image_is_registered_as_a_run_of_its_own(tmp_path, monkeypatch):
     found = run_python(PYTHON, "one-field")
     image = "treated/repeat_01/field_03.tif"
     assert [f.relative_path for f in found["inputs"].manifest.files] == [image]
+
+
+def test_one_new_image_is_segmented_as_the_others_were(tmp_path, monkeypatch):
+    registered(tmp_path, monkeypatch)
+    install(monkeypatch, tmp_path)  # a stand-in Cellpose
+    channel = mp.RunInputs.open(tmp_path / OUT).fovs()[0].channel_ids[0]
+    cells = wf.SegmentationChoice(
+        mask_type="Cells", channels=(channel,), model="cpsam_v2", device="cpu"
+    )
+    assert wf.segment_dataset(OUT, cells, masks_folder="my_masks").complete
+    wf.register_masks(OUT, {"Cells": "instances"}, masks_folder="my_masks")
+    assert mp.preprocess_dataset(
+        mp.plan_preprocessing("my_experiment", masks_folder="my_masks")
+    ).written
+    image = "treated/repeat_01/field_03.tif"
+    _ome(tmp_path / "my_experiment" / image, seed=3)
+    run_python(PYTHON, "one-field-cellpose")
+    assert (tmp_path / "my_masks" / "Cells" / image).is_file()
 
 
 def test_reusing_a_registered_dataset_reads_nothing_again(tmp_path, monkeypatch):
