@@ -1,0 +1,99 @@
+"""The masks of one new image, for its small run (:mod:`.dataset_field`).
+
+The masks folder is the one the experiment's run recorded and the mask types are those its
+description declares, with the representation you stated there: nothing about a mask is asked or
+guessed. A mask is found where the run of the whole experiment looks for it, in either layout
+(``<type>/<image's folders>/<image name>`` or ``<image's folders>/<image name>_<type>``, contract
+§15). Only the two folders that can hold it are listed, so a large masks folder costs nothing.
+Both files are returned when both layouts have one: the small run then refuses them as the whole
+run does.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator, Mapping
+from pathlib import Path, PurePosixPath
+
+from .dataset_scan import id_list
+from .description import Description
+from .field_files import FieldRefused
+from .image_names import is_tiff_name, position_id
+from .manifest import RunManifest
+from .run.recorded import recorded_mask_axes
+from .validation import ValidationIssue
+
+
+def _names(folder: Path) -> Iterator[str]:
+    """Return the TIFF files directly in a folder, none when it does not exist yet."""
+    if folder.is_dir():
+        yield from sorted(path.name for path in folder.iterdir() if is_tiff_name(path.name))
+
+
+def masks_of(folder: Path, image: str, mask_type: str) -> tuple[str, ...]:
+    """Return the paths, relative to the masks folder, of an image's masks of one type."""
+    place, stem = PurePosixPath(image).parent, position_id(image).casefold()
+    beside = f"{stem}_{mask_type}".casefold()
+    by_type = [
+        f"{mask_type}/{place / name}"
+        for name in _names(folder / mask_type / place)
+        if position_id(name).casefold() == stem
+    ]
+    by_name = [
+        (place / name).as_posix()
+        for name in _names(folder / place)
+        if position_id(name).casefold() == beside
+    ]
+    return (*by_type, *by_name)
+
+
+def stated_mask_axes(recorded: RunManifest, types: Iterable[str]) -> Mapping[str, str] | None:
+    """Return the axes you stated for these mask types in the experiment's run, None without."""
+    stated, asked = recorded_mask_axes(recorded), set(types)
+    return {name: axes for name, axes in stated.items() if name in asked} or None
+
+
+def find_masks_of(
+    described: Description, folder: Path | None, output: Path, image: str, masks: Iterable[str]
+) -> dict[str, tuple[str, ...]]:
+    """Return mask ID -> the image's files in the masks folder; refuse a mask that is not there."""
+    asked = tuple(dict.fromkeys(id_list("masks", masks)))
+    if not asked:
+        return {}
+    if unknown := [name for name in asked if name not in described.masks]:
+        raise FieldRefused(
+            "mask_not_described",
+            f"The description of {output} declares no mask {', '.join(unknown)}.",
+            "Declare the mask type, then preprocess the experiment with its masks folder.",
+        )
+    if folder is None or not folder.is_dir():
+        raise FieldRefused(
+            "masks_folder_not_found",
+            f"The run in {output} recorded no masks folder."
+            if folder is None
+            else f"The masks folder {folder} is not there.",
+            "Preprocess the experiment with its masks folder, or connect its drive.",
+        )
+    types = {name: described.masks[name].source_type for name in asked}
+    found = {name: masks_of(folder, image, kind) for name, kind in types.items()}
+    if missing := [types[name] for name, files in found.items() if not files]:
+        raise FieldRefused(
+            "field_mask_missing",
+            f"{image} has no mask {', '.join(missing)} in {folder} yet.",
+            f"Save it as {missing[0]}/{image}, then register the image again.",
+        )
+    return found
+
+
+def check_masks(image: str, issues: Iterable[ValidationIssue], ok: bool) -> None:
+    """Refuse masks the run or the mask step cannot use."""
+    if not ok:
+        issues = tuple(issue for issue in issues if issue.is_error)
+        raise FieldRefused(
+            "field_mask_not_accepted",
+            f"The masks of {image} cannot be used. {' '.join(i.message for i in issues)}".strip(),
+            "Read the issues; finish saving the mask, or make it again.",
+            issues,
+        )
+
+
+__all__ = ["check_masks", "find_masks_of", "masks_of", "stated_mask_axes"]

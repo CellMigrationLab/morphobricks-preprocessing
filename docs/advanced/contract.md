@@ -1249,11 +1249,12 @@ whole experiment.
 | Finished file | Size and modification time must not change for `settle_seconds`, during the copy, or before the record is written (`field_still_written`); a file whose pixels or first-page header values end beyond the file is refused (`field_not_readable`). |
 | Fits the experiment | An image the experiment's own run would refuse is refused (`field_does_not_fit`, with that run's issues): pixel type, axis roles, channel names and count, a name that differs from another image's only by extension or case. The run's own checks compare it with one recorded image that is unchanged, of the same folder where there is one (`experiment_changed` without any). An image the run excluded is refused (`field_excluded`). |
 | Planes of only zeros | Refused (`field_has_empty_planes`, naming the channels), since they may not be saved yet, unless the caller states that they were measured (`allow_zero_planes=True`). A plane saved in part is not noticed. |
+| Its masks | `masks` names declared mask IDs; without it the small run has none. They come from the masks folder the experiment's run recorded (`masks_folder_not_found`), in either layout of §15, are copied to `masks/`, recorded by the small run with the axes stated for the experiment's, and validated: its `mask_relationships.json` is about this image alone. A mask not there yet refuses the image (`field_mask_missing`); one that cannot be read, does not fit the image or contradicts its declared representation too (`field_mask_not_accepted`). An ID the description does not declare is `mask_not_described`. An all-zero mask means no objects. |
 | The new folder | Created in one step, before the wait, and refused if it exists (`field_folder_exists`). After a refusal or an interrupt only what the call itself wrote is removed. |
-| `registered_field.json` | `record`, `format` (1), `provisional` (always true) and `provisional_because`, `image`, `size` and `mtime_ns` of the original, `experiment_root`, `experiment_run`, and the SHA-256 of the description and run manifest taken over (`description_sha256`, `run_manifest_sha256`). |
+| `registered_field.json` | `record`, `format` (1), `provisional` (always true) and `provisional_because`, `image`, `size` and `mtime_ns` of the original, `masks` (mask ID -> `path` in the masks folder, `size`, `mtime_ns`), `experiment_root`, `experiment_run`, and the SHA-256 of the description and run manifest taken over (`description_sha256`, `run_manifest_sha256`). |
 | Refusals | `workflow.FieldRefused` (`code`, `message`, `action`, `issues`). A damaged `calibration.csv` is one of them (`calibration_not_readable`). |
 
-Enforced by `test_dataset_field.py`.
+Enforced by `test_dataset_field.py` and `test_field_masks.py`.
 
 ## 10. Removed features
 
