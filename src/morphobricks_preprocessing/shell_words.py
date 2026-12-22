@@ -84,6 +84,11 @@ def placeholder_refusal(argv: Sequence[str]) -> str | None:
     return None
 
 
+def axes_option(roles: str) -> str:
+    """Return ``--axes ROLES`` so that the command line reads it: ``--axes=-YX`` for ``-YX``."""
+    return f"--axes={roles}" if roles.startswith("-") else f"--axes {roles}"
+
+
 def quote_word(word: str) -> str:
     """Return ``word`` quoted for the shell of this system, if it needs quoting.
 

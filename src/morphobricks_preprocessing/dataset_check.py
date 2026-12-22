@@ -31,11 +31,12 @@ from pathlib import Path
 from typing import Literal
 
 from .axes import AxisMapping, AxisReview
+from .axis_review import review_axes
+from .dataset_axes import axes_for_run
 from .dataset_scan import path_list
 from .description_run_text import physical_issues
 from .discovery import default_output_folder
 from .frame_intervals import image_intervals, interval_warnings
-from .image_consistency import ARRANGED_DIFFERENTLY
 from .image_type import ImageTypeReview, review_image_type
 from .manifest import RunManifest
 from .physical_check import undeclared_mask_types
@@ -256,6 +257,7 @@ def check_findings(
         pre, layout = described(pre, output)
         undeclared = (*layout, *undeclared_masks(pre, output))
     chunks, kind, path, refused, images = (), None, None, None, ()
+    pre, review, undeclared = _as_run(pre, review, undeclared, missing_as_singleton)
     if review is not None:
         root = pre.discovery.root
         images = image_chunks(root, review)  # #739
@@ -266,7 +268,6 @@ def check_findings(
             *interval_warnings(times),  # #749
         )
         kind = review_image_type(pre.metadata, review, declared=published_image_type(output))
-    undeclared = _with_clash(found, pre, review, undeclared)
     if write:
         extra = [*undeclared, *chunks]
         path, refused = write_check_report(pre, output, review, extra, left_out(images))
@@ -285,21 +286,26 @@ def check_findings(
     )
 
 
-def _with_clash(
-    found: Preflight,
+def _as_run(
     pre: Preflight,
     review: AxisReview | None,
     said: tuple[ValidationIssue, ...],
-) -> tuple[ValidationIssue, ...]:
-    """Add to ``said`` that no one ``--axes`` fits the images, as the run refuses them.
+    missing_as_singleton: bool,
+) -> tuple[Preflight, AxisReview | None, tuple[ValidationIssue, ...]]:
+    """Take the run's answer on the axis roles (:func:`.dataset_axes.axes_for_run`).
 
-    A described check leaves this comparison to the description's units (:func:`described`), but
-    without roles to review nothing else would say it.
+    Returns the check and the review with the roles the run takes, and ``said`` with why it
+    takes none; an error the check already has is not given twice.
     """
-    if review is not None:
-        return said
-    clash = [i for i in found.metadata.issues if i.code == ARRANGED_DIFFERENTLY]
-    return (*said, *(i for i in clash if i not in (*said, *pre.metadata.issues)))
+    answer = axes_for_run(pre.metadata.files, missing_as_singleton=missing_as_singleton)
+    if review is not None and answer.mapping != review.mapping:
+        pre = replace(pre, suggested_mapping=answer.mapping)
+        review = review_axes(
+            pre.metadata, answer.mapping, missing_as_singleton=missing_as_singleton
+        )
+    codes = {issue.code for issue in (*pre.metadata.issues, *said)}
+    codes |= set() if review is None else {issue.code for issue in review.axis_errors}
+    return pre, review, (*said, *(i for i in answer.refused if i.code not in codes))
 
 
 def validate_dataset(

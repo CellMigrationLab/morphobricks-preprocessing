@@ -225,8 +225,9 @@ def review_axes(
                 "each missing dimension, but only once this is confirmed.",
                 unconfirmed,
                 "If the missing dimensions simply have one plane in these files (for "
-                "example a single channel), confirm this in the axis review. Otherwise "
-                "export the images again with the same dimensions.",
+                "example a single channel), confirm this in the axis review (on the command "
+                "line: --missing-as-singleton). Otherwise export the images again with the "
+                "same dimensions.",
             )
         )
     if ambiguous:

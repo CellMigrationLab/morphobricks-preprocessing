@@ -38,6 +38,7 @@ from pathlib import Path
 from .axes import AxisMapping
 from .consumer_describe import describe_gate, gated, rechecked
 from .consumer_request import BundledManifests, ConsumerRequest, request_from
+from .dataset_axes import AxisAnswer, axes_for_run
 from .dataset_scan import DatasetScan, id_list, require_bool
 from .describe_ids import apply_ids
 from .description import Description
@@ -139,7 +140,8 @@ class DatasetDescription:
     ``blockers`` are the user's answers still missing, in words (nothing is published while any
     remains; they name the command line's options, ``--channels``, whose Python keywords are
     the same names with underscores); ``issues`` the refusals of the images or of the
-    candidate's checks.
+    candidate's checks. ``run_axes``: what the run will say about the axis roles of the images
+    published in fast mode.
     ``description`` is the candidate that would be (or was) published. ``tagged_unit`` and
     ``header_names`` are the fast mode's tagged unit and its header channel names; in strict
     mode ``suggested_axes`` are the roles the headers suggest when ``axes`` were not given
@@ -155,6 +157,7 @@ class DatasetDescription:
     tagged_unit: UnitKey | None = None
     header_names: tuple[str | None, ...] = ()
     override_fits: bool = False
+    run_axes: AxisAnswer | None = None
     suggested_axes: AxisMapping | None = None
     warnings: tuple[ValidationIssue, ...] = ()
     refusal: str | None = None
@@ -341,7 +344,7 @@ def _checked_fast(
     output = base.scan.output_folder
     output.mkdir(parents=True, exist_ok=True)
     publication = publish_description(output, candidate, base_sha256="absent", write_design=True)
-    return replace(found, publication=publication)
+    return replace(found, publication=publication, run_axes=axes_for_run(headers))
 
 
 def describe_dataset(

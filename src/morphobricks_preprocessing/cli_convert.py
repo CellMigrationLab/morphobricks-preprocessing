@@ -37,7 +37,7 @@ from .conversion_record import RECORD_FILENAME
 from .discovery import default_output_folder
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES
 from .planes import DEFAULT_MEMORY_LIMIT
-from .printed_commands import by_hand_lines, quote_word
+from .printed_commands import axes_option, by_hand_lines, quote_word
 from .projection import METHODS, Projection
 from .report import format_issues
 from .run import preflight
@@ -348,7 +348,7 @@ def conversion_text(
         f"{where}. If it already holds a published description that matches these copies, "
         "keep using it and skip describe. Otherwise describe the copied experiment first:",
     ]
-    axes = f" --axes {result.suggested_axes}" if result.suggested_axes else " --axes ROLES"
+    axes = f" {axes_option(result.suggested_axes or 'ROLES')}"
     lines += _next_commands(dest, output, axes, after)
     if not result.suggested_axes:
         lines.append("Replace ROLES with the roles of the copies' stored dimensions.")
@@ -385,7 +385,7 @@ def projection_text(
     dest, projection = result.destination, result.projection
     bounds = projection.z_range
     slices = "all slices" if bounds is None else f"slices {bounds[0]}:{bounds[1]}"
-    axes = f" --axes {result.suggested_axes}" if result.suggested_axes else " --axes ROLES"
+    axes = f" {axes_option(result.suggested_axes or 'ROLES')}"
     return "\n".join(
         [
             f"Projected copies in {dest}:",

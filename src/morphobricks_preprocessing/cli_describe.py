@@ -287,10 +287,27 @@ def describe_fast(
     if not args.publish:
         print(PREVIEW_NOTE)
         return 0
+    answer = result.run_axes if result is not None else None
+    if answer is not None and answer.refused and not answer.single_planes:
+        _fast_published(result, refused)
+        print("\n".join([NO_AXES, format_issues(answer.refused), SPLIT]))
+        return 0
+    args.missing_as_singleton = getattr(args, "missing_as_singleton", False) or (
+        answer is not None and answer.single_planes
+    )
     if not _fast_published(result, refused):
         return 1
     print("\n".join(next_steps(args, list(scan.excluded))))
     return 0
+
+
+NO_AXES = "No next command can be given yet: no one --axes fits all these images."
+SPLIT = "Then describe each experiment again: its next commands are printed then."
+SINGLE_PLANES = (
+    "Some images lack dimensions that the others have. The commands below read them as having one "
+    "plane along each (--missing-as-singleton). Use them only if that is right for these images."
+)
+"""Said before the next commands, by the run's answer on the axis roles (:mod:`.dataset_axes`)."""
 
 
 def _fast_published(result: DatasetDescription | None, refused: Exception | None) -> bool:
@@ -327,6 +344,8 @@ def _fast_published(result: DatasetDescription | None, refused: Exception | None
         f"order: {', '.join(result.description.channel_layout.channels)}. The channel list "
         "agrees with the image headers checked during publication."
     )
+    if result.run_axes.single_planes:
+        print(SINGLE_PLANES)
     return True
 
 
@@ -337,6 +356,7 @@ def next_steps(args: argparse.Namespace, excluded: list[str]) -> list[str]:
     """
     options = f" --output {quote_word(args.output)}" if args.output else ""
     options += "".join(f" --exclude {quote_word(path)}" for path in excluded)
+    options += " --missing-as-singleton" if args.missing_as_singleton else ""
     experiment = quote_word(args.experiment)
     return [
         "Next, check the experiment and run preprocessing:",
