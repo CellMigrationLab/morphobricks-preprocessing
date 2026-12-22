@@ -21,14 +21,19 @@ of each repeat and channel, whatever the number of planes.
 "Biological repeats" and "Conditions" sections (:mod:`.report_page_groups`). Only normalization
 modules are imported here (their names are read when used), so a removed or renamed internal is
 an ``AttributeError`` the caller turns into the whole read, never an import error.
+
+:func:`compact` keeps one plane's histogram as its occupied bins, for a run, which holds the
+rows of every image until it publishes (#77).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import numpy as np
 from morphobricks_normalization import integrity, pooling
+from morphobricks_normalization.histogram import PlaneHistogram
 
 FLUSH_ENTRIES = 2**16
 """Pairs waiting to be merged at most, before they are merged into the pool so far."""
@@ -36,6 +41,37 @@ FLUSH_ENTRIES = 2**16
 
 class PoolOrderError(ValueError):
     """A value ``-0.0``: the parts could merge into another zero's sign; pool the whole list."""
+
+
+class _CompactHistogram(PlaneHistogram):
+    """A histogram held as its occupied bins; its arrays are made anew each time they are read."""
+
+    @property
+    def counts(self) -> np.ndarray:
+        """Number of pixels in each bin (int64, length ``bin_count``)."""
+        bins, held = self.__dict__["occupied"]
+        counts = np.zeros(self.bin_count, dtype=held.dtype)
+        counts[bins] = held
+        return counts
+
+
+for _name, _value in vars(PlaneHistogram).items():
+    if isinstance(_value, cached_property):  # the arrays it would keep: made, never kept
+        setattr(_CompactHistogram, _name, property(_value.func))
+
+
+def compact(histogram: PlaneHistogram) -> PlaneHistogram:
+    """Return ``histogram`` holding only its occupied bins, every value it gives unchanged.
+
+    A 16-bit histogram takes 0.5 MiB of counts and keeps 1.5 MiB of representative values and
+    bin limits once they are read; its occupied bins take 12 bytes each.
+    """
+    facts = {name: getattr(histogram, name) for name in histogram.__dataclass_fields__}
+    counts = facts.pop("counts")
+    bins = np.flatnonzero(counts)
+    kept = _CompactHistogram.__new__(_CompactHistogram)  # already checked: not checked again
+    kept.__dict__.update(facts, occupied=(bins.astype(np.int32), counts[bins]))
+    return kept
 
 
 class _Merged:
@@ -218,4 +254,4 @@ class RepeatPools:
             return None
 
 
-__all__ = ["FLUSH_ENTRIES", "PoolBuilder", "PoolOrderError", "RepeatPools"]
+__all__ = ["FLUSH_ENTRIES", "PoolBuilder", "PoolOrderError", "RepeatPools", "compact"]

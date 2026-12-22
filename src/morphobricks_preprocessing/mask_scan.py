@@ -53,6 +53,7 @@ import logging
 import os
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import combinations, permutations
 from pathlib import Path
 from types import MappingProxyType
 
@@ -63,7 +64,7 @@ from .border_rule import border_labels
 from .manifest import package_versions
 from .mask_binding import MaskChangedError as MaskChangedError  # raised by the scan
 from .mask_binding import check_scanned, refuse_unbound, scan_fingerprints
-from .mask_pairs import PAIR_COUNTS, overlap_counts
+from .mask_pairs import PAIR_COUNTS, counts_both_ways, label_overlaps, overlap_counts
 from .mask_pairs import one_to_one_matches as one_to_one_matches  # moved there
 from .mask_pieces import piece_counts as piece_counts  # moved there (issue #69)
 from .mask_scan_windows import WHOLE_PLANE, ImageReads, PlaneSums, plan_reads, windowed_masks
@@ -317,21 +318,7 @@ def pair_counts(
     limits = mask_thresholds(thresholds)
     check_labels(child, "the child mask")
     check_labels(parent, "the parent mask")
-    on = child != 0
-    child_labels, child_of = np.unique(child[on], return_inverse=True)
-    parent_labels, parent_sizes = np.unique(parent[parent != 0], return_counts=True)
-    child_sizes = np.bincount(child_of, minlength=child_labels.size)
-    under = parent[on]
-    with_label = int(np.count_nonzero(child[on] == under))
-    covered = under != 0
-    slots = parent_labels.size
-    pairs, shared = np.unique(
-        child_of[covered] * slots + np.searchsorted(parent_labels, under[covered]),
-        return_counts=True,
-    )
-    kid, host = (pairs // slots, pairs % slots) if slots else (pairs, pairs)
-    overlaps = (kid, host, shared)
-    return overlap_counts(child_sizes, parent_sizes, overlaps, with_label, limits)
+    return overlap_counts(*label_overlaps(child, parent), limits)
 
 
 def scan_masks(
@@ -494,12 +481,11 @@ def _refuse_no_pixels(masks: Mapping[str, np.ndarray], found: Mapping[str, MaskF
 def _scan_plane(masks: Mapping[str, np.ndarray], limits: Mapping[str, float]) -> PlaneSums:
     """Return the pieces of every mask of one plane read whole, and the counts of every pair."""
     found = {name: piece_counts(pixels) for name, pixels in masks.items()}
-    pairs = {
-        (child, parent): pair_counts(masks[child], masks[parent], thresholds=limits)
-        for child in masks
-        for parent in masks
-        if child != parent
-    }
+    counts = {}
+    for one, other in combinations(masks, 2):
+        there, back = counts_both_ways(masks[one], masks[other], limits)
+        counts[(one, other)], counts[(other, one)] = there, back
+    pairs = {pair: counts[pair] for pair in permutations(masks, 2)}
     objects = {n: PlaneObjects(found[n][0].size, len(border_labels(masks[n]))) for n in masks}
     return PlaneSums(found, pairs, objects)
 

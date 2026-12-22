@@ -174,6 +174,10 @@ def _at(where: str, key: str) -> str:
     return f"{where}.{key}" if where else key
 
 
+_PLAIN = (str, int, bool, type(None))
+"""The types whose equal values are the same JSON text (not floats: ``0.0`` and ``-0.0``)."""
+
+
 def _differences(found: object, known: object, where: str) -> Iterator[tuple[str, str, str]]:
     """Yield each place where the data read is not what the writer writes for it."""
     if isinstance(found, dict) and isinstance(known, dict):
@@ -183,6 +187,8 @@ def _differences(found: object, known: object, where: str) -> Iterator[tuple[str
     elif isinstance(found, list) and isinstance(known, list) and len(found) == len(known):
         for index, (one, other) in enumerate(zip(found, known, strict=True)):
             yield from _differences(one, other, f"{where}[{index}]")
+    elif type(found) is type(known) and type(found) in _PLAIN and found == known:
+        return  # the same JSON text, without writing it: most values of a large manifest
     elif _text(found) != _text(known):  # as JSON text: 1, 1.0 and true are three values
         yield where, f"records {{}} = {_shown(found)}, where {_shown(known)} belongs", RERUN
 
