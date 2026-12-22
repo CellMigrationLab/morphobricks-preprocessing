@@ -20,7 +20,8 @@ its Z-stack instead (no default method; ``--z-range START:STOP`` for the whole e
 The projected copies are a different source, so the next commands name a new output folder,
 by default ``<--to folder>_MorphoBricks_Preprocessing``, a new lineage of descriptions;
 ``--output`` and ``--masks`` still say where the runs on the originals recorded their masks,
-which are scanned (headers only) for 3-D masks that stop the projection.
+which are scanned (headers only) for 3-D masks (a warning: they are not carried to the copies)
+and for masks that could not be looked at (these stop the projection).
 """
 
 from __future__ import annotations

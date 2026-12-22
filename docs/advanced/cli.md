@@ -437,9 +437,10 @@ for that app from the image headers, before any pixel is read, and refused with
 what you can do here (leave the images out with `--exclude`, choose another app, or
 `--no-consumer`). Nothing is published then. The tool must be installed in the same Python
 environment, or its manifest file given as `--consumer-manifest ID=PATH`. A tool that declares
-nothing (MorphoFeature today) cannot be named. Without `--consumer` nothing is checked and nothing is refused: the run records which apps were
-available (`consumer_check` in `run_manifest.json`, contract §9.6). `--consumer` with
-`--no-consumer`, or `--consumer` twice, is a usage error (exit status 2).
+nothing (MorphoFeature today) cannot be named. Without `--consumer` nothing is checked and
+nothing is refused: the run records which apps were available (`consumer_check` in
+`run_manifest.json`, contract §9.6). `--consumer` with `--no-consumer`, or `--consumer` twice, is
+a usage error (exit status 2).
 
 ```bash
 morphobricks-preprocessing run my_experiment --consumer morphoobjects
