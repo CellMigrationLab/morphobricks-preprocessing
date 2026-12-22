@@ -2522,6 +2522,21 @@ of `brick` are the brick's requirements, directly or through another, every extr
 **21.5 Test helpers.** `testing_spy.decoder_spy` counts every pixel-decoding route;
 `testing_folder_states.derive_state` and `report_state` make the folder states of ADR 0007 row E2.
 
+**21.6 The entry's public names.** A brick imports these from the package itself
+(`from morphobricks_preprocessing import output_files`) and keeps no copy.
+
+| For | Names |
+|---|---|
+| The two setting refusals | `InvalidSetting`, `MissingSetting`, `entry_setting_invalid(problems)`, `entry_setting_missing(brick, missing)`; `entry_error_json(error)` is the one JSON object a command line writes for any refusal |
+| The settings file | `PLACEHOLDER` (`"<CHOOSE:"`: a value that starts with it is still missing), `BINARY_MASK_POLICIES` (the values `entry.binary_mask_policy` may take) |
+| The parts of the record | `brick_identity`, `run_folder_part(inputs)`, `source_part(inputs, images, masks)`, `resolver_part(provenance)`, `output_files(folder)`, `build_record`, `recorded_settings(record)` |
+| The output folder | `ENTRY_FILENAME`, `check_output_place`, `default_output`, `staging_folder`, `write_entry_record`, `check_entry_record`, `reuse_or_refuse`, `publish`, `EntryResult`, `EntryIdentityWarning`, `identity_warning` |
+| A file's digest | `file_sha256(path)`: the lower-case hexadecimal SHA-256 of the file's bytes, read in blocks of 1 MiB, so its size does not matter; the one file digest of every manifest and record |
+
+`output_files` gives each file of a folder but the record, relative with `/`, sorted, with its
+`file_sha256`; a link, or anything that is not a regular file or folder, is an `EntryRecordError`
+(a `ValueError`).
+
 ## 22. Run-level fits and the border rule (Spec ADR 0012)
 
 **Repeat groups** (`RunInputs.repeat_groups()`, `run_inputs_groups`). The one source of a run's
