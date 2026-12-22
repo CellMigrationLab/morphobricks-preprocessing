@@ -6,7 +6,8 @@ draft (:mod:`.draft_answers`); these functions change one slice and keep the res
 - :func:`with_labels` replaces the label list (the colour tokens ``R``, ``G``, ``B`` of declared
   colour units are kept) and takes back every tag of a label that is no longer in it;
 - :func:`with_tags` and :func:`with_type` change one unit; a colour unit is tagged ``R``, ``G``,
-  ``B`` and nothing else, an ordinary one starts untagged;
+  ``B`` and nothing else, an ordinary one starts untagged; one that was colour is held back
+  until the user confirms its channels (:func:`_held_back`, issue #430);
 - :func:`with_override` records or takes back one colour unit's RGB header override (Spec
   RH1), only on the user's click and only where the headers allow it;
 - :func:`synced` recomputes what is derived from the tags: the header names each label is
@@ -25,6 +26,7 @@ from dataclasses import replace
 
 from .channel_labels import RGB_IDS, UnitLayout, aliases, tags_of
 from .draft_answers import ChannelAnswer, DraftAnswers, UnitAnswer, UnitKey
+from .repeat_review import RefusedUnit, TagReview
 
 
 def label_ids(answers: DraftAnswers) -> list[str]:
@@ -89,6 +91,7 @@ def with_type(answers: DraftAnswers, layout: UnitLayout, image_type: str | None)
     A colour unit's channels are ``R``, ``G``, ``B``; going back to ordinary channels (or to no
     answer) clears them, since nothing says which label each position then is, and clears the
     unit's ``rgb_header_override``, which exists only on a colour unit (experiment-v1 4.4b).
+    A unit that was colour is then held back until its channels are confirmed (:func:`_held_back`).
     """
     unit = _unit(answers, layout)
     if image_type == "rgb":
@@ -101,7 +104,25 @@ def with_type(answers: DraftAnswers, layout: UnitLayout, image_type: str | None)
         tags = tuple(unit.channels)
     override = unit.rgb_header_override if image_type == "rgb" else None
     changed = replace(unit, channels=tags, image_type=image_type, rgb_header_override=override)
+    if unit.image_type == "rgb" and image_type != "rgb":
+        answers = _held_back(answers, layout.key)
     return _store(answers, layout.key, changed)
+
+
+def _held_back(answers: DraftAnswers, key: UnitKey) -> DraftAnswers:
+    """Return the answers with a unit that is no longer colour waiting for a confirmation.
+
+    Owner decision of 24 November 2026 (issue #430): any change from colour to separate channels
+    needs a fresh confirmation of the unit's channels, whatever its history. A refusal of the
+    unit may have been published away (the draft that held it is deleted), so nothing is looked
+    up: the change itself is recorded as a refusal of *Tag channels* (``tag_review``), with no
+    tags and no aliases, so that names saved for other units say nothing about this one. A
+    refusal the draft still holds stays as it is; an earlier confirmation is dropped.
+    """
+    review = answers.tag_review or TagReview()
+    refused = {key: RefusedUnit((), key), **review.refused}
+    confirmed = {k: v for k, v in review.confirmed.items() if k != key}
+    return replace(answers, tag_review=TagReview(refused, confirmed))
 
 
 def with_override(answers: DraftAnswers, layout: UnitLayout, value: bool) -> DraftAnswers:
