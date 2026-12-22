@@ -290,18 +290,22 @@ of plane images has none of it.
   with both kinds of image (`manifest_checks.mixed_text`).
 - **Sections made from the tables** (channel identity, repeats, images to check, image QC): *Not
   assessed* when every image is a Z-stack. With plane images too, they say how many Z-stacks they
-  leave out and are never green.
+  leave out and are never green; so do the map of the images, the map of the repeats and the
+  plot of *Conditions*.
 - **Pictures:** the run's own (`volume_pictures`: one plane, the nearest the middle with a mask,
   and the maximum over Z, at t = 0, per channel) with their own labels; none is read for the page.
   One Z-stack per condition first, then by path, all of a stack's pictures or none, within section
-  7's limits (320 kB each, reduced again when over; 2.4 MB with the page's other pictures). A stack
+  7's limits (320 kB each; 2.4 MB with the page's other pictures). The room is shared: the more
+  pictures, the smaller each (at least 20 kB, and 6 kB for the first stack of each condition),
+  reduced again when over. A stack
   without pictures gives the reason. They are the first left out over the page limit.
 - **After the mask step** the pictures are taken from the page being replaced: they are in no
   other output file, and making them again would read every plane. Only a page naming the same
   manifest is used, and only a PNG with the SHA-256 that page lists. A picture drawn with a mask
   file since refused or changed is dropped, with the reason. Without such a page, the page says
   to run preprocessing again.
-- **Cards:** a missing Z step (it answers for `W_AXIS_UNCALIBRATED` along Z), both kinds of
+- **Cards:** a missing Z step (it answers for `W_AXIS_UNCALIBRATED` along Z, and
+  for `missing_pixel_size` when every X and Y size is known), both kinds of
   image in one run (`W_MIXED_PLANES_AND_VOLUMES`), and the masks to look at.
 
 ## 8. Visual kit, security and size

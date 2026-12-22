@@ -23,7 +23,8 @@ from .manifest_files import FileEntry
 from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .recorded_sizes import STATED
 from .report_kit import esc, json_island, table_html
-from .report_page_design import named, picture_html
+from .report_page_data import calibrated
+from .report_page_design import NOT_COMPUTED, left_out_note, named, picture_html
 from .report_page_model import Action, PageInputs
 from .report_page_sections import Section, counts_line, declared_channels_html
 from .report_page_volume_pictures import ISLAND, picture_data
@@ -35,7 +36,6 @@ LOOK = "See whether the masks follow the Z-stacks"
 """The title of the card on the masks drawn on the Z-stacks."""
 OPEN_STACKS = 12
 """Z-stacks whose pictures are open; the others are folded."""
-NOT_COMPUTED = "Histograms, normalization and image quality measures are not computed for Z-stacks."
 STATISTICS = ("identity", "repeats", "images", "qc")
 """The sections made from the histogram and image quality tables."""
 
@@ -209,6 +209,8 @@ def stacks_cards(inputs: PageInputs) -> tuple[list[Action], set[str]]:
     if lacking := _without_z_step(stacks):
         found.append(_z_step_card(lacking, len(stacks)))
         told.add(AXIS_UNCALIBRATED)  # missing X or Y sizes have their own card (report_page_size)
+        if calibrated(inputs.manifest.files) == len(inputs.manifest.files):
+            told.add("missing_pixel_size")  # only a Z step is missing: this card asks for it
     if both := _mixed(inputs):
         said, step = mixed_text(both)
         title = "This run holds both Z-stacks and plane images"
@@ -275,7 +277,7 @@ def without_statistics(inputs: PageInputs, sections: Sequence[Section]) -> list[
 
 def _nothing_computed(inputs: PageInputs, section: Section, stacks: int) -> Section:
     """Return a section of a run of Z-stacks only: not assessed, and why."""
-    body = _note(f"{NOT_COMPUTED} Every image of this run is a Z-stack, so nothing is shown here.")
+    body = _note(left_out_note(inputs))
     if section.key == "identity":
         body = declared_channels_html(inputs) + body
     headline = "not computed for Z-stacks"
@@ -290,7 +292,7 @@ def _planes_only(inputs: PageInputs, section: Section, stacks: int) -> Section:
         chips = ("partial",)
     elif chips and not {"partial", "none"} & set(chips):
         chips = (*chips, "partial")
-    body = _note(f"Plane images only; {left}. {NOT_COMPUTED}") + section.body
+    body = _note(left_out_note(inputs)) + section.body
     headline = f"{section.headline} (plane images only; {left})"
     return replace(section, chips=chips, headline=headline, body=body)
 
