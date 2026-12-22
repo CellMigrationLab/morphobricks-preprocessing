@@ -284,7 +284,9 @@ named under the picture.
   sample beyond; 24 on the page of a run, before the mask step). In 24 images, evenly chosen, every
   channel is compared; the others are read in the channels their masks follow in those 24 only, and
   in every channel where a mask does not follow its own. Compared at 256 px on the long side, at
-  512 when a mask has fewer than 50 pixels there (nucleoli). Measured on the public sets
+  512 when a mask has fewer than 50 pixels there (nucleoli). The masks are read first, for both
+  sizes at once, so the image is opened once; only an image that is read in every channel after all
+  is opened once more, for the other channels. Measured on the public sets
   (22 December 2026; 226 images): it names two masks of the HPMEC set, which do belong to another
   image, and one of 216 JUMP images, where most cells have no outline; no other. With each JUMP
   mask replaced by that of another image, it finds 82 % (nuclei, nucleoli, mitochondria; 1,941
