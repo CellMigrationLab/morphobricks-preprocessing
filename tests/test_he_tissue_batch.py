@@ -15,7 +15,7 @@ pytest.importorskip("skimage")
 
 from he_tissue_tiles_tree import he_like  # noqa: E402
 from he_tissue_tree import identities, rgb_run  # noqa: E402
-from morphobricks_preprocessing import RunInputs, inspection_append  # noqa: E402
+from morphobricks_preprocessing import RunInputs, he_tissue_inspection, inspection_append  # noqa: E402
 from morphobricks_preprocessing import he_tissue_mask as helper  # noqa: E402
 from morphobricks_preprocessing.dataset_tissue import (  # noqa: E402
     RouteChoice,
@@ -23,7 +23,7 @@ from morphobricks_preprocessing.dataset_tissue import (  # noqa: E402
 )
 from morphobricks_preprocessing.inspection_output import ImageKey  # noqa: E402
 
-A, B, C = (f"CTRL/rep1/{name}.tif" for name in "abc")
+A, B, C, D = (f"CTRL/rep1/{name}.tif" for name in "abcd")
 FOLDER = "HET/inspection"
 PICTURES_OF_B = f"{FOLDER}/{ImageKey(('CTRL', 'rep1', 'single', 'b')).path}"
 
@@ -35,7 +35,7 @@ def verified(monkeypatch):
 
 @pytest.fixture
 def run(tmp_path):
-    images = {f"{name}.tif": he_like((90 + 5 * n, 80), seed=n) for n, name in enumerate("abc")}
+    images = {f"{name}.tif": he_like((90 + 5 * n, 80), seed=n) for n, name in enumerate("abcd")}
     return rgb_run(tmp_path, images)
 
 
@@ -102,3 +102,68 @@ def test_a_batch_still_checks_each_image_s_own_mask_and_pictures(run):
     assert (
         theirs.read_bytes() == b"theirs" and not (run.masks_root / "HET/CTRL/rep1/b.tif").exists()
     )
+
+
+def after(count, act):
+    """Return a ``before_each`` that calls ``act`` once ``count`` masks are written."""
+    return lambda so_far: act() if len(so_far.written) == count else None
+
+
+def held(run):
+    return inspection_append.read_folder(run.masks_root / FOLDER, "tissue-mask")
+
+
+@pytest.mark.parametrize("written", [0, 1, 2])
+def test_the_pictures_of_another_call_for_the_same_mask_id_are_kept(run, written):
+    """The batch wrote ``inspection.json`` from its old copy: the other call's were dropped."""
+
+    def another_call():
+        other = RunInputs.open(run.output_folder)
+        assert generate_tissue_masks(other, mask_id="HET", images=[D]).complete
+
+    made = generate_tissue_masks(
+        run, mask_id="HET", images=[A, B, C], before_each=after(written, another_call)
+    )
+    assert made.complete and len(held(run).images) == 4
+    again = generate_tissue_masks(run, mask_id="HET", images=[A, B, C, D])
+    assert again.complete and not any(r.published or r.inspection_note for r in again.written)
+
+
+def test_another_call_while_an_image_is_computed_is_kept_too(run, monkeypatch):
+    """The folder is looked at again just before the pictures are added, not only before a read."""
+    original, called = he_tissue_inspection.stage, []
+
+    def stage(*args):
+        staged = original(*args)
+        if args[1].relative_path == B and not called:
+            called.append(True)
+            assert generate_tissue_masks(
+                RunInputs.open(run.output_folder), mask_id="HET", images=[D]
+            ).complete
+        return staged
+
+    monkeypatch.setattr(helper, "stage", stage)
+    assert generate_tissue_masks(run, mask_id="HET", images=[A, B, C]).complete
+    assert called and len(held(run).images) == 4
+
+
+@pytest.mark.parametrize("written", [1, 2])
+def test_an_inspection_folder_removed_meanwhile_is_made_again(run, written):
+    folder = run.masks_root / FOLDER
+    made = generate_tissue_masks(
+        run,
+        mask_id="HET",
+        images=[A, B, C],
+        before_each=after(written, lambda: shutil.rmtree(folder)),
+    )
+    assert made.complete and len(held(run).images) == 3 - written
+    assert generate_tissue_masks(run, mask_id="HET", images=[D]).complete
+
+
+def test_an_inspection_record_removed_meanwhile_stops_the_batch_and_says_what_to_do(run):
+    record = run.masks_root / FOLDER / "inspection.json"
+    made = generate_tissue_masks(
+        run, mask_id="HET", images=[A, B, C], before_each=after(1, record.unlink)
+    )
+    assert [r.image for r in made.written] == [A] and made.failed[0] == B
+    assert "Move it away" in made.failed[1] and not record.exists()

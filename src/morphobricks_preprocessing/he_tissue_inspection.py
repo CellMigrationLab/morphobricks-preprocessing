@@ -388,7 +388,7 @@ def published(
             continue
         target = run.masks_root / folder_of(relative)
         try:
-            held = None if checks is None else checks.held
+            held = None if checks is None else checks.inspection(target, BRICK)
             held = put_image(folder, target, BRICK, ImageKey(found.key), held)
         except (OSError, InspectionError) as exc:
             raise OSError(

@@ -38,7 +38,8 @@ class BatchChecks:
     grows with the square of their number. The owner decided (22 December 2026) that a batch
     lists them once, before its first image, and keeps up with what it writes itself: a file
     another program adds meanwhile is noticed by the next call. One object serves one call, one
-    run and one mask ID. Each image's own mask, pictures and lineage line are still checked.
+    run and one mask ID. Each image's own mask, pictures and lineage line are still checked, and
+    so is whether another call wrote the ``inspection.json`` the batch adds to.
     """
 
     run: RunInputs
@@ -59,8 +60,12 @@ class BatchChecks:
         return self.files
 
     def inspection(self, folder: Path, brick: str) -> HeldFolder | None:
-        """Return what the inspection folder holds, read until there is one."""
-        if self.held is None:
+        """Return what the inspection folder holds, read again only when it was changed.
+
+        Another call for the same mask ID may have added its pictures since the last image: its
+        entries are kept. A folder removed meanwhile is made again, for the images still to come.
+        """
+        if self.held is None or not self.held.unchanged(folder):
             self.held = drop_pending(folder, brick)
         return self.held
 

@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ._io import write_text_atomic
+from .content_memo import Identity, file_identity
 from .entry_record import canonical_json
 from .image_names import is_system_name
 from .inspection_inventory import FILE, MODES, NONE
@@ -55,12 +56,18 @@ class HeldFolder:
     """An inspection folder that is exactly what its ``inspection.json`` names.
 
     ``images`` maps the folder of each image key whose pictures are there to their paths;
-    ``pending`` holds the keys named with none of their pictures there.
+    ``pending`` holds the keys named with none of their pictures there. ``seen`` is the identity
+    of the ``inspection.json`` this was read from or written to (:meth:`unchanged`).
     """
 
     record: Mapping[str, object]
     images: Mapping[str, frozenset[str]]
     pending: Mapping[str, frozenset[str]]
+    seen: Identity | None = None
+
+    def unchanged(self, folder: Path) -> bool:
+        """Return False when another program wrote or removed the ``inspection.json`` since."""
+        return self.seen is not None and file_identity(folder / FILE) == self.seen
 
 
 def _record(folder: Path, brick: str) -> dict:
@@ -121,6 +128,7 @@ def read_folder(folder: Path, brick: str) -> HeldFolder | None:
     files, folders = folder_entries(folder)
     system = (files | folders) - _users(files | folders)
     files, folders = _users(files), _users(folders) - parent_folders(system)
+    seen = file_identity(folder / FILE)  # before the read: a later change is then seen
     record = _record(folder, brick)
     named = _by_image(record)
     pending = {key for key, names in named.items() if not names & files}
@@ -135,13 +143,18 @@ def read_folder(folder: Path, brick: str) -> HeldFolder | None:
         record,
         {key: frozenset(names) for key, names in named.items() if key not in pending},
         {key: frozenset(named[key]) for key in pending},
+        seen,
     )
 
 
-def _write_record(folder: Path, record: Mapping[str, object], files: Mapping) -> None:
-    """Replace ``inspection.json`` in one step by ``record`` with ``files`` (the writer's form)."""
+def _write_record(folder: Path, record: Mapping[str, object], files: Mapping) -> Identity | None:
+    """Replace ``inspection.json`` in one step by ``record`` with ``files`` (the writer's form).
+
+    Returns the identity of the file written.
+    """
     text = canonical_json({**record, "files": dict(sorted(files.items()))}) + "\n"
     write_text_atomic(folder / FILE, text, sync=True)
+    return file_identity(folder / FILE)
 
 
 def _gone(folder: Path) -> bool:
@@ -230,7 +243,8 @@ def put_image(
     caller decides that (:func:`check_room`, before it computes anything).
 
     ``held`` is what the folder holds, for a caller that adds many images in one call and read
-    it before the first (None: it is read now). What it holds with this image is returned.
+    it before the first (None: it is read now); the caller reads it again when it is no longer
+    :meth:`HeldFolder.unchanged`. What it holds with this image is returned.
 
     Raises
     ------
@@ -244,15 +258,16 @@ def put_image(
     new = _record(staged, brick)
     names = frozenset(new["files"])
     if held is None:
+        seen = file_identity(staged / FILE)
         os.rename(staged, folder)
-        return HeldFolder(new, {key.path: names}, {})
+        return HeldFolder(new, {key.path: names}, {}, seen)
     check_room(held, folder, key, new["inspection"], names)
     files = {**held.record["files"], **new["files"]}
     target = folder / key.path
     try:
         if key.path in held.images:
             os.rename(target, staged / _REPLACED)
-        _write_record(folder, new, files)
+        seen = _write_record(folder, new, files)
         target.parent.mkdir(parents=True, exist_ok=True)
         if target.is_dir():  # an empty one a stopped process left
             target.rmdir()
@@ -264,7 +279,7 @@ def put_image(
             logger.warning("%s is repaired by the next call (now: %s)", folder, exc)
         raise
     shutil.rmtree(staged, ignore_errors=True)  # published: a leftover is the next call's
-    return HeldFolder({**new, "files": files}, {**held.images, key.path: names}, {})
+    return HeldFolder({**new, "files": files}, {**held.images, key.path: names}, {}, seen)
 
 
 __all__ = ["HeldFolder", "check_room", "drop_pending", "put_image", "read_folder"]
