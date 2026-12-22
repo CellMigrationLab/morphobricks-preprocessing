@@ -298,6 +298,8 @@ def read_written(path: Path, axes: str) -> np.ndarray:
         page of it stores no pixels at all.
     """
     with tifffile.TiffFile(path) as tif:
+        if not tif.series:
+            raise ValueError(f"the mask {path} cannot be read: it holds no image")
         try:
             pixels = series_array(tif.series[0], path)
         except PlaneReadError as exc:

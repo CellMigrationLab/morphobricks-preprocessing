@@ -35,6 +35,7 @@ from .dataset_scan import path_list
 from .description_run_text import physical_issues
 from .discovery import default_output_folder
 from .frame_intervals import image_intervals, interval_warnings
+from .image_consistency import ARRANGED_DIFFERENTLY
 from .image_type import ImageTypeReview, review_image_type
 from .manifest import RunManifest
 from .physical_check import undeclared_mask_types
@@ -265,6 +266,7 @@ def check_findings(
             *interval_warnings(times),  # #749
         )
         kind = review_image_type(pre.metadata, review, declared=published_image_type(output))
+    undeclared = _with_clash(found, pre, review, undeclared)
     if write:
         extra = [*undeclared, *chunks]
         path, refused = write_check_report(pre, output, review, extra, left_out(images))
@@ -281,6 +283,23 @@ def check_findings(
         report=path,
         report_refusal=refused,
     )
+
+
+def _with_clash(
+    found: Preflight,
+    pre: Preflight,
+    review: AxisReview | None,
+    said: tuple[ValidationIssue, ...],
+) -> tuple[ValidationIssue, ...]:
+    """Add to ``said`` that no one ``--axes`` fits the images, as the run refuses them.
+
+    A described check leaves this comparison to the description's units (:func:`described`), but
+    without roles to review nothing else would say it.
+    """
+    if review is not None:
+        return said
+    clash = [i for i in found.metadata.issues if i.code == ARRANGED_DIFFERENTLY]
+    return (*said, *(i for i in clash if i not in (*said, *pre.metadata.issues)))
 
 
 def validate_dataset(
