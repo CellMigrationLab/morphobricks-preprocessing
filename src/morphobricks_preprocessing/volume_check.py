@@ -264,6 +264,7 @@ def _tick_off(
     wanted, seen = set(expected), set()
     for position in expected:
         where = _coordinates(mapping, layout, position)
+        plane = blocks = None  # the plane before is let go first: the plan counts one (#798)
         try:
             plane = next(planes)
             blocks = plane.blocks()
@@ -276,8 +277,8 @@ def _tick_off(
             if pictures is not None and plane.t in (None, 0):
                 pictures.add(plane, blocks)
             else:
-                for _ in blocks:
-                    pass
+                for block in blocks:
+                    del block
         except StopIteration:
             break
         except PlaneMemoryError as error:
