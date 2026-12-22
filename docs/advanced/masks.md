@@ -272,6 +272,9 @@ change it.
       most. Correct the light first, or draw your own mask.
     - **Narrow gaps.** Gaps and lumens under 800 pixels count as tissue, and so can narrow empty
       spaces between fibres or cells.
+    - **Lumens darker than the outside glass.** Scanner stray light can make an empty lumen inside the
+      tissue a little darker than the glass around it. It is then kept: on one of our two test
+      slides the whole uterine lumen, 4 to 5 % darker, was kept (about 1 % of the kept area).
     - **Little glass and a white border.** A white border, white filling or glare does no harm while
       the image shows clear glass of its own. Without it, the white is taken as the glass.
 - **How far it was checked.** On hand-drawn areas of nine public images it kept 98 to 99 % of the

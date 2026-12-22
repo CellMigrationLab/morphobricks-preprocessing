@@ -1792,7 +1792,8 @@ pictures). Record: version 3, `white.peak`, `white.pure_white` and `white.otherw
 `(R+G+B)/glass(R+G+B)`, the clean-up steps `fill_gaps_smaller_than_px` and
 `absorb_islands_smaller_than_px`. The lineage's `fractions` keep their five keys: `nuclei` and
 `red_cells` are 0.0, as neither is left out. Limits: a plane with no bare glass takes its palest
-tissue as glass; light that varies by about 8 % or more; narrow gaps. Areas under different rules
+tissue as glass; light that varies by about 8 % or more; narrow gaps; an empty lumen more than
+3.5 % darker than the outside glass is kept. Areas under different rules
 are not comparable.
 
 **Warnings, never refusals.** `warnings` (on `TissueMaskResult`, `TissueMaskPreview`,

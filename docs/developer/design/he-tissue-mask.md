@@ -348,7 +348,11 @@ finder was fixed before they were used, but the 3.5 % was chosen after all nine 
 **Known faults.** In a plane without bare glass the palest tissue is taken as glass: the worst such
 crop (2B_G3) loses 38 points. Uneven light keeps glass: a linear fall of 8 % across the image added 8 to 24
 points to the kept share of four of the nine images (2B_A6, 2B_G3, CMU-1, 2B_E9) and little to the
-others; 15 % fails on most. That is worse than the density limit it replaces (up to 3 points at
+others; 15 % fails on most. **The uterine
+lumen of Hamamatsu-2 is kept whole**: it is empty, but 4.5 % darker (median) and pinker than the
+outside glass, and holds 0.32 % of the image (about 1.3 % of the kept area). A limit of 5 % would
+leave out 61 % of it and one of 7 % 86 %, but at 7 % core 2B_G3 falls from 71 to 56 % kept and the drawn
+tissue from 98.7 to 96.1 %. Under uneven light v3 is worse than the density limit it replaces (up to 3 points at
 8 %), the price of a limit nearer the glass. Gaps and lumens under 800 px count as tissue, and more
 narrow gaps are lost than before (one crop of 2B_H2 is kept to 99 %). Very pale stroma still has
 small holes. Hairs, dust over 200 px and cover-slip dirt are kept (CMU-1), and so would be **pen
