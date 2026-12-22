@@ -33,6 +33,12 @@ QUESTION_WORDS = {
     "unit_channel_untagged": "{subject} is not tagged (Channels)",
     "channel_undeclared": "the label {subject} is used but not declared (Channels)",
     "unit_image_type_unanswered": "the image type of {subject} is not answered (Channels)",
+    "unit_type_not_kept": (
+        "the new image type of {subject} cannot be saved: this experiment was saved with one "
+        "image type for every folder. Your draft is kept. Set the folder back to the earlier "
+        "image type (Channels); if that type was wrong for every folder, describe the images "
+        "again with a new output folder"
+    ),
     "unit_channels_stale": (
         "the tags of {subject} were saved for another image: tag its channels again (Channels)"
     ),

@@ -435,8 +435,11 @@ def missing_confirmations(
     through the confirmed axis roles. With them, a unit whose saved tags are not one per
     channel is ``unit_channels_stale`` (the user retags it) and a unit without a count is
     ``unit_channel_count_unknown``. :func:`.run.draft_file.publish_draft` always gives them.
+
+    A unit that follows the channel list but was answered another image type than the list's is
+    ``unit_type_not_kept``: publishing would write the list's type over the answer (#825).
     """
-    out = list(draft.open_questions())
+    out, given = list(draft.open_questions()), answers.units
     answers = fast_units(draft, answers)
     declared = set(answers.channels)
     undeclared: set[str] = set()
@@ -446,6 +449,9 @@ def missing_confirmations(
         answer = answers.units.get(key)
         if answer is None or not answer.channels:
             out.append(OpenQuestion("unit_channels_missing", " / ".join(key)))
+            continue
+        if key in given and given[key].image_type not in (None, answer.image_type):
+            out.append(OpenQuestion("unit_type_not_kept", " / ".join(key)))
             continue
         count = channel_counts.get(key) if checked else None
         out += _unit_questions(" / ".join(key), answer, count, checked)

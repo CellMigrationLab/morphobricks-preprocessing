@@ -184,3 +184,36 @@ def test_pages_a_refused_folder_back_from_colour_after_a_restart_is_not_tagged(
 def test_colour_to_no_answer_holds_the_unit_back_too():
     review = with_type(_answers(COLOUR), LAYOUT, None).tag_review
     assert review.refused == {KEY: RefusedUnit((), KEY, {})} and not review.confirmed
+
+
+@pytest.mark.parametrize("changed", [step.UNITS[:1], step.UNITS])
+@pytest.mark.parametrize("tag", [False, True])
+def test_step_by_step_a_type_the_saved_list_overrides_stops_the_save(tmp_path, changed, tag):
+    # Issue #825: every folder saved as colour (one channel list, ADR 0006); a folder set to
+    # separate channels was written back as colour while the notebook said "Saved".
+    exp = step.experiment(tmp_path, rgb=lambda key: True)
+    nb = step.opened(*exp, [])
+    step.finish(nb)
+    assert nb.save_experiment()
+    published = (exp[2] / step.DESCRIPTION_FILENAME).read_bytes()
+    nb = step.opened(*exp, [], typed=False)
+    for key in changed:
+        _set_type(nb, key, "channels")
+    if tag:  # labels and a Submit do not make the change savable either
+        set_labels(nb, TAGS)
+        nb.channel_grid.guide.same.value = "yes"
+        step.choose(nb, ("whole", 3), TAGS)
+        assert nb.channel_grid.guide.submit()
+    step.finish(nb)
+    assert not nb.save_experiment()
+    assert "Saved" not in nb.save_status.value
+    said = nb.todo.value
+    assert "the new image type of ctrl / rep1 cannot be saved" in said
+    assert "Set the folder back" in said and "not declared" not in said
+    assert (exp[2] / step.DESCRIPTION_FILENAME).read_bytes() == published
+    draft = answers_from_bytes((exp[2] / DRAFT_FILENAME).read_bytes())
+    assert all(draft.units[key].image_type == "channels" for key in changed)  # kept
+    for key in changed:  # what the message says to do
+        _set_type(nb, key, "rgb")
+    step.finish(nb)
+    assert nb.save_experiment()
