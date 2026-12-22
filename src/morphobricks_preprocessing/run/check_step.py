@@ -14,7 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from ..axes import AxisReview
-from ..axis_review import review_axes
+from ..axis_review import depth_slices, review_axes
 from ..chunk_counts import MissingChunks
 from ..discovery import check_output_folder, default_output_folder
 from ..discovery_report import RunOutcome, build_report, with_left_out
@@ -90,12 +90,17 @@ def stacks_beside_copies(pre: Preflight, review: AxisReview) -> list[ValidationI
     projection = None if pre.conversion is None else pre.conversion.projection
     if projection is None:
         return []
-    slices = {
-        meta.relative_path: role_plane_counts(meta.shape, mapping.roles)["Z"]
-        for meta in pre.metadata.files
-        if (mapping := review.file_mappings.get(meta.relative_path)) is not None
-    }
+    slices = depth_slices(pre.metadata.files, review.file_mappings)
     return stacks_beside_copies_issue(projection.method, slices)
+
+
+def with_copies_refusal(pre: Preflight, review: AxisReview) -> AxisReview:
+    """Return the review with :func:`stacks_beside_copies` in place of the Z-stacks' choice."""
+    refused = stacks_beside_copies(pre, review)
+    if not refused:
+        return review
+    others = [issue for issue in review.issues if issue.code != Z_STACK_CODE]
+    return replace(review, issues=(*refused, *others))
 
 
 def mixed_kinds(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:

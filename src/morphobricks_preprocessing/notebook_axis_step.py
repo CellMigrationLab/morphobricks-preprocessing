@@ -28,6 +28,7 @@ from .notebook_render import (
 )
 from .run import Preflight
 from .validation import plural
+from .z_stack_service import with_copies_refusal
 
 ROLES_HELP = (
     "One box per dimension, in the order stored in the files. Exactly one Y and one X; a "
@@ -53,7 +54,8 @@ class _AxisStep:
         if missing_as_singleton is not None:
             lacking = missing_as_singleton
         keep = self._keeps_stacks()
-        return review_axes(metadata, mapping, missing_as_singleton=lacking, keep_z_stacks=keep)
+        review = review_axes(metadata, mapping, missing_as_singleton=lacking, keep_z_stacks=keep)
+        return review if self.preflight is None else with_copies_refusal(self.preflight, review)
 
     # Step 2 ------------------------------------------------------------------------------
 
@@ -165,6 +167,7 @@ class _AxisStep:
             ],
         )
         self.axis_sizes_slot = widgets.VBox()  # the pixel size card, in the shipped notebook
+        self.z_stacks_slot = widgets.VBox()  # the question about Z-stacks, there too
         self.roles_help = ui.help_text(ROLES_HELP)  # folded into About this step there
 
     def _build_image_type_card(self) -> None:
@@ -227,6 +230,7 @@ class _AxisStep:
             self.preview_card,
             self.convert_card,
             self.axis_sizes_slot,
+            self.z_stacks_slot,  # above the button its question blocks
             self.confirm_button,
             self.confirm_progress,
             self.confirm_blocker,
@@ -384,14 +388,15 @@ class _AxisStep:
             return
         ranges = axis_length_ranges(self.mapping, self.preflight.metadata.files)
         marks = header_marks(self.mapping, self.preflight.metadata.files)
+        lengths = dict(zip(self.mapping.roles, ranges, strict=True))
+        kept = self._keeps_stacks() and lengths.get("Z", (1, 1))[1] > 1
         for index, (note, role, (low, high)) in enumerate(
             zip(self.role_notes, self.mapping.roles, ranges, strict=True)
         ):
-            note.value = (
-                f"<div class='mb-help'>{role_effect(role, low, high)}</div>{marks.get(index, '')}"
-            )
+            effect = role_effect(role, low, high, kept)
+            note.value = f"<div class='mb-help'>{effect}</div>{marks.get(index, '')}"
         counts = plane_count_range(self.mapping, self.preflight.metadata.files)
-        self.plane_summary.value = plane_summary_html(self.mapping, ranges, counts)
+        self.plane_summary.value = plane_summary_html(self.mapping, ranges, counts, kept)
         self._refresh_missing_card(self.preflight)  # before the review reads its answer (#516)
         review = self._axis_review(self.preflight.metadata, self.mapping)
         if review.issues:
