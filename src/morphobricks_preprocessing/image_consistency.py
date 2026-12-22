@@ -84,8 +84,9 @@ def arrangement_issues(files: Sequence[TiffMetadata]) -> list[ValidationIssue]:
                 "dimensions should be read.",
                 minority,
                 "If the missing dimensions simply have one plane in these files (for "
-                "example a single channel), confirm this during axis review. Otherwise "
-                "export the images again with the same dimensions.",
+                "example a single channel), confirm this during axis review (on the "
+                "command line: --missing-as-singleton). Otherwise export "
+                "the images again with the same dimensions.",
             )
         ]
     return [

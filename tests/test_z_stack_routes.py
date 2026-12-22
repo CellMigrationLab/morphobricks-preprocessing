@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+import tifffile
 
 from consumer_tree import manifest_text, write_bundle
 from described_tree import main_described, run_described
@@ -15,6 +16,8 @@ from file_sets import write_ome as write_set
 from morphobricks_preprocessing import AxisMapping, RunMode, preflight, read_manifest
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.consumer_request import ConsumerRequest
+from morphobricks_preprocessing.dataset_describe import FastStatements, describe_dataset
+from morphobricks_preprocessing.dataset_scan import scan_dataset
 from morphobricks_preprocessing.metadata import inspect_image
 from volume_tree import CALIBRATED, write_ome
 
@@ -46,6 +49,7 @@ def test_stacks_beside_projected_copies_are_refused_by_check_as_by_run(
     assert main_described([command, *mixed_copies, *choice]) == 1
     text = said(capsys)
     assert "made with convert --project" in text and STACK in text
+    assert "publish the description again if a folder is left empty" in text
     assert "--exclude" in text and "their own experiment folder" in text
     assert "has not been chosen" not in text
     if command == "check":
@@ -91,6 +95,50 @@ def test_the_command_line_describes_checks_and_runs_stacks(tmp_path, capsys):
     assert main(["run", *where, "--axes", "ZYX", "--keep-z-stacks"]) == 0
 
 
+def test_the_command_line_describes_stacks_and_planes_together(tmp_path, capsys):
+    """Reading a plane image as one depth slice is an answer that describe takes too."""
+    write_ome(tmp_path / "exp/c/r/a.ome.tif", np.ones((5, 16, 16), np.uint16), "ZYX", **CALIBRATED)
+    write_ome(tmp_path / "exp/c/r/b.ome.tif", np.ones((16, 16), np.uint16), "YX", **CALIBRATED)
+    where = [str(tmp_path / "exp"), "--output", str(tmp_path / "out")]
+    publish = ["describe", *where, *STATED, "--confirmed-on", "2026-12-01", "--publish"]
+    assert main(publish) == 1
+    assert "--missing-as-singleton" in said(capsys)
+    assert main([*publish, "--missing-as-singleton"]) == 0
+    text = capsys.readouterr().out
+    assert sum("--missing-as-singleton" in line for line in text.splitlines()) >= 2  # next steps
+    given = [*where, "--keep-z-stacks", "--missing-as-singleton"]
+    assert main(["check", *given]) == 0
+    assert main(["run", *given, "--axes", "ZYX"]) == 0
+    capsys.readouterr()
+    assert main(["describe", *where, "--missing-as-singleton"]) == 1  # never silently ignored
+    assert "--missing-as-singleton would change the published description" in said(capsys)
+
+
+def test_python_statements_take_the_same_answer(tmp_path):
+    write_ome(tmp_path / "exp/c/r/a.ome.tif", np.ones((5, 16, 16), np.uint16), "ZYX")
+    write_ome(tmp_path / "exp/c/r/b.ome.tif", np.ones((16, 16), np.uint16), "YX")
+    scan = scan_dataset(tmp_path / "exp", tmp_path / "out")
+    stated = FastStatements(
+        channels=["NUC"],
+        image_type="channels",
+        comparable=True,
+        confirmed_on="2026-12-01",
+        accept_ids=True,
+    )
+    assert not describe_dataset(scan, stated).ready
+    assert describe_dataset(scan, stated, missing_as_singleton=True).ready
+
+
+def test_an_unclear_missing_axis_is_not_answered_by_describe(tmp_path, capsys):
+    """Two unnamed axes against one: which one is missing cannot be told, so it is refused."""
+    (tmp_path / "exp/c/r").mkdir(parents=True)
+    tifffile.imwrite(tmp_path / "exp/c/r/a.tif", np.ones((2, 5, 16, 16), np.uint16))
+    tifffile.imwrite(tmp_path / "exp/c/r/b.tif", np.ones((5, 16, 16), np.uint16))
+    given = [str(tmp_path / "exp"), "--output", str(tmp_path / "out"), "--missing-as-singleton"]
+    assert main(["describe", *given, *STATED, "--confirmed-on", "2026-12-01", "--publish"]) == 1
+    assert "it is not clear which ones are missing" in said(capsys)
+
+
 COMMANDS = {
     "describe": lambda exp, out, new: [exp, "--output", out],
     "describe --strict": lambda exp, out, new: [exp, "--output", out, "--strict"],
@@ -107,10 +155,13 @@ COMMANDS = {
 }
 
 
+@pytest.mark.parametrize("beside", ["alone", "a plane"])
 @pytest.mark.parametrize("name", COMMANDS)
-def test_no_command_advises_an_option_it_does_not_have(tmp_path, capsys, name):
+def test_no_command_advises_an_option_it_does_not_have(tmp_path, capsys, name, beside):
     exp, out, new = (str(tmp_path / part) for part in ("exp", "out", "new"))
     write_ome(tmp_path / "exp/ctrl/rep1/a.ome.tif", np.ones((5, 16, 16), np.uint16), "ZYX")
+    if beside == "a plane":
+        write_ome(tmp_path / "exp/ctrl/rep1/b.ome.tif", np.ones((16, 16), np.uint16), "YX")
     (tmp_path / "masks").mkdir()
     new = str(tmp_path / "masks") if name == "declare-masks" else new
     command, *options = name.split()
@@ -128,8 +179,9 @@ def test_no_command_advises_an_option_it_does_not_have(tmp_path, capsys, name):
     text = printed.out + printed.err
     with pytest.raises(SystemExit):
         main([command, "--help"])
-    if "--keep-z-stacks" in text.replace("run --keep-z-stacks", ""):
-        assert "--keep-z-stacks" in capsys.readouterr().out
+    options_taken = capsys.readouterr().out
+    for option in ("--keep-z-stacks", "--missing-as-singleton"):
+        assert option not in text or option in options_taken
     assert ("has not been chosen" in text) == (command in ("check", "run"))
 
 
@@ -167,6 +219,47 @@ def test_a_renamed_file_that_holds_its_whole_image_needs_no_other_file(tmp_path)
     write_set(tmp_path / "exp/c/r", images, lambda p, t, z, c: "old.ome.tif", renamed=names)
     (header,) = preflight(tmp_path / "exp").metadata.files
     assert header.read_with_others and header.missing_files == ()
+
+
+def test_a_lone_file_of_the_second_position_names_the_files_of_that_position(tmp_path):
+    names = [[f"p{p}_T{t}.ome.tif" for t in range(2)] for p in range(2)]
+    images = position_images(2, t=2, side=16)
+    others = [names[0][0], names[0][1], names[1][1]]
+    write_set(tmp_path, images, lambda p, t, z, c: names[p][t], skip=others)
+    assert inspect_image(tmp_path / names[1][0]).missing_files == (names[1][1],)
+
+
+@pytest.mark.parametrize("uuids", [True, False])
+def test_a_renamed_incomplete_file_is_not_called_part_of_a_set(tmp_path, uuids):
+    """Its header names one file only, which is the file itself: other planes are just missing."""
+    write_set(
+        tmp_path / "exp/c/r",
+        position_images(z=3, side=16),
+        lambda p, t, z, c: "old.ome.tif",
+        renamed={"old.ome.tif": "new.ome.tif"},
+        uuids=uuids,
+        written=2,
+    )
+    report = preflight(tmp_path / "exp").metadata
+    assert report.files[0].missing_files == ()
+    assert "linked_files_missing" not in {issue.code for issue in report.issues}
+
+
+@pytest.mark.parametrize(
+    "how",
+    [
+        {"renamed": {"a_T0.ome.tif": "new.ome.tif"}},
+        {"renamed": {"a_T0.ome.tif": "A_T0.ome.tif"}, "uuids": False},
+    ],
+    ids=["by its UUID", "by its name in another case"],
+)
+def test_the_file_itself_is_never_named_as_missing(tmp_path, how):
+    """The header knows the file by its UUID, or else by its name in any case."""
+    names = [f"a_T{t}.ome.tif" for t in range(3)]
+    images = position_images(t=3, side=16)
+    write_set(tmp_path, images, lambda p, t, z, c: names[t], skip=names[1:], **how)
+    (path,) = tmp_path.iterdir()
+    assert inspect_image(path).missing_files == tuple(names[1:])
 
 
 def test_only_the_files_that_are_not_there_are_named(tmp_path):

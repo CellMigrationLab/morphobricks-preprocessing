@@ -106,8 +106,9 @@ def stacks_beside_copies_issue(method: str, slices: Mapping[str, int]) -> list[V
             "Z-stacks, never both.",
             stacks,
             "Leave the Z-stacks out of this run with --exclude, as they were left out of the "
-            "projection; or convert again so that every image is projected. To keep the Z-stacks "
-            "as volumes, put the original images in their own experiment folder.",
+            "projection, and publish the description again if a folder is left empty; or convert "
+            "again so that every image is projected. To keep the Z-stacks as volumes, put the "
+            "original images in their own experiment folder.",
         )
     ]
 
