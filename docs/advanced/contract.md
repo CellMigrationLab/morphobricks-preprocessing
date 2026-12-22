@@ -194,7 +194,9 @@ A plane that cannot be read stops the run with `unreadable_planes`, its failure 
 cannot be decoded, named by `t`, `z` and channel), `volume_planes_incomplete` (a plane read twice,
 not in the image or never read: the check needs every plane exactly once) and
 `volume_check_memory` (a plane that cannot be read within the memory limit even in blocks: the
-check is never skipped). The check and its orientation pictures are staged in
+check is never skipped). An axis with one plane and no role is
+read at its only plane, as in a plane image; a longer axis without a role is refused before any
+read. The check and its orientation pictures are staged in
 `.staging/volumes/`, bound to the image's fingerprint (with an OME-Zarr store's file inventory),
 the check's version and the fingerprints of the masks the picture's plane choice read; an
 interrupted run resumes a staged volume only while all of these are unchanged and every picture

@@ -903,7 +903,8 @@ morphobricks-preprocessing convert my_experiment --to my_experiment_max --axes Z
   projection too (`projection_masks_unverified`): a mask not looked at is not taken for 2-D.
   A mask that could only belong to excluded images is ignored.
 - OME-Zarr source images are not projected in this release (`projection_zarr_not_supported`):
-  export TIFF copies of them first, or process the TIFF images separately.
+  export TIFF copies of them first, or process the TIFF images separately. `describe` prints no
+  `convert --project` command when an image is OME-Zarr.
 - One folder holds one method and one slice range (`copy_differs` otherwise).
 - The next commands printed name a new output folder (by default the copy folder's name with
   `_MorphoBricks_Preprocessing`): the projected copies are a different source, so the

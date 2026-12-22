@@ -1516,7 +1516,8 @@ a 2-D copy of every image, with the conversion record, into the output folder
 --project` does (Reference E), and opens the copies as the experiment: they are scanned and checked
 again, a line says what they are copies of, and you confirm their axes and go on. Masks are
 never projected. The original stacks are only read, never changed or deleted, and the record
-lists each one (folder, path, fingerprint, SHA-256, slices used).
+lists each one (folder, path, fingerprint, SHA-256, slices used). Z-stacks stored as OME-Zarr
+cannot be projected: the card says so, and you keep them or export TIFF images.
 When you open the stacks again with the same output folder, the copies written earlier are
 offered (**Continue with the copies written earlier**). Copies whose conversion record cannot
 be used (one written before v0.5.2, of version 3) are not offered, and a line says so and why:

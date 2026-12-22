@@ -44,6 +44,7 @@ from .planes import (
     DEFAULT_MEMORY_LIMIT,
     Plane,
     PlaneLayout,
+    _position,
     format_bytes,
     iter_planes,
     plane_layout,
@@ -268,7 +269,7 @@ def _tick_off(
             plane = next(planes)
             blocks = plane.blocks()
             got = {"t": plane.t, "z": plane.z, "c": plane.c}
-            key = _key(mapping, layout, got, where)
+            key = _key(mapping, layout, got)
             if key in seen or key not in wanted:
                 why = "was read twice" if key in seen else "is not a plane of the image"
                 raise VolumeCheckError(PLANES_INCOMPLETE, f"{_where(path, got)} {why}.", **got)
@@ -303,22 +304,19 @@ def _tick_off(
     return len(seen)
 
 
-def _key(mapping: AxisMapping, layout: PlaneLayout, got: dict, where: dict) -> tuple[int, ...]:
-    """Return the position of a plane read, from its coordinates (``where`` for other axes)."""
-    skipped = {mapping.index_of("Y"), mapping.index_of("X")}
-    roles = {mapping.index_of(r): r.lower() for r in "TZC" if mapping.index_of(r) is not None}
-    key = []
-    for d in range(len(layout.shape)):
-        if d in skipped:
-            continue
-        if d in roles:
-            value = got[roles[d]]
-            key.append(-1 if value is None else int(value))
-        else:
-            raise VolumeCheckError(
-                PLANES_INCOMPLETE, f"dimension {d} has no T, Z or C role", **where
-            )
-    return tuple(key)
+def _key(mapping: AxisMapping, layout: PlaneLayout, got: dict) -> tuple[int, ...] | None:
+    """Return the position of a plane read, from its coordinates (None: not one of the image).
+
+    An axis without a role has one plane (a longer one is refused before any read,
+    :func:`.planes.plane_layout`) and is taken at index 0, by the plane readers' own function.
+    """
+    if any(got[role.lower()] is None for role in "TZC" if mapping.index_of(role) is not None):
+        return None
+    try:
+        position = _position(layout, mapping, {role: got[role.lower()] for role in "TZC"})
+    except IndexError:
+        return None
+    return tuple(position[d] for d in sorted(position))
 
 
 def check_volume(

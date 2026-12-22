@@ -6,6 +6,8 @@ Found by the real-volume rehearsal of the Z-stack plan (step Z3, rows 3, 5 and 1
 from __future__ import annotations
 
 import shlex
+from argparse import Namespace
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -17,14 +19,20 @@ from file_sets import position_images
 from file_sets import write_ome as write_set
 from morphobricks_preprocessing import AxisMapping, RunMode, preflight, read_manifest
 from morphobricks_preprocessing.cli import main
+from morphobricks_preprocessing.cli_describe import _z_stack_steps
 from morphobricks_preprocessing.consumer_request import ConsumerRequest
-from morphobricks_preprocessing.dataset_describe import FastStatements, describe_dataset
+from morphobricks_preprocessing.dataset_describe import (
+    DatasetDescription,
+    FastStatements,
+    describe_dataset,
+)
 from morphobricks_preprocessing.dataset_scan import scan_dataset
 from morphobricks_preprocessing.metadata import inspect_image
 from morphobricks_preprocessing.notebook_projection import copies_folder
 from morphobricks_preprocessing.projection import Projection
 from morphobricks_preprocessing.z_stack_service import copy_folders
 from volume_tree import CALIBRATED, write_ome
+from zarr_tree import write_ngff
 
 STACK, COPY = "stack/r1/a.ome.tif", "projected/r1/a.ome.tif"
 CLASH = "projected_copies_with_stacks"
@@ -359,3 +367,36 @@ def test_the_printed_copy_folders_are_the_notebooks(tmp_path):
     """So the notebook finds copies that the command line made."""
     found = copy_folders(tmp_path)
     assert found == {method: copies_folder(tmp_path, Projection(method)) for method in found}
+
+
+@pytest.mark.parametrize("beside", [False, True], ids=["alone", "beside a TIFF"])
+def test_no_projection_is_printed_for_ome_zarr_images(tmp_path, capsys, beside):
+    """OME-Zarr images cannot be projected, so the commands would stop (``convert``'s rule)."""
+    write_ngff(tmp_path / "exp/c/r/a.ome.zarr", np.ones((5, 16, 16), np.uint16), "zyx")
+    if beside:
+        stack = np.ones((5, 16, 16), np.uint16)
+        write_ome(tmp_path / "exp/c/r/b.ome.tif", stack, "ZYX", **CALIBRATED)
+    where = [str(tmp_path / "exp"), "--output", str(tmp_path / "out")]
+    stated = [*STATED, "--confirmed-on", "2026-12-01", "--publish"]
+    assert main(["describe", *where, *stated]) == 0
+    out = capsys.readouterr().out
+    check, run = printed(out)
+    assert "Making 2-D copies needs TIFF images, and 1 image here is OME-Zarr" in out
+    assert "--project" not in out and "Choose what to do" not in out  # one way is left
+    assert main(check) == 0 and main(run) == 0
+
+
+def test_projection_is_printed_when_the_ome_zarr_images_are_left_out(tmp_path):
+    stack = np.ones((5, 16, 16), np.uint16)
+    write_ngff(tmp_path / "exp/c/r/a.ome.zarr", stack, "zyx")
+    write_ome(tmp_path / "exp/c/r/b.ome.tif", stack, "ZYX", **CALIBRATED)
+    scan = scan_dataset(tmp_path / "exp", tmp_path / "out", exclude=["c/r/a.ome.zarr"])
+    args = Namespace(experiment="exp", output="out")
+    for given, found in ((scan.excluded, 3), ((), 0)):
+        result = DatasetDescription(
+            replace(scan, excluded=given),
+            has_z_stacks=True,
+            suggested_axes=AxisMapping("ZYX", "ZYX"),
+        )
+        lines = _z_stack_steps(args, list(given), result, "exp")
+        assert sum("--project" in line for line in lines) == found

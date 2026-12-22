@@ -47,7 +47,7 @@ from .notebook_z_stacks import INTRO as Z_INTRO
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, ZARR_COPY_SUFFIX
 from .projection import COPY_FOLDER_PREFIX, METHODS, Projection
 from .validation import plural
-from .z_stack_service import PROJECTED_WITH_STACKS, common_slices
+from .z_stack_service import PROJECTED_WITH_STACKS, common_slices, why_no_copies
 
 CHOOSE = "— choose a method —"
 METHOD_OPTIONS = [
@@ -125,6 +125,9 @@ def _projected_trees(output: Path) -> list[tuple[Path, ConversionRecord | Except
         if read is not None:
             trees.append((record_file.parent, read[0]))
     return trees
+
+
+ZARR_HELP = "Choose Keep the 3-D stacks above, or export TIFF images and open their folder instead"
 
 
 class _ProjectionCard(_ZStackChoice):
@@ -260,11 +263,24 @@ class _ProjectionCard(_ZStackChoice):
         self.projection_method.value = ""
         self._z_slices = 0  # the slices are set again to the whole stack below
 
+    def _no_copies(self) -> str | None:
+        """Return why no projected copies of these images can be made, or None when they can."""
+        pre = self.preflight
+        return why_no_copies(
+            Path(pre.discovery.root), (meta.relative_path for meta in pre.metadata.files)
+        )
+
     def _projection_changed(self) -> None:
         """Say where the copies go and what still stops the click; clear an earlier look."""
         if getattr(self, "projection_card", None) is None or self.preflight is None:
             return
         self.projection_tiles.children, self.projection_caption.value = [], ""
+        stopped = self._no_copies()
+        if stopped is not None:  # said before the click, which would be refused
+            self.projection_button.disabled = self.projection_look.disabled = True
+            self.projection_blocker.value = blocked_line([f"{stopped}. {ZARR_HELP}"])
+            self.projection_where.value = ""
+            return
         reasons: list[str] = []
         chosen = None
         try:

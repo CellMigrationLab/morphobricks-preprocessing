@@ -81,9 +81,9 @@ def z_stack_issues(slices: Mapping[str, int]) -> list[ValidationIssue]:
             "Keep the 3-D stacks for tools that analyse volumes: choose it on the notebook's "
             "Axes step, or check and run with --keep-z-stacks (RunMode(keep_z_stacks=True) in "
             "Python). "
-            "Or make 2-D projected copies: convert EXPERIMENT --to FOLDER --axes ROLES "
-            "--project max|mean|sum (the originals are only read), then run on the copies. "
-            "Or exclude these images.",
+            "Or make 2-D projected copies (TIFF images only): convert EXPERIMENT "
+            "--to FOLDER --axes ROLES --project max|mean|sum (the originals are only read), "
+            "then run on the copies. Or exclude these images.",
         )
     ]
 

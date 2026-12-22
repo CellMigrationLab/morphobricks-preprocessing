@@ -352,7 +352,7 @@ class _StepsFlow(
             blockers[0] = (
                 "the images are Z-stacks: choose a projection under Z-stacks above and "
                 "continue with the projected copies"
-                if self.z_choice.value == FLATTEN
+                if self.z_choice.value == FLATTEN and self._no_copies() is None
                 else "the images are Z-stacks: choose under Z-stacks above to keep them or to "
                 "make flat copies"
             )
