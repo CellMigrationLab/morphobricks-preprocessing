@@ -362,6 +362,17 @@ def test_an_experiment_that_changed_since_its_run_is_refused(tmp_path):
     assert _refused(out, tmp_path / "field").code == "experiment_changed"
 
 
+def test_a_recorded_image_needs_no_other_to_be_registered(tmp_path):
+    """The only unchanged image has nothing to be compared with, but it passed the run."""
+    root, out = _experiment(tmp_path)
+    image, *others = sorted(p.relative_to(root).as_posix() for p in root.rglob("*.tif"))
+    for other in others:
+        os.utime(root / other, ns=(1, 1))
+    assert _register(out, tmp_path / "field", image).run.written
+    os.utime(root / image, ns=(1, 1))  # not the image that passed
+    assert _refused(out, tmp_path / "other", image).code == "experiment_changed"
+
+
 @pytest.mark.parametrize("empty", [slice(None), 1])
 def test_planes_of_only_zeros_need_your_statement(tmp_path, empty):
     root, out = _experiment(tmp_path)

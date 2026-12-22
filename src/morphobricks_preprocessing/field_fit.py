@@ -15,7 +15,7 @@ from .axes import AxisMapping
 from .axis_review import review_axes
 from .dataset_check import taken_over
 from .discovery import discover_experiment
-from .manifest import RunManifest
+from .manifest import FileEntry, RunManifest
 from .planes import Plane, iter_planes
 from .run import preflight
 from .run.description_run import RunDescription, check_description
@@ -24,10 +24,18 @@ from .validation import ValidationIssue, error
 
 
 def _neighbour(root: Path, recorded: RunManifest, image: str) -> str | None:
-    """Return a recorded image that is unchanged, of the new image's folder if there is one."""
+    """Return a recorded image that is unchanged, of the image's folder if there is one.
+
+    The image itself comes last: recorded and unchanged, it has passed the whole run.
+    """
     folder = image.rpartition("/")[0]
-    others = (entry for entry in recorded.files if entry.relative_path != image)
-    for entry in sorted(others, key=lambda e: e.relative_path.rpartition("/")[0] != folder):
+
+    def distance(entry: FileEntry) -> tuple[bool, bool]:
+        """Order the image itself last, and the images of its folder first."""
+        path = entry.relative_path
+        return path == image, path.rpartition("/")[0] != folder
+
+    for entry in sorted(recorded.files, key=distance):
         try:
             found = (root / entry.relative_path).stat()
         except OSError:
