@@ -187,6 +187,12 @@ def _basis() -> np.ndarray:
 _BASIS = _basis()
 
 
+def _spread(values: np.ndarray) -> float:
+    """Return the usual spread of ``values``: the interquartile range as a normal curve's SD."""
+    low, high = np.quantile(values, [0.25, 0.75])
+    return float(high - low) / 1.349
+
+
 def _split(pattern: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Return the log pattern's smooth surface and its local part (3 x 3 tile means)."""
     log = np.log(pattern)
@@ -196,7 +202,7 @@ def _split(pattern: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         solved = np.linalg.solve(basis.T @ basis, basis.T @ flat[kept])
         rest = flat - _BASIS @ solved
         inside = rest[kept]
-        spread = max(1.4826 * float(np.median(np.abs(inside - np.median(inside)))), 0.004)
+        spread = max(_spread(inside), 0.004)
         now = (rest > -2.5 * spread) & (rest < 4 * spread)
         if np.array_equal(now, kept) or np.count_nonzero(now) < flat.size // 4:
             break
@@ -237,7 +243,7 @@ def measure(grids: np.ndarray) -> tuple[dict, np.ndarray | None]:
         return {"status": NOT_ASSESSED, "reason": NO_LIGHT}, None
     found = [_split(part) for part in parts]
     local = np.stack([rest for _, rest in found])
-    apart = 1.4826 * float(np.median(np.abs(local[1] - local[2]))) / 2
+    apart = _spread(local[1] - local[2]) / 2
     edge = max(-float(np.log(1 - SHADOW_DEPTH)), NOISE_FACTOR * apart)
     dark, bright = _largest((local < -edge).all(axis=0)), _largest((local > edge).all(axis=0))
     if bright.mean() > FIXED_BRIGHT_AREA:

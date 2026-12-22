@@ -63,7 +63,7 @@ is not.
 | --- | --- | --- |
 | 2021_04_26 | none | 0.44 to 0.53 |
 | 2021_06_07 | RNA 24 %, AGP 26 %, Mito 35 % darker | 0.42 to 0.53 |
-| 2021_07_26 | DNA 29 %, ER 30 %, RNA 37 %, AGP 48 %, Mito 61 % darker | 0.42 to 0.52 |
+| 2021_07_26 | DNA 29 %, ER 29 %, RNA 37 %, AGP 48 %, Mito 61 % darker | 0.42 to 0.52 |
 
 In 2021_06_07 the shadow is also in ER, 17 % darker, but there it stays below the limit that the
 disagreement of the halves sets (11.5 %, over too small an area), and in DNA it is too weak.
