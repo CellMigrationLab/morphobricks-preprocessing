@@ -20,6 +20,7 @@ from ..discovery import check_output_folder, default_output_folder
 from ..discovery_report import RunOutcome, build_report, with_left_out
 from ..image_names import position_id
 from ..manifest_checks import CheckedImage, compute_checks, mixed_text
+from ..projection_issues import stacks_beside_copies_issue
 from ..size_checks import Z_STACK_CODE, role_plane_counts
 from ..validation import ValidationIssue, warning
 from .lock import OutputLockedError, lock_issue, output_lock
@@ -72,6 +73,8 @@ def suggested_review(
         missing_as_singleton=missing_as_singleton,
         keep_z_stacks=keep_z_stacks,
     )
+    if not keep_z_stacks and stacks_beside_copies(pre, review):  # keeping them is no way out
+        return suggested_review(pre, missing_as_singleton=missing_as_singleton, keep_z_stacks=True)
     fitted = fit_calibration(pre, review)[0]
     found = fitted.metadata.issues
     if not any(issue.code == MISSING_AXES for issue in found):
@@ -82,11 +85,27 @@ def suggested_review(
     return replace(fitted, metadata=replace(fitted.metadata, issues=tuple(issues))), review
 
 
+def stacks_beside_copies(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:
+    """Refuse Z-stacks in a tree of projected copies, by the reviewed roles (ADR 0010 VZ32)."""
+    projection = None if pre.conversion is None else pre.conversion.projection
+    if projection is None:
+        return []
+    slices = {
+        meta.relative_path: role_plane_counts(meta.shape, mapping.roles)["Z"]
+        for meta in pre.metadata.files
+        if (mapping := review.file_mappings.get(meta.relative_path)) is not None
+    }
+    return stacks_beside_copies_issue(projection.method, slices)
+
+
 def mixed_kinds(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:
     """Warn of volumes and plane images together, by the reviewed roles (ADR 0010 VZ31).
 
-    The places are named by their folders; the run names them by the description's IDs.
+    The places are named by their folders; the run names them by the description's IDs. In a
+    tree of projected copies, which cannot hold volumes, the refusal instead.
     """
+    if refused := stacks_beside_copies(pre, review):
+        return refused
     folders = {image: leaf.labels for leaf in pre.discovery.leaves for image in leaf.images}
     found = []
     for meta in pre.metadata.files:

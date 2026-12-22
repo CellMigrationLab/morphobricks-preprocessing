@@ -3,7 +3,8 @@
 The run makes them in its one read of every plane (:mod:`.volume_pictures`) and gives them to
 its page here (:func:`run_pictures`), within the page's own limits
 (:mod:`.report_page_pictures`): one Z-stack per condition first, then the others by path, each
-with all its pictures or none. A picture over its size is reduced again, for display only.
+with all its pictures or none. The more pictures there are, the smaller each may be
+(:func:`_share`); one over its size is reduced again, for display only.
 
 The mask step writes the page again without a run. Reading every plane again for a picture is
 not worth it, and the pictures are in no output file but the page: :func:`kept_pictures` takes
@@ -45,6 +46,10 @@ from .report_page_model import (
 )
 from .volume_pictures import MIDDLE, NEAREST_MASK
 
+LEAST_PNG = 20_000
+"""Bytes one picture keeps when room is shared by every Z-stack: smaller, it shows little."""
+LEAST_FIRST_PNG = 6_000
+"""The same for one Z-stack of each condition, so that no condition goes without for its size."""
 LEFT_OUT = "not shown: over the page's limits for pictures"
 GONE = (
     "The pictures of the Z-stacks were made during the run, and the page that held them is not in "
@@ -76,6 +81,18 @@ def _order(files: Iterable[FileEntry]) -> list[FileEntry]:
     return leading + [f for f in stacks if f not in leading]
 
 
+def _share(ordered: list[FileEntry], first: int, found: Mapping, room: int) -> int:
+    """Return the bytes one picture may take, so that as many Z-stacks as possible have theirs.
+
+    An equal share of ``room`` for every picture, but no less than :data:`LEAST_PNG`; and never
+    so much that the ``first`` Z-stacks (one per condition) do not all fit.
+    """
+    counts = [len(v.pictures) if (v := found.get(f.relative_path)) else 0 for f in ordered]
+    everyone, leading = max(1, sum(counts)), max(1, sum(counts[:first]))
+    fair = max(room // everyone, min(LEAST_PNG, room // leading))
+    return max(fair, LEAST_FIRST_PNG)
+
+
 def run_pictures(
     inputs: PageInputs, found: Mapping[str, RunVolume], limits: tuple[int, int]
 ) -> PageInputs:
@@ -88,7 +105,9 @@ def run_pictures(
     paths = _mask_paths(inputs)
     listed: list[StackPicture] = []
     pictures, left_out, parts = dict(inputs.pictures), {}, {}
-    for number, entry in enumerate(_order(inputs.manifest.files)):
+    ordered = _order(inputs.manifest.files)
+    each = min(each, _share(ordered, len({f.labels[0] for f in ordered}), found, room))
+    for number, entry in enumerate(ordered):
         path, volume = entry.relative_path, found.get(entry.relative_path)
         if volume is not None and (chunks := volume.evidence.get("chunks")):
             parts[path] = _stored(chunks)

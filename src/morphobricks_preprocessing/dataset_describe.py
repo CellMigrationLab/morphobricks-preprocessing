@@ -249,7 +249,8 @@ def tagged_headers(scan: DatasetScan, draft: Draft) -> tuple:
     """
     key = tagged_unit(draft)
     images = [image for image in scan.discovery.images if image not in scan.excluded]
-    inspected = inspect_images(scan.discovery.root, images)
+    # Describing asks for no choice about Z-stacks: the run does (ADR 0010 VZ1, VZ32).
+    inspected = inspect_images(scan.discovery.root, images, allow_z=True)
     units = {image: leaf.labels for leaf in scan.discovery.leaves for image in leaf.images}
     tagged = next(
         (m for m in inspected.files if key is not None and units.get(m.relative_path) == key),

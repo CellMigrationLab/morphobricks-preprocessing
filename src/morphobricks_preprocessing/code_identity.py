@@ -31,7 +31,7 @@ from importlib import metadata
 from pathlib import Path
 from types import ModuleType
 
-from .lineage_schema import IDENTITY_KEYS
+from .lineage_schema import EDITABLE_INSTALL, IDENTITY_KEYS, RECORD_MISSING
 
 EXECUTABLE_SUFFIXES = (".py", ".so", ".pyd")
 """The files of an import package that run as code (Python sources and extension modules)."""
@@ -109,10 +109,10 @@ def _first_failure(
     """Return the reason of the first failed check (1)-(5), or None when all pass."""
     info = _direct_url(dist).get("dir_info")
     if isinstance(info, dict) and info.get("editable") is True:
-        return "editable install"
+        return EDITABLE_INSTALL
     files = dist.files if record_bytes is not None else None
     if files is None:
-        return "RECORD missing"
+        return RECORD_MISSING
     hashed: dict[str, str] = {}
     for item in files:
         if item.hash is None:
