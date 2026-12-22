@@ -21,6 +21,7 @@ from morphobricks_preprocessing import report_page_more as more
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.image_type import RGB
+from morphobricks_preprocessing.inspection_display import box_grid, read_labels, read_labels_on
 from morphobricks_preprocessing.report_page_design import picture_html, repeats_question
 from morphobricks_preprocessing.report_page_mask_shots import (
     FIELDS,
@@ -158,20 +159,59 @@ def test_most_images_are_read_in_the_channel_of_their_mask_only(run, inputs, mon
     monkeypatch.setattr(pictures, "RUN_IMAGES", 1)
     reading = pictures._Reader.read
     monkeypatch.setattr(
-        pictures._Reader, "read", lambda r, s, *a: read.append(s) or reading(r, s, *a)
+        pictures._Reader, "read", lambda r, s, *a, **k: read.append(s) or reading(r, s, *a, **k)
     )
     found = pictures.read_follows(inputs, folder / "exp", step.masks)
     first, second = inputs.manifest.files[0].channel_ids
     paths = sorted(f.relative_path for f in inputs.manifest.files)
-    sampled = [s.path for s in read if s.channels == (first, second)]
-    # the sample, then again in every channel only the image its mask does not follow
-    assert sampled == [paths[0], WRONG] and len(read) == len(paths) + 1
+    # the sample in every channel, the others in one; the rest only of the image its mask does not
+    # follow, and no image twice in one channel
+    others = [(p, (second,)) for p in paths[1:]]
+    assert sorted((s.path, s.channels) for s in read) == sorted(
+        [(paths[0], (first, second)), *others, (WRONG, (first,))]
+    )
     assert [i.path for i in found.astray()] == [i.path for i in whole.astray()] == [WRONG]
     assert (found.images, found.compared) == (4, 4) and found.channel(
         "Nuclei", (first, second)
     ) == (second)
     by_path = {i.path: i for i in whole.found}
     assert all(i.channels[second] == by_path[i.path].channels[second] for i in found.found)
+
+
+@pytest.mark.parametrize(("sparse", "side"), [(False, 16), (True, 32)])
+def test_a_mask_of_few_pixels_is_compared_on_a_finer_plane_read_once(
+    run, inputs, monkeypatch, sparse, side
+):
+    folder, planes = run[0], []
+    step = prepare_mask_step(folder / "exp", folder / "out")
+    monkeypatch.setattr(pictures, "FOLLOW_SIDE", 16)
+    monkeypatch.setattr(pictures, "SPARSE_SIDE", 32)
+    monkeypatch.setattr(pictures, "LEAST", 1000 if sparse else 1)
+    reading, ranked = pictures._Reader._channels, pictures.ranked
+    opened = []
+    monkeypatch.setattr(
+        pictures._Reader, "_channels", lambda r, p, *a: opened.append(p) or reading(r, p, *a)
+    )
+    monkeypatch.setattr(pictures, "ranked", lambda v: planes.append(max(v.shape)) or ranked(v))
+    pictures.read_follows(inputs, folder / "exp", step.masks)
+    assert set(planes) == {side}
+    assert len(opened) == len(set(opened)) == len(inputs.manifest.files)
+
+
+def test_labels_on_two_grids_are_the_same_as_read_for_each():
+    labels = np.arange(47 * 31).reshape(47, 31)
+    box = (3, 47, 2, 31)
+
+    def read(b):
+        return labels[b[0] : b[1], b[2] : b[3]]
+
+    grids = [box_grid(box, side) for side in (9, 15)]
+    assert [g.factor for g in grids] == [5, 3]
+    for rows in (1, 7, 100):
+        both = read_labels_on(read, box, grids, rows)
+        for on, grid in zip(both, grids, strict=True):
+            assert np.array_equal(on, labels[3:, 2:][:: grid.factor, :: grid.factor])
+            assert np.array_equal(on, read_labels(read, box, grid, rows)) and on.shape == grid.shape
 
 
 def test_a_run_compares_few_images_and_the_mask_step_all(run, inputs):

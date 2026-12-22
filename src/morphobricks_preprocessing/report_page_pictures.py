@@ -29,7 +29,7 @@ from .inspection_display import (
     ShownChannel,
     box_grid,
     draw,
-    read_labels,
+    read_labels_on,
     read_shown,
     shared_limits,
 )
@@ -172,8 +172,12 @@ class _Reader:
             if f.get("image")
         }
 
-    def read(self, shot: Shot, least: int = 1) -> _Read:
-        """Return a shot's channels and its masks' labels, reduced at least ``least`` times."""
+    def read(self, shot: Shot, least: int = 1, sparse: int | None = None) -> _Read:
+        """Return a shot's channels and its masks' labels, reduced at least ``least`` times.
+
+        ``sparse`` is the side used in place of the shot's when a mask has few pixels at that one.
+        The masks are read first, once for both sides, so that the image is opened once.
+        """
         entry = self.entries[shot.path]
         path, recorded = self.root / entry.relative_path, Fingerprint.recorded(entry)
         self._same(entry, path, recorded, "changed since the run read it")
@@ -186,9 +190,14 @@ class _Reader:
         box = _part(shot, height, width)
         ids = list(entry.channel_ids)
         wanted = [ids.index(c) for c in shot.channels]
-        place = _Place(wanted, z, t, box, box_grid(box, shot.side, least))
+        sides = (shot.side,) if sparse is None else (shot.side, sparse)
+        grids = [box_grid(box, side, least) for side in sides]
+        place = _Place(wanted, z, t, box, grids[0])
+        found = [self._labels(shot, m.path, place, grids) for m in shot.masks]
+        few = any(0 < np.count_nonzero(on[0]) < LEAST for on in found)
+        used = -1 if few else 0
+        place, labels = replace(place, grid=grids[used]), [on[used] for on in found]
         channels = self._channels(path, mapping, place, layout.dtype.itemsize)
-        labels = [self._labels(shot, m.path, place) for m in shot.masks]
         self._same(entry, path, recorded, "changed while it was read")
         where = [f"{n} {i + 1}" for n, i in (("slice", z), ("time point", t)) if i is not None]
         size = pixel_micrometres(entry)
@@ -248,8 +257,10 @@ class _Reader:
         if self.verify and current_content(path, self.memo) != entry.content_sha256:
             raise _Refused(f"its content {why}")
 
-    def _labels(self, shot: Shot, path: str, place: _Place) -> np.ndarray:
-        """Return one mask's labels on the picture's own pixels (never interpolated)."""
+    def _labels(
+        self, shot: Shot, path: str, place: _Place, grids: Sequence[Grid]
+    ) -> list[np.ndarray]:
+        """Return one mask's labels on the pixels of each grid (never interpolated)."""
         mask: MaskFile | None = self.mask_files.get((shot.path, path))
         if mask is None or self.masks is None:
             raise _Refused("its mask is not among the masks the run recorded")
@@ -274,7 +285,7 @@ class _Reader:
                 check_labels(found, f"the mask {mask.path}")
                 return found
 
-            labels = read_labels(read, place.box, place.grid, rows)
+            labels = read_labels_on(read, place.box, grids, rows)
         if mask_fingerprint(mask, folder, self.root) != recorded:
             raise _Refused("its mask changed while it was read")
         return labels
@@ -411,30 +422,42 @@ def read_follows(
 def _followed_where_known(reader: _Reader, known: Follows, shot: Shot) -> list[ImageFollow]:
     """Return what each mask of one image follows, read in the channels ``known`` names.
 
-    In every channel when a mask has none there, or does not follow its own in this image.
+    In every channel when a mask has none there, or does not follow its own in this image: only
+    then is the image opened a second time, for its other channels.
     """
     own = {m.mask_id: known.channel(m.mask_id, shot.channels) for m in shot.masks}
     if None in own.values():
         return _followed(reader, shot)
-    kept = tuple(c for c in shot.channels if c in own.values())
-    found = _followed(reader, replace(shot, channels=kept))
-    weak = any(own[f.mask_id] not in f.channels or
-               abs(f.channels[own[f.mask_id]].value) < NONE for f in found)  # fmt: skip
-    return _followed(reader, shot) if weak and kept != shot.channels else found
+    kept = replace(shot, channels=tuple(c for c in shot.channels if c in own.values()))
+    try:
+        read = reader.read(kept, sparse=SPARSE_SIDE)
+        found = _compared(kept, read)
+        weak = any(own[f.mask_id] not in f.channels or
+                   abs(f.channels[own[f.mask_id]].value) < NONE for f in found)  # fmt: skip
+        if not weak or kept.channels == shot.channels:
+            return found
+        others = tuple(c for c in shot.channels if c not in kept.channels)
+        least = read.channels[0].reduced.grid.factor
+        more = reader.read(replace(shot, channels=others, masks=(), side=SPARSE_SIDE), least)
+    except Exception:  # noqa: BLE001 (any reader's error leaves one image out)
+        return []
+    both = replace(shot, channels=(*kept.channels, *others))
+    return _compared(both, replace(read, channels=(*read.channels, *more.channels)))
 
 
 def _followed(reader: _Reader, shot: Shot) -> list[ImageFollow]:
     """Return what each mask of one image follows; empty when it cannot be read or compared."""
     try:
-        read = reader.read(shot)
-        few = any(0 < np.count_nonzero(labels) < LEAST for labels in read.labels)
-        if few and shot.side < SPARSE_SIDE:
-            read = reader.read(replace(shot, side=SPARSE_SIDE))
+        return _compared(shot, reader.read(shot, sparse=SPARSE_SIDE))
     except Exception:  # noqa: BLE001 (any reader's error leaves one image out)
         return []
-    found = []
+
+
+def _compared(shot: Shot, read: _Read) -> list[ImageFollow]:
+    """Return what each mask of one image follows, from its channels and labels as read."""
     values = {n: _defined(c) for n, c in zip(shot.channels, read.channels, strict=True)}
     ranks = {name: ranked(v) for name, v in values.items()}
+    found = []
     for mask, labels in zip(shot.masks, read.labels, strict=True):
         inside = labels != 0
         channels = {
