@@ -275,6 +275,8 @@ statements = mp.FastStatements(
 registered = mp.register_dataset(mp.scan_dataset("my_zstacks"), statements)
 if not registered.published:
     raise SystemExit(f"Not published: {registered.blockers} {registered.issues}")
+if not mp.validate_dataset("my_zstacks", keep_z_stacks=True).ok:
+    raise SystemExit("Fix the errors of the check report, then check again.")
 plan = mp.plan_preprocessing("my_zstacks", keep_z_stacks=True)  # your choice, recorded
 if not plan.ready:
     raise SystemExit("; ".join(plan.problems))
