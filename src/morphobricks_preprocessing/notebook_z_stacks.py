@@ -34,9 +34,9 @@ CHOICES = [
     ("Make flat (2-D) copies, for tools that analyse planes", FLATTEN),
 ]
 INTRO = (
-    "These images are Z-stacks (3-D). Most MorphoBricks tools analyse flat planes; some analyse "
-    "volumes. Choose what fits your next step. Nothing is chosen for you, and your images are "
-    "only read either way."
+    "These images are Z-stacks (3-D). Few MorphoBricks tools take Z-stacks; the others refuse a "
+    "run that holds them. Choose what fits your next step. Nothing is chosen for you, and your "
+    "images are only read either way."
 )
 KEPT_MEANS = (
     "Every plane is read once, to check that the files open. Histograms, normalization and "

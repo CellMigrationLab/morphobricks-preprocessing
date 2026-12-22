@@ -70,6 +70,7 @@ from .printed_commands import by_hand_lines, quote_word
 from .report import format_issues
 from .run.description_file import PublicationRefused
 from .validation import has_errors
+from .z_stack_service import copy_folders
 
 FAST_HINT = (
     "\nFast mode is the default for a new description (one channel list for the experiment, "
@@ -151,11 +152,15 @@ PUBLISHED_NOTE = (
 
 
 Z_CHOICE = (
-    "Some images are Z-stacks (3-D), and you choose what to do with them. The commands below "
-    "keep them as 3-D volumes, for tools that analyse volumes. To make 2-D copies instead, use "
-    "convert with --project max, mean or sum, then describe and run the copies."
+    "Some images are Z-stacks (3-D). Choose what to do with them; nothing is chosen for you.",
+    "To keep the 3-D stacks, for tools that analyse volumes:",
+    "To make 2-D copies first, run one of these (there is no default method; choose the one that "
+    "fits your analysis):",
+    "Then describe the copies as a new experiment: convert prints the commands.",
 )
-"""Said before the next commands when the published images hold Z-stacks."""
+"""The words around the next commands when the published images hold Z-stacks (ADR 0010 VZ32)."""
+HEADER_ROLES = "The --axes roles are those the image headers suggest: review them first."
+UNKNOWN_ROLES = "Replace ROLES with the roles of the images' stored dimensions, for example ZYX."
 
 
 def describe_command(args: argparse.Namespace) -> int:
@@ -302,7 +307,7 @@ def describe_fast(
         return 0
     if not _fast_published(result, refused):
         return 1
-    print("\n".join(next_steps(args, list(scan.excluded), z_stacks=result.has_z_stacks)))
+    print("\n".join(next_steps(args, list(scan.excluded), result)))
     return 0
 
 
@@ -344,25 +349,54 @@ def _fast_published(result: DatasetDescription | None, refused: Exception | None
 
 
 def next_steps(
-    args: argparse.Namespace, excluded: list[str], *, z_stacks: bool = False
+    args: argparse.Namespace, excluded: list[str], result: DatasetDescription
 ) -> list[str]:
     """Return the check and run commands after a publication (review P1.2), paths quoted.
 
     The experiment folder is the one given; ``--output`` and ``--exclude`` are kept when given.
-    ``z_stacks``: the commands keep the Z-stacks, and the other choice is said (ADR 0010 VZ32).
+    Z-stacks have both answers instead (:func:`_z_stack_steps`).
     """
     options = f" --output {quote_word(args.output)}" if args.output else ""
     options += "".join(f" --exclude {quote_word(path)}" for path in excluded)
     options += " --missing-as-singleton" if args.missing_as_singleton else ""
-    options += " --keep-z-stacks" if z_stacks else ""
     experiment = quote_word(args.experiment)
+    if result.has_z_stacks:
+        return _z_stack_steps(args, excluded, result, f"{experiment}{options}")
     return [
-        *([Z_CHOICE] if z_stacks else []),
         "Next, check the experiment and run preprocessing:",
         f"  morphobricks-preprocessing check {experiment}{options}",
         f"  morphobricks-preprocessing run {experiment}{options}",
         "If check suggests an --axes value, review it and give it to run.",
         *by_hand_lines(args.experiment, args.output or "", *excluded),
+    ]
+
+
+def _z_stack_steps(
+    args: argparse.Namespace, excluded: list[str], result: DatasetDescription, given: str
+) -> list[str]:
+    """Return the commands that keep the Z-stacks and those that project them, neither chosen.
+
+    ``given``: the experiment and the options every command keeps. The copies go where the
+    notebook puts them, one folder per method.
+    """
+    intro, keep, project, after = Z_CHOICE
+    axes = result.suggested_axes
+    roles = f" --axes {'ROLES' if axes is None else axes.roles_string}"
+    copies = copy_folders(result.scan.output_folder)
+    return [
+        intro,
+        keep,
+        f"  morphobricks-preprocessing check {given} --keep-z-stacks",
+        f"  morphobricks-preprocessing run {given}{roles} --keep-z-stacks",
+        project,
+        *(
+            f"  morphobricks-preprocessing convert {given}{roles} --project {method} "
+            f"--to {quote_word(str(folder))}"
+            for method, folder in copies.items()
+        ),
+        after,
+        UNKNOWN_ROLES if axes is None else HEADER_ROLES,
+        *by_hand_lines(args.experiment, args.output or "", *excluded, *map(str, copies.values())),
     ]
 
 

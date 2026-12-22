@@ -147,7 +147,8 @@ class DatasetDescription:
     ``header_names`` are the fast mode's tagged unit and its header channel names; in strict
     mode ``suggested_axes`` are the roles the headers suggest when ``axes`` were not given
     (a suggestion: give them back as ``axes`` only once you confirmed them). ``has_z_stacks``:
-    fast mode published images that ``check`` and ``run`` need the user's Z choice for.
+    fast mode published images that ``check`` and ``run`` need the user's Z choice for;
+    ``suggested_axes`` are then given too.
     """
 
     scan: DatasetScan
@@ -324,16 +325,18 @@ def describe_fast(
         return replace(base, answers=answers, issues=tuple(refused))
     gate = (consumer, statements.image_type)
     made = _checked_fast(replace(base, answers=answers), draft, inspected.files, publish, gate)
-    return replace(made, has_z_stacks=made.published and _needs_z_choice(inspected))
+    return _with_z_question(made, inspected) if made.published else made
 
 
-def _needs_z_choice(inspected: MetadataReport) -> bool:
-    """Return whether ``check``, with the roles the headers suggest, asks for the Z choice."""
-    suggested = prefill_experiment_mapping(inspected)
-    if suggested is None:
-        return any(header_depth_slices(found) > 1 for found in inspected.files)
-    review = review_axes(inspected, suggested, missing_as_singleton=True)
-    return any(issue.code == Z_STACK_CODE for issue in review.issues)
+def _with_z_question(made: DatasetDescription, inspected: MetadataReport) -> DatasetDescription:
+    """Say whether ``check``, with the roles the headers suggest, will ask for the Z choice."""
+    axes = prefill_experiment_mapping(inspected)
+    if axes is None:
+        asked = any(header_depth_slices(found) > 1 for found in inspected.files)
+    else:
+        review = review_axes(inspected, axes, missing_as_singleton=True)
+        asked = any(issue.code == Z_STACK_CODE for issue in review.issues)
+    return replace(made, has_z_stacks=True, suggested_axes=axes) if asked else made
 
 
 def _checked_fast(
