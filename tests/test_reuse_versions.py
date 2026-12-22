@@ -1,0 +1,104 @@
+"""Rows computed by another version are recomputed, never recorded as this version's (#602).
+
+A run used to keep the rows of an earlier run whatever version had computed them, and to record
+them in the new manifest under the installed versions. The rule is the one resuming an
+interrupted run already had: the versions of preprocessing and of normalization
+(:func:`morphobricks_preprocessing.versions.row_versions`) must be the ones that computed the rows.
+"""
+
+import json
+
+import pytest
+
+from described_tree import run_described
+from morphobricks_preprocessing.discovery_report import REPORT_FILENAME
+from morphobricks_preprocessing.manifest import MANIFEST_FILENAME, read_manifest
+from morphobricks_preprocessing.run.staging import STAGING_FOLDER
+from morphobricks_preprocessing.versions import ROW_PACKAGES, other_versions, package_versions
+from qc_tree import CTYX, IMAGES, SERIAL, interrupt_at_second_file, make_experiment, run
+
+TABLES = ("plane_histograms.parquet", "image_qc.csv")
+
+
+@pytest.fixture
+def earlier(tmp_path):
+    """An experiment and the output folder of a complete run of it."""
+    experiment, out = make_experiment(tmp_path), tmp_path / "out"
+    run(experiment, out)
+    return experiment, out
+
+
+def recorded_by(out, package, version):
+    """Make the run in ``out`` one that recorded ``version`` of ``package`` (None: no entry)."""
+    path = out / MANIFEST_FILENAME
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if version is None:
+        del data["versions"][package]
+    else:
+        data["versions"][package] = version
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def interrupted(experiment, out, monkeypatch):
+    """Run one image at a time and stop at the second one: the first one's rows are staged."""
+    with monkeypatch.context() as patch:
+        interrupt_at_second_file(patch)
+        with pytest.raises(RuntimeError, match="stopped"):
+            run_described(experiment, CTYX, output_folder=out, mode=SERIAL)
+
+
+@pytest.mark.parametrize("package", ROW_PACKAGES)
+@pytest.mark.parametrize("version", ["0.0.1", None])
+def test_rows_of_another_version_are_recomputed_with_the_reason(earlier, package, version):
+    experiment, out = earlier
+    tables = [(out / name).read_bytes() for name in TABLES]
+    recorded_by(out, package, version)
+    result = run(experiment, out)
+    assert sorted(result.read) == sorted(IMAGES) and result.reused == ()
+    said = f"{package} {version or 'not recorded'} (now {package_versions()[package]})"
+    assert result.rebuild_reason == f"the earlier rows were computed by another version: {said}"
+    report = json.loads((out / REPORT_FILENAME).read_text(encoding="utf-8"))
+    assert report["recomputed"] == dict.fromkeys(IMAGES, result.rebuild_reason)
+    assert dict(read_manifest(out / MANIFEST_FILENAME).versions) == package_versions()
+    assert [(out / name).read_bytes() for name in TABLES] == tables  # here nothing had changed
+    again = run(experiment, out)  # once: the next run reuses them
+    assert again.read == () and again.rebuild_reason is None
+
+
+@pytest.mark.parametrize("package", ["numpy", "tifffile", "pyarrow", "python"])
+def test_another_version_of_a_library_recomputes_nothing(earlier, package):
+    experiment, out = earlier
+    recorded_by(out, package, "0.0.1")
+    result = run(experiment, out)
+    assert result.read == () and result.rebuild_reason is None
+
+
+def test_an_interrupted_run_after_an_upgrade_resumes_what_it_recomputed(earlier, monkeypatch):
+    experiment, out = earlier
+    recorded_by(out, ROW_PACKAGES[0], "0.0.1")
+    interrupted(experiment, out, monkeypatch)
+    assert read_manifest(out / MANIFEST_FILENAME).versions[ROW_PACKAGES[0]] == "0.0.1"
+    result = run(experiment, out)  # the earlier run is intact, and its rows still another version's
+    assert result.resumed == (IMAGES[0],) and sorted(result.read) == sorted(IMAGES[1:])
+    assert "another version" in result.rebuild_reason
+
+
+def test_rows_staged_by_another_version_are_read_again(tmp_path, monkeypatch):
+    experiment, out = make_experiment(tmp_path), tmp_path / "out"
+    interrupted(experiment, out, monkeypatch)
+    (record,) = (out / STAGING_FOLDER).glob("*.json")
+    data = json.loads(record.read_text(encoding="utf-8"))
+    assert set(data["key"]["versions"]) == set(ROW_PACKAGES)  # the same versions as for a run
+    data["key"]["versions"][ROW_PACKAGES[1]] = "0.0.1"
+    record.write_text(json.dumps(data), encoding="utf-8")
+    result = run(experiment, out)
+    assert result.resumed == () and sorted(result.read) == sorted(IMAGES)
+    report = json.loads((out / REPORT_FILENAME).read_text(encoding="utf-8"))
+    assert report["staged_discarded"][IMAGES[0]] == "its rows were staged by another version"
+
+
+def test_other_versions_names_only_the_packages_that_compute_rows():
+    now = package_versions()
+    assert other_versions(now) == []
+    assert other_versions({**now, "numpy": "0.0.1"}) == []
+    assert other_versions({}) == [f"{name} not recorded (now {now[name]})" for name in ROW_PACKAGES]

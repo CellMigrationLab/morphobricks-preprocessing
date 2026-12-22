@@ -547,8 +547,9 @@ The run reads every image plane by plane and writes the histogram table.
   run recorded it, so an earlier run's opt-out stays unticked). Reuses earlier rows only when
   the image's SHA-256 is the one recorded, and reads every image once more. Untick it to
   compare size and modification time only. The manifest records the choice.
-- **Mode.** `restart` (the default) reuses the rows of unchanged images. `full` recomputes
-  everything.
+- **Mode.** `restart` (the default) reuses the rows of unchanged images, when the installed
+  version computed them: the first run after an upgrade reads every image again. `full`
+  recomputes everything.
 - **Use the recommended settings.** Ticking it sets back the bin count, the histogram range and
   quantiles and the memory limit to their defaults; it also resets the hidden
   `min_central_bins` (set only from a settings file) to its default.

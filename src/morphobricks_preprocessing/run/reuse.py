@@ -33,6 +33,7 @@ from ..manifest import (
 from ..manifest_closed import normalization_misfit
 from ..planes import format_bytes
 from ..validation import ValidationIssue, error
+from ..versions import other_versions
 from .modes import FULL
 from .newer_run import newer_run_issues
 
@@ -206,6 +207,8 @@ def _load_previous(
     if manifest.schema_version != str(SCHEMA_VERSION):
         # A version 5 run (plane_histograms.csv): every row is recomputed (ADR 0008 PQ7).
         return {}, "the earlier table uses a different format version"
+    if differ := other_versions(manifest.versions):  # never recorded as this version's (#602)
+        return {}, f"the earlier rows were computed by another version: {', '.join(differ)}"
     if manifest.dtype != dtype:
         return {}, f"the pixel type changed from {manifest.dtype} to {dtype}"
     blocked = blocks_now or any(f.read_in_blocks for f in manifest.files)
