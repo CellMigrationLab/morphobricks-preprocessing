@@ -353,6 +353,9 @@ intensity settings.
   included, so later tools that recorded its SHA-256 still accept it; the report records the
   rerun. `written_at` is the only field of a run's outputs excluded from byte identity, given the
   same inputs, settings and output folder path; `run_execution.json` is not a result.
+- The first run after an upgrade of preprocessing or normalization reads every image again and
+  recomputes its histograms and image quality values. `run` says so before it starts, with the
+  reason and roughly how long it takes; the runs after it reuse them.
 - `--lab-links` is never taken over: give it to each run it belongs to.
 
 ### Image type
@@ -381,7 +384,7 @@ the run (`rgb_not_possible`).
 | `--no-masks` | Stop using the recorded masks folder, with the mask axes stated for its masks (those of OME-Zarr label images are kept); deletes no file | off |
 | `--mask-axes TYPE=ROLES` | The axes of a mask type (see below; repeatable) | the earlier run's |
 | `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that a dimension absent from an image has size 1. Reconciles missing length-1 dimensions; does not permit multi-slice Z-stacks | the earlier run's answer, else no |
-| `--mode restart\|full` | `restart` reuses the rows of unchanged images (the first run after an upgrade reads every image again); `full` recomputes every row and check. Both keep your confirmations and replace the results only when the run succeeds | `restart` |
+| `--mode restart\|full` | `restart` reuses the rows of unchanged images; `full` recomputes every row and check. Both keep your confirmations and replace the results only when the run succeeds | `restart` |
 | `--verify-content`, `--no-verify-content` | Reuse rows (earlier or staged) only when each image's content SHA-256 is the recorded one, not only its size and modification time; every image is read once more. Turning it on or off recomputes every row; the manifest records an opt-out | the earlier run's choice, else on |
 | `--settings FILE` | A settings file (TOML, or JSON by its `.json` suffix; see [`settings`](#writing-a-settings-file-settings)). Each `[common]` key it names is used, the others keep the earlier run's value, else the default. Options on the command line win over the file | none |
 | `--bins N` | Bins per channel of an image plane | depends on the pixel type |
