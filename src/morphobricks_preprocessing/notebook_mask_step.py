@@ -229,8 +229,8 @@ class _MaskStepCard:
                 "The masks are too large to read within the memory limit.",
                 [
                     checked.detail,
-                    "Raise the memory limit (step 3: Memory limit), or save the masks as tiled "
-                    "TIFF or OME-Zarr, then retry.",
+                    "Change what the message says (the memory limit is under step 3: Memory "
+                    "limit), then retry.",
                 ],
             )
             return None

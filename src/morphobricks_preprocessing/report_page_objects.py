@@ -107,6 +107,27 @@ def object_counts(inputs: PageInputs) -> tuple[list[Counts], list[tuple[str, str
     return counted, not_counted
 
 
+def stack_counts(inputs: PageInputs) -> list[Counts]:
+    """Return the objects per image of the masks of Z-stacks: the labels of the whole stack.
+
+    Which of them the border cuts is not known, so ``whole`` is empty.
+    """
+    report, deep = inputs.masks.relationships, []
+    names = {name for name, why in object_counts(inputs)[1] if why == DEPTH}
+    images = {f.relative_path for f in inputs.manifest.files}
+    for name, source, _ in inputs.masks.declared:
+        if report is None or name not in names:
+            continue
+        found = {
+            o.image: median(o.volume)
+            for o in report.objects
+            if o.mask_type == source and o.image in images and o.volume
+        }
+        if found:
+            deep.append(Counts(name, found, {}, False, frozenset()))
+    return deep
+
+
 def _by_condition(inputs: PageInputs, counts: Counts) -> str:
     """Return the middle number of whole outlines per image, condition by condition."""
     found: dict[str, list[float]] = {}
@@ -144,7 +165,15 @@ def objects_lines(inputs: PageInputs) -> list[str]:
         if left := total - len(c.whole):
             text += f". {plural(left, 'image')} without a checked mask not counted"
         lines.append(text)
-    return lines + [f"{name}: outlines not counted, {why}" for name, why in not_counted]
+    for c in stack_counts(inputs):
+        low, high = min(c.objects.values()), max(c.objects.values())
+        text = f"{c.name}: objects in the middle Z-stack: {count_text(median(c.objects.values()))}"
+        text += f" (single images: {count_text(low)} to {count_text(high)})" if low < high else ""
+        lines.append(text + "; how many the image border cuts is not counted")
+    done = {c.name for c in stack_counts(inputs)}
+    return lines + [
+        f"{name}: outlines not counted, {why}" for name, why in not_counted if name not in done
+    ]
 
 
 def beside(inputs: PageInputs, counts: Sequence[Counts], path: str, others: Sequence[str]) -> str:
@@ -299,6 +328,7 @@ __all__ = [
     "beside",
     "count_text",
     "how_counted",
+    "stack_counts",
     "object_counts",
     "objects_card",
     "objects_lines",

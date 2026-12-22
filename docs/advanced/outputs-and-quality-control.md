@@ -106,10 +106,11 @@ Read it as a description, not a verdict:
   warning `different_frame_intervals`; the run goes on. Some images with a time and some without
   is the warning `missing_frame_interval`. Frames are regular when every step is within 5 % of
   the mean step; a stated step that differs from the mean plane time by more than 1 % is a line.
-- In the numbers of the mask step, an object of a Z-stack's mask is counted in each plane, then
-  summed: one nucleus spans several planes and counts once in each. The page, the notebook and the
-  `masks` command say so beside the number, and the first table gives no number of cells for a
-  Z-stack.
+- For the mask of a Z-stack, "Objects" and the first table give the different labels in the whole
+  stack. This is the number of objects only if a label keeps its number from slice to slice.
+  "Counted once per slice", the relationships and `mask_relationships.json` count an object in
+  each plane, then sum: one nucleus spans several planes and counts once in each. The page, the
+  notebook and the `masks` command say so beside the number.
 - In a run that keeps Z-stacks, "Z-stacks" lists the planes, the Z step and its source of each,
   and says that every plane was read. Histograms, normalization and quality measures are not
   computed for them, so the other sections say what they leave out. The two pictures of a Z-stack

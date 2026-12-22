@@ -76,10 +76,21 @@ MASK_STEP_MEMORY = "mask_step_memory"
 _PAIR_LOW = (1 << PAIR_SHIFT) - 1
 
 
+SAVE_FOR_WINDOWS = (
+    ", or save the masks as tiled TIFF (uncompressed, deflate, LZW or LZMA) or OME-Zarr so they "
+    "are read by window"
+)
+"""What helps besides memory when the masks' storage cannot be read in parts."""
+
+
 class MaskStepMemoryRefused(ValueError):
     """An image's masks cannot be read within the memory limit; ``code`` names the refusal."""
 
     code = MASK_STEP_MEMORY
+
+    def __init__(self, message: str, advice: str = "") -> None:
+        super().__init__(message)
+        self.action = f"Allow more memory{advice}."
 
 
 @dataclass(frozen=True)
@@ -143,14 +154,15 @@ def label_bound(mask: MaskFile, pixels: int) -> int:
     return min(pixels, largest, LARGEST_LABEL)
 
 
-def refuse(image: str, why: str, *, read: bool = False) -> MaskStepMemoryRefused:
-    """Return the refusal of an image's masks (``mask_step_memory``)."""
+def refuse(
+    image: str, why: str, *, read: bool = False, advice: str = SAVE_FOR_WINDOWS
+) -> MaskStepMemoryRefused:
+    """Return the refusal of an image's masks (``mask_step_memory``), with what helps."""
     done = "Nothing was written." if read else "No pixel was read and nothing was written."
     return MaskStepMemoryRefused(
         f"the masks of {image} cannot be read within the memory limit: {why}. {done} Allow "
-        "more memory (memory_limit, or --memory-limit), or save the masks as tiled TIFF "
-        f"(uncompressed, deflate, LZW or LZMA) or OME-Zarr so they are read by window "
-        f"({MASK_STEP_MEMORY})"
+        f"more memory (memory_limit, or --memory-limit){advice} ({MASK_STEP_MEMORY})",
+        advice,
     )
 
 
@@ -189,10 +201,13 @@ def plan_image(
         height = _yx(next(iter(masks.values())).axes, next(iter(masks.values())).shape)[0]
         low, high = 1, height
         if estimate(1) > budget:
+            needed = format_bytes(min(whole, BAND_SHARE * estimate(1)))
             raise refuse(
                 image,
                 f"a band of one row needs about {format_bytes(estimate(1))}, over half the "
                 f"limit of {format_bytes(memory_limit)}",
+                advice=f": at least {needed}. The masks are "
+                "already read in parts; saving them in smaller tiles or chunks also helps",
             )
         while low < high:  # the tallest band that fits
             middle = (low + high + 1) // 2
@@ -346,6 +361,7 @@ class WindowedPlanes:
                 f"the sums of its labels need {format_bytes(held)} beside bands of "
                 f"{format_bytes(self.plan.estimate)} (a mask with very many labels)",
                 read=True,
+                advice="; saving the masks in another format does not help",
             )
 
 

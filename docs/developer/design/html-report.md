@@ -131,8 +131,11 @@ Rules:
 - **Nothing is dropped.** Every recorded warning or error is in a card; a section with a finding
   that no card answers for gets a card pointing to it (tested). "The data" needs none: its
   findings are the warnings themselves.
-- **Z-stacks.** The mask step counts an object in each plane, then sums: every such number says so
-  (`mask_text.PER_PLANE`), and the first card gives no number per image.
+- **Z-stacks.** "Objects" is the number of different labels in the whole stack
+  (`whole_objects.VolumeLabels`). The other numbers count an object in each plane, then sum: every
+  such number says so (`mask_text.PER_PLANE`).
+- **Importance.** Files that are not images and empty folders are "Know this"; a file left out whose
+  ending is that of an image format is "Please check".
 - **Outlines, not objects.** A mask's labels are "outlines": what the segmentation missed is in no
   number. When no outline of any image touches the border, the page says that cells at the border
   may have been removed before, not that the border cuts none.

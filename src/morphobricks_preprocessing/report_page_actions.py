@@ -304,6 +304,13 @@ def _channels(inputs: PageInputs, codes: set[str]) -> list[Action]:
     ]
 
 
+IMAGE_ENDINGS = tuple(
+    ".bif .bmp .czi .dv .gif .h5 .ims .jp2 .jpeg .jpg .lif .lsm .mrxs .nd2 .ndpi .oib .oif .png "
+    ".scn .stk .svs .tif .tiff .vsi .zvi".split()
+)
+"""Endings of files that are probably images: left out of a run, they are worth a check."""
+
+
 def _recorded_issues(inputs: PageInputs) -> list[dict[str, object]]:
     """Return every warning and error of the checks and of the run's report, each once."""
     found: dict[tuple, dict[str, object]] = {}
@@ -340,6 +347,18 @@ def _said(issue: Mapping, with_action: bool) -> str:
     return f"{text} {issue['action']}".rstrip() if with_action else text
 
 
+def _importance(code: str, issues: Sequence[Mapping]) -> tuple[str, str]:
+    """Return a warning's kind and title: files beside the images usually need no action."""
+    if code == "empty_folder":
+        return "know", "Folders without images were left out"
+    if code != "non_tiff_file":
+        return "check", CHECK_TITLES.get(code) or code.replace("_", " ").capitalize()
+    paths = [str(p).lower() for i in issues for p in i["paths"]]
+    if any(p.endswith(IMAGE_ENDINGS) for p in paths):
+        return "check", "Image files in a format that is not read were left out"
+    return "know", "Files that are not images were left out"
+
+
 def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
     """Return a card per code for every recorded warning or error without one of its own."""
     found: dict[str, list[dict]] = {}
@@ -351,12 +370,13 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
         errors = sum(i["severity"] == "error" for i in issues)
         steps = list(dict.fromkeys(str(i["action"]) for i in issues if i["action"]))
         one = len(steps) == 1
+        kind, title = _importance(code, issues)
         counts = [(errors, "error"), (len(issues) - errors, "warning")]
         said = " and ".join(plural(n, word) for n, word in counts if n)
         cards.append(
             Action(
-                "problem" if errors else "check",
-                CHECK_TITLES.get(code) or code.replace("_", " ").capitalize(),
+                "problem" if errors else kind,
+                title,
                 f"{said} of this kind ({code}).",
                 (scrub(steps[0], inputs.roots),)
                 if one
