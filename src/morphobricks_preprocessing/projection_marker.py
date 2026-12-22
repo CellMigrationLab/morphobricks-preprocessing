@@ -35,7 +35,8 @@ def is_projected_copy(path: Path) -> bool:
     try:
         with tifffile.TiffFile(path) as tif:
             text = tif.pages.first.description
-    except (OSError, ValueError, tifffile.TiffFileError, AttributeError):
+    except (OSError, ValueError, IndexError, tifffile.TiffFileError, AttributeError):
+        # IndexError: a TIFF header without a page, which the header check reports as damaged
         logger.debug("Cannot read the description of %s", path, exc_info=True)
         return False
     if not text.lstrip().startswith("<"):

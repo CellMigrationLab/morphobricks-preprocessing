@@ -36,7 +36,7 @@ def exclusion_issues(
         )
     if unknown:
         folders = tuple(f"{path}/" for path in unknown)
-        folder = any(image.startswith(folders) for image in discovery.images)
+        folder = "." in unknown or any(i.startswith(folders) for i in discovery.images)
         issues.append(
             warning(
                 "excluded_path_not_found",
@@ -46,13 +46,19 @@ def exclusion_issues(
                 FOLDER_EXCLUDED if folder else CHECK_SPELLING,
             )
         )
-    if discovery.images and not set(discovery.images) - set(excluded):
-        issues.append(
-            error(
-                "no_images",
-                "Every image of the experiment is excluded, so there is nothing to analyse.",
-                ["."],
-                "Remove images from the exclusion list.",
-            )
-        )
-    return issues
+    return [*issues, *nothing_left(discovery, excluded)]
+
+
+def nothing_left(
+    discovery: DiscoveryResult, excluded: tuple[str, ...]
+) -> tuple[ValidationIssue, ...]:
+    """Refuse an experiment whose every image is left out (``no_images``)."""
+    if not discovery.images or set(discovery.images) - set(excluded):
+        return ()
+    issue = error(
+        "no_images",
+        "Every image of the experiment is excluded, so there is nothing to analyse.",
+        ["."],
+        "Remove images from the exclusion list.",
+    )
+    return (issue,)

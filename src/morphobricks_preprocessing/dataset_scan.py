@@ -36,6 +36,7 @@ from .name_issues import non_nfc_folders_issue
 from .published_answers import ReopenedAnswers, published_answers, reopen, retired_ids
 from .reconcile_observe import observe_folders
 from .run.description_run import RunDescription, load_description
+from .run.exclusions import nothing_left
 from .run.recorded import normalise_relative_path
 from .validation import ValidationIssue, has_errors
 
@@ -208,7 +209,11 @@ def scan_dataset(
     listed = path_list("exclude", exclude)
     excluded = tuple(sorted({normalise_relative_path(path) for path in listed}))
     discovery = discover_experiment(root, output)
-    issues = [*discovery.issues, *non_nfc_folders_issue(discovery.leaves)]
+    issues = [
+        *discovery.issues,
+        *non_nfc_folders_issue(discovery.leaves),
+        *nothing_left(discovery, excluded),  # else the draft has no condition and no repeat
+    ]
     scan = DatasetScan(root, output, excluded, discovery, tuple(issues))
     if has_errors(issues):
         return scan
