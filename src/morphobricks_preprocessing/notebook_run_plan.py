@@ -23,10 +23,9 @@ from .notebook_options import _PLAN_PATHS, IMAGE_TYPE_NAMES
 from .notebook_render import change_lines
 from .planes import PlaneLayout, format_bytes
 from .run import FULL
-from .run.planned import memory_plan, plane_layouts, planned_changes, reread_text
+from .run.planned import memory_plan, plane_layouts, planned_changes, reread_text, restart_text
 from .run.recorded import GivenInputs, InputChange
 from .validation import plural
-from .versions import restart_text
 
 
 class _RunPlan:

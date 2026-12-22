@@ -26,6 +26,7 @@ from ..axes import AxisMapping
 from ..calibration import CalibrationReview
 from ..planes import PlaneLayout, PlaneReadError, plane_layout
 from ..versions import recompute_reason, versions_known
+from ..versions import restart_text as restart_text  # for the notebook (G8)
 from .recorded import (
     GivenInputs,
     InputChange,
