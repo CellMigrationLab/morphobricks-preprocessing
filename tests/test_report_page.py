@@ -13,17 +13,18 @@ import hashlib
 import json
 import os
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from described_tree import check_masks, run_described
-from morphobricks_preprocessing import prefill_mapping, report_kit
+from morphobricks_preprocessing import prefill_mapping, report_kit, report_page_model
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.image_qc import METRICS
 from morphobricks_preprocessing.notebook_report_link import report_link_html
-from morphobricks_preprocessing.report_page import MAX_PAGE_BYTES, failure_page
+from morphobricks_preprocessing.report_page import MAX_PAGE_BYTES, failure_page, render_page
 from morphobricks_preprocessing.report_page_model import CHECKED, NO_LONGER, RECOMPUTED, scrub
 from morphobricks_preprocessing.report_page_qc import QC_METRICS, metric_info
 from morphobricks_preprocessing.report_page_source import (
@@ -377,3 +378,22 @@ def test_the_open_link_has_no_address_of_its_own_and_the_download_is_the_page(tm
     assert report_link_html(page, "Ready.") == markup
     page.write_bytes(b"another page")
     assert key not in report_link_html(page, "Ready.")
+
+
+def test_a_page_looks_up_the_repeats_once_and_is_the_same_page(tmp_path, monkeypatch):
+    """The table of names was built again for every name: 80 of 89 s on a plate (#849)."""
+    clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32))
+    inputs = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")))
+    calls, lookup = [], report_page_model.repeat_ids
+
+    def counted(description):
+        calls.append(description)
+        return lookup(description)
+
+    monkeypatch.setattr(report_page_model, "repeat_ids", counted)
+    page = render_page(replace(inputs), ("run_manifest.json",))
+    assert len(calls) == 1
+    again = property(lambda self: counted(self.description))  # the former lookup
+    monkeypatch.setattr(report_page_model.PageInputs, "repeat_names", again)
+    assert render_page(replace(inputs), ("run_manifest.json",)) == page
+    assert len(calls) > 2

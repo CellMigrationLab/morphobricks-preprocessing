@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import PurePath, PurePosixPath, PureWindowsPath
 
 from .channel_identity_model import ChannelIdentityReport
@@ -267,10 +268,18 @@ class PageInputs:
     groups: RepeatGroups = field(default_factory=RepeatGroups)
     stacks: StackPictures = field(default_factory=StackPictures)
 
+    @cached_property
+    def repeat_names(self) -> dict[tuple[str, str], str]:
+        """The declared ID of each (condition, repeat) folder; empty without a description.
+
+        Kept because a page of a plate asks for hundreds of thousands of names (#849); the
+        description of one page never changes.
+        """
+        return {} if self.description is None else repeat_ids(self.description)
+
     def repeat(self, condition: str, folder: str) -> str:
         """Return how a biological-repeat folder is shown: its declared ID, else the folder."""
-        ids = repeat_ids(self.description) if self.description is not None else {}
-        return ids.get((condition, folder), folder)
+        return self.repeat_names.get((condition, folder), folder)
 
     def repeat_order(self, condition: str, folder: str) -> tuple:
         """Return a repeat's sort key: condition, declared ID in natural order, then folder."""
