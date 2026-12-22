@@ -185,9 +185,17 @@ def read_labels(read: Reader, box: Bounds, grid: Grid, rows: int) -> np.ndarray:
     ``read`` returns the ``(h, w)`` labels of bounds of the plane; the rest as
     :func:`read_shown`. A label is never averaged, interpolated or renumbered.
     """
-    f = grid.factor
-    kept = [read(_inside(box, b))[::f, ::f].copy() for b in bands(grid, rows)]  # not the bands
-    return np.concatenate(kept)
+    return read_labels_on(read, box, (grid,), rows)[0]
+
+
+def read_labels_on(read: Reader, box: Bounds, grids: Sequence[Grid], rows: int) -> list[np.ndarray]:
+    """Return :func:`read_labels` on each grid of the same part, whose labels are read once."""
+    kept: list[list[np.ndarray]] = [[] for _ in grids]
+    for band in bands(grids[0], rows):
+        labels = read(_inside(box, band))
+        for parts, f in zip(kept, (grid.factor for grid in grids), strict=True):
+            parts.append(labels[-band[0] % f :: f, ::f].copy())  # copies: not the band
+    return [np.concatenate(parts) for parts in kept]
 
 
 def shared_limits(channels: Sequence[ShownChannel]) -> Limits | None:
