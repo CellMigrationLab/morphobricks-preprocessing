@@ -34,6 +34,7 @@ from .image_qc_record import IMAGE_QC_FILENAME
 from .image_qc_table import ImageQcFormatError, QcRow, read_image_qc
 from .intensity import IntensityReport, check_intensities
 from .manifest import file_sha256
+from .manifest_volume import ARTIFACTS_NOT_COMPUTED
 from .mask_representation import (
     BINARY,
     BINARY_VALUE_RULE,
@@ -66,7 +67,7 @@ from .run.generation import published_path
 from .run_inputs import mask_unchanged
 from .run_inputs_error import RunInputsError
 from .validation import ValidationIssue
-from .versions import package_versions
+from .versions import other_versions
 
 logger = logging.getLogger(__name__)
 
@@ -74,8 +75,6 @@ PARTS_ERRORS = (PartsUnusable, AttributeError, TypeError, ImportError)
 """What sends the table to the whole read: a table the parts cannot give, or a normalization
 internal the parts use that was renamed or changed (``AttributeError``, ``TypeError``,
 ``ImportError``)."""
-COMPARED_VERSIONS = ("morphobricks-preprocessing", "morphobricks-normalization")
-"""The packages whose versions must be the recorded ones to recompute the run's findings."""
 RUN_NOTE = (
     "The run's own report is no longer in the output folder (a later folder check or a stopped "
     "run replaced it), so its warnings cannot be shown here; run preprocessing again to see "
@@ -138,10 +137,9 @@ def _records_used(
     ``report`` is the discovery report file whose warnings the page shows, None when it shows
     none, :data:`RUN_OWN` on a page the run writes (its own report, from memory).
     """
-    used = [
-        ("run_manifest.json", sha256),
-        ("plane_histograms.parquet", manifest.histogram_table_sha256),
-    ]
+    used = [("run_manifest.json", sha256)]
+    if manifest.histogram_table_sha256 is not None:  # none when every image is a Z-stack
+        used.append(("plane_histograms.parquet", manifest.histogram_table_sha256))
     if manifest.experiment_description is not None:
         used.append(("morphobricks.toml", manifest.experiment_description["sha256"]))
     if manifest.image_qc is not None:
@@ -431,6 +429,8 @@ def _groups(rows: _Rows, findings: Findings) -> RepeatGroups:
 def _qc_rows(output: Path, manifest: object, identities: list) -> tuple[QcRow, ...]:
     """Return the recorded QC rows, checked against the manifest and the histogram rows."""
     entry = manifest.image_qc
+    if entry is None and manifest.statistics_artifacts == ARTIFACTS_NOT_COMPUTED:
+        return ()  # a run of volumes only writes no table (ADR 0010 VC1): nothing is missing
     if entry is None:
         raise ReportSourceError("the run manifest records no image QC table")
     if entry["qc_version"] != QC_VERSION:  # the page explains this version's metrics only
@@ -471,12 +471,7 @@ def _run_report(output: Path, sha256: str) -> tuple[Mapping | None, str]:
 
 def _unavailable(manifest: object) -> Findings | None:
     """Return why the run's findings cannot be recomputed now, or None when they can."""
-    now = package_versions()
-    differ = [
-        f"{name} {manifest.versions.get(name, 'not recorded')} (now {now.get(name)})"
-        for name in COMPARED_VERSIONS
-        if manifest.versions.get(name) != now.get(name)
-    ]
+    differ = other_versions(manifest.versions)
     if manifest.intensity_checks is None or manifest.channel_identity is None:
         return Findings(
             UNAVAILABLE,

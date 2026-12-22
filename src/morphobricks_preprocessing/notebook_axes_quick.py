@@ -25,7 +25,6 @@ import ipywidgets as widgets
 from . import notebook_style as ui
 from .axes import AxisMapping, axis_name
 from .axis_check import ConfirmedAxes
-from .axis_review import review_axes
 from .description_reconcile import CHANNELS_CHANGED
 from .fingerprint import unchanged_confirmation
 from .notebook_render import blocked_line
@@ -83,7 +82,7 @@ class _QuickAxes:
         if isinstance(saved, ConfirmedAxes):
             covered, saved = set(saved.files), saved.mapping
         mapping = saved or self.mapping
-        review = review_axes(pre.metadata, mapping, missing_as_singleton=False)
+        review = self._axis_review(pre.metadata, mapping, missing_as_singleton=False)
         readable = [f for f in pre.metadata.files if f.readable]
         if (
             review.issues

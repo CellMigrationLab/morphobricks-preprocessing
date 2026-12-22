@@ -21,6 +21,7 @@ before any pixel), and returns:
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
 
 from .discovery_report import REPORT_FILENAME, REPORT_VERSION, STOPPED, WRITTEN
@@ -144,8 +145,8 @@ def _json(data: bytes) -> dict:
 
 def _no_duplicates(pairs: list[tuple[str, object]]) -> dict:
     """Build one JSON object, refusing a key given twice."""
-    keys = [key for key, _ in pairs]
-    repeated = sorted({key for key in keys if keys.count(key) > 1})
+    given = Counter(key for key, _ in pairs)
+    repeated = sorted(key for key, times in given.items() if times > 1)
     if repeated:
         raise _Malformed(f"it gives {', '.join(map(repr, repeated))} twice")
     return dict(pairs)

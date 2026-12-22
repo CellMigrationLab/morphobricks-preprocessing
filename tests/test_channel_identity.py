@@ -553,3 +553,32 @@ def test_no_channel_checked_does_not_blame_too_few_units():
     )
     assert "no channel could be checked" in text and "too few" not in text
     assert "see the list of what was not checked" in text
+
+
+def _former_check(monkeypatch, summaries, settings):
+    """The report of the former rule: a reference computed anew for every pair of channels."""
+    with monkeypatch.context() as patched:
+        patched.setattr(channel_identity, "cache", lambda function: function)
+        return check_channel_identity(summaries, settings)
+
+
+@pytest.mark.parametrize("edit", [None, swap_dapi_gfp])
+@pytest.mark.parametrize(
+    "limit", [ChannelIdentitySettings(), ChannelIdentitySettings(min_reference=6)]
+)
+def test_each_reference_is_computed_once_and_the_report_is_the_same(monkeypatch, edit, limit):
+    def mixed(unit):  # one unit of another pixel type: its channels have no reference
+        return "uint8" if unit == UNITS[-1] else "uint16"
+
+    summaries = experiment(edit=edit, dtype=mixed, unit_sd=0.1)
+    former = _former_check(monkeypatch, summaries, limit)
+    asked = []
+
+    def counted(pools, settings, *key, reference=channel_identity._reference):
+        asked.append(key)
+        return reference(pools, settings, *key)
+
+    monkeypatch.setattr(channel_identity, "_reference", counted)
+    found = check_channel_identity(summaries, limit)
+    assert repr(found) == repr(former) and found.not_checked
+    assert len(asked) == len(set(asked)) == len(UNITS) * len(STAINS)

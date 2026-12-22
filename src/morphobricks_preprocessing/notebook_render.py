@@ -182,8 +182,11 @@ def labels_html(pre: Preflight) -> str:
     )
 
 
-def role_effect(role: str | None, low: int, high: int) -> str:
-    """One plain sentence on what a role means for an axis of this length."""
+def role_effect(role: str | None, low: int, high: int, kept: bool = False) -> str:
+    """One plain sentence on what a role means for an axis of this length.
+
+    ``kept``: the images are Z-stacks that the run keeps as 3-D volumes.
+    """
     length = f"{low}" if low == high else f"{low} to {high}"
     last = f"{high - 1}"
     if role in ("X", "Y"):
@@ -197,7 +200,10 @@ def role_effect(role: str | None, low: int, high: int) -> str:
         }[role]
         if high <= 1:
             return f"A single {noun[:-1]}: {letter} = 0."
-        return f"{length} {noun}, numbered {letter} = 0 to {last}; each becomes its own plane."
+        becomes = "each becomes its own plane"
+        if kept:
+            becomes = "kept together in 3-D" if role == "Z" else "each has its own 3-D stack"
+        return f"{length} {noun}, numbered {letter} = 0 to {last}; {becomes}."
     if high > 1:
         return (
             f"<span style='color:#991B1B'>This axis has {length} planes and needs a role: "
@@ -210,8 +216,9 @@ def plane_summary_html(
     mapping: AxisMapping,
     ranges: Sequence[tuple[int, int]],
     counts: tuple[int, int] | None = None,
+    kept: bool = False,
 ) -> str:
-    """Say how many planes of which size each image is split into.
+    """Say how many planes of which size each image is split into, or keeps (``kept``).
 
     ``counts`` is the fewest and most planes of one image, each image counted alone
     (:func:`.axes.plane_count_range`, #525); None takes the products of ``ranges``, exact
@@ -229,6 +236,9 @@ def plane_summary_html(
         if (y_low, x_low) == (y_high, x_high)
         else f"{y_low}–{y_high} × {x_low}–{x_high}"
     )
+    if kept:
+        text = f"The Z-stacks are kept in 3-D. An image has {count} plane(s) of {size} pixels"
+        return ui.status("info", f"{text} (height × width); each is opened to check it.")
     return ui.status(
         "info",
         f"Each image will be split into {count} plane(s) of {size} pixels (height × width).",

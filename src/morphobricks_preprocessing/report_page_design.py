@@ -9,11 +9,14 @@ the description and the run's report record; no image is judged and no condition
 
 from __future__ import annotations
 
+import base64
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 
+from .manifest_volume import VOLUME
+from .report_kit import esc
 from .report_page_data import calibrated
-from .report_page_model import PageInputs, repeat_ids
+from .report_page_model import PageInputs, Picture
 from .validation import plural
 
 NOTE_CODES = frozenset(
@@ -22,13 +25,14 @@ NOTE_CODES = frozenset(
 """Run warnings the page shows as notes: they say how a file was read, and nothing is wrong."""
 NAMED_AT_MOST = 6
 """Conditions named in one sentence at most."""
+NOT_COMPUTED = "Histograms, normalization and image quality measures are not computed for Z-stacks."
 
 
 def repeats_by_condition(inputs: PageInputs) -> dict[str, set[str]]:
     """Return each condition's biological repeats by declared repeat ID; empty without them."""
     if inputs.description is None:
         return {}
-    ids = repeat_ids(inputs.description)
+    ids = inputs.repeat_names
     found: dict[str, set[str]] = defaultdict(set)
     for entry in inputs.manifest.files:
         key = (entry.labels[0], entry.labels[1])
@@ -57,6 +61,17 @@ def design_text(inputs: PageInputs) -> str:
     return (
         f"{plural(len(found), 'condition')}, {sizes[0]} to {sizes[-1]} biological repeats in each"
     )
+
+
+def left_out_note(inputs: PageInputs) -> str:
+    """Return what the pages' statistics leave out: the run's Z-stacks; empty without one."""
+    files = inputs.manifest.files
+    stacks = sum(f.image_kind == VOLUME for f in files)
+    if not stacks:
+        return ""
+    if stacks == len(files):
+        return f"{NOT_COMPUTED} Every image of this run is a Z-stack, so nothing is shown here."
+    return f"Plane images only; {plural(stacks, 'Z-stack')} not included. {NOT_COMPUTED}"
 
 
 def comparison_text(inputs: PageInputs) -> str:
@@ -93,7 +108,7 @@ def comparison_text(inputs: PageInputs) -> str:
 
 def channel_gaps(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[str]:
     """Return one sentence per channel imaged in fewer repeats than its condition has."""
-    ids = repeat_ids(inputs.description) if inputs.description is not None else {}
+    ids = inputs.repeat_names
     having: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     for entry in inputs.manifest.files:
         for channel in entry.channel_ids:
@@ -160,7 +175,7 @@ def projection_text(inputs: PageInputs) -> str:
         return ""
     method = {"max": "maximum"}.get(record["method"], record["method"])
     counts = _planes_projected(record)
-    planes = sorted(n for n in counts if n > 1)
+    planes = sorted({n for n in counts if n > 1})
     if not planes:
         return "every image had one plane, so none was projected"
     used = f"{planes[0]}" if len(planes) == 1 else f"{planes[0]} to {planes[-1]}"
@@ -197,12 +212,38 @@ def sort_issues(issues: Sequence[Mapping]) -> tuple[list[Mapping], list[Mapping]
     return [i for i in issues if i not in notes], notes
 
 
+def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool = False) -> str:
+    """Return one picture with its caption, or why it is not shown; empty without a picture."""
+    if picture is None:
+        return ""
+    name = picture.shot.path.rsplit("/", 1)[-1]
+    lines = [name, *(p for p in (picture.plane, note, picture.note) if p)]
+    caption = f"<strong>{esc(title)}</strong><br>{esc(' · '.join(lines))}"
+    if picture.png is None:
+        return (
+            f'<figure class="shown"><p class="note">Not shown: {esc(picture.reason)}.</p>'
+            f"<figcaption>{caption}</figcaption></figure>"
+        )
+    data = base64.b64encode(picture.png).decode("ascii")
+    masks = [
+        f"{m.mask_id} {'tinted outside' if m.region else 'outlined'}" for m in picture.shot.masks
+    ]
+    label = f"{title}: {name}, {', '.join((*picture.shot.channels, *masks))}"
+    if picture.note:
+        label += f" ({picture.note})"
+    return (
+        f'<figure class="shown{" hot" if hot else ""}"><img src="data:image/png;base64,{data}" '
+        f'alt="{esc(label)}" loading="lazy"><figcaption>{caption}</figcaption></figure>'
+    )
+
+
 __all__ = [
     "NOTE_CODES",
     "channel_gaps",
     "comparison_text",
     "design_text",
     "named",
+    "picture_html",
     "pixel_size_text",
     "projection_headline",
     "projection_text",

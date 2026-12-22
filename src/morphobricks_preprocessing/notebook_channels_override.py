@@ -241,7 +241,7 @@ class OverrideEditor:
         options = [(CHOOSE, None), *((label, label) for label in grid.labels)]
         if moved:
             said = html.escape(moved)
-        elif not refusal.tags:  # refused while its images disagreed: no row's tags recorded
+        elif not refusal.tags:  # it was colour, or its images disagreed: no row's tags recorded
             said = "no row's tags were recorded for it: choose every channel"
         else:
             said = "the row's tags are the start; change only what is different"

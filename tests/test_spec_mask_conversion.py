@@ -145,7 +145,7 @@ def test_f11f_a_source_changed_since_its_check_is_a_mask_unchecked(tmp_path, mon
 
 
 def test_f11g_a_file_with_two_z_planes_is_refused(tmp_path, monkeypatch):
-    # The run analyses 2-D planes only (z_stack_not_supported), so no run records a Z-stack
+    # The run analyses 2-D planes only (z_stacks_not_chosen), so no run records a Z-stack
     # mask today: the recorded header is stubbed as a binary ZYX file with z_count = 2.
     run, image, masks = run_with(tmp_path)
     real = RunInputs._recorded_mask

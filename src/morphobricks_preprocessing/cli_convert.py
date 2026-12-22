@@ -20,7 +20,8 @@ its Z-stack instead (no default method; ``--z-range START:STOP`` for the whole e
 The projected copies are a different source, so the next commands name a new output folder,
 by default ``<--to folder>_MorphoBricks_Preprocessing``, a new lineage of descriptions;
 ``--output`` and ``--masks`` still say where the runs on the originals recorded their masks,
-which are scanned (headers only) for 3-D masks that stop the projection.
+which are scanned (headers only) for 3-D masks (a warning: they are not carried to the copies)
+and for masks that could not be looked at (these stop the projection).
 """
 
 from __future__ import annotations
@@ -30,13 +31,14 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from .cli_describe import NO_AXES, SINGLE_PLANES, SPLIT
 from .cli_run import mapping_option, parse_size, print_progress
 from .conversion import ConversionResult, convert_experiment
 from .conversion_record import RECORD_FILENAME
 from .discovery import default_output_folder
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES
 from .planes import DEFAULT_MEMORY_LIMIT
-from .printed_commands import by_hand_lines, quote_word
+from .printed_commands import axes_option, by_hand_lines, quote_word
 from .projection import METHODS, Projection
 from .report import format_issues
 from .run import preflight
@@ -110,7 +112,7 @@ convert does not check the axis order against the image: look at a copy.""",
         "--missing-as-singleton",
         action="store_true",
         help="confirm that an image without a particular dimension has size 1 along it; "
-        "this does not enable analysis of multi-slice Z-stacks",
+        "it is not the choice to keep Z-stacks (run --keep-z-stacks)",
     )
     _add_folder_options(convert)
     _add_projection_options(convert)
@@ -175,7 +177,7 @@ def _add_projection_options(convert: argparse.ArgumentParser) -> None:
         "default); Z must be among the roles in --axes. The output has no Z dimension and is "
         "OME-TIFF by default, OME-Zarr with --store ome-zarr. A maximum keeps the pixel type; "
         "a 16-bit sum uses 32-bit values, a mean 64-bit floats. Masks are not projected: "
-        "masks with depth slices stop the projection",
+        "masks with depth slices give a warning and are not carried to the copies",
     )
     convert.add_argument(
         "--z-range",
@@ -283,18 +285,38 @@ class _NextOptions:
         return "".join(words) + (" --missing-as-singleton" if self.missing_as_singleton else "")
 
 
-def _next_commands(dest: Path, output: Path, axes: str, after: _NextOptions) -> list[str]:
-    """Return the describe, check and run lines for the copies in ``dest`` (paths quoted)."""
-    folder, out, keep = quote_word(str(dest)), quote_word(str(output)), after.arguments()
-    exclude = "".join(f" --exclude {quote_word(path)}" for path in after.exclude)
-    return [
-        f"  morphobricks-preprocessing describe {folder} --output {out}{exclude}",
+def _next_commands(result: ConversionResult, output: Path, after: _NextOptions) -> list[str]:
+    """Return the describe, check and run lines for the copies (paths quoted), or why none.
+
+    The roles and ``--missing-as-singleton`` are what the run takes for the copies as they are
+    (:attr:`.conversion.ConversionResult.run_axes`), so each command works as it is printed. For
+    Z-stacks ``describe`` prints the commands, with the choice only the user can make.
+    """
+    dest, answer = result.destination, result.run_axes
+    if result.suggested_axes is None:
+        return [NO_AXES, format_issues(() if answer is None else answer.refused), SPLIT]
+    missing = after.missing_as_singleton or answer.single_planes
+    keep = _NextOptions(after.exclude, missing).arguments()
+    folder, out = quote_word(str(dest)), quote_word(str(output))
+    lines = [
+        *([SINGLE_PLANES] if answer.single_planes and not after.missing_as_singleton else []),
+        f"  morphobricks-preprocessing describe {folder} --output {out}{keep}",
         "Publish the description with describe --publish and your confirmed channel and "
         "design options (or in the notebook). Once it is published, run:",
-        f"  morphobricks-preprocessing check {folder} --output {out}{keep}",
-        f"  morphobricks-preprocessing run {folder} --output {out}{axes}{keep}",
-        *by_hand_lines(str(dest), str(output), *after.exclude),
     ]
+    if result.has_z_stacks:
+        lines[-1] = (
+            "Publish the description with describe --publish and your confirmed channel and design "
+            "options (or in the notebook). The copies are Z-stacks: describe then prints the next "
+            "commands, to keep the 3-D stacks or to make 2-D copies."
+        )
+    else:
+        axes = axes_option(result.suggested_axes)
+        lines += [
+            f"  morphobricks-preprocessing check {folder} --output {out}{keep}",
+            f"  morphobricks-preprocessing run {folder} --output {out} {axes}{keep}",
+        ]
+    return [*lines, *by_hand_lines(str(dest), str(output), *after.exclude)]
 
 
 def conversion_text(
@@ -347,10 +369,7 @@ def conversion_text(
         f"{where}. If it already holds a published description that matches these copies, "
         "keep using it and skip describe. Otherwise describe the copied experiment first:",
     ]
-    axes = f" --axes {result.suggested_axes}" if result.suggested_axes else " --axes ROLES"
-    lines += _next_commands(dest, output, axes, after)
-    if not result.suggested_axes:
-        lines.append("Replace ROLES with the roles of the copies' stored dimensions.")
+    lines += _next_commands(result, output, after)
     return "\n".join(lines)
 
 
@@ -384,7 +403,6 @@ def projection_text(
     dest, projection = result.destination, result.projection
     bounds = projection.z_range
     slices = "all slices" if bounds is None else f"slices {bounds[0]}:{bounds[1]}"
-    axes = f" --axes {result.suggested_axes}" if result.suggested_axes else " --axes ROLES"
     return "\n".join(
         [
             f"Projected copies in {dest}:",
@@ -401,6 +419,6 @@ def projection_text(
             f"running preprocessing, with a new output folder ({output}). Review the channel "
             "names, experimental design and pixel sizes. Masks are not projected: make 2-D "
             "masks for the projected images.",
-            *_next_commands(dest, output, axes, after),
+            *_next_commands(result, output, after),
         ]
     )

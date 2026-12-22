@@ -23,7 +23,7 @@ from .notebook_options import _PLAN_PATHS, IMAGE_TYPE_NAMES
 from .notebook_render import change_lines
 from .planes import PlaneLayout, format_bytes
 from .run import FULL
-from .run.planned import memory_plan, plane_layouts, planned_changes
+from .run.planned import memory_plan, plane_layouts, planned_changes, reread_text, restart_text
 from .run.recorded import GivenInputs, InputChange
 from .validation import plural
 
@@ -50,14 +50,24 @@ class _RunPlan:
         """Describe the images to analyse and the files written (HTML lines)."""
         files = self.preflight.metadata.files
         excluded = self.preflight.excluded
+        kept = self._kept_stacks()
+        table = (
+            f"<b>{OUTPUT_FILENAME}</b> (one row per plane, its channels in columns), "
+            if len(kept) < len(files) or not files
+            else ""
+        )
         lines = [
             f"<b>{plural(len(files), 'image')}</b> will be analysed"
             + (f" ({len(excluded):,} excluded)." if excluded else "."),
             f"Output folder: <b>{html.escape(str(output))}</b>",
-            f"Files written: <b>{OUTPUT_FILENAME}</b> (one row per plane, its channels in "
-            f"columns), <b>{MANIFEST_FILENAME}</b> (what was read, with which settings) and "
-            f"the report, <b>{REPORT_TEXT_FILENAME}</b>.",
+            f"Files written: {table}<b>{MANIFEST_FILENAME}</b> (what was read, with which "
+            f"settings) and the report, <b>{REPORT_TEXT_FILENAME}</b>.",
         ]
+        if kept:
+            lines.append(
+                f"<b>{plural(len(kept), 'Z-stack')}</b> kept as 3-D: every plane is read once, "
+                "and no histogram, normalization or image quality measure is computed for them."
+            )
         if self.confirmed_image_type is not None:
             lines.append(
                 f"Image type: <b>{IMAGE_TYPE_NAMES[self.confirmed_image_type]}</b>, recorded in "
@@ -86,6 +96,8 @@ class _RunPlan:
             lines = [self._earlier_run_line(manifest)]
         else:
             lines = ["No earlier run was found: every image will be read (mode <b>restart</b>)."]
+        if (restart := restart_text()) is not None:
+            lines.insert(0, f"<b>{html.escape(restart)}</b>")
         if self._recorded is not None:
             lines.append(
                 "The inputs start from those the earlier run recorded: the excluded images, "
@@ -111,11 +123,16 @@ class _RunPlan:
             earlier = read_manifest(manifest)
         except ManifestFormatError:
             return "An earlier run was found but cannot be read; it will be replaced."
-        return (
+        found = (
             f"An earlier run was found ({plural(len(earlier.files), 'image')}, "
-            f"{html.escape(earlier.written_at or 'unknown date')}). Mode <b>restart</b>: only "
-            "new or changed images will be read; if the bin count, histogram range or axis "
-            "roles changed, every image is read again."
+            f"{html.escape(earlier.written_at or 'unknown date')}). Mode <b>restart</b>: "
+        )
+        if (reread := reread_text(earlier.versions)) is not None:
+            return f"{found}<b>{html.escape(reread)}</b>"
+        return (
+            f"{found}only new or changed images will be read, except kept Z-stacks, which "
+            "every run reads; if the bin count, histogram range or axis roles changed, "
+            "every image is read again."
         )
 
     def _planned_changes(self, output: Path) -> tuple[InputChange, ...]:
@@ -142,6 +159,7 @@ class _RunPlan:
             intensity_settings=self.run_checks.settings(),
             histogram_settings=self._histogram_settings_or_none(),
             verify_content=self.verify_content.value,
+            keep_z_stacks=self._keeps_stacks() or None,
         )
 
     def _plan_layouts(self, review: AxisReview) -> dict[str, PlaneLayout]:

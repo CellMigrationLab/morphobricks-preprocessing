@@ -1,6 +1,6 @@
 """Spec ADR 0010: what a version 7 manifest records of planes and volumes (VC1-VC5), as data.
 
-No run publishes a volume yet (the run refuses every Z-stack, ``z_stack_not_supported``), so a
+No run publishes a volume yet (the run refuses every Z-stack, ``z_stacks_not_chosen``), so a
 volume is tested here as a manifest entry: the sizes from its shape and roles (VC2), the checks
 field against field (VC3), the pixel size codec (VC4), the derived ``checks`` (VC5), the state
 of the tables (VC1) and ``z_handling`` (VZ32). Real runs: ``test_volume_record_runs.py``.

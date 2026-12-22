@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 from .axes import (
@@ -167,6 +167,7 @@ def review_axes(
     mapping: AxisMapping | ConfirmedAxes,
     *,
     missing_as_singleton: bool = False,
+    keep_z_stacks: bool = False,
 ) -> AxisReview:
     """Check a confirmed experiment mapping and resolve it for every file.
 
@@ -184,6 +185,9 @@ def review_axes(
         The user confirmed that files lacking some of the mapping's dimensions
         simply have one plane along them (for example one channel). Without this
         confirmation such files are an error.
+    keep_z_stacks
+        The user chose to keep the 3-D stacks (Spec ADR 0010 VZ32), or no choice is needed
+        yet (a description): Z-stacks are then no error.
 
     Returns
     -------
@@ -197,8 +201,7 @@ def review_axes(
         their arrangement (``ome_zarr_axes_mismatch``, issue #72), files with
         different numbers of channels
         along the C axis (``different_channel_counts``; 1 without one), images with more
-        than one depth slice (``z_stack_not_supported``; MorphoBricks v1 analyses 2-D
-        planes), and the
+        than one depth slice (``z_stacks_not_chosen``, without ``keep_z_stacks``), and the
         axis check of every TIFF against its header (:func:`header_axis_issue`),
         each naming its files with their header axes and confirmed roles: the
         errors ``axes_yx_swapped`` and ``axes_contradict_header`` (with the likely
@@ -225,8 +228,9 @@ def review_axes(
                 "each missing dimension, but only once this is confirmed.",
                 unconfirmed,
                 "If the missing dimensions simply have one plane in these files (for "
-                "example a single channel), confirm this in the axis review. Otherwise "
-                "export the images again with the same dimensions.",
+                "example a single channel), confirm this in the axis review (on the command "
+                "line: --missing-as-singleton). Otherwise export the images again with the "
+                "same dimensions.",
             )
         )
     if ambiguous:
@@ -253,7 +257,7 @@ def review_axes(
                 CONVERT_KEEPS_ORDER,
             )
         )
-    issues.extend(_count_issues(readable, file_mappings))
+    issues.extend(_count_issues(readable, file_mappings, keep_z_stacks))
     # Each file's confirmed roles against the axes its own header names. Files the mapping
     # does not fit already have their error; OME-Zarr images take their roles from their
     # metadata, checked against the confirmed roles above (ome_zarr_mapping, issue #72).
@@ -379,9 +383,9 @@ def _ome_zarr_issues(
 
 
 def _count_issues(
-    readable: list[TiffMetadata], file_mappings: dict[str, AxisMapping]
+    readable: list[TiffMetadata], file_mappings: dict[str, AxisMapping], keep_z_stacks: bool
 ) -> list[ValidationIssue]:
-    """Report different channel counts and Z-stacks under each file's confirmed roles.
+    """Report different channel counts and, unless kept, Z-stacks under each file's confirmed roles.
 
     An image is a Z-stack when its confirmed Z role has more than one slice (a plain stack
     confirmed ``ZYX`` too; owner decision of 5 November 2026); a file the mapping does not
@@ -389,15 +393,32 @@ def _count_issues(
     and whose roles are confirmed ``T`` is the axis error ``axes_contradict_header``, never
     read, whose fix (named-axis copies, ``convert``) this error would otherwise block.
     """
-    channels, slices = {}, {}
-    for f in readable:
-        mapping = file_mappings.get(f.relative_path)
-        if mapping is None:
-            slices[f.relative_path] = header_depth_slices(f)
-            continue
-        slices[f.relative_path] = role_plane_counts(f.shape, mapping.roles)["Z"]
-        channels[f.relative_path] = channel_count(f, mapping)
-    return [*channel_count_issues(channels), *z_stack_issues(slices)]
+    known = depth_slices(readable, file_mappings)
+    slices = {
+        f.relative_path: known.get(f.relative_path) or header_depth_slices(f) for f in readable
+    }
+    channels = {
+        f.relative_path: channel_count(f, file_mappings[f.relative_path])
+        for f in readable
+        if f.relative_path in known
+    }
+    return [*channel_count_issues(channels), *([] if keep_z_stacks else z_stack_issues(slices))]
+
+
+def depth_slices(
+    files: Iterable[TiffMetadata], file_mappings: Mapping[str, AxisMapping]
+) -> dict[str, int]:
+    """Return the depth slices of each image under its own mapping (1 without a Z axis).
+
+    ``file_mappings`` is :attr:`AxisReview.file_mappings`: an image that leaves out a length-1
+    axis (``ZYX`` beside ``ZCYX``) counts its own Z (issue #436). An image the roles do not fit
+    has no mapping and is not in the result; the axis check names it.
+    """
+    return {
+        f.relative_path: role_plane_counts(f.shape, mapping.roles)["Z"]
+        for f in files
+        if (mapping := file_mappings.get(f.relative_path)) is not None
+    }
 
 
 def channel_count(f: TiffMetadata, mapping: AxisMapping) -> int:

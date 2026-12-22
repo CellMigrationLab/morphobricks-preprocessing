@@ -19,7 +19,6 @@ from pathlib import Path
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .axis_review import review_axes
 from .channel_answers import all_colour
 from .channel_labels import UnitLayout
 from .channel_units import draft_unit_layouts, header_names, slot_count, unit_channel_counts
@@ -154,11 +153,7 @@ class _ChannelsStep:
                 )
             )
             return
-        review = review_axes(
-            pre.metadata,
-            self.confirmed_mapping,
-            missing_as_singleton=self.missing_as_singleton.value,
-        )
+        review = self._axis_review(pre.metadata, self.confirmed_mapping)
         layouts = draft_unit_layouts(self.draft, pre, review)  # shared with Python's strict path
         slots, names = slot_count(pre.metadata, review), header_names(pre.metadata)
         # The pictures are of the images as this check read them: a new check, or another

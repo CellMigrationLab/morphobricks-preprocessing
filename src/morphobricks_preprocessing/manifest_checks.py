@@ -120,6 +120,25 @@ def uncalibrated_text(check: dict) -> tuple[str, str]:
     )
 
 
+def mixed_text(check: dict) -> tuple[str, str]:
+    """Return the message and the fix of a ``W_MIXED_PLANES_AND_VOLUMES`` object (VZ31)."""
+    counts = check["counts"]
+    places = [
+        f"{place['level'].replace('_', ' ')} {' / '.join(place['key'])}"
+        for place in check["places"]
+        if place["key"]
+    ]
+    where = f" Both kinds are in the same {'; '.join(places)}." if places else ""
+    return (
+        f"The run holds both {plural(counts['volumes'], 'volume')} (Z-stacks) and "
+        f"{plural(counts['planes'], 'plane image')}.{where} Volumes have no histograms or QC "
+        "metrics. Tools that need one kind per run, such as MorphoFeature, refuse this run as "
+        "it stands.",
+        "Split it into two experiments, or project the stacks (convert --project). If your next "
+        "tool takes both kinds, there is nothing to do.",
+    )
+
+
 def recorded_checks(value: object) -> tuple[dict, ...]:
     """Return a recorded ``checks`` list, its closed shape checked (P68).
 

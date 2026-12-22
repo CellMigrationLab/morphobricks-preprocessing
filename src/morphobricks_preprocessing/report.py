@@ -249,8 +249,11 @@ def run_summary(result: RunResult) -> str:
     """
     if not result.written:
         return _stopped_summary(result)
+    wrote = f"Wrote {plural(result.plane_count, 'plane')} to {result.csv_path}"
+    if not result.plane_count:  # a run of volumes only writes neither table (ADR 0010 VC1)
+        wrote = "No histograms or QC metrics were computed: every image is a volume (Z-stack)"
     lines = [
-        f"Wrote {plural(result.plane_count, 'plane')} to {result.csv_path}",
+        wrote,
         f"Run manifest: {result.manifest_path}",
         f"Report page: {result.output_folder / REPORT_HTML_FILENAME}",
     ]
@@ -573,6 +576,10 @@ def _number(value: float | None) -> str:
 
 def rebuild_line(result: RunResult) -> str:
     """Say why no earlier row was kept; a resumed run names the rows it resumed (F11)."""
+    if not result.plane_count:  # Z-stacks only: the run makes no row
+        kept = plural(len(result.resumed), "image")
+        some = f" ({kept} by the interrupted run, not again)" if result.resumed else ""
+        return f"Every plane was read{some} because {result.rebuild_reason}."
     if result.resumed:
         return (
             f"No earlier run's rows were kept because {result.rebuild_reason}; the rows "

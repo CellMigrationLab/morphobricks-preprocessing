@@ -17,9 +17,9 @@ from morphobricks_preprocessing.run.generation import (
     staged_generation,
 )
 from morphobricks_preprocessing.run.lock import output_lock
+from morphobricks_preprocessing.run.modes import RunMode
 from test_publication import MASK_REPORT, first_generation, staged_copy
 from tiff_tree import write_plain
-from z_gate import open_gate
 
 TABLE = "plane_histograms.parquet"
 
@@ -117,16 +117,16 @@ def test_a_table_the_manifest_records_is_never_removed(tmp_path, name):
     assert files(out) == before and leftover.exists()
 
 
-def test_a_run_of_volumes_removes_the_tables_of_an_earlier_run(tmp_path, monkeypatch):
+def test_a_run_of_volumes_removes_the_tables_of_an_earlier_run(tmp_path):
     # A run whose every image is a volume publishes no table and removes the earlier ones (P99);
     # stopped after its commit, the next one finishes the removal.
-    open_gate(monkeypatch)
     root, out = tmp_path / "exp", tmp_path / "out"
     for path in ("ctrl/rep1/a.tif", "drug/rep1/b.tif"):
         write_plain(root / path, np.arange(5 * 16 * 16, dtype=np.uint16).reshape(5, 16, 16))
     assert run_described(root, AxisMapping("IYX", "TYX"), output_folder=out).written
     tables = {name: (out / name).read_bytes() for name in (TABLE, "image_qc.csv")}
-    assert run_described(root, AxisMapping("IYX", "ZYX"), output_folder=out).written
+    keep = RunMode(keep_z_stacks=True)
+    assert run_described(root, AxisMapping("IYX", "ZYX"), output_folder=out, mode=keep).written
     for name, data in tables.items():
         assert not (out / name).exists()
         (out / name).write_bytes(data)

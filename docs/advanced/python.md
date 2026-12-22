@@ -197,7 +197,8 @@ print(done.published, done.blockers)
 
 Removed folders are confirmed with `removals=(wf.Removal(question.units, "2026-12-05"),)` for
 each `question` in `scan.removals`; changed image counts need `recorded_on="YYYY-MM-DD"`. Then
-run again: in restart mode, eligible histograms are reused rather than recomputed.
+run again: in restart mode, eligible histograms are reused rather than recomputed, except
+after an upgrade.
 
 ## Validating and preprocessing
 
@@ -290,7 +291,8 @@ The same rules hold for the notebook, Python (`preprocess_dataset`) and the comm
 
 Run the notebook or `run` again after adding, changing or removing images:
 
-- only new and changed images are read; rows of unchanged images are kept;
+- only new and changed images are read; rows of unchanged images are kept (Z-stacks kept as
+  volumes are read again every time);
 - rows of deleted or renamed images are removed (a renamed image counts as removed and
   added);
 - everything is recomputed when the bin count, the histogram range, the axis roles or the
@@ -315,6 +317,12 @@ exclusions again. Later bricks refuse such older runs until they are run again. 
 v0.9.x wrote `plane_histograms.csv`. From v0.10.0, `plane_histograms.parquet` replaces it, and
 later tools refuse the old table: run preprocessing again; every row is recomputed and the CSV
 file is removed.
+
+**After any later upgrade** of preprocessing or normalization, the first run in the same output
+folder keeps your recorded inputs and reads every image again to recompute its histograms and
+image quality values. `plan_preprocessing(...).reread` says so before the run, with the reason and
+roughly how long it takes (None: earlier rows can be reused); the command line and the notebook
+show the same text. The run report names the versions. The runs after it reuse them.
 
 **A run made by a newer version.** An older preprocessing never runs into an output folder whose
 run was made by a newer one: the run, its plan and the mask step stop before anything is read or
@@ -397,6 +405,7 @@ in the API. Each one's docstring gives its full signature.
 | `preflight(folder, masks_folder=None, mask_axes=None)` | Reads the folders and headers. `suggested_mapping` is the headers' suggestion of axis roles, not your confirmation: edit it with `mapping.with_role(index, role)` after looking at the images. |
 | `run_experiment(folder, mapping, ...)` | The run behind `preprocess_dataset`. Without a published description it writes nothing and returns `A_DESCRIPTION_REQUIRED`. |
 | `RunMode(workers=..., max_ram=..., lab_links=...)` | How the run reads images, and the lab-tool links (from `read_lab_links("links.json", confirmed=True)`). |
+| `RunMode(keep_z_stacks=True)`, `plan_preprocessing(..., keep_z_stacks=True)` | Keep images with several depth slices as volumes; None (the default) takes the earlier run's choice, and without one the run stops with `z_stacks_not_chosen` |
 | `calibration_entry`, `write_calibration` | Write stated pixel sizes, as [`calibrate`](cli.md#stating-pixel-sizes-calibrate) does. The next run records them, and `RunInputs.pixel_sizes` gives every image's sizes with their source. |
 | `check_table(path, limits)`, `repeat_boxes(report, channel=)` | The intensity checks of any written histogram table, with `IntensityCheckSettings` limits. |
 | `review_axes`, `review_image_type` | The suggested image type and whether RGB is possible. The suggestion is never applied for you. |
@@ -409,7 +418,7 @@ The details that matter when you use them:
   design. Later bricks read the pairing from the description through `RunInputs.fovs()`.
 - Lab-tool links are recorded only in the manifest's `lab_links`; `confirmed=True` is your
   confirmation of their repeat codes.
-- `preprocess_dataset(plan, consumer="morphofeature")` (and `register_dataset(...,
+- `preprocess_dataset(plan, consumer="morphoobjects")` (and `register_dataset(...,
   consumer=)` for a fast-mode description) checks the run for the app that will read it, before
   any pixel is read; `consumer_manifests=[("ID", path)]` adds a bundled manifest and
   `no_consumer=True` checks none. Without a consumer nothing is checked: the manifest records

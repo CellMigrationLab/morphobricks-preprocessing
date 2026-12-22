@@ -27,8 +27,8 @@ Use it whenever images from several conditions, biological repeats or acquisitio
 compared fairly. The recorded description tells every later tool which image belongs to which
 condition and repeat, which channel is which, and which masks go with it. The histograms let a
 later tool derive intensity normalisation parameters per image, per biological repeat or per
-condition from the histograms, without recomputing them, and the intensity checks point at repeats or images that may have
-been stained or acquired differently.
+condition without reading the images again. The intensity checks point at repeats or images that
+may have been stained or acquired differently.
 
 ![One JUMP Cell Painting field (DNA channel) and the DNA histogram of each of 27 fields written by preprocessing](docs/images/application.png)
 
@@ -51,9 +51,9 @@ more.*
 - Optional masks in a separate folder outside the experiment folder; label images inside
   OME-Zarr images are found automatically.
 
-Analysis is of 2-D planes. A Z-stack is refused (`z_stack_not_supported`): make 2-D projected
-copies first, as described in
-[calibration, axes and conversion](docs/advanced/calibration-and-conversion.md#projecting-z-stacks).
+For Z-stacks you choose: keep them as volumes, or make 2-D projected copies. Today only
+fiberfeatures takes volumes; the other MorphoBricks tools analyse 2-D planes. See
+[Z-stacks: keep them or project them](docs/advanced/calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
 Every rule is in the [user guide](docs/advanced/user_guide.md#reference-c-supported-images).
 
 ## What you get
@@ -96,7 +96,7 @@ JupyterLab or LabConstrictor and answer its seven steps.
 - Pre-alpha; the current release is v0.11.3. Interfaces and file formats may still change
   between releases; there is no backward compatibility before the first pipeline release
   ([upgrading](docs/advanced/installation.md#upgrading)).
-- Only 2-D planes are analysed; Z-stacks must be projected first (see Supported inputs).
+- No histogram, normalization or quality measure is computed for Z-stacks kept as volumes.
 - Images are not corrected (no flat-field or background subtraction) and not normalised.
 - Intensity warnings are prompts to look at the images, not verdicts: they never change a result
   and never stop a run. With very noisy data, false warnings are frequent.
@@ -126,7 +126,7 @@ JupyterLab or LabConstrictor and answer its seven steps.
 ## Contributing
 
 Coding conventions, the checks a pull request must pass and the development install are in
-[docs/developer/development.md](docs/developer/development.md). Planned work after v0.11.0 is in
+[docs/developer/development.md](docs/developer/development.md). Planned work is in
 [docs/developer/roadmap.md](docs/developer/roadmap.md).
 
 ## License

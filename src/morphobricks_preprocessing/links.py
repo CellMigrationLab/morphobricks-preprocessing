@@ -205,7 +205,8 @@ class LinkGuard:
         self.loops: list[str] = []
         self.twice: list[str] = []
         self.mounted: list[str] = []
-        self._mount_roots: set[Path] = set()  # real paths of the mount points entered
+        # real paths of the mount points entered, and of the linked files, which are named as links
+        self._mount_roots: set[Path] = set()
         self.hard_linked: list[str] = []
         self.unlisted: list[str] = []
         self.unreadable: list[str] = []
@@ -222,6 +223,7 @@ class LinkGuard:
         link that leaves the root, and a mount point (PP2).
         """
         stack = self._stacks[folder]
+        outside = False  # a link that leaves the folder is named as a link, never as a mount too
         if not is_link(entry):
             target = stack[-1] / entry.name
         else:
@@ -232,8 +234,12 @@ class LinkGuard:
                 return None
             if not is_inside(target, self.real_root):
                 self.outside.append(shown)
+                outside = True
+                if not entry.is_dir():
+                    self._mount_roots.add(target)
         if self._mounts.is_mount(target, entry) and not self._below_mount(stack):
-            self.mounted.append(self.relative(Path(entry.path)))
+            if not outside:
+                self.mounted.append(self.relative(Path(entry.path)))
             self._mount_roots.add(target)
         if entry.is_dir():
             self._stacks[Path(entry.path)] = (*stack, target)

@@ -29,6 +29,7 @@ from ..axis_check import ConfirmedAxes
 from ..calibration import CalibrationReview
 from ..fingerprint import Fingerprint
 from ..manifest import RunManifest
+from ..manifest_volume import KEPT
 from ..masks.model import OME_ZARR
 
 RECOMPUTED = "every row is recomputed"
@@ -55,6 +56,8 @@ class GivenInputs:
         As :func:`.pipeline.run_experiment`.
     verify_content
         Strict reuse by content SHA-256 (:class:`.modes.RunMode`).
+    keep_z_stacks
+        The choice to keep the 3-D stacks (:class:`.modes.RunMode`).
     """
 
     experiment_root: Path | None = None
@@ -68,6 +71,7 @@ class GivenInputs:
     intensity_settings: IntensityCheckSettings | None = None
     histogram_settings: HistogramSettings | None = None
     verify_content: bool | None = None
+    keep_z_stacks: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -118,6 +122,8 @@ class ResolvedInputs:
         Whether rows are reused only for the same content SHA-256 (False by default).
     changes
         The inputs given that differ from the recorded ones.
+    keep_z_stacks
+        Whether the 3-D stacks are kept (False without the choice).
     """
 
     experiment_root: Path | None
@@ -133,6 +139,7 @@ class ResolvedInputs:
     bins_recorded_for: str | None = None
     verify_content: bool = False
     changes: tuple[InputChange, ...] = field(default=())
+    keep_z_stacks: bool = False
 
 
 def usable(manifest: RunManifest | None) -> RunManifest | None:
@@ -145,11 +152,11 @@ def usable(manifest: RunManifest | None) -> RunManifest | None:
 
 
 def normalise_relative_path(path: str) -> str:
-    """Return a relative path with ``/`` separators and no leading ``./``."""
+    """Return a relative path with ``/`` separators and no leading ``./`` or trailing ``/``."""
     path = str(path).replace("\\", "/")
     while path.startswith("./"):
         path = path[2:]
-    return path
+    return path.rstrip("/") or "."
 
 
 def resolve_inputs(given: GivenInputs, previous: RunManifest | None) -> ResolvedInputs:
@@ -188,6 +195,7 @@ def resolve_inputs(given: GivenInputs, previous: RunManifest | None) -> Resolved
         histogram_settings=given.histogram_settings or settings.histogram,
         bins_recorded_for=before.dtype if given.bin_count is None else None,
         verify_content=_first(given.verify_content, settings.verify_content),
+        keep_z_stacks=_first(given.keep_z_stacks, before.z_handling == KEPT),
     )
     return _with_changes(resolved, given, before)
 
@@ -352,6 +360,7 @@ def _defaults(given: GivenInputs) -> ResolvedInputs:
         # Content hashing is on unless the caller opted out (#159); an earlier run's choice is
         # kept by _with_changes, so an existing output is not silently recomputed.
         verify_content=True if given.verify_content is None else bool(given.verify_content),
+        keep_z_stacks=bool(given.keep_z_stacks),
     )
 
 

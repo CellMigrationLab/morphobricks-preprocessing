@@ -18,6 +18,7 @@ from morphobricks_normalization.records import PlaneRecord
 from ..axes import (
     AxisMapping,
 )
+from ..histogram_pools import compact
 from ..image_qc import ImageQc, PlaneQc
 from ..image_qc_table import QcRow
 from ..manifest import (
@@ -113,7 +114,7 @@ def _read_file(
         record = PlaneRecord(
             rel,
             *labels,
-            histograms=tuple(histogram for histogram, _, _ in measured),
+            histograms=tuple(compact(histogram) for histogram, _, _ in measured),
             z=plane.z,
             t=plane.t,
             position_id=position,

@@ -334,6 +334,8 @@ Spec ADR 0014 requires one core, one orchestration per task and thin routes. Her
   `convert_experiment` and `settings`.
 - **Notebook** (`notebooks/MorphoBricks_Preprocessing.ipynb`) calls only `notebook_ui`, whose
   `PreprocessingNotebook` shows the seven steps of `notebook_steps` through `notebook_stepper`.
+  Its Z-stacks card (`notebook_z_stacks`) takes what it says from `z_stack_service`, whose cost is
+  the arithmetic of `volume_estimate`.
   The folder check starts from `dataset_check.check_folder`, *Check and save* uses
   `description_service`, the run step (`notebook_run`) calls `plan_preprocessing` and
   `preprocess_dataset`, the mask step `check_mask_step`, and the tissue-mask card
@@ -365,7 +367,8 @@ what to look at before the analysis, then the sections in the design's reading o
   `report_page.render_page` renders it: the action cards (`report_page_actions`; the one on the size of the images is
   `report_page_size`, the one on few whole objects `report_page_objects`), the plots
   (`report_page_svg`), the pictures (chosen by `report_page_shots`, read by
-  `report_page_pictures`) and the sections in `report_page_*.py` and the shared
+  `report_page_pictures`), the Z-stacks (`report_page_volumes`; their pictures, made by the run,
+  `report_page_volume_pictures`) and the sections in `report_page_*.py` and the shared
   kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.
 - The page holds no clock, worker count, duration or absolute path, so it is deterministic.
 

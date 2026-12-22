@@ -26,7 +26,7 @@ import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, TypedDict, Unpack
 
 from .axes import AxisMapping, AxisReview, reference_axes
 from .axis_check import ConfirmedAxes
@@ -40,9 +40,11 @@ from .manifest import RunManifest
 from .metadata import header_axes
 from .required_description import description_required_issue, is_published
 from .run import Preflight, RunResult, preflight, run_experiment
+from .run.check_step import with_stacks_kept
 from .run.description_run import load_description, published_image_type
 from .run.modes import RESTART, run_mode
 from .run.newer_run import newer_output_issues
+from .run.planned import reread_text
 from .run.recorded import usable
 from .run.reuse import EARLIER_RUN_CHANGED as EARLIER_RUN_CHANGED  # for the notebook (G8)
 from .run.reuse import (
@@ -112,6 +114,12 @@ def resolve_axes(
         return None, None, AXES_MISFIT
 
 
+class ZStackChoice(TypedDict, total=False):
+    """The choice :func:`plan_preprocessing` takes for the 3-D stacks (Spec ADR 0010 VZ32)."""
+
+    keep_z_stacks: bool | None
+
+
 @dataclass(frozen=True)
 class PreprocessingPlan:
     """What a run of this dataset will use, before it runs (headers read, no pixel).
@@ -143,6 +151,7 @@ class PreprocessingPlan:
     masks_folder: str | os.PathLike | Literal[False] | None = None
     mask_axes: Mapping[str, str] | None = None
     missing_as_singleton: bool | None = None
+    keep_z_stacks: bool | None = None
     inputs: RunInputsUsed | None = None
     axis_review: AxisReview | None = None
     image_type_used: str | None = None
@@ -168,6 +177,11 @@ class PreprocessingPlan:
             return (AXES_TEXT[self.axes_problem],)
         return ()
 
+    @property
+    def reread(self) -> str | None:
+        """Why a ``restart`` run will read every image again after an upgrade, and how long."""
+        return None if self.recorded is None else reread_text(self.recorded.versions)
+
 
 def _folders(
     experiment: str | os.PathLike | None, output_folder: str | os.PathLike | None
@@ -181,6 +195,26 @@ def _folders(
     return (None if missing else root), output or Path.cwd(), missing
 
 
+def _reviewed(
+    pre: Preflight,
+    roles: AxisMapping | ConfirmedAxes | None,
+    used: RunInputsUsed,
+    output: Path,
+) -> tuple[AxisReview | None, ImageTypeReview | None]:
+    """Return the review of the roles and of the image type; None twice without roles."""
+    roles = roles.mapping if isinstance(roles, ConfirmedAxes) else roles
+    if roles is None:
+        return None, None
+    review = review_axes(
+        pre.metadata,
+        roles,
+        missing_as_singleton=used.missing_as_singleton,
+        keep_z_stacks=used.keep_z_stacks,
+    )
+    declared = published_image_type(output)
+    return review, review_image_type(pre.metadata, review, declared=declared)
+
+
 def plan_preprocessing(
     experiment: str | os.PathLike | Preflight | None = None,
     output_folder: str | os.PathLike | None = None,
@@ -191,16 +225,19 @@ def plan_preprocessing(
     mask_axes: Mapping[str, str] | None = None,
     missing_as_singleton: bool | None = None,
     image_type: str | None = None,
+    **choice: Unpack[ZStackChoice],
 ) -> PreprocessingPlan:
     """Say what a run will use and what is missing; reads the folders and headers only.
 
     Parameters are those of :func:`.run.run_experiment`; ``experiment`` None takes the one the
     earlier run in ``output_folder`` recorded. ``image_type`` is your answer; None: the one
     type the description declares, else the earlier run's (:func:`.image_type.run_image_type`).
+    ``keep_z_stacks`` is your choice to keep the 3-D stacks (:class:`.run.modes.RunMode`).
     Nothing is written. The command line's ``run`` prints this plan, then runs it; the
     notebook gives its folder check as ``experiment``, so no header is read again.
     """
     exclude = path_list("exclude", exclude)  # a string is refused before anything
+    keep_z_stacks = choice.get("keep_z_stacks")
     checked = experiment if isinstance(experiment, Preflight) else None
     if checked is not None:
         experiment = checked.discovery.root
@@ -215,7 +252,9 @@ def plan_preprocessing(
         return PreprocessingPlan(root, output, refusal=blocked[0])
     generation = recorded_generation(output)  # before it is read: a later one is refused
     recorded = usable(read_previous(output)[0])
-    used = taken_over(recorded, exclude, masks_folder, mask_axes, missing_as_singleton)
+    used = taken_over(
+        recorded, exclude, masks_folder, mask_axes, missing_as_singleton, keep_z_stacks
+    )
     pre = checked or preflight(
         root,
         output,
@@ -224,13 +263,10 @@ def plan_preprocessing(
         mask_axes=used.mask_axes or None,
     )
     mapping, source, problem = resolve_axes(pre, recorded, axes)
-    review, type_review = None, None
+    if problem is not None and used.keep_z_stacks:  # its issues are then what is printed
+        pre = with_stacks_kept(pre)
     roles = mapping or (recorded.mapping if recorded is not None else None)
-    roles = roles.mapping if isinstance(roles, ConfirmedAxes) else roles
-    if roles is not None:
-        review = review_axes(pre.metadata, roles, missing_as_singleton=used.missing_as_singleton)
-        declared = published_image_type(output)
-        type_review = review_image_type(pre.metadata, review, declared=declared)
+    review, type_review = _reviewed(pre, roles, used, output)
     found, _ = load_description(output)
     kind, kind_source = run_image_type(
         image_type,
@@ -250,6 +286,7 @@ def plan_preprocessing(
         masks_folder=masks_folder,
         mask_axes=mask_axes,
         missing_as_singleton=missing_as_singleton,
+        keep_z_stacks=keep_z_stacks,
         inputs=used,
         axis_review=review,
         image_type_used=kind,
@@ -322,6 +359,9 @@ def preprocess_dataset(
     picked = request_from(consumer, consumer_manifests, no_consumer=no_consumer)
     if picked is not None:  # not a recorded input and not a setting (ADR 0009, CM2)
         arguments["mode"] = replace(run_mode(arguments.get("mode", RESTART)), consumer=picked)
+    chosen = run_mode(arguments.get("mode", RESTART))
+    if chosen.keep_z_stacks is None and plan.keep_z_stacks is not None:  # the plan's choice
+        arguments["mode"] = replace(chosen, keep_z_stacks=plan.keep_z_stacks)
     if "mode" in (run_options or {}):  # still bound to the plan's earlier run (br blocker 3)
         mode = run_mode(arguments["mode"])
         bound = request.mode.recorded_manifest

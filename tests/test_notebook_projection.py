@@ -1,10 +1,10 @@
 """Z and T in the shipped notebook (owner, 11 November 2026).
 
 A time-lapse goes through the steps as it is (one plane per time point). A Z-stack is refused
-as before (``z_stack_not_supported``) and the Axes step offers the recorded way on: the user
+as before (``z_stacks_not_chosen``) and the Axes step offers the recorded way on: the user
 chooses the projection (no default), one click writes the projected copies with their
 conversion record into the output folder, and the later steps use the copies. The original
-stacks are only read and stay recorded; the 3-D option is shown greyed with its reason.
+stacks are only read and stay recorded. Keeping them as 3-D: test_notebook_z_stacks.py.
 """
 
 import hashlib
@@ -26,14 +26,13 @@ pytest.importorskip("matplotlib")
 
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.notebook_projection import (  # noqa: E402
-    KEEP_3D,
-    NOT_ENABLED,
     copies_folder,
     earlier_projections,
     projection_words,
 )
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
 from test_notebook_check_save import FOLDERS, answer_all  # noqa: E402
+from zarr_tree import write_ngff  # noqa: E402
 
 # the per-unit grid driven through the stepper (the guided step is pinned by its own tests)
 pytestmark = pytest.mark.usefixtures("legacy_grid")
@@ -71,6 +70,7 @@ def started(tmp_path, axes, shape):
     nb.steps()
     nb.scan_button.click()
     nb.check_button.click()
+    nb.z_choice.value = "flatten"
     return nb, root, out, data
 
 
@@ -94,16 +94,14 @@ def test_a_time_lapse_goes_through_every_step_one_plane_per_time_point(tmp_path)
 
 def test_a_z_stack_offers_the_projection_and_chooses_nothing(tmp_path):
     nb, root, out, _ = started(tmp_path, "ZCYX", (5, 3, 16, 16))
-    assert "z stack not supported" in _text(nb.axis_status.value)  # the refusal is still shown
+    assert "z stacks not chosen" in _text(nb.axis_status.value)  # the refusal is still shown
     assert ui.is_visible(nb.projection_card) and not ui.is_visible(nb.quick_card)
     assert nb.projection_method.value == ""  # no default method
     assert (nb.projection_first.value, nb.projection_last.value) == (0, 4)
     assert nb.projection_button.disabled and nb.confirm_button.disabled
     said = _text(nb.projection_blocker.value)
     assert "no projection method is chosen" in said and "the example is not ticked" in said
-    assert "choose a projection under Z-stacks below" in _text(nb.confirm_blocker.value)
-    keep = nb.projection_keep  # 3-D kept compatible: shown, greyed, with its reason
-    assert keep.description == KEEP_3D and keep.disabled and not keep.value
+    assert "choose a projection under Z-stacks above" in _text(nb.confirm_blocker.value)
     card = _text(
         " ".join(
             getattr(w, "value", "") or ""
@@ -111,7 +109,7 @@ def test_a_z_stack_offers_the_projection_and_chooses_nothing(tmp_path):
             if isinstance(getattr(w, "value", None), str)
         )
     )
-    assert NOT_ENABLED in card and "never changed, moved or deleted" in card
+    assert "never changed, moved or deleted" in card
     assert nb._write_projection() is None and not out.joinpath("projected_max").exists()
     nb.projection_method.value = "max"
     assert nb.projection_button.disabled  # the roles are the user's: the example first
@@ -333,3 +331,25 @@ def test_a_projection_chosen_for_one_folder_is_not_chosen_for_another(tmp_path):
     assert nb.projection_button.disabled
     assert "no projection method is chosen" in _text(nb.projection_blocker.value)
     assert not list(out.glob("projected_*"))
+
+
+def test_ome_zarr_stacks_cannot_be_projected_and_the_card_says_so_before_the_click(tmp_path):
+    """The click was offered, and only then refused (``projection_zarr_not_supported``)."""
+    root = tmp_path / "exp"
+    for folder in FOLDERS:
+        (root / folder).mkdir(parents=True)
+        write_ngff(root / folder / "a.ome.zarr", np.ones((5, 16, 16), np.uint16), "zyx")
+    nb = PreprocessingNotebook(str(root), output_folder=str(tmp_path / "out"))
+    nb.steps()
+    nb.scan_button.click()
+    nb.check_button.click()
+    nb.z_choice.value = "flatten"
+    said = _text(nb.projection_blocker.value)
+    assert "Making 2-D copies needs TIFF images" in said and "Keep the 3-D stacks" in said
+    assert "no projection method" not in said  # choosing one would not help
+    nb.projection_method.value = "max"
+    nb.preview_checked.button.click()
+    assert nb.projection_button.disabled and nb.projection_look.disabled
+    assert "choose a projection" not in _text(nb.confirm_blocker.value)
+    nb.z_choice.value = "keep"
+    assert "TIFF" not in _text(nb.confirm_blocker.value)

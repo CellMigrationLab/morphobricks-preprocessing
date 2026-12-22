@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import PurePath, PurePosixPath, PureWindowsPath
 
 from .channel_identity_model import ChannelIdentityReport
@@ -150,6 +151,35 @@ class Picture:
 
 
 @dataclass(frozen=True)
+class StackPicture:
+    """One orientation picture of a Z-stack, by its key in :attr:`PageInputs.pictures`.
+
+    ``title`` is what it shows, ``label`` the run's own caption (source coordinates and use),
+    ``masks`` those outlined on it.
+    """
+
+    key: str
+    path: str
+    channel: str
+    title: str
+    label: str
+    masks: tuple[DrawnMask, ...] = ()
+
+
+@dataclass(frozen=True)
+class StackPictures:
+    """The Z-stacks' pictures in page order, and why an image or the whole page has none.
+
+    ``parts`` is, by image, how many of an OME-Zarr image's parts (chunks) are stored.
+    """
+
+    pictures: tuple[StackPicture, ...] = ()
+    left_out: Mapping[str, str] = field(default_factory=dict)
+    parts: Mapping[str, str] = field(default_factory=dict)
+    note: str = ""
+
+
+@dataclass(frozen=True)
 class Action:
     """One thing to look at: ``kind`` is a :data:`.report_kit.CHIPS` kind.
 
@@ -218,6 +248,8 @@ class PageInputs:
         ``(file, SHA-256 or note)`` of every record the page was built from.
     groups
         Each biological repeat's pixels pooled per channel, from the histogram rows.
+    stacks
+        The Z-stacks' orientation pictures (:mod:`.report_page_volume_pictures`).
     """
 
     manifest: RunManifest
@@ -234,11 +266,20 @@ class PageInputs:
     roots: tuple[str, ...] = ()
     records_used: tuple[tuple[str, str], ...] = ()
     groups: RepeatGroups = field(default_factory=RepeatGroups)
+    stacks: StackPictures = field(default_factory=StackPictures)
+
+    @cached_property
+    def repeat_names(self) -> dict[tuple[str, str], str]:
+        """The declared ID of each (condition, repeat) folder; empty without a description.
+
+        Kept because a page of a plate asks for hundreds of thousands of names (#849); the
+        description of one page never changes.
+        """
+        return {} if self.description is None else repeat_ids(self.description)
 
     def repeat(self, condition: str, folder: str) -> str:
         """Return how a biological-repeat folder is shown: its declared ID, else the folder."""
-        ids = repeat_ids(self.description) if self.description is not None else {}
-        return ids.get((condition, folder), folder)
+        return self.repeat_names.get((condition, folder), folder)
 
     def repeat_order(self, condition: str, folder: str) -> tuple:
         """Return a repeat's sort key: condition, declared ID in natural order, then folder."""
@@ -273,12 +314,25 @@ def scrub(text: str, roots: Sequence[str]) -> str:
     return _OTHER_PATH.sub("<path>", text)
 
 
-_OTHER_PATH = re.compile(
-    r"(?<![\w.<>:/\\-])(?:/(?:[^\s/<>\"'`]+/)+[^\s/<>\"'`,;:)]*"
-    r"|[A-Za-z]:[\\/](?:[^\s\\/<>\"'`]+[\\/])*[^\s\\/<>\"'`,;:)]*"
-    r"|\\\\[^\s\\<>\"'`]+(?:\\[^\s\\<>\"'`,;:)]*)+)"
+_START = r"(?:/(?=[^\s/][^/\n<>]*/)|[A-Za-z]:[\\/]|\\\\(?=[^\s\\]))"
+"""How an absolute path begins: POSIX (of at least two parts), a Windows drive or UNC."""
+_FOLDERS = r"(?:[^\\/\n<>\"`]*[\\/]+)*"
+_KNOWN = "tiff?|zarr|parquet|jsonl?|toml|csv|txt|html|log|png|jpe?g|npy|py|ipynb|partial"
+_NAME = (
+    rf"(?:(?:(?![:;.,] )[^\\/\n<>\"`])*\.(?:{_KNOWN})\b"  # up to the extension
+    r"|(?:(?![.,]?(?:\s|$))[^\\/\n<>\"'`,;:)]| (?=\S))*)"  # no extension: the whole clause
 )
-"""An absolute POSIX path of at least two parts, a Windows drive path or a UNC path."""
+_OTHER_PATH = re.compile(
+    rf"(?<=')(?={_START})[^'\n]+(?=')|(?<=\")(?={_START})[^\"\n]+(?=\")"
+    rf"|(?<=`)(?={_START})[^`\n]+(?=`)|(?<![\w.<>:/\\-]){_START}{_FOLDERS}{_NAME}"
+    rf"|file:/+{_FOLDERS}{_NAME}"
+)
+"""An absolute path, whole: folder and file names may hold spaces.
+
+In quotes it ends at the quote. Without quotes, where a name with spaces ends cannot be told, so
+it ends at the last known file extension or at the punctuation that closes the clause: some words
+after the path may be hidden too, and no part of the path is shown.
+"""
 
 
 def _absolute(root: str) -> bool:
@@ -304,5 +358,7 @@ __all__ = [
     "Picture",
     "RepeatGroups",
     "Shot",
+    "StackPicture",
+    "StackPictures",
     "scrub",
 ]

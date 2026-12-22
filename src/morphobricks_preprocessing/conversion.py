@@ -40,7 +40,7 @@ from types import MappingProxyType
 from typing import TypedDict, Unpack
 
 from ._io import free_space
-from .axes import AxisMapping, prefill_mapping
+from .axes import AxisMapping
 from .axis_check import ConfirmedAxes, confirmation_of
 from .conversion_issues import (
     links_issue,
@@ -74,8 +74,10 @@ from .conversion_write import (
     remove_leftover,
     write_all,
 )
+from .dataset_axes import AxisAnswer, axes_for_run
 from .lock_file import LockHolder
 from .manifest import package_versions
+from .metadata import TiffMetadata, header_depth_slices, inspect_image
 from .ome_zarr_copy import OME_TIFF, STORES
 from .planes import DEFAULT_MEMORY_LIMIT
 from .planned_copy import PlannedCopy
@@ -111,8 +113,12 @@ class ConversionResult:
     record_sha256
         The SHA-256 of the conversion record written.
     suggested_axes
-        The roles to give ``run`` on the copy tree (``--axes``), when every copy has the
-        same axes; else None.
+        The roles to give ``run`` on the copy tree (``--axes``), from the copies' own headers;
+        None when the run takes no roles for them (``run_axes`` says why).
+    run_axes
+        What the run will say about the copies' axis roles (:func:`.dataset_axes.axes_for_run`).
+    has_z_stacks
+        True when a copy is a Z-stack, so ``check`` and ``run`` need the user's Z choice.
     unknown_sizes
         ``{image: roles}`` for each copy in the tree whose source header gives pixel sizes
         that the copy does not carry (a relabelled axis gets an unknown scale), sorted; the
@@ -130,6 +136,8 @@ class ConversionResult:
     reused: tuple[str, ...] = ()
     record_sha256: str | None = None
     suggested_axes: str | None = field(default=None)
+    run_axes: AxisAnswer | None = None
+    has_z_stacks: bool = False
     unknown_sizes: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     projection: Projection | None = None
 
@@ -190,8 +198,9 @@ def convert_experiment(
         where they would be read as masks, nor hold it (``copy_folder_overlaps_masks``).
         Unknown here, a run refuses a masks folder holding copies (``copies_inside_masks``).
         With ``projection`` it is also scanned, from the headers, for masks with depth
-        slices (``projection_masks_3d``), which stop the projection, as do masks of the
-        images to project that could not be looked at (``projection_masks_unverified``).
+        slices (the warning ``projection_masks_3d``: they are not carried) and for masks of
+        the images to project that could not be looked at, which stop the projection
+        (``projection_masks_unverified``).
     projection
         Write every image as a 2-D projection of its Z-stack (:class:`.projection.Projection`:
         a method, no default, and an optional slice range for the whole experiment) instead
@@ -332,6 +341,8 @@ def _locked_conversion(
         return ConversionResult(dest, False, (failed.issue, *issues))
     files = sorted([*reused, *written], key=lambda entry: entry.relative_path)
     logger.info("Converted %d images into %s", len(written), dest)
+    headers = _headers_of(dest, files)
+    answer = axes_for_run(headers, missing_as_singleton=options.missing_as_singleton)
     return ConversionResult(
         destination=dest,
         written=True,
@@ -341,7 +352,9 @@ def _locked_conversion(
         projected=tuple(e.relative_path for e in written if e.action == PROJECTED),
         reused=tuple(e.relative_path for e in reused),
         record_sha256=sha256,
-        suggested_axes=_suggested_axes(files),
+        suggested_axes=_suggested_axes(answer),
+        run_axes=answer,
+        has_z_stacks=any(header_depth_slices(found) > 1 for found in headers if found.readable),
         unknown_sizes={
             e.relative_path: tuple(sorted(e.unknown_sizes)) for e in files if e.unknown_sizes
         },
@@ -383,19 +396,16 @@ def _publish_record(
     return write_record(record, dest)
 
 
-def _suggested_axes(files: list[CopyEntry]) -> str | None:
-    """Return the roles for ``run --axes`` on the copies when they all have the same axes."""
-    axes = {
-        e.copy_axes if e.action in (CONVERTED, PROJECTED) else e.source_axes
-        for e in files
-        if e.reason != "excluded"
-    }
-    if len(axes) != 1 or not next(iter(axes)):
-        return None
-    try:
-        return prefill_mapping(next(iter(axes))).roles_string
-    except ValueError:
-        return None
+def _headers_of(dest: Path, files: list[CopyEntry]) -> list[TiffMetadata]:
+    """Return the copies' own headers, without the images the user excluded."""
+    kept = (entry.relative_path for entry in files if entry.reason != "excluded")
+    return [inspect_image(dest / path, path) for path in kept]
+
+
+def _suggested_axes(answer: AxisAnswer) -> str | None:
+    """Return the roles for ``run --axes`` on the copies, or None when the run takes none."""
+    refused = answer.refused and not answer.single_planes
+    return None if refused or answer.mapping is None else answer.mapping.roles_string
 
 
 def _space_issue(dest: Path, to_write: list[PlannedCopy]) -> ValidationIssue | None:

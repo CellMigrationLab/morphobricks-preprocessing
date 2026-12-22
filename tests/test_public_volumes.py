@@ -10,11 +10,10 @@ experiments from them. Local CI keeps synthetic volumes only. In Colab::
     !pip install -e ".[dev,zarr]"
     !MORPHOBRICKS_PUBLIC_VOLUMES=/content/pv python -m pytest tests/test_public_volumes.py
 
-What they pin today, with the description gate closed (``z_stack_not_supported``): what
+What they pin: what
 preprocessing reads from each dataset's headers (axes, sizes, pixel type, calibration and its
-source) and that every stack is refused, by name, before any read. When the gate opens (PP4, Z3)
-the refusals here become the runs of the volumes, with these same header facts; the cross-repo
-real-volume gate starts from these experiments."""
+source) and that every stack, without a choice, is named by ``z_stacks_not_chosen`` before any
+read. The cross-repo real-volume gate starts from these experiments."""
 
 from __future__ import annotations
 
@@ -36,7 +35,7 @@ pytestmark = pytest.mark.skipif(
     reason=f"the public Z-stacks are fetched only when {pv.ENVIRONMENT} names a cache (Colab)",
 )
 
-Z_STACK = "z_stack_not_supported"
+Z_STACK = "z_stacks_not_chosen"
 SHARED = "same_image_listed_twice"
 
 

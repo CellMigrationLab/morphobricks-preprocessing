@@ -99,7 +99,7 @@ def plan_conversion(
         As :func:`convert_experiment`.
     projection
         As :func:`convert_experiment`: every image is planned as a projected copy, and
-        ``z_stack_not_supported`` no longer stops the plan (the projection is what it asks
+        ``z_stacks_not_chosen`` no longer stops the plan (the projection is what it asks
         for); the refusals of :func:`.projection_plan.plan_projection` and of the masks
         (``masks_folder``, :func:`.projection_masks.projection_mask_issues`) do.
     masks_folder
@@ -150,8 +150,8 @@ def _plan(
     review = review_axes(pre.metadata, mapping, missing_as_singleton=missing_as_singleton)
     others = [issue for issue in pre.issues if issue not in pre.metadata.issues]
     issues = [*others, *review.combined_issues(pre.metadata)]
-    if projection is not None:
-        issues = [i for i in issues if not (i.is_error and i.code == Z_STACK_CODE)]
+    # Projected, or kept as a named-axis copy (Spec ADR 0010 VZ35): the choice is the run's.
+    issues = [i for i in issues if not (i.is_error and i.code == Z_STACK_CODE)]
     if any(i.is_error and i.code not in AXIS_ERROR_CODES for i in issues):
         return (), [i for i in issues if not (i.is_error and i.code in AXIS_ERROR_CODES)]
     # The axis errors and unnamed axes are what is corrected (each entry records its code).

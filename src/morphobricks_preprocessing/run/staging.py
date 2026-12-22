@@ -30,7 +30,6 @@ import logging
 import shutil
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from functools import lru_cache
 from pathlib import Path
 
 from morphobricks_normalization.parquet_io import read_plane_histograms, write_plane_histograms
@@ -41,7 +40,9 @@ from .._io import write_text_atomic
 from ..fingerprint import RowKey
 from ..image_qc import QC_VERSION
 from ..image_qc_table import QcRow, read_image_qc, write_image_qc
-from ..manifest import NarrowRange, file_sha256, package_versions
+from ..manifest import NarrowRange, file_sha256
+from ..versions import row_versions
+from .reuse import compact_row
 
 logger = logging.getLogger(__name__)
 
@@ -56,8 +57,6 @@ QC_SUFFIX = ".qc.csv"
 """The suffix of a staged image QC rows file."""
 _EARLIER_ROWS_SUFFIX = ".csv"
 """The rows files of staging version 1 and 2 (``plane_histograms.csv`` rows), removed."""
-_ROW_PACKAGES = ("morphobricks-preprocessing", "morphobricks-normalization")
-"""The packages whose versions a staged file's rows depend on."""
 
 
 @dataclass(frozen=True)
@@ -111,7 +110,7 @@ def staging_key(key: RowKey, dtype: str) -> dict:
         "dtype": dtype,
         "schema_version": str(SCHEMA_VERSION),
         "qc_version": QC_VERSION,
-        "versions": dict(_row_versions()),
+        "versions": row_versions(),
     }
     return json.loads(json.dumps(data, sort_keys=True))
 
@@ -223,13 +222,6 @@ def clear_staging(output: Path) -> None:
         logger.warning("Cannot remove the staging folder %s", folder, exc_info=True)
 
 
-@lru_cache(maxsize=1)
-def _row_versions() -> tuple[tuple[str, str], ...]:
-    """Return the versions of the packages that compute rows (read once per process)."""
-    versions = package_versions()
-    return tuple((name, versions[name]) for name in _ROW_PACKAGES)
-
-
 def _read_staged(path: Path) -> StagedFile:
     """Read one staged record and its rows, checking the rows are the ones it names."""
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -239,7 +231,7 @@ def _read_staged(path: Path) -> StagedFile:
     rows = path.with_suffix(ROWS_SUFFIX)
     if path.stem != _stem(relative) or file_sha256(rows) != data["rows_sha256"]:
         raise ValueError("its rows file is not the one it names")
-    records = tuple(read_plane_histograms(rows))
+    records = tuple(map(compact_row, read_plane_histograms(rows)))  # held until publication (#77)
     if not records or any(r.source_relative_path != relative for r in records):
         raise ValueError("its rows are not the file's")
     qc_rows = path.with_suffix(QC_SUFFIX)

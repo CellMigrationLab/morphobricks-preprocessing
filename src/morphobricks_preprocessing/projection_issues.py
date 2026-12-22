@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .folder_rules import FOLDER_RULE_CODES
 from .projection import Projection, ProjectionRefused
-from .validation import ValidationIssue, error, plural, warning
+from .validation import ValidationIssue, agree, error, plural, warning
 
 FOLDER_CODES = frozenset({"masks_folder_not_found", *FOLDER_RULE_CODES})
 """The masks-folder errors after which no mask of the folder is looked at (issue #563)."""
@@ -84,6 +84,33 @@ def over_memory_issue(path: str, needed: str, limit: str, count: int) -> Validat
         "Increase --memory-limit only if sufficient RAM is available, or export smaller images "
         "for projection.",
     )
+
+
+PROJECTED_WITH_STACKS = "projected_copies_with_stacks"
+"""The error of a tree of projected copies that still holds a Z-stack: a run records one
+``z_handling`` (Spec ADR 0010 VZ32), projected or kept, never both."""
+
+
+def stacks_beside_copies_issue(method: str, slices: Mapping[str, int]) -> list[ValidationIssue]:
+    """Refuse the Z-stacks of a tree made with ``convert --project``, or return nothing."""
+    stacks = sorted(path for path, n in slices.items() if n > 1)
+    if not stacks:
+        return []
+    listed = _few([f"{path} ({slices[path]} slices)" for path in stacks])
+    return [
+        error(
+            PROJECTED_WITH_STACKS,
+            f"This experiment folder was made with convert --project {method}, but "
+            f"{plural(len(stacks), 'image')} in it still {agree(stacks, 'has', 'have')} several "
+            f"depth slices: {listed}. A run is recorded either as projected or as keeping its "
+            "Z-stacks, never both.",
+            stacks,
+            "Leave the Z-stacks out of this run with --exclude, as they were left out of the "
+            "projection, and publish the description again if a folder is left empty; or convert "
+            "again so that every image is projected. To keep the Z-stacks as volumes, put the "
+            "original images in their own experiment folder.",
+        )
+    ]
 
 
 def zarr_issue(paths: Sequence[str]) -> ValidationIssue:

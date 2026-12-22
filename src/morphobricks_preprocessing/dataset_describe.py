@@ -35,9 +35,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .axes import AxisMapping
+from .axes import AxisMapping, prefill_experiment_mapping
+from .axis_review import review_axes
+from .channel_order import CHANNEL_ORDER_DIFFERS as CHANNEL_ORDER_DIFFERS
+from .channel_order import agreement, header_order_issues
 from .consumer_describe import describe_gate, gated, rechecked
 from .consumer_request import BundledManifests, ConsumerRequest, request_from
+from .dataset_axes import AxisAnswer, axes_for_run
 from .dataset_scan import DatasetScan, id_list, require_bool
 from .describe_ids import apply_ids
 from .description import Description
@@ -45,10 +49,13 @@ from .description_run_text import physical_issues
 from .draft import Draft, DraftError
 from .draft_answers import DraftAnswers, UnitKey, description_from_draft
 from .fast_answers import fast_answers, tagged_unit
-from .metadata import inspect_images
+from .image_consistency import ARRANGED_DIFFERENTLY
+from .metadata import MetadataReport, header_depth_slices, inspect_images
 from .physical_check import check_physical
+from .run.check_step import missing_answered
 from .run.description_file import Publication, publish_description
 from .run.description_run import without_global_channel_checks
+from .size_checks import Z_STACK_CODE
 from .validation import ValidationIssue
 
 ALREADY_PUBLISHED = "description_already_published"
@@ -139,11 +146,17 @@ class DatasetDescription:
     ``blockers`` are the user's answers still missing, in words (nothing is published while any
     remains; they name the command line's options, ``--channels``, whose Python keywords are
     the same names with underscores); ``issues`` the refusals of the images or of the
-    candidate's checks.
+    candidate's checks. ``run_axes``: what the run will say about the axis roles of the images
+    published in fast mode.
     ``description`` is the candidate that would be (or was) published. ``tagged_unit`` and
     ``header_names`` are the fast mode's tagged unit and its header channel names; in strict
     mode ``suggested_axes`` are the roles the headers suggest when ``axes`` were not given
-    (a suggestion: give them back as ``axes`` only once you confirmed them).
+    (a suggestion: give them back as ``axes`` only once you confirmed them). ``has_z_stacks``:
+    fast mode published images that ``check`` and ``run`` need the user's Z choice for;
+    ``suggested_axes`` are then given too, or None with the reason in ``warnings``, which also
+    say when the headers name the listed channels in another order. ``agreement``: what the
+    headers say about the channel list, in one sentence. ``unchanged``: the statements are those
+    of the description already published, so nothing was written.
     """
 
     scan: DatasetScan
@@ -155,10 +168,14 @@ class DatasetDescription:
     tagged_unit: UnitKey | None = None
     header_names: tuple[str | None, ...] = ()
     override_fits: bool = False
+    run_axes: AxisAnswer | None = None
     suggested_axes: AxisMapping | None = None
     warnings: tuple[ValidationIssue, ...] = ()
     refusal: str | None = None
     publication: Publication | None = None
+    has_z_stacks: bool = False
+    agreement: str = ""
+    unchanged: bool = False
 
     @property
     def ready(self) -> bool:
@@ -249,7 +266,8 @@ def tagged_headers(scan: DatasetScan, draft: Draft) -> tuple:
     """
     key = tagged_unit(draft)
     images = [image for image in scan.discovery.images if image not in scan.excluded]
-    inspected = inspect_images(scan.discovery.root, images)
+    # Describing asks for no choice about Z-stacks: the run does (ADR 0010 VZ1, VZ32).
+    inspected = inspect_images(scan.discovery.root, images, allow_z=True)
     units = {image: leaf.labels for leaf in scan.discovery.leaves for image in leaf.images}
     tagged = next(
         (m for m in inspected.files if key is not None and units.get(m.relative_path) == key),
@@ -267,6 +285,7 @@ def describe_fast(
     consumer: ConsumerRequest | str | None = None,
     consumer_manifests: BundledManifests = (),
     no_consumer: bool = False,
+    missing_as_singleton: bool = False,
 ) -> DatasetDescription:
     """Check fast-mode statements against the dataset; publish them only with ``publish``.
 
@@ -275,6 +294,10 @@ def describe_fast(
     ``consumer`` (an ID, or a :class:`.consumer_request.ConsumerRequest`),
     ``consumer_manifests`` and ``no_consumer``: the consumer the description is checked for
     (Spec ADR 0009, O7), with the roles the headers name; a refused check publishes nothing.
+    ``missing_as_singleton``: the user's answer that an image lacking some of the axes has one
+    plane along them, judged by the roles the headers suggest, as ``check`` does.
+    For a scan with a published description (give ``draft``, the draft of a new one) nothing is
+    ever written: ``unchanged`` says whether the statements are the published ones.
     """
     if not isinstance(consumer, ConsumerRequest):
         consumer = request_from(consumer, consumer_manifests, no_consumer=no_consumer)
@@ -303,11 +326,45 @@ def describe_fast(
         blockers.insert(0, "give the image type of the list (--image-type)")
     if answers is None or blockers:
         return replace(base, blockers=tuple(blockers))
-    refused = [i for i in without_global_channel_checks(inspected.issues) if i.is_error]
+    found = inspected.issues
+    suggested = prefill_experiment_mapping(inspected) if missing_as_singleton else None
+    if suggested is not None:
+        found = missing_answered(
+            found,
+            review_axes(inspected, suggested, missing_as_singleton=True, keep_z_stacks=True),
+        )
+    refused = [i for i in without_global_channel_checks(found) if i.is_error]
     if refused:  # an image whose header cannot be read is never published unchecked
         return replace(base, answers=answers, issues=tuple(refused))
     gate = (consumer, statements.image_type)
-    return _checked_fast(replace(base, answers=answers), draft, inspected.files, publish, gate)
+    made = _checked_fast(replace(base, answers=answers), draft, inspected.files, publish, gate)
+    done = made.published or made.unchanged
+    return _with_z_question(made, inspected) if done else made
+
+
+def _with_z_question(made: DatasetDescription, inspected: MetadataReport) -> DatasetDescription:
+    """Say whether ``check``, with the roles the headers suggest, will ask for the Z choice."""
+    axes = prefill_experiment_mapping(inspected)
+    if axes is None:  # the headers' own refusal, which no --axes and no choice answers
+        asked = any(header_depth_slices(found) > 1 for found in inspected.files)
+    else:
+        review = review_axes(inspected, axes, missing_as_singleton=True)
+        asked = any(issue.code == Z_STACK_CODE for issue in review.issues)
+    clash = tuple(i for i in inspected.issues if i.code == ARRANGED_DIFFERENTLY)
+    asked_of = replace(
+        made, has_z_stacks=True, suggested_axes=axes, warnings=(*made.warnings, *clash)
+    )
+    return asked_of if asked else made
+
+
+def _same_statements(candidate: Description, published: Description) -> bool:
+    """Return True when the published description is the candidate, its masks left aside.
+
+    Masks are declared after the publication and are no statement of the fast mode.
+    """
+    ids = {kind: used for kind, used in published.used_ids.items() if kind != "masks"}
+    mine = {kind: used for kind, used in candidate.used_ids.items() if kind != "masks"}
+    return replace(candidate, used_ids=mine) == replace(published, masks={}, used_ids=ids)
 
 
 def _checked_fast(
@@ -322,18 +379,25 @@ def _checked_fast(
         candidate = description_from_draft(draft, base.answers)
     except DraftError as exc:
         return replace(base, refusal=str(exc))
-    report = check_physical(candidate, base.scan.discovery, headers)
+    headers_of = (candidate, base.scan.discovery, headers, set(base.scan.excluded))
+    report = check_physical(candidate, base.scan.discovery, headers, excluded=base.scan.excluded)
     found = replace(
         base,
         description=candidate,
         issues=tuple(physical_issues(report.issues)),
         unchecked=tuple(report.unchecked),
         override_fits=any(issue.override_fits for issue in report.issues),
+        warnings=tuple(header_order_issues(*headers_of)),
+        agreement=agreement(*headers_of),
     )
     gate = describe_gate(
         consumer[0], base.scan, axes=None, image_type=consumer[1], issues=found.issues
     )
     found = gated(found, gate)
+    if base.scan.published is not None:  # described before: the same again, or a change
+        if not found.ready or not _same_statements(candidate, base.scan.published.description):
+            return found
+        return replace(found, unchanged=True, run_axes=axes_for_run(headers))
     if not publish or not found.ready:
         return found
     if (refused := rechecked(found, gate)) is not None:  # just before publication
@@ -341,7 +405,7 @@ def _checked_fast(
     output = base.scan.output_folder
     output.mkdir(parents=True, exist_ok=True)
     publication = publish_description(output, candidate, base_sha256="absent", write_design=True)
-    return replace(found, publication=publication)
+    return replace(found, publication=publication, run_axes=axes_for_run(headers))
 
 
 def describe_dataset(
@@ -364,10 +428,12 @@ def describe_dataset(
     answers
         :class:`FastStatements` (a new fast-mode description) or the strict
         :class:`.draft_answers.DraftAnswers`.
-    axes, missing_as_singleton
-        Strict answers only: the axis roles the user confirmed for every image, and whether
-        images lacking some axes have one plane along them. Without ``axes`` nothing can be
-        published and :attr:`DatasetDescription.suggested_axes` holds the headers' suggestion.
+    axes
+        Strict answers only: the axis roles the user confirmed for every image. Without them
+        nothing can be published and :attr:`DatasetDescription.suggested_axes` holds the
+        headers' suggestion.
+    missing_as_singleton
+        Whether images lacking some axes have one plane along them.
     removals
         Strict answers only: the user's :class:`.description_removal.Removal` of each group of
         folders gone from a published description (:attr:`.dataset_scan.DatasetScan.removals`).
@@ -440,11 +506,13 @@ def _answered(
     publish: bool,
 ) -> DatasetDescription:
     """Check fast or strict answers (``strict``: axes, singleton, removals, day); publish them."""
+    axes, missing, removals, day = strict
     if isinstance(answers, FastStatements):
-        return describe_fast(scan, answers, publish=publish, consumer=consumer)
+        return describe_fast(
+            scan, answers, publish=publish, consumer=consumer, missing_as_singleton=missing
+        )
     from .dataset_strict import describe_strict
 
-    axes, missing, removals, day = strict
     return describe_strict(
         scan, answers, axes, missing, removals, recorded_on=day, publish=publish, consumer=consumer
     )

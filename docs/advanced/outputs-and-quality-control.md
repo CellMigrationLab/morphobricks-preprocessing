@@ -33,12 +33,12 @@ require a new preprocessing run. See
 
 | File | What it holds | Read by later tools |
 |---|---|---|
-| `plane_histograms.parquet` | One row per image plane, with a histogram of each channel and the plane's labels. | Yes ([the histogram table](histogram-table.md)) |
+| `plane_histograms.parquet` | One row per image plane, with a histogram of each channel and the plane's labels. Not written when every image is a Z-stack kept as a volume. | Yes ([the histogram table](histogram-table.md)) |
 | `run_manifest.json` | What was read and with which settings: images and checksums, axes, image type, pixel sizes, check limits, versions. | Yes |
 | `morphobricks.toml` | The published experiment description. | Yes |
 | `mask_representation.json`, `mask_relationships.json` | The mask checks, after [mask validation](masks.md). | Yes |
 | `experiment_design.csv` | The design derived from the description, for people to read. | No |
-| `image_qc.csv` | Image quality measures, one row per plane and channel. | No |
+| `image_qc.csv` | Image quality measures, one row per plane and channel. Not written when every image is a Z-stack kept as a volume. | No |
 | `discovery_report.json`, `.txt` | Every check and message of the last run, also when it stopped. | No |
 | `report.html` | The report page: what the run recorded and checked, for people to read in a browser ([below](#the-report-page)). | No |
 | `run_execution.json` | How the images were read (images at once, memory cap). | No |
@@ -89,6 +89,11 @@ Read it as a description, not a verdict:
   warning `different_frame_intervals`; the run goes on. Some images with a time and some without
   is the warning `missing_frame_interval`. Frames are regular when every step is within 5 % of
   the mean step; a stated step that differs from the mean plane time by more than 1 % is a line.
+- In a run that keeps Z-stacks, "Z-stacks" lists the planes, the Z step and its source of each,
+  and says that every plane was read. Histograms, normalization and quality measures are not
+  computed for them, so the other sections say what they leave out. The two pictures of a Z-stack
+  (one plane and the maximum projection) are for orientation only. If you delete `report.html`,
+  the mask step cannot make them again: run preprocessing again.
 - Channel identity is the consistency of intensity signatures, not proof of what was imaged.
 - The QC measures, the repeats' pooled intensities and the condition overview describe; nothing
   is tested, ranked or excluded. In the condition overview each biological repeat is one point,

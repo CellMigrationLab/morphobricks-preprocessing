@@ -11,7 +11,6 @@ import ipywidgets as widgets
 from . import notebook_style as ui
 from .axes import AxisMapping, axis_name, file_mapping_for
 from .axis_example import example_rows
-from .axis_review import review_axes
 from .image_type import review_image_type
 from .notebook_options import IMAGE_TYPE_NAMES
 from .notebook_plots import example_png, tile_label
@@ -311,11 +310,7 @@ class _AxisPreview:
                 )
                 if r is not None
             ]
-            review = review_axes(
-                self.preflight.metadata,
-                self.confirmed_mapping,
-                missing_as_singleton=self.missing_as_singleton.value,
-            )
+            review = self._axis_review(self.preflight.metadata, self.confirmed_mapping)
             confirmed = review.confirmed_files
             lines = [
                 "The confirmed roles agree with every axis the image metadata names."
@@ -356,11 +351,7 @@ class _AxisPreview:
 
     def _open_image_type(self) -> None:
         """Suggest the image type for the confirmed roles and ask the user to confirm it."""
-        review = review_axes(
-            self.preflight.metadata,
-            self.confirmed_mapping,
-            missing_as_singleton=self.missing_as_singleton.value,
-        )
+        review = self._axis_review(self.preflight.metadata, self.confirmed_mapping)
         self._image_type_review = review_image_type(self.preflight.metadata, review)
         self.image_type_checked.set(False, notify=False)
         self.confirmed_image_type = None

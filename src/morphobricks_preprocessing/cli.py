@@ -50,6 +50,7 @@ from .cli_describe import add_describe_parser, describe_command
 from .cli_masks import add_masks_arguments, masks_command
 from .cli_run import (
     REUSED_MISSING,
+    add_keep_z_stacks,
     add_missing_as_singleton,
     add_run_arguments,
     description_refusal,
@@ -64,7 +65,7 @@ from .discovery import OutputFolderNeeded, default_output_folder
 from .log_target import run_log_refusal
 from .mask_text import mask_summary
 from .masks import mask_axes_option
-from .printed_commands import by_hand_text, placeholder_refusal, quote_word
+from .printed_commands import axes_option, by_hand_text, placeholder_refusal, quote_word
 from .report import (
     axis_check_summary,
     balance_summary,
@@ -100,8 +101,8 @@ If the check passes, run preprocessing next (run)."""
 _RUN_DESCRIPTION = """\
 Process a described experiment: validate the description and the axis roles,
 then compute one intensity histogram per channel of every image plane
-(plane_histograms.parquet). A rerun reads only new or changed images and reuses
-the recorded exclusions and masks folder.
+(plane_histograms.parquet). A rerun reads only new or changed images (after
+an upgrade, every image once) and reuses the recorded exclusions and masks folder.
 
 Requires: a published experiment description (describe --publish)."""
 
@@ -143,6 +144,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _common(check)
     add_missing_as_singleton(check)
+    add_keep_z_stacks(check)
 
     run = commands.add_parser(
         "run",
@@ -352,6 +354,7 @@ def _check(args: argparse.Namespace) -> int:
         masks_folder=args.masks,
         mask_axes=args.mask_axes,
         missing_as_singleton=args.missing_as_singleton,
+        keep_z_stacks=args.keep_z_stacks,
     )
     if found.refusal is not None:  # every run is described: nothing is read or written
         print(format_issues([found.refusal]))
@@ -382,7 +385,14 @@ def _check(args: argparse.Namespace) -> int:
         print("\n" + format_issues([found.report_refusal]))
     roles = None if review is None else pre.suggested_mapping.roles_string
     missing = found.missing_as_singleton
-    status = check_status(args, found.report, blocked=not found.ok, roles=roles, missing=missing)
+    status = check_status(
+        args,
+        found.report,
+        blocked=not found.ok,
+        roles=roles,
+        missing=missing,
+        keep=found.keep_z_stacks,
+    )
     print("\n" + status)
     return 0 if found.ok else 1  # every error printed exits with 1, as 'run' does
 
@@ -407,7 +417,7 @@ def _print_review(args: argparse.Namespace, found: DatasetCheck) -> None:
     lacking = any(f.singleton_roles for f in review.file_mappings.values())
     singleton = " --missing-as-singleton" if found.missing_as_singleton and lacking else ""
     print(
-        f"Suggested option for 'run': --axes {pre.suggested_mapping.roles_string}"
+        f"Suggested option for 'run': {axes_option(pre.suggested_mapping.roles_string)}"
         f"{singleton} (axes in the files: {pre.suggested_mapping.axes})"
     )
     type_review = found.image_type
@@ -424,6 +434,7 @@ def check_status(
     blocked: bool,
     roles: str | None,
     missing: bool,
+    keep: bool = False,
 ) -> str:
     """Return the final line of ``check``: passed (with the run command) or failed (P1.8).
 
@@ -442,9 +453,11 @@ def check_status(
     stated = args.mask_axes or {}  # read by main into {type: roles}
     words += [f"--mask-axes {quote_word(f'{kind}={value}')}" for kind, value in stated.items()]
     if roles:
-        words.append(f"--axes {roles}")
+        words.append(axes_option(roles))
     if missing:
         words.append("--missing-as-singleton")
+    if keep:
+        words.append("--keep-z-stacks")
     return (
         f"Header check passed.{saved} Review the warnings and axis roles above, then run "
         f"preprocessing:\n  {' '.join(words)}"

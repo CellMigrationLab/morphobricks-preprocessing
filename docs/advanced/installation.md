@@ -126,7 +126,7 @@ Google Drive is wiped when it disconnects (after some idle time, or after severa
   next to the experiment folder, is right when the experiment is on Drive.
 - Keep both there for every session. The output records where the images were read (their
   full path) and each image's size and modification time; a later run reuses the rows only
-  when the images are read from the same place. Do not copy the experiment to the runtime's
+  when the images are read from the same place, and not after an upgrade. Do not copy the experiment to the runtime's
   own disk to read it faster: the copy is lost when the runtime disconnects, and reading it
   from another place recomputes every row.
 
@@ -152,8 +152,8 @@ Google Drive is wiped when it disconnects (after some idle time, or after severa
   other way round is not seen: a file rewritten with the same size and its modification
   time set back (by a tool that restores times) counts as unchanged, and its earlier rows
   are kept. Every run therefore compares each image's SHA-256 too (**Verify each image's
-  content**, ticked by default; CLI `--verify-content`), and every image is read once more per
-  run. Untick it (CLI `--no-verify-content`) to compare size and time only; the manifest then
+  content**, ticked by default; CLI `--verify-content`). This reads each file whole: twice for an
+  unchanged image, three times more for one the run computes. Untick it (CLI `--no-verify-content`) to compare size and time only; the manifest then
   records `verify_content: false`. An output folder keeps the choice of its earlier run.
 
 ## For notebook maintainers
@@ -179,8 +179,8 @@ LabConstrictor's
    `RELEASE_REF`, rather than moving `main`. A nearby source checkout is preferred for local
    development, but only when it is exactly the `RELEASE_REF` commit with a clean tree; the setup
    shows its commit and tree state, and `DEVELOPMENT_OVERRIDE = True` is the explicit, printed
-   way to use another commit or local edits. A pre-existing remote installation is reused only when its package version
-   matches the notebook.
+   way to use another commit or local edits. An installed package is reused only when pip recorded
+   that it is the `RELEASE_REF` commit ([above](#where-cell-1-installs-from)).
 4. `current_version` and `notebook_name` are the variables LabConstrictor reads;
    [`notebooks/notebook_latest_versions.yaml`](../../notebooks/notebook_latest_versions.yaml) tracks
    the published notebook version. The setup output also reports preprocessing, normalisation

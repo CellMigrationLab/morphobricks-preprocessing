@@ -1,9 +1,9 @@
-"""Z2: a run writes volumes behind the closed gate (Z-stack plan §5, §11 A2; ADR 0010 VC1).
+"""Z2: a run keeps 3-D stacks as volumes (Z-stack plan §5, §11 A2; ADR 0010 VC1).
 
 Every plane of every volume is read once per run (no histogram, normalization or QC); the check
 and its pictures are staged bound to the input, reused only on resume of an interrupted run
 while the file, its masks and the check's algorithm are what they were; a run of volumes only
-writes no table and removes an earlier run's (P99). The gate is opened by ``z_gate.open_gate``.
+writes no table and removes an earlier run's (P99).
 """
 
 from __future__ import annotations
@@ -20,12 +20,12 @@ from morphobricks_normalization.parquet_io import read_plane_histograms
 from described_tree import run_described
 from morphobricks_preprocessing import AxisMapping, volume_check
 from morphobricks_preprocessing.masks.model import FOLDER, MaskFile
+from morphobricks_preprocessing.report import run_summary
 from morphobricks_preprocessing.run import resume, volume_read, volume_staging
 from morphobricks_preprocessing.run.modes import RunMode
 from morphobricks_preprocessing.run.staging import STAGING_FOLDER
 from tiff_tree import write_data, write_plain
 from volume_tree import write_ome
-from z_gate import open_gate
 
 A, B = "ctrl/rep1/a.ome.tif", "drug/rep1/b.ome.tif"
 ZYX = AxisMapping("ZYX", "ZYX")
@@ -39,7 +39,6 @@ def _write(root, paths=(A, B), z=5, seed=0):
 
 @pytest.fixture
 def gate(monkeypatch):
-    open_gate(monkeypatch)
     return monkeypatch
 
 
@@ -64,7 +63,7 @@ def _manifest(out):
 
 def _run(tmp_path, **kwargs):
     """Run the experiment, one image at a time (an interrupted run stops at a known image)."""
-    kwargs.setdefault("mode", RunMode("restart", workers=1))
+    kwargs.setdefault("mode", RunMode("restart", workers=1, keep_z_stacks=True))
     return run_described(tmp_path / "exp", ZYX, output_folder=tmp_path / "out", **kwargs)
 
 
@@ -90,8 +89,13 @@ def test_every_new_run_reads_every_plane_again(tmp_path, reads):
     assert _run(tmp_path).written
     first = sorted(reads)
     reads.clear()
-    assert _run(tmp_path).ok
+    again = _run(tmp_path)
+    assert again.ok
     assert sorted(reads) == first  # unchanged inputs: read again, never kept
+    # no table was ever written, so none "was changed or replaced"
+    why = "the earlier run held only Z-stacks, which leave no histogram to reuse"
+    assert again.rebuild_reason == why
+    assert f"Every plane was read because {why}." in run_summary(again)
 
 
 def test_a_mixed_run_writes_rows_for_its_plane_images_only(tmp_path, reads):
@@ -117,7 +121,8 @@ def test_tables_of_an_earlier_plane_run_are_removed_when_it_becomes_all_volumes(
     as_time = AxisMapping("IYX", "TYX")  # read as time-lapses: plane images
     assert run_described(root, as_time, output_folder=out).written
     assert (out / "plane_histograms.parquet").exists() and (out / "image_qc.csv").exists()
-    result = run_described(root, AxisMapping("IYX", "ZYX"), output_folder=out)
+    kept = RunMode(keep_z_stacks=True)
+    result = run_described(root, AxisMapping("IYX", "ZYX"), output_folder=out, mode=kept)
     assert result.written
     assert not (out / "plane_histograms.parquet").exists()
     assert not (out / "image_qc.csv").exists()

@@ -10,6 +10,8 @@ import pytest
 
 from morphobricks_preprocessing import (
     DEFAULT_THRESHOLDS,
+    mask_pairs,
+    mask_scan,
     mask_thresholds,
     pair_counts,
     piece_counts,
@@ -428,3 +430,25 @@ def test_a_mask_plane_without_pixels_is_refused(tmp_path):
     assert inventory.ok, inventory.issues
     with pytest.raises(ValueError, match=r"Cells/ctrl/a.tif has no pixels.*mask_without_pixels"):
         scan_masks(inventory, root)
+
+
+def test_a_plane_counts_each_pair_of_masks_once_and_gives_both_ways(monkeypatch):
+    rng = np.random.default_rng(5)
+    masks = {
+        "Cells": boxes(CELLS),
+        "Nuclei": boxes(NUCLEI),
+        "Empty": np.zeros(SHAPE, np.uint8),
+        "Noise": rng.integers(0, 9, SHAPE, dtype=np.int32),
+    }
+    limits = mask_scan.mask_thresholds()
+    expected = {(c, p): pair_counts(masks[c], masks[p]) for c in masks for p in masks if c != p}
+    counted = []
+
+    def once(child, parent, overlaps=mask_pairs.label_overlaps):
+        counted.append(1)
+        return overlaps(child, parent)
+
+    monkeypatch.setattr(mask_pairs, "label_overlaps", once)
+    found = mask_scan._scan_plane(masks, limits).pairs
+    assert found == expected and list(found) == list(expected)  # the order too
+    assert len(counted) == 6  # four masks: six pairs, not twelve

@@ -1,15 +1,14 @@
 """OpticalFlow3D testing strategy on real volumes (Z-stack plan §8b; not a gate).
 
 Opt-in: skipped unless ``MB_REAL_VOLUMES`` names the local test-data store's ``datasets`` folder.
-The gate stays closed: ``z_gate.open_gate`` opens it for this test only, and ``RunInputs``'
-refusal of volumes is lifted here alone.
+The runs are a user's: ``RunMode(keep_z_stacks=True)``, then ``RunInputs.open``.
 
 For each input (OpticalFlow3D's synthetic TZYX movie, BBBC050 embryo volumes with their QCANet
 label masks, IDR idr0062A B1_C1 ZCYX):
 
 - the run read-checks every ``(t, z, c)`` once (Z2), stages the check and its pictures, writes no
   statistics table, and publishes;
-- every voxel ``RunInputs`` gives (opened as step Z3 will open it, #801: ``read_plane`` for
+- every voxel ``RunInputs`` gives (#801: ``read_plane`` for
   every ``(t, z)`` and ``read_image(volume=True)``) equals OpticalFlow3D's own TIFF reader
   (``image_io.read_frames``, when ``MB_OF3D_SRC`` is given) and ``tifffile``, exactly, and so do
   the masks ``read_mask_volume`` gives; asking for its statistics is refused by code;
@@ -38,11 +37,10 @@ import pytest
 import tifffile
 
 from described_tree import check_masks, run_described
-from morphobricks_preprocessing import AxisMapping, RunInputs, run_inputs
+from morphobricks_preprocessing import AxisMapping, RunInputs
 from morphobricks_preprocessing.run import volume_read
 from morphobricks_preprocessing.run.modes import RunMode
 from morphobricks_preprocessing.run_inputs_statistics import VolumeStatisticsNotComputedError
-from z_gate import open_gate
 
 STORE = os.environ.get("MB_REAL_VOLUMES")
 pytestmark = pytest.mark.skipif(not STORE, reason="MB_REAL_VOLUMES is not set (opt-in)")
@@ -82,15 +80,7 @@ def _of3d():
 
 
 @pytest.fixture
-def gate(monkeypatch):
-    """Open the Z-stack gate and RunInputs' volume refusal for this test only."""
-    open_gate(monkeypatch)
-    monkeypatch.setattr(run_inputs, "refuse_volumes", lambda manifest: None)
-    return monkeypatch
-
-
-@pytest.fixture
-def checks(gate):
+def checks(monkeypatch):
     """Every read check of the run: its result, wall time and traced peak."""
     found = {}
     original = volume_read.check_volume
@@ -106,7 +96,7 @@ def checks(gate):
         found["/".join(Path(path).parts[-3:])] = (result, time.perf_counter() - start, peak, kwargs)
         return result
 
-    gate.setattr(volume_read, "check_volume", measured)
+    monkeypatch.setattr(volume_read, "check_volume", measured)
     return found
 
 
@@ -117,7 +107,7 @@ def _run(root: Path, out: Path, mapping: AxisMapping, **kwargs):
         mapping,
         output_folder=out,
         memory_limit=LIMIT,
-        mode=RunMode("restart", workers=1),
+        mode=RunMode("restart", workers=1, keep_z_stacks=True),
         **kwargs,
     )
     return result, time.perf_counter() - start

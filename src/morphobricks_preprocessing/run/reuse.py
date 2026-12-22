@@ -6,6 +6,7 @@ Moved from ``run.py`` (PP-3).
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from pathlib import Path
 
 from morphobricks_normalization.parquet_io import read_plane_histograms
@@ -20,6 +21,8 @@ from morphobricks_normalization.table_format import (
 from ..axes import (
     AxisMapping,
 )
+from ..histogram_parts import PartsUnusable, record_parts
+from ..histogram_pools import compact
 from ..image_qc_record import IMAGE_QC_FILENAME, same_metrics
 from ..image_qc_table import ImageQcFormatError, QcRow, read_image_qc
 from ..manifest import (
@@ -33,6 +36,7 @@ from ..manifest import (
 from ..manifest_closed import normalization_misfit
 from ..planes import format_bytes
 from ..validation import ValidationIssue, error
+from ..versions import recompute_reason, restart_text
 from .modes import FULL
 from .newer_run import newer_run_issues
 
@@ -197,6 +201,8 @@ def _load_previous(
     ``previous`` is :func:`read_previous`'s answer. In ``full`` mode no row is reused.
     ``blocks_now``: whether this run reads any plane in blocks (see :func:`_settings_changed`).
     """
+    if (restart := restart_text()) is not None:
+        logger.warning(restart)
     manifest, missing = previous
     table_path = output / OUTPUT_FILENAME
     if manifest is None:
@@ -206,6 +212,8 @@ def _load_previous(
     if manifest.schema_version != str(SCHEMA_VERSION):
         # A version 5 run (plane_histograms.csv): every row is recomputed (ADR 0008 PQ7).
         return {}, "the earlier table uses a different format version"
+    if reason := recompute_reason(manifest.versions):  # never recorded as this version's (#602)
+        return {}, reason
     if manifest.dtype != dtype:
         return {}, f"the pixel type changed from {manifest.dtype} to {dtype}"
     blocked = blocks_now or any(f.read_in_blocks for f in manifest.files)
@@ -214,10 +222,12 @@ def _load_previous(
         return {}, changed
     if (manifest.mapping.axes, manifest.mapping.roles) != (mapping.axes, mapping.roles):
         return {}, "the axis mapping changed"
+    if manifest.histogram_table_sha256 is None:  # all_volumes: the earlier run wrote no table
+        return {}, "the earlier run held only Z-stacks, which leave no histogram to reuse"
     if not table_path.exists() or file_sha256(table_path) != manifest.histogram_table_sha256:
         return {}, "the histogram table was changed or replaced after the earlier run"
     try:
-        rows = read_plane_histograms(table_path)
+        rows = _compact_rows(table_path)
     except PlaneHistogramsError:
         logger.warning("Cannot read %s", table_path, exc_info=True)
         return {}, "the earlier histogram table could not be read"
@@ -225,6 +235,23 @@ def _load_previous(
     for record in rows:
         by_file.setdefault(record.source_relative_path, []).append(record)
     return by_file, None
+
+
+def _compact_rows(table: Path) -> list[PlaneRecord]:
+    """Return the table's rows, each histogram held as its occupied bins (#77).
+
+    Read in parts, so that the dense histograms are never all in memory; a table that cannot be
+    read in parts is read whole, which says why if it is refused.
+    """
+    try:
+        return [compact_row(row) for _, rows in record_parts(table) for row in rows]
+    except PartsUnusable:
+        return [compact_row(row) for row in read_plane_histograms(table)]
+
+
+def compact_row(row: PlaneRecord) -> PlaneRecord:
+    """Return the row with compact histograms (also a staged row, :mod:`.staging`)."""
+    return replace(row, histograms=tuple(map(compact, row.histograms)))
 
 
 def _load_previous_qc(

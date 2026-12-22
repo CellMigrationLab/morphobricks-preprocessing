@@ -16,7 +16,6 @@ from morphobricks_normalization.dtypes import (
 
 from . import notebook_style as ui
 from .axes import AxisReview
-from .axis_review import review_axes
 from .dataset_run import EARLIER_RUN_CHANGED, plan_preprocessing, preprocess_dataset
 from .notebook_options import (
     _WIDE,
@@ -38,6 +37,7 @@ from .notebook_render import _bins_help, _label, blocked_line, change_lines, iss
 from .notebook_report_link import ReportLink, warnings_summary
 from .notebook_run_attempt import _RunAttempt
 from .notebook_run_settings import _RunSettingsFile
+from .notebook_z_stacks import COMPUTE
 from .report import checks_found, rebuild_line
 from .run import Preflight, RunResult
 from .run.modes import AUTO
@@ -45,6 +45,10 @@ from .run.workers import available_memory, max_ram_needed, memory_is_physical
 from .validation import has_errors, plural
 
 READING = "Reading images"
+NO_STATISTICS = (
+    "There is nothing to calculate: every image of this run is a Z-stack, and histograms, "
+    "normalization and image quality measures are not computed for Z-stacks."
+)
 
 
 class _RunStep(_RunAttempt, _RunSettingsFile):
@@ -60,10 +64,10 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         self.plan = widgets.HTML()
         self.plan_card = ui.card("What will happen", [self.plan])
         self.run_button = ui.button(
-            " Compute histograms",
+            f" {COMPUTE[0]}",
             style="success",
             icon="play",
-            tooltip="Read every new or changed image and write the table",
+            tooltip=COMPUTE[1],
             main=True,
         )
         self.progress = widgets.IntProgress(
@@ -340,11 +344,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         if pre is not None and self.confirmed_mapping is not None:
             # Axis confirmation can resolve a preflight missing-axes error, but
             # folder, exclusion and other metadata errors must still block the run.
-            review = review_axes(
-                pre.metadata,
-                self.confirmed_mapping,
-                missing_as_singleton=self.missing_as_singleton.value,
-            )
+            review = self._axis_review(pre.metadata, self.confirmed_mapping)
             folder_ok = not has_errors(
                 (
                     *pre.discovery.issues,
@@ -372,7 +372,11 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         else:
             title = ui.status("ok", "Ready to run.")
         self.readiness.value = title + ui.checklist(items)
-        self.run_button.disabled = bool(missing)
+        words, tooltip = self._run_words()
+        self.run_button.disabled, self.run_button.tooltip = bool(missing), tooltip
+        if self.run_button.icon == "play":  # not while it says that it is working
+            self.run_button.description = f" {words}"
+        self.run_lock.again = f"Then click {words} again."
         self.run_blocker.value = blocked_line(
             [f"still to do: {text[0].lower()}{text[1:]}" for text in missing[:1]]
             + ([f"and {len(missing) - 1} more (see Before you run)"] if len(missing) > 1 else [])
@@ -419,7 +423,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         finally:
             if self.run_next.value == BUSY_NOTE:
                 self.run_next.value = ""
-            self._idle(self.run_button, " Compute histograms", "play")
+            self._idle(self.run_button, f" {self._run_words()[0]}", "play")
         self._finish_run(self.result)
         return self.result
 
@@ -430,14 +434,16 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         (:meth:`.notebook_run_settings._RunSettingsFile._run_request`): the widgets give each.
         """
         g = self._given_inputs()
-        inputs = ("exclude", "masks_folder", "mask_axes", "missing_as_singleton", "image_type")
+        inputs = ("exclude", "masks_folder", "mask_axes", "missing_as_singleton", "image_type",
+                  "keep_z_stacks")  # fmt: skip
         plan = plan_preprocessing(
             self.preflight, self._output_folder(), axes=g.mapping,
             **{name: getattr(g, name) for name in inputs},
         )  # fmt: skip
         if self._prefill_for == plan.output_folder.resolve():  # bound to the run shown
             plan = replace(plan, recorded_sha256=self._recorded_generation)
-        result = preprocess_dataset(plan, settings=self._run_request(plan), progress=self._progress)
+        request, tool = self._run_request(plan), self._next_tool()
+        result = preprocess_dataset(plan, settings=request, progress=self._progress, consumer=tool)
         if any(issue.code == EARLIER_RUN_CHANGED for issue in result.issues):
             self._refill_unedited()  # the run now recorded, with every value the user edited
             self._settings_edited()
@@ -484,6 +490,10 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         if result.written:
             # A new table, even at the same path: its earlier statistics and answers go (#524).
             self._forget_comparison()
+            if not result.plane_count:  # Z-stacks only: the run wrote no table
+                self.csv_file.value = ""
+                self.stats_status.value = ui.status("info", NO_STATISTICS)
+                return
             self.csv_file.value = str(result.csv_path)
             self.stats_status.value = ui.status(
                 "info",
@@ -501,10 +511,9 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         if not result.written:
             self._show_stopped(result)
             return
-        lines = [
-            html.escape(f"Table: {result.csv_path}"),
-            html.escape(f"Manifest: {result.manifest_path}"),
-        ]
+        lines = [html.escape(f"Manifest: {result.manifest_path}")]
+        if result.plane_count:  # none when every image is a Z-stack
+            lines.insert(0, html.escape(f"Table: {result.csv_path}"))
         if result.design_path is not None:
             lines.append(html.escape(f"Experiment design: {result.design_path}"))
         lines.append(f"Mode: <b>{result.mode}</b>")
@@ -520,15 +529,24 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
                 + "".join(f"<li>{line}</li>" for line in changes)
                 + "</ul>"
             )
-        self.run_status.value = ui.status(
-            "ok", f"Done: {plural(result.plane_count, 'plane')} in the table.", lines, raw=True
-        )
+        done = f"Done: {plural(result.plane_count, 'plane')} in the table."
+        if kept := len(self._kept_stacks()):
+            table = done[:-1] + ", " if result.plane_count else "Done: "
+            done = f"{table}{plural(kept, 'Z-stack')} read and kept as 3-D."
+        self.run_status.value = ui.status("ok", done, lines, raw=True)
+        self._show_run_tiles(result)
+        if not result.plane_count:
+            self.run_next.value = ui.next_steps(
+                "Open the report below, then go to a tool that analyses volumes.",
+                "There is no histogram table: histograms and image quality measures are not "
+                "computed for Z-stacks. Give the next tool this run's output folder.",
+            )
+            return
         self.run_next.value = ui.next_steps(
             "Go to Step 4 (optional) and calculate the statistics.",
             "Run its cell, choose how to group the images, then click Calculate statistics. "
             "You can also finish here: the histogram table is ready for later MorphoBricks bricks.",
         )
-        self._show_run_tiles(result)
 
     def _show_stopped(self, result: RunResult) -> None:
         """Say what a run that stopped wrote (its report), or that it was refused (PP-8c)."""

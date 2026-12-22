@@ -515,7 +515,8 @@ def test_describe_refuses_fast_options_that_would_change_a_published_description
     assert main(["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]) == 0
     before = (out / DESCRIPTION_FILENAME).read_bytes()
     capsys.readouterr()
-    assert main(["describe", str(root), "--output", str(out), *CHANNELS, "--publish"]) == 1
+    changed = ["--channels", "DNA,TUBULIN", *CHANNELS[2:]]
+    assert main(["describe", str(root), "--output", str(out), *changed, "--publish"]) == 1
     printed = capsys.readouterr().out
     assert "--channels" in printed and "would change the published description" in printed
     assert (out / DESCRIPTION_FILENAME).read_bytes() == before

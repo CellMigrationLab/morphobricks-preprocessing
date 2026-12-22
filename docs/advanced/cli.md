@@ -98,6 +98,9 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 - `--channels` are the channel IDs of the tagged unit, the first acquisition in folder order
   (the output names it and its header names), in source order C0, C1, ...; its header names are
   confirmed as those channels' header names.
+- When the headers name the listed channels in another order, `describe`, `check` and `run` warn
+  (`channel_order_differs_from_header`) and propose the header's order. The channels may be swapped:
+  correct the list, or go on if you know that the header is wrong.
 - Every image's header is checked against the list first. An image with other channels, names
   in another order, other names or another image type is listed
   (`R_FAST_LAYOUT_CONTRADICTION`) and nothing is written.
@@ -129,6 +132,7 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 | `--confirmed-on YYYY-MM-DD` | The date of your statements | none |
 | `--rgb-header-override [FOLDER]` | The three interleaved samples are R, G, B although the TIFF header does not say RGB (repeatable with a folder) | off |
 | `--strict` | Per-acquisition channel descriptions, completed and published in the notebook | off (fast mode) |
+| `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that a dimension absent from an image has size 1, for example plane images beside Z-stacks | off |
 | `--publish` | Validate and save the description; without it, show a preview only | off |
 | `--consumer ID` / `--no-consumer` | Fast mode only: check the description for the app that will read the run (below) / check none | none: nothing is checked |
 | `--consumer-manifest ID=PATH` | A bundled consumer manifest (repeatable) | none |
@@ -198,7 +202,7 @@ tagging the channels again; a saved header name that a new tag drops is confirme
 | Situation | What `describe` prints | Exit |
 |---|---|---|
 | Preview (no `--publish`) | The draft, or the comparison with the published description | 0 |
-| `--publish`, every question answered | Publishes `morphobricks.toml` and prints the next commands | 0 |
+| `--publish`, every question answered | Publishes `morphobricks.toml` and prints the next commands (for Z-stacks, those that keep them and those that make 2-D copies; you choose; none when their dimensions are arranged differently, with what to do) | 0 |
 | `--publish` with a question open, or a draft from folders without the fast-mode options | `Not published. What is missing:` and every item | 1 |
 | `--publish`, published description matches the folders | `Nothing to publish` | 0 |
 | `--publish`, published description differs only in the image headers | No answer is missing; the run stops until the headers fit | 1 |
@@ -300,6 +304,7 @@ images or masks than the earlier run used, give `check` the `--exclude`, `--mask
 | `--masks FOLDER` | The masks folder (see [`run`](#computing-the-histograms-run)) | the earlier run's |
 | `--mask-axes TYPE=ROLES` | The axes of a mask type (see [`run`](#computing-the-histograms-run); repeatable) | the earlier run's |
 | `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that an image lacking a dimension has size 1 along it | the earlier run's answer, else no |
+| `--keep-z-stacks`, `--no-keep-z-stacks` | Keep images with several depth slices as volumes: every run opens every plane to check it, and no histogram or QC metric is computed for them | the earlier run's choice, else none: Z-stacks stop with `z_stacks_not_chosen` |
 | `--remove-stale-lock` | Remove the lock of a stopped run ([locks](#locks-logs-and-pasted-commands)) | off |
 
 Outputs and exit status: `discovery_report.json` and `discovery_report.txt` in the output folder.
@@ -309,7 +314,7 @@ Exit 0 when no error was found, 1 when an error is reported (warnings do not cha
 
 `run` validates the description and the confirmed axis roles, then computes one intensity
 histogram per channel of every image plane (`plane_histograms.parquet`). A rerun reads only new
-or changed images. Prerequisite: a published description (`A_DESCRIPTION_REQUIRED`, nothing
+or changed images, and every Z-stack kept as a volume. Prerequisite: a published description (`A_DESCRIPTION_REQUIRED`, nothing
 written, exit 1 otherwise). The files it writes are described on
 [Outputs and quality control](outputs-and-quality-control.md).
 
@@ -325,9 +330,10 @@ morphobricks-preprocessing run --output my_experiment_MorphoBricks_Preprocessing
 stored as channels, then rows, then columns; `check` prints the suggested value. Roles are never
 taken from metadata without being stated: `--axes` is needed only when some images are plain
 stacks whose metadata do not name their axes. When every image names all its axes, `run` uses
-those roles without `--axes`, and still checks them. A Z axis is allowed only with one slice:
-multi-slice Z-stacks are refused (`z_stack_not_supported`); make 2-D projections with
-[`convert --project`](#projecting-z-stacks).
+those roles without `--axes`, and still checks them. Images with several depth slices need a
+choice, `--keep-z-stacks` or [`convert --project`](#projecting-z-stacks); without one, `check` and
+`run` stop (`z_stacks_not_chosen`). See
+[Z-stacks: keep them or project them](calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
 
 `run` checks the axes with the roles given. When all is well it says that every image names its
 axes and the roles agree, and names the plain stacks whose roles are recorded as confirmed;
@@ -353,6 +359,9 @@ intensity settings.
   included, so later tools that recorded its SHA-256 still accept it; the report records the
   rerun. `written_at` is the only field of a run's outputs excluded from byte identity, given the
   same inputs, settings and output folder path; `run_execution.json` is not a result.
+- The first run after an upgrade of preprocessing or normalization reads every image again and
+  recomputes its histograms and image quality values. `run` says so before it starts, with the
+  reason and roughly how long it takes; the runs after it reuse them.
 - `--lab-links` is never taken over: give it to each run it belongs to.
 
 ### Image type
@@ -380,9 +389,10 @@ the run (`rgb_not_possible`).
 | `--masks FOLDER` | The external masks folder (see below) | the earlier run's |
 | `--no-masks` | Stop using the recorded masks folder, with the mask axes stated for its masks (those of OME-Zarr label images are kept); deletes no file | off |
 | `--mask-axes TYPE=ROLES` | The axes of a mask type (see below; repeatable) | the earlier run's |
-| `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that a dimension absent from an image has size 1. Reconciles missing length-1 dimensions; does not permit multi-slice Z-stacks | the earlier run's answer, else no |
-| `--mode restart\|full` | `restart` reuses the rows of unchanged images; `full` recomputes every row and check. Both keep your confirmations and replace the results only when the run succeeds | `restart` |
-| `--verify-content`, `--no-verify-content` | Reuse rows (earlier or staged) only when each image's content SHA-256 is the recorded one, not only its size and modification time; every image is read once more. Turning it on or off recomputes every row; the manifest records an opt-out | the earlier run's choice, else on |
+| `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that a dimension absent from an image has size 1. Reconciles missing length-1 dimensions; does not keep Z-stacks (`--keep-z-stacks` does) | the earlier run's answer, else no |
+| `--keep-z-stacks`, `--no-keep-z-stacks` | Keep images with several depth slices as volumes: every run opens every plane to check it, and no histogram or QC metric is computed for them | the earlier run's choice, else none: Z-stacks stop with `z_stacks_not_chosen` |
+| `--mode restart\|full` | `restart` reuses the rows of unchanged images, except after an upgrade; `full` recomputes every row and check. Both keep your confirmations and replace the results only when the run succeeds | `restart` |
+| `--verify-content`, `--no-verify-content` | Reuse rows (earlier or staged) only when each image's content SHA-256 is the recorded one, not only its size and modification time. This reads each file whole: twice for an unchanged image, three times more for one the run computes. Turning it on or off recomputes every row; the manifest records an opt-out | the earlier run's choice, else on |
 | `--settings FILE` | A settings file (TOML, or JSON by its `.json` suffix; see [`settings`](#writing-a-settings-file-settings)). Each `[common]` key it names is used, the others keep the earlier run's value, else the default. Options on the command line win over the file | none |
 | `--bins N` | Bins per channel of an image plane | depends on the pixel type |
 | `--histogram-range minmax\|robust` | Range of histograms that are not exact (float images, integer images with more values than bins): each plane's minimum to maximum, or between the robust quantiles with the pixels outside counted separately. 8- and 16-bit histograms are the same either way | `minmax` |
@@ -429,20 +439,21 @@ points. Masks are never reordered.
 
 ### The next app (`--consumer`)
 
-An app that reads the run (MorphoFeature, OpticalFlow3D, ...) can declare in a
+A MorphoBricks tool that reads the run can declare in a
 `morphobricks_consumer.toml` which images it accepts: time-lapses, volumes, RGB, several
 channels, a channel count. With `--consumer ID` the run (or `describe --publish`) is checked
 for that app from the image headers, before any pixel is read, and refused with
 `R_CONSUMER_DIMENSIONS_NOT_ALLOWED` naming the app, every image it would refuse and why, and
 what you can do here (leave the images out with `--exclude`, choose another app, or
-`--no-consumer`). Nothing is published then. An installed app is found by its Python package; an
-app delivered with its own manifest file is given as `--consumer-manifest ID=PATH`. Without
-`--consumer` nothing is checked and nothing is refused: the run records which apps were
-available (`consumer_check` in `run_manifest.json`, contract §9.6). `--consumer` with
-`--no-consumer`, or `--consumer` twice, is a usage error (exit status 2).
+`--no-consumer`). Nothing is published then. The tool must be installed in the same Python
+environment, or its manifest file given as `--consumer-manifest ID=PATH`. A tool that declares
+nothing (MorphoFeature today) cannot be named. Without `--consumer` nothing is checked and
+nothing is refused: the run records which apps were available (`consumer_check` in
+`run_manifest.json`, contract §9.6). `--consumer` with `--no-consumer`, or `--consumer` twice, is
+a usage error (exit status 2).
 
 ```bash
-morphobricks-preprocessing run my_experiment --consumer morphofeature
+morphobricks-preprocessing run my_experiment --consumer morphoobjects
 ```
 
 ### The lab-links file
@@ -700,7 +711,8 @@ the lock, or when a statement or the file is refused (`Nothing was changed`).
 `convert` writes copies of the images in a new folder; the originals are only read. Use it when
 the metadata of some images name their axes wrongly (the errors `axes_yx_swapped`,
 `axes_contradict_header`, `axes_x_before_y`) or not at all (the warning `axes_not_named`) and you
-are sure of the roles; to save images as OME-Zarr; or to project Z-stacks to 2-D. The reasons and
+are sure of the roles; to save images as OME-Zarr; or to project Z-stacks to 2-D (without
+`--project` their copies keep every slice). The reasons and
 worked examples are on [Calibration, axes and conversion](calibration-and-conversion.md).
 Prerequisite: none; it works on the original experiment.
 
@@ -862,9 +874,9 @@ morphobricks-preprocessing run my_experiment_zarr
 
 ### Projecting Z-stacks
 
-A Z-stack is refused by `check` and `run` (`z_stack_not_supported`). To analyse one, make a
-projected copy first with `--project max`, `mean` or `sum`; there is no default method, and
-`--project` without one is an invalid command line (exit 2). `--z-range 2:10` uses only those
+Whether to project Z-stacks or keep them is
+[your choice](calibration-and-conversion.md#z-stacks-keep-them-or-project-them). `--project max`, `mean` or
+`sum` writes projected copies; there is no default method, and `--project` without one is an invalid command line (exit 2). `--z-range 2:10` uses only those
 slices of every image, zero-based with the end excluded (`4:5` is slice 4 alone); every image
 must have them. `--z-range` without `--project` is refused (exit 2). In Python:
 `convert_experiment(..., projection=Projection("max", (2, 10)))`.
@@ -897,7 +909,8 @@ morphobricks-preprocessing convert my_experiment --to my_experiment_max --axes Z
   projection too (`projection_masks_unverified`): a mask not looked at is not taken for 2-D.
   A mask that could only belong to excluded images is ignored.
 - OME-Zarr source images are not projected in this release (`projection_zarr_not_supported`):
-  export TIFF copies of them first, or process the TIFF images separately.
+  export TIFF copies of them first, or process the TIFF images separately. `describe` prints no
+  `convert --project` command when an image is OME-Zarr.
 - One folder holds one method and one slice range (`copy_differs` otherwise).
 - The next commands printed name a new output folder (by default the copy folder's name with
   `_MorphoBricks_Preprocessing`): the projected copies are a different source, so the

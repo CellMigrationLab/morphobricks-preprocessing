@@ -20,7 +20,6 @@ from pathlib import Path
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .axis_review import review_axes
 from .channel_answers import label_ids
 from .channel_units import unit_images
 from .fingerprint import changed_since_check, current_fingerprint
@@ -242,11 +241,7 @@ class _MasksScreen:
         if first is not None and _changed(pre, first):  # never the evidence of another revision
             self._mask_found.pop((source_type, channel), None)
         if (source_type, channel) not in self._mask_found:
-            review = review_axes(
-                pre.metadata,
-                self.confirmed_mapping,
-                missing_as_singleton=self.missing_as_singleton.value,
-            )
+            review = self._axis_review(pre.metadata, self.confirmed_mapping)
             self._mask_found[(source_type, channel)] = mask_evidence(
                 pre.masks,
                 source_type,

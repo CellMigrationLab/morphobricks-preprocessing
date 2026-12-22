@@ -74,7 +74,7 @@ Follow the instructions in the app:
 
 **Images → Axes → Channels → Masks → Design → Check and save → Run**
 
-Leave the optional mask step empty if you do not have masks.
+Leave the optional mask step empty if you do not have masks. If your images are Z-stacks, the Axes step asks whether to [keep or project them](advanced/calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
 
 For more help, see the [detailed notebook instructions](advanced/user_guide.md#3-notebook-cells-1-to-3-install-drive-open-the-app).
 
@@ -99,7 +99,7 @@ my_experiment/
 
 </details>
 
-Before running an example, change the experiment folder, channel names and order, image type and confirmation date to match your data.
+Before running an example, change the experiment folder, channel names and order, image type and confirmation date to match your data. The same commands work for time-lapses. Z-stacks need one more choice: [keep or project them](advanced/calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
 
 Review the proposed identities and description before publishing. Confirm [comparability](advanced/describe-your-experiment.md#comparability) only when scientifically justified.
 
@@ -255,6 +255,14 @@ See [Outputs and quality control](advanced/outputs-and-quality-control.md) to un
 ### Working with masks
 
 If your analysis requires masks, complete the [mask registration and validation workflow](advanced/masks.md).
+
+On the command line, declare each mask type after `describe --publish` and before `run`: `run --masks` refuses a mask type that the description does not declare. Then check the masks:
+
+```bash
+morphobricks-preprocessing declare-masks --output my_experiment_MorphoBricks_Preprocessing --masks my_masks --type Cells=instances
+morphobricks-preprocessing run my_experiment --masks my_masks
+morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessing
+```
 
 If you need to generate masks, use the [Cellpose notebook](../notebooks/MorphoBricks_Cellpose.ipynb) or the [combined preprocessing and Cellpose notebook](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
 

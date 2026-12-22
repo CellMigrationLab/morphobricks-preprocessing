@@ -195,6 +195,24 @@ def png_bytes(pixels: np.ndarray) -> bytes:
     )
 
 
+def png_pixels(png: bytes) -> np.ndarray:
+    """Return the pixels of a PNG :func:`png_bytes` wrote (unfiltered rows, no other PNG)."""
+    header = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR"
+    if not png.startswith(header):
+        raise ValueError("not a PNG of this package")
+    width, height, depth, colour = struct.unpack(">IIBB", png[16:26])
+    (size,) = struct.unpack(">I", png[33:37])
+    if depth != 8 or colour not in (0, 2) or png[37:41] != b"IDAT":
+        raise ValueError("not a PNG of this package")
+    samples = 1 if colour == 0 else 3
+    raw = np.frombuffer(zlib.decompress(png[41 : 41 + size]), np.uint8)
+    rows = raw.reshape(height, 1 + width * samples)
+    if rows[:, 0].any():
+        raise ValueError("not a PNG of this package: its rows are filtered")
+    pixels = rows[:, 1:]
+    return pixels if samples == 1 else pixels.reshape(height, width, 3)
+
+
 def as_colour(pixels: np.ndarray) -> np.ndarray:
     """Return a grey (Y, X) panel as (Y, X, 3) colour; a colour panel unchanged."""
     return pixels if pixels.ndim == 3 else np.repeat(pixels[..., None], 3, axis=2)

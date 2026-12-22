@@ -39,8 +39,8 @@ In Google Colab (a fresh runtime; the data goes to the runtime's disk, not to Dr
 !MORPHOBRICKS_PUBLIC_VOLUMES=/content/public_volumes python -m pytest -q tests/test_public_volumes.py
 ```
 
-Today, with the description gate closed, the tests pin what preprocessing reads from each
-dataset's headers and that every stack is refused by name (`z_stack_not_supported`). One test is
+The tests pin what preprocessing reads from each dataset's headers and that, without a choice,
+every stack is named by the error `z_stacks_not_chosen`. One test is
 an expected failure until a lone file of a linked OME-TIFF set is refused for what it is (it
-opens as the whole set, missing planes zeroed). When the gate opens, these experiments become
-runs of volumes, and the cross-repo real-volume gate starts from them.
+opens as the whole set, missing planes zeroed). The
+cross-repo real-volume gate starts from these experiments.

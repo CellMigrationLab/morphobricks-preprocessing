@@ -1,24 +1,21 @@
 """Z-stacks in the shipped notebook: save the dataset as recorded projections, and go on.
 
-MorphoBricks v1 analyses 2-D planes, so an image with more than one depth slice is refused
-(``z_stack_not_supported``). Owner (11 November 2026): when the roles on Axes give a depth
-dimension with several slices, the app offers the path the refusal names, right there: the
-user looks at the stack in the viewer (its z slider), **chooses the projection** (a method,
-with no default, and the slices), and one click writes a projected 2-D copy of every image
-with :func:`.conversion.convert_experiment` (issue #176: the copies, their conversion record
-version 4, every refusal before anything is written). The later steps then use the copies:
-the app opens the copy tree as the experiment (scanned and checked again, nothing confirmed for
-the user), with the same output folder.
+One of the two answers of the Z-stacks card (:mod:`.notebook_z_stacks` asks, and holds the other
+one: keep the 3-D stacks). An image with more than one depth slice stops here until one is chosen
+(``z_stacks_not_chosen``). Owner (11 November 2026): the app offers flat copies right there: the
+user looks at the stack in the viewer (its z slider), **chooses
+the projection** (a method, with no default, and the slices), and one click writes a projected 2-D
+copy of every image with :func:`.conversion.convert_experiment` (issue #176: the copies, their
+conversion record version 4, every refusal before anything is written). The later steps then use
+the copies: the app opens the copy tree as the experiment (scanned and checked again, nothing
+confirmed for the user), with the same output folder.
 
 **The original stacks are kept.** They are only read: never changed, moved or deleted. The
 conversion record in the copy tree names the folder they are in (``source_root``) and, per
 image, the same relative path, the stack's fingerprint and content SHA-256, its depth axis
 and size, and the slices used; a run on the copies records that record's SHA-256, and
 ``RunInputs.projection`` hands these to the bricks. A tool that analyses volumes can therefore
-be given the original stack of any analysed image later, without any migration. Until a
-consumer declares it (``Capabilities.volume_support``; today a volume request is refused with
-``A_VOLUME_NOT_SUPPORTED``), the option *Keep the 3-D stacks for 3-D-capable tools* is shown
-greyed out with its reason.
+be given the original stack of any analysed image later, without any migration.
 
 The copies are written into ``<output folder>/projected_<method>[_z<start>-<stop>]``: an
 output folder may hold the experiment it describes (contract §15). Masks are never projected;
@@ -45,10 +42,12 @@ from .image_view import ViewRequest, read_projection_view
 from .notebook_progress import Wait
 from .notebook_render import blocked_line, issues_brief_html
 from .notebook_viewer import READ_ERRORS
+from .notebook_z_stacks import FLATTEN, _ZStackChoice
+from .notebook_z_stacks import INTRO as Z_INTRO
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, ZARR_COPY_SUFFIX
 from .projection import COPY_FOLDER_PREFIX, METHODS, Projection
-from .size_checks import Z_STACK_CODE
 from .validation import plural
+from .z_stack_service import PROJECTED_WITH_STACKS, common_slices, why_no_copies
 
 CHOOSE = "— choose a method —"
 METHOD_OPTIONS = [
@@ -58,17 +57,15 @@ METHOD_OPTIONS = [
     ("Sum: the total along Z (written in a wider type)", "sum"),
 ]
 WRITE_LABEL = " Write the projected copies and continue with them"
-KEEP_3D = "Keep the 3-D stacks for 3-D-capable tools (fiberfeatures)"
-NOT_ENABLED = "3-D analysis is not enabled yet"
 FOLDER_PREFIX = COPY_FOLDER_PREFIX
 INTRO = (
-    "MorphoBricks analyses 2-D planes, and these images are Z-stacks. Look at the stack in "
-    "the example above (the <b>z</b> slider), then choose how each stack becomes one plane. "
-    "One click writes a projected copy of every image, with a conversion record, into the "
-    "output folder; the later steps use the copies. Nothing is chosen for you."
+    "Look at the stack in the example above (the <b>z</b> slider), then choose how each stack "
+    "becomes one plane. One click writes a projected copy of every image, with a conversion "
+    "record, into the output folder; the later steps use the copies. Nothing is chosen for you."
 )
 TICKED = "Example checked. Now click Confirm axis roles below."
-TICKED_STACKS = "Example checked. Now choose the projection under Z-stacks below."
+TICKED_STACKS = "Example checked. Now choose what to do with the Z-stacks below."
+TICKED_FLATTEN = "Example checked. Now choose the projection under Z-stacks below."
 KEPT = (
     "The original Z-stacks are only read: never changed, moved or deleted. The conversion "
     "record lists each one (folder, path, fingerprint, SHA-256, slices used), so a tool that "
@@ -130,11 +127,15 @@ def _projected_trees(output: Path) -> list[tuple[Path, ConversionRecord | Except
     return trees
 
 
-class _ProjectionCard:
+ZARR_HELP = "Choose Keep the 3-D stacks above, or export TIFF images and open their folder instead"
+
+
+class _ProjectionCard(_ZStackChoice):
     """The Axes step's card for Z-stacks: choose the projection, write the copies, go on."""
 
     def _build_projection_card(self) -> None:
         """Build the card, hidden until the roles give a depth dimension with several slices."""
+        self._build_z_choice()
         self._z_slices = 0
         self._projection_check: object | None = None  # the folder check the choice is for
         self.projection_method = widgets.Dropdown(
@@ -151,13 +152,6 @@ class _ProjectionCard:
         self.projection_tiles = widgets.HBox(layout=widgets.Layout(width="99%"))
         self.projection_tiles.add_class("mb-channel-row")
         self.projection_caption = widgets.HTML()
-        self.projection_keep = widgets.Checkbox(
-            value=False,
-            disabled=True,
-            description=KEEP_3D,
-            indent=False,
-            layout=widgets.Layout(width="auto"),
-        )
         self.projection_where = widgets.HTML()
         self.projection_button = ui.button(WRITE_LABEL, style="success", icon="clone", main=True)
         self.projection_blocker = widgets.HTML()
@@ -178,11 +172,9 @@ class _ProjectionCard:
     def _lay_out_projection_card(self) -> None:
         """Put the card's widgets in one column: the choice, the look, what is kept, the click."""
         row = widgets.Layout(align_items="center", flex_flow="row wrap")
-        self.projection_card = ui.card(
-            "Z-stacks: save the dataset as projections",
+        self.projection_box = widgets.VBox(
             [
                 widgets.HTML(f"<div>{INTRO}</div>"),
-                self.projection_earlier,
                 widgets.HBox([widgets.HTML("<b>Projection</b>&nbsp;"), self.projection_method]),
                 widgets.HBox(
                     [
@@ -197,13 +189,22 @@ class _ProjectionCard:
                 self.projection_look,
                 self.projection_tiles,
                 self.projection_caption,
-                widgets.HBox(
-                    [self.projection_keep, widgets.HTML(blocked_line([NOT_ENABLED]))], layout=row
-                ),
                 widgets.HTML(f"<div>{KEPT}</div>"),
                 self.projection_where,
                 self.projection_button,
                 self.projection_blocker,
+            ]
+        )
+        ui.set_visible(self.projection_box, False)
+        self.projection_card = ui.card(
+            "Z-stacks: keep them, or make flat copies",
+            [
+                widgets.HTML(f"<div>{Z_INTRO}</div>"),
+                self.z_found,
+                self.projection_earlier,
+                self.z_choice,
+                self.keep_box,
+                self.projection_box,
                 self.projection_status,
             ],
             visible=False,
@@ -225,14 +226,21 @@ class _ProjectionCard:
         if getattr(self, "projection_card", None) is None:
             return
         self._forget_projection_of_another_check()
-        stacks = [i for i in getattr(review, "issues", ()) if i.code == Z_STACK_CODE]
-        offered = bool(stacks) and self.preflight is not None and self.confirmed_mapping is None
+        depths = self._stack_depths(review)
+        clash = any(i.code == PROJECTED_WITH_STACKS for i in getattr(review, "issues", ()))
+        offered = bool(depths) and self.confirmed_mapping is None and not clash
         ui.set_visible(self.projection_card, offered)
-        # With Z-stacks the tick leads to the projection, not to Confirm axis roles.
-        self.preview_checked.confirmed_text = TICKED_STACKS if offered else TICKED
+        flatten = self.z_choice.value == FLATTEN
+        ui.set_visible(self.projection_box, flatten)
+        # With Z-stacks the tick leads to the choice, not to Confirm axis roles.
+        waiting = TICKED_FLATTEN if flatten else TICKED_STACKS
+        self.preview_checked.confirmed_text = (
+            waiting if offered and not self._keeps_stacks() else TICKED
+        )
         if not offered:
             return
-        slices = self._stack_slices(review)
+        self._refresh_z_choice(review, depths)
+        slices = common_slices(self.preflight, review)  # each image under its own roles (#436)
         if slices != self._z_slices:
             self._z_slices = slices
             for box, value in ((self.projection_first, 0), (self.projection_last, slices - 1)):
@@ -255,30 +263,24 @@ class _ProjectionCard:
         self.projection_method.value = ""
         self._z_slices = 0  # the slices are set again to the whole stack below
 
-    def _stack_slices(self, review: object) -> int:
-        """Return the smallest number of depth slices among the images, under the roles shown.
-
-        Each image is counted under its own mapping (``review.file_mappings``), the one the
-        conversion projects it with (issue #436): an image that leaves out a length-1 axis
-        (``ZYX`` beside ``ZCYX``) counts its own Z, and an image without a Z role counts one
-        slice. Excluded images are not among the headers. An image the roles do not fit has
-        no mapping; the axis check names it, and the conversion refuses it.
-        """
-        mappings = getattr(review, "file_mappings", None) or {}
-        sizes = []
-        for f in self.preflight.metadata.files:
-            mapping = mappings.get(f.relative_path)
-            if mapping is None:
-                continue
-            dim = mapping.index_of("Z")
-            sizes.append(1 if dim is None else int(f.shape[dim]))
-        return min(sizes, default=1)
+    def _no_copies(self) -> str | None:
+        """Return why no projected copies of these images can be made, or None when they can."""
+        pre = self.preflight
+        return why_no_copies(
+            Path(pre.discovery.root), (meta.relative_path for meta in pre.metadata.files)
+        )
 
     def _projection_changed(self) -> None:
         """Say where the copies go and what still stops the click; clear an earlier look."""
         if getattr(self, "projection_card", None) is None or self.preflight is None:
             return
         self.projection_tiles.children, self.projection_caption.value = [], ""
+        stopped = self._no_copies()
+        if stopped is not None:  # said before the click, which would be refused
+            self.projection_button.disabled = self.projection_look.disabled = True
+            self.projection_blocker.value = blocked_line([f"{stopped}. {ZARR_HELP}"])
+            self.projection_where.value = ""
+            return
         reasons: list[str] = []
         chosen = None
         try:
@@ -454,7 +456,7 @@ class _ProjectionCard:
             [
                 f"Conversion record: {Path(pre.discovery.root) / conversion.record}",
                 "The originals are kept where they are, unchanged."
-                + (f" They are recorded for 3-D-capable tools; {NOT_ENABLED}." if made else ""),
+                + (" They are recorded for tools that analyse volumes." if made else ""),
             ],
         )
 
@@ -462,8 +464,6 @@ class _ProjectionCard:
 __all__ = [
     "CHOOSE",
     "FOLDER_PREFIX",
-    "KEEP_3D",
-    "NOT_ENABLED",
     "_ProjectionCard",
     "copies_folder",
     "earlier_projections",

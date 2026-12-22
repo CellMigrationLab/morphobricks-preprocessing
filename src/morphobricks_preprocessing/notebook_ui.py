@@ -365,9 +365,10 @@ class PreprocessingNotebook(
         ui.set_visible(self.axis_next, show_next)
         if intro is None:
             intro = (
-                "<b>Why this matters:</b> every image is cut into flat 2D planes, one per "
-                "depth slice, channel and time point. The roles below are suggested from "
-                "the image metadata, which is not always right, so check them with the "
+                "<b>Why this matters:</b> every image is read as flat 2D planes, one per "
+                "channel and time point. If your images are Z-stacks, this step asks whether "
+                "to keep them or to make flat copies. The roles below are suggested from the "
+                "image metadata, which is not always right, so check them with the "
                 "preview before confirming."
             )
         return ui.page(

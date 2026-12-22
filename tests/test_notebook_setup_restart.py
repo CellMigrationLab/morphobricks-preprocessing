@@ -261,3 +261,37 @@ def test_saving_another_file_of_the_checkout_is_not_a_change(cell_1, tmp_path, m
     state.git.dirty = True
     record = run_cell_with_override(state)["SETUP_RECORD"]
     assert record["checkout_has_uncommitted_changes"] is True
+
+
+@pytest.mark.parametrize(
+    ("loaded", "installed"),
+    [("7.7.1", "7.7.1+computecanada"), ("8.1.0-dev1", "8.1.0.dev1"), ("8.1.0.DEV1", "8.1.0.dev1")],
+)
+def test_a_loaded_version_spelled_differently_is_the_installed_one(
+    cell_1,  # noqa: F811
+    monkeypatch,
+    loaded,
+    installed,
+):
+    # Issue #696: compared as text, these asked for a restart that never helps (a cluster's
+    # local label, a development build's spelling) when the kernel preloads the package.
+    state = cell_1
+    state.versions["ipywidgets"] = installed
+    module = SimpleNamespace(__version__=loaded, __file__=str(state.site / "ipywidgets/x.py"))
+    monkeypatch.setitem(sys.modules, "ipywidgets", module)
+    state.start(INSTALL)
+    assert state.namespace["SETUP_RECORD"] != {}
+
+
+@pytest.mark.parametrize("loaded", ["7.7.1+other", "7.7.2", "not a version", "7.7.1, patched"])
+def test_a_loaded_version_that_is_another_still_needs_a_restart(cell_1, monkeypatch, loaded):  # noqa: F811
+    # A local label the module states is compared; a __version__ that is not a version is
+    # compared as text and gives the same one-line message.
+    state = cell_1
+    state.versions["ipywidgets"] = "7.7.1+computecanada"
+    module = SimpleNamespace(__version__=loaded, __file__=str(state.site / "ipywidgets/x.py"))
+    monkeypatch.setitem(sys.modules, "ipywidgets", module)
+    with pytest.raises(RuntimeError, match="Restart the kernel") as stop:
+        state.start(INSTALL)
+    assert f"ipywidgets {loaded} (installed: 7.7.1+computecanada)" in str(stop.value)
+    assert "\n" not in str(stop.value)

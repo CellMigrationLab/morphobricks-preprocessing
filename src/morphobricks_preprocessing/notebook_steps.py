@@ -44,12 +44,15 @@ from .notebook_scan_axes import _ScanAxes
 from .notebook_step_states import _StepStates
 from .notebook_stepper import Step, Stepper, about
 from .notebook_viewers import VIEW_HELP, _Viewers
+from .notebook_z_stacks import FLATTEN, TOOL_REFUSES
 from .notebook_zarr_copy import _ZarrCopyCard
 from .run import Preflight
+from .z_stack_service import PROJECTED_WITH_STACKS
 
 AXES_INTRO = (
-    "<b>Why this matters:</b> every image is cut into flat 2D planes, one per depth slice, "
-    "channel and time point. The roles below are suggested from the image metadata, which is "
+    "<b>Why this matters:</b> every image is read as flat 2D planes, one per channel and time "
+    "point. If your images are Z-stacks, this step asks whether to keep them in 3-D or to make "
+    "flat copies. The roles below are suggested from the image metadata, which is "
     "not always right, so check them with the example before confirming. The pictures of the "
     "later steps are read only through the roles you confirm.<br>"
     + ROLES_HELP
@@ -136,6 +139,7 @@ class _StepsFlow(
         self._use_viewers()
         self._build_scan_axes()
         self._build_projection_card()
+        self.z_stacks_slot.children = [self.projection_card]
         self._build_zarr_copy()
         self._build_quick_scan()
         self.consistency_slot = widgets.VBox([self.consistency_card])
@@ -160,7 +164,7 @@ class _StepsFlow(
              self._images_page()),
             ("Axes", "What each image dimension is, and the pixel size.",
              [about(AXES_INTRO), self.copy_note, self.axes_change_note, self.axis_box,
-              self.projection_card, self.quick_card, self.zarr_card]),
+              self.quick_card, self.zarr_card]),
             ("Channels", "Confirm the image type, name what you stained, then tag the channels.",
              [about(CHANNELS_INTRO), self.type_line.widget, self.channel_labels.widget,
               self.channels_look,
@@ -333,14 +337,28 @@ class _StepsFlow(
         self._refresh_projection_card(review)
         self._refresh_zarr_card()
 
+    def _quick_mapping(self) -> object | None:
+        """Offer no one-click confirmation while the next tool refuses these images."""
+        return None if self._next_tool_issues() else super()._quick_mapping()
+
     def _confirm_blockers(self) -> list[str]:
-        """Name the projection card when Z-stacks are all that stops the confirmation."""
+        """Name the Z-stacks card when it is all that stops the confirmation."""
         blockers = super()._confirm_blockers()
-        if getattr(self, "_review_errors", ()) == ("z stack not supported",) and blockers:
+        errors = getattr(self, "_review_errors", ())
+        if errors == (PROJECTED_WITH_STACKS.replace("_", " "),) and blockers:
             blockers[0] = (
-                "the images are Z-stacks: choose a projection under Z-stacks below and "
-                "continue with the projected copies"
+                "the folder holds projected copies and Z-stacks: see the red message above"
             )
+        if errors == ("z stacks not chosen",) and blockers:
+            blockers[0] = (
+                "the images are Z-stacks: choose a projection under Z-stacks above and "
+                "continue with the projected copies"
+                if self.z_choice.value == FLATTEN and self._no_copies() is None
+                else "the images are Z-stacks: choose under Z-stacks above to keep them or to "
+                "make flat copies"
+            )
+        if self._next_tool_issues():
+            blockers.append(TOOL_REFUSES)
         return blockers
 
     def _refresh_type_rows(self) -> None:

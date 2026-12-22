@@ -14,6 +14,7 @@ from statistics import median
 from .discovery_report import missing_chunk_lines
 from .image_qc import METRICS
 from .image_qc_table import IDENTITY, QcRow
+from .manifest_volume import VOLUME
 from .mask_text import (
     mask_ambiguous_lines,
     mask_hierarchy_lines,
@@ -22,7 +23,7 @@ from .mask_text import (
     mask_type_rows,
 )
 from .report_kit import esc, table_html, tabs_html
-from .report_page_design import comparison_text, design_text
+from .report_page_design import comparison_text, design_text, left_out_note
 from .report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -402,7 +403,11 @@ def conditions_section(inputs: PageInputs, figures: object) -> Section:
         "The biological repeat is the unit of replication: images and planes are observations "
         "within a repeat, and a condition with more images is not better replicated."
     )
-    body += "<h3>Intensity of each repeat, by condition</h3>" + conditions_overview(inputs, figures)
+    body += "<h3>Intensity of each repeat, by condition</h3>"
+    left_out = left_out_note(inputs)
+    body += _note(left_out) if left_out else ""
+    if any(f.image_kind != VOLUME for f in files):  # else the note says why nothing is shown
+        body += conditions_overview(inputs, figures)
     intro = (
         "What each condition holds, and each repeat's pooled intensity grouped by condition. "
         "Descriptive only: no condition is compared with another and no test is made."

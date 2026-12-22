@@ -55,7 +55,7 @@ def data(shape, dtype=np.uint8):
     return (np.arange(np.prod(shape)) % 251).reshape(shape).astype(dtype)
 
 
-Z_STACK = "z_stack_not_supported"
+Z_STACK = "z_stacks_not_chosen"
 """Refused beside these checks since the owner decision of 5 November 2026 (2-D planes only);
 tested in ``test_2d_planes_only.py``. These tests check the axis codes, so they set it aside."""
 
