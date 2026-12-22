@@ -51,7 +51,8 @@ from ..planes import (
     read_sample_plane,
 )
 from ..projection_run import MASKS_WARNING, masks_issue, with_masks
-from ..validation import ValidationIssue, error, has_errors, plural, warning
+from ..validation import ValidationIssue, error, has_errors
+from .exclusions import exclusion_issues
 from .recorded import normalise_relative_path
 
 logger = logging.getLogger(__name__)
@@ -292,7 +293,7 @@ def preflight(
         discovery=discovery,
         metadata=metadata,
         excluded=excluded,
-        exclusion_issues=tuple(_exclusion_issues(discovery, excluded)),
+        exclusion_issues=tuple(exclusion_issues(discovery, excluded)),
         suggested_mapping=suggested,
         dataset=dataset,
         masks=masks,
@@ -557,40 +558,3 @@ def _without_excluded_masks(
     kept = [issue for issue in discovery.issues if issue.code not in MASK_NAME_CODES]
     names = mask_name_issues(discovery.leaves, excluded=excluded)
     return replace(discovery, issues=(*kept, *names))
-
-
-def _exclusion_issues(discovery: DiscoveryResult, excluded: tuple[str, ...]) -> list:
-    issues = []
-    found = [path for path in excluded if path in discovery.images]
-    unknown = [path for path in excluded if path not in discovery.images]
-    if found:
-        issues.append(
-            warning(
-                "excluded_images",
-                f"{plural(len(found), 'image')} {'is' if len(found) == 1 else 'are'} excluded "
-                "as requested and will not be analysed. Their rows from earlier runs are "
-                "removed.",
-                found,
-                "Remove them from the exclusion list to analyse them again.",
-            )
-        )
-    if unknown:
-        issues.append(
-            warning(
-                "excluded_path_not_found",
-                f"{plural(len(unknown), 'excluded path')} {'does' if len(unknown) == 1 else 'do'} "
-                "not match any analysed image of the experiment.",
-                unknown,
-                "Check the spelling of the paths; they are relative to the experiment folder.",
-            )
-        )
-    if discovery.images and not set(discovery.images) - set(excluded):
-        issues.append(
-            error(
-                "no_images",
-                "Every image of the experiment is excluded, so there is nothing to analyse.",
-                ["."],
-                "Remove images from the exclusion list.",
-            )
-        )
-    return issues
