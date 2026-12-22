@@ -43,7 +43,7 @@ and `run` stop (`z_stacks_not_chosen`). Choose by the tool you will use next:
 |---|---|---|
 | Tools that take the result | Today only fiberfeatures. CellPatcher, MorphoEmbed, MorphoFeature, MorphoObjects and MorphoRelate refuse the run with a message. | Tools that analyse 2-D planes |
 | What is written | No copies. The run folder holds the report and the record that these are volumes | 2-D copies in a new folder, described and run as their own experiment |
-| Histograms, normalization and quality measures | None: every plane is read once, to check that it can be read | As for any 2-D image |
+| Histograms, normalization and quality measures | None: every plane is opened, to check that it can be read | As for any 2-D image |
 | When you run again | Every plane is read again | Unchanged images are not recomputed |
 | Notebook | **Axes**: *Keep the 3-D stacks* | **Axes**: *Make flat (2-D) copies* |
 | Python | `plan_preprocessing(..., keep_z_stacks=True)` | `convert_experiment(..., projection=...)` |

@@ -98,6 +98,9 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 - `--channels` are the channel IDs of the tagged unit, the first acquisition in folder order
   (the output names it and its header names), in source order C0, C1, ...; its header names are
   confirmed as those channels' header names.
+- When the headers name the listed channels in another order, `describe`, `check` and `run` warn
+  (`channel_order_differs_from_header`) and propose the header's order. The channels may be swapped:
+  correct the list, or go on if you know that the header is wrong.
 - Every image's header is checked against the list first. An image with other channels, names
   in another order, other names or another image type is listed
   (`R_FAST_LAYOUT_CONTRADICTION`) and nothing is written.
@@ -301,7 +304,7 @@ images or masks than the earlier run used, give `check` the `--exclude`, `--mask
 | `--masks FOLDER` | The masks folder (see [`run`](#computing-the-histograms-run)) | the earlier run's |
 | `--mask-axes TYPE=ROLES` | The axes of a mask type (see [`run`](#computing-the-histograms-run); repeatable) | the earlier run's |
 | `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that an image lacking a dimension has size 1 along it | the earlier run's answer, else no |
-| `--keep-z-stacks`, `--no-keep-z-stacks` | Keep images with several depth slices as volumes: every plane is read once, no histogram or QC metric is computed for them | the earlier run's choice, else none: Z-stacks stop with `z_stacks_not_chosen` |
+| `--keep-z-stacks`, `--no-keep-z-stacks` | Keep images with several depth slices as volumes: every run opens every plane to check it, and no histogram or QC metric is computed for them | the earlier run's choice, else none: Z-stacks stop with `z_stacks_not_chosen` |
 | `--remove-stale-lock` | Remove the lock of a stopped run ([locks](#locks-logs-and-pasted-commands)) | off |
 
 Outputs and exit status: `discovery_report.json` and `discovery_report.txt` in the output folder.
@@ -387,9 +390,9 @@ the run (`rgb_not_possible`).
 | `--no-masks` | Stop using the recorded masks folder, with the mask axes stated for its masks (those of OME-Zarr label images are kept); deletes no file | off |
 | `--mask-axes TYPE=ROLES` | The axes of a mask type (see below; repeatable) | the earlier run's |
 | `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that a dimension absent from an image has size 1. Reconciles missing length-1 dimensions; does not keep Z-stacks (`--keep-z-stacks` does) | the earlier run's answer, else no |
-| `--keep-z-stacks`, `--no-keep-z-stacks` | Keep images with several depth slices as volumes: every plane is read once, no histogram or QC metric is computed for them | the earlier run's choice, else none: Z-stacks stop with `z_stacks_not_chosen` |
-| `--mode restart\|full` | `restart` reuses the rows of unchanged images; `full` recomputes every row and check. Both keep your confirmations and replace the results only when the run succeeds | `restart` |
-| `--verify-content`, `--no-verify-content` | Reuse rows (earlier or staged) only when each image's content SHA-256 is the recorded one, not only its size and modification time; every image is read once more. Turning it on or off recomputes every row; the manifest records an opt-out | the earlier run's choice, else on |
+| `--keep-z-stacks`, `--no-keep-z-stacks` | Keep images with several depth slices as volumes: every run opens every plane to check it, and no histogram or QC metric is computed for them | the earlier run's choice, else none: Z-stacks stop with `z_stacks_not_chosen` |
+| `--mode restart\|full` | `restart` reuses the rows of unchanged images, except after an upgrade; `full` recomputes every row and check. Both keep your confirmations and replace the results only when the run succeeds | `restart` |
+| `--verify-content`, `--no-verify-content` | Reuse rows (earlier or staged) only when each image's content SHA-256 is the recorded one, not only its size and modification time. This reads each file whole: twice for an unchanged image, three times more for one the run computes. Turning it on or off recomputes every row; the manifest records an opt-out | the earlier run's choice, else on |
 | `--settings FILE` | A settings file (TOML, or JSON by its `.json` suffix; see [`settings`](#writing-a-settings-file-settings)). Each `[common]` key it names is used, the others keep the earlier run's value, else the default. Options on the command line win over the file | none |
 | `--bins N` | Bins per channel of an image plane | depends on the pixel type |
 | `--histogram-range minmax\|robust` | Range of histograms that are not exact (float images, integer images with more values than bins): each plane's minimum to maximum, or between the robust quantiles with the pixels outside counted separately. 8- and 16-bit histograms are the same either way | `minmax` |

@@ -217,6 +217,9 @@ def test_a_projection_is_said(inputs):
     found = replace(inputs, manifest=replace(inputs.manifest, projection=record))
     assert projection_text(found).startswith("maximum projections along Z, each made from 3 to 5")
     assert "The images are Z projections." in data_section(found).headline
+    same = {"method": "max", "images": [{"z_range": [0, 5]}, {"z_range": [0, 5]}]}
+    found = replace(inputs, manifest=replace(inputs.manifest, projection=same))
+    assert "each made from 5 planes" in projection_text(found)  # never "5 to 5 planes"
     mixed = {"method": "max", "images": [{"z_range": [0, 1]}, {"z_range": [0, 5]}]}
     found = replace(inputs, manifest=replace(inputs.manifest, projection=mixed))
     assert "each made from 5 planes" in projection_text(found)
