@@ -64,7 +64,7 @@ from .discovery import OutputFolderNeeded, default_output_folder
 from .log_target import run_log_refusal
 from .mask_text import mask_summary
 from .masks import mask_axes_option
-from .printed_commands import by_hand_text, placeholder_refusal, quote_word
+from .printed_commands import axes_option, by_hand_text, placeholder_refusal, quote_word
 from .report import (
     axis_check_summary,
     balance_summary,
@@ -407,7 +407,7 @@ def _print_review(args: argparse.Namespace, found: DatasetCheck) -> None:
     lacking = any(f.singleton_roles for f in review.file_mappings.values())
     singleton = " --missing-as-singleton" if found.missing_as_singleton and lacking else ""
     print(
-        f"Suggested option for 'run': --axes {pre.suggested_mapping.roles_string}"
+        f"Suggested option for 'run': {axes_option(pre.suggested_mapping.roles_string)}"
         f"{singleton} (axes in the files: {pre.suggested_mapping.axes})"
     )
     type_review = found.image_type
@@ -442,7 +442,7 @@ def check_status(
     stated = args.mask_axes or {}  # read by main into {type: roles}
     words += [f"--mask-axes {quote_word(f'{kind}={value}')}" for kind, value in stated.items()]
     if roles:
-        words.append(f"--axes {roles}")
+        words.append(axes_option(roles))
     if missing:
         words.append("--missing-as-singleton")
     return (

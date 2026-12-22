@@ -48,7 +48,7 @@ from .intensity import intensity_text
 from .lab_links import INVALID, LabLinks, LabLinksError
 from .lab_links_file import read_lab_links
 from .manifest import RunManifest
-from .printed_commands import by_hand_lines, quote_word
+from .printed_commands import axes_option, by_hand_lines, quote_word
 from .report import (
     axis_check_summary,
     format_issues,
@@ -372,7 +372,7 @@ def axes_problem_text(problem: str, pre: Preflight, given: str | None) -> str:
     return (
         f"--axes {given} does not fit the images, whose axes are {axes}: give one role "
         f"(X, Y, Z, C, T or -) for each of the {len(axes)} axes, for example "
-        f"--axes {suggested}."
+        f"{axes_option(suggested)}."
     )
 
 
