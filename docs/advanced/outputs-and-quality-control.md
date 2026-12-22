@@ -89,6 +89,13 @@ Read it as a description, not a verdict:
   warning `different_frame_intervals`; the run goes on. Some images with a time and some without
   is the warning `missing_frame_interval`. Frames are regular when every step is within 5 % of
   the mean step; a stated step that differs from the mean plane time by more than 1 % is a line.
+- `discovery_report.txt` has a part "Light". From 30 images per biological repeat and channel, it
+  says whether the same place of every image is darker: a fixed shadow (dirt in the light path)
+  or uneven light (corners more than 20 % darker than the centre). It says how strong, in which
+  channel, and what to do. When each repeat is one plate, such a shadow and the repeat cannot be
+  told apart. It is an observation: no image is corrected or left out, and the run goes on. With
+  too few images, colour images or kept Z-stacks it says "not assessed" and why. After a run that
+  read only some of a repeat's images again, use `--mode full` to assess that repeat.
 - In a run that keeps Z-stacks, "Z-stacks" lists the planes, the Z step and its source of each,
   and says that every plane was read. Histograms, normalization and quality measures are not
   computed for them, so the other sections say what they leave out. The two pictures of a Z-stack

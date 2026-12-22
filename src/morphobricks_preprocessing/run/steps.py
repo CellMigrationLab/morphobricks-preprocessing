@@ -256,6 +256,8 @@ class Rows:
         The worker plan the files were read with (:attr:`.resume.NewRows.plan`), or None.
     volumes
         ``{volume: its read check and pictures}`` (:attr:`.resume.NewRows.volumes`, Z2).
+    light
+        ``{file: its reduced channels}`` of the files read or resumed (:mod:`..illumination`).
     """
 
     records: list[PlaneRecord]
@@ -274,6 +276,7 @@ class Rows:
     qc: list[QcRow] = field(default_factory=list)
     plan: WorkerPlan | None = None
     volumes: Mapping[str, StagedVolume] = field(default_factory=dict)
+    light: Mapping[str, Mapping] = field(default_factory=dict)
 
 
 def compute_rows(
@@ -361,10 +364,7 @@ def compute_rows(
         tuple(new.read),
         reason,
         tuple(sorted({*unhashed, *new.failed})),
-        {
-            **{rel: (f"{rel}: {UNHASHED}",) for rel in unhashed},
-            **new.failures,
-        },
+        {**{rel: (f"{rel}: {UNHASHED}",) for rel in unhashed}, **new.failures},
         entries,
         resumed=tuple(new.resumed),
         changed=tuple(sorted({*changed, *new.changed})),
@@ -374,6 +374,7 @@ def compute_rows(
         qc=[*qc, *new.qc],
         plan=new.plan,
         volumes=dict(sorted(new.volumes.items())),
+        light=new.light,
     )
 
 

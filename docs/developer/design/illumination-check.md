@@ -1,0 +1,97 @@
+# Uneven light and fixed shadows: the light check
+
+> **Current status (December 2026).** Implemented: `illumination.py` (the measure),
+> `illumination_text.py` (the sentences), `run/light_step.py` (its place in a run) and
+> `report_page_illumination.py` (the card of the report page). Definition version 1.
+
+Asked by the owner on 22 December 2026, after a microscopist's audit of the reports: in two of
+the three plates of the public JUMP set a fixed dark area lies at the same place in every image,
+and the report said nothing. The check tells the user. It corrects nothing, excludes nothing,
+gives no warning code and changes no exit code, table or manifest.
+
+## 1. The measure
+
+Dirt in the light path darkens the same place of every image; cells lie elsewhere in each. So
+the usual (median) brightness at each place, over many images, shows the light and not the cells.
+This is the idea of CellProfiler's illumination function over all images and of BaSiC
+([Peng et al. 2017](https://doi.org/10.1038/ncomms14836)). The check keeps the idea and leaves
+out the correction image.
+
+1. Each channel plane is reduced to 64 x 64 tile means and divided by its median tile.
+2. The pattern is the median over the images of a group, tile by tile.
+3. A smooth surface is fitted to its logarithm (a polynomial of degree 4, without the tiles far
+   from it). Its darkest corner over its centre is `darkest_corner`; under 0.80 is **uneven**.
+4. What is left is local. One connected area over at least 0.5 % of the image and at least 10 %
+   darker than the smooth surface is a **shadow**.
+5. A finding must be there in all the images and in both halves of them (every second image).
+   The halves also tell how much is chance: the 10 % rises to three times their disagreement
+   when that is more (`shadow_limit`).
+
+| Question | Choice | Why |
+| --- | --- | --- |
+| What is a group? | Biological repeat (as the description declares it), channel and image size | The run knows no plate or date of its own. When the repeat is the plate, the report says that shadow and repeat cannot be told apart. |
+| Median or low percentile? | Median | It needs fewer images and is steadier; a low percentile mostly shows the camera's background where cells are sparse. |
+| How few images? | 30 | See the false alarms below. |
+| Time-lapse | One image: the median of its frames | The same cells at the same place in every frame are not a shadow. |
+| One position saved as many images | Not assessed when bright fixed structure covers over 2 % of the image | The light cannot be told from the sample. |
+| Colour images, kept Z-stacks, images under 128 pixels | Not assessed, with the reason | A brightfield image is bright where empty; a kept Z-stack has no histogram pass; the tiles get too small. |
+| Tiles of one large image, tissue | Like any image, one image each | A tissue that always lies in the middle looks like uneven light; the text says so. |
+| Masks | Not used | Not every run has them, and they are read in a later step. |
+
+## 2. In a run
+
+The tile means are summed from the blocks the histogram reads, so no pixel is read twice, and are
+the same for any block size and number of workers. Each reduced channel is 8 KB. Staged rows
+(`.staging`) hold them too, so an interrupted run gives the values of an uninterrupted one.
+
+A restart does not read unchanged images. A group in which nothing was read again and nothing
+was added keeps the values of the earlier run's report. A group in which only some images were
+read is **not assessed**, and the text says to run with `--mode full`. The same is said after
+a stopped run or `check` has replaced the earlier report. To avoid this, the reduced images would
+have to be a published file, which would change the contract of the run folder.
+
+The values are the optional key `illumination` of `discovery_report.json`
+([contract §9.2](../../advanced/contract.md)): one entry per group, and per repeat with a
+finding one picture of 64 x 64 pixels (its most strongly marked channel).
+
+## 3. What was measured (22 December 2026)
+
+**JUMP Target2, three plates, 72 images each.** The two plates with a shadow are found, the third
+is not.
+
+| Plate | Shadow | Darkest corner over centre |
+| --- | --- | --- |
+| 2021_04_26 | none | 0.44 to 0.53 |
+| 2021_06_07 | RNA 24 %, AGP 26 %, Mito 35 % darker | 0.42 to 0.53 |
+| 2021_07_26 | DNA 29 %, ER 30 %, RNA 37 %, AGP 48 %, Mito 61 % darker | 0.42 to 0.52 |
+
+In 2021_06_07 the shadow is also in ER, 17 % darker, but there it stays below the limit that the
+disagreement of the halves sets (11.5 %, over too small an area), and in DNA it is too weak.
+
+**False alarms.** Images without a shadow, 20 draws per channel: the clean plate with every
+image shifted by a random amount (nothing can then be at a fixed place).
+
+| Images | Fixed limit of 10 % | With the limit from the halves |
+| --- | --- | --- |
+| 30 | 0 to 30 % of the draws, by channel | 0 % |
+| 45 | 0 to 10 % | 0 % |
+| 72 | 0 % | 0 % |
+
+**Cell density.** Drawn cells over an even light, and with a shadow of 30 % over 2.4 % of the
+image; 16 draws. "Large" cells are about 14 % of the image side wide, "small" ones 7 %.
+
+| Cells per image | Images | False alarms | Shadow found |
+| --- | --- | --- | --- |
+| 5 large, 20 small (sparse) | 30 | 0 % | 100 % |
+| 20 large | 30 | 0 % | 94 % |
+| 60 large (confluent, overlapping) | 30 | 6 % | 81 % |
+| 60 large | 60 | 0 % | 100 % |
+| 60 large | 150 | 6 % (1 of 16) | 100 % |
+| 80 small | 30 and more | 0 % | 100 % |
+| 300 small (confluent) | 30 | 0 % | 81 % |
+| 300 small | 60 and more | 0 % | 100 % |
+
+**Limits of the check.** A camera offset hides part of a loss, so true losses are larger. Where
+cells are few on an even background and the light is even, the pattern holds nothing: "not
+assessed", not "nothing found". The 0.80 for uneven light is a convention; the limits rest on one
+real set with shadows.

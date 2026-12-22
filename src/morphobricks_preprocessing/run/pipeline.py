@@ -55,6 +55,7 @@ from .description_run import load_description, run_checks, unit_entries
 from .execution import execution_record, write_execution
 from .expected import expected_issues
 from .generation import staged_generation
+from .light_step import earlier_light, with_light
 from .lock import OutputLockedError, lock_issue, output_lock
 from .modes import RESTART, RunMode, run_mode
 from .newer_run import NewerRunRefused, newer_output_issues
@@ -249,6 +250,7 @@ def run_experiment(  # noqa: PLR0913
                 chosen.expected,
                 chosen.recorded_manifest,
                 chosen.consumer,
+                earlier_light(output),  # before the provisional report replaces it
             )
             return _earlier_run_changed(output, options) or _locked_run(given, output, options)
     except OutputLockedError as exc:
@@ -331,7 +333,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     checked.issues.extend(_range_issues(rows.narrow))
     if has_errors(checked.issues):
         return _stop(run, base, rows)
-    told = replace(run, checking=options.checking)  # the report page's pictures
+    told = replace(run, checking=options.checking, earlier_light=options.earlier_light)
     return _with_masks(_publish(told, base, rows, (settings, options.workers)), run)
 
 
@@ -493,7 +495,7 @@ def _publish(
             if changed:
                 raise _SourcesChangedError(changed, masks=True)
             report = replace(_report(run, outcome, (intensity, identity)), status=WRITTEN)
-            report = replace(report, manifest_sha256=sha256)
+            report = with_light(replace(report, manifest_sha256=sha256), run, rows)
             write_report(report, staged)
             # The report page, from this generation only, before the final source check.
             checks, found = (intensity, identity), (records, rows.volumes)

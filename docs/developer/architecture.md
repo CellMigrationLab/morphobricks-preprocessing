@@ -205,6 +205,11 @@ block, `image_qc_seams` for the pairs across block edges, `image_qc_moments`), w
 §19). The values do not depend on the blocks (`plane_blocks`) a plane is read in. An undefined
 metric is blank, never zero.
 
+From the same blocks `illumination.TileMeans` reduces each channel to 64 x 64 tile means;
+`run/light_step.py` compares them within each biological repeat for uneven light and fixed shadows
+(`illumination_data`) and puts the result in the run's report (`illumination_text` words it).
+Design: [illumination-check.md](design/illumination-check.md).
+
 After the rows, `intensity.check_intensities` and `channel_identity.check_channel_identity`
 compare images, repeats and units through normalization's summaries; they change no row.
 

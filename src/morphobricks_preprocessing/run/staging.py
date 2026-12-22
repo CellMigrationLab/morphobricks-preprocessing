@@ -10,7 +10,8 @@ staging measurement on JUMP Target2 and a 2,000-file tree), and its image QC row
 (:class:`.fingerprint.RowKey`: fingerprint, labels, axes, roles, ``axes_from``, read path,
 bins and histogram settings, and in a ``verify_content`` run the content SHA-256), the
 pixel type, the table's schema version, the versions of the two packages that compute
-rows and the version of the QC metrics, the planes whose range check failed, and the SHA-256
+rows and the version of the QC metrics, the planes whose range check failed, the image's
+reduced channels for the light check (:mod:`..illumination`), and the SHA-256
 of the two rows files (integrity of the staged files). The record is written last, so a
 staged entry without one is incomplete and never used.
 
@@ -28,16 +29,18 @@ import hashlib
 import json
 import logging
 import shutil
-from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+import numpy as np
 from morphobricks_normalization.parquet_io import read_plane_histograms, write_plane_histograms
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.table_format import SCHEMA_VERSION, PlaneHistogramsError
 
 from .._io import write_text_atomic
 from ..fingerprint import RowKey
+from ..illumination import packed, unpacked
 from ..image_qc import QC_VERSION
 from ..image_qc_table import QcRow, read_image_qc, write_image_qc
 from ..manifest import NarrowRange, file_sha256
@@ -75,6 +78,8 @@ class StagedFile:
         Its channel planes whose range check found the central range too narrow.
     qc
         Its image QC rows (contract §19).
+    light
+        Its reduced channels for the light check (:func:`..illumination.packed`).
     """
 
     relative_path: str
@@ -82,6 +87,7 @@ class StagedFile:
     records: tuple[PlaneRecord, ...]
     narrow: tuple[NarrowRange, ...]
     qc: tuple[QcRow, ...] = ()
+    light: Mapping[str, np.ndarray | None] = field(default_factory=dict)
 
 
 def staging_key(key: RowKey, dtype: str) -> dict:
@@ -121,6 +127,7 @@ def stage_file(
     records: Sequence[PlaneRecord],
     narrow: Sequence[NarrowRange],
     qc: Sequence[QcRow],
+    light: Mapping[str, np.ndarray | None],
 ) -> None:
     """Stage one file's rows: its rows files first, then the record naming them.
 
@@ -130,8 +137,8 @@ def stage_file(
         The output folder (its lock held).
     key
         :func:`staging_key` of the file as it was read.
-    records, narrow, qc
-        Its rows, its narrow-range checks and its image QC rows.
+    records, narrow, qc, light
+        Its rows, its narrow-range checks, its image QC rows and its reduced channels.
     """
     folder = output / STAGING_FOLDER
     folder.mkdir(exist_ok=True)
@@ -148,6 +155,7 @@ def stage_file(
         "rows_sha256": file_sha256(rows),
         "qc_sha256": file_sha256(qc_rows),
         "narrow_histogram_ranges": [entry.to_dict() for entry in narrow],
+        "light": packed(light),
     }
     write_text_atomic(folder / f"{stem}.json", json.dumps(record, sort_keys=True) + "\n")
 
@@ -242,7 +250,10 @@ def _read_staged(path: Path) -> StagedFile:
     if sorted(row.key for row in qc) != sorted(keys):
         raise ValueError("its image QC rows are not its rows'")
     narrow = tuple(NarrowRange.from_dict(e) for e in data["narrow_histogram_ranges"])
-    return StagedFile(relative, dict(data["key"]), records, narrow, qc)
+    light = unpacked(data["light"])
+    if set(light) != {channel for _, channel in keys}:
+        raise ValueError("its reduced channels are not its rows'")
+    return StagedFile(relative, dict(data["key"]), records, narrow, qc, light)
 
 
 def _staged_name(record: Path) -> str:
