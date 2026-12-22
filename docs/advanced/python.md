@@ -397,6 +397,7 @@ in the API. Each one's docstring gives its full signature.
 | `preflight(folder, masks_folder=None, mask_axes=None)` | Reads the folders and headers. `suggested_mapping` is the headers' suggestion of axis roles, not your confirmation: edit it with `mapping.with_role(index, role)` after looking at the images. |
 | `run_experiment(folder, mapping, ...)` | The run behind `preprocess_dataset`. Without a published description it writes nothing and returns `A_DESCRIPTION_REQUIRED`. |
 | `RunMode(workers=..., max_ram=..., lab_links=...)` | How the run reads images, and the lab-tool links (from `read_lab_links("links.json", confirmed=True)`). |
+| `RunMode(keep_z_stacks=True)`, `plan_preprocessing(..., keep_z_stacks=True)` | Keep images with several depth slices as volumes; None (the default) takes the earlier run's choice, and without one the run stops with `z_stacks_not_chosen` |
 | `calibration_entry`, `write_calibration` | Write stated pixel sizes, as [`calibrate`](cli.md#stating-pixel-sizes-calibrate) does. The next run records them, and `RunInputs.pixel_sizes` gives every image's sizes with their source. |
 | `check_table(path, limits)`, `repeat_boxes(report, channel=)` | The intensity checks of any written histogram table, with `IntensityCheckSettings` limits. |
 | `review_axes`, `review_image_type` | The suggested image type and whether RGB is possible. The suggestion is never applied for you. |

@@ -1,9 +1,8 @@
 """Read a volume in a run: its plane read check and pictures, and what they depend on (Z2).
 
 Z-stack plan §5, §6 and the amendments A2-A4 (MorphoFeature
-``docs/restart/PLAN-2026-12-17-ZSTACKS.md``). Behind the closed gate: a run reaches this module
-only for an image the axis review accepted as a volume, and the gate (``z_stack_not_supported``)
-still refuses every Z-stack before that; the tests open it with a fixture.
+``docs/restart/PLAN-2026-12-17-ZSTACKS.md``). A run reaches this module only when the user
+chose to keep the 3-D stacks (``z_stacks_not_chosen`` stops it before any read otherwise).
 
 The plane choice reads the image's registered masks that have a depth axis, at t = 0
 (:func:`.masks.read.read_mask_plane`), one plane at a time. A mask without a ``Z`` axis is not a

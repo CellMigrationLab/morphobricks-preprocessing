@@ -228,6 +228,7 @@ def run_experiment(  # noqa: PLR0913
         intensity_settings=intensity_settings,
         histogram_settings=histogram_settings,
         verify_content=chosen.verify_content,
+        keep_z_stacks=chosen.keep_z_stacks,
     )
     output.mkdir(parents=True, exist_ok=True)
     try:

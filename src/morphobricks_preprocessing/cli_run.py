@@ -130,8 +130,26 @@ def add_missing_as_singleton(parser: argparse.ArgumentParser) -> None:
         "--missing-as-singleton",
         action=argparse.BooleanOptionalAction,
         help="confirm that an image without a particular dimension has size 1 along it "
-        "(default: as in the earlier run, else no). This does not enable analysis of "
-        "multi-slice Z-stacks",
+        "(default: as in the earlier run, else no). This does not keep Z-stacks: see "
+        "--keep-z-stacks",
+    )
+
+
+def add_keep_z_stacks(parser: argparse.ArgumentParser) -> None:
+    """Add ``--keep-z-stacks``, which ``check`` and ``run`` take alike (Spec ADR 0010 VZ32).
+
+    Parameters
+    ----------
+    parser
+        The ``check`` or ``run`` command's parser.
+    """
+    parser.add_argument(
+        "--keep-z-stacks",
+        action=argparse.BooleanOptionalAction,
+        help="keep images with several depth slices (Z) as 3-D volumes, for tools that analyse "
+        "volumes: every plane is read once, and no histogram or quality metric is computed for "
+        "them. Default: as in the earlier run; else Z-stacks stop the run until you choose this "
+        "or make 2-D copies with 'convert --project'",
     )
 
 
@@ -181,6 +199,7 @@ def _run_inputs(run: argparse.ArgumentParser) -> None:
         "(not with --exclude)",
     )
     add_missing_as_singleton(run)
+    add_keep_z_stacks(run)
     run.add_argument(
         "--lab-links",
         metavar="FILE",
@@ -226,6 +245,7 @@ def run_command(args: argparse.Namespace) -> int:
         mask_axes=args.mask_axes or None,
         missing_as_singleton=args.missing_as_singleton,
         image_type=args.image_type,
+        keep_z_stacks=args.keep_z_stacks,
     )
     if plan.refusal is not None:  # no experiment recorded, or no published description
         print(format_issues([plan.refusal]))

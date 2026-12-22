@@ -19,8 +19,8 @@ The top-level ``statistics_artifacts`` (VC1) and ``z_handling`` (VZ32) are deriv
 entries and the projection; ``checks`` is :mod:`.manifest_checks`. The writer and the reader
 check every field against the others (VC3) and refuse, never repair. Pure: no I/O.
 
-This module is the record. The run still refuses every Z-stack before it reads a pixel
-(``z_stack_not_supported``), so every run published today holds plane images only.
+This module is the record. A run holds volumes only when the user chose to keep the 3-D stacks
+(``RunMode.keep_z_stacks``); without the choice it stops before any read.
 """
 
 from __future__ import annotations

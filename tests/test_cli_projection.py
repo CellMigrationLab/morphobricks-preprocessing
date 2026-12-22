@@ -25,12 +25,6 @@ def test_convert_project_makes_copies_the_run_accepts(tmp_path, capsys):
     """The regression: ``--project`` did not exist, and a Z-stack could only be refused."""
     exp, copies = tmp_path / "exp", tmp_path / "copies"
     data = stack_experiment(exp)
-    assert convert(exp, copies) == 1  # without --project a Z-stack is still refused
-    refused = capsys.readouterr().out
-    assert "are Z-stacks" in refused or "is a Z-stack" in refused
-    assert "--project max|mean|sum" in refused
-    assert "Fiji" not in refused and not copies.exists()
-
     assert convert(exp, copies, "--project", "max", "--z-range", "1:4") == 0
     text = capsys.readouterr().out
     assert "max projections of slices 1:4, written as 2-D OME-TIFF: 2 images" in text

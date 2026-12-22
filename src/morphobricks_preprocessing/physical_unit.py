@@ -87,9 +87,11 @@ def layout_of(
     leaves an axis open and no roles say which dimension is the channel. ``rgb`` reads the image
     as RGB whatever its header's colour interpretation: its effective type after a valid RGB
     header override (:func:`.rgb_override.effectively_rgb`), so that images differing only in
-    colour interpretation are homogeneous (experiment-v1 4.4b).
+    colour interpretation are homogeneous (experiment-v1 4.4b). ``axes`` are the confirmed roles
+    (else the header's axes) without Z and T: neither its size nor its presence makes a unit's
+    images differ (Spec ADR 0010 VC11).
     """
-    axes = named_axes(meta).replace("T", "")
+    axes = "".join(a for a in (roles or named_axes(meta)) if a and a not in "ZT")  # VC11
     if meta.rgb_samples or rgb:
         count: int | None = header_channel_count(meta)
     elif roles is not None:

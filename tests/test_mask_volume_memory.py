@@ -19,7 +19,13 @@ import pytest
 
 from damaged_zarr import damage, pieces
 from described_tree import check_masks, describe_tree
-from morphobricks_preprocessing import AxisMapping, planes, run_experiment, run_inputs_mask
+from morphobricks_preprocessing import (
+    AxisMapping,
+    RunInputs,
+    planes,
+    run_experiment,
+    run_inputs_mask,
+)
 from morphobricks_preprocessing.masks import OME_ZARR, MaskFile
 from morphobricks_preprocessing.masks import read as mask_read
 from morphobricks_preprocessing.masks.read import OpenMask, memory_beside_plane
@@ -29,7 +35,7 @@ from morphobricks_preprocessing.run_folder_errors import RunFolderError
 from morphobricks_preprocessing.testing_spy import decoder_spy
 from morphobricks_preprocessing.window_memory import OPEN_BYTES, header_bytes
 from tiff_tree import write_data
-from volume_run import as_volumes, open_volumes
+from volume_run import as_volumes
 from volume_tree import stack, write_ome
 from zarr_tree import write_labels, write_ngff
 
@@ -62,8 +68,7 @@ def _run(folder, layout, labels=LABELS, representation="instances"):
     assert run_experiment(root, TYX, output_folder=out, masks_folder=masks).written
     check_masks(out)
     as_volumes(out, {name})
-    with pytest.MonkeyPatch.context() as patch:
-        return open_volumes(patch, out), name
+    return RunInputs.open(out), name
 
 
 def _in_chunks(run, name, chunks):

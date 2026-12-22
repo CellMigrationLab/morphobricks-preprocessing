@@ -264,7 +264,7 @@ record. Your originals are only read. The roles you confirm are recorded by the 
 | `axes_not_confirmed` | No roles were given and no earlier run recorded them. | Give `--axes`, or confirm the roles in the notebook. |
 | `axes_contradict_header` | Your roles contradict the axes the header names. | Use the header's roles, or save named-axis copies. |
 | `axes_yx_swapped`, `axes_x_before_y` | Your roles would read the image transposed. Nothing is ever transposed. | Correct the roles, or save copies with Y before X (`convert`). |
-| `z_stack_not_supported` | An image has more than one depth slice. | Make 2D projections with `convert --project max` (or `mean`, `sum`) and use the copies. |
+| `z_stacks_not_chosen` | An image has more than one depth slice, and no choice was made. | Keep the stacks as volumes with `--keep-z-stacks` (command line or Python), or make 2D projections with `convert --project max` (or `mean`, `sum`) and use the copies. |
 | `inconsistent_dimensions` | Images store their dimensions in different orders. `convert` keeps each image's order and cannot fix this. | Export them the same way, or process them separately. |
 | `calibration_target_not_found` | `calibration.csv` names a folder or image that is not in the experiment. | Correct the target or remove the line. |
 | `calibration_differs_from_header` (warning) | A stated size differs from the metadata. The stated size is used. | Remove the statement if the metadata are right. |
@@ -419,7 +419,7 @@ for conversions and generated masks the new files in the masks folder with a
 | `R_MASK_TYPE_NOT_DECLARED` | A mask type was found that the description does not declare. | Declare it (`--type TYPE=instances`, `binary` or `parent_labels`), or skip it (`--ignore TYPE`). |
 | `R_MASK_CONTRADICTS_REPRESENTATION` | A mask declared `binary` is stored as floats, or holds a negative value or two or more different positive values. | Declare it `instances` if every value is an object, or correct the file. |
 | `A_MASK_UNCHECKED` | The masks step has not read this mask, or it changed since. | Run the masks step again. |
-| `mask_planes_mismatch` | The mask does not have its image's time points. A 2D mask is never used for every plane of a time-lapse. | Save one mask plane per time point. |
+| `mask_planes_mismatch` | The mask does not have its image's time points or depth slices. A 2D mask is never used for every plane of a time-lapse or Z-stack. | Save one mask plane per time point (or depth slice). |
 | `mask_size_mismatch` | A mask does not have the width and height of its image. | Check it was made from that image at full resolution. |
 | `mask_missing` (warning) | Some images have no mask of a kind others have. | Add the masks, or exclude the images. |
 | `experiment_inside_masks`, `output_inside_masks` | The experiment or the output folder is inside the masks folder. | Use a masks folder that holds only masks, beside the experiment. |
@@ -854,7 +854,7 @@ masks/
   notebook's step 1, Reference D). A plain stack whose axis could be depth or time is refused until
   its axes are stated.
 - A 2D mask is never used for every plane of a time-lapse, whatever its metadata says:
-  `run` stops with `mask_planes_mismatch`. Save one mask plane per time point. (The release
+  `check` and `run` stop with `mask_planes_mismatch`. Save one mask plane per time point. (The release
   candidates of v0.4.0 offered `--mask-axes Nuclei=YX` for one 2D mask shared by every
   plane; that option was removed and is now the error `shared_mask_not_supported`.)
 - You may have any number of kinds of mask. Their folder names (or the part after the image
@@ -1095,10 +1095,12 @@ run the experiment in the app of cell 3. Then:
   separately or exclude it.
 - **Pixel types:** 8-, 16-, 32- and 64-bit signed or unsigned integers, 32- and 64-bit
   floats. All images of an experiment must have the same pixel type.
-- **2-D planes only:** MorphoBricks v1 analyses 2-D planes. An image with more than one
-  depth slice (a Z-stack) is refused (`z_stack_not_supported`), every such image named:
-  make recorded 2-D projected copies first with `convert --project max|mean|sum` (below),
-  and use the copies. A Z axis of one slice is fine. Time-lapses are supported.
+- **Z-stacks:** an image with more than one depth slice needs your choice; without one the run
+  stops (`z_stacks_not_chosen`), every such image named. Keep the stacks as volumes
+  (`run --keep-z-stacks`): only for tools that analyse volumes, and no histogram, normalization
+  or QC metric is computed for them. Or make recorded 2-D projected copies with
+  `convert --project max|mean|sum` (below), and use the copies. The notebook offers only the
+  copies so far. A Z axis of one slice is fine. Time-lapses are supported.
 - **Dimensions:** every image is split into planes along T (time); a plane holds every
   channel (C) of the image at that time point, one row of the table. All TIFF
   images must have their dimensions in the same order; the number of slices, time points
@@ -1484,8 +1486,9 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    plain text of `discovery_report.txt` folded last).
 
 **Time-lapses and Z-stacks.** A time-lapse goes through the steps as it is: each time point
-is a plane of its own, and the viewer's **t** slider shows any of them. A Z-stack is refused
-(`z_stack_not_supported`: MorphoBricks analyses 2-D planes), and the Axes step then shows
+is a plane of its own, and the viewer's **t** slider shows any of them. The notebook does
+not keep Z-stacks yet (`z_stacks_not_chosen`; the command line does, with `--keep-z-stacks`), and
+the Axes step then shows
 **Z-stacks: save the dataset as projections**. Look at the stack with the viewer's **z**
 slider, choose the **Projection** (maximum, mean or sum; there is no default) and, if not all,
 the slices used; **Show this projection of the image above** draws it for looking. After
@@ -1496,7 +1499,7 @@ a 2-D copy of every image, with the conversion record, into the output folder
 again, a line says what they are copies of, and you confirm their axes and go on. Masks are
 never projected. The original stacks are only read, never changed or deleted, and the record
 lists each one (folder, path, fingerprint, SHA-256, slices used). **Keep the 3-D stacks for
-3-D-capable tools (fiberfeatures)** is shown greyed out: 3-D analysis is not enabled yet.
+3-D-capable tools (fiberfeatures)** is shown greyed out: the notebook does not offer it yet.
 When you open the stacks again with the same output folder, the copies written earlier are
 offered (**Continue with the copies written earlier**). Copies whose conversion record cannot
 be used (one written before v0.5.2, of version 3) are not offered, and a line says so and why:
@@ -1600,6 +1603,8 @@ continues.
 | `unreadable_ome_zarr` | Error | A `.zarr` folder is not an OME-Zarr image that can be read; the message says why. That includes an image whose metadata do not name its axes (OME-NGFF 0.3 to 0.5 require them), and every OME-NGFF 0.1 or 0.2 store (their metadata never name the axes): the axes are never guessed. Re-save an 0.1 or 0.2 store as OME-NGFF 0.4 or later. Export it again as OME-Zarr (OME-NGFF 0.4 or 0.5) with its axes, or exclude it. |
 | `ome_zarr_axes_mismatch` | Error | An OME-Zarr image declares an axis with several planes that the experiment has no role for (or has no X/Y), or the confirmed roles give one of its axes another role than its metadata declares (for example its depth `z` confirmed as time `T`); the message names each image with its declared axes and the confirmed roles. An OME-Zarr image is read only with the roles it declares. Check the axis roles, or process it separately. |
 | `multiple_series` | Error | A file or OME-Zarr folder holds several images (positions, scenes, series, wells or fields). Export them separately, or exclude it. An Aperio SVS slide (`.svs`) is not refused for its thumbnail, label and macro images (see `svs_baseline_only`). |
+| `linked_files_missing` | Error | A file is one part of an image stored over several files (an OME-TIFF set), and other parts are not beside it. Put all parts in one folder outside the experiment, open one in Fiji with **File > Import > Bio-Formats**, save the whole image with **File > Save As > OME-TIFF**, and use the new file. |
+| `projected_copies_with_stacks` | Error | The experiment folder was made with `convert --project`, but an image in it still has several depth slices (it was excluded from the projection). A run is either projected or keeps its Z-stacks. Exclude the stack from the run too (and publish the description again if a folder is left empty), project every image, or put the original stacks in their own experiment folder. |
 | `same_image_listed_twice` | Error | Several of the files are parts of one image, which would be counted once per file (an OME-TIFF set, or a Micro-Manager image over 4 GB). In Fiji, open one part with **File > Import > Bio-Formats**, save the whole image with **File > Save As > OME-TIFF**, and replace the parts by the new file. |
 | `image_of_another_file` | Error | A file, usually renamed, opens as the image of another file of its OME-TIFF set, so its own pixels would not be read. Give the files their first names, open the set in Fiji with **Open all series**, and save each position as its own OME-TIFF file. |
 | `svs_needs_ome_zarr_copy` | Error | `convert`: an Aperio SVS slide would be rewritten as an OME-TIFF copy (an axis correction or a Z projection), which is no longer an SVS file, so the copies could not be read. Nothing is written. Convert with `--store ome-zarr` (baseline only), or exclude the slide. |
@@ -1618,7 +1623,7 @@ continues.
 | `missing_xy_axis`, `duplicate_axis_role` | Error | X/Y missing or a role used twice. Correct the axis roles. |
 | `unassigned_axis` | Error | A dimension with several planes has no role. Choose Z, C or T. |
 | `unsupported_axis` | Error | A position or tile dimension. Export each position separately. |
-| `z_stack_not_supported` | Error | Images have more than one depth slice (Z-stacks); every such image is named with its number of slices. MorphoBricks v1 analyses 2-D planes. Make 2-D projected copies first (`convert EXPERIMENT --to FOLDER --axes ROLES --project max|mean|sum`; the originals are only read) and run on the copies; or exclude the images. A Z axis of one slice is accepted. Found from the header's Z axis, and again from the axis roles you confirm (a plain stack given a Z role). |
+| `z_stacks_not_chosen` | Error | Images have more than one depth slice (Z-stacks) and no choice was made; every such image is named with its number of slices. Keep them as volumes (`--keep-z-stacks`, `RunMode(keep_z_stacks=True)`), for tools that analyse volumes. Or make 2-D projected copies first (`convert EXPERIMENT --to FOLDER --axes ROLES --project max|mean|sum`; the originals are only read) and run on the copies; or exclude the images. A Z axis of one slice is accepted. Found from the header's Z axis, and again from the axis roles you confirm (a plain stack given a Z role). |
 | `plane_over_memory_limit` | Error | A plane cannot be read within the memory limit, not even in blocks (for example, it is stored compressed in one piece). Raise the limit, or save the images again as tiled or uncompressed TIFF files or as OME-Zarr with smaller chunks. |
 | `compression_not_bounded` | Error | Planes too large to read whole within the memory limit are stored with a TIFF compression whose decoding memory has not been measured (old-style JPEG, PackBits, Zstandard, WebP, JPEG 2000, ..., or JPEG in another form than 8-bit greyscale, RGB or YCbCr), so they are not read in blocks: only uncompressed, deflate (zlib), LZW, LZMA and 8-bit greyscale, RGB or YCbCr JPEG TIFF images are (decoded by imagecodecs, a required dependency: an image is also refused when the installed imagecodecs is missing, older than 2024.12.30 or, for JPEG, not built on libjpeg-turbo 3, and the message says so). The message names the compression. Save the images again as uncompressed, deflate, LZW or LZMA TIFF files (tiled, for large images) or as OME-Zarr, or raise the memory limit so that their planes are read whole. The same refusal, from the header and before any pixel is read, stops window reads and `RunInputs.read_plane` of such an image whatever its size. |
 | `unsupported_layout` | Error | The image cannot be read one plane at a time. Check the axis roles or export again. |
@@ -1681,7 +1686,8 @@ continues.
 | `chunks_too_large_for_windows` | Warning | `check` and `run`: an OME-Zarr image is stored in chunks so large that a later brick reading it in windows (a patch-window route, through `RunInputs.window_reader`) cannot read even one window within the memory limit: a chunk is decoded whole for any window it holds, so a store in one chunk per plane is decoded whole for every window. Preprocessing itself reads it (in blocks). The same image is refused when a window reader is opened on it, with the same advice. If it is an OME-Zarr copy written by `convert --store ome-zarr` or the notebook before v0.10.1 (one chunk per plane), convert the original images again into a new folder (copies are now written in chunks of 1024 x 1024 pixels); otherwise save it again with chunks of at most 1024 x 1024 pixels along Y and X. |
 | `missing_zarr_chunks` | Warning | `check` and `run`: chunks of an OME-Zarr image are not stored. The message names the image and how many of its chunks are missing. Writers usually leave out empty regions (zarr 3, ome-zarr-py, napari, ngff-zarr and dask do by default), and zarr reads such a chunk as the fill value (usually 0; undefined values for an array without one), so those pixels count as that value in the histograms and the image QC; the run goes on. An interrupted copy or download also loses chunks, and the files do not tell which: if the image was copied or downloaded, compare its number of files and bytes with the original's and copy it again if they differ. Only shard files are compared in a sharded array, and a store that is not a folder (a remote store) is not counted. A damaged chunk file is not this warning: it is refused when read (`unreadable_planes`). For an image with pyramid levels the warning counts only the chunks whose region the next level stores data for (a chunk or shard file there, not one covering the whole array or the whole level-0 shard): they may be lost, although empty chunks next to data are left out too. The others were probably left out as empty: they are a line of the report (*The data*) and of the run's summary, not a warning. For masks (OME-Zarr label images) missing chunks are not a warning but a line of the report and of the run's summary. In a sharded pyramid whose levels share the shard shape, a lost shard file usually shows only in the left-out line, not in the warning: after a copy, compare the file count and size with the original. |
 | `different_sizes` | Warning | Images have different widths or heights. Usually expected; otherwise check the camera settings. For a plain stack (no axes in its file), the sizes are compared once you confirm its axis roles, with those roles. |
-| `different_plane_counts` | Warning | Images have different numbers of depth slices, time points or other planes. Images with more planes weigh more in pooled statistics. Check the acquisition if this is not expected. For a plain stack, compared with its confirmed axis roles, as `different_sizes`. |
+| `W_MIXED_PLANES_AND_VOLUMES` | Warning | The run holds plane images and Z-stacks kept as volumes. Tools that need one kind per run, such as MorphoFeature, refuse it: split it into two experiments, or project the stacks. |
+| `different_plane_counts` | Warning | Images have different numbers of time points or other planes (Z-stacks are left out: they have no pooled statistics). Images with more planes weigh more in pooled statistics. Check the acquisition if this is not expected. For a plain stack, compared with its confirmed axis roles, as `different_sizes`. |
 | `different_frame_intervals` | Warning | `check` and `run`: the time between frames differs between the images of one condition, or between conditions, by more than 1 %. The message gives each time with its images (and their repeat folders) or conditions. Anything measured per frame, such as a speed, then means something different in those images: compare rates in time units. Check the acquisition settings or the metadata if this is not intended; the run goes on. Images without a recorded time are listed in the report (*The data*, "Time between frames"), not compared. |
 | `missing_frame_interval` | Warning | `check` and `run`: some time-lapse images record the time between frames and others do not. If you know it, export these images again with their metadata; the run goes on. When no image records a time, the report says so and there is no warning. |
 | `different_pixel_sizes` | Warning | The physical pixel size or z-step (from the metadata or `calibration.csv`) differs between images by more than 0.1 % (for example different objectives). Images outside the largest group of matching sizes are listed; when sizes only change by small steps from image to image, none is listed. Check the microscope settings if this is not intended. |
@@ -1742,7 +1748,7 @@ continues.
 | `invalid_mask_axes`, `mask_axes_contradict_header` | Error | Axes stated for a mask type do not fit its masks (one role, Y, X, Z or T, per axis; Y and X once each), name a type that is not found, or contradict the axes a mask's metadata names. Correct the statement. |
 | `mask_layout` | Error | A mask is stored with its Y and X the other way round from its image as read (its header names X before Y, for example `XY`, named in the message with the mask; or the image's height and width swapped). Masks are never transposed: save it again with `numpy.swapaxes(mask, -1, -2)`. |
 | `mask_planes_differ` | Error | The masks of one image have different numbers of depth slices or time points. Make every mask of an image with the image's time points. A 2-D mask is never shared by several planes. |
-| `mask_planes_mismatch` | Error (`run`) | A mask does not have the time points and depth slices of its image under the confirmed axis roles: the masks of a time-lapse must have the same T as their image, one plane per time point, and a 2D mask fits only an image with one plane, whatever its metadata names (it is never shared by several planes). Save one mask plane per time point, with the axes named (`TYX`) or stated (`--mask-axes Cells=TYX`), or check the axis roles. |
+| `mask_planes_mismatch` | Error (`check`, `run`) | A mask does not have the time points and depth slices of its image under the confirmed axis roles: the masks of a time-lapse must have the same T as their image, one plane per time point, and a 2D mask fits only an image with one plane, whatever its metadata names (it is never shared by several planes). Save one mask plane per time point, with the axes named (`TYX`) or stated (`--mask-axes Cells=TYX`); for a Z-stack kept as a volume, one per depth slice (`ZYX`); or check the axis roles. |
 | `mask_size_mismatch` | Error | A mask does not have the width and height of its image. Check that it was made from that image at full resolution. |
 | `mask_pixel_type` | Error | A mask's pixels are not whole numbers (for example decimals). Save it as an integer label image. |
 | `mask_lossy_codec` | Error | A TIFF mask is stored with a lossy codec (JPEG, JPEG 2000, WebP, JPEG XL or JPEG XR), which changes pixel values, so its labels may not be the ones written. The message names each mask and its codec; nothing is read. Save the mask again from the segmentation, uncompressed or with a lossless codec (zlib, LZW or Zstandard). |

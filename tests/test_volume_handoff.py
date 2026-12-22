@@ -1,9 +1,8 @@
 """What a run gives other bricks of its Z-stacks (Spec ADR 0010 VC6, VC8, VC9, B2).
 
 Plane statistics of a Z-stack are refused, no slice is chosen for the caller, a whole Z-stack is
-read only when asked for, and a read made for a request stays inside it. ``RunInputs.open``
-still refuses every run with a Z-stack; these tests open one without that check
-(``volume_run.open_volumes``).
+read only when asked for, and a read made for a request stays inside it. The
+runs are made by ``volume_run.as_volumes``.
 """
 
 from __future__ import annotations
@@ -34,7 +33,7 @@ from morphobricks_preprocessing.run_folder_errors import RunFolderError
 from morphobricks_preprocessing.run_inputs_statistics import refuse_volume_statistics
 from morphobricks_preprocessing.window_memory import header_bytes
 from older_manifests import as_version_6
-from volume_run import as_volumes, only, open_volumes
+from volume_run import as_volumes, only
 from volume_tree import manifest_data, stack, write_manifest_data, write_ome
 
 VOLUME, PLANES, OTHER = "ctrl/rep1/v.ome.tif", "ctrl/rep1/p.ome.tif", "drug/rep1/q.ome.tif"
@@ -60,8 +59,7 @@ def mixed(tmp_path_factory):
     """A run of one Z-stack of five slices and two time-lapses, opened."""
     out = make(tmp_path_factory.mktemp("mixed"))
     as_volumes(out, {VOLUME})
-    with pytest.MonkeyPatch.context() as patch:
-        return open_volumes(patch, out)
+    return RunInputs.open(out)
 
 
 @pytest.fixture(scope="module")
@@ -80,11 +78,6 @@ def nothing_read(monkeypatch):
     monkeypatch.setattr(run_inputs_mask, "read_mask_plane", read)
     monkeypatch.setattr(OpenMask, "read", read)
     assert plane_channels.read_xyc_plane is not read
-
-
-def test_a_run_with_a_z_stack_is_still_not_opened(mixed):
-    with pytest.raises(RunInputsError, match="records Z-stacks"):
-        RunInputs.open(mixed.output_folder)
 
 
 # VC6, P64: plane statistics ----------------------------------------------------------------------
@@ -353,7 +346,7 @@ def test_vc9_the_planes_of_a_binary_mask_hold_one_value_together(tmp_path, monke
     binary = (LABELS > 3).astype(np.uint8)
     out = make(tmp_path, labels=binary, representation="binary")
     as_volumes(out, {VOLUME})
-    run = open_volumes(monkeypatch, out)
+    run = RunInputs.open(out)
     np.testing.assert_array_equal(run.read_mask_volume(VOLUME, "Nuclei"), binary)
     real = OpenMask.read
 

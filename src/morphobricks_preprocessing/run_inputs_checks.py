@@ -36,7 +36,6 @@ from .image_qc import QC_VERSION
 from .image_qc_table import ImageQcFormatError, QcRow, coverage_problem, read_image_qc
 from .manifest import FileEntry, RunManifest, file_sha256
 from .manifest_versions import MANIFEST_VERSION, is_later
-from .manifest_volume import VOLUME
 from .run.generation import published_path
 from .run_folder_errors import (
     run_folder_content_not_recorded,
@@ -306,23 +305,6 @@ def recorded_extent(entry: FileEntry) -> dict[str, int]:
     if entry.z_count is None:
         return {"z_count": 1, "t_count": entry.plane_count, "c_count": len(entry.channel_ids)}
     return {"z_count": entry.z_count, "t_count": entry.t_count, "c_count": entry.c_count}
-
-
-def refuse_volumes(manifest: RunManifest) -> None:
-    """Refuse a run that records a volume: nothing hands a Z-stack to a brick yet (ADR 0010).
-
-    No run of this version writes one (``z_stack_not_supported``), so the manifest was made by a
-    later preprocessing, or by hand.
-    """
-    volumes = [e.relative_path for e in manifest.files if e.image_kind == VOLUME]
-    if volumes:
-        more = f" and {len(volumes) - 5} more" if len(volumes) > 5 else ""
-        raise RunInputsError(
-            f"This run records Z-stacks ({', '.join(sorted(volumes)[:5])}{more}), which this "
-            "version of preprocessing does not hand to other tools yet. Use the preprocessing "
-            "version that made the run, or make projected copies (convert --project) and run "
-            "preprocessing on them."
-        )
 
 
 def check_content(table: Path, content: str, manifest: RunManifest) -> None:

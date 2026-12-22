@@ -1,7 +1,7 @@
 """Z and T in the shipped notebook (owner, 11 November 2026).
 
 A time-lapse goes through the steps as it is (one plane per time point). A Z-stack is refused
-as before (``z_stack_not_supported``) and the Axes step offers the recorded way on: the user
+as before (``z_stacks_not_chosen``) and the Axes step offers the recorded way on: the user
 chooses the projection (no default), one click writes the projected copies with their
 conversion record into the output folder, and the later steps use the copies. The original
 stacks are only read and stay recorded; the 3-D option is shown greyed with its reason.
@@ -94,7 +94,7 @@ def test_a_time_lapse_goes_through_every_step_one_plane_per_time_point(tmp_path)
 
 def test_a_z_stack_offers_the_projection_and_chooses_nothing(tmp_path):
     nb, root, out, _ = started(tmp_path, "ZCYX", (5, 3, 16, 16))
-    assert "z stack not supported" in _text(nb.axis_status.value)  # the refusal is still shown
+    assert "z stacks not chosen" in _text(nb.axis_status.value)  # the refusal is still shown
     assert ui.is_visible(nb.projection_card) and not ui.is_visible(nb.quick_card)
     assert nb.projection_method.value == ""  # no default method
     assert (nb.projection_first.value, nb.projection_last.value) == (0, 4)

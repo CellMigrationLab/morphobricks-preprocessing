@@ -39,9 +39,10 @@ from .discovery import default_output_folder
 from .frame_intervals import image_intervals, interval_warnings
 from .image_type import ImageTypeReview, review_image_type
 from .manifest import RunManifest
+from .mask_checks import mask_issues
 from .physical_check import undeclared_mask_types
 from .required_description import description_required_issue, is_published
-from .run.check_step import suggested_review, write_check_report
+from .run.check_step import mixed_kinds, suggested_review, write_check_report
 from .run.description_run import (
     check_description,
     described_preflight,
@@ -82,6 +83,8 @@ class DatasetCheck:
     missing_as_singleton: bool = False
     missing_reused: bool = False
     """True when ``missing_as_singleton`` is the earlier run's yes, not given now."""
+    keep_z_stacks: bool = False
+    """The choice to keep the 3-D stacks, given or the earlier run's (ADR 0010 VZ32)."""
     taken_over: tuple[str, ...] = ()
     report: Path | None = None
     report_refusal: ValidationIssue | None = None
@@ -110,7 +113,8 @@ class DatasetCheck:
         if self.refusal is not None or self.report_refusal is not None:
             return False
         axis_errors = () if self.axis_review is None else self.axis_review.axis_errors
-        return self.preflight.ok and not axis_errors and not has_errors(self.description_issues)
+        others = (*self.description_issues, *self.window_issues)  # the run stops on both
+        return self.preflight.ok and not axis_errors and not has_errors(others)
 
     @property
     def errors(self) -> tuple[ValidationIssue, ...]:
@@ -133,6 +137,7 @@ class RunInputsUsed:
     missing_as_singleton: bool
     missing_reused: bool
     taken_over: tuple[str, ...]
+    keep_z_stacks: bool = False
 
 
 def taken_over(
@@ -141,6 +146,7 @@ def taken_over(
     masks_folder: str | os.PathLike | Literal[False] | None,
     mask_axes: Mapping[str, str] | None = None,
     missing_as_singleton: bool | None = None,
+    keep_z_stacks: bool | None = None,
 ) -> RunInputsUsed:
     """Return the inputs the run will use: :func:`.run.recorded.resolve_inputs`, the run's rule.
 
@@ -156,6 +162,7 @@ def taken_over(
         masks_folder=folder,
         mask_axes=None if mask_axes is None else dict(mask_axes),
         missing_as_singleton=missing_as_singleton,
+        keep_z_stacks=keep_z_stacks,
     )
     resolved = resolve_inputs(given, recorded)
     taken = []
@@ -171,6 +178,7 @@ def taken_over(
         missing_as_singleton=bool(resolved.missing_as_singleton),
         missing_reused=missing_as_singleton is None and bool(resolved.missing_as_singleton),
         taken_over=tuple(taken),
+        keep_z_stacks=resolved.keep_z_stacks,
     )
 
 
@@ -243,15 +251,35 @@ def check_folder(
     return FolderCheck(preflight(experiment, output_folder, **options))
 
 
+def _mask_planes(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:
+    """Return the run's mask findings by the reviewed roles that the header check did not give.
+
+    An image with an axis that has no role yet is left to the run, which is told the roles.
+    """
+    if pre.masks is None:
+        return []
+    said = set(pre.masks.issues)
+    named = {path: m for path, m in review.file_mappings.items() if None not in m.roles}
+    review = replace(review, file_mappings=named)
+    return [i for i in mask_issues(pre.masks, pre.metadata, review) if i not in said]
+
+
 def check_findings(
-    found: Preflight, output: Path, *, missing_as_singleton: bool = False, write: bool = True
+    found: Preflight,
+    output: Path,
+    *,
+    missing_as_singleton: bool = False,
+    keep_z_stacks: bool = False,
+    write: bool = True,
 ) -> DatasetCheck:
     """Judge a folder check as the next run will and write its report: ``check``'s one sequence.
 
     Called by :func:`validate_dataset` and by the notebook's folder check (the same report).
     Raises ``OSError`` when the report cannot be written.
     """
-    pre, review = suggested_review(found, missing_as_singleton=missing_as_singleton)
+    pre, review = suggested_review(
+        found, missing_as_singleton=missing_as_singleton, keep_z_stacks=keep_z_stacks
+    )
     undeclared: tuple[ValidationIssue, ...] = ()
     if is_published(output):
         pre, layout = described(pre, output)
@@ -266,6 +294,8 @@ def check_findings(
             *check_window_chunks(root, review),
             *chunk_warnings(images),
             *interval_warnings(times),  # #749
+            *mixed_kinds(pre, review),
+            *_mask_planes(pre, review),
         )
         kind = review_image_type(pre.metadata, review, declared=published_image_type(output))
     if write:
@@ -281,6 +311,7 @@ def check_findings(
         undeclared,
         chunks,
         missing_as_singleton=missing_as_singleton,
+        keep_z_stacks=keep_z_stacks,
         report=path,
         report_refusal=refused,
     )
@@ -316,6 +347,7 @@ def validate_dataset(
     masks_folder: str | os.PathLike | Literal[False] | None = None,
     mask_axes: Mapping[str, str] | None = None,
     missing_as_singleton: bool | None = None,
+    keep_z_stacks: bool | None = None,
     write_report: bool = True,
 ) -> DatasetCheck:
     """Check a described dataset as the next run will read it (headers only, no pixel).
@@ -336,6 +368,9 @@ def validate_dataset(
     missing_as_singleton
         Your answer that images lacking some axes have one plane along them; None: the
         earlier run's answer, else no.
+    keep_z_stacks
+        Your choice to keep the 3-D stacks, as the run takes it (:class:`.run.modes.RunMode`);
+        None: the earlier run's, else none, and Z-stacks are ``z_stacks_not_chosen``.
     write_report
         Write ``discovery_report.json`` and ``.txt`` to the output folder (as ``check``).
 
@@ -351,7 +386,9 @@ def validate_dataset(
     if not is_published(output):  # every run is described: nothing is read or written
         return DatasetCheck(root, output, refusal=description_required_issue(output))
     recorded = usable(read_previous(output)[0])
-    used = taken_over(recorded, exclude, masks_folder, mask_axes, missing_as_singleton)
+    used = taken_over(
+        recorded, exclude, masks_folder, mask_axes, missing_as_singleton, keep_z_stacks
+    )
     missing = used.missing_as_singleton
     found = check_folder(
         root,
@@ -360,7 +397,13 @@ def validate_dataset(
         masks_folder=used.masks_folder,
         mask_axes=used.mask_axes or None,
     ).found
-    seen = check_findings(found, output, missing_as_singleton=missing, write=write_report)
+    seen = check_findings(
+        found,
+        output,
+        missing_as_singleton=missing,
+        keep_z_stacks=used.keep_z_stacks,
+        write=write_report,
+    )
     return replace(
         seen,
         experiment=root,

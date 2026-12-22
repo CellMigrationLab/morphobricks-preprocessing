@@ -88,7 +88,6 @@ from .run_inputs_checks import (
     recorded_extent,
     refuse_moved,
     refuse_stale_images,
-    refuse_volumes,
     verifying,
 )
 from .run_inputs_consumer import ConsumerInputs
@@ -310,7 +309,6 @@ class RunInputs(
         not called, and its statistics are refused when asked for (``run_inputs_statistics``).
         """
         manifest, digest = _manifest(output)
-        refuse_volumes(manifest)  # recorded, not handed to a brick yet (Spec ADR 0010)
         check_table_version(output, manifest)  # a version 5 run: refused with the fix
         table = None  # a run of volumes only records no table: none is looked for (VC1, #801)
         if manifest.statistics_artifacts != ARTIFACTS_NOT_COMPUTED:

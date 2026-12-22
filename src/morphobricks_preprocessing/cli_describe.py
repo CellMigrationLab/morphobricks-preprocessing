@@ -257,7 +257,12 @@ def describe_fast(
     result, refused = None, None
     try:
         result = describe_fast_dataset(
-            scan, statements, publish=args.publish, draft=draft, **consumer_keywords(args)
+            scan,
+            statements,
+            publish=args.publish,
+            draft=draft,
+            missing_as_singleton=args.missing_as_singleton,
+            **consumer_keywords(args),
         )
     except (PublicationRefused, DescriptionError, ValueError) as exc:
         if not args.publish:  # only the publication's refusals are expected: never hidden
@@ -375,6 +380,7 @@ def _fast_options_given(args: argparse.Namespace) -> list[str]:
         "--accept-ids": args.accept_ids,
         "--comparable": args.comparable,
         "--confirmed-on": args.confirmed_on is not None,
+        "--missing-as-singleton": args.missing_as_singleton,
     }
     return [name for name, used in given.items() if used]
 

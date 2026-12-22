@@ -50,6 +50,7 @@ from .cli_describe import add_describe_parser, describe_command
 from .cli_masks import add_masks_arguments, masks_command
 from .cli_run import (
     REUSED_MISSING,
+    add_keep_z_stacks,
     add_missing_as_singleton,
     add_run_arguments,
     description_refusal,
@@ -143,6 +144,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _common(check)
     add_missing_as_singleton(check)
+    add_keep_z_stacks(check)
 
     run = commands.add_parser(
         "run",
@@ -352,6 +354,7 @@ def _check(args: argparse.Namespace) -> int:
         masks_folder=args.masks,
         mask_axes=args.mask_axes,
         missing_as_singleton=args.missing_as_singleton,
+        keep_z_stacks=args.keep_z_stacks,
     )
     if found.refusal is not None:  # every run is described: nothing is read or written
         print(format_issues([found.refusal]))
@@ -382,7 +385,14 @@ def _check(args: argparse.Namespace) -> int:
         print("\n" + format_issues([found.report_refusal]))
     roles = None if review is None else pre.suggested_mapping.roles_string
     missing = found.missing_as_singleton
-    status = check_status(args, found.report, blocked=not found.ok, roles=roles, missing=missing)
+    status = check_status(
+        args,
+        found.report,
+        blocked=not found.ok,
+        roles=roles,
+        missing=missing,
+        keep=found.keep_z_stacks,
+    )
     print("\n" + status)
     return 0 if found.ok else 1  # every error printed exits with 1, as 'run' does
 
@@ -424,6 +434,7 @@ def check_status(
     blocked: bool,
     roles: str | None,
     missing: bool,
+    keep: bool = False,
 ) -> str:
     """Return the final line of ``check``: passed (with the run command) or failed (P1.8).
 
@@ -445,6 +456,8 @@ def check_status(
         words.append(axes_option(roles))
     if missing:
         words.append("--missing-as-singleton")
+    if keep:
+        words.append("--keep-z-stacks")
     return (
         f"Header check passed.{saved} Review the warnings and axis roles above, then run "
         f"preprocessing:\n  {' '.join(words)}"

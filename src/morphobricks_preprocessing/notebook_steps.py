@@ -336,7 +336,7 @@ class _StepsFlow(
     def _confirm_blockers(self) -> list[str]:
         """Name the projection card when Z-stacks are all that stops the confirmation."""
         blockers = super()._confirm_blockers()
-        if getattr(self, "_review_errors", ()) == ("z stack not supported",) and blockers:
+        if getattr(self, "_review_errors", ()) == ("z stacks not chosen",) and blockers:
             blockers[0] = (
                 "the images are Z-stacks: choose a projection under Z-stacks below and "
                 "continue with the projected copies"

@@ -219,7 +219,7 @@ the [release checklist](release-checklist.md#ci-and-notebook-pins). This page is
 
 17. **Z-stacks** (a new output folder).
     - [ ] Scan and read the headers; the viewer has a **z** slider. On Axes the stacks are
-      still refused (`z_stack_not_supported`) and the card **Z-stacks: save the dataset as
+      still stopped (`z_stacks_not_chosen`) and the card **Z-stacks: save the dataset as
       projections** appears: the method list starts on "— choose a method —" (maximum, mean,
       sum; no default) and the slices are all unless changed.
     - [ ] **Show this projection of the image above** shows the projection of the example.

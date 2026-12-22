@@ -1,14 +1,14 @@
 """Z-stacks in the shipped notebook: save the dataset as recorded projections, and go on.
 
-MorphoBricks v1 analyses 2-D planes, so an image with more than one depth slice is refused
-(``z_stack_not_supported``). Owner (11 November 2026): when the roles on Axes give a depth
-dimension with several slices, the app offers the path the refusal names, right there: the
-user looks at the stack in the viewer (its z slider), **chooses the projection** (a method,
-with no default, and the slices), and one click writes a projected 2-D copy of every image
-with :func:`.conversion.convert_experiment` (issue #176: the copies, their conversion record
-version 4, every refusal before anything is written). The later steps then use the copies:
-the app opens the copy tree as the experiment (scanned and checked again, nothing confirmed for
-the user), with the same output folder.
+The notebook does not keep 3-D stacks yet (step Z5; the command line's ``--keep-z-stacks`` does),
+so an image with more than one depth slice stops here (``z_stacks_not_chosen``). Owner (11 November
+2026): when the roles on Axes give a depth dimension with several slices, the app offers the path
+the refusal names, right there: the user looks at the stack in the viewer (its z slider), **chooses
+the projection** (a method, with no default, and the slices), and one click writes a projected 2-D
+copy of every image with :func:`.conversion.convert_experiment` (issue #176: the copies, their
+conversion record version 4, every refusal before anything is written). The later steps then use
+the copies: the app opens the copy tree as the experiment (scanned and checked again, nothing
+confirmed for the user), with the same output folder.
 
 **The original stacks are kept.** They are only read: never changed, moved or deleted. The
 conversion record in the copy tree names the folder they are in (``source_root``) and, per
@@ -59,7 +59,7 @@ METHOD_OPTIONS = [
 ]
 WRITE_LABEL = " Write the projected copies and continue with them"
 KEEP_3D = "Keep the 3-D stacks for 3-D-capable tools (fiberfeatures)"
-NOT_ENABLED = "3-D analysis is not enabled yet"
+NOT_ENABLED = "not in the notebook yet: use the command line, run --keep-z-stacks"
 FOLDER_PREFIX = COPY_FOLDER_PREFIX
 INTRO = (
     "MorphoBricks analyses 2-D planes, and these images are Z-stacks. Look at the stack in "

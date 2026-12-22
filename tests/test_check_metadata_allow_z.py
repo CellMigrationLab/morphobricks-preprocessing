@@ -54,15 +54,15 @@ def codes(issues):
 def test_default_still_refuses_a_z_stack(tmp_path):
     path = write_imagej(tmp_path / "a.tif")
     found = [i for i in check_metadata([inspect_image(path, "a.tif")]) if i.is_error]
-    assert codes(found) == ["z_stack_not_supported"]
+    assert codes(found) == ["z_stacks_not_chosen"]
     assert found[0].paths == ("a.tif",)
-    assert codes(inspect_images(tmp_path, ["a.tif"]).issues) == ["z_stack_not_supported"]
+    assert codes(inspect_images(tmp_path, ["a.tif"]).issues) == ["z_stacks_not_chosen"]
 
 
 def test_allow_z_reports_no_z_error_for_a_clean_stack(tmp_path):
     path = write_imagej(tmp_path / "a.tif")
     files = [inspect_image(path, "a.tif")]
-    assert codes(check_metadata(files)) == ["z_stack_not_supported"]
+    assert codes(check_metadata(files)) == ["z_stacks_not_chosen"]
     assert check_metadata(files, allow_z=True) == []
     assert inspect_images(tmp_path, ["a.tif"], allow_z=True).issues == ()
 
@@ -78,10 +78,10 @@ def test_allow_z_keeps_every_other_check(tmp_path):
     default = codes(check_metadata(files))
     allowed = codes(check_metadata(files, allow_z=True))
     # The Z error would be reported without the flag ...
-    assert "z_stack_not_supported" in default
+    assert "z_stacks_not_chosen" in default
     # ... and is the only difference with it.
-    assert "z_stack_not_supported" not in allowed
-    assert [c for c in default if c != "z_stack_not_supported"] == allowed
+    assert "z_stacks_not_chosen" not in allowed
+    assert [c for c in default if c != "z_stacks_not_chosen"] == allowed
     for code in ("unreadable_tiff", "mixed_dtypes", "different_channel_counts"):
         assert code in allowed
     report = inspect_images(tmp_path, names, allow_z=True)

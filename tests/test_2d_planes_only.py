@@ -1,6 +1,6 @@
-"""MorphoBricks v1 is 2-D per plane (owner decision of 5 November 2026, tracker row 36).
+"""Z-stacks without a choice, and 2-D masks (owner decision of 5 November 2026, ADR 0010 VZ32).
 
-1. An image with more than one depth slice is refused (``z_stack_not_supported``) before
+1. An image with more than one depth slice is refused (``z_stacks_not_chosen``) before
    anything but the report is written, whatever route names its Z axis: an ImageJ
    hyperstack, an OME-TIFF, tifffile's shaped metadata, an OME-Zarr image, or a plain
    stack whose roles the user confirms. Every such image is named. Z = 1 is accepted.
@@ -30,7 +30,7 @@ from morphobricks_preprocessing.run_inputs import RunInputs
 from older_manifests import as_version_6
 from tiff_tree import write_data, write_plain
 
-Z_STACK = "z_stack_not_supported"
+Z_STACK = "z_stacks_not_chosen"
 SHARED = "shared_mask_not_supported"
 TCYX = AxisMapping("TCYX", "TCYX")
 
@@ -84,7 +84,7 @@ def test_a_named_z_stack_is_refused_from_its_header(tmp_path, route):
     issue = one(pre.metadata.issues, Z_STACK)  # before any role is confirmed
     assert issue.is_error and issue.paths == ("ctrl/r1/a.tif", "ctrl/r1/b.tif")
     assert "ctrl/r1/a.tif: 3 slices" in issue.message and "b.tif: 4 slices" in issue.message
-    assert "2-D planes" in issue.message and "project" in issue.action.lower()
+    assert "has not been chosen" in issue.message and "project" in issue.action.lower()
     result = run_described(root, AxisMapping("ZCYX", "ZCYX"), output_folder=out)
     assert not result.written and Z_STACK in errors(result.issues)
     # Nothing but the report: no table, no manifest.
@@ -160,15 +160,6 @@ def test_an_ome_zarr_z_stack_is_refused(tmp_path):
     assert one(preflight(root).metadata.issues, Z_STACK).paths == ("ctrl/a.ome.zarr",)
     result = run_described(root, AxisMapping("CZYX", "CZYX"))
     assert not result.written and Z_STACK in errors(result.issues)
-
-
-def test_convert_refuses_a_z_stack_too(tmp_path, capsys):
-    root = tmp_path / "exp"
-    write_plain(root / "ctrl/a.tif", np.zeros((3, 6, 8), np.uint8))
-    args = ["convert", str(root), "--to", str(tmp_path / "copies"), "--axes", "ZYX"]
-    assert main_described(args) == 1
-    assert "1 image is a Z-stack" in capsys.readouterr().out
-    assert not (tmp_path / "copies/ctrl/a.tif").exists()
 
 
 # Z = 1 stays allowed ---------------------------------------------------------------------

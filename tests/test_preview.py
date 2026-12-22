@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import tifffile
 
-from morphobricks_preprocessing import preview
+from morphobricks_preprocessing import planes, preview
 from morphobricks_preprocessing.axes import AxisMapping, AxisReview
 from morphobricks_preprocessing.axis_check import AXES_YX_SWAPPED
 from morphobricks_preprocessing.fingerprint import Fingerprint
@@ -307,3 +307,23 @@ def test_a_mask_of_another_size_is_refused_not_resampled(tmp_path):
     with pytest.raises(PreviewRefused) as refused:
         mask_thumbnail(mask, mapping, shown)
     assert refused.value.code == MASK_SIZE_DIFFERS
+
+
+def test_the_run_limit_counts_the_piece_and_the_held_preview(tmp_path):
+    """One piece fits the run's limit, but not beside the reduced preview: refused (#798)."""
+    path = tmp_path / "a.tif"
+    how = {"compression": "zlib", "tile": (1024, 1024), "metadata": {"axes": "YX"}}
+    tifffile.imwrite(path, np.ones((4096, 4096), np.uint16), photometric="minisblack", **how)
+    mapping, budget = AxisMapping("YX", "YX"), 3_000_000
+    with tifffile.TiffFile(path) as tif:
+        series = tif.series[0]
+        piece = planes._tiff_reblock(series, mapping, path)(1).block_memory_estimate
+        layout = planes._layout(series, mapping, path, planes.Binning(histogram=False), budget)
+    side = -(-4096 // planes._preview_step(layout))
+    held = 2 * side**2  # uint16
+    assert piece > budget and held > 0
+    given = {"memory_limit": budget, "preview": True}
+    with pytest.raises(PlaneMemoryError, match="reduced preview"):
+        read_source_plane(path, mapping, piece_limit=piece + held - 1, **given)
+    shown = read_source_plane(path, mapping, piece_limit=piece + held, **given)
+    assert shown.pixels.shape == (side, side)
