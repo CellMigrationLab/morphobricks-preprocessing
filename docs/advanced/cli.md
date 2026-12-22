@@ -429,20 +429,21 @@ points. Masks are never reordered.
 
 ### The next app (`--consumer`)
 
-An app that reads the run (MorphoFeature, OpticalFlow3D, ...) can declare in a
+A MorphoBricks tool that reads the run can declare in a
 `morphobricks_consumer.toml` which images it accepts: time-lapses, volumes, RGB, several
 channels, a channel count. With `--consumer ID` the run (or `describe --publish`) is checked
 for that app from the image headers, before any pixel is read, and refused with
 `R_CONSUMER_DIMENSIONS_NOT_ALLOWED` naming the app, every image it would refuse and why, and
 what you can do here (leave the images out with `--exclude`, choose another app, or
-`--no-consumer`). Nothing is published then. An installed app is found by its Python package; an
-app delivered with its own manifest file is given as `--consumer-manifest ID=PATH`. Without
-`--consumer` nothing is checked and nothing is refused: the run records which apps were
-available (`consumer_check` in `run_manifest.json`, contract §9.6). `--consumer` with
-`--no-consumer`, or `--consumer` twice, is a usage error (exit status 2).
+`--no-consumer`). Nothing is published then. The tool must be installed in the same Python
+environment, or its manifest file given as `--consumer-manifest ID=PATH`. A tool that declares
+nothing (MorphoFeature today) cannot be named. Without `--consumer` nothing is checked and
+nothing is refused: the run records which apps were available (`consumer_check` in
+`run_manifest.json`, contract §9.6). `--consumer` with `--no-consumer`, or `--consumer` twice, is
+a usage error (exit status 2).
 
 ```bash
-morphobricks-preprocessing run my_experiment --consumer morphofeature
+morphobricks-preprocessing run my_experiment --consumer morphoobjects
 ```
 
 ### The lab-links file

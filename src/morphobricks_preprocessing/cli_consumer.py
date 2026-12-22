@@ -46,7 +46,7 @@ def add_consumer_options(parser: argparse.ArgumentParser) -> None:
         metavar="ID",
         action=_Once,
         help="check the images against this consumer's manifest (the next app, for example "
-        "morphofeature) and refuse early, naming the consumer, what it does not accept; "
+        "morphoobjects) and refuse early, naming the consumer, what it does not accept; "
         "matched exactly. Without it nothing is checked",
     )
     pick.add_argument(

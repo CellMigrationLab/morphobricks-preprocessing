@@ -145,11 +145,11 @@ def usable(manifest: RunManifest | None) -> RunManifest | None:
 
 
 def normalise_relative_path(path: str) -> str:
-    """Return a relative path with ``/`` separators and no leading ``./``."""
+    """Return a relative path with ``/`` separators and no leading ``./`` or trailing ``/``."""
     path = str(path).replace("\\", "/")
     while path.startswith("./"):
         path = path[2:]
-    return path
+    return path.rstrip("/") or "."
 
 
 def resolve_inputs(given: GivenInputs, previous: RunManifest | None) -> ResolvedInputs:

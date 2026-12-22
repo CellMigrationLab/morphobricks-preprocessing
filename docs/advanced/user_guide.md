@@ -109,8 +109,8 @@ particular:
   message. The one refusal the route test compares is the refusal of an undescribed folder
   (`A_DESCRIPTION_REQUIRED`).
 
-This guide does not claim that results are numerically identical beyond what those two tests
-compare.
+This guide does not claim that results are numerically identical beyond what those four
+tests compare.
 
 ## 2. Before you start
 
@@ -605,8 +605,8 @@ the final message says the table was written.
 
 ## 11. Optional: Cellpose (cells 4 and 5)
 
-Cellpose is available in the notebooks only. There is no command line for it. Python has
-`workflow.segment_dataset`. The combined notebook has two more cells after the app.
+Cellpose is available in the notebooks and in Python (`workflow.segment_dataset`). There is no
+command line for it. The combined notebook has two more cells after the app.
 
 **Prerequisites:** a finished run (step 7). Cellpose 4.2.1.1 and PyTorch, which cell 4 installs
 when you tick its box. Cellpose reads at most three channels, and images with one Z plane
@@ -642,7 +642,7 @@ source_type = "Cells"
 representation = "instances"
 ```
 
-Nothing is declared until you tick each one and press **Register the masks**. The app then
+Nothing is declared until you say what each mask is and press **Register the masks**. The app then
 checks the folders again with the masks folder, saves the description, runs again (the
 histograms of unchanged images are reused, except after an upgrade) and describes the masks, in
 one press. Cellpose gives each object its own number, so only `instances` is registered. Cells and nuclei are never paired
@@ -652,9 +652,9 @@ by label number: a later brick relates them by geometry.
 register or validate them. The complete example, from segmentation to validated masks, is in
 [Masks: Cellpose](masks.md#cellpose).
 
-**Where the routes differ.** The notebook's segmentation and its mask registration are not yet
-built on `segment_dataset` and `register_masks`, and no test compares their masks with
-Python's. Use one route for a given experiment.
+**Where the routes differ.** The notebook's segmentation and its mask registration are not
+built on `segment_dataset` and `register_masks`, and no test compares the masks of cells 4 and 5
+with Python's. Use one route for a given experiment.
 
 **On the command line.** Nothing for segmentation. Masks you already have are declared with
 `declare-masks` (step 4).
@@ -666,9 +666,9 @@ then load the model, 6 Preview one example result, 7 Segment the whole experimen
 register the masks: declare them as in step 4, run preprocessing again with the masks folder, and
 describe the masks.
 
-**What is written.** Masks at `<masks>/<type>/<the image's folders>/<image>.tif` (2D, `int32`,
-0 is the background) and `<masks>/<type>/segmentation_record.json`. Cell 5 then updates
-`morphobricks.toml` and the run.
+**What is written.** Masks at `<masks>/<type>/<the image's folders>/<image>.tif` (`int32`,
+0 is the background; one plane, or one per time point for a time-lapse) and
+`<masks>/<type>/segmentation_record.json`. Cell 5 then updates `morphobricks.toml` and the run.
 
 **Refusals you may meet**
 
@@ -870,7 +870,7 @@ masks/
 
 Masks do not change `plane_histograms.parquet`. They are checked and recorded for the bricks
 that measure objects. If your analysis uses masks, run the `masks` command (Reference E), or
-**Describe the masks** in the notebook's step 3 (Reference D), after preprocessing. It checks the mask
+**Describe the masks** in the notebook's step 4 (Reference D), after preprocessing. It checks the mask
 pixels against their declared representation and reports relationships between mask types.
 Skip this step only if the downstream analysis does not use masks.
 
@@ -1721,7 +1721,7 @@ continues.
 | `non_finite_pixels` | Warning | NaN or infinite pixels are left out of the histograms and counted. |
 | `mask_hierarchy_cycle` | Warning (mask step) | The direct parents of some mask types form a cycle (for example A inside B in some images, B inside C in others and C inside A), so no parent-child hierarchy can be inferred for them. The hierarchy lists them together as `[cycle: …]` with every link. Check those masks; nothing is guessed. |
 | `no_finite_pixels` | Warning | Some planes have a channel without finite pixels; those channels are left out of group statistics. |
-| `excluded_images`, `excluded_path_not_found` | Warning | Images excluded as requested, or an excluded path that matches no image. |
+| `excluded_images`, `excluded_path_not_found` | Warning | Images excluded as requested, or an excluded path that matches no image. Exclude single images: a folder excludes nothing. |
 | `typed_by_hand_placeholder` | Error (command line) | A word of the command is still `<type the path by hand>`, pasted from a printed Windows command. Type the word the line "Path to type by hand" gives in its place; nothing was read or written. |
 | `manifest_section_digests_malformed` | Error (other bricks) | The run manifest's `experiment_description.section_digests` does not hold exactly the sections `conditions`, `channels`, `repeats` and `masks`, each a lowercase SHA-256 (`ManifestSectionDigestsError`, when the manifest is read). The manifest was changed after the run; the message names the field. Nothing is filled in: run preprocessing again. |
 | `manifest_section_digest_mismatch` | Error (other bricks) | `RunInputs.open` found a section digest in the run manifest that is not the digest of that section of the published `morphobricks.toml` the run read (`SectionDigestMismatchError`); the message names each such section. The manifest was changed after the run, and later bricks key their caches on these digests, so the run is refused, never corrected. Run preprocessing again. |
