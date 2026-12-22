@@ -9,7 +9,7 @@
   - `check` compares each mask's time points and depth slices with its image, by the roles the
     headers suggest, and exits with 1 when they differ (`mask_planes_mismatch`). It passed such
     masks before, also for time-lapses, and `run` refused them. The advice names the axes the
-    image needs (`TYX`, `ZYX` or `TZYX`).
+    image needs (`TYX`, `ZYX` or `TZYX`). Masks of an image with unnamed axes are left to `run`.
   - `describe` takes `--missing-as-singleton`, so a folder of Z-stacks and plane images can be
     published from the command line; `describe_dataset` and `register_dataset` now use
     `missing_as_singleton` for fast-mode statements too.
