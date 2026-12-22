@@ -22,6 +22,7 @@ from pathlib import Path
 from .._io import write_text_atomic
 from ..calibration import CALIBRATION_FILENAME
 from ..channel_identity import ChannelIdentityReport
+from ..content_memo import ContentMemo
 from ..description_file import DESCRIPTION_FILENAME
 from ..fingerprint import Fingerprint
 from ..ignored_masks import IGNORED_FILENAME
@@ -105,8 +106,13 @@ def _with_pictures(
     First each mask is compared with the channels of its images, in up to ``compared`` images,
     which says where it is drawn.
     """
+    memo = ContentMemo()  # one page: an unchanged image is hashed once for both
     told, comparing = (
-        {"verify": verify, "progress": None if checking is None else partial(checking, phase)}
+        {
+            "verify": verify,
+            "progress": None if checking is None else partial(checking, phase),
+            "memo": memo,
+        }
         for phase in (PICTURES, OUTLINES)
     )
     inputs = replace(

@@ -267,7 +267,7 @@ named under the picture.
 - **Pictures of the masks** (`report_page_mask_shots`): up to 4 of masks that follow no channel;
   the first mask in one image of up to 12 conditions; for each mask the image it follows least;
   then the second mask and second and third images per condition, each round whole or not at all, up to
-  12 pictures (4 in colour, whose files are about four times larger, and one closer view).
+  8 pictures (4 in colour, whose files are about four times larger, and one closer view).
   One mask per picture. Images whose mask matches nothing are only in their own card.
 - **Channel of a mask:** no channel name is known to the page. A channel the description says the
   mask was made from comes first; else the one with the strongest contrast between inside and
