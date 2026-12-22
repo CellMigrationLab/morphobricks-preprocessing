@@ -165,6 +165,13 @@ def _fewer_pictures(inputs: PageInputs, excess: int) -> PageInputs:
     return replace(inputs, pictures=pictures)
 
 
+LARGE = (
+    '<p class="note" id="page-large">This page is larger than the notebook can show, also without '
+    "pictures: open report.html in a browser.</p>"
+)
+"""Said on a page over :data:`NOTEBOOK_BYTES`."""
+
+
 def _left_out(inputs: PageInputs) -> str:
     """Return how many planned pictures the page has no room for; empty without any."""
     count = sum(p.reason in (NO_ROOM, LEFT_OUT) for p in inputs.pictures.values())
@@ -173,8 +180,8 @@ def _left_out(inputs: PageInputs) -> str:
     were = "was" if count == 1 else "were"
     return (
         f'<p class="note" id="pictures-left-out">{plural(count, "picture")} of '
-        f"{len(inputs.pictures)} {were} left out to keep this page small enough to open in the "
-        "notebook. The place of each says so.</p>"
+        f"{len(inputs.pictures)} {were} left out to keep this page within its size "
+        "limit. The place of each says so.</p>"
     )
 
 
@@ -201,9 +208,9 @@ def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
     if _too_large(page, shown_there) <= 0:
         return page
     for shown in ("all", "no figures"):
-        page = _with_room(inputs, lambda given, part=shown: _page(given, outputs, part))
+        page = _with_room(inputs, lambda given, part=shown: _page(given, outputs, part, LARGE))
         if _too_large(page) <= 0:
-            return page
+            return page if _too_large(page, shown_there) > 0 else page.replace(LARGE, "")
     return _page(inputs, outputs, "summary")
 
 
@@ -225,7 +232,7 @@ def _sections(inputs: PageInputs, outputs: Sequence[str], figures: Figures) -> l
     return sections
 
 
-def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
+def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "") -> str:
     """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
     names = sorted(f.relative_path for f in inputs.manifest.files)
     figures = Figures(names, PAGE_POINTS, [])
@@ -236,7 +243,7 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> str:
     cards = [
         experiment_card(inputs),
         todo_card(found),
-        _checked_card(sections, comparison_text(inputs)) + _left_out(inputs),
+        _checked_card(sections, comparison_text(inputs)) + _left_out(inputs) + extra,
     ]
     cards += [action_card(a, i, len(found)) for i, a in enumerate(found, 1)]
     cards += [markup for _, _, markup in overviews]

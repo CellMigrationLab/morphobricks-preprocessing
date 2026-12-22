@@ -160,3 +160,10 @@ def test_pictures_are_left_out_until_the_notebook_can_show_the_page(inputs):
     assert f"{left} pictures of {len(shots)} were left out" in page
     few = render_page(replace(large, pictures={s.key: Picture(s, png=b"x") for s in shots}), ())
     assert "pictures-left-out" not in few
+
+
+def test_a_page_the_notebook_cannot_show_says_so(inputs, monkeypatch):
+    large = replace(large_run(inputs, 270), pictures={})
+    assert "page-large" not in render_page(large, ())
+    monkeypatch.setattr(report_page, "NOTEBOOK_BYTES", 1_000_000)
+    assert "larger than the notebook can show" in render_page(large, ())

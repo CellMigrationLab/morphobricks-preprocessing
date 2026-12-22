@@ -96,9 +96,12 @@ def saturation_html(inputs: PageInputs) -> str:
     some = [f for f in found if f[0] > 0]
     note = (
         "The share of all pixels of the image that are at the highest value the files can hold, "
-        "the empty background included. Where a stain covers little of the image, the share of "
-        "the stain itself is larger"
+        "the empty background included"
     )
+    if inputs.manifest.image_type != RGB:
+        note += (
+            ". Where a stain covers little of the image, the share of the stain itself is larger"
+        )
     signal = _of_signal(inputs)
     note += (
         ": the share of the signal, the pixels above the image's own threshold (Otsu). It is not "
