@@ -23,6 +23,7 @@ import pytest
 
 import morphobricks_preprocessing as mp
 from morphobricks_preprocessing import settings as settings_module
+from morphobricks_preprocessing.run import workers as workers_module
 from morphobricks_preprocessing.run.execution import read_execution
 from morphobricks_preprocessing.run_request import (
     DEFAULT,
@@ -83,6 +84,8 @@ def test_the_run_takes_the_memory_available_when_it_starts_not_when_the_notebook
     nb = ready(experiment)
     assert nb.workers.value == 1 and "Images read at once: 1" in nb.workers_note.value
     _memory(monkeypatch, 16 * 2**30)
+    # Large in pixels too: the default reads small images one at a time (issue #613).
+    monkeypatch.setattr(workers_module, "layout_values", lambda layout: workers_module.SMALL_IMAGE)
     result = nb.run()
     assert result.written
     assert (modes[-1].workers, modes[-1].max_ram) == (None, None)
