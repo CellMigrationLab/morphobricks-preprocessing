@@ -2515,7 +2515,13 @@ the settings with `affects_values`) and `written_at`. Reuse or refuse
 of `brick` are the brick's requirements, directly or through another, every extra included,
 **except the installers `pip`, `setuptools` and `wheel`** (ADR 0007 A10,
 `entry_identity.INSTALL_TOOLS`), which are neither listed nor followed; a name the brick passes in
-`libraries` is identified whatever it is. `write_entry_record` of a record whose `brick` is
+`libraries` is identified whatever it is. That rule is one public function,
+`result_libraries(distribution, libraries=())` (the public namespace `entry_identity`:
+`from morphobricks_preprocessing import entry_identity`), with `library_identity(name)` (version,
+Git commit and `RECORD` SHA-256 of one library, and `uncertain`: `EDITABLE_INSTALL` or
+`RECORD_MISSING`), `direct_requirements(distribution)` and `thread_setting(threads)`: a brick that
+keys anything else by the libraries it computes with (MorphoFeature's cache) uses them and keeps no
+copy. `write_entry_record` of a record whose `brick` is
 `uncertain` writes it and then warns (ADR 0007 A11; `EntryIdentityWarning`, text
 `identity_warning`) that the output will never be reused, naming the reason and the fix.
 
