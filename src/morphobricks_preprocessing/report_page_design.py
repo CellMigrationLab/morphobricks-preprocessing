@@ -16,7 +16,7 @@ from collections.abc import Mapping, Sequence
 from .manifest_volume import VOLUME
 from .report_kit import esc
 from .report_page_data import calibrated
-from .report_page_model import PageInputs, Picture, repeat_ids
+from .report_page_model import PageInputs, Picture
 from .validation import plural
 
 NOTE_CODES = frozenset(
@@ -32,7 +32,7 @@ def repeats_by_condition(inputs: PageInputs) -> dict[str, set[str]]:
     """Return each condition's biological repeats by declared repeat ID; empty without them."""
     if inputs.description is None:
         return {}
-    ids = repeat_ids(inputs.description)
+    ids = inputs.repeat_names
     found: dict[str, set[str]] = defaultdict(set)
     for entry in inputs.manifest.files:
         key = (entry.labels[0], entry.labels[1])
@@ -108,7 +108,7 @@ def comparison_text(inputs: PageInputs) -> str:
 
 def channel_gaps(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[str]:
     """Return one sentence per channel imaged in fewer repeats than its condition has."""
-    ids = repeat_ids(inputs.description) if inputs.description is not None else {}
+    ids = inputs.repeat_names
     having: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     for entry in inputs.manifest.files:
         for channel in entry.channel_ids:
