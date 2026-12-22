@@ -331,7 +331,8 @@ def test_auto_never_exceeds_the_cpu_cap_or_the_ram_budget(tmp_path, experiment, 
     names = list(IMAGES)
     estimates = dict.fromkeys(names, 10 * 2**20)
     estimates[names[3]] = 40 * 2**20  # the largest image counts for every worker
-    monkeypatch.setattr(workers_module, "image_memory", lambda p, m, s: estimates[_rel(p)])
+    monkeypatch.setattr(workers_module, "image_layout", lambda p, m, s: _rel(p))
+    monkeypatch.setattr(workers_module, "layout_memory", lambda rel, bins: estimates[rel])
     mappings = dict.fromkeys(names, TYX)
     for cpus in (1, 3, 64):
         monkeypatch.setattr(workers_module, "available_cpus", lambda cpus=cpus: cpus)

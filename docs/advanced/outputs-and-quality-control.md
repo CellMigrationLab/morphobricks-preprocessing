@@ -272,8 +272,8 @@ The default output folder is next to the experiment folder:
   not part of the results (owner decision 51): the number of images read at once and whether
   it was the default or yours, the memory cap and its source, the memory figure the default cap
   is half of (`available`, `physical` on macOS, or `unknown`), and why the default read one
-  image at a time (`serial_reason`: the images over the cap and the largest estimate). It names
-  the SHA-256 of the manifest of its run (`manifest_sha256`); it is never in the manifest, and
+  image at a time (`serial_reason`: `small_images` when the images are small enough that this is
+  faster; for an image over the cap, also the images over it and the largest estimate). It names the SHA-256 of the manifest of its run (`manifest_sha256`); it is never in the manifest, and
   later bricks never read it.
 - **`check_headers.json`** (notebook only): the image headers the last **Check folder** read,
   each with the fingerprint it was read at, so that reopening the output folder restores the
