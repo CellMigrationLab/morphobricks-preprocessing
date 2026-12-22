@@ -53,7 +53,8 @@ DOCUMENTED = {
     },
     ADVANCED / "calibration-and-conversion.md": {
         "calibration", "calibration-cli", "named-axis-copies", "named-axis-copies-cli",
-        "projection", "projection-cli", "ome-zarr-rgb", "ome-zarr-rgb-cli",
+        "keep-z-stacks", "keep-z-stacks-cli", "projection", "projection-cli",
+        "ome-zarr-rgb", "ome-zarr-rgb-cli",
     },
 }  # fmt: skip
 
