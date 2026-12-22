@@ -2,14 +2,28 @@
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pytest
 
+from morphobricks_preprocessing.cli_run_options import parse_size
 from morphobricks_preprocessing.mask_scan import MaskReport, MaskTypeSummary
-from morphobricks_preprocessing.mask_scan_windows import refuse
-from morphobricks_preprocessing.mask_text import mask_type_rows, stack_objects
+from morphobricks_preprocessing.mask_scan_windows import (
+    MaskStepMemoryRefused,
+    limit_text,
+    plan_reads,
+    refuse,
+)
+from morphobricks_preprocessing.mask_text import (
+    ONLY_IF,
+    mask_report_summary,
+    mask_type_rows,
+    stack_objects,
+)
 from morphobricks_preprocessing.report_page_actions import _importance
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects, VolumeLabels
+from test_mask_step_windows_route import _one_image
 
 
 def test_a_label_counts_once_in_a_stack_and_once_in_each_time_point():
@@ -50,3 +64,28 @@ def test_masks_already_read_in_parts_are_not_told_to_change_format():
     other = refuse("a.zarr", "too large", advice=": at least 2.0 GiB")
     assert "OME-Zarr" not in str(other)
     assert other.action == "Allow more memory: at least 2.0 GiB."
+
+
+def test_the_memory_named_can_be_typed_as_it_is_and_is_enough(tmp_path):
+    side = 3072
+    labels = np.zeros((side, side), np.uint16)
+    labels[100:900, 100:900] = 1
+    root, inventory = _one_image(tmp_path, {"Cells": labels}, tile=(1024, 1024), compression="zlib")
+    with pytest.raises(MaskStepMemoryRefused) as refused:
+        plan_reads(inventory, root, 16 * 2**20)
+    typed = re.search(r"at least (\S+), and more is faster", refused.value.action).group(1)
+    assert re.fullmatch(r"[0-9]+MiB", typed)
+    (plan,) = plan_reads(inventory, root, parse_size(typed)).values()
+    assert plan.rows >= 1
+    assert [limit_text(n) for n in (1, 2**20, 2**20 + 1)] == ["1MiB", "1MiB", "2MiB"]
+
+
+def test_the_printed_count_of_a_stack_says_when_it_is_not_the_number_of_objects():
+    kinds = {n: MaskTypeSummary(n, "instances", 1, k, 1.0) for n, k in (("A", 9), ("B", 4))}
+    flat = ImageObjects("i", "B", (PlaneObjects(4, 0),))
+    deep = mask_report_summary(
+        MaskReport(1, kinds, objects=(ImageObjects("i", "A", None, (5,)), flat))
+    )
+    assert "5 different labels in the whole Z-stacks" in deep and "in 3-D" not in deep
+    assert deep.count(ONLY_IF) == 1
+    assert ONLY_IF not in mask_report_summary(MaskReport(1, {"B": kinds["B"]}, objects=(flat,)))
