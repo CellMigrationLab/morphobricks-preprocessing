@@ -57,7 +57,7 @@ Masks add three steps after a first run:
    not use can be ignored instead (`ignore=`, `--ignore`).
 2. **Preprocess again** with the masks folder (`plan_preprocessing(..., masks_folder=...)`,
    `run --masks`). The run records the mask files. With otherwise unchanged inputs and
-   settings, restart mode reuses the existing image histograms; verification can still read
+   settings, restart mode reuses the existing image histograms, except after an upgrade; verification can still read
    source files.
 3. **Validate** the masks (`workflow.validate_masks`, `masks`). Every mask's pixels are read and
    checked against its declared representation, and the relationships between mask types (which
@@ -163,7 +163,7 @@ wf.register_masks(out, kinds, masks_folder="my_masks")  # updates morphobricks.t
 plan = mp.plan_preprocessing("my_experiment", masks_folder="my_masks")
 if not plan.ready:
     raise SystemExit("; ".join(plan.problems))
-result = mp.preprocess_dataset(plan)  # records the masks; the histograms are reused
+result = mp.preprocess_dataset(plan)  # the masks; histograms are reused, except after an upgrade
 if not result.written:
     raise SystemExit(f"Not written: {[issue.code for issue in result.issues]}")
 
@@ -310,7 +310,7 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   `tissue-mask` creates `<experiment>_masks` beside the experiment folder (or the new, empty
   folder `--masks FOLDER` names), records it by running preprocessing again on the output folder
   with that masks folder, exactly as `run --masks FOLDER` records one, and says so in one line.
-  Histograms of verified unchanged images are reused; content verification may still reread
+  Histograms of verified unchanged images are reused, except after an upgrade; content verification may still reread
   the source files. A folder that exists and is not empty is never adopted:
   give another, or run preprocessing with `--masks` yourself if it is your masks folder.
 - **Whole slides are masked by tiles.** By default (`--route auto`, `route="auto"`) an image

@@ -14,7 +14,8 @@ implementation), each step shown in cell 5 as it goes (:mod:`.notebook_register_
 2. each mask answered on the app's *Masks* question (its ID box and its choice, which save the
    answer through the app's draft and its refusals);
 3. the app's *Check and save* (``save_experiment``), which publishes the description;
-4. the app's run (``run``): the histograms of unchanged images are reused;
+4. the app's run (``run``): the histograms of unchanged images are reused,
+   except after an upgrade;
 5. the app's *Describe the masks* button.
 
 Where the app needs the user (axes to confirm again after the folder check, an answer still
@@ -76,8 +77,8 @@ NO_MASKS = (
 )
 OTHER_RUN = (
     "Cell 4 segmented the run in {segmented}, but the app of cell 3 holds {app_run}. Open "
-    "that experiment and output folder in cell 3 and run it (the histograms are reused), then "
-    "run this cell again."
+    "that experiment and output folder in cell 3 and run it (the histograms are reused, "
+    "except after an upgrade), then run this cell again."
 )
 OTHER_MASKS = (
     "Cell 4 wrote the masks to {segmented}, but the run of cell 3 uses the masks folder "
@@ -137,7 +138,7 @@ DESCRIBE_FAILED = (
     "The masks are declared and the run records them, but Describe the masks did not finish: "
     "{reason} The masks are not registered yet: bricks that use masks accept only masks this "
     "step has read. Fix what it names, then press Register the masks again (the histograms are "
-    "reused)."
+    "reused, except after an upgrade)."
 )
 """The incomplete state when the app's *Describe the masks* failed (review bc B3)."""
 NOT_SAVED = (
@@ -270,8 +271,8 @@ class MaskRegistration(ShownFirst, widgets.VBox):
             f"{html.escape(WHY_WE_ASK)} Then press <b>Register the masks</b>: it checks the "
             "run cell 4 segmented, pairs the masks folder in the app of cell 3 (checking the "
             "folders again only when something changed since cell 3 checked them), saves the "
-            "description, runs again (the histograms are reused) and describes the masks; each "
-            "step is shown here as it goes."
+            "description, runs again (the histograms are reused, except after an "
+            "upgrade) and describes the masks; each step is shown here as it goes."
         )
         body = [
             ui.help_text(text),

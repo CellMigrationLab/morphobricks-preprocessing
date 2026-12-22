@@ -317,6 +317,12 @@ v0.9.x wrote `plane_histograms.csv`. From v0.10.0, `plane_histograms.parquet` re
 later tools refuse the old table: run preprocessing again; every row is recomputed and the CSV
 file is removed.
 
+**After any later upgrade** of preprocessing or normalization, the first run in the same output
+folder keeps your recorded inputs and reads every image again to recompute its histograms and
+image quality values. `plan_preprocessing(...).reread` says so before the run, with the reason and
+roughly how long it takes (None: earlier rows can be reused); the command line and the notebook
+show the same text. The run report names the versions. The runs after it reuse them.
+
 **A run made by a newer version.** An older preprocessing never runs into an output folder whose
 run was made by a newer one: the run, its plan and the mask step stop before anything is read or
 written (`RUN_FOLDER_VERSION`), naming both run manifest versions. Update first (install the

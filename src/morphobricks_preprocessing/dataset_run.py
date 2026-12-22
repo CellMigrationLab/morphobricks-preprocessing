@@ -44,6 +44,7 @@ from .run.check_step import with_stacks_kept
 from .run.description_run import load_description, published_image_type
 from .run.modes import RESTART, run_mode
 from .run.newer_run import newer_output_issues
+from .run.planned import reread_text
 from .run.recorded import usable
 from .run.reuse import EARLIER_RUN_CHANGED as EARLIER_RUN_CHANGED  # for the notebook (G8)
 from .run.reuse import (
@@ -175,6 +176,11 @@ class PreprocessingPlan:
         if self.axes_problem is not None:
             return (AXES_TEXT[self.axes_problem],)
         return ()
+
+    @property
+    def reread(self) -> str | None:
+        """Why a ``restart`` run will read every image again after an upgrade, and how long."""
+        return None if self.recorded is None else reread_text(self.recorded.versions)
 
 
 def _folders(

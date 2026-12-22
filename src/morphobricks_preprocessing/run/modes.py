@@ -1,7 +1,7 @@
 """The two run modes, ``restart`` and ``full`` (design v0.4 §1).
 
-- ``restart`` (the default) reuses the rows of unchanged files and processes new or
-  changed ones.
+- ``restart`` (the default) reuses the rows of unchanged files that the installed versions
+  computed (:mod:`.reuse`) and processes new or changed ones.
 - ``full`` recomputes every row and every check, and reuses no earlier row.
 
 Both keep the user's confirmations (design, axis and mask-axis statements, image type),

@@ -56,7 +56,7 @@ from .report import (
     run_summary,
 )
 from .required_description import description_required_issue, is_published
-from .run import MODES, Preflight
+from .run import FULL, MODES, Preflight
 from .run.reuse import blocked_run_issues, newer_run_issues, recorded_experiment_root
 from .run_request import (
     WORKER_KEYS,
@@ -216,8 +216,9 @@ def _run_inputs(run: argparse.ArgumentParser) -> None:
     run.add_argument(
         "--mode",
         choices=MODES,
-        help="restart (default): reuse the rows of unchanged images; full: recompute every "
-        "row and check. Both keep your confirmations and replace the results only on success",
+        help="restart (default): reuse the rows of unchanged images, except after an upgrade "
+        "(then every image is read once); full: recompute every row and check. Both keep your "
+        "confirmations and replace the results only on success",
     )
     run.add_argument(
         "--verify-content",
@@ -447,6 +448,8 @@ def _print_inputs(args: argparse.Namespace, plan: PreprocessingPlan) -> None:
     print(f"Image type: {plan.image_type_used or 'not stated'}")
     print(image_type_note(plan.image_type_source, plan.image_type, plan.image_type_used))
     print()
+    if plan.reread is not None and args.mode != FULL:
+        print(f"{plan.reread}\n", flush=True)
 
 
 def image_type_note(

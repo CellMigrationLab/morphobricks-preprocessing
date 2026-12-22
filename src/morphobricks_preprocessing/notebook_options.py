@@ -60,7 +60,8 @@ HISTOGRAM_RANGE_OPTIONS = [
 # Step 3's mode (design v0.4 §1, PP-7): what each reuses, and what both keep.
 MODE_OPTIONS = [
     (
-        "Restart (recommended): reuse the rows of unchanged images, read new or changed ones",
+        "Restart (recommended): reuse the rows of unchanged images (except after an upgrade), "
+        "read new or changed ones",
         RESTART,
     ),
     ("Full: read every image again and recompute every row and check", FULL),
