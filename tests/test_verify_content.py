@@ -150,11 +150,8 @@ def test_staged_rows_of_the_other_mode_are_discarded_with_the_reason(experiment,
 def test_an_image_whose_content_changes_while_it_is_read_is_never_published(
     experiment, tmp_path, monkeypatch, workers
 ):
-    """Found right before the commit; and its rows are not resumed when the image comes back."""
+    """Found right before the commit; the next run reads the image again."""
     root, out = experiment
-    reference = reference_table(tmp_path, root)
-    image = root / IMAGES[1]
-    original, before = image.read_bytes(), image.stat()
     read, hashed, opened, content = run_module.resume._read_file, source_content.file_sha256, [], []
 
     def swapped(path, rel, *args):
@@ -178,12 +175,10 @@ def test_an_image_whose_content_changes_while_it_is_read_is_never_published(
     assert sorted(opened) == IMAGES
     assert len(content) == 2 * len(IMAGES)  # when its entry is made and before the commit
 
-    image.write_bytes(original)  # the first content comes back, with its size and time
-    os.utime(image, ns=(before.st_atime_ns, before.st_mtime_ns))
     again = run_described(root, TYX, output_folder=out, mode=mode)
     assert again.written and again.read == (IMAGES[1],)
     assert set(again.resumed) == {IMAGES[0], IMAGES[2]}
-    assert again.csv_path.read_bytes() == reference
+    assert again.csv_path.read_bytes() == reference_table(tmp_path, root)
 
 
 def test_an_image_that_cannot_be_hashed_is_unreadable_and_never_read(experiment, monkeypatch):

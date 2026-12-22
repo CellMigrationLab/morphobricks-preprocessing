@@ -9,8 +9,7 @@ after its pixels are read. A file that changed is never staged or published: it 
 run stops with ``source_changed_during_run`` (:func:`changed_issue`). In a ``verify_content``
 run the row key also holds the file's content SHA-256, so staged rows are resumed only for the
 same content; the content is compared once more right before the commit (:mod:`.pipeline`), not
-after each read (owner decision of 22 December 2026), and the staged rows of a file that no
-longer has it are forgotten (:func:`forget_staged`).
+after each read (owner decision of 22 December 2026).
 
 Files may be read in worker threads, one file per worker (issue #107, :mod:`.workers`): a
 worker only reads its file and checks it after the read (:func:`_read_checked`); the calling
@@ -438,17 +437,6 @@ def _read_volume_between(job: FileJob, rel: str, expected: Fingerprint) -> FileR
     return FileRead(rel, READ, volume=from_check(rel, key, check))
 
 
-def forget_staged(output: Path, paths: list[str]) -> None:
-    """Remove the staged rows or volume checks of images whose content changed before the commit.
-
-    They were staged under the content the run hashed first, and may have been read from other
-    bytes: they must not be resumed if the first content comes back.
-    """
-    for rel in paths:
-        discard_staged(output, rel)
-        discard_staged_volume(output, rel)
-
-
 def _stage(job: FileJob, key: dict, result: FileRead) -> None:
     """Stage a file read: a volume's check and pictures, or a file's rows."""
     if result.volume is not None:
@@ -537,6 +525,9 @@ def _why_discarded(staged: dict, now: dict, full: bool, unchanged: bool) -> str:
 
 CHANGE_TEXTS = {
     "fingerprint": "their size, time or files are no longer those the run started with",
+    "fingerprint or content": (
+        "their size, time, files or content (SHA-256) are no longer those the run started with"
+    ),
     "content": (
         "their content (SHA-256) is no longer the one the run checked, even if their size "
         "and time are"
@@ -554,7 +545,8 @@ def changed_issue(paths: list[str], compared: str = "fingerprint") -> Validation
         The images, sorted.
     compared
         What was compared, a key of :data:`CHANGE_TEXTS`: ``"fingerprint"`` (size, time,
-        files) or ``"content"`` (a ``verify_content`` run's last check before the commit).
+        files), ``"fingerprint or content"`` (an image read in a ``verify_content`` run, whose
+        content the check before the commit compares) or ``"content"`` (that last check).
 
     Returns
     -------
