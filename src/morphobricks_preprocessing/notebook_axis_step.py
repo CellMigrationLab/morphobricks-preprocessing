@@ -166,8 +166,8 @@ class _AxisStep:
                 self.preview_blocker,
             ],
         )
-        self.axis_sizes_slot = widgets.VBox()  # the pixel size card, in the shipped notebook
-        self.z_stacks_slot = widgets.VBox()  # the question about Z-stacks, there too
+        # The pixel size card and the question about Z-stacks, in the shipped notebook.
+        self.axis_sizes_slot, self.z_stacks_slot = widgets.VBox(), widgets.VBox()
         self.roles_help = ui.help_text(ROLES_HELP)  # folded into About this step there
 
     def _build_image_type_card(self) -> None:
