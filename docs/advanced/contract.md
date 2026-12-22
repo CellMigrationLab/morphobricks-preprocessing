@@ -1230,16 +1230,26 @@ C3): it reads the calibration record of §9.
 | Pinned re-check | A pass pins the manifest's SHA-256, its sources and the state's fingerprint (`state_sha256`: the canonical JSON SHA-256 of the consumer, the bytes, the sources, the verified `[snapshot]` members sorted by name (null without one), every included image's FOV key, path, header fingerprint, roles, image type and spatial calibration, the exclusions and `calibration.csv`'s SHA-256). Immediately before a description is written, and before the run's generation is staged, the ID is discovered again: no candidate is `R_CONSUMER_NOT_FOUND`; a conflict `R_CONSUMER_MANIFEST_CONFLICT`; anything else that differs `R_CONSUMER_MANIFEST_INVALID` with `E_CONSUMER_CHANGED_SINCE_CHECK`, listing every reason found (no longer valid, other bytes, other sources, another state). `calibration.csv` is read again for it, so a file edited since the check is refused, naming it and the images whose sizes changed (P115). Nothing is published, and the earlier generation stays current. |
 | The consumer's own guard (Spec ADR 0010 VC10) | `RunInputs.check_consumer(consumer, *, volume_support, mixed_volume_support, requires_calibration)`, called by every brick with the values of its own manifest before any read and before reusing a result: a run made with no consumer check was checked for none. It applies the rules `volume`, `mixed_volumes` and `calibration` to the recorded sizes (`Fov.z_count`, `pixel_sizes`), reads no pixel, and raises `ConsumerDimensionsNotAllowedError` (`code` `R_CONSUMER_DIMENSIONS_NOT_ALLOWED`) naming every offending image. Rules a manifest could not declare are a `ValueError`. A version 6 run did not record an unknown size as unknown: with a non-empty `requires_calibration` it is refused, run preprocessing again. `capabilities_for(volume_support)` gives the resolver's `Capabilities` (`volume_support` true for `"volumes"` only). |
 
-### 9.7 One image as a run of its own (`workflow.register_field`)
+### 9.7 One image as a run of its own (`workflow.register_field`, experimental)
+
+**Experimental:** the function, its refusal codes, `registered_field.json` and the rules below may
+change in a later release. No other section depends on them.
+
+**Open question, not decided here:** the date in `confirmed_on` was given for a whole repeat, and the
+small run holds one image of it. No ADR says whether the small run may carry that date. It does for
+now, because a run without one is refused. It is not a confirmation of the small run.
 
 | Topic | Rule |
 |---|---|
 | What | One TIFF image of an experiment that is described and has a run, in a new folder: `experiment/` holds a copy at the same relative path, `preprocessing/` an ordinary run of it, and `registered_field.json`, written last. A folder without that file is not complete. The experiment and its output folder are only read. |
-| Taken over | The published description's answers for the image's acquisition folder, its repeat's `confirmed_on` unchanged (never the current day); the `calibration.csv` statements that cover the image; the run manifest's image type, `missing_as_singleton`, Z-stack choice and settings (bin count for the same pixel type only). The image's manifest entry equals the one a run of the whole experiment records. A reference condition is left out: its folder is not in the small run. |
+| Taken over | The published description's answers for the image's acquisition folder, its repeat's `confirmed_on` unchanged (never the current day; see the open question above); the `calibration.csv` statements that cover the image; the run manifest's image type, `missing_as_singleton`, Z-stack choice and settings (bin count for the same pixel type only). The image's manifest entry equals the one a run of the whole experiment records. A reference condition is left out: its folder is not in the small run. |
 | Never guessed | An acquisition folder the description does not hold is refused (`field_not_described`). The axis roles are those the image's header names, else those given. |
 | Finished file | Size and modification time must not change for `settle_seconds`, during the copy, or before the record is written (`field_still_written`); a file whose pixels or first-page header values end beyond the file is refused (`field_not_readable`). |
+| Fits the experiment | An image the experiment's own run would refuse is refused (`field_does_not_fit`, with that run's issues): pixel type, axis roles, channel names and count, a name that differs from another image's only by extension or case. The run's own checks compare it with one recorded image that is unchanged, of the same folder where there is one (`experiment_changed` without any). An image the run excluded is refused (`field_excluded`). |
+| Planes of only zeros | Refused (`field_has_empty_planes`, naming the channels), since they may not be saved yet, unless the caller states that they were measured (`allow_zero_planes=True`). A plane saved in part is not noticed. |
+| The new folder | Created in one step, before the wait, and refused if it exists (`field_folder_exists`). After a refusal or an interrupt only what the call itself wrote is removed. |
 | `registered_field.json` | `record`, `format` (1), `image`, `size` and `mtime_ns` of the original, `experiment_root`, `experiment_run`, and the SHA-256 of the description and run manifest taken over (`description_sha256`, `run_manifest_sha256`). |
-| Refusals | `workflow.FieldRefused` (`code`, `message`, `action`, `issues`); the new folder is removed. |
+| Refusals | `workflow.FieldRefused` (`code`, `message`, `action`, `issues`). A damaged `calibration.csv` is one of them (`calibration_not_readable`). |
 
 Enforced by `test_dataset_field.py`.
 

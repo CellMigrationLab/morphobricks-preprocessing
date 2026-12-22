@@ -32,7 +32,7 @@ Function                    Reads                                       Writes
 ==========================  ==========================================  ====================
 
 :func:`register_field` registers one new image of a described, preprocessed experiment as a small
-run of its own, while others are still being acquired.
+run of its own, while others are still being acquired (experimental).
 
 After preprocessing: :func:`register_masks` (``declare-masks``), :func:`validate_masks`
 (``masks``), :func:`generate_tissue_masks` (``tissue-mask``) and :func:`segment_dataset` (the

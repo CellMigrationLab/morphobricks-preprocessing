@@ -21,7 +21,7 @@ type) are returned for you to review, never applied by themselves.
 | 3. Register | `register_dataset` | `describe --publish` | image headers | `morphobricks.toml`, `experiment_design.csv` |
 | 4. Validate | `validate_dataset` | `check` | image headers | `discovery_report.json` (optional) |
 | 5. Preprocess | `plan_preprocessing`, `preprocess_dataset` | `run` | source files as required for verification and histogram computation | the run's outputs |
-| One new image | `workflow.register_field` | none | one image; the experiment's description and run manifest | a small run of its own |
+| One new image (experimental) | `workflow.register_field` | none | one image; the experiment's description and run manifest | a small run of its own |
 | Masks | `workflow.register_masks` | `declare-masks` | the description | `morphobricks.toml`, `ignored_masks.toml` |
 | | `workflow.validate_masks` | `masks` | mask pixels | `mask_relationships.json` |
 | | `workflow.convert_masks` | `convert-mask` | mask pixels | masks, `mask_lineage.jsonl` |
@@ -286,6 +286,9 @@ the [settings page](settings.md).
 
 ## Registering one image while others are still being acquired
 
+**Experimental:** this function may change in a later release. Do not base a final analysis on its
+runs: once the acquisition has ended, run the whole experiment.
+
 A run is refused as soon as its experiment holds an image it did not record, so a run cannot be
 opened between two images of an acquisition. `workflow.register_field` gives **one** new TIFF image
 a small run of its own, which later tools open like any other. Describe and preprocess the
@@ -312,7 +315,8 @@ print(field.image, inputs.manifest.image_type)
 
 The image takes over your published answers: the identity its folder has in the description, the
 channels, the date you confirmed its repeat, the pixel sizes stated for it and the run's settings.
-Nothing new is asked or guessed. An image whose header does not name its axes needs `axes="CYX"`.
+Nothing new is asked or guessed. Whether a run of one image may carry the date you gave for the whole
+repeat is still an open question ([contract](contract.md), section 9.7). An image whose header does not name its axes needs `axes="CYX"`.
 The image is copied; the experiment and its run are not changed.
 
 A refusal raises `workflow.FieldRefused` with its `code`, and nothing of the image is kept:
@@ -322,7 +326,9 @@ A refusal raises `workflow.FieldRefused` with its `code`, and nothing of the ima
 | `field_still_written` | Its size or modification time changed: try again when it is saved. |
 | `field_not_readable` | It is incomplete or damaged. |
 | `field_not_described` | Its folder is not in the published description: add it there first. |
-| `field_does_not_fit`, `field_not_accepted` | The description or the run refused it: read `issues`. |
+| `field_has_empty_planes` | Every pixel of a plane is 0: it may not be saved yet. If zeros are what was measured, say so with `allow_zero_planes=True`. |
+| `field_excluded` | You excluded it from the experiment's run. |
+| `field_does_not_fit`, `field_not_accepted` | The description, the experiment's own run or the small run would refuse it: read `issues`. |
 
 By default the image must stay unchanged for two seconds (`settle_seconds`). A pause of the
 microscope longer than that is not noticed by this check alone, but a file that lacks pixels or

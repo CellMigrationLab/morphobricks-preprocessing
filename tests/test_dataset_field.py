@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import tomllib
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -18,6 +19,7 @@ import tifffile
 import morphobricks_preprocessing as mp
 from morphobricks_preprocessing import dataset_field
 from morphobricks_preprocessing import workflow as wf
+from morphobricks_preprocessing.field_fit import experiment_issues
 from morphobricks_preprocessing.tiff_incomplete import header_values_lost
 
 DAY = "2026-12-04"
@@ -269,3 +271,113 @@ def test_a_description_gone_since_the_run_is_refused(tmp_path):
     _image(root / NEW, 99)
     (out / "morphobricks.toml").unlink()
     assert _refused(out, tmp_path / "field").code == "experiment_not_described"
+
+
+def test_only_one_of_two_calls_gets_the_folder(tmp_path, monkeypatch):
+    """The folder is made before the wait: a second call during it is refused and harms nothing."""
+    root, out = _experiment(tmp_path)
+    _image(root / NEW, 99)
+    seen = []
+
+    def meanwhile(_):
+        seen.append(_refused(out, tmp_path / "field").code)
+
+    monkeypatch.setattr(dataset_field.time, "sleep", meanwhile)
+    field = _register(out, tmp_path / "field", settle_seconds=1)
+    assert seen == ["field_folder_exists"] and field.record.is_file()
+    assert mp.RunInputs.open(field.output_folder)
+
+
+@pytest.mark.parametrize("theirs", ["notes.txt", "mine/notes.txt"])
+def test_a_refused_call_leaves_what_others_put_in_the_folder(tmp_path, monkeypatch, theirs):
+    root, out = _experiment(tmp_path)
+    _image(root / NEW, 99)
+    note = tmp_path / "field" / theirs
+
+    def meanwhile(_):
+        note.parent.mkdir(parents=True, exist_ok=True)
+        note.write_text("keep")
+        os.utime(root / NEW, ns=(1, 1))
+
+    monkeypatch.setattr(dataset_field.time, "sleep", meanwhile)
+    assert _refused(out, tmp_path / "field", settle_seconds=1).code == "field_still_written"
+    assert list(_files(tmp_path / "field")) == [note]
+
+
+def test_an_excluded_image_is_refused(tmp_path):
+    root, out = _experiment(tmp_path)
+    _image(root / NEW, 99)
+    assert mp.preprocess_dataset(mp.plan_preprocessing(root, out, exclude=[NEW])).written
+    assert _refused(out, tmp_path / "field").code == "field_excluded"
+
+
+def _pixels(shape, dtype=np.uint8):
+    return np.random.default_rng(5).integers(1, 200, shape).astype(dtype)
+
+
+def _save(path, pixels, axes="CYX", names=("DAPI", "Actin")):
+    metadata = {"axes": axes, **({"Channel": {"Name": list(names)}} if names else {})}
+    tifffile.imwrite(path, pixels, ome=True, photometric="minisblack", metadata=metadata)
+
+
+@pytest.mark.parametrize(
+    ("name", "saved", "code"),
+    [
+        ("image_03.tif", {"pixels": _pixels((2, 64, 64), np.uint16)}, "mixed_dtypes"),
+        ("image_03.tif", {"pixels": _pixels((3, 2, 64, 64)), "axes": "TCYX"}, None),
+        ("image_03.tif", {"pixels": _pixels((3, 2, 64, 64)), "axes": "ZCYX"}, None),
+        ("image_03.tif", {"pixels": _pixels((2, 64, 64)), "names": ()}, "R_UNIT_NOT_HOMOGENEOUS"),
+        ("image_02.tiff", {"pixels": _pixels((2, 64, 64))}, "duplicate_position_id"),
+    ],
+)
+def test_what_the_whole_run_would_refuse_is_refused(tmp_path, name, saved, code):
+    root, out = _experiment(tmp_path)
+    image = f"treated/repeat_1/{name}"
+    _save(root / image, **saved)
+    refused = _refused(out, tmp_path / "field", image)
+    assert refused.code == "field_does_not_fit" and not (tmp_path / "field").exists()
+    codes = {issue.code for issue in refused.issues}
+    whole = mp.preprocess_dataset(mp.plan_preprocessing(root, out))
+    assert not whole.written and codes <= {issue.code for issue in whole.issues}
+    assert code is None or code in codes
+
+
+def test_other_axis_roles_than_the_experiments_are_reported(tmp_path):
+    """Time points given as Z slices, say: the whole run would read the image differently."""
+    root, out = _experiment(tmp_path, ome=False)
+    _image(root / NEW, 99, ome=False)
+    source = dataset_field._source(out)
+    mapping = source.recorded.mapping
+    given = (root, out, source.recorded, source.described, NEW)
+    assert experiment_issues(*given, mapping) == ()
+    other = replace(mapping, roles=(*mapping.roles[:-2], "X", "Y"))
+    assert [issue.code for issue in experiment_issues(*given, other)] == ["axes_differ"]
+
+
+def test_an_experiment_that_changed_since_its_run_is_refused(tmp_path):
+    root, out = _experiment(tmp_path)
+    for path in root.rglob("*.tif"):
+        os.utime(path, ns=(1, 1))
+    _image(root / NEW, 99)
+    assert _refused(out, tmp_path / "field").code == "experiment_changed"
+
+
+@pytest.mark.parametrize("empty", [slice(None), 1])
+def test_planes_of_only_zeros_need_your_statement(tmp_path, empty):
+    root, out = _experiment(tmp_path)
+    pixels = _pixels((2, 64, 64))
+    pixels[empty] = 0
+    _save(root / NEW, pixels)
+    refused = _refused(out, tmp_path / "field")
+    assert refused.code == "field_has_empty_planes" and "ACTIN" in refused.message
+    assert ("DNA" in refused.message) == (empty != 1)
+    assert not (tmp_path / "field").exists()
+    assert _register(out, tmp_path / "field", allow_zero_planes=True).run.written
+
+
+def test_a_damaged_calibration_is_a_refusal(tmp_path):
+    root, out = _experiment(tmp_path)
+    _image(root / NEW, 99)
+    (out / "calibration.csv").write_text("not, a statement\n")
+    refused = _refused(out, tmp_path / "field")
+    assert refused.code == "calibration_not_readable" and "calibration.csv" in refused.message
