@@ -17,6 +17,8 @@ route (:func:`.run.recorded.resolve_inputs`). Keeping shows, before anything is 
 
 from __future__ import annotations
 
+import html
+
 import ipywidgets as widgets
 
 from . import notebook_style as ui

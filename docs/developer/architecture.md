@@ -332,6 +332,8 @@ Spec ADR 0014 requires one core, one orchestration per task and thin routes. Her
   `convert_experiment` and `settings`.
 - **Notebook** (`notebooks/MorphoBricks_Preprocessing.ipynb`) calls only `notebook_ui`, whose
   `PreprocessingNotebook` shows the seven steps of `notebook_steps` through `notebook_stepper`.
+  Its Z-stacks card (`notebook_z_stacks`) takes what it says from `z_stack_service`, whose cost is
+  the arithmetic of `volume_estimate`.
   The folder check starts from `dataset_check.check_folder`, *Check and save* uses
   `description_service`, the run step (`notebook_run`) calls `plan_preprocessing` and
   `preprocess_dataset`, the mask step `check_mask_step`, and the tissue-mask card

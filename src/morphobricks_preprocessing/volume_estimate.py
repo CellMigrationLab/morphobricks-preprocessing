@@ -24,7 +24,8 @@ from dataclasses import dataclass
 
 from .axes import AxisMapping
 from .inspection_render import MAX_SIDE
-from .planes import PlaneLayout
+from .planes import PlaneLayout, format_bytes
+from .validation import plural
 from .volume_check import plan_memory, volume_sizes
 
 FAST = (1000, 1000)
@@ -166,4 +167,4 @@ def duration_words(seconds: float) -> str:
     return f"{math.ceil(minutes / 60)} hours"
 
 
-__all__ = ["FAST", "SLOW", "VolumeEstimate", "duration_words", "estimate_volumes"]
+__all__ = ["FAST", "SLOW", "VolumeEstimate", "duration_words", "estimate_lines", "estimate_volumes"]
