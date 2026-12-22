@@ -419,8 +419,8 @@ def metadata_headers(data: bytes) -> dict[str, str]:
     lines = data.splitlines(keepends=True)
     block = []
     for line in lines:
-        if not line.strip():
-            break  # the header block ends at the first empty line
+        if not line.rstrip(b"\r\n"):
+            break  # the header block ends at the first empty line; white space continues a header
         block.append(line)
     else:
         if len(data) >= METADATA_BYTES:

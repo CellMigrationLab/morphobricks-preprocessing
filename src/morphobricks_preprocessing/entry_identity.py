@@ -20,6 +20,10 @@ they install and build distributions, no brick computes a value with them, and c
 ``setuptools`` as an ``.egg-info`` without ``RECORD``, which made every entry output written in a
 conda environment uncertain (never reused). A caller that names one in ``libraries`` still has
 it identified.
+
+**Which libraries identify a result is one rule**, :func:`result_libraries`, for a run record
+(:func:`brick_identity`) and for any other key of a brick's results, such as MorphoFeature's cache.
+The package exports this module as the namespace ``morphobricks_preprocessing.entry_identity``.
 """
 
 from __future__ import annotations
@@ -33,6 +37,18 @@ from collections.abc import Iterable, Mapping
 from importlib import metadata
 
 from .code_identity import code_identity
+from .lineage_schema import EDITABLE_INSTALL, RECORD_MISSING
+
+__all__ = [
+    "EDITABLE_INSTALL",
+    "INSTALL_TOOLS",
+    "RECORD_MISSING",
+    "brick_identity",
+    "direct_requirements",
+    "library_identity",
+    "result_libraries",
+    "thread_setting",
+]
 
 CUDA_PREFIX = "nvidia-"
 THREAD_VARIABLES = (
@@ -63,27 +79,58 @@ def _normalized(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
+def direct_requirements(distribution: str) -> frozenset[str] | None:
+    """Return the distributions ``distribution`` itself requires, or None when not installed.
+
+    Names are normalized as pip compares them (PEP 503). Every requirement counts, whatever its
+    extra or marker, except the installers :data:`INSTALL_TOOLS`.
+    """
+    try:
+        requires = metadata.distribution(distribution).requires or []
+    except metadata.PackageNotFoundError:
+        return None
+    found = (_REQUIREMENT_NAME.match(requirement.strip()) for requirement in requires)
+    return frozenset(_normalized(match.group()) for match in found if match) - INSTALL_TOOLS
+
+
 def _requirements(name: str) -> set[str]:
     """Return every distribution ``name`` requires, directly or through an installed one.
 
-    Every requirement counts, whatever its extra or marker (MorphoFeature's ``brick_cache``),
-    except the installers :data:`INSTALL_TOOLS`, which are neither listed nor followed.
+    The closure of :func:`direct_requirements`, so an installer is neither listed nor followed.
     """
     found: set[str] = set()
     pending = [_normalized(name)]
     while pending:
-        try:
-            requires = metadata.distribution(pending.pop()).requires or []
-        except metadata.PackageNotFoundError:
-            continue  # recorded as absent
-        for requirement in requires:
-            match = _REQUIREMENT_NAME.match(requirement.strip())
-            if not match or _normalized(match.group()) in INSTALL_TOOLS:
-                continue
-            if _normalized(match.group()) not in found:
-                found.add(_normalized(match.group()))
-                pending.append(_normalized(match.group()))
+        new = (direct_requirements(pending.pop()) or frozenset()) - found  # absent: recorded so
+        found |= new
+        pending += new
     return found
+
+
+def result_libraries(distribution: str, libraries: Iterable[str] = ()) -> tuple[str, ...]:
+    """Return the libraries that identify a brick's results: the one rule, sorted names.
+
+    Parameters
+    ----------
+    distribution
+        The brick's distribution name. It is never in the result: its own code is identified
+        apart (:func:`brick_identity`'s ``code``).
+    libraries
+        Libraries the brick computes with besides its requirements, kept whatever they are.
+
+    Returns
+    -------
+    tuple of str
+        Every requirement of the brick, directly or through an installed one, whatever its extra
+        or marker (an optional library that is installed changes results as much as a required
+        one) but the installers :data:`INSTALL_TOOLS`; ``libraries``; and every installed
+        ``nvidia-*`` distribution (the CUDA libraries of a pip-installed torch). Names are
+        normalized (PEP 503); one that is not installed is listed too, as its absence counts.
+    """
+    installed = (_normalized(found.metadata["Name"] or "") for found in metadata.distributions())
+    cuda = {name for name in installed if name.startswith(CUDA_PREFIX)}
+    named = {_normalized(name) for name in libraries}
+    return tuple(sorted((_requirements(distribution) | named | cuda) - {_normalized(distribution)}))
 
 
 def _direct_url(dist: metadata.Distribution) -> dict:
@@ -99,7 +146,7 @@ def library_identity(name: str) -> dict[str, object]:
     """Return one library's identity: version, Git commit and ``RECORD`` SHA-256, no file hashed.
 
     ``{"absent": true}`` when it is not installed; ``uncertain`` names why when it is editable
-    or has no ``RECORD``.
+    (:data:`EDITABLE_INSTALL`) or has no ``RECORD`` (:data:`RECORD_MISSING`).
     """
     try:
         dist = metadata.distribution(name)
@@ -117,9 +164,9 @@ def library_identity(name: str) -> dict[str, object]:
         "record_sha256": None if not record else hashlib.sha256(record.encode()).hexdigest(),
     }
     if (direct.get("dir_info") or {}).get("editable") is True:
-        found["uncertain"] = "editable install"
+        found["uncertain"] = EDITABLE_INSTALL
     elif not record:
-        found["uncertain"] = "RECORD missing"
+        found["uncertain"] = RECORD_MISSING
     return found
 
 
@@ -189,15 +236,7 @@ def brick_identity(
         ``uncertain``: None, or the first reason the identity cannot be established.
     """
     code = code_identity(distribution)
-    cuda = {
-        _normalized(found.metadata["Name"] or "")
-        for found in metadata.distributions()
-        if _normalized(found.metadata["Name"] or "").startswith(CUDA_PREFIX)
-    }
-    names = (_requirements(distribution) | {_normalized(n) for n in libraries} | cuda) - {
-        _normalized(distribution)
-    }
-    found = {name: library_identity(name) for name in sorted(names)}
+    found = {name: library_identity(name) for name in result_libraries(distribution, libraries)}
     uncertain = None if code["verified"] else f"{distribution}: {code['reason']}"
     if uncertain is None:
         uncertain = next(

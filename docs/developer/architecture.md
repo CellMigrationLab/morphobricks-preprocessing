@@ -145,7 +145,8 @@ comparability and declared masks. Nothing is guessed from names.
   and channel names the metadata states, `physical_sizes` for OME, ImageJ and OME-NGFF pixel
   sizes, and `svs_slide` for the Aperio SVS baseline rule and `MPP` (contract §2). Shared
   with the bricks (contract §16): `pixel_shapes` (square pixels from a run's recorded sizes, D4,
-  B1, B2) and `resolver_versions` (a resolver version range within one major, R1). `dataset` checks the folder balance and repeats (contract §11).
+  B1, B2), `fov_calibration` (the calibration a provider is given for one image) and
+  `resolver_versions` (a resolver version range within one major, R1). `dataset` checks the folder balance and repeats (contract §11).
 - **Axes.** `axes.AxisMapping` is prefilled from the axes the metadata names and confirmed by the
   user for the experiment; `axis_review.review_axes` resolves it per file and
   `axis_check` reports disagreements with the header. `dataset_run.resolve_axes` decides the
@@ -168,7 +169,8 @@ comparability and declared masks. Nothing is guessed from names.
   confirmed mapping, one TIFF page or one OME-Zarr plane at a time, never a whole volume. A
   plane whose working memory is over `memory_limit` (default 1 GiB) is read in blocks of rows
   (TIFF strips or tiles through `tiff_pieces`), with identical histograms; `plane_binning`
-  estimates the cost.
+  estimates the cost. `plane_memory` counts what a TIFF read holds besides its pixels (the
+  block before, a piece's decoded copies, the header); a read with no histogram counts it all.
 - **Codecs.** `codec_bounds` names the compressed TIFF codecs whose read memory is measured; the
   bounded readers refuse any other codec from the header, before a pixel is read.
 - **Windows.** `windows.read_window` reads an exact half-open rectangle of one plane (Spec ADR
@@ -188,7 +190,8 @@ comparability and declared masks. Nothing is guessed from names.
   half the memory available when the run starts, falling back to one image at a time; an image
   whose estimate exceeds the cap is refused (`image_over_max_ram`). Workers are operational:
   they enter no key, manifest or table, and `run/execution.py` records them separately in
-  `run_execution.json`.
+  `run_execution.json`. The memory figures come from `memory_figures.process_memory`, shared with the bricks
+  (contract §16).
 - **Viewing.** `image_view` and `preview` read planes for display only.
 
 ## 8. Histograms and image QC
