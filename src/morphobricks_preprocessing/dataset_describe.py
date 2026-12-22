@@ -322,7 +322,7 @@ def _checked_fast(
         candidate = description_from_draft(draft, base.answers)
     except DraftError as exc:
         return replace(base, refusal=str(exc))
-    report = check_physical(candidate, base.scan.discovery, headers)
+    report = check_physical(candidate, base.scan.discovery, headers, excluded=base.scan.excluded)
     found = replace(
         base,
         description=candidate,

@@ -1,0 +1,1 @@
+- The contract lists the entry's public names (§21.6): the setting refusals, `PLACEHOLDER`, `BINARY_MASK_POLICIES`, the parts of the run record, `output_files` and `file_sha256`. Other bricks import them from `morphobricks_preprocessing` instead of keeping copies (topology study F8). No code changed.

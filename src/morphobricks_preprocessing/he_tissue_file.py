@@ -111,6 +111,8 @@ def array_bands(mask: np.ndarray) -> Iterator[np.ndarray]:
 def _header(path: Path) -> dict[str, object]:
     """Return the facts of a stored mask's TIFF header that its layout is checked on."""
     with tifffile.TiffFile(path) as tif:
+        if not tif.pages:
+            raise ValueError(f"{path.name} holds no image")
         page = tif.pages[0]
         return {
             "pages": len(tif.pages),
