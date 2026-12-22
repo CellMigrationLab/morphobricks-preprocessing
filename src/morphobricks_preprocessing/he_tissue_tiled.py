@@ -51,10 +51,10 @@ from .he_tissue_rule import (
     OPERATORS,
     QUANTITIES,
     SUMS,
+    WHITES,
     component_halo,
     component_names,
     estimates_white,
-    white_share,
 )
 from .inspection_inventory import MODES, THUMBNAILS
 from .inspection_key import keyed_grid
@@ -104,13 +104,6 @@ REASONS = ("rule_step", "memory", "layout", "window_size")
 """The closed reasons of :func:`refuse_tiled` (Spec ADR 0005 TM8)."""
 _KNOWN_KEYS = {"id", "version", "status", "input", "colour", "connectivity", "disk"}
 _KNOWN_KEYS |= {"components", "combine", "white"}
-_WHITE_ESTIMATES = {
-    "per channel: median of the pixels whose R+G+B >= percentile(R+G+B, 99.9, "
-    "method='linear'), at least 1": 1.0,
-    "per channel: median of the pixels whose R+G+B >= 0.95 * percentile(R+G+B, 99.9, "
-    "method='linear'), at least 1": 0.95,
-}
-"""The white estimates with an exact method on tiles (v2's, v3's), and each one's share."""
 ALLOW_MORE = "Allow more memory (memory_limit, or --memory-limit)."
 """The advice of a memory refusal whose need is not known (one window over the reader's limit)."""
 _WHY = {
@@ -223,9 +216,8 @@ def tiled_halos(record: Mapping[str, Any], *, image: str) -> dict[str, int]:
     if problem is None and record.get("combine") != f"keep = not ({' or '.join(names)})":
         problem = f"the combination {record.get('combine')!r}"
     if problem is None and estimates_white(record):
-        estimate = record["white"].get("estimate")
-        if _WHITE_ESTIMATES.get(estimate) != white_share(record):
-            problem = f"the white estimate {estimate!r}"
+        if record["white"] not in WHITES:
+            problem = f"the white estimate {record['white'].get('estimate')!r}"
     halos = {}
     for component in record.get("components", ()) if problem is None else ():
         for quantity, operator, _threshold in component["pixel"]:

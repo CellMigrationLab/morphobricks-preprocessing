@@ -25,7 +25,7 @@ from morphobricks_preprocessing.cli import main  # noqa: E402
 from morphobricks_preprocessing.cli_run_options import parse_size  # noqa: E402
 from morphobricks_preprocessing.he_tissue_glass import (  # noqa: E402
     NEARLY_ALL,
-    shows_glass,
+    find_glass,
     tissue_warnings,
 )
 from morphobricks_preprocessing.he_tissue_route import TileGeometry, he_tissue_mask  # noqa: E402
@@ -161,11 +161,11 @@ def tissue(shape=(300, 300), seed=0, light=(255, 255, 255)):
 @pytest.mark.parametrize("glass", [(255, 255, 255), (127, 135, 145), (221, 228, 220)])
 def test_glass_is_found_from_one_percent_of_the_image(glass):
     rgb = tissue(light=glass)
-    assert not shows_glass(joint(rgb))
+    assert find_glass(joint(rgb)) is None
     rgb[:2] = glass  # 0.7 %
-    assert not shows_glass(joint(rgb))
+    assert find_glass(joint(rgb)) is None
     rgb[:4] = glass  # 1.3 %
-    assert shows_glass(joint(rgb))
+    assert find_glass(joint(rgb)) == glass
 
 
 def test_the_warnings_are_for_nearly_everything_kept_and_for_no_glass():
@@ -180,11 +180,10 @@ def test_the_warnings_are_for_nearly_everything_kept_and_for_no_glass():
 
 @pytest.mark.parametrize("route", ["whole_plane", "tiled"])
 def test_both_routes_warn_and_write_the_mask(tmp_path, capsys, route):
-    white_border = np.full((300, 300, 3), (200, 210, 200), np.uint8)
-    white_border[100:200, 100:200] = PINK
-    white_border[:2] = 255  # glare or a white border: the glass now reads as tissue
-    on_glass = np.full((300, 300, 3), 255, np.uint8)
-    on_glass[100:200, 100:200] = PINK
+    white_border = tissue()
+    white_border[:4] = 255  # tissue from edge to edge and a white border: nearly all is kept
+    on_glass = tissue()
+    on_glass[:100] = 255
     run = rgb_run(tmp_path, {"a.tif": white_border, "b.tif": tissue(), "c.tif": on_glass})
     args = ["tissue-mask", "--output", str(run.output_folder), "--to", "HET", "--route", route]
     for state in ("saved", "already"):  # a reused mask is warned of too
@@ -227,10 +226,11 @@ def test_a_blank_image_of_any_size_has_no_tissue(tmp_path, side, glass):
 
 
 def test_a_small_gap_in_a_small_image_is_still_tissue():
-    rgb = np.full((40, 40, 3), PINK, np.uint8)
+    rgb = tissue((40, 40))
+    below = rgb[19].copy()
     rgb[:20] = 255  # 800 px: glass
     assert not he_tissue_mask_array(rgb).mask[:18].any()
-    rgb[19] = PINK  # 760 px: a gap
+    rgb[19] = below  # 760 px: a gap
     assert he_tissue_mask_array(rgb).mask.all()
 
 

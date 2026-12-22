@@ -1772,28 +1772,35 @@ the lineage like v1's; the white itself is not a lineage key (it follows from th
 digest and the rule record). v1 and v2 leave out nuclei and red blood cells on purpose, for fibre
 measurements: their kept share is not the tissue area. Both stay offered, unchanged.
 
-**The rule `he_tissue_v3` (the default since v0.12.0; also provisional)** keeps all tissue. Its
-white is, per channel, the median of the pixels whose `R + G + B` is at least 0.95 times the 99.9th
-percentile of `R + G + B` (the same percentile as v2's), at least 1, and the plane is rescaled to it
-as under v2. On the rescaled plane it excludes one component, `background`: `max(OD) < 0.04`,
-opened by a disk of radius 2; then pieces under 800 px removed (they stay tissue), unless the
-opened background is the whole image (a very small blank image stays empty); then the
-pieces of the rest under 200 px added (they become background). `keep = not (background)`. No stain
-map takes part (`E` and `H` are still computed, for the preview and the pictures). Record: version
-3, `white.share_of_brightest` `0.95`, the clean-up steps `fill_gaps_smaller_than_px` and
-`absorb_islands_smaller_than_px`. The
-lineage's `fractions` keep their five keys: `nuclei` and `red_cells` are 0.0, as neither is left
-out. A plane with no bare glass or empty space takes its palest tissue as glass. Areas under
-different rules are not comparable.
+**The rule `he_tissue_v3` (the default since v0.12.0; also provisional)** keeps all tissue. A pixel
+is tissue when its grey is more than 3.5 % darker than the image's bare glass. **The glass** is found
+from the exact joint histogram of the plane (`he_tissue_glass.plane_white`), pixels at 255 in all
+three channels left out: of the levels of `R + G + B` whose band of 2 % on each side holds at least
+1 % of all pixels and no fewer than any level in that band, in which each channel varies by less
+than 4 % of its median (10th to 90th percentile), and which are at least 30 % of the 99.9th
+percentile, the one with the most pixels (the brighter of two equal ones); its colour is the median
+of each channel in the band. Pure white is the glass instead when it holds at least 1 % of the
+pixels and either there is no such level, or the level is at 95 % of pure white or more and holds no
+more pixels. With neither, no glass is found, and the colour is the median of each channel over the
+pixels whose `R + G + B` is at least 0.95 times its 99.9th percentile. **The pixel rule**: one
+component, `background`: `(R + G + B) / (glass R + G + B) >= 0.965`, on the pixels as read, in
+float64; opened by a disk of radius 2; then pieces under 800 px removed (they stay tissue), unless
+the opened background is the whole image (a very small blank image stays empty); then the pieces of
+the rest under 200 px added (they become background). `keep = not (background)`. No stain map takes
+part (`E` and `H` are still computed on the plane rescaled to the glass, for the preview and the
+pictures). Record: version 3, `white.peak`, `white.pure_white` and `white.otherwise`, the quantity
+`(R+G+B)/glass(R+G+B)`, the clean-up steps `fill_gaps_smaller_than_px` and
+`absorb_islands_smaller_than_px`. The lineage's `fractions` keep their five keys: `nuclei` and
+`red_cells` are 0.0, as neither is left out. Limits: a plane with no bare glass takes its palest
+tissue as glass; light that varies by about 8 % or more; narrow gaps. Areas under different rules
+are not comparable.
 
 **Warnings, never refusals.** `warnings` (on `TissueMaskResult`, `TissueMaskPreview`,
 `TissueMaskArray` and, with each image, `TissueMasks`) holds plain sentences, printed by the
 command and shown by the notebook card, also for a reused mask: when `fractions["kept"]` is at
 least 0.95 (any rule), and, under v2 and v3, when the plane shows no bare glass (`glass_found`
-False, `he_tissue_glass.shows_glass`, from the joint histogram, so the same on both routes). Glass
-is found when at least 1 % of the pixels are within 2 % of one level of `R + G + B` and each
-channel there varies by less than 4 % of its median (10th to 90th percentile), or when at least
-1 % are pure white. Neither is recorded in the lineage line, and neither changes the mask.
+False: the search above found neither a level nor pure white; from the joint histogram, so the same
+on both routes; v2's own white is unchanged). Neither is recorded in the lineage line, and neither changes the mask.
 
 **Inputs, refused before any pixel is read** (a `ValueError` naming the position): the position
 is resolved by its image path from `RunInputs.fovs()`, and a caller's `image_type`, axes, counts

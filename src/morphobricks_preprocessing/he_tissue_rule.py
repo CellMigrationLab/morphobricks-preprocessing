@@ -7,10 +7,9 @@ components combine, and its ``status``. :func:`tissue_components` computes a rul
 record**, so the record written to the lineage is exactly what ran.
 
 ``he_tissue_v3`` (status ``"provisional"``; the default since v0.12.0) keeps **all tissue**. A
-pixel is glass when it is almost as bright as the bare glass of its image in every colour, and
-everything else is tissue. As a record: the plane is rescaled to its own white, which is, per
-channel, the median of the pixels whose R + G + B is at least 95 % of the 99.9th percentile of
-R + G + B; the background is ``max(OD_R, OD_G, OD_B) < 0.04``, opened by a disk of radius 2,
+pixel is tissue when its grey (R + G + B) is more than 3.5 % darker than the bare glass of its
+image, whose colour is the most common single colour in it (:mod:`.he_tissue_glass`). As a record:
+the background is ``(R+G+B)/glass(R+G+B) >= 0.965``, opened by a disk of radius 2,
 without its pieces under 800 px (small gaps in tissue stay tissue; an image that is glass
 everywhere stays glass), plus the pieces of the rest under 200 px (specks of dust);
 ``keep = not (background)``.
@@ -78,13 +77,14 @@ HE_TISSUE_V3 = "he_tissue_v3"
 DEFAULT_RULE = HE_TISSUE_V3
 """The rule used when none is named (since v0.12.0; the earlier rules stay offered unchanged)."""
 WHITE_PERCENTILE = 99.9
-"""The brightest level of a plane, from which v2 and v3 take its white: a percentile of
-R + G + B. v2's white is the median of the pixels at or above it; v3's, of those at or above
-:func:`white_share` of it."""
+"""The brightest level of a plane: a percentile of R + G + B. v2's white is the median of the
+pixels at or above it; v3's too, of those at or above 95 % of it, but only without a glass peak."""
 CONNECTIVITY = 8
 DISK = "x*x + y*y <= r*r"
 COMPONENT_NAMES = ("nuclei", "red_cells", "background")
-QUANTITIES = ("E", "H", "OD_G-OD_R", "OD_B-OD_R", "max(OD_R,OD_G,OD_B)")
+BRIGHTNESS = "(R+G+B)/glass(R+G+B)"
+"""v3's quantity: a pixel's grey as a share of the glass's, 1 where it is as bright."""
+QUANTITIES = ("E", "H", "OD_G-OD_R", "OD_B-OD_R", "max(OD_R,OD_G,OD_B)", BRIGHTNESS)
 OPERATORS = (">=", "<")
 CLEANUPS = (
     "remove_pieces_smaller_than_px",
@@ -150,20 +150,25 @@ _V2["white"] = {
     },
     "then": "the components of he_tissue v1 on the rescaled plane, white [255, 255, 255]",
 }
+GLASS_PEAK = {"band": 0.02, "least_share": 0.01, "largest_spread": 0.04, "least_of_brightest": 0.3}
+"""What a glass peak is under v3, as shares (:mod:`.he_tissue_glass` says why)."""
 _V3 = copy.deepcopy(_V2)
 _V3["version"] = 3
 _V3["white"].update(
     {
-        "estimate": "per channel: median of the pixels whose R+G+B >= 0.95 * "
+        "estimate": "glass: per channel, the median of the largest narrow peak of R+G+B",
+        "peak": {**GLASS_PEAK, "without": "the pixels at [255, 255, 255]"},
+        "pure_white": "[255, 255, 255] when it holds least_share of the pixels and there is no "
+        "peak, or more pixels than a peak at 0.95 of it or brighter",
+        "otherwise": "per channel: median of the pixels whose R+G+B >= 0.95 * "
         "percentile(R+G+B, 99.9, method='linear'), at least 1",
-        "share_of_brightest": 0.95,
-        "then": "the components below on the rescaled plane, white [255, 255, 255]",
+        "then": "the component below on the plane as read; E, H and OD on the rescaled plane",
     }
 )
 _V3["components"] = [
     {
         "name": "background",
-        "pixel": [["max(OD_R,OD_G,OD_B)", "<", 0.04]],
+        "pixel": [[BRIGHTNESS, ">=", 0.965]],
         "cleanup": [
             ["open_disk_radius_px", 2],
             ["fill_gaps_smaller_than_px", 800],
@@ -174,6 +179,8 @@ _V3["components"] = [
 _V3["combine"] = "keep = not (background)"
 _RECORDS = {HE_TISSUE_V1: _V1, HE_TISSUE_V2: _V2, HE_TISSUE_V3: _V3}
 
+WHITES = (_V2["white"], _V3["white"])
+"""The white estimates with an exact method on tiles: a function of the joint histogram (TM3)."""
 RULES: Mapping[str, str] = dict.fromkeys(_RECORDS, PROVISIONAL)
 """The known rule IDs and the ``status`` each is offered with (all provisional)."""
 
@@ -234,15 +241,6 @@ class TissueComponents:
 def estimates_white(rule: Mapping[str, object]) -> bool:
     """Return True when a rule record rescales the plane to its own white first (v2, v3)."""
     return "white" in rule
-
-
-def white_share(rule: Mapping[str, object]) -> float:
-    """Return the share of the brightest level a pixel must reach to count for the white.
-
-    1.0 for v2 (its record has no such key), 0.95 for v3: its white is then the glass's own
-    colour, not that of the few brightest pixels, which can be glare inside the tissue.
-    """
-    return float(rule["white"].get("share_of_brightest", 1.0))
 
 
 def component_names(rule: Mapping[str, object]) -> tuple[str, ...]:
@@ -330,10 +328,10 @@ def _median(counts: np.ndarray) -> float:
 def white_from_histogram(
     joint: np.ndarray, count: int, share: float = 1.0
 ) -> tuple[float, float, float]:
-    """Return a plane's white as v2 and v3 estimate it, from its exact joint histogram (TM3).
+    """Return a plane's white as v2 estimates it, from its exact joint histogram (TM3).
 
-    Per channel, the median of the pixels whose ``R + G + B`` is at or above ``share``
-    (:func:`white_share`) of the 99.9th percentile of ``R + G + B`` (NumPy ``percentile``,
+    Per channel, the median of the pixels whose ``R + G + B`` is at or above ``share`` (v2: 1) of
+    the 99.9th percentile of ``R + G + B`` (NumPy ``percentile``,
     method ``linear``), raised to at least 1
     so that normalization accepts it as a white. ``joint`` is :func:`joint_histogram` of the
     whole plane (or the sum of its windows'), ``count`` the plane's pixels. The one
@@ -384,15 +382,6 @@ def white_from_histogram(
         raise ValueError("the joint counts hold no pixel at or above the percentile")
     white = (max(_median(bright[c]), 1.0) for c in range(3))
     return tuple(white)
-
-
-def plane_white(
-    joint: np.ndarray | None, rule: Mapping[str, object]
-) -> tuple[float, float, float] | None:
-    """Return the white a rule measures a plane against, from its joint histogram (v1: None)."""
-    if joint is None:
-        return None
-    return white_from_histogram(joint, int(joint[0].sum()), white_share(rule))
 
 
 def measured_pixels(pixels: np.ndarray, white: tuple[float, float, float] | None) -> np.ndarray:
@@ -459,8 +448,11 @@ def pixel_components(
     H: np.ndarray,
     od: np.ndarray,
     rule: Mapping[str, object],
+    brightness: np.ndarray | None = None,
 ) -> dict[str, np.ndarray]:
     """Return each component's pixel rule (every comparison joined by "and"), before clean-up.
+
+    ``brightness`` is :func:`.he_tissue_glass.glass_share` of the pixels, for v3 only.
 
     Raises
     ------
@@ -469,12 +461,12 @@ def pixel_components(
         names a quantity or operator this module does not know.
     """
     _check_arrays(E, H, od)
-    values = quantities(E, H, od)
+    values = quantities(E, H, od) if brightness is None else {BRIGHTNESS: brightness}
     found = {}
     for component in rule["components"]:
         inside = np.ones(E.shape, bool)
         for quantity, operator, threshold in component["pixel"]:
-            if quantity not in QUANTITIES or operator not in OPERATORS:
+            if quantity not in values or operator not in OPERATORS:
                 raise ValueError(f"unknown comparison {quantity} {operator} in the rule record")
             limit = np.float64(threshold)  # a float64 scalar keeps the comparison in float64
             inside &= values[quantity] >= limit if operator == ">=" else values[quantity] < limit
@@ -557,6 +549,7 @@ def tissue_components(
     H: np.ndarray,
     od: np.ndarray,
     rule: Mapping[str, object],
+    brightness: np.ndarray | None = None,
 ) -> TissueComponents:
     """Return the components of one plane after clean-up, and ``keep``, from a rule record.
 
@@ -568,6 +561,8 @@ def tissue_components(
         normalization's optical density, float64 ``(Y, X, 3)``.
     rule
         The rule's canonical record (:func:`rule_record`).
+    brightness
+        :func:`.he_tissue_glass.glass_share` of the pixels, for a rule that compares it (v3).
 
     Returns
     -------
@@ -580,7 +575,7 @@ def tissue_components(
         As :func:`component_names`, :func:`pixel_components` and :func:`clean_up`.
     """
     names = component_names(rule)
-    pixels = pixel_components(E, H, od, rule)
+    pixels = pixel_components(E, H, od, rule, brightness)
     cleaned = {
         component["name"]: clean_up(pixels[component["name"]], component["cleanup"])
         for component in rule["components"]

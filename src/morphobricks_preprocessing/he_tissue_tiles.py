@@ -8,7 +8,7 @@ read **only** by window, through one ``RunInputs.window_reader`` of the source (
    source digest (BM12's ``content_sha256`` of the ``CYX`` plane) is fed the canonical header,
    then every row of R, of G, of B, in that order, never holding a whole channel. The first pass
    reads the three channels and, for v2 and v3, adds each band's exact joint histogram: the white is
-   :func:`.he_tissue_rule.white_from_histogram` of the sum, the one implementation both routes
+   :func:`.he_tissue_glass.plane_white` of the sum, the one implementation both routes
    call. The image's fingerprint is checked before the first pass and after each pass.
 2. **Computing pass (TM4-TM6).** Core tiles in row-major order, each on its context window.
    The per-pixel stage runs on the windows of a fixed grid (each read as its own C-contiguous
@@ -53,14 +53,14 @@ import tifffile
 from .axes import AxisMapping
 from .he_tissue_compute import window_components
 from .he_tissue_file import check_scratch, check_written, write_mask
-from .he_tissue_glass import shows_glass
+from .he_tissue_glass import plane_white
 from .he_tissue_inspection import reduced_channel
 from .he_tissue_rule import (
     COMPONENT_NAMES,
     clean_up,
     component_names,
+    estimates_white,
     joint_histogram,
-    white_from_histogram,
 )
 from .he_tissue_shown import GREEN, Sums, add_stains
 from .he_tissue_tiled import OUTPUT_CACHE, Bounds, TiledPlan, context_bounds, grid
@@ -83,7 +83,7 @@ BITS = {name: bit for bit, name in enumerate(COMPONENT_NAMES)}
 class SourceFacts:
     """What the source passes give: the source digest, the white and each channel reduced.
 
-    ``white`` and ``glass`` (:func:`.he_tissue_glass.shows_glass`) are None for v1;
+    ``white`` and ``glass`` (:func:`.he_tissue_glass.plane_white`) are None for v1;
     ``channels`` None unless the run writes inspection pictures.
     """
 
@@ -120,13 +120,12 @@ def source_passes(
     reader: RunWindowReader,
     plan: TiledPlan,
     *,
-    white: float | None,
+    rule: Mapping[str, Any],
     sums: Sums | None = None,
 ) -> SourceFacts:
     """Read the source by full-width row bands once per channel: its digest and its white.
 
-    ``white`` is the rule's :func:`.he_tissue_rule.white_share`, or None for a rule with a fixed
-    white (v1), which needs no histogram.
+    ``rule`` is the rule's record; one with a fixed white (v1) needs no histogram.
 
     With ``sums`` (a run that writes inspection pictures), each channel's bands are also reduced
     for its thumbnail as they are read (never read again), and the green ones added to ``sums``.
@@ -134,7 +133,7 @@ def source_passes(
     height, width = plan.shape
     ids = tuple(found.channel_ids)
     digest = digest_start("CYX", "|u1", (3, height, width))
-    joint = np.zeros((3, 766, 256), np.int64) if white is not None else None
+    joint = np.zeros((3, 766, 256), np.int64) if estimates_white(rule) else None
     reduced = []
     check_unchanged(run, found, "since the run")
 
@@ -157,8 +156,7 @@ def source_passes(
             for _ in bands(channel):
                 pass
         check_unchanged(run, found, "while it was read")
-    found_white = None if joint is None else white_from_histogram(joint, height * width, white)
-    glass = None if joint is None else shows_glass(joint)
+    found_white, glass = plane_white(joint, rule)
     return SourceFacts(digest.hexdigest(), found_white, tuple(reduced) if reduced else None, glass)
 
 

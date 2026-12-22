@@ -215,7 +215,7 @@ def test_a_mask_computed_by_tiles_is_shown_as_the_picture_of_the_written_mask(
     card.name.value = "HETissue"
     card.button.click()
     assert f"HETissue/{IMAGE}: kept 73.1 % (tiled route with 1 worker)" in card.result.value
-    assert f"The picture shows the written mask of HETissue/{IMAGE}" in card.result.value
+    assert f"The picture shows the written mask of HETissue/{IMAGE}" in card.numbers.value
     assert card.picture.layout.display != "none"
     result = run.he_tissue_mask(IMAGE, output_mask_id="HETissue", route="tiled")  # reused
     assert card.picture.value == tissue_mask_thumbnail(run, result).png

@@ -23,6 +23,7 @@ from morphobricks_normalization import stain
 from morphobricks_normalization.optical_density import check_white, optical_density
 from morphobricks_normalization.scalar_inputs import rgb_yxc
 
+from .he_tissue_glass import glass_share
 from .he_tissue_rule import measured_pixels, pixel_components
 
 PRESET = "he_eosin"
@@ -77,4 +78,4 @@ def window_components(
     E, H, od, floored = colour_maths(measured_pixels(pixels, white))
     if stains is not None:
         stains(E, H)
-    return pixel_components(E, H, od, record), floored
+    return pixel_components(E, H, od, record, glass_share(pixels, white, record)), floored

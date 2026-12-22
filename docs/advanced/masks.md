@@ -242,9 +242,9 @@ mask of the tissue. The images must be 8-bit RGB, with three colour channels, on
 one time point. Inspect the masks (the notebook's preview, the pictures, or the "kept" share)
 before declaring them.
 
-**The rule in two sentences.** `he_tissue_v3` measures the colour of the bare glass in each image,
-and calls a pixel glass when it is almost as bright as that in red, green and blue. Everything else
-is tissue: nuclei, dense epithelium, pale stroma, red blood cells and folds are kept.
+**The rule in two sentences.** `he_tissue_v3` finds the colour of the bare glass in each image: the
+most common single colour in it, leaving out pure white filling. A pixel more than 3.5 % darker
+than the glass is tissue: nuclei, dense epithelium, pale stroma, red blood cells and folds are kept.
 
 | Rule | Keeps | Use it for |
 |---|---|---|
@@ -267,12 +267,16 @@ change it.
     - **Images without bare glass.** The rule needs some empty glass (or an empty lumen) to compare
       with. In an image that is tissue from edge to edge, the palest tissue is taken as glass and
       left out.
-    - **Uneven light.** Where the light varies by about 8 % or more across the image, part of the
-      darker glass is kept as tissue; at 15 % this happens in most images.
+    - **Uneven light.** Where the light varies by about 8 % or more across the image, the darker
+      glass can be kept as tissue: at 8 % this happened in four of our nine test images, at 15 % in
+      most. Correct the light first, or draw your own mask.
     - **Narrow gaps.** Gaps and lumens under 800 pixels count as tissue, and so can narrow empty
       spaces between fibres or cells.
-    - **A white border or strong glare.** Pixels brighter than the glass can be taken as the glass;
-      the real glass is then kept. Crop the border before you make the masks.
+    - **Little glass and a white border.** A white border, white filling or glare does no harm while
+      the image shows clear glass of its own. Without it, the white is taken as the glass.
+- **How far it was checked.** On hand-drawn areas of nine public images it kept 98 to 99 % of the
+  tissue and 0.4 to 0.6 % of the glass. The 3.5 % was chosen after all nine images had been seen, so
+  this is only a partial check on new images: look at your own masks.
 - **Warnings.** The mask is always written, but `tissue-mask` (and the notebook card, and
   `warnings` on the Python results) warns you when 95 % or more of the image is kept, and when no
   clear area of bare glass was found. The second warning is a check on the colours in the image: it
