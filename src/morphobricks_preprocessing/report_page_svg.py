@@ -30,6 +30,8 @@ from .report_page_plots import Point, allocate
 from .report_page_repeats import MEDIAN, fold_text, limit_text, measure_name
 from .validation import plural
 
+MAX_TIMES = 200
+"""Time points of one graph drawn as points too, each with its value; more are a line only."""
 MAX_STRIP = 1500
 """Points of one strip at most; past it the points left out are said."""
 MAX_SQUARES = 4000
@@ -187,6 +189,59 @@ def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedSh
     return f'{key}{plot}<p class="figure-legend">{esc(caption)}</p>'
 
 
+def time_graph(
+    channel: str,
+    times: Sequence[int],
+    middle: Sequence[float | None],
+    high: Sequence[float | None],
+) -> str:
+    """Return a channel's middle brightness and brightest pixels at each time point of a film.
+
+    A time point without a value leaves a gap. The scale starts at 0, or below it with values
+    below 0, so that a small change does not look large.
+    """
+    known = [v for v in (*middle, *high) if v is not None and math.isfinite(v)]
+    if not known or len(times) < 2:
+        return ""
+    top, low, left, width = max(0.0, *known), min(0.0, *known), 64.0, 560.0
+    span, first, body = (top - low) or 1.0, times[0], []
+
+    def at(time: int, value: float) -> tuple[float, float]:
+        across = (time - first) / ((times[-1] - first) or 1)
+        return left + across * width, 12 + (top - value) / span * 110
+
+    for tick in [low, *_ticks(top)] if low < 0 else _ticks(top):
+        y = at(first, tick)[1]
+        body.append(
+            f'<line class="rule" x1="{left}" x2="{left + width}" y1="{y:.1f}" y2="{y:.1f}"/>'
+        )
+        body.append(_text(left - 6, y + 4, number(tick), "end", "soft"))
+    for colour, values in (("hot", high), ("calm", middle)):
+        runs: list[list[str]] = [[]]
+        for time, value in zip(times, values, strict=True):
+            if value is None or not math.isfinite(value):
+                runs.append([])
+                continue
+            x, y = at(time, value)
+            runs[-1].append(f"{x:.1f},{y:.1f}")
+            if len(times) <= MAX_TIMES:
+                name = measure_name("p_high" if colour == "hot" else MEDIAN)
+                tip = _tip(f"time point {time}", f"{channel} {name}: {number(value)}")
+                body.append(f'<circle class="{colour}" cx="{x:.1f}" cy="{y:.1f}" r="3"{tip}/>')
+        body += [
+            f'<polyline points="{" ".join(run)}" style="fill:none;stroke:var(--{colour})"/>'
+            for run in runs
+            if len(run) > 1
+        ]
+    body.append(_text(left, 140, str(times[0]), "start", "soft"))
+    body.append(_text(left + width, 140, f"time point {times[-1]}", "end", "soft"))
+    key = (
+        f'<p class="plot-key"><strong>{esc(channel)} over time</strong><span><i class="dot hot">'
+        '</i>brightest pixels</span><span><i class="dot calm"></i>middle brightness</span></p>'
+    )
+    return key + _svg(left + width + 10, 146, body, f"{channel}: brightness at each time point")
+
+
 def ranked_bars(
     inputs: PageInputs, intensity: IntensityReport, found: Sequence[StandOut], shown: int
 ) -> str:
@@ -205,7 +260,7 @@ def ranked_bars(
         where = item.summary.condition, item.summary.biological_repeat
         tip = _tip(
             f"{i + 1}. {_short(item.path)}",
-            f"{where[0]}, {inputs.repeat(*where)}",
+            f"{inputs.condition(where[0])}, {inputs.repeat(*where)}",
             f"{item.channel} {measure_name(item.statistic)}: {ratio_text(item)}",
             "" if item.ratio is None else "the middle of the other images",
         )
@@ -255,12 +310,13 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
     if not most:
         return ""
     conditions = sorted({s.condition for s in intensity.summaries})
-    names, body = _shortened(conditions), []
+    called = {c: inputs.condition(c) for c in conditions}
+    names, body = _shortened(list(called.values())), []
     wanted = _LETTER * max(map(len, names.values())) + 8
     cell = max(58.0, wanted, min(110.0, (WIDTH - 110) / len(conditions)))
     left = 16 + 7.5 * max(len(c) for c in intensity.channel_ids)
     for i, condition in enumerate(conditions):
-        body.append(_text(left + (i + 0.5) * cell, 14, names[condition]))
+        body.append(_text(left + (i + 0.5) * cell, 14, names[called[condition]]))
     for j, channel in enumerate(intensity.channel_ids):
         y = 24 + 34 * j
         body.append(_text(left - 8, y + 21, channel, "end"))
@@ -270,7 +326,7 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
             middle = x + cell / 2
             if found is None or found.fold is None:
                 why = _REASONS.get(reasons.get((channel, condition), ""), "no repeat has a value")
-                tip = _tip(f"{channel}, {condition}", f"not compared: {why}")
+                tip = _tip(f"{channel}, {called[condition]}", f"not compared: {why}")
                 body.append(f'<rect class="blank" {box}{tip}/>')
                 body.append(_text(middle, y + 21, "–", kind="soft"))
                 continue
@@ -283,7 +339,7 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
             ]
             shown = fold_text(found, limit)
             tip = _tip(
-                f"{channel}, {condition}: {shown}-fold",
+                f"{channel}, {called[condition]}: {shown}-fold",
                 f"in the {measure_name(found.statistic)}",
                 ", ".join(ends),
             )
@@ -372,20 +428,20 @@ def _one_map(
     names = _shortened(repeats)
     per = min(_PER_ROW, max(len(g) for g in groups.values()))
     block = max(per * 17 + 18, 16 + _LETTER * max(map(len, names.values())))
-    left = 18 + _LETTER * max(map(len, rows))
+    left = 18 + _LETTER * max(len(inputs.condition(c)) for c in rows)
     body = [_text(left + i * block, 12, names[r], "start") for i, r in enumerate(repeats)]
     measure, y, plain = measure_name(statistic), 22, 0
     for condition, found in rows.items():
         values = [v for members in found.values() for _, v in members if v is not None and v > 0]
         centre, deep = median(values) if values else None, 1
-        body.append(_text(left - 10, y + 12, condition, "end"))
+        body.append(_text(left - 10, y + 12, inputs.condition(condition), "end"))
         for repeat, members in found.items():
             start = left + repeats.index(repeat) * block
             for i, (path, value) in enumerate(members):
                 deep = max(deep, i // per + 1)
                 at = f'x="{start + i % per * 17:.1f}" y="{y + i // per * 17}"'
                 box = f'{at} width="15" height="15" rx="3"'
-                where, named = f"{condition}, {repeat}", path in flagged
+                where, named = f"{inputs.condition(condition)}, {repeat}", path in flagged
                 frame, why = (" named", "flagged by a check") if named else ("", "")
                 few = None not in (value, centre) and near_zero(summaries[path], value, centre)
                 few = few and value > 0
@@ -414,6 +470,7 @@ __all__ = [
     "image_map",
     "number",
     "ratio_text",
+    "time_graph",
     "times",
     "ranked_bars",
     "repeat_strip",

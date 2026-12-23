@@ -50,6 +50,7 @@ from .run.draft_file import UNUSED_PREFIX
 from .run.execution import EXECUTION_FILENAME
 from .run.generation import PUBLISH_FOLDER
 from .run.lock import LOCK_FILENAME
+from .run.mask_records import RECORDS_FOLDER
 from .run.recorded import recorded_masks_folder, usable
 from .run.reuse import read_previous
 from .run.staging import STAGING_FOLDER
@@ -73,6 +74,7 @@ PROTECTED_OUTPUTS = frozenset(
         EXECUTION_FILENAME,
         PUBLISH_FOLDER,
         STAGING_FOLDER,
+        RECORDS_FOLDER,
         DESCRIPTION_FILENAME,
         DRAFT_FILENAME,
         RECORDS_FILENAME,

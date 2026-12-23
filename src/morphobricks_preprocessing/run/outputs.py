@@ -13,7 +13,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from morphobricks_normalization.parquet_io import content_sha256, write_plane_histograms
+from morphobricks_normalization.parquet_io import write_plane_histograms
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.table_format import EARLIER_FILENAME, OUTPUT_FILENAME
 
@@ -21,6 +21,7 @@ from ..channel_identity import ChannelIdentityReport
 from ..design import DESIGN_FILENAME, write_experiment_design
 from ..discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
 from ..fov_identity import checked_images
+from ..histogram_parts import checked_content_sha256
 from ..image_qc_record import IMAGE_QC_FILENAME, image_qc_entry
 from ..image_qc_table import coverage_problem, write_image_qc
 from ..intensity import IntensityReport
@@ -127,7 +128,7 @@ def _tables(
     if problem := coverage_problem(rows.qc, records):  # what the reader refuses (ADR 0010 VC3)
         raise ValueError(f"the image QC table {problem}")
     qc_sha256 = file_sha256(write_image_qc(rows.qc, staged / IMAGE_QC_FILENAME))
-    return file_sha256(table), content_sha256(table), qc_sha256
+    return file_sha256(table), checked_content_sha256(table), qc_sha256
 
 
 def recorded_warnings(run: RunState, rows: Rows) -> list[ValidationIssue]:

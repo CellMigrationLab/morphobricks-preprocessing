@@ -109,11 +109,14 @@ def pixel_micrometres(entry: FileEntry) -> tuple[float, float] | None:
     return None if None in found else found
 
 
-def _measured(files: Sequence[FileEntry]) -> _Sizes | None:
-    """Return the images' sizes; None when this card cannot tell them (see the module)."""
+def _measured(files: Sequence[FileEntry], stacks: bool = False) -> _Sizes | None:
+    """Return the images' sizes; None when this card cannot tell them (see the module).
+
+    Z-stacks have none here unless ``stacks``: the card compares areas of plane images.
+    """
     images = []
     for f in files:
-        if f.shape is None or f.roles is None or f.image_kind == VOLUME:
+        if f.shape is None or f.roles is None or (f.image_kind == VOLUME and not stacks):
             return None
         try:
             image = _Image(
@@ -147,7 +150,7 @@ def size_card(inputs: PageInputs) -> list[Action]:
     files = inputs.manifest.files
     sizes = _measured(files)
     if missing := len(files) - calibrated(files):
-        return [_give_pixel_size(missing, len(files), sizes)]
+        return [_give_pixel_size(inputs, missing, sizes)]
     if sizes is None or not (sizes.pixels_differ or sizes.size_differs):
         return []
     larger = sizes.ratio >= LARGER_AREA
@@ -157,7 +160,7 @@ def size_card(inputs: PageInputs) -> list[Action]:
             _title(sizes, larger),
             _found(sizes, larger),
             _steps(sizes, larger),
-            _table(sizes),
+            _table(inputs, sizes),
             ("data",),
         )
     ]
@@ -173,7 +176,10 @@ def size_note(inputs: PageInputs) -> str:
 
 def size_text(inputs: PageInputs) -> str:
     """Return the images' height and width in pixels and in µm, in one or two sentences."""
-    sizes = _measured([f for f in inputs.manifest.files if f.image_kind != VOLUME])
+    planes = [f for f in inputs.manifest.files if f.image_kind != VOLUME]
+    if not planes:
+        return _stacks_text(inputs.manifest.files)
+    sizes = _measured(planes)
     if sizes is None or not sizes.images:
         return ""
     text = f"{_pixels(sizes.images)}."
@@ -183,6 +189,42 @@ def size_text(inputs: PageInputs) -> str:
         return f"{text} The area they show differs or may differ: see the card on their size."
     one = sizes.known[0]
     return f"{text} One pixel is {_pixel(one.size)}, so each shows {_by(one.field)} µm."
+
+
+def _stacks_text(files: Sequence[FileEntry]) -> str:
+    """Return the same of a run of Z-stacks only, with the distance between their slices."""
+    sizes = _measured(files, stacks=True)
+    if sizes is None or not sizes.images:
+        return ""
+    text, one = f"{_pixels(sizes.images)}.", sizes.known[0] if sizes.known else None
+    if len(sizes.known) < len(sizes.images):
+        text += f" The pixel size is not known{' for all' if sizes.known else ''}."
+    elif sizes.size_differs or sizes.pixels_differ:
+        text += " The area they show differs or may differ: the table under Z-stacks lists each."
+    else:
+        text += f" One pixel is {_pixel(one.size)}, so each shows {_by(one.field)} µm."
+    steps = [z_micrometres(f) for f in files]
+    known = [step for step in steps if step is not None]
+    if not known:
+        return f"{text} The Z step is not known."
+    low, high = min(known), max(known)
+    span = f"{low:.4g}" if f"{low:.4g}" == f"{high:.4g}" else f"{low:.4g} to {high:.4g}"
+    some = "" if len(known) == len(steps) else f", where it is known ({len(known)} of {len(steps)})"
+    return f"{text} The slices are {span} µm apart{some}."
+
+
+def z_micrometres(entry: FileEntry) -> float | None:
+    """Return the distance between two slices in µm, None when it is not known."""
+    return next((s.micrometers() for s in entry.pixel_sizes if s.role == "Z"), None)
+
+
+def size_cells(entry: FileEntry) -> tuple[str, str]:
+    """Return an image's height and width in pixels and the size of a pixel, for a table."""
+    sizes = _measured([entry], stacks=True)
+    if sizes is None:
+        return "not known", "not known"
+    (one,) = sizes.images
+    return _by(one.pixels), "not known" if one.size is None else _pixel(one.size)
 
 
 # Every pixel size known ----------------------------------------------------------------------
@@ -267,10 +309,10 @@ def _steps(sizes: _Sizes, larger: bool) -> tuple[str, ...]:
 # A pixel size missing ------------------------------------------------------------------------
 
 
-def _give_pixel_size(missing: int, total: int, sizes: _Sizes | None) -> Action:
+def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> Action:
     """Return the card asking for the pixel size, with what is known of the images' sizes."""
     title = (
-        f"Give the pixel size: {missing} of {plural(total, 'image')} "
+        f"Give the pixel size: {missing} of {plural(len(inputs.manifest.files), 'image')} "
         f"{'has' if missing == 1 else 'have'} none"
     )
     found = "Without it, nothing in these images can be measured in micrometres."
@@ -308,7 +350,7 @@ def _give_pixel_size(missing: int, total: int, sizes: _Sizes | None) -> Action:
         steps += (_BINNED,)
     found += f" {unknown}"
     steps += (f"Until then, do not compare numbers or totals per image: some {may}.",)
-    return Action("check", title, found, steps, _table(sizes), ("data",))
+    return Action("check", title, found, steps, _table(inputs, sizes), ("data",))
 
 
 # Words and the table -------------------------------------------------------------------------
@@ -357,7 +399,7 @@ def _pixel_range(low: _Image, high: _Image) -> str:
     return f"the size of a pixel goes from {_pixel(low.size)} to {_pixel(high.size)}"
 
 
-def _table(sizes: _Sizes) -> str:
+def _table(inputs: PageInputs, sizes: _Sizes) -> str:
     """Return one row per size, the smallest first: what it shows, how many images and which."""
     rows: dict[tuple[str, ...], list[_Image]] = defaultdict(list)
     for i in sorted(sizes.images, key=lambda i: (i.size is None, i.area if i.size else i.count)):
@@ -373,7 +415,7 @@ def _table(sizes: _Sizes) -> str:
             (
                 *key[first:],
                 len(those),
-                named(sorted({i.condition for i in those})),
+                named(sorted({inputs.condition(i.condition) for i in those})),
                 named([i.path for i in those]),
             )
             for key, those in rows.items()
@@ -422,7 +464,9 @@ __all__ = [
     "SAME_AREA",
     "pixel_micrometres",
     "size_card",
+    "size_cells",
     "size_note",
     "size_text",
     "told_codes",
+    "z_micrometres",
 ]

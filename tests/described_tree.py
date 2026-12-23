@@ -21,6 +21,7 @@ of the package: the package itself never derives an identity from a folder or fi
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
 
 from morphobricks_preprocessing import run_experiment
@@ -42,6 +43,7 @@ from morphobricks_preprocessing.description_write import canonical_bytes
 from morphobricks_preprocessing.discovery import check_output_folder, default_output_folder
 from morphobricks_preprocessing.draft_ids import id_problems
 from morphobricks_preprocessing.physical_check import discovered_units, layout_of
+from morphobricks_preprocessing.run.mask_records import RECORDS_FOLDER
 from morphobricks_preprocessing.run.output_guard import output_masks_issues
 from morphobricks_preprocessing.run.pipeline import _check_arguments
 from morphobricks_preprocessing.run.preflight import preflight
@@ -344,4 +346,5 @@ def without_mask_step(clean):
     """
     for name in ("mask_relationships.json", "mask_representation.json"):
         (clean.output / name).unlink(missing_ok=True)
+    shutil.rmtree(clean.output / RECORDS_FOLDER, ignore_errors=True)  # the counts it keeps
     return clean

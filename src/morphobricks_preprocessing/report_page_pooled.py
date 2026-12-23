@@ -32,7 +32,7 @@ def _summaries(inputs: PageInputs, channel: str) -> list:
 def _label(inputs: PageInputs, summary: object) -> str:
     """Return a repeat's name in a figure: its condition and declared ID."""
     condition, folder = summary.labels[0], summary.labels[1]
-    return f"{condition} · {inputs.repeat(condition, folder)}"
+    return f"{inputs.condition(condition)} · {inputs.repeat(condition, folder)}"
 
 
 def _value(value: float | None) -> str:
@@ -49,7 +49,7 @@ def pooled_panel(
         body += f'<p class="note">{esc(groups.note)}</p>'
     rows = [
         (
-            s.labels[0],
+            inputs.condition(s.labels[0]),
             inputs.repeat(s.labels[0], s.labels[1]),
             s.xyc_plane_count,
             s.pixel_count,
@@ -71,7 +71,7 @@ def pooled_panel(
         return body
     curves = [
         (
-            c.condition,
+            inputs.condition(c.condition),
             inputs.repeat(c.condition, c.repeat),
             c.x,
             c.y,
@@ -106,12 +106,12 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
             by_condition.setdefault(s.labels[0], []).append(s)
         clusters = [
             Cluster(
-                condition,
+                inputs.condition(condition),
                 "repeats",
                 tuple(
                     Point(
                         s.median,
-                        figures.name(f"{condition} · {inputs.repeat(condition, s.labels[1])}"),
+                        figures.name(_label(inputs, s)),
                     )
                     for s in found
                 ),

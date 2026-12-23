@@ -42,7 +42,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .discovery import discover_experiment
-from .fingerprint import Fingerprint
+from .fingerprint import Fingerprint, current_fingerprint
 from .image_names import position_id
 from .mask_binding import MaskChangedError
 from .mask_conversion_ids import (
@@ -69,7 +69,7 @@ from .masks import FOLDER, MaskFile
 from .masks.binary import CONNECTIVITY, label_binary
 from .masks.labels import LARGEST_LABEL
 from .masks.read import read_mask_planes
-from .planes import DEFAULT_MEMORY_LIMIT
+from .masks.whole import limit_beside, refuse_conversion_over
 from .run_inputs_error import MaskUncheckedError
 from .run_inputs_request import unchecked_refusal
 from .segmentation_record import WRITE_LOCK_FILENAME, hold_lock
@@ -292,7 +292,7 @@ class ConversionInputs:
         mask_id: str,
         *,
         output_mask_id: str,
-        memory_limit: int = DEFAULT_MEMORY_LIMIT,
+        memory_limit: int | None = None,
     ) -> MaskConversionResult:
         """Write the 8-connected objects of a ``binary`` mask as a new ``instances`` mask.
 
@@ -306,7 +306,8 @@ class ConversionInputs:
         output_mask_id
             The new mask ID (experiment-v1 section 3.2), and its mask-type folder.
         memory_limit
-            As :func:`.masks.read.read_mask`: for a mask that keeps its planes together.
+            The most memory the conversion may hold, in bytes, counted from the header. Without
+            one (None) no mask is refused for its size.
 
         Returns
         -------
@@ -334,7 +335,7 @@ class ConversionInputs:
                 "labels 2-D planes only, and a Z-stack is not converted"
             )
         relative = self._output_target(source, output_mask_id, BINARY_TO_INSTANCES)
-        pixels = self._read_source(source, memory_limit)
+        pixels = self._read_source(source, memory_limit, objects=True)
         label = partial(label_binary, name=source.mask.path)
         labels = _per_plane(pixels, source.mask.axes, label)
         record = self._record(source, pixels, output_mask_id, relative, labels, None)
@@ -349,7 +350,7 @@ class ConversionInputs:
         mask_id: str,
         *,
         output_prefix: str,
-        memory_limit: int = DEFAULT_MEMORY_LIMIT,
+        memory_limit: int | None = None,
     ) -> MaskConversionResult:
         """Write one ``uint8`` binary mask per class value of a 2-D class label image.
 
@@ -384,7 +385,7 @@ class ConversionInputs:
         if source.mask.dtype is not None:
             _check_class_dtype(source.mask.dtype, mask_id=mask_id, path=source.mask.path)
         _check_output_id(output_prefix, "output prefix")
-        pixels = self._read_source(source, memory_limit)
+        pixels = self._read_source(source, memory_limit, objects=False)
         check_class_image(pixels, mask_id=mask_id, path=source.mask.path)
         planned = []
         for value in (int(v) for v in np.unique(pixels) if v != 0):
@@ -455,15 +456,12 @@ class ConversionInputs:
 
     # Reading, records and publication ------------------------------------------------------
 
-    def _read_source(self, source: _Source, memory_limit: int) -> np.ndarray:
-        """Read every plane of the source as stored, refusing a file that changed meanwhile."""
-        mask = source.mask
-        pixels = read_mask_planes(mask, source.folder, self.experiment_root, memory_limit)
-        try:
-            after = Fingerprint.of(self.masks_root / mask.path)
-        except FileNotFoundError:
-            after = None
-        if after != source.fingerprint:
+    def _read_source(self, source: _Source, limit: int | None, *, objects: bool) -> np.ndarray:
+        """Read every plane of the source; refuse one over a given limit or changed."""
+        mask, folder, root = source.mask, source.folder, self.experiment_root
+        refuse_conversion_over(limit, mask, folder, root, objects=objects)
+        pixels = read_mask_planes(mask, folder, root, limit_beside(limit))
+        if current_fingerprint(self.masks_root / mask.path) != source.fingerprint:
             raise MaskChangedError([mask.path])
         return pixels
 

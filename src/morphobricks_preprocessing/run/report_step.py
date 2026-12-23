@@ -36,7 +36,8 @@ from ..masks import MaskInventory
 from ..open_checks import Checking
 from ..report_kit import mark_pending
 from ..report_page import NOTEBOOK_BYTES, REPORT_HTML_FILENAME, failure_page, render_page
-from ..report_page_groups import repeat_groups
+from ..report_page_films import film_paths
+from ..report_page_groups import repeat_groups, with_times
 from ..report_page_listed import listed, smaller_text
 from ..report_page_model import RUN, Findings, PageInputs, scrub
 from ..report_page_pictures import (
@@ -158,7 +159,7 @@ def write_run_page(
         findings = Findings(RUN, checks[0], checks[1])
         # verify_content: no content check here, the run's last check before its commit
         # (pipeline._final_content_check) hashes every image after this page is staged.
-        groups = repeat_groups(records)
+        groups = with_times(repeat_groups(records), records, film_paths(manifest.files))
         rows = (qc, states)
         inputs = page_inputs(manifest_path, described, report, findings, rows, roots, groups)
         inputs = _with_pictures(

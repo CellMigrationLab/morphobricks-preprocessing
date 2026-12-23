@@ -19,6 +19,7 @@ from collections.abc import Callable
 import ipywidgets as widgets
 
 from . import notebook_style as ui
+from .dataset_mask_convert import NOTEBOOK_LIMIT, refusal_naming
 from .mask_answers import (
     BINARY,
     INSTANCES,
@@ -162,7 +163,8 @@ class MaskQuestion:
         title = f"<b style='font-size:1.05em'>{html.escape(self.source_type)}</b>"
         lines = [f"{title} <span class='mb-help'>{evidence_text(found)}</span>"]
         if found.problem:
-            lines.append(ui.status("warn", "No picture.", [html.escape(found.problem)], raw=True))
+            why = html.escape(refusal_naming(found.problem, NOTEBOOK_LIMIT))
+            lines.append(ui.status("warn", "No picture.", [why], raw=True))
         elif found.picture is not None:
             lines.append(
                 f"<div class='mb-help'>{self._caption(found, representation, labels)}</div>"

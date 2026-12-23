@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 from .frame_intervals import interval_rows
 from .manifest_files import FileEntry
@@ -80,12 +80,26 @@ def named_series(inputs: PageInputs) -> list[list[str]]:
     At least :data:`SERIES` images of one folder whose names differ only in the number after
     ``t``. Nothing else about them is known: the run treats each as an image of its own.
     """
+    return series_of([f.relative_path for f in inputs.manifest.files])
+
+
+def series_of(paths: Iterable[str]) -> list[list[str]]:
+    """Return the recordings among ``paths`` (:func:`named_series`), each in the order of time."""
     groups: dict[str, set[str]] = defaultdict(set)
-    for f in inputs.manifest.files:
-        folder, _, name = f.relative_path.rpartition("/")
+    for path in paths:
+        folder, _, name = path.rpartition("/")
         if len(_TIME.findall(name)) == 1:
-            groups[f"{folder}/{_TIME.sub('t', name)}"].add(f.relative_path)
-    return [sorted(paths) for _, paths in sorted(groups.items()) if len(paths) >= SERIES]
+            groups[f"{folder}/{_TIME.sub('t', name)}"].add(path)
+    return [
+        sorted(those, key=lambda path: (time_of(path), path))
+        for _, those in sorted(groups.items())
+        if len(those) >= SERIES
+    ]
+
+
+def time_of(path: str) -> int:
+    """Return the time point in the name of an image of :func:`series_of`."""
+    return int(_TIME.findall(path.rpartition("/")[2])[0])
 
 
 def in_named_series(inputs: PageInputs) -> set[str]:
@@ -110,8 +124,8 @@ def series_card(found: Sequence[StandOut], total: int) -> list[Action]:
             "points of recordings. A sample changes with time (cells divide, tissue grows), so "
             "they are not listed as images that may be faulty.",
             (
-                "Look at brightness along each recording. A slow change is usual; one time point "
-                "unlike those before and after it can be a fault.",
+                "Look at brightness along each recording, in the card on films. A slow change is "
+                "usual; one time point unlike those before and after it can be a fault.",
                 "Do not leave time points out only because they are listed here.",
             ),
             f"<details><summary>The {plural(len(found), 'time point')}</summary>"
@@ -150,4 +164,6 @@ __all__ = [
     "quality_gap",
     "series_card",
     "series_facts",
+    "series_of",
+    "time_of",
 ]

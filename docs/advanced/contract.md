@@ -258,7 +258,7 @@ and as or inside a file or folder the brick writes or keeps in the output folder
 `mask_relationships.json`, `mask_representation.json`, `ignored_masks.toml`, the description
 `morphobricks.toml`, `morphobricks.draft.json`, `morphobricks.records.jsonl`,
 `morphobricks_entry.json`, the lock, `.morphobricks-conversion.json`, the publication and
-staging folders `.publish` and `.staging` (§9.4), the notebook's folder of OME-Zarr copies
+staging folders `.publish` and `.staging` (§9.4), the mask step's records `.mask_scan` (§15.1), the notebook's folder of OME-Zarr copies
 `ome_zarr`: the one registry `log_target.PROTECTED_OUTPUTS`, issue #536), or with a name that
 begins `morphobricks.draft.unused-` or `projected_` and a projection method (`projected_max`,
 `projected_mean`, `projected_sum`: `log_target.PROTECTED_PREFIXES`, the unused drafts and the
@@ -804,7 +804,7 @@ It gives:
   lets such a file be read. The file is opened once, and a mask that changed while it was read is
   refused (`RUN_FOLDER_STALE`). `read_mask` still needs `z`
   for a mask of several Z planes;
-- `read_objects(selection, mask_id, t, z)` (Spec ADR 0005 BM2, BM6; contract version 3 below):
+- `read_objects(selection, mask_id, t, z, *, memory_limit=)` (Spec ADR 0005 BM2, BM6; contract version 3 below):
   the one helper that reads a resolved selection's `(mask_id, "objects")` use as a new `int32`
   array of the plane's shape, applying the recorded conversion, whole planes only (no window
   argument). An `instances` mask without a conversion gives its stored labels, checked by
@@ -838,7 +838,9 @@ It gives:
   `int32` one 8 bytes per pixel, the stored plane and the copy returned), counting the decoded
   plane only: a compressed file's encoded pieces held while they are decoded (up to the plane's
   compressed size, up to `stored_bytes` for a mask that does not compress), an OME-Zarr chunk
-  that also holds other planes and a few kilobytes of header are not counted. Without a
+  that also holds other planes and a few kilobytes of header are not counted. They are in
+  `read_bytes`, an upper bound of what reading the plane holds before the result is made;
+  `peak_bytes`, the larger of the two, is what a given `memory_limit` is compared with (#359). Without a
   conversion `conversion_bytes` is 0. With `connected_components` it is
   `masks.binary.labelling_bytes(shape, stored_dtype)`, an upper bound for every plane of that
   shape and type of what `label_binary` allocates beside its input and its result: the larger of
@@ -847,11 +849,23 @@ It gives:
   most one provisional label per 2 × 2 block plus one line, counted three times for its
   doublings; its two line buffers; and the `int64` labels of a plane that could hold more
   components than the `int32` limit). A region read's estimate stays `mask_window_plan`'s, from the stored type;
-- `mask_types()` and `read_mask(fov, type, z=None, t=None)`: the recorded pairing only, read
+- `mask_types()` and `read_mask(fov, type, z=None, t=None, *, memory_limit=)`: the recorded pairing only, read
   as stored through the recorded `axes` and `roles` by preprocessing's reader with
   `check_labels`; a mask changed since the run is refused; a mask entry recorded `shared: true`
   (a 2-D mask shared by every plane, no longer supported) is refused at `open` with a re-run
-  hint, never trusted;
+  hint, never trusted. `mask_read_memory(fov, type)` gives what one such read may hold, from the
+  header only;
+- **masks read whole (issues #359, #671; owner decision of 23 December 2026).** `read_mask`,
+  `read_objects`, the mask conversions (`binary_to_instances`, `classes_to_binary`,
+  `convert-mask`) and the notebook's mask pictures hold a whole plane. When the user gives a
+  `memory_limit` (`--memory-limit`; in the notebook, a memory limit other than its default), each
+  is refused with `MaskMemoryError` before any pixel is read when it could hold more. Without one
+  (None, the default), no mask is refused for its size, also inside the other bricks, and only the
+  rule below applies, at 1 GiB. A default limit may come later, when every brick can pass its own.
+  Counted from the header, as an upper bound: 4 times what the plane is decoded
+  from (`READ_FACTOR`), the header, and what is made of the plane (`peak_bytes`;
+  `masks.whole.conversion_memory`). A region over it is read with `read_mask_window`. The
+  library functions `masks.read_mask` and `read_mask_file` keep the rule below;
 - **masks that keep several planes together (issue #71; owner decision of 15 December 2026).** A
   mask saved one plane per page, or of one plane, is read by its page, with no limit. One plane of
   a mask that keeps several in one TIFF page or OME-Zarr chunk (a volumetric page; a Fiji stack
@@ -865,8 +879,7 @@ It gives:
   columns that are not the page's), which is read whole only when 4 times the bytes it decodes
   (`masks.parts.READ_FACTOR`) fit. The limit is that of image planes, 1 GiB, for `read_mask`,
   `read_objects`, `read_mask_file`, the mask conversions and the notebook's mask pictures
-  (`masks.read_mask(..., memory_limit=)` takes another, and the conversions their own
-  `memory_limit`), and the mask step's own in the mask step, which warns of a mask these reads will
+  (each but `read_mask_file` takes another `memory_limit`), and the mask step's own in the mask step, which warns of a mask these reads will
   refuse (`mask_over_read_limit`, looked for only when its limit is above 1 GiB);
 - **a mask that is not the file its header described is refused, never read as another plane (PR
   #712).** An uncompressed ImageJ or OME-TIFF stack without its end opens as one 2-D image. Every
@@ -1531,6 +1544,22 @@ report is written whole, by one rename, only after every image is scanned), and 
 `mask_relationships.json` is left as it was. With `verify_content` (`prepare_mask_step(...,
 verify_content=True)`, CLI `masks --verify-content`; by default the recorded run's setting)
 each mask's content SHA-256 is also taken before and after its scan and must not change.
+
+**Resuming (issue #164).** As soon as an image's masks are read, and have not changed meanwhile,
+their counts are kept as one JSON record in `.mask_scan` in the output folder
+(`run.mask_records`). A later mask step reads only the images without a usable record: one whose
+masks (type, file, axes, shape, pixel type, fingerprint, and content SHA-256 under
+`verify_content`), masks folder, thresholds and package versions are all those it names, and whose
+own SHA-256 is right. So a changed mask makes only its image read again, and a file changed with its
+size and time kept is found only with `verify_content`, as for images (§9.4). The report is made
+from the same counts, kept or just read, and has the same bytes either way. Records are never a
+result: `mask_relationships.json` alone says that the step finished. They are kept after it, removed
+once a finished step no longer has their image, and may be deleted at any time. The step on
+another masks folder than the recorded one keeps none. The command line and the notebook's card say
+how many images were not read again ("6 of 8 images unchanged, counts reused";
+`MaskStepResult.reused`). The strict binary check above still reads
+every `binary` mask.
+
 A mask plane of no pixels (a height or width of 0) stops the scan with a `ValueError` naming
 the mask (`mask_without_pixels`, #568): it has no labels, and would otherwise count
 as an image of its mask type and as a plane of at most one label in its kind. A TIFF mask page
@@ -1627,9 +1656,10 @@ keyword-only `memory_limit`; None (their default) reads every plane whole, unpla
 
 What the limit bounds: each plane's reads and the working memory of its scan, on either route.
 It does not bound what the step keeps across planes and images for its summary: the pieces of
-every label of every plane of every mask (8 bytes per label per plane, from `_add_plane`), held
-until the end and about three times that while their medians are taken (`_summary`), nor the
-counts kept per pair of masks (a few integers). A time-lapse of many planes of distinct labels
+every label of every plane of an image's masks (8 bytes per label per plane, `sum_planes`), held
+until that image is counted, and about three times that for every image of one mask type while its
+median is taken (`_summary`); nor the counts kept per image and per pair of masks (a few
+integers). A time-lapse of many planes of distinct labels
 can therefore exceed the limit by that much (100 planes of 4096 labels: about 10 MiB); this is
 not planned.
 
@@ -1729,8 +1759,8 @@ are read raises an error.
 ### 15.2 Mask conversion helpers (Spec ADR 0005 BM12)
 
 A mask is converted only on purpose, into **new** mask files; the source is never changed.
-`RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id, memory_limit=1 GiB)` and
-`RunInputs.classes_to_binary(fov, mask_id, *, output_prefix, memory_limit=1 GiB)` (module `mask_conversion`; the
+`RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id, memory_limit=None)` and
+`RunInputs.classes_to_binary(fov, mask_id, *, output_prefix, memory_limit=None)` (module `mask_conversion`; the
 command `convert-mask` and the notebook card **Convert a mask** call them) take the opened run,
 a position and a declared mask ID, never paths, and return a `MaskConversionResult`
 (`operation`, `image`, `mask_id`, `source_path`, `representation` to declare each output with,
