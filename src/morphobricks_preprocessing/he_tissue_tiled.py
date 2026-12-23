@@ -191,7 +191,7 @@ def refuse_whole_plane(
     return WholePlaneMemoryRefused(
         f"{image}: {what} the H&E tissue mask on the whole plane needs about "
         f"{format_bytes(estimate)}, over the memory budget of {format_bytes(budget)}. Nothing "
-        f"was read or written. {advice}"
+        f"was read or written for this image. {advice}"
     )
 
 

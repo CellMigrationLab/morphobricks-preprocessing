@@ -85,8 +85,8 @@ from .he_tissue_rule import (
     rule_record,
     tissue_components,
 )
-from .he_tissue_run_facts import override_record, pixel_size_record
-from .he_tissue_tiled import refuse_whole_plane, whole_plane_estimate
+from .he_tissue_run_facts import override_record, pixel_size_record, whole_plane_plan
+from .he_tissue_tiled import refuse_whole_plane
 from .inspection_inventory import THUMBNAILS
 from .lineage_schema import (
     BM15_LINE_KEYS,
@@ -372,9 +372,7 @@ def preview(
     """
     found = resolved_fov(run, fov)
     record = current_rule(rule)
-    estimate = whole_plane_estimate(
-        run.plane_shape(found.relative_path), white=estimates_white(record)
-    )
+    estimate = whole_plane_plan(run, found.relative_path, white=estimates_white(record))
     if estimate > memory_limit:
         raise refuse_whole_plane(found.relative_path, estimate, memory_limit, preview=True)
     return _compute(run, found, record, memory_limit).preview
