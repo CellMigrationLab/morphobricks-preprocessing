@@ -372,7 +372,21 @@ def test_the_scale_bar_has_the_length_it_says(across, said, width):
     shot = Shot("k", "a.tif", ("c",))
     shown = picture_html(Picture(shot, png=b"x", across=across), "a")
     assert f'style="width:{width}">{said}<' in shown
-    assert 'class="scale"' not in picture_html(Picture(shot, png=b"x"), "a")
+    without = picture_html(Picture(shot, png=b"x"), "a")
+    assert 'class="scale"' not in without and "no scale bar: pixel size not known" in without
+    assert "no scale bar" not in shown
+
+
+def test_a_picture_names_its_channels_and_its_grey_range():
+    one = Picture(Shot("k", "a.tif", ("D<NA",)), png=b"x", low=12.0, high=3400.5)
+    shown = picture_html(one, "a")
+    assert '<span class="channel">D&lt;NA</span>' in shown and "grey range 12 to 3,400" in shown
+    colour = picture_html(Picture(Shot("k", "a.tif", ("DNA", "ACTIN", "ER")), png=b"x"), "a")
+    assert "red: DNA · green: ACTIN · blue: ER" in colour and "grey range" not in colour
+    slide = picture_html(Picture(Shot("k", "a.tif", ("R", "G", "B")), png=b"x"), "a")
+    assert '<span class="channel">colour image</span>' in slide
+    absent = picture_html(Picture(Shot("k", "a.tif", ("DNA",)), reason="gone"), "a")
+    assert 'class="channel"' not in absent and "no scale bar" not in absent
 
 
 def test_the_scale_bar_follows_the_part_of_the_image_shown(run, inputs):

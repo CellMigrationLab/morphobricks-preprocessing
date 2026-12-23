@@ -150,7 +150,9 @@ class Picture:
     """What :mod:`.report_page_pictures` made of a :class:`Shot`: a PNG, or why there is none.
 
     ``note`` is what to know about the pixels (flat, not finite, dim, shown smaller);
-    ``across`` the micrometres its width shows (None: not known), for the scale bar.
+    ``across`` the micrometres its width shows (None: not known), for the scale bar;
+    ``low`` and ``high`` the values drawn black and white (None for a colour picture, whose
+    channels have their own).
     """
 
     shot: Shot

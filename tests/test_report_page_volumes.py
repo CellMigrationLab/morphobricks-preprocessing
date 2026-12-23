@@ -217,7 +217,11 @@ def test_the_next_tool_that_was_checked_is_named(tmp_path):
 
 def entry(path, condition="ctrl"):
     return SimpleNamespace(
-        relative_path=path, image_kind="volume", labels=(condition, "r", "s"), channel_ids=("DNA",)
+        relative_path=path,
+        image_kind="volume",
+        labels=(condition, "r", "s"),
+        channel_ids=("DNA",),
+        pixel_sizes=(),
     )
 
 

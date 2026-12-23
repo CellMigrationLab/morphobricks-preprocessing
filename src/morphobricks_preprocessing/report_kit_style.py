@@ -302,6 +302,8 @@ section.action h2 { font-size: 20px; margin: 4px 0 6px; }
 .pictures.two { grid-template-columns: 1fr 1fr; }
 .pictures.large { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
 .view { position: relative; display: block; }
+.channel { position: absolute; left: 3%; top: 3%; max-width: 94%; color: #ffffff; font-size: 12.5px;
+  line-height: 1.25; overflow-wrap: anywhere; text-shadow: 0 0 3px #000000, 0 0 3px #000000; }
 .scale { position: absolute; right: 3%; bottom: 3%; border-top: 4px solid #ffffff; color: #ffffff;
   font-size: 12.5px; line-height: 1.25; text-align: center; white-space: nowrap;
   text-shadow: 0 0 3px #000000, 0 0 3px #000000; box-shadow: 0 0 2px #000000; }

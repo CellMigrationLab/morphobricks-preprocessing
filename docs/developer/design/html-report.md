@@ -340,7 +340,11 @@ named under the picture.
   never averaged. A mask has one colour on the whole page. A refused mask, or one that is no
   longer the file the run recorded, is never drawn. One whose check on record is only older than
   the run is drawn, and its card asks for the mask step alone.
-- **Scale bar** on each picture whose image has a pixel size (1, 2 or 5 times a power of ten, in µm).
+- **Scale bar** on each picture whose image has a pixel size (1, 2 or 5 times a power of ten, in µm);
+  without one, the caption says so. The channel names are laid over the picture too, with the colour
+  of each in a colour picture, and the caption gives the grey range (#718). They are part of the
+  page, not of the PNG: sharp at any size and readable by a screen reader, but not kept when a
+  picture is saved alone.
 - **Fixed limits:** 160 reads (channels, masks, and 2 per image under `verify_content`); at most
   512 px on the long side, by a whole reduction (a 1,080 px image is 360 px whole); 31 grey levels, each value at the nearest (256 for a dim
   picture, whose few greys cost no more); 320 kB of PNG per picture, read again at the

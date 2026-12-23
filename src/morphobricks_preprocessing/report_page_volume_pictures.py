@@ -44,6 +44,7 @@ from .report_page_model import (
     StackPictures,
     scrub,
 )
+from .report_page_size import pixel_micrometres
 from .volume_pictures import MIDDLE, NEAREST_MASK
 
 LEAST_PNG = 20_000
@@ -130,7 +131,7 @@ def run_pictures(
         room -= size
         for item, png in made:
             listed.append(item)
-            pictures[item.key] = _picture(item, png)
+            pictures[item.key] = _picture(item, png, _across(entry))
     stacks = StackPictures(tuple(listed), left_out, parts)
     return replace(inputs, pictures=pictures, stacks=stacks)
 
@@ -162,10 +163,20 @@ def _drawn(evidence: Mapping, item: object, path: str, paths: Mapping) -> tuple[
     )
 
 
-def _picture(item: StackPicture, png: bytes | None, reason: str = "") -> Picture:
+def _across(entry: FileEntry) -> float | None:
+    """Return the micrometres a whole plane's width shows; None without a pixel size."""
+    size = pixel_micrometres(entry)
+    if size is None or entry.shape is None or entry.roles is None:
+        return None
+    return size[1] * entry.shape[entry.roles.index("X")]
+
+
+def _picture(
+    item: StackPicture, png: bytes | None, across: float | None, reason: str = ""
+) -> Picture:
     """Return a listed picture as the page shows any other."""
     shot = Shot(item.key, item.path, (item.channel,), item.path)  # the label names the masks
-    return Picture(shot, png, reason=reason, note=item.label)
+    return Picture(shot, png, reason=reason, note=item.label, across=across)
 
 
 def fitted(png: bytes, limit: int) -> tuple[bytes, str]:
@@ -230,12 +241,13 @@ def kept_pictures(inputs: PageInputs, page: str | None) -> PageInputs:
         return replace(inputs, stacks=StackPictures(note=GONE))
     refused = _unusable(inputs.masks)
     pictures = dict(inputs.pictures)
+    across = {f.relative_path: _across(f) for f in inputs.manifest.files}
     for item, sha256, reason in listed:
         png = found.get(sha256)
         if png is not None and any((item.path, m.path) in refused for m in item.masks):
             png, reason = None, MASK_CHANGED
         reason = "" if png is not None else reason or "it was not kept"
-        pictures[item.key] = _picture(item, png, reason)
+        pictures[item.key] = _picture(item, png, across.get(item.path), reason)
     stacks = StackPictures(tuple(item for item, _, _ in listed), *told)
     return replace(inputs, pictures=pictures, stacks=stacks)
 
