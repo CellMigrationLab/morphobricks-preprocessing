@@ -247,12 +247,27 @@ def _check_renames(
     stated, seen = set(), list(observed)
     for rename in renames:
         if all(renamed_key(key, rename) == key for key in now):
-            raise RenameRefused(f"no published folder {rename.old!r} to rename ({rename.kind})")
+            raise RenameRefused(_not_published(rename, renames))
         if (what := (rename.kind, rename.condition, rename.old)) in stated:
             raise RenameRefused(f"the folder {rename.old!r} is renamed twice ({rename.kind})")
         stated.add(what)
     for rename in renames:
         _check_rename(rename, now, seen)
+
+
+def _not_published(rename: FolderRename, renames: tuple[FolderRename, ...]) -> str:
+    """Say that the folder named is not published, and which condition name to use (#403)."""
+    text = f"no published folder {rename.old!r} to rename ({rename.kind})"
+    if rename.kind != MEMBER:
+        return text
+    text += f" in the condition folder {rename.condition!r}"
+    for other in renames:
+        if other.kind == CONDITION and other.new == rename.condition:
+            return (
+                f"{text}: that is the new name of the condition. Name its published (old) "
+                f"folder, {other.old!r}, as a repeat renamed together with its condition always does"
+            )
+    return f"{text}. Name the condition by its published (old) folder"
 
 
 def _check_rename(

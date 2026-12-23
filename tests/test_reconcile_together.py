@@ -67,8 +67,15 @@ def test_renames_stated_together_are_refused_when_a_folder_is_left_or_taken():
         reconcile(published, left, [condition, member])
     with pytest.raises(RenameRefused, match="renamed twice"):
         reconcile(published, seen, [condition, member, replace(member, new="day2")])
-    with pytest.raises(RenameRefused, match="no published folder"):
+    with pytest.raises(RenameRefused) as refused:
         reconcile(published, seen, [condition, replace(member, condition="ctl")])
+    assert str(refused.value) == (
+        f"no published folder {old.source_repeat!r} to rename (member) in the condition folder "
+        "'ctl': that is the new name of the condition. Name its published (old) folder, 'control', "
+        "as a repeat renamed together with its condition always does"
+    )
+    with pytest.raises(RenameRefused, match=r"Name the condition by its published \(old\) folder"):
+        reconcile(published, seen, [replace(member, condition="ctl")])
 
 
 def test_a_technical_and_a_condition_folder_renamed_together_are_one_change():
