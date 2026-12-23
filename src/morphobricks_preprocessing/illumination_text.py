@@ -57,7 +57,8 @@ NOTHING = (
 )
 LIMITS = (
     "Pixel values are used as stored: a camera offset (the value of an image without light) is "
-    "not taken off, so a shadow is stronger than told here and a weak one can be missed.",
+    "not taken off. With an offset, shadows and dark corners look weaker than they are, and can "
+    "be missed altogether.",
     "A shadow in only some images of a repeat looks weaker, or is missed.",
 )
 """What the values cannot tell, said whenever something was assessed."""
