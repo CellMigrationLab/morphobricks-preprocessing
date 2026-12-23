@@ -17,6 +17,7 @@ import pytest
 import tifffile
 
 import morphobricks_preprocessing as mp
+from described_tree import run_described
 from morphobricks_preprocessing import dataset_field
 from morphobricks_preprocessing import workflow as wf
 from morphobricks_preprocessing.field_fit import experiment_issues
@@ -347,6 +348,60 @@ def test_what_the_whole_run_would_refuse_is_refused(tmp_path, name, saved, code)
     whole = mp.preprocess_dataset(mp.plan_preprocessing(root, out))
     assert not whole.written and codes <= {issue.code for issue in whole.issues}
     assert code is None or code in codes
+
+
+def test_an_image_whose_mask_name_is_taken_is_refused(tmp_path):
+    """The whole run refuses the image already there, once the one it is named after is saved."""
+    root, out = _experiment(tmp_path)
+    taken = NEW.replace(".tif", "_mask.tif")
+    _image(root / taken, 98)
+    _run(root, out)
+    _image(root / NEW, 99)
+    refused = _refused(out, tmp_path / "field")
+    assert refused.code == "field_does_not_fit"
+    assert [(i.code, i.paths) for i in refused.issues] == [("image_named_as_mask", (taken,))]
+    whole = mp.preprocess_dataset(mp.plan_preprocessing(root, out))
+    assert "image_named_as_mask" in {issue.code for issue in whole.issues}
+    (root / NEW).rename(tmp_path / "aside.tif")
+    assert mp.preprocess_dataset(mp.plan_preprocessing(root, out, exclude=[taken])).written
+    (tmp_path / "aside.tif").rename(root / NEW)
+    assert _register(out, tmp_path / "field").record.is_file()  # you excluded the other one
+
+
+def test_the_experiment_can_be_reached_through_a_link(tmp_path):
+    root, out = _experiment(tmp_path)
+    _image(root / NEW, 99)
+    link = tmp_path / "link"
+    try:
+        link.symlink_to(root, target_is_directory=True)
+    except OSError:
+        pytest.skip("symbolic links are not permitted here")
+    assert _register(out, tmp_path / "field", link / NEW).image == NEW
+
+
+@pytest.mark.parametrize("slices", [3, 5])
+def test_a_z_stack_is_accepted_once_you_chose_to_keep_them(tmp_path, slices):
+    root, out = tmp_path / "experiment", tmp_path / "out"
+    for name in ("image_01.tif", "image_02.tif"):
+        (root / "treated/repeat_1").mkdir(parents=True, exist_ok=True)
+        _save(root / "treated/repeat_1" / name, _pixels((3, 2, 32, 32)), "ZCYX")
+    roles = mp.prefill_mapping("ZCYX")
+    assert not run_described(root, roles, output_folder=out).written  # nothing chosen yet
+    plan = mp.plan_preprocessing(root, out, axes="ZCYX", keep_z_stacks=True)
+    assert mp.preprocess_dataset(plan).written
+    _save(root / NEW, _pixels((slices, 2, 32, 32)), "ZCYX")
+    field = _register(out, tmp_path / "field")
+    _run(root, out)
+    assert _entry(field.output_folder) == _entry(out)
+
+
+@pytest.mark.parametrize("size", range(9))
+def test_a_file_of_a_few_bytes_is_refused(tmp_path, size):
+    root, out = _experiment(tmp_path)
+    _image(root / NEW, 99)
+    (root / NEW).write_bytes((root / NEW).read_bytes()[:size])
+    assert _refused(out, tmp_path / "field").code == "field_not_readable"
+    assert not (tmp_path / "field").exists()
 
 
 def test_other_axis_roles_than_the_experiments_are_reported(tmp_path):

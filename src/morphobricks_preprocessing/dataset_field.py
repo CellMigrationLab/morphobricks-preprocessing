@@ -470,6 +470,8 @@ def register_field(
     source = _source(Path(experiment_run).resolve())
     path = Path(image)
     path = Path(os.path.abspath(path if path.is_absolute() else source.root / path))
+    if not is_inside(path, source.root):  # perhaps given through a link to the experiment
+        path = path.parent.resolve() / path.name
     if not is_inside(path, source.root):
         raise FieldRefused(
             "field_outside_experiment",
