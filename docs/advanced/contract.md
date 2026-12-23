@@ -2034,7 +2034,9 @@ and `od_floored`), `helper` `morphobricks_preprocessing.RunInputs.he_tissue_mask
 `he_tissue_mask`). A code identity is verified only for a non-editable install whose `RECORD` is
 readable (its exact bytes hashed), every hashed file unchanged, at least one import package
 placed by its `RECORD`, every `.py` or extension module of its import packages listed with a
-hash, and every imported module of them loaded from a hashed `RECORD` entry; otherwise `verified` is false and `reason` names the first failed check.
+hash, every imported module of them loaded from a hashed `RECORD` entry, and the installed `RECORD` the
+one noted when the package was loaded (`replaced_since_loaded`: a package replaced in a running
+Python runs its earlier code; issue #539, owner decision of 23 December 2026); otherwise `verified` is false and `reason` names the first failed check.
 
 **Retry (BM15's own comparator).** An existing output is the same computation, and the call is a
 no-op (`published` False), only when both lines are `reusable`, they are equal in every key
@@ -2651,7 +2653,8 @@ identity is what is uncertain (the first one the record lists, `entry_identity.u
 the fix of `ENTRY_IDENTITY_UNCERTAIN` cases (a)-(b) names that library, its version and why
 (`uncertain_code_fix`: no `RECORD`, with the `pip install --force-reinstall --no-deps
 "<name>==<version>"` that writes one, or an editable install) instead of telling the user to
-reinstall the brick. These are the six codes preprocessing builds; ADR 0007 and ADR 0015 I4 also
+reinstall the brick; a brick replaced while Python runs (§15.3's `replaced_since_loaded`, issue
+#539) is told to restart Python, not to install anything. These are the six codes preprocessing builds; ADR 0007 and ADR 0015 I4 also
 name `ENTRY_MASK_OTHER_RULE`, for which preprocessing has no constructor.
 
 **21.3 Settings** (`entry_settings`, `entry_declaration`). A brick declares its settings in its

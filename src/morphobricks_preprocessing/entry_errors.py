@@ -25,7 +25,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from .lineage_schema import RECORD_MISSING
+from .lineage_schema import INSTALL_REPLACED, RECORD_MISSING
 
 SETTING_MISSING = "ENTRY_SETTING_MISSING"
 SETTING_INVALID = "ENTRY_SETTING_INVALID"
@@ -291,7 +291,10 @@ def entry_output_incomplete(output: str | Path, brick: str, reason: str) -> Entr
 
 
 def uncertain_code_fix(
-    brick: str = "the brick", library: tuple[str, str | None, str] | None = None
+    brick: str = "the brick",
+    library: tuple[str, str | None, str] | None = None,
+    *,
+    reason: str = "",
 ) -> str:
     """Return the fix of ``ENTRY_IDENTITY_UNCERTAIN`` cases (a)-(c): the installed code.
 
@@ -307,7 +310,18 @@ def uncertain_code_fix(
         released install would not help, so the fix names the library instead. Both library
         fixes force the reinstall: pip leaves an installed version that already satisfies the
         pin (an editable one included) as it is.
+    reason
+        Why the brick's own code is uncertain, as the record says it (``brick["uncertain"]``).
+        A brick replaced while Python runs (:data:`.lineage_schema.INSTALL_REPLACED`, #539) is
+        installed as it should be: only Python has to be restarted.
     """
+    if library is None and reason.endswith(INSTALL_REPLACED):
+        return (
+            f"{brick} was installed again while Python was running, and Python still uses the "
+            "earlier code; the installation itself needs no change. Restart Python (in a "
+            "notebook, restart the kernel), then run again. An output written before the restart "
+            "is never reused when it was written with this warning: give another --output for it."
+        )
     if library is None:
         return (
             f"Install a released {brick} (not editable, its files as its RECORD lists them), "
@@ -359,7 +373,7 @@ def entry_identity_uncertain(
     if case not in _UNCERTAIN_CASES:
         raise ValueError(f"{case!r} is not one of {_UNCERTAIN_CASES}")
     fix = {
-        UNCERTAIN_CODE: uncertain_code_fix(brick, library),
+        UNCERTAIN_CODE: uncertain_code_fix(brick, library, reason=reason),
         UNCERTAIN_RECORD: "Give another --output.",
         UNCERTAIN_MOVED: (
             "Open the run folder with the experiment and masks folders at the location the "
