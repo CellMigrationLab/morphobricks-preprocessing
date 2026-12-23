@@ -8,7 +8,9 @@ and a length is the sum of its steps added in path order. Two lengths are compar
 
 The search is a repeated relaxation from the starting pixels, in NumPy: each round offers a length
 to the neighbours of the pixels that the round before made nearer. The number of rounds follows
-the longest path, so a very long winding object takes longest per pixel.
+the longest path, so a long object one pixel wide is the slow case: a corridor winding through
+401 x 401 pixels took 2 to 10 seconds in two measurements, and through 1,001 x 1,001 up to a
+minute.
 """
 
 from __future__ import annotations
