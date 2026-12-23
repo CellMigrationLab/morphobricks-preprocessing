@@ -439,7 +439,8 @@ def read_selection(array: Any, selection: tuple) -> np.ndarray:  # noqa: ANN401
     A zarr 3 array is read with threads of its own that have all ended when this returns
     (:func:`_read_with_own_threads`), so no buffer of the read outlives it (#354). The values
     are zarr's: the same coroutine reads the same chunks through the same codecs. zarr 2 reads
-    in the calling thread.
+    in the calling thread. ``selection`` holds whole numbers and slices only: zarr's fancy and
+    orthogonal selections are refused by zarr 3's ``getitem``.
 
     Raises
     ------
@@ -447,12 +448,15 @@ def read_selection(array: Any, selection: tuple) -> np.ndarray:  # noqa: ANN401
         If a part of the selection is damaged or cannot be read; its text says what to do.
     """
     with reading_pixels(array, selection):
-        if _zarr_major() >= 3:
-            raw = _read_with_own_threads(array.async_array.getitem(selection))
-        else:
-            raw = array[selection]
-    data = np.asarray(raw)
+        data = np.asarray(read_stored(array, selection))
     return data.astype(canonical_dtype(data.dtype.newbyteorder("=")), copy=False)
+
+
+def read_stored(array: Any, selection: tuple) -> object:  # noqa: ANN401
+    """Return what zarr gives for a selection, in the stored byte order (:func:`read_selection`)."""
+    if _zarr_major() >= 3:
+        return _read_with_own_threads(array.async_array.getitem(selection))
+    return array[selection]
 
 
 def without_coalescing(image: NgffImage) -> NgffImage:
@@ -510,7 +514,7 @@ def _read_with_own_threads(coroutine: Coroutine[object, object, object]) -> obje
     the codecs' decodes in a pool of worker threads shared by every read
     (``asyncio.to_thread``). A worker still refers to the call it ran (its arguments and its
     result: a chunk's compressed bytes, its decoded bytes) after the awaiting coroutine has
-    gone on, until the worker takes its next call. When the CPU is busy a worker can be held
+    gone on, until the worker thread is scheduled again. When the CPU is busy a worker can be held
     there while the reads go on, so buffers of a read that has returned are still alive while
     the next one decodes; how many depends on the scheduler and the pool's size, so no
     estimate made before a read bounds them. Here the read runs on a private event loop in

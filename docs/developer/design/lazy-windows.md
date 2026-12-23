@@ -187,7 +187,7 @@ merge.
 
 **zarr 3's threads** (#354). zarr 3 reads a chunk's file and decodes it in a pool of worker
 threads shared by every read. A worker keeps the call it ran (a chunk's compressed bytes and its
-decoded bytes) until it takes its next call, and when the CPU is busy the scheduler can hold it
+decoded bytes) until the thread is scheduled again, and when the CPU is busy the scheduler can hold it
 there while the reads go on. Then buffers of a read that has returned are still alive while the
 next one decodes, and how many depends on the scheduler and the pool's size: no estimate made
 before a read bounds them. With 1 MiB chunks (`float32` 3×1024², chunks (1, 512, 512)) the peak

@@ -35,6 +35,7 @@ import logging
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import ExitStack
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -50,6 +51,7 @@ from .mask_conversion_ids import (
     _check_case_collision,
     _check_output_id,
     _check_representation,
+    class_mask,
 )
 from .mask_lineage import (
     LINE_KEYS,
@@ -333,11 +335,10 @@ class ConversionInputs:
             )
         relative = self._output_target(source, output_mask_id, BINARY_TO_INSTANCES)
         pixels = self._read_source(source, memory_limit)
-        labels = _per_plane(
-            pixels, source.mask.axes, lambda plane: label_binary(plane, name=source.mask.path)
-        )
+        label = partial(label_binary, name=source.mask.path)
+        labels = _per_plane(pixels, source.mask.axes, label)
         record = self._record(source, pixels, output_mask_id, relative, labels, None)
-        outputs = self._publish(BINARY_TO_INSTANCES, [(relative, labels, record)])
+        outputs = self._publish(BINARY_TO_INSTANCES, [(relative, lambda: labels, record)])
         return MaskConversionResult(
             BINARY_TO_INSTANCES, source.image, mask_id, source.mask.path, "instances", outputs
         )
@@ -389,10 +390,9 @@ class ConversionInputs:
         for value in (int(v) for v in np.unique(pixels) if v != 0):
             output_id = f"{output_prefix}_class{value}"
             relative = self._output_target(source, output_id, CLASSES_TO_BINARY)
-            binary = (pixels == value).astype(np.uint8)
-            planned.append(
-                (relative, binary, self._record(source, pixels, output_id, relative, binary, value))
-            )
+            make = partial(class_mask, pixels, value)  # made again to write it (#385)
+            record = self._record(source, pixels, output_id, relative, make(), value)
+            planned.append((relative, make, record))
         outputs = self._publish(CLASSES_TO_BINARY, planned)
         return MaskConversionResult(
             CLASSES_TO_BINARY,
@@ -494,9 +494,9 @@ class ConversionInputs:
     def _publish(self, operation: str, planned: list) -> tuple[ConvertedMask, ...]:
         """Publish each planned output in order, reusing the ones already published.
 
-        Every collision is refused before the first output is written. The whole publication
-        holds the write lock of each output mask type (``<masks>/<type>/.segmentation_write
-        .lock``, the Cellpose writer's, #382): another writer holding one is refused at once,
+        Every collision is refused before the first output is written, and each output's pixels
+        are made when it is written. The whole publication holds the write lock of each output
+        mask type (the Cellpose writer's, #382): another writer holding one is refused at once,
         naming it, so two writers never read and rewrite one lineage file together. A type
         folder made for its lock is removed again when nothing was published in it.
         """
@@ -520,11 +520,11 @@ class ConversionInputs:
         """Publish the planned outputs, the type locks held (:meth:`_publish`)."""
         reused = [self._published_before(relative, record) for relative, _, record in planned]
         outputs = []
-        for (relative, pixels, record), line in zip(planned, reused, strict=True):
+        for (relative, make, record), line in zip(planned, reused, strict=True):
             output_id = record["output"]["mask_id"]
             if line is None:
                 roll_back_pending(self.masks_root, relative)
-                publish_output(self.masks_root, relative, pixels, record)
+                publish_output(self.masks_root, relative, make(), record)
                 text = published_lines(self.masks_root, self.masks_root / output_id)[-1].text
             else:
                 text = line.text

@@ -29,6 +29,7 @@ from ..zarr_input import (
     NgffImage,
     ZarrUnavailableError,
     is_zarr_name,
+    read_stored,
 )
 from .header import (
     MaskDamagedError,
@@ -446,7 +447,7 @@ def _read_zarr_plane(
     itemsize = np.dtype(array.dtype).itemsize
     if not _deep(labels) or READ_FACTOR * _chunks_decoded(labels) * itemsize <= memory_limit:
         with _naming(mask), reading_pixels(array, selection):
-            return np.asarray(array[selection])
+            return np.asarray(read_stored(array, selection))
     parts = zarr_parts(labels, mask, Path(mask.path))
     needed = parts.memory_beside()
     if needed > memory_limit:
