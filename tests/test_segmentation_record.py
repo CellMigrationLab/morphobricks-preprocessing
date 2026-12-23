@@ -67,7 +67,7 @@ def test_the_record_round_trips_through_its_file(tmp_path):
     path = write_record(tmp_path, "Cells", first)
     assert path == tmp_path / "Cells" / RECORD_FILENAME
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["record_version"] == 1 and [b["batch_id"] for b in data["batches"]] == [
+    assert data["record_version"] == 2 and [b["batch_id"] for b in data["batches"]] == [
         first.batch_id
     ]
     original = SegmentationRecord("Cells", (first,))
@@ -161,7 +161,7 @@ def test_the_same_batch_id_in_a_file_twice_is_refused(tmp_path):
 
 def test_an_unknown_record_version_is_refused(tmp_path):
     path = write_record(tmp_path, "Cells", batch())
-    for version in (2, 0, "1", True, None):
+    for version in (3, 0, "2", True, None):
         data = json.loads(path.read_text(encoding="utf-8"))
         data["record_version"] = version
         path.write_text(json.dumps(data), encoding="utf-8")
@@ -326,3 +326,28 @@ def test_two_batches_made_in_the_same_second_get_different_ids(tmp_path, monkeyp
     write_record(tmp_path, "Cells", batch(batch_id=first))
     write_record(tmp_path, "Cells", batch(batch_id=again, tool_version="9"))  # no ID clash
     assert [b.batch_id for b in read_record(tmp_path, "Cells").batches] == [first, again]
+
+
+def test_the_purpose_is_recorded_and_checked(tmp_path):
+    path = write_record(tmp_path, "Cells", batch(purpose="cells"))
+    assert json.loads(path.read_text(encoding="utf-8"))["batches"][0]["purpose"] == "cells"
+    assert read_record(tmp_path, "Cells").batches[0].purpose == "cells"
+    with pytest.raises(SegmentationError, match="purpose must be one of"):
+        batch(purpose="Cells")
+
+
+def test_a_record_of_version_1_is_read_and_kept_when_a_batch_is_added(tmp_path):
+    """Version 1 has no purpose: it reads as not stated, never as the type's name (#666)."""
+    old = SegmentationRecord("Cells", (batch(),)).to_dict()
+    old["record_version"] = 1
+    del old["batches"][0]["purpose"]
+    path = tmp_path / "Cells" / RECORD_FILENAME
+    path.parent.mkdir()
+    path.write_text(json.dumps(old), encoding="utf-8")
+    assert read_record(tmp_path, "Cells").batches == (batch(),)
+    write_record(tmp_path, "Cells", second(purpose="cells"))
+    assert [b.purpose for b in read_record(tmp_path, "Cells").batches] == [None, "cells"]
+    old["batches"][0]["purpose"] = "cells"  # not a key of version 1
+    path.write_text(json.dumps(old), encoding="utf-8")
+    with pytest.raises(SegmentationError, match="unknown purpose"):
+        read_record(tmp_path, "Cells")

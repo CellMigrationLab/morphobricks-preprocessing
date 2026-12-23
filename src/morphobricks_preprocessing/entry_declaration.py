@@ -105,7 +105,8 @@ class SettingDeclaration:
     representation
         For ``mask_ids``: the representation the masks must have, or None for any.
     required
-        ``"always"``, ``"never"``, or ``{"when": {"setting": key, "equals": value}}`` or
+        ``"always"``, ``"never"``, or ``{"when": {"setting": key, "equals": value}}``,
+        ``{"when": {"setting": key, "contains": value}}`` (a list setting has the value; #616) or
         ``{"when": {"folder": "rgb_units"}}`` (the folder has RGB units).
     affects_values
         True for a setting in the identity; False only for an execution setting proven
@@ -273,7 +274,7 @@ def _condition_ok(required: object) -> bool:
     when = required["when"]
     if not isinstance(when, Mapping):
         return False
-    return set(when) == {"setting", "equals"} or (
+    return set(when) in ({"setting", "equals"}, {"setting", "contains"}) or (
         set(when) == {"folder"} and when["folder"] in FOLDER_SOURCES
     )
 
@@ -323,7 +324,20 @@ def read_declaration(
     for key in sorted(declared):
         section, name = key.split(".", 1)
         settings[key] = _declared(brick, key, data[key], table.get(section, {}).get(name))
+    _check_contains(settings)
     return EntryDeclaration(brick, settings, table, _inventory(block, data))
+
+
+def _check_contains(settings: Mapping[str, SettingDeclaration]) -> None:
+    """Refuse a ``contains`` on anything but a declared list setting: it could never hold."""
+    for key, declared in settings.items():
+        when = declared.required["when"] if isinstance(declared.required, Mapping) else {}
+        of = settings.get(when.get("setting"))
+        if "contains" in when and (of is None or not of.type.startswith("list[")):
+            raise DeclarationError(
+                f"{key}: required when {when['setting']} contains a value, "
+                "but that is no declared list setting"
+            )
 
 
 def _inventory(block: object, data: Mapping) -> Mapping[str, InventoryItem]:

@@ -174,3 +174,32 @@ def test_a_mask_that_is_not_integer_or_not_the_panels_size_is_refused():
     with pytest.raises(OverlayRefused, match="not resampled"):
         mask_overlay_png(panel, labels[:10], BINARY)
     assert mask_overlay_png(panel, labels > 0, BINARY).startswith(b"\x89PNG")
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        np.array([[2**53, 2**53 + 1], [2**53 + 2, 2**53 + 3]], np.uint64),
+        np.array([[-(2**62), -(2**62) + 1], [-(2**62) + 2, -(2**62) + 3]], np.int64),
+        np.array([[1e6, 1e6 + 0.01], [1e6 + 0.02, 1e6 + 0.03]], np.float64),
+        np.array([[1e100, 2e100], [4e100, 8e100]], np.float64),
+        np.array([[5e307, 1e308], [1.2e308, 1.7e308]], np.float64),
+    ],
+    ids=["uint64", "int64", "close floats", "beyond float32", "near the float64 limit"],
+)
+def test_values_float32_cannot_tell_apart_are_not_called_flat(values):
+    """The label says flat only when every finite value of the image is the same (#427)."""
+    panel = display_panel(values)
+    assert panel.kind == NORMAL and "flat" not in panel.note
+    shades = panel.pixels.ravel().tolist()
+    assert shades == sorted(set(shades)) and shades[0] == 0 and shades[-1] == 255
+    same = display_panel(np.full((2, 2), values[0, 1]))
+    assert same.kind == FLAT and (same.pixels == 128).all()
+
+
+def test_a_detail_of_such_an_image_keeps_its_contrast_and_its_non_finite_pixels():
+    values = np.array([[1e6, 1e6 + 0.01], [1e6 + 0.03, np.nan]])
+    panel = display_panel(values)
+    assert panel.kind == NORMAL and panel.nonfinite == 1 and "magenta" in panel.note
+    detail = display_panel(values[:, :1], (panel.low, panel.high))
+    assert abs(detail.pixels.astype(int) - panel.pixels[:, :1, 0].astype(int)).max() <= 1

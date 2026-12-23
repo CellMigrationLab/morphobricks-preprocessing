@@ -780,7 +780,8 @@ planes are read and written in blocks within `--memory-limit`.
   dimension cannot say how the pages split, and nothing guesses it. Save it again with its
   dimensions (for example as a hyperstack in Fiji, which writes ImageJ metadata naming them),
   then check it again.
-- Images of 64-bit integers cannot be saved as OME-TIFF (`cannot_convert_pixel_type`).
+- Images of 64-bit integers cannot be saved as OME-TIFF (`cannot_convert_pixel_type`); OME-Zarr
+  (`--store ome-zarr`) keeps them as they are.
 - Images whose planes cannot be read within the memory limit, and a folder without the space for
   the copies, are refused before anything is written. An original that changes while `convert`
   reads its metadata is refused (`source_changed_during_check`); convert again once nothing

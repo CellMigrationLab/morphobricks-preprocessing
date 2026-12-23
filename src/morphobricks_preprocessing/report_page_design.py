@@ -21,6 +21,7 @@ from .manifest_volume import VOLUME
 from .report_kit import esc
 from .report_page_data import calibrated
 from .report_page_model import PageInputs, Picture, scrub
+from .report_page_svg import number
 from .validation import plural
 
 NOTE_CODES = frozenset(
@@ -334,12 +335,38 @@ def _scale_bar(across: float | None) -> str:
     return f'<span class="scale" style="width:{100 * length / across:.2f}%">{text}</span>'
 
 
+def _channel_names(channels: Sequence[str]) -> str:
+    """Return the channels' names laid over a picture, each colour in words (#718).
+
+    A colour image, whose channels are its red, green and blue, is only called one. The names take
+    one line, cut with "..." when longer than the picture is wide; hovering shows them whole.
+    """
+    if len(channels) != 3:
+        text = ", ".join(channels)
+    elif tuple(channels) == ("R", "G", "B"):
+        text = "colour image"
+    else:
+        red, green, blue = channels
+        text = f"red: {red} · green: {green} · blue: {blue}"
+    return f'<span class="channel" title="{esc(text)}">{esc(text)}</span>'
+
+
+def _shown_range(picture: Picture) -> str:
+    """Return the values drawn black and white, for the caption; empty when not known."""
+    if picture.low is None or picture.high is None:
+        return ""
+    return f"grey range {number(picture.low)} to {number(picture.high)}"
+
+
 def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool = False) -> str:
     """Return one picture with its caption, or why it is not shown; empty without a picture."""
     if picture is None:
         return ""
     name = picture.shot.path.rsplit("/", 1)[-1]
-    lines = [name, *(p for p in (picture.plane, note, picture.note) if p)]
+    scale = _scale_bar(picture.across)
+    no_scale = "" if scale or picture.png is None else "no scale bar: pixel size not known"
+    told = (picture.plane, note, _shown_range(picture), no_scale, picture.note)
+    lines = [name, *(p for p in told if p)]
     caption = f"<strong>{esc(title)}</strong><br>{esc(' · '.join(lines))}"
     if picture.png is None:
         return (
@@ -356,7 +383,7 @@ def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool 
     return (
         f'<figure class="shown{" hot" if hot else ""}"><span class="view">'
         f'<img src="data:image/png;base64,{data}" alt="{esc(label)}" loading="lazy">'
-        f"{_scale_bar(picture.across)}</span><figcaption>{caption}</figcaption></figure>"
+        f"{_channel_names(picture.shot.channels)}{scale}</span><figcaption>{caption}</figcaption></figure>"
     )
 
 

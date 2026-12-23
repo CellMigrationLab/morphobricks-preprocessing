@@ -42,7 +42,13 @@ from .mask_scan_windows import MASK_STEP_MEMORY, MaskStepMemoryRefused
 from .masks.header import first_series, open_tiff, reading_header
 from .open_checks import Checking
 from .run.lock import OutputLockedError
-from .run.mask_step import MaskStep, MaskStepResult, describe_masks, prepare_mask_step
+from .run.mask_step import (
+    MaskStep,
+    MaskStepResult,
+    describe_masks,
+    prepare_mask_step,
+    recorded_masks,
+)
 from .validation import ValidationIssue, error, has_errors
 
 NO_MASKS = "no_masks_found"
@@ -184,16 +190,31 @@ def _first_mask(folder: Path, mask_type: str) -> Path | None:
 def no_masks_text(step: MaskStep) -> str:
     """Return why the mask check found no masks, and what to do (#863).
 
-    A mask type may be declared while the last complete run used no masks: that run is repeated
-    with the masks, since only a run records them.
+    With a mask type declared: the folder searched is named, to be checked. Only without one is
+    the last run named, and as what it recorded, since only a run records the masks.
     """
     declared = declared_types(step.output_folder) if step.output_folder is not None else ()
     if declared:
+        found = f"No masks were found, but the description declares {', '.join(declared)}."
+        if step.masks.folder is not None:
+            return (
+                f"{found} The folder searched is {step.masks.folder}. Check that it is the masks "
+                "folder itself, not one above or below it, and that it still holds the masks; "
+                "then repeat this check, with --masks FOLDER when it is another folder."
+            )
+        run = recorded_masks(step.output_folder)
+        if run is not None and run.mask_types:  # label images inside OME-Zarr images
+            return (
+                f"{found} The last complete preprocessing run recorded masks of "
+                f"{', '.join(run.mask_types)} inside the images. Check that the images still hold "
+                "them, then repeat this check."
+            )
+        last = "No complete preprocessing run was found"
+        if run is not None:
+            last = "The last complete preprocessing run used no masks"
         return (
-            f"No masks were found, but the description declares {', '.join(declared)}. The last "
-            "complete preprocessing run used no such masks (a run that was stopped does not "
-            "count). Run preprocessing again with --masks FOLDER, let it finish, then repeat this "
-            "check."
+            f"{found} {last} (a run that was stopped does not count). Run preprocessing with "
+            "--masks FOLDER, let it finish, then repeat this check."
         )
     return (
         "No masks were found. If you have external masks, declare them (declare-masks), run "
