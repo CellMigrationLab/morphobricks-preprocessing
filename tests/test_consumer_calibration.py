@@ -32,6 +32,7 @@ from morphobricks_preprocessing.consumer_check import _spatial
 from morphobricks_preprocessing.consumer_request import ConsumerRequest
 from morphobricks_preprocessing.consumer_rules import ImageFacts, offences
 from morphobricks_preprocessing.manifest_checks import uncalibrated_text
+from morphobricks_preprocessing.manifest_versions import MANIFEST_VERSION
 from morphobricks_preprocessing.recorded_sizes import RecordedSize
 from morphobricks_preprocessing.report import format_issues
 from morphobricks_preprocessing.run import pipeline
@@ -287,7 +288,7 @@ def test_vc10_the_guard_of_volumes_and_mixed_runs(support, mixed, refused):
         )
 
     inputs = SimpleNamespace(
-        manifest=SimpleNamespace(manifest_version="7"),
+        manifest=SimpleNamespace(manifest_version=MANIFEST_VERSION),
         fovs=lambda: (fov("v", 5), fov("p", 1)),
         _facts=lambda fov: (),
     )

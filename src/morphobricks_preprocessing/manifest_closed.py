@@ -1,4 +1,4 @@
-"""A version 7 run manifest is closed: nothing unknown, nothing missing (Spec ADR 0010 VC15).
+"""A version 8 or 7 run manifest is closed: nothing unknown, nothing missing (Spec ADR 0010 VC15).
 
 A published manifest version names one field set and is never extended, so a key this version
 does not write is refused instead of ignored, at every level. The rule is the writer's own: the
@@ -26,7 +26,7 @@ from morphobricks_normalization.ranges import HistogramSettings, RangeCheck
 from .description_rules import REPRESENTATIONS
 from .image_qc import QC_VERSION, qc_settings
 from .inventory import INVENTORY_KEY
-from .manifest_versions import RERUN
+from .manifest_versions import CONTENT_KEY, MANIFEST_VERSION, RERUN
 from .records_file import check_records, encode_record
 
 _OWN_RANGE_KEYS = ("relative_path", "plane_id", "channel")
@@ -111,7 +111,7 @@ def recorded_small_copies(value: object) -> None:
 
 
 def closed_problem(recorded: Mapping, written: Mapping) -> str | None:
-    """Return why a version 7 manifest is not closed, with the fix, or None when it is.
+    """Return why a version 8 or 7 manifest is not closed, with the fix, or None when it is.
 
     Parameters
     ----------
@@ -161,7 +161,7 @@ def _unknown(where: str) -> tuple[str, str, str]:
 
 
 def _missing(where: str) -> tuple[str, str, str]:
-    return where, "has no {}, which every version 7 manifest records", RERUN
+    return where, "has no {}, which every manifest of its version records", RERUN
 
 
 def _keys(found: Mapping, known: frozenset[str], where: str) -> Iterator[tuple[str, str, str]]:
@@ -214,7 +214,10 @@ def _kept(data: Mapping) -> Iterator[tuple[str, str, str]]:
         yield from _shape(masks, MASKS, "masks")
         if any(type(name) is not str for name in masks["types"]):
             yield "masks.types", _wrong(masks["types"], "not a list of names"), RERUN
-        yield from _mask_files(masks["files"], MASK_FILE, "masks.files")
+        # Version 8 (#609): each mask's content SHA-256, exactly when the run verified content.
+        hashed = data["settings"]["verify_content"] and data["manifest_version"] == MANIFEST_VERSION
+        keys = {**MASK_FILE, CONTENT_KEY: str} if hashed else MASK_FILE
+        yield from _mask_files(masks["files"], keys, "masks.files")
     described = data["experiment_description"]
     for name, state in sorted(described["masks"].items()):
         where = f"experiment_description.masks.{name}"

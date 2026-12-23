@@ -27,7 +27,7 @@ from .manifest_fields import (
     recorded_raw_names,
     recorded_roles,
 )
-from .manifest_versions import CONTENT_KEY, MANIFEST_VERSION
+from .manifest_versions import CLOSED_VERSIONS, CONTENT_KEY, MANIFEST_VERSION
 from .manifest_volume import (
     VOLUME,
     Acquisition,
@@ -303,7 +303,7 @@ def file_from_data(data: dict, version: str = MANIFEST_VERSION) -> FileEntry:
     roles = recorded_roles(data["roles"], str(data["axes"]))
     channel_ids = recorded_channel_ids(data.get(CHANNEL_IDS_KEY), path)
     found = None
-    if version == MANIFEST_VERSION:
+    if version in CLOSED_VERSIONS:
         found = acquisition(data["shape"], roles)
         check_entry_sizes(path, data, found, channel_ids)
     return FileEntry(

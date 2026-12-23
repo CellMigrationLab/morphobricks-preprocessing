@@ -38,7 +38,7 @@ def clean(tmp_path):
     return make_clean_run(tmp_path / "run", axes="YX", shape=(16, 20), mask_types=("Cells",))
 
 
-def _publish_newer(output, version="8"):
+def _publish_newer(output, version="9"):
     """Write the run manifest as a newer preprocessing's run would (a later manifest_version)."""
     path = output / MANIFEST_FILENAME
     data = json.loads(path.read_text(encoding="utf-8"))

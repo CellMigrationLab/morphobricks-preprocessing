@@ -250,8 +250,9 @@ def zarr_read_work(result_nbytes: int, pieces: int, piece_nbytes: int, measured:
     that turns the result to native byte order or to Y before X; never two at once. With a
     histogram (a run's planes and blocks), the chunks are counted once, as before #569: those
     estimates also count the binning's arrays, which are not alive during the read and are larger
-    than what the read holds beyond that term (measured 0.29 to 0.59 of the estimate, #529), and
-    their block shapes set the image QC values (contract §19). A read only also counts
+    than what the read holds beyond that term (measured 0.29 to 0.59 of the estimate, #529; a
+    block smaller than its chunks counts its read apart, :func:`.plane_memory.block_memory`,
+    #721), and their block shapes set the image QC values (contract §19). A read only also counts
     :data:`ZARR_OPEN_BYTES`, as a window does: what zarr reads hold whatever their size.
     """
     if measured:

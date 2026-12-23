@@ -46,6 +46,7 @@ from ..design import DesignTable
 from ..design_derive import derive_design
 from ..image_type import declared_image_type
 from ..lab_links import LabLinks, repeat_code_issues
+from ..mask_record import without_content
 from ..mask_representation import NOT_CHECKED, file_status, read_checked
 from ..physical_check import PhysicalReport, check_physical
 from ..required_description import description_required_issue
@@ -360,7 +361,7 @@ def mask_records(
         The number of images of the run.
     """
     table = read_checked(output)
-    recorded = (masks or {}).get("files", ())
+    recorded = () if masks is None else without_content(masks)["files"]  # once, in ``masks``
     out: dict[str, dict] = {}
     for mask_id, mask in sorted(description.masks.items()):
         files = []

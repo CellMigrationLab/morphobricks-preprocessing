@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import os
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 
@@ -35,7 +35,7 @@ from .conversion_record import RECORD_FILENAME, RECORD_VERSION
 from .image_qc import QC_VERSION
 from .image_qc_table import ImageQcFormatError, QcRow, coverage_problem, read_image_qc
 from .manifest import FileEntry, RunManifest, file_sha256
-from .manifest_versions import MANIFEST_VERSION, is_later
+from .manifest_versions import CLOSED_VERSIONS, CONTENT_KEY, is_later
 from .run.generation import published_path
 from .run_folder_errors import (
     run_folder_content_not_recorded,
@@ -44,7 +44,7 @@ from .run_folder_errors import (
     run_folder_version,
 )
 from .run_inputs_error import RunInputsError
-from .source_content import stale_reasons
+from .source_content import changed_reason, stale_reasons
 
 if TYPE_CHECKING:
     from .run_inputs import RunInputs
@@ -75,13 +75,13 @@ QC_NEWER = (
 def check_image_qc(inputs: Opened) -> Opened:
     """Return a run read, refused when its image QC table is gone, changed or incomplete.
 
-    Version 7 only (Spec ADR 0010 VC3): missing rows are never read as images without a problem
-    (P90). An older run opens as before: its table is not looked at. A table of another
+    Versions 8 and 7 only (Spec ADR 0010 VC3): missing rows are never read as images without a
+    problem (P90). An older run opens as before: its table is not looked at. A table of another
     ``qc_version`` must be the file the run wrote, but its rows are not read: this version does
     not know them, and an update must not make a good run unreadable.
     """
     manifest = inputs.manifest
-    if manifest.manifest_version == MANIFEST_VERSION and manifest.image_qc is not None:
+    if manifest.manifest_version in CLOSED_VERSIONS and manifest.image_qc is not None:
         if manifest.image_qc["qc_version"] == QC_VERSION:
             read_run_image_qc(inputs.output_folder, manifest, inputs._records)
         else:
@@ -220,6 +220,21 @@ def refuse_stale_images(
     paths = sorted(entry.relative_path for entry in changed)
     reasons = stale_reasons(changed, root, memo) if verify else "fingerprint"
     raise run_folder_stale(paths, reasons)
+
+
+def refuse_stale_masks(
+    changed: Sequence[Mapping], where: Callable[[Mapping], Path | None], verify: bool
+) -> None:
+    """Refuse masks whose fingerprint differs, with each one's reason, as for images (#609).
+
+    With ``verify`` (the open verifies content) these masks, and only these, are hashed, when
+    the run recorded their content (manifest version 8).
+    """
+    reasons = {}
+    for mask in changed:
+        path = where(mask) if verify else None
+        reasons[mask["path"]] = changed_reason(mask.get(CONTENT_KEY), path)
+    raise run_folder_stale(sorted(reasons), reasons)
 
 
 def check_table_version(output: Path, manifest: RunManifest) -> None:

@@ -21,6 +21,7 @@ from morphobricks_preprocessing import (
     preflight,
     read_conversion_record,
 )
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.conversion_record import PROJECTED
 from morphobricks_preprocessing.projection import SCRATCH_BYTES
 from test_convert_run import codes
@@ -376,6 +377,18 @@ def test_a_mask_of_unknown_axes_with_more_than_yx_is_refused_not_guessed(tmp_pat
                                 masks_folder=masks)  # fmt: skip
     assert codes(result.issues) == ["projection_masks_axes_unknown"] and not result.written
 
+    # #863: the user states them, as for run. Z: a warning; T: no depth slice; wrong: refused.
+    def stated(roles, folder, kind="Nuclei"):
+        found = convert_experiment(exp, ZCYX, tmp_path / folder, projection=Projection("max"),
+                                   masks_folder=masks, mask_axes={kind: roles})  # fmt: skip
+        return codes(found.issues), found.written
+
+    assert stated("ZYX", "z") == (["projection_masks_3d"], True)
+    assert stated("TYX", "t") == ([], True)
+    assert stated("ZZX", "bad") == (["invalid_mask_axes"], False)
+    refused, written = stated("ZYX", "other", kind="Cells")
+    assert set(refused) == {"invalid_mask_axes", "projection_masks_axes_unknown"} and not written
+
 
 def test_2d_masks_pair_with_the_projected_images(tmp_path):
     exp, masks, copies = tmp_path / "exp", tmp_path / "masks", tmp_path / "copies"
@@ -540,3 +553,16 @@ def test_the_source_content_is_checked_again_after_the_projection(tmp_path, monk
     assert (
         not [p for p in os.listdir(copies) if p.endswith(".partial")] if copies.exists() else True
     )
+
+
+def test_the_command_takes_the_axes_of_the_masks_only_with_a_projection(tmp_path, capsys):
+    exp, masks = tmp_path / "exp", tmp_path / "masks"
+    stack_experiment(exp, names=NAMES[:1])
+    path = masks / "Nuclei" / "ctrl" / "r1" / "a.tif"
+    path.parent.mkdir(parents=True)
+    tifffile.imwrite(path, np.zeros((3, 8, 9), np.uint16), photometric="minisblack", metadata=None)
+    convert = ["convert", str(exp), "--to", str(tmp_path / "c"), "--axes", "ZCYX"]
+    convert += ["--masks", str(masks), "--mask-axes", "Nuclei=ZYX"]
+    assert main(convert) == 2 and "--mask-axes needs --project" in capsys.readouterr().err
+    assert main([*convert, "--project", "max"]) == 0, capsys.readouterr().out
+    assert main([*convert, "--project", "max", "--mask-axes", "Nuclei"]) == 1

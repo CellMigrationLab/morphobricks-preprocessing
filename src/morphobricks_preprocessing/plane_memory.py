@@ -5,8 +5,10 @@ Two kinds of plan:
 - **A run's** (with a histogram and image QC: ``binning.histogram``). The binning's arrays are
   counted with the pixels, although they are not alive while a piece is decoded; they are larger
   than what the decode holds beyond the terms counted (:func:`block_memory`), so the peak stays
-  under the plan. These plans choose a run's blocks, and the blocks set the last bits of the
-  image QC values (contract §19), so they do not change.
+  under the plan. Not so for a block of an OME-Zarr chunk much larger than it, whose read, each
+  chunk held stored and decoded, is then counted by itself (#721; owner, 23 December 2026).
+  These plans choose a run's blocks, and the blocks set the last bits of the image QC values
+  (contract §19), so they change only when a plan is wrong.
 - **A read only** (``measure=False``, and the blocks of a reduced preview, #798). Nothing hides
   what the read holds, so everything is counted: the block and the block before it, which the
   caller still holds while the next is read; the open file's header; one piece's stored bytes
@@ -81,15 +83,21 @@ def block_memory(
 ) -> int:
     """Return the working memory of one block of ``rows`` x ``cols`` stored pixels."""
     block = rows * cols * layout.dtype.itemsize
-    memory = block + binning.finished(layout.dtype, layout.channel_count)
-    memory += binning.memory(rows, cols, layout.dtype, plane_cols=layout.shape[blocking.cols])
+    held = block + binning.finished(layout.dtype, layout.channel_count)
+    memory = held + binning.memory(rows, cols, layout.dtype, plane_cols=layout.shape[blocking.cols])
     unit_rows, unit_cols = blocking.unit
     if blocking.kind == "zarr":
         # zarr decodes every chunk the block touches; the block before it is still held (#569).
         bands = math.ceil(rows / unit_rows) if rows >= unit_rows else 1
         chunks, size = bands * math.ceil(cols / unit_cols), blocking.piece_nbytes
-        read = window_memory.zarr_read_work(block, chunks, size, binning.histogram)
-        return memory + block + read
+        if not binning.histogram:
+            return memory + block + window_memory.zarr_read_work(block, chunks, size, False)
+        # The read, which holds each chunk stored and decoded, then the binning: the larger (#721).
+        # What zarr holds whatever the size counts up to the chunks' own size: a plane of a few
+        # kilobytes would otherwise cost more in blocks than whole.
+        decoded = chunks * size
+        read = 2 * decoded + block + min(window_memory.ZARR_OPEN_BYTES, decoded)
+        return max(held + block + read, memory + block + decoded)
     if binning.histogram:
         return memory + tiff_piece_memory(blocking, rows)
     if blocking.partial_rows:

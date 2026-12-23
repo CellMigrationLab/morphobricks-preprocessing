@@ -38,6 +38,7 @@ from description_tree import MAPPING
 from morphobricks_preprocessing import Request, RunInputs
 from morphobricks_preprocessing.channel_plan import missing_from_repeats
 from morphobricks_preprocessing.description import description_from_bytes
+from morphobricks_preprocessing.manifest_versions import MANIFEST_VERSION
 from morphobricks_preprocessing.report import group_summaries
 from morphobricks_preprocessing.testing_described import unit_folder
 from spec_pin import fixtures
@@ -165,7 +166,7 @@ def test_the_extra_stain_is_blank_never_zero_where_it_was_not_acquired(extra_run
 def test_the_manifest_records_each_image_s_channels_and_the_coverage(extra_run):
     result, _, _ = extra_run
     manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
-    assert manifest["manifest_version"] == "7" and manifest["schema_version"] == "6"
+    assert manifest["manifest_version"] == MANIFEST_VERSION and manifest["schema_version"] == "6"
     by_image = {entry["relative_path"]: entry["channel_ids"] for entry in manifest["files"]}
     assert by_image["Control/Biological_repeat_2/img0.tif"] == ["DNA", "ACTIN", "TUB", "EXTRA"]
     assert by_image["Treated/Biological_repeat_3/img1.tif"] == ["DNA", "ACTIN", "TUB"]

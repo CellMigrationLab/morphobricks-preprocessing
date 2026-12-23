@@ -63,7 +63,7 @@ from .conversion_record import (
     read_record,
     write_record,
 )
-from .conversion_reuse import compare, links_below
+from .conversion_reuse import compare, earlier_copies, links_below
 from .conversion_write import (
     IN_USE,
     OWNED,
@@ -156,6 +156,7 @@ class ConversionOptions(TypedDict, total=False):
     memory_limit: int
     progress: Callable[[int, int, str], None] | None
     masks_folder: str | os.PathLike | None
+    mask_axes: Mapping[str, str] | None
     projection: Projection | None
     store: str
 
@@ -201,6 +202,10 @@ def convert_experiment(
         slices (the warning ``projection_masks_3d``: they are not carried) and for masks of
         the images to project that could not be looked at, which stop the projection
         (``projection_masks_unverified``).
+    mask_axes
+        With ``projection``: the axes of mask types whose files do not name them, as the run
+        takes them (``{"Cells": "ZYX"}``); without them such masks stop the projection
+        (``projection_masks_axes_unknown``).
     projection
         Write every image as a 2-D projection of its Z-stack (:class:`.projection.Projection`:
         a method, no default, and an optional slice range for the whole experiment) instead
@@ -247,6 +252,7 @@ def convert_experiment(
         memory_limit,
         projection=projection,
         masks_folder=masks_folder,
+        mask_axes=options.get("mask_axes"),
         store=store,
     )
     if has_errors(issues):
@@ -288,6 +294,14 @@ class _Options:
     holder: LockHolder
     projection: Projection | None = None
 
+    def recorded_in(self, record: ConversionRecord) -> bool:
+        """Return True when ``record`` was written with these options."""
+        return (record.mapping, record.missing_as_singleton, record.projection) == (
+            self.mapping,
+            self.missing_as_singleton,
+            self.projection,
+        )
+
 
 def _locked_conversion(
     root: Path,
@@ -313,11 +327,7 @@ def _locked_conversion(
         earlier = read_record(dest)
     except ConversionRecordError as exc:
         return ConversionResult(dest, False, (record_issue(exc, dest),))
-    reused, to_write, refusal = compare(root, dest, planned, earlier)
-    if refusal is not None and earlier is not None and earlier[0].projection != options.projection:
-        refusal = projection_differs_issue(
-            dest, refusal.paths, earlier[0].projection, options.projection
-        )
+    reused, to_write, refusal = _compared(root, dest, planned, earlier, options)
     owned = [work.path.name for work in leftovers if work.state == OWNED]
     if refusal is not None and refusal.code == "copy_folder_not_empty" and owned:
         # killed while moving its copies into place (#482)
@@ -362,6 +372,33 @@ def _locked_conversion(
     )
 
 
+def _compared(
+    root: Path,
+    dest: Path,
+    planned: tuple[PlannedCopy, ...],
+    earlier: tuple[ConversionRecord, str] | None,
+    options: _Options,
+) -> tuple[list[CopyEntry], list[PlannedCopy], ValidationIssue | None]:
+    """Return the copies kept, those to write, and the refusal, as :func:`.compare` does.
+
+    A copy folder an earlier version wrote is kept whole with its record (#856); another
+    projection is named in the refusal.
+    """
+    reused, to_write, refusal = compare(root, dest, planned, earlier)
+    if refusal is None or earlier is None:
+        return reused, to_write, refusal
+    record = earlier[0]
+    if record.projection != options.projection:
+        refusal = projection_differs_issue(
+            dest, refusal.paths, record.projection, options.projection
+        )
+    elif options.recorded_in(record):
+        kept = earlier_copies(root, dest, planned, record)
+        if kept is not None:
+            return kept, [], None
+    return reused, to_write, refusal
+
+
 def _publish_record(
     root: Path,
     dest: Path,
@@ -376,13 +413,7 @@ def _publish_record(
     """
     if earlier is not None:
         old, sha256 = earlier
-        same = (old.files, old.mapping, old.missing_as_singleton, old.projection) == (
-            tuple(files),
-            options.mapping,
-            options.missing_as_singleton,
-            options.projection,
-        )
-        if same:
+        if old.files == tuple(files) and options.recorded_in(old):
             return sha256
     record = ConversionRecord(
         source_root=root.as_posix(),
