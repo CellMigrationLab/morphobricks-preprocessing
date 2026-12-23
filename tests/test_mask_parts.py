@@ -273,7 +273,9 @@ def chunk_reads(monkeypatch):
     return seen
 
 
-def test_chunks_of_many_slices_are_read_one_at_a_time_over_the_limit(tmp_path, chunk_reads):
+def test_chunks_of_many_slices_are_read_one_at_a_time_over_the_limit(
+    tmp_path, chunk_reads, monkeypatch
+):
     data = _labels("ZYX", side=(500, 500))
     mask = _label_image(tmp_path, data, (4, 128, 128))
     limit = 4 * 2 * 4 * (512 * 512) - 1  # one byte under 4 times every chunk the plane crosses
@@ -289,9 +291,14 @@ def test_chunks_of_many_slices_are_read_one_at_a_time_over_the_limit(tmp_path, c
             (row.stop - row.start) <= 128 >= (col.stop - col.start) for _, row, col in chunk_reads
         )
     chunk_reads.clear()
+    whole = []
+    stored = read_module.read_stored
+    monkeypatch.setattr(read_module, "read_stored", lambda a, s: whole.append(s) or stored(a, s))
     with decoder_spy() as calls:
-        read_mask(mask, None, tmp_path, z=1, memory_limit=limit + 1)
-    assert not chunk_reads and calls.counts == {"zarr.Array.__getitem__": 1}  # as before
+        plane = read_mask(mask, None, tmp_path, z=1, memory_limit=limit + 1)
+    np.testing.assert_array_equal(plane, data[1])
+    # One read of the whole plane, as before (the spy sees it only with zarr 2, see above).
+    assert not chunk_reads and len(whole) == 1 and calls.total in (0, 1)
 
 
 def test_one_chunk_of_every_slice_is_refused_over_the_limit(tmp_path, chunk_reads):

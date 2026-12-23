@@ -178,6 +178,7 @@ class Thumbnails:
         """Read the plane at native pixels (not cached) and return the thumbnail and crop."""
         mapping = confirmed_mapping(self.review, image)
         has_c = mapping.index_of("C") is not None
+        factor = downscale_factor(self._planes[image][0], THUMBNAIL_SIDE)
         planes = []
         try:
             expected = checked_fingerprint(self.bound, image)
@@ -190,16 +191,20 @@ class Thumbnails:
                     z=where[0],
                     c=c if has_c else None,
                     t=where[1],
-                    memory_limit=self.memory_limit,
+                    # what the channels read before still hold counts towards the limit (#432)
+                    memory_limit=max(1, self.memory_limit - sum(p.nbytes for p in planes)),
                 )
                 if plane.reduced:
                     reason = "no 1:1 detail: a plane this large is read reduced"
-                    return no_crop(TilePictures(thumb.png, plane.step, note=thumb.note), reason)
-                planes.append(plane.pixels)
+                    return no_crop(TilePictures(thumb.png, factor, note=thumb.note), reason)
+                own = plane.pixels.base is None  # else it can keep the other channels alive
+                planes.append(plane.pixels if own else plane.pixels.copy())
             check_unchanged(self.root / image, expected, image)  # and after the read
             return tile_pictures(planes, colour, THUMBNAIL_SIDE)
         except READ_ERRORS as exc:
-            return no_crop(TilePictures(thumb.png, 1, note=thumb.note), f"no 1:1 detail: {exc}")
+            return no_crop(
+                TilePictures(thumb.png, factor, note=thumb.note), f"no 1:1 detail: {exc}"
+            )
 
     def plane(self, layout: UnitLayout) -> str:
         """Return which plane the pictures of this unit show ("depth slice 3, time point 0")."""
