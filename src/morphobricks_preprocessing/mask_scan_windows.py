@@ -15,7 +15,8 @@ headers and ``memory_limit`` only, and never changed after a refusal:
   the same issues and messages, the same report bytes. The bands' height is the largest whose
   plan, every mask of the image read at once, fits half the limit (:data:`BAND_SHARE`); the
   other half holds the running sums, which grow with the number of labels and are checked
-  after every band.
+  after every band. One row of a compressed TIFF mask's decoded strips or tiles is kept between
+  bands when that fits too, so that each is decoded once (:func:`_best_bands`, #672).
 
 A windowed image is refused with :class:`MaskStepMemoryRefused` (a ``ValueError``,
 ``mask_step_memory``), never read whole in its place: when its masks cannot be read by window
@@ -30,8 +31,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 
 import numpy as np
 
@@ -98,13 +100,15 @@ class ImageReads:
     """How an image's masks are read, decided from their headers before any pixel is read.
 
     ``rows`` is the bands' height of the windowed route (the plane's height on the whole-plane
-    route); ``estimate`` the plan's peak in bytes.
+    route); ``estimate`` the plan's peak in bytes; ``caches`` the decoded strips or tiles kept of
+    each mask between bands, in bytes (:func:`_best_bands`; none for a mask it leaves out).
     """
 
     route: str
     rows: int
     estimate: int
     memory_limit: int
+    caches: Mapping[str, int] = field(default_factory=dict)
 
 
 def whole_plane_estimate(masks: Mapping[str, MaskFile], *, decoded: Mapping[str, int]) -> int:
@@ -197,27 +201,62 @@ def plan_image(
         return ImageReads(WHOLE_PLANE, 0, whole, memory_limit)
     with _opened(image, masks, folder, root, memory_limit) as windows:
         width = _width(image, masks)
-        budget = memory_limit // BAND_SHARE
-
-        def estimate(rows: int) -> int:
-            reads = sum(w.plan((0, rows, 0, width)).memory_estimate for w in windows.values())
-            return reads + rows * width * B_BAND
-
         height = _yx(next(iter(masks.values())).axes, next(iter(masks.values())).shape)[0]
-        low, high = 1, height
-        if estimate(1) > budget:
-            needed = limit_text(min(whole, BAND_SHARE * estimate(1)))
+        budget = memory_limit // BAND_SHARE
+        one = _band_estimate(windows, 1, width, {})
+        if one > budget:
+            needed = limit_text(min(whole, BAND_SHARE * one))
             raise refuse(
                 image,
-                f"a band of one row needs about {format_bytes(estimate(1))}, over half the "
+                f"a band of one row needs about {format_bytes(one)}, over half the "
                 f"limit of {format_bytes(memory_limit)}",
                 advice=f": at least {needed}, and more is faster. The masks are "
                 "already read in parts; saving them in smaller tiles or chunks also helps",
             )
-        while low < high:  # the tallest band that fits
-            middle = (low + high + 1) // 2
-            low, high = (middle, high) if estimate(middle) <= budget else (low, middle - 1)
-        return ImageReads(WINDOWED, low, estimate(low), memory_limit)
+        rows, caches = _best_bands(windows, (height, width), budget)
+        estimate = _band_estimate(windows, rows, width, caches)
+        return ImageReads(WINDOWED, rows, estimate, memory_limit, caches)
+
+
+def _band_estimate(
+    windows: Mapping[str, MaskWindows], rows: int, width: int, caches: Mapping[str, int]
+) -> int:
+    """Return the peak of one band of ``rows`` rows of every mask, its reads and its sums."""
+    band = (0, rows, 0, width)
+    reads = (w.plan(band, cache_bytes=caches.get(n, 0)).memory_estimate for n, w in windows.items())
+    return sum(reads) + rows * width * B_BAND
+
+
+def _tallest(
+    windows: Mapping[str, MaskWindows], size: tuple[int, int], budget: int, caches: Mapping
+) -> int:
+    """Return the rows of the tallest band whose plan fits ``budget``; 0 when not one row does."""
+    low, high = 0, size[0]
+    while low < high:
+        middle = (low + high + 1) // 2
+        fits = _band_estimate(windows, middle, size[1], caches) <= budget
+        low, high = (middle, high) if fits else (low, middle - 1)
+    return low
+
+
+def _best_bands(
+    windows: Mapping[str, MaskWindows], size: tuple[int, int], budget: int
+) -> tuple[int, dict[str, int]]:
+    """Return the bands' height and the decoded pieces kept between them, within ``budget``.
+
+    A band shorter than a compressed TIFF mask's strips or tiles decodes each of them again for
+    every band that crosses it (#672). One row of them kept per mask is enough to decode each
+    once: that is taken when it leaves at least half the tallest band's rows. The bands never
+    change a result, only how often a piece is decoded.
+    """
+    rows = _tallest(windows, size, budget, {})
+    kept = {}
+    for name, window in windows.items():
+        unit, nbytes = window.piece_rows
+        if unit and rows < size[0] and rows % unit:
+            kept[name] = nbytes
+    with_kept = _tallest(windows, size, budget, kept) if kept else 0
+    return (with_kept, kept) if 2 * with_kept >= rows else (rows, {})
 
 
 def plan_reads(inventory: MaskInventory, root: Path, memory_limit: int) -> dict[str, ImageReads]:
@@ -246,15 +285,21 @@ def _width(image: str, masks: Mapping[str, MaskFile]) -> int:
 
 @contextmanager
 def _opened(
-    image: str, masks: Mapping[str, MaskFile], folder: Path | None, root: Path, limit: int
+    image: str,
+    masks: Mapping[str, MaskFile],
+    folder: Path | None,
+    root: Path,
+    limit: int,
+    caches: Mapping[str, int] = MappingProxyType({}),
 ) -> Iterator[dict[str, MaskWindows]]:
     """Open every mask of an image for window reads; refuse one that cannot be read so."""
     with ExitStack() as stack:
         try:
-            windows = {
-                name: stack.enter_context(open_mask_windows(m, folder, root, memory_limit=limit))
-                for name, m in masks.items()
-            }
+            windows = {}
+            for name, mask in masks.items():
+                memory = {"memory_limit": limit, "cache_bytes": caches.get(name, 0)}
+                opened = open_mask_windows(mask, folder, root, **memory)
+                windows[name] = stack.enter_context(opened)
         except PlaneReadError as exc:  # the storage cannot be read in parts (or not at all)
             raise refuse(image, f"its masks cannot be read by window ({exc})") from exc
         yield windows
@@ -265,7 +310,7 @@ def windowed_masks(
     image: str, masks: Mapping[str, MaskFile], folder: Path | None, root: Path, plan: ImageReads
 ) -> Iterator[WindowedPlanes]:
     """Open an image's masks for :meth:`WindowedPlanes.plane`, held open for all its planes."""
-    with _opened(image, masks, folder, root, plan.memory_limit) as windows:
+    with _opened(image, masks, folder, root, plan.memory_limit, plan.caches) as windows:
         yield WindowedPlanes(image, masks, windows, plan)
 
 

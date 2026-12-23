@@ -34,8 +34,10 @@ import numpy as np
 import tifffile
 
 from ..axes import AxisMapping
+from ..block_cache import BlockCache
 from ..plane_errors import PlaneReadError
 from ..planes import DEFAULT_MEMORY_LIMIT, _open
+from ..window_source import Cached
 from ..windows import (
     LEVEL,
     Bounds,
@@ -160,10 +162,29 @@ class MaskWindows:
     path: Path
     memory_limit: int
 
-    def plan(self, bounds: Bounds) -> WindowPlan:
-        """Return the plan of a window read of any plane, from the header (no pixel is read)."""
-        plan = _plan(self.source, bounds, (0,), self.memory_limit)
-        return replace(plan, channels=(), shape=plan.shape[1:])
+    @property
+    def piece_rows(self) -> tuple[int, int]:
+        """Return the height of a TIFF mask's strips or tiles and the bytes of one row of them.
+
+        ``(0, 0)`` when a cache would not help or is not used: uncompressed pixels, which are
+        read row by row, and OME-Zarr, whose chunks zarr reads together.
+        """
+        blocking, shape = self.source.layout.blocking, self.source.layout.shape
+        if blocking.kind != "tiff" or blocking.partial_rows or not blocking.rows_are_y:
+            return 0, 0
+        return blocking.unit[0], -(-shape[blocking.cols] // blocking.unit[1]) * (
+            blocking.piece_nbytes
+        )
+
+    def plan(self, bounds: Bounds, *, cache_bytes: int = 0) -> WindowPlan:
+        """Return the plan of a window read of any plane, from the header (no pixel is read).
+
+        With ``cache_bytes``, of a read through a cache of that size, which it counts.
+        """
+        source = replace(self.source, cached=cache_bytes > 0)
+        plan = _plan(source, bounds, (0,), self.memory_limit)
+        estimate = plan.memory_estimate + cache_bytes
+        return replace(plan, channels=(), shape=plan.shape[1:], memory_estimate=estimate)
 
     def read(self, bounds: Bounds, *, z: int | None = None, t: int | None = None) -> np.ndarray:
         """Return the window of the plane at ``z`` and ``t`` as stored, without a label check.
@@ -187,9 +208,18 @@ class MaskWindows:
 
 @contextmanager
 def open_mask_windows(
-    mask: MaskFile, masks_folder: Path | None, experiment_root: Path, *, memory_limit: int
+    mask: MaskFile,
+    masks_folder: Path | None,
+    experiment_root: Path,
+    *,
+    memory_limit: int,
+    cache_bytes: int = 0,
 ) -> Iterator[MaskWindows]:
     """Open a mask for window reads; arguments as :func:`read_mask_window`.
+
+    With ``cache_bytes`` above 0, the last decoded strips or tiles of a compressed TIFF mask are
+    kept, up to that many bytes, and shared by its windows (:class:`..block_cache.BlockCache`),
+    beside ``memory_limit``: the caller counts them (:meth:`MaskWindows.plan`).
 
     Raises
     ------
@@ -200,13 +230,19 @@ def open_mask_windows(
     ValueError
         If the mask is not the 2D plane its header gave, or is stored with a lossy codec.
     """
-    with _mask_source(mask, masks_folder, experiment_root, memory_limit) as (source, mapping, path):
+    cached = BlockCache(cache_bytes).get if cache_bytes else None
+    where = (mask, masks_folder, experiment_root)
+    with _mask_source(*where, memory_limit, cached) as (source, mapping, path):
         yield MaskWindows(mask, source, mapping, path, memory_limit)
 
 
 @contextmanager
 def _mask_source(
-    mask: MaskFile, masks_folder: Path | None, experiment_root: Path, memory_limit: int
+    mask: MaskFile,
+    masks_folder: Path | None,
+    experiment_root: Path,
+    memory_limit: int,
+    cached: Cached | None = None,
 ) -> Iterator[tuple[_Source, AxisMapping, Path]]:
     """Open a mask and yield its window source, the mapping of its stored axes and its path."""
     if mask.source == FOLDER:
@@ -215,7 +251,8 @@ def _mask_source(
             series = first_series(tif, mask.path)
             refuse_lossy(series, path)
             mapping = _tiff_mapping(series, mask, path)
-            yield _tiff_source(series, mapping, path, memory_limit, mask=True), mapping, path
+            source = _tiff_source(series, mapping, path, memory_limit, cached, mask=True)
+            yield source, mapping, path
         return
     labels = open_labels(mask, experiment_root)
     check_recorded(mask, labels.axes, labels.array.shape)

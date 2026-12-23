@@ -108,6 +108,8 @@ def check_description(output: Path, manifest: RunManifest, *, at_read: bool = Fa
         raise
     if sha256 != recorded["sha256"]:
         raise run_folder_stale([DESCRIPTION_FILENAME], "content", at_read=at_read)
+    if at_read:  # both sides are the ones compared when the run was opened (#425)
+        return description
     try:
         check_declared_overrides(recorded, description)
     except UnitRecordMismatch as error:
