@@ -47,8 +47,15 @@ from ..description import DescriptionError
 from ..description_file import DESCRIPTION_FILENAME, DRAFT_FILENAME, read_file_bytes, sha256_hex
 from ..description_removal import Removal
 from ..description_transition import Reconfirmation
-from ..draft import Draft
-from ..draft_answers import DraftAnswers, UnitKey, apply_answers, description_from_draft
+from ..draft import Draft, OpenQuestion
+from ..draft_answers import (
+    DraftAnswers,
+    DraftIncomplete,
+    UnitKey,
+    apply_answers,
+    description_from_draft,
+    fast_units,
+)
 from ..draft_format import (
     ABSENT,
     SPEC_COMMIT,
@@ -56,6 +63,7 @@ from ..draft_format import (
     answers_from_bytes,
     answers_to_bytes,
 )
+from ..repeat_review import unconfirmed
 from .description_file import Publication, PublicationRefused, check_base, publish_locked
 from .lock import output_lock
 from .output_guard import refuse_output_inside_masks
@@ -369,7 +377,10 @@ def publish_draft(
     DraftFileError
         ``no_draft`` when no draft is saved, or the file is refused (see :func:`load_draft`).
     DraftIncomplete
-        Listing every missing confirmation.
+        Listing every missing confirmation; ``unit_review_unconfirmed`` for each unit that
+        *Tag channels* refused (the draft's ``tag_review``) and that nobody confirmed with the
+        tags it has now (#531). The notebook's save gate asks for it first, and also when the
+        unit's header names changed since, which the draft file alone does not show.
     PublicationRefused, DescriptionError, ValueError
         As :func:`.description_file.publish_description`.
     """
@@ -378,6 +389,7 @@ def publish_draft(
         _require_generation(folder, _read_draft_bytes(folder), expected)
         resumed = _resume(folder, draft)
         candidate, terms = answers_publication(draft, resumed.answers, channel_counts)
+        _refuse_unconfirmed(draft, resumed.answers, channel_counts)
         publication = publish_locked(
             folder,
             candidate,
@@ -388,6 +400,24 @@ def publish_draft(
         )
         (folder / DRAFT_FILENAME).unlink()
         return publication
+
+
+def _refuse_unconfirmed(
+    draft: Draft, answers: DraftAnswers, channel_counts: Mapping[UnitKey, int]
+) -> None:
+    """Refuse the draft while a unit of it is refused by its own ``tag_review`` (#531).
+
+    A colour unit is not held: its channels are R, G and B, with nothing to confirm.
+    """
+    units = fast_units(draft, answers).units
+    held = [
+        OpenQuestion("unit_review_unconfirmed", " / ".join(key))
+        for key in sorted(set(channel_counts) & set(units))
+        if units[key].image_type != "rgb"
+        and unconfirmed(answers.tag_review, key, units[key].channels)
+    ]
+    if held:
+        raise DraftIncomplete(tuple(held))
 
 
 def answers_publication(
