@@ -9,7 +9,7 @@ The distances are those of SciPy's exact transform, one object at a time in its 
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -21,37 +21,25 @@ from .object_paths import checked_spacing
 _SCATTERED = 16  # a box this many times its object's pixels is measured piece by piece
 
 
-def _objects(mask: np.ndarray) -> Iterator[tuple[np.ndarray, np.ndarray]]:
-    """Return the rows and the columns of the pixels of each object of a checked mask."""
-    place = np.flatnonzero(mask)
-    if not place.size:
-        return
-    labels = mask.reshape(-1)[place]
-    if mask.dtype != bool:
-        order = np.argsort(labels, kind="stable")
-        place, labels = place[order], labels[order]
-    rows, cols = np.divmod(place, mask.shape[1])
-    starts = np.flatnonzero(np.r_[True, labels[1:] != labels[:-1], True])
-    for lo, hi in zip(starts[:-1], starts[1:], strict=True):
-        yield rows[lo:hi], cols[lo:hi]
+def _measure(
+    result: np.ndarray, numbers: np.ndarray, sizes: tuple[float, float], *, split: bool = True
+) -> None:
+    """Write into ``result`` the distances of every object of ``numbers`` (1, 2, ...).
 
-
-def _pieces(rows: np.ndarray, cols: np.ndarray) -> Iterator[tuple[int, int, np.ndarray]]:
-    """Return the first row, the first column and the filled box of each piece to measure.
-
-    An object is one piece, unless its box is mostly empty: its 8-connected parts then have a box
-    each, so memory does not follow the distance between them. The values are the same: the
-    outside pixel nearest to a part touches that part.
+    Each object is measured in its own box, one pixel wider where the image goes on. A mostly
+    empty box is measured one 8-connected piece at a time, so memory does not follow the distance
+    between the pieces. The values are the same: the outside pixel nearest to a piece touches it.
     """
-    top, left = int(rows.min()), int(cols.min())
-    inside = np.zeros((int(rows.max()) - top + 1, int(cols.max()) - left + 1), dtype=bool)
-    inside[rows - top, cols - left] = True
-    if inside.size <= _SCATTERED * rows.size:
-        yield top, left, inside
-        return
-    parts, _ = ndimage.label(inside, np.ones((3, 3), dtype=bool))
-    for part, box in enumerate(ndimage.find_objects(parts), start=1):
-        yield top + box[0].start, left + box[1].start, parts[box] == part
+    for number, box in enumerate(ndimage.find_objects(numbers), start=1):
+        wide = tuple(slice(max(side.start - 1, 0), side.stop + 1) for side in box)
+        inside = numbers[wide] == number
+        if split and inside.size > _SCATTERED * np.count_nonzero(inside):
+            pieces, _ = ndimage.label(inside, np.ones((3, 3), dtype=bool))
+            _measure(result[wide], pieces, sizes, split=False)
+        elif inside.all():  # the object covers the image, and the border is no edge
+            result[wide] = np.inf
+        else:
+            result[wide][inside] = ndimage.distance_transform_edt(inside, sampling=sizes)[inside]
 
 
 def edge_distances(
@@ -90,21 +78,9 @@ def edge_distances(
         raise ValueError(f"border_is_edge must be True or False; got {border_is_edge!r}.")
     sizes = checked_spacing(spacing)
     mask = checked_labels(objects, "objects")
-    result = np.zeros(mask.shape)
-    for rows, cols in _objects(mask):
-        for top, left, piece in _pieces(rows, cols):
-            bottom, right = top + piece.shape[0], left + piece.shape[1]
-            ring = [(1, 1), (1, 1)]  # outside pixels around the box
-            if not border_is_edge:  # none beyond the image
-                ring = [
-                    (int(top > 0), int(bottom < mask.shape[0])),
-                    (int(left > 0), int(right < mask.shape[1])),
-                ]
-            ringed = np.pad(piece, ring)
-            if ringed.all():
-                found = np.full(piece.shape, np.inf)
-            else:
-                found = ndimage.distance_transform_edt(ringed, sampling=sizes)
-                found = found[ring[0][0] :, ring[1][0] :][: piece.shape[0], : piece.shape[1]]
-            result[top:bottom, left:right][piece] = found[piece]
-    return result
+    ring = int(border_is_edge)  # background around the image, when its border is an edge
+    labels, numbers = np.unique(mask, return_inverse=True)
+    numbers = np.pad(numbers.reshape(mask.shape) + int(labels[0] != 0), ring)
+    result = np.zeros(numbers.shape)
+    _measure(result, numbers, sizes)
+    return result[ring : ring + mask.shape[0], ring : ring + mask.shape[1]].copy()
