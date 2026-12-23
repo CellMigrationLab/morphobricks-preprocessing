@@ -22,6 +22,10 @@ segmentation widget on a GPU). Evidence goes to [conformance.md](conformance.md)
       and `docs/usage.md` (the tagged installation command).
 - [ ] **Dependency pins:** the `morphobricks-normalization` pin is the tag (or the commit) the
       release was tested with, and every other pin is unchanged unless the release says why.
+- [ ] **Row values (#837):** `tests/test_row_values.py` passes with its stored reference. If the
+      reference changed since the last release, `ROW_VALUES_SINCE` (`versions.py`) is the version of
+      this release, so rows of earlier versions are recomputed; otherwise it stays as it is.
+      `NORMALIZATION_TESTED` is the pinned normalization.
 - [ ] **Spec pins:** `tests/spec_fixtures/PIN.toml` and `tools/gates.PIN` name verified
       MorphoBricks-Spec commits, updated only through the Spec's vendoring tools (never by
       editing vendored files).

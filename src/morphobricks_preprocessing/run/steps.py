@@ -30,6 +30,7 @@ from ..mask_checks import mask_issues
 from ..planes import check_planes
 from ..source_content import with_content
 from ..validation import ValidationIssue, error, has_errors, plural
+from ..versions import older_rows
 from ..window_chunks import check_window_chunks
 from ..zarr_missing import ImageChunks, chunk_warnings, image_chunks
 from .check_step import with_copies_refusal
@@ -258,6 +259,9 @@ class Rows:
         ``{volume: its read check and pictures}`` (:attr:`.resume.NewRows.volumes`, Z2).
     light
         ``{file: its reduced channels}`` of the files read or resumed (:mod:`..illumination`).
+    older
+        The oldest versions that computed the kept rows, when not this one's
+        (:func:`..versions.older_rows`), as the manifest records them.
     """
 
     records: list[PlaneRecord]
@@ -277,6 +281,7 @@ class Rows:
     plan: WorkerPlan | None = None
     volumes: Mapping[str, StagedVolume] = field(default_factory=dict)
     light: Mapping[str, Mapping] = field(default_factory=dict)
+    older: Mapping[str, str] = field(default_factory=dict)
 
 
 def compute_rows(
@@ -375,6 +380,7 @@ def compute_rows(
         plan=new.plan,
         volumes=dict(sorted(new.volumes.items())),
         light=new.light,
+        older=older_rows(previous[0].versions) if kept else {},
     )
 
 
@@ -458,6 +464,7 @@ def outcome_of(rows: Rows | None, base: RunOutcome) -> RunOutcome:
         resumed=rows.resumed,
         staged_discarded=rows.discarded,
         unreadable={rel: tuple(rows.failures.get(rel, ())) for rel in rows.failed},
+        older=rows.older,
     )
 
 
