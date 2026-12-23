@@ -234,8 +234,8 @@ class RunInputs(
         when opened (never the file's later): a brick names the run it read by it and refuses a
         run published again since (review ar, B2). None only in a ``RunInputs`` built by hand.
     content_verified
-        Whether opening the run compared every image's content SHA-256 with the run's. A later
-        read then checks the fingerprint only (:func:`.scaling_fit.fit_scaling`, #615).
+        Whether opening the run compared every image's content SHA-256 with the run's. A caller
+        that fits right after may then leave it out (:func:`.scaling_fit.fit_scaling`, #615).
     """
 
     output_folder: Path

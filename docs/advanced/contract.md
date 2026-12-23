@@ -2698,10 +2698,12 @@ is read.
 **Scaling fit** (`fit_scaling`, `scaling_fit`). On an opened run, with normalization's
 `NormalizationSettings` (scope `biological_repeat`, `fov` or `plane`), the channel IDs and optionally
 the FOV keys and the names of the groups to fit (`groups`; the planes that make a group stay the
-same, and only theirs are read, #615): normalization's `scope_groups`, then `fit` per group, nothing else computes a
-value. From the run's plane histograms (default; each image fingerprinted again, and content-hashed
-when the run verified content but `RunInputs.open` was told not to (`content_verified` is False),
-`RUN_FOLDER_STALE` when it changed; exactly one row per plane with each
+same, and only theirs are read, #615): normalization's `scope_groups`, then `fit` per group,
+nothing else computes a value. From the run's plane histograms (default; each image fingerprinted
+again and content-hashed when the run verified content, `RUN_FOLDER_STALE` when it changed; a caller
+that has just opened the run may leave the hashing out with `check_content=False`, which has no
+effect when `RunInputs.open` did not hash the images itself (`content_verified` is False), and then
+an image changed after opening with its size and time kept is not found; exactly one row per plane with each
 fitted channel at the run's C index, `FIT_HISTOGRAM_MISSING`; normalization's default bin count
 and, unless exact, the min-max range, `FIT_HISTOGRAM_BINNING`) or from the images
 (`source="images"`, each plane read once with `read_plane` and histogrammed by normalization).

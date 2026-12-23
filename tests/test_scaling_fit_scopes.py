@@ -120,23 +120,44 @@ def test_groups_that_are_not_there_are_refused(inputs):
             fit_scaling(inputs, settings, ["DNA"], groups=groups)
 
 
-def test_the_content_checked_when_opening_is_not_hashed_again(tmp_path, monkeypatch):
+def _run(tmp_path):
     made = make_described_run(tmp_path / "run", VALID["v01"].data)
     opened, trusted = RunInputs.open(made.output), RunInputs.open(made.output, verify_content=False)
     if not opened.manifest.settings.verify_content:
         pytest.fail("the run of this test must verify content")
     assert opened.content_verified and not trusted.content_verified
+    return opened, trusted, made.experiment / opened.fovs()[0].relative_path
+
+
+def test_the_content_is_hashed_again_unless_the_caller_just_opened_the_run(tmp_path, monkeypatch):
+    opened, trusted, image = _run(tmp_path)
     hashed, real = [], source_content.current_content
     monkeypatch.setattr(
         source_content, "current_content", lambda *a: hashed.append(a[0]) or real(*a)
     )
     settings = NormalizationSettings(scope="fov")
     same = fit_scaling(opened, settings, ["DNA"])
+    assert len(hashed) == len(opened.fovs())  # the default
+    hashed.clear()
+    assert fit_scaling(opened, settings, ["DNA"], check_content=False) == same
     assert hashed == []
-    assert fit_scaling(trusted, settings, ["DNA"]) == same
-    assert len(hashed) == len(trusted.fovs())
+    assert fit_scaling(trusted, settings, ["DNA"], check_content=False) == same
+    assert len(hashed) == len(trusted.fovs())  # opening did not hash them: never left out
     # A changed file is still found by its fingerprint.
-    image = made.experiment / opened.fovs()[0].relative_path
     os.utime(image, ns=(1, 1))
     with pytest.raises(RunFolderError, match="RUN_FOLDER_STALE"):
+        fit_scaling(opened, settings, ["DNA"], check_content=False)
+
+
+def test_an_image_changed_with_its_size_and_time_kept_is_refused_by_default(tmp_path):
+    opened, _, image = _run(tmp_path)
+    before, data = image.stat(), bytearray(image.read_bytes())
+    data[-1] ^= 1
+    image.write_bytes(data)
+    os.utime(image, ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert (image.stat().st_size, image.stat().st_mtime_ns) == (before.st_size, before.st_mtime_ns)
+    settings = NormalizationSettings(scope="fov")
+    with pytest.raises(RunFolderError, match="RUN_FOLDER_STALE") as refused:
         fit_scaling(opened, settings, ["DNA"])
+    assert refused.value.reason == "content"
+    fit_scaling(opened, settings, ["DNA"], check_content=False)  # as the caller asked

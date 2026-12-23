@@ -12,7 +12,8 @@ own pixels, never fitted here):
 
 - ``source="plane_histograms"`` (the default): the run's histogram table as ``RunInputs`` read it
   (its SHA-256 checked when the run was opened). Each image the fit uses is fingerprinted again,
-  and hashed when the run verified content but opening it did not (``content_verified``). Each
+  and hashed when the run verified content, unless the caller has just opened the run and says so
+  (``check_content=False``; only when opening it hashed them, ``content_verified``). Each
   plane must have exactly one row and a histogram of every fitted channel, at the C index the run
   records for that channel (``FIT_HISTOGRAM_MISSING``); every histogram used must have the binning
   the image route computes, normalization's default bin count for the pixel type and, unless
@@ -309,13 +310,14 @@ def _record(plane: _Plane, histograms: tuple, channels: tuple[str, ...]) -> obje
     return PlaneRecord(*labels, histograms, z, t, position_id=position, channels=channels)
 
 
-def _table_records(inputs: object, planes: list[_Plane]) -> dict[str, object]:
+def _table_records(inputs: object, planes: list[_Plane], check_content: bool) -> dict[str, object]:
     """Return the table row of each plane, its image checked unchanged and the row checked."""
     from .source_content import content_changed
 
     fovs = list(dict.fromkeys(plane.fov for plane in planes))
     entries = [inputs._checked(fov.relative_path) for fov in fovs]  # fingerprints again
-    if inputs.manifest.settings.verify_content and not inputs.content_verified:
+    trusted = inputs.content_verified and not check_content
+    if inputs.manifest.settings.verify_content and not trusted:
         changed = content_changed(entries, inputs.experiment_root, None)
         if changed:
             from .run_folder_errors import run_folder_stale
@@ -411,6 +413,7 @@ def fit_scaling(
     fovs: Sequence[FovKey] | None = None,
     source: str = "plane_histograms",
     groups: Sequence[str] | None = None,
+    check_content: bool = True,
 ) -> ScalingFit:
     """Fit the scaling of the groups of a run's FOVs, with normalization's ``fit``.
 
@@ -432,6 +435,10 @@ def fit_scaling(
         Fit and read only the groups of these names; None: every group. A group is named by its
         repeat group, its image's relative path (``fov``) or its ``plane_id``, with ``::t=<t>``
         for a fit per time point. The planes that make a group are not changed by this.
+    check_content
+        With the run's table: hash each image fitted again when the run verified content, so one
+        changed since the run was opened, with its size and time kept, is refused. False only
+        when the run was opened just before; it has no effect when opening did not hash them.
 
     Returns
     -------
@@ -471,8 +478,10 @@ def fit_scaling(
     pooled, issues = _grouped(planes, settings, repeats, asked)
     wanted = {plane.plane_id for members in pooled.values() for plane in members}
     planes = [plane for plane in planes if plane.plane_id in wanted]
-    reader = _table_records if source == "plane_histograms" else _image_records
-    records = reader(inputs, planes)
+    if source == "plane_histograms":
+        records = _table_records(inputs, planes, check_content)
+    else:
+        records = _image_records(inputs, planes)
     fitted = {
         name: _fit_group(name, members, records, settings, channels)
         for name, members in pooled.items()
