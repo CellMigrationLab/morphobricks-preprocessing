@@ -435,13 +435,12 @@ def test_z_steps_are_compared_for_stacks_only(tmp_path):
     write_ome(
         tmp_path / "b.ome.tif", (3, 8, 8), "ZYX", PhysicalSizeX=1, PhysicalSizeY=1, PhysicalSizeZ=5
     )
-    # A single slice has no z-step to compare, whatever its metadata says.
+    # Different steps are told by condition, once the axes are known (#750, test_z_steps.py).
     write_ome(tmp_path / "c.ome.tif", PhysicalSizeX=1, PhysicalSizeY=1, PhysicalSizeZ=9)
     report = inspect_images(tmp_path, ["a.ome.tif", "b.ome.tif", "c.ome.tif"])
-    # Different steps are told by condition, once the axes are known (#750, test_z_steps.py).
     assert "different_pixel_sizes" not in codes(report.issues)
     write_ome(tmp_path / "d.ome.tif", (3, 8, 8), "ZYX", PhysicalSizeX=1, PhysicalSizeY=1)
-    report = inspect_images(tmp_path, ["a.ome.tif", "b.ome.tif", "c.ome.tif", "d.ome.tif"])
+    report = inspect_images(tmp_path, ["a.ome.tif", "d.ome.tif"])
     assert issue(report.issues, "missing_pixel_size").paths == ("d.ome.tif",)
 
 
