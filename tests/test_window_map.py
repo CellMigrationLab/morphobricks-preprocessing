@@ -10,12 +10,13 @@ import hashlib
 import threading
 import time
 import weakref
+from concurrent.futures import wait
 
 import numpy as np
 import pytest
 
 from described_tree import run_described
-from morphobricks_preprocessing import prefill_mapping, tiff_pieces, window_reader
+from morphobricks_preprocessing import prefill_mapping, tiff_pieces, window_map, window_reader
 from morphobricks_preprocessing.run_inputs import RunInputs
 from morphobricks_preprocessing.window_map import (
     THREAD_PREFIX,
@@ -388,6 +389,44 @@ def test_another_thread_cancels_a_map_the_consumer_is_waiting_on(image):
         assert len(started) <= len(got) + 4 and not leftover_threads()
         assert results.summary().delivered == len(got) and not results.summary().finished
         assert list(results) == []
+
+
+def test_no_window_waiting_for_a_worker_starts_after_a_cancel(image):
+    """Every task submitted is waited for, so nothing depends on which thread runs first."""
+    path, mapping = image
+    windows = [(i, i + 8, 0, 8) for i in range(6)]
+    started = []
+
+    def first_cancels(bounds, window):
+        started.append(bounds)
+        results.cancel()
+        return bounds
+
+    with WindowReader(path, mapping, cache_bytes=MIB) as reader:
+        plan = map_plan(reader, windows, channels=[0], workers=1, max_in_flight=4)
+        results = map_windows(plan, first_cancels, memory_budget=BUDGET)
+        assert next(results) == windows[0]  # started before the cancel: delivered
+        waiting = [future for _, future in results._run.gi_frame.f_locals["pending"]]
+        assert len(waiting) == 3 and not wait(waiting, timeout=30).not_done
+        assert started == windows[:1]
+        assert list(results) == [] and not leftover_threads()
+        assert results.summary().delivered == 1 and not results.summary().finished
+
+
+def test_a_map_cancelled_before_a_worker_takes_the_awaited_window_ends(image, reads, monkeypatch):
+    path, mapping = image
+    record = window_map._record_thread
+
+    def cancel_first(own):  # in the worker, before it takes the window the consumer waits for
+        record(own)
+        results.cancel()
+
+    monkeypatch.setattr(window_map, "_record_thread", cancel_first)
+    with WindowReader(path, mapping, cache_bytes=MIB) as reader:
+        plan = map_plan(reader, [(0, 8, 0, 8), (8, 16, 0, 8)], channels=[0], workers=1)
+        results = map_windows(plan, lambda b, w: b, memory_budget=BUDGET)
+        assert list(results) == [] and not reads and not leftover_threads()
+        assert results.summary().delivered == 0 and not results.summary().finished
 
 
 def test_a_map_cancelled_before_it_starts_reads_nothing(image, reads):

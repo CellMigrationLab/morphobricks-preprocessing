@@ -692,8 +692,9 @@ It gives:
   note naming the window, after the results before it; an error, `close()`, leaving its `with`
   block or dropping it cancels the windows not started and waits for the running ones, leaving
   no thread; the reader is never closed by it. `WindowMap.cancel()` asks it to stop from any
-  thread (issue #350): no window is started any more, the result being waited for is delivered,
-  then the map ends with `finished` false. `summary()` gives a `MapSummary` (windows,
+  thread (issue #350): no window is started any more, those waiting for a worker included, the
+  result being waited for is delivered when its window was started, then the map ends with
+  `finished` false. `summary()` gives a `MapSummary` (windows,
   delivered, finished, workers, max_in_flight) for the caller's record; workers never change a
   result and never enter an identity. Invalid `workers` or `max_in_flight` are refused, never
   adjusted; nothing falls back to processes or retries;
