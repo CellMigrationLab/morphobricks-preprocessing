@@ -21,6 +21,8 @@ from .report_kit import card, chip, esc, fold, json_island, page_html, row_html
 from .report_page_actions import action_card, actions, picture_html, todo_card
 from .report_page_design import comparison_text, condition_text, left_out_note
 from .report_page_findings import shared_shifts, standing_out
+from .report_page_front import quality_gap
+from .report_page_listed import smaller_text
 from .report_page_model import LEFT_OUT, PageInputs
 from .report_page_more import (
     conditions_section,
@@ -61,10 +63,11 @@ def plotly_js() -> str:
     return ASSET.read_text(encoding="utf-8").replace("</script", "<\\/script")
 
 
-def _checked_card(sections: Sequence[Section], comparison: str, linked: bool = True) -> str:
+def _checked_card(inputs: PageInputs, sections: Sequence[Section], linked: bool = True) -> str:
     """Return what was checked with nothing found, and what could not be checked.
 
-    From each section's own chips: green only with complete coverage and nothing found.
+    From each section's own chips: green only with complete coverage and nothing found. The
+    differences between images that the page does not list are counted here.
     """
     clear = [s for s in sections if "ok" in s.chips]
     open_ = [s for s in sections if {"partial", "none", "format"} & set(s.chips)]
@@ -80,7 +83,9 @@ def _checked_card(sections: Sequence[Section], comparison: str, linked: bool = T
             for s in found
         )
 
-    body = f"<p><strong>Can conditions be compared?</strong> {esc(comparison)}</p>"
+    body = f"<p><strong>Can conditions be compared?</strong> {esc(comparison_text(inputs))}</p>"
+    if smaller := smaller_text(inputs.findings.smaller):
+        body += f"<p><strong>Small differences between images:</strong> {esc(smaller)}</p>"
     if clear:
         body += f"<h3>Checked, and nothing found</h3>{rows(clear)}"
     if open_:
@@ -120,6 +125,7 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
         squares = image_map(inputs, intensity, measured, shifts[0].channel if shifts else None)
         found.append(("image-map", title, _overview("image-map", title, intro, squares)))
     named = set() if intensity is None else {f.path for f in standing_out(intensity)}
+    named |= set(inputs.findings.smaller)
     if (channels := channels_overview(inputs, channel_shots(inputs, named)))[-1]:
         found.append((*channels[:2], _overview(*channels)))
     if not shown:  # without masks to look at, one field per condition
@@ -237,13 +243,13 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "
     names = sorted(f.relative_path for f in inputs.manifest.files)
     figures = Figures(names, PAGE_POINTS, [])
     sections = _sections(inputs, outputs, figures)
-    found = actions(inputs, sections)
+    found, gap = actions(inputs, sections), quality_gap(inputs)
     looks = any(a.kind == "look" and a.title != LOOK for a in found)
     overviews = _overviews(inputs, looks)
     cards = [
         experiment_card(inputs),
-        todo_card(found),
-        _checked_card(sections, comparison_text(inputs)) + _left_out(inputs) + extra,
+        todo_card(found, gap=gap),
+        _checked_card(inputs, sections) + _left_out(inputs) + extra,
     ]
     cards += [action_card(a, i, len(found)) for i, a in enumerate(found, 1)]
     cards += [markup for _, _, markup in overviews]
@@ -289,8 +295,8 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "
     )
     first = [
         cards[0],
-        todo_card(found, False),
-        _checked_card(sections, comparison_text(inputs), False),
+        todo_card(found, False, gap),
+        _checked_card(inputs, sections, False),
     ]
     return page_html(TITLE, header, nav[:3], [*first, note], ("", ""), sha)
 

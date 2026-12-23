@@ -87,6 +87,17 @@ Read it as a description, not a verdict:
   or exclusion depends on it. A mask that covers nearly the whole image cannot be judged this way,
   and outlines of another image that match by chance are not found, so look at the pictures too.
 - A warning is a reason to look at the images; it is not an error and corrects nothing.
+- "Image quality not checked" at the top means that an empty list says nothing about the images:
+  Z-stacks kept in 3-D have no such check, and a movie is judged as a whole, so a bad time point
+  or a drift over time is not seen. Look at some of them yourself.
+- The first card names the settings (image size, pixel size, Z step, slices, time points) that no
+  image of one condition shares with any image of another. Such a difference can look like an
+  effect of the condition. "Conditions" lists these settings and the brightness of each condition.
+  It is a description: no limit is set and no test is made.
+- Images whose names differ only in a time point (`embryo1_t001`, `embryo1_t051`; three or more
+  in one folder) are time points of one recording. Those far from the others of their repeat are
+  a note, not images that may be faulty: a sample changes with time. The run still records the
+  warning for each.
 - When the images do not have the same size, one card says whether they show the same area, in
   µm². If they do not, compare numbers and totals per area, not per image. Without the pixel size
   of every image, the card asks for it and speaks of pixels: the area is then not known.
@@ -107,10 +118,11 @@ Read it as a description, not a verdict:
   warning `different_frame_intervals`; the run goes on. Some images with a time and some without
   is the warning `missing_frame_interval`. Frames are regular when every step is within 5 % of
   the mean step; a stated step that differs from the mean plane time by more than 1 % is a line.
-- In the numbers of the mask step, an object of a Z-stack's mask is counted in each plane, then
-  summed: one nucleus spans several planes and counts once in each. The page, the notebook and the
-  `masks` command say so beside the number, and the first table gives no number of cells for a
-  Z-stack.
+- For the mask of a Z-stack, "Objects" and the first table give the different labels in the whole
+  stack. This is the number of objects only if a label keeps its number from slice to slice.
+  "Counted once per slice", the relationships and `mask_relationships.json` count an object in
+  each plane, then sum: one nucleus spans several planes and counts once in each. The page, the
+  notebook and the `masks` command say so beside the number.
 - In a run that keeps Z-stacks, "Z-stacks" lists the planes, the Z step and its source of each,
   and says that every plane was read. Histograms, normalization and quality measures are not
   computed for them, so the other sections say what they leave out. The two pictures of a Z-stack

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 from morphobricks_normalization.issues import (
     CHANNEL_WITHOUT_FINITE_PIXELS,
+    IMAGE_INTENSITY_OUTLIER,
     IMAGE_OUTLIER_NOT_ASSESSABLE,
     REPEAT_INTENSITY_SHIFT,
     REPEAT_SHIFT_NOT_ASSESSABLE,
@@ -42,6 +43,8 @@ from .report_page_design import (
     repeats_question,
     sort_issues,
 )
+from .report_page_front import in_named_series, quality_gap
+from .report_page_listed import listed_issues, smaller_text
 from .report_page_model import RECOMPUTED, UNAVAILABLE, PageInputs, scrub
 from .report_page_plots import Cluster, Point, curves_figure, figure_block, strip_figure
 from .report_page_pooled import pooled_panel
@@ -203,7 +206,12 @@ def data_section(inputs: PageInputs) -> Section:
             ),
             ("technical repeats, all conditions", len(units)),
             ("images", len(files)),
-            ("planes", sum(f.plane_count for f in files)),
+            (
+                "time points x slices, all images"
+                if any(f.plane_count > 1 for f in files)
+                else "planes",
+                sum(f.plane_count for f in files),
+            ),
             ("channels", len(channel_ids)),
         )
     )
@@ -248,12 +256,17 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
         chips = findings_chips(missing, coverage="partial")
         return body, chips, f"{found}the run's own warnings are not available.{unsized}"
     issues, notes = sort_issues(report.get("issues", []))
+    smaller = inputs.findings.smaller
+    issues = listed_issues(issues, smaller)
     errors = sum(1 for i in issues if i.get("severity") == "error")
     body = "<h3>The run's warnings</h3>" + (
         _report_issues(issues, inputs.roots)
         if issues
         else _note("None besides the notes below." if notes else "The run recorded none.")
+        if not smaller
+        else ""
     )
+    body += _note(smaller_text(smaller)) if smaller else ""
     if notes:
         body += "<h3>Notes</h3>" + _note(
             "How some files were read. Usually nothing has to be done."
@@ -266,10 +279,17 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
         )
     body += _left_out(report) + frame_interval_html(report)
     headline = found + (f"{plural(len(issues), 'warning')}" if issues else "no warning")
-    headline += f" and {plural(len(notes), 'note')} recorded." if notes else " recorded."
+    headline += f" and {plural(len(notes), 'note')} recorded" if notes else " recorded"
+    headline += (
+        f", besides small differences in {plural(len(smaller), 'image')}." if smaller else "."
+    )
+    gap = quality_gap(inputs)
     if issues:
-        headline += " Each warning is in a card above; nothing else was found."
-    return body, findings_chips(len(issues) - errors + missing, errors), headline + unsized
+        headline += " Each warning is in a card above"
+        headline += "." if smaller else "; nothing else was found."
+    # Without a check of the images, no green: "no warnings" would be read as "good images".
+    chips = findings_chips(len(issues) - errors + missing, errors, "partial" if gap else "full")
+    return body, chips, headline + unsized
 
 
 def _left_out(report: Mapping) -> str:
@@ -513,16 +533,28 @@ def images_section(inputs: PageInputs) -> Section:
         if i.code in (IMAGE_OUTLIER_NOT_ASSESSABLE, SATURATION_NOT_ASSESSABLE)
     ]
     groups, small = _outlier_groups(intensity)
-    flagged = {item for i in found for item in i.items}
+    # As on the first card: time points saved as files of their own have a note, no flag.
+    series = in_named_series(inputs)
+    flagged = {
+        item
+        for i in found
+        for item in i.items
+        if i.code != IMAGE_INTENSITY_OUTLIER or item not in series
+    }
+    moving = {item for i in found for item in i.items} - flagged
+    smaller = inputs.findings.smaller
     body = _source_note(inputs) + counts_line(
         (
             ("groups (condition, repeat, channel)", groups),
             (f"with fewer than {intensity.settings.min_images} images (not compared)", small),
             ("images flagged", len(flagged)),
+            *([("time points unlike the others", len(moving))] if moving else []),
+            *([("with a small difference, not listed", len(smaller))] if smaller else []),
             ("notes (checks that could not be made)", len(notes)),
         )
     )
     body += _note(f"Limits: {describe_settings(intensity.settings)}.")
+    body += _note(smaller_text(smaller)) if smaller else ""
     if found or notes:
         body += issues_table([*found, *notes], inputs.roots)
     body += saturation_html(inputs)
@@ -536,7 +568,10 @@ def images_section(inputs: PageInputs) -> Section:
         if groups and small == groups
         else "no image flagged among the comparisons made"
     )
-    chips = findings_chips(len(found), coverage=coverage)
+    if moving:
+        headline += f"; {plural(len(moving), 'time point')} unlike the rest of the repeat"
+    marked = [i for i in found if not i.items or not moving.issuperset(i.items)]
+    chips = findings_chips(len(marked), coverage=coverage)
     return Section("images", "Images to check", chips, headline, intro, body)
 
 

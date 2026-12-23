@@ -25,6 +25,7 @@ from .report_page_findings import (
     shared_shifts,
     standing_out,
 )
+from .report_page_front import in_named_series
 from .report_page_mask_shots import FIELDS, mask_shots
 from .report_page_model import PageInputs, Shot
 
@@ -156,11 +157,12 @@ def plan(inputs: PageInputs) -> list[Shot]:
         for index, shift in enumerate(shared_shifts(inputs, intensity)[:SHIFTS]):
             shots += [shot for _, shot in shift_shots(inputs, intensity, shift, index)]
         found = standing_out(intensity)
-        named = {f.path for f in found}
+        named = {f.path for f in found} | set(inputs.findings.smaller)
     masks = [m.shot for m in mask_shots(inputs, named)]
     shots += channel_shots(inputs, named)
     shots += masks or [shot for _, shot in field_shots(inputs, named)]
-    for index, item in enumerate(found[:PAIRS]):
+    moving = in_named_series(inputs)  # time points: no pair of pictures is shown for them
+    for index, item in enumerate([f for f in found if f.path not in moving][:PAIRS]):
         shots += [s for s in pair_shots(intensity, item, named, index) if s is not None]
     return shots
 

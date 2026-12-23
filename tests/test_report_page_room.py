@@ -15,8 +15,10 @@ from morphobricks_preprocessing.notebook_report_link import MAX_EMBEDDED
 from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import picture_html
 from morphobricks_preprocessing.report_page_model import DrawnMask, MaskPage, Picture, Shot
+from morphobricks_preprocessing.report_page_sections import images_section
 from morphobricks_preprocessing.report_page_shots import plan
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
+from morphobricks_preprocessing.report_page_summary import flagged_images
 from morphobricks_preprocessing.testing import make_clean_run
 from report_page_fixtures import intensity, with_findings
 from test_preview_render import decode
@@ -167,3 +169,31 @@ def test_a_page_the_notebook_cannot_show_says_so(inputs, monkeypatch):
     assert "page-large" not in render_page(large, ())
     monkeypatch.setattr(report_page, "NOTEBOOK_BYTES", 1_000_000)
     assert "larger than the notebook can show" in render_page(large, ())
+
+
+def test_both_cards_count_the_time_points_of_a_recording_alike(inputs):
+    entry, channels = inputs.manifest.files[0], ("ch1",)
+    values = [(100, 900), (101, 910), (99, 905), (102, 899), (400, 3600)]
+    found = with_findings(inputs, intensity({"cond": {"day": values}}, channels))
+    summaries = found.findings.intensity.summaries
+    names = {s.source_relative_path: f"cond/day/E1_t{i:03d}.tif" for i, s in enumerate(summaries)}
+    report = replace(
+        found.findings.intensity,
+        summaries=tuple(
+            replace(s, source_relative_path=names[s.source_relative_path]) for s in summaries
+        ),
+        issues=tuple(
+            replace(i, items=tuple(names.get(p, p) for p in i.items))
+            for i in found.findings.intensity.issues
+        ),
+    )
+    files = tuple(
+        replace(entry, relative_path=p, labels=("cond", "day", "single"), channel_ids=channels)
+        for p in names.values()
+    )
+    page = with_findings(replace(inputs, manifest=replace(inputs.manifest, files=files)), report)
+    assert report.warnings and not flagged_images(page)
+    section = images_section(page)
+    assert "no image flagged" in section.headline
+    assert "1 time point unlike the rest of the repeat" in section.headline
+    assert "check" not in section.chips  # a note, on both cards

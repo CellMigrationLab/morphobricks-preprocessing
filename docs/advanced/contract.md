@@ -1350,6 +1350,7 @@ apart from the limits in the manifest.
 | Run | `RunResult.intensity` holds the summaries, warnings and notes (`IntensityReport`) of a written table, None otherwise. The warnings never block and are kept apart from `RunResult.issues`. |
 | Notebook | After a successful run, a summary of the warnings under the run's result, the **Intensity check limits** (a collapsed **Check settings** panel; changing a limit changes nothing on screen and the next run records it) and a link to the report page (`report.html`), which holds the findings, the **Notes** and the plots (§9.5). **Compare groups** (pooled statistics and a distribution plot per group) shows no intensity checks (owner decision of 14 December 2026: the notebook no longer repeats them for a chosen table). Nothing is written. |
 | Command line | `run` prints the warnings after the run, grouped by kind with what to do once per kind, and draws no plots; `--outlier-limit`, `--repeat-fold-limit`, `--saturation-limit` (a fraction) and `--min-images` set the limits. |
+| Report page and notebook | List an `image_intensity_outlier` image whose largest named difference is at least 1.5-fold (`report_page_listed.LISTED_FOLD`), either way, or that has no ratio because a value is 0 or below; they count the others in one line that names `discovery_report.txt`. What a run records does not change. |
 
 ### 14.1 Channel identity (possible swaps)
 
@@ -1578,7 +1579,8 @@ or a layout it cannot split) or a band of one row over half the limit, before an
 (`No pixel was read and nothing was written.`); and running sums that outgrow the rest of the
 limit, counted three times over for their merges (`SUMS_FACTOR`; a mask with millions of
 labels), during the read (`Nothing was written.`). The message names the image and says to allow
-more memory or to save the masks as tiled TIFF (uncompressed, deflate, LZW or LZMA) or OME-Zarr.
+more memory; only for storage that cannot be read in parts does it also say to save the masks as
+tiled TIFF (uncompressed, deflate, LZW or LZMA) or OME-Zarr.
 `check_mask_step` turns it into the error `mask_step_memory` (failure `masks_unusable`), and
 nothing is written: an earlier `mask_relationships.json` and `mask_representation.json` are left
 as they were. `scan_masks`, `binary_refusals` and `check_representation` take the same
@@ -1659,7 +1661,9 @@ cycle only through its links: its `hierarchy` keeps every direct link, cycles in
 image border cuts, for the report page (§9.5): `MaskReport.objects`, one `ImageObjects` per image
 and mask type with a `PlaneObjects` (`objects`, `cut`, `whole`) per time point. An object is one
 label of one plane, in however many pieces and however small; it is cut when the border rule
-(§22) names it. Masks with depth slices are not counted (`planes` is None). No pixel is read for
+(§22) names it. For a mask with depth slices `planes` is None and `volume` holds the number of
+different labels of the whole stack, per time point: the page's "Objects", beside the number
+counted once per slice (`objects` of the file). No pixel is read for
 it, and the counts are not in `mask_relationships.json`.
 
 The report is UTF-8 JSON (two-space indent, LF), written atomically to the output folder:
