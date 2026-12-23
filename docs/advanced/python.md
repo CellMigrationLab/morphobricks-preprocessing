@@ -335,6 +335,19 @@ A refusal raises `workflow.FieldRefused` with its `code`, and nothing of the ima
 | `field_excluded` | You excluded it from the experiment's run. |
 | `field_does_not_fit`, `field_not_accepted` | The description, the experiment's own run or the small run would refuse it: read `issues`. |
 
+**With masks.** Add `masks=["Cells"]` to register the image with its masks of these declared types.
+Before the acquisition, [declare the masks](masks.md#what-changes) and preprocess with the masks
+folder; then save each new mask in that folder, as for the first images. The masks are copied and
+validated with the image.
+
+| Code | Meaning |
+|---|---|
+| `field_mask_missing` | A mask is not in the masks folder yet: try again when it is saved. |
+| `field_mask_not_accepted` | The mask is incomplete, has another size than the image, or contradicts what you declared: read `issues`. |
+| `masks_folder_not_found`, `mask_not_described` | The experiment was run without a masks folder, or the mask type was not declared. |
+
+A mask in which every pixel is 0 means that the image has no objects.
+
 By default the image must stay unchanged for two seconds (`settle_seconds`). A pause of the
 microscope longer than that is not noticed by this check alone, but a file that lacks pixels or
 part of its header is refused.

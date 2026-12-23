@@ -18,7 +18,7 @@ import tifffile
 
 import morphobricks_preprocessing as mp
 from described_tree import run_described
-from morphobricks_preprocessing import dataset_field
+from morphobricks_preprocessing import dataset_field, field_files
 from morphobricks_preprocessing import workflow as wf
 from morphobricks_preprocessing.field_fit import experiment_issues
 from morphobricks_preprocessing.tiff_incomplete import header_values_lost
@@ -205,11 +205,11 @@ def test_a_growing_file_is_refused_until_it_is_finished(tmp_path, monkeypatch):
         waited.append(seconds)
         (root / NEW).write_bytes(whole)
 
-    monkeypatch.setattr(dataset_field.time, "sleep", microscope)
+    monkeypatch.setattr(field_files.time, "sleep", microscope)
     refused = _refused(out, tmp_path / "field", settle_seconds=3)
     assert refused.code == "field_still_written" and waited == [3]
     assert not (tmp_path / "field").exists()
-    monkeypatch.setattr(dataset_field.time, "sleep", waited.append)
+    monkeypatch.setattr(field_files.time, "sleep", waited.append)
     assert _register(out, tmp_path / "field", settle_seconds=3).run.written
 
 
@@ -290,7 +290,7 @@ def test_only_one_of_two_calls_gets_the_folder(tmp_path, monkeypatch):
     def meanwhile(_):
         seen.append(_refused(out, tmp_path / "field").code)
 
-    monkeypatch.setattr(dataset_field.time, "sleep", meanwhile)
+    monkeypatch.setattr(field_files.time, "sleep", meanwhile)
     field = _register(out, tmp_path / "field", settle_seconds=1)
     assert seen == ["field_folder_exists"] and field.record.is_file()
     assert mp.RunInputs.open(field.output_folder)
@@ -307,7 +307,7 @@ def test_a_refused_call_leaves_what_others_put_in_the_folder(tmp_path, monkeypat
         note.write_text("keep")
         os.utime(root / NEW, ns=(1, 1))
 
-    monkeypatch.setattr(dataset_field.time, "sleep", meanwhile)
+    monkeypatch.setattr(field_files.time, "sleep", meanwhile)
     assert _refused(out, tmp_path / "field", settle_seconds=1).code == "field_still_written"
     assert list(_files(tmp_path / "field")) == [note]
 

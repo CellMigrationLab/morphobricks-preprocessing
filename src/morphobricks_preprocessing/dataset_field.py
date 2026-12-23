@@ -28,9 +28,13 @@ An image the experiment's own run would refuse is refused here too (:mod:`.field
 one with a plane of only zeros, unless you say that is what was measured (``allow_zero_planes``):
 some microscopes make the file first and fill it in later.
 
+``masks`` names the declared mask types the image must have (:mod:`.field_masks`). They are taken
+from the masks folder the experiment's run recorded, copied and validated with the image. Without
+one of them the image is refused (``field_mask_missing``) and never registered without it.
+
 The checks are the existing ones: this module only composes :func:`.dataset_scan.scan_dataset`,
-:func:`.published_answers.reopen`, :func:`.dataset_describe.register_dataset` and
-:func:`.dataset_run.preprocess_dataset`.
+:func:`.published_answers.reopen`, :func:`.dataset_describe.register_dataset`,
+:func:`.dataset_run.preprocess_dataset` and :func:`.dataset_masks.validate_masks`.
 """
 
 from __future__ import annotations
@@ -39,8 +43,7 @@ import json
 import logging
 import os
 import shutil
-import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -54,20 +57,24 @@ from .calibration_io import (
 )
 from .dataset_check import taken_over
 from .dataset_describe import register_dataset
+from .dataset_masks import validate_masks
 from .dataset_run import plan_preprocessing, preprocess_dataset, resolve_axes
 from .dataset_scan import DatasetScan, scan_dataset
 from .draft_answers import DraftAnswers
+from .field_files import FieldRefused, place, stated, unchanged
 from .field_fit import experiment_issues, zero_planes
+from .field_masks import FieldMasks, check_masks, declared_masks, stated_mask_axes
 from .links import is_inside
 from .manifest import RunManifest
 from .published_answers import published_answers, reopen
 from .run import RunResult, preflight
 from .run.description_run import RunDescription, load_description
+from .run.recorded import recorded_masks_folder
 from .run.reuse import read_previous, recorded_generation
 from .run_request import recorded_values
 from .settings import COMMON
 from .tiff_incomplete import header_values_lost
-from .validation import ValidationIssue
+from .validation import ValidationIssue, has_errors
 
 logger = logging.getLogger(__name__)
 
@@ -81,23 +88,8 @@ PROVISIONAL = (
 """Why a registered field is provisional, as its record says (owner decision, 22 December 2026)."""
 SETTLE_SECONDS = 2.0
 """How long an image must stay unchanged before it is read, unless the caller says otherwise."""
-IMAGES, OUTPUT = "experiment", "preprocessing"
-"""The two folders of a registered field: its one image, and its run's output."""
-
-
-class FieldRefused(ValueError):
-    """The image was not registered, and nothing of it was kept.
-
-    ``code`` is stable, ``message`` says why and ``action`` what to do; ``issues`` are the
-    refusals of the description or of the run, when one of them refused.
-    """
-
-    def __init__(
-        self, code: str, message: str, action: str, issues: Iterable[ValidationIssue] = ()
-    ) -> None:
-        self.code, self.message, self.action = code, message, action
-        self.issues = tuple(issues)
-        super().__init__(f"{code}: {message} {action}")
+IMAGES, MASKS, OUTPUT = "experiment", "masks", "preprocessing"
+"""The folders of a registered field: its one image, its masks (if any), and its run's output."""
 
 
 @dataclass(frozen=True)
@@ -113,6 +105,16 @@ class RegisteredField:
     output_folder: Path
     record: Path
     run: RunResult
+
+
+@dataclass(frozen=True)
+class _Wanted:
+    """What is registered: the image, its masks (ID -> files in the masks folder), your answers."""
+
+    image: str
+    masks: Mapping[str, tuple[str, ...]]
+    axes: AxisMapping | str | None
+    allow_zero_planes: bool
 
 
 @dataclass(frozen=True)
@@ -149,6 +151,30 @@ def _source(experiment_run: Path) -> _Source:
     return _Source(root, experiment_run, described, recorded, generation, sizes)
 
 
+def _declared_masks(source: _Source, masks: Iterable[str]) -> FieldMasks:
+    """Return where the experiment's masks of these IDs are found, or refuse them."""
+    folder = recorded_masks_folder(source.recorded)
+    return declared_masks(source.described.description, folder, source.output, masks)
+
+
+def experiment_masks(experiment_run: str | os.PathLike[str], masks: Iterable[str]) -> FieldMasks:
+    """Return where :func:`register_field` looks for a new image's masks, to wait for them.
+
+    Parameters
+    ----------
+    experiment_run
+        The output folder of the experiment's run, as :func:`register_field` takes it.
+    masks
+        The mask IDs, as :func:`register_field` takes them.
+
+    Raises
+    ------
+    FieldRefused
+        When the experiment has no usable run, does not declare a mask, or has no masks folder.
+    """
+    return _declared_masks(_source(Path(experiment_run).resolve()), masks)
+
+
 def _stated_sizes(experiment_run: Path) -> Calibration | None:
     """Return the experiment's pixel-size statements, or None without any."""
     path = experiment_run / CALIBRATION_FILENAME
@@ -172,46 +198,6 @@ def _not_readable(image: str, issues: Iterable[ValidationIssue] = ()) -> FieldRe
         "Finish saving or copying it, then register it again.",
         issues,
     )
-
-
-def _look(image: Path) -> tuple[int, int]:
-    """Return the image's size and modification time."""
-    try:
-        found = image.stat()
-    except FileNotFoundError:
-        raise FieldRefused(
-            "field_missing", f"{image} does not exist.", "Check the path of the image."
-        ) from None
-    if not image.is_file():
-        raise FieldRefused(
-            "field_not_a_file",
-            f"{image} is a folder.",
-            "Register OME-Zarr images with the whole experiment; one field is one TIFF file.",
-        )
-    return found.st_size, found.st_mtime_ns
-
-
-def _still_written(image: Path) -> FieldRefused:
-    """Return the refusal of an image that changed between two looks."""
-    return FieldRefused(
-        "field_still_written",
-        f"{image} is still changing: its size or modification time moved while it was read.",
-        "Register it again once the microscope has finished saving it.",
-    )
-
-
-def _place(image: Path, target: Path, settle_seconds: float) -> tuple[int, int]:
-    """Copy a finished image; refuse one that changes within ``settle_seconds`` or meanwhile."""
-    before = _look(image)
-    if settle_seconds:
-        time.sleep(settle_seconds)
-    if _look(image) != before:
-        raise _still_written(image)
-    target.parent.mkdir(parents=True)
-    shutil.copy2(image, target)
-    if _look(image) != before or target.stat().st_size != before[0]:
-        raise _still_written(image)
-    return before
 
 
 def _inherited(scan: DatasetScan, source: _Source, image: str) -> DraftAnswers:
@@ -308,19 +294,13 @@ def _check_saved(path: Path, image: str, mapping: AxisMapping, channels: tuple[s
         )
 
 
-def _run(
-    source: _Source,
-    image: str,
-    folder: Path,
-    axes: AxisMapping | str | None,
-    allow_zero_planes: bool,
-) -> RunResult:
+def _run(source: _Source, wanted: _Wanted, folder: Path) -> RunResult:
     """Describe the one image with the experiment's answers, then preprocess it."""
-    images, output = folder / IMAGES, folder / OUTPUT
+    image, images, output = wanted.image, folder / IMAGES, folder / OUTPUT
     scan = scan_dataset(images, output)
     answers = _inherited(scan, source, image)
     used = taken_over(source.recorded, (), False)
-    roles = _roles(image, images, output, axes)
+    roles = _roles(image, images, output, wanted.axes)
     missing = used.missing_as_singleton
     made = register_dataset(scan, answers, axes=roles, missing_as_singleton=missing)
     if not made.published:
@@ -331,10 +311,13 @@ def _run(
             made.issues,
         )
     _state_sizes(source, image, output)
+    types = [source.described.description.masks[name].source_type for name in wanted.masks]
     plan = plan_preprocessing(
         images,
         output,
         axes=roles,
+        masks_folder=folder / MASKS if types else None,
+        mask_axes=stated_mask_axes(source.recorded, types),
         missing_as_singleton=missing,
         keep_z_stacks=used.keep_z_stacks,
         image_type=source.recorded.image_type,
@@ -343,10 +326,13 @@ def _run(
     mapping = None if review is None else review.file_mappings.get(image)
     if mapping is not None:  # else the run refuses its axes, below
         _check_fit(source, image, mapping)
-        if not allow_zero_planes:
+        if not wanted.allow_zero_planes:
             _check_saved(
                 images / image, image, mapping, next(iter(answers.units.values())).channels
             )
+    if types:
+        found = plan.preflight.masks.issues
+        check_masks(image, found, not has_errors(found))
     values = recorded_values(replace(plan, recorded=source.recorded))
     result = preprocess_dataset(plan, settings={COMMON: values})
     if not result.written:
@@ -356,19 +342,34 @@ def _run(
             "Read the issues; an incomplete file must be finished, or saved or copied again.",
             result.issues,
         )
+    if types:  # their pixels: only validated masks reach the next brick
+        read = validate_masks(images, output)
+        check_masks(image, read.issues, read.ok)
     return result
 
 
-def _record(source: _Source, image: str, seen: tuple[int, int], folder: Path) -> Path:
+def _seen(
+    wanted: _Wanted, seen: Mapping[Path, tuple[int, int]], image: Path, masks: Path | None
+) -> dict[str, object]:
+    """Return the record's entries of the files copied: the image's, and each mask's by its ID."""
+    return {
+        **stated(seen[image]),
+        "masks": {
+            name: {"path": paths[0], **stated(seen[masks / paths[0]])}
+            for name, paths in wanted.masks.items()
+        },
+    }
+
+
+def _record(source: _Source, wanted: _Wanted, seen: Mapping[str, object], folder: Path) -> Path:
     """Write which image this is and whose answers it took over, once all else is written."""
     content = {
         "record": "morphobricks-preprocessing registered field",
         "format": FIELD_FORMAT,
         "provisional": True,
         "provisional_because": PROVISIONAL,
-        "image": image,
-        "size": seen[0],
-        "mtime_ns": seen[1],
+        "image": wanted.image,
+        **seen,
         "experiment_root": source.root.as_posix(),
         "experiment_run": source.output.as_posix(),
         "description_sha256": source.described.sha256,
@@ -409,7 +410,7 @@ def _new_folder(field_folder: str | os.PathLike, source: _Source) -> Path:
 
 def _remove(folder: Path) -> None:
     """Remove what this call wrote, and its folder unless somebody else put something in it."""
-    for name in (IMAGES, OUTPUT):
+    for name in (IMAGES, MASKS, OUTPUT):
         shutil.rmtree(folder / name, ignore_errors=True)
     try:
         for name in (FIELD_FILENAME, f"{FIELD_FILENAME}.partial"):
@@ -426,6 +427,7 @@ def register_field(
     field_folder: str | os.PathLike,
     *,
     axes: AxisMapping | str | None = None,
+    masks: Iterable[str] = (),
     settle_seconds: float = SETTLE_SECONDS,
     allow_zero_planes: bool = False,
 ) -> RegisteredField:
@@ -450,8 +452,14 @@ def register_field(
     axes
         The axis roles, one letter per axis (``"CYX"``), for an image whose header does not name
         its axes. Your statement; without it such an image is refused.
+    masks
+        The mask IDs the image must have, as the description declares them. Their files are taken
+        from the masks folder the experiment's run recorded, copied and validated. A mask that is
+        not there yet refuses the image (``field_mask_missing``). Without this, the small run has
+        no masks.
     settle_seconds
-        The time the image's size and modification date must stay the same before it is read. 0
+        The time the image's size and modification date must stay the same before it is read (and
+        its masks'). 0
         compares only before and after the copy, for a caller that already waited.
     allow_zero_planes
         True: your statement that planes in which every pixel is 0 are what was measured. By
@@ -485,17 +493,27 @@ def register_field(
             f"{relative} was excluded from the experiment's run.",
             "Preprocess the experiment again with the image included, if you want it analysed.",
         )
+    declared = _declared_masks(source, masks)
+    found, root = declared.required(relative), declared.folder
+    wanted = _Wanted(relative, found, axes, allow_zero_planes)
     folder = _new_folder(field_folder, source)
+    files = {path: folder / IMAGES / relative}
+    files |= {root / f: folder / MASKS / f for paths in found.values() for f in paths}
     try:
-        seen = _place(path, folder / IMAGES / relative, settle_seconds)
-        result = _run(source, relative, folder, axes, allow_zero_planes)
-        if _look(path) != seen:
-            raise _still_written(path)
-        record = _record(source, relative, seen, folder)
+        seen = place(files, settle_seconds)
+        result = _run(source, wanted, folder)
+        unchanged(seen)
+        record = _record(source, wanted, _seen(wanted, seen, path, root), folder)
     except BaseException:  # an interrupt too
         _remove(folder)
         raise
     return RegisteredField(relative, folder / OUTPUT, record, result)
 
 
-__all__ = ["FIELD_FILENAME", "FieldRefused", "RegisteredField", "register_field"]
+__all__ = [
+    "FIELD_FILENAME",
+    "FieldRefused",
+    "RegisteredField",
+    "experiment_masks",
+    "register_field",
+]
