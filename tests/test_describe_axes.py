@@ -60,9 +60,7 @@ def test_the_z_stacks_are_described_and_the_printed_commands_run(stacks, tmp_pat
     (run,) = [c for c in commands if "--keep-z-stacks" in c]
     assert run[run.index("--axes") + 1] == "ZYX" if "--axes" in run else "--axes=ZYX" in run
     assert main(run) == 0, capsys.readouterr().out
-    assert read_manifest(tmp_path / "out" / "run_manifest.json").axis_mapping["roles"] == list(
-        "ZYX"
-    )
+    assert read_manifest(tmp_path / "out" / "run_manifest.json").mapping.roles == tuple("ZYX")
 
 
 def test_time_points_get_the_run_command_with_the_roles_given(stacks, capsys):

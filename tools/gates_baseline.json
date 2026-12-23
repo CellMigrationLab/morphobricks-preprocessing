@@ -3813,7 +3813,7 @@
    "function": "main",
    "gate": "G9",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 39,
+   "size": 38,
    "what": "statements"
   },
   "G9 src/morphobricks_preprocessing/cli_calibrate.py::calibrate_command statements": {

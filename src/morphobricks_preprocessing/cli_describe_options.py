@@ -63,7 +63,6 @@ true. Then check and run preprocessing.""",
         "them in the notebook. By default, one channel list is used for the whole experiment",
     )
     _add_fast_options(describe)
-    _add_dimension_options(describe)
     describe.add_argument(
         "--publish",
         action="store_true",
@@ -145,4 +144,5 @@ def _add_fast_options(describe: argparse.ArgumentParser) -> None:
         "experiment folder before this option. An image that is not three interleaved "
         "samples is still refused",
     )
+    _add_dimension_options(describe)
     add_consumer_options(describe)  # Spec ADR 0009 (O7): fast-mode publication only
