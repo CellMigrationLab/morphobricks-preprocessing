@@ -20,13 +20,13 @@ from datetime import date
 
 from .description import Condition, Description, Repeat
 from .description_reconcile import (
-    FolderRename,
     PublishedUnit,
     Reconciliation,
     Status,
     UnitFolders,
     published_units,
     renamed_key,
+    renamed_units,
 )
 from .description_rules import Refusal
 from .description_transition import (
@@ -97,21 +97,11 @@ class Reconfirmations:
     unseen: tuple[tuple[str, UnitFolders, str], ...] = ()
 
 
-def _moves(
-    units: Iterable[UnitFolders], renames: Iterable[FolderRename]
-) -> dict[UnitFolders, UnitFolders]:
-    """Return each published unit's folders after the renames, in the order stated."""
-    now = {key: key for key in units}
-    for rename in renames:
-        now = {key: renamed_key(current, rename) for key, current in now.items()}
-    return now
-
-
 def _build(
     published: Description, rec: Reconciliation, removed: Collection[UnitFolders]
 ) -> Description:
     """Return the published file reopened, renamed and with ``removed`` taken out (no checks)."""
-    now = _moves(published_units(published), rec.renames)
+    now = renamed_units(published_units(published), rec.renames)
     seen = {u.folders: u.image_count for u in rec.units if u.status == Status.UNCHANGED}
     repeats, folders = {}, {}
     for repeat_id, repeat in published.repeats.items():
@@ -320,11 +310,10 @@ def reconfirmations(
     units = published_units(published)
     answers = [(set(r.units), r.confirmed_on) for r in removals]
     removed = {key for held, _ in answers for key in held}
-    now = {key: key for key in units}
     for rename in rec.renames:
-        after = {key: renamed_key(current, rename) for key, current in now.items()}
-        answers.append(({key for key in units if after[key] != now[key]}, rename.confirmed_on))
-        now = after
+        held = {key for key in units if renamed_key(key, rename) != key}
+        answers.append((held, rename.confirmed_on))
+    now = renamed_units(units, rec.renames)
     accepted, left, unseen = set(), [], set()
     for issue in _changes(published, built):
         reached = _affected(issue, units) if issue.new_id is None else set()
