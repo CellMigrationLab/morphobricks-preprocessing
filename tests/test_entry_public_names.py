@@ -62,7 +62,7 @@ def test_the_setting_refusals_are_word_for_word_the_texts_the_bricks_copied():
         "morphocoverage", [MissingSetting("entry.design", ("paired", "unpaired"))]
     )
     assert str(missing) == (
-        "ENTRY_SETTING_MISSING: morphocoverage needs 1 setting(s) that have no default: "
+        "ENTRY_SETTING_MISSING: morphocoverage needs 1 setting(s) you must choose: "
         "entry.design (paired | unpaired). Give each once (settings=, --settings FILE, or --set "
         "<section>.<key>=<value>; morphocoverage settings -o FILE --run-folder RUN writes one to "
         "fill). Nothing was read or written."
