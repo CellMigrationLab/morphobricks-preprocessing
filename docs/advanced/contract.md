@@ -481,7 +481,8 @@ should check their names against `channel_names` when it is not empty.
 ### 9.1 Reading a clean run (`RunInputs`)
 
 Bricks read a run's files only through `RunInputs.open(output_folder, experiment_root=None,
-masks_root=None, *, verify_content=None)` (`verify_content`: §21.1). It refuses, with a
+masks_root=None, *, verify_content=None, progress=None)` (`verify_content`: §21.1; `progress(phase,
+done, total, path)` is told what is checked and changes nothing). It refuses, with a
 `RunInputsError` (the folder states with their Spec ADR 0007 `RUN_FOLDER_*` code, §21.1), when it
 opens the run:
 
@@ -1036,7 +1037,8 @@ A `RunInputs` is picklable, so worker processes can use it.
 `morphobricks_preprocessing.testing.make_clean_run(folder, ...)` writes a tiny experiment of
 named-axis OME-TIFFs (optionally with masks), publishes its description
 (`testing.clean_description`: conditions `ctrl` and `drug`, one repeat `rep1`, channels `ch1`..,
-one `instances` mask per mask type; `design=True` makes `ctrl` the reference of `drug`), and
+one `instances` mask per mask type, or the representation given with
+`mask_types={type: representation}`; `design=True` makes `ctrl` the reference of `drug`), and
 runs preprocessing and, with masks, the mask step: a described run, for the bricks' tests.
 `make_clean_run(folder, description=<bytes, text or Description>)` (also `testing.make_described_run`)
 writes instead the tree a published experiment description declares (`image_count` tiny images per
@@ -2615,7 +2617,9 @@ name `ENTRY_MASK_OTHER_RULE`, for which preprocessing has no constructor.
 
 **21.3 Settings** (`entry_settings`, `entry_declaration`). A brick declares its settings in its
 ADR 0011 `defaults.toml` plus a static `entry_settings.json` keyed `<section>.<key>` (`type`,
-`allowed` as a list or `{"from_folder": ...}`, `required`, `affects_values`, `recorded_fact`); the
+`allowed` as a list or `{"from_folder": ...}`, `required`, `affects_values`, `recorded_fact`;
+`required` is `"always"`, `"never"` or `{"when": ...}` another setting `equals` a value or, for a
+list setting, `contains` it); the
 key sets are equal, closed-list keys excepted. A value reaches an entry run only from the settings
 file (`given`), an earlier output (`record`), the Spec's closed list (`spec_default`:
 `execution_route`, `scoring_unit`, `fov_subset`, `keep_border_objects = false`,
