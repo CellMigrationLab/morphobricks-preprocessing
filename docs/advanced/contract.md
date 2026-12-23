@@ -1634,9 +1634,10 @@ keyword-only `memory_limit`; None (their default) reads every plane whole, unpla
 
 What the limit bounds: each plane's reads and the working memory of its scan, on either route.
 It does not bound what the step keeps across planes and images for its summary: the pieces of
-every label of every plane of every mask (8 bytes per label per plane, from `_add_plane`), held
-until the end and about three times that while their medians are taken (`_summary`), nor the
-counts kept per pair of masks (a few integers). A time-lapse of many planes of distinct labels
+every label of every plane of an image's masks (8 bytes per label per plane, `sum_planes`), held
+until that image is counted, and about three times that for every image of one mask type while its
+median is taken (`_summary`); nor the counts kept per image and per pair of masks (a few
+integers). A time-lapse of many planes of distinct labels
 can therefore exceed the limit by that much (100 planes of 4096 labels: about 10 MiB); this is
 not planned.
 

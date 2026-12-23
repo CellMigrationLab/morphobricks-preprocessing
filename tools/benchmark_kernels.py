@@ -23,15 +23,16 @@ shown to give identical outputs. The groups (``--group``, all by default):
   ``check_labels`` (on the mask, which it accepts, and on a copy with one negative pixel, which
   it refuses: the digest is of the verdicts, the error type and its message),
   ``piece_counts``, ``pair_counts`` and the scan of one position
-  (``mask_scan._scan_plane``: the pieces of both masks and both pairs), and ``piece_counts``
+  (``mask_scan._scan_plane``, then ``mask_image_sums.sum_planes`` as the step sums an image:
+  the pieces of both masks, both pairs and the objects), and ``piece_counts``
   of three pixel-scale masks (``benchmark_inputs.pixel_mask``: two checkerboards and noise,
   #69), the worst cases of its runs route;
 - ``channel_identity``: ``check_channel_identity`` of the image summaries of 72 and 400
   units of three channels.
 
 Private names used on purpose (this repository's, not public API; update the tool when they
-change): ``mask_scan._scan_plane`` with ``mask_scan._add_plane`` and, through ``benchmark_reads``,
-``benchmark_run_workers.write_zarr``.
+change): ``mask_scan._scan_plane`` with ``mask_image_sums.sum_planes`` and, through
+``benchmark_reads``, ``benchmark_run_workers.write_zarr``.
 
 ``object_sides()`` and its region helpers are MorphoFeature's, not this repository's, and are
 not measured here.
@@ -105,8 +106,8 @@ def histogram_cases(sides: tuple[int, ...]) -> Iterator[Case]:
 
 def mask_cases(sides: tuple[int, ...]) -> Iterator[Case]:
     """Yield the mask step's kernels on the cells and nuclei masks of one plane, per side."""
+    from morphobricks_preprocessing.mask_image_sums import sum_planes
     from morphobricks_preprocessing.mask_scan import (
-        _add_plane,
         _scan_plane,
         mask_thresholds,
         pair_counts,
@@ -133,12 +134,8 @@ def mask_cases(sides: tuple[int, ...]) -> Iterator[Case]:
             return {"valid": "accepted", "bad": "accepted"}
 
         def scan(cells: object = cells, nuclei: object = nuclei) -> object:
-            masks = {"cells": cells, "nuclei": nuclei}
-            pieces: dict = {name: [] for name in masks}
-            single: dict = {name: [] for name in masks}
-            totals: dict = {}
-            _add_plane(_scan_plane(masks, limits), pieces, single, totals)
-            return pieces, single, totals
+            plane = _scan_plane({"cells": cells, "nuclei": nuclei}, limits)
+            return sum_planes("image", [plane], {"Z": 1, "T": 1}).to_dict()
 
         yield Case("masks", f"check_labels_{side}", params, labels)
         yield Case("masks", f"piece_counts_{side}", params, lambda m=cells: piece_counts(m))
