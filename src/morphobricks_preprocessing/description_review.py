@@ -14,12 +14,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
 
+from .description_rules import SINGLE
 from .design import DesignRow, DesignTable
 from .draft import Draft
 from .draft_answers import ConditionAnswer, DraftAnswers, RepeatAnswer, UnitKey
 from .notebook_values import natural_key
-
-SINGLE = "single"
 
 
 @dataclass(frozen=True)

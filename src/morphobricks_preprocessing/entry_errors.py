@@ -124,18 +124,23 @@ class MissingSetting:
         return f"{self.key} ({detail})" if detail else self.key
 
 
-def entry_setting_missing(brick: str, missing: Sequence[MissingSetting]) -> EntryError:
+def entry_setting_missing(
+    brick: str, missing: Sequence[MissingSetting], *, writes: str | None = None
+) -> EntryError:
     """Return ``ENTRY_SETTING_MISSING``: every required setting that no file gives, at once.
 
     A setting is missing when no settings file, earlier output, Spec default, notebook device or
     single allowed value gives it, ``defaults.toml`` notwithstanding (ADR 0007 R2), or when the
     file still holds a ``"<CHOOSE: ...>"`` placeholder.
+
+    ``writes`` is the brick's command that writes a settings file to fill, when it is not
+    ``<brick> settings -o FILE --run-folder RUN`` (a brick whose input is no run folder; #636).
     """
     if not missing:
         raise ValueError("ENTRY_SETTING_MISSING names at least one setting")
     fix = (
         "Give each once (settings=, --settings FILE, or --set <section>.<key>=<value>; "
-        f"{brick} settings -o FILE --run-folder RUN writes one to fill)."
+        f"{writes or f'{brick} settings -o FILE --run-folder RUN'} writes one to fill)."
     )
     listed = "; ".join(item.shown() for item in missing)
     return EntryError(
