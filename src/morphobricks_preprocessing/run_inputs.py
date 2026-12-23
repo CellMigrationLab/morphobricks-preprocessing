@@ -88,6 +88,7 @@ from .run_inputs_checks import (
     recorded_extent,
     refuse_moved,
     refuse_stale_images,
+    refuse_stale_masks,
     verifying,
 )
 from .run_inputs_consumer import ConsumerInputs
@@ -402,12 +403,12 @@ class RunInputs(
                 raise run_folder_stale(sorted(changed), "content")
         recorded = (self.manifest.masks or {}).get("files", ())
         masks = counted(checking, "masks", recorded, lambda m: m["path"])
-        changed = [m["path"] for m in masks if not self._mask_unchanged(m)]
-        if changed:
+        stale = [m for m in masks if not self._mask_unchanged(m)]
+        if stale:
             in_folder = [m["path"] for m in recorded if m["source"] == FOLDER]
             if self.masks_root is not None and len(in_folder) == len(recorded):
                 refuse_moved(self.masks_root, in_folder, "masks")
-            raise run_folder_stale(sorted(changed), "fingerprint")
+            refuse_stale_masks(stale, self._mask_path, verify)
         without_axes = [m["path"] for m in recorded if not m.get("axes") or not m.get("roles")]
         if without_axes:
             raise RunInputsError(_without_axes_text(without_axes))
@@ -459,6 +460,11 @@ class RunInputs(
         except FileNotFoundError:
             return False
         return now == Fingerprint.recorded(entry)
+
+    def _mask_path(self, recorded: Mapping) -> Path | None:
+        """Return where a recorded mask is now; None without the folder it is in."""
+        root = self.masks_root if recorded["source"] == FOLDER else self.experiment_root
+        return None if root is None else root / recorded["path"]
 
     def _mask_unchanged(self, recorded: Mapping) -> bool:
         """Return True when a mask's fingerprint is the one the run recorded."""

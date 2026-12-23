@@ -14,13 +14,21 @@ ENTRY_KEYS = (
 )
 
 
-def as_version_6(data: dict) -> dict:
-    """Return version 7 manifest data as version 6 recorded the same run of plane images.
+def as_version_7(data: dict) -> dict:
+    """Return version 8 manifest data as version 7 recorded it: no mask's content SHA-256."""
+    data["manifest_version"] = "7"
+    for mask in (data.get("masks") or {}).get("files", ()):
+        mask.pop("content_sha256", None)
+    return data
 
-    Without version 7's keys, and with the older size codec: a null source where nothing gives
-    a size, and no ``reason``. ``plane_count`` was the image's rows, the same number.
+
+def as_version_6(data: dict) -> dict:
+    """Return version 8 manifest data as version 6 recorded the same run of plane images.
+
+    Without the keys of versions 8 and 7, and with the older size codec: a null source where nothing
+    gives a size, and no ``reason``. ``plane_count`` was the image's rows, the same number.
     """
-    data["manifest_version"] = "6"
+    as_version_7(data)["manifest_version"] = "6"
     for key in RUN_KEYS:
         data.pop(key)
     for entry in data["files"]:

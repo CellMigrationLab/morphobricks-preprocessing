@@ -221,7 +221,7 @@ def test_the_advice_of_a_refused_run_is_what_happens(run):
     assert "masks" not in lost
 
 
-@pytest.mark.parametrize("version", ["8", "10"])
+@pytest.mark.parametrize("version", ["9", "10"])
 def test_a_manifest_of_a_later_version_is_never_to_be_replaced(run, version):
     data = manifest_data(run[1])
     with pytest.raises(ManifestFormatError) as refused:

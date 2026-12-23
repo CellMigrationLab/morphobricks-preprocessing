@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from .consumer_rules import DIMENSIONS_NOT_ALLOWED, ImageFacts, offence_lines, offences
-from .manifest_versions import MANIFEST_VERSION
+from .manifest_versions import CLOSED_VERSIONS
 from .recorded_sizes import PIXELS
 from .run_inputs_error import RunInputsError
 from .run_inputs_request import Capabilities
@@ -122,7 +122,7 @@ class ConsumerInputs:
             null source is never read as ``unknown`` (ADR 0010).
         """
         rules = _rules(volume_support, mixed_volume_support, requires_calibration)
-        if rules["requires_calibration"] and self.manifest.manifest_version != MANIFEST_VERSION:
+        if rules["requires_calibration"] and self.manifest.manifest_version not in CLOSED_VERSIONS:
             raise RunInputsError(
                 f"{consumer} needs to know which images have a pixel size, and this run was made "
                 "by an earlier version of preprocessing, which did not record the images that "
