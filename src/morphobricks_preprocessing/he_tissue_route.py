@@ -40,6 +40,7 @@ from .he_tissue_mask import (
 )
 from .he_tissue_reuse import BatchChecks, collision, differences
 from .he_tissue_rule import COMPONENT_NAMES, DEFAULT_RULE, estimates_white
+from .he_tissue_run_facts import whole_plane_plan
 from .he_tissue_shown import shown_sums
 from .he_tissue_tiled import (
     AUTO,
@@ -57,7 +58,6 @@ from .he_tissue_tiled import (
     refuse_whole_plane,
     tiled_halos,
     tiled_plan,
-    whole_plane_estimate,
 )
 from .he_tissue_tiles import (
     check_unchanged,
@@ -147,9 +147,8 @@ def write_tissue_mask(
     ready = prepared(run, fov, output_mask_id, rule, inspection, checks)
     image = ready.found.relative_path
     inspect = ready.existing is None and ready.inspection != NONE
-    whole = whole_plane_estimate(
-        run.plane_shape(image), white=estimates_white(ready.record), inspection=inspect
-    )
+    white = estimates_white(ready.record)
+    whole = whole_plane_plan(run, image, white=white, inspection=inspect)
     chosen, why = choose_route(choice.route, whole, memory_limit)
     if chosen == WHOLE_PLANE:
         if whole > memory_limit:

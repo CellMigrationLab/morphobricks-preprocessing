@@ -14,7 +14,7 @@ A confirmation keeps the tags and the unit's own header names it was confirmed f
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -54,6 +54,25 @@ class TagReview:
         return not self.refused and not self.confirmed
 
 
+REVIEW_UNCONFIRMED = "unit_review_unconfirmed"
+REVIEW_UNCONFIRMED_ADVICE = (
+    "Tag channels could not tag these folders like the others, and their channels were not "
+    "confirmed since: confirm each folder on the notebook's Channels step, then publish again."
+)
+
+
+def unconfirmed(review: TagReview | None, key: UnitKey, tags: Sequence[str | None]) -> bool:
+    """Return True for a refused unit without the user's confirmation of these very tags (#531).
+
+    What a draft file says by itself. Whether the unit's header names are still the confirmed ones
+    is the notebook's to say, which reads the headers (:func:`.repeat_tags.override_holds`).
+    """
+    if review is None or key not in review.refused:
+        return False
+    held = review.confirmed.get(key)
+    return held is None or held.tags != tuple(tags)
+
+
 def review_to_json(review: TagReview) -> dict[str, list[dict[str, object]]]:
     """Return the JSON object of a review: units in key order, each with its own fields."""
     return {
@@ -73,4 +92,12 @@ def review_to_json(review: TagReview) -> dict[str, list[dict[str, object]]]:
     }
 
 
-__all__ = ["Override", "RefusedUnit", "TagReview", "review_to_json"]
+__all__ = [
+    "REVIEW_UNCONFIRMED",
+    "REVIEW_UNCONFIRMED_ADVICE",
+    "Override",
+    "RefusedUnit",
+    "TagReview",
+    "review_to_json",
+    "unconfirmed",
+]
