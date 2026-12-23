@@ -14,7 +14,6 @@ import numpy as np
 import pytest
 import tifffile
 
-from morphobricks_preprocessing import report_page_kept as kept
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing import testing
 from morphobricks_preprocessing.axes import AxisMapping
@@ -352,7 +351,7 @@ def test_a_picture_is_read_again_only_with_room_and_is_told_and_hashed_once(
     small = pictures.read_pictures(inputs, many[:1], run.experiment, None)["a"]
     monkeypatch.setattr(pictures, "MAX_TOTAL_PNG", 2 * len(small.png))
     memos, told = [], []
-    monkeypatch.setattr(kept, "ContentMemo", lambda: memos.append(ContentMemo()) or memos[-1])
+    monkeypatch.setattr(pictures, "ContentMemo", lambda: memos.append(ContentMemo()) or memos[-1])
     made = pictures.read_pictures(
         inputs, many, run.experiment, None, verify=True, progress=lambda *c: told.append(c)
     )

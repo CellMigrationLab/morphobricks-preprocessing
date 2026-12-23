@@ -18,10 +18,12 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from .axes import AxisMapping
+from .content_memo import ContentMemo
 from .fingerprint import Fingerprint
 from .inspection_display import (
     Mark,
@@ -42,13 +44,15 @@ from .masks.labels import check_labels
 from .masks.window import open_mask_windows
 from .planes import plane_layout, read_plane
 from .preview_render import png_bytes
-from .report_page_kept import KeptReads
 from .report_page_mask_shots import edge_window, follow_shots
 from .report_page_model import LEFT_OUT, DrawnMask, PageInputs, Picture, Shot, scrub
 from .report_page_size import pixel_micrometres
 from .source_content import current_content
 from .window_reader import WindowReader, cache_plan
 from .windows import Bounds, WindowLayoutError, read_window
+
+if TYPE_CHECKING:
+    from .run.mask_records import MaskRecords
 
 MAX_READS = 160
 """Reads at most: channel planes, masks, and each content check of an image."""
@@ -157,12 +161,12 @@ class _Reader:
         root: Path,
         masks: MaskInventory | None,
         verify: bool,
-        kept: KeptReads | None = None,
+        memo: ContentMemo | None = None,
     ) -> None:
         self.entries = {e.relative_path: e for e in inputs.manifest.files}
-        self.root, self.masks, self.kept = root, masks, kept or KeptReads()
+        self.root, self.masks = root, masks
         self.verify, self.memory_limit = verify, inputs.manifest.settings.memory_limit
-        self.memo = self.kept.memo  # an unchanged image is hashed once, however often it is read
+        self.memo = memo or ContentMemo()  # an unchanged image is hashed once, however often read
         files = () if masks is None else masks.files
         self.mask_files = {(m.image, m.path): m for m in files}
         recorded = inputs.manifest.masks or {}
@@ -172,16 +176,6 @@ class _Reader:
             for f in recorded.get("files", [])
             if f.get("image")
         }
-
-    def unchanged(self, shot: Shot) -> None:
-        """Refuse a shot whose image or a mask is not the one recorded, without reading it."""
-        entry, why = self.entries[shot.path], "changed since the run read it"
-        self._same(entry, self.root / shot.path, Fingerprint.recorded(entry), why)
-        for path in (m.path for m in shot.masks):
-            place = self._mask(shot, path)[0].location(self.masks.folder, self.root)
-            sha256 = self.recorded_masks[shot.path, path][1].get("content_sha256")
-            if self.verify and current_content(place, self.memo) != sha256:
-                raise _Refused(f"its mask {why}")
 
     def read(self, shot: Shot, least: int = 1, sparse: int | None = None) -> _Read:
         """Return a shot's channels and its masks' labels, reduced at least ``least`` times.
@@ -284,6 +278,17 @@ class _Reader:
         if self.verify and current_content(path, self.memo) != entry.content_sha256:
             raise _Refused(f"its content {why}")
 
+    def unchanged(self, shot: Shot) -> bool:
+        """Return True when a shot's image and masks can be read as the run recorded them."""
+        entry = self.entries[shot.path]
+        try:
+            for mask in shot.masks:
+                self._mask(shot, mask.path)
+            self._same(entry, self.root / shot.path, Fingerprint.recorded(entry), "changed")
+        except Exception:  # noqa: BLE001 (any error leaves the image out, as when it is read)
+            return False
+        return True
+
     def _mask(self, shot: Shot, path: str) -> tuple[MaskFile, Fingerprint]:
         """Return one mask of a shot and its fingerprint, refused unless the run recorded it."""
         mask: MaskFile | None = self.mask_files.get((shot.path, path))
@@ -304,8 +309,7 @@ class _Reader:
         self, shot: Shot, path: str, place: _Place, grids: Sequence[Grid]
     ) -> list[np.ndarray]:
         """Return one mask's labels on the pixels of each grid (never interpolated)."""
-        mask, recorded = self._mask(shot, path)
-        folder = self.masks.folder
+        (mask, recorded), folder = self._mask(shot, path), self.masks.folder
         z, t = (
             i if axis in mask.axes else None
             for axis, i in zip("ZT", (place.z, place.t), strict=True)
@@ -417,7 +421,8 @@ def read_follows(
     verify: bool = False,
     progress: Callable[[int, int, str], None] | None = None,
     images: int = FOLLOW_IMAGES,
-    kept: KeptReads | None = None,
+    memo: ContentMemo | None = None,
+    kept: MaskRecords | None = None,
 ) -> Follows:
     """Return how each mask of the plane images stands out in each of their channels.
 
@@ -427,15 +432,14 @@ def read_follows(
     evenly chosen, in every channel, the others in the channels their masks follow in those, and
     in every channel only where a mask does not follow its own. An image that cannot be read
     is not compared: its picture, or the mask step, says why. ``progress`` is called with each
-    image as for the pictures; ``kept`` holds what an earlier page read of the same files, and the
-    content digests this one took.
+    image as for the pictures; ``memo`` holds the page's content digests, ``kept`` earlier numbers.
     """
     shots = follow_shots(inputs, WITHIN, FOLLOW_SIDE)
     chosen = shots[:: max(1, -(-len(shots) // images))]
     sample = chosen[:: max(1, -(-len(chosen) // RUN_IMAGES))]
     seen = {shot.key for shot in sample}
     others = [shot for shot in chosen if shot.key not in seen]
-    reader = _Reader(inputs, Path(root), masks, verify, kept)
+    reader = _Reader(inputs, Path(root), masks, verify, memo)
     threads = min(FOLLOW_THREADS, reader.memory_limit // (MEMORY_BANDS * BAND_BYTES))
     found: dict[str, list[ImageFollow]] = {}
     with ThreadPoolExecutor(max(1, threads)) as pool:
@@ -446,23 +450,30 @@ def read_follows(
                     progress(len(found), len(chosen), shot.path)
                 found[shot.path] = follows
 
-        compare(sample, partial(_followed_once, reader, None))
+        compare(sample, partial(_followed_once, reader, kept, None))
         known = Follows(tuple(f for those in found.values() for f in those))
-        compare(others, partial(_followed_once, reader, known))
+        compare(others, partial(_followed_once, reader, kept, known))
     everything = tuple(f for shot in chosen for f in found[shot.path])  # whatever came first
     return Follows(everything, len(shots), sum(map(bool, found.values())))
 
 
-def _followed_once(reader: _Reader, known: Follows | None, shot: Shot) -> list[ImageFollow]:
-    """Return what each mask of one image follows, as an earlier page kept it or read now.
+def _followed_once(
+    reader: _Reader, kept: MaskRecords | None, known: Follows | None, shot: Shot
+) -> list[ImageFollow]:
+    """Return what each mask of one image follows: ``kept``, or read now.
 
-    In every channel, or in those ``known`` names when each mask has one there.
+    Read in every channel, or in those ``known`` names when each mask has one there.
     """
     own = {m.mask_id: known.channel(m.mask_id, shot.channels) for m in shot.masks if known}
-    read = partial(_followed, reader)
-    if own and None not in own.values():
-        read = partial(_followed_where_known, reader, own)
-    return reader.kept.follows(reader, shot, own, read)
+    own = {} if None in own.values() else own
+    key = None if kept is None else kept.follow_key(reader, shot, own)
+    if key is not None and (found := kept.find_follows(shot.path, key)):
+        return found if reader.unchanged(shot) else []
+    if (
+        found := _followed_where_known(reader, own, shot) if own else _followed(reader, shot)
+    ) and key:
+        kept.add_follows(shot.path, key, found)
+    return found
 
 
 def _followed_where_known(reader: _Reader, own: Mapping[str, str], shot: Shot) -> list[ImageFollow]:
@@ -528,7 +539,7 @@ def read_pictures(
     *,
     verify: bool = False,
     progress: Callable[[int, int, str], None] | None = None,
-    kept: KeptReads | None = None,
+    memo: ContentMemo | None = None,
 ) -> Mapping[str, Picture]:
     """Return each shot's picture by key, within the fixed limits and in the shots' order.
 
@@ -538,20 +549,10 @@ def read_pictures(
     ``roots`` are scrubbed from any reason. ``progress`` is called as ``progress(done, total,
     path)`` before each picture is read, as the last one when it is read again, and once with
     an empty path at the end. A picture over its size is read again at a larger reduction,
-    beyond :data:`MAX_READS`, while :data:`MAX_TOTAL_PNG` has room for it. When ``kept`` has
-    the same plan of unchanged files, its pictures are taken and nothing is read.
+    beyond :data:`MAX_READS`, while :data:`MAX_TOTAL_PNG` has room for it.
     """
-    reader, told = _Reader(inputs, Path(root), masks, verify, kept), progress or (lambda *_: None)
-    return reader.kept.pictures(reader, shots, told, lambda: _read_all(reader, shots, roots, told))
-
-
-def _read_all(
-    reader: _Reader,
-    shots: Sequence[Shot],
-    roots: Sequence[str],
-    told: Callable[[int, int, str], None],
-) -> dict[str, Picture]:
-    """Return each shot's picture by key, read now (:func:`read_pictures`)."""
+    told = progress or (lambda *_: None)
+    reader = _Reader(inputs, Path(root), masks, verify, memo)
     pictures: dict[str, Picture] = {}
     read: dict[str, _Read] = {}
     spent = 0

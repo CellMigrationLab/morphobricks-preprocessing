@@ -22,6 +22,7 @@ from pathlib import Path
 from .._io import write_text_atomic
 from ..calibration import CALIBRATION_FILENAME
 from ..channel_identity import ChannelIdentityReport
+from ..content_memo import ContentMemo
 from ..description_file import DESCRIPTION_FILENAME
 from ..fingerprint import Fingerprint
 from ..ignored_masks import IGNORED_FILENAME
@@ -37,7 +38,6 @@ from ..report_kit import mark_pending
 from ..report_page import NOTEBOOK_BYTES, REPORT_HTML_FILENAME, failure_page, render_page
 from ..report_page_films import film_paths
 from ..report_page_groups import repeat_groups, with_times
-from ..report_page_kept import KeptReads
 from ..report_page_listed import listed, smaller_text
 from ..report_page_model import RUN, Findings, PageInputs, scrub
 from ..report_page_pictures import (
@@ -58,6 +58,7 @@ from ..report_page_source import (
 from ..report_page_volume_pictures import kept_pictures, run_pictures
 from ..validation import ValidationIssue
 from .generation import MOVED_IN_ORDER, PUBLISH_FOLDER
+from .mask_records import MaskRecords
 from .phases import OUTLINES, PICTURES
 from .state import RunState
 from .volume_staging import StagedVolume
@@ -98,7 +99,7 @@ def _with_pictures(
     root: Path,
     masks: MaskInventory | None,
     roots: Sequence[str],
-    kept: KeptReads,
+    kept: MaskRecords | None,
     *,
     verify: bool,
     checking: Checking | None = None,
@@ -107,18 +108,20 @@ def _with_pictures(
     """Return ``inputs`` with the pictures its page shows, read from the images and masks.
 
     First each mask is compared with the channels of its images, in up to ``compared`` images,
-    which says where it is drawn. What the page being replaced read of the same files is ``kept``.
+    which says where it is drawn. Its numbers are ``kept`` only where the run checks content.
     """
+    kept = kept if inputs.manifest.settings.verify_content else None
+    memo = ContentMemo()  # one page: an unchanged image is hashed once for both
     told, comparing = (
         {
             "verify": verify,
             "progress": None if checking is None else partial(checking, phase),
-            "kept": kept,
+            "memo": memo,
         }
         for phase in (PICTURES, OUTLINES)
     )
     inputs = replace(
-        inputs, follows=read_follows(inputs, root, masks, images=compared, **comparing)
+        inputs, follows=read_follows(inputs, root, masks, images=compared, kept=kept, **comparing)
     )
     pictures = read_pictures(inputs, plan(inputs), root, masks, roots, **told)
     return replace(inputs, pictures=pictures)
@@ -133,8 +136,8 @@ def write_run_page(
     removes: Sequence[str] = (),
     records: Sequence[object] = (),
     volumes: Mapping[str, StagedVolume] | None = None,
-) -> KeptReads:
-    """Write the page of the generation staged in ``staged``; return what to keep of its reads.
+) -> MaskRecords:
+    """Write the page of the generation staged in ``staged``; return what to keep once published.
 
     ``report`` is the run's report as data, with the manifest's SHA-256; ``checks`` the
     intensity and channel identity reports the manifest records; ``qc`` the QC rows;
@@ -146,7 +149,7 @@ def write_run_page(
     masks_folder = None if pre.masks is None or pre.masks.folder is None else pre.masks.folder
     roots = [str(root), str(run.output), str(staged)]
     roots += [str(masks_folder)] if masks_folder else []
-    target, kept = staged / REPORT_HTML_FILENAME, KeptReads(run.output)
+    target, kept = staged / REPORT_HTML_FILENAME, MaskRecords(run.output, pre.masks, {})
     manifest_path = staged / MANIFEST_FILENAME
     try:
         described = None if run.description is None else run.description.description
@@ -156,6 +159,8 @@ def write_run_page(
         states = mask_page(
             manifest, described, run.output, masks_root=masks_folder, experiment_root=root
         )
+        files = (manifest.masks or {}).get("files", ())
+        kept.contents = {(f.get("image"), f["path"]): f.get("content_sha256") for f in files}
         findings = Findings(RUN, checks[0], checks[1])
         # verify_content: no content check here, the run's last check before its commit
         # (pipeline._final_content_check) hashes every image after this page is staged.
@@ -188,11 +193,13 @@ def refresh_page(
     experiment_root: Path,
     found: tuple[MaskInventory, Sequence[ValidationIssue], MaskReport],
     checking: Checking | None = None,
+    kept: MaskRecords | None = None,
 ) -> Path | None:
     """Write the page again after the mask step (the caller holds the output folder's lock).
 
     ``found`` is the inventory the step read, its refusals and its report; ``checking`` is told
-    each picture (:data:`.phases.OUTLINES`, :data:`.phases.PICTURES`). Returns the page,
+    each picture (:data:`.phases.OUTLINES`, :data:`.phases.PICTURES`), ``kept`` the records
+    of the run's own masks. Returns the page,
     or None when there is no completed run or the page could not be built (logged).
     """
     if not (output / MANIFEST_FILENAME).is_file() or (output / PUBLISH_FOLDER).exists():
@@ -211,19 +218,14 @@ def refresh_page(
         page_in = recorded_page_inputs(
             output, experiment_root, (tuple(refusals), relationships), inventory.folder
         )
-        verify, kept = bool(manifest.settings.verify_content), KeptReads(output)
+        verify = bool(manifest.settings.verify_content)
         page_in = _with_pictures(
-            page_in,
-            experiment_root,
-            inventory,
-            roots,
-            kept,
-            verify=verify,
-            checking=checking,
+            page_in, experiment_root, inventory, roots, kept, verify=verify, checking=checking
         )
+        if kept is not None:
+            kept.write_follows()
         page_in = kept_pictures(page_in, _published_page(output))
         page = render_page(page_in, _outputs(output))
-        kept.write(all_images=same)
     except ReportSourceError as exc:
         problem = scrub(f"The recorded outputs could not be verified: {exc}", roots)
         logger.warning("The report page shows why it could not be built: %s", problem)
