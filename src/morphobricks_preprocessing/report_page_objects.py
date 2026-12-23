@@ -33,6 +33,7 @@ from .report_page_outlines import (
     missing_table,
     missing_text,
     missing_title,
+    outlined,
 )
 from .size_checks import role_size
 from .validation import plural
@@ -81,6 +82,11 @@ class Counts:
         if self.typical < FEW:
             return []
         return [path for path, n in self.whole.items() if n < FEW]
+
+    @property
+    def cut_few(self) -> list[str]:
+        """Of the images with few whole objects, those with enough of them, the cut included."""
+        return [path for path in self.few if self.objects[path] >= FEW]
 
     @property
     def cut_share(self) -> float | None:
@@ -145,7 +151,7 @@ def _by_condition(inputs: PageInputs, counts: Counts) -> str:
     middles = {condition: median(values) for condition, values in sorted(found.items())}
     if len(set(middles.values())) == 1:
         return count_text(next(iter(middles.values())))
-    shown = [f"{condition} {count_text(n)}" for condition, n in middles.items()]
+    shown = [f"{inputs.condition(condition)} {count_text(n)}" for condition, n in middles.items()]
     left = len(shown) - NAMED_AT_MOST
     more = f" and {left} more conditions (in the table at the top)" if left > 0 else ""
     return ", ".join(shown[:NAMED_AT_MOST]) + more
@@ -201,14 +207,16 @@ def objects_card(inputs: PageInputs) -> list[Action]:
     counted = object_counts(inputs)[0]
     found = [c for c in counted if c.few]
     few = (_title(found), _found(inputs, found), _table(inputs, found)) if found else ("", "", "")
-    if missing := missing_outlines(inputs, [c.name for c in counted]):
-        steps = (*missing_steps(missing), *(_STEPS[2:] if found else ()))
-        body = missing_table(missing)
+    few_steps = _steps(found)
+    names = [c.name for c in counted]
+    if missing := missing_outlines(inputs, names):
+        steps = (*missing_steps(inputs, missing), *(few_steps[-2:] if found else ()))
+        body = missing_table(inputs, outlined(inputs, names))
         if found:
             body += f"<h3>{esc(few[0])}</h3><p>{esc(few[1])}</p>{few[2]}"
-        title, text = missing_title(missing), missing_text(missing)
+        title, text = missing_title(inputs, missing), missing_text(inputs, missing)
         return [Action("check", title, text, steps, body, ("masks",))]
-    return [Action("know", few[0], few[1], _STEPS, few[2], ("masks",))] if found else []
+    return [Action("know", few[0], few[1], few_steps, few[2], ("masks",))] if found else []
 
 
 def _where(inputs: PageInputs, found: list[Counts]) -> str:
@@ -219,7 +227,9 @@ def _where(inputs: PageInputs, found: list[Counts]) -> str:
     """
     few = {path for c in found for path in c.few}
     every = {f.labels[0] for f in inputs.manifest.files}
-    those = sorted({f.labels[0] for f in inputs.manifest.files if f.relative_path in few})
+    those = sorted(
+        {inputs.condition(f.labels[0]) for f in inputs.manifest.files if f.relative_path in few}
+    )
     if 2 * len(those) > len(every) or len(those) == len(few):
         return ""
     if len(those) == 1:
@@ -251,6 +261,17 @@ def _found(inputs: PageInputs, found: list[Counts]) -> str:
         "uncertain. These are outlines in the mask files, not cells in the image: the "
         "segmentation may have missed some."
     )
+    for c in found:
+        if cut := c.cut_few:
+            also = "" if c.cut_share is None else (
+                f" (in the middle image it cuts {_percent(c.cut_share)} of them)"
+            )  # fmt: skip
+            text += (
+                f" {c.name}: {len(cut)} of these {plural(len(c.few), 'image')} "
+                f"{'has' if len(cut) == 1 else 'have'} {FEW} outlines or more, but fewer than "
+                f"{FEW} that the image border does not cut{also}. There the border is the likely "
+                "cause, not missed cells."
+            )
     if any(path in c.empty for c in found for path in c.few):
         text += " An image without any whole outline has no such value at all."
     text += _where(inputs, found)
@@ -268,6 +289,18 @@ _STEPS = (
     "little to the result. To say that a difference is reproducible, compare at least "
     f"{MIN_REPRODUCIBLE} biological repeats.",
 )
+
+
+_BORDER = (
+    "Where the image border cuts most outlines, take larger or stitched images if you image "
+    "again. Until then, measure what a cut cell still gives, such as its brightness, and leave "
+    "cut cells out of sizes and shapes."
+)
+
+
+def _steps(found: list[Counts]) -> tuple[str, ...]:
+    """Return what to do about images with few whole outlines, the border first where it cuts."""
+    return (_BORDER, *_STEPS) if any(c.cut_few for c in found) else _STEPS
 
 
 def _table(inputs: PageInputs, found: list[Counts]) -> str:
@@ -292,7 +325,7 @@ def _table(inputs: PageInputs, found: list[Counts]) -> str:
 
 def _row(inputs: PageInputs, entry: FileEntry, found: list[Counts]) -> list[str]:
     condition, repeat = entry.labels[:2]
-    row = [entry.relative_path, condition, inputs.repeat(condition, repeat)]
+    row = [entry.relative_path, inputs.condition(condition), inputs.repeat(condition, repeat)]
     for c in found:
         for counts in (c.whole, c.objects):
             n = counts.get(entry.relative_path)

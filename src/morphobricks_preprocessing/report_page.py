@@ -20,6 +20,7 @@ from .manifest_volume import VOLUME
 from .report_kit import card, chip, esc, fold, json_island, page_html, row_html
 from .report_page_actions import action_card, actions, picture_html, todo_card
 from .report_page_design import comparison_text, condition_text, left_out_note
+from .report_page_films import films_overview
 from .report_page_findings import shared_shifts, standing_out
 from .report_page_front import quality_gap
 from .report_page_illumination import (
@@ -29,7 +30,7 @@ from .report_page_illumination import (
     without_light_pictures,
 )
 from .report_page_listed import smaller_text
-from .report_page_model import LEFT_OUT, PageInputs
+from .report_page_model import LEFT_OUT, Action, PageInputs
 from .report_page_more import (
     conditions_section,
     limits_section,
@@ -61,6 +62,8 @@ MAX_PAGE_BYTES = 8 * 1024 * 1024
 NOTEBOOK_BYTES = 5_000_000
 """The size up to which the notebook shows the page: pictures are left out to stay within it,
 unless the page is larger without any picture."""
+TO_CHECK = ("problem", "observe", "check")
+"""The kinds of card to solve before conditions are compared."""
 NO_ROOM = "left out to keep the page within its size limit"
 TITLE = "MorphoBricks preprocessing report"
 
@@ -71,7 +74,31 @@ def plotly_js() -> str:
     return ASSET.read_text(encoding="utf-8").replace("</script", "<\\/script")
 
 
-def _checked_card(inputs: PageInputs, sections: Sequence[Section], linked: bool = True) -> str:
+def _first(inputs: PageInputs, found: Sequence[Action], linked: bool) -> str:
+    """Return which cards to solve before conditions are compared; empty with one condition."""
+    those = [(i, a) for i, a in enumerate(found, 1) if a.kind in TO_CHECK]
+    if len({f.labels[0] for f in inputs.manifest.files}) < 2:
+        return ""
+    if not those:
+        return (
+            "<p><strong>Before you compare:</strong> no card asks for a check. Look at what could "
+            "not be checked, below.</p>"
+        )
+    items = "".join(
+        f'<li><a href="#action-{i}">{esc(a.title)}</a></li>'
+        if linked
+        else f"<li>{esc(a.title)}</li>"
+        for i, a in those
+    )
+    return (
+        "<p><strong>Before you compare, solve these first.</strong> Each can look like a "
+        f"difference between conditions, or hide one:</p><ul>{items}</ul>"
+    )
+
+
+def _checked_card(
+    inputs: PageInputs, sections: Sequence[Section], found: Sequence[Action], linked: bool = True
+) -> str:
     """Return what was checked with nothing found, and what could not be checked.
 
     From each section's own chips: green only with complete coverage and nothing found. The
@@ -92,6 +119,7 @@ def _checked_card(inputs: PageInputs, sections: Sequence[Section], linked: bool 
         )
 
     body = f"<p><strong>Can conditions be compared?</strong> {esc(comparison_text(inputs))}</p>"
+    body += _first(inputs, found, linked)
     if smaller := smaller_text(inputs.findings.smaller):
         body += f"<p><strong>Small differences between images:</strong> {esc(smaller)}</p>"
     body += f"<p><strong>Uneven light and fixed shadows:</strong> {esc(light_text(inputs))}</p>"
@@ -117,6 +145,8 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
     found = []
     if stacks := stacks_overview(inputs):
         found.append((*stacks[:2], _overview(*stacks)))
+    if films := films_overview(inputs):
+        found.append((*films[:2], _overview(*films)))
     light_at = len(found)
     intensity = inputs.findings.intensity
     if intensity is not None and intensity.summaries:
@@ -146,7 +176,9 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
         shots = field_shots(inputs, named)
         fields = "".join(
             picture_html(
-                inputs.pictures.get(shot.key), condition_text(condition), ", ".join(shot.channels)
+                inputs.pictures.get(shot.key),
+                condition_text(inputs, condition),
+                ", ".join(shot.channels),
             )
             for condition, shot in shots
         )
@@ -266,7 +298,7 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "
     cards = [
         experiment_card(inputs),
         todo_card(found, gap=gap),
-        _checked_card(inputs, sections) + _left_out(inputs) + extra,
+        _checked_card(inputs, sections, found) + _left_out(inputs) + extra,
     ]
     cards += [action_card(a, i, len(found)) for i, a in enumerate(found, 1)]
     cards += [markup for _, _, markup in overviews]
@@ -313,7 +345,7 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "
     first = [
         cards[0],
         todo_card(found, False, gap),
-        _checked_card(inputs, sections, False),
+        _checked_card(inputs, sections, found, False),
     ]
     return page_html(TITLE, header, nav[:3], [*first, note], ("", ""), sha)
 

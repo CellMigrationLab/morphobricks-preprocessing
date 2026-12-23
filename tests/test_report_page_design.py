@@ -18,8 +18,10 @@ from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.mask_scan import PairRelation
 from morphobricks_preprocessing.report_page import _checked_card, render_page
 from morphobricks_preprocessing.report_page_design import (
+    ENOUGH,
     NOTE_CODES,
     comparison_text,
+    condition_text,
     design_text,
     pixel_size_text,
     projection_text,
@@ -27,6 +29,7 @@ from morphobricks_preprocessing.report_page_design import (
     short_comparison,
     sort_issues,
 )
+from morphobricks_preprocessing.report_page_model import Action
 from morphobricks_preprocessing.report_page_more import (
     _share,
     conditions_section,
@@ -115,11 +118,11 @@ def test_without_declared_repeats_none_are_counted(inputs):
     ("repeats", "start"),
     [
         ({"r1": {"A": "x"}}, "This run has one condition"),
-        ({"r1": {"A": "x", "B": "x"}}, "Yes, as an exploration: you can compare cells or images"),
-        ({"r1": {"A": "x", "B": "x"}, "r2": {"A": "y"}}, "Yes, as an exploration"),
+        ({"r1": {"A": "x", "B": "x"}}, f"{ENOUGH} no. You can compare cells or images"),
+        ({"r1": {"A": "x", "B": "x"}, "r2": {"A": "y"}}, f"{ENOUGH} no."),
         (
             NINE,
-            "Yes: you can compare cells or images between conditions. The design has 9 ",
+            f"{ENOUGH} yes. The design has 9 ",
         ),
     ],
 )
@@ -147,7 +150,7 @@ NEEDED = "at least 3 biological repeats per condition are needed"
 def test_reproducible_needs_three_repeats_in_every_condition(inputs, repeats, said, short):
     found = _design(inputs, repeats)
     text = comparison_text(found)
-    assert text.startswith("Yes, as an exploration: you can compare cells or images between")
+    assert text.startswith(f"{ENOUGH} no. You can compare cells or images between")
     assert said in text and "can be checked across repeats" not in text
     assert short_comparison(found) == f"comparing conditions is an exploration, {short}"
 
@@ -171,7 +174,7 @@ def test_undescribed_repeats_allow_an_exploration_only(inputs):
     files = (*found.manifest.files, *more)
     found = replace(found, manifest=replace(found.manifest, files=files))
     text = comparison_text(found)
-    assert text.startswith("Yes, as an exploration: you can compare cells or images between")
+    assert text.startswith(f"{ENOUGH} not known. You can compare cells or images between")
     assert "Nobody described the biological repeats" in text and "cannot show that" in text
     assert short_comparison(found).endswith("exploration, the biological repeats are not described")
 
@@ -230,11 +233,39 @@ def test_names_from_folders_are_escaped_in_the_first_lines_and_the_conditions(in
     name = "<b>A & co"
     found = _design(inputs, {"r1": {name: "x", "B": "x"}, "r2": {"B": "y"}})
     assert name in comparison_text(found)
-    first = _checked_card(found, [])
+    first = _checked_card(found, [], [])
     body = conditions_section(found, Figures([], 0, [])).body
     for html in (first, body):
         assert "Can conditions be compared?" in html
         assert "&lt;b&gt;A &amp; co" in html and "<b>A" not in html
+
+
+def test_the_cards_to_solve_come_with_the_answer_on_the_repeats(inputs):
+    found = _design(inputs, NINE)
+    kinds = ("problem", "observe", "check", "know", "look")
+    cards = [Action(kind, f"card {kind}", "", ()) for kind in kinds]
+    card = _checked_card(found, [], cards)
+    first = card[card.index("Before you compare") :]
+    assert '<a href="#action-1">card problem</a>' in first
+    assert '<a href="#action-3">card check</a>' in first
+    assert "card know" not in card and "card look" not in card
+    assert "#action" not in _checked_card(found, [], cards, False)
+    assert "no card asks for a check" in _checked_card(found, [], cards[3:])
+    one = _design(inputs, {"r1": {"A": "x"}})
+    assert "Before you compare" not in _checked_card(one, [], cards)
+
+
+def test_a_condition_is_shown_by_its_described_name_when_no_other_has_it(inputs):
+    names = {"17": "drug", "18": "DMSO", "19": "same", "20": "same", "21": "17"}
+    found = _design(inputs, {"r1": dict.fromkeys(names, "x")})
+    described = found.description.conditions
+    conditions = {
+        key: replace(c, display_name=names[c.source_folder]) for key, c in described.items()
+    }
+    found = replace(found, description=replace(found.description, conditions=conditions))
+    assert [found.condition(c) for c in names] == ["drug", "DMSO", "19", "20", "21"]
+    assert found.condition("other") == "other"
+    assert condition_text(found, "17") == "drug"
 
 
 def test_a_missing_pixel_size_asks_to_be_checked(inputs):

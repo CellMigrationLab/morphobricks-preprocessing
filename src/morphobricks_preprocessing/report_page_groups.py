@@ -12,11 +12,14 @@ then left out, and said so.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import numpy as np
 from morphobricks_normalization.fitting import ChannelScopeIncompleteError
+from morphobricks_normalization.records import PlaneRecord
+from morphobricks_normalization.summaries import ImageSummary, image_summaries
 
 from .intensity import cumulative_share, repeat_distributions
 from .report import group_summaries, pooled_summary
@@ -91,6 +94,32 @@ def pooled_groups(pools: RepeatPools) -> RepeatGroups:
     return RepeatGroups(summaries, curves, note)
 
 
+def time_summaries(planes: Sequence[PlaneRecord]) -> tuple[ImageSummary, ...]:
+    """Return the image summary of each time point of one film, in the order of time.
+
+    The summary the intensity checks use for a whole image, of the rows of one time point (all
+    its slices together). For the page's graphs only: no check reads it.
+    """
+    points: dict[int, list[PlaneRecord]] = {}
+    for plane in planes:
+        points.setdefault(plane.t, []).append(plane)
+    return tuple(image_summaries(points[t])[0] for t in sorted(points))
+
+
+def with_times(
+    groups: RepeatGroups, records: Sequence[PlaneRecord], paths: Collection[str]
+) -> RepeatGroups:
+    """Return ``groups`` with the summary of each time point of the films ``paths``."""
+    planes: dict[str, list[PlaneRecord]] = {path: [] for path in sorted(paths)}
+    for record in records:
+        if record.source_relative_path in planes:
+            planes[record.source_relative_path].append(record)
+    times: Mapping[str, tuple[ImageSummary, ...]] = {
+        path: time_summaries(found) for path, found in planes.items() if found
+    }
+    return replace(groups, times=times)
+
+
 def _curve(condition: str, repeat: str, pooled: object) -> Curve:
     """Return ``pooled``'s cumulative distribution, thinned to :data:`CURVE_POINTS` points."""
     values = np.asarray(pooled.values, dtype=float)
@@ -109,4 +138,11 @@ def _curve(condition: str, repeat: str, pooled: object) -> Curve:
     )
 
 
-__all__ = ["CURVE_POINTS", "PERCENTILES", "pooled_groups", "repeat_groups"]
+__all__ = [
+    "CURVE_POINTS",
+    "PERCENTILES",
+    "pooled_groups",
+    "repeat_groups",
+    "time_summaries",
+    "with_times",
+]

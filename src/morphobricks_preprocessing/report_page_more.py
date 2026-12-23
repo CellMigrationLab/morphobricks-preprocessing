@@ -122,7 +122,7 @@ def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: 
     for channel in sorted(by_channel):
         found = by_channel[channel]
         clusters = [
-            Cluster(c, inputs.repeat(c, r), tuple(found[(c, r)]))
+            Cluster(inputs.condition(c), inputs.repeat(c, r), tuple(found[(c, r)]))
             for c, r in sorted(found, key=lambda key: inputs.repeat_order(*key))
         ]
         figure_id = f"qc-{len(figures.specs)}"
@@ -379,6 +379,13 @@ def _relationship_tables(masks: MaskPage) -> str:
     return body + _note(f"Thresholds: {mask_thresholds_used(report)}.")
 
 
+_UNIT = (
+    "The biological repeat is the unit of replication: images and planes are observations "
+    "within a repeat, and a condition with more images is not better replicated. Cells can "
+    "still be compared between conditions, as an exploration."
+)
+
+
 def conditions_section(inputs: PageInputs, figures: object) -> Section:
     """Return "Conditions": a descriptive overview, the unit of each count named."""
     files = inputs.manifest.files
@@ -420,10 +427,7 @@ def conditions_section(inputs: PageInputs, figures: object) -> Section:
         rows,
         numeric=(2, 3, 4, 5),
     )
-    body += _note(
-        "The biological repeat is the unit of replication: images and planes are observations "
-        "within a repeat, and a condition with more images is not better replicated."
-    )
+    body += _note(_UNIT)
     if imaging := imaging_table(inputs, names):
         body += "<h3>How each condition was imaged</h3>" + imaging
         body += _note(
