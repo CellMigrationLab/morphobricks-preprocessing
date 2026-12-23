@@ -10,7 +10,7 @@ compare.
 
 Your scientific decisions stay yours. Nothing below confirms a channel, a repeat's
 comparability, an ID, an axis role, an image type or a mask representation for you: each is
-an argument you give (the H&E rule defaults to `he_tissue_v2`, as on the command line and in
+an argument you give (the H&E rule defaults to `he_tissue_v3`, as on the command line and in
 the notebook, and is recorded with each mask). Suggestions (proposed IDs, suggested axes, the suggested image
 type) are returned for you to review, never applied by themselves.
 
@@ -198,7 +198,8 @@ print(done.published, done.blockers)
 
 Removed folders are confirmed with `removals=(wf.Removal(question.units, "2026-12-05"),)` for
 each `question` in `scan.removals`; changed image counts need `recorded_on="YYYY-MM-DD"`. Then
-run again: in restart mode, eligible histograms are reused rather than recomputed.
+run again: in restart mode, eligible histograms are reused rather than recomputed, except
+after an upgrade.
 
 ## Validating and preprocessing
 
@@ -243,9 +244,12 @@ for each run independently. Details are on the
 ### Memory and workers
 
 `workers` defaults to `"auto"`, capped at half the memory available when the run starts
-(`max_ram = 0`: no cap). The run reads one image at a time instead when that memory cannot be
-read or the cap cannot hold the largest image; it warns `default_cap_read_serially`, recorded in
-`run_execution.json` and `result.serial_reason`. A `max_ram` you give refuses such an image
+(`max_ram = 0`: no cap). Within that default cap, a run whose largest image has fewer than
+4 million pixel values (all planes and channels) reads one image at a time, because reading several
+small images at once is slower. Give a number of workers
+or a `max_ram` to choose yourself. The run also reads one image at a time when that memory cannot be
+read or the cap cannot hold the largest image. The reason is in `run_execution.json` and
+`result.serial_reason`; a cap that is too small is also the warning `default_cap_read_serially`. A `max_ram` you give refuses such an image
 instead (`image_over_max_ram`). Planes larger than `memory_limit` are read in blocks, with the
 same results.
 
@@ -441,9 +445,10 @@ codes. Complete tested examples, in Python and on the command line, are on the
 
 ## H&E tissue masks
 
-`wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v2")` writes a binary tissue
-region for each 8-bit RGB image of a run (the `he-mask` extra). The rules `he_tissue_v1` and
-`he_tissue_v2` (the default) are provisional: inspect the masks, declare them `binary`, run again
+`wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v3")` writes a binary tissue
+region for each 8-bit RGB image of a run (the `he-mask` extra). `he_tissue_v3` (the
+default) keeps all tissue; `he_tissue_v2` and `he_tissue_v1` also leave out nuclei and red blood
+cells, for fibre measurements. All are provisional: inspect the masks, declare them `binary`, run again
 and validate, and use them as a region in the next tool, never as cells. The complete example
 is on the [masks page](masks.md#he-tissue-masks).
 
@@ -522,7 +527,8 @@ The details that matter when you use them:
   the available ones (contract §9.6).
 - With `RunMode(workers=4)` or `RunMode(workers="auto", max_ram=8 * 2**30)` several images are
   read at once, each in its own thread. The outputs are byte for byte those of `workers=1`.
-  `RunMode()` is the default of every route: Auto, under half the memory available when the
+  `RunMode()` is the default of every route: one image at a time when they are small, else Auto
+  under half the memory available when the
   run starts. The choice is recorded in `run_execution.json`, and `result.serial_reason` says
   why the default read one image at a time. `progress` is still called in the calling thread.
 - `result.intensity` holds the intensity summaries and findings, each with its channel:

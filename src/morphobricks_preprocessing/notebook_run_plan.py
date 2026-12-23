@@ -130,8 +130,9 @@ class _RunPlan:
         if (reread := reread_text(earlier.versions)) is not None:
             return f"{found}<b>{html.escape(reread)}</b>"
         return (
-            f"{found}only new or changed images will be read; if the bin count, histogram "
-            "range or axis roles changed, every image is read again."
+            f"{found}only new or changed images will be read, except kept Z-stacks, which "
+            "every run reads; if the bin count, histogram range or axis roles changed, "
+            "every image is read again."
         )
 
     def _planned_changes(self, output: Path) -> tuple[InputChange, ...]:

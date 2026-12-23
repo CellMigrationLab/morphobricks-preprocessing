@@ -235,3 +235,41 @@ def test_257_a_swap_is_refused_on_submit_and_released_by_its_own_row(exp, monkey
     assert nb.draft_answers.units[KEY].channels == ("ACTIN", "DNA", "PHASE")
     assert None in _dates(nb).values()  # its repeat's list changed: asked again
     assert ui.is_visible(nb.moves_box) and not nb.moves_confirm.value  # the move, unticked
+
+
+def _channels_answered(nb, tags, names=()):
+    """Answer the Channels step (labels, and their "shown as" names), save and run."""
+    if not nb.type_line.complete:
+        nb.type_line.apply.click()
+    card = nb.channel_labels
+    if card.confirmed:
+        assert card.confirm.button.description.strip() == "Change the labels"
+        card.confirm.button.click()
+    while len(card.rows) < len(tags):
+        card.add_button.click()
+    for row, tag, name in zip(card.rows, tags, names or [""] * len(tags), strict=False):
+        row.id_box.value, row.name_box.value = tag, name
+    card.confirm.button.click()
+    if not names:
+        nb.channel_grid.guide.same.value = "yes"
+        choose(nb, ("whole", 3), tags)
+        assert nb.channel_grid.guide.submit()
+    finish(nb)
+    if not nb.save_experiment():
+        return False
+    result = nb.run()
+    assert result.written, result.issues
+    return True
+
+
+def test_numbered_channels_get_names_by_the_route_the_report_page_advises(exp):  # noqa: F811
+    for seed, name in enumerate(FOLDERS, 1):
+        write_channels(exp[0] / name / "a.tif", None, KINDS, seed=seed)
+
+    def asked():
+        return "Name the channels" in (exp[2] / "report.html").read_text("utf-8")
+
+    numbered = ["ch0", "ch1", "ch2"]
+    assert _channels_answered(_open(exp), numbered) and asked()
+    assert _channels_answered(_open(exp), numbered, TAGS) and not asked()
+    assert not _channels_answered(_open(exp), TAGS)  # a saved label itself cannot change

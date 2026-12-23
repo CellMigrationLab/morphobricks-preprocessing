@@ -7,12 +7,13 @@ least one unit declared ``rgb``. It calls the same functions as the command line
 1. **Choose** the RGB positions (grouped by unit, with "all of this unit"); positions that cannot
    be used are listed greyed with their reason (a Z or T stack, not 8-bit, not three channels).
 2. **Preview** one chosen image in memory (``RunInputs.preview_he_tissue_mask``, nothing is
-   written): the image with each excluded component tinted (nuclei blue, red cells orange,
-   background grey), the kept share and each component's share from the full-resolution mask
-   (the picture may be downsampled), the note that sizes are in pixels and the rule is fixed and
-   provisional, and "this mask will not be reused on retry" when a code identity is unverified.
+   written): the image with what the rule leaves out tinted (background grey; under v1 and v2 also
+   nuclei blue and red cells orange), the kept share and each component's share from the
+   full-resolution mask (the picture may be downsampled), the note that sizes are in pixels and
+   the rule is fixed and provisional, and "this mask will not be reused on retry" when a code
+   identity is unverified.
 3. **New mask ID:** typed by the user, never proposed. A closed **Advanced** section holds the
-   command line's route, memory budget, workers and inspection pictures
+   command line's rule, route, memory budget, workers and inspection pictures
    (:mod:`.notebook_tissue_advanced`); untouched, the call is the defaults'.
 4. **Write** every chosen position, only on this click; then the files written, the retries that
    changed nothing, and the next steps (declare the mask binary, run again, Describe the masks).
@@ -42,8 +43,9 @@ import numpy as np
 from . import notebook_style as ui
 from .content_memo import ContentMemo
 from .dataset_tissue import (
-    DEFAULT_RULE,
     TissueMasksRefused,
+    component_names,
+    fitted_words,
     generate_tissue_masks,
     tissue_mask_picture,
 )
@@ -56,7 +58,6 @@ from .plane_errors import PlaneReadError
 from .run_inputs import RunInputs, open_checked
 from .run_inputs_tissue import (
     NOT_REUSED,
-    PROVISIONAL_NOTE,
     provisional_note,
     tissue_next_steps,
     unusable_reason,
@@ -90,21 +91,31 @@ def png_bytes(picture: np.ndarray) -> bytes:
     return buffer.getvalue()
 
 
-def shares_line(fractions: object) -> str:
-    """Return "kept 69.0 % · nuclei 25.7 % · red cells 0.4 % · empty 4.6 %"."""
+def shares_line(fractions: object, rule: object) -> str:
+    """Return "kept 69.0 % · nuclei 25.7 % · red cells 0.4 % · empty 4.6 %".
+
+    Only the components the rule record leaves out are named (``he_tissue_v3``: empty).
+    """
+    names = ("kept", *component_names(rule))
     parts = [
         ("kept", "kept"),
         ("nuclei", "nuclei"),
         ("red cells", "red_cells"),
         ("empty", "background"),
     ]
-    return " · ".join(f"{label} {100 * fractions[key]:.1f} %" for label, key in parts)
+    return " · ".join(
+        f"{label} {100 * fractions[key]:.1f} %" for label, key in parts if key in names
+    )
 
 
 def _route_text(result: object) -> str:
     """Return how one mask was computed (the whole image at once, or by tiles), or nothing."""
-    route = getattr(result, "execution", {}).get("route")
-    return "" if route is None else f" ({route.replace('_', '-')} route)"
+    execution = getattr(result, "execution", {})
+    route = execution.get("route")
+    if route is None:
+        return ""
+    ran = f" {fitted_words(execution)}" if "workers" in execution else ""
+    return f" ({route.replace('_', '-')} route{ran})"
 
 
 class TissueMaskCard:
@@ -164,6 +175,7 @@ class TissueMaskCard:
         self.add_unit.on_click(lambda _: self._choose_unit())
         self.positions.observe(lambda _: self._positions_changed(), names="value")
         self.preview_button.on_click(lambda _: self.preview())
+        self.advanced.rule.observe(lambda _: self._rule_changed(), names="value")
         self.name.observe(lambda _: self._update_button(), names="value")
         self.button.on_click(lambda _: self.write())
         self.refresh(None)
@@ -172,9 +184,12 @@ class TissueMaskCard:
         """Return the card's widgets in their order."""
         return [
             ui.help_text(
-                "Writes a <b>new</b> region mask that leaves out nuclei, red blood cells and "
-                "empty space of H&E images, with a fixed rule (<b>he_tissue_v2</b>, "
-                "provisional; not a trained segmentation). The images are only read and nothing "
+                "<b>Optional.</b> If you make no tissue mask, none is used; you can also declare "
+                "your own mask in <b>Describe the masks</b>. "
+                "This card writes a <b>new</b> region mask of the tissue in H&E images: it "
+                "leaves out empty space, with a fixed rule (<b>he_tissue_v3</b>, "
+                "provisional; another rule, for measuring fibres between the nuclei, is under "
+                "Advanced; not a trained segmentation). The images are only read and nothing "
                 "is overwritten. Each file gets a line in <b>mask_lineage.jsonl</b>. Declare the "
                 "new mask as binary, run again and describe the masks before a brick uses it."
             ),
@@ -295,6 +310,11 @@ class TissueMaskCard:
         self.preview_image.value = options[0] if options else None
         self._update_button()
 
+    def _rule_changed(self) -> None:
+        """Forget the preview or mask picture shown: it is the other rule's."""
+        self.numbers.value = ""
+        ui.set_visible(self.picture, False)
+
     def reasons(self) -> list[str]:
         """Return what blocks the write, in the order the user fixes it (empty when nothing)."""
         if self._run is None:
@@ -344,21 +364,26 @@ class TissueMaskCard:
         self.numbers.value = ui.working("Computing the preview…")
         ui.set_visible(self.picture, False)  # an earlier image's preview is not this one's
         try:
-            found = self._run.preview_he_tissue_mask(self.preview_image.value, memory_limit=budget)
+            found = self._run.preview_he_tissue_mask(
+                self.preview_image.value, rule=self.advanced.rule.value, memory_limit=budget
+            )
         except REFUSALS as exc:
             self.numbers.value = ui.status("error", "No preview.", [in_card_words(str(exc))])
             return None
         self.picture.value = png_bytes(tinted(found.rgb, found.components))
         ui.set_visible(self.picture, True)
-        notes = [shares_line(found.fractions), PROVISIONAL_NOTE if found.provisional else ""]
+        note = provisional_note(self.advanced.rule.value) if found.provisional else ""
+        notes = [shares_line(found.fractions, found.rule), note]
         if found.fractions["od_floored"] > 0:
             notes.append(
                 f"{100 * found.fractions['od_floored']:.2f} % of pixels have a channel at 0"
             )
         if not found.reusable:
             notes.append(f"A code identity is unverified: {NOT_REUSED}.")
-        kind = "warn" if found.fractions["kept"] == 0 or not found.reusable else "info"
-        if found.fractions["kept"] == 0:
+        empty = found.fractions["kept"] == 0
+        kind = "warn" if empty or found.warnings or not found.reusable else "info"
+        notes[:0] = found.warnings
+        if empty:
             notes.insert(0, "Nothing is kept (0 %): the mask would be an empty region.")
         self.numbers.value = ui.status(kind, "Preview (nothing written)", [n for n in notes if n])
         return found
@@ -366,9 +391,9 @@ class TissueMaskCard:
     def write(self) -> list | None:
         """Write the tissue mask of every chosen position (:func:`.generate_tissue_masks`).
 
-        The loop, its checks and its refusals are ``tissue-mask``'s, with the one default rule
-        (``he_tissue_v2``, shown with the result). The card keeps its own gate: a run without
-        a masks folder is not offered (no folder is created from here).
+        The loop, its checks and its refusals are ``tissue-mask``'s, with the rule chosen
+        under Advanced (``he_tissue_v3`` by default, shown with the result). The card keeps its own
+        gate: a run without a masks folder is not offered (no folder is created from here).
         """
         route = self.advanced.choice()
         if self.button.disabled or self._run is None or route is None:
@@ -379,6 +404,7 @@ class TissueMaskCard:
             made = generate_tissue_masks(
                 self._run,
                 mask_id=self.name.value,
+                rule=self.advanced.rule.value,
                 images=self.positions.value,
                 route=route,
             )
@@ -398,6 +424,10 @@ class TissueMaskCard:
             self._update_button()
         if made.failed is not None:
             image, why = made.failed
+            if len(made.written) == len(made.images):  # a lineage line was lost meanwhile
+                title = "The masks were written, but some cannot be used."
+                self.status.value = ui.status("error", title, [in_card_words(why)])
+                return None
             self.status.value = ui.status(
                 "error",
                 f"No tissue mask was written for {image}.",
@@ -412,13 +442,16 @@ class TissueMaskCard:
         written = [r.path for r in results if r.published]
         kept = [r.path for r in results if not r.published]
         lines = [f"Written: {len(written)} file(s); already written before: {len(kept)}."]
-        lines.append(provisional_note(DEFAULT_RULE))  # the rule used
+        lines.append(provisional_note(self.advanced.rule.value))  # the rule used
         if not all(r.reusable for r in results):
             lines.append(f"A code identity is unverified: {NOT_REUSED}.")
         notes = sorted({r.inspection_note for r in results if r.inspection_note})
         lines += [in_card_words(note) for note in notes]
         lines += tissue_next_steps((r.mask_id for r in results), self._run.masks_root).splitlines()
-        self.status.value = ui.status("ok", "The tissue mask is written.", lines)
+        warned = [f"{r.path}: {text}" for r in results for text in r.warnings]
+        self.status.value = ui.status(
+            "warn" if warned else "ok", "The tissue mask is written.", warned + lines
+        )
         rows = "".join(
             f"<li>{html.escape(r.path)}: kept {100 * r.fractions['kept']:.1f} %"
             f"{_route_text(r)}</li>"
@@ -431,6 +464,7 @@ class TissueMaskCard:
         """Show the written mask of the first image computed by tiles (it has no preview)."""
         tiled = [r for r in results if getattr(r, "execution", {}).get("route") == "tiled"]
         ui.set_visible(self.picture, False)
+        self.numbers.value = ""
         if not tiled:
             return
         try:
@@ -442,7 +476,7 @@ class TissueMaskCard:
             return
         self.picture.value = picture
         ui.set_visible(self.picture, True)
-        self.result.value += (
+        self.numbers.value = (  # under the picture, and forgotten with it
             f"<p>The picture shows the written mask of {html.escape(tiled[0].path)} "
             "(white: kept, black: left out), reduced to at most 1024 pixels a side.</p>"
         )

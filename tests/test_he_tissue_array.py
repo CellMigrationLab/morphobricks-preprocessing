@@ -119,14 +119,15 @@ def test_an_input_it_cannot_take_is_refused_before_any_computation(
 
 
 def test_an_unknown_rule_is_refused_before_any_computation(no_computation):
-    with pytest.raises(ValueError, match="'he_tissue_v3' is not known; the known rules are"):
-        he_tissue_mask_array(GOOD, rule="he_tissue_v3")
+    with pytest.raises(ValueError, match="'he_tissue_v4' is not known; the known rules are"):
+        he_tissue_mask_array(GOOD, rule="he_tissue_v4")
 
 
 @pytest.mark.parametrize("rule", [["he_tissue_v1"], ("he_tissue_v1",), None, 1])
 def test_a_rule_that_is_not_one_id_is_a_clear_type_error(rule, no_computation):
     with pytest.raises(
-        TypeError, match="The rule is one ID, a str such as he_tissue_v1, he_tissue_v2; got "
+        TypeError,
+        match="The rule is one ID, a str such as he_tissue_v1, he_tissue_v2, he_tissue_v3; got ",
     ):
         he_tissue_mask_array(GOOD, rule=rule)
 
@@ -135,7 +136,7 @@ def test_its_parameters_are_the_run_routes_and_nothing_more():
     signature = inspect.signature(he_tissue_mask_array)
     assert (
         str(signature)
-        == "(rgb: 'np.ndarray', *, rule: 'str' = 'he_tissue_v2') -> 'TissueMaskArray'"
+        == "(rgb: 'np.ndarray', *, rule: 'str' = 'he_tissue_v3') -> 'TissueMaskArray'"
     )
     from morphobricks_preprocessing.he_tissue_route import he_tissue_mask as run_route_function
 
@@ -224,13 +225,13 @@ def test_the_record_states_the_rule_its_status_and_the_code_identities_as_found(
     record = found.record
     assert isinstance(record, TissueMaskArrayRecord)
     assert (record.rule_id, record.rule_version, record.status, record.provisional) == (
-        "he_tissue_v2",
-        2,
+        "he_tissue_v3",
+        3,
         "provisional",
         True,
     )
     assert record.operation == "he_tissue_mask"
-    assert record.rule == helper.current_rule("he_tissue_v2")
+    assert record.rule == helper.current_rule("he_tissue_v3")
     assert record.rule_sha256 == rule_sha256(record.rule)
     # rule_text is the canonical form itself: the exact text its digest is of (issue #345).
     assert hashlib.sha256(record.rule_text.encode("utf-8")).hexdigest() == record.rule_sha256

@@ -23,10 +23,10 @@ from .manifest_files import FileEntry
 from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .recorded_sizes import STATED
 from .report_kit import esc, json_island, table_html
-from .report_page_data import calibrated
+from .report_page_data import calibrated, declared_channels_html
 from .report_page_design import NOT_COMPUTED, left_out_note, named, picture_html
 from .report_page_model import Action, PageInputs
-from .report_page_sections import Section, counts_line, declared_channels_html
+from .report_page_sections import Section, counts_line
 from .report_page_volume_pictures import ISLAND, picture_data
 from .validation import plural
 
@@ -78,7 +78,7 @@ def stacks_section(inputs: PageInputs) -> Section | None:
     body = counts_line([*counts, ("plane images", flat)] if flat else counts)
     body += f"<p><strong>{esc(NOT_COMPUTED)}</strong></p>"
     body += _note(
-        "Every plane of every Z-stack was read once in this run, in every channel and at every "
+        "Every plane of every Z-stack was opened in this run, in every channel and at every "
         "time point, and all of them could be read. This says that the files open, not that the "
         "recording is complete or good."
     )

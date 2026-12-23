@@ -1,11 +1,12 @@
 """The **Advanced** section of the notebook's tissue-mask card (issue #680).
 
-Four controls, closed by default: how each mask is computed (``route``), the working-memory
-budget, the number of workers and the inspection pictures. They are the command line's
-``--route``, ``--memory-limit``, ``--workers`` and ``--inspection``, and take their names,
-allowed values, defaults and refusals from the same places (:class:`.he_tissue_tiled.RouteChoice`,
-:func:`.cli_run_options.parse_size`, :func:`.cli_run_options.parse_threads`): there is no second
-list. With the section untouched the card's call is the one it made before (the defaults).
+Five controls, closed by default: the fixed rule (``rule``), how each mask is computed
+(``route``), the working-memory budget, the number of workers and the inspection pictures. They
+are the command line's ``--rule``, ``--route``, ``--memory-limit``, ``--workers`` and
+``--inspection``, and take their names, allowed values, defaults and refusals from the same places
+(:class:`.he_tissue_tiled.RouteChoice`, :func:`.cli_run_options.parse_size`,
+:func:`.cli_run_options.parse_threads`): there is no second list. With the section untouched the
+card's call is the one it made before (the defaults).
 
 A wrong value is named in plain words by :meth:`AdvancedControls.problems`, before anything is
 read. A refusal that comes from the computation is shown with :func:`in_card_words`, which names
@@ -15,6 +16,7 @@ these controls instead of a command-line flag or a Python argument.
 from __future__ import annotations
 
 import argparse
+import re
 from collections.abc import Callable
 
 import ipywidgets as widgets
@@ -24,13 +26,16 @@ from .cli_run_options import parse_size, parse_threads
 from .dataset_tissue import (
     AUTO,
     DEFAULT_MEMORY_LIMIT,
+    DEFAULT_RULE,
     INSPECTION_MODES,
     ROUTES,
+    RULES,
     THUMBNAILS,
     RouteChoice,
 )
 
 TITLE = "Advanced"
+RULE = "Rule"
 ROUTE = "Route"
 BUDGET = "Memory budget"
 WORKERS = "Workers"
@@ -52,8 +57,13 @@ _CARD_WORDS = (
 """Where a refusal names a flag or an argument: what the card's control is called instead."""
 
 
+_SIZE_TO_TYPE = re.compile(r"Type --memory-limit (\d+)(MiB|GiB) \(memory_limit=\d+ in Python\)")
+"""The memory a refusal says to type (:func:`.he_tissue_tiled.fitted_plan`)."""
+
+
 def in_card_words(text: str) -> str:
     """Return a refusal's ``text`` naming the card's controls, not a flag or a Python argument."""
+    text = _SIZE_TO_TYPE.sub(rf"Set the {BUDGET} under {TITLE} to \1 \2", text)
     for old, new in _CARD_WORDS:
         text = text.replace(old, new)
     return text
@@ -66,18 +76,19 @@ class AdvancedControls:
     ----------
     section
         The accordion, closed.
-    route, budget, workers, pictures
-        The four controls (the budget and the workers are typed, so a wrong value can be named).
+    rule, route, budget, workers, pictures
+        The five controls (the budget and the workers are typed, so a wrong value can be named).
     """
 
     def __init__(self, on_change: Callable[[], None]) -> None:
         layout = widgets.Layout(width="99%")
+        self.rule = widgets.Dropdown(options=tuple(RULES), value=DEFAULT_RULE, layout=layout)
         self.route = widgets.Dropdown(options=(AUTO, *ROUTES), value=AUTO, layout=layout)
         self.budget = widgets.Text(value=DEFAULT_BUDGET_TEXT, layout=layout)
         self.workers = widgets.Text(value=str(RouteChoice().workers), layout=layout)
         self.pictures = widgets.Dropdown(options=INSPECTION_MODES, value=THUMBNAILS, layout=layout)
         self.section = ui.accordion(TITLE, [widgets.VBox(self._children())])
-        for control in (self.route, self.budget, self.workers, self.pictures):
+        for control in (self.rule, self.route, self.budget, self.workers, self.pictures):
             control.observe(lambda _: on_change(), names="value")
 
     def _children(self) -> list[widgets.Widget]:
@@ -87,6 +98,15 @@ class AdvancedControls:
             return widgets.HTML(f"<b>{text}</b>")
 
         return [
+            label(RULE),
+            self.rule,
+            ui.help_text(
+                "What the mask keeps. <b>he_tissue_v3</b> (the default): all tissue, only empty "
+                "space left out. <b>he_tissue_v2</b>: the tissue between the nuclei, for fibre "
+                "measurements; it leaves out nuclei and red blood cells too, so it does not give "
+                "the tissue area. <b>he_tissue_v1</b>: the same with pure white as the glass. "
+                "Never compare tissue areas of different rules."
+            ),
             label(ROUTE),
             self.route,
             ui.help_text(
@@ -103,8 +123,9 @@ class AdvancedControls:
             label(WORKERS),
             self.workers,
             ui.help_text(
-                "Pieces of a large slide computed at once (whole slides only); each needs its "
-                "own share of the budget. The masks are the same with any number."
+                "Pieces of a large slide computed at once (whole slides only). Each needs about "
+                "700 MiB more of the budget; fewer are used, and the result says so, when it does "
+                "not hold them all. The masks are the same with any number."
             ),
             label(PICTURES),
             self.pictures,

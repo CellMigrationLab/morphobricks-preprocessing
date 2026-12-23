@@ -178,6 +178,7 @@ def _found(base: DatasetDescription, check: CandidateCheck) -> DatasetDescriptio
         blockers=blockers,
         unchecked=check.unchecked,
         warnings=check.warnings,
+        agreement=check.agreement,
     )
 
 

@@ -98,6 +98,9 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 - `--channels` are the channel IDs of the tagged unit, the first acquisition in folder order
   (the output names it and its header names), in source order C0, C1, ...; its header names are
   confirmed as those channels' header names.
+- When the headers name the listed channels in another order, `describe`, `check` and `run` warn
+  (`channel_order_differs_from_header`) and propose the header's order. The channels may be swapped:
+  correct the list, or go on if you know that the header is wrong.
 - Every image's header is checked against the list first. An image with other channels, names
   in another order, other names or another image type is listed
   (`R_FAST_LAYOUT_CONTRADICTION`) and nothing is written.
@@ -121,7 +124,7 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 | `EXPERIMENT` | The experiment folder (required) | |
 | `--output FOLDER` | The folder that holds, or will hold, `morphobricks.toml` | `EXPERIMENT_MorphoBricks_Preprocessing` beside the experiment |
 | `--exclude PATH` | Leave out an image, relative to the experiment folder (repeatable) | none |
-| `--channels ID,ID,...` | Channel IDs in stored order, when all acquisitions share them | none |
+| `--channels ID,ID,...` | Channel IDs in stored order, when all acquisitions share them. In PowerShell, put the list in quotes: `--channels "COL,FN"` | none |
 | `--image-type channels\|rgb` | `channels`: separate stains or markers; `rgb`: colour images (then `--channels R,G,B`). Never inferred | none |
 | `--accept-ids` | Accept every proposed ID; review them with a preview first | off |
 | `--id FOLDER=ID` | Give a folder an ID without renaming it (repeatable) | none |
@@ -301,7 +304,7 @@ images or masks than the earlier run used, give `check` the `--exclude`, `--mask
 | `--masks FOLDER` | The masks folder (see [`run`](#computing-the-histograms-run)) | the earlier run's |
 | `--mask-axes TYPE=ROLES` | The axes of a mask type (see [`run`](#computing-the-histograms-run); repeatable) | the earlier run's |
 | `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that an image lacking a dimension has size 1 along it | the earlier run's answer, else no |
-| `--keep-z-stacks`, `--no-keep-z-stacks` | Keep images with several depth slices as volumes: every plane is read once, no histogram or QC metric is computed for them | the earlier run's choice, else none: Z-stacks stop with `z_stacks_not_chosen` |
+| `--keep-z-stacks`, `--no-keep-z-stacks` | Keep images with several depth slices as volumes: every run opens every plane to check it, and no histogram or QC metric is computed for them | the earlier run's choice, else none: Z-stacks stop with `z_stacks_not_chosen` |
 | `--remove-stale-lock` | Remove the lock of a stopped run ([locks](#locks-logs-and-pasted-commands)) | off |
 
 Outputs and exit status: `discovery_report.json` and `discovery_report.txt` in the output folder.
@@ -327,7 +330,9 @@ morphobricks-preprocessing run --output my_experiment_MorphoBricks_Preprocessing
 stored as channels, then rows, then columns; `check` prints the suggested value. Roles are never
 taken from metadata without being stated: `--axes` is needed only when some images are plain
 stacks whose metadata do not name their axes. When every image names all its axes, `run` uses
-those roles without `--axes`, and still checks them. Images with several depth slices need a
+those roles without `--axes`, and still checks them. When an axis has several planes and the headers
+do not name it, `describe` and `check` print one `run` command for each role that fits, and you
+use the right one. Images with several depth slices need a
 choice, `--keep-z-stacks` or [`convert --project`](#projecting-z-stacks); without one, `check` and
 `run` stop (`z_stacks_not_chosen`). See
 [Z-stacks: keep them or project them](calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
@@ -387,15 +392,15 @@ the run (`rgb_not_possible`).
 | `--no-masks` | Stop using the recorded masks folder, with the mask axes stated for its masks (those of OME-Zarr label images are kept); deletes no file | off |
 | `--mask-axes TYPE=ROLES` | The axes of a mask type (see below; repeatable) | the earlier run's |
 | `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that a dimension absent from an image has size 1. Reconciles missing length-1 dimensions; does not keep Z-stacks (`--keep-z-stacks` does) | the earlier run's answer, else no |
-| `--keep-z-stacks`, `--no-keep-z-stacks` | Keep images with several depth slices as volumes: every plane is read once, no histogram or QC metric is computed for them | the earlier run's choice, else none: Z-stacks stop with `z_stacks_not_chosen` |
-| `--mode restart\|full` | `restart` reuses the rows of unchanged images; `full` recomputes every row and check. Both keep your confirmations and replace the results only when the run succeeds | `restart` |
-| `--verify-content`, `--no-verify-content` | Reuse rows (earlier or staged) only when each image's content SHA-256 is the recorded one, not only its size and modification time; every image is read once more. Turning it on or off recomputes every row; the manifest records an opt-out | the earlier run's choice, else on |
+| `--keep-z-stacks`, `--no-keep-z-stacks` | Keep images with several depth slices as volumes: every run opens every plane to check it, and no histogram or QC metric is computed for them | the earlier run's choice, else none: Z-stacks stop with `z_stacks_not_chosen` |
+| `--mode restart\|full` | `restart` reuses the rows of unchanged images, except after an upgrade; `full` recomputes every row and check. Both keep your confirmations and replace the results only when the run succeeds | `restart` |
+| `--verify-content`, `--no-verify-content` | Reuse rows (earlier or staged) only when each image's content SHA-256 is the recorded one, not only its size and modification time. This reads each file whole: twice for an unchanged image, three times more for one the run computes. Turning it on or off recomputes every row; the manifest records an opt-out | the earlier run's choice, else on |
 | `--settings FILE` | A settings file (TOML, or JSON by its `.json` suffix; see [`settings`](#writing-a-settings-file-settings)). Each `[common]` key it names is used, the others keep the earlier run's value, else the default. Options on the command line win over the file | none |
 | `--bins N` | Bins per channel of an image plane | depends on the pixel type |
 | `--histogram-range minmax\|robust` | Range of histograms that are not exact (float images, integer images with more values than bins): each plane's minimum to maximum, or between the robust quantiles with the pixels outside counted separately. 8- and 16-bit histograms are the same either way | `minmax` |
 | `--robust-quantiles LOW HIGH` | Quantiles in percent of the robust range, also used by the range check | `0.01 99.99` |
 | `--memory-limit SIZE` | Working-memory limit per plane, such as `2GiB` or `1.5GiB`: a whole number of bytes above 0 (`1.5` or `0.5B` are refused before anything is read) | `1GiB` |
-| `--workers N\|auto` | How many images are read at once, each in its own thread; `1` reads one after another. A number drops a `max_ram` from the `--settings` file. Results are identical with any value; it is not recorded and changes nothing on the next run | `auto` |
+| `--workers N\|auto` | How many images are read at once, each in its own thread; `1` reads one after another. `auto` without `--max-ram` reads small images (fewer than 4 million pixel values, all planes and channels) one at a time. A number drops a `max_ram` from the `--settings` file. Results are identical with any value; it is not recorded and changes nothing on the next run | `auto` |
 | `--max-ram SIZE` | The memory budget of `auto` workers, such as `8GiB` (256 MiB of it kept for the run itself); `0` for no cap. Refused with a number of workers | half the memory available at the start, rounded down to 0.1 GiB |
 | `--lab-links FILE` | Record lab-tool provenance from a JSON file (see below); changes no result | none |
 | `--confirm-repeat-codes` | Confirm the `repeat_codes` of `--lab-links` for this run | off |
@@ -411,10 +416,11 @@ the run (`rgb_not_possible`).
 What each setting changes, and the matching settings-file keys, are on [Settings](settings.md).
 
 Workers and memory: with `auto`, at most the number of CPUs, and as many images as the largest
-image's estimated working memory fits in the memory cap. When the available memory cannot be
-read, or the default cap cannot hold the largest image, images are read one at a time and this is
-reported. An image that alone needs more than a `--max-ram` you give stops the run before any
-pixel is read (`image_over_max_ram`).
+image's estimated working memory fits in the memory cap. Without `--max-ram`, small images are
+read one at a time. When the available memory cannot be read, or the default cap cannot hold
+the largest image, images are read one at a time and this is reported. An image that alone
+needs more than a `--max-ram` you give stops the run before any pixel is read
+(`image_over_max_ram`).
 
 `--exclude` and `--no-exclude` together are an invalid command line (exit 2).
 
@@ -486,6 +492,9 @@ or no description is published) writes nothing.
 
 After writing, `run` prints the intensity checks of the table, grouped by kind, each with the
 channel, the image or biological repeat and the values compared, and what to do once per kind.
+It also says how many images were not compared with others because their condition and biological
+repeat has fewer images than `--min-images`: for those, "no intensity warnings" covers only the
+checks of each image on its own.
 Under **Notes** it lists the checks that could not be made (for example the repeat shift check
 of a condition with only one biological repeat); these are not warnings. It draws no plots
 (the report page, `report.html`, does).
@@ -1008,8 +1017,9 @@ Exit status: 0 when every image was converted (or was already), 1 at the first r
 ## An H&E tissue mask (`tissue-mask`)
 
 For H&E images (a unit declared `image_type = "rgb"`), `tissue-mask` writes a binary region mask
-designed to exclude nuclei, red blood cells and empty background, so that a tool such as
-fiberfeatures measures the tissue between them. The task, with its preview, is explained on
+of the tissue: everything but the empty glass. For fibre measurements between the nuclei (for
+example in fiberfeatures), add `--rule he_tissue_v2`, which also leaves out nuclei and red blood
+cells. The task, with its preview, is explained on
 [Masks](masks.md#he-tissue-masks).
 
 Prerequisites: a published description and a completed run; 8-bit RGB images with three colour
@@ -1028,10 +1038,10 @@ morphobricks-preprocessing tissue-mask --output my_experiment_MorphoBricks_Prepr
 | `--to NEW_ID` | A new, unused mask ID, such as `HETissue` (required) | |
 | `--image PATH` | Create a mask only for this image, relative to the experiment folder (repeatable); other images receive no mask | every image of a unit declared rgb |
 | `--masks FOLDER` | Only when the run has no masks folder: the new, empty masks folder to create and record | `<experiment>_masks` beside the experiment folder |
-| `--rule RULE` | `he_tissue_v2` (the white measured from each image) or `he_tissue_v1` (the white fixed at 255) | `he_tissue_v2` |
+| `--rule RULE` | `he_tissue_v3` (all tissue), `he_tissue_v2` (the tissue between the nuclei, for fibre measurements) or `he_tissue_v1` (`he_tissue_v2` with the white fixed at 255). Areas of different rules are not comparable | `he_tissue_v3` |
 | `--route ROUTE` | `auto` (the whole image at once when it fits the memory budget, else by tiles), `whole_plane` or `tiled`; both write the same mask, and neither switches by itself after a refusal | `auto` |
-| `--memory-limit SIZE` | The working-memory budget of each mask, for example `4GiB` (read as `run --memory-limit` reads it); a route whose plan is over it is refused | `1GiB` |
-| `--workers N` | Threads computing the tiles of the tiled route; each needs its share of `--memory-limit`. The masks do not depend on it | `1` |
+| `--memory-limit SIZE` | The working-memory budget of each mask, for example `4GiB` (read as `run --memory-limit` reads it); a route that cannot be made to fit is refused, starting with the value to type | `1GiB` |
+| `--workers N` | Threads computing the tiles of the tiled route. Each needs about 700 MiB more of `--memory-limit`; when it does not hold them all, fewer are used and the command says so. The masks do not depend on it | `1` |
 | `--inspection MODE` | The pictures written for each mask, in `<mask ID>/inspection/`, one folder per image: `thumbnails` (nine pictures an image, at most 1024 pixels a side, usually 3 to 6 MB together: each channel, the mask over it, the two stain maps and what the mask leaves out), `none` (only the mask) or `full` (the same nine pictures: the mask is the full-resolution region). A reused mask keeps its pictures | `thumbnails` |
 
 Inspect the masks (the notebook's preview, or the printed "kept" share) before declaring them.

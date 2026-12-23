@@ -18,7 +18,7 @@ from ..discovery import (
     is_system_name,
 )
 from ..folder_rules import masks_folder_issues
-from ..image_names import is_tiff_name, position_id
+from ..image_names import is_tiff_name
 from ..inspection_inventory import FILE as INSPECTION_FILE
 from ..links import LinkGuard
 from ..mask_lineage import INSPECTION_FOLDER, is_conversion_file
@@ -38,6 +38,7 @@ from ..zarr_input import (
 from ..zarr_missing import label_counts
 from .checks import _header_issues
 from .model import FOLDER, OME_ZARR, MaskFile, MaskInventory, MissingChunks
+from .pairing import ImageNames
 
 logger = logging.getLogger(__name__)
 
@@ -188,14 +189,8 @@ def _folder_masks(
     (#763 item 2). A type folder that is also an image folder's name may hold masks of the
     other layout, so it is still an error.
     """
-    by_key, by_leaf = {}, {}
-    for leaf in discovery.leaves:
-        prefix = "" if leaf.relative_path == "." else leaf.relative_path + "/"
-        for image in leaf.images:
-            # Excluded images pair too, so their masks are told apart from unpaired files.
-            stem = position_id(image.rsplit("/", 1)[-1])
-            by_key[(prefix + stem).casefold()] = image
-            by_leaf.setdefault(prefix.casefold(), []).append((stem, image))
+    # Excluded images pair too, so their masks are told apart from unpaired files.
+    names = ImageNames(image for leaf in discovery.leaves for image in leaf.images)
     files, unpaired, loose, ambiguous, excluded = [], [], [], [], []
     links = LinkGuard(folder, "masks folder")
     pictures: dict[str, Collection | None] = {}
@@ -213,11 +208,7 @@ def _folder_masks(
             (loose if len(relative.parts) == 1 else unpaired).append(relative.as_posix())
             continue
         mask_path = links.claim(path, real)
-        found = _suffix_matches(relative, by_leaf)
-        if len(relative.parts) > 1:
-            key = Path(*relative.parts[1:]).with_name(position_id(path.name)).as_posix()
-            if key.casefold() in by_key:
-                found.append((by_key[key.casefold()], relative.parts[0]))
+        found = names.matches(relative)
         if len(found) == 1 and found[0][0] not in images:
             excluded.append(mask_path)
         elif len(found) == 1:
@@ -333,18 +324,6 @@ def _hidden_issues(hidden: list[str]) -> list[ValidationIssue]:
 def _skipped(name: str) -> bool:
     """Return True for system files and the conversion helpers' lineage and temporary files."""
     return is_system_name(name) or is_conversion_file(name)
-
-
-def _suffix_matches(relative: Path, by_leaf: Mapping[str, list]) -> list[tuple[str, str]]:
-    """Return ``(image, mask type)`` for every image whose name, then ``_``, starts the file's."""
-    prefix = "" if len(relative.parts) == 1 else relative.parent.as_posix() + "/"
-    stem = position_id(relative.name)
-    found = []
-    for image_stem, image in by_leaf.get(prefix.casefold(), []):
-        head = image_stem + "_"
-        if len(stem) > len(head) and stem.casefold().startswith(head.casefold()):
-            found.append((image, stem[len(head) :]))
-    return found
 
 
 def _layout_issues(loose: list[str], unpaired: list[str]) -> list[ValidationIssue]:

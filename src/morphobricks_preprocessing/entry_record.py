@@ -58,6 +58,7 @@ from .entry_errors import (
     entry_identity_uncertain,
     entry_output_exists,
     entry_output_incomplete,
+    other_version_text,
     scope_shown,
     uncertain_code_fix,
 )
@@ -508,8 +509,10 @@ def reuse_or_refuse(
         record's identity uncertain, a record of another version, a moved source not
         content-verified) or ``ENTRY_OUTPUT_EXISTS`` (another identity, each field named).
     ResolverVersionError
-        ``RESOLVER_VERSION_UNSUPPORTED`` for a recorded resolver version the brick does not
-        support (normalization's constructor; the output is not read further).
+        ``RESOLVER_VERSION_UNSUPPORTED``: the output was made with a resolver version that the
+        brick does not support. The message names the folder (:func:`.entry_errors.
+        other_version_text`); when the installed resolver is itself not supported, it is
+        normalization's text about the installation.
     """
     from morphobricks_normalization.contracts import refuse_resolver_version
 
@@ -549,8 +552,17 @@ def reuse_or_refuse(
         )
         raise entry_output_incomplete(folder, brick, f"{changed[0]} is not as its record lists it")
     supported = tuple(supported_resolver_versions)
-    if found["resolver"].get("resolver_version") not in supported:
-        raise refuse_resolver_version(found["resolver"].get("resolver_version"), supported)
+    made_with = found["resolver"].get("resolver_version")
+    if made_with not in supported:
+        installed = record["resolver"].get("resolver_version")
+        refusal = refuse_resolver_version(made_with, supported)
+        if installed not in supported:  # the installed one is not supported: the text says so
+            raise refuse_resolver_version(installed, supported)
+        raise type(refusal)(
+            other_version_text(refusal.code, folder, made_with, installed),
+            found=refusal.found,
+            supported=refusal.supported,
+        )
     moved = _moved_problem(found, _plain(record))
     if moved is not None:
         raise entry_identity_uncertain(folder, moved, UNCERTAIN_MOVED)

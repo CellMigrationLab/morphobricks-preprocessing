@@ -1,0 +1,153 @@
+"""The report page's first facts: movies, and what was not checked.
+
+Everything is said from numbers the run or the mask step already recorded; no image is read, no
+limit is set and no test is made (design ``html-report.md`` section 3c):
+
+- :func:`quality_gap`: which images had no quality or brightness check, so an empty list of
+  things to look at is never read as "all is well";
+- :func:`series_facts`: time points, slices and the time between frames;
+- :func:`in_named_series`: images whose names say that they are time points of one recording.
+
+Pure: everything comes from :class:`.report_page_model.PageInputs`.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import defaultdict
+from collections.abc import Sequence
+
+from .frame_intervals import interval_rows
+from .manifest_files import FileEntry
+from .manifest_volume import VOLUME
+from .report_kit import table_html
+from .report_page_findings import StandOut
+from .report_page_model import Action, PageInputs
+from .validation import agree, plural
+
+_TIME = re.compile(r"(?<=[_\-. ])t(\d+)(?=[_\-. ]|$)", re.IGNORECASE)
+"""A time point in an image's name, such as ``embryo1_t051``."""
+SERIES = 3
+"""Images whose names differ only in the time point, from which they are one recording."""
+
+
+def _span(values: Sequence[int]) -> str:
+    low, high = min(values), max(values)
+    return f"{low:,}" if low == high else f"{low:,} to {high:,}"
+
+
+# Movies and stacks --------------------------------------------------------------------------
+
+
+def _who(some: Sequence[FileEntry], files: Sequence[FileEntry]) -> str:
+    """Return the start of a sentence on ``some`` of the images, up to its verb."""
+    if len(some) < len(files):
+        return f"{len(some)} of the {len(files)} images {'is' if len(some) == 1 else 'are each'}"
+    return "The image is" if len(files) == 1 else "Every image is"
+
+
+def series_facts(inputs: PageInputs) -> list[str]:
+    """Return the time points and slices of the images; empty for single planes."""
+    files, found = inputs.manifest.files, []
+    movies = [f for f in files if f.t_count > 1]
+    stacks = [f for f in files if f.z_count > 1]
+    if movies:
+        found.append(
+            f"{_who(movies, files)} a movie: {_span([f.t_count for f in movies])} time points."
+        )
+        rows = interval_rows(inputs.run_report or {})
+        if lacking := sum(time == "not recorded" for _, _, time, _ in rows):
+            found.append(
+                "The time between time points is not recorded"
+                + (f" in {lacking} of {len(movies)} movies" if len(movies) > 1 else "")
+                + ": without it, no speed can be given."
+            )
+    if stacks:
+        found.append(
+            f"{_who(stacks, files)} a Z-stack: {_span([f.z_count for f in stacks])} slices."
+        )
+    if recordings := named_series(inputs):
+        found.append(
+            f"By their names, {plural(sum(map(len, recordings)), 'image')} are time points of "
+            f"{plural(len(recordings), 'recording')}."
+        )
+    return found
+
+
+def named_series(inputs: PageInputs) -> list[list[str]]:
+    """Return the images of each recording saved as one file per time point, by their names.
+
+    At least :data:`SERIES` images of one folder whose names differ only in the number after
+    ``t``. Nothing else about them is known: the run treats each as an image of its own.
+    """
+    groups: dict[str, set[str]] = defaultdict(set)
+    for f in inputs.manifest.files:
+        folder, _, name = f.relative_path.rpartition("/")
+        if len(_TIME.findall(name)) == 1:
+            groups[f"{folder}/{_TIME.sub('t', name)}"].add(f.relative_path)
+    return [sorted(paths) for _, paths in sorted(groups.items()) if len(paths) >= SERIES]
+
+
+def in_named_series(inputs: PageInputs) -> set[str]:
+    """Return the images that are time points of a recording by their names."""
+    return {path for paths in named_series(inputs) for path in paths}
+
+
+def series_card(found: Sequence[StandOut], total: int) -> list[Action]:
+    """Return the note on time points far from the rest of their repeat; none without any."""
+    if not found:
+        return []
+    rows = [
+        (i.path, i.channel, "-" if i.ratio is None else f"{i.ratio:.2g}x of the others")
+        for i in found
+    ]
+    return [
+        Action(
+            "know",
+            f"{plural(len(found), 'time point')} {agree(found, 'differs', 'differ')} in brightness "
+            "from the rest of the repeat",
+            f"{len(found)} of {plural(total, 'image')}. By their names these images are time "
+            "points of recordings. A sample changes with time (cells divide, tissue grows), so "
+            "they are not listed as images that may be faulty.",
+            (
+                "Look at brightness along each recording. A slow change is usual; one time point "
+                "unlike those before and after it can be a fault.",
+                "Do not leave time points out only because they are listed here.",
+            ),
+            f"<details><summary>The {plural(len(found), 'time point')}</summary>"
+            f"{table_html(('image', 'channel', 'brightness'), rows)}</details>",
+            ("images",),
+        )
+    ]
+
+
+# What was not checked -----------------------------------------------------------------------
+
+
+def quality_gap(inputs: PageInputs) -> str:
+    """Return which images had no check of quality or brightness; empty when all had."""
+    files = inputs.manifest.files
+    stacks = sum(f.image_kind == VOLUME for f in files)
+    movies = any(f.t_count > 1 for f in files)
+    if stacks == len(files):
+        why = "these are Z-stacks kept in 3-D" + (" and movies" if movies else "")
+        return f"Image quality not checked: {why}. Go through some of them yourself."
+    parts = []
+    if inputs.findings.intensity is None or inputs.qc_rows is None:
+        parts.append("the measures of brightness or of image quality are not available")
+    if stacks:
+        parts.append(f"{plural(stacks, 'Z-stack')} left out")
+    if movies:
+        parts.append(
+            "each movie was judged as a whole, so a bad time point or a drift over time is not seen"
+        )
+    return f"Image quality not fully checked: {'; '.join(parts)}." if parts else ""
+
+
+__all__ = [
+    "in_named_series",
+    "named_series",
+    "quality_gap",
+    "series_card",
+    "series_facts",
+]

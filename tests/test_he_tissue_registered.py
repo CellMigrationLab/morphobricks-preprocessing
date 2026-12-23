@@ -477,6 +477,26 @@ def test_an_earlier_mask_is_read_but_refused_before_any_pixel_naming_the_rebuild
 
 
 @pytest.mark.parametrize("route", ROUTES)
+def test_one_mask_id_never_mixes_two_rules(tmp_path, verified, monkeypatch, route):
+    # Review of PR #865: v3, the new default, was written beside v2's masks under one ID.
+    run = rgb_run(tmp_path, {"a.tif": he_like((120, 130), seed=5), "b.tif": he_like((90, 80))})
+    he_tissue_mask(run, IMAGE, output_mask_id="HET", rule="he_tissue_v2")
+    (run.masks_root / "HET_v3").mkdir()  # the first name it would suggest
+    before = tree(run.masks_root)
+    for image in (IMAGE, "CTRL/rep1/b.tif"):
+        with monkeypatch.context() as patch, pytest.raises(ValueError) as caught:
+            no_reads(patch)
+            he_tissue_mask(run, image, output_mask_id="HET", route=route, geometry=SMALL)
+        text = str(caught.value)
+        assert "HET already holds tissue masks made with another rule (he_tissue_v2" in text
+        assert "for example --to HET_v3_2; or, to continue HET" in text
+        assert 'add --rule he_tissue_v2 (in Python, rule="he_tissue_v2")' in text
+    assert tree(run.masks_root) == before
+    again = dict(output_mask_id="HET", rule="he_tissue_v2", route=route, geometry=SMALL)
+    assert he_tissue_mask(run, "CTRL/rep1/b.tif", **again).published  # the rule it names works
+
+
+@pytest.mark.parametrize("route", ROUTES)
 def test_an_uncompressed_file_under_a_new_line_is_never_reused(tmp_path, verified, route):
     run = rgb_run(tmp_path, {"a.tif": he_like((120, 130), seed=5)})
     made = make(run, "whole_plane")

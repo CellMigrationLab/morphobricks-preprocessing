@@ -2,7 +2,8 @@
 
 Unset, the number of images read at once is Auto under half the memory available when the run
 starts, one image at a time when that memory cannot be read (or its half is below 0.5 GiB) or
-when that cap cannot hold the largest image to read: the rule the notebook starts from
+when that cap cannot hold the largest image to read, and when the images are small (issue
+#613): the rule the notebook starts from
 (``notebook_options.default_max_ram_gib``), now ``run.workers.default_workers`` for the run
 itself, the command line and Python. The outputs are byte-identical for any number
 (``tests/test_run_workers_bytes.py``); here the default is checked to be that rule.
@@ -15,10 +16,13 @@ import json
 import shutil
 import threading
 
+import numpy as np
 import pytest
 
 from described_tree import main_described, run_described
+from morphobricks_preprocessing import prefill_mapping
 from morphobricks_preprocessing import run as run_module
+from morphobricks_preprocessing.manifest import RunSettings
 from morphobricks_preprocessing.run import RunMode
 from morphobricks_preprocessing.run import workers as workers_module
 from morphobricks_preprocessing.run.execution import read_execution
@@ -28,9 +32,13 @@ from morphobricks_preprocessing.run.workers import (
     OVER_DEFAULT_CAP,
     PARENT_RESERVE,
     SERIAL_WARNING,
+    SMALL_IMAGE,
+    SMALL_IMAGES,
     Workers,
     default_max_ram,
     default_workers,
+    image_layout,
+    layout_values,
 )
 from morphobricks_preprocessing.run_request import cap_text, layered_workers
 from run_files import outputs
@@ -286,14 +294,84 @@ def test_the_default_is_planned_on_the_images_still_to_read(tmp_path, experiment
         write_data(experiment / rel, stack(seed), "TYX")
     _memory(monkeypatch, 2**30)  # a 0.5 GiB cap: the old images (300 MiB) do not fit it
 
-    def estimate(path, mapping, settings):
-        return 2**20 if path.name == "c.tif" else 300 * 2**20
-
-    monkeypatch.setattr(workers_module, "image_memory", estimate)
+    _values(monkeypatch, SMALL_IMAGE)  # large enough to be read together
+    monkeypatch.setattr(workers_module, "image_layout", lambda path, *_: path.name)
+    monkeypatch.setattr(
+        workers_module,
+        "layout_memory",
+        lambda name, bins: 2**20 if name == "c.tif" else 300 * 2**20,
+    )
     result = run_described(experiment, TYX, output_folder=out)
     assert result.written and sorted(result.read) == sorted(new)
     assert result.serial_reason is None and result.workers == 2
     assert not any(i.code == SERIAL_WARNING for i in result.issues)
+
+
+# The default reads small images one at a time (owner decision of 22 December 2026, #613) -----
+
+ALL = min(4, len(IMAGES))
+"""The images 4 CPUs read at once: as before the rule."""
+
+
+def _values(monkeypatch, values):
+    """Count every image as ``values`` pixel values."""
+    monkeypatch.setattr(workers_module, "layout_values", lambda layout: values)
+
+
+def test_the_size_of_an_image_counts_every_plane_and_channel(tmp_path):
+    path = tmp_path / "a.tif"
+    write_data(path, np.zeros((2, 3, 16, 8), np.uint8), "TCYX")
+    layout = image_layout(path, prefill_mapping("TCYX"), RunSettings(256, 2**30))
+    assert layout_values(layout) == 2 * 3 * 16 * 8
+
+
+@pytest.mark.parametrize(
+    ("values", "workers", "reason"),
+    [
+        (SMALL_IMAGE - 1, 1, SMALL_IMAGES),
+        (SMALL_IMAGE, ALL, None),
+        (100 * SMALL_IMAGE, ALL, None),
+    ],
+)
+def test_the_default_reads_only_small_images_one_at_a_time(
+    tmp_path, experiment, monkeypatch, values, workers, reason
+):
+    _memory(monkeypatch, 16 * 2**30)
+    monkeypatch.setattr(workers_module, "available_cpus", lambda: 4)
+    _values(monkeypatch, values)
+    out = tmp_path / "default"
+    result = run_described(experiment, TYX, output_folder=out)
+    assert result.written and (result.workers, result.serial_reason) == (workers, reason)
+    assert not any(i.code == SERIAL_WARNING for i in result.issues)  # nothing to act on
+    record = read_execution(out)
+    assert (record["workers"], record["serial_reason"]) == (workers, reason)
+    serial = tmp_path / "serial"
+    assert run_described(experiment, TYX, output_folder=serial, mode=RunMode(workers=1)).written
+    assert outputs(out) == outputs(serial)
+
+
+@pytest.mark.parametrize("mode", [RunMode(workers=3), RunMode(workers=AUTO, max_ram=2**33),
+                                  RunMode(workers=AUTO)])  # fmt: skip
+def test_the_users_own_workers_do_not_follow_the_size(tmp_path, experiment, monkeypatch, mode):
+    monkeypatch.setattr(workers_module, "available_cpus", lambda: 3)
+    for values in (1, 100 * SMALL_IMAGE):
+        _values(monkeypatch, values)
+        out = tmp_path / str(values)
+        result = run_described(experiment, TYX, output_folder=out, mode=mode)
+        assert result.written and (result.workers, result.serial_reason) == (3, None)
+
+
+def test_one_large_image_keeps_the_default_reading_many_at_once(tmp_path, experiment, monkeypatch):
+    _memory(monkeypatch, 16 * 2**30)
+    monkeypatch.setattr(workers_module, "available_cpus", lambda: 4)
+    monkeypatch.setattr(workers_module, "image_layout", lambda path, *_: path)
+    monkeypatch.setattr(workers_module, "layout_memory", lambda path, bins: 2**20)
+    large = experiment / sorted(IMAGES)[0]
+    monkeypatch.setattr(
+        workers_module, "layout_values", lambda path: SMALL_IMAGE if path == large else 64
+    )
+    result = run_described(experiment, TYX, output_folder=tmp_path / "out")
+    assert result.written and result.workers == ALL
 
 
 # The command line's options over a settings file: one choice (decision 10, review fix 4) ------

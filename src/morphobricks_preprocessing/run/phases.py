@@ -21,6 +21,10 @@ PICTURES = "pictures"
 """The run's last phase, after the images are read: each picture of its report page (reported as
 :data:`CONTENTS` is)."""
 
+OUTLINES = "outlines"
+"""Before :data:`PICTURES`: each image whose masks are compared with its channels, for its report
+page (reported as :data:`CONTENTS` is)."""
+
 COUNTED = "headers"
 """The phase that counts its work (one header per image); the others are one step each."""
 

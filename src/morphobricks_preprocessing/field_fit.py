@@ -9,16 +9,19 @@ whole run's own checks, on the new image and one image the experiment's run reco
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 from pathlib import Path
 
 from .axes import AxisMapping
 from .axis_review import review_axes
 from .dataset_check import taken_over
-from .discovery import discover_experiment
+from .discovery import DiscoveryResult, discover_experiment
 from .manifest import FileEntry, RunManifest
+from .mask_names import images_named_as_masks, mask_name_issues
 from .planes import Plane, iter_planes
 from .run import preflight
 from .run.description_run import RunDescription, check_description
+from .size_checks import without_z_question
 from .unit_consistency import WHOLE_EXPERIMENT_CODES
 from .validation import ValidationIssue, error
 
@@ -43,6 +46,15 @@ def _neighbour(root: Path, recorded: RunManifest, image: str) -> str | None:
         if (found.st_size, found.st_mtime_ns) == (entry.size, entry.mtime_ns):
             return entry.relative_path
     return None
+
+
+def _named_after(
+    found: DiscoveryResult, image: str, excluded: Iterable[str]
+) -> list[ValidationIssue]:
+    """Return the run's refusal of images already there that are named as a mask of this one."""
+    named = {name for name, owner in images_named_as_masks(found.leaves) if owner == image}
+    others = [path for path in found.images if path not in named]
+    return mask_name_issues(found.leaves, excluded=[*others, *excluded])
 
 
 def experiment_issues(
@@ -86,8 +98,11 @@ def experiment_issues(
         keep_z_stacks=taken_over(recorded, (), False).keep_z_stacks,
     )
     names = [issue for issue in pre.discovery.issues if image in issue.paths]
+    names += _named_after(found, image, settings.exclude)
     # The comparisons of whole folders are the axis review's and the description's, as in a run.
-    headers = [i for i in pre.metadata.issues if i.code not in WHOLE_EXPERIMENT_CODES]
+    # So is the question about Z-stacks: the axis review asks it unless the run recorded an answer.
+    asked = without_z_question(pre.metadata.issues)
+    headers = [issue for issue in asked if issue.code not in WHOLE_EXPERIMENT_CODES]
     _, layout = check_description(described, pre, review.file_mappings)
     # The folders left out of this comparison count as missing; those issues name no image of it.
     issues = [*names, *headers, *review.issues, *(i for i in layout if pair & set(i.paths))]

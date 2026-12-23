@@ -9,6 +9,9 @@ declares it ``binary``, runs preprocessing and the masks step again, and asks fi
 - (b) CellPatcher cell mode with the region and no ``objects`` mask is refused before any read,
   naming the region: a binary region is never taken as cells.
 
+The run states its pixel sizes as pixels: every length of the test is in pixels, and fiberfeatures
+refuses a run that says nothing about them (its v0.11.0).
+
 Without fiberfeatures these tests skip with that reason; a skipped gate test is not a pass (the
 PR lists the skips).
 """
@@ -36,9 +39,17 @@ from he_tissue_tree import (  # noqa: E402
     rgb_run,
     synthetic_he,
 )
-from morphobricks_preprocessing import MaskRequest, RunInputs, prefill_mapping  # noqa: E402
+from morphobricks_preprocessing import (  # noqa: E402
+    Calibration,
+    MaskRequest,
+    RunInputs,
+    calibration_entry,
+    prefill_mapping,
+    write_calibration,
+)
 from morphobricks_preprocessing.testing_described import publish_and_run  # noqa: E402
 
+PIXELS = Calibration(tuple(calibration_entry(".", axis, None, "pixels") for axis in "XY"))
 WHITE = np.full((96, 96, 3), 250, np.uint8)
 
 
@@ -49,6 +60,7 @@ def declared_run(tmp_path, monkeypatch):
     run = rgb_run(tmp_path, {"a.tif": WHITE, "b.tif": synthetic_he()[0]})
     for image in (f"{UNIT}/a.tif", f"{UNIT}/b.tif"):
         run.he_tissue_mask(image, output_mask_id="HETissue")
+    write_calibration(PIXELS, run.output_folder)
     publish_and_run(
         tmp_path, run.experiment_root, run.masks_root, prefill_mapping("YXS"),
         declared(description(2)),

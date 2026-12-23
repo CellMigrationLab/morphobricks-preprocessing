@@ -26,7 +26,7 @@ from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .physical_sizes import same_pixel_size
 from .report_kit import esc, table_html
 from .report_page_data import calibrated
-from .report_page_design import named
+from .report_page_design import channel_orders, named, projection_text
 from .report_page_model import Action, PageInputs
 from .size_checks import role_size
 from .validation import plural
@@ -101,9 +101,10 @@ class _Sizes:
         return round(max(areas) / min(areas), 9)
 
 
-def _micrometres(entry: FileEntry) -> tuple[float, float] | None:
+def pixel_micrometres(entry: FileEntry) -> tuple[float, float] | None:
     """Return an image's pixel size along Y and X in µm, or None when one is not known."""
-    sizes = {s.role: to_micrometers(s.value, s.unit) for s in entry.pixel_sizes}
+    # Only X and Y: the step along T is a time, which is no length.
+    sizes = {s.role: to_micrometers(s.value, s.unit) for s in entry.pixel_sizes if s.role in "YX"}
     found = (sizes.get("Y"), sizes.get("X"))
     return None if None in found else found
 
@@ -116,7 +117,7 @@ def _measured(files: Sequence[FileEntry]) -> _Sizes | None:
             return None
         try:
             image = _Image(
-                f.relative_path, f.labels[0], role_size(f.shape, f.roles), _micrometres(f)
+                f.relative_path, f.labels[0], role_size(f.shape, f.roles), pixel_micrometres(f)
             )
         except ValueError:  # no Y or X role, or a length that is no number in µm
             return None
@@ -168,6 +169,20 @@ def size_note(inputs: PageInputs) -> str:
         if card.kind == "know":
             return f"What the warnings about the images' size mean: see the card “{card.title}”."
     return ""
+
+
+def size_text(inputs: PageInputs) -> str:
+    """Return the images' height and width in pixels and in µm, in one or two sentences."""
+    sizes = _measured([f for f in inputs.manifest.files if f.image_kind != VOLUME])
+    if sizes is None or not sizes.images:
+        return ""
+    text = f"{_pixels(sizes.images)}."
+    if len(sizes.known) < len(sizes.images):
+        return f"{text} The pixel size is not known{' for all' if sizes.known else ''}."
+    if sizes.size_differs or sizes.pixels_differ:
+        return f"{text} The area they show differs or may differ: see the card on their size."
+    one = sizes.known[0]
+    return f"{text} One pixel is {_pixel(one.size)}, so each shows {_by(one.field)} µm."
 
 
 # Every pixel size known ----------------------------------------------------------------------
@@ -261,7 +276,8 @@ def _give_pixel_size(missing: int, total: int, sizes: _Sizes | None) -> Action:
     found = "Without it, nothing in these images can be measured in micrometres."
     steps = (
         "Find it in the microscope's settings or in the original files.",
-        "State it on the notebook's pixel size card, or with the calibrate command.",
+        "State it on the notebook's pixel size card, or type: morphobricks-preprocessing "
+        "calibrate FOLDER --size . XY 0.5 um (with your folder and number).",
         "Run preprocessing again. No pixel value changes.",
     )
     if sizes is None or not (sizes.pixels_differ or sizes.known):
@@ -370,4 +386,43 @@ def _table(sizes: _Sizes) -> str:
     return f"<details><summary>{esc(f'All {len(rows)} sizes')}</summary>{table}</details>"
 
 
-__all__ = ["LARGER_AREA", "SAME_AREA", "size_card", "size_note", "told_codes"]
+def data_facts(inputs: PageInputs) -> list[tuple[str, str]]:
+    """Return the rows of what the run recorded about its images as a whole."""
+    m = inputs.manifest
+    files = m.files
+    return [
+        ("Pixel type", m.dtype or "mixed"),
+        ("Image type", m.image_type or "fluorescence channels (no RGB declared)"),
+        (
+            "Z projection",
+            projection_text(inputs)
+            or "not known: this run did not project the images, and does not record whether "
+            "that was done before",
+        ),
+        ("Stored axes", ", ".join(sorted({f.axes for f in files}))),
+        (
+            "Channels, in the order of the file",
+            "; or ".join(", ".join(order) for order in channel_orders(inputs)),
+        ),
+        ("Size of the images", size_text(inputs) or "not recorded, or not a plane image"),
+        ("Pixel size of X and Y recorded", f"{calibrated(files)} of {plural(len(files), 'image')}"),
+        ("Calibration file", "used" if m.calibration_sha256 else "none"),
+        ("Experiment folder", _name(m.experiment_root)),
+    ]
+
+
+def _name(path: str) -> str:
+    """Return the last part of a recorded folder (never the whole path)."""
+    return path.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1] if path else "not recorded"
+
+
+__all__ = [
+    "data_facts",
+    "LARGER_AREA",
+    "SAME_AREA",
+    "pixel_micrometres",
+    "size_card",
+    "size_note",
+    "size_text",
+    "told_codes",
+]

@@ -28,7 +28,7 @@ def test_a_written_run_names_its_own_manifest_sha256(out):
         "discovery_report.json": [digest],
         "discovery_report.txt": [digest],
         "run_execution.json": [digest],  # the execution record names its generation (decision 51)
-        "report.html": [digest] * 3,  # the page's <meta>, its header and its provenance table
+        "report.html": [digest] * 2,  # the page's <meta> and its provenance table
     }
 
 
@@ -114,7 +114,8 @@ def test_a_fabricated_digest_in_the_report_page_is_refused(out, where):
     if where == "meta":
         page = page.replace(f'content="{digest}"', f'content="{FAKE}"', 1)
     else:
-        page = page.replace(f"run manifest SHA-256 {digest}", f"run manifest SHA-256 {FAKE}", 1)
+        row = "<td>Run manifest SHA-256</td><td>"
+        page = page.replace(f"{row}{digest}", f"{row}{FAKE}", 1)
     assert digest in page
     _page(out).write_text(page, encoding="utf-8")
     with pytest.raises(AssertionError, match="report.html"):

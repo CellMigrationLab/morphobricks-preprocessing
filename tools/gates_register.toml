@@ -43,7 +43,7 @@ what = "image QC: banded sums"
 [[math]]
 name = "tissue_components"
 home = "morphobricks_preprocessing.he_tissue_rule"
-what = "H&E tissue rule (v1, v2): optical density, components, cleanups"
+what = "H&E tissue rule (v1, v2, v3): optical density, components, cleanups"
 
 [[math]]
 name = "projection_dtype"
