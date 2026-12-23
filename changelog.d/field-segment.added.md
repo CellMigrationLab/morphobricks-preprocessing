@@ -1,0 +1,1 @@
+Experimental: `field_segment.FieldSegmenter` makes the masks of one new image with Cellpose while an experiment is being acquired, with the model, channels, settings and device that the segmentation record gives for the images already there. Any difference is refused. The masks go to the experiment's masks folder and are recorded there like any others.

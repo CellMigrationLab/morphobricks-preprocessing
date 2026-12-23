@@ -348,6 +348,37 @@ validated with the image.
 
 A mask in which every pixel is 0 means that the image has no objects.
 
+**Masks made by Cellpose, image by image.** If the images already there were segmented with the
+Cellpose notebook or `segment_dataset`, `field_segment.FieldSegmenter` can make the masks of new ones
+the same way. It reads the model, channels, settings and device from the record beside the masks
+(`segmentation_record.json`) and refuses any difference, a missing GPU included. The model stays
+loaded between images:
+
+<details>
+<summary><strong>Python — Segment one new image</strong></summary>
+
+<!-- example: one-field-cellpose -->
+```python
+from morphobricks_preprocessing.field_segment import FieldSegmenter
+
+segmenter = FieldSegmenter("my_experiment_MorphoBricks_Preprocessing", ["Cells"])
+segmenter.segment("treated/repeat_01/field_03.tif", "live/segmented_03")  # a new folder
+```
+
+</details>
+
+The mask goes to the experiment's masks folder and its record; register the image with
+`masks=["Cells"]` afterwards. A mask already there is kept.
+
+| Code | Meaning |
+|---|---|
+| `masks_not_recorded`, `masks_not_from_cellpose` | How the first masks were made is not recorded, or another program made them: save the new masks yourself. |
+| `masks_made_differently` | The masks there were made in more than one way: segment every image again in one. |
+| `segmentation_not_available` | Cellpose, its model or the recorded device is not here. |
+| `segmentation_differs` | The model file, a version or a setting is not the recorded one. |
+| `field_not_segmented` | Cellpose failed on this image; the message says why. Its folder is kept: to try again, give a new one. |
+| `field_folder_exists` | The folder given is already there, for example from an attempt that failed: give a new one. |
+
 By default the image must stay unchanged for two seconds (`settle_seconds`). A pause of the
 microscope longer than that is not noticed by this check alone, but a file that lacks pixels or
 part of its header is refused.
