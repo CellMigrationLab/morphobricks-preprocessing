@@ -1794,21 +1794,26 @@ three channels left out: of the levels of `R + G + B` whose band of 2 % on each 
 than 4 % of its median (10th to 90th percentile), and which are at least 30 % of the 99.9th
 percentile, the one with the most pixels (the brighter of two equal ones); its colour is the median
 of each channel in the band. Pure white is the glass instead when it holds at least 1 % of the
-pixels and either there is no such level, or the level is at 95 % of pure white or more and holds no
+pixels and either there is no such level, or the level is at 98 % of pure white or more and holds no
 more pixels. With neither, no glass is found, and the colour is the median of each channel over the
 pixels whose `R + G + B` is at least 0.95 times its 99.9th percentile. **The pixel rule**: one
 component, `background`: `(R + G + B) / (glass R + G + B) >= 0.965`, on the pixels as read, in
-float64; opened by a disk of radius 2; then pieces under 800 px removed (they stay tissue), unless
+float64, a pixel of exact black (0, 0, 0) counting as 1 (the filling of a canvas is empty space); opened by a disk of radius 2; then pieces under 800 px removed (they stay tissue), unless
 the opened background is the whole image (a very small blank image stays empty); then the pieces of
 the rest under 200 px added (they become background). `keep = not (background)`. No stain map takes
 part (`E` and `H` are still computed on the plane rescaled to the glass, for the preview and the
 pictures). Record: version 3, `white.peak`, `white.pure_white` and `white.otherwise`, the quantity
-`(R+G+B)/glass(R+G+B)`, the clean-up steps `fill_gaps_smaller_than_px` and
+`(R+G+B)/glass(R+G+B), 1 where R=G=B=0`, the clean-up steps `fill_gaps_smaller_than_px` and
 `absorb_islands_smaller_than_px`. The lineage's `fractions` keep their five keys: `nuclei` and
 `red_cells` are 0.0, as neither is left out. Limits: a plane with no bare glass takes its palest
-tissue as glass; light that varies by about 8 % or more; narrow gaps; an empty lumen more than
+tissue as glass; glass more than 3.5 % darker than the glass found (uneven light, stitched tiles)
+is kept; narrow gaps; an empty lumen more than
 3.5 % darker than the outside glass is kept. Areas under different rules
 are not comparable.
+
+**One mask ID, one rule.** A mask type holding a published tissue mask of another rule record
+(another rule, version or status) is refused before any pixel is read and before anything is
+written (`ValueError`), naming the rule that continues it, when one known rule does, and a free ID.
 
 **Warnings, never refusals.** `warnings` (on `TissueMaskResult`, `TissueMaskPreview`,
 `TissueMaskArray` and, with each image, `TissueMasks`) holds plain sentences, printed by the

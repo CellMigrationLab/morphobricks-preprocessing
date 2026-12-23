@@ -242,9 +242,9 @@ mask of the tissue. The images must be 8-bit RGB, with three colour channels, on
 one time point. Inspect the masks (the notebook's preview, the pictures, or the "kept" share)
 before declaring them.
 
-**The rule in two sentences.** `he_tissue_v3` finds the colour of the bare glass in each image: the
-most common single colour in it, leaving out pure white filling. A pixel more than 3.5 % darker
-than the glass is tissue: nuclei, dense epithelium, pale stroma, red blood cells and folds are kept.
+**The rule in two sentences.** `he_tissue_v3` finds the bare glass in each image: the largest
+area of almost exactly one brightness and colour (tissue varies more), leaving out white and black
+filling. A pixel more than 3.5 % darker than that glass is tissue: nuclei, dense epithelium, pale stroma, red blood cells and folds are kept.
 
 | Rule | Keeps | Use it for |
 |---|---|---|
@@ -258,7 +258,8 @@ disappear, and it also loses pale stroma that it should keep: on one core it kep
 where the tissue is about 16 %. Never use its area as the tissue area. It stays available,
 unchanged, so that old runs can be repeated. **Tissue areas from different rules are not
 comparable:** use one rule for a whole study, and make the masks again (under a new mask ID) if you
-change it.
+change it. One mask ID holds the masks of one rule: `tissue-mask` refuses to add masks of another
+rule to it, and names the `--rule` that continues it and a free ID.
 
 - It is a **fixed rule**, not a trained segmentation. All the rules are provisional and may be
   replaced in a later version; the rule is recorded with each mask. Its sizes are **in pixels**:
@@ -267,14 +268,17 @@ change it.
     - **Images without bare glass.** The rule needs some empty glass (or an empty lumen) to compare
       with. In an image that is tissue from edge to edge, the palest tissue is taken as glass and
       left out.
-    - **Uneven light.** Where the light varies by about 8 % or more across the image, the darker
-      glass can be kept as tissue: at 8 % this happened in four of our nine test images, at 15 % in
-      most. Correct the light first, or draw your own mask.
+    - **Uneven light and stitched tiles.** Glass more than 3.5 % darker than the glass the rule found
+      is kept as tissue. In a stitched image, a tile whose glass is about 4 % darker than the rest is
+      kept whole, without a warning. Where the light falls smoothly, a fall of 8 % across the image
+      kept glass in four of our nine test images, and 15 % in most. Correct the light first, or draw your own mask.
     - **Narrow gaps.** Gaps and lumens under 800 pixels count as tissue, and so can narrow empty
       spaces between fibres or cells.
     - **Lumens darker than the outside glass.** Scanner stray light can make an empty lumen inside the
       tissue a little darker than the glass around it. It is then kept: on one of our two test
       slides the whole uterine lumen, 4 to 5 % darker, was kept (about 1 % of the kept area).
+    - **Black filling** (exact black, as around a stitched image) is left out as empty space, in pieces
+      of 800 pixels or more. Nearly black pixels are kept as tissue.
     - **Little glass and a white border.** A white border, white filling or glare does no harm while
       the image shows clear glass of its own. Without it, the white is taken as the glass.
 - **How far it was checked.** On hand-drawn areas of nine public images it kept 98 to 99 % of the

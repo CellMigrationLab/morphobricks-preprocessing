@@ -116,7 +116,7 @@ def test_v3_is_the_default_and_leaves_out_the_background_only():
     assert v3["components"] == [
         {
             "name": "background",
-            "pixel": [["(R+G+B)/glass(R+G+B)", ">=", 0.965]],
+            "pixel": [["(R+G+B)/glass(R+G+B), 1 where R=G=B=0", ">=", 0.965]],
             "cleanup": [
                 ["open_disk_radius_px", 2],
                 ["fill_gaps_smaller_than_px", 800],
@@ -171,10 +171,10 @@ def test_the_limits_of_the_rule_on_both_sides():
     rgb = np.empty((*shape, 3), np.uint8)
     rgb[:] = PINK
     grain(rgb, np.ones(shape, bool))
-    rgb[100:] = 255  # the glass
-    inside = place(rgb, glass_piece(shape, 5, 5, 800), (255, 229, 255))  # 739 / 765 = 0.9660
-    darker = place(rgb, glass_piece(shape, 5, 60, 800), (255, 228, 255))  # 738 / 765 = 0.9647
-    small = place(rgb, glass_piece(shape, 5, 120, 799), (255, 255, 255))
+    rgb[100:] = 254  # the glass
+    inside = place(rgb, glass_piece(shape, 5, 5, 800), (255, 226, 255))  # 736 / 762 = 0.9659
+    darker = place(rgb, glass_piece(shape, 5, 60, 800), (255, 225, 255))  # 735 / 762 = 0.9646
+    small = place(rgb, glass_piece(shape, 5, 120, 799), (254, 254, 254))
     kept, dropped = bar(shape, 140, 10, 200), bar(shape, 170, 10, 199)
     for piece in (kept, dropped):  # three pixels wide, or the opening of the glass covers them
         piece[:] = False
@@ -227,6 +227,40 @@ def test_filling_and_glare_are_not_the_glass(glass, fill):
     assert glass_of(rgb) == (GLASS[glass], True)
     assert np.array_equal(mask(rgb)[~part], expected[~part]) or fill == "glare"
     assert not mask(rgb)[parts["glass"] & ~part].any()
+
+
+@pytest.mark.parametrize("level", [244, 247, 249])
+@pytest.mark.parametrize("noise", [0, 1.5, 2.5])
+def test_white_filling_larger_than_a_nearly_white_glass_is_not_the_glass(level, noise):
+    # Review of PR #865: pure white outnumbered a glass of 243 to 249, and all of it was kept.
+    rgb = np.full((600, 1000, 3), float(level)) + np.random.default_rng(0).normal(
+        0, noise, (600, 1000, 1)
+    )
+    rgb = np.clip(np.rint(rgb), 0, 255).astype(np.uint8)
+    rgb[200:400, 50:250] = (200, 120, 170)
+    rgb[:, 400:] = 255
+    keep = mask(rgb)
+    assert keep[203:397, 53:247].all() and keep.mean() < 0.0675
+
+
+@pytest.mark.parametrize("shape", [(300, 400), (700, 900)])
+def test_a_black_fill_is_empty_space_on_both_routes(tmp_path, shape):
+    # Review of PR #865: the canvas of a stitched image is exact black.
+    rgb, _parts = section(GLASS["grey"], shape=shape)
+    expected = mask(rgb)
+    rgb[:, 320:] = 0
+    keep = mask(rgb)
+    assert not keep[:, 320:].any() and np.array_equal(keep[:, :310], expected[:, :310])
+    found = both_routes(tmp_path, rgb, V3, TileGeometry(512, 300))
+    assert found["whole_plane"][:2] == found["tiled"][:2]
+
+
+def test_dark_tissue_and_small_black_spots_are_kept():
+    rgb, parts = section(GLASS["grey"])
+    rgb[parts["fold"]] = (1, 0, 0)  # as dark as tissue gets, not filling
+    rgb[100:110, 60:70] = 0  # under 800 px, in the tissue
+    keep = mask(rgb)
+    assert keep[parts["fold"]].all() and keep[100:110, 60:70].all()
 
 
 def test_a_saturated_scan_takes_pure_white_as_its_glass():

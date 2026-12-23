@@ -14,7 +14,8 @@ varied there by 0.4 to 4.8 %, the most uniform tissue by 4.6 %. Two cares:
   (255, 255, 255) exactly, which is brighter than most glass. It is taken as the glass only when
   there is no narrow peak, or when the peak is nearly white itself (a saturated scan).
 - **A black border or fill is a narrow peak too**: a level under 30 % of the brightest one is never
-  the glass.
+  the glass. Its pixels, (0, 0, 0) exactly, are empty space all the same (:func:`glass_share`);
+  none of the nine test images has one such pixel.
 
 Without a peak the image shows no clear glass. The colour is then that of the brightest pixels
 (``white.otherwise``), often the palest tissue, and the user is warned (:func:`tissue_warnings`).
@@ -29,8 +30,9 @@ import numpy as np
 
 from .he_tissue_rule import BRIGHTNESS, GLASS_PEAK, estimates_white, white_from_histogram
 
-NEARLY_WHITE = 0.95
-"""From this share of pure white a peak is a nearly white glass, which clipping joins to it."""
+NEARLY_WHITE = 0.98
+"""From this share of pure white a peak is one glass with it, clipped: above the
+rule's 0.965, so that the peak's own noise still counts as glass against pure white."""
 NEAR_BRIGHTEST = 0.95
 """Without a peak: the share of the brightest level from which pixels are looked at."""
 NEARLY_ALL = 0.95
@@ -115,14 +117,17 @@ def glass_share(
 ) -> np.ndarray | None:
     """Return :data:`BRIGHTNESS` of ``uint8`` ``(3, Y, X)`` pixels as read; None if not compared.
 
-    One float64 division a pixel: a quotient equal to the limit as written is on the limit.
+    One float64 division a pixel: a quotient equal to the limit as written is on the limit. A
+    pixel of exact black, the filling of a stitched canvas, is given 1: empty, as the glass is.
     """
     if all(test[0] != BRIGHTNESS for part in rule["components"] for test in part["pixel"]):
         return None
     grey = pixels[0].astype(np.uint16)
     grey += pixels[1]
     grey += pixels[2]
-    return grey / np.float64(sum(white))
+    share = grey / np.float64(sum(white))
+    share[grey == 0] = 1.0
+    return share
 
 
 class Warned:

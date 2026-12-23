@@ -379,7 +379,7 @@ def test_the_same_commit_with_another_record_is_another_identity(run, monkeypatc
         ("numpy_version", "0.0", "numpy_version"),
         ("scikit_image_version", "0.0", "scikit_image_version"),
         ("scipy_version", "0.0", "scipy_version"),
-        ("hed", "e" * 64, "rule, rule_sha256"),
+        ("hed", "e" * 64, None),
     ],
 )
 def test_another_library_version_or_hed_matrix_is_refused_on_retry(
@@ -395,7 +395,7 @@ def test_another_library_version_or_hed_matrix_is_refused_on_retry(
         monkeypatch.setattr(helper.skimage_module(), "__version__", value)
     else:
         monkeypatch.setattr(helper, "hed_matrix", lambda: ("skimage.color.hed_from_rgb", value))
-    with pytest.raises(ValueError, match=f"differs in: {named}"):
+    with pytest.raises(ValueError, match=f"differs in: {named}" if named else "another version"):
         run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
     assert tree(run.masks_root) == before
 
@@ -433,10 +433,8 @@ def test_freezing_makes_a_new_mask_under_a_new_id_never_a_relabelled_one(
     monkeypatch.setitem(helper.RULES, "he_tissue_v3", "frozen")
     with pytest.raises(ValueError) as refused:
         run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
-    assert "differs in: rule, rule_sha256" in str(refused.value)
-    assert "a frozen rule included) makes a new mask under a new output mask ID" in str(
-        refused.value
-    )
+    assert "another version of the rule (he_tissue_v3, status provisional)" in str(refused.value)
+    assert "--to HETissue_v3" in str(refused.value) and "--rule" not in str(refused.value)
     assert tree(run.masks_root) == before  # the file, its digest and its line, byte for byte
     frozen = run.he_tissue_mask(IMAGE, output_mask_id="HETissueFrozen")
     assert frozen.published and frozen.record["rule"]["status"] == "frozen"

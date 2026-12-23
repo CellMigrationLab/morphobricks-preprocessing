@@ -8,7 +8,7 @@ record**, so the record written to the lineage is exactly what ran.
 
 ``he_tissue_v3`` (status ``"provisional"``; the default since v0.12.0) keeps **all tissue**. A
 pixel is tissue when its grey (R + G + B) is more than 3.5 % darker than the bare glass of its
-image, whose colour is the most common single colour in it (:mod:`.he_tissue_glass`). As a record:
+image: the brightness that most pixels share almost exactly (:mod:`.he_tissue_glass`). A record:
 the background is ``(R+G+B)/glass(R+G+B) >= 0.965``, opened by a disk of radius 2,
 without its pieces under 800 px (small gaps in tissue stay tissue; an image that is glass
 everywhere stays glass), plus the pieces of the rest under 200 px (specks of dust);
@@ -82,8 +82,8 @@ pixels at or above it; v3's too, of those at or above 95 % of it, but only witho
 CONNECTIVITY = 8
 DISK = "x*x + y*y <= r*r"
 COMPONENT_NAMES = ("nuclei", "red_cells", "background")
-BRIGHTNESS = "(R+G+B)/glass(R+G+B)"
-"""v3's quantity: a pixel's grey as a share of the glass's, 1 where it is as bright."""
+BRIGHTNESS = "(R+G+B)/glass(R+G+B), 1 where R=G=B=0"
+"""v3's quantity: a pixel's grey as a share of the glass's; exact black is filling, so glass."""
 QUANTITIES = ("E", "H", "OD_G-OD_R", "OD_B-OD_R", "max(OD_R,OD_G,OD_B)", BRIGHTNESS)
 OPERATORS = (">=", "<")
 CLEANUPS = (
@@ -159,7 +159,7 @@ _V3["white"].update(
         "estimate": "glass: per channel, the median of the largest narrow peak of R+G+B",
         "peak": {**GLASS_PEAK, "without": "the pixels at [255, 255, 255]"},
         "pure_white": "[255, 255, 255] when it holds least_share of the pixels and there is no "
-        "peak, or more pixels than a peak at 0.95 of it or brighter",
+        "peak, or more pixels than a peak at 0.98 of it or brighter",
         "otherwise": "per channel: median of the pixels whose R+G+B >= 0.95 * "
         "percentile(R+G+B, 99.9, method='linear'), at least 1",
         "then": "the component below on the plane as read; E, H and OD on the rescaled plane",
