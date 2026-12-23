@@ -2612,7 +2612,8 @@ identity is what is uncertain (the first one the record lists, `entry_identity.u
 the fix of `ENTRY_IDENTITY_UNCERTAIN` cases (a)-(b) names that library, its version and why
 (`uncertain_code_fix`: no `RECORD`, with the `pip install --force-reinstall --no-deps
 "<name>==<version>"` that writes one, or an editable install) instead of telling the user to
-reinstall the brick. These are the six codes preprocessing builds; ADR 0007 and ADR 0015 I4 also
+reinstall the brick; a brick replaced while Python runs (§15.3's `replaced_since_loaded`, issue
+#539) is told to restart Python, not to install anything. These are the six codes preprocessing builds; ADR 0007 and ADR 0015 I4 also
 name `ENTRY_MASK_OTHER_RULE`, for which preprocessing has no constructor.
 
 **21.3 Settings** (`entry_settings`, `entry_declaration`). A brick declares its settings in its

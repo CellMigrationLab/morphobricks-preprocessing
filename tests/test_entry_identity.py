@@ -9,13 +9,17 @@ that library instead of telling the user to reinstall the brick.
 
 from __future__ import annotations
 
-from code_identity_tree import install, install_egg_info
+import shutil
+
+from code_identity_tree import FILES, install, install_egg_info
 from morphobricks_preprocessing import entry_identity
 from morphobricks_preprocessing.entry_errors import (
     UNCERTAIN_CODE,
     entry_identity_uncertain,
     uncertain_code_fix,
 )
+from morphobricks_preprocessing.entry_record import identity_warning
+from morphobricks_preprocessing.lineage_schema import INSTALL_REPLACED
 
 
 def test_a_conda_setuptools_egg_info_no_longer_makes_the_identity_uncertain(tmp_path, monkeypatch):
@@ -74,6 +78,31 @@ def test_the_fix_for_the_brick_itself_is_the_adrs():
     assert editable.startswith("The library lib is an editable install; fakepkg itself")
     # A plain install of the same version would be "already satisfied": pip must reinstall.
     assert 'pip install --force-reinstall --no-deps "lib==1.0"' in editable
+
+
+def test_a_brick_replaced_while_python_runs_is_told_to_restart_not_to_install(
+    tmp_path, monkeypatch
+):
+    """The user has just installed it: installing it again is no advice (#539)."""
+    site = tmp_path / "site"
+    install(site)
+    monkeypatch.syspath_prepend(str(site))
+    assert entry_identity.brick_identity("fakepkg", "fake")["uncertain"] is None
+    shutil.rmtree(site)
+    install(site, {**FILES, "fakepkg/mod.py": b"Y = 222\n"})
+    identity = entry_identity.brick_identity("fakepkg", "fake")
+    assert identity["uncertain"] == f"fakepkg: {INSTALL_REPLACED}"
+    assert entry_identity.uncertain_library(identity) is None
+    fix = (
+        "fakepkg was installed again while Python was running, and Python still uses the earlier "
+        "code; the installation itself needs no change. Restart Python (in a notebook, restart "
+        "the kernel), then run again. An output written before the restart is never reused when "
+        "it was written with this warning: give another --output for it."
+    )
+    refused = entry_identity_uncertain("/out", identity["uncertain"], UNCERTAIN_CODE, "fakepkg")
+    assert refused.fix == fix and refused.message.endswith(fix)
+    warned = identity_warning({"brick": identity}, "/out")
+    assert warned.endswith(fix) and "Install a released" not in warned
 
 
 def test_an_uncertain_brick_comes_before_its_libraries():

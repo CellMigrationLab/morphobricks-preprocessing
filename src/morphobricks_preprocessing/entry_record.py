@@ -108,13 +108,13 @@ def identity_warning(record: Mapping, output: str | os.PathLike | None = None) -
     output's path, when known (:func:`write_entry_record` writes into the staging folder).
     """
     brick = record["brick"]
-    if not brick.get("uncertain"):
+    if not (reason := brick.get("uncertain")):
         return None
-    fix = uncertain_code_fix(str(brick.get("distribution")), uncertain_library(brick))
+    fix = uncertain_code_fix(brick.get("distribution"), uncertain_library(brick), reason=reason)
     subject = "This output" if output is None else f"The output {output}"
     return (
-        f"{subject} is written, but its code identity is uncertain ({brick['uncertain']}), so "
-        "it will never be reused: a later run or check with this output is refused with "
+        f"{subject} is written, but its code identity is uncertain ({reason}), so it "
+        "will never be reused: a later run or check with this output is refused with "
         f"ENTRY_IDENTITY_UNCERTAIN. {fix}"
     )
 
