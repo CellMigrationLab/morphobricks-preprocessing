@@ -30,11 +30,18 @@ from .report_page_design import (
 )
 from .report_page_front import in_named_series, quality_gap, series_facts
 from .report_page_illumination import light_short
-from .report_page_imaging import condition_names, setting_facts
+from .report_page_imaging import backgrounds, condition_names, setting_facts
 from .report_page_masks import mask_facts
 from .report_page_model import Action, PageInputs, Shot
 from .report_page_objects import Counts, count_text, object_counts, stack_counts
-from .report_page_outlines import doubtful_images, missing_outlines, missing_title, row_marks
+from .report_page_outlines import (
+    LIMIT,
+    doubtful_images,
+    missing_outlines,
+    missing_title,
+    never_checked,
+    row_marks,
+)
 from .report_page_saturation import saturation_line
 from .report_page_size import size_text
 from .validation import plural
@@ -56,6 +63,14 @@ def flagged_images(inputs: PageInputs) -> set[str]:
         for item in i.items
         if i.code != IMAGE_INTENSITY_OUTLIER or item not in moving
     }
+
+
+_MARKS = (
+    "The last column is about the outlines only: a condition with “no warning” there can still "
+    "have a card below on something else, such as its background. Many outlines may be missing "
+    f"where the bright stain covers much more of the image than the outlines. {LIMIT} "
+    "Not checked: too few images could be used."
+)
 
 
 def _spread(values: Sequence[float]) -> str:
@@ -86,7 +101,7 @@ def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
                 len(mine),
                 *(_spread([c.objects[p] for p in paths if p in c.objects]) for c in counts),
                 "not checked" if not checked else sum(p in flagged for p in paths),
-                *([marks.get(condition, "-")] if marks else []),
+                *([marks[condition]] if marks else []),
             )
         )
     headers = (
@@ -97,7 +112,10 @@ def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
         "images flagged",
     )
     numeric = range(1, len(headers))
-    return table_html((*headers, *(["please check"] if marks else [])), rows, numeric=numeric)
+    table = table_html((*headers, *(["outlines"] if marks else [])), rows, numeric=numeric)
+    never = named(never_checked(inputs, [c.name for c in counts]))
+    note = _MARKS + (f" Not checked in any condition: {never}." if never else "")
+    return table + (f'<p class="note">{esc(note)}</p>' if marks else "")
 
 
 def _facts(inputs: PageInputs) -> list[str]:
@@ -160,10 +178,13 @@ def experiment_card(inputs: PageInputs) -> str:
         said.append(f"{plural(flagged, 'image')} flagged" if flagged else "no image flagged")
     if quality_gap(inputs):
         said.append("image quality not, or not fully, checked")
+    if differ := backgrounds(inputs):
+        said.append(f"the background of {named([b.channel for b in differ])} differs between "
+                    "conditions")  # fmt: skip
     if light := light_short(inputs):
         said.append(light)
     if missing := missing_outlines(inputs, [c.name for c in counts]):
-        said.append(missing_title(missing).replace("Many", "many", 1))
+        said.append(missing_title(inputs, missing).replace("Many", "many", 1))
     if astray := doubtful_images(inputs):
         said.append(f"{plural(len(astray), 'image')} whose outlines may not match")
     body += f"<p><strong>In one line:</strong> {esc('; '.join(said))}.</p>"
