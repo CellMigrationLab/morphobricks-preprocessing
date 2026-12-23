@@ -1,0 +1,1298 @@
+{
+ "uint8, default range": {
+  "histograms": [
+   {
+    "counts_sha256": "412d97f3a669012c1dc1c531e6e20d11510e2902031cd79bdbcc8bb43e18706d",
+    "bins": 256,
+    "range": [
+     0.0,
+     242.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     0.0,
+     242.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "2ab8f0479f16405ceeb8635f71f5bf50a89ed37a794502c8bd99d7742f6a3072",
+    "bins": 256,
+    "range": [
+     40.0,
+     150.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     40.0,
+     150.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 120.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.2388700958673491,
+    "tenengrad": 0.0353770435635607,
+    "laplacian_variance": 0.2665335711970367,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.10025290523070736,
+    "local_focus_p10": 0.09768038105521869,
+    "tile_mean_cv": 0.3717839303798621
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 95.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.12107035904849298,
+    "tenengrad": 0.12166473520816284,
+    "laplacian_variance": 2.425180162515233,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.12094075769574927,
+    "local_focus_p10": 0.11772432154462495,
+    "tile_mean_cv": 0.007975438209966414
+   }
+  ]
+ },
+ "uint8, robust range": {
+  "histograms": [
+   {
+    "counts_sha256": "412d97f3a669012c1dc1c531e6e20d11510e2902031cd79bdbcc8bb43e18706d",
+    "bins": 256,
+    "range": [
+     0.0,
+     242.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     0.0,
+     242.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "2ab8f0479f16405ceeb8635f71f5bf50a89ed37a794502c8bd99d7742f6a3072",
+    "bins": 256,
+    "range": [
+     40.0,
+     150.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     40.0,
+     150.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 120.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.2388700958673491,
+    "tenengrad": 0.0353770435635607,
+    "laplacian_variance": 0.2665335711970367,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.10025290523070736,
+    "local_focus_p10": 0.09768038105521869,
+    "tile_mean_cv": 0.3717839303798621
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 95.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.12107035904849298,
+    "tenengrad": 0.12166473520816284,
+    "laplacian_variance": 2.425180162515233,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.12094075769574927,
+    "local_focus_p10": 0.11772432154462495,
+    "tile_mean_cv": 0.007975438209966414
+   }
+  ]
+ },
+ "uint8, in blocks": {
+  "histograms": [
+   {
+    "counts_sha256": "412d97f3a669012c1dc1c531e6e20d11510e2902031cd79bdbcc8bb43e18706d",
+    "bins": 256,
+    "range": [
+     0.0,
+     242.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     0.0,
+     242.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "2ab8f0479f16405ceeb8635f71f5bf50a89ed37a794502c8bd99d7742f6a3072",
+    "bins": 256,
+    "range": [
+     40.0,
+     150.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     40.0,
+     150.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 120.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.2388700958673491,
+    "tenengrad": 0.0353770435635607,
+    "laplacian_variance": 0.2665335711970367,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.10025290523070736,
+    "local_focus_p10": 0.09768038105521869,
+    "tile_mean_cv": 0.3717839303798621
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 95.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.12107035904849298,
+    "tenengrad": 0.12166473520816284,
+    "laplacian_variance": 2.425180162515233,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.12094075769574927,
+    "local_focus_p10": 0.11772432154462495,
+    "tile_mean_cv": 0.007975438209966414
+   }
+  ]
+ },
+ "uint16, default range": {
+  "histograms": [
+   {
+    "counts_sha256": "48bcfcbacb8acebefb6fe71c7f09b7964dd2df7fd8d6bf5105351835241d7f47",
+    "bins": 65536,
+    "range": [
+     0.0,
+     242.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     0.0,
+     242.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "8171568c2c7f534bbf183009a4b987e285926d88968f087acb0c9f8c5ee01df4",
+    "bins": 65536,
+    "range": [
+     40.0,
+     150.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     40.0,
+     150.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 120.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.2388700958673491,
+    "tenengrad": 0.0353770435635607,
+    "laplacian_variance": 0.2665335711970367,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.10025290523070736,
+    "local_focus_p10": 0.09768038105521869,
+    "tile_mean_cv": 0.3717839303798621
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 95.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.12107035904849298,
+    "tenengrad": 0.12166473520816284,
+    "laplacian_variance": 2.425180162515233,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.12094075769574927,
+    "local_focus_p10": 0.11772432154462495,
+    "tile_mean_cv": 0.007975438209966414
+   }
+  ]
+ },
+ "uint16, robust range": {
+  "histograms": [
+   {
+    "counts_sha256": "48bcfcbacb8acebefb6fe71c7f09b7964dd2df7fd8d6bf5105351835241d7f47",
+    "bins": 65536,
+    "range": [
+     0.0,
+     242.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     0.0,
+     242.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "8171568c2c7f534bbf183009a4b987e285926d88968f087acb0c9f8c5ee01df4",
+    "bins": 65536,
+    "range": [
+     40.0,
+     150.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     40.0,
+     150.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 120.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.2388700958673491,
+    "tenengrad": 0.0353770435635607,
+    "laplacian_variance": 0.2665335711970367,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.10025290523070736,
+    "local_focus_p10": 0.09768038105521869,
+    "tile_mean_cv": 0.3717839303798621
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 95.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.12107035904849298,
+    "tenengrad": 0.12166473520816284,
+    "laplacian_variance": 2.425180162515233,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.12094075769574927,
+    "local_focus_p10": 0.11772432154462495,
+    "tile_mean_cv": 0.007975438209966414
+   }
+  ]
+ },
+ "uint16, in blocks": {
+  "histograms": [
+   {
+    "counts_sha256": "48bcfcbacb8acebefb6fe71c7f09b7964dd2df7fd8d6bf5105351835241d7f47",
+    "bins": 65536,
+    "range": [
+     0.0,
+     242.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     0.0,
+     242.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "8171568c2c7f534bbf183009a4b987e285926d88968f087acb0c9f8c5ee01df4",
+    "bins": 65536,
+    "range": [
+     40.0,
+     150.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     40.0,
+     150.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 120.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.2388700958673491,
+    "tenengrad": 0.0353770435635607,
+    "laplacian_variance": 0.2665335711970367,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.10025290523070736,
+    "local_focus_p10": 0.09768038105521869,
+    "tile_mean_cv": 0.3717839303798621
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 95.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.12107035904849298,
+    "tenengrad": 0.12166473520816284,
+    "laplacian_variance": 2.425180162515233,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.12094075769574927,
+    "local_focus_p10": 0.11772432154462495,
+    "tile_mean_cv": 0.007975438209966414
+   }
+  ]
+ },
+ "int16, default range": {
+  "histograms": [
+   {
+    "counts_sha256": "48bcfcbacb8acebefb6fe71c7f09b7964dd2df7fd8d6bf5105351835241d7f47",
+    "bins": 65536,
+    "range": [
+     -60.0,
+     182.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     -60.0,
+     182.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "8171568c2c7f534bbf183009a4b987e285926d88968f087acb0c9f8c5ee01df4",
+    "bins": 65536,
+    "range": [
+     -20.0,
+     90.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     -20.0,
+     90.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 60.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.9404932860737965,
+    "tenengrad": 0.13928856113971588,
+    "laplacian_variance": 1.0494115360647345,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.3947215909823766,
+    "local_focus_p10": 0.38459289862126494,
+    "tile_mean_cv": 0.7377132301978576
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 35.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.893494113223541,
+    "tenengrad": 0.8978805840647873,
+    "laplacian_variance": 17.897726708202434,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.8925376607387844,
+    "local_focus_p10": 0.8688004984046256,
+    "tile_mean_cv": 0.021666137113514967
+   }
+  ]
+ },
+ "int16, robust range": {
+  "histograms": [
+   {
+    "counts_sha256": "48bcfcbacb8acebefb6fe71c7f09b7964dd2df7fd8d6bf5105351835241d7f47",
+    "bins": 65536,
+    "range": [
+     -60.0,
+     182.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     -60.0,
+     182.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "8171568c2c7f534bbf183009a4b987e285926d88968f087acb0c9f8c5ee01df4",
+    "bins": 65536,
+    "range": [
+     -20.0,
+     90.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     -20.0,
+     90.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 60.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.9404932860737965,
+    "tenengrad": 0.13928856113971588,
+    "laplacian_variance": 1.0494115360647345,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.3947215909823766,
+    "local_focus_p10": 0.38459289862126494,
+    "tile_mean_cv": 0.7377132301978576
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 35.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.893494113223541,
+    "tenengrad": 0.8978805840647873,
+    "laplacian_variance": 17.897726708202434,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.8925376607387844,
+    "local_focus_p10": 0.8688004984046256,
+    "tile_mean_cv": 0.021666137113514967
+   }
+  ]
+ },
+ "int16, in blocks": {
+  "histograms": [
+   {
+    "counts_sha256": "48bcfcbacb8acebefb6fe71c7f09b7964dd2df7fd8d6bf5105351835241d7f47",
+    "bins": 65536,
+    "range": [
+     -60.0,
+     182.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     -60.0,
+     182.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "8171568c2c7f534bbf183009a4b987e285926d88968f087acb0c9f8c5ee01df4",
+    "bins": 65536,
+    "range": [
+     -20.0,
+     90.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     -20.0,
+     90.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 60.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.9404932860737965,
+    "tenengrad": 0.13928856113971588,
+    "laplacian_variance": 1.0494115360647345,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.3947215909823766,
+    "local_focus_p10": 0.38459289862126494,
+    "tile_mean_cv": 0.7377132301978576
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 35.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.893494113223541,
+    "tenengrad": 0.8978805840647873,
+    "laplacian_variance": 17.897726708202434,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.8925376607387844,
+    "local_focus_p10": 0.8688004984046256,
+    "tile_mean_cv": 0.021666137113514967
+   }
+  ]
+ },
+ "uint32, default range": {
+  "histograms": [
+   {
+    "counts_sha256": "48bcfcbacb8acebefb6fe71c7f09b7964dd2df7fd8d6bf5105351835241d7f47",
+    "bins": 65536,
+    "range": [
+     0.0,
+     242.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     0.0,
+     242.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "8171568c2c7f534bbf183009a4b987e285926d88968f087acb0c9f8c5ee01df4",
+    "bins": 65536,
+    "range": [
+     40.0,
+     150.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     40.0,
+     150.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 120.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.2388700958673491,
+    "tenengrad": 0.0353770435635607,
+    "laplacian_variance": 0.2665335711970367,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.10025290523070736,
+    "local_focus_p10": 0.09768038105521869,
+    "tile_mean_cv": 0.3717839303798621
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 95.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.12107035904849298,
+    "tenengrad": 0.12166473520816284,
+    "laplacian_variance": 2.425180162515233,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.12094075769574927,
+    "local_focus_p10": 0.11772432154462495,
+    "tile_mean_cv": 0.007975438209966414
+   }
+  ]
+ },
+ "uint32, robust range": {
+  "histograms": [
+   {
+    "counts_sha256": "48bcfcbacb8acebefb6fe71c7f09b7964dd2df7fd8d6bf5105351835241d7f47",
+    "bins": 65536,
+    "range": [
+     0.0,
+     242.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     0.0,
+     242.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "8171568c2c7f534bbf183009a4b987e285926d88968f087acb0c9f8c5ee01df4",
+    "bins": 65536,
+    "range": [
+     40.0,
+     150.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     40.0,
+     150.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 120.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.2388700958673491,
+    "tenengrad": 0.0353770435635607,
+    "laplacian_variance": 0.2665335711970367,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.10025290523070736,
+    "local_focus_p10": 0.09768038105521869,
+    "tile_mean_cv": 0.3717839303798621
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 95.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.12107035904849298,
+    "tenengrad": 0.12166473520816284,
+    "laplacian_variance": 2.425180162515233,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.12094075769574927,
+    "local_focus_p10": 0.11772432154462495,
+    "tile_mean_cv": 0.007975438209966414
+   }
+  ]
+ },
+ "uint32, in blocks": {
+  "histograms": [
+   {
+    "counts_sha256": "48bcfcbacb8acebefb6fe71c7f09b7964dd2df7fd8d6bf5105351835241d7f47",
+    "bins": 65536,
+    "range": [
+     0.0,
+     242.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     0.0,
+     242.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "8171568c2c7f534bbf183009a4b987e285926d88968f087acb0c9f8c5ee01df4",
+    "bins": 65536,
+    "range": [
+     40.0,
+     150.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     40.0,
+     150.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 120.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.2388700958673491,
+    "tenengrad": 0.0353770435635607,
+    "laplacian_variance": 0.2665335711970367,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.10025290523070736,
+    "local_focus_p10": 0.09768038105521869,
+    "tile_mean_cv": 0.3717839303798621
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 95.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.12107035904849298,
+    "tenengrad": 0.12166473520816284,
+    "laplacian_variance": 2.425180162515233,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.12094075769574927,
+    "local_focus_p10": 0.11772432154462495,
+    "tile_mean_cv": 0.007975438209966414
+   }
+  ]
+ },
+ "int32, default range": {
+  "histograms": [
+   {
+    "counts_sha256": "48bcfcbacb8acebefb6fe71c7f09b7964dd2df7fd8d6bf5105351835241d7f47",
+    "bins": 65536,
+    "range": [
+     -60.0,
+     182.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     -60.0,
+     182.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "8171568c2c7f534bbf183009a4b987e285926d88968f087acb0c9f8c5ee01df4",
+    "bins": 65536,
+    "range": [
+     -20.0,
+     90.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     -20.0,
+     90.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 60.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.9404932860737965,
+    "tenengrad": 0.13928856113971588,
+    "laplacian_variance": 1.0494115360647345,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.3947215909823766,
+    "local_focus_p10": 0.38459289862126494,
+    "tile_mean_cv": 0.7377132301978576
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 35.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.893494113223541,
+    "tenengrad": 0.8978805840647873,
+    "laplacian_variance": 17.897726708202434,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.8925376607387844,
+    "local_focus_p10": 0.8688004984046256,
+    "tile_mean_cv": 0.021666137113514967
+   }
+  ]
+ },
+ "int32, robust range": {
+  "histograms": [
+   {
+    "counts_sha256": "48bcfcbacb8acebefb6fe71c7f09b7964dd2df7fd8d6bf5105351835241d7f47",
+    "bins": 65536,
+    "range": [
+     -60.0,
+     182.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     -60.0,
+     182.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "8171568c2c7f534bbf183009a4b987e285926d88968f087acb0c9f8c5ee01df4",
+    "bins": 65536,
+    "range": [
+     -20.0,
+     90.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     -20.0,
+     90.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 60.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.9404932860737965,
+    "tenengrad": 0.13928856113971588,
+    "laplacian_variance": 1.0494115360647345,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.3947215909823766,
+    "local_focus_p10": 0.38459289862126494,
+    "tile_mean_cv": 0.7377132301978576
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 35.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.893494113223541,
+    "tenengrad": 0.8978805840647873,
+    "laplacian_variance": 17.897726708202434,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.8925376607387844,
+    "local_focus_p10": 0.8688004984046256,
+    "tile_mean_cv": 0.021666137113514967
+   }
+  ]
+ },
+ "int32, in blocks": {
+  "histograms": [
+   {
+    "counts_sha256": "48bcfcbacb8acebefb6fe71c7f09b7964dd2df7fd8d6bf5105351835241d7f47",
+    "bins": 65536,
+    "range": [
+     -60.0,
+     182.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     -60.0,
+     182.0,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "8171568c2c7f534bbf183009a4b987e285926d88968f087acb0c9f8c5ee01df4",
+    "bins": 65536,
+    "range": [
+     -20.0,
+     90.0
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     -20.0,
+     90.0,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 60.0,
+    "otsu_separation": 0.6736418269789805,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.9404932860737965,
+    "tenengrad": 0.13928856113971588,
+    "laplacian_variance": 1.0494115360647345,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.3947215909823766,
+    "local_focus_p10": 0.38459289862126494,
+    "tile_mean_cv": 0.7377132301978576
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 35.0,
+    "otsu_separation": 0.7481368909088132,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.893494113223541,
+    "tenengrad": 0.8978805840647873,
+    "laplacian_variance": 17.897726708202434,
+    "correlation_1": -0.0031980249071549617,
+    "correlation_4": 0.007471071762314791,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.8925376607387844,
+    "local_focus_p10": 0.8688004984046256,
+    "tile_mean_cv": 0.021666137113514967
+   }
+  ]
+ },
+ "float32, default range": {
+  "histograms": [
+   {
+    "counts_sha256": "f13bf2e070b04059e952cc05222af69ae3df1ccac2faeada0b1982b9ed65612d",
+    "bins": 10000,
+    "range": [
+     0.0,
+     60.5
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     0.0,
+     60.5,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "509a329f8ad2eefbe3ced1449f86110cd5eb1c9f63176c5110706d3ab07eaa60",
+    "bins": 10000,
+    "range": [
+     10.0,
+     37.5
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     10.0,
+     37.5,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 29.998925,
+    "otsu_separation": 0.6736370766472163,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.2388700958673491,
+    "tenengrad": 0.0353770435635607,
+    "laplacian_variance": 0.2665335711970367,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.10025290523070736,
+    "local_focus_p10": 0.09768038105521869,
+    "tile_mean_cv": 0.3717839303798621
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 23.751375,
+    "otsu_separation": 0.7481524863300517,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.12107035904849298,
+    "tenengrad": 0.12166473520816284,
+    "laplacian_variance": 2.425180162515233,
+    "correlation_1": -0.003198024907154962,
+    "correlation_4": 0.00747107176231479,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.12094075769574927,
+    "local_focus_p10": 0.11772432154462495,
+    "tile_mean_cv": 0.007975438209966414
+   }
+  ]
+ },
+ "float32, robust range": {
+  "histograms": [
+   {
+    "counts_sha256": "03f1b9f9b1bce5b5f9bb3ad5ab533acf8c359c35101c90e9d79ae5cfd025d61d",
+    "bins": 10000,
+    "range": [
+     6.0,
+     54.5
+    ],
+    "outside": [
+     6357,
+     6321
+    ],
+    "pixels": [
+     0.0,
+     60.5,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "17d6a5996bf01e17bec519877c671358ad6d84aee1b55ab6901b31d948f2d9d3",
+    "bins": 10000,
+    "range": [
+     11.25,
+     36.25
+    ],
+    "outside": [
+     5515,
+     5428
+    ],
+    "pixels": [
+     10.0,
+     37.5,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 30.000225,
+    "otsu_separation": 0.6742800749310267,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.639853242111498,
+    "normalized_variance": 0.2388700958673491,
+    "tenengrad": 0.0353770435635607,
+    "laplacian_variance": 0.2665335711970367,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.10025290523070736,
+    "local_focus_p10": 0.09768038105521869,
+    "tile_mean_cv": 0.3717839303798621
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 23.75125,
+    "otsu_separation": 0.7481415561931527,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.12107035904849298,
+    "tenengrad": 0.12166473520816284,
+    "laplacian_variance": 2.425180162515233,
+    "correlation_1": -0.003198024907154962,
+    "correlation_4": 0.00747107176231479,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.12094075769574927,
+    "local_focus_p10": 0.11772432154462495,
+    "tile_mean_cv": 0.007975438209966414
+   }
+  ]
+ },
+ "float32, in blocks": {
+  "histograms": [
+   {
+    "counts_sha256": "f13bf2e070b04059e952cc05222af69ae3df1ccac2faeada0b1982b9ed65612d",
+    "bins": 10000,
+    "range": [
+     0.0,
+     60.5
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     0.0,
+     60.5,
+     128000
+    ]
+   },
+   {
+    "counts_sha256": "509a329f8ad2eefbe3ced1449f86110cd5eb1c9f63176c5110706d3ab07eaa60",
+    "bins": 10000,
+    "range": [
+     10.0,
+     37.5
+    ],
+    "outside": [
+     0,
+     0
+    ],
+    "pixels": [
+     10.0,
+     37.5,
+     128000
+    ]
+   }
+  ],
+  "qc": [
+   {
+    "status": "measured",
+    "otsu_threshold": 29.998925,
+    "otsu_separation": 0.6736370766472163,
+    "foreground_fraction": 0.5033046875,
+    "entropy": 5.869671846162867,
+    "normalized_variance": 0.2388700958673491,
+    "tenengrad": 0.0353770435635607,
+    "laplacian_variance": 0.2665335711970367,
+    "correlation_1": 0.9187275841470781,
+    "correlation_4": 0.7236596205790076,
+    "correlation_16": 0.09522576960396603,
+    "local_focus_median": 0.10025290523070736,
+    "local_focus_p10": 0.09768038105521869,
+    "tile_mean_cv": 0.3717839303798621
+   },
+   {
+    "status": "measured",
+    "otsu_threshold": 23.751375,
+    "otsu_separation": 0.7481524863300517,
+    "foreground_fraction": 0.47490625,
+    "entropy": 4.522983002099006,
+    "normalized_variance": 0.12107035904849298,
+    "tenengrad": 0.12166473520816284,
+    "laplacian_variance": 2.425180162515233,
+    "correlation_1": -0.003198024907154962,
+    "correlation_4": 0.00747107176231479,
+    "correlation_16": 0.003610760180252238,
+    "local_focus_median": 0.12094075769574927,
+    "local_focus_p10": 0.11772432154462495,
+    "tile_mean_cv": 0.007975438209966414
+   }
+  ]
+ }
+}
