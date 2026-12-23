@@ -65,7 +65,9 @@ class EntryError(ValueError):
     message
         The full text (also ``str()``), starting with ``"<code>: "``.
     fix
-        What to do, as the message ends with it.
+        What to do. ``message`` already holds it, so a command prints ``message`` alone in its
+        readable text, never ``message`` and then ``fix`` (issue #626); ``fix`` is for the JSON
+        object and for a page that shows it in a place of its own.
     subjects
         What the refusal names (setting keys, the output folder, the differing fields), in
         order. A caller adds its own (MorphoFeature: the provider) with :meth:`with_subjects`,
@@ -140,7 +142,7 @@ def entry_setting_missing(brick: str, missing: Sequence[MissingSetting]) -> Entr
     listed = "; ".join(item.shown() for item in missing)
     return EntryError(
         SETTING_MISSING,
-        f"{SETTING_MISSING}: {brick} needs {len(missing)} setting(s) that have no default: "
+        f"{SETTING_MISSING}: {brick} needs {len(missing)} setting(s) you must choose: "
         f"{listed}. {fix} {_NOTHING}",
         fix,
         tuple(item.key for item in missing),
