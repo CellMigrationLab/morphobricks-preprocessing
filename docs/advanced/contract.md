@@ -1995,7 +1995,9 @@ and `od_floored`), `helper` `morphobricks_preprocessing.RunInputs.he_tissue_mask
 `he_tissue_mask`). A code identity is verified only for a non-editable install whose `RECORD` is
 readable (its exact bytes hashed), every hashed file unchanged, at least one import package
 placed by its `RECORD`, every `.py` or extension module of its import packages listed with a
-hash, and every imported module of them loaded from a hashed `RECORD` entry; otherwise `verified` is false and `reason` names the first failed check.
+hash, every imported module of them loaded from a hashed `RECORD` entry, and the installed `RECORD` the
+one noted when the package was loaded (`replaced_since_loaded`: a package replaced in a running
+Python runs its earlier code; issue #539, owner decision of 23 December 2026); otherwise `verified` is false and `reason` names the first failed check.
 
 **Retry (BM15's own comparator).** An existing output is the same computation, and the call is a
 no-op (`published` False), only when both lines are `reusable`, they are equal in every key
