@@ -224,12 +224,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return calibrate_command(args)
     if getattr(args, "no_exclude", False) and args.exclude:
         parser.error("--exclude and --no-exclude cannot be given together")
-    if args.command != "convert":
-        try:
-            args.mask_axes = mask_axes_option(args.mask_axes)
-        except ValueError as exc:
-            print(exc)
-            return 1
+    try:
+        args.mask_axes = mask_axes_option(args.mask_axes)
+    except ValueError as exc:
+        print(exc)
+        return 1
     if args.command in ("check", "run", "masks") and (args.output or args.experiment):
         # Every run is described: refused before anything is read (the recorded experiment)
         # or written (the log, the stale lock's removal).

@@ -63,6 +63,7 @@ true. Then check and run preprocessing.""",
         "them in the notebook. By default, one channel list is used for the whole experiment",
     )
     _add_fast_options(describe)
+    _add_dimension_options(describe)
     describe.add_argument(
         "--publish",
         action="store_true",
@@ -70,6 +71,23 @@ true. Then check and run preprocessing.""",
         "When a question is still open, exit with status 1 and list it",
     )
     return describe
+
+
+def _add_dimension_options(describe: argparse.ArgumentParser) -> None:
+    """Add what the user states about the stored dimensions, as for ``check`` and ``run``."""
+    describe.add_argument(
+        "--axes",
+        metavar="ROLES",
+        help="roles of the stored dimensions, in their stored order (as for check and run), when "
+        "the image headers do not name them: for example ZYX for Z-stacks. Not needed for "
+        "images whose headers name every axis",
+    )
+    describe.add_argument(
+        "--missing-as-singleton",
+        action="store_true",
+        help="confirm that an image without a particular dimension has size 1 along it, for "
+        "example a plane image beside Z-stacks; give it to check and run too",
+    )
 
 
 def _add_fast_options(describe: argparse.ArgumentParser) -> None:
@@ -112,12 +130,6 @@ def _add_fast_options(describe: argparse.ArgumentParser) -> None:
         "--confirmed-on",
         metavar="YYYY-MM-DD",
         help="the date on which you confirm the description, written YYYY-MM-DD",
-    )
-    describe.add_argument(
-        "--missing-as-singleton",
-        action="store_true",
-        help="confirm that an image without a particular dimension has size 1 along it, for "
-        "example a plane image beside Z-stacks; give it to check and run too",
     )
     describe.add_argument(
         "--rgb-header-override",

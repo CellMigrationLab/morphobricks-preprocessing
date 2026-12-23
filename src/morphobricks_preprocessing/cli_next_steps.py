@@ -43,6 +43,7 @@ Z_CHOICE = (
 """The words around the next commands when the published images hold Z-stacks (ADR 0010 VZ32)."""
 TIFF_COPIES = "For tools that analyse planes, export TIFF images and describe them instead."
 HEADER_ROLES = "The --axes roles are those the image headers suggest: review them first."
+GIVEN_ROLES = "The --axes roles are those you gave to describe."
 NO_COMMANDS = "Some images are Z-stacks (3-D), and no command can be given for these images yet."
 
 
@@ -147,7 +148,7 @@ def _z_stack_steps(
     answer = result.run_axes
     axes = answer.choices[0] if answer.choices else result.suggested_axes
     roles = f" {axes_option(axes.roles_string)}"
-    scan = result.scan
+    scan, said_by = result.scan, HEADER_ROLES if args.axes is None else GIVEN_ROLES
     kept = [
         keep,
         f"  morphobricks-preprocessing check {given} --keep-z-stacks",
@@ -163,7 +164,7 @@ def _z_stack_steps(
             *_only_role(answer),
             *kept,
             f"{stopped}. {TIFF_COPIES}",
-            HEADER_ROLES,
+            said_by,
             *by_hand,
         ]
     copies = copy_folders(scan.output_folder)
@@ -178,7 +179,7 @@ def _z_stack_steps(
             for method, folder in copies.items()
         ),
         after,
-        HEADER_ROLES,
+        said_by,
         *by_hand_lines(args.experiment, args.output or "", *excluded, *map(str, copies.values())),
     ]
 

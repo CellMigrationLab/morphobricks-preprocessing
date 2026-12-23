@@ -104,6 +104,8 @@ def plan_conversion(
         (``masks_folder``, :func:`.projection_masks.projection_mask_issues`) do.
     masks_folder
         The masks folder, scanned for 3-D masks when ``projection`` is given.
+    mask_axes
+        As :func:`convert_experiment`.
     store
         ``"ome-zarr"`` plans every image that is read as an OME-Zarr copy
         (:mod:`.ome_zarr_copy`): also the images whose headers name their axes as confirmed,
@@ -141,7 +143,7 @@ def _plan(
     **how: Unpack[PlanOptions],
 ) -> tuple[tuple[PlannedCopy, ...], list[ValidationIssue]]:
     """Plan each image's copy: :func:`plan_conversion` but the length of the copies' paths."""
-    projection, masks_folder = how.get("projection"), how.get("masks_folder")
+    projection = how.get("projection")
     as_zarr = how.get("store", OME_TIFF) == OME_ZARR
     pre = preflight(root, destination, exclude=exclude, bind_headers=True)
     unsettled = sorted(rel for rel, bound in pre.header_fingerprints.items() if bound is None)
@@ -163,7 +165,7 @@ def _plan(
         return (), [*issues, svs_ome_tiff_issue(slides)]  # an OME-TIFF copy is no slide
     if projection is not None:
         planned, issues = _plan_projected(
-            pre, review, mapping, projection, issues, (memory_limit, masks_folder)
+            pre, review, mapping, projection, issues, memory_limit, how
         )
         return _stored(planned, issues, as_zarr)
     if as_zarr:  # every TIFF image that is read is written, not only those to correct
@@ -287,6 +289,7 @@ class PlanOptions(TypedDict, total=False):
 
     projection: Projection | None
     masks_folder: str | os.PathLike | None
+    mask_axes: Mapping[str, str] | None
     store: str
 
 
@@ -312,14 +315,17 @@ def _plan_projected(
     mapping: AxisMapping | ConfirmedAxes,
     projection: Projection,
     issues: list[ValidationIssue],
-    limits: tuple[int, str | os.PathLike | None],
+    memory_limit: int,
+    how: PlanOptions,
 ) -> tuple[tuple[PlannedCopy, ...], list[ValidationIssue]]:
     """Plan every image that is read as a projected copy, the excluded ones as plain copies."""
-    memory_limit, masks_folder = limits
+    masks_folder, mask_axes = how.get("masks_folder"), how.get("mask_axes")
     headers = {meta.relative_path: meta for meta in pre.metadata.files}
     issues = [
         *issues,
-        *projection_mask_issues(masks_folder, pre.discovery, pre.metadata.files, set(headers)),
+        *projection_mask_issues(
+            masks_folder, pre.discovery, pre.metadata.files, set(headers), mask_axes
+        ),
     ]
     sources = {rel: pre.header_fingerprints.get(rel) for rel in headers}
     projected, refused = plan_projection(
@@ -510,9 +516,9 @@ def preview_conversion(
         As :func:`.conversion.convert_experiment`.
     **how
         The keywords of :class:`PlanOptions`, as :func:`.conversion.convert_experiment`:
-        ``masks_folder``, ``projection`` and ``store``. The plan is the conversion's, so a
-        projection or OME-Zarr copies are counted as they will be written (their names,
-        their size, the length of their paths on Windows, issue #488).
+        ``masks_folder``, ``mask_axes``, ``projection`` and ``store``. The plan is the
+        conversion's, so a projection or OME-Zarr copies are counted as they will be written
+        (their names, their size, the length of their paths on Windows, issue #488).
 
     Returns
     -------
