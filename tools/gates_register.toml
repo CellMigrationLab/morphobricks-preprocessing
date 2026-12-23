@@ -86,6 +86,11 @@ home = "morphobricks_preprocessing.border_rule"
 what = "border rule of objects touching the image edge"
 
 [[math]]
+name = "path_lengths"
+home = "morphobricks_preprocessing.object_paths"
+what = "shortest 8-connected path length inside each object, from its starting pixels"
+
+[[math]]
 name = "to_micrometers"
 home = "morphobricks_preprocessing.length_units"
 what = "length units: conversion to micrometres"
