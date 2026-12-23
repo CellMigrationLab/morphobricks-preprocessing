@@ -79,8 +79,8 @@ def edge_distances(
     sizes = checked_spacing(spacing)
     mask = checked_labels(objects, "objects")
     ring = int(border_is_edge)  # background around the image, when its border is an edge
-    labels, numbers = np.unique(mask, return_inverse=True)
-    numbers = np.pad(numbers.reshape(mask.shape) + int(labels[0] != 0), ring)
+    labels = np.unique(mask)
+    numbers = np.pad(np.searchsorted(labels, mask) + int(labels[0] != 0), ring)
     result = np.zeros(numbers.shape)
     _measure(result, numbers, sizes)
     return result[ring : ring + mask.shape[0], ring : ring + mask.shape[1]].copy()

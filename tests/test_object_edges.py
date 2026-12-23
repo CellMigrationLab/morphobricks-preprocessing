@@ -143,6 +143,21 @@ def test_measuring_piece_by_piece_does_not_change_a_value(monkeypatch):
     assert _all() == before
 
 
+def test_a_scattered_object_is_never_measured_in_its_empty_box(monkeypatch):
+    """The transform takes about 40 bytes per pixel of its box: the memory of a far piece."""
+    boxes, real = [], ndimage.distance_transform_edt
+    monkeypatch.setattr(
+        ndimage,
+        "distance_transform_edt",
+        lambda inside, **given: boxes.append(inside.size) or real(inside, **given),
+    )
+    objects = np.zeros((300, 400), dtype=np.int32)
+    objects[:4, :5] = objects[-3:, -6:] = objects[150:155, 200:205] = 7
+    for border in (True, False):
+        edge_distances(objects, (1, 1), border_is_edge=border)
+    assert len(boxes) == 6 and max(boxes) <= 7 * 7
+
+
 def test_an_object_that_covers_the_image_has_no_edge_without_the_border():
     whole = _masks()["whole image"]
     assert np.isinf(edge_distances(whole, (0.5, 0.5), border_is_edge=False)).all()
