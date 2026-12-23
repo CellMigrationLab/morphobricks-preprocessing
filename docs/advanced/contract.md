@@ -754,7 +754,7 @@ It gives:
   pipelines other than `codec_bounds.ZARR_MEASURED`, or that turn off partial shard reads (a
   whole shard is then decoded); and memory outside Python's allocators (codec libraries, first
   use of zarr). Measured overshoots are tracked: #692 (`RunInputs.read_plane`, 1.06 times on a
-  sharded store), #721 (a run's block, below), #743 (previews with many tiny reads); #693 is
+  sharded store), #743 (previews with many tiny reads); #693 is
   the opposite (about 3 times too high on unsharded multi-chunk planes). Planning these terms
   is later work. Windows (`read_window`, a `WindowReader`, `read_mask_window`)
   and every channel of a plane at once (`RunInputs.read_plane`) also fetch only the chunks they
@@ -763,9 +763,10 @@ It gives:
   a plane's channels are read one after the other, each let go before the next (#692). A sharded
   image is then read in more, smaller reads (1,284 instead of 16 for one plane measured), which
   is slower on slow or remote storage: copy sharded images to the local disk first. A run's
-  plan, with a histogram, is unchanged: it counts each chunk once, while the stored and the
-  decoded chunk are both held, so with a memory limit of about twice one chunk a block can go
-  over it (1.04 to 1.17 times the plan measured on chunks that do not compress, #721). Not
+  plan, with a histogram, counts for a block the larger of the read, which holds each chunk
+  stored and decoded, and the binning (#721; owner decision of 23 December 2026). A block over the
+  limit takes fewer chunks, or the plane is refused: only at limits below about twice the chunks
+  of a block, where the read went 1.01 to 1.22 times over the plan before. Not
   covered: whole TIFF planes read within the memory limit (`planes.read_plane` of a TIFF
   plane), and every read with a histogram (the run's histograms, the conversion, of TIFF or
   OME-Zarr planes), whose estimates are not stated as an upper bound for any codec;
