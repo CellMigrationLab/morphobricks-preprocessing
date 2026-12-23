@@ -45,7 +45,13 @@ from ..mask_representation import (
     binary_refusals,
     check_representation,
 )
-from ..mask_scan import MASK_REPORT_FILENAME, MaskReport, scan_masks, write_mask_report
+from ..mask_scan import (
+    MASK_REPORT_FILENAME,
+    MaskReport,
+    mask_thresholds,
+    scan_masks,
+    write_mask_report,
+)
 from ..mask_scan_windows import plan_reads
 from ..masks import FOLDER, MaskInventory
 from ..masks.parts import CHUNKS, PAGES
@@ -56,6 +62,7 @@ from ..required_description import description_required_issue, is_published
 from ..validation import ValidationIssue, has_errors, warning
 from .description_run import RunDescription, load_description
 from .lock import OutputLockedError, lock_issue, output_lock
+from .mask_records import MaskRecords
 from .newer_run import NewerRunRefused, newer_run_issues
 from .preflight import Preflight, preflight
 from .recorded import GivenInputs, InputChange, resolve_inputs, usable
@@ -310,6 +317,9 @@ def describe_masks(
 ) -> MaskStepResult:
     """Read the masks of a ready :class:`MaskStep` and write ``mask_relationships.json``.
 
+    The masks of an image an earlier step read, unchanged since, are not read again for their
+    relationships (:mod:`.mask_records`); the report is the same.
+
     Parameters
     ----------
     step
@@ -361,16 +371,20 @@ def describe_masks(
             # Before any mask record changes: a page left by an interruption says so.
             mark_page_pending(output)
             refused = binary_refusals(described.description, step.masks, root, memory_limit=limit)
+            masks = _without(step.masks, refused)
+            own = _recorded_folder(output, step.masks)
+            # Nothing about another folder's masks is kept in the run's output folder.
+            kept = MaskRecords(output, masks, mask_thresholds(thresholds)) if own else None
             report = scan_masks(
-                _without(step.masks, refused),
+                masks,
                 root,
                 progress=progress,
                 thresholds=thresholds,
                 verify_content=step.verify_content,
                 memory_limit=limit,
+                kept=kept,
             )
-            own = _recorded_folder(output, step.masks)
-            kept = _status_bytes(output)
+            statuses = _status_bytes(output)
             try:  # the statuses and the report of one generation, or both as they were (#426)
                 if own:
                     checked = check_representation(
@@ -384,8 +398,10 @@ def describe_masks(
                 # (a kept file would outlive the page, which hides them).
                 path = write_mask_report(report, output / MASK_REPORT_FILENAME) if own else None
             except BaseException:
-                _put_status_back(output, kept)
+                _put_status_back(output, statuses)
                 raise
+            if kept is not None:
+                kept.remove_others()
             # The report page last, from the verified generation; until then the page carries
             # the notice mark_page_pending added.
             # Another folder's refusals are not the recorded masks' (named by path only).

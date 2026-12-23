@@ -86,7 +86,8 @@ def test_an_earlier_report_is_left_as_it_was(clean, monkeypatch):
     step = prepare_mask_step(None, out)
     rewrite_while_read(monkeypatch, clean.masks / MASK)
     with pytest.raises(MaskChangedError):
-        describe_masks(step)
+        # Another threshold: with the same ones, the counts of the first step are used (#164).
+        describe_masks(step, thresholds={"same_objects_iou": 0.6})
     assert (out / MASK_REPORT_FILENAME).read_bytes() == written and leftovers(out) == []
 
 
