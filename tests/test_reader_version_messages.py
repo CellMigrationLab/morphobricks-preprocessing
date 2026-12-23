@@ -98,7 +98,7 @@ def _set_manifest(out, **changes):
 @pytest.mark.parametrize(
     ("what", "found", "expected"),
     [
-        ("run manifest", "8", "7 or 6 or 5"),
+        ("run manifest", "9", "8 or 7 or 6 or 5"),
         ("histogram table", "7", "6"),
         ("conversion record", "5", "4"),
         ("run report", "2", "1"),
@@ -113,9 +113,9 @@ def test_a14_newer_any_file(what, found, expected):
 @pytest.mark.parametrize(
     ("what", "found", "expected", "template"),
     [
-        ("run manifest", "4", "7 or 6 or 5", MANIFEST_OR_REPORT),
-        ("run manifest", "6.5", "7 or 6 or 5", MANIFEST_OR_REPORT),  # not a whole number
-        ("run manifest", "²", "7 or 6 or 5", MANIFEST_OR_REPORT),  # a digit, not an ASCII one
+        ("run manifest", "4", "8 or 7 or 6 or 5", MANIFEST_OR_REPORT),
+        ("run manifest", "6.5", "8 or 7 or 6 or 5", MANIFEST_OR_REPORT),  # not a whole number
+        ("run manifest", "²", "8 or 7 or 6 or 5", MANIFEST_OR_REPORT),  # a digit, not an ASCII one
         ("run report", "0", "1", MANIFEST_OR_REPORT),
         ("histogram table", "5", "6", TABLE),
         ("conversion record", "3", "4", RECORD),
@@ -129,8 +129,10 @@ def test_a14_not_newer_by_file_kind(what, found, expected, template):
 
 
 def test_a_version_that_is_not_text_is_not_newer_and_shown_as_written():
-    refusal = family.run_folder_version("/out/f", "run manifest", 8, "7 or 6 or 5")
-    assert str(refusal) == _spec(MANIFEST_OR_REPORT, "/out/f", "run manifest", 8, "7 or 6 or 5")
+    refusal = family.run_folder_version("/out/f", "run manifest", 8, "8 or 7 or 6 or 5")
+    assert str(refusal) == _spec(
+        MANIFEST_OR_REPORT, "/out/f", "run manifest", 8, "8 or 7 or 6 or 5"
+    )
 
 
 def test_an_unknown_file_kind_is_refused():
@@ -143,7 +145,7 @@ def test_an_unknown_file_kind_is_refused():
 
 @pytest.mark.parametrize(
     ("found", "template"),
-    [("8", NEWER), ("4", MANIFEST_OR_REPORT), ("6.5", MANIFEST_OR_REPORT)],
+    [("9", NEWER), ("4", MANIFEST_OR_REPORT), ("6.5", MANIFEST_OR_REPORT)],
     ids=["A14a newer", "A14b older", "A14b not a whole number"],
 )
 def test_the_run_manifest_readers_give_a14s_message(tmp_path, found, template):
@@ -152,11 +154,11 @@ def test_the_run_manifest_readers_give_a14s_message(tmp_path, found, template):
     with pytest.raises(RunInputsError) as raised:
         RunInputs.open(out)
     resolved = out.resolve() / MANIFEST
-    text = _spec(template, resolved, "run manifest", found, "7 or 6 or 5")
+    text = _spec(template, resolved, "run manifest", found, "8 or 7 or 6 or 5")
     _assert_version(raised.value, text, resolved, "run manifest", found)
     with pytest.raises(ManifestVersionError) as read:
         read_manifest(path)
-    assert str(read.value) == _spec(template, path, "run manifest", found, "7 or 6 or 5")
+    assert str(read.value) == _spec(template, path, "run manifest", found, "8 or 7 or 6 or 5")
     assert read.value.found == found and isinstance(read.value, ManifestFormatError)
 
 
@@ -241,10 +243,10 @@ def test_without_the_newer_branch_the_newer_case_fails(tmp_path, monkeypatch):
     # Mutation check: with the newer branch removed, A14a gives the older text and the test above
     # that compares with the Spec's newer message would fail.
     out = _run(tmp_path)
-    _set_manifest(out, manifest_version="8")
+    _set_manifest(out, manifest_version="9")
     monkeypatch.setattr(family, "is_newer", lambda found, expected: False)
     with pytest.raises(RunInputsError) as raised:
         RunInputs.open(out)
     resolved = out.resolve() / MANIFEST
-    assert str(raised.value) != _spec(NEWER, resolved, "run manifest", "8", "7 or 6 or 5")
+    assert str(raised.value) != _spec(NEWER, resolved, "run manifest", "9", "8 or 7 or 6 or 5")
     assert "was written by another preprocessing" in str(raised.value)

@@ -15,6 +15,7 @@ from ..consumer_request import ConsumerRequest
 from ..content_memo import ContentMemo
 from ..lab_links import LabLinks
 from ..manifest import RunManifest
+from ..mask_record import mask_manifest
 from .description_run import RunDescription
 from .expected import ExpectedSources
 from .preflight import Preflight
@@ -68,3 +69,10 @@ class RunState:
     values it recorded."""
     checking: Callable[[str, int, int, str], None] | None = None
     """As :attr:`.modes.RunMode.checking`: here told each picture of the report page."""
+
+    def mask_entry(self) -> dict | None:
+        """Return the manifest's ``masks`` entry; None for a run without masks."""
+        masks = self.pre.masks
+        if masks is None:
+            return None
+        return mask_manifest(masks, self.pre.discovery.root, self.mask_content)

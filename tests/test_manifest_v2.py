@@ -33,6 +33,7 @@ from morphobricks_preprocessing.manifest import (
     write_manifest,
 )
 from morphobricks_preprocessing.recorded_sizes import RecordedSize
+from morphobricks_preprocessing.source_content import source_content_sha256
 from tiff_tree import write_data, write_plain
 
 
@@ -67,7 +68,7 @@ def test_version_2_records_roles_their_source_and_pixel_sizes(tmp_path):
         mode=RunMode("restart", verify_content=False),
     )
     data = json.loads(result.manifest_path.read_text(encoding="utf-8"))
-    assert data["manifest_version"] == MANIFEST_VERSION == "7"
+    assert data["manifest_version"] == MANIFEST_VERSION == "8"
     (entry,) = data["files"]
     assert entry["roles"] == ["T", "Y", "X"] and entry["axes_from"] == "header"
     sizes = {size["role"]: size for size in entry["pixel_sizes"]}
@@ -107,6 +108,7 @@ def test_masks_record_their_fingerprint_and_roles(tmp_path):
         "mtime_ns": mtime_ns,
         "roles": "YX",
         "axes_from": "header",
+        "content_sha256": source_content_sha256(mask),
     }
 
 

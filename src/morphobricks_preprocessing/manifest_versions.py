@@ -1,14 +1,17 @@
-"""The run manifest version: version 7 is written; versions 7, 6 and 5 are read (contract §9).
+"""The run manifest version: version 8 is written; versions 8, 7, 6 and 5 are read (contract §9).
 
 A manifest's ``manifest_version`` says what its rows were checked against, so that a reader
 that does not know a rule refuses the manifest rather than read it under a weaker one.
 
-- **Version 7** (Spec ADR 0009 and ADR 0010) is the one written: version 6 with the required
-  ``consumer_check`` record (:mod:`.consumer_record`): the consumer the run was checked for, or
-  ``{"consumer": null, "available": [...]}`` when none was named; and with the fields of planes
-  and volumes: each image's sizes and ``pixel_sizes`` codec, ``statistics_artifacts`` and
+- **Version 8** (issue #609; owner, 23 December 2026) is the one written: version 7 with the
+  content SHA-256 of each entry of ``masks`` exactly when ``settings.verify_content`` is true,
+  as an image's, so that a changed mask can be told touched or of other content.
+- **Version 7** (Spec ADR 0009 and ADR 0010, v0.11.0) stays **readable**: version 6 with the
+  required ``consumer_check`` record (:mod:`.consumer_record`): the consumer the run was checked
+  for, or ``{"consumer": null, "available": [...]}`` when none was named; and with the fields of
+  planes and volumes: each image's sizes and ``pixel_sizes`` codec, ``statistics_artifacts`` and
   ``z_handling`` (:mod:`.manifest_volume`), and ``checks`` (:mod:`.manifest_checks`). They are
-  read strictly in version 7 and refused in versions 6 and 5, which never hold them (nothing
+  read strictly in versions 8 and 7 and refused in versions 6 and 5, which never hold them (nothing
   adds one when they are read). One released version is one schema (ADR 0010 VC15): every field
   comes in the release that first writes version 7.
 - **Version 6** (Spec ADR 0008, v0.10.0) stays **readable**: a described run's manifest whose
@@ -23,39 +26,45 @@ that does not know a rule refuses the manifest rather than read it under a weake
   it would be read (``RunInputs.open``: ``RUN_FOLDER_VERSION``, run preprocessing again; a new
   run recomputes every row), because no reader of version 5 exists (ADR 0008 PQ7).
 
-In both, every file entry records its canonical ``channel_ids``, the narrow-range entries name
-a channel by ID, the description entry records the channel coverage of every biological
+In all of them, every file entry records its canonical ``channel_ids``, the narrow-range entries
+name a channel by ID, the description entry records the channel coverage of every biological
 repeat, and content verification is ``settings.verify_content``, with every file's
 ``content_sha256`` exactly when it is true.
 
 A manifest of any other version (``"1"`` before v0.4.0, ``"2"`` and ``"3"`` of v0.4.0 and the
 undescribed runs of v0.5.0, ``"4"`` of v0.5.1 with its schema version 4 table, or a later
 one) is refused with :class:`UnsupportedVersionError`, which names the fix: run preprocessing
-again. Nothing is converted. The writer writes version 7 only (:meth:`.manifest.RunManifest.to_dict`
+again. Nothing is converted. The writer writes version 8 only (:meth:`.manifest.RunManifest.to_dict`
 refuses any other), so a written manifest always reads back.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from .description_record import KEY as DESCRIPTION_KEY
+from .manifest_errors import ManifestFormatError
 from .manifest_fields import recorded_flag
 
-MANIFEST_VERSION = "7"
+MANIFEST_VERSION = "8"
 """The version of every run manifest this package writes (its table is schema version 6)."""
+VOLUMES_VERSION = "7"
+"""The earlier version with every key of version 8 but the masks' content SHA-256 (#609)."""
+CLOSED_VERSIONS = (MANIFEST_VERSION, VOLUMES_VERSION)
+"""The versions with the checks, sizes and closed keys of Spec ADR 0009 and ADR 0010."""
 TABLE_VERSION = "6"
 """The earlier version with the same table and digests, without version 7's keys (ADR 0008)."""
 EARLIER_VERSION = "5"
 """The earlier version this package still reads (owner decision 10): its table is version 5."""
 CONTENT_KEY = "content_sha256"
 """The key of a source's content SHA-256 in a manifest entry (``verify_content`` runs)."""
-READ_VERSIONS = (MANIFEST_VERSION, TABLE_VERSION, EARLIER_VERSION)
-"""The versions this package reads: the current one, 6 and 5 (owner decision 10; ADR 0009)."""
+READ_VERSIONS = (MANIFEST_VERSION, VOLUMES_VERSION, TABLE_VERSION, EARLIER_VERSION)
+"""The versions this package reads: the current one, 7, 6 and 5 (owner decision 10; ADR 0009)."""
 READ_VERSIONS_TEXT = " or ".join(READ_VERSIONS)
-"""The versions read, as a manifest's ``RUN_FOLDER_VERSION`` names them (``"7 or 6 or 5"``)."""
+"""The versions read, as a manifest's ``RUN_FOLDER_VERSION`` names them (``"8 or 7 or 6 or 5"``)."""
 TABLE_DIGESTS = {
     MANIFEST_VERSION: ("histogram_table_sha256", "histogram_table_content_sha256"),
+    VOLUMES_VERSION: ("histogram_table_sha256", "histogram_table_content_sha256"),
     TABLE_VERSION: ("histogram_table_sha256", "histogram_table_content_sha256"),
     EARLIER_VERSION: ("csv_sha256",),
 }
@@ -134,6 +143,23 @@ def check_version(
         )
 
 
+def check_mask_content(masks: Mapping | None, version: str, verify_content: bool) -> None:
+    """Refuse a manifest whose masks hold a content SHA-256 other than as its version says.
+
+    Version 8: each exactly when ``verify_content`` is true; an earlier version: never.
+    """
+    hashed = verify_content and version == MANIFEST_VERSION
+    files = (masks or {}).get("files", ())
+    stray = [entry.get("path") for entry in files if (CONTENT_KEY in entry) != hashed]
+    if stray:
+        raise ValueError(
+            f"a version {version} manifest holds a content_sha256 in "
+            + ("every" if hashed else "no")
+            + f" mask entry when verify_content is {str(verify_content).lower()}; the entry of "
+            f"{stray[0]!r} does not agree"
+        )
+
+
 def is_later(version: object, known: str) -> bool:
     """Return whether a recorded version is a later one than ``known``, the one written here."""
     whole = isinstance(version, str) and version.isascii() and version.isdigit()
@@ -173,3 +199,32 @@ def recorded_version(data: dict) -> str:
         data.get(DESCRIPTION_KEY) is not None,
     )
     return data["manifest_version"]
+
+
+def table_digests(data: dict, version: str) -> dict[str, str | None]:
+    """Return the histogram table's digests a manifest of ``version`` records.
+
+    Versions 8, 7 and 6: ``histogram_table_sha256`` and ``histogram_table_content_sha256``, both
+    required, and no ``csv_sha256`` (ADR 0008: a manifest holding it, or missing either digest,
+    is a manifest of another version). Versions 8 and 7: both null when no table was written (VC1).
+    Version 5: its ``csv_sha256`` (no content digest).
+    """
+    keys = TABLE_DIGESTS[version]
+    others = {key for held in TABLE_DIGESTS.values() for key in held if key not in keys}
+    stray = [key for key in others if key in data]
+    if stray:
+        raise ManifestFormatError(
+            f"The manifest says version {version} but holds {', '.join(stray)}, which a version "
+            f"{version} manifest never records: it is a manifest of another version. {RERUN}"
+        )
+    values = [data[key] for key in keys]  # a missing digest: KeyError, refused as incomplete
+    if version in CLOSED_VERSIONS and values == [None, None]:
+        return dict.fromkeys(keys)
+    if any(not isinstance(value, str) or len(value) != 64 for value in values):
+        raise ManifestFormatError(
+            f"The manifest's {', '.join(keys)} must be SHA-256 digests (64 hexadecimal "
+            f"characters). {RERUN}"
+        )
+    if version != EARLIER_VERSION:
+        return {"histogram_table_sha256": values[0], "histogram_table_content_sha256": values[1]}
+    return {"histogram_table_sha256": values[0], "histogram_table_content_sha256": None}

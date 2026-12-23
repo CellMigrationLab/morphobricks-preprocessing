@@ -36,13 +36,13 @@ def test_without_a_pick_nothing_is_checked_and_the_available_are_recorded(experi
     bundle = write_bundle(tmp_path / "app", manifest_text(time_support=False))
     result = run_described(root, TYX, output_folder=out, mode=_mode(bundles=[("toolx", bundle)]))
     assert result.written and not [i for i in result.issues if "CONSUMER" in i.code]
-    assert _record(out) == ("7", {"consumer": None, "available": ["toolx"]})
+    assert _record(out) == ("8", {"consumer": None, "available": ["toolx"]})
 
 
 def test_the_default_run_records_no_consumer(experiment):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
-    assert _record(out) == ("7", {"consumer": None, "available": []})
+    assert _record(out) == ("8", {"consumer": None, "available": []})
 
 
 def test_a_refused_consumer_stops_the_run_before_any_pixel(experiment, tmp_path):
@@ -66,7 +66,7 @@ def test_a_passed_check_is_recorded_in_the_checked_form(experiment, tmp_path):
     result = run_described(root, TYX, output_folder=out, mode=_mode("toolx", [("toolx", bundle)]))
     assert result.written
     version, record = _record(out)
-    assert version == "7" and recorded_consumer_check(record) == record
+    assert version == "8" and recorded_consumer_check(record) == record
     assert record["consumer"] == "toolx" and record["outcome"] == "passed"
     assert record["sources"] == [{"kind": "bundled", "path": str(bundle)}]
     assert record["dimensions"]["max_channels"] == 1 and "min_channels" not in record["dimensions"]

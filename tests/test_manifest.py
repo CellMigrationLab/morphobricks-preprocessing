@@ -86,7 +86,7 @@ def test_written_json_is_readable_and_stable(tmp_path):
     raw = path.read_bytes()
     assert b"\r\n" not in raw and raw.endswith(b"\n")
     data = json.loads(raw)
-    assert data["manifest_version"] == "7" and data["schema_version"] == "6"
+    assert data["manifest_version"] == "8" and data["schema_version"] == "6"
     assert "csv_sha256" not in data and data["histogram_table_content_sha256"] == "1" * 64
     assert data["axis_mapping"] == {"axes": "ZYX", "roles": ["Z", "Y", "X"]}
     assert data["settings"]["exclude"] == ["a.tif", "b.tif"]
@@ -172,7 +172,7 @@ def test_image_type_round_trips_and_is_none_when_absent(tmp_path):
     assert read_manifest(path) == original
     data = json.loads(path.read_bytes())
     assert (data["image_type"], data["channels_from_rgb_samples"]) == ("rgb", True)
-    assert data["manifest_version"] == "7"
+    assert data["manifest_version"] == "8"
     as_version_6(data)  # version 7 always records them
     del data["image_type"], data["channels_from_rgb_samples"]  # written before P4
     path.write_text(json.dumps(data), encoding="utf-8")

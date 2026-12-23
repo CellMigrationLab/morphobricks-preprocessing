@@ -55,7 +55,7 @@ def test_every_run_writes_version_7_with_its_description(experiment, verify_cont
     mode = RunMode("restart", verify_content=verify_content)
     assert run_described(root, TYX, output_folder=out, mode=mode).written
     data = _data(out)
-    assert data["manifest_version"] == MANIFEST_VERSION == "7"
+    assert data["manifest_version"] == MANIFEST_VERSION == "8"
     assert data["schema_version"] == "6" and "csv_sha256" not in data
     table = out / "plane_histograms.parquet"
     assert data["histogram_table_sha256"] == file_sha256(table)
@@ -64,7 +64,7 @@ def test_every_run_writes_version_7_with_its_description(experiment, verify_cont
     assert data["experiment_description"]["sha256"]
     assert data["settings"]["verify_content"] is verify_content
     assert all(bool(e.get("content_sha256")) is verify_content for e in data["files"])
-    assert RunInputs.open(out).manifest.manifest_version == "7"
+    assert RunInputs.open(out).manifest.manifest_version == "8"
 
 
 def test_turning_content_verification_off_recomputes_every_row(experiment):
@@ -75,10 +75,10 @@ def test_turning_content_verification_off_recomputes_every_row(experiment):
     off = run_described(root, output_folder=out, mode=RunMode("restart", verify_content=False))
     assert off.written and off.read == tuple(IMAGES)
     assert off.rebuild_reason == "content verification (verify_content) was turned off"
-    assert _data(out)["manifest_version"] == "7"
+    assert _data(out)["manifest_version"] == "8"
 
 
-@pytest.mark.parametrize("version", ["1", "2", "3", "4", "8", "²"])
+@pytest.mark.parametrize("version", ["1", "2", "3", "4", "9", "²"])
 def test_any_other_version_is_refused_naming_the_fix(experiment, version):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
@@ -88,7 +88,7 @@ def test_any_other_version_is_refused_naming_the_fix(experiment, version):
     with pytest.raises(ManifestFormatError, match=f"run manifest version {version};") as refused:
         read_manifest(out / "run_manifest.json")
     # A later version's run is never to be replaced by this one: update first (Spec A14).
-    fix = "Update first" if version == "8" else "again into the same output folder"
+    fix = "Update first" if version == "9" else "again into the same output folder"
     assert fix in str(refused.value)
     with pytest.raises(RunInputsError, match=f"run manifest version {version};") as raised:
         RunInputs.open(out)
@@ -104,7 +104,7 @@ def test_a_refused_older_manifest_is_replaced_by_the_next_run(experiment):
     _write(out, data)
     again = run_described(root, TYX, output_folder=out)
     assert again.written and again.read == tuple(IMAGES)  # nothing reused from it
-    assert _data(out)["manifest_version"] == "7"
+    assert _data(out)["manifest_version"] == "8"
 
 
 @pytest.mark.parametrize(
@@ -169,7 +169,7 @@ def test_a_version_5_run_is_read_and_refused_with_the_fix_then_recomputed(experi
     assert again.rebuild_reason == "the earlier table uses a different format version"
     assert not old.exists() and (out / "plane_histograms.parquet").exists()
     assert any(r.startswith("plane_histograms.csv") for r in again.replaced), again.replaced
-    assert RunInputs.open(out).manifest.manifest_version == "7"
+    assert RunInputs.open(out).manifest.manifest_version == "8"
 
 
 def test_a_version_5_manifest_is_never_written(experiment, tmp_path):
@@ -177,7 +177,7 @@ def test_a_version_5_manifest_is_never_written(experiment, tmp_path):
     assert run_described(root, TYX, output_folder=out).written
     as_version_5(out)
     manifest = read_manifest(out / "run_manifest.json")
-    with pytest.raises(ValueError, match="only a version 7 manifest"):
+    with pytest.raises(ValueError, match="only a version 8 manifest"):
         write_manifest(manifest, tmp_path / "m.json")
 
 
@@ -208,7 +208,7 @@ def test_the_content_hashes_must_match_verify_content(experiment, tmp_path):
 
 
 def test_check_version():
-    for version in ("7", "6", "5"):
+    for version in ("8", "7", "6", "5"):
         check_version(version, True, [("a.tif", "0" * 64)])
         check_version(version, False, [("a.tif", None)])
         with pytest.raises(ValueError, match="'a.tif'"):
@@ -232,7 +232,7 @@ def test_a_version_6_manifest_is_read_as_written_without_a_consumer_check(experi
     assert RunInputs.open(out).manifest.manifest_version == "6"
     again = run_described(root, TYX, output_folder=out)
     assert again.written and again.read == ()  # its rows are reused: the same table version
-    assert _data(out)["manifest_version"] == "7"
+    assert _data(out)["manifest_version"] == "8"
 
 
 @pytest.mark.parametrize(

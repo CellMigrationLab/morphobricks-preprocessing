@@ -42,7 +42,6 @@ from ..mask_binding import (
     mask_changed_issue,
     mask_contents,
 )
-from ..mask_record import mask_manifest
 from ..planes import DEFAULT_MEMORY_LIMIT
 from ..required_description import is_published, undescribed_issues
 from ..source_content import content_changed
@@ -473,7 +472,7 @@ def _publish(
     intensity = check_intensities(records, run.inputs.intensity_settings)
     identity = check_channel_identity(intensity.summaries)  # its default limits, recorded
     intensity, told = signal_step(run, rows, settings, intensity)
-    masks = None if pre.masks is None else mask_manifest(pre.masks, pre.discovery.root)
+    masks = run.mask_entry()
     outcome = replace(outcome_of(rows, base), replaced=replaced_files(run, masks, rows))
     removes = removed_files(outcome.replaced)
     final_check = _final_content_check(run, rows, settings)

@@ -19,10 +19,15 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from .fingerprint import Fingerprint
+from .manifest_versions import CONTENT_KEY
 from .masks import MaskInventory
 
 
-def mask_manifest(inventory: MaskInventory, experiment_root: str | os.PathLike) -> dict:
+def mask_manifest(
+    inventory: MaskInventory,
+    experiment_root: str | os.PathLike,
+    content: Mapping[str, str | None] | None = None,
+) -> dict:
     """Return the manifest's ``masks`` entry, with each mask's fingerprint and roles.
 
     Parameters
@@ -31,6 +36,10 @@ def mask_manifest(inventory: MaskInventory, experiment_root: str | os.PathLike) 
         The masks found (:func:`.masks.find_masks`).
     experiment_root
         The experiment folder; the label images of OME-Zarr images are inside it.
+    content
+        In a ``verify_content`` run, each mask's content SHA-256
+        (:func:`.mask_binding.mask_contents`), recorded as ``content_sha256`` (#609);
+        empty or None in another run.
 
     Returns
     -------
@@ -63,7 +72,30 @@ def mask_manifest(inventory: MaskInventory, experiment_root: str | os.PathLike) 
             roles=mask.axes,
             axes_from=mask.axes_from or "header",
         )
+        if content:
+            entry[CONTENT_KEY] = content[mask.path]
     return data
+
+
+def same_masks(before: Mapping | None, now: Mapping | None) -> bool:
+    """Return whether two recorded ``masks`` entries are of the same masks.
+
+    A content SHA-256 is compared only where both have it: a run made before version 8, or
+    with ``verify_content`` off, records none, which is no change of its masks.
+    """
+    if before is None or now is None:
+        return before is now
+    pairs = [(before["files"], now["files"]), (now["files"], before["files"])]
+    hashed = all(CONTENT_KEY in entry for files, _ in pairs for entry in files)
+    if hashed:
+        return before == now
+    return without_content(before) == without_content(now)
+
+
+def without_content(masks: Mapping) -> dict:
+    """Return a recorded ``masks`` entry without its content SHA-256s."""
+    files = [{k: v for k, v in entry.items() if k != CONTENT_KEY} for entry in masks["files"]]
+    return {**masks, "files": files}
 
 
 def recorded_roles(entry: Mapping) -> str | None:

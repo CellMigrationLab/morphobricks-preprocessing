@@ -287,7 +287,7 @@ def test_vc10_the_guard_of_volumes_and_mixed_runs(support, mixed, refused):
         )
 
     inputs = SimpleNamespace(
-        manifest=SimpleNamespace(manifest_version="7"),
+        manifest=SimpleNamespace(manifest_version="8"),
         fovs=lambda: (fov("v", 5), fov("p", 1)),
         _facts=lambda fov: (),
     )
