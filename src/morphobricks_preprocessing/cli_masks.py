@@ -19,7 +19,7 @@ import argparse
 
 from .cli_run import print_pictures
 from .cli_run_options import parse_size
-from .dataset_masks import UNUSABLE, check_mask_step
+from .dataset_masks import UNUSABLE, check_mask_step, no_masks_text
 from .mask_scan import DEFAULT_THRESHOLDS, mask_thresholds
 from .mask_text import mask_report_summary, mask_summary
 from .report import format_issues
@@ -109,10 +109,7 @@ def masks_command(args: argparse.Namespace) -> int:
     if has_errors(step.issues):
         return 1
     if not step.masks.types:
-        print(
-            "No masks were found. If you have external masks, give their folder with --masks. "
-            "If you do not intend to analyse masks, skip this command."
-        )
+        print(no_masks_text(step))
         return 1
 
     def progress(done: int, total: int, path: str) -> None:
@@ -146,6 +143,13 @@ def _report(result: MaskStepResult) -> int:
         print()
         print(format_issues(result.issues))
     print()
+    if result.path is None:  # another masks folder than the run's (#863)
+        print(
+            "Mask check completed, but nothing was saved: these are not the masks the run "
+            "recorded. Run preprocessing with this masks folder (--masks), then repeat the mask "
+            "check; the masks can then be used in the next MorphoBricks analysis."
+        )
+        return 1 if has_errors(result.issues) else 0
     if has_errors(result.issues):
         print(
             f"Mask check failed. A report was saved to {result.path}, but some masks did not "

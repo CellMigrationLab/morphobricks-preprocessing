@@ -22,7 +22,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from .dataset_masks import MasksNotRegistered, register_masks
+from .dataset_masks import MasksNotRegistered, not_whole_numbers, register_masks
 from .description_rules import REPRESENTATIONS
 from .ignored_masks import IGNORED_FILENAME
 from .mask_declare import (
@@ -169,9 +169,20 @@ def declare_masks_command(args: argparse.Namespace) -> int:
         print(
             f"Already skipped ({IGNORED_FILENAME}): {', '.join(done.ignored)}; nothing was written."
         )
-    for line in next_commands(args.output, args.masks):
+    for line in (*_warnings(args.masks, declarations), *next_commands(args.output, args.masks)):
         print(line)
     return 0
+
+
+def _warnings(masks: str | None, declarations: list[MaskDeclaration]) -> list[str]:
+    """Return a line for each declared type whose first mask ``run`` will refuse (#863)."""
+    if masks is None:
+        return []
+    return [
+        f"Warning: {name} is stored as {dtype}, not as whole numbers, and preprocessing refuses "
+        "such masks. Save the masks of this type again as integers first."
+        for name, dtype in not_whole_numbers(masks, [d.source_type for d in declarations])
+    ]
 
 
 def _refused(exc: Exception, written: str, *, ignore: bool = False) -> int:

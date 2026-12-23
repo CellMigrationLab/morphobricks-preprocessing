@@ -50,7 +50,7 @@ from .cli_convert_mask import add_convert_mask_parser, convert_mask_command
 from .cli_declare_masks import add_declare_masks_parser, declare_masks_command
 from .cli_describe import add_describe_parser, describe_command
 from .cli_masks import add_masks_arguments, masks_command
-from .cli_next_steps import role_needed, role_steps
+from .cli_next_steps import cost_text, role_needed, role_steps
 from .cli_run import (
     REUSED_MISSING,
     add_keep_z_stacks,
@@ -382,6 +382,8 @@ def _check(args: argparse.Namespace) -> int:
         print(format_issues(found.description_issues))
     if review is not None:
         _print_review(args, found)
+        if found.keep_z_stacks and found.ok and (cost := cost_text(pre, review)):
+            print(f"\n{cost}")
     if found.report_refusal is not None:
         print("\n" + format_issues([found.report_refusal]))
     roles = None if review is None else pre.suggested_mapping.roles_string

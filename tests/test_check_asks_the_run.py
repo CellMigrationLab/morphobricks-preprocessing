@@ -286,3 +286,17 @@ def test_an_unnamed_axis_with_several_planes_may_be_the_channels(tmp_path, capsy
     assert "name their axes" in " ".join(capsys.readouterr().out.split())
     (one, *_) = headers(tmp_path / "again", ("tiff:QYX", "tiff:QYX"), Q=3)
     assert {m.roles_string for m in axes_for_run([one]).choices} == {"ZYX", "CYX", "TYX"}
+
+
+def test_an_unnamed_axis_beside_a_time_series_is_given_the_role_the_run_takes(tmp_path, capsys):
+    """The run refuses the OME-Zarr image, not the TIFF's single-plane axis Q (#860)."""
+    where = experiment(tmp_path, ("tiff:QZYX", "zarr:TZYX"), Q=1)
+    out = described(capsys, where)
+    assert main(["check", *where]) == 0
+    text = capsys.readouterr().out
+    assert "The axis Q needs a role" in text and "--axes=-ZYX" not in out + text
+    for commands in (printed(out)[1:], printed(text)):
+        (command,) = commands
+        assert "--axes=TZYX" in " ".join(command).replace("--axes TZYX", "--axes=TZYX")
+        assert main([*command, "--mode", "full"]) == 0, capsys.readouterr().out
+        capsys.readouterr()
