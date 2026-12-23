@@ -87,7 +87,11 @@ NO_CONDITION = "no condition described"
 MIN_REPRODUCIBLE = 3
 """Biological repeats per condition from which a difference can be said to be reproducible, or
 not (owner decision of 23 December 2026). With fewer, comparing is an exploration."""
-_EXPLORE = "Yes, as an exploration: you can compare cells or images between conditions."
+ENOUGH = "Enough biological repeats:"
+"""How the answer starts: it is about the number of repeats, never about the conditions."""
+_CELLS = "You can compare cells or images between conditions, as an exploration."
+_EXPLORE = f"{ENOUGH} no. {_CELLS}"
+_UNKNOWN = f"{ENOUGH} not known. {_CELLS}"
 _SHORT = "comparing conditions is an exploration"
 _NEEDED = (
     f"To say that a difference is reproducible, at least {MIN_REPRODUCIBLE} biological repeats "
@@ -95,9 +99,9 @@ _NEEDED = (
 )
 
 
-def condition_text(condition: str) -> str:
+def condition_text(inputs: PageInputs, condition: str) -> str:
     """Return a condition as a caption names it, also when none is described."""
-    return NO_CONDITION if condition == SINGLE else condition
+    return NO_CONDITION if condition == SINGLE else inputs.condition(condition)
 
 
 def repeats_question(inputs: PageInputs) -> str:
@@ -122,7 +126,7 @@ def short_comparison(inputs: PageInputs) -> str:
     elif repeats_question(inputs):
         text = f"{_SHORT}, the biological repeats are not described"
     elif not (few := [c for c, repeats in found.items() if len(repeats) < MIN_REPRODUCIBLE]):
-        text = "differences between conditions can be checked across repeats"
+        text = "enough biological repeats to check a difference between conditions"
     else:
         counts = {len(found[c]) for c in few}
         many = "one biological repeat" if counts == {1} else (
@@ -161,17 +165,17 @@ def comparison_text(inputs: PageInputs) -> str:
         if len({f.labels[0] for f in inputs.manifest.files}) < 2:
             return "This run has one condition, so there is nothing to compare it with."
         return (
-            f"{_EXPLORE} The run records no declared biological repeats, so this cannot show that "
+            f"{_UNKNOWN} The run records no declared biological repeats, so this cannot show that "
             "a difference is reproducible."
         )
     if len(found) == 1:
         text = "This run has one condition, so there is nothing to compare it with."
         return " ".join([text, *channel_gaps(inputs, found)])
-    single = [condition for condition, repeats in found.items() if len(repeats) == 1]
+    single = [inputs.condition(c) for c, repeats in found.items() if len(repeats) == 1]
     few = any(len(repeats) < MIN_REPRODUCIBLE for repeats in found.values())
     if repeats_question(inputs):
         text = (
-            f"{_EXPLORE} Nobody described the biological repeats (see the question at the top), so "
+            f"{_UNKNOWN} Nobody described the biological repeats (see the question at the top), so "
             "this cannot show that a difference is reproducible."
         )
     elif len(single) == len(found):
@@ -189,9 +193,10 @@ def comparison_text(inputs: PageInputs) -> str:
         text = f"{_EXPLORE} The design has {design_text(inputs)}. {_NEEDED}"
     else:
         text = (
-            "Yes: you can compare cells or images between conditions. The design has "
-            f"{design_text(inputs)}, so whether a difference is reproducible can "
-            "be checked across repeats. This page does not compare them."
+            f"{ENOUGH} yes. The design has {design_text(inputs)}, so whether a difference is "
+            "reproducible can be checked across repeats. You can also compare cells or images. "
+            "Only the number of repeats is looked at here; this page does not compare the "
+            "conditions."
         )
     return " ".join([text, *channel_gaps(inputs, found)])
 
@@ -207,8 +212,10 @@ def channel_gaps(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[str]
     lines = []
     for channel, conditions in sorted(having.items()):
         counts = {c: (len(conditions.get(c, ())), len(repeats)) for c, repeats in found.items()}
-        absent = [c for c, (n, _) in counts.items() if n == 0]
-        fewer = {c: (n, total) for c, (n, total) in counts.items() if 0 < n < total}
+        absent = [inputs.condition(c) for c, (n, _) in counts.items() if n == 0]
+        fewer = {
+            inputs.condition(c): (n, total) for c, (n, total) in counts.items() if 0 < n < total
+        }
         if absent:
             lines.append(
                 f"Channel {channel} was not imaged in {named(absent)}, so it cannot be compared "

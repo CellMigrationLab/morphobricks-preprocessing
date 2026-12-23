@@ -122,6 +122,28 @@ def test_cells_that_may_have_no_outline_are_said_first_and_in_the_table(inputs):
     )
 
 
+def test_each_condition_says_no_warning_or_not_checked_with_the_limit(inputs):
+    page = experiment(inputs, {"ctrl": 1.1, "drug": 2.5, "faint": 2.5, "near": 1.4})
+    rows = tuple(
+        replace(r, qc=replace(r.qc, otsu_separation=0.5)) if "faint" in r.relative_path else r
+        for r in page.qc_rows
+    )
+    page = replace(page, qc_rows=rows)
+    first, (card,) = experiment_card(page), objects_card(page)
+
+    def last(markup, condition):
+        row = next(r for r in markup.split("<tr>") if r.startswith(f"<td>{condition}</td>"))
+        return row.split("</tr>")[0].rsplit("<td", 1)[-1].split(">", 1)[-1].split("<")[0]
+
+    assert last(first, "ctrl") == last(first, "near") == "no warning"
+    assert last(first, "faint") == "missing outlines not checked: Cells, Nuclei"
+    assert "<td>-</td>" not in first and "at least 1.5" in first
+    results = [last(card.body, c) for c in ("ctrl", "drug", "faint", "near")]
+    assert results == ["no warning", "please check", "not checked", "no warning"]
+    assert "at least 1.5 times the lowest condition" in card.body and "time-lapses" in card.body
+    assert any("higher than the others'" in step for step in card.steps)
+
+
 @pytest.mark.parametrize(
     "changed",
     [

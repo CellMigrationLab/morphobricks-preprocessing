@@ -122,7 +122,7 @@ def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: 
     for channel in sorted(by_channel):
         found = by_channel[channel]
         clusters = [
-            Cluster(c, inputs.repeat(c, r), tuple(found[(c, r)]))
+            Cluster(inputs.condition(c), inputs.repeat(c, r), tuple(found[(c, r)]))
             for c, r in sorted(found, key=lambda key: inputs.repeat_order(*key))
         ]
         figure_id = f"qc-{len(figures.specs)}"
@@ -422,7 +422,13 @@ def conditions_section(inputs: PageInputs, figures: object) -> Section:
     )
     body += _note(
         "The biological repeat is the unit of replication: images and planes are observations "
-        "within a repeat, and a condition with more images is not better replicated."
+        "within a repeat, and a condition with more images is not better replicated. Cells can "
+        "still be compared between conditions, as an exploration."
+        + (
+            " What to solve before you compare is listed under “What was checked”."
+            if len(rows) > 1
+            else ""
+        )
     )
     if imaging := imaging_table(inputs, names):
         body += "<h3>How each condition was imaged</h3>" + imaging
