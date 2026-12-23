@@ -111,7 +111,7 @@ def test_cells_that_may_have_no_outline_are_said_first_and_in_the_table(inputs):
     assert card.kind == "check"
     assert card.title == "Many Cells and Nuclei may have no outline in drug"
     assert "too low in drug" in card.found and "come from the segmentation" in card.found
-    assert "<td>drug</td>" in card.body and "2.5" in card.body
+    assert "<td>drug</td>" in card.body and "2.5 (6 images)" in card.body
     assert next(a for a in actions(page, ()) if a.kind == "check") == card
     first = experiment_card(page)
     assert first.count("many Cells and Nuclei may have no outline") == 2  # the row, the line
@@ -313,3 +313,14 @@ def test_an_edge_of_the_region_is_shown_never_the_empty_middle():
     assert row == 10  # of equal ones, the nearest to the middle
     assert edge_window(np.ones((40, 60), bool), (20, 10)) == (10, 25, False)
     assert edge_window(np.zeros((40, 60), bool), (20, 10)) is None
+
+
+def test_the_card_says_which_condition_was_not_compared(inputs):
+    page = experiment(inputs, {"ctrl": 1.1, "drug": 2.5, "faint": 2.5})
+    rows = tuple(
+        replace(r, qc=replace(r.qc, otsu_separation=0.5)) if "faint" in r.relative_path else r
+        for r in page.qc_rows
+    )
+    (card,) = objects_card(replace(page, qc_rows=rows))
+    row = next(r for r in card.body.split("<tr>") if r.startswith("<td>faint</td>"))
+    assert row.split("</tr>")[0].count("not compared") == 2

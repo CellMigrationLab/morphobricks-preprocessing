@@ -16,7 +16,7 @@ An observation to look at, never a warning of the run. Pure: no file is read.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from statistics import median
 
 from .image_type import RGB
@@ -57,7 +57,7 @@ class Missing:
 
     ``ratios`` is, by condition, the bright area of ``channel`` over the outlined area in the
     middle image; ``conditions`` those where outlines may be missing; ``left_out`` those with too
-    few images to compare.
+    few images to compare; images how many images each ratio is from.
     """
 
     mask: str
@@ -65,6 +65,7 @@ class Missing:
     ratios: Mapping[str, float]
     conditions: tuple[str, ...]
     left_out: tuple[str, ...] = ()
+    images: Mapping[str, int] = field(default_factory=dict)
 
 
 def missing_outlines(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
@@ -103,7 +104,8 @@ def _outlined(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
         low, most = min(middle.values(), default=LISTED_FOLD), ()
         if low < LISTED_FOLD:
             most = tuple(c for c, r in middle.items() if r >= LISTED_FOLD * max(1.0, low))
-        found.append(Missing(mask, channel, middle, most, tuple(sorted(every - set(middle)))))
+        used = {c: len(ratios[c]) for c in middle}
+        found.append(Missing(mask, channel, middle, most, tuple(sorted(every - set(middle))), used))
     return found
 
 
@@ -158,17 +160,25 @@ def missing_text(found: Sequence[Missing]) -> str:
 
 def missing_table(found: Sequence[Missing]) -> str:
     """Return the measured ratios of ``found``, one row per condition."""
-    conditions = sorted({c for m in found for c in m.ratios})
+    conditions = sorted({c for m in found for c in (*m.ratios, *m.left_out)})
     rows = [
-        (condition_text(c), *(f"{m.ratios[c]:.1f}" if c in m.ratios else "-" for m in found))
+        (
+            condition_text(c),
+            *(
+                f"{m.ratios[c]:.1f} ({plural(m.images[c], 'image')})"
+                if c in m.ratios
+                else "not compared"
+                for m in found
+            ),
+        )
         for c in conditions
     ]
     headers = ("condition", *(f"{m.mask}, on {m.channel}" for m in found))
     return (
         "<h3>Bright area divided by outlined area, in the middle image</h3>"
         + table_html(headers, rows, numeric=range(1, len(headers)))
-        + '<p class="note">About 1: the outlines cover the stain. The bright area is the part of '
-        "the image above its own threshold (foreground_fraction in image_qc.csv).</p>"
+        + '<p class="note">About 1: the outlines cover the stain. In brackets: the images that '
+        "could be used. The bright area is the part of the image above its own threshold (foreground_fraction in image_qc.csv).</p>"
     )
 
 

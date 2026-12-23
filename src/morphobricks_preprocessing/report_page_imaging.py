@@ -115,7 +115,7 @@ def _backgrounds(inputs: PageInputs) -> list[str]:
     haze changes it, and so can a sample that fills the image. Named when all the images of one
     condition are above all those of another, :data:`.report_page_listed.LISTED_FOLD` times in the
     middle image or more, by more than :data:`NEGLIGIBLE` of the bright range, and not both only a
-    few grey levels. A value of 0 or below gives no ratio. The brightest pixels of such a channel
+    few grey levels. A value below 0 gives no ratio. The brightest pixels of such a channel
     are given beside it; alone they are not named: a condition can change them.
     Conditions with fewer images than the image check needs are not compared.
     """
@@ -138,7 +138,7 @@ def _backgrounds(inputs: PageInputs) -> list[str]:
         least = NEGLIGIBLE * min(ranges, default=0.0)
         if any(
             min(high) > max(low)
-            and 0 < LISTED_FOLD * median(low) <= median(high)
+            and 0 <= LISTED_FOLD * median(low) <= median(high)
             and median(high) - median(low) > least
             and not near_zero(images[a][0][1], median(high), median(low))
             for a, high in values.items()
