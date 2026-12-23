@@ -141,6 +141,14 @@ def test_each_condition_says_no_warning_or_not_checked_with_the_limit(inputs):
     results = [last(card.body, c) for c in ("ctrl", "drug", "faint", "near")]
     assert results == ["no warning", "please check", "not checked", "no warning"]
     assert "at least 1.5 times the lowest condition" in card.body and "time-lapses" in card.body
+    follows = tuple(
+        replace(f, covered=0.01) if f.mask_id == "Nuclei" else f for f in page.follows.found
+    )  # as nucleoli on a nuclear stain: they cover it nowhere, so nothing says what is usual
+    small = replace(page, follows=replace(page.follows, found=follows))
+    (card,) = objects_card(small)
+    assert "Nuclei, on" not in card.body and "in no condition: Nuclei." in card.body
+    assert last(experiment_card(small), "ctrl") == "no warning"
+    assert "Not checked in any condition: Nuclei." in experiment_card(small)
     assert any("higher than the others'" in step for step in card.steps)
 
 

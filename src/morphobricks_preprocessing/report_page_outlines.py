@@ -72,7 +72,12 @@ class Missing:
 
         Where the outlines cover the stain in no condition, nothing says what is usual.
         """
-        return condition in self.ratios and min(self.ratios.values()) < LISTED_FOLD
+        return condition in self.ratios and self.covers
+
+    @property
+    def covers(self) -> bool:
+        """True when the outlines cover their stain in one condition or more."""
+        return min(self.ratios.values(), default=LISTED_FOLD) < LISTED_FOLD
 
 
 def missing_outlines(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
@@ -184,9 +189,13 @@ def missing_text(inputs: PageInputs, found: Sequence[Missing]) -> str:
 def missing_table(inputs: PageInputs, found: Sequence[Missing]) -> str:
     """Return the measured ratios of ``found``, one row per condition of the run.
 
-    ``found`` is every mask compared (:func:`outlined`), also those without a finding.
+    ``found`` is every mask compared (:func:`outlined`), also those without a finding. A mask
+    whose outlines cover the stain nowhere, such as nucleoli on a nuclear stain, is only named.
     """
-    found = [m for m in found if m.ratios]
+    apart = named([m.mask for m in found if not m.covers])
+    found = [m for m in found if m.covers]
+    never = " Not in the table, as their outlines cover the stain in no condition: "
+    never = f"{never}{apart}." if apart else ""
     conditions = sorted({c for m in found for c in (*m.ratios, *m.left_out)})
     rows = [
         (
@@ -197,11 +206,7 @@ def missing_table(inputs: PageInputs, found: Sequence[Missing]) -> str:
                 else "not compared"
                 for m in found
             ),
-            "please check"
-            if any(c in m.conditions for m in found)
-            else "no warning"
-            if all(m.judged(c) for m in found)
-            else "not checked",
+            "please check" if any(c in m.conditions for m in found) else _unnamed(found, c),
         )
         for c in conditions
     ]
@@ -211,8 +216,16 @@ def missing_table(inputs: PageInputs, found: Sequence[Missing]) -> str:
         + table_html(headers, rows, numeric=range(1, len(headers) - 1))
         + f'<p class="note">About 1: the outlines cover the stain. {esc(LIMIT)} In brackets: '
         "the images that could be used. The bright area is the part of the image above its own "
-        f"threshold (foreground_fraction in image_qc.csv). {esc(_USABLE)}</p>"
+        f"threshold (foreground_fraction in image_qc.csv). {esc(_USABLE + never)}</p>"
     )
+
+
+def _unnamed(found: Sequence[Missing], condition: str) -> str:
+    """Return the result of a condition that is not named: checked in every mask, some or none."""
+    unknown = [m.mask for m in found if not m.judged(condition)]
+    if len(unknown) == len(found):
+        return "not checked"
+    return f"no warning; {named(unknown)} not checked" if unknown else "no warning"
 
 
 def missing_steps(inputs: PageInputs, found: Sequence[Missing]) -> tuple[str, ...]:
@@ -386,8 +399,10 @@ def row_marks(inputs: PageInputs, masks: Iterable[str]) -> dict[str, str]:
     """Return what to check in a condition's row of numbers, by condition; empty without any.
 
     With one condition to check, every other one says "no warning", or which masks were not
-    checked for missing outlines there.
+    checked for missing outlines there. Masks that can be checked in no condition are not repeated
+    in every row (:func:`never_checked`), unless no mask can.
     """
+    masks = list(masks)
     conditions = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
     marks: dict[str, list[str]] = {}
     found = missing_outlines(inputs, masks)
@@ -404,15 +419,20 @@ def row_marks(inputs: PageInputs, masks: Iterable[str]) -> dict[str, str]:
         marks.setdefault(condition, []).append(said)
     if not marks:
         return {}
-    compared, masks = {m.mask: m for m in outlined(inputs, masks)}, list(masks)
+    compared = [m for m in outlined(inputs, masks) if m.covers]
     for condition in sorted(set(conditions.values())):
-        unknown = [m for m in masks if m not in compared or not compared[m].judged(condition)]
-        if unknown:
-            marks.setdefault(condition, []).append(
-                f"missing outlines not checked: {named(unknown)}"
-            )
+        unknown = [m.mask for m in compared if not m.judged(condition)]
+        if not compared or unknown:
+            text = f"missing outlines not checked: {named(unknown or masks)}"
+            marks.setdefault(condition, []).append(text)
     every = dict.fromkeys(conditions.values(), "no warning")
     return every | {condition: "; ".join(said) for condition, said in marks.items()}
+
+
+def never_checked(inputs: PageInputs, masks: Iterable[str]) -> list[str]:
+    """Return the masks whose missing outlines can be checked in no condition, though others can."""
+    known = {m.mask for m in outlined(inputs, masks) if m.covers}
+    return [mask for mask in masks if mask not in known] if known else []
 
 
 __all__ = [
@@ -426,6 +446,7 @@ __all__ = [
     "missing_table",
     "missing_text",
     "missing_title",
+    "never_checked",
     "not_compared",
     "outlined",
     "row_marks",

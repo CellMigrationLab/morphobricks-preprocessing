@@ -39,6 +39,7 @@ from .report_page_outlines import (
     doubtful_images,
     missing_outlines,
     missing_title,
+    never_checked,
     row_marks,
 )
 from .report_page_saturation import saturation_line
@@ -110,7 +111,9 @@ def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
     )
     numeric = range(1, len(headers))
     table = table_html((*headers, *(["please check"] if marks else [])), rows, numeric=numeric)
-    return table + (f'<p class="note">{esc(_MARKS)}</p>' if marks else "")
+    never = named(never_checked(inputs, [c.name for c in counts]))
+    note = _MARKS + (f" Not checked in any condition: {never}." if never else "")
+    return table + (f'<p class="note">{esc(note)}</p>' if marks else "")
 
 
 def _facts(inputs: PageInputs) -> list[str]:
