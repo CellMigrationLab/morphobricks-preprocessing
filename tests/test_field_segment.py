@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -197,6 +198,45 @@ def test_a_stop_leaves_no_mask_and_no_folder(tmp_path, stub):
     with pytest.raises(KeyboardInterrupt):
         segmenter.segment(NEW, tmp_path / "small", settle_seconds=0)
     assert not (tmp_path / "small").exists() and not (masks / "Cells" / NEW).exists()
+
+
+def test_a_stop_at_the_second_mask_keeps_the_run_the_first_ones_record_names(tmp_path, stub):
+    root, out, masks = _segmented(tmp_path, CELLS, NUCLEI)
+    segmenter = FieldSegmenter(out, ["Cells", "Nuclei"])
+    _image(root / NEW, 99)
+    calls = []
+
+    def stop_at_the_second(stack):
+        calls.append(1)
+        if len(calls) == 2:
+            raise KeyboardInterrupt
+
+    stub.fail = stop_at_the_second
+    with pytest.raises(KeyboardInterrupt):
+        segmenter.segment(NEW, tmp_path / "small", settle_seconds=0)
+    assert (masks / "Cells" / NEW).is_file() and not (masks / "Nuclei" / NEW).exists()
+    named = Path(read_record(masks, "Cells").latest(NEW)[0].run_folder)
+    assert (named / "run_manifest.json").is_file() and named.is_relative_to(tmp_path / "small")
+    assert not (tmp_path / "small" / "experiment").exists()  # the copy of the image
+
+    stub.fail = None
+    assert segmenter.segment(NEW, tmp_path / "other", settle_seconds=0) == ("Nuclei",)
+
+
+def test_after_a_failure_another_folder_is_needed(tmp_path, stub):
+    root, out, _ = _segmented(tmp_path, CELLS)
+    segmenter = FieldSegmenter(out, ["Cells"])
+    _image(root / NEW, 99)
+
+    def fail(stack):
+        raise RuntimeError("out of memory")
+
+    stub.fail = fail
+    options = {"settle_seconds": 0}
+    _refused(lambda: segmenter.segment(NEW, tmp_path / "a", **options), "field_not_segmented")
+    stub.fail = None
+    _refused(lambda: segmenter.segment(NEW, tmp_path / "a", **options), "field_folder_exists")
+    assert segmenter.segment(NEW, tmp_path / "b", **options) == ("Cells",)
 
 
 def test_masks_made_in_two_ways_are_refused(tmp_path, stub):

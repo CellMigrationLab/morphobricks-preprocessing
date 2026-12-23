@@ -211,7 +211,9 @@ class FieldSegmenter:
             As for :func:`.dataset_field.register_field`.
         field_folder
             A folder that does not exist yet. It gets the small run the image was segmented from,
-            which the segmentation record names. The copy of the image is removed afterwards.
+            which the segmentation record names. The copy of the image is removed afterwards. The
+            run stays when Cellpose fails too, so give another folder to try again; after an
+            interrupt it stays only when a mask was made from it.
 
         Returns
         -------
@@ -239,7 +241,8 @@ class FieldSegmenter:
                 self._segment(field.image, field.output_folder, masks.folder, name)
                 made.append(name)
         except KeyboardInterrupt:
-            shutil.rmtree(field.record.parent, ignore_errors=True)  # this call's own
+            if masks.files(field.image) == there:  # else the record of a mask names this run
+                shutil.rmtree(field.record.parent, ignore_errors=True)  # this call's own
             raise
         finally:
             shutil.rmtree(field.record.parent / IMAGES, ignore_errors=True)

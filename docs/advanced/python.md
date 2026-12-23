@@ -376,7 +376,8 @@ The mask goes to the experiment's masks folder and its record; register the imag
 | `masks_made_differently` | The masks there were made in more than one way: segment every image again in one. |
 | `segmentation_not_available` | Cellpose, its model or the recorded device is not here. |
 | `segmentation_differs` | The model file, a version or a setting is not the recorded one. |
-| `field_not_segmented` | Cellpose failed on this image; the message says why. |
+| `field_not_segmented` | Cellpose failed on this image; the message says why. Its folder is kept: to try again, give a new one. |
+| `field_folder_exists` | The folder given is already there, for example from an attempt that failed: give a new one. |
 
 By default the image must stay unchanged for two seconds (`settle_seconds`). A pause of the
 microscope longer than that is not noticed by this check alone, but a file that lacks pixels or
