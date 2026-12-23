@@ -409,7 +409,7 @@ def test_the_command_line_takes_a_memory_budget_and_workers(tmp_path, capsys, mo
     assert main([*args, "HET", "--route", "whole_plane", "--memory-limit", str(budget)]) == 1
     assert 'route "tiled"' in capsys.readouterr().out
     assert not (run.masks_root / "HET").exists()
-    monkeypatch.setattr(route_module, "whole_plane_estimate", lambda shape, **_: 2**40)  # a slide
+    monkeypatch.setattr(route_module, "whole_plane_plan", lambda *_, **__: 2**40)  # a slide
     assert main([*args, "HET", "--memory-limit", "2GiB", "--workers", "2"]) == 0
     assert "computed on the tiled route" in capsys.readouterr().out
     monkeypatch.undo()

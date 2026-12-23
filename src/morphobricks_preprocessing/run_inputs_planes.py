@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .plane_channels import read_xyc_plane
-from .planes import DEFAULT_MEMORY_LIMIT
+from .planes import DEFAULT_MEMORY_LIMIT, plane_layout
 from .run_inputs_checks import recorded_extent
 from .run_inputs_error import RunInputsError
 from .run_inputs_image import LazyImage
@@ -98,9 +98,11 @@ class PlaneInputs:
                 f"{entry.relative_path} is a Z-stack ({found.z_count} Z planes). To read it whole, "
                 "say so: read_image(fov, volume=True). To read one plane: read_plane(fov, z=...)."
             )
-        first = self.read_plane(fov, z=0)
-        shape = (found.t_count, found.z_count, *first.shape)
-        return LazyImage(self, entry.relative_path, shape, first.dtype)
+        mapping = _mapping(entry)  # the size and type are in the header: no pixel is read (#383)
+        layout = plane_layout(self.experiment_root / entry.relative_path, mapping, measure=False)
+        channels = found.c_count if mapping.index_of("C") is not None else 1
+        shape = (found.t_count, found.z_count, channels, *layout.plane_shape)
+        return LazyImage(self, entry.relative_path, shape, layout.dtype)
 
     def _only_slice(self, fov: Fov | str) -> int:
         """Return 0 for a plane image; refuse a Z-stack, whose plane the caller must choose."""

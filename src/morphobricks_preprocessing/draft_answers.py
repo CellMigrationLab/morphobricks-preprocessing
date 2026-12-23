@@ -37,7 +37,7 @@ from .description import (
 from .description_structure import valid_day as valid_day  # the one day check
 from .draft import Draft, DraftError, OpenQuestion
 from .image_type import type_words as type_words  # the notebook says the same words
-from .repeat_review import TagReview
+from .repeat_review import REVIEW_UNCONFIRMED, REVIEW_UNCONFIRMED_ADVICE, TagReview
 
 CHANNELS = "channels"
 """The answer "an ordinary channel image": published as an absent ``image_type`` (§4.4b)."""
@@ -156,9 +156,10 @@ class DraftIncomplete(DraftError):
     def __init__(self, questions: tuple[OpenQuestion, ...]) -> None:
         self.questions = questions
         shown = "; ".join(f"{q.code}: {q.subject}" for q in questions)
+        codes = tuple(dict.fromkeys(q.code for q in questions))
+        advice = f". {REVIEW_UNCONFIRMED_ADVICE}" if REVIEW_UNCONFIRMED in codes else ""
         super().__init__(
-            f"the draft is not fully confirmed ({len(questions)} missing): {shown}",
-            tuple(dict.fromkeys(q.code for q in questions)),
+            f"the draft is not fully confirmed ({len(questions)} missing): {shown}{advice}", codes
         )
 
 

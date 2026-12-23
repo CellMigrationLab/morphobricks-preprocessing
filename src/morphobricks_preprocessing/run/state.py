@@ -68,3 +68,15 @@ class RunState:
     values it recorded."""
     checking: Callable[[str, int, int, str], None] | None = None
     """As :attr:`.modes.RunMode.checking`: here told each picture of the report page."""
+
+
+class SourcesChangedError(Exception):
+    """Raised inside the publication when images or masks changed since the run checked them."""
+
+    def __init__(
+        self, paths: list[str], compared: str = "fingerprint", *, masks: bool = False
+    ) -> None:
+        super().__init__(", ".join(paths))
+        self.paths = paths
+        self.compared = compared  # a key of resume.CHANGE_TEXTS (mask_binding's for masks)
+        self.masks = masks
