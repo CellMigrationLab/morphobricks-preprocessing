@@ -264,8 +264,8 @@ def _not_published(rename: FolderRename, renames: tuple[FolderRename, ...]) -> s
     for other in renames:
         if other.kind == CONDITION and other.new == rename.condition:
             return (
-                f"{text}: that is the new name of the condition. Name its published (old) "
-                f"folder, {other.old!r}, as a repeat renamed together with its condition always does"
+                f"{text}: that is the new name of the condition. Name its published (old) folder, "
+                f"{other.old!r}, as a repeat renamed together with its condition always does"
             )
     return f"{text}. Name the condition by its published (old) folder"
 
