@@ -544,8 +544,9 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             )
             return
         self.run_next.value = ui.next_steps(
-            "Go to Step 4 (optional) and calculate the statistics.",
-            "Run its cell, choose how to group the images, then click Calculate statistics. "
+            "Open the report below and read what to look at first.",
+            "To compare the groups here (optional), open Compare groups on this page, choose how "
+            "to group the images, then click Calculate statistics. "
             "You can also finish here: the histogram table is ready for later MorphoBricks bricks.",
         )
 

@@ -50,6 +50,7 @@ from .mask_representation import (
 from .mask_rules import MASK_CONTRADICTS_REPRESENTATION as BINARY_CONTRADICTION
 from .mask_scan import MASK_REPORT_FILENAME, MaskReport
 from .report_page_groups import pooled_groups, repeat_groups
+from .report_page_listed import listed_findings
 from .report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -119,7 +120,7 @@ def page_inputs(
         manifest_sha256=sha256,
         description=description,
         run_report=run_report,
-        findings=findings,
+        findings=listed_findings(findings),
         qc_rows=tuple(sorted(qc, key=QcRow.order)),
         masks=masks,
         written_by="the run",
@@ -407,7 +408,7 @@ def _page_from(
         description=description,
         run_report=report,
         run_report_note=note,
-        findings=findings,
+        findings=listed_findings(findings),
         qc_rows=qc,
         masks=mask_states,
         written_by="the mask step",

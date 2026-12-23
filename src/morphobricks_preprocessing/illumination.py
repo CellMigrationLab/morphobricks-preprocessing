@@ -62,7 +62,8 @@ _PICTURE_LOW, _PICTURE_HIGH = 0.3, 1.2
 ASSESSED, NOT_ASSESSED = "assessed", "not_assessed"
 FEW, COLOUR, VOLUME, SMALL = "few_images", "colour_images", "z_stacks", "small_images"
 REUSED, SAME_SCENE, NO_LIGHT = "images_not_read", "same_scene", "no_light"
-REASONS = frozenset({FEW, COLOUR, VOLUME, SMALL, REUSED, SAME_SCENE, NO_LIGHT})
+NO_VALUES, ZEROS = "mostly_zero_images", "zero_area"
+REASONS = frozenset({FEW, COLOUR, VOLUME, SMALL, REUSED, SAME_SCENE, NO_LIGHT, NO_VALUES, ZEROS})
 """Why a group is not assessed."""
 
 
@@ -239,7 +240,9 @@ def measure(grids: np.ndarray) -> tuple[dict, np.ndarray | None]:
     ]
     whole = parts[0]
     low, high = np.quantile(whole, [0.01, 0.99])
-    if min(part.min() for part in parts) <= 0 or high - low < FLAT_RANGE:
+    if min(part.min() for part in parts) <= 0:
+        return {"status": NOT_ASSESSED, "reason": ZEROS}, None
+    if high - low < FLAT_RANGE:
         return {"status": NOT_ASSESSED, "reason": NO_LIGHT}, None
     found = [_split(part) for part in parts]
     local = np.stack([rest for _, rest in found])
@@ -318,7 +321,7 @@ def illumination_data(
         grids = [grid for grid in grids if grid is not None]
         entry["images_used"] = len(grids)
         if len(grids) < MIN_IMAGES:
-            entries.append({**entry, "status": NOT_ASSESSED, "reason": FEW})
+            entries.append({**entry, "status": NOT_ASSESSED, "reason": NO_VALUES})
             continue
         values, pattern = measure(np.stack(grids))
         entries.append({**entry, **values})

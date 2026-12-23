@@ -41,7 +41,9 @@ out the correction image.
 ## 2. In a run
 
 The tile means are summed from the blocks the histogram reads, so no pixel is read twice, and are
-the same for any block size and number of workers. Each reduced channel is 8 KB. Staged rows
+the same for any block size and number of workers. Each reduced channel is 8 KB and is held until
+the run publishes: about 0.4 GB for 10,000 images of five channels, which `--max-ram` does not
+count. Staged rows
 (`.staging`) hold them too, so an interrupted run gives the values of an uninterrupted one.
 
 A restart does not read unchanged images. A group in which nothing was read again and nothing
@@ -91,7 +93,12 @@ image; 16 draws. "Large" cells are about 14 % of the image side wide, "small" on
 | 300 small (confluent) | 30 | 0 % | 81 % |
 | 300 small | 60 and more | 0 % | 100 % |
 
-**Limits of the check.** A camera offset hides part of a loss, so true losses are larger. Where
+**Limits of the check.** Pixel values are used as stored, and the report says so. An offset weakens
+a shadow: one of 40 % on a signal of about 200 is reported as 41 % without an offset, 31 % with 100,
+16 % with 500 and not at all with 1000 (independent review of #875). A shadow in 20 of 60 images is
+not found, and one in 30 of 60 is reported as 15 % instead of 40 %. With 30 to 40 images and large
+cells, a shadow of 25 % is often missed. A bright spot over 2 % of the image makes a group "not
+assessed", and a border added to the images is reported as a shadow. Where
 cells are few on an even background and the light is even, the pattern holds nothing: "not
 assessed", not "nothing found". The 0.80 for uneven light is a convention; the limits rest on one
 real set with shadows.

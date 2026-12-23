@@ -69,7 +69,7 @@ def test_every_tiff_plane_is_read_once_and_the_pictures_are_exact(tmp_path, capt
         assert captured["planes"][c].tobytes() == data[0, 2, c].tobytes()
     kinds = [(p.kind, p.channel) for p in result.pictures]
     assert kinds == [("plane", 0), ("maximum", 0), ("plane", 1), ("maximum", 1)]
-    assert "Middle plane, t = 0, z = 2 of 5" in result.pictures[0].label
+    assert "Slice 3 of 5, first time point" in result.pictures[0].label
     assert "For orientation only" in result.pictures[1].label
     again = vc.check_volume(path, mapping)
     assert [p.thumbnail.png for p in again.pictures] == [p.thumbnail.png for p in result.pictures]
@@ -231,7 +231,7 @@ def test_the_shown_plane_has_the_masks_outline_and_the_maximum_none(tmp_path, ca
     assert captured["planes"][0].tobytes() == data[0, 0, 0].tobytes()
     plane, maximum = result.pictures[0], result.pictures[1]
     assert plane.thumbnail.regions == 2 and maximum.thumbnail.regions == 0
-    assert "nearest the middle (z = 2) with a mask. Masks: a, b." in plane.label
+    assert "nearest the middle (slice 3) with a mask. Masks: a, b." in plane.label
 
 
 def test_pictures_too_large_for_the_limit_are_left_out_but_every_plane_is_read(tmp_path):

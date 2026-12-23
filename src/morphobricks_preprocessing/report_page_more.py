@@ -15,15 +15,20 @@ from .discovery_report import missing_chunk_lines
 from .image_qc import METRICS
 from .image_qc_table import IDENTITY, QcRow
 from .manifest_volume import VOLUME
+from .mask_scan import PairRelation
 from .mask_text import (
+    PER_PLANE,
+    counted_per_plane,
     mask_ambiguous_lines,
     mask_hierarchy_lines,
     mask_relationship_rows,
     mask_thresholds_used,
     mask_type_rows,
+    per_plane_note,
 )
 from .report_kit import esc, table_html, tabs_html
 from .report_page_design import comparison_text, design_text, left_out_note
+from .report_page_imaging import condition_names, imaging_table
 from .report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -44,6 +49,8 @@ _CONDITION = IDENTITY.index("condition")
 _REPEAT = IDENTITY.index("biological_repeat")
 _Z, _T = IDENTITY.index("z"), IDENTITY.index("t")
 
+QC_TITLE = "Image measures, for image analysts"
+
 
 def _note(text: str) -> str:
     return f'<p class="note">{esc(text)}</p>'
@@ -59,13 +66,13 @@ def qc_section(inputs: PageInputs, figures: Figures) -> Section:
     rows = inputs.qc_rows
     if rows is None:
         body = _note(inputs.qc_note)
-        return Section("qc", "Image QC metrics", ("none",), "not available", intro, body)
+        return Section("qc", QC_TITLE, ("none",), "not available", intro, body)
     metrics = list(METRICS) + sorted({m for r in rows for m, _ in r.qc.reasons if m not in METRICS})
     blocks = sum(1 for r in rows if r.read_in_blocks)
     body = counts_line(
         (
             ("channel planes", len(rows)),
-            ("read in blocks", blocks),
+            *([("large, read in parts", blocks)] if blocks else []),
             ("metrics", len(metrics)),
         )
     )
@@ -78,7 +85,7 @@ def qc_section(inputs: PageInputs, figures: Figures) -> Section:
     blank = sum(1 for r in rows if r.qc.reasons)
     headline = f"{plural(len(metrics), 'metric')} on {plural(len(rows), 'channel plane')}"
     headline += f"; {plural(blank, 'plane')} with blank values" if blank else ""
-    return Section("qc", "Image QC metrics", (), headline, intro, body)
+    return Section("qc", QC_TITLE, (), headline, intro, body)
 
 
 def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: PageInputs) -> str:
@@ -159,9 +166,9 @@ def masks_section(inputs: PageInputs) -> Section:
     """Return "Masks": recorded masks, their validation state, refusals and relationships."""
     masks = inputs.masks
     intro = (
-        "The masks the run recorded and what the mask step checked: that each file holds the "
-        "declared representation (binary, instances or parent labels). This is a check of the "
-        "representation and structure, not of segmentation accuracy."
+        "The masks the run recorded and what the mask step checked: that each file opens and "
+        "holds what was declared (outlines with one number per cell, tissue or not, or parts "
+        "numbered by their cell). Whether the outlines fit the image is not checked."
     )
     if not masks.files:
         return Section("masks", "Masks", ("na",), "no mask recorded", intro, _note("No mask."))
@@ -198,7 +205,8 @@ def masks_section(inputs: PageInputs) -> Section:
     chips = (
         ("format",) if coverage == "full" and not refused else findings_chips(0, refused, coverage)
     )
-    headline = _checked_headline(len(masks.files), checked, refused, unchecked)
+    astray = len({i.path for i in inputs.follows.astray()})
+    headline = _checked_headline(len(masks.files), checked, refused, unchecked, astray)
     empty = mask_content_lines(masks)
     headline += f". {empty[0]}" if empty else ""
     return Section("masks", "Masks", chips, headline, intro, body)
@@ -225,7 +233,7 @@ def _missing_chunks(inputs: PageInputs) -> str:
 
 def _whole_objects(inputs: PageInputs) -> str:
     """Return the usual number of whole objects per image of each mask, or why none is known."""
-    body = "<h3>Whole objects per image</h3>"
+    body = "<h3>Outlines per image</h3>"
     if inputs.masks.relationships is None:
         return body + _note(OTHER_MASKS if inputs.masks.written_by_mask_step else NOT_YET)
     lines = objects_lines(inputs)
@@ -236,14 +244,15 @@ def _whole_objects(inputs: PageInputs) -> str:
     return body + (_note(how) if how else "")
 
 
-def _checked_headline(files: int, checked: int, refused: int, unchecked: int) -> str:
+def _checked_headline(files: int, checked: int, refused: int, unchecked: int, astray: int) -> str:
     """Return how many mask files were checked, and what that check does not say."""
     if not checked and not refused:
         return f"none of {plural(files, 'file')} checked yet"
-    parts = [f"{checked} of {plural(files, 'file')} checked and as declared in format"]
+    parts = [f"{checked} of {plural(files, 'file')} can be opened and hold what was declared"]
     parts += [f"{refused} refused"] if refused else []
     parts += [f"{unchecked} not checked yet"] if unchecked else []
-    return ", ".join(parts) + "; whether they fit the images was not checked"
+    text = ", ".join(parts) + "; whether the outlines fit the images was not checked"
+    return text + (f", but in {plural(astray, 'image')} they may not match" if astray else "")
 
 
 def _completeness(masks: MaskPage, images: set[str]) -> str:
@@ -292,7 +301,7 @@ def mask_content_lines(masks: MaskPage) -> list[str]:
     if masks.relationships is None:
         return []
     ids = {source: mask_id for mask_id, source, _ in masks.declared}
-    empty, outside = [], []
+    empty, outside, deep = [], [], counted_per_plane(masks.relationships)
     for pair in masks.relationships.relationships:
         if pair.relation == "same_objects" or not pair.direct:
             continue
@@ -306,12 +315,17 @@ def mask_content_lines(masks: MaskPage) -> list[str]:
             text = (
                 f"{parent} without any {child}: {none:,} of {parents:,} ({_share(none, parents)})"
             )
-            empty.append((-none / parents, text))
+            empty.append((-none / parents, text + _in_planes(deep, pair)))
         if e["outside_parents"]:
             n, of = e["outside_parents"], e["children"]
             text = f"{child} outside every {parent}: {n:,} of {of:,} ({_share(n, of)})"
-            outside.append((-n / of, text))
+            outside.append((-n / of, text + _in_planes(deep, pair)))
     return [text for _, text in sorted(empty)] + [text for _, text in sorted(outside)]
+
+
+def _in_planes(deep: Sequence[str], pair: PairRelation) -> str:
+    """Return how a pair's objects are counted when their masks have depth slices."""
+    return f"; {PER_PLANE}" if {pair.child, pair.parent} & set(deep) else ""
 
 
 def _share(n: int, of: int) -> str:
@@ -338,6 +352,7 @@ def _relationship_tables(masks: MaskPage) -> str:
             "or found false ones. Open a few images with their masks."
         )
     body += "<h4>Mask types (suggested kinds)</h4>" + table_html(types[0], types[1:])
+    body += _note(note) if (note := per_plane_note(report, ids)) else ""
     pairs = mask_relationship_rows(report)
     body += "<h4>Relationships found</h4>" + (
         table_html(pairs[0], pairs[1:])
@@ -367,16 +382,22 @@ def _relationship_tables(masks: MaskPage) -> str:
 def conditions_section(inputs: PageInputs, figures: object) -> Section:
     """Return "Conditions": a descriptive overview, the unit of each count named."""
     files = inputs.manifest.files
-    reference = {}
+    reference, names = {}, condition_names(inputs)
     if inputs.description is not None:
-        for condition in inputs.description.conditions.values():
-            reference[condition.source_folder] = condition.reference or ""
+        described = inputs.description.conditions
+        for condition in described.values():
+            other = described.get(condition.reference or "")
+            reference[condition.source_folder] = (
+                condition.reference or ""
+                if other is None
+                else names.get(other.source_folder, other.source_folder)
+            )
     rows = []
     for condition in sorted({f.labels[0] for f in files}):
         mine = [f for f in files if f.labels[0] == condition]
         rows.append(
             (
-                condition,
+                names.get(condition, condition),
                 reference.get(condition, ""),
                 len({f.labels[1] for f in mine}),
                 len({(f.labels[1], f.labels[2]) for f in mine}),
@@ -403,6 +424,12 @@ def conditions_section(inputs: PageInputs, figures: object) -> Section:
         "The biological repeat is the unit of replication: images and planes are observations "
         "within a repeat, and a condition with more images is not better replicated."
     )
+    if imaging := imaging_table(inputs, names):
+        body += "<h3>How each condition was imaged</h3>" + imaging
+        body += _note(
+            "Settings that differ between images, and the middle image's brightness. A difference "
+            "between conditions can come from the microscope, the staining or the condition."
+        )
     body += "<h3>Intensity of each repeat, by condition</h3>"
     left_out = left_out_note(inputs)
     body += _note(left_out) if left_out else ""

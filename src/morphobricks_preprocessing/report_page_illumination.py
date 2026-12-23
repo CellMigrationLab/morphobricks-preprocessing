@@ -8,9 +8,11 @@ run's own report only, so the page the mask step writes again shows the same car
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 
 from .illumination import FIELD
 from .illumination_text import (
+    LIMITS,
     MEANING,
     NOT_IN_RUN,
     NOTHING,
@@ -30,10 +32,33 @@ INTRO = (
 )
 
 
+NO_ROOM = "The picture was left out to keep the page within its size limit."
+
+
+def _light(inputs: PageInputs) -> Mapping | None:
+    light = None if inputs.run_report is None else inputs.run_report.get(FIELD)
+    return light if isinstance(light, Mapping) else None
+
+
+def has_light_pictures(inputs: PageInputs) -> bool:
+    """Return whether the card has pictures to leave out."""
+    light = _light(inputs)
+    return light is not None and any(entry.get("picture") for entry in light["groups"])
+
+
+def without_light_pictures(inputs: PageInputs) -> PageInputs:
+    """Return ``inputs`` without the card's pictures, for a page with no room for them."""
+    light = _light(inputs)
+    if light is None:
+        return inputs
+    groups = [{**e, "picture": None} if "picture" in e else e for e in light["groups"]]
+    return replace(inputs, run_report={**inputs.run_report, FIELD: {**light, "groups": groups}})
+
+
 def illumination_overview(inputs: PageInputs) -> tuple[str, str, str]:
     """Return ``(key, title, markup)`` of the card, as the page's other overview cards."""
-    light = None if inputs.run_report is None else inputs.run_report.get(FIELD)
-    body = _note(NOT_IN_RUN) if not isinstance(light, Mapping) else _body(light)
+    light = _light(inputs)
+    body = _note(NOT_IN_RUN) if light is None else _body(light)
     markup = f'<section class="card overview" id="{KEY}"><h2>{esc(TITLE)}</h2>{_note(INTRO)}{body}'
     return KEY, TITLE, markup + "</section>"
 
@@ -50,6 +75,8 @@ def _body(light: Mapping) -> str:
         body += f"<h3>{esc(told.title)}</h3>"
         if told.picture is not None:
             body += _picture(told.picture, told.group, told.picture_channel)
+        elif told.picture_channel:
+            body += _note(NO_ROOM)
         body += "".join(f"<p>{esc(sentence)}</p>" for sentence in told.sentences)
     if found:
         body += "".join(f"<p>{esc(sentence)}</p>" for sentence in MEANING)
@@ -60,6 +87,7 @@ def _body(light: Mapping) -> str:
     body += "".join(_note(line) for line in (*weak_limits(light), *not_assessed(light)))
     rows = [_row(entry) for entry in light["groups"] if "shadow" in entry]
     if rows:
+        body += "".join(_note(sentence) for sentence in LIMITS)
         heads = ("repeat", "channel", "images", "darkest corner / centre", "shadow: darker by",
                  "shadow: share of the image")  # fmt: skip
         body += table_html(heads, rows, numeric=(2, 3, 4, 5), where="discovery_report.json")
@@ -88,4 +116,10 @@ def _picture(picture: Mapping, group: str, channel: str) -> str:
     )
 
 
-__all__ = ["KEY", "TITLE", "illumination_overview"]
+__all__ = [
+    "KEY",
+    "TITLE",
+    "has_light_pictures",
+    "illumination_overview",
+    "without_light_pictures",
+]

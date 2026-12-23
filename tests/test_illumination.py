@@ -15,14 +15,23 @@ import numpy as np
 import pytest
 
 from described_tree import check_masks, run_described
-from morphobricks_preprocessing import RunInputs, RunStoppedError, prefill_mapping
+from morphobricks_preprocessing import RunInputs, RunStoppedError, prefill_mapping, report_page
 from morphobricks_preprocessing import illumination as light
 from morphobricks_preprocessing.discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
 from morphobricks_preprocessing.illumination import FIELD, LightImage, TileMeans, illumination_data
-from morphobricks_preprocessing.illumination_text import NOT_IN_RUN, NOTHING, observations
+from morphobricks_preprocessing.illumination_text import (
+    EVERY_REPEAT,
+    LIMITS,
+    NOT_IN_RUN,
+    NOTHING,
+    ONE_REPEAT,
+    WHY,
+    observations,
+)
 from morphobricks_preprocessing.preview_render import png_pixels
 from morphobricks_preprocessing.report_kit import esc
-from morphobricks_preprocessing.report_page_illumination import illumination_overview
+from morphobricks_preprocessing.report_page import render_page
+from morphobricks_preprocessing.report_page_illumination import NO_ROOM, illumination_overview
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.run import resume
 from morphobricks_preprocessing.run.modes import RunMode
@@ -153,12 +162,28 @@ def test_black_colour_small_and_kept_stacks_say_why_they_are_not_assessed():
     black = np.zeros((SIDE, SIDE), np.uint16)
     assert reduced(black) is None
     dark = [replace(image, light={"A": None}) for image in group(FLAT, images=31)]
-    assert only(dark)["reason"] == light.FEW and only(dark)["images_used"] == 0
+    assert only(dark)["reason"] == light.NO_VALUES and only(dark)["images_used"] == 0
     even = np.full((SIDE, SIDE), 100, np.uint16)
     assert only([replace(i, light={"A": reduced(even)}) for i in dark])["reason"] == light.NO_LIGHT
     assert only(dark, colour=True)["reason"] == light.COLOUR
     assert only([replace(i, volume=True, light=None) for i in dark])["reason"] == light.VOLUME
     assert only([replace(i, size=(100, 900)) for i in dark])["reason"] == light.SMALL
+
+
+@pytest.mark.parametrize("border", [6, 13])
+def test_a_black_border_is_named_as_the_reason(border):
+    rng, images = np.random.default_rng(5), []
+    for image in group(FLAT, images=30):
+        pixels = picture(rng, 20, FLAT)
+        pixels[:border] = 0
+        images.append(replace(image, light={"A": reduced(pixels)}))
+    assert only(images)["reason"] == light.ZEROS
+
+
+def test_a_shadow_in_every_repeat_is_not_said_to_differ_between_them():
+    images = group(SHADOW, repeat="r1") + group(SHADOW, repeat="r2", seed=1)
+    for told in observations(illumination_data(images)):
+        assert EVERY_REPEAT in told.sentences and ONE_REPEAT not in told.sentences
 
 
 def test_each_repeat_channel_and_image_size_is_its_own_group():
@@ -277,6 +302,20 @@ def test_the_page_card_shows_the_finding_and_stays_after_the_mask_step(ran):
     assert card(out, root) == before
 
 
+def test_the_page_holds_the_card_and_leaves_its_picture_out_last(ran, monkeypatch):
+    root, out, _ = ran
+    page = (out / "report.html").read_text(encoding="utf-8")
+    assert page.count('id="light"') == 1
+    assert page.index('id="light"') < page.index('id="details"')
+    inputs = recorded_page_inputs(out, root, ((), (None, "")))
+    full = render_page(inputs, ())
+    assert not any(p.png for p in inputs.pictures.values()) and 'alt="Repeat r1' in full
+    monkeypatch.setattr(report_page, "NOTEBOOK_BYTES", len(full.encode()) - 1)
+    small = render_page(inputs, ())
+    assert 'alt="Repeat r1' not in small and NO_ROOM in small
+    assert len(small.encode()) < len(full.encode())
+
+
 def test_a_run_that_reuses_every_row_keeps_the_values(ran):
     root, out, _ = ran
     before = report(out)[FIELD]
@@ -365,5 +404,7 @@ def test_nothing_found_is_said_only_for_what_was_assessed():
     clean = SimpleNamespace(run_report={FIELD: illumination_data(group(FLAT))})
     few = SimpleNamespace(run_report={FIELD: illumination_data(group(FLAT, images=5))})
     assert esc(NOTHING) in illumination_overview(clean)[2]
+    assert esc(LIMITS[0]) in illumination_overview(clean)[2]
+    assert set(WHY) == light.REASONS
     assert esc(NOTHING) not in illumination_overview(few)[2]
     assert "fewer than 30 images" in illumination_overview(few)[2]
