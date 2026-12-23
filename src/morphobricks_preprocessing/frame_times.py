@@ -1,4 +1,4 @@
-"""The times of the frames an OME-TIFF records, and seconds per time unit (#749).
+"""The times of the frames and heights of the planes an OME-TIFF records (#749, #750).
 
 Kept apart from :mod:`.frame_intervals` so that :mod:`.physical_sizes` reads the frame times
 with the rest of the OME-XML without importing the axis rules.
@@ -10,6 +10,7 @@ import math
 import re
 from xml.etree.ElementTree import Element
 
+from .length_units import _SPACE_UNITS
 from .tiff_size_values import _TIME_UNITS
 
 SECONDS = {
@@ -47,37 +48,81 @@ def plane_steps(pixels: Element) -> tuple[float, float, float] | None:
     number in a known time unit (``DeltaTUnit``, seconds when left out). Fewer than two frames
     have no step.
     """
-    size = _integer(pixels.get("SizeT"))
-    if size is None:
+    found = _along(pixels, "T", "DeltaT")
+    if found is None:
         return None
-    times: dict[int, float] = {}
-    for plane in pixels:
-        if plane.tag.rsplit("}", 1)[-1] != "Plane" or "DeltaT" not in plane.attrib:
-            continue
-        channel, depth, frame = (_integer(plane.get(name)) for name in ("TheC", "TheZ", "TheT"))
-        if channel != 0 or depth != 0 or plane.get("TheT") is None:
-            continue  # the OME schema requires all three: a plane without one is not timed
-        if frame is None:
-            return None  # a frame number that is not an integer
-        factor = SECONDS.get(_TIME_UNITS.get(plane.get("DeltaTUnit", "s"), ""))
-        try:
-            value = float(plane.get("DeltaT"))
-        except ValueError:
+    seconds = []
+    for text, unit in found:
+        factor = SECONDS.get(_TIME_UNITS.get("s" if unit is None else unit, ""))
+        value = _number(text)
+        if factor is None or value is None or not math.isfinite(value * factor):
             return None
-        if factor is None or not math.isfinite(value * factor):
-            return None
-        if frame in times:
-            return None
-        times[frame] = value * factor
-    # SizeT is untrusted: compare counts and ranges, never build a list of SizeT items.
-    if size < 2 or len(times) != size or any(not 0 <= frame < size for frame in times):
+        seconds.append(value * factor)
+    steps = [b - a for a, b in zip(seconds, seconds[1:], strict=False)]
+    return _summary(steps, seconds)
+
+
+def plane_spacing(pixels: Element) -> tuple[float, float, float, str | None] | None:
+    """Return the shortest, mean and longest distance between planes from OME ``PositionZ``.
+
+    From the planes of the first channel and time point, in order of ``TheZ``, by the rules of
+    :func:`plane_steps`; the stage may move up or down, but only one way. The fourth value is
+    the unit as an OME-NGFF name, or None when it is no known length: OME's default unit is
+    ``reference frame``, whose size is not given, so such distances can be compared with each
+    other only. None when the planes' units differ.
+    """
+    found = _along(pixels, "Z", "PositionZ")
+    if found is None or len({unit for _, unit in found}) > 1:
         return None
-    ordered = [times[frame] for frame in sorted(times)]
-    steps = [b - a for a, b in zip(ordered, ordered[1:], strict=False)]
+    heights = [_number(text) for text, _ in found]
+    if None in heights:
+        return None
+    steps = [b - a for a, b in zip(heights, heights[1:], strict=False)]
+    if steps[0] < 0:
+        steps, heights = [-step for step in steps], [-height for height in heights]
+    summary = _summary(steps, heights)
+    return None if summary is None else (*summary, _SPACE_UNITS.get(found[0][1]))
+
+
+def _summary(steps: list[float], values: list[float]) -> tuple[float, float, float] | None:
+    """Return the shortest, mean and longest step; None unless every step is above zero."""
     if any(not step > 0 for step in steps):
         return None
-    found = min(steps), (ordered[-1] - ordered[0]) / len(steps), max(steps)
+    found = min(steps), (values[-1] - values[0]) / len(steps), max(steps)
     return found if all(math.isfinite(step) for step in found) else None
 
 
-__all__ = ["SECONDS", "plane_steps"]
+def _number(text: str) -> float | None:
+    """Return the finite number an XML attribute holds, else None."""
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def _along(pixels: Element, axis: str, name: str) -> list[tuple[str, str | None]] | None:
+    """Return the attribute ``name`` and its unit of every plane along ``axis`` (T or Z), in order.
+
+    Of the planes at 0 on the two other axes. None unless each of the axis's two or more
+    positions has exactly one.
+    """
+    size = _integer(pixels.get(f"Size{axis}"))
+    others = [f"The{other}" for other in "CZT" if other != axis]
+    found: dict[int, tuple[str, str | None]] = {}
+    for plane in pixels:
+        if plane.tag.rsplit("}", 1)[-1] != "Plane" or name not in plane.attrib:
+            continue
+        if any(_integer(plane.get(o)) != 0 for o in others) or plane.get(f"The{axis}") is None:
+            continue  # the OME schema requires all three: a plane without one is not used
+        index = _integer(plane.get(f"The{axis}"))
+        if index is None or index in found:
+            return None  # a number that is not an integer, or given twice
+        found[index] = plane.get(name), plane.get(f"{name}Unit")
+    # The size is untrusted: compare counts and ranges, never build a list of that many items.
+    if size is None or size < 2 or len(found) != size or any(not 0 <= i < size for i in found):
+        return None
+    return [found[index] for index in sorted(found)]
+
+
+__all__ = ["SECONDS", "plane_spacing", "plane_steps"]

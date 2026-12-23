@@ -53,7 +53,7 @@ from .consumer_step import consumer_recheck, with_consumer
 from .description_run import load_description, run_checks, unit_entries
 from .execution import execution_record, write_execution
 from .expected import expected_issues
-from .generation import staged_generation
+from .generation import ManifestIsFolderError, staged_generation
 from .lock import OutputLockedError, lock_issue, output_lock
 from .modes import RESTART, RunMode, run_mode
 from .newer_run import NewerRunRefused, newer_output_issues
@@ -74,6 +74,7 @@ from .reuse import (
     blocked_run_issues,
     earlier_report,
     earlier_run_changed_issue,
+    manifest_not_a_file_issues,
     read_previous,
     recorded_experiment_root,
     recorded_generation,
@@ -81,7 +82,7 @@ from .reuse import (
 from .rows import _pixel_issues, _range_issues, _row_order
 from .signal_step import signal_step
 from .staging import clear_staging
-from .state import RunOptions, RunState
+from .state import RunOptions, RunState, SourcesChangedError
 from .steps import (
     Checked,
     Reporting,
@@ -488,20 +489,19 @@ def _publish(
             write_execution(execution, sha256, staged)  # operational: not in the manifest
             changed = changed_since(rows.entries, pre.discovery.root)
             if changed:
-                raise _SourcesChangedError(changed)
+                raise SourcesChangedError(changed)
             # Every mask still the one whose header the run checked (issue #160).
             changed = [] if pre.masks is None else changed_masks(pre.masks, pre.discovery.root)
             if changed:
-                raise _SourcesChangedError(changed, masks=True)
+                raise SourcesChangedError(changed, masks=True)
             report = replace(_report(run, outcome, (intensity, identity)), status=WRITTEN)
             report = replace(report, manifest_sha256=sha256, data={**report.data, **told})
             write_report(report, staged)
             # The report page, from this generation only, before the final source check.
             checks, found = (intensity, identity), (records, rows.volumes)
             write_run_page(run, staged, report.to_dict(), checks, rows.qc, removes, *found)
-    except _SourcesChangedError as exc:
-        issue = (mask_changed_issue if exc.masks else changed_issue)(exc.paths, exc.compared)
-        run.checked.issues.append(issue)
+    except (SourcesChangedError, ManifestIsFolderError) as exc:
+        run.checked.issues.extend(_refused_commit(exc, output))
         return _stop(run, base, rows)
     clear_staging(output)
     logger.info(
@@ -554,29 +554,26 @@ def _final_content_check(
         if masks is not None:
             changed = changed_masks(masks, root)
             if changed:
-                raise _SourcesChangedError(changed, masks=True)
+                raise SourcesChangedError(changed, masks=True)
         if not settings.verify_content:
             return
         changed = content_changed(rows.entries.values(), root)
         if changed:
-            raise _SourcesChangedError(discard_rows(run.output, changed), "content")
+            raise SourcesChangedError(discard_rows(run.output, changed), "content")
         changed = [] if masks is None else content_changed_masks(masks, root, run.mask_content)
         if changed:
-            raise _SourcesChangedError(changed, "content", masks=True)
+            raise SourcesChangedError(changed, "content", masks=True)
 
     return check
 
 
-class _SourcesChangedError(Exception):
-    """Raised inside the publication when images or masks changed since the run checked them."""
-
-    def __init__(
-        self, paths: list[str], compared: str = "fingerprint", *, masks: bool = False
-    ) -> None:
-        super().__init__(", ".join(paths))
-        self.paths = paths
-        self.compared = compared  # a key of resume.CHANGE_TEXTS (mask_binding's for masks)
-        self.masks = masks
+def _refused_commit(
+    exc: SourcesChangedError | ManifestIsFolderError, output: Path
+) -> list[ValidationIssue]:
+    """Return why nothing was published: a changed image or mask, or a folder (#674)."""
+    if isinstance(exc, ManifestIsFolderError):
+        return manifest_not_a_file_issues(output, during=True)
+    return [(mask_changed_issue if exc.masks else changed_issue)(exc.paths, exc.compared)]
 
 
 def _folders(

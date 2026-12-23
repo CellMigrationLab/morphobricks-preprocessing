@@ -7,15 +7,20 @@ Readers now take the folder as an unreadable manifest (as a corrupt one: ``masks
 anything is written.
 """
 
+import os
+
 import pytest
 
 from described_tree import main_described
 from morphobricks_preprocessing import run_experiment
+from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.manifest import (
     MANIFEST_FILENAME,
     ManifestFormatError,
     read_manifest,
 )
+from morphobricks_preprocessing.run import pipeline
+from morphobricks_preprocessing.run.execution import read_execution
 from morphobricks_preprocessing.run.reuse import recorded_generation
 from morphobricks_preprocessing.run_inputs import RunInputs
 from morphobricks_preprocessing.testing import make_clean_run
@@ -102,3 +107,47 @@ def test_readers_raise_the_unreadable_manifest_error(clean):
     with pytest.raises(ManifestFormatError, match="it is a folder"):
         RunInputs.open(clean.output)
     assert recorded_generation(clean.output) not in ("", None)  # never equal to a SHA-256
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="this system has no named pipes")
+def test_a_named_pipe_at_the_manifest_is_refused_never_waited_on(clean, tmp_path, capsys):
+    """Reading a pipe nobody writes to blocks for ever (#674)."""
+    path = clean.output / MANIFEST_FILENAME
+    path.unlink()
+    os.mkfifo(path)
+    before = sorted(p.name for p in clean.output.iterdir())
+    assert main_described(_run(clean, tmp_path)) == 1
+    out = capsys.readouterr().out
+    assert "not a regular file, named run_manifest.json" in out
+    assert "Nothing was read or written" in out
+    assert sorted(p.name for p in clean.output.iterdir()) == before
+    with pytest.raises(ManifestFormatError, match="not a regular file"):
+        read_manifest(path)
+    assert recorded_generation(clean.output) not in ("", None)
+
+
+def test_a_folder_made_at_the_manifest_during_a_run_stops_the_publication(clean, monkeypatch):
+    """It appeared after the check, so the commit met it: ``IsADirectoryError`` before (#674)."""
+    path = clean.output / MANIFEST_FILENAME
+    path.unlink()
+    write = pipeline.write_run_page
+
+    def folder_appears(*args, **kwargs):
+        write(*args, **kwargs)
+        path.mkdir()
+        (path / "kept.txt").write_text("user data")
+
+    monkeypatch.setattr(pipeline, "write_run_page", folder_appears)
+    table = (clean.output / "plane_histograms.parquet").read_bytes()
+    result = run_experiment(clean.experiment, AxisMapping("YX", "YX"), output_folder=clean.output)
+    assert not result.written
+    issue = next(i for i in result.issues if i.is_error)
+    assert issue.code == "run_manifest_not_a_file" and "Nothing was published" in issue.message
+    assert (path / "kept.txt").read_text() == "user data"
+    assert (clean.output / "plane_histograms.parquet").read_bytes() == table
+    assert not (clean.output / ".publish").exists()
+
+
+def test_the_execution_record_of_a_folder_manifest_is_none(clean):
+    _replace_manifest(clean, "folder")
+    assert read_execution(clean.output) is None

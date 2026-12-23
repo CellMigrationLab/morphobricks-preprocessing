@@ -1,13 +1,16 @@
 """Mask IDs and representations a mask conversion accepts (moved from ``mask_conversion``).
 
 The helpers' names and the checks of an output mask ID (experiment-v1 section 3.2) and of a
-source's declared representation, before anything is read (Spec ADR 0005 BM12).
+source's declared representation, before anything is read (Spec ADR 0005 BM12); and the mask of
+one class.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
+
+import numpy as np
 
 from .description_identity import Identities, nfc
 from .description_report import Issues
@@ -17,6 +20,11 @@ if TYPE_CHECKING:
 
 BINARY_TO_INSTANCES = "binary_to_instances"
 CLASSES_TO_BINARY = "classes_to_binary"
+
+
+def class_mask(pixels: np.ndarray, value: int) -> np.ndarray:
+    """Return the ``uint8`` binary mask of one class value."""
+    return (pixels == value).view(np.uint8)
 
 
 def _check_representation(operation: str, mask_id: str, path: str, declared: Mask) -> None:

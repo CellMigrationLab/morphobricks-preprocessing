@@ -76,3 +76,14 @@ class RunState:
         if masks is None:
             return None
         return mask_manifest(masks, self.pre.discovery.root, self.mask_content)
+
+class SourcesChangedError(Exception):
+    """Raised inside the publication when images or masks changed since the run checked them."""
+
+    def __init__(
+        self, paths: list[str], compared: str = "fingerprint", *, masks: bool = False
+    ) -> None:
+        super().__init__(", ".join(paths))
+        self.paths = paths
+        self.compared = compared  # a key of resume.CHANGE_TEXTS (mask_binding's for masks)
+        self.masks = masks

@@ -100,6 +100,14 @@ class PublicationIncompleteError(RuntimeError):
     """
 
 
+class ManifestIsFolderError(OSError):
+    """Raised before the commit when a folder stands where the manifest goes (#674).
+
+    It appeared after the run checked the output folder. Nothing was published: the folder and
+    the earlier generation's other files are as they were.
+    """
+
+
 @contextmanager
 def staged_generation(
     output: Path, removes: Iterable[str] = (), before_commit: Callable[[], None] | None = None
@@ -183,6 +191,9 @@ def _commit(
             # the staged one (an identical rerun) must not make it look committed.
             _discard_refused(staged)
             raise
+    if (output / MANIFEST_FILENAME).is_dir():  # made during the run: it is never replaced (#674)
+        _discard_refused(staged)
+        raise ManifestIsFolderError((output / MANIFEST_FILENAME).as_posix())
     give_output_mode(staged / MANIFEST_FILENAME, output / MANIFEST_FILENAME)
     os.replace(staged / MANIFEST_FILENAME, output / MANIFEST_FILENAME)
     # The rename is durable only once the output folder's entries are on the disk.

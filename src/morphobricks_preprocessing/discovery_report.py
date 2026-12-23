@@ -1,22 +1,20 @@
 """The run report: what one run (or ``check``) found, checked and did (design v0.4 §4).
 
-The report is written on every run, including runs that stop, to
-``discovery_report.json`` and a readable text version, ``discovery_report.txt``, in the
-output folder. It has ``status`` (``"stopped"`` or ``"written"``) and the SHA-256 of the
-manifest it describes. It is for people: bricks never read it. A brick gets a stopped run's
-error issues from :meth:`.run_inputs.RunInputs.open` (``RunStoppedError``, issue #322), whose
+The report is written on every run, including runs that stop, to ``discovery_report.json`` and a
+readable text version, ``discovery_report.txt``, in the output folder. It has ``status``
+(``"stopped"`` or ``"written"``) and the SHA-256 of the manifest it describes. It is for people:
+bricks never read it. A brick gets a stopped run's error issues from
+:meth:`.run_inputs.RunInputs.open` (``RunStoppedError``, issue #322), whose
 :mod:`.run_inputs_stopped` is the one reader of the report for the bricks.
 
-It contains the experiment root (and whether it changed), the conditions, repeats and
-positions with image counts; the channels and their names; each image's axes with
-``axes_from`` and pixel sizes with their source (``header``, ``stated`` in
-``calibration.csv``, or ``pixels``) for each role known, or ``"uncalibrated"`` when none
-is; the calibration file; for a
-tree of named-axis copies, its conversion record and the folder the copies were made from;
-the design and image type; the mask types with paired, unpaired and ambiguous masks and
-the images without masks; every warning and error with its action; and what the mode reused,
-recomputed and replaced, and why. Nothing here checks anything: the issues are those the
-checks gave, with their own severities.
+It contains the experiment root (and whether it changed), the conditions, repeats and positions
+with image counts; the channels and their names; each image's axes with ``axes_from`` and pixel
+sizes with their source (``header``, ``stated`` in ``calibration.csv``, or ``pixels``) for each
+role known, or ``"uncalibrated"`` when none is; the calibration file; for a tree of named-axis
+copies, its conversion record and the folder the copies were made from; the design and image type;
+the mask types with paired, unpaired and ambiguous masks and the images without masks; every
+warning and error with its action; and what the mode reused, recomputed and replaced, and why.
+Nothing here checks anything: the issues are those the checks gave, with their own severities.
 """
 
 from __future__ import annotations
@@ -30,12 +28,12 @@ from typing import TYPE_CHECKING
 from .chunk_counts import MissingChunks
 from .description_unnamed import FIELD as UNNAMED_FIELD
 from .description_unnamed import listed_units, text_lines
-from .frame_intervals import FIELD as FRAME_FIELD
-from .frame_intervals import interval_data, interval_lines
+from .frame_intervals import interval_lines
 from .illumination_text import light_lines
 from .image_names import position_id
 from .recorded_sizes import HEADER, PIXELS, STATED, RecordedSize
 from .validation import ValidationIssue, plural
+from .z_steps import step_fields, z_step_lines
 
 if TYPE_CHECKING:
     from .axes import AxisReview
@@ -86,9 +84,10 @@ class RunOutcome:
     staged_discarded
         ``{file: why}`` for the staged rows of an interrupted run that were not reused.
     unreadable
-        ``{file: what failed}`` for each image whose pixels could not be read, in sorted order:
-        every failed plane, in the order the planes are read (Spec ADR 0003 HV3). The
-        ``unreadable_planes`` error names at most 20 per image; this is the whole list.
+        ``{file: what failed}`` for each image whose pixels could not be read, sorted: every
+        failed plane, as read (Spec ADR 0003 HV3); ``unreadable_planes`` names 20 per image.
+    older
+        The earlier versions that computed reused rows (:func:`.versions.older_rows`).
     """
 
     step: str = "run"
@@ -102,6 +101,7 @@ class RunOutcome:
     resumed: tuple[str, ...] = ()
     staged_discarded: Mapping[str, str] = field(default_factory=dict)
     unreadable: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    older: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -171,7 +171,7 @@ class DiscoveryReport:
         lines.extend(_folder_lines(data))
         lines.extend(_image_lines(data))
         lines.extend(f"  {line}" for line in left_out_lines(data))
-        lines.extend(interval_lines(data))
+        lines.extend([*interval_lines(data), *z_step_lines(data)])
         lines.extend(light_lines(data))
         lines.extend(_mask_lines(data))
         lines.extend(text_lines(data.get(UNNAMED_FIELD, ())))
@@ -238,9 +238,8 @@ def build_report(
         "image_type": image_type,
         "masks": _masks(pre),
     }
-    times = None if review is None else interval_data(pre, review.file_mappings)
-    if times is not None:  # only with a T role: other reports are unchanged (#749)
-        data[FRAME_FIELD] = times
+    if review is not None:  # only with frames or a stack: others are unchanged (#749, #750)
+        data |= step_fields(pre, review.file_mappings)
     if unit_records is not None:
         data[UNNAMED_FIELD] = [
             {k: v for k, v in unit.items() if k != "image_type_header_verified"}
@@ -560,6 +559,8 @@ def _outcome_lines(outcome: RunOutcome) -> list[str]:
         f"recomputed: {plural(len(outcome.recomputed), 'image')}; "
         f"removed: {plural(len(outcome.removed), 'image')}"
     ]
+    by = "  Reused rows computed by an earlier version:"
+    lines.extend(f"{by} {name} {found}" for name, found in outcome.older.items())
     reasons = Counter(outcome.recomputed.values())
     lines.extend(f"  {count} recomputed: {reason}" for reason, count in reasons.most_common())
     if outcome.resumed:
@@ -573,10 +574,9 @@ def _outcome_lines(outcome: RunOutcome) -> list[str]:
         for why, count in discarded.most_common()
     )
     lines.extend(f"  {name}: {what}" for name, what in sorted(outcome.replaced.items()))
-    for change in outcome.changes:
-        lines.append(
-            f"  Changed {change.name}: {change.recorded} -> {change.given} ({change.effect})"
-        )
+    lines.extend(
+        f"  Changed {c.name}: {c.recorded} -> {c.given} ({c.effect})" for c in outcome.changes
+    )
     for rel, texts in outcome.unreadable.items():
         lines.append(f"  Unreadable: {plural(len(texts), 'failure')} in {rel}")
         lines.extend(f"    {text}" for text in texts)
