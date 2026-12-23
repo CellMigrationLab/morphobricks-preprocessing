@@ -17,14 +17,14 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from statistics import fmean, median
 
 from morphobricks_normalization.repeat_comparison import RepeatComparison
 
 from .intensity import IntensityReport
 from .report_kit import esc, tabs_html
-from .report_page_findings import SharedShift, StandOut, recorded_value
+from .report_page_findings import NEAR_ZERO, SharedShift, StandOut, near_zero, recorded_value
 from .report_page_model import PageInputs
 from .report_page_plots import Point, allocate
 from .report_page_repeats import MEDIAN, fold_text, limit_text, measure_name
@@ -301,12 +301,17 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
 
 
 def image_map(
-    inputs: PageInputs, intensity: IntensityReport, measured: Mapping[str, str], first: str | None
+    inputs: PageInputs,
+    intensity: IntensityReport,
+    measured: Mapping[str, str],
+    first: str | None,
+    flagged: Collection[str] = (),
 ) -> str:
     """Return one square per image and channel, against the middle image of its condition.
 
     ``measured`` gives the measurement of each channel (the median when absent), the one its
-    repeats differ in; ``first`` is the channel shown first.
+    repeats differ in; ``first`` is the channel shown first; ``flagged`` are the images the page
+    counts as flagged, framed in every channel, so that the map and the table say the same.
     """
     channels = list(intensity.channel_ids)
     if len(channels) * len(intensity.summaries) > MAX_SQUARES:
@@ -320,16 +325,43 @@ def image_map(
         '<p class="plot-key"><span>dimmer '
         + "".join(f'<i class="swatch d{i}"></i>' for i in range(7))
         + " brighter than the middle image of its condition (ends: 2.4× or more)</span><span>"
-        '<i class="swatch d3 named"></i>flagged by an image check</span></p>'
+        f'<i class="swatch d3 named"></i>flagged: {plural(len(set(flagged)), "image")}, as in the '
+        "table at the top</span></p>"
     )
-    panels = [(c, key + _one_map(inputs, intensity, c, measured.get(c, MEDIAN))) for c in channels]
+    panels = [
+        (c, key + _one_map(inputs, intensity, (c, measured.get(c, MEDIAN)), flagged))
+        for c in channels
+    ]
     return tabs_html("image-map", panels, "Channels")
 
 
-def _one_map(inputs: PageInputs, intensity: IntensityReport, channel: str, statistic: str) -> str:
-    """Return one channel's map: a row per condition, a block per repeat."""
+def _square(value: float | None, centre: float | None, few: bool) -> tuple[str, str]:
+    """Return the class of an image's square and its text, ``{}`` in place of what was measured.
+
+    ``centre`` is the middle value of its condition; ``few`` when both are a few grey levels.
+    """
+    if value is None:
+        return "blank", "no value: {}"
+    if value <= 0 or centre is None:
+        return "blank", f"{{}} {number(value)}"
+    if few:
+        return "blank", f"{{}} {number(value)}: too few grey levels to compare"
+    change = math.log2(value / centre)
+    step = max(-3, min(3, round(change / 0.5))) + 3
+    return f"d{step}", f"{{}} {number(value)}: {2**change:.2f}× its condition's middle"
+
+
+def _one_map(
+    inputs: PageInputs,
+    intensity: IntensityReport,
+    shown: tuple[str, str],
+    flagged: Collection[str],
+) -> str:
+    """Return the map of one channel and measurement: a row per condition, a block per repeat."""
+    channel, statistic = shown
     rows: dict[str, dict[str, list[tuple[str, float | None]]]] = {}
     groups: dict[tuple[str, str], list[tuple[str, float | None]]] = {}
+    summaries = {s.source_relative_path: s for s in intensity.summaries}
     for s in intensity.summaries:
         groups.setdefault((s.condition, s.biological_repeat), []).append(
             (s.source_relative_path, recorded_value(s, channel, statistic))
@@ -342,7 +374,7 @@ def _one_map(inputs: PageInputs, intensity: IntensityReport, channel: str, stati
     block = max(per * 17 + 18, 16 + _LETTER * max(map(len, names.values())))
     left = 18 + _LETTER * max(map(len, rows))
     body = [_text(left + i * block, 12, names[r], "start") for i, r in enumerate(repeats)]
-    flagged, measure, y = intensity.flagged_images(channel), measure_name(statistic), 22
+    measure, y, plain = measure_name(statistic), 22, 0
     for condition, found in rows.items():
         values = [v for members in found.values() for _, v in members if v is not None and v > 0]
         centre, deep = median(values) if values else None, 1
@@ -353,29 +385,25 @@ def _one_map(inputs: PageInputs, intensity: IntensityReport, channel: str, stati
                 deep = max(deep, i // per + 1)
                 at = f'x="{start + i % per * 17:.1f}" y="{y + i // per * 17}"'
                 box = f'{at} width="15" height="15" rx="3"'
-                where = f"{condition}, {repeat}"
-                if value is None or value <= 0 or centre is None:
-                    text = (
-                        f"no {channel} value"
-                        if value is None
-                        else f"{channel} {measure} {number(value)}"
-                    )
-                    body.append(f'<rect class="blank" {box}{_tip(_short(path), where, text)}/>')
-                    continue
-                change = math.log2(value / centre)
-                step = max(-3, min(3, round(change / 0.5))) + 3
-                text = (
-                    f"{channel} {measure} {number(value)}: {2**change:.2f}× its condition's middle"
-                )
-                named = path in flagged
-                tip = _tip(_short(path), where, text, "flagged by an image check" if named else "")
-                body.append(f'<rect class="d{step}{" named" if named else ""}" {box}{tip}/>')
+                where, named = f"{condition}, {repeat}", path in flagged
+                frame, why = (" named", "flagged by a check") if named else ("", "")
+                few = None not in (value, centre) and near_zero(summaries[path], value, centre)
+                few = few and value > 0
+                kind, said = _square(value, centre, few)
+                plain += few
+                tip = _tip(_short(path), where, said.replace("{}", f"{channel} {measure}"), why)
+                body.append(f'<rect class="{kind}{frame}" {box}{tip}/>')
         y += deep * 17 + 8
     counts = Counter(len(g) for g in groups.values())
     plot = _svg(
         left + len(repeats) * block, y, body, f"{channel}: every image against its condition"
     )
     each = f" {next(iter(counts))} per repeat." if len(counts) == 1 else ""
+    if plain:
+        each += (
+            f" No colour for {plural(plain, 'image')}: under {NEAR_ZERO} grey levels, like the "
+            "middle of the condition, a ratio says nothing."
+        )
     return f'{plot}<p class="figure-legend">{esc(f"{channel}: {measure} of each image.{each}")}</p>'
 
 

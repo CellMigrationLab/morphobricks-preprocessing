@@ -150,7 +150,7 @@ def test_the_other_masks_of_a_named_image_are_to_be_checked_too(inputs):
     files = tuple(replace(f, mask_id="Cells") for f in inputs.masks.files)
     masks = replace(inputs.masks, files=(*inputs.masks.files, *files))
     (card,) = astray_card(replace(inputs, masks=masks), [])
-    assert card.steps[-1].startswith("Check the other masks of this image too")
+    assert "Doubt every mask of this image, also Cells" in card.found
 
 
 def test_most_images_are_read_in_the_channel_of_their_mask_only(run, inputs, monkeypatch):
@@ -276,8 +276,8 @@ def test_the_first_card_has_a_row_for_each_condition(run, inputs):
     assert f"in the order of the file (as Fiji shows them): 1 {ids[0]}, 2 {ids[1]}" in card
     rows = re.findall(r"<tr>(.*?)</tr>", card.split("<tbody>")[1])
     assert [re.findall(r"<td[^>]*>(.*?)</td>", r) for r in rows] == [
-        ["ctrl", "2", "2", "12", "0"],
-        ["drug", "2", "2", "12", "0"],
+        ["ctrl", "2", "2", "12", "0", "-"],
+        ["drug", "2", "2", "12", "0", "the masks of 1 image may be wrong"],
     ]
     assert "no image flagged; 1 image whose outlines may not match" in card
     assert text(run[2]).index("The experiment") < text(run[2]).index("What was checked")

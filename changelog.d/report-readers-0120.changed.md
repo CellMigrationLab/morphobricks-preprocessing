@@ -1,0 +1,5 @@
+- The report page lists more of what can mislead an analysis: uneven light and fixed shadows, conditions in which many cells may have no outline, many cells without a nucleus, and time points without an outline each have a card near the top.
+- When one mask of an image matches no channel, the page doubts all masks of that image: none is shown as a good example, and the row of its condition says so.
+- "Flagged" means the same on the map of the images and in the table at the top, and images with values of only a few grey levels have no colour.
+- A background that differs much between conditions is named in "Imaged differently between conditions".
+- The report page says that cells and images can be compared between conditions as an exploration, and that a difference can be called reproducible only with at least 3 biological repeats per condition.

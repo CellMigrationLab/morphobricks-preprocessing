@@ -33,7 +33,10 @@ def _file(path, z=1, t=1, shape=(8, 9), step=None, kind="plane"):
     )
 
 
-def _inputs(files, intensity="given", relationships=None, declared=()):
+NO_VALUES = Fake(summaries=())
+
+
+def _inputs(files, intensity=NO_VALUES, relationships=None, declared=()):
     return Fake(
         manifest=Fake(files=files),
         findings=Fake(intensity=intensity),
@@ -43,6 +46,34 @@ def _inputs(files, intensity="given", relationships=None, declared=()):
         repeat_names={},
         masks=Fake(relationships=relationships, declared=declared),
     )
+
+
+def _levels(low, high):
+    """Six images per condition with these backgrounds and brightest pixels, in one channel."""
+    return Fake(
+        settings=Fake(min_images=5),
+        summaries=tuple(
+            Fake(source_relative_path=f"{c}/{i}.tif", condition=c, channels=("DNA",),
+                 dtype="uint16", p_low=(low[c] + i,), median=(low[c] + i,), p_high=(high[c] + i,),
+                 usable=(True,))
+            for c in low for i in range(6)
+        ),
+    )  # fmt: skip
+
+
+def test_a_background_that_differs_between_conditions_is_imaged_differently():
+    files = [_file(f"{c}/{i}.tif") for c in "ab" for i in range(6)]
+
+    def said(low, high):
+        levels = _levels(dict(zip("ab", low, strict=True)), dict(zip("ab", high, strict=True)))
+        return " ".join(setting_facts(_inputs(files, intensity=levels)))
+
+    found = said((100, 300), (1000, 4000))
+    assert found.startswith("Imaged") and "Background of DNA (darkest pixels): a 102" in found
+    assert "b 302" in found and "its brightest pixels: a 1,002, b 4,002" in found
+    assert said((100, 140), (1000, 1000)) == ""  # under 1.5-fold
+    assert said((100, 100), (1000, 4000)) == ""  # brightness alone can be the condition
+    assert said((1, 5), (1000, 1000)) == ""  # a few grey levels
 
 
 def test_time_points_are_known_by_name_only_from_three_files_of_one_recording():

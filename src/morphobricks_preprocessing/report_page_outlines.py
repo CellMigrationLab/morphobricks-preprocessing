@@ -1,0 +1,330 @@
+"""What the report page says of outlines that may be missing or wrong (design section 3b).
+
+Everything comes from what the run and the mask step already measured; nothing is segmented:
+
+- :func:`missing_outlines`: conditions in which the bright part of a stain covers much more of the
+  image than the outlines that follow that stain, although it does not in another condition;
+- :func:`alone_card`: outlines without a partner, such as cells without a nucleus, when they are a
+  large share in a condition;
+- :func:`empty_times_card`: the time points of a movie without any outline;
+- :func:`doubtful_images`: the images of which one mask matches no channel: all their masks are
+  then in doubt.
+
+An observation to look at, never a warning of the run. Pure: no file is read.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from statistics import median
+
+from .image_type import RGB
+from .manifest_volume import VOLUME
+from .mask_follow import FOLLOWS, WITHIN
+from .mask_text import counted_per_plane
+from .report_kit import esc, table_html
+from .report_page_design import condition_text, named
+from .report_page_listed import LISTED_FOLD
+from .report_page_model import Action, PageInputs
+from .report_page_saturation import percent
+from .validation import plural
+from .whole_objects import ImagePartners
+
+LARGE_SHARE = 0.2
+"""From this share of a condition's outlines on, those without a partner have a card."""
+WORST = 10
+"""Images named in the table of outlines without a partner at most."""
+
+
+def doubtful_images(inputs: PageInputs) -> set[str]:
+    """Return the images of which a mask matches no channel (:mod:`.mask_follow`)."""
+    return {i.path for i in inputs.follows.astray()}
+
+
+# Cells that may have no outline ---------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Missing:
+    """One mask whose outlines may be missing: how much more of the image its stain covers.
+
+    ``ratios`` is, by condition, the bright area of ``channel`` over the outlined area in the
+    middle image; ``conditions`` those where outlines may be missing.
+    """
+
+    mask: str
+    channel: str
+    ratios: Mapping[str, float]
+    conditions: tuple[str, ...]
+
+
+def missing_outlines(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
+    """Return the ``masks`` whose outlines may be missing in some conditions, more than in others.
+
+    The bright area is the image QC's ``foreground_fraction`` of the channel the mask follows
+    best, the outlined area what :mod:`.mask_follow` measured. A condition is named when the first
+    is :data:`.report_page_listed.LISTED_FOLD` times the second or more, and as many times what it
+    is in the lowest condition, where it is under that limit: there the outlines do cover the
+    stain. Conditions with fewer images than the image check needs are not compared.
+    """
+    intensity = inputs.findings.intensity
+    if intensity is None or inputs.manifest.image_type == RGB:
+        return []
+    bright = {(r.relative_path, r.identity[-1]): r.qc.foreground_fraction
+              for r in inputs.qc_rows or ()}  # fmt: skip
+    doubtful, conditions = doubtful_images(inputs), _whole_planes(inputs)
+    found = []
+    for mask in masks:
+        channel = next((c for c, _ in inputs.follows.channels(mask)), "")
+        ratios: dict[str, list[float]] = {}
+        for image in inputs.follows.of(mask):
+            area, contrast = bright.get((image.path, channel)), image.channels.get(channel)
+            if image.path not in conditions or image.path in doubtful or area is None:
+                continue
+            if contrast is not None and contrast.value >= FOLLOWS and image.covered > 0:
+                ratios.setdefault(conditions[image.path], []).append(area / image.covered)
+        least = intensity.settings.min_images
+        middle = {c: median(r) for c, r in sorted(ratios.items()) if len(r) >= least}
+        low = min(middle.values(), default=LISTED_FOLD)
+        if low < LISTED_FOLD:
+            most = tuple(c for c, r in middle.items() if r >= LISTED_FOLD * max(1.0, low))
+            found += [Missing(mask, channel, middle, most)] if most else []
+    return found
+
+
+def _whole_planes(inputs: PageInputs) -> dict[str, str]:
+    """Return the condition of each image whose two areas are of the same pixels.
+
+    Not a movie or a stack (one plane of them is compared), nor a plane larger than the part read.
+    """
+    found = {}
+    for f in inputs.manifest.files:
+        single = f.image_kind != VOLUME and f.plane_count == 1
+        if single and f.shape is not None and f.roles is not None:
+            if all(n <= WITHIN for n, role in zip(f.shape, f.roles, strict=True) if role in "YX"):
+                found[f.relative_path] = f.labels[0]
+    return found
+
+
+def missing_title(found: Sequence[Missing]) -> str:
+    """Return the title of the card on ``found``."""
+    masks = " and ".join(m.mask for m in found)
+    return f"Many {masks} may have no outline in {named(_conditions(found))}"
+
+
+def missing_text(found: Sequence[Missing]) -> str:
+    """Return what ``found`` does to the numbers of the page."""
+    where = named(_conditions(found))
+    return (
+        f"In {where}, the bright stain covers much more of the image than the outlines do; in "
+        "another condition it does not. The number of outlines per image can then be too low in "
+        f"{where}, and a difference between conditions can come from the segmentation. Cells "
+        "without an outline are not measured either, and they can be the unusual ones."
+    )
+
+
+def missing_table(found: Sequence[Missing]) -> str:
+    """Return the measured ratios of ``found``, one row per condition."""
+    conditions = sorted({c for m in found for c in m.ratios})
+    rows = [
+        (condition_text(c), *(f"{m.ratios[c]:.1f}" if c in m.ratios else "-" for m in found))
+        for c in conditions
+    ]
+    headers = ("condition", *(f"{m.mask}, on {m.channel}" for m in found))
+    return (
+        "<h3>Bright area divided by outlined area, in the middle image</h3>"
+        + table_html(headers, rows, numeric=range(1, len(headers)))
+        + '<p class="note">About 1: the outlines cover the stain. The bright area is the part of '
+        "the image above its own threshold (foreground_fraction in image_qc.csv).</p>"
+    )
+
+
+def missing_steps(found: Sequence[Missing]) -> tuple[str, ...]:
+    """Return what to do about ``found``."""
+    return (
+        f"Open a few images of {named(_conditions(found))} with their masks, and a few of the "
+        "other conditions: are there cells without an outline?",
+        "If cells were missed, correct the segmentation before you count or measure.",
+        "If every cell has its outline, something else is bright (debris, haze, another "
+        "structure): keep the masks.",
+    )
+
+
+def _conditions(found: Sequence[Missing]) -> list[str]:
+    return sorted({c for m in found for c in m.conditions})
+
+
+# Outlines without a partner -------------------------------------------------------------------
+
+
+def _share(counts: Sequence[ImagePartners]) -> tuple[int, int, float]:
+    """Return the outlines without a partner, all of them, and the share."""
+    alone, every = sum(c.alone for c in counts), sum(c.parents for c in counts)
+    return alone, every, alone / every if every else 0.0
+
+
+def alone_card(inputs: PageInputs) -> list[Action]:
+    """Return a card per pair of masks with many outlines without a partner; none without any.
+
+    Only for a pair whose outlines usually hold one of the other, as a cell holds one nucleus:
+    a nucleus can hold no or several nucleoli. Not for masks with depth slices, whose objects are
+    counted in each slice.
+    """
+    report = inputs.masks.relationships
+    if report is None:
+        return []
+    ids = {source: mask_id for mask_id, source, _ in inputs.masks.declared}
+    conditions = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
+    deep, cards = counted_per_plane(report), []
+    for pair in report.relationships:
+        if pair.relation != "inside" or not pair.direct or {pair.child, pair.parent} & set(deep):
+            continue
+        one = pair.evidence["parents_with_1_child"]
+        more = sum(pair.evidence[f"parents_with_{n}"] for n in _SEVERAL)
+        mine = [p for p in report.partners
+                if (p.child, p.parent) == (pair.child, pair.parent) and p.image in conditions
+                and p.parents]  # fmt: skip
+        by_condition: dict[str, list[ImagePartners]] = {}
+        for p in mine:
+            by_condition.setdefault(conditions[p.image], []).append(p)
+        shares = {c: _share(counts) for c, counts in sorted(by_condition.items())}
+        if one >= more and any(share >= LARGE_SHARE for *_, share in shares.values()):
+            names = ids.get(pair.parent, pair.parent), ids.get(pair.child, pair.child)
+            cards.append(_alone(names, mine, shares, conditions))
+    return cards
+
+
+_SEVERAL = ("2_children", "3_or_more_children")
+
+
+def _alone(
+    names: tuple[str, str],
+    counts: Sequence[ImagePartners],
+    shares: Mapping[str, tuple[int, int, float]],
+    conditions: Mapping[str, str],
+) -> Action:
+    """Return the card of one pair: ``names`` are the outer and the inner mask."""
+    outer, inner = names
+    alone, every, share = _share(counts)
+    each = ", ".join(f"{condition_text(c)} {percent(s)}" for c, (*_, s) in shares.items())
+    worst = sorted(counts, key=lambda p: (-p.alone / p.parents, -p.alone, p.image))
+    rows = [
+        (p.image, condition_text(conditions[p.image]), p.alone, p.parents,
+         percent(p.alone / p.parents))
+        for p in worst[:WORST] if p.alone
+    ]  # fmt: skip
+    headers = ("image", "condition", f"{outer} without {inner}", f"all {outer}", "share")
+    table = table_html(headers, rows, numeric=(2, 3, 4))
+    return Action(
+        "check",
+        f"{outer} without any {inner}: {alone:,} of {every:,} outlines ({percent(share)})",
+        f"By condition: {each}. Such outlines can be small pieces left by the segmentation, or "
+        f"objects whose {inner} outline was missed. They are counted in the {outer} per image at "
+        "the top, and measured like the others.",
+        (
+            "Open the first images of the table with both masks: small pieces, or real cells?",
+            "If they are small pieces, remove them or segment again, then run preprocessing and "
+            "the mask step again.",
+            f"If they are real, correct the {inner} masks, or keep them if nothing is wrong (for "
+            "example when the other outline lies outside the plane).",
+        ),
+        f"<h3>The images with the largest share</h3>{table}",
+        ("masks",),
+    )
+
+
+# Time points without an outline ---------------------------------------------------------------
+
+
+def _spans(numbers: Sequence[int]) -> str:
+    """Return increasing numbers as text, consecutive ones as a span: ``1 to 4, 9``."""
+    spans: list[list[int]] = []
+    for n in numbers:
+        if spans and n == spans[-1][-1] + 1:
+            spans[-1] = [spans[-1][0], n]
+        else:
+            spans.append([n])
+    return ", ".join(" to ".join(map(str, s)) for s in spans)
+
+
+def empty_times_card(inputs: PageInputs) -> list[Action]:
+    """Return the card on time points without any outline; none without one.
+
+    A mask without an outline at any time point of any image has a card of its own.
+    """
+    report = inputs.masks.relationships
+    if report is None:
+        return []
+    movies = {f.relative_path for f in inputs.manifest.files if f.t_count > 1}
+    titles, lines = [], []
+    for name, source, _ in inputs.masks.declared:
+        numbers = {
+            o.image: o.volume or tuple(p.objects for p in o.planes or ())
+            for o in report.objects
+            if o.mask_type == source and o.image in movies
+        }
+        empty = {path: [t for t, n in enumerate(found, 1) if not n]
+                 for path, found in sorted(numbers.items())}  # fmt: skip
+        none, every = sum(map(len, empty.values())), sum(map(len, numbers.values()))
+        if 0 < none < every:
+            titles.append(f"{name} in {none:,} of {plural(every, 'time point')}")
+            lines += [f"{name}, {path}: time points {_spans(t)}" for path, t in empty.items() if t]
+    if not titles:
+        return []
+    listed = "".join(f"<li>{esc(line)}</li>" for line in lines)
+    body = f"<ul>{listed}</ul>"
+    if len(lines) > WORST:
+        body = f"<details><summary>All {len(lines)} movies</summary>{body}</details>"
+    return [
+        Action(
+            "check",
+            f"No outline at some time points: {'; '.join(titles)}",
+            "Nothing can be counted or measured at these time points. The number of outlines per "
+            "image at the top is the middle value over all time points, so it does not show them.",
+            (
+                "Open the movie with its mask at these time points: are there cells?",
+                "If there are, segment again, then run preprocessing and the mask step again. "
+                "Look at the outlines of the other time points too.",
+                "If there are none, keep the masks.",
+            ),
+            body,
+            ("masks",),
+        )
+    ]
+
+
+# The table of the first card ------------------------------------------------------------------
+
+
+def row_marks(inputs: PageInputs, masks: Iterable[str]) -> dict[str, str]:
+    """Return what to check in a condition's row of numbers, by condition; empty without any."""
+    conditions = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
+    marks: dict[str, list[str]] = {}
+    found = missing_outlines(inputs, masks)
+    for condition in _conditions(found):
+        mine = " and ".join(m.mask for m in found if condition in m.conditions)
+        marks[condition] = [f"many {mine} may have no outline"]
+    doubtful: dict[str, int] = {}
+    for path in doubtful_images(inputs) & set(conditions):
+        doubtful[conditions[path]] = doubtful.get(conditions[path], 0) + 1
+    for condition, count in doubtful.items():
+        marks.setdefault(condition, []).append(
+            f"the masks of {plural(count, 'image')} may be wrong"
+        )
+    return {condition: "; ".join(said) for condition, said in marks.items()}
+
+
+__all__ = [
+    "LARGE_SHARE",
+    "Missing",
+    "alone_card",
+    "doubtful_images",
+    "empty_times_card",
+    "missing_outlines",
+    "missing_steps",
+    "missing_table",
+    "missing_text",
+    "missing_title",
+    "row_marks",
+]

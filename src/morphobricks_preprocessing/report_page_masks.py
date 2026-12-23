@@ -21,6 +21,8 @@ from .report_page_mask_shots import (
     COLOURS,
     CONTRAST,
     DECLARED,
+    DOUBTED,
+    IN_DOUBT,
     LEAST,
     NONE_FOLLOWED,
     MaskShot,
@@ -64,6 +66,7 @@ _MASK_STATES = (  # state, changed, kind, title, steps
 _WHY = {
     LEAST: "the image these outlines follow least",
     NONE_FOLLOWED: "no channel clearly differs inside these outlines",
+    DOUBTED: "in doubt: another mask of this image does not match it",
 }
 
 
@@ -129,14 +132,18 @@ def _astray_line(inputs: PageInputs, image: ImageFollow, astray: set[str]) -> st
     )
 
 
-def _other_masks(inputs: PageInputs, found: Sequence[ImageFollow]) -> list[str]:
-    """Return the advice to check the images' masks that are not named; none without any."""
+def _other_masks(inputs: PageInputs, found: Sequence[ImageFollow]) -> str:
+    """Return the sentence that doubts the images' other masks too; empty without any."""
     named_here = {(i.mask_id, i.path) for i in found}
     paths = {i.path for i in found}
-    if not any(path in paths and (m, path) not in named_here for m, path in mask_files(inputs)):
-        return []
+    others = {m for m, path in mask_files(inputs) if path in paths and (m, path) not in named_here}
+    if not others:
+        return ""
     which = "this image" if len(paths) == 1 else "these images"
-    return [f"Check the other masks of {which} too: a wrong one can be missed here."]
+    return (
+        f" Doubt every mask of {which}, also {named(sorted(others))}: they can be wrong in the "
+        "same way without being named here."
+    )
 
 
 def _pictures(inputs: PageInputs, shots: Sequence[MaskShot]) -> str:
@@ -144,12 +151,10 @@ def _pictures(inputs: PageInputs, shots: Sequence[MaskShot]) -> str:
     found = []
     for m in shots:
         shown = ", in colour" if len(m.shot.channels) > 1 else f" on {m.shot.channels[0]}"
-        part = "the middle, closer" if m.shot.centre and m.shot.masks[0].region else ""
+        part = "closer" if m.shot.centre and m.shot.masks[0].region else ""
         note = " · ".join(p for p in (f"{m.mask_id}{shown}", part, _WHY.get(m.why, "")) if p)
         picture = inputs.pictures.get(m.shot.key)
-        found.append(
-            picture_html(picture, condition_text(m.condition), note, m.why == NONE_FOLLOWED)
-        )
+        found.append(picture_html(picture, condition_text(m.condition), note, m.why in IN_DOUBT))
     return "".join(found)
 
 
@@ -164,7 +169,7 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
     lines = [
         _astray_line(inputs, i, {f.path for f in found if f.mask_id == i.mask_id}) for i in found
     ]
-    pictures = _pictures(inputs, [m for m in shots if m.why == NONE_FOLLOWED])
+    pictures = _pictures(inputs, [m for m in shots if m.why in IN_DOUBT])
     body = messages_html(lines, inputs.roots)
     if pictures:
         body += f'<div class="pictures large">{pictures}</div>'
@@ -181,7 +186,7 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
             "brighter or dimmer inside the outlines than outside. In most other images one is. "
             "This is expected where the stain is absent, such as in a negative control or a "
             "knock-out. Otherwise the mask file may belong to another image, or be shifted or "
-            "turned; or most cells may have no outline.",
+            f"turned; or most cells may have no outline.{_other_masks(inputs, found)}",
             (
                 "Open the image with its mask: do the outlines lie on the cells, and do most cells "
                 "have one?",
@@ -190,7 +195,6 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
                 "If they lie on the cells but many cells have none, count no cells in this image.",
                 "If the outlines are right, for example where the stain is absent or failed, keep "
                 "the mask.",
-                *_other_masks(inputs, found),
             ),
             body,
             ("masks",),
@@ -331,7 +335,7 @@ def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
     found = astray + _mask_states(inputs) + _empty_card(inputs)
     body = ""
     for mask in dict.fromkeys(m.mask_id for m in shots):
-        mine = [m for m in shots if m.mask_id == mask and m.why != NONE_FOLLOWED]
+        mine = [m for m in shots if m.mask_id == mask and m.why not in IN_DOUBT]
         mine.sort(key=lambda m: m.why == LEAST)
         if pictures := _pictures(inputs, mine):
             body += f"<h3>{esc(mask)}</h3><p>{esc(_choice(inputs, mask, mine))}</p>"
