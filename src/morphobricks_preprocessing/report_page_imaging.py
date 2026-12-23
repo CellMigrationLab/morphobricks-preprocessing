@@ -198,8 +198,8 @@ def background_card(inputs: PageInputs) -> list[Action]:
         f"Listed when every image of one condition has a brighter background than every image of "
         f"another, and the middle image at least {LISTED_FOLD:g} times brighter, the "
         "size from which this page lists a difference between images. Not listed: a difference of "
-        f"{100 * NEGLIGIBLE:g} % or less of the bright range, or of a few grey levels. Conditions with "
-        f"fewer than {plural(least, 'image')} are not compared."
+        f"{100 * NEGLIGIBLE:g} % or less of the bright range, or of a few grey levels. "
+        f"Conditions with fewer than {plural(least, 'image')} are not compared."
     )
     return [
         Action(
