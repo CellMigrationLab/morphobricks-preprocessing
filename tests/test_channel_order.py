@@ -7,6 +7,7 @@ import pytest
 
 from morphobricks_preprocessing.channel_order import CHANNEL_ORDER_DIFFERS, order_in_header
 from morphobricks_preprocessing.cli import main
+from morphobricks_preprocessing.shell_words import quote_word
 from volume_tree import write_ome
 from zarr_tree import write_ngff
 
@@ -41,7 +42,7 @@ def test_the_same_names_in_another_order_are_said_on_every_route(tmp_path, capsy
         out = capsys.readouterr().out
         said = " ".join(out.split())
         assert "The channels may be swapped" in said, command
-        assert "ACTIN, DNA" in said and "--channels DNA,ACTIN" in said
+        assert "ACTIN, DNA" in said and f"--channels {quote_word('DNA,ACTIN')}" in said
         assert "channel list agrees" not in said
 
 
