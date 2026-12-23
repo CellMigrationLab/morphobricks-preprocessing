@@ -184,7 +184,8 @@ def pixel_type_issue(paths: list[str], dtype: str) -> ValidationIssue:
         "written.",
         paths,
         "Save these images again with their axes named in their metadata (for example as "
-        "OME-TIFF in a 32-bit type, if their values fit), or correct the roles.",
+        "OME-TIFF in a 32-bit type, if their values fit), convert to OME-Zarr, which holds this "
+        "type (--store ome-zarr), or correct the roles.",
     )
 
 
