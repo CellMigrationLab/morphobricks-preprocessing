@@ -1,7 +1,7 @@
 """The pixel-size checks of the dataset consistency (contract §11, decision D-a).
 
-Pixel sizes and z-steps that differ between the images (``different_pixel_sizes``), are known
-for only some of them (``missing_pixel_size``), or are given in a length unit that is not
+Pixel sizes that differ between the images (``different_pixel_sizes``), pixel sizes and z-steps
+that are known for only some of them (``missing_pixel_size``) or given in a length unit that is not
 converted (``unsupported_pixel_size_unit``, decision D-a2), or come from a calibration the
 metadata give but that cannot be used (``invalid_physical_calibration``, issue #94), and
 images the bricks measuring lengths will refuse: a pixel size known along only one of X and
@@ -72,13 +72,14 @@ def pixel_size_issues(
     if sizes is None:
         sizes = {f.relative_path: header_sizes(f.physical_sizes) for f in files}
     by_role = {f.relative_path: {size.role: size for size in sizes[f.relative_path]} for f in files}
-    # The z-step only matters for images with more than one depth slice.
+    # The z-step only matters for images with more than one depth slice. Whether the steps differ
+    # is told by condition once the axes are known (different_z_steps, :mod:`.z_steps`, #750).
     axes = (
         _Axis("pixel size (x by y)", tuple(f.relative_path for f in files), ("X", "Y")),
         _Axis("z-step", tuple(f.relative_path for f in files if f.length("Z") > 1), ("Z",)),
     )
     return [
-        *_different_issue(axes, by_role),
+        *_different_issue(axes[:1], by_role),
         *_missing_issue(axes, by_role),
         *_unit_issue(files, by_role),
         *_invalid_issue(files, by_role),
@@ -226,7 +227,7 @@ def _micrometers(
 def _different_issue(
     axes: Sequence[_Axis], by_role: Mapping[str, Mapping[str, RecordedSize]]
 ) -> list[ValidationIssue]:
-    """Warn when pixel sizes (or z-steps) differ, by the shared rule of decision D-a.
+    """Warn when pixel sizes differ, by the shared rule of decision D-a.
 
     Sizes differ when, on some axis, the smallest and the largest are not the same size
     (:func:`.physical_sizes.same_pixel_size`): exactly when some two images differ. The
