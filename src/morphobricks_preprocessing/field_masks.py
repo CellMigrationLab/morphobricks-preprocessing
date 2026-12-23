@@ -5,8 +5,8 @@ description declares, with the representation you stated there: nothing about a 
 guessed. A mask is found where the run of the whole experiment looks for it, in either layout
 (``<type>/<image's folders>/<image name>`` or ``<image's folders>/<image name>_<type>``, contract
 §15), by the same rule (:class:`.masks.pairing.ImageNames`). Only the folders on the way to it are
-listed, so a large masks folder costs nothing. Both files are returned when both layouts have one: the small run then refuses them as the whole
-run does.
+listed, so a large masks folder costs nothing. Both files are returned when both layouts have one:
+the small run then refuses them as the whole run does.
 """
 
 from __future__ import annotations
