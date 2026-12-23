@@ -151,6 +151,11 @@ def _write_image(path: Path, unit: Unit, seed: int) -> None:
     tifffile.imwrite(path, pixels, photometric="minisblack", metadata={"axes": "CYX"})
 
 
+def _write_mask(path: Path, representation: str) -> None:
+    """Write a described tree's mask; tests of other bricks replace this one, by this name."""
+    write_mask(path, representation, (IMAGE_SIZE, IMAGE_SIZE), 2, np.uint8)
+
+
 def write_mask(
     path: Path, representation: str, yx: tuple[int, ...], side: int, dtype: type
 ) -> None:
@@ -269,8 +274,7 @@ def write_described_tree(
             _write_image(root / rel, unit, seed=len(found) + 1)
             for mask_id in mask_ids if rel in masked else ():
                 mask = description.masks[mask_id]
-                where = masks_root / mask.source_type / rel
-                write_mask(where, mask.representation, (IMAGE_SIZE, IMAGE_SIZE), 2, np.uint8)
+                _write_mask(masks_root / mask.source_type / rel, mask.representation)
             found.append(rel)
     return sorted(found)
 

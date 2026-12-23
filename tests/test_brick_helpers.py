@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import inspect
 import shlex
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
+import tifffile
 from morphobricks_normalization.settings import DEFAULT_PERCENTILE
 
 from morphobricks_preprocessing import (
@@ -14,6 +16,7 @@ from morphobricks_preprocessing import (
     RunInputs,
     entry_setting_missing,
     missing_pixel_size_message,
+    testing_described,
 )
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.entry_declaration import DeclarationError, read_declaration
@@ -21,7 +24,12 @@ from morphobricks_preprocessing.entry_errors import EntryError
 from morphobricks_preprocessing.entry_settings import resolve_settings
 from morphobricks_preprocessing.open_checks import OPEN_PHASES
 from morphobricks_preprocessing.report import group_summaries
-from morphobricks_preprocessing.testing import make_clean_run
+from morphobricks_preprocessing.run_inputs_consumer import _size_targets
+from morphobricks_preprocessing.testing import (
+    clean_description,
+    make_clean_run,
+    make_described_run,
+)
 
 # --- #583: RunInputs.open says what it is checking
 
@@ -154,3 +162,70 @@ def test_images_stated_in_pixels_are_not_counted(tmp_path, capsys):
     assert main(["run", experiment, *output]) == 0
     text = missing_pixel_size_message(RunInputs.open(made.output), "MorphoObjects")
     assert text.startswith("2 of 4 images have no pixel size")
+
+
+def _without_sizes(made, *names):
+    """Take the pixel size out of these images' headers, then run again."""
+    root = RunInputs.open(made.output).experiment_root
+    for name in names:
+        pixels = tifffile.imread(root / name)
+        tifffile.imwrite(root / name, pixels, ome=True, metadata={"axes": "CYX"})
+    assert main(["run", str(root), "--output", str(made.output)]) == 0
+    return [fov.relative_path for fov in RunInputs.open(made.output).fovs()]
+
+
+def _sizes(made):
+    run = RunInputs.open(made.output)
+    return {f.relative_path: run.pixel_sizes(f)["X"].micrometers() for f in run.fovs()}
+
+
+def test_the_command_of_a_mixed_run_leaves_the_sizes_the_headers_give(tmp_path, capsys):
+    """``.`` would replace them: the image, or the folder, without a size is named instead."""
+    made = make_clean_run(tmp_path / "one")
+    names = [fov.relative_path for fov in RunInputs.open(made.output).fovs()]
+    alone, folder = names[0], names[-1].split("/")[0]
+    drug = [name for name in names if name.startswith(f"{folder}/")]
+    assert len(names) == 4 and len(drug) == 2 and alone not in drug
+    _without_sizes(made, alone, *drug)
+    text = missing_pixel_size_message(RunInputs.open(made.output), "MorphoRelate")
+    assert text.startswith("3 of 4 images have no pixel size")
+    commands = [line.strip() for line in text.splitlines()[1:]]
+    assert f"--size {alone} XY SIZE um --size {folder} XY SIZE um" in commands[0]
+    for command in commands:
+        assert main(shlex.split(command.replace("SIZE", "0.2"))[1:]) == 0
+    capsys.readouterr()
+    assert _sizes(made) == {name: 0.5 if name == names[1] else 0.2 for name in names}
+    assert missing_pixel_size_message(RunInputs.open(made.output), "MorphoRelate") is None
+
+
+def test_a_command_names_at_most_ten_folders_and_images():
+    lacking = [f"a/{n}.tif" for n in range(12)]
+    assert _size_targets(lacking, ["a/b/c.tif"]) == lacking
+    assert _size_targets([*lacking, "a/d/1.tif", "a/d/2.tif"], ["a/b/c.tif"]) == [*lacking, "a/d"]
+    assert _size_targets(lacking, []) == ["."]
+    unknown = SimpleNamespace(source="header", micrometers=lambda: None)
+    known = SimpleNamespace(source="header", micrometers=lambda: 0.5)
+    sizes = {**dict.fromkeys(lacking, unknown), "a/b/c.tif": known}
+    run = SimpleNamespace(
+        fovs=lambda: tuple(SimpleNamespace(relative_path=name) for name in sizes),
+        pixel_sizes=lambda fov: {"X": sizes[fov.relative_path], "Y": sizes[fov.relative_path]},
+        experiment_root="/e",
+        output_folder="/o",
+        masks_root=None,
+    )
+    text = missing_pixel_size_message(run, "MorphoRelate")
+    assert text.count("--size ") == 10 and "the first 10 of 12 folders and images" in text
+
+
+def test_a_described_tree_writes_its_masks_through_the_name_other_bricks_replace(
+    tmp_path, monkeypatch
+):
+    calls, real = [], testing_described._write_mask
+
+    def replaced(path, representation):
+        calls.append(representation)
+        real(path, representation)
+
+    monkeypatch.setattr(testing_described, "_write_mask", replaced)
+    make_described_run(tmp_path, clean_description(2, ("Cells",)), masks=("Cells",))
+    assert calls and set(calls) == {"instances"}
