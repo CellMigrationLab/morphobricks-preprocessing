@@ -76,6 +76,16 @@ def test_an_added_image_is_unrecorded_with_its_files(tmp_path):
     assert (type(again), str(again), again.code) == (type(refusal), str(refusal), refusal.code)
 
 
+def test_the_stale_text_says_first_to_find_out_why():
+    """Word for word: running again replaces the evidence, so it is not the first advice (#843)."""
+    assert str(family.run_folder_stale(["a.tif"], "content")) == (
+        "RUN_FOLDER_STALE: 1 file(s) the run recorded changed or are gone since the run: a.tif. "
+        "First find out why: preprocessing again accepts the files as they are now and replaces "
+        "this run. If the change was not intended, put the original files back. If it was, run "
+        "preprocessing again (and the mask step when a mask changed). Nothing was read or written."
+    )
+
+
 def test_a_manifest_of_another_version_is_run_folder_version(tmp_path):
     run = _run(tmp_path)
     found = derive_state(run, "manifest_version")

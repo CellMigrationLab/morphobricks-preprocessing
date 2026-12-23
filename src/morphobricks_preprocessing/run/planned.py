@@ -24,6 +24,7 @@ from morphobricks_normalization.ranges import HistogramSettings
 
 from ..axes import AxisMapping
 from ..calibration import CalibrationReview
+from ..manifest import MANIFEST_FILENAME, RunManifest
 from ..planes import PlaneLayout, PlaneReadError, plane_layout
 from ..versions import recompute_reason, versions_known
 from ..versions import restart_text as restart_text  # for the notebook (G8)
@@ -44,6 +45,27 @@ REREAD_TIME = (
     "our tests; larger images and network drives take longer."
 )
 """Roughly how long reading every image takes (measured on local files, pull request #823)."""
+
+
+_READ: dict[Path, tuple[tuple[int, ...], tuple[RunManifest | None, str | None]]] = {}
+
+
+def earlier_run(output: Path) -> tuple[RunManifest | None, str | None]:
+    """Return :func:`.reuse.read_previous`, the manifest parsed once for each file (#102).
+
+    The notebook builds its plan again after every settings edit. A manifest is only ever
+    replaced by another file, so the one read is kept while the file's identity, size and times
+    are the same. For the plan only: a run reads the manifest itself.
+    """
+    try:
+        found = (output / MANIFEST_FILENAME).stat()
+    except OSError:
+        return read_previous(output)
+    now = (found.st_ino, found.st_size, found.st_mtime_ns, found.st_ctime_ns)
+    if output not in _READ or _READ[output][0] != now:
+        _READ.clear()  # one output folder at a time
+        _READ[output] = (now, read_previous(output))
+    return _READ[output][1]
 
 
 def planned_changes(
@@ -70,7 +92,7 @@ def planned_changes(
         As :attr:`.result.RunResult.input_changes`; empty without a usable earlier run.
     """
     output = Path(output_folder).resolve()
-    previous = read_previous(output)[0] if output.is_dir() else None
+    previous = earlier_run(output)[0] if output.is_dir() else None
     changes = resolve_inputs(given, previous).changes
     calibrated = () if calibration is None else calibration_change(usable(previous), calibration)
     return (*changes, *calibrated)

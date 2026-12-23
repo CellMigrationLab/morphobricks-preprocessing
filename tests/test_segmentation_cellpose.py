@@ -234,9 +234,21 @@ def test_the_model_name_file_and_weights_hash_are_in_the_record(run, stub):
     assert (batch.tool, batch.tool_version) == ("cellpose", "4.2.1.1")
     assert (batch.model_name, batch.model_file) == ("cpsam_v2", "cpsam_v2")
     assert batch.model_sha256 == hashlib.sha256(weights_bytes("cpsam_v2")).hexdigest()
-    assert batch.device == "cpu"
+    assert (batch.device, batch.purpose) == ("cpu", None)  # no output stated: never guessed
     manifest = (run.out / MANIFEST_FILENAME).read_bytes()
     assert batch.run_manifest_sha256 == hashlib.sha256(manifest).hexdigest()
+
+
+@pytest.mark.parametrize("output", ["cells", "nuclei"])
+def test_the_output_chosen_is_recorded_as_the_purpose_of_the_batch(run, stub, output):
+    """The purpose is the job's output, not read from the mask type, here always Cells (#666)."""
+    ids, roles = {
+        "cells": (("TUB", "DNA"), ("cell", "nuclear")),
+        "nuclei": (("DNA",), ("nuclear",)),
+    }[output]
+    cp.run_batch(make_job(run, ids, channel_roles=roles, output=output), batch_id="b1")
+    (batch,) = read_record(run.masks, "Cells").batches
+    assert batch.purpose == output
 
 
 # DINOv3 models: installed on first use of one, at a pinned commit (#574) --------------------

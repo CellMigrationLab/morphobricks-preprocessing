@@ -3,7 +3,8 @@
 A brick opens a run folder only through :meth:`.run_inputs.RunInputs.open`, which raises these
 (ADR 0007 RE4, "The run-folder family"). Each constructor below returns a
 :class:`RunFolderError`: a :class:`.run_inputs_error.RunInputsError` whose ``code`` is set and
-whose ``str()`` is the ADR's message, fixed at its acceptance (30 November 2026). A brick passes
+whose ``str()`` is the ADR's message, fixed at its acceptance (30 November 2026; the
+``RUN_FOLDER_STALE`` text reworded by the owner on 23 December 2026, issue #843). A brick passes
 it on with the same code and the same ``str()``, never reworded (ADR 0005 propagation rule).
 
 The family:
@@ -315,7 +316,9 @@ def run_folder_stale(
     return RunFolderError(
         STALE,
         f"{STALE}: {len(paths)} file(s) the run recorded changed or are gone since the run: "
-        f"{_listed(list(paths))}. Run preprocessing again (and the mask step when a mask "
+        f"{_listed(list(paths))}. First find out why: preprocessing again accepts the files as "
+        "they are now and replaces this run. If the change was not intended, put the original "
+        "files back. If it was, run preprocessing again (and the mask step when a mask "
         f"changed). {_NOT_READ if at_read else _NOTHING}{note and f' {note}'}",
         paths,
         reason,

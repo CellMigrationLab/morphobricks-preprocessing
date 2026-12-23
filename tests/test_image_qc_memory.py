@@ -141,3 +141,29 @@ def test_the_estimate_bounds_the_peak_of_the_blocks_of_a_plane_with_their_seams(
     finally:
         tracemalloc.stop()
     assert excess[0] <= 0
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.int32, np.float32])
+@pytest.mark.parametrize("block", [(7, 200), (1, 600), (40, 30), (120, 300)])
+def test_the_estimate_bounds_the_peak_of_transposed_blocks(block, dtype):
+    # A file whose X comes before Y gives blocks that are not contiguous in memory: what is
+    # copied to add one stays within the estimate too (issue #393).
+    pixels = np.asfortranarray((np.random.default_rng(3).random((120, 600)) * 200).astype(dtype))
+    rows, cols = block
+    gc.collect()
+    tracemalloc.start()
+    try:
+        base = tracemalloc.get_traced_memory()[0]
+        qc, worst = PlaneQc(pixels.shape, pixels.dtype), 0.0
+        for y in range(0, 120, rows):
+            for x in range(0, 600, cols):
+                part = pixels[y : y + rows, x : x + cols]
+                tracemalloc.reset_peak()
+                qc.add(y, x, part)
+                estimate = qc_memory(*part.shape, np.dtype(dtype).kind == "f") + seam_memory(
+                    *part.shape, 600, pixels.itemsize
+                )
+                worst = max(worst, (tracemalloc.get_traced_memory()[1] - base) / estimate)
+    finally:
+        tracemalloc.stop()
+    assert worst <= 1
