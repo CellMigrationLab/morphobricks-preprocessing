@@ -2,7 +2,9 @@
 
 Plain sentences from the recorded design, for "What was checked", "The data" and "Conditions": how
 many biological repeats there are (the declared repeat groups, never the folders), whether the
-design can show that a difference between conditions is reproducible, a missing pixel size, a Z
+design can show that a difference between conditions is reproducible (from
+:data:`MIN_REPRODUCIBLE` biological repeats per condition on; with fewer, comparing is an
+exploration), a missing pixel size, a Z
 projection, and which of the run's warnings are only notes. Pure: counts of what the manifest,
 the description and the run's report record; no image is judged and no condition compared.
 """
@@ -82,6 +84,15 @@ def undescribed_repeats(inputs: PageInputs) -> bool:
 
 
 NO_CONDITION = "no condition described"
+MIN_REPRODUCIBLE = 3
+"""Biological repeats per condition from which a difference can be said to be reproducible, or
+not (owner decision of 23 December 2026). With fewer, comparing is an exploration."""
+_EXPLORE = "Yes, as an exploration: you can compare cells or images between conditions."
+_SHORT = "comparing conditions is an exploration"
+_NEEDED = (
+    f"To say that a difference is reproducible, at least {MIN_REPRODUCIBLE} biological repeats "
+    "per condition are needed."
+)
 
 
 def condition_text(condition: str) -> str:
@@ -109,13 +120,16 @@ def short_comparison(inputs: PageInputs) -> str:
     if len(found) == 1:
         text = "one condition, nothing to compare it with"
     elif repeats_question(inputs):
-        text = "describe only, the biological repeats are not described"
-    elif all(len(repeats) > 1 for repeats in found.values()):
+        text = f"{_SHORT}, the biological repeats are not described"
+    elif not (few := [c for c, repeats in found.items() if len(repeats) < MIN_REPRODUCIBLE]):
         text = "differences between conditions can be checked across repeats"
-    elif any(len(repeats) > 1 for repeats in found.values()):
-        text = "some conditions have one biological repeat, so those can only be described"
     else:
-        text = "describe only, each condition has one biological repeat"
+        counts = {len(found[c]) for c in few}
+        many = "one biological repeat" if counts == {1} else (
+            f"fewer than {MIN_REPRODUCIBLE} biological repeats"
+        )  # fmt: skip
+        each = "each condition has" if len(few) == len(found) else "some conditions have"
+        text = f"{_SHORT}, {each} {many}"
     return text
 
 
@@ -138,35 +152,45 @@ def left_out_note(inputs: PageInputs) -> str:
 def comparison_text(inputs: PageInputs) -> str:
     """Return what the design allows to be said about a difference between conditions.
 
-    Only the number of biological repeats is read: with one, a difference can be described but
-    not shown to be reproducible. Whether the conditions differ is never said.
+    Only the number of biological repeats is read. Cells and images can always be compared, as an
+    exploration; that a difference is reproducible can be shown only when every condition has
+    :data:`MIN_REPRODUCIBLE` or more. Whether the conditions differ is never said.
     """
     found = repeats_by_condition(inputs)
     if not found:
-        return "Not known: the run records no declared biological repeats."
+        if len({f.labels[0] for f in inputs.manifest.files}) < 2:
+            return "This run has one condition, so there is nothing to compare it with."
+        return (
+            f"{_EXPLORE} The run records no declared biological repeats, so this cannot show that "
+            "a difference is reproducible."
+        )
     if len(found) == 1:
         text = "This run has one condition, so there is nothing to compare it with."
         return " ".join([text, *channel_gaps(inputs, found)])
     single = [condition for condition, repeats in found.items() if len(repeats) == 1]
+    few = any(len(repeats) < MIN_REPRODUCIBLE for repeats in found.values())
     if repeats_question(inputs):
         text = (
-            "Not known: nobody described the biological repeats (see the question at the top). "
-            "Without them, a difference between conditions can only be described."
+            f"{_EXPLORE} Nobody described the biological repeats (see the question at the top), so "
+            "this cannot show that a difference is reproducible."
         )
     elif len(single) == len(found):
         text = (
-            "Describe only. Each condition has one biological repeat, so a difference between "
-            "conditions cannot be shown to be reproducible."
+            f"{_EXPLORE} Each condition has one biological repeat, so this cannot show that a "
+            "difference is reproducible."
         )
     elif single:
         text = (
-            f"Not for every condition. {named(single)} {'has' if len(single) == 1 else 'have'} "
-            "one biological repeat, so a difference from the other conditions cannot be shown "
-            "to be reproducible."
+            f"{_EXPLORE} {named(single)} {'has' if len(single) == 1 else 'have'} one biological "
+            "repeat, so this cannot show that a difference from the other conditions is "
+            f"reproducible. {_NEEDED}"
         )
+    elif few:
+        text = f"{_EXPLORE} The design has {design_text(inputs)}. {_NEEDED}"
     else:
         text = (
-            f"The design has {design_text(inputs)}, so whether a difference is reproducible can "
+            "Yes: you can compare cells or images between conditions. The design has "
+            f"{design_text(inputs)}, so whether a difference is reproducible can "
             "be checked across repeats. This page does not compare them."
         )
     return " ".join([text, *channel_gaps(inputs, found)])
@@ -199,7 +223,7 @@ def channel_gaps(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[str]
 
 
 def _fewer_repeats(channel: str, fewer: Mapping[str, tuple[int, int]], conditions: int) -> str:
-    """Return where ``channel`` was imaged in some repeats only, and what one repeat allows."""
+    """Return where ``channel`` was imaged in some repeats only, and what few repeats allow."""
     if len(fewer) == conditions and len(set(fewer.values())) == 1:
         n, total = next(iter(fewer.values()))
         text = (
@@ -209,8 +233,13 @@ def _fewer_repeats(channel: str, fewer: Mapping[str, tuple[int, int]], condition
     else:
         where = [f"{condition} ({n} of {total})" for condition, (n, total) in fewer.items()]
         text = f"Channel {channel} was not imaged in every biological repeat of {named(where)}."
-    if any(n == 1 for n, _ in fewer.values()):
-        text += " With one repeat, a difference in this channel can be described only."
+    least = min(n for n, _ in fewer.values())
+    if least < MIN_REPRODUCIBLE:
+        few = "one repeat" if least == 1 else f"fewer than {MIN_REPRODUCIBLE} biological repeats"
+        text += (
+            f" Comparing this channel is then an exploration: with {few}, it cannot show that a "
+            "difference is reproducible."
+        )
     return text
 
 
@@ -332,6 +361,7 @@ def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool 
 
 
 __all__ = [
+    "MIN_REPRODUCIBLE",
     "NOTE_CODES",
     "NAMED_AT_MOST",
     "channel_gaps",
