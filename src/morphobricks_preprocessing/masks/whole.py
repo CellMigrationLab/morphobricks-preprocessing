@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..planes import DEFAULT_MEMORY_LIMIT, format_bytes
+from ..planes import DEFAULT_MEMORY_LIMIT
 from .binary import labelling_bytes
 from .labels import check_labels
 from .layout import _wanted_plane, _yx
@@ -25,6 +25,7 @@ from .parts import MaskMemoryError
 from .read import OpenMask, open_mask
 
 __all__ = [
+    "RAISE",
     "conversion_memory",
     "limit_beside",
     "open_within",
@@ -35,6 +36,19 @@ __all__ = [
 
 PARTS = "read it in parts with read_mask_window, which holds only the window it is asked for"
 """What else a caller of ``RunInputs`` can do about a refused plane."""
+
+RAISE = "Raise memory_limit"
+"""How a refusal here names the limit: its Python argument."""
+
+
+def _size(n: int, *, up: bool) -> str:
+    """Return a size with two decimals, rounded up or down: a need never reads as its limit."""
+    if n < 1024:
+        return f"{n} bytes"
+    power = min(3, (n.bit_length() - 1) // 10)
+    hundredths = n * 100 / 1024**power
+    shown = math.ceil(hundredths) if up else math.floor(hundredths)
+    return f"{shown / 100:.2f} {('KiB', 'MiB', 'GiB')[power - 1]}"
 
 
 def whole_plane_memory(mask: MaskFile, masks_folder: Path | None, experiment_root: Path) -> int:
@@ -106,9 +120,9 @@ def open_within(
         need = max(opened.read_memory(), held) + beside
         if memory_limit is not None and need > memory_limit:
             raise MaskMemoryError(
-                f"Reading the mask {mask.path} whole needs about {format_bytes(need)} of memory, "
-                f"over the limit of {format_bytes(memory_limit)}; no pixel was read. Raise "
-                f"memory_limit, or {advice}."
+                f"Reading the mask {mask.path} whole needs about {_size(need, up=True)} of "
+                f"memory, over the limit of {_size(memory_limit, up=False)}; no pixel was read. "
+                f"{RAISE}, or {advice}."
             )
         yield opened
 

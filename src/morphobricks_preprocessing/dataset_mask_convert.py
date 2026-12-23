@@ -22,6 +22,7 @@ from pathlib import Path
 
 from .dataset_scan import path_list
 from .mask_conversion import MaskConversionResult, images_with_mask
+from .masks.whole import RAISE
 from .run_inputs import RunInputs
 
 NO_FILES = "mask_files_not_recorded"
@@ -34,6 +35,15 @@ class MasksNotConverted(ValueError):
     def __init__(self, code: str, message: str, action: str) -> None:
         self.code, self.action = code, action
         super().__init__(message)
+
+
+NOTEBOOK_LIMIT = '"Memory limit (GiB)" in step 3'
+"""What the notebook calls the memory limit."""
+
+
+def refusal_naming(text: str, limit: str) -> str:
+    """Return a mask refusal's ``text`` with the limit under the name the user gives it by."""
+    return text.replace(RAISE, f"Raise {limit}")
 
 
 @dataclass(frozen=True)
@@ -136,4 +146,11 @@ def convert_masks(
     return MaskConversion(**base, written=tuple(written))
 
 
-__all__ = ["NO_FILES", "MaskConversion", "MasksNotConverted", "convert_masks"]
+__all__ = [
+    "NOTEBOOK_LIMIT",
+    "NO_FILES",
+    "MaskConversion",
+    "MasksNotConverted",
+    "convert_masks",
+    "refusal_naming",
+]

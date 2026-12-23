@@ -17,6 +17,8 @@ from morphobricks_preprocessing.mask_evidence import _read_bound
 from morphobricks_preprocessing.masks import FOLDER, MaskFile
 from morphobricks_preprocessing.masks.parts import MaskMemoryError
 from morphobricks_preprocessing.masks.read import open_mask
+from morphobricks_preprocessing.masks.whole import _size
+from morphobricks_preprocessing.notebook_mask_conversion import MaskConversionCard
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook
 from morphobricks_preprocessing.planes import PlaneMemoryError
 
@@ -185,7 +187,9 @@ def test_convert_mask_refuses_a_large_mask_only_with_a_memory_limit(tmp_path, la
     command = ["convert-mask", "--output", str(run.output_folder), "--mask", "TumorRegion"]
     command += ["--to-instances", "Objects"]
     assert main([*command, "--memory-limit", "1GiB"]) == 1
-    assert "over the limit of 1" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "over the limit of 1.00 GiB" in said and "Raise --memory-limit, or convert" in said
+    assert "memory_limit" not in said
     assert main(command) == 0
 
 
@@ -195,6 +199,22 @@ def test_the_notebook_limits_a_mask_only_when_its_memory_limit_was_changed():
     assert nb.mask_conversion._memory_limit() is None
     nb.memory_gib.value = 0.5
     assert nb._memory_limit_set() == nb.mask_conversion._memory_limit() == 2**29
+
+
+def test_the_notebook_names_its_own_memory_limit(tmp_path, large):
+    run, _, _ = run_with(tmp_path)
+    card = MaskConversionCard(lambda: 2**29)
+    card.output_folder = run.output_folder
+    with pytest.raises(ValueError, match="no pixel was read") as refused:
+        card._convert("binary_to_instances", "TumorRegion", "Objects")
+    assert 'Raise "Memory limit (GiB)" in step 3, or convert' in str(refused.value)
+    assert "memory_limit" not in str(refused.value)
+
+
+@pytest.mark.parametrize("limit", [1000, 1024, 2**20, 2**30, 2**30 + 7, 5 * 2**30])
+def test_a_need_is_never_shown_as_its_limit(limit):
+    assert _size(limit + 1, up=True) != _size(limit, up=False)
+    assert (_size(2**30, up=True), _size(2**30 + 1, up=True)) == ("1.00 GiB", "1.01 GiB")
 
 
 def test_the_evidence_of_a_mask_over_the_limit_is_refused_unread(tmp_path, reads):

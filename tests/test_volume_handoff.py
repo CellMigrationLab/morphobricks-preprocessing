@@ -75,7 +75,6 @@ def nothing_read(monkeypatch):
 
     monkeypatch.setattr("morphobricks_preprocessing.run_inputs_planes.read_xyc_plane", read)
     monkeypatch.setattr(OpenMask, "read", read)
-    monkeypatch.setattr(OpenMask, "read", read)
     assert plane_channels.read_xyc_plane is not read
 
 

@@ -22,7 +22,12 @@ from pathlib import Path
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .dataset_mask_convert import MasksNotConverted, convert_masks
+from .dataset_mask_convert import (
+    NOTEBOOK_LIMIT,
+    MasksNotConverted,
+    convert_masks,
+    refusal_naming,
+)
 from .description_consume import read_published_description
 from .description_file import DESCRIPTION_FILENAME
 from .fingerprint import current_fingerprint
@@ -217,7 +222,7 @@ class MaskConversionCard:
             )
             return None
         if made.failed is not None:  # the helper's refusal, as before: shown by convert()
-            raise ValueError(made.failed[1])
+            raise ValueError(refusal_naming(made.failed[1], NOTEBOOK_LIMIT))
         results = list(made.written)
         written = [o.path for r in results for o in r.outputs if o.published]
         kept = [o.path for r in results for o in r.outputs if not o.published]

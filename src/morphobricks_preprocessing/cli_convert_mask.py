@@ -17,7 +17,7 @@ from __future__ import annotations
 import argparse
 
 from .cli_run_options import parse_size
-from .dataset_mask_convert import MaskConversion, MasksNotConverted, convert_masks
+from .dataset_mask_convert import MaskConversion, MasksNotConverted, convert_masks, refusal_naming
 from .mask_conversion import MaskConversionResult, conversion_next_steps
 from .validation import plural
 
@@ -104,7 +104,7 @@ def convert_mask_command(args: argparse.Namespace) -> int:
     show(made)
     if made.failed is not None:
         image, why = made.failed
-        print(f"{image}: not converted. {why}")
+        print(f"{image}: not converted. {refusal_naming(why, '--memory-limit')}")
         if made.written:
             print(f"{plural(len(made.written), 'image')} before it stay converted.")
         return 1
