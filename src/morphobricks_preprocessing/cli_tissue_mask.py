@@ -3,9 +3,10 @@
 ``tissue-mask --output FOLDER --to NEW_ID`` writes, for every image of the run in ``--output``
 whose unit is declared ``rgb`` (or only the ``--image`` paths given, repeatable), its H&E tissue
 mask as the new ``binary`` region mask ``NEW_ID`` (``RunInputs.he_tissue_mask``, rule
-``he_tissue_v2`` by default, provisional; ``--route`` auto by default: the whole image at once when
+``he_tissue_v3`` by default, provisional; ``--route`` auto by default: the whole image at once when
 it fits the memory budget, else by tiles, the same mask either way, and the route printed per
-image): nuclei, red blood cells and empty space left out, sizes in pixels. The outputs go to the
+image): empty space left out (``he_tissue_v2`` and ``he_tissue_v1``: nuclei and red blood cells
+too), sizes in pixels. The outputs go to the
 run's masks folder, each with its line of ``mask_lineage.jsonl``; the image is never changed and
 nothing is overwritten. A same call again is a no-op, unless a code identity is unverified: such a
 mask is written but never reused, so a retry is refused. The command prints what it wrote, the kept
@@ -34,6 +35,7 @@ from .dataset_tissue import (
     RouteChoice,
     TissueMasks,
     TissueMasksRefused,
+    fitted_words,
     generate_tissue_masks,
 )
 from .printed_commands import by_hand_text, quote_word
@@ -61,9 +63,12 @@ def add_tissue_mask_parser(commands: argparse._SubParsersAction) -> argparse.Arg
         "(provisional rule; needs the he-mask extra)",
         description="""\
 Create a binary region mask for each selected 8-bit RGB H&E image in a
-completed preprocessing run. A provisional fixed rule attempts to exclude
-nuclei, red blood cells and empty background. Inspect the masks before you use
-them.
+completed preprocessing run. A provisional fixed rule keeps all tissue and
+leaves out empty glass. (For fibre measurements, --rule he_tissue_v2 also leaves
+out nuclei and red blood cells.) Inspect the masks before you use them.
+
+The step is optional: without it, no tissue mask is used, and you can use a mask
+of your own instead.
 
 Requires:
   8-bit RGB images (three colour channels), one depth plane and one time point
@@ -107,8 +112,9 @@ the next commands to run.""",
     tissue.add_argument(
         "--rule",
         default=DEFAULT_RULE,
-        help=f"the fixed rule (default {DEFAULT_RULE}, the white estimated from each image; or "
-        "he_tissue_v1, the white fixed at 255; both provisional)",
+        help=f"the fixed rule (default {DEFAULT_RULE}: all tissue, only empty space left out; "
+        "he_tissue_v2: the tissue between the nuclei, for fibre measurements; he_tissue_v1: "
+        "he_tissue_v2 with the white fixed at 255; all provisional)",
     )
     return _with_route(tissue)
 
@@ -137,8 +143,9 @@ def _with_route(tissue: argparse.ArgumentParser) -> argparse.ArgumentParser:
         type=parse_threads,
         default=1,
         metavar="N",
-        help="threads computing the tiles of the tiled route (default 1); each needs its own "
-        "share of --memory-limit. Does not change the masks",
+        help="threads computing the tiles of the tiled route (default 1). Each needs about "
+        "700 MiB more; fewer are used, and the command says so, when --memory-limit does not "
+        "hold them all. Does not change the masks",
     )
     tissue.add_argument(
         "--inspection",
@@ -247,8 +254,11 @@ def _image_line(image: str, result: object) -> str:
             if result.published
             else f"; reused; checked on the {route} route"
         )
+    if "workers" in result.execution:
+        line += f" {fitted_words(result.execution)}"
     line += _pictures(result)
-    return line if result.reusable else f"{line}; {NOT_REUSED}"
+    line = line if result.reusable else f"{line}; {NOT_REUSED}"
+    return "\n".join([line, *(f"  Warning: {text}" for text in result.warnings)])
 
 
 def _pictures(result: object) -> str:

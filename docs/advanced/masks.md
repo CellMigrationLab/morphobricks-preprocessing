@@ -106,7 +106,7 @@ never overwritten.
   a time-lapse.
 - `mask_missing` warns about images without a mask of a kind others have: their objects of that
   kind cannot be measured.
-- The H&E tissue rules `he_tissue_v1` and `he_tissue_v2` are provisional. They are fixed
+- The H&E tissue rules (`he_tissue_v3` by default) are provisional. They are fixed
   colour rules, not trained segmentations, and their sizes are in pixels. Inspect the masks and
   the "kept" share before you use them, and use the result as a region (`region_mask` in the
   next tool), never as cells.
@@ -233,22 +233,72 @@ morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessi
 
 ### H&E tissue masks
 
-For H&E images (a unit declared `image_type = "rgb"`), the tissue-mask rule writes a binary region
-mask that leaves out nuclei, red blood cells and empty background, so that a tool such as
-fiberfeatures measures the tissue between them. The images must be 8-bit RGB, with three colour
-channels, one depth plane and one time point. Inspect the masks (the notebook's preview, or the
-"kept" share) before declaring them.
+**This step is optional.** If you make no tissue mask, none is made and none is used. To use your
+own tissue or region mask instead, declare it as in [Existing masks](#existing-masks); no command
+here changes or overwrites it.
 
-- It is a **fixed rule**, `he_tissue_v2` by default. The rule is provisional and may change in a
-  later version. The rule version is recorded with each mask. `he_tissue_v2` first measures
-  each image's white from its brightest pixels (the glass), so scans whose glass is grey rather than white
-  work; `--rule he_tissue_v1` keeps the white fixed at 255 (it keeps nothing on such scans). An
-  image with no glass or empty space at all takes its brightest tissue as white: check the
-  "kept" share. It is not a trained segmentation. Its colour maths is
-  the normalization brick's (the eosin and hematoxylin maps of the `he_eosin` preset and the
-  optical density per channel), and all its sizes are **in pixels**: the same rule on images of
-  another magnification leaves out pieces of another physical size. Look at the preview (in the
-  notebook) or the printed "kept" share before you use it.
+For H&E images (a unit declared `image_type = "rgb"`), the tissue-mask rule writes a binary region
+mask of the tissue. The images must be 8-bit RGB, with three colour channels, one depth plane and
+one time point. Inspect the masks (the notebook's preview, the pictures, or the "kept" share)
+before declaring them.
+
+**The rule in two sentences.** `he_tissue_v3` finds the bare glass in each image: the largest
+area of almost exactly one brightness and colour (tissue varies more), leaving out white and black
+filling. A pixel more than 3.5 % darker than that glass is tissue: nuclei, dense epithelium, pale stroma, red blood cells and folds are kept.
+
+| Rule | Keeps | Use it for |
+|---|---|---|
+| `he_tissue_v3` (the default since v0.12.0) | All tissue; leaves out empty glass, lumens and fat holes of 800 pixels or more, and specks under 200 pixels | Tissue area, anything measured per tissue area, choosing where to look |
+| `he_tissue_v2` (the default before) | Only the tissue **between** the nuclei: leaves out nuclei and red blood cells as well | Fibre measurements, for example in fiberfeatures, where nuclei would be measured as fibres |
+| `he_tissue_v1` | As `he_tissue_v2`, with the glass taken as pure white (255) | Repeating old runs; it keeps nothing when the glass is grey |
+
+**What is wrong with `he_tissue_v2` as a tissue mask.** It leaves out 91 to 99.8 % of the dark
+nuclear pixels of seven public tissue cores, so glands, epithelium and other cell-rich tissue
+disappear, and it also loses pale stroma that it should keep: on one core it kept 7 % of the image
+where the tissue is about 16 %. Never use its area as the tissue area. It stays available,
+unchanged, so that old runs can be repeated. **Tissue areas from different rules are not
+comparable:** use one rule for a whole study, and make the masks again (under a new mask ID) if you
+change it. One mask ID holds the masks of one rule: `tissue-mask` refuses to add masks of another
+rule to it, and names the `--rule` that continues it and a free ID.
+
+- It is a **fixed rule**, not a trained segmentation. All the rules are provisional and may be
+  replaced in a later version; the rule is recorded with each mask. Its sizes are **in pixels**:
+  the same rule on images of another magnification leaves out pieces of another physical size.
+- **What the rule cannot do.** Look at these masks before you use them, or draw your own:
+    - **Images without bare glass.** The rule needs some empty glass (or an empty lumen) to compare
+      with. In an image that is tissue from edge to edge, the palest tissue is taken as glass and
+      left out.
+    - **Uneven light and stitched tiles.** Glass more than 3.5 % darker than the glass the rule found
+      is kept as tissue. In a stitched image, a tile whose glass is about 4 % darker than the rest is
+      kept whole, without a warning. Where the light falls smoothly, a fall of 8 % across the image
+      kept glass in four of our nine test images, and 15 % in most. Correct the light first, or draw your own mask.
+    - **Narrow gaps.** Gaps and lumens under 800 pixels count as tissue, and so can narrow empty
+      spaces between fibres or cells.
+    - **Lumens darker than the outside glass.** Scanner stray light can make an empty lumen inside the
+      tissue a little darker than the glass around it. It is then kept: on one of our two test
+      slides the whole uterine lumen, 4 to 5 % darker, was kept (about 1 % of the kept area).
+    - **Black filling** (exact black, as around a stitched image) is left out as empty space, in pieces
+      of 800 pixels or more. Tissue clipped to exact black over such an area, such as a dark fold or
+      dense pigment, is left out too. Nearly black pixels are kept.
+    - **Little glass and a white border.** A white border, white filling or glare does no harm while
+      the image shows clear glass of its own. Without it, the white is taken as the glass,
+      unless the image holds a pale, even area: that is then taken as the glass and left out, even if
+      it is tissue. The command warns when there is more pure white than glass.
+- **How far it was checked.** On hand-drawn areas of nine public images it kept 98 to 99 % of the
+  tissue and 0.4 to 0.6 % of the glass. The 3.5 % was chosen after all nine images had been seen, so
+  this is only a partial check on new images: look at your own masks.
+- **Warnings.** The mask is always written, but `tissue-mask` (and the notebook card, and
+  `warnings` on the Python results) warns you when 95 % or more of the image is kept, and when no
+  clear area of bare glass was found. The second warning is a check on the colours in the image: it
+  can miss an image without glass, and it can also appear when there is glass of uneven colour. A
+  third warning says that much of the image is pure white and that a darker, even area was taken as
+  the glass. If the white is filling, the mask is right. If the white is the glass itself, pale
+  tissue may be missing: draw or supply your own mask.
+- **Dirt and faint tissue.** Pen marks, dust, hairs, cover-slip edges and other dirt larger than 200 pixels are
+  kept as tissue, because they are darker than the glass. Very pale stroma is lost in places, and
+  out-of-focus edges can be a few pixels too wide.
+- The optical densities, and the stain maps shown in the pictures, are computed by the
+  normalization brick.
 - `--image PATH` (repeatable) writes only those images; by default every image of a unit
   declared rgb. Images with depth slices or time points, not 8-bit or not three channels are
   refused.
@@ -265,7 +315,9 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   them, which says what each picture shows. Three more, each with a legend and a caption, say
   why a pixel is left out:
   - `stain_hematoxylin.png` and `stain_eosin.png`: how much of each stain the rule measured
-    (brighter = more), with the rule's limit as an orange mark on the grey scale. Nuclei are
+    (brighter = more). `he_tissue_v3` does not use them; they are there to help you read the
+    image. For `he_tissue_v2` and `he_tissue_v1` the rule's limit is an orange mark on the grey
+    scale: nuclei are
     found where hematoxylin reaches 0.05; red blood cells where eosin reaches 0.06, the colour
     is strongly red and there is little hematoxylin (under 0.03). Empty space is found from how
     dark the image is, not from these maps. The limits apply to single pixels, while each point
@@ -273,12 +325,14 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
     red blood cells look dimmer than they are. The scale is set for each image and leaves out
     the brightest 0.5 % of the points: do not compare brightness between images, and a limit
     "off this scale" can still be reached by single pixels.
-  - `excluded.png`: what the mask leaves out: nuclei (light blue), red blood cells (dark orange,
-    "(none)" when none were found) and empty space (yellow), over the green channel. An outlined
+  - `excluded.png`: what the mask leaves out: empty space (yellow) and, for `he_tissue_v2` and
+    `he_tissue_v1`, nuclei (light blue) and red blood cells (dark orange, "(none)" when none were
+    found), over the green channel. An outlined
     area is mostly left out. A paler tint without an outline is at least partly left out: on a
     slide, one point can hold both kept and left-out pixels, so scattered nuclei look pale
     rather than outlined. Where areas overlap, empty space is drawn on top, then red blood
-    cells, then nuclei. Specks the rule ignores are kept in the mask. For the exact pixels,
+    cells, then nuclei. `he_tissue_v3` keeps gaps under 800 pixels and leaves out specks under 200
+    pixels; `he_tissue_v2` and `he_tissue_v1` keep the specks they ignore. For the exact pixels,
     open the mask itself.
 
   That is nine pictures an image, usually 3 to 6 MB together. `--inspection none` (Python
@@ -324,10 +378,15 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   `--route tiled` chooses one; a route that cannot run (over the memory budget, or a file the
   tiled reader cannot read by windows) is refused, naming the other, and never switches by
   itself. `--memory-limit SIZE` (for example `4GiB`) raises the budget, for example to compute
-  at once a large image that cannot be read by windows. The budget bounds the computation's
+  at once a large image that cannot be read by windows. **An ordinary slide needs no option:** to
+  stay within the budget the tiled route first makes its read cache smaller, then uses fewer
+  workers than you asked for, and the command says so. It never uses more memory than the budget
+  by itself, and the mask is the same. If that is still not enough, the refusal starts with the
+  `--memory-limit` to type. The budget bounds the computation's
   working memory, not the whole process: Python and its libraries (about 300 MiB) come on top.
   `--workers N` computes tiles in `N`
-  threads (in Python, `route=RouteChoice(...)` of `dataset_tissue`). The command prints the route each image was computed on (for a mask already saved
+  threads, each needing about 700 MiB more of the budget: for 4 on a whole slide, add
+  `--memory-limit 4GiB` (in Python, `route=RouteChoice(...)` of `dataset_tissue`). The command prints the route each image was computed on (for a mask already saved
   and reused, the route it was checked on); it is not written beside the mask. A saved mask
   whose file is not laid out as written (another size, dtype, compression, strips or tiling) is not
   reused on either route: the command refuses it as a different mask. The preview reads the whole image, so it refuses a whole slide: write the mask instead.
@@ -342,17 +401,15 @@ channels, one depth plane and one time point. Inspect the masks (the notebook's 
   a set of cells: do not pass it as cell-mode labels.
 - **In the notebook**, the card **Make an H&E tissue mask (optional)**, beside **Convert a
   mask**, runs the same function: choose the RGB positions (or **Choose all of this unit**),
-  **Preview** one image (nuclei tinted blue, red cells orange, empty space grey, with the kept
-  share; nothing is written), type the new mask ID, then **Write the tissue mask**. It uses
-  `he_tissue_v2` and, unlike the command line and Python, needs a run that already records a
+  **Preview** one image (empty space tinted grey, with the kept share; nothing is written), type the new mask ID, then **Write the tissue mask**. It uses
+  `he_tissue_v3` unless you choose another rule and, unlike the command line and Python, needs a run that already records a
   masks folder (it creates none). Its closed **Advanced** section offers the command line's
-  choices, with the same values and defaults: **Route** (`auto`, `whole_plane`
+  choices, with the same values and defaults: **Rule** (as `--rule`), **Route** (`auto`, `whole_plane`
   or `tiled`), **Memory budget** (1 GiB; a size such as `2 GiB`, read like `--memory-limit`),
   **Workers** (1; a whole number of at least 1) and **Inspection pictures** (`thumbnails`, `none`
   or `full`, as `--inspection`). A wrong value is named in the card and nothing is read; the
-  card's refusals name these controls, not a flag. Untouched, it writes exactly what it always
-  wrote, and so does any value of the route, the budget and the workers (the masks are the
-  same).
+  card's refusals name these controls, not a flag. The route, the budget and the workers never
+  change the masks; the rule does.
 - **Without a run**, Python's `he_tissue_mask_array` computes the same rule on one 8-bit
   `(Y, X, 3)` array and writes nothing: it has no lineage file and cannot be declared as a mask
   of a run.
@@ -379,7 +436,7 @@ import morphobricks_preprocessing as mp
 from morphobricks_preprocessing import workflow as wf
 
 out = "he_MorphoBricks_Preprocessing"
-made = wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v2")  # provisional
+made = wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v3")  # provisional
 if not made.complete:
     raise SystemExit("Some tissue masks were not written")
 print(made.masks_folder, [r.fractions["kept"] for r in made.written])  # inspect the kept share
@@ -402,7 +459,7 @@ if not checked.ok:
 
 <!-- example: he-tissue-masks-cli -->
 ```bash
-morphobricks-preprocessing tissue-mask --output he_MorphoBricks_Preprocessing --to HETissue --rule he_tissue_v2
+morphobricks-preprocessing tissue-mask --output he_MorphoBricks_Preprocessing --to HETissue --rule he_tissue_v3
 morphobricks-preprocessing declare-masks --output he_MorphoBricks_Preprocessing --type HETissue=binary --masks he_masks
 morphobricks-preprocessing run --output he_MorphoBricks_Preprocessing
 morphobricks-preprocessing masks --output he_MorphoBricks_Preprocessing

@@ -89,21 +89,21 @@ def _peak_rss() -> int:
         return 0
 
 
-def stages() -> dict:
+def stages(rule: str) -> dict:
     """Return the measured bytes per pixel of the plan's constants."""
     from he_tissue_tiles_tree import he_like
     from morphobricks_preprocessing.he_tissue_compute import window_components
     from morphobricks_preprocessing.he_tissue_mask import current_rule, rule_on_plane
     from morphobricks_preprocessing.he_tissue_rule import clean_up
 
-    record = current_rule("he_tissue_v2")
+    record = current_rule(rule)
     found = {}
     window = np.ascontiguousarray(np.moveaxis(he_like((1024, 1024)), -1, 0))
     plane = np.ascontiguousarray(np.moveaxis(he_like((2048, 2048)), -1, 0))
     background = np.random.default_rng(0).random((4096, 4096)) < 0.3
     for name, call, pixels in (
         ("b_pixel", lambda: window_components(window, record, (250.0, 249.0, 251.0)), 1024**2),
-        ("b_clean", lambda: clean_up(background, record["components"][2]["cleanup"]), 4096**2),
+        ("b_clean", lambda: clean_up(background, record["components"][-1]["cleanup"]), 4096**2),
         ("b_whole_rule", lambda: rule_on_plane(plane, record, image="bench"), 2048**2),
     ):
         tracemalloc.start()
@@ -127,7 +127,7 @@ def main() -> None:
     parser.add_argument("--one", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.stages:
-        print(json.dumps(stages(), indent=2))
+        print(json.dumps(stages(args.rule), indent=2))
         return
     if args.one:
         found = one(args.folder, args.one, args.rule, args.workers, args.tile, args.sub_window)

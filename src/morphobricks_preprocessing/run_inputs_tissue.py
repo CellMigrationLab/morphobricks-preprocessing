@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
-from .he_tissue_rule import DEFAULT_RULE
+from .he_tissue_rule import DEFAULT_RULE, HE_TISSUE_V2, HE_TISSUE_V3
 from .planes import DEFAULT_MEMORY_LIMIT
 
 if TYPE_CHECKING:
@@ -35,13 +35,13 @@ class TissueMaskInputs:
     ) -> TissueMaskResult:
         """Write one RGB position's H&E tissue mask as a new ``binary`` region mask.
 
-        The position is resolved from this run by its image path (a ``Fov``'s other attributes
-        are ignored). The rule (``he_tissue_v2`` by default) is **provisional** and fixed: it
-        leaves out nuclei, red blood cells and empty space, sizes in pixels, colour maths from
-        normalization. The output goes to ``<masks folder>/<output_mask_id>/...`` with its line
-        of ``mask_lineage.jsonl``; declare it ``representation = "binary"``, run preprocessing
-        and the masks step again, and use it as a region: in memory, never pass it as
-        cell-mode labels.
+        The position is resolved from this run by its image path (a ``Fov``'s other attributes are
+        ignored). The rule (``he_tissue_v3`` by default) is **provisional** and fixed: it leaves
+        out empty space (v1 and v2 also nuclei and red blood cells), sizes in pixels, colour maths
+        from normalization. The output goes to ``<masks folder>/<output_mask_id>/...`` with its
+        line of ``mask_lineage.jsonl``; declare it ``representation = "binary"``, run
+        preprocessing and the masks step again, and use it as a region: in memory, never pass it
+        as cell-mode labels.
 
         Parameters
         ----------
@@ -50,8 +50,9 @@ class TissueMaskInputs:
         output_mask_id
             The new mask ID (experiment-v1 section 3.2), typed by the user.
         rule
-            The rule ID: ``"he_tissue_v2"`` (the default: the white estimated from the
-            plane) or ``"he_tissue_v1"`` (the white fixed at 255).
+            The rule ID: ``"he_tissue_v3"`` (the default: all tissue), ``"he_tissue_v2"``
+            (the tissue between the nuclei, for fibre measurements) or ``"he_tissue_v1"`` (v2
+            with the white fixed at 255).
         route
             ``"auto"`` (the default): the whole-plane route when its memory plan fits
             ``memory_limit``, else the tiled route, decided from the header before any read;
@@ -131,20 +132,25 @@ def provisional_note(rule: str) -> str:
     Parameters
     ----------
     rule
-        The rule the masks are computed with, for example ``he_tissue_v1``.
+        The rule the masks are computed with, for example ``he_tissue_v3``.
 
     Returns
     -------
     str
     """
+    kept = (
+        "It keeps all tissue and leaves out empty space. To measure fibres between the nuclei, "
+        f"use {HE_TISSUE_V2}. "
+        if rule == HE_TISSUE_V3
+        else "It leaves out nuclei and red blood cells too, so it does not give the tissue area. "
+    )
     return (
         f"Tissue-mask rule: {rule} (provisional, a fixed rule, not a trained segmentation). "
+        f"{kept}"
         "All spatial thresholds are in pixels. Inspect the resulting masks before analysis."
     )
 
 
-PROVISIONAL_NOTE = provisional_note(DEFAULT_RULE)
-"""The note of the default rule (the notebook's previews use it)."""
 NOT_REUSED = "this mask will not be reused on retry"
 """Said whenever a code identity is unverified (the mask is written but never reused)."""
 

@@ -109,7 +109,8 @@ def test_it_writes_the_region_and_the_exact_bm15_line(run, verified):
     scalar = stain.to_scalar(pixels, axes="CYX", preset="he_eosin")
     od, floored = optical_density(rgb_yxc(pixels, "CYX"), check_white((255, 255, 255)))
     record = json.loads(lineage(run))
-    expected = tissue_components(scalar.image, scalar.exclusion, od, record["rule"])
+    brightness = rgb.sum(axis=-1) / (3 * 240)  # the glass of the image is (240, 240, 240)
+    expected = tissue_components(scalar.image, scalar.exclusion, od, record["rule"], brightness)
     written = tifffile.imread(run.masks_root / OUT)
     assert written.dtype == np.uint8 and np.array_equal(written, expected.keep.astype(np.uint8))
     assert tuple(record) == BM15_LINE_KEYS
@@ -232,7 +233,7 @@ def test_a_recorded_pixel_size_is_copied_for_information_only(run, verified, mon
     assert record["pixel_size"] == {
         r: {"value": 0.5, "unit": "micrometre", "source": "stated"} for r in ("X", "Y")
     }
-    assert record["rule"]["components"][0]["cleanup"][0] == ["remove_pieces_smaller_than_px", 15]
+    assert record["rule"]["components"][0]["cleanup"][0] == ["open_disk_radius_px", 2]
 
 
 # Refusals before any read (§2) ----------------------------------------------------------------
@@ -292,10 +293,14 @@ def test_other_refusals_before_any_read(run, monkeypatch, tmp_path):
     no_reads(monkeypatch)
     with pytest.raises(RunInputsError, match="CTRL/rep1/z.tif is not an image of this run"):
         run.he_tissue_mask(f"{UNIT}/z.tif", output_mask_id="HETissue")
-    with pytest.raises(ValueError, match="known rules are he_tissue_v1, he_tissue_v2"):
-        run.he_tissue_mask(IMAGE, output_mask_id="HETissue", rule="he_tissue_v3")
+    with pytest.raises(
+        ValueError, match="known rules are he_tissue_v1, he_tissue_v2, he_tissue_v3"
+    ):
+        run.he_tissue_mask(IMAGE, output_mask_id="HETissue", rule="he_tissue_v4")
     # A list of rules is a clear TypeError, not an unhashable one (issue #345).
-    with pytest.raises(TypeError, match="a str such as he_tissue_v1, he_tissue_v2; got list"):
+    with pytest.raises(
+        TypeError, match="a str such as he_tissue_v1, he_tissue_v2, he_tissue_v3; got list"
+    ):
         run.he_tissue_mask(IMAGE, output_mask_id="HETissue", rule=["he_tissue_v1"])
     with pytest.raises(TypeError, match="The rule is one ID, a str"):
         run.preview_he_tissue_mask(IMAGE, rule=["he_tissue_v1"])
@@ -374,7 +379,7 @@ def test_the_same_commit_with_another_record_is_another_identity(run, monkeypatc
         ("numpy_version", "0.0", "numpy_version"),
         ("scikit_image_version", "0.0", "scikit_image_version"),
         ("scipy_version", "0.0", "scipy_version"),
-        ("hed", "e" * 64, "rule, rule_sha256"),
+        ("hed", "e" * 64, None),
     ],
 )
 def test_another_library_version_or_hed_matrix_is_refused_on_retry(
@@ -390,7 +395,7 @@ def test_another_library_version_or_hed_matrix_is_refused_on_retry(
         monkeypatch.setattr(helper.skimage_module(), "__version__", value)
     else:
         monkeypatch.setattr(helper, "hed_matrix", lambda: ("skimage.color.hed_from_rgb", value))
-    with pytest.raises(ValueError, match=f"differs in: {named}"):
+    with pytest.raises(ValueError, match=f"differs in: {named}" if named else "another version"):
         run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
     assert tree(run.masks_root) == before
 
@@ -425,13 +430,11 @@ def test_freezing_makes_a_new_mask_under_a_new_id_never_a_relabelled_one(
 ):
     provisional = run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
     before = tree(run.masks_root)
-    monkeypatch.setitem(helper.RULES, "he_tissue_v2", "frozen")
+    monkeypatch.setitem(helper.RULES, "he_tissue_v3", "frozen")
     with pytest.raises(ValueError) as refused:
         run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
-    assert "differs in: rule, rule_sha256" in str(refused.value)
-    assert "a frozen rule included) makes a new mask under a new output mask ID" in str(
-        refused.value
-    )
+    assert "another version of the rule (he_tissue_v3, status provisional)" in str(refused.value)
+    assert "--to HETissue_v3" in str(refused.value) and "--rule" not in str(refused.value)
     assert tree(run.masks_root) == before  # the file, its digest and its line, byte for byte
     frozen = run.he_tissue_mask(IMAGE, output_mask_id="HETissueFrozen")
     assert frozen.published and frozen.record["rule"]["status"] == "frozen"

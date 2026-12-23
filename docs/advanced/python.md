@@ -10,7 +10,7 @@ compare.
 
 Your scientific decisions stay yours. Nothing below confirms a channel, a repeat's
 comparability, an ID, an axis role, an image type or a mask representation for you: each is
-an argument you give (the H&E rule defaults to `he_tissue_v2`, as on the command line and in
+an argument you give (the H&E rule defaults to `he_tissue_v3`, as on the command line and in
 the notebook, and is recorded with each mask). Suggestions (proposed IDs, suggested axes, the suggested image
 type) are returned for you to review, never applied by themselves.
 
@@ -347,9 +347,10 @@ codes. Complete tested examples, in Python and on the command line, are on the
 
 ## H&E tissue masks
 
-`wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v2")` writes a binary tissue
-region for each 8-bit RGB image of a run (the `he-mask` extra). The rules `he_tissue_v1` and
-`he_tissue_v2` (the default) are provisional: inspect the masks, declare them `binary`, run again
+`wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v3")` writes a binary tissue
+region for each 8-bit RGB image of a run (the `he-mask` extra). `he_tissue_v3` (the
+default) keeps all tissue; `he_tissue_v2` and `he_tissue_v1` also leave out nuclei and red blood
+cells, for fibre measurements. All are provisional: inspect the masks, declare them `binary`, run again
 and validate, and use them as a region in the next tool, never as cells. The complete example
 is on the [masks page](masks.md#he-tissue-masks).
 
