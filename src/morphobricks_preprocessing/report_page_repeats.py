@@ -22,6 +22,7 @@ from .validation import plural
 
 MEDIAN = "median"
 HIGH = "p_high"
+LOW = "p_low"
 NO_VALUES = "no image of the condition has pixels in the channel"
 
 
@@ -293,6 +294,7 @@ def differences_html(inputs: PageInputs, intensity: IntensityReport) -> str:
 
 __all__ = [
     "HIGH",
+    "LOW",
     "Assessed",
     "MEDIAN",
     "assessed",

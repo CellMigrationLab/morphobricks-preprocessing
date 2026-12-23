@@ -36,14 +36,14 @@ from .inspection_display import (
 from .inspection_reduce import Grid
 from .manifest_files import FileEntry
 from .mask_binding import mask_fingerprint
-from .mask_follow import LEAST, NONE, Follows, ImageFollow, ranked, separation
+from .mask_follow import LEAST, NONE, WITHIN, Follows, ImageFollow, ranked, separation
 from .mask_record import recorded_roles
 from .masks import FOLDER, MaskFile, MaskInventory
 from .masks.labels import check_labels
 from .masks.window import open_mask_windows
 from .planes import plane_layout, read_plane
 from .preview_render import png_bytes
-from .report_page_mask_shots import follow_shots
+from .report_page_mask_shots import edge_window, follow_shots
 from .report_page_model import LEFT_OUT, DrawnMask, PageInputs, Picture, Shot, scrub
 from .report_page_size import pixel_micrometres
 from .source_content import current_content
@@ -65,8 +65,6 @@ FOLLOW_SIDE = 256
 with the same images found (cells, mitochondria, nuclei of the public JUMP set)."""
 SPARSE_SIDE = 512
 """The same for an image with a mask of few pixels at :data:`FOLLOW_SIDE`, such as nucleoli."""
-FOLLOW_WITHIN = 4096
-"""Source pixels compared on each side of the middle of a larger plane at most."""
 CENTRE_SIDE = 960
 """Source pixels on each side of the middle of a plane shown at most."""
 CENTRE_LEAST = 320
@@ -101,7 +99,12 @@ def _mapping(entry: FileEntry) -> AxisMapping:
 
 def _cost(shot: Shot, verify: bool) -> int:
     """Return the reads a shot makes."""
-    return len(shot.channels) + len(shot.masks) + (2 if verify else 0)
+    return len(shot.channels) + len(shot.masks) + _close(shot) + (2 if verify else 0)
+
+
+def _close(shot: Shot) -> bool:
+    """Return True for a closer look at a region, whose mask says where."""
+    return shot.centre and bool(shot.masks) and shot.masks[0].region
 
 
 @dataclass(frozen=True)
@@ -187,9 +190,13 @@ class _Reader:
         z = None if depth is None else layout.shape[depth] // 2
         t = 0 if mapping.index_of("T") is not None else None
         height, width = (layout.shape[mapping.index_of(a)] for a in "YX")
-        box = _part(shot, height, width)
         ids = list(entry.channel_ids)
         wanted = [ids.index(c) for c in shot.channels]
+        box, part = _part(shot, height, width), ""
+        if _close(shot):
+            whole = (0, height, 0, width)
+            plane = _Place(wanted, z, t, whole, box_grid(whole, shot.side))
+            box, part = self._edge(shot, plane, box)
         sides = (shot.side,) if sparse is None else (shot.side, sparse)
         grids = [box_grid(box, side, least) for side in sides]
         place = _Place(wanted, z, t, box, grids[0])
@@ -200,9 +207,21 @@ class _Reader:
         channels = self._channels(path, mapping, place, layout.dtype.itemsize)
         self._same(entry, path, recorded, "changed while it was read")
         where = [f"{n} {i + 1}" for n, i in (("slice", z), ("time point", t)) if i is not None]
+        where += [part] if part else []
         size = pixel_micrometres(entry)
         across = None if size is None else size[1] * (box[3] - box[2])
         return _Read(channels, labels, ", ".join(where), across)
+
+    def _edge(self, shot: Shot, plane: _Place, box: Bounds) -> tuple[Bounds, str]:
+        """Return a part of ``box``'s size at an edge of the shot's region, and what it shows."""
+        (labels,) = self._labels(shot, shot.masks[0].path, plane, [plane.grid])
+        size, factor = (box[1] - box[0], box[3] - box[2]), plane.grid.factor
+        found = edge_window(labels != 0, tuple(-(-n // factor) for n in size))
+        if found is None:
+            return box, "the middle"
+        y, x = (min(i * factor, side - n)
+                for i, side, n in zip(found[:2], plane.box[1::2], size, strict=True))  # fmt: skip
+        return (y, y + size[0], x, x + size[1]), "at an edge of the mask" if found[2] else ""
 
     def _rows(self, place: _Place, itemsize: int) -> int:
         """Return the rows of a band: BAND_BYTES at most, its work within the memory limit."""
@@ -389,14 +408,14 @@ def read_follows(
     """Return how each mask of the plane images stands out in each of their channels.
 
     Read as the pictures are (:func:`read_pictures`: the same reader, checks and reduction, the
-    first time point), up to :data:`FOLLOW_WITHIN` pixels around the middle of the plane, in up
-    to ``images`` images (:data:`FOLLOW_IMAGES`, :data:`RUN_IMAGES`): :data:`RUN_IMAGES` of them,
+    first time point), up to :data:`.mask_follow.WITHIN` pixels around the middle of the plane, in
+    up to ``images`` images (:data:`FOLLOW_IMAGES`, :data:`RUN_IMAGES`): :data:`RUN_IMAGES` of them,
     evenly chosen, in every channel, the others in the channels their masks follow in those, and
     in every channel only where a mask does not follow its own. An image that cannot be read
     is not compared: its picture, or the mask step, says why. ``progress`` is called with each
     image as for the pictures; ``memo`` holds the content digests the same page already took.
     """
-    shots = follow_shots(inputs, FOLLOW_WITHIN, FOLLOW_SIDE)
+    shots = follow_shots(inputs, WITHIN, FOLLOW_SIDE)
     chosen = shots[:: max(1, -(-len(shots) // images))]
     sample = chosen[:: max(1, -(-len(chosen) // RUN_IMAGES))]
     seen = {shot.key for shot in sample}
