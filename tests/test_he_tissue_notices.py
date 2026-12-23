@@ -17,7 +17,7 @@ import pytest
 
 pytest.importorskip("skimage")
 
-from he_tissue_tiles_tree import IMAGE, he_like  # noqa: E402
+from he_tissue_tiles_tree import IMAGE, both_routes, he_like  # noqa: E402
 from he_tissue_tree import PINK, rgb_run  # noqa: E402
 from morphobricks_preprocessing import he_tissue_mask_array  # noqa: E402
 from morphobricks_preprocessing import he_tissue_route as route_module  # noqa: E402
@@ -202,6 +202,23 @@ def test_both_routes_warn_and_write_the_mask(tmp_path, capsys, route):
         assert "  Warning: No clear area of bare glass" in after["b"]
         assert "Warning" not in after["c"]
     assert len(list((run.masks_root / "HET").rglob("*.tif"))) == 3
+
+
+@pytest.mark.parametrize("glass", [243, 200])
+def test_more_white_than_the_glass_taken_is_warned_of_on_both_routes(tmp_path, glass):
+    # Review of PR #865: pale tissue on clipped glass looks like a pale glass in white filling.
+    rgb = np.full((1000, 1000, 3), 255, np.uint8)
+    rgb[100:400] = glass
+    rgb[600:700, 100:300] = (150, 80, 140)
+    made = both_routes(tmp_path, rgb, "he_tissue_v3", TileGeometry(512, 300))
+    for _bytes, _line, result in made.values():
+        assert result.glass_found == "unsure"
+        (text,) = result.warnings
+        assert "pale tissue may be missing" in text and "supply your own mask" in text
+    assert made["whole_plane"][:2] == made["tiled"][:2]
+    rgb[400:600] = glass
+    rgb[700:900] = glass  # now more of it than of the white
+    assert he_tissue_mask_array(rgb).warnings == ()
 
 
 def test_the_array_function_and_the_preview_warn_too(tmp_path):

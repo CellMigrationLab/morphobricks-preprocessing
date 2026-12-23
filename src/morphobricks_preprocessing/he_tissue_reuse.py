@@ -11,19 +11,25 @@ mixed with new masks (ADR 0005, owner note of 15 December 2026): a mask
 type whose ``mask_lineage.jsonl`` holds such a line is refused for every image, before any pixel
 is read (:func:`refuse_earlier`), naming the rebuild (another output mask ID, or the old mask
 type removed). Its lines are still read (ADR 0005, owner decision 13).
+
+**One mask ID, one rule** (:func:`refuse_other_rule`). Masks of two rules under one ID would be
+declared, checked and measured as one mask, and their areas compared: an ID holding masks of
+another rule, or of another version of it, is refused before any pixel is read.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from itertools import chain, count
 from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
-from .he_tissue_rule import OPERATION
+from .he_tissue_rule import OPERATION, RULES, rule_record
 from .inspection_append import HeldFolder, drop_pending
-from .lineage_schema import BM15_LINE_KEYS, is_earlier_bm15
+from .lineage_schema import BM15_LINE_KEYS, is_earlier_bm15, rule_sha256
 from .mask_lineage import LINEAGE_FILENAME, LineageLine, published_lines, without_line
 
 if TYPE_CHECKING:
@@ -111,14 +117,59 @@ def collision(relative: str, found: list[str]) -> ValueError:
     text = (
         f"A different mask already exists at {relative} in the masks folder (it differs in: "
         f"{', '.join(found)}). It will not be overwritten. Choose another output mask ID "
-        "(--to on the command line), for example HETissue_v2."
+        f"(--to on the command line), for example {relative.split('/', 1)[0]}_2."
     )
-    if "rule" in found or "rule_sha256" in found:
-        text += (
-            " A rule with another record (a frozen rule included) makes a new mask under a new "
-            "output mask ID, declared binary, with the masks step run again."
-        )
     return ValueError(text)
+
+
+def refuse_other_rule(run: RunInputs, mask_id: str, rule: Mapping[str, Any]) -> None:
+    """Refuse a mask type holding tissue masks of another rule record than ``rule``.
+
+    The refusal names the rule that continues the ID, when one known rule does, and a free ID.
+
+    Raises
+    ------
+    ValueError
+        Before any pixel is read; nothing is written.
+    """
+    held = {
+        line.record["rule_sha256"]: line.record["rule"]
+        for line in published_lines(run.masks_root, run.masks_root / mask_id)
+        if line.record["operation"] == OPERATION
+    }
+    if not set(held) - {rule_sha256(rule)}:
+        return
+    names = sorted({_rule_name(found) for found in held.values()})
+    advice = f"Use a new mask ID, for example --to {free_id(run, mask_id, rule)}"
+    if len(held) == 1 and names[0] in RULES:
+        matrix = rule["colour"]["hed_matrix"]
+        now = rule_record(names[0], hed_source=matrix["source"], hed_sha256=matrix["sha256"])
+        if rule_sha256(now) in held:
+            advice += (
+                f"; or, to continue {mask_id} with its own rule, add --rule {names[0]} "
+                f'(in Python, rule="{names[0]}")'
+            )
+    other = "another version of the rule" if names == [_rule_name(rule)] else "another rule"
+    raise ValueError(
+        f"The mask ID {mask_id} already holds tissue masks made with {other} "
+        f"({', '.join(names)}, status {', '.join(sorted({r['status'] for r in held.values()}))}); "
+        f"this call uses {_rule_name(rule)} ({rule['status']}). Masks of different rules keep "
+        f"different things, so one mask ID never mixes them. {advice}. "
+        "Nothing was read or written."
+    )
+
+
+def _rule_name(rule: Mapping[str, Any]) -> str:
+    """Return a rule record's ID as it is typed, for example ``he_tissue_v2``."""
+    return f"{rule['id']}_v{rule['version']}"
+
+
+def free_id(run: RunInputs, mask_id: str, rule: Mapping[str, Any]) -> str:
+    """Return a mask ID named after ``mask_id`` and the rule's number that no folder has yet."""
+    base = f"{re.sub(r'_v[0-9]+(_[0-9]+)?$', '', mask_id)}_v{rule['version']}"
+    taken = {item.name.casefold() for item in run.masks_root.iterdir()}
+    names = chain([base], (f"{base}_{number}" for number in count(2)))
+    return next(name for name in names if name.casefold() not in taken)
 
 
 def refuse_earlier(run: RunInputs, mask_id: str) -> None:

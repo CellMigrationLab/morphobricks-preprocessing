@@ -53,7 +53,7 @@ import tifffile
 from .axes import AxisMapping
 from .he_tissue_compute import window_components
 from .he_tissue_file import check_scratch, check_written, write_mask
-from .he_tissue_glass import plane_white
+from .he_tissue_glass import GlassFound, plane_white
 from .he_tissue_inspection import reduced_channel
 from .he_tissue_rule import (
     COMPONENT_NAMES,
@@ -90,7 +90,7 @@ class SourceFacts:
     content_sha256: str
     white: tuple[float, float, float] | None
     channels: tuple[Reduced, ...] | None = None
-    glass: bool | None = None
+    glass: GlassFound = None
 
 
 @dataclass(frozen=True)

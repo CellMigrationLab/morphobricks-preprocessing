@@ -279,7 +279,7 @@ glass", smooth, and drop small pieces; none leaves out nuclei:
 | QuPath thresholder | a channel, Gaussian and threshold chosen by the user | small objects and holes |
 
 **The rule (owner, 22 December 2026: "Yes, use 3.5 %", after seeing the pictures of the nine
-images).** The bare glass is the most common single colour of the plane; a pixel is tissue when its
+images).** The bare glass is the largest narrow peak of brightness in the plane; a pixel is tissue when its
 grey (`R + G + B`) is more than 3.5 % darker. Clean-up: the glass is opened by a disk of radius 2,
 glass pieces under 800 px are given to the tissue, tissue pieces under 200 px to the glass. The exact
 definition is contract §15.3. Differences from v2:
@@ -292,7 +292,12 @@ definition is contract §15.3. Differences from v2:
   narrow peak in the histogram instead. The limits of "narrow" were chosen on 512 px crops of 1B_F3,
   2B_A6, 2B_G3 and CMU-1: glass varied by 0.4 to 4.8 %, the most uniform tissue by 4.6 %.
   A level under 30 % of the brightest is never the glass, so a black fill is not taken for it (it
-  changed nothing in the nine images).
+  changed nothing in the nine images). Exact black, (0, 0, 0), is empty space: the filling of a
+  stitched canvas. None of the nine images holds one such pixel. The step needs no look at the
+  image border, so it stays exact on tiles; pieces under 800 px stay tissue;
+- **pure white and a nearly white glass.** Pure white replaces a found peak only from 98 % of white
+  (95 % at first: white filling then made the rule keep all of a glass of grey level 243 to 249,
+  review of PR #865). No mask of the nine images or of their crops changed.
 
 **What was tried and not taken.** An earlier form of v3 (never released) called a pixel glass when
 its density was under 0.04 in every channel, against the median of the pixels at 95 % of the
@@ -346,9 +351,15 @@ tissue kept and glass kept were 98.9 and 0.41 % on the four images used to choos
 finder was fixed before they were used, but the 3.5 % was chosen after all nine had been seen.
 
 **Known faults.** In a plane without bare glass the palest tissue is taken as glass: the worst such
-crop (2B_G3) loses 38 points. Uneven light keeps glass: a linear fall of 8 % across the image added 8 to 24
+crop (2B_G3) loses 38 points. Glass more than 3.5 % darker than the glass found is kept: a stitched
+tile about 4 % darker is kept whole, with no warning (a second narrow peak can also be tissue, so
+it is no sure sign). Uneven light keeps glass: a linear fall of 8 % across the image added 8 to 24
 points to the kept share of four of the nine images (2B_A6, 2B_G3, CMU-1, 2B_E9) and little to the
-others; 15 % fails on most. That is worse than the density limit it replaces (up to 3 points at
+others; 15 % fails on most. **The uterine
+lumen of Hamamatsu-2 is kept whole**: it is empty, but 4.5 % darker (median) and pinker than the
+outside glass, and holds 0.32 % of the image (about 1.3 % of the kept area). A limit of 5 % would
+leave out 61 % of it and one of 7 % 86 %, but at 7 % core 2B_G3 falls from 71 to 56 % kept and the drawn
+tissue from 98.7 to 96.1 %. Under uneven light v3 is worse than the density limit it replaces (up to 3 points at
 8 %), the price of a limit nearer the glass. Gaps and lumens under 800 px count as tissue, and more
 narrow gaps are lost than before (one crop of 2B_H2 is kept to 99 %). Very pale stroma still has
 small holes. Hairs, dust over 200 px and cover-slip dirt are kept (CMU-1), and so would be **pen

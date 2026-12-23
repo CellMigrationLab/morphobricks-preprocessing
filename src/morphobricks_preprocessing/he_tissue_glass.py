@@ -14,7 +14,8 @@ varied there by 0.4 to 4.8 %, the most uniform tissue by 4.6 %. Two cares:
   (255, 255, 255) exactly, which is brighter than most glass. It is taken as the glass only when
   there is no narrow peak, or when the peak is nearly white itself (a saturated scan).
 - **A black border or fill is a narrow peak too**: a level under 30 % of the brightest one is never
-  the glass.
+  the glass. Its pixels, (0, 0, 0) exactly, are empty space all the same (:func:`glass_share`);
+  none of the nine test images has one such pixel.
 
 Without a peak the image shows no clear glass. The colour is then that of the brightest pixels
 (``white.otherwise``), often the palest tissue, and the user is warned (:func:`tissue_warnings`).
@@ -24,18 +25,23 @@ v2 has its own white, unchanged; the same search only tells whether to warn.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Literal
 
 import numpy as np
 
 from .he_tissue_rule import BRIGHTNESS, GLASS_PEAK, estimates_white, white_from_histogram
 
-NEARLY_WHITE = 0.95
-"""From this share of pure white a peak is a nearly white glass, which clipping joins to it."""
+NEARLY_WHITE = 0.98
+"""From this share of pure white a peak is one glass with it, clipped: above the
+rule's 0.965, so that the peak's own noise still counts as glass against pure white."""
 NEAR_BRIGHTEST = 0.95
 """Without a peak: the share of the brightest level from which pixels are looked at."""
 NEARLY_ALL = 0.95
 """The kept share from which the user is told that nearly the whole image is kept."""
+UNSURE = "unsure"
+"""``glass_found`` when exact white holds more pixels than the peak taken as the glass."""
 White = tuple[float, float, float]
+GlassFound = bool | Literal["unsure"] | None
 PURE_WHITE: White = (255.0, 255.0, 255.0)
 
 
@@ -83,30 +89,38 @@ def find_glass(joint: np.ndarray, peak: Mapping[str, float] = GLASS_PEAK) -> Whi
     ``joint`` is the joint histogram of the whole plane, or the sum of its windows'; ``peak`` the
     rule record's ``white.peak``. Counting only: no pixel is read.
     """
+    return _glass(joint, peak)[0]
+
+
+def _glass(joint: np.ndarray, peak: Mapping[str, float]) -> tuple[White | None, bool]:
+    """Return :func:`find_glass`'s colour, and whether more exact white was passed over for it."""
     pure = int(joint[0, -1, -1])
     found = _largest_peak(joint, pure, peak)
     if found is not None and (sum(found[1]) < NEARLY_WHITE * sum(PURE_WHITE) or pure < found[0]):
-        return found[1]
+        return found[1], pure > found[0]
     if pure and pure >= peak["least_share"] * int(joint[0].sum()):
-        return PURE_WHITE
-    return None if found is None else found[1]
+        return PURE_WHITE, False
+    return (None if found is None else found[1]), False
 
 
 def plane_white(
     joint: np.ndarray | None, rule: Mapping[str, object]
-) -> tuple[White | None, bool | None]:
+) -> tuple[White | None, GlassFound]:
     """Return the white a rule measures a plane against, and whether the plane shows glass.
+
+    :data:`UNSURE` (v3): the glass taken is a peak under 98 % of white, and exact white holds more
+    pixels. White filling round a pale glass and pale tissue on clipped glass look the same.
 
     Both are None for a rule with a fixed white (v1), whose ``joint`` is None.
     """
     if joint is None or not estimates_white(rule):
         return None, None
     count = int(joint[0].sum())
-    glass = find_glass(joint)
+    glass, more_white = _glass(joint, GLASS_PEAK)
     if "peak" not in rule["white"]:  # v2: its own estimate, unchanged
         return white_from_histogram(joint, count), glass is not None
     if glass is not None:
-        return glass, True
+        return glass, UNSURE if more_white else True
     return white_from_histogram(joint, count, NEAR_BRIGHTEST), False
 
 
@@ -115,21 +129,24 @@ def glass_share(
 ) -> np.ndarray | None:
     """Return :data:`BRIGHTNESS` of ``uint8`` ``(3, Y, X)`` pixels as read; None if not compared.
 
-    One float64 division a pixel: a quotient equal to the limit as written is on the limit.
+    One float64 division a pixel: a quotient equal to the limit as written is on the limit. A
+    pixel of exact black, the filling of a stitched canvas, is given 1: empty, as the glass is.
     """
     if all(test[0] != BRIGHTNESS for part in rule["components"] for test in part["pixel"]):
         return None
     grey = pixels[0].astype(np.uint16)
     grey += pixels[1]
     grey += pixels[2]
-    return grey / np.float64(sum(white))
+    share = grey / np.float64(sum(white))
+    share[grey == 0] = 1.0
+    return share
 
 
 class Warned:
     """The ``warnings`` of a computed mask: its ``fractions`` and whether glass was found."""
 
     fractions: Mapping[str, float]
-    glass_found: bool | None
+    glass_found: GlassFound
 
     @property
     def warnings(self) -> tuple[str, ...]:
@@ -137,7 +154,7 @@ class Warned:
         return tissue_warnings(self.fractions, self.glass_found)
 
 
-def tissue_warnings(fractions: Mapping[str, float], glass: bool | None) -> tuple[str, ...]:
+def tissue_warnings(fractions: Mapping[str, float], glass: GlassFound) -> tuple[str, ...]:
     """Return what to look at before using a mask, in plain sentences (none when all is well).
 
     ``glass`` is :func:`plane_white`'s second answer for its image, None for a rule that does not
@@ -155,5 +172,12 @@ def tissue_warnings(fractions: Mapping[str, float], glass: bool | None) -> tuple
             "No clear area of bare glass was found in this image, so its palest tissue may be "
             "left out as if it were glass. Check this mask before you use it. It is "
             "safer to image an area that includes some empty glass."
+        )
+    if glass == UNSURE:
+        found.append(
+            "Much of this image is pure white, and a darker, even area was taken as the "
+            "bare glass and left out. That is right if the white is filling or a border. If the "
+            "white is the glass itself, pale tissue may be missing: look at this mask, and if so "
+            "draw or supply your own mask."
         )
     return tuple(found)

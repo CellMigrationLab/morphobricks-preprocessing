@@ -63,7 +63,7 @@ from morphobricks_normalization import stain
 from .code_identity import code_identity
 from .he_tissue_compute import PRESET, PRESET_VERSION, SOURCE_AXES, colour_maths
 from .he_tissue_file import check_written, publish_mask
-from .he_tissue_glass import Warned, glass_share, plane_white
+from .he_tissue_glass import GlassFound, Warned, glass_share, plane_white
 from .he_tissue_inspection import check_ready, published, stage, whole_plane_pictures
 from .he_tissue_reuse import (
     BatchChecks,
@@ -71,6 +71,7 @@ from .he_tissue_reuse import (
     differences,
     existing_line,
     refuse_earlier,
+    refuse_other_rule,
 )
 from .he_tissue_rule import (
     DEFAULT_RULE,
@@ -157,7 +158,8 @@ class TissueMaskResult(Warned):
         the inspection it was written with; else None.
     glass_found
         Whether the image shows bare glass (:func:`.he_tissue_glass.plane_white`); None for a
-        rule that does not look for it (v1). Found again by each call, never recorded.
+        rule that does not look for it (v1); ``"unsure"`` (v3) when exact white holds more
+        pixels than the glass taken. Found again by each call, never recorded.
     """
 
     image: str
@@ -171,7 +173,7 @@ class TissueMaskResult(Warned):
     execution: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
     inspection: str | None = None
     inspection_note: str | None = None
-    glass_found: bool | None = None
+    glass_found: GlassFound = None
 
     @property
     def record(self) -> dict:
@@ -218,7 +220,7 @@ class TissueMaskPreview(Warned):
     rule: Mapping[str, Any]
     code: Mapping[str, Mapping[str, object]]
     white: tuple[float, float, float] | None = None
-    glass_found: bool | None = None
+    glass_found: GlassFound = None
 
     @property
     def reusable(self) -> bool:
@@ -411,9 +413,9 @@ def prepared(
     ------
     ValueError, ImportError, RunInputsError
         As :func:`resolved_fov`, :func:`current_rule`, the output checks, a mask type holding
-        masks of the earlier layout (:func:`.he_tissue_reuse.refuse_earlier`), an inspection
-        that cannot be written (:func:`.he_tissue_inspection.check_ready`) and an existing
-        output that is not this computation as far as can be told without pixels.
+        masks of the earlier layout (:func:`.he_tissue_reuse.refuse_earlier`) or another rule's, an
+        inspection that cannot be written (:func:`.he_tissue_inspection.check_ready`) and an
+        existing output that is not this computation as far as can be told without pixels.
     """
     found = resolved_fov(run, fov, None if checks is None else checks.fovs())
     if run.masks_root is None:
@@ -427,6 +429,7 @@ def prepared(
     target = (found.relative_path, output_mask_id, OPERATION, "this helper", listed)
     relative = output_target(run, *target)
     refuse_earlier(run, output_mask_id)
+    refuse_other_rule(run, output_mask_id, record)
     planned = _planned(run, found, relative, output_mask_id, record)
     existing = existing_line(run, relative, planned, before_read=True)
     check_ready(run, found, relative, inspection, new=existing is None, checks=checks)
@@ -579,7 +582,7 @@ def _lineage_record(planned: Mapping[str, Any], computed: _Computed) -> dict:
     return {key: found[key] for key in BM15_LINE_KEYS}
 
 
-def _result(image: str, text: str, *, published: bool, glass: bool | None) -> TissueMaskResult:
+def _result(image: str, text: str, *, published: bool, glass: GlassFound) -> TissueMaskResult:
     """Return the result of one call from its lineage line as stored."""
     record = json.loads(text)
     return TissueMaskResult(
