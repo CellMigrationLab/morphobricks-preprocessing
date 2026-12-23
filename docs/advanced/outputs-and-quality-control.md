@@ -55,7 +55,7 @@ other file, so you can send it to a colleague. The mask step writes it again wit
 outdated.
 
 It starts with **The experiment**: the size of the images, the channels in the order of the file, and
-for each condition its repeats, images, outlines per image and flagged images. Then come what to
+for each condition its repeats, images, outlines per image and flagged images, and what to check in that row, if anything. Then come what to
 look at before you analyse, what was checked, and one card for each finding, with pictures. The
 details follow, folded: the recorded data, whether the stains are in the right order (channel
 identity), the biological repeats, the images to check, the image measures for image analysts, the
@@ -67,8 +67,9 @@ never green: "Fit not checked" means the files hold the kind of mask you declare
 checked that the outlines fit the images.
 
 "What was checked" starts with **Can conditions be compared?** It looks only at how many biological
-repeats each condition has. With one, you can describe a difference but not show that it is
-reproducible. When nobody described the repeats, the page asks whether the images come from separate
+repeats each condition has. You can always compare cells or images between conditions, as an
+exploration. To say that a difference is reproducible, every condition needs at least 3 biological
+repeats. When nobody described the repeats, the page asks whether the images come from separate
 patients, animals or cultures. Notes (for example, how a large file was read) are listed apart from warnings.
 
 Two measures of brightness are used. **Middle brightness** is the median of all pixels of an image,
@@ -213,8 +214,8 @@ Notes ending in `_not_assessable` name checks that could not be made: for exampl
 channel, or `image_outlier_not_assessable` when the images compared have no spread at all.
 Groups with fewer images than `min_images` are simply not compared, without a note. Notes are not
 warnings, and not a sign that all is well: the biological repeat is the unit of replication, and
-more images of one repeat do not replace repeats. Compare such repeats by eye, and acquire more
-biological repeats if the comparison matters.
+more images of one repeat do not replace repeats. Compare such repeats by eye. To say that a
+difference between conditions is reproducible, acquire at least 3 biological repeats per condition.
 
 ## Provenance
 

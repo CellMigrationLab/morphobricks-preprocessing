@@ -43,10 +43,12 @@ from .report_page_findings import (
     standing_out,
 )
 from .report_page_front import in_named_series, series_card
+from .report_page_illumination import light_card
 from .report_page_listed import LISTED_FOLD
 from .report_page_masks import mask_cards
 from .report_page_model import Action, PageInputs, Picture, scrub
 from .report_page_objects import beside, object_counts, objects_card
+from .report_page_outlines import alone_card, empty_times_card
 from .report_page_repeats import (
     MEDIAN,
     fold_text,
@@ -62,6 +64,7 @@ from .report_page_shots import (
     pair_shots,
     shift_shots,
     shown_condition,
+    tissue_shots,
 )
 from .report_page_size import size_card, told_codes
 from .report_page_summary import names_card
@@ -258,9 +261,13 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
             " The middle brightness is that of the whole image: an image with more cells is "
             "brighter even when each cell is stained the same."
         )
+    pairs = [p for key, p in inputs.pictures.items() if key.startswith("image-")]
+    look = "Compare the pairs below"
+    if pairs and not any(p.png for p in pairs):
+        look = "Open these images and a few others of their repeat (no picture could be shown)"
     steps = (
-        "Compare the pairs below: out of focus, debris, an empty field, another exposure, or only "
-        "more or fewer cells?",
+        f"{look}: out of focus, debris, an empty field, another exposure, or only more or fewer "
+        "cells?",
         "If an image is faulty, leave it out: list it under “Exclude images” on the notebook's "
         "first page, or add --exclude IMAGE to the describe, check and run commands. Then run "
         "preprocessing again.",
@@ -399,6 +406,15 @@ def _unpaired(inputs: PageInputs) -> tuple[str, str, str]:
     return "check", title, "No action is needed if a repeat was not made for a condition. " + pair
 
 
+def _tissue_html(inputs: PageInputs) -> str:
+    """Return the pictures of the images with much less tissue, each beside a typical one."""
+    shown = "".join(
+        picture_html(inputs.pictures.get(shot.key), what, "in colour", what == "this image")
+        for what, shot in tissue_shots(inputs, inputs.findings.intensity)
+    )
+    return f'<div class="pictures">{shown}</div>' if shown else ""
+
+
 def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
     """Return a card per code for every recorded warning or error without one of its own."""
     found: dict[str, list[dict]] = {}
@@ -417,6 +433,7 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
             steps, one = [advice], True
         counts = [(errors, "error"), (len(issues) - errors, "warning")]
         said = " and ".join(plural(n, word) for n, word in counts if n)
+        pictures = _tissue_html(inputs) if code == TISSUE_MOSTLY_LOST else ""
         cards.append(
             Action(
                 "problem" if errors else kind,
@@ -425,7 +442,8 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
                 (scrub(steps[0], inputs.roots),)
                 if one
                 else ("Read the messages below, and what each asks for.",),
-                messages_html([_said(i, with_action=not one) for i in issues], inputs.roots),
+                messages_html([_said(i, with_action=not one) for i in issues], inputs.roots)
+                + pictures,
                 ("data", "images", "identity"),
             )
         )
@@ -441,7 +459,10 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     intensity, identity = inputs.findings.intensity, inputs.findings.identity
     recorded, _ = sort_issues((inputs.run_report or {}).get("issues", []))
     codes = {str(i.get("code", "")) for i in recorded}
-    found: list[Action] = []
+    outlines = objects_card(inputs)
+    # What makes numbers per image or intensities per cell wrong comes first of its kind.
+    found = [a for a in outlines if a.kind == "check"] + light_card(inputs)
+    found += alone_card(inputs) + empty_times_card(inputs)
     handled: set[str] = set()
     shifts: list[SharedShift] = []
     images: list[StandOut] = []
@@ -467,7 +488,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     gaps = _channels(inputs, codes)
     handled |= {MISSING_CHANNEL} if gaps else set()
     found += _general(inputs, handled) + gaps + names_card(inputs)
-    found += objects_card(inputs)
+    found += [a for a in outlines if a.kind != "check"]
     found += mask_cards(inputs, {i.path for i in images})
     answered = {key for a in found for key in a.sections}
     for s in sections:

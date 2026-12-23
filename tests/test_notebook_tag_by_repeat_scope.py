@@ -244,3 +244,12 @@ def test_a_visibly_scoped_strict_block_edit_still_confirms_the_refused_unit(
         grid.cells[(GONE, index)].value = tag
     assert GONE not in rows.listed()
     assert GONE in _draft(tmp_path / "out").tag_review.confirmed
+
+
+def test_the_progress_line_counts_the_units_still_to_confirm(tmp_path, statement_off):
+    """Every channel was tagged, so it said finished while the save waited (#420)."""
+    root, masks, out = _five_with_one_refused(tmp_path)
+    nb = opened(root, masks, out)
+    status = nb.channel_grid.status.value
+    assert set(nb.channel_grid.by_repeat.listed()) == {GONE}
+    assert "Not finished" in status and "1 folder(s) to confirm" in status

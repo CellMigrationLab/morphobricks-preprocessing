@@ -1,10 +1,11 @@
 """Which pictures the report page shows, and why (design ``html-report.md`` section 7).
 
-:func:`plan` is deterministic and pure: for each shared difference between repeats, the same
-condition in every repeat; one image in each of its channels; the masks on the channel each
-follows (:mod:`.report_page_mask_shots`), or without masks one image per condition; and for the
-images that stand out most, the image beside a typical one of its repeat.
-:mod:`.report_page_pictures` reads them, in this order, within the page's limits.
+:func:`plan` is deterministic and pure. The images a card names come first, so that they are the
+last left out: those that stand out most, each beside a typical one of its repeat; those with much
+less tissue than the others, likewise; those a mask does not match. Then, for each shared
+difference between repeats, the same condition in every repeat; one image in each of its channels;
+the masks on the channel each follows (:mod:`.report_page_mask_shots`), or without masks one image
+per condition. :mod:`.report_page_pictures` reads them, in this order, within the page's limits.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from statistics import median
 
 from .image_qc_table import IDENTITY
 from .image_type import RGB
-from .intensity import IntensityReport
+from .intensity import TISSUE_MOSTLY_LOST, IntensityReport
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_page_findings import (
@@ -26,8 +27,9 @@ from .report_page_findings import (
     standing_out,
 )
 from .report_page_front import in_named_series
-from .report_page_mask_shots import FIELDS, mask_shots
+from .report_page_mask_shots import FIELDS, IN_DOUBT, mask_shots
 from .report_page_model import PageInputs, Shot
+from .signal_checks import FIELD
 
 SHIFTS = 3
 """Shared differences shown with pictures at most."""
@@ -94,6 +96,28 @@ def pair_shots(
     return this, Shot(f"{group}-typical", _middle(others), (found.channel,), group)
 
 
+def tissue_shots(inputs: PageInputs, intensity: IntensityReport) -> list[tuple[str, Shot]]:
+    """Return ``(what, shot)`` of the images with much less tissue, each before a typical one.
+
+    The typical one has the middle share of tissue of its repeat's other images, as recorded in
+    the run's report; only the image itself when that report is gone.
+    """
+    lost = [p for i in intensity.warnings if i.code == TISSUE_MOSTLY_LOST for p in i.items]
+    tissue = ((inputs.run_report or {}).get(FIELD) or {}).get("tissue") or {"images": ()}
+    share = {i["image"]: i["tissue_fraction"] for i in tissue["images"]}
+    summaries, found = {s.source_relative_path: s for s in intensity.summaries}, []
+    for index, path in enumerate(lost[:PAIRS]):
+        channels = tuple(c for f in inputs.manifest.files if f.relative_path == path
+                         for c in f.channel_ids)  # fmt: skip
+        others = [s.source_relative_path for s in same_repeat(intensity, summaries[path])]
+        others = [(p, share[p]) for p in others if p in share and p not in lost]
+        found.append(("this image", Shot(f"tissue-{index}-this", path, channels)))
+        if others:
+            shot = Shot(f"tissue-{index}-typical", _middle(others), channels)
+            found.append(("a typical one", shot))
+    return found
+
+
 def _field_channel(inputs: PageInputs, entry: FileEntry) -> tuple[str, ...]:
     """Return the channel a field is shown in, or the three of a colour image.
 
@@ -150,21 +174,24 @@ def channel_shots(inputs: PageInputs, named: set[str]) -> list[Shot]:
 def plan(inputs: PageInputs) -> list[Shot]:
     """Return every picture the page wants, the most useful first."""
     intensity = inputs.findings.intensity
-    shots: list[Shot] = []
-    found: list[StandOut] = []
+    flagged: list[Shot] = []
+    shifts: list[Shot] = []
     named: set[str] = set()
     if intensity is not None:
         for index, shift in enumerate(shared_shifts(inputs, intensity)[:SHIFTS]):
-            shots += [shot for _, shot in shift_shots(inputs, intensity, shift, index)]
+            shifts += [shot for _, shot in shift_shots(inputs, intensity, shift, index)]
         found = standing_out(intensity)
         named = {f.path for f in found} | set(inputs.findings.smaller)
-    masks = [m.shot for m in mask_shots(inputs, named)]
-    shots += channel_shots(inputs, named)
-    shots += masks or [shot for _, shot in field_shots(inputs, named)]
-    moving = in_named_series(inputs)  # time points: no pair of pictures is shown for them
-    for index, item in enumerate([f for f in found if f.path not in moving][:PAIRS]):
-        shots += [s for s in pair_shots(intensity, item, named, index) if s is not None]
-    return shots
+        moving = in_named_series(inputs)  # time points: no pair of pictures is shown for them
+        for index, item in enumerate([f for f in found if f.path not in moving][:PAIRS]):
+            flagged += [s for s in pair_shots(intensity, item, named, index) if s is not None]
+        flagged += [shot for _, shot in tissue_shots(inputs, intensity)]
+    masks = mask_shots(inputs, named)
+    flagged += [m.shot for m in masks if m.why in IN_DOUBT]
+    examples = [m.shot for m in masks if m.why not in IN_DOUBT]
+    if not masks:
+        examples = [shot for _, shot in field_shots(inputs, named)]
+    return [*flagged, *shifts, *channel_shots(inputs, named), *examples]
 
 
 __all__ = [
@@ -176,4 +203,5 @@ __all__ = [
     "plan",
     "shift_shots",
     "shown_condition",
+    "tissue_shots",
 ]

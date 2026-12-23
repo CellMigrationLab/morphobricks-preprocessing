@@ -1,0 +1,2 @@
+- On a large report page, the pictures of flagged images are the last ones left out, and a card never points to pictures that are not there.
+- The image with much less tissue than the others is shown on the report page, beside a typical one, and the closer view of a tissue mask is taken at an edge of the tissue.
