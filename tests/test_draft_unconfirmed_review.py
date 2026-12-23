@@ -47,6 +47,7 @@ def test_a_refused_unit_without_a_confirmation_of_its_tags_is_not_published(
         _publish(exp, out, answers)
     assert refusal.value.codes == ("unit_review_unconfirmed",)
     assert [q.subject for q in refusal.value.questions] == [" / ".join(KEY)]
+    assert "confirm each folder on the notebook's Channels step" in str(refusal.value)
     assert not (out / "morphobricks.toml").exists()
     assert "morphobricks.draft.json" in snapshot(out)
 

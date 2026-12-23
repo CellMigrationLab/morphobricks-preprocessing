@@ -63,7 +63,7 @@ from ..draft_format import (
     answers_from_bytes,
     answers_to_bytes,
 )
-from ..repeat_review import unconfirmed
+from ..repeat_review import REVIEW_UNCONFIRMED, unconfirmed
 from .description_file import Publication, PublicationRefused, check_base, publish_locked
 from .lock import output_lock
 from .output_guard import refuse_output_inside_masks
@@ -411,7 +411,7 @@ def _refuse_unconfirmed(
     """
     units = fast_units(draft, answers).units
     held = [
-        OpenQuestion("unit_review_unconfirmed", " / ".join(key))
+        OpenQuestion(REVIEW_UNCONFIRMED, " / ".join(key))
         for key in sorted(set(channel_counts) & set(units))
         if units[key].image_type != "rgb"
         and unconfirmed(answers.tag_review, key, units[key].channels)
