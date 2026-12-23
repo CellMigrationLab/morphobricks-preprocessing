@@ -1,0 +1,23 @@
+# Temporary: removed in this branch's last commit.
+name: Windows links (temporary)
+on:
+  push:
+    branches: [claude/dangling-links]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -e ".[dev,notebook,zarr,he-mask]"
+      - run: python -m pytest -ra tests/test_shell_words.py tests/test_dangling_names.py tests/test_notebook_entry_card.py tests/test_volume_run.py
