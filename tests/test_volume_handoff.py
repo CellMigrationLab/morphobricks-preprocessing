@@ -23,7 +23,6 @@ from morphobricks_preprocessing import (
     VolumeStatisticsNotComputedError,
     plane_channels,
     run_experiment,
-    run_inputs_mask,
     scaling_fit,
 )
 from morphobricks_preprocessing.mask_rules import MaskContradictsRepresentationError
@@ -75,7 +74,6 @@ def nothing_read(monkeypatch):
         raise AssertionError("a pixel was read")
 
     monkeypatch.setattr("morphobricks_preprocessing.run_inputs_planes.read_xyc_plane", read)
-    monkeypatch.setattr(run_inputs_mask, "read_mask_plane", read)
     monkeypatch.setattr(OpenMask, "read", read)
     assert plane_channels.read_xyc_plane is not read
 

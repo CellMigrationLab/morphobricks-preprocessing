@@ -16,7 +16,6 @@ import numpy as np
 import pytest
 import tifffile
 
-import morphobricks_preprocessing.run_inputs_mask as mask_reads
 from morphobricks_preprocessing import (
     MaskRequest,
     ObjectsReadPlan,
@@ -25,6 +24,7 @@ from morphobricks_preprocessing import (
     window_memory,
 )
 from morphobricks_preprocessing.masks.binary import label_binary, labelling_bytes
+from morphobricks_preprocessing.masks.read import OpenMask
 from test_spec_binary_masks import APART, NUCLEI, _objects, _resolve, _v08
 
 PIXELS = 8 * 8
@@ -55,7 +55,9 @@ def test_an_instances_objects_read_counts_int32_bytes_whatever_the_stored_type(t
         result_bytes=4 * PIXELS,
         conversion_bytes=0,
         memory_estimate=stored + 4 * PIXELS,
+        read_bytes=4 * stored + HEADER,  # what the plane is decoded from, and the header (#359)
     )
+    assert plan.peak_bytes == max(plan.memory_estimate, plan.read_bytes)
     per_pixel = {np.uint8: 5, np.uint16: 6, np.int32: 8}[dtype]
     assert plan.memory_estimate == per_pixel * PIXELS  # uint8: 5 x stored; int32: 8 per pixel
     assert plan.result_bytes == 4 * PIXELS  # the int32 part of #316, whatever the stored type
@@ -87,7 +89,7 @@ def test_a_converted_binary_objects_read_adds_the_labelling_memory(tmp_path):
 def test_the_plan_reads_no_pixel_and_refuses_as_read_objects(tmp_path, monkeypatch):
     inputs, selection, image, masks = _plan(tmp_path, NUCLEI, "Nuclei", None)
     reads = []
-    monkeypatch.setattr(mask_reads, "read_mask_plane", lambda *a, **k: reads.append(a))
+    monkeypatch.setattr(OpenMask, "read", lambda *a, **k: reads.append(a))
     inputs.objects_read_plan(selection, "Nuclei")
     assert reads == []
     with pytest.raises(ValueError, match="'TumorRegion' has no objects use in this selection"):

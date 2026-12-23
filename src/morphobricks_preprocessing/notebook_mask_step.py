@@ -119,7 +119,7 @@ class _MaskStepCard:
         )
         self.mask_step_button.on_click(lambda _: self._on_describe_masks())
         self.mask_conversion = MaskConversionCard(
-            self._memory_limit
+            self._memory_limit_set
         )  # Spec ADR 0005 BM12, under this card
         self.tissue_mask = TissueMaskCard()  # Spec ADR 0005 BM15, beside Convert a mask
 
