@@ -39,9 +39,16 @@ from .mask_declare import (
 )
 from .mask_scan import MaskReport, mask_thresholds
 from .mask_scan_windows import MASK_STEP_MEMORY, MaskStepMemoryRefused
+from .masks.header import first_series, open_tiff, reading_header
 from .open_checks import Checking
 from .run.lock import OutputLockedError
-from .run.mask_step import MaskStep, MaskStepResult, describe_masks, prepare_mask_step
+from .run.mask_step import (
+    MaskStep,
+    MaskStepResult,
+    describe_masks,
+    prepare_mask_step,
+    recorded_masks,
+)
 from .validation import ValidationIssue, error, has_errors
 
 NO_MASKS = "no_masks_found"
@@ -139,6 +146,81 @@ def register_masks(
     except (ValueError, OutputLockedError, OSError) as exc:
         raise MasksNotRegistered(exc, "ignore", done) from exc
     return MaskRegistration(done, listed, changed)
+
+
+def not_whole_numbers(
+    masks_folder: str | os.PathLike, types: Iterable[str]
+) -> tuple[tuple[str, str], ...]:
+    """Return ``(file, pixel type)`` of each type whose first TIFF mask is not whole numbers (#863).
+
+    A run refuses such masks (``mask_pixel_type``). Only the header of the first mask of each type
+    is read, so nothing returned does not say that the masks are valid; a mask that cannot be read
+    is left to the run, which names its fault.
+    """
+    folder = Path(masks_folder)
+    found = []
+    for name in types:
+        first = _first_mask(folder, name)
+        if first is None:
+            continue
+        shown = first.relative_to(folder).as_posix()
+        try:
+            with reading_header(shown), open_tiff(first, shown) as tif:
+                dtype = first_series(tif, shown).dtype
+        except (OSError, ValueError):
+            continue
+        if dtype is not None and dtype.kind not in "uib":
+            found.append((shown, str(dtype)))
+    return tuple(found)
+
+
+def _first_mask(folder: Path, mask_type: str) -> Path | None:
+    """Return the first TIFF of ``folder/mask_type``, else the first one ending with the type."""
+    for start, ending in ((folder / mask_type, ""), (folder, f"_{mask_type}")):
+        for parent, folders, files in os.walk(start):
+            folders.sort()
+            for name in sorted(files):
+                path = Path(parent, name)
+                tiff = path.suffix.lower() in (".tif", ".tiff") and not name.startswith(".")
+                if tiff and path.stem.endswith(ending):
+                    return path
+    return None
+
+
+def no_masks_text(step: MaskStep) -> str:
+    """Return why the mask check found no masks, and what to do (#863).
+
+    With a mask type declared: the folder searched is named, to be checked. Only without one is
+    the last run named, and as what it recorded, since only a run records the masks.
+    """
+    declared = declared_types(step.output_folder) if step.output_folder is not None else ()
+    if declared:
+        found = f"No masks were found, but the description declares {', '.join(declared)}."
+        if step.masks.folder is not None:
+            return (
+                f"{found} The folder searched is {step.masks.folder}. Check that it is the masks "
+                "folder itself, not one above or below it, and that it still holds the masks; "
+                "then repeat this check, with --masks FOLDER when it is another folder."
+            )
+        run = recorded_masks(step.output_folder)
+        if run is not None and run.mask_types:  # label images inside OME-Zarr images
+            return (
+                f"{found} The last complete preprocessing run recorded masks of "
+                f"{', '.join(run.mask_types)} inside the images. Check that the images still hold "
+                "them, then repeat this check."
+            )
+        last = "No complete preprocessing run was found"
+        if run is not None:
+            last = "The last complete preprocessing run used no masks"
+        return (
+            f"{found} {last} (a run that was stopped does not count). Run preprocessing with "
+            "--masks FOLDER, let it finish, then repeat this check."
+        )
+    return (
+        "No masks were found. If you have external masks, declare them (declare-masks), run "
+        "preprocessing with --masks FOLDER, then repeat this check. If you do not intend to "
+        "analyse masks, skip this command."
+    )
 
 
 @dataclass(frozen=True)
@@ -273,6 +355,8 @@ __all__ = [
     "MaskValidation",
     "MasksNotRegistered",
     "check_mask_step",
+    "no_masks_text",
+    "not_whole_numbers",
     "register_masks",
     "validate_masks",
 ]

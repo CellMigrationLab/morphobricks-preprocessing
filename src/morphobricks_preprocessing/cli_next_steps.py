@@ -14,7 +14,7 @@ import argparse
 from .dataset_check import AxisAnswer
 from .dataset_describe import CHANNEL_ORDER_DIFFERS, AxisMapping, DatasetDescription
 from .printed_commands import axes_option, by_hand_lines, quote_word
-from .z_stack_service import copy_folders, why_no_copies
+from .z_stack_service import copy_folders, cost_text, why_no_copies
 
 NO_AXES = "No next command can be given yet: no one --axes fits all these images."
 SPLIT = "Then describe each experiment again: its next commands are printed then."
@@ -61,8 +61,9 @@ def role_needed(answer: AxisAnswer) -> str:
     """Return the sentence that says which axis needs a role, and that none is chosen."""
     names = [axis for axis, _ in _new_roles(answer, answer.choices[0])]
     one = len(names) == 1
+    several = " (more than one plane)" if answer.several_planes else ""
     return (
-        f"The {'axis' if one else 'axes'} {' and '.join(names)} (more than one plane) "
+        f"The {'axis' if one else 'axes'} {' and '.join(names)}{several} "
         f"{'needs' if one else 'need'} a role before preprocessing: Z (depth), C (channel) or "
         "T (time). The image headers do not say which, and nothing is chosen for you."
     )
@@ -182,4 +183,5 @@ def _z_stack_steps(
     ]
 
 
-__all__ = ["NO_AXES", "SINGLE_PLANES", "SPLIT", "next_steps", "role_needed", "role_steps"]
+__all__ = ["NO_AXES", "SINGLE_PLANES", "SPLIT", "cost_text", "next_steps", "role_needed",
+           "role_steps"]  # fmt: skip

@@ -15,7 +15,8 @@ from .axis_review import depth_slices
 from .consumer_check import first_check, run_state
 from .consumer_discovery import discover
 from .consumer_request import ConsumerRequest
-from .planes import PlaneReadError, plane_layout
+from .fingerprint import current_fingerprint
+from .planes import DEFAULT_MEMORY_LIMIT, PlaneReadError, plane_layout
 from .projection import COPY_FOLDER_PREFIX, METHODS
 from .projection_issues import PROJECTED_WITH_STACKS
 from .projection_plan import not_projectable
@@ -76,11 +77,10 @@ def reading_cost(
     """
     stacks, left = [], 0
     for path in paths:
-        mapping, bound = review.file_mappings[path], pre.header_fingerprints.get(path)
+        mapping, file = review.file_mappings[path], Path(pre.discovery.root) / path
+        bound = pre.header_fingerprints.get(path) or current_fingerprint(file)
         try:
-            layout = plane_layout(
-                Path(pre.discovery.root) / path, mapping, memory_limit=memory_limit, measure=False
-            )
+            layout = plane_layout(file, mapping, memory_limit=memory_limit, measure=False)
         except PlaneReadError:
             layout = None
         if layout is None or bound is None:
@@ -90,6 +90,25 @@ def reading_cost(
     found = estimate_volumes(stacks, hash_passes=HASH_PASSES if verify_content else 0)
     lines = [] if found is None else estimate_lines(found)
     return lines, f"{plural(left, 'Z-stack')} could not be estimated." if left else ""
+
+
+def cost_text(
+    pre: Preflight,
+    review: AxisReview,
+    memory_limit: int = DEFAULT_MEMORY_LIMIT,
+    verify_content: bool | None = None,
+) -> str:
+    """Return what reading the kept Z-stacks will take, as the command line prints it (#824).
+
+    The notebook's estimate (:func:`reading_cost`). ``verify_content`` None: the default, True.
+    Empty without a Z-stack.
+    """
+    depths = stack_depths(pre, review)
+    verify = verify_content is not False
+    lines, left = reading_cost(pre, review, depths, memory_limit, verify_content=verify)
+    said = [f"  - {line}" for line in lines] + ([left] if left else [])
+    head = "What reading the Z-stacks will take (from the file headers; no image was read):"
+    return "\n".join([head, *said]) if said else ""
 
 
 def next_tools() -> list[tuple[str, str]]:
@@ -107,6 +126,6 @@ def tool_refusals(
     return tuple(issue for issue in issues if issue.is_error)
 
 
-__all__ = ["PROJECTED_WITH_STACKS", "common_slices", "copy_folders", "found_words", "next_tools",
-           "reading_cost", "stack_depths", "tool_refusals", "why_no_copies",
-           "with_copies_refusal"]  # fmt: skip
+__all__ = ["PROJECTED_WITH_STACKS", "common_slices", "copy_folders", "cost_text",
+           "found_words", "next_tools", "reading_cost", "stack_depths", "tool_refusals",
+           "why_no_copies", "with_copies_refusal"]  # fmt: skip
