@@ -178,7 +178,8 @@ def missing_table(found: Sequence[Missing]) -> str:
         "<h3>Bright area divided by outlined area, in the middle image</h3>"
         + table_html(headers, rows, numeric=range(1, len(headers)))
         + '<p class="note">About 1: the outlines cover the stain. In brackets: the images that '
-        "could be used. The bright area is the part of the image above its own threshold (foreground_fraction in image_qc.csv).</p>"
+        "could be used. The bright area is the part of the image above its own threshold "
+        "(foreground_fraction in image_qc.csv).</p>"
     )
 
 
