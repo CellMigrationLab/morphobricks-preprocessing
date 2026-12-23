@@ -28,7 +28,7 @@ from xml.etree import ElementTree
 import tifffile
 
 # The shared unit rule (contract §16), re-exported where it was before its own module.
-from .frame_times import plane_steps
+from .frame_times import plane_spacing, plane_steps
 from .length_units import _MICROMETERS, _SPACE_UNITS, to_micrometers
 from .length_units import SPACE_UNITS as SPACE_UNITS
 from .length_units import UnsupportedUnitError as UnsupportedUnitError
@@ -103,6 +103,10 @@ class PhysicalSizes:
         The shortest, mean and longest time between frames in seconds from an OME-TIFF's
         ``Plane`` ``DeltaT`` (:func:`.frame_times.plane_steps`, #749); None when not given.
         For information only, not part of equality.
+    plane_spacing
+        The shortest, mean and longest distance between the planes of a stack from an OME-TIFF's
+        ``Plane`` ``PositionZ``, and its unit (:func:`.frame_times.plane_spacing`, #750); None
+        when not given. For information only: never taken as the z-step, not part of equality.
 
     Two sizes are equal when their sizes, ``space_unit`` and resolved units are.
     """
@@ -120,6 +124,7 @@ class PhysicalSizes:
     invalid: str | None = None
     time_from: str | None = None
     delta_t: tuple[float, float, float] | None = None
+    plane_spacing: tuple[float, float, float, str | None] | None = None
 
     def _space_units(self) -> tuple[str | None, str | None, str | None]:
         """Return the units of X, Y and Z, each falling back to ``space_unit``."""
@@ -548,6 +553,7 @@ def _ome_sizes(xml: str) -> PhysicalSizes:
         [*_unsupported(sizes, written), *step_unit],
     )
     found = _timed(found, "OME TimeIncrement", plane_steps(pixels))
+    found = replace(found, plane_spacing=plane_spacing(pixels))
     return _with_invalid(found, [problem for _, problem in read.values()])
 
 

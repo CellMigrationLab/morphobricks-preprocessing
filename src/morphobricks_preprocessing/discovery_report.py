@@ -28,12 +28,12 @@ from typing import TYPE_CHECKING
 from .chunk_counts import MissingChunks
 from .description_unnamed import FIELD as UNNAMED_FIELD
 from .description_unnamed import listed_units, text_lines
-from .frame_intervals import FIELD as FRAME_FIELD
-from .frame_intervals import interval_data, interval_lines
+from .frame_intervals import interval_lines
 from .illumination_text import light_lines
 from .image_names import position_id
 from .recorded_sizes import HEADER, PIXELS, STATED, RecordedSize
 from .validation import ValidationIssue, plural
+from .z_steps import step_fields, z_step_lines
 
 if TYPE_CHECKING:
     from .axes import AxisReview
@@ -171,7 +171,7 @@ class DiscoveryReport:
         lines.extend(_folder_lines(data))
         lines.extend(_image_lines(data))
         lines.extend(f"  {line}" for line in left_out_lines(data))
-        lines.extend(interval_lines(data))
+        lines.extend([*interval_lines(data), *z_step_lines(data)])
         lines.extend(light_lines(data))
         lines.extend(_mask_lines(data))
         lines.extend(text_lines(data.get(UNNAMED_FIELD, ())))
@@ -238,9 +238,8 @@ def build_report(
         "image_type": image_type,
         "masks": _masks(pre),
     }
-    times = None if review is None else interval_data(pre, review.file_mappings)
-    if times is not None:  # only with a T role: other reports are unchanged (#749)
-        data[FRAME_FIELD] = times
+    if review is not None:  # only with frames or a stack: others are unchanged (#749, #750)
+        data |= step_fields(pre, review.file_mappings)
     if unit_records is not None:
         data[UNNAMED_FIELD] = [
             {k: v for k, v in unit.items() if k != "image_type_header_verified"}

@@ -196,7 +196,8 @@ def _header(data: dict) -> TiffMetadata:
         raise ValueError("the header fields are not those of this version")
     sizes = dict(data["physical_sizes"])
     sizes["unsupported_units"] = tuple(tuple(pair) for pair in sizes["unsupported_units"])
-    sizes["delta_t"] = None if sizes["delta_t"] is None else tuple(sizes["delta_t"])
+    for name in ("delta_t", "plane_spacing"):
+        sizes[name] = None if sizes[name] is None else tuple(sizes[name])
     values = dict(data)
     values["shape"] = tuple(int(n) for n in data["shape"])
     values["dtype"] = None if data["dtype"] is None else np.dtype(data["dtype"])
